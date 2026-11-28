@@ -659,6 +659,87 @@ impl Store {
         self.my_swap(id, seller)
     }
 
+    /// An open SOL sell order of `seller`'s, as (orn, lamports, wallet,
+    /// payout), if it's one they can add to or merge.
+    fn mergeable(&self, seller: i64, id: i64) -> Result<(u64, u64, Option<String>, Option<String>)> {
+        let row: Option<(i64, i64, Option<String>, Option<String>)> = self
+            .db
+            .query_row(
+                "SELECT orn, sats, wallet, payout FROM swap_offers
+                 WHERE id = ?1 AND seller = ?2 AND state = 'open' AND side = 'sell' AND coin = 'sol' AND parent IS NULL",
+                params![id, seller],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .optional()?;
+        let (orn, lamports, wallet, payout) = row.ok_or_else(|| anyhow::anyhow!("that order isn't one of your open sell orders any more"))?;
+        Ok((orn as u64, lamports as u64, wallet, payout))
+    }
+
+    /// Adds `orn` units for `lamports` to one of `seller`'s open SOL sell
+    /// orders at the same price (within a hundredth of a percent, for
+    /// rounding), instead of posting a second order beside it.
+    pub fn add_to_offer(&self, seller: i64, id: i64, orn: u64, lamports: u64) -> Result<SwapOffer> {
+        self.lapse_swaps()?;
+        let (had_orn, had_lamports, _, _) = self.mergeable(seller, id)?;
+        if orn == 0 || lamports == 0 {
+            bail!("add more than nothing");
+        }
+        if !same_price(had_orn, had_lamports, orn, lamports) {
+            bail!("that is a different price from this order's");
+        }
+        let changed = self.db.execute(
+            "UPDATE swap_offers SET orn = orn + ?2, sats = sats + ?3, updated = ?4
+             WHERE id = ?1 AND state = 'open' AND orn = ?5 AND sats = ?6",
+            params![id, orn as i64, lamports as i64, now(), had_orn as i64, had_lamports as i64],
+        )?;
+        if changed == 0 {
+            bail!("someone bought from this order a moment ago: try again");
+        }
+        Ok(self.swap_offer(id)?.expect("just written"))
+    }
+
+    /// Puts `seller`'s open SOL sell order `from` into `into`, the same
+    /// price, wallet and payout: one order where there were two, so a buyer
+    /// taking it runs one swap. `from` closes; nobody may be buying part of
+    /// it at the time.
+    pub fn merge_offers(&self, seller: i64, into: i64, from: i64) -> Result<SwapOffer> {
+        self.lapse_swaps()?;
+        if into == from {
+            bail!("an order can't be merged into itself");
+        }
+        let (into_orn, into_lamports, into_wallet, into_payout) = self.mergeable(seller, into)?;
+        let (from_orn, from_lamports, from_wallet, from_payout) = self.mergeable(seller, from)?;
+        if into_wallet != from_wallet || into_payout != from_payout {
+            bail!("these orders sell from different wallets or are paid to different addresses");
+        }
+        if !same_price(into_orn, into_lamports, from_orn, from_lamports) {
+            bail!("these orders are at different prices");
+        }
+        let busy: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM swap_offers WHERE parent = ?1 AND state IN ('held', 'swapping'))",
+            [from],
+            |r| r.get(0),
+        )?;
+        if busy {
+            bail!("someone is buying part of that order: merge it once they're done");
+        }
+        let tx = self.db.unchecked_transaction()?;
+        let at = now();
+        let closed = tx.execute(
+            "UPDATE swap_offers SET state = 'closed', updated = ?2 WHERE id = ?1 AND state = 'open' AND orn = ?3 AND sats = ?4",
+            params![from, at, from_orn as i64, from_lamports as i64],
+        )?;
+        let grown = tx.execute(
+            "UPDATE swap_offers SET orn = orn + ?2, sats = sats + ?3, updated = ?4 WHERE id = ?1 AND state = 'open' AND orn = ?5 AND sats = ?6",
+            params![into, from_orn as i64, from_lamports as i64, at, into_orn as i64, into_lamports as i64],
+        )?;
+        if closed == 0 || grown == 0 {
+            bail!("someone bought from one of these orders a moment ago: try again");
+        }
+        tx.commit()?;
+        Ok(self.swap_offer(into)?.expect("just written"))
+    }
+
     /// The maker withdraws an offer nobody holds.
     pub fn close_swap(&self, seller: i64, id: i64) -> Result<()> {
         self.close_swap_short(seller, id, false).map(|_| ())
@@ -934,6 +1015,13 @@ impl Store {
     }
 }
 
+/// Whether two orders' prices per ORN are the same, to a hundredth of a
+/// percent (prices in lamports round slightly differently by amount).
+pub fn same_price(orn_a: u64, lamports_a: u64, orn_b: u64, lamports_b: u64) -> bool {
+    let (a, b) = (lamports_a as u128 * orn_b as u128, lamports_b as u128 * orn_a as u128);
+    a.abs_diff(b) * 10_000 <= a.max(b)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1090,6 +1178,37 @@ mod tests {
         // Taking it all (or more) takes the offer itself.
         let all = store.take_swap_part(sam, id, SAM_WALLET, Some(orn * 2)).unwrap();
         assert_eq!(all.offer.id, id);
+    }
+
+    #[test]
+    fn a_seller_adds_to_and_merges_orders_at_one_price() {
+        let (store, maya, sam) = board();
+        let payout = "FoEVrwapoHbNbxLaDCGbwnbeoszu6LHB3ps1BvSZyDh1";
+        let orn = 4_000_000_000_000u64;
+        let a = store.post_offer(maya, "sol", orn, 4 * MIN_LAMPORTS, Some(payout), Some(MAYA_WALLET)).unwrap().id;
+        // Adding at the same price (a hair off, from rounding) grows the order.
+        let grown = store.add_to_offer(maya, a, orn / 2, 2 * MIN_LAMPORTS + 1).unwrap();
+        assert_eq!((grown.orn, grown.lamports), (orn + orn / 2, 6 * MIN_LAMPORTS + 1));
+        // A different price, someone else's order, or nothing: refused.
+        assert!(store.add_to_offer(maya, a, orn, 5 * MIN_LAMPORTS).is_err());
+        assert!(store.add_to_offer(sam, a, orn, 4 * MIN_LAMPORTS).is_err());
+        assert!(store.add_to_offer(maya, a, 0, 0).is_err());
+        // Two orders at one price become one; the second closes.
+        let b = store.post_offer(maya, "sol", orn, 4 * MIN_LAMPORTS, Some(payout), Some(MAYA_WALLET)).unwrap().id;
+        let merged = store.merge_offers(maya, a, b).unwrap();
+        assert_eq!(merged.orn, 2 * orn + orn / 2);
+        assert_eq!(store.swap_offer(b).unwrap().unwrap().state, "closed");
+        assert_eq!(store.open_swaps_in(&["sol"]).unwrap().len(), 1);
+        // Not at another price, into itself, or while part is being bought.
+        let c = store.post_offer(maya, "sol", orn, 8 * MIN_LAMPORTS, Some(payout), Some(MAYA_WALLET)).unwrap().id;
+        assert!(store.merge_offers(maya, a, c).is_err());
+        assert!(store.merge_offers(maya, a, a).is_err());
+        let d = store.post_offer(maya, "sol", orn, 4 * MIN_LAMPORTS, Some(payout), Some(MAYA_WALLET)).unwrap().id;
+        store.take_swap_part(sam, d, SAM_WALLET, Some(orn / 4)).unwrap();
+        assert!(store.merge_offers(maya, a, d).is_err());
+        // Paid to a different address: kept apart.
+        let e = store.post_offer(maya, "sol", orn, 4 * MIN_LAMPORTS, Some("9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin"), Some(MAYA_WALLET)).unwrap().id;
+        assert!(store.merge_offers(maya, a, e).is_err());
     }
 
     #[test]

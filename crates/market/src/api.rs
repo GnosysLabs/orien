@@ -500,6 +500,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/swaps/mine", get(my_swaps))
         .route("/api/market/swaps/{id}/take", post(take_swap))
         .route("/api/market/swaps/{id}/close", post(close_swap))
+        .route("/api/market/swaps/{id}/add", post(add_to_swap))
+        .route("/api/market/swaps/{id}/merge", post(merge_swaps))
         .route("/api/market/swaps/{id}/offer", post(swap_offer_code))
         .route("/api/market/swaps/{id}/run", post(run_swap))
         .route("/api/market/swaps/{id}/reply", post(swap_reply_code))
@@ -1216,6 +1218,31 @@ async fn post_swap(State(app): State<Arc<App>>, headers: HeaderMap, Json(request
         .post_offer(account, coin, request.orn, price, request.payout.as_deref(), request.wallet.as_deref())
         .map_err(refused)?;
     Ok((StatusCode::CREATED, Json(json!({ "offer": offer }))).into_response())
+}
+
+#[derive(Deserialize)]
+struct AddToSwap {
+    orn: u64,
+    lamports: u64,
+}
+
+/// More ORN on one of the seller's open SOL sell orders, at its price.
+async fn add_to_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<AddToSwap>) -> Answer {
+    let account = app.signed_in(&headers)?;
+    let offer = app.store.lock().unwrap().add_to_offer(account, id, request.orn, request.lamports).map_err(refused)?;
+    Ok(Json(json!({ "offer": offer })).into_response())
+}
+
+#[derive(Deserialize)]
+struct MergeSwaps {
+    from: i64,
+}
+
+/// Two of the seller's open SOL sell orders at one price made one.
+async fn merge_swaps(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<MergeSwaps>) -> Answer {
+    let account = app.signed_in(&headers)?;
+    let offer = app.store.lock().unwrap().merge_offers(account, id, request.from).map_err(refused)?;
+    Ok(Json(json!({ "offer": offer })).into_response())
 }
 
 async fn my_swaps(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {

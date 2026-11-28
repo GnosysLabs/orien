@@ -392,6 +392,21 @@ pub fn post_sol(dir: &Path, wallet: &Path, orn: u64, lamports: u64, payout: &str
     let payout = payout.trim();
     crate::solswaps::payout_problem(payout).map_or(Ok(()), Err)?;
     let address = orien_net::keys::Wallet::peek(wallet).map_err(|error| error.to_string())?.0.to_string();
+    // Already selling from this wallet at this price, paid to this address:
+    // the ORN go into that order, so a buyer takes it all in one swap.
+    if let Ok(mine) = mine(dir)
+        && let Some(&(id, had, _)) = own_sol_sales(&mine, &address, payout).iter().find(|&&(_, o, l)| same_price(o, l, orn, lamports))
+        && let Ok(grown) = call(dir, "POST", &format!("/swaps/{id}/add"), Some(json!({ "orn": orn, "lamports": lamports })))
+    {
+        let total = grown["offer"]["orn"].as_u64().unwrap_or(had + orn);
+        let mut saved = load(dir);
+        if !saved.links.iter().any(|link| link.offer == id) {
+            saved.links.push(Link { offer: id, selling: true, bitcoin: payout.into(), coin: "sol".into(), swap: None, finished: false, wallet: Some(wallet.to_path_buf()) });
+            save(dir, &saved)?;
+        }
+        crate::approval::approve(dir, id, total, wallet, password);
+        return Ok(());
+    }
     // Rules 5: this wallet sells part of an order when someone buys part.
     let posted = call(dir, "POST", "/swaps", Some(json!({ "coin": "sol", "orn": orn, "lamports": lamports, "payout": payout, "wallet": address, "swap_version": 5 })))?;
     let offer = posted["offer"]["id"].as_i64().ok_or("The swap board did not say which offer it posted.")?;
@@ -400,6 +415,89 @@ pub fn post_sol(dir: &Path, wallet: &Path, orn: u64, lamports: u64, payout: &str
     save(dir, &saved)?;
     crate::approval::approve(dir, offer, orn, wallet, password);
     Ok(())
+}
+
+/// Whether two orders' prices per ORN are the same, to a hundredth of a
+/// percent (as the board judges it: lamports round a little by amount).
+fn same_price(orn_a: u64, lamports_a: u64, orn_b: u64, lamports_b: u64) -> bool {
+    let (a, b) = (lamports_a as u128 * orn_b as u128, lamports_b as u128 * orn_a as u128);
+    a.abs_diff(b) * 10_000 <= a.max(b)
+}
+
+/// This account's whole open SOL sell orders from Orien address `address`,
+/// paid at `payout`, as (id, orn, lamports), oldest first.
+fn own_sol_sales(mine: &Value, address: &str, payout: &str) -> Vec<(i64, u64, u64)> {
+    let mut found: Vec<(i64, u64, u64)> = mine
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|item| {
+            let offer = &item["offer"];
+            item["selling"].as_bool() == Some(true)
+                && offer["state"] == "open"
+                && offer["side"] == "sell"
+                && offer["coin"] == "sol"
+                && offer["parent"].is_null()
+                && item["short_of_orn"].as_bool() != Some(true)
+                && item["wallet"].as_str() == Some(address)
+                && item["payout"].as_str() == Some(payout)
+        })
+        .filter_map(|item| Some((item["offer"]["id"].as_i64()?, item["offer"]["orn"].as_u64()?, item["offer"]["sats"].as_u64()?)))
+        .collect();
+    found.sort();
+    found
+}
+
+/// Makes this account's SOL sell orders at one price, from one wallet and
+/// paid to one address, one order: the newer ones go into the oldest, with
+/// their approvals, so nothing needs approving again. Orders only one of
+/// which is approved stay apart (merged, the whole would need unlocking).
+/// Says whether it merged any.
+fn merge_own_sales(dir: &Path, mine: &Value) -> bool {
+    let mut groups: Vec<(String, String)> = mine
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|item| Some((item["wallet"].as_str()?.to_string(), item["payout"].as_str()?.to_string())))
+        .collect();
+    groups.sort();
+    groups.dedup();
+    let mut merged = false;
+    for (address, payout) in groups {
+        let Some(wallet) = wallet_with(dir, &address) else { continue };
+        let mut sales = own_sol_sales(mine, &address, &payout);
+        while let Some((into, into_orn, into_lamports)) = sales.first().copied() {
+            sales.remove(0);
+            let (same, rest): (Vec<_>, Vec<_>) = sales.into_iter().partition(|&(_, o, l)| same_price(into_orn, into_lamports, o, l));
+            sales = rest;
+            let mut total = into_orn;
+            let mut password = crate::approval::approved(dir, into, into_orn, &wallet);
+            for (from, from_orn, _) in same {
+                let from_password = crate::approval::approved(dir, from, from_orn, &wallet);
+                if password.is_some() != from_password.is_some() {
+                    continue;
+                }
+                let Ok(grown) = call(dir, "POST", &format!("/swaps/{into}/merge"), Some(json!({ "from": from }))) else { continue };
+                merged = true;
+                total = grown["offer"]["orn"].as_u64().unwrap_or(total + from_orn);
+                // Either password opens the wallet; keep one that does.
+                if let (Some(kept), Some(other)) = (&password, &from_password)
+                    && kept != other
+                    && crate::open_signing(&wallet, kept.as_deref()).is_err()
+                {
+                    password = from_password.clone();
+                }
+                if let Some(found) = &password {
+                    crate::approval::approve(dir, into, total, &wallet, found.as_deref());
+                }
+                crate::approval::forget(dir, from);
+                let mut saved = load(dir);
+                saved.links.retain(|link| link.offer != from);
+                let _ = save(dir, &saved);
+            }
+        }
+    }
+    merged
 }
 
 /// Takes `orn` units of a SOL offer for this wallet, `address`: all of it,
@@ -1013,6 +1111,7 @@ pub fn drive_on(
     all: &mut Vec<Kept>,
 ) -> Result<Value, String> {
     let mine = mine(dir)?;
+    let mine = if merge_own_sales(dir, &mine) { self::mine(dir)? } else { mine };
     let device = device(dir)?;
     let mut saved = load(dir);
     for item in mine.as_array().into_iter().flatten() {
