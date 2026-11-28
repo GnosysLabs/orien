@@ -1951,6 +1951,17 @@
     body:not(.phone) #swaps #tab-mine[hidden], body:not(.phone) #swaps #tab-history[hidden] { display: none; }
     body:not(.phone) #swaps #swap-list, body:not(.phone) #swaps #hist-list { flex: 1; min-height: 0; max-height: none; overflow-y: auto; }
   }
+  /* Big windows: the Exchange is one panel, its four parts (chart, order
+     book, Buy / Sell, Recent trades) split by thin lines rather than set
+     apart as cards, so the space goes to what they show. */
+  @media (min-width: 860px) {
+    body:not(.phone) #swaps > .ex-grid { gap: 0; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); overflow: hidden; }
+    body:not(.phone) #swaps > .ex-grid > .ex-col { gap: 0; }
+    body:not(.phone) #swaps > .ex-grid > .ex-col + .ex-col { border-left: 1px solid var(--line); }
+    body:not(.phone) #swaps > .ex-grid :is(#ex-pane-chart, #tab-offers, #ex-pane-trades),
+    body:not(.phone):not(.ex-order) #swaps > .ex-grid #ex-pane-ticket { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+    body:not(.phone) #swaps > .ex-grid :is(#tab-offers, #ex-pane-trades) { border-top: 1px solid var(--line); }
+  }
   /* Small windows: the open tab's panel reaches down to the same margin as
      the big windows' columns, and what it holds scrolls inside it: Buy /
      Sell's form too, when the window is shorter than the form. */
