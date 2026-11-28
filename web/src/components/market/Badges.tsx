@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 /* Badges beside names, each in its own shape and colour of the app's dark
  * metallic sheen, drifting. Verified, as on X, is a scalloped badge with a
@@ -182,15 +182,27 @@ function BadgeIcon({ kind, className }: { kind: string; className: string }) {
  * "+" holding the rest. */
 function WithCard({ label, kinds, children }: { label: string; kinds: string[]; children: ReactNode }) {
   const mark = useRef<HTMLSpanElement>(null)
-  const [at, setAt] = useState<{ left: number; top: number; below: boolean } | null>(null)
+  const card = useRef<HTMLSpanElement>(null)
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null)
   const show = () => {
     const box = mark.current?.getBoundingClientRect()
     if (!box) return
     const width = 260
     const left = Math.max(10, Math.min(window.innerWidth - width - 10, box.left + box.width / 2 - width / 2))
-    const below = box.bottom + 120 * kinds.length < window.innerHeight
-    setAt({ left, top: below ? box.bottom + 8 : box.top - 8, below })
+    setAt({ left, top: box.bottom + 8 })
   }
+  // Once drawn, the card goes where it fits whole: below the badge, else
+  // above it, else as near as the window allows, never off its edge.
+  useLayoutEffect(() => {
+    const box = mark.current?.getBoundingClientRect()
+    const drawn = card.current
+    if (!at || !box || !drawn) return
+    const height = drawn.offsetHeight
+    const room = window.innerHeight
+    let top = box.bottom + 8
+    if (top + height > room - 10) top = box.top - 8 - height >= 10 ? box.top - 8 - height : Math.max(10, room - 10 - height)
+    if (top !== at.top) setAt({ ...at, top })
+  }, [at])
   const hide = () => setAt(null)
   useEffect(() => {
     if (!at) return
@@ -226,9 +238,10 @@ function WithCard({ label, kinds, children }: { label: string; kinds: string[]; 
       {children}
       {at && (
         <span
+          ref={card}
           role="tooltip"
           className="pointer-events-none fixed z-[80] max-h-[calc(100vh-20px)] w-[260px] overflow-y-auto whitespace-normal break-words rounded-xl border border-line bg-surface p-4 text-left text-base font-normal normal-case leading-normal tracking-normal shadow-2xl shadow-black/40"
-          style={at.below ? { left: at.left, top: at.top } : { left: at.left, top: Math.max(10, at.top), transform: 'translateY(-100%)' }}
+          style={{ left: at.left, top: at.top }}
         >
           {kinds.map((kind, i) => (
             <span key={kind} className={`block ${i ? 'mt-3.5 border-t border-line pt-3.5' : ''}`}>
