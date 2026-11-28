@@ -25,7 +25,7 @@ const BADGES: Record<string, Def> = {
   team: {
     title: "Orien team",
     text: "Part of the team that builds Orien.",
-    colors: ["#d65fa0", "#4e599d", "#a063bc", "#256559", "#e0a840", "#47518f", "#b45086", "#d65fa0"],
+    colors: ["#f4b6d4", "#818bb2", "#c8adf2", "#60887c", "#f9dda4", "#767fa3", "#cd99b2", "#f4b6d4"],
     ink: '#000000',
     shape: <><polygon points="12,0.7 15.52,3.5 19.99,4.01 20.5,8.48 23.3,12 20.5,15.52 19.99,19.99 15.52,20.5 12,23.3 8.48,20.5 4.01,19.99 3.5,15.52 0.7,12 3.5,8.48 4.01,4.01 8.48,3.5" /></>,
     glyph: <><g transform="translate(12 12) scale(.0469) translate(-256 -258)" fill="#000" stroke="none"><rect x="239" y="74" width="36" height="66" rx="18" /><rect x="239" y="74" width="36" height="66" rx="18" transform="rotate(-44 256 298)" /><rect x="239" y="74" width="36" height="66" rx="18" transform="rotate(44 256 298)" /><path d="M138 298 A118 118 0 0 1 374 298 Z" /><rect x="76" y="338" width="360" height="40" rx="20" /><rect x="156" y="406" width="200" height="36" rx="18" /></g></>,
@@ -115,7 +115,7 @@ const ART: Record<string, { grad: string; mask: string }> = {
   },
   "team": {
     "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpolygon points='12,0.7 15.52,3.5 19.99,4.01 20.5,8.48 23.3,12 20.5,15.52 19.99,19.99 15.52,20.5 12,23.3 8.48,20.5 4.01,19.99 3.5,15.52 0.7,12 3.5,8.48 4.01,4.01 8.48,3.5'/%3E%3C/g%3E%3C/svg%3E\")",
-    "grad": "linear-gradient(115deg, #d65fa0 0%, #4e599d 14%, #a063bc 29%, #256559 43%, #e0a840 57%, #47518f 71%, #b45086 86%, #d65fa0 100%)"
+    "grad": "linear-gradient(115deg, #f4b6d4 0%, #818bb2 14%, #c8adf2 29%, #60887c 43%, #f9dda4 57%, #767fa3 71%, #cd99b2 86%, #f4b6d4 100%)"
   },
   "validator": {
     "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpolygon points='6.5,3 17.5,3 22.3,12 17.5,21 6.5,21 1.7,12'/%3E%3C/g%3E%3C/svg%3E\")",
