@@ -27,6 +27,15 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-11-28',
+    products: ['orien'],
+    title: 'Mine on any Linux server with Docker',
+    changes: [
+      'The Orien miner is on Docker Hub as oriennetwork/miner, for x86 and ARM servers: one command starts mining for your ORN address, and it keeps itself up to date with each signed release.',
+      'A new Advanced page gathers the orien command line, HiveOS rigs, Docker and running a validator, with its own menu at the top of the site.',
+    ],
+  },
+  {
+    date: '2026-11-28',
     products: ['wallet'],
     version: '1.9.41',
     title: 'One sell order per price',
