@@ -81,7 +81,7 @@ export default function AdvancedPage() {
               that wallet, the pool “Configure in miner” and the miner “Custom”, press “Setup Miner Config”, and fill it
               in:
             </p>
-            <CopyText label="Installation URL" text="https://orien.network/downloads/hiveos/orien-1.0.tar.gz" />
+            <CopyText label="Installation URL" text="https://orien.network/downloads/hiveos/orien-1.1.tar.gz" />
             <CopyText label="Hash algorithm" text="randomx" />
             <CopyText label="Wallet and worker template" text="%WAL%" />
             <CopyText label="Pool URL" text="orien.network" />
@@ -96,8 +96,7 @@ export default function AdvancedPage() {
               release.
             </p>
             <p className="text-sm">
-              It needs a HiveOS image on Ubuntu 20.04 or newer, and about 2.5 GB of memory per rig for full speed; with
-              less, it mines in a slower mode.
+              It needs about 2.5 GB of memory for full speed; with less, it mines in a slower mode.
             </p>
           </div>
         </div>

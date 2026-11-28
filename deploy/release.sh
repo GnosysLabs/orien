@@ -21,10 +21,12 @@ KEY="${ORIEN_RELEASE_KEY:-$HOME/.config/orien/release.key}"
 [ -f "$KEY" ] || { echo "no release key at $KEY"; exit 1; }
 
 # name | Rust target | how to build | folder under target/
+# Linux builds need only glibc 2.17, so they run on older systems too, such
+# as HiveOS images on Ubuntu 18.04.
 BUILDS="
 macos-arm64  aarch64-apple-darwin           cargo     aarch64-apple-darwin
-linux-x86_64 x86_64-unknown-linux-gnu.2.31  zigbuild  x86_64-unknown-linux-gnu
-linux-arm64  aarch64-unknown-linux-gnu.2.31 zigbuild  aarch64-unknown-linux-gnu
+linux-x86_64 x86_64-unknown-linux-gnu.2.17  zigbuild  x86_64-unknown-linux-gnu
+linux-arm64  aarch64-unknown-linux-gnu.2.17 zigbuild  aarch64-unknown-linux-gnu
 windows-x86_64 x86_64-pc-windows-gnu        zigbuild  x86_64-pc-windows-gnu
 "
 
