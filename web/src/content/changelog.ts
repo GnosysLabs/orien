@@ -28,6 +28,16 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-11-28',
     products: ['wallet'],
+    version: '1.9.41',
+    title: 'One sell order per price',
+    changes: [
+      'Selling more ORN at a price you already sell at adds them to that order, instead of posting a second one beside it. You approve the added ORN as usual.',
+      'Sell orders you already have at the same price, from the same wallet and paid to the same SOL address, become one order by themselves, with nothing to approve.',
+    ],
+  },
+  {
+    date: '2026-11-28',
+    products: ['wallet'],
     version: '1.9.40',
     title: 'A roomier Exchange',
     changes: [
