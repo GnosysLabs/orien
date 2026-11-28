@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, Container } from 'lucide-react'
+import { ArrowRight, Container, Download, ShieldCheck, Sunrise, Zap } from 'lucide-react'
 import { CopyText } from '@/components/CopyText'
 import { MineLive } from '@/components/MineLive'
 import { WalletDownload } from '@/components/WalletDownload'
@@ -25,25 +25,31 @@ export default function MinePage() {
     <div className="mx-auto mb-8 max-w-[760px]">
       <header className="pb-10 pt-5 text-center sm:pt-7">
         <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-muted">Mine ORN</p>
-        <h1 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight text-ink sm:text-5xl">
-          Mine on any CPU, paid every hour
+        <h1 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight text-ink sm:text-6xl">
+          <span>Mine on any CPU,</span> <span className="pearl-text">paid every hour</span>
         </h1>
         <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted">
           Each hour’s new ORN is shared among every miner by the work they did. No pool to join, no luck needed: even a
           laptop is paid every hour.
         </p>
+        <a
+          href="#download"
+          className="pearl-fill pearl-sheen mt-8 inline-flex h-12 items-center gap-2 rounded-xl px-7 font-bold transition hover:brightness-105"
+        >
+          <Download className="h-4 w-4" strokeWidth={2.25} aria-hidden /> Start mining
+        </a>
       </header>
 
       <MineLive />
 
-      <div className="mt-10">
+      <div id="download" className="mt-10 scroll-mt-24">
         <WalletDownload />
       </div>
 
       <ol className="mt-10 divide-y divide-line rounded-2xl border border-line bg-surface">
         {STEPS.map(({ title, body }, index) => (
           <li key={title} className="flex gap-5 p-6 sm:px-8">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised text-sm font-bold text-ink">
+            <span className="pearl-fill flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold">
               {index + 1}
             </span>
             <div className="min-w-0 flex-1 pt-1">
@@ -69,12 +75,15 @@ export default function MinePage() {
 
       <div className="mt-10 grid gap-4 sm:grid-cols-3">
         {[
-          { title: 'Zero premine', body: 'The network started with no coins. Every ORN was mined.' },
-          { title: 'Quantum-proof', body: 'Every payment is signed with hash-based keys. No elliptic curves.' },
-          { title: 'Final in a blink', body: 'Payments settle in a fraction of a second. No blocks to wait for.' },
-        ].map(({ title, body }) => (
-          <div key={title} className="rounded-2xl border border-line bg-surface p-6">
-            <h2 className="font-bold text-ink">{title}</h2>
+          { icon: Sunrise, title: 'Zero premine', body: 'The network started with no coins. Every ORN was mined.' },
+          { icon: ShieldCheck, title: 'Quantum-proof', body: 'Every payment is signed with hash-based keys. No elliptic curves.' },
+          { icon: Zap, title: 'Final in a blink', body: 'Payments settle in a fraction of a second. No blocks to wait for.' },
+        ].map(({ icon: Icon, title, body }) => (
+          <div key={title} className="rounded-2xl border border-line bg-surface p-6 transition hover:border-pearl/60">
+            <span className="pearl-fill flex h-10 w-10 items-center justify-center rounded-xl">
+              <Icon className="h-5 w-5" strokeWidth={2} aria-hidden />
+            </span>
+            <h2 className="mt-4 font-bold text-ink">{title}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">{body}</p>
           </div>
         ))}
