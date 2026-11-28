@@ -28,6 +28,19 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-11-28',
     products: ['wallet'],
+    version: '1.9.39',
+    title: 'Badges, and Swaps becomes the Exchange',
+    changes: [
+      'Badges beside people\u2019s names: Verified, Orien team, Validator, Early, Trader, Streak, Holder, Referrer and Bug hunter, each in its own shape and colour. Three show beside a name, with a + for the rest, and a profile shows them all. Hover over or tap any badge to see what it means.',
+      'Swaps is now the Exchange everywhere: on Home, in Settings, in the guides and on the website, at orien.network/exchange.',
+      'Report a problem takes up to four screenshots, picked or pasted. Each is checked before the report is sent, and only the Orien team sees them.',
+      'In a small window, the Exchange\u2019s Buy / Sell form scrolls inside its panel like the other tabs, and Recent trades no longer shows under the order book.',
+      'The arrow that shows there\u2019s more below appears on the Buy / Sell form and on short Recent trades lists too.',
+    ],
+  },
+  {
+    date: '2026-11-28',
+    products: ['wallet'],
     version: '1.9.38',
     title: 'Solana addresses in Contacts',
     changes: [
