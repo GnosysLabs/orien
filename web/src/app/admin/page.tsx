@@ -569,6 +569,7 @@ type AppReport = {
   app: { version: string; system: string; window: string; big: boolean } | null
   trail: { screen: string; at: number }[] | null
   errors: { text: string; at: number }[] | null
+  screenshots: string[] | null
   created: number
   done: number | null
 }
@@ -577,7 +578,8 @@ const PLACES: Record<string, string> = {
   wallet: 'Wallet',
   send: 'Send',
   mining: 'Mining',
-  swaps: 'Swaps',
+  exchange: 'Exchange',
+  swaps: 'Exchange',
   community: 'Community',
   messages: 'Messages',
   explorer: 'Explorer',
@@ -641,6 +643,22 @@ function AppReports() {
                     </li>
                   ))}
                 </ul>
+              )}
+              {r.screenshots && r.screenshots.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {r.screenshots.map((name, i) => (
+                    <a
+                      key={name}
+                      href={`/api/admin/app-reports/shots/${name}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block overflow-hidden rounded-lg border border-line transition hover:border-pearl"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/api/admin/app-reports/shots/${name}`} alt={`Screenshot ${i + 1}`} className="h-28 w-auto" />
+                    </a>
+                  ))}
+                </div>
               )}
               {r.done === null ? (
                 <div className="pt-1">

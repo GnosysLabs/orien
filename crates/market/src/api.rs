@@ -28,6 +28,8 @@ pub struct App {
     mailer: Arc<Mailer>,
     screener: Arc<Screener>,
     pub(crate) images: Folder,
+    /// Screenshots sent with problem reports: only the dashboard shows them.
+    pub(crate) report_shots: Folder,
     /// What the network says about addresses.
     payments: Arc<dyn Payments>,
     /// Bitcoin's price in dollars.
@@ -116,6 +118,7 @@ impl App {
             store: Mutex::new(store),
             mailer: Arc::new(mailer),
             screener: Arc::new(screener),
+            report_shots: images.beside("report-shots")?,
             images,
             payments,
             prices: Arc::new(crate::prices::Prices::live()),

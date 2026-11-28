@@ -135,8 +135,9 @@ fn agent() -> ureq::Agent {
 /// Asks the board, sending the session cookie and keeping any renewed one.
 fn call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Value, Failed> {
     let mut saved = load(dir);
-    // An AI Support answer is written while the person waits: up to a minute.
-    let agent = if path.starts_with("/support") { ureq::AgentBuilder::new().timeout(Duration::from_secs(75)).user_agent("orien-wallet").build() } else { agent() };
+    // An AI Support answer is written while the person waits, up to a
+    // minute; a problem report's screenshots are sent, then each checked.
+    let agent = if path.starts_with("/support") || path.starts_with("/app-reports") { ureq::AgentBuilder::new().timeout(Duration::from_secs(75)).user_agent("orien-wallet").build() } else { agent() };
     let mut request = agent.request(method, &format!("{}/api/market{path}", base()));
     if let Some(cookie) = &saved.cookie {
         request = request.set("Cookie", &format!("{COOKIE}={cookie}"));

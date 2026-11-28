@@ -96,6 +96,10 @@ const PICTURE_CONTEXT: &str = "A user is uploading the profile picture for their
      offer their work and goods for a cryptocurrency. Photos of themselves, logos, cartoons, art and memes are normal \
      and allowed. Only flag clear violations.";
 
+const SCREENSHOT_CONTEXT: &str = "A user of Orien Wallet, a cryptocurrency wallet app, is attaching a screenshot to a \
+     problem report that only the app's developers will see. Screens of the app, with wallet addresses, balances, \
+     amounts, names, profile pictures, messages and error messages, are normal and allowed. Only flag clear violations.";
+
 const NAME_CONTEXT: &str = "A user is choosing the public name and bio shown on their profile on a marketplace where people offer \
      their work and goods for a cryptocurrency. Personal names, business names, nicknames and jokes are normal and \
      allowed. Only flag clear violations.";
@@ -156,6 +160,13 @@ impl Screener {
     /// there, so pretending to be someone is left to the name and bio.
     pub fn picture(&self, jpeg: &[u8]) -> Result<Verdict> {
         self.image(jpeg, PICTURE_CONTEXT, "The profile picture is attached.", &["impersonation"])
+    }
+
+    /// A screenshot sent with a problem report. Other people's names and
+    /// pictures are often on screen, so pretending to be someone is no
+    /// reason to refuse one.
+    pub fn screenshot(&self, jpeg: &[u8]) -> Result<Verdict> {
+        self.image(jpeg, SCREENSHOT_CONTEXT, "The screenshot, attached to a bug report, is attached.", &["impersonation"])
     }
 
     /// A picture on a listing, with the listing's title for context.

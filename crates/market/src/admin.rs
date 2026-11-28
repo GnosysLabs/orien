@@ -78,6 +78,7 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .route("/api/admin/themes/{id}/remove", post(remove_theme))
         .route("/api/admin/app-reports", get(app_reports))
         .route("/api/admin/app-reports/{id}/done", post(app_report_done))
+        .route("/api/admin/app-reports/shots/{name}", get(app_report_shot))
         .route("/api/admin/sites", get(sites))
         .route("/api/admin/sites/{id}/off", post(site_off))
         .route("/api/admin/sites/{id}/on", post(site_on))
@@ -552,6 +553,13 @@ async fn app_reports(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
     admin.admins.check(&headers)?;
     let reports = admin.app.store().app_reports()?;
     Ok(Json(json!({ "reports": reports })).into_response())
+}
+
+/// A screenshot sent with a problem report: for the dashboard only.
+async fn app_report_shot(State(admin): State<Admin>, headers: HeaderMap, Path(name): Path<String>) -> Answer {
+    admin.admins.check(&headers)?;
+    let bytes = admin.app.report_shots.read(&name).ok_or(Failure::NotFound)?;
+    Ok(([(axum::http::header::CONTENT_TYPE, "image/jpeg"), (axum::http::header::CACHE_CONTROL, "private, max-age=86400")], bytes).into_response())
 }
 
 async fn app_report_done(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {

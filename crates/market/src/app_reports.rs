@@ -4,6 +4,9 @@
 //! report goes to the founder's private #app-reports channel on Discord and
 //! to a list on the dashboard. Nothing else is kept: the app never sends
 //! keys, addresses or balances, and fields it doesn't know are dropped.
+//! Up to four screenshots may come with a report: each is checked by the
+//! content checker, saved again as a plain JPEG, and kept apart from the
+//! public pictures, for the dashboard only.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -32,10 +35,15 @@ const MAX_TRAIL: usize = 10;
 const MAX_SCREEN: usize = 40;
 const MAX_ERRORS: usize = 5;
 const MAX_ERROR: usize = 200;
+/// Screenshots a report may carry.
+pub const MAX_SHOTS: usize = 4;
+/// The most a request may be: four screenshots, as the app shrinks them,
+/// in base64, with room to spare.
+pub const MAX_REQUEST: usize = 12 << 20;
 /// How much of the text the Discord message carries; the dashboard has it all.
 const DISCORD_WHAT: usize = 1100;
 
-const WHERE: [&str; 9] = ["wallet", "send", "mining", "swaps", "community", "messages", "explorer", "settings", "other"];
+const WHERE: [&str; 10] = ["wallet", "send", "mining", "exchange", "swaps", "community", "messages", "explorer", "settings", "other"];
 const SYSTEMS: [&str; 4] = ["macOS", "Windows", "Linux", "iPhone"];
 
 #[derive(Deserialize)]
@@ -52,6 +60,9 @@ pub struct Report {
     trail: Vec<Visit>,
     #[serde(default)]
     errors: Vec<Shown>,
+    /// Pictures, in base64 (a data: URL's prefix is allowed).
+    #[serde(default)]
+    screenshots: Vec<String>,
 }
 
 #[derive(Deserialize, Serialize, Clone)]
@@ -90,6 +101,8 @@ pub struct Kept {
     pub app: serde_json::Value,
     pub trail: serde_json::Value,
     pub errors: serde_json::Value,
+    /// The screenshots' names, for /api/admin/app-reports/shots/NAME.
+    pub screenshots: serde_json::Value,
     pub created: u64,
     pub done: Option<u64>,
 }
@@ -145,7 +158,10 @@ fn checked(report: Report) -> Result<Report, String> {
         .map(|e| Shown { text: cut(&e.text, MAX_ERROR), at: e.at })
         .filter(|e| !e.text.is_empty())
         .collect();
-    Ok(Report { place_kind, place, what: cut(&what, MAX_WHAT), email, app, trail, errors })
+    if report.screenshots.len() > MAX_SHOTS {
+        return Err(format!("a report can have at most {MAX_SHOTS} screenshots"));
+    }
+    Ok(Report { place_kind, place, what: cut(&what, MAX_WHAT), email, app, trail, errors, screenshots: report.screenshots })
 }
 
 impl Store {
@@ -165,13 +181,18 @@ impl Store {
                  done INTEGER
              );",
         )?;
+        let has_shots: bool =
+            self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('app_reports') WHERE name = 'screenshots'", [], |row| row.get(0))?;
+        if !has_shots {
+            self.db.execute("ALTER TABLE app_reports ADD COLUMN screenshots TEXT NOT NULL DEFAULT '[]'", [])?;
+        }
         Ok(())
     }
 
-    fn add_app_report(&self, account: Option<i64>, report: &Report, now: u64) -> Result<i64> {
+    fn add_app_report(&self, account: Option<i64>, report: &Report, shots: &[String], now: u64) -> Result<i64> {
         self.db.execute(
-            "INSERT INTO app_reports (account, place_kind, place, what, email, app, trail, errors, created)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            "INSERT INTO app_reports (account, place_kind, place, what, email, app, trail, errors, created, screenshots)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 account,
                 report.place_kind,
@@ -182,6 +203,7 @@ impl Store {
                 serde_json::to_string(&report.trail)?,
                 serde_json::to_string(&report.errors)?,
                 now as i64,
+                serde_json::to_string(shots)?,
             ],
         )?;
         Ok(self.db.last_insert_rowid())
@@ -191,11 +213,11 @@ impl Store {
     pub fn app_reports(&self) -> Result<Vec<Kept>> {
         let mut statement = self.db.prepare(
             "SELECT * FROM (
-                 SELECT r.id, r.account, a.name, r.place_kind, r.place, r.what, r.email, r.app, r.trail, r.errors, r.created, r.done
+                 SELECT r.id, r.account, a.name, r.place_kind, r.place, r.what, r.email, r.app, r.trail, r.errors, r.created, r.done, r.screenshots
                  FROM app_reports r LEFT JOIN accounts a ON a.id = r.account WHERE r.done IS NULL
                  UNION ALL
                  SELECT * FROM (
-                     SELECT r.id, r.account, a.name, r.place_kind, r.place, r.what, r.email, r.app, r.trail, r.errors, r.created, r.done
+                     SELECT r.id, r.account, a.name, r.place_kind, r.place, r.what, r.email, r.app, r.trail, r.errors, r.created, r.done, r.screenshots
                      FROM app_reports r LEFT JOIN accounts a ON a.id = r.account WHERE r.done IS NOT NULL
                      ORDER BY r.done DESC LIMIT 20
                  )
@@ -216,6 +238,7 @@ impl Store {
                 errors: json(row.get(9)?),
                 created: row.get::<_, i64>(10)? as u64,
                 done: row.get::<_, Option<i64>>(11)?.map(|d| d as u64),
+                screenshots: json(row.get(12)?),
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -240,7 +263,8 @@ fn label(kind: &str) -> &str {
         "wallet" => "Wallet",
         "send" => "Send",
         "mining" => "Mining",
-        "swaps" => "Swaps",
+        // "swaps" is what wallets before 1.9.39 send for the Exchange.
+        "exchange" | "swaps" => "Exchange",
         "community" => "Community",
         "messages" => "Messages",
         "explorer" => "Explorer",
@@ -250,7 +274,7 @@ fn label(kind: &str) -> &str {
 }
 
 /// The Discord message: one report, plain, nothing that can ping anyone.
-fn message(id: i64, name: Option<&str>, report: &Report) -> String {
+fn message(id: i64, name: Option<&str>, report: &Report, shots: usize) -> String {
     let place = if report.place_kind == "other" && !report.place.is_empty() {
         format!("Other: {}", report.place)
     } else {
@@ -282,7 +306,52 @@ fn message(id: i64, name: Option<&str>, report: &Report) -> String {
     for shown in &report.errors {
         text.push_str(&format!("Error at {}: {}\n", clock(shown.at), shown.text));
     }
+    if shots > 0 {
+        text.push_str(&format!("📎 {shots} screenshot{}, on the dashboard\n", if shots == 1 { "" } else { "s" }));
+    }
     text
+}
+
+/// A screenshot as the app sent it: base64, perhaps as a data: URL.
+fn screenshot_bytes(sent: &str) -> Result<Vec<u8>, String> {
+    use base64::Engine;
+    let data = sent.trim();
+    let data = data.split_once("base64,").map_or(data, |(_, rest)| rest);
+    base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| "a screenshot could not be read; attach it again".to_string())
+}
+
+/// Each screenshot made a plain JPEG and checked by the content checker,
+/// all at once. Nothing is saved unless every one passes.
+async fn checked_screenshots(app: &Arc<App>, sent: Vec<String>) -> Result<Vec<Vec<u8>>, Failure> {
+    let count = sent.len();
+    let mut jpegs = Vec::with_capacity(count);
+    for (index, data) in sent.into_iter().enumerate() {
+        let bytes = screenshot_bytes(&data).map_err(Failure::Refused)?;
+        let jpeg = tokio::task::spawn_blocking(move || crate::images::post_picture(&bytes))
+            .await
+            .map_err(|e| Failure::Broken(e.into()))?
+            .map_err(|error| Failure::Refused(if count > 1 { format!("screenshot {}: {error}", index + 1) } else { error.to_string() }))?
+            .0;
+        jpegs.push(jpeg);
+    }
+    let checks: Vec<_> = jpegs
+        .iter()
+        .cloned()
+        .map(|jpeg| {
+            let app = app.clone();
+            tokio::spawn(async move { crate::api::screened(&app, "screenshot", move |s| s.screenshot(&jpeg)).await })
+        })
+        .collect();
+    for (index, check) in checks.into_iter().enumerate() {
+        check.await.map_err(|e| Failure::Broken(e.into()))?.map_err(|failure| match failure {
+            Failure::Refused(why) => {
+                let why = why.replacen("this screenshot cannot be posted", "this screenshot cannot be sent", 1);
+                Failure::Refused(if count > 1 { format!("screenshot {}: {why}", index + 1) } else { why })
+            }
+            other => other,
+        })?;
+    }
+    Ok(jpegs)
 }
 
 fn now() -> u64 {
@@ -307,21 +376,24 @@ async fn report(State(app): State<Arc<App>>, headers: HeaderMap, Json(report): J
         sent.push((Instant::now(), address));
     }
     let account = app.signed_in(&headers).ok();
+    let mut report = report;
+    let jpegs = checked_screenshots(&app, std::mem::take(&mut report.screenshots)).await?;
+    let shots = jpegs.iter().map(|jpeg| app.report_shots.save(jpeg)).collect::<Result<Vec<_>>>()?;
     let (id, name) = {
         let store = app.store();
-        let id = store.add_app_report(account, &report, now())?;
+        let id = store.add_app_report(account, &report, &shots, now())?;
         let name = match account {
             Some(account) => store.account(account)?.map(|a| a.name),
             None => None,
         };
         (id, name)
     };
-    app.alerts().app_report(id, message(id, name.as_deref(), &report));
+    app.alerts().app_report(id, message(id, name.as_deref(), &report, shots.len()));
     Ok(Json(json!({ "ok": true, "id": id })).into_response())
 }
 
 pub fn routes() -> Router<Arc<App>> {
-    Router::new().route("/api/market/app-reports", post(report))
+    Router::new().route("/api/market/app-reports", post(report).layer(axum::extract::DefaultBodyLimit::max(MAX_REQUEST)))
 }
 
 #[cfg(test)]
@@ -349,14 +421,16 @@ mod tests {
         assert_eq!(report.trail.len(), 10, "the last ten screens");
         assert_eq!(report.trail[0].screen, "Screen 4");
         let store = Store::in_memory().unwrap();
-        let id = store.add_app_report(None, &report, 1_795_600_200).unwrap();
+        let id = store.add_app_report(None, &report, &["a.jpg".into()], 1_795_600_200).unwrap();
         let kept = store.app_reports().unwrap();
         assert_eq!(kept.len(), 1);
         assert!(!serde_json::to_string(&kept[0].app).unwrap().contains("never kept"));
+        assert_eq!(kept[0].screenshots, json!(["a.jpg"]));
         store.app_report_done(id, 1_795_600_300).unwrap();
         assert_eq!(store.app_reports().unwrap()[0].done, Some(1_795_600_300));
         assert!(store.app_report_done(99, 1).is_err());
-        let text = message(id, Some("Maya"), &report);
+        let text = message(id, Some("Maya"), &report, 2);
+        assert!(text.contains("📎 2 screenshots, on the dashboard"));
         assert!(text.contains("Problem report 1** · Send"));
         assert!(text.contains("Trail: Screen 4 → Screen 5"));
         assert!(text.contains("Error at 09:48 UTC: Could not reach the network"));
@@ -380,5 +454,8 @@ mod tests {
         other["where"] = json!("other");
         other["place"] = json!("The theme builder");
         assert_eq!(checked(serde_json::from_value(other).unwrap()).unwrap().place, "The theme builder");
+        let mut five = sample();
+        five["screenshots"] = json!(["a", "b", "c", "d", "e"]);
+        assert_eq!(checked(serde_json::from_value(five).unwrap()).err().unwrap(), "a report can have at most 4 screenshots");
     }
 }

@@ -2162,6 +2162,16 @@
   .bug-more:hover { color: var(--ink); }
   .bug-more svg { transition: transform 0.2s ease; }
   .bug-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .bug-shots { display: flex; flex-wrap: wrap; gap: 10px; }
+  .bug-shot { position: relative; width: 96px; height: 72px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+  .bug-shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .bug-shot-x { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
+    background: rgba(0, 0, 0, 0.62); color: #fff; cursor: pointer; }
+  .bug-shot-add { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 96px; height: 72px; padding: 0; border: 1px dashed var(--line);
+    border-radius: 12px; background: transparent; color: var(--dim); font: inherit; font-size: 12.5px; cursor: pointer; }
+  @media (hover: hover) { .bug-shot-add:hover { color: var(--ink); border-color: var(--select); } }
+  .bug-shot-add:disabled { opacity: 0.5; cursor: default; }
+  .bug-shots-note { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--dim); }
   .bug-sent { margin-top: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font-size: 12.5px; line-height: 1.6; color: var(--dim); }
   .bug-sent b { color: var(--ink); font-weight: 600; }
   .bug-sent div + div { margin-top: 6px; }
@@ -3973,10 +3983,13 @@
       <div id="bug-form">
         <p class="bug-lede">Tell us what went wrong. Every report is read.</p>
         <div class="bug-label">Where did it happen?</div>
-        <div class="bug-where" id="bug-where"><button class="pill" data-where="wallet">Wallet</button><button class="pill" data-where="send">Send &amp; Receive</button><button class="pill" data-where="mining">Mining</button><button class="pill" data-where="swaps">Swaps</button><button class="pill" data-where="community">Community</button><button class="pill" data-where="messages">Messages</button><button class="pill" data-where="explorer">Explorer</button><button class="pill" data-where="settings">Settings</button><button class="pill" data-where="other">Other</button></div>
+        <div class="bug-where" id="bug-where"><button class="pill" data-where="wallet">Wallet</button><button class="pill" data-where="send">Send &amp; Receive</button><button class="pill" data-where="mining">Mining</button><button class="pill" data-where="exchange">Exchange</button><button class="pill" data-where="community">Community</button><button class="pill" data-where="messages">Messages</button><button class="pill" data-where="explorer">Explorer</button><button class="pill" data-where="settings">Settings</button><button class="pill" data-where="other">Other</button></div>
         <div class="field bug-place" id="bug-place-box" hidden><div class="box plain"><input id="bug-place" maxlength="100" autocomplete="off" placeholder="Where was it?"></div></div>
         <div class="bug-label">What went wrong?</div>
         <div class="report-box bug-what"><textarea id="bug-what" rows="5" maxlength="2000" placeholder="Tell us what happened"></textarea></div>
+        <div class="bug-label">Screenshots <span>(optional, up to 4)</span></div>
+        <div class="bug-shots" id="bug-shots"></div>
+        <p class="bug-shots-note" id="bug-shots-note">Only the Orien team sees them. They may show addresses or balances, so leave out anything you'd rather keep private.</p>
         <div class="bug-label">Your email <span>(optional, for a reply)</span></div>
         <div class="field"><div class="box plain"><input id="bug-email" type="email" maxlength="200" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com"></div></div>
         <button class="bug-more" id="bug-more" aria-expanded="false"><span>What we'll send</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -8106,6 +8119,46 @@
   const bugSystem = phone ? "iPhone" : /Macintosh/.test(navigator.userAgent) ? "macOS" : /Windows/.test(navigator.userAgent) ? "Windows" : "Linux";
   let bugWhere = "";
   const bugInfo = () => ({ version: appVersion || $("st-version").textContent || "", system: bugSystem, window: `${window.innerWidth}×${window.innerHeight}`, big: !handset && wide.matches });
+  // Screenshots: up to four, made small enough to send (as Community
+  // photos are), shown as they'll go. Picked, or pasted onto the page.
+  const BUG_SHOTS = 4;
+  let bugShots = [];
+  let bugSending = false;
+  const SHOT_X = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+  function bugPaintShots() {
+    const add = bugShots.length < BUG_SHOTS
+      ? `<button class="bug-shot-add" id="bug-shot-add" type="button"${bugSending ? " disabled" : ""}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add</button>` : "";
+    $("bug-shots").innerHTML = bugShots.map((url, i) => `<div class="bug-shot"><img src="${url}" alt="Screenshot ${i + 1}">`
+      + (bugSending ? "" : `<button class="bug-shot-x" type="button" data-shot="${i}" aria-label="Remove screenshot" title="Remove">${SHOT_X}</button>`) + `</div>`).join("") + add;
+  }
+  async function bugAddShot(url) {
+    if (bugShots.length >= BUG_SHOTS) return;
+    try { bugShots.push(fitPicture(await pictureOf(url))); } catch { problem("bug-problem", "That picture couldn't be read. Try a PNG or JPEG."); }
+    bugPaintShots();
+  }
+  $("bug-shots").onclick = async (e) => {
+    const x = e.target.closest("[data-shot]");
+    if (x) { bugShots.splice(Number(x.dataset.shot), 1); bugPaintShots(); return; }
+    if (!e.target.closest("#bug-shot-add") || bugSending) return;
+    $("bug-problem").hidden = true;
+    try {
+      const picked = await invoke("market_pick_pictures", { room: BUG_SHOTS - bugShots.length });
+      for (const p of picked) await bugAddShot(p.url);
+    } catch (error) { problem("bug-problem", error); }
+  };
+  // A screenshot pasted while Report a problem is open (⌘V after taking one).
+  document.addEventListener("paste", (e) => {
+    if ($("settings").hidden || settingsAt !== "report" || $("bug-form").hidden || bugSending) return;
+    const images = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
+    if (!images.length) return;
+    e.preventDefault();
+    for (const file of images.slice(0, BUG_SHOTS - bugShots.length)) {
+      const reader = new FileReader();
+      reader.onload = () => bugAddShot(reader.result);
+      reader.readAsDataURL(file);
+    }
+  });
+  bugPaintShots();
   function bugCheck() { $("bug-go").disabled = !bugWhere || !$("bug-what").value.trim() || (bugWhere === "other" && !$("bug-place").value.trim()); }
   function bugPaintSent() {
     const a = bugInfo(), when = (at) => new Date(at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -8123,6 +8176,7 @@
     $("bug-what").value = ""; $("bug-email").value = "";
     $("bug-sent").hidden = true; $("bug-more").setAttribute("aria-expanded", "false");
     $("bug-problem").hidden = true; $("bug-form").hidden = false; $("bug-done").hidden = true;
+    bugShots = []; bugPaintShots();
     bugCheck();
   }
   $("bug-where").onclick = (e) => {
@@ -8149,13 +8203,18 @@
     const body = { where: bugWhere, what: $("bug-what").value.trim(), app: bugInfo(), trail: bugTrail.slice(-10), errors: bugErrors.slice(-5) };
     if (bugWhere === "other") body.place = $("bug-place").value.trim();
     if (email) body.email = email;
+    if (bugShots.length) body.screenshots = bugShots;
     go.disabled = true;
+    bugSending = true; bugPaintShots();
+    // Each screenshot is checked before the report is kept: a few seconds.
+    go.textContent = bugShots.length ? "Checking screenshots…" : "Sending…";
     try {
       await invoke("market_call", { method: "POST", path: "/app-reports", body });
       $("bug-form").hidden = true; $("bug-done").hidden = false;
       $("bug-done-sub").textContent = email ? "We'll look into it, and write to you if we need to know more." : "We'll look into it.";
       feel("success");
     } catch (e) { problem("bug-problem", mkProblem(e)); go.disabled = false; }
+    finally { bugSending = false; bugPaintShots(); go.textContent = "Send report"; }
   };
   window.__TAURI__.event.listen("open-report", () => { openSettings(); settingsPage("report"); settingsDirect = "report"; }).catch(() => {});
   settingsWide.addEventListener("change", () => { if (!$("settings").hidden) settingsPage(settingsAt); });

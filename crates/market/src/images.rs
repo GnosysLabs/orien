@@ -100,6 +100,12 @@ impl Folder {
         ours.then(|| std::fs::read(self.dir.join(name)).ok()).flatten()
     }
 
+    /// A folder of its own beside this one, for pictures that are never
+    /// served to the public (a problem report's screenshots).
+    pub fn beside(&self, name: &str) -> Result<Folder> {
+        Folder::open(&self.dir.parent().unwrap_or(Path::new(".")).join(name))
+    }
+
     pub fn remove(&self, name: &str) {
         if self.read(name).is_some() {
             let _ = std::fs::remove_file(self.dir.join(name));

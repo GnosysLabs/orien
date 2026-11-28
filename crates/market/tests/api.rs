@@ -1587,3 +1587,75 @@ async fn book_orders_fill_in_parts_settle_each_part_and_never_leak_secrets() {
     let (_, history) = market.ask("GET", "/api/market/swaps/history", None, None).await;
     assert_eq!(history["swaps"].as_array().unwrap().len(), 2);
 }
+
+/// A small PNG, as base64, standing in for a screenshot.
+fn screenshot() -> String {
+    use base64::Engine;
+    let mut png = Vec::new();
+    image::RgbImage::from_fn(64, 40, |x, y| image::Rgb([x as u8 * 4, y as u8 * 6, 90]))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png))
+}
+
+fn problem_report(shots: Vec<String>) -> Value {
+    json!({
+        "where": "send",
+        "what": "The Send button stays grey.",
+        "app": { "version": "1.9.39", "system": "macOS" },
+        "screenshots": shots,
+    })
+}
+
+/// The dashboard's answer to GET `path`, as its own Tailscale login sees it.
+async fn dashboard(market: &Market, path: &str) -> (StatusCode, Vec<u8>) {
+    let request = Request::builder().uri(path).header("tailscale-user-login", "founder@example.com").body(Body::empty()).unwrap();
+    let response = orien_market::admin::admin_router(market.app.clone(), orien_market::admin::Admins(Vec::new()), None)
+        .oneshot(request)
+        .await
+        .unwrap();
+    let status = response.status();
+    (status, response.into_body().collect().await.unwrap().to_bytes().to_vec())
+}
+
+async fn reports_on_dashboard(market: &Market) -> Vec<Value> {
+    let (status, bytes) = dashboard(market, "/api/admin/app-reports").await;
+    assert_eq!(status, StatusCode::OK);
+    serde_json::from_slice::<Value>(&bytes).unwrap()["reports"].as_array().unwrap().clone()
+}
+
+#[tokio::test]
+async fn a_problem_report_keeps_its_checked_screenshots_out_of_public_pictures() {
+    let market = Market::new();
+    let (status, answer) = market.ask("POST", "/api/market/app-reports", None, Some(problem_report(vec![screenshot(), screenshot()]))).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let kept = reports_on_dashboard(&market).await;
+    let names: Vec<String> = serde_json::from_value(kept[0]["screenshots"].clone()).unwrap();
+    assert_eq!(names.len(), 2);
+    // The dashboard shows them, as plain JPEGs...
+    let (status, bytes) = dashboard(&market, &format!("/api/admin/app-reports/shots/{}", names[0])).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(bytes.starts_with(&[0xFF, 0xD8]), "a JPEG");
+    // ...but they are never served with the public pictures.
+    let (status, _) = market.ask("GET", &format!("/api/market/images/{}", names[0]), None, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    // Not a picture: refused in plain words, and nothing is kept.
+    let (status, answer) = market.ask("POST", "/api/market/app-reports", None, Some(problem_report(vec!["bm90IGEgcGljdHVyZQ==".into()]))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(answer["error"].as_str().unwrap().contains("picture"), "{answer}");
+    assert_eq!(reports_on_dashboard(&market).await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_screenshot_the_checker_refuses_stops_the_report() {
+    // This checker refuses anything about a bug report: every screenshot.
+    let market = Market::screened("bug report");
+    let (status, answer) = market.ask("POST", "/api/market/app-reports", None, Some(problem_report(vec![screenshot()]))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    assert!(answer["error"].as_str().unwrap().contains("this screenshot cannot be sent"), "{answer}");
+    assert!(reports_on_dashboard(&market).await.is_empty());
+    // Without screenshots the same report goes through.
+    let (status, _) = market.ask("POST", "/api/market/app-reports", None, Some(problem_report(vec![]))).await;
+    assert_eq!(status, StatusCode::OK);
+}
