@@ -305,17 +305,43 @@ function Ads({ days }: { days: TrafficDay[] }) {
   const today = total(days.slice(-1))
   const week = total(days.slice(-7))
   const month = total(days)
+  const all = (t: typeof month, key: 'visitors' | 'downloads') => Object.values(t).reduce((n, c) => n + c[key], 0)
   const names = Object.keys(month).sort((a, b) => month[b].visitors - month[a].visitors)
-  const rate = (c?: { visitors: number; downloads: number }) => (c && c.visitors ? `${Math.round((100 * c.downloads) / c.visitors)}%` : '—')
-  const pair = (c?: { visitors: number; downloads: number }) => (c ? `${count(c.visitors)} · ${count(c.downloads)}` : '0 · 0')
+  const rate = (visitors: number, downloads: number) => (visitors ? `${Math.round((100 * downloads) / visitors)}%` : '—')
   return (
     <>
       <h2 className="-mb-2 text-sm font-bold text-muted">Ad performance</h2>
-      <Card title="Visitors · wallet downloads, by ad link (?from=)">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <Tile
+          label="People who came from ads today"
+          value={count(all(today, 'visitors'))}
+          sub={`${count(all(week, 'visitors'))} this week · ${count(all(month, 'visitors'))} in 30 days`}
+        />
+        <Tile
+          label="Wallet downloads from ads today"
+          value={count(all(today, 'downloads'))}
+          sub={`${count(all(week, 'downloads'))} this week · ${count(all(month, 'downloads'))} in 30 days`}
+        />
+        <div className="col-span-2 lg:col-span-1">
+          <Tile
+            label="Downloaded the wallet, 30 days"
+            value={rate(all(month, 'visitors'), all(month, 'downloads'))}
+            sub="of the people who came from ads"
+          />
+        </div>
+      </section>
+      <Card title="Each ad, by its link (?from=)">
         <Table
-          head={['Ad', 'Today', '7 days', '30 days', 'Downloaded, 30 days']}
-          rows={names.map((name) => [name, pair(today[name]), pair(week[name]), pair(month[name]), rate(month[name])])}
-          empty="No visits through an ad link yet. Links look like orien.network/mine/?from=aads."
+          head={['Ad', 'People today', 'People, 7 days', 'People, 30 days', 'Downloads, 30 days', 'Downloaded']}
+          rows={names.map((name) => [
+            name,
+            count(today[name]?.visitors ?? 0),
+            count(week[name]?.visitors ?? 0),
+            count(month[name].visitors),
+            count(month[name].downloads),
+            rate(month[name].visitors, month[name].downloads),
+          ])}
+          empty="Nobody has come through an ad link yet. Links look like orien.network/mine/?from=aads."
         />
       </Card>
     </>
