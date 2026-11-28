@@ -28,6 +28,17 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-11-28',
     products: ['wallet'],
+    version: '1.9.40',
+    title: 'A roomier Exchange',
+    changes: [
+      'In a big window the Exchange is one panel: the chart, order book, Buy / Sell and Recent trades are split by thin lines instead of set apart as cards, so more of each fits.',
+      'Recent trades no longer has an arrow over it.',
+      'The window can\u2019t be made shorter than 780 points.',
+    ],
+  },
+  {
+    date: '2026-11-28',
+    products: ['wallet'],
     version: '1.9.39',
     title: 'Badges, and Swaps becomes the Exchange',
     changes: [
