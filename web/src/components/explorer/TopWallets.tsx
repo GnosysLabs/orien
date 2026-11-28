@@ -83,10 +83,12 @@ export function TopWallets({ limit }: { limit?: number }) {
                       <span className="min-w-0">
                         {profile ? (
                           <>
-                            <span className={`block truncate ${nameWeight(profile)} text-ink`}>
-                              <NameMark profile={profile} />{label(profile)}
-                              <BadgeRow badges={profile.badges} className="ml-1.5 h-3.5 w-3.5" />
-                              {profile.official && <OfficialTag />}
+                            <span className={`flex min-w-0 items-center gap-1.5 ${nameWeight(profile)} text-ink`}>
+                              <span className="min-w-0 truncate">
+                                <NameMark profile={profile} />{label(profile)}
+                                {profile.official && <OfficialTag />}
+                              </span>
+                              <BadgeRow badges={profile.badges} limit={1} className="h-3.5 w-3.5" />
                             </span>
                             <span className="num block truncate text-sm text-muted">{short(holder.address)}</span>
                           </>

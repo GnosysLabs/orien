@@ -1379,7 +1379,7 @@ function FindMembers() {
                     {member.rank <= 3 ? MEDALS[member.rank - 1] : `#${member.rank}`} miner
                   </span>
                 ) : (
-                  <BadgeRow badges={member.badges} verified={member.verified} />
+                  <BadgeRow badges={member.badges} verified={member.verified} limit={1} />
                 )}
               </Link>
             ))
@@ -1413,7 +1413,7 @@ function Miners({ board }: { board: Board }) {
                   <Link href={profileHref(row.name ?? '')} className="truncate text-sm font-bold text-ink hover:underline">
                     {row.name}
                   </Link>
-                  <BadgeRow badges={row.badges} className="h-3.5 w-3.5" />
+                  <BadgeRow badges={row.badges} limit={1} className="h-3.5 w-3.5" />
                 </span>
                 <span className="flex items-center gap-2 truncate text-xs text-muted">
                   {row.streak > 0 && (

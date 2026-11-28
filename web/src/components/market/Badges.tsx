@@ -260,12 +260,12 @@ const SHOWN = 3
 
 /** A person's badges: the first three, then a "+" with the rest in its card.
  * From a server before badges: Verified alone, when they linked a wallet. */
-export function BadgeRow({ badges, verified, all: every = false, className = 'h-4 w-4' }: { badges?: string[] | null; verified?: boolean; all?: boolean; className?: string }) {
+export function BadgeRow({ badges, verified, all: every = false, limit = SHOWN, className = 'h-4 w-4' }: { badges?: string[] | null; verified?: boolean; all?: boolean; limit?: number; className?: string }) {
   const all = (badges ?? (verified ? ['verified'] : [])).filter((kind) => BADGES[kind])
   if (!all.length) return null
   // On a profile, every badge shows; elsewhere the first three and a "+".
   // A "+1" takes the room of the badge it hides: show that badge instead.
-  const shown = every || all.length === SHOWN + 1 ? all.length : SHOWN
+  const shown = every || all.length === limit + 1 ? all.length : limit
   const rest = all.slice(shown)
   return (
     <span className="inline-flex shrink-0 items-center gap-1">
