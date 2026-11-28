@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 /* Badges beside names, each in its own shape and colour of the app's dark
  * metallic sheen, drifting. Verified, as on X, is a scalloped badge with a
@@ -8,9 +8,6 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
  * focus or tap. The Market server works out who has which
  * (crates/market/src/badges.rs), in the order of BADGES. The same set is
  * in Orien Wallet (apps/wallet/ui/index.html). */
-
-const SCALLOP =
-  'M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z'
 
 type Def = { title: string; text: string; colors: string[]; ink: string; shape: ReactNode; glyph: ReactNode; scale: number; cy: number }
 
@@ -119,43 +116,79 @@ const BADGES: Record<string, Def> = {
 
 export type BadgeKind = keyof typeof BADGES
 
+/** Each badge's sheen and the shape cut from it, as CSS: a background that
+ * drifts as the pearl buttons' does, so it moves wherever the badge is. */
+const ART: Record<string, { grad: string; mask: string }> = {
+  "verified": {
+    "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z'/%3E%3C/g%3E%3C/svg%3E\")",
+    "grad": "linear-gradient(115deg, #5ee0a8 0%, #429d76 14%, #59d5a0 29%, #378261 43%, #5ee0a8 57%, #3c8f6c 71%, #4fbc8d 86%, #5ee0a8 100%)"
+  },
+  "team": {
+    "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpolygon points='12,0.7 15.52,3.5 19.99,4.01 20.5,8.48 23.3,12 20.5,15.52 19.99,19.99 15.52,20.5 12,23.3 8.48,20.5 4.01,19.99 3.5,15.52 0.7,12 3.5,8.48 4.01,4.01 8.48,3.5'/%3E%3C/g%3E%3C/svg%3E\")",
+    "grad": "linear-gradient(115deg, #f4b6d4 0%, #818bb2 14%, #c8adf2 29%, #60887c 43%, #f9dda4 57%, #767fa3 71%, #cd99b2 86%, #f4b6d4 100%)"
+  },
+  "validator": {
+    "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpolygon points='6.5,3 17.5,3 22.3,12 17.5,21 6.5,21 1.7,12'/%3E%3C/g%3E%3C/svg%3E\")",
+    "grad": "linear-gradient(115deg, #7ea8ff 0%, #5876b2 14%, #78a0f2 29%, #496194 43%, #7ea8ff 57%, #516ca3 71%, #6a8dd6 86%, #7ea8ff 100%)"
+  },
+  "early": {
+    "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Crect x='2' y='2' width='20' height='20' rx='6'/%3E%3C/g%3E%3C/svg%3E\")",
+    "grad": "linear-gradient(115deg, #ffa284 0%, #b2715c 14%, #f29a7d 29%, #945e4d 43%, #ffa284 57%, #a36854 71%, #d6886f 86%, #ffa284 100%)"
+  },
+  "streak": {
+    "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M12 1.6C14.5 4.4 21 9.6 21 14.6a9 9 0 0 1-18 0C3 9.6 9.5 4.4 12 1.6Z'/%3E%3C/g%3E%3C/svg%3E\")",
+    "grad": "linear-gradient(115deg, #ff8f45 0%, #b26430 14%, #f28842 29%, #945328 43%, #ff8f45 57%, #a35c2c 71%, #d6783a 86%, #ff8f45 100%)"
+  },
+  "holder": {
+    "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpolygon points='12,1.4 22.6,12 12,22.6 1.4,12'/%3E%3C/g%3E%3C/svg%3E\")",
+    "grad": "linear-gradient(115deg, #b78cff 0%, #8062b2 14%, #ae85f2 29%, #6a5194 43%, #b78cff 57%, #755aa3 71%, #9a76d6 86%, #b78cff 100%)"
+  },
+  "referrer": {
+    "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10.6'/%3E%3C/g%3E%3C/svg%3E\")",
+    "grad": "linear-gradient(115deg, #f7c948 0%, #ad8d32 14%, #ebbf44 29%, #8f752a 43%, #f7c948 57%, #9e812e 71%, #cfa93c 86%, #f7c948 100%)"
+  },
+  "trader": {
+    "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Crect x='1.2' y='3.6' width='21.6' height='16.8' rx='8.4'/%3E%3C/g%3E%3C/svg%3E\")",
+    "grad": "linear-gradient(115deg, #45d3ea 0%, #3094a4 14%, #42c8de 29%, #287a88 43%, #45d3ea 57%, #2c8796 71%, #3ab1c5 86%, #45d3ea 100%)"
+  },
+  "moderator": {
+    "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpolygon points='8.2,2 15.8,2 22,8.2 22,15.8 15.8,22 8.2,22 2,15.8 2,8.2'/%3E%3C/g%3E%3C/svg%3E\")",
+    "grad": "linear-gradient(115deg, #c8ced8 0%, #8c9097 14%, #bec4cd 29%, #74777d 43%, #c8ced8 57%, #80848a 71%, #a8adb5 86%, #c8ced8 100%)"
+  },
+  "bughunter": {
+    "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpolygon points='12,1.7 22.3,9.2 18.4,21.3 5.6,21.3 1.7,9.2'/%3E%3C/g%3E%3C/svg%3E\")",
+    "grad": "linear-gradient(115deg, #f472c8 0%, #ab508c 14%, #e86cbe 29%, #8e4274 43%, #f472c8 57%, #9c4980 71%, #cd60a8 86%, #f472c8 100%)"
+  }
+}
+
 /** One badge's picture. */
 function BadgeIcon({ kind, className }: { kind: string; className: string }) {
   const badge = BADGES[kind]
-  const sheen = `vb-${useId().replace(/:/g, '')}`
+  const art = ART[kind]
   return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden>
-      <defs>
-        <linearGradient id={sheen} gradientUnits="userSpaceOnUse" x1="-24" y1="0" x2="48" y2="12">
-          {badge.colors.map((color, i) => (
-            <stop key={i} offset={i / (badge.colors.length - 1)} stopColor={color} />
-          ))}
-          <animateTransform attributeName="gradientTransform" type="translate" values="0 0; 24 0; 0 0" dur="12s" repeatCount="indefinite" />
-        </linearGradient>
-      </defs>
-      {kind === 'verified' ? (
-        <>
-          <path fill={`url(#${sheen})`} d={SCALLOP} />
-          <path d="m16 9-5.5 5.5L8 12" fill="none" stroke={badge.ink} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      ) : (
-        <>
-          <g fill={`url(#${sheen})`} stroke={`url(#${sheen})`} strokeWidth={1.6} strokeLinejoin="round">
-            {badge.shape}
-          </g>
-          <g
-            fill="none"
-            stroke={badge.ink}
-            strokeWidth={2.1}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            transform={`translate(12 ${badge.cy}) scale(${badge.scale}) translate(-12 -12)`}
-          >
-            {badge.glyph}
-          </g>
-        </>
-      )}
-    </svg>
+    <span className={`relative inline-block shrink-0 ${className}`} aria-hidden>
+      <span
+        className="absolute inset-0"
+        style={{
+          backgroundImage: art.grad,
+          backgroundSize: '300% 100%',
+          animation: 'pearl-drift 8s linear infinite',
+          WebkitMaskImage: art.mask,
+          maskImage: art.mask,
+          WebkitMaskSize: '100% 100%',
+          maskSize: '100% 100%',
+          WebkitMaskRepeat: 'no-repeat',
+          maskRepeat: 'no-repeat',
+        }}
+      />
+      <svg viewBox="0 0 24 24" className="absolute inset-0 h-full w-full" fill="none" stroke={badge.ink} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round">
+        {kind === 'verified' ? (
+          <path d="m16 9-5.5 5.5L8 12" />
+        ) : (
+          <g transform={`translate(12 ${badge.cy}) scale(${badge.scale}) translate(-12 -12)`}>{badge.glyph}</g>
+        )}
+      </svg>
+    </span>
   )
 }
 
