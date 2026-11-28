@@ -2294,7 +2294,7 @@
       "title": "iPhone で ORN を入手する",
       "steps": [
         "支払いを受ける：下向き矢印の丸いボタン<b>受取</b>からアドレスを共有します。",
-        "同じウォレットを連携したパソコン版の Orien Wallet で、SOL を ORN にスワップします。",
+        "同じウォレットを連携したパソコン版 Orien Wallet の取引所で、SOL を使って ORN を購入します。",
         "パソコンでマイニングする：パソコンに Orien Wallet をインストールしてこのウォレットを連携し、<b>マイニング</b>を押します。"
       ]
     },
@@ -2312,7 +2312,7 @@
       "title": "SOL で ORN を買う",
       "steps": [
         "まずこのウォレットに SOL を入れます（<b>SOL または USDC を受け取る</b>を参照）。Solana の少額の手数料用に、約 0.005 SOL 多めに入れてください。",
-        "ホーム画面で、双方向矢印の丸いボタン<b>スワップ</b>をクリックします。取引所が開きます。小さいウィンドウでは、先に<b>購入 / 売却</b>タブを開きます。",
+        "ホーム画面で、双方向矢印の丸いボタン<b>取引所</b>をクリックします。小さいウィンドウでは、先に<b>購入 / 売却</b>タブを開きます。",
         "<b>ORN を買う</b>の<b>成行注文</b>で、支払う金額を入力します。受け取れる ORN のおおよその数量がフォームに表示されます。",
         "<b>ORN を買う</b>をクリックして数量を確認し、Touch ID またはウォレットのパスワードで確認してボタンをクリックします。",
         "SOL がこのウォレットから支払われ、ORN は自動的に届きます。通常は1〜2分以内です。大口の購入は複数の売り手から同時に買うことがあり、1つのポップアップにそれぞれの売り手が表示されます。"
@@ -2323,7 +2323,7 @@
       "title": "ORN を売る",
       "steps": [
         "先にサインインし、このウォレットを連携してください。",
-        "ホーム画面で、双方向矢印の丸いボタン<b>スワップ</b>をクリックします。小さいウィンドウでは、先に<b>購入 / 売却</b>タブを開きます。",
+        "ホーム画面で、双方向矢印の丸いボタン<b>取引所</b>をクリックします。小さいウィンドウでは、先に<b>購入 / 売却</b>タブを開きます。",
         "すぐに売るには、<b>ORN を売る</b>の<b>成行注文</b>で ORN の数量を入力し、<b>ORN を売る</b>をクリックして、Touch ID またはウォレットのパスワードで確認します。条件の良い買い注文から順に、それぞれの全部または一部に売却されます。",
         "自分で価格を決めるには、<b>指値注文</b>をクリックし、<b>1 ORN あたりの価格</b>と<b>数量</b>を入力して、<b>ORN を売る</b>をクリックします。買い手は全部でも一部でも購入できます。",
         "売り注文が受けられるまで Orien Wallet を開いたままにしてください。設定の<b>このコンピューター</b>にある<b>スリープを防ぐ</b>をオンにすると、席を離れている間も開いたままにできます。"
@@ -2432,12 +2432,12 @@
     "buy-order": {
       "title": "自分で決めた価格で ORN を買う",
       "steps": [
-        "ホーム画面で、双方向矢印の丸いボタン<b>スワップ</b>をクリックします。小さいウィンドウでは、先に<b>購入 / 売却</b>タブを開きます。",
+        "ホーム画面で、双方向矢印の丸いボタン<b>取引所</b>をクリックします。小さいウィンドウでは、先に<b>購入 / 売却</b>タブを開きます。",
         "<b>ORN を買う</b>で<b>指値注文</b>をクリックします。",
         "<b>1 ORN あたりの価格</b>と ORN の<b>数量</b>を入力します。合計は自動で計算されます。",
         "<b>ORN を買う</b>をクリックし、Touch ID またはウォレットのパスワードで確認します。SOL はすぐにこのウォレットから確保され、注文がオーダーブックに掲載されます。",
         "売り手は注文の全部でも一部でも約定できます。約定した分から ORN は自動的に届きます。Orien Wallet を閉じていても届きます。",
-        "残りをキャンセルするには、<b>あなたの注文</b>（小さいウィンドウでは<b>自分のスワップ</b>）をクリックし、<b>未約定の買い</b>でその注文の<b>キャンセル</b>をクリックします。使われなかった SOL は戻ってきます。"
+        "残りをキャンセルするには、<b>あなたの注文</b>をクリックし、<b>未約定の買い</b>でその注文の<b>キャンセル</b>をクリックします。使われなかった SOL は戻ってきます。"
       ]
     }
   },
@@ -2638,5 +2638,29 @@
   "✓ Valid Solana address": "✓ 有効な Solana アドレス",
   "Not an Orien or Solana address": "Orien または Solana のアドレスではありません",
   "Their Orien or Solana address": "相手の Orien または Solana アドレス",
-  "That is not an Orien or Solana address.": "Orien または Solana のアドレスではありません。"
+  "That is not an Orien or Solana address.": "Orien または Solana のアドレスではありません。",
+  "(optional, up to 4)": "（任意、最大4枚）",
+  "Screenshots": "スクリーンショット",
+  "Add": "追加",
+  "Remove screenshot": "スクリーンショットを削除",
+  "Checking screenshots…": "スクリーンショットを確認中…",
+  "Only the Orien team sees them. They may show addresses or balances, so leave out anything you'd rather keep private.": "見られるのは Orien チームだけです。アドレスや残高が写っている場合があるので、知られたくないものは含めないでください。",
+  "That picture couldn't be read. Try a PNG or JPEG.": "この画像を読み込めませんでした。PNG または JPEG をお試しください。",
+  "Ask anything about the wallet, mining, the Exchange or the network, in your own words.": "ウォレット、マイニング、取引所、ネットワークについて、自由に質問してください。",
+  "Buy ORN with SOL or Bitcoin from other people, directly between your wallets, on the Exchange. With SOL it takes a few minutes, and you pay from the SOL wallet you already have, such as Phantom.": "取引所で、他のユーザーとウォレット同士で直接、SOL や Bitcoin で ORN を購入できます。SOL なら数分で完了し、Phantom など既存の SOL ウォレットから支払えます。",
+  "Buy and sell ORN for SOL directly with other people. About a minute, no fee.": "他のユーザーと直接、SOL で ORN を売買。約1分、手数料無料。",
+  "Buy it on the Exchange.": "取引所で購入する。",
+  "Don't have any ORN yet? Mine for an hour from the Mine screen, or buy a little on the Exchange.": "まだ ORN をお持ちでないですか？マイニング画面で1時間マイニングするか、取引所で少量購入できます。",
+  "Mine for an hour from the Mine screen, or buy a little on the Exchange.": "マイニング画面で1時間マイニングするか、取引所で少量購入してください。",
+  "Exchange updates": "取引所の更新",
+  "When an order is taken and as it finishes": "注文が成立したときや完了したとき",
+  "Link this wallet to trade on the Exchange": "取引所で取引するにはウォレット連携が必要です",
+  "On the Exchange, waiting for someone to buy": "取引所に掲載中、買い手を待っています",
+  "On the Exchange, waiting for someone to sell": "取引所に掲載中、売り手を待っています",
+  "See the Exchange": "取引所を見る",
+  "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "取引所には最新の Orien Wallet が必要です。先にアップデートしてください。まもなく完了し、アプリが自動で再起動します。",
+  "The Exchange passes your offer to the buyer's wallet, and their reply back": "取引所があなたの注文を買い手のウォレットへ渡し、返信を受け取ります",
+  "Your account is for the Community and the Exchange. Your wallets stay in this app.": "アカウントはコミュニティと取引所で使用します。ウォレットはこのアプリ内に留まります。",
+  "Help with the wallet, mining, the Exchange and more.": "ウォレット、マイニング、取引所などのヘルプ。",
+  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "同じウォレットを連携したパソコン版 Orien Wallet の取引所で、SOL を使って ORN を購入します。"
 }

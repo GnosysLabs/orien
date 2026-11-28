@@ -2294,7 +2294,7 @@
       "title": "iPhone에서 ORN 받기",
       "steps": [
         "송금받기: 아래쪽 화살표가 있는 동그란 버튼인 <b>받기</b>에서 주소를 공유하세요.",
-        "같은 지갑을 연결한 컴퓨터용 Orien Wallet에서 SOL을 ORN으로 스왑하세요.",
+        "같은 지갑을 연결한 컴퓨터용 Orien Wallet의 거래소에서 SOL로 ORN을 구매하세요.",
         "컴퓨터에서 채굴하기: 컴퓨터에 Orien Wallet을 설치하고 이 지갑을 연결한 뒤 <b>채굴</b>을 누르세요."
       ]
     },
@@ -2312,7 +2312,7 @@
       "title": "SOL로 ORN 매수",
       "steps": [
         "먼저 이 지갑에 SOL을 넣으세요(<b>SOL 또는 USDC 받기</b> 참고). Solana의 소액 수수료를 위해 약 0.005 SOL을 더 넣어 두세요.",
-        "홈 화면에서 화살표 두 개가 있는 동그란 버튼인 <b>스왑</b>을 클릭하세요. 거래소가 열립니다. 작은 창에서는 먼저 <b>매수 / 매도</b> 탭을 여세요.",
+        "홈 화면에서 화살표 두 개가 있는 동그란 버튼인 <b>거래소</b>를 클릭하세요. 작은 창에서는 먼저 <b>매수 / 매도</b> 탭을 여세요.",
         "<b>ORN 매수</b> 아래 <b>시장가 주문</b>에서 지불할 금액을 입력하세요. 받게 될 ORN의 대략적인 수량이 양식에 표시됩니다.",
         "<b>ORN 매수</b>를 클릭하고 수량을 확인한 뒤, Touch ID 또는 지갑 비밀번호로 확인하고 버튼을 클릭하세요.",
         "SOL은 이 지갑에서 결제되고 ORN은 자동으로 입금됩니다. 보통 1~2분 이내입니다. 큰 금액을 매수하면 여러 판매자에게서 동시에 살 수 있으며, 하나의 팝업에 각 판매자가 표시됩니다."
@@ -2323,7 +2323,7 @@
       "title": "ORN 매도",
       "steps": [
         "먼저 로그인하고 이 지갑을 연결하세요.",
-        "홈 화면에서 화살표 두 개가 있는 동그란 버튼인 <b>스왑</b>을 클릭하세요. 작은 창에서는 먼저 <b>매수 / 매도</b> 탭을 여세요.",
+        "홈 화면에서 화살표 두 개가 있는 동그란 버튼인 <b>거래소</b>를 클릭하세요. 작은 창에서는 먼저 <b>매수 / 매도</b> 탭을 여세요.",
         "바로 팔려면 <b>ORN 매도</b> 아래 <b>시장가 주문</b>에서 ORN 수량을 입력하고 <b>ORN 매도</b>를 클릭한 뒤 Touch ID 또는 지갑 비밀번호로 확인하세요. 가장 좋은 매수 주문부터 각 주문의 전체 또는 일부에 판매됩니다.",
         "원하는 가격을 정하려면 <b>지정가 주문</b>을 클릭하고 <b>ORN당 가격</b>과 <b>수량</b>을 입력한 뒤 <b>ORN 매도</b>를 클릭하세요. 구매자는 전체 또는 일부를 살 수 있습니다.",
         "매도 주문이 체결될 때까지 Orien Wallet을 열어 두세요. 설정의 <b>이 컴퓨터</b>에서 <b>컴퓨터 절전 방지</b>를 켜 두면 자리를 비워도 앱이 계속 열려 있습니다."
@@ -2432,12 +2432,12 @@
     "buy-order": {
       "title": "원하는 가격에 ORN 매수",
       "steps": [
-        "홈 화면에서 화살표 두 개가 있는 동그란 버튼인 <b>스왑</b>을 클릭하세요. 작은 창에서는 먼저 <b>매수 / 매도</b> 탭을 여세요.",
+        "홈 화면에서 화살표 두 개가 있는 동그란 버튼인 <b>거래소</b>를 클릭하세요. 작은 창에서는 먼저 <b>매수 / 매도</b> 탭을 여세요.",
         "<b>ORN 매수</b> 아래에서 <b>지정가 주문</b>을 클릭하세요.",
         "<b>ORN당 가격</b>과 ORN <b>수량</b>을 입력하세요. 합계는 자동으로 계산됩니다.",
         "<b>ORN 매수</b>를 클릭하고 Touch ID 또는 지갑 비밀번호로 확인하세요. SOL이 즉시 이 지갑에서 따로 확보되고, 주문이 호가창에 등록됩니다.",
         "판매자는 주문 전체 또는 일부를 체결할 수 있습니다. 체결되는 만큼 ORN이 자동으로 입금되며, Orien Wallet이 닫혀 있어도 됩니다.",
-        "남은 수량을 취소하려면 <b>내 주문</b>(작은 창에서는 <b>내 스왑</b>)을 클릭한 뒤 <b>미체결 매수</b>에서 해당 주문의 <b>취소</b>를 클릭하세요. 사용되지 않은 SOL은 돌아옵니다."
+        "남은 수량을 취소하려면 <b>내 주문</b>을 클릭한 뒤 <b>미체결 매수</b>에서 해당 주문의 <b>취소</b>를 클릭하세요. 사용되지 않은 SOL은 돌아옵니다."
       ]
     }
   },
@@ -2638,5 +2638,29 @@
   "✓ Valid Solana address": "✓ 유효한 Solana 주소",
   "Not an Orien or Solana address": "Orien 또는 Solana 주소가 아닙니다",
   "Their Orien or Solana address": "상대방의 Orien 또는 Solana 주소",
-  "That is not an Orien or Solana address.": "Orien 또는 Solana 주소가 아닙니다."
+  "That is not an Orien or Solana address.": "Orien 또는 Solana 주소가 아닙니다.",
+  "(optional, up to 4)": "(선택, 최대 4장)",
+  "Screenshots": "스크린샷",
+  "Add": "추가",
+  "Remove screenshot": "스크린샷 제거",
+  "Checking screenshots…": "스크린샷 확인 중…",
+  "Only the Orien team sees them. They may show addresses or balances, so leave out anything you'd rather keep private.": "Orien 팀만 볼 수 있습니다. 주소나 잔액이 보일 수 있으니 공개하고 싶지 않은 내용은 빼 주세요.",
+  "That picture couldn't be read. Try a PNG or JPEG.": "이 이미지를 읽을 수 없습니다. PNG 또는 JPEG 파일로 시도해 보세요.",
+  "Ask anything about the wallet, mining, the Exchange or the network, in your own words.": "지갑, 채굴, 거래소, 네트워크에 대해 궁금한 점을 편하게 물어보세요.",
+  "Buy ORN with SOL or Bitcoin from other people, directly between your wallets, on the Exchange. With SOL it takes a few minutes, and you pay from the SOL wallet you already have, such as Phantom.": "거래소에서 다른 사람과 지갑 간에 직접 SOL이나 Bitcoin으로 ORN을 구매할 수 있습니다. SOL은 몇 분이면 완료되며 Phantom 같은 기존 SOL 지갑에서 바로 결제합니다.",
+  "Buy and sell ORN for SOL directly with other people. About a minute, no fee.": "다른 사람과 직접 SOL로 ORN을 사고파세요. 약 1분 소요, 수수료 없음.",
+  "Buy it on the Exchange.": "거래소에서 구매하세요.",
+  "Don't have any ORN yet? Mine for an hour from the Mine screen, or buy a little on the Exchange.": "아직 ORN이 없으신가요? 채굴 화면에서 한 시간 정도 채굴하거나 거래소에서 소량 구매해 보세요.",
+  "Mine for an hour from the Mine screen, or buy a little on the Exchange.": "채굴 화면에서 한 시간 정도 채굴하거나 거래소에서 소량 구매해 보세요.",
+  "Exchange updates": "거래소 알림",
+  "When an order is taken and as it finishes": "주문이 체결될 때와 완료될 때",
+  "Link this wallet to trade on the Exchange": "거래소에서 거래하려면 이 지갑을 연결하세요",
+  "On the Exchange, waiting for someone to buy": "거래소에 등록됨, 구매자 대기 중",
+  "On the Exchange, waiting for someone to sell": "거래소에 등록됨, 판매자 대기 중",
+  "See the Exchange": "거래소 보기",
+  "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "거래소를 이용하려면 최신 Orien Wallet이 필요합니다. 먼저 업데이트하세요. 잠시 후 앱이 자동으로 다시 열립니다.",
+  "The Exchange passes your offer to the buyer's wallet, and their reply back": "거래소가 주문을 구매자 지갑으로 전달하고 응답을 받아옵니다",
+  "Your account is for the Community and the Exchange. Your wallets stay in this app.": "계정은 커뮤니티와 거래소에 사용됩니다. 지갑은 이 앱 안에 안전하게 보관됩니다.",
+  "Help with the wallet, mining, the Exchange and more.": "지갑, 채굴, 거래소 등에 관한 도움말.",
+  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "같은 지갑을 연결한 컴퓨터용 Orien Wallet의 거래소에서 SOL로 ORN을 구매하세요."
 }

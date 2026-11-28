@@ -80,11 +80,11 @@ const ITEMS: NavItem[] = [
   ...(MARKETPLACE_LIVE
     ? [
         {
-          href: "/swap/",
-          label: "Buy & sell",
-          short: "Buy/sell",
+          href: "/exchange/",
+          label: "Exchange",
+          short: "Exchange",
           icon: ArrowLeftRight,
-          match: (p: string) => p.startsWith("/swap"),
+          match: (p: string) => p.startsWith("/exchange") || p.startsWith("/swap"),
         },
       ]
     : []),
@@ -303,14 +303,14 @@ function NavMenu({ label, icon: Icon, items, on }: { label: string; icon: Lucide
 }
 
 /** The top bar's groups, also the sidebar's. */
-/** The top bar's Community menu: the feed, then swaps. */
+/** The top bar's Community menu: the feed, then the Exchange. */
 const COMMUNITY: MenuItem[] = [
   ...(COMMUNITY_LIVE
     ? [{ href: "/community/", label: "Feed", detail: "What miners and the network are saying", icon: Users }]
     : []),
   ...(MARKETPLACE_LIVE
     ? [
-        { href: "/swap/", label: "Swaps", detail: "Swap ORN for SOL or Bitcoin with anyone", icon: ArrowLeftRight },
+        { href: "/exchange/", label: "Exchange", detail: "Buy and sell ORN for SOL with anyone", icon: ArrowLeftRight },
       ]
     : []),
 ];
@@ -613,7 +613,7 @@ export function Sidebar() {
   if (!SIDEBAR || pathname.startsWith("/admin")) return null;
   const item = (href: string) => ITEMS.find((i) => i.href === href);
   const main = ["/", "/how-it-works/", "https://explorer.orien.network/"].map(item).filter((i): i is NavItem => !!i);
-  const trade = ["/swap/"].map(item).filter((i): i is NavItem => !!i);
+  const trade = ["/exchange/"].map(item).filter((i): i is NavItem => !!i);
 
   return (
     <aside

@@ -8,7 +8,7 @@ export const EYEBROWS: Record<string, string> = {
   milestone: "Milestone",
   streak: "On a streak",
   top_day: "Top miner of the day",
-  swap: "Swap",
+  swap: "Exchange",
   supply: "ORN mined",
   validator: "New validator",
 };

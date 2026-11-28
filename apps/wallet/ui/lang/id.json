@@ -2294,7 +2294,7 @@
       "title": "Dapatkan ORN di iPhone",
       "steps": [
         "Terima pembayaran: bagikan alamat Anda dari <b>Terima</b>, tombol bulat dengan panah mengarah ke bawah.",
-        "Tukar SOL ke ORN di Orien Wallet pada komputer, dengan dompet yang sama tertaut ke sana.",
+        "Beli ORN dengan SOL di Bursa, di Orien Wallet pada komputer, dengan dompet yang sama tertaut ke sana.",
         "Tambang di komputer: pasang Orien Wallet di sana, tautkan dompet ini, lalu tekan <b>Tambang</b>."
       ]
     },
@@ -2312,7 +2312,7 @@
       "title": "Beli ORN dengan SOL",
       "steps": [
         "Isi dompet ini dengan SOL terlebih dahulu (lihat <b>Terima SOL atau USDC</b>), ditambah sekitar 0,005 SOL untuk biaya kecil Solana.",
-        "Di Beranda, klik <b>Tukar</b>, tombol bulat dengan dua panah. Bursa akan terbuka. Di jendela kecil, buka tab <b>Beli / Jual</b> terlebih dahulu.",
+        "Di Beranda, klik <b>Bursa</b>, tombol bulat dengan dua panah. Di jendela kecil, buka tab <b>Beli / Jual</b> terlebih dahulu.",
         "Di bawah <b>Beli ORN</b>, pada <b>Order pasar</b>, ketik jumlah yang ingin dibelanjakan. Formulir menunjukkan kira-kira berapa ORN yang Anda dapat.",
         "Klik <b>Beli ORN</b>, periksa jumlahnya, lalu konfirmasi dengan Touch ID atau kata sandi dompet dan klik tombolnya.",
         "SOL dibayar dari dompet ini dan ORN tiba dengan sendirinya, biasanya dalam satu atau dua menit. Pembelian besar bisa berasal dari beberapa penjual sekaligus: satu pop-up menampilkan masing-masing."
@@ -2323,7 +2323,7 @@
       "title": "Jual ORN",
       "steps": [
         "Masuk dan tautkan dompet ini terlebih dahulu.",
-        "Di Beranda, klik <b>Tukar</b>, tombol bulat dengan dua panah. Di jendela kecil, buka tab <b>Beli / Jual</b> terlebih dahulu.",
+        "Di Beranda, klik <b>Bursa</b>, tombol bulat dengan dua panah. Di jendela kecil, buka tab <b>Beli / Jual</b> terlebih dahulu.",
         "Untuk menjual sekarang: di bawah <b>Jual ORN</b>, pada <b>Order pasar</b>, ketik jumlah ORN, klik <b>Jual ORN</b>, lalu konfirmasi dengan Touch ID atau kata sandi dompet. ORN dijual ke order beli terbaik, seluruhnya atau sebagian dari masing-masing.",
         "Untuk menetapkan harga sendiri: klik <b>Order limit</b>, ketik <b>Harga per ORN</b> dan <b>Jumlah</b>, lalu klik <b>Jual ORN</b>. Pembeli dapat mengambil seluruhnya atau sebagian.",
         "Biarkan Orien Wallet tetap terbuka sampai order jual Anda diambil. <b>Jaga komputer ini tetap menyala</b> di Pengaturan, <b>Komputer ini</b>, membuatnya tetap terbuka saat Anda pergi."
@@ -2432,12 +2432,12 @@
     "buy-order": {
       "title": "Beli ORN dengan harga Anda sendiri",
       "steps": [
-        "Di Beranda, klik <b>Tukar</b>, tombol bulat dengan dua panah. Di jendela kecil, buka tab <b>Beli / Jual</b> terlebih dahulu.",
+        "Di Beranda, klik <b>Bursa</b>, tombol bulat dengan dua panah. Di jendela kecil, buka tab <b>Beli / Jual</b> terlebih dahulu.",
         "Di bawah <b>Beli ORN</b>, klik <b>Order limit</b>.",
         "Ketik <b>Harga per ORN</b> Anda dan <b>Jumlah</b> ORN. Totalnya dihitung dengan sendirinya.",
         "Klik <b>Beli ORN</b> dan konfirmasi dengan Touch ID atau kata sandi dompet. SOL langsung disisihkan dari dompet ini, dan order Anda masuk ke buku pesanan.",
         "Penjual dapat memenuhi seluruhnya atau sebagian. ORN tiba dengan sendirinya setiap kali satu bagian terpenuhi, bahkan saat Orien Wallet tertutup.",
-        "Untuk membatalkan sisanya, klik <b>Order Anda</b> (<b>Penukaran Anda</b> di jendela kecil), lalu <b>Batal</b> pada order itu di <b>Beli terbuka</b>. SOL yang tidak terpakai kembali."
+        "Untuk membatalkan sisanya, klik <b>Order Anda</b>, lalu <b>Batal</b> pada order itu di <b>Beli terbuka</b>. SOL yang tidak terpakai kembali."
       ]
     }
   },
@@ -2638,5 +2638,29 @@
   "✓ Valid Solana address": "✓ Alamat Solana valid",
   "Not an Orien or Solana address": "Bukan alamat Orien atau Solana",
   "Their Orien or Solana address": "Alamat Orien atau Solana mereka",
-  "That is not an Orien or Solana address.": "Itu bukan alamat Orien atau Solana."
+  "That is not an Orien or Solana address.": "Itu bukan alamat Orien atau Solana.",
+  "(optional, up to 4)": "(opsional, maksimal 4)",
+  "Screenshots": "Tangkapan layar",
+  "Add": "Tambah",
+  "Remove screenshot": "Hapus tangkapan layar",
+  "Checking screenshots…": "Memeriksa tangkapan layar…",
+  "Only the Orien team sees them. They may show addresses or balances, so leave out anything you'd rather keep private.": "Hanya tim Orien yang melihatnya. Tangkapan layar bisa menampilkan alamat atau saldo, jadi jangan sertakan apa pun yang ingin Anda rahasiakan.",
+  "That picture couldn't be read. Try a PNG or JPEG.": "Gambar itu tidak dapat dibaca. Coba PNG atau JPEG.",
+  "Ask anything about the wallet, mining, the Exchange or the network, in your own words.": "Tanyakan apa saja tentang dompet, penambangan, Bursa, atau jaringan dengan kata-kata Anda sendiri.",
+  "Buy ORN with SOL or Bitcoin from other people, directly between your wallets, on the Exchange. With SOL it takes a few minutes, and you pay from the SOL wallet you already have, such as Phantom.": "Beli ORN dengan SOL atau Bitcoin dari orang lain, langsung antar dompet Anda, di Bursa. Dengan SOL hanya perlu beberapa menit, dan Anda membayar dari dompet SOL yang sudah Anda miliki, seperti Phantom.",
+  "Buy and sell ORN for SOL directly with other people. About a minute, no fee.": "Beli dan jual ORN dengan SOL langsung bersama orang lain. Sekitar satu menit, tanpa biaya.",
+  "Buy it on the Exchange.": "Beli di Bursa.",
+  "Don't have any ORN yet? Mine for an hour from the Mine screen, or buy a little on the Exchange.": "Belum punya ORN? Tambang selama satu jam dari layar Tambang, atau beli sedikit di Bursa.",
+  "Mine for an hour from the Mine screen, or buy a little on the Exchange.": "Tambang selama satu jam dari layar Tambang, atau beli sedikit di Bursa.",
+  "Exchange updates": "Pembaruan Bursa",
+  "When an order is taken and as it finishes": "Saat order diambil dan saat selesai",
+  "Link this wallet to trade on the Exchange": "Tautkan dompet ini untuk berdagang di Bursa",
+  "On the Exchange, waiting for someone to buy": "Di Bursa, menunggu seseorang membeli",
+  "On the Exchange, waiting for someone to sell": "Di Bursa, menunggu seseorang menjual",
+  "See the Exchange": "Lihat Bursa",
+  "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Bursa memerlukan Orien Wallet terbaru. Perbarui dulu: hanya sebentar, dan aplikasi akan terbuka kembali dengan sendirinya.",
+  "The Exchange passes your offer to the buyer's wallet, and their reply back": "Bursa meneruskan penawaran Anda ke dompet pembeli, dan mengembalikan balasan mereka",
+  "Your account is for the Community and the Exchange. Your wallets stay in this app.": "Akun Anda untuk Komunitas dan Bursa. Dompet Anda tetap tersimpan di aplikasi ini.",
+  "Help with the wallet, mining, the Exchange and more.": "Bantuan untuk dompet, penambangan, Bursa, dan lainnya.",
+  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "Beli ORN dengan SOL di Bursa, di Orien Wallet pada komputer, dengan dompet yang sama tertaut ke sana."
 }

@@ -42,7 +42,7 @@ Explainers, mining guides and wallet walkthroughs: https://www.youtube.com/@Orie
 - {#validators}: staking and running a validator
 - {#bugs-and-ideas}: tell us what's broken or missing
 
-Swapping ORN for SOL or Bitcoin? Use the **Swap** tab in Orien Wallet, never private messages.
+Buying or selling ORN? Use the **Exchange** in Orien Wallet, never private messages.
 
 Press **I accept the rules** to open the rest of the server. Mining? Press **Miner** to show it, and again to take it off. Hold ORN? Press **Verify my ORN** to become a **Verified Holder**.";
 

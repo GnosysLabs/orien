@@ -2294,7 +2294,7 @@
       "title": "Obter ORN no iPhone",
       "steps": [
         "Receba pagamentos: compartilhe seu endereço em <b>Receber</b>, o botão redondo com uma seta apontando para baixo.",
-        "Troque SOL por ORN no Orien Wallet em um computador, com esta mesma carteira vinculada a ele.",
+        "Compre ORN com SOL na Exchange, no Orien Wallet em um computador, com esta mesma carteira vinculada a ele.",
         "Minere em um computador: instale o Orien Wallet lá, vincule esta carteira e clique em <b>Minerar</b>."
       ]
     },
@@ -2312,7 +2312,7 @@
       "title": "Comprar ORN com SOL",
       "steps": [
         "Primeiro, coloque SOL nesta carteira (veja <b>Receber SOL ou USDC</b>), com cerca de 0,005 SOL a mais para as pequenas taxas da Solana.",
-        "No Início, clique em <b>Trocar</b>, o botão redondo com duas setas. A Exchange se abre. Em uma janela pequena, abra primeiro a aba <b>Comprar / Vender</b>.",
+        "No Início, clique em <b>Exchange</b>, o botão redondo com duas setas. Em uma janela pequena, abra primeiro a aba <b>Comprar / Vender</b>.",
         "Em <b>Comprar ORN</b>, em <b>Ordem a mercado</b>, digite quanto quer gastar. O formulário mostra aproximadamente quantos ORN você vai receber.",
         "Clique em <b>Comprar ORN</b>, confira os valores, confirme com Touch ID ou a senha da carteira e clique no botão.",
         "O SOL é pago a partir desta carteira e os ORN chegam sozinhos, geralmente em um ou dois minutos. Uma compra grande pode vir de vários vendedores ao mesmo tempo: um único pop-up mostra todos eles."
@@ -2323,7 +2323,7 @@
       "title": "Vender ORN",
       "steps": [
         "Entre e vincule esta carteira primeiro.",
-        "No Início, clique em <b>Trocar</b>, o botão redondo com duas setas. Em uma janela pequena, abra primeiro a aba <b>Comprar / Vender</b>.",
+        "No Início, clique em <b>Exchange</b>, o botão redondo com duas setas. Em uma janela pequena, abra primeiro a aba <b>Comprar / Vender</b>.",
         "Para vender agora: em <b>Vender ORN</b>, em <b>Ordem a mercado</b>, digite quantos ORN, clique em <b>Vender ORN</b> e confirme com Touch ID ou a senha da carteira. A venda vai para as melhores ordens de compra, cada uma inteira ou em parte.",
         "Para definir seu próprio preço: clique em <b>Ordem limitada</b>, digite seu <b>Preço por ORN</b> e a <b>Quantidade</b> e clique em <b>Vender ORN</b>. Os compradores podem aceitar tudo ou só uma parte.",
         "Mantenha o Orien Wallet aberto até sua ordem de venda ser aceita. A opção <b>Manter computador acordado</b> em Configurações, <b>Este computador</b>, mantém o app aberto enquanto você estiver fora."
@@ -2432,12 +2432,12 @@
     "buy-order": {
       "title": "Comprar ORN pelo seu próprio preço",
       "steps": [
-        "No Início, clique em <b>Trocar</b>, o botão redondo com duas setas. Em uma janela pequena, abra primeiro a aba <b>Comprar / Vender</b>.",
+        "No Início, clique em <b>Exchange</b>, o botão redondo com duas setas. Em uma janela pequena, abra primeiro a aba <b>Comprar / Vender</b>.",
         "Em <b>Comprar ORN</b>, clique em <b>Ordem limitada</b>.",
         "Digite seu <b>Preço por ORN</b> e a <b>Quantidade</b> de ORN. O total é calculado sozinho.",
         "Clique em <b>Comprar ORN</b> e confirme com Touch ID ou a senha da carteira. O SOL é reservado desta carteira na hora, e sua ordem entra no livro de ofertas.",
         "Os vendedores podem atender a ordem inteira ou só uma parte. Os ORN chegam sozinhos conforme cada parte é atendida, mesmo com o Orien Wallet fechado.",
-        "Para cancelar o que sobrou, clique em <b>Suas ordens</b> (<b>Suas trocas</b> em uma janela pequena) e depois em <b>Cancelar</b> na ordem em <b>Compras ativas</b>. O SOL não usado volta."
+        "Para cancelar o que sobrou, clique em <b>Suas ordens</b> e depois em <b>Cancelar</b> na ordem em <b>Compras ativas</b>. O SOL não usado volta."
       ]
     }
   },
@@ -2638,5 +2638,29 @@
   "✓ Valid Solana address": "✓ Endereço Solana válido",
   "Not an Orien or Solana address": "Não é um endereço Orien nem Solana",
   "Their Orien or Solana address": "Endereço Orien ou Solana",
-  "That is not an Orien or Solana address.": "Esse não é um endereço Orien nem Solana."
+  "That is not an Orien or Solana address.": "Esse não é um endereço Orien nem Solana.",
+  "(optional, up to 4)": "(opcional, até 4)",
+  "Screenshots": "Capturas de tela",
+  "Add": "Adicionar",
+  "Remove screenshot": "Remover captura",
+  "Checking screenshots…": "Verificando as capturas…",
+  "Only the Orien team sees them. They may show addresses or balances, so leave out anything you'd rather keep private.": "Só a equipe da Orien vê as capturas. Elas podem mostrar endereços ou saldos, então deixe de fora o que preferir manter privado.",
+  "That picture couldn't be read. Try a PNG or JPEG.": "Não foi possível ler essa imagem. Tente um PNG ou JPEG.",
+  "Ask anything about the wallet, mining, the Exchange or the network, in your own words.": "Pergunte qualquer coisa sobre a carteira, mineração, a Exchange ou a rede, com suas próprias palavras.",
+  "Buy ORN with SOL or Bitcoin from other people, directly between your wallets, on the Exchange. With SOL it takes a few minutes, and you pay from the SOL wallet you already have, such as Phantom.": "Compre ORN com SOL ou Bitcoin de outras pessoas, direto entre carteiras, na Exchange. Com SOL leva alguns minutos e você paga da carteira SOL que já usa, como a Phantom.",
+  "Buy and sell ORN for SOL directly with other people. About a minute, no fee.": "Compre e venda ORN por SOL diretamente com outras pessoas. Cerca de um minuto, sem taxa.",
+  "Buy it on the Exchange.": "Compre na Exchange.",
+  "Don't have any ORN yet? Mine for an hour from the Mine screen, or buy a little on the Exchange.": "Ainda não tem ORN? Minere por uma hora na tela Minerar ou compre um pouco na Exchange.",
+  "Mine for an hour from the Mine screen, or buy a little on the Exchange.": "Minere por uma hora na tela Minerar ou compre um pouco na Exchange.",
+  "Exchange updates": "Atualizações da Exchange",
+  "When an order is taken and as it finishes": "Quando uma ordem é aceita e ao concluir",
+  "Link this wallet to trade on the Exchange": "Vincule esta carteira para negociar na Exchange",
+  "On the Exchange, waiting for someone to buy": "Na Exchange, aguardando comprador",
+  "On the Exchange, waiting for someone to sell": "Na Exchange, aguardando vendedor",
+  "See the Exchange": "Ver a Exchange",
+  "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "A Exchange precisa da versão mais recente do Orien Wallet. Atualize primeiro: leva um instante e o app reabre sozinho.",
+  "The Exchange passes your offer to the buyer's wallet, and their reply back": "A Exchange envia sua oferta para a carteira do comprador e traz a resposta dele de volta",
+  "Your account is for the Community and the Exchange. Your wallets stay in this app.": "Sua conta é para a Comunidade e a Exchange. Suas carteiras ficam neste app.",
+  "Help with the wallet, mining, the Exchange and more.": "Ajuda com a carteira, mineração, a Exchange e mais.",
+  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "Compre ORN com SOL na Exchange, no Orien Wallet em um computador, com esta mesma carteira vinculada a ele."
 }

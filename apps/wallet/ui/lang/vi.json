@@ -2294,7 +2294,7 @@
       "title": "Nhận ORN trên iPhone",
       "steps": [
         "Nhận thanh toán: chia sẻ địa chỉ của bạn từ mục <b>Nhận</b>, nút tròn có mũi tên chỉ xuống.",
-        "Hoán đổi SOL lấy ORN trong Orien Wallet trên máy tính đã liên kết cùng ví này.",
+        "Mua ORN bằng SOL trên Sàn giao dịch, trong Orien Wallet trên máy tính đã liên kết cùng ví này.",
         "Đào trên máy tính: cài Orien Wallet ở đó, liên kết ví này rồi nhấn <b>Đào</b>."
       ]
     },
@@ -2312,7 +2312,7 @@
       "title": "Mua ORN bằng SOL",
       "steps": [
         "Trước tiên hãy nạp SOL vào ví này (xem <b>Nhận SOL hoặc USDC</b>), cùng thêm khoảng 0,005 SOL cho các khoản phí nhỏ của Solana.",
-        "Ở Trang chủ, nhấn <b>Hoán đổi</b>, nút tròn có hình hai mũi tên. Sàn giao dịch sẽ mở ra. Ở cửa sổ nhỏ, hãy mở thẻ <b>Mua / Bán</b> trước.",
+        "Ở Trang chủ, nhấn <b>Sàn giao dịch</b>, nút tròn có hình hai mũi tên. Ở cửa sổ nhỏ, hãy mở thẻ <b>Mua / Bán</b> trước.",
         "Trong mục <b>Mua ORN</b>, ở <b>Lệnh thị trường</b>, nhập số tiền muốn chi. Biểu mẫu sẽ cho biết bạn nhận được khoảng bao nhiêu ORN.",
         "Nhấn <b>Mua ORN</b>, kiểm tra các số lượng, sau đó xác nhận bằng Touch ID hoặc mật khẩu của ví rồi nhấn nút.",
         "SOL được thanh toán từ ví này và ORN sẽ tự động về ví, thường trong vòng một hoặc hai phút. Một lần mua lớn có thể đến từ nhiều người bán cùng lúc: một cửa sổ bật lên sẽ hiển thị từng người."
@@ -2323,7 +2323,7 @@
       "title": "Bán ORN",
       "steps": [
         "Hãy đăng nhập và liên kết ví này trước.",
-        "Ở Trang chủ, nhấn <b>Hoán đổi</b>, nút tròn có hình hai mũi tên. Ở cửa sổ nhỏ, hãy mở thẻ <b>Mua / Bán</b> trước.",
+        "Ở Trang chủ, nhấn <b>Sàn giao dịch</b>, nút tròn có hình hai mũi tên. Ở cửa sổ nhỏ, hãy mở thẻ <b>Mua / Bán</b> trước.",
         "Để bán ngay: trong mục <b>Bán ORN</b>, ở <b>Lệnh thị trường</b>, nhập số ORN, nhấn <b>Bán ORN</b>, sau đó xác nhận bằng Touch ID hoặc mật khẩu của ví. ORN được bán vào các lệnh mua tốt nhất, toàn bộ hoặc một phần của mỗi lệnh.",
         "Để tự đặt giá: nhấn <b>Lệnh giới hạn</b>, nhập <b>Giá mỗi ORN</b> và <b>Số lượng</b>, sau đó nhấn <b>Bán ORN</b>. Người mua có thể mua toàn bộ hoặc một phần.",
         "Giữ Orien Wallet luôn mở cho đến khi lệnh bán của bạn được khớp. Tùy chọn <b>Giữ máy tính này luôn thức</b> trong Cài đặt, mục <b>Máy tính này</b> sẽ giúp ứng dụng luôn mở khi bạn rời máy."
@@ -2432,12 +2432,12 @@
     "buy-order": {
       "title": "Mua ORN theo giá của bạn",
       "steps": [
-        "Ở Trang chủ, nhấn <b>Hoán đổi</b>, nút tròn có hình hai mũi tên. Ở cửa sổ nhỏ, hãy mở thẻ <b>Mua / Bán</b> trước.",
+        "Ở Trang chủ, nhấn <b>Sàn giao dịch</b>, nút tròn có hình hai mũi tên. Ở cửa sổ nhỏ, hãy mở thẻ <b>Mua / Bán</b> trước.",
         "Trong mục <b>Mua ORN</b>, nhấn <b>Lệnh giới hạn</b>.",
         "Nhập <b>Giá mỗi ORN</b> của bạn và <b>Số lượng</b> ORN. Tổng sẽ tự được tính.",
         "Nhấn <b>Mua ORN</b> và xác nhận bằng Touch ID hoặc mật khẩu của ví. Số SOL được tạm giữ ngay từ ví này, và lệnh của bạn được đưa lên sổ lệnh.",
         "Người bán có thể khớp toàn bộ hoặc một phần. ORN sẽ tự động về ví mỗi khi một phần được khớp, kể cả khi Orien Wallet đã đóng.",
-        "Để hủy phần còn lại, nhấn <b>Lệnh của bạn</b> (<b>Hoán đổi của bạn</b> ở cửa sổ nhỏ), sau đó nhấn <b>Hủy</b> trên lệnh đó trong mục <b>Lệnh mua mở</b>. Số SOL chưa dùng sẽ được hoàn lại."
+        "Để hủy phần còn lại, nhấn <b>Lệnh của bạn</b>, sau đó nhấn <b>Hủy</b> trên lệnh đó trong mục <b>Lệnh mua mở</b>. Số SOL chưa dùng sẽ được hoàn lại."
       ]
     }
   },
@@ -2638,5 +2638,29 @@
   "✓ Valid Solana address": "✓ Địa chỉ Solana hợp lệ",
   "Not an Orien or Solana address": "Không phải địa chỉ Orien hay Solana",
   "Their Orien or Solana address": "Địa chỉ Orien hoặc Solana của họ",
-  "That is not an Orien or Solana address.": "Đó không phải địa chỉ Orien hay Solana."
+  "That is not an Orien or Solana address.": "Đó không phải địa chỉ Orien hay Solana.",
+  "(optional, up to 4)": "(không bắt buộc, tối đa 4)",
+  "Screenshots": "Ảnh chụp màn hình",
+  "Add": "Thêm",
+  "Remove screenshot": "Xóa ảnh chụp màn hình",
+  "Checking screenshots…": "Đang kiểm tra ảnh chụp màn hình…",
+  "Only the Orien team sees them. They may show addresses or balances, so leave out anything you'd rather keep private.": "Chỉ đội ngũ Orien xem được các ảnh này. Ảnh có thể hiển thị địa chỉ hoặc số dư, vì vậy hãy bỏ ra những gì bạn muốn giữ riêng tư.",
+  "That picture couldn't be read. Try a PNG or JPEG.": "Không đọc được ảnh đó. Hãy thử ảnh PNG hoặc JPEG.",
+  "Ask anything about the wallet, mining, the Exchange or the network, in your own words.": "Hỏi bất cứ điều gì về ví, việc đào, Sàn giao dịch hoặc mạng lưới theo cách diễn đạt của riêng bạn.",
+  "Buy ORN with SOL or Bitcoin from other people, directly between your wallets, on the Exchange. With SOL it takes a few minutes, and you pay from the SOL wallet you already have, such as Phantom.": "Mua ORN bằng SOL hoặc Bitcoin từ người khác, trực tiếp giữa các ví trên Sàn giao dịch. Với SOL chỉ mất vài phút, và bạn thanh toán từ ví SOL sẵn có như Phantom.",
+  "Buy and sell ORN for SOL directly with other people. About a minute, no fee.": "Mua và bán ORN lấy SOL trực tiếp với người khác. Khoảng một phút, không mất phí.",
+  "Buy it on the Exchange.": "Mua trên Sàn giao dịch.",
+  "Don't have any ORN yet? Mine for an hour from the Mine screen, or buy a little on the Exchange.": "Chưa có ORN nào? Hãy đào một giờ từ màn hình Đào, hoặc mua một ít trên Sàn giao dịch.",
+  "Mine for an hour from the Mine screen, or buy a little on the Exchange.": "Đào một giờ từ màn hình Đào, hoặc mua một ít trên Sàn giao dịch.",
+  "Exchange updates": "Cập nhật Sàn giao dịch",
+  "When an order is taken and as it finishes": "Khi lệnh được khớp và khi lệnh hoàn tất",
+  "Link this wallet to trade on the Exchange": "Liên kết ví này để giao dịch trên Sàn giao dịch",
+  "On the Exchange, waiting for someone to buy": "Đang trên Sàn giao dịch, chờ người mua",
+  "On the Exchange, waiting for someone to sell": "Đang trên Sàn giao dịch, chờ người bán",
+  "See the Exchange": "Xem Sàn giao dịch",
+  "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Sàn giao dịch cần phiên bản Orien Wallet mới nhất. Hãy cập nhật trước: chỉ mất một lát và ứng dụng sẽ tự mở lại.",
+  "The Exchange passes your offer to the buyer's wallet, and their reply back": "Sàn giao dịch chuyển đề nghị của bạn đến ví người mua và chuyển phản hồi của họ lại cho bạn",
+  "Your account is for the Community and the Exchange. Your wallets stay in this app.": "Tài khoản của bạn dùng cho Cộng đồng và Sàn giao dịch. Các ví của bạn vẫn nằm trong ứng dụng này.",
+  "Help with the wallet, mining, the Exchange and more.": "Trợ giúp về ví, việc đào, Sàn giao dịch và nhiều nội dung khác.",
+  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "Mua ORN bằng SOL trên Sàn giao dịch, trong Orien Wallet trên máy tính đã liên kết cùng ví này."
 }

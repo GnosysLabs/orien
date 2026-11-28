@@ -11,7 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ['/how-it-works/', 0.9, 'monthly'],
     ...(MARKETPLACE_LIVE
       ? ([
-          ['/swap/', 0.8, 'daily'],
+          ['/exchange/', 0.8, 'daily'],
         ] as const)
       : []),
     ['/paper/', 0.7, 'monthly'],

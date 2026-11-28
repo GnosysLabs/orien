@@ -232,7 +232,7 @@ export function AskOrien() {
             {messages.length === 0 ? (
               <>
                 <p className="leading-relaxed text-ink/85">
-                  Hi! Ask me anything about Orien: mining, the wallet, swaps, how it works. I answer from Orien&apos;s own
+                  Hi! Ask me anything about Orien: mining, the wallet, the Exchange, how it works. I answer from Orien&apos;s own
                   pages and can&apos;t see your wallet.
                 </p>
                 <div className="flex flex-wrap gap-2">

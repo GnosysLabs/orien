@@ -44,7 +44,7 @@ const WAYS_IN = [
   },
   {
     icon: ArrowLeftRight,
-    title: 'Swap',
+    title: 'Exchange',
     body: 'Buy ORN with SOL, or sell yours for SOL, directly with another person in about a minute. Either both of you get paid, or both get your coins back.',
   },
   {

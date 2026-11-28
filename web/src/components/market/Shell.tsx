@@ -17,11 +17,11 @@ export { SIGNED_IN_OR_OUT } from "@/lib/useMe";
 export function MarketBar() {
   const pathname = usePathname();
   const { account, unread } = useMe();
-  const swapping = pathname.startsWith("/swap");
+  const swapping = pathname.startsWith("/exchange") || pathname.startsWith("/swap");
   return (
     <div className="flex flex-wrap items-center gap-3 pb-8 pt-5 sm:pt-7">
       <Link
-        href={swapping ? "/swap/" : "/marketplace/"}
+        href={swapping ? "/exchange/" : "/marketplace/"}
         className="flex items-center gap-2.5"
       >
         {swapping ? (
@@ -38,7 +38,7 @@ export function MarketBar() {
           />
         )}
         <span className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
-          {swapping ? "Buy & sell ORN" : "Market"}
+          {swapping ? "Exchange" : "Market"}
         </span>
       </Link>
       {/* Buying and selling ORN happen in Orien Wallet: the swap page needs no account. */}

@@ -3884,7 +3884,7 @@
         <label class="set-row"><span class="set-txt"><b>Mining rewards</b><small>Your share of each hour's new ORN</small></span><input type="checkbox" class="switch" id="st-n-mining"></label>
         <label class="set-row"><span class="set-txt"><b>Messages</b><small>New messages and payment requests</small></span><input type="checkbox" class="switch" id="st-n-market"></label>
         <label class="set-row" id="st-n-community-row"><span class="set-txt"><b>Community</b><small>Replies, reactions and the network’s posts about you</small></span><input type="checkbox" class="switch" id="st-n-community"></label>
-        <label class="set-row" id="st-n-swaps-row"><span class="set-txt"><b>Swap updates</b><small>When an offer is taken and as swaps finish</small></span><input type="checkbox" class="switch" id="st-n-swaps"></label>
+        <label class="set-row" id="st-n-swaps-row"><span class="set-txt"><b>Exchange updates</b><small>When an order is taken and as it finishes</small></span><input type="checkbox" class="switch" id="st-n-swaps"></label>
       </div>
       </div>
       <div class="st-page" data-page="referrals" hidden>
@@ -4140,9 +4140,9 @@
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 7 7 17"/><path d="M17 17H7V7"/></svg></span>
           Receive
         </button>
-        <button class="tile" id="go-swap" aria-label="Swap" title="Swap">
+        <button class="tile" id="go-swap" aria-label="Exchange" title="Exchange">
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></span>
-          Swap
+          Exchange
         </button>
         <button class="tile" id="go-market" aria-label="Community" title="Community">
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></span>
@@ -4213,7 +4213,7 @@
     <section class="screen" id="get" hidden>
       <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Get ORN</h2></div>
       <ul class="explain">
-        <li><strong>Swap for it.</strong> Swap SOL or Bitcoin for ORN with other people, directly between your wallets, on the Swap screen. With SOL it takes a few minutes, and you pay from the SOL wallet you already have, such as Phantom.</li>
+        <li><strong>Buy it on the Exchange.</strong> Buy ORN with SOL or Bitcoin from other people, directly between your wallets, on the Exchange. With SOL it takes a few minutes, and you pay from the SOL wallet you already have, such as Phantom.</li>
         <li><strong>Mine it on a computer.</strong> Install Orien Wallet on your Mac, Windows or Linux computer, open this same wallet there with its recovery phrase, and press Mine. Your computer earns a share of each hour's new ORN.</li>
         <li><strong>Be paid in ORN.</strong> Give someone your address and they can send you ORN from their wallet. Payments arrive in seconds.</li>
       </ul>
@@ -4894,7 +4894,7 @@
       <div class="card pearl ex-hero">
         <div class="label">ORN price</div>
         <div class="amount"><span class="balance" id="ex-hero-price">—</span><span class="unit" id="ex-hero-unit">per ORN</span></div>
-        <div class="ex-hero-sub" id="ex-hero-sub">Swap ORN and SOL directly with other people. About a minute, no fee.</div>
+        <div class="ex-hero-sub" id="ex-hero-sub">Buy and sell ORN for SOL directly with other people. About a minute, no fee.</div>
         <div class="ex-hero-stats">
           <div><span>Last trade</span><b id="ex-t-last">—</b><small id="ex-t-last-sub">No trades yet</small></div>
           <div><span>Buy from</span><b id="ex-t-ask">—</b></div>
@@ -4909,7 +4909,7 @@
         <button class="tab on" id="tab-offers-go" role="tab">Order book</button>
         <button class="tab" id="tab-trade-go" role="tab">Buy / Sell</button>
         <button class="tab" id="tab-history-go" role="tab">Trades</button>
-        <button class="tab" id="tab-mine-go" role="tab">Your swaps <span id="mine-count"></span></button>
+        <button class="tab" id="tab-mine-go" role="tab">Your orders <span id="mine-count"></span></button>
       </div>
 
       <!-- Two-column Exchange Terminal -->
@@ -5090,7 +5090,7 @@
       </div>
       <!-- Sell offers come from verified wallets: shown when the open one isn't. -->
       <div class="verify-card bp-verify" id="bp-verify" hidden>
-        <div class="vc-title">Link this wallet to offer swaps</div>
+        <div class="vc-title">Link this wallet to trade on the Exchange</div>
         <p class="vc-text">Sell offers come from linked wallets, so buyers can see who they're swapping with. Linking this wallet to your Orien Network profile sends less than 0.001 ORN from it, once.</p>
         <button class="pill pearl" id="bp-verify-go">Link this wallet</button>
       </div>
@@ -5442,7 +5442,7 @@
   // For Report a Problem: the last few screens and the errors shown, kept
   // only in memory. Screen names and error words only: anything that looks
   // like an address or an amount of ORN is left out.
-  const BUG_SCREENS = { home: "Home", get: "Get ORN", activity: "Activity", explorer: "Explorer", contacts: "Contacts", contact: "Contact", member: "Contact", community: "Community", "cm-thread": "Post", market: "Market", listing: "Listing", sell: "Sell", notices: "Notifications", inbox: "Messages", chat: "Chat", seller: "Profile", profile: "Your profile", blocks: "Blocked", send: "Send", "solana-send": "Send SOL", receive: "Receive", mine: "Mining", wallets: "Wallets", "wallet-add-choose": "Add a wallet", "wallet-add": "Add a wallet", "pair-invite": "Link a device", reveal: "Recovery words", "wallet-rename": "Rename wallet", "wallet-forget": "Remove wallet", swaps: "Swaps", "board-signin": "Sign in", "board-post": "Post an offer", "swap-waiting": "Swap", "swap-posted": "Swap", "board-take": "Take an offer", "swap-detail": "Swap", settings: "Settings", "theme-build": "Build a theme", "theme-store": "Theme Store", phrase: "Recovery words", password: "Password", restore: "Restore" };
+  const BUG_SCREENS = { home: "Home", get: "Get ORN", activity: "Activity", explorer: "Explorer", contacts: "Contacts", contact: "Contact", member: "Contact", community: "Community", "cm-thread": "Post", market: "Market", listing: "Listing", sell: "Sell", notices: "Notifications", inbox: "Messages", chat: "Chat", seller: "Profile", profile: "Your profile", blocks: "Blocked", send: "Send", "solana-send": "Send SOL", receive: "Receive", mine: "Mining", wallets: "Wallets", "wallet-add-choose": "Add a wallet", "wallet-add": "Add a wallet", "pair-invite": "Link a device", reveal: "Recovery words", "wallet-rename": "Rename wallet", "wallet-forget": "Remove wallet", swaps: "Exchange", "board-signin": "Sign in", "board-post": "Post an offer", "swap-waiting": "Exchange", "swap-posted": "Exchange", "board-take": "Take an offer", "swap-detail": "Exchange", settings: "Settings", "theme-build": "Build a theme", "theme-store": "Theme Store", phrase: "Recovery words", password: "Password", restore: "Restore" };
   const bugTrail = [], bugErrors = [];
   // Set by the Theme Store: leaving it takes off a theme being tried.
   let leaveStore = null;
@@ -8271,7 +8271,7 @@
     const round = (name, looks) => `<b>${name}</b>, the round button with ${looks}`;
     const SEND = round("Send", "an arrow pointing up"), RECEIVE = round("Receive", "an arrow pointing down");
     const COMMUNITY = round("Community", "a globe"), MESSAGES = round("Messages", "a speech bubble");
-    const SWAP = round("Swap", "two arrows"), EXPLORER = round("Explorer", "a telescope");
+    const SWAP = round("Exchange", "two arrows"), EXPLORER = round("Explorer", "a telescope");
     const CONTACTS = phone ? "<b>Contacts</b>, the button with two people at the top" : round("Contacts", "two people");
     const gear = phone ? "the gear at the top left" : "<b>Settings</b>, the round button with a gear on Home";
     const confirm = apple ? `Confirm with ${bio}, or type the wallet’s password if it has one.` : "Type the wallet’s password if it has one.";
@@ -8328,7 +8328,7 @@
       `Type your email and ${tap} <b>Send me a code</b>.`,
       `Type the 6-digit code from the email and ${tap} <b>Continue</b>.`,
       `New here? Choose a username, then ${tap} <b>Make my account</b>.`,
-    ], "Your account is for the Community and swaps. Your wallets stay in this app.");
+    ], "Your account is for the Community and the Exchange. Your wallets stay in this app.");
     add("Orien Network", "verify", "Link a wallet", [
       "Sign in, and open the wallet you want to link.",
       `On Home, ${tap} <b>Link</b> on the <b>Link</b> card under your balance. (Or ${tap} your picture at the top right, then <b>Edit Profile</b> → <b>Wallets</b>, then <b>Link</b> beside the wallet.)`,
@@ -8356,7 +8356,7 @@
     add("Orien Network", "ai", "Ask Orien AI Support", [
       `On Home, ${tap} ${MESSAGES}. <b>Orien AI Support</b> is pinned under the group chat.${phone ? "" : " In a big window, the life buoy beside the bell opens it too."}`,
       "You need to be signed in to Orien Network. Linking a wallet isn’t needed.",
-      "Ask anything about the wallet, mining, swaps or the network, in your own words.",
+      "Ask anything about the wallet, mining, the Exchange or the network, in your own words.",
       `${Tap} <b>Start over</b> at the top of the chat to clear it.`,
     ], "Answers come from an AI and can be wrong. It never needs your recovery words, passwords or keys: never share them with anyone.");
     add("Orien Network", "explorer", "Look up the network", [
@@ -8396,7 +8396,7 @@
     if (phone) {
       add("Getting ORN", "get", "Get ORN on iPhone", [
         `Be paid: share your address from ${RECEIVE}.`,
-        "Swap SOL for ORN in Orien Wallet on a computer, with this same wallet linked to it.",
+        "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.",
         "Mine on a computer: install Orien Wallet there, link this wallet, and press <b>Mine</b>.",
       ]);
     } else {
@@ -8410,7 +8410,7 @@
       const APPROVE = apple ? `confirm with ${bio}` : "type the wallet’s password if it has one";
       add("Getting ORN", "buy", "Buy ORN with SOL", [
         "Put SOL in this wallet first (see <b>Receive SOL or USDC</b>), with about 0.005 SOL more for Solana’s small fees.",
-        `On Home, click ${SWAP}. The Exchange opens. ${SMALL}`,
+        `On Home, click ${SWAP}. ${SMALL}`,
         "Under <b>Buy ORN</b>, on <b>Market order</b>, type how much to spend. The form shows about how many ORN you’ll get.",
         `Click <b>Buy ORN</b>, check the amounts, then ${APPROVE} and click the button.`,
         "The SOL is paid from this wallet and the ORN arrive by themselves, usually within a minute or two. A big buy can come from several sellers at once: one pop-up shows each of them.",
@@ -8421,7 +8421,7 @@
         "Type your <b>Price per ORN</b> and the <b>Amount</b> of ORN. The total works itself out.",
         `Click <b>Buy ORN</b> (${APPROVE}). The SOL is set aside from this wallet at once, and your order joins the order book.`,
         "Sellers can fill all of it or part of it. The ORN arrive by themselves as each part fills, even with Orien Wallet closed.",
-        "To cancel what’s left, click <b>Your orders</b> (<b>Your swaps</b> in a small window), then <b>Cancel</b> on it under <b>Open buys</b>. The unused SOL comes back.",
+        "To cancel what’s left, click <b>Your orders</b>, then <b>Cancel</b> on it under <b>Open buys</b>. The unused SOL comes back.",
       ]);
       add("Getting ORN", "sell", "Sell ORN", [
         "Sign in and link this wallet first.",
@@ -10388,7 +10388,7 @@
       const steps = [
         { what: `Your ${O} are locked for the buyer`, who: "This app · under a minute" },
         s.board
-          ? { what: "The swap board passes your offer to the buyer's wallet, and their reply back", who: "Automatic · usually within minutes" }
+          ? { what: "The Exchange passes your offer to the buyer's wallet, and their reply back", who: "Automatic · usually within minutes" }
           : { what: "You send the buyer the offer code, and paste in the reply code they send back", who: "You and the buyer · up to you" },
         { what: `The buyer pays ${B}, and Bitcoin confirms it three times`, who: "The buyer · usually 30 to 60 minutes after they pay" },
         { what: `This app takes the Bitcoin to your Bitcoin address, then delivers the buyer's ORN to them`, who: "This app · about 30 minutes for Bitcoin to settle" },
@@ -10399,7 +10399,7 @@
     const steps = [
       { what: `The seller locked ${O} for you, and this app checked with the validators that they really are`, who: "The seller · done" },
       s.board
-        ? { what: `You pay ${B} into the swap, from any Bitcoin wallet. The swap board passes your reply to the seller`, who: "You · pay within a few hours" }
+        ? { what: `You pay ${B} into the swap, from any Bitcoin wallet. The Exchange passes your reply to the seller`, who: "You · pay within a few hours" }
         : { what: `You send the seller the reply code, and pay ${B} into the swap`, who: "You · pay within the next few hours" },
       { what: "The seller's wallet takes the Bitcoin once Bitcoin has confirmed your payment three times", who: "The seller · usually 30 to 60 minutes after you pay" },
       { what: `Your ${O} arrive: the seller's wallet delivers them once it takes the Bitcoin, or this app claims them if it gets there first`, who: "Automatic · a few minutes" },
@@ -10630,8 +10630,8 @@
 
   function waitingLine(item) {
     const o = item.offer;
-    if (item.selling && o.state === "open") return "On the swap board, waiting for someone to buy";
-    if (!item.selling && o.state === "open") return "On the swap board, waiting for someone to sell";
+    if (item.selling && o.state === "open") return "On the Exchange, waiting for someone to buy";
+    if (!item.selling && o.state === "open") return "On the Exchange, waiting for someone to sell";
     const buyerName = o.side === "buy" ? o.seller_name : item.taker_name;
     const sellerName = o.side === "buy" ? item.taker_name : o.seller_name;
     const taker = o.side === "buy" ? `Selling to ${buyerName || "a buyer"}` : `Taken by ${buyerName || "a buyer"}`;
@@ -12336,7 +12336,7 @@
     if (!newer) return false;
     update = newer; checkUpdate();
     $(go).textContent = "Update to Latest";
-    $(box).textContent = "Swaps need the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.";
+    $(box).textContent = "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.";
     $(box).hidden = false;
     return true;
   }
@@ -12902,7 +12902,7 @@
   }
   const cm = { open: new Set(), repliesOf: new Map(), posts: [], more: false, you: null, reactions: ["⛏️", "🔥", "❤️", "👏", "😂"], max: 500, thread: null, replies: [], picking: 0, answering: new Map(), rdraft: new Map() };
   const cmCall = (method, path, body) => invoke("market_call", { method, path: "/community" + path, body: body === undefined ? null : body });
-  const EYEBROWS = { record: "New record", welcome: "Welcome", milestone: "Milestone", streak: "On a streak", top_day: "Top miner of the day", swap: "Swap", supply: "ORN mined", validator: "New validator" };
+  const EYEBROWS = { record: "New record", welcome: "Welcome", milestone: "Milestone", streak: "On a streak", top_day: "Top miner of the day", swap: "Exchange", supply: "ORN mined", validator: "New validator" };
   // The network's newer kinds of post: the feed sends them only to apps that ask.
   const CM_KINDS = "swap,supply,validator";
   // Each kind of post has its own picture, in community/.
@@ -12958,7 +12958,7 @@
         const each = sol ? `${(d.lamports / 1e9 / orn).toLocaleString(undefined, { maximumSignificantDigits: 3 })} SOL` : `${Math.round(d.sats / orn).toLocaleString()} satoshis`;
         return `<div class="cm-news"><div class="cm-big">Someone bought ${esc(orn.toLocaleString())} ORN</div>
           <div class="cm-line">They paid ${esc(price)}${usd != null ? `, about ${esc(fmtUsd(usd))}` : ""}.</div>
-          <div class="cm-small">That's ${esc(each)}${usd != null && orn > 0 ? ` (about ${esc(fmtUsd(usd / orn))})` : ""} for each ORN.</div>${phone ? "" : '<button class="pill cm-news-go" data-news-go="swaps">See all swaps</button>'}</div>`;
+          <div class="cm-small">That's ${esc(each)}${usd != null && orn > 0 ? ` (about ${esc(fmtUsd(usd / orn))})` : ""} for each ORN.</div>${phone ? "" : '<button class="pill cm-news-go" data-news-go="swaps">See the Exchange</button>'}</div>`;
       }
       case "supply":
         return `<div class="cm-news"><div class="cm-big">${esc(Number(d.orn).toLocaleString())} ORN mined</div>
@@ -15432,7 +15432,7 @@
       <span class="avatar rm-icon ai-icon">${AI_ICON}</span>
       <div class="mw0"><div class="nm"><b>Orien AI Support</b><span class="when">${m ? esc(ago(m.created)) : ""}</span></div>
         <div class="what">Ask anything about Orien</div>
-        <div class="last">${m ? esc((m.role === "you" ? "You: " : "") + m.body.replace(/\*\*/g, "").replace(/^[-*] /gm, "").replace(/\s+/g, " ")) : "Help with the wallet, mining, swaps and more."}</div></div>
+        <div class="last">${m ? esc((m.role === "you" ? "You: " : "") + m.body.replace(/\*\*/g, "").replace(/^[-*] /gm, "").replace(/\s+/g, " ")) : "Help with the wallet, mining, the Exchange and more."}</div></div>
     </button>`;
   }
   // Answers may carry **bold** and lines; nothing else is taken as markup.
@@ -15449,7 +15449,7 @@
   }
   function aiPaint() {
     if (!chat.ai) return;
-    let html = `<div class="rm-start ai-start">Ask anything about Orien Wallet, mining, swaps or the network. Answers come from an AI and can be wrong, so check anything important. It will never ask for your recovery words, passwords or keys.${ai.msgs.length ? `<br><button class="pill ai-reset${ai.resetArmed ? " armed" : ""}" id="ai-reset">${ai.resetArmed ? "Click again to start over" : "Start over"}</button>` : ""}</div>`;
+    let html = `<div class="rm-start ai-start">Ask anything about Orien Wallet, mining, the Exchange or the network. Answers come from an AI and can be wrong, so check anything important. It will never ask for your recovery words, passwords or keys.${ai.msgs.length ? `<br><button class="pill ai-reset${ai.resetArmed ? " armed" : ""}" id="ai-reset">${ai.resetArmed ? "Click again to start over" : "Start over"}</button>` : ""}</div>`;
     let day = "";
     for (const m of ai.msgs) {
       const d = new Date(m.created * 1000).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
@@ -15594,7 +15594,7 @@
       $("se-gate").hidden = false; $("se-form").hidden = true;
       const noOrn = phone
         ? "Don't have any ORN yet? Mine for an hour in Orien Wallet on a computer, or buy a little at orien.network."
-        : "Don't have any ORN yet? Mine for an hour from the Mine screen, or buy a little on Swap.";
+        : "Don't have any ORN yet? Mine for an hour from the Mine screen, or buy a little on the Exchange.";
       $("se-gate").innerHTML = `<b>Link a wallet to sell</b><p>Buyers pay you straight from their wallet, so your profile needs a linked wallet to be paid at. Linking sends a tiny amount, less than 0.001 ORN, from that wallet.</p>
         <button class="pill pearl" id="se-verify" type="button">Link a wallet</button><p class="hint">${noOrn}</p>`;
       $("se-verify").onclick = () => openProfile("wallets");
@@ -15997,7 +15997,7 @@
     vw.short = true;
     $("vw-pw-box").hidden = true;
     $("vw-say").textContent = `Linking sends less than 0.001 ORN from ${vwName()}, and it doesn't hold that yet. `
-      + (phone ? "Mine for an hour in Orien Wallet on a computer, or buy a little at orien.network." : "Mine for an hour from the Mine screen, or buy a little on Swap.");
+      + (phone ? "Mine for an hour in Orien Wallet on a computer, or buy a little at orien.network." : "Mine for an hour from the Mine screen, or buy a little on the Exchange.");
     $("vw-yes").hidden = phone;
     $("vw-yes").disabled = false;
     $("vw-yes").textContent = "Open Mine";
