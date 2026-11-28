@@ -29,12 +29,6 @@ export default function AdminThemesPage() {
           <h1 className="text-2xl font-bold tracking-tight text-ink">Theme Store</h1>
           {found.data && <p className="mt-1 text-xs text-muted">{count(themes.length)} {themes.length === 1 ? 'theme' : 'themes'}</p>}
         </div>
-        <Link
-          href="/admin/"
-          className="flex h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink transition hover:border-pearl"
-        >
-          Back to dashboard
-        </Link>
       </header>
       {found.error && <p role="alert" className="rounded-xl border border-stop/40 bg-stop/10 px-4 py-2 text-sm text-ink">{found.error}</p>}
       {!found.data && !found.error && <p role="status" className="text-sm text-muted">Loading themes…</p>}

@@ -2,6 +2,7 @@
 
 import { DISCORD, IPHONE_BETA, OPERATOR_URL, SOURCE_CODE, X_ACCOUNT, YOUTUBE } from "@/lib/brand";
 import Link from "next/link";
+import { AdminNav } from "@/app/admin/nav";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -418,9 +419,12 @@ export function Header() {
         </Link>
 
         {admin ? (
-          <span className="ml-1 rounded-md border border-line px-2 py-0.5 text-xs font-semibold text-muted">
-            Admin
-          </span>
+          <>
+            <span className="ml-1 shrink-0 rounded-md border border-line px-2 py-0.5 text-xs font-semibold text-muted">
+              Admin
+            </span>
+            <AdminNav />
+          </>
         ) : (
           <nav
             aria-label="Pages"
