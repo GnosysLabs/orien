@@ -32,6 +32,7 @@ export const CHANGELOG: Entry[] = [
     title: 'A roomier Exchange',
     changes: [
       'In a big window the Exchange is one panel: the chart, order book, Buy / Sell and Recent trades are split by thin lines instead of set apart as cards, so more of each fits.',
+      'In a big window the price strip (the ORN price, the last trade and the best prices to buy and sell) sits in the top row beside the title.',
       'Recent trades no longer has an arrow over it.',
       'The window can\u2019t be made shorter than 780 points.',
     ],

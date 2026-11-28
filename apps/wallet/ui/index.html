@@ -1655,10 +1655,18 @@
     body:not(.phone) #swaps .ex-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 32px; align-items: center; }
     body:not(.phone) #swaps .ex-hero > .label, body:not(.phone) #swaps .ex-hero > .amount { grid-column: 1; justify-content: flex-start; }
     body:not(.phone) #swaps .ex-hero-stats { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding: 0 0 0 28px; border-top: 0; border-left: 1px solid rgba(0, 0, 0, 0.12); }
-    /* No price card: the order book's middle row shows the price, with the
-       cheapest sell and highest buy order beside it, so the book and the
-       form get the room. */
-    body:not(.phone) #swaps .ex-hero { display: none !important; }
+    /* The price strip sits in the top row, between the title and the
+       buttons, where there was only empty space: the very strip a small
+       window shows, price on the left and three figures beside it. */
+    body:not(.phone) #swaps > .topline { height: auto; min-height: 36px; }
+    body:not(.phone) #swaps > .topline > .ex-hero { display: grid; flex: 1 1 auto; min-width: 0; grid-template-columns: auto minmax(0, 1fr); column-gap: 20px;
+      align-items: center; margin: 0 18px 0 22px; padding: 12px 18px; text-align: left; }
+    body:not(.phone) #swaps > .topline > .ex-hero > :is(.label, .amount) { grid-column: 1; justify-content: flex-start; height: auto; margin: 0; }
+    body:not(.phone) #swaps > .topline > .ex-hero .balance { font-size: 28px; }
+    body:not(.phone) #swaps > .topline > .ex-hero .amount .unit { font-size: 12px; }
+    body:not(.phone) #swaps > .topline > .ex-hero > .ex-hero-stats { grid-column: 2; grid-row: 1 / span 2; grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin: 0; padding: 0 0 0 18px; border-top: 0; border-left: 1px solid rgba(0, 0, 0, 0.12); }
+    body:not(.phone) #swaps > .topline > .ex-hero .ex-hero-stats > div:nth-child(n+4), body:not(.phone) #swaps > .topline > .ex-hero .ex-hero-stats small { display: none; }
     /* Every gap the same as the one between the columns. */
     body:not(.phone) #swaps .ex-col { gap: 20px; }
     body:not(.phone) #swaps .ex-col > .ex-panel { margin-top: 0; }
@@ -10731,6 +10739,18 @@
       + swapList.filter((x) => live(x) && (side === "sell") === (x.role === "sell")).length;
   }
   wide.addEventListener("change", () => { if (typeof renderSwaps === "function") renderSwaps(); });
+  // Big windows: the price strip goes up into the top row, between the
+  // title and the buttons; small windows have it as a card below.
+  (() => {
+    const hero = document.querySelector("#swaps .ex-hero"), home = hero.parentNode, after = hero.nextElementSibling;
+    const top = document.querySelector("#swaps > .topline");
+    const place = () => {
+      if (!handset && wide.matches) { if (hero.parentNode !== top) top.insertBefore(hero, $("ex-mine-go")); }
+      else if (hero.parentNode !== home) home.insertBefore(hero, after);
+    };
+    place();
+    wide.addEventListener("change", place);
+  })();
   // The tabs only rule a small window. When the window shrinks to one, show
   // the tab that's lit and nothing else: until then every panel was showing
   // at once, and they'd all still be, squeezing the lit one to nothing.
