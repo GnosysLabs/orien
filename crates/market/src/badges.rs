@@ -56,7 +56,7 @@ impl Store {
         if verified {
             have.insert("verified".into());
         }
-        Ok(KINDS.iter().filter(|kind| have.contains(**kind)).map(|kind| kind.to_string()).collect())
+        Ok(shuffled(account, KINDS.iter().filter(|kind| have.contains(**kind)).map(|kind| kind.to_string()).collect()))
     }
 
     /// Gives a badge by hand, or with `on` false takes a given one away.
@@ -143,6 +143,20 @@ impl Store {
     }
 }
 
+/// Verified and Orien team first; the rest in an order of each person's own,
+/// the same wherever they show, so the first three differ from one person
+/// to the next.
+pub fn shuffled(account: i64, mut kinds: Vec<String>) -> Vec<String> {
+    use std::hash::{Hash, Hasher};
+    let fixed = kinds.iter().take_while(|k| *k == "verified" || *k == "team").count();
+    kinds[fixed..].sort_by_key(|kind| {
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        (account, kind.as_str()).hash(&mut hasher);
+        hasher.finish()
+    });
+    kinds
+}
+
 /// The longest run of hours in a row each address was paid for mining.
 pub fn longest_runs(by_epoch: &BTreeMap<u64, Vec<(String, u64)>>) -> HashMap<String, u64> {
     let (mut runs, mut best): (HashMap<String, (u64, u64)>, HashMap<String, u64>) = (HashMap::new(), HashMap::new());
@@ -217,6 +231,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn people_get_their_own_order_after_verified_and_team() {
+        let all: Vec<String> = KINDS.iter().map(|k| k.to_string()).collect();
+        let orders: std::collections::HashSet<Vec<String>> = (1..20).map(|id| shuffled(id, all.clone())).collect();
+        assert!(orders.len() > 5, "different people, different orders");
+        for order in &orders {
+            assert_eq!(&order[..2], ["verified", "team"]);
+        }
+    }
+
+    #[test]
     fn a_streak_is_hours_in_a_row() {
         let paid = |who: &str| vec![(who.to_string(), 5)];
         let mut by_epoch = BTreeMap::new();
@@ -237,11 +261,17 @@ mod tests {
         assert!(store.give_badge(maya, "verified", true).is_err(), "Verified is only ever earned");
         assert!(store.give_badge(maya, "wizard", true).is_err());
         store.set_auto_badges(&[(maya, "trader"), (maya, "early")].into_iter().collect()).unwrap();
-        assert_eq!(store.badges(maya).unwrap(), ["team", "validator", "early", "trader"]);
+        let mut got = store.badges(maya).unwrap();
+        assert_eq!(got[0], "team", "Orien team comes first");
+        assert_eq!(got, store.badges(maya).unwrap(), "the same order every time");
+        got[1..].sort();
+        assert_eq!(got, ["team", "early", "trader", "validator"]);
         // Worked out again without Trader: it goes, the given ones stay.
         store.set_auto_badges(&[(maya, "early")].into_iter().collect()).unwrap();
-        assert_eq!(store.badges(maya).unwrap(), ["team", "validator", "early"]);
+        assert_eq!(store.badges(maya).unwrap().len(), 3);
         store.give_badge(maya, "team", false).unwrap();
-        assert_eq!(store.badges(maya).unwrap(), ["validator", "early"]);
+        let mut left = store.badges(maya).unwrap();
+        left.sort();
+        assert_eq!(left, ["early", "validator"]);
     }
 }
