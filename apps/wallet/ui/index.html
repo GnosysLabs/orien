@@ -3032,7 +3032,10 @@
   .cm-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cm-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .cm-name-row .badges, .cm-reply-head .badges { flex: none; font-size: 15px; }
-  .cm-rname .badges { margin-left: 6px; font-size: 14px; }
+  /* In a narrow list the name shortens with "…"; its badges never do. */
+  .cm-rline { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .cm-rtext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cm-rline .badges { flex: none; font-size: 14px; }
   .cm-line .badges { margin-left: 4px; font-size: 0.95em; }
   .ex-row .badges, .tx .title .badges { margin-left: 6px; font-size: 14px; }
   .cm-when { font-size: 12.5px; color: var(--dim); }
@@ -12859,10 +12862,13 @@
   // From a server before badges: Verified alone, when they linked a wallet.
   const BADGES_SHOWN = 3;
   // On a profile (every), all of them.
-  function badgeRow(badges, verified, every) {
+  // A narrow list can ask for fewer before the "+" (limit).
+  function badgeRow(badges, verified, every, limit) {
     const all = (Array.isArray(badges) ? badges : verified ? ["verified"] : []).filter((k) => BADGES[k]);
     if (!all.length) return "";
-    const shown = every ? all.length : BADGES_SHOWN;
+    let shown = every ? all.length : limit || BADGES_SHOWN;
+    // A "+1" takes the room of the badge it hides: show that badge instead.
+    if (all.length === shown + 1) shown = all.length;
     const rest = all.slice(shown);
     return `<span class="badges">${all.slice(0, shown).map(badgeMark).join("")}`
       + (rest.length ? `<span class="badge-more badge-mark" data-badge-more="${rest.join(" ")}" role="img" aria-label="${rest.length} more badges" tabindex="0">+${rest.length}</span>` : "") + `</span>`;
@@ -13283,7 +13289,7 @@
     const miners = (cm.board && cm.board.miners) || [];
     const rows = cm.allMiners ? miners : miners.slice(0, 8);
     $("cm-board").innerHTML = '<h3><span class="pearl-text">🏆</span> Top miners</h3>'
-      + (rows.length ? rows.map((r) => `<button class="cm-row" ${r.name ? `data-user="${esc(r.name)}"` : ""}><span class="cm-rank">${r.rank <= 3 ? MEDALS[r.rank - 1] : r.rank}</span>${cmPerson(r.name, r.picture)}<span class="cm-rname">${esc(r.name || "")}${badgeRow(r.badges)}${r.streak > 0 ? `<span class="cm-rsub">🔥 ${r.streak}h</span>` : ""}</span><span class="cm-amt">${cmOrn(r.mined)}</span></button>`).join("")
+      + (rows.length ? rows.map((r) => `<button class="cm-row" ${r.name ? `data-user="${esc(r.name)}"` : ""}><span class="cm-rank">${r.rank <= 3 ? MEDALS[r.rank - 1] : r.rank}</span>${cmPerson(r.name, r.picture)}<span class="cm-rname"><span class="cm-rline"><span class="cm-rtext">${esc(r.name || "")}</span>${badgeRow(r.badges, false, false, 1)}</span>${r.streak > 0 ? `<span class="cm-rsub">🔥 ${r.streak}h</span>` : ""}</span><span class="cm-amt">${cmOrn(r.mined)}</span></button>`).join("")
         : '<p class="cm-none">Nobody with a linked wallet has been paid for mining yet.</p>')
       + (miners.length > 8 ? `<button class="cm-showall" data-rail-go="all"><span class="pearl-text">${cm.allMiners ? "Show less" : "Show more"}</span></button>` : "")
       + '<p class="cm-note">Miners who have linked a wallet on their Orien Network account, by ORN mined. Link your wallet on your account to be on the list.</p>';
@@ -13334,7 +13340,7 @@
       try { found = (await cmCall("GET", `/members?q=${encodeURIComponent(q)}`)).members || []; } catch {}
       if ($("cm-find").value.trim() !== q) return;
       $("cm-found").innerHTML = found.length
-        ? found.map((m) => `<button class="cm-row" data-user="${esc(m.name)}">${cmPerson(m.name, m.picture)}<span class="cm-rname">${esc(m.name)}${badgeRow(m.badges)}</span>${m.rank ? `<span class="cm-when">${m.rank <= 3 ? MEDALS[m.rank - 1] : "#" + m.rank} miner</span>` : ""}</button>`).join("")
+        ? found.map((m) => `<button class="cm-row" data-user="${esc(m.name)}">${cmPerson(m.name, m.picture)}<span class="cm-rname"><span class="cm-rline"><span class="cm-rtext">${esc(m.name)}</span>${badgeRow(m.badges, false, false, 1)}</span></span>${m.rank ? `<span class="cm-when">${m.rank <= 3 ? MEDALS[m.rank - 1] : "#" + m.rank} miner</span>` : ""}</button>`).join("")
         : '<p class="cm-none">Nobody by that name.</p>';
       $("cm-found").hidden = false;
     }, 200);
