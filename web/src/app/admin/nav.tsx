@@ -9,19 +9,45 @@ export const ADMIN_PAGES: { href: string; label: string }[] = [
   { href: '/admin/', label: 'Overview' },
   { href: '/admin/reports/', label: 'Reports' },
   { href: '/admin/people/', label: 'People' },
-  { href: '/admin/market/', label: 'Market' },
   { href: '/admin/traffic/', label: 'Traffic' },
   { href: '/admin/server/', label: 'Server' },
   { href: '/admin/themes/', label: 'Theme Store' },
   { href: '/admin/referrals/', label: 'Referrals' },
 ]
 
-/** The dashboard's navigation in the top bar, with how many reports wait. */
+/** What the nav reads of the overview, to tell whether the server needs a look. */
+type Health = {
+  validators: { up: boolean }[] | null
+  server: { disk: { total: number; free: number } | null; services: { state: string }[] }
+  email: { daily?: number; monthly?: number; daily_limit: number; monthly_limit: number; at: number } | null
+}
+
+function serverTrouble(data: Health | null): boolean {
+  if (!data) return false
+  const down = data.validators?.some((v) => !v.up) ?? false
+  const disk = data.server.disk
+  const full = disk ? disk.free / disk.total < 0.1 : false
+  const stopped = data.server.services.some((s) => s.state !== 'active' && s.state !== 'unknown')
+  const email = data.email
+  const midnight = Math.floor(Date.now() / 1000 / 86400) * 86400
+  const today = email && email.at >= midnight ? (email.daily ?? 0) : 0
+  const near = email ? today >= email.daily_limit * 0.8 || (email.monthly ?? 0) >= email.monthly_limit * 0.8 : false
+  return down || full || stopped || near
+}
+
+/** The dashboard's navigation in the top bar: a red dot on each page that
+ * needs attention, and how many reports wait. */
 export function AdminNav() {
   const pathname = usePathname()
   const reports = usePoll<{ reports: unknown[] }>('/reports', 60_000)
   const app = usePoll<{ reports: { done: number | null }[] }>('/app-reports', 60_000)
   const waiting = (reports.data?.reports.length ?? 0) + (app.data?.reports.filter((r) => r.done === null).length ?? 0)
+  // The server needs a look when a validator isn't answering, the disk is
+  // nearly full, a service isn't running, or emails near the plan's limit.
+  const overview = usePoll<Health>('/overview', 60_000)
+  const server = serverTrouble(overview.data)
+  // Which pages need attention: a red dot, or for Reports how many wait.
+  const dot: Record<string, boolean> = { '/admin/': waiting > 0 || server, '/admin/server/': server }
   const here = (href: string) => (href === '/admin/' ? pathname === '/admin' || pathname === '/admin/' : pathname.startsWith(href.replace(/\/$/, '')))
   return (
     <nav aria-label="Dashboard" className="ml-2 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
@@ -37,6 +63,7 @@ export function AdminNav() {
             }`}
           >
             {page.label}
+            {dot[page.href] && <span className="h-2 w-2 rounded-full bg-stop" aria-label="needs attention" />}
             {page.href === '/admin/reports/' && waiting > 0 && (
               <span className="num flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-stop px-1 text-[11px] font-bold leading-none text-white">
                 {waiting}

@@ -411,9 +411,9 @@ export function Header() {
     <header className={`sticky top-0 z-30 print:hidden border-b border-line/70 bg-bg/55 backdrop-blur-md ${SIDEBAR && !admin ? "lg:hidden" : ""}`}>
       <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-3 px-4">
         <Link
-          href="/"
-          aria-label="Orien home"
-          className="flex items-center text-xl sm:text-2xl"
+          href={admin ? "/admin/" : "/"}
+          aria-label={admin ? "Dashboard overview" : "Orien home"}
+          className="flex shrink-0 items-center text-xl sm:text-2xl"
         >
           <Wordmark />
         </Link>

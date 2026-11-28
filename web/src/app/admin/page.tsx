@@ -46,10 +46,9 @@ export default function AdminOverview() {
                 />
               </Link>
             </section>
-            <h2 className="-mb-2 text-sm font-bold text-muted">Market and swaps</h2>
-            <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <h2 className="-mb-2 text-sm font-bold text-muted">Accounts, messages and swaps</h2>
+            <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Tile label="Accounts" value={count(m.accounts)} sub={`${m.accounts_day} today · ${m.accounts_week} this week · ${m.with_wallet} with a wallet`} />
-              <Tile label="Listings open" value={count(m.listings_open)} sub={`${m.listings_week} posted this week · ${m.listings_removed} taken down`} />
               <Tile label="Messages today" value={count(m.messages_day)} sub={`${count(m.messages_week)} this week · ${count(m.conversations)} conversations`} />
               <Tile
                 label="Swaps done"
