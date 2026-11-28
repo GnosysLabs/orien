@@ -1,0 +1,7 @@
+{
+  "identifier": "android-navigation",
+  "description": "Close the activity when Android Back reaches the root screen.",
+  "windows": ["main"],
+  "platforms": ["android"],
+  "permissions": ["core:app:allow-exit"]
+}

@@ -1,12 +1,13 @@
 {
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "mobile",
-  "description": "On iPhones: scanning the code another device shows, to move a wallet here.",
+  "description": "On mobile: scanning the code another device shows, to move a wallet here.",
   "windows": [
     "main"
   ],
   "platforms": [
-    "iOS"
+    "iOS",
+    "android"
   ],
   "permissions": [
     "barcode-scanner:allow-scan",

@@ -642,7 +642,13 @@ fn network_id() -> Option<String> {
 
 /// Where orien keeps its files: `$ORIEN_HOME`, else `~/.orien`, as the
 /// `orien` command does.
-fn orien_home() -> PathBuf {
+#[cfg(target_os = "android")]
+fn orien_home(app_data: &Path) -> PathBuf {
+    app_data.join("orien")
+}
+
+#[cfg(not(target_os = "android"))]
+fn orien_home(_app_data: &Path) -> PathBuf {
     if let Some(home) = std::env::var_os("ORIEN_HOME") {
         return PathBuf::from(home);
     }
@@ -650,7 +656,7 @@ fn orien_home() -> PathBuf {
     // An iPhone app may write only inside its own folder, and no `orien`
     // command shares the wallet there: it lives in the app's support folder,
     // backed up with the phone like other app data.
-    if cfg!(any(target_os = "ios", target_os = "android")) {
+    if cfg!(target_os = "ios") {
         return PathBuf::from(user).join("Library/Application Support/orien");
     }
     PathBuf::from(user).join(".orien")
@@ -658,8 +664,8 @@ fn orien_home() -> PathBuf {
 
 /// The wallet a new or restored wallet is saved as: the one the `orien`
 /// command uses too.
-fn shared_wallet() -> PathBuf {
-    orien_home().join("wallet")
+fn shared_wallet(dir: &Path) -> PathBuf {
+    orien_home(dir).join("wallet")
 }
 
 fn folder(app: &AppHandle) -> Result<PathBuf, String> {
@@ -704,7 +710,7 @@ fn known_wallets(dir: &Path) -> Vec<Named> {
         settings.wallets.iter().find(|w| w.path == path).map_or_else(|| default.to_string(), |w| w.name.clone())
     };
     let mut all = Vec::new();
-    let shared = shared_wallet();
+    let shared = shared_wallet(dir);
     if shared.is_file() {
         all.push(Named { name: name_of(&shared, "Main"), path: shared });
     }
@@ -894,12 +900,12 @@ fn has_wallet(app: AppHandle) -> Result<bool, String> {
 }
 
 /// Makes the folder the shared wallet lives in, readable by this user only.
-fn make_home() -> Result<PathBuf, String> {
-    let path = shared_wallet();
+fn make_home(dir: &Path) -> Result<PathBuf, String> {
+    let path = shared_wallet(dir);
     if path.exists() {
         return Err(format!("{} already exists, and the app never overwrites a wallet", path.display()));
     }
-    let home = orien_home();
+    let home = orien_home(dir);
     fs::create_dir_all(&home).map_err(|error| format!("cannot create {}: {error}", home.display()))?;
     #[cfg(unix)]
     {
@@ -914,7 +920,7 @@ fn use_shared(app: &AppHandle) -> Result<(), String> {
     let dir = folder(app)?;
     let mut settings = settings(&dir);
     settings.wallet = None;
-    settings.current = Some(shared_wallet());
+    settings.current = Some(shared_wallet(&dir));
     save_settings(&dir, &settings)
 }
 
@@ -933,7 +939,7 @@ fn initialize_wallet(dir: &Path, path: &Path, master: Option<[u8; 32]>, account:
 #[tauri::command]
 async fn create_wallet(app: AppHandle) -> Result<Vec<String>, String> {
     let dir = folder(&app)?;
-    let path = make_home()?;
+    let path = make_home(&dir)?;
     let words = tauri::async_runtime::spawn_blocking(move || {
         let wallet = initialize_wallet(&dir, &path, None, 1)?;
         Ok::<_, String>(wallet.phrase().unwrap_or_default().into_iter().map(str::to_string).collect())
@@ -954,7 +960,7 @@ async fn restore_wallet(app: AppHandle, words: String) -> Result<(), String> {
         chars.next().map(|first| first.to_uppercase().chain(chars).collect::<String>() + ".").unwrap_or(text)
     })?;
     let dir = folder(&app)?;
-    let path = make_home()?;
+    let path = make_home(&dir)?;
     tauri::async_runtime::spawn_blocking(move || initialize_wallet(&dir, &path, Some(master), 1).map(|_| ()))
         .await
         .map_err(|error| error.to_string())??;
@@ -1090,7 +1096,20 @@ async fn save_phrase(app: AppHandle, words: Vec<String>) -> Result<bool, String>
             let _ = fs::remove_file(&draft);
             Ok(saved)
         }
-        #[cfg(not(target_os = "ios"))]
+        #[cfg(target_os = "android")]
+        {
+            use std::io::Write;
+            use tauri_plugin_fs::{FsExt, OpenOptions};
+            let Some(file) = app.dialog().file().set_file_name(name).add_filter("Text", &["txt"]).blocking_save_file() else {
+                return Ok(false);
+            };
+            let mut options = OpenOptions::new();
+            options.write(true).truncate(true);
+            let mut output = app.fs().open(file, options).map_err(|e| e.to_string())?;
+            output.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+            Ok(true)
+        }
+        #[cfg(not(any(target_os = "ios", target_os = "android")))]
         {
             let Some(path) = app.dialog().file().set_file_name(name).add_filter("Text", &["txt"]).blocking_save_file() else {
                 return Ok(false);
@@ -1145,7 +1164,7 @@ fn wallets(app: AppHandle) -> Result<Vec<WalletView>, String> {
             Some(WalletView {
                 solana_address: assets::cached_devnet_address(&dir, &address),
                 current: Some(&w.path) == current.as_ref(),
-                shared: w.path == shared_wallet(),
+                shared: w.path == shared_wallet(&dir),
                 path: w.path.display().to_string(),
                 name: w.name,
                 address,
@@ -1268,7 +1287,7 @@ async fn add_wallet(app: AppHandle, name: String, words: Option<String>) -> Resu
 fn forget_wallet(app: AppHandle, path: String) -> Result<(), String> {
     let dir = folder(&app)?;
     let path = known(&dir, &path)?;
-    if path == shared_wallet() {
+    if path == shared_wallet(&dir) {
         return Err("The orien command uses this wallet, so it stays.".into());
     }
     biometric::forget(&path);
@@ -2190,7 +2209,31 @@ async fn market_call(app: AppHandle, method: String, path: String, body: Option<
 
 /// Pictures the person picked, the only files a listing picture may be
 /// sent from.
-static PICKED: std::sync::Mutex<Vec<std::path::PathBuf>> = std::sync::Mutex::new(Vec::new());
+static PICKED: std::sync::Mutex<Vec<tauri_plugin_dialog::FilePath>> = std::sync::Mutex::new(Vec::new());
+
+fn read_picture(_app: &AppHandle, path: tauri_plugin_dialog::FilePath, max_mb: usize) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    #[cfg(target_os = "android")]
+    let file = {
+        use tauri_plugin_fs::{FsExt, OpenOptions};
+        let mut options = OpenOptions::new();
+        options.read(true);
+        _app.fs().open(path, options)
+    };
+    #[cfg(not(target_os = "android"))]
+    let file = fs::File::open(path.into_path().map_err(|e| e.to_string())?);
+    let limit = max_mb * 1024 * 1024;
+    let mut bytes = Vec::new();
+    file.map_err(|e| e.to_string())?.take(limit as u64 + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    if bytes.len() > limit { return Err(format!("That picture is too big. Pick one under {max_mb} MB.")); }
+    Ok(bytes)
+}
+
+fn picked_picture(app: &AppHandle, id: &str) -> Result<Vec<u8>, String> {
+    let file = PICKED.lock().unwrap_or_else(|p| p.into_inner()).iter().find(|f| f.to_string() == id).cloned()
+        .ok_or("Pick the picture again.")?;
+    read_picture(app, file, 8)
+}
 
 /// Picks up to `room` pictures for a listing: their paths, and each as a
 /// data: URL to show before it's sent.
@@ -2200,12 +2243,9 @@ async fn market_pick_pictures(app: AppHandle, room: usize) -> Result<Vec<serde_j
     let picked = app.dialog().file().add_filter("Pictures", &["jpg", "jpeg", "png", "webp", "gif"]).blocking_pick_files().unwrap_or_default();
     let mut out = Vec::new();
     for file in picked.into_iter().take(room) {
-        let Ok(path) = file.into_path() else { continue };
-        PICKED.lock().unwrap_or_else(|p| p.into_inner()).push(path.clone());
-        let bytes = fs::read(&path).map_err(|error| format!("could not read that picture: {error}"))?;
-        if bytes.len() > 8 * 1024 * 1024 {
-            return Err("One of those pictures is too big. Pick ones under 8 MB.".into());
-        }
+        let path = file.to_string();
+        let bytes = read_picture(&app, file.clone(), 8)?;
+        PICKED.lock().unwrap_or_else(|p| p.into_inner()).push(file);
         let kind = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else if bytes.starts_with(b"RIFF") { "image/webp" } else if bytes.starts_with(b"GIF") { "image/gif" } else { "image/jpeg" };
         out.push(serde_json::json!({ "path": path, "url": format!("data:{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)) }));
     }
@@ -2216,11 +2256,7 @@ async fn market_pick_pictures(app: AppHandle, room: usize) -> Result<Vec<serde_j
 #[tauri::command]
 async fn market_listing_picture(app: AppHandle, id: i64, path: String) -> Result<serde_json::Value, String> {
     let dir = folder(&app)?;
-    let path = std::path::PathBuf::from(path);
-    if !PICKED.lock().unwrap_or_else(|p| p.into_inner()).contains(&path) {
-        return Err("Pick the picture again.".into());
-    }
-    tauri::async_runtime::spawn_blocking(move || board::listing_picture(&dir, id, &path)).await.map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || board::listing_picture(&dir, id, &picked_picture(&app, &path)?)).await.map_err(|error| error.to_string())?
 }
 
 /// GIFs from KLIPY, trending or searched, a page at a time.
@@ -2234,11 +2270,7 @@ async fn klipy_gifs(app: AppHandle, q: String, page: u32) -> Result<serde_json::
 #[tauri::command]
 async fn community_picture(app: AppHandle, path: String) -> Result<serde_json::Value, String> {
     let dir = folder(&app)?;
-    let path = std::path::PathBuf::from(path);
-    if !PICKED.lock().unwrap_or_else(|p| p.into_inner()).contains(&path) {
-        return Err("Pick the picture again.".into());
-    }
-    tauri::async_runtime::spawn_blocking(move || board::community_picture(&dir, &path)).await.map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || board::community_picture(&dir, &picked_picture(&app, &path)?)).await.map_err(|error| error.to_string())?
 }
 
 /// Shows a notification the Mac's own way (UNUserNotificationCenter, which
@@ -2457,8 +2489,8 @@ async fn board_picture_pick(app: AppHandle, banner: Option<bool>) -> Result<bool
     let banner = banner.unwrap_or(false);
     let dir = folder(&app)?;
     let picked = app.dialog().file().add_filter("Pictures", &["jpg", "jpeg", "png", "webp", "gif"]).blocking_pick_file();
-    let Some(path) = picked.and_then(|file| file.into_path().ok()) else { return Ok(false) };
-    tauri::async_runtime::spawn_blocking(move || board::set_picture(&dir, &path, banner)).await.map_err(|error| error.to_string())??;
+    let Some(file) = picked else { return Ok(false) };
+    tauri::async_runtime::spawn_blocking(move || board::set_picture(&dir, &read_picture(&app, file, 10)?, banner)).await.map_err(|error| error.to_string())??;
     Ok(true)
 }
 
@@ -2478,7 +2510,7 @@ fn rebuild_wallet(app: &AppHandle, parcel: pair::Parcel) -> Result<String, Strin
     let name: String = parcel.name.trim().chars().take(24).collect();
     let name = if name.is_empty() { "Wallet".to_string() } else { name };
     let first = wallet_file(&dir).is_none();
-    let path = if first { make_home()? } else {
+    let path = if first { make_home(&dir)? } else {
         let folder = wallets_folder(&dir)?;
         (1..10_000).map(|n| folder.join(format!("wallet-{n}.wallet"))).find(|p| !p.exists()).ok_or("too many wallets")?
     };
@@ -3266,6 +3298,8 @@ pub fn run() {
             .with_filter(|label| !label.starts_with("popped-"))
             .build(),
     );
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(tauri_plugin_fs::init());
     let builder = builder.plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_haptics::init()).plugin(tauri_plugin_notification::init()).plugin(tauri_plugin_opener::init());
     // iPhones scan the QR code another device shows, to move a wallet here.
     #[cfg(mobile)]
@@ -3638,7 +3672,7 @@ mod tests {
         let dir = std::env::temp_dir().join("orien-wallet-live-check");
         std::fs::create_dir_all(&dir).unwrap();
         let genesis = super::genesis_file(&dir).unwrap();
-        let wallet = super::shared_wallet();
+        let wallet = super::shared_wallet(&dir);
         assert!(wallet.is_file(), "no wallet at {}", wallet.display());
         let (view, client, address) = super::overview(&wallet, &genesis).unwrap();
         if let Some(page) = client.activity(&address, 0, orien_net::history::MAX_ENTRIES) {

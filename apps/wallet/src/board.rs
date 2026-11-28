@@ -915,8 +915,7 @@ pub fn remove_banner(dir: &Path) -> Result<(), String> {
 
 /// Sends a new profile picture, the file at `path`; the server makes it a
 /// square and checks it.
-pub fn set_picture(dir: &Path, path: &Path, banner: bool) -> Result<(), String> {
-    let bytes = std::fs::read(path).map_err(|error| format!("could not read that picture: {error}"))?;
+pub fn set_picture(dir: &Path, bytes: &[u8], banner: bool) -> Result<(), String> {
     if bytes.len() > 10 * 1024 * 1024 {
         return Err("That picture is too big. Pick one under 10 MB.".into());
     }
@@ -925,7 +924,7 @@ pub fn set_picture(dir: &Path, path: &Path, banner: bool) -> Result<(), String> 
     if let Some(cookie) = &saved.cookie {
         request = request.set("Cookie", &format!("{COOKIE}={cookie}"));
     }
-    match request.send_bytes(&bytes) {
+    match request.send_bytes(bytes) {
         Ok(_) => Ok(()),
         Err(ureq::Error::Status(401, _)) => Err("Sign in again to change your picture.".into()),
         Err(ureq::Error::Status(_, response)) => Err(response
@@ -1044,18 +1043,17 @@ pub fn explorer_get(path: &str) -> Result<Value, String> {
 }
 
 /// Adds the picture at `path` to listing `id`; the Market crops it to 16:9.
-pub fn listing_picture(dir: &Path, id: i64, path: &Path) -> Result<Value, String> {
-    upload_picture(dir, &format!("/api/market/listings/{id}/pictures"), path)
+pub fn listing_picture(dir: &Path, id: i64, bytes: &[u8]) -> Result<Value, String> {
+    upload_picture(dir, &format!("/api/market/listings/{id}/pictures"), bytes)
 }
 
 /// Sends a picture for a Community post; the server checks it as it does
 /// every picture, and answers its name and size.
-pub fn community_picture(dir: &Path, path: &Path) -> Result<Value, String> {
-    upload_picture(dir, "/api/market/community/pictures", path)
+pub fn community_picture(dir: &Path, bytes: &[u8]) -> Result<Value, String> {
+    upload_picture(dir, "/api/market/community/pictures", bytes)
 }
 
-fn upload_picture(dir: &Path, route: &str, path: &Path) -> Result<Value, String> {
-    let bytes = std::fs::read(path).map_err(|error| format!("could not read that picture: {error}"))?;
+fn upload_picture(dir: &Path, route: &str, bytes: &[u8]) -> Result<Value, String> {
     if bytes.len() > 8 * 1024 * 1024 {
         return Err("That picture is too big. Pick one under 8 MB.".into());
     }
@@ -1064,7 +1062,7 @@ fn upload_picture(dir: &Path, route: &str, path: &Path) -> Result<Value, String>
     if let Some(cookie) = &saved.cookie {
         request = request.set("Cookie", &format!("{COOKIE}={cookie}"));
     }
-    match request.send_bytes(&bytes) {
+    match request.send_bytes(bytes) {
         Ok(answer) => answer.into_json().map_err(|error| error.to_string()),
         Err(ureq::Error::Status(401, _)) => Err("signin: sign in to the swap board".into()),
         Err(ureq::Error::Status(_, response)) => Err(response

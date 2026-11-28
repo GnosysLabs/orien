@@ -85,7 +85,21 @@ mod ios {
 pub fn haptic(app: AppHandle, kind: String) {
     #[cfg(target_os = "ios")]
     let _ = app.run_on_main_thread(move || ios::feel(&kind));
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_haptics::{HapticsExt, ImpactFeedbackStyle as Impact, NotificationFeedbackType as Note};
+        let h = app.haptics();
+        let _ = match kind.as_str() {
+            "success" => h.notification_feedback(Note::Success),
+            "warning" => h.notification_feedback(Note::Warning),
+            "error" => h.notification_feedback(Note::Error),
+            "select" | "selection" => h.selection_feedback(),
+            "medium" => h.impact_feedback(Impact::Medium),
+            "heavy" => h.impact_feedback(Impact::Heavy),
+            _ => h.impact_feedback(Impact::Light),
+        };
+    }
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let _ = (app, kind);
 }
 

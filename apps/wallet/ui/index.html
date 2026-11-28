@@ -6009,12 +6009,14 @@
   // computers), laid out as a big window. An iPad's web view can call
   // itself a Mac; its touch screen gives it away.
   const ipad = /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  const phone = /iPhone|iPod/.test(navigator.userAgent) || ipad;
+  const android = /Android/i.test(navigator.userAgent);
+  const ios = /iPhone|iPod/.test(navigator.userAgent) || ipad;
+  const phone = ios || android;
   // A phone-sized screen: iPhones. iPads open pop-ups and side-by-side
   // views in big windows, as computers do.
   const handset = phone && !ipad;
   // Touch ID on Macs, Face ID on iPhones; Windows and Linux keep the password.
-  const apple = phone || /Macintosh/.test(navigator.userAgent);
+  const apple = ios || /Macintosh/.test(navigator.userAgent);
   // For Report a Problem: the last few screens and the errors shown, kept
   // only in memory. Screen names and error words only: anything that looks
   // like an address or an amount of ORN is left out.
@@ -6035,7 +6037,7 @@
   }
   // Face ID or Touch ID, as the device has: iPads can have either.
   let bio = phone ? "Face ID" : "Touch ID";
-  if (phone) invoke("biometry_kind").then((kind) => { if (kind) bio = kind; }).catch(() => {});
+  if (ios) invoke("biometry_kind").then((kind) => { if (kind) bio = kind; }).catch(() => {});
   if (phone) {
     document.body.classList.add(ipad ? "ipad" : "phone");
     // The keyboard opens only when a box is tapped, never by itself as a
@@ -6355,6 +6357,7 @@
   var markShown = null;
   const shownOnce = new Promise((done) => { markShown = done; });
   function show(id) {
+    if (phone && (id === "swaps" || id === "swap-waiting" || SWAP_POPS.includes(id))) return;
     bugStep(id);
     if (id !== "home") {
       setAssetMenu(false);
@@ -6415,10 +6418,31 @@
   // quick flick) it slides off and the screen's own Back runs, with a tap of
   // haptic as it lets go. Nothing happens where there's no Back to press, or
   // while a card is open over the app.
-  if (phone) {
+  const screenBack = (screen) => [...screen.querySelectorAll(".topline .back, .topline [data-back]")].find((b) => !b.hidden && b.offsetParent !== null);
+  if (android) {
+    window.__TAURI__.app.onBackButtonPress(() => {
+      const dialog = document.querySelector("dialog[open]");
+      if (dialog) {
+        if (dialog.dispatchEvent(new Event("cancel", {cancelable: true}))) dialog.close();
+        return;
+      }
+      if (document.documentElement.classList.contains("scanning")) {
+        invoke("plugin:barcode-scanner|cancel").catch(() => {});
+        return;
+      }
+      if (document.querySelector('[id$="-veil"]:not([hidden])')) {
+        document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+        return;
+      }
+      const screen = document.querySelector("main > .screen:not([hidden])");
+      const back = screen && screenBack(screen);
+      if (back) back.click();
+      else window.__TAURI__.app.exit();
+    }).catch(() => {});
+  }
+  if (ios) {
     const EDGE = 30;
     let sw = null;
-    const backOf = (screen) => [...screen.querySelectorAll(".topline .back, .topline [data-back]")].find((b) => !b.hidden && b.offsetParent !== null);
     document.addEventListener("touchstart", (e) => {
       sw = null;
       if (e.touches.length !== 1) return;
@@ -6426,7 +6450,7 @@
       if (t.clientX > EDGE) return;
       if (document.querySelector('[id$="-veil"]:not([hidden])') || document.documentElement.classList.contains("scanning")) return;
       const screen = document.querySelector("main > .screen:not([hidden])");
-      const back = screen && backOf(screen);
+      const back = screen && screenBack(screen);
       if (!back) return;
       sw = { screen, back, x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, going: false, past: false };
     }, { passive: true });
@@ -6566,6 +6590,7 @@
     for (const button of solanaAssetButtons) button.setAttribute("aria-pressed", String(button.dataset.solanaAsset === walletAsset));
     $("asset-devnet-unlock").hidden = !devnetAssets.locked || devnetAssets.pending;
 
+    $("asset-swap-open").hidden = phone;
     $("asset-swap-open").disabled = !devnetAssets.address;
     $("asset-devnet-refresh").disabled = !view || devnetAssets.locked || devnetAssets.pending;
     $("asset-devnet-refresh").setAttribute("aria-busy", String(devnetAssets.pending));
@@ -7010,6 +7035,7 @@
     }
   }
   $("asset-swap-open").onclick = async () => {
+    if (phone) return;
     if (!view || !devnetAssets.address) return;
     setAssetMenu(false);
     const s = poolSwap = { owner: view.address, asset: walletAsset, busy: true, quote: null, receipt: null, password: view.locked && !view.biometric };
@@ -12068,6 +12094,7 @@
     card.onclick = alert.open;
   }
   async function openSwaps() {
+    if (phone) return;
     show("swaps");
     await loadSwaps();
     loadBoard();
@@ -12887,6 +12914,7 @@
 
   let steppingPromise = null;
   async function stepSwaps(password) {
+    if (phone) return;
     if (stepping) {
       if (!password) return;
       if (steppingPromise) { try { await steppingPromise; } catch {} }
