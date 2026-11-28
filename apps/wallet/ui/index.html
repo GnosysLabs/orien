@@ -17093,6 +17093,8 @@
     const scrollers = () => [...document.querySelectorAll(".screen, .st-pane, .ex-pane, #mine, #board-signin, #board-post, #board-take, #swaps, #ex-pane-ticket, #swap-sell, #swap-buy, #swap-detail, .scroll, #recent, #solana-recent, #board-offers, #hist-list, .ex-card-body")].filter((el) => {
       // Hidden ones out (a card over the app has no offsetParent, being fixed).
       if (el.id === "ch-log" || !el.getClientRects().length) return false;
+      // Recent trades is plainly a list that scrolls: no arrow over it.
+      if (el.closest("#ex-pane-trades")) return false;
       const cards = popped();
       if (cards && !cards.some((c) => c.contains(el))) return false;
       const y = getComputedStyle(el).overflowY;
