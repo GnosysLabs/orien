@@ -2162,8 +2162,18 @@ async fn lookup_wallets(State(app): State<Arc<App>>, headers: HeaderMap, Json(re
         return Err(Failure::Refused(format!("at most {} addresses at a time", crate::proofs::MAX_LOOKUP)));
     }
     let found = app.store.lock().unwrap().wallet_profiles(&request.addresses, viewer)?;
-    let profiles: serde_json::Map<String, serde_json::Value> =
-        found.into_iter().map(|(address, profile)| (address, public_wallet_profile(app.origin(), profile))).collect();
+    let profiles: serde_json::Map<String, serde_json::Value> = {
+        let store = app.store.lock().unwrap();
+        found
+            .into_iter()
+            .map(|(address, profile)| {
+                let badges = store.badges(profile.id).unwrap_or_default();
+                let mut shown = public_wallet_profile(app.origin(), profile);
+                shown["badges"] = json!(badges);
+                (address, shown)
+            })
+            .collect()
+    };
     // The explorer's nicknames, for the wallets without a profile.
     let orien: Vec<String> = request
         .addresses

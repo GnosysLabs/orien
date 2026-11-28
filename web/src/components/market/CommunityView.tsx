@@ -37,7 +37,7 @@ import { EYEBROWS, NetworkAvatar } from './network'
 import { ReactionChip, type ReactionCount } from './ReactionChip'
 
 type Person = { name: string; picture: string | null; banner?: string | null; tip_to?: string | null }
-type Face = { account?: number; address?: string; name?: string; picture?: string | null; paid?: string }
+type Face = { account?: number; address?: string; name?: string; picture?: string | null; paid?: string; badges?: string[] }
 type Reaction = ReactionCount
 export type Picture = { name: string; width: number; height: number }
 type LinkPreview = { url: string; site: string; title: string; description: string; image: Picture | null }
@@ -75,7 +75,7 @@ type Post = {
   tips?: { count: number; orn: number }
 }
 export type Stats = { mined: string; streak: number; rank: number }
-type MinerRow = { rank: number; name: string | null; picture: string | null; address: string | null; mined: string; streak: number }
+type MinerRow = { rank: number; name: string | null; picture: string | null; address: string | null; mined: string; streak: number; badges?: string[] }
 type Board = { epoch: number; since: number; miners: MinerRow[] }
 type You = { name: string; picture: string | null; verified: boolean; stats: Stats | null }
 type Tab = 'all' | 'people' | 'network'
@@ -131,11 +131,18 @@ function Video({ text }: { text: string }) {
   return id ? <YouTube id={id} /> : null
 }
 
-function Name({ person, className = '' }: { person: { name: string }; className?: string }) {
+function Name({ person, className = '' }: { person: { name: string; badges?: string[] }; className?: string }) {
   return (
-    <Link href={profileHref(person.name)} className={`font-bold text-ink hover:underline ${className}`}>
-      {person.name}
-    </Link>
+    <>
+      <Link href={profileHref(person.name)} className={`font-bold text-ink hover:underline ${className}`}>
+        {person.name}
+      </Link>
+      {person.badges && person.badges.length > 0 && (
+        <span className="ml-1.5 inline-flex align-middle">
+          <BadgeRow badges={person.badges} className="h-3.5 w-3.5" />
+        </span>
+      )}
+    </>
   )
 }
 
@@ -300,7 +307,7 @@ function Happening({ post }: { post: Post }) {
           <FaceAvatar face={miner} size={56} />
           <div className="min-w-0">
             <p className="text-lg font-semibold text-ink">
-              {miner.name ? <Name person={{ name: miner.name }} /> : <span className="num">{short(miner.address ?? '')}</span>} mined the most of Orien
+              {miner.name ? <Name person={{ name: miner.name, badges: miner.badges }} /> : <span className="num">{short(miner.address ?? '')}</span>} mined the most of Orien
               Network’s members on {day}
             </p>
             <p className="num mt-1 text-2xl font-bold text-ink">{mined(String(post.data.mined))} ORN</p>
@@ -1402,9 +1409,12 @@ function Miners({ board }: { board: Board }) {
               </span>
               <Avatar name={row.name ?? ''} picture={row.picture} size={32} />
               <span className="min-w-0 flex-1">
-                <Link href={profileHref(row.name ?? '')} className="block truncate text-sm font-bold text-ink hover:underline">
-                  {row.name}
-                </Link>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <Link href={profileHref(row.name ?? '')} className="truncate text-sm font-bold text-ink hover:underline">
+                    {row.name}
+                  </Link>
+                  <BadgeRow badges={row.badges} className="h-3.5 w-3.5" />
+                </span>
                 <span className="flex items-center gap-2 truncate text-xs text-muted">
                   {row.streak > 0 && (
                     <span className="inline-flex items-center gap-0.5">

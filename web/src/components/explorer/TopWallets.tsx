@@ -1,5 +1,6 @@
 'use client'
 
+import { BadgeRow } from '@/components/market/Badges'
 import { useEffect, useState } from 'react'
 import { NameMark, OfficialTag, WalletFace, nameWeight } from './Official'
 import { ArrowRight, Wallet } from 'lucide-react'
@@ -84,6 +85,7 @@ export function TopWallets({ limit }: { limit?: number }) {
                           <>
                             <span className={`block truncate ${nameWeight(profile)} text-ink`}>
                               <NameMark profile={profile} />{label(profile)}
+                              <BadgeRow badges={profile.badges} className="ml-1.5 h-3.5 w-3.5" />
                               {profile.official && <OfficialTag />}
                             </span>
                             <span className="num block truncate text-sm text-muted">{short(holder.address)}</span>

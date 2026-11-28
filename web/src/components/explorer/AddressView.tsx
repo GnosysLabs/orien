@@ -1,5 +1,6 @@
 'use client'
 
+import { BadgeRow } from '@/components/market/Badges'
 import { WalletNetworkGlyph } from '@/components/WalletNetworkGlyph'
 import { useEffect, useState } from 'react'
 import { ArrowDownLeft, ArrowUpRight, Pickaxe, RotateCcw, Unlock, Landmark, KeyRound } from 'lucide-react'
@@ -39,7 +40,7 @@ function Who({ address, names }: { address: string; names: Record<string, Wallet
   const profile = address ? officialProfile(address) ?? names[address] : undefined
   return (
     <a href={addressHref(address)} className="num text-ink underline decoration-line underline-offset-4 hover:decoration-pearl">
-      {profile ? <><NameMark profile={profile} />{label(profile)}</> : short(address)}
+      {profile ? <><NameMark profile={profile} />{label(profile)}<BadgeRow badges={profile.badges} className="ml-1 h-3.5 w-3.5" /></> : short(address)}
       {profile?.official && <OfficialTag />}
     </a>
   )
@@ -108,7 +109,7 @@ export function AddressView() {
             >
               <Avatar name={profile.name} picture={profile.picture} size={36} />
               <span>
-                <span className="block font-semibold text-ink"><WalletNetworkGlyph />{label(profile)}</span>
+                <span className="block font-semibold text-ink"><WalletNetworkGlyph />{label(profile)}<BadgeRow badges={profile.badges} className="ml-1.5 h-4 w-4" /></span>
                 <span className="block text-sm text-muted">Showed on Orien Network that they hold this wallet</span>
               </span>
             </a>

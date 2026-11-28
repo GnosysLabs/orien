@@ -691,7 +691,8 @@ impl Store {
                         (SELECT v.address FROM verified_wallets v WHERE v.account = p.author AND v.proven IS NOT NULL
                             ORDER BY v.proven, v.address LIMIT 1)),
                     (SELECT COUNT(*) FROM post_tips t WHERE t.post = p.id),
-                    (SELECT COALESCE(SUM(t.orn), 0) FROM post_tips t WHERE t.post = p.id)
+                    (SELECT COALESCE(SUM(t.orn), 0) FROM post_tips t WHERE t.post = p.id),
+                    p.author, p.subject
              FROM posts p LEFT JOIN accounts a ON a.id = p.author LEFT JOIN accounts s ON s.id = p.subject
              WHERE {filter} AND p.removed = 0
                AND (p.author IS NULL OR p.author NOT IN (SELECT account FROM suspended))
@@ -716,11 +717,15 @@ impl Store {
                 "author": person(row.get(6)?, row.get(7)?).map(|mut author| {
                     author["banner"] = json!(row.get::<_, Option<String>>(12).ok().flatten());
                     author["tip_to"] = json!(row.get::<_, Option<String>>(14).ok().flatten());
+                    author["id"] = json!(row.get::<_, Option<i64>>(17).ok().flatten());
                     author
                 }),
                 "tips": { "count": row.get::<_, i64>(15)?, "orn": row.get::<_, i64>(16)? },
                 "reply_to": row.get::<_, Option<i64>>(13)?,
-                "subject": person(row.get(8)?, row.get(9)?),
+                "subject": person(row.get(8)?, row.get(9)?).map(|mut subject| {
+                    subject["id"] = json!(row.get::<_, Option<i64>>(18).ok().flatten());
+                    subject
+                }),
                 "replies": row.get::<_, i64>(10)?,
                 "mine": row.get::<_, Option<bool>>(11)?.unwrap_or(false),
             }))
@@ -728,6 +733,11 @@ impl Store {
         let mut posts: Vec<Value> = rows.collect::<rusqlite::Result<_>>()?;
         self.name_faces(&mut posts)?;
         for post in &mut posts {
+            for who in ["author", "subject"] {
+                if let Some(account) = post[who]["id"].as_i64() {
+                    post[who]["badges"] = json!(self.badges(account)?);
+                }
+            }
             let id = post["id"].as_i64().unwrap_or(0);
             let pictures = self.post_pictures(id)?;
             if !pictures.is_empty() {
@@ -812,11 +822,13 @@ impl Store {
                 names.insert(id, found);
             }
         }
+        let badges: HashMap<i64, Vec<String>> = names.keys().map(|id| (*id, self.badges(*id).unwrap_or_default())).collect();
         let fill = |v: &mut Value| {
             if let Some(id) = v.get("account").and_then(Value::as_i64) {
                 if let Some((name, picture)) = names.get(&id) {
                     v["name"] = json!(name);
                     v["picture"] = json!(picture);
+                    v["badges"] = json!(badges.get(&id).cloned().unwrap_or_default());
                 }
             }
         };
@@ -1451,7 +1463,17 @@ async fn board_answer(State(app): State<Arc<App>>, headers: HeaderMap) -> Result
         }
         None => None,
     };
-    Ok(Json(json!({ "board": board, "you": you })).into_response())
+    // Each ranked miner's badges, beside their name.
+    let mut shown = serde_json::to_value(&board).unwrap_or(Value::Null);
+    if let (Some(board), Some(rows)) = (board.as_ref(), shown["miners"].as_array_mut()) {
+        let store = app.store();
+        for (row, miner) in rows.iter_mut().zip(&board.miners) {
+            if let Some(account) = miner.account {
+                row["badges"] = json!(store.badges(account).unwrap_or_default());
+            }
+        }
+    }
+    Ok(Json(json!({ "board": shown, "you": you })).into_response())
 }
 
 #[derive(Deserialize)]

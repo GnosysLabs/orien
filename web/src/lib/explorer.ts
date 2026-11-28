@@ -107,6 +107,8 @@ export type WalletProfile = {
    * with its identicon from `address`. */
   nickname?: boolean
   address?: string
+  /** Its owner's badges, in the order they're shown. */
+  badges?: string[]
 }
 
 /** Orien's own wallets, recognized by their exact addresses. */

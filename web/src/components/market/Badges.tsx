@@ -241,13 +241,15 @@ const SHOWN = 3
 
 /** A person's badges: the first three, then a "+" with the rest in its card.
  * From a server before badges: Verified alone, when they linked a wallet. */
-export function BadgeRow({ badges, verified, className = 'h-4 w-4' }: { badges?: string[] | null; verified?: boolean; className?: string }) {
+export function BadgeRow({ badges, verified, all: every = false, className = 'h-4 w-4' }: { badges?: string[] | null; verified?: boolean; all?: boolean; className?: string }) {
   const all = (badges ?? (verified ? ['verified'] : [])).filter((kind) => BADGES[kind])
   if (!all.length) return null
-  const rest = all.slice(SHOWN)
+  // On a profile, every badge shows; elsewhere the first three and a "+".
+  const shown = every ? all.length : SHOWN
+  const rest = all.slice(shown)
   return (
     <span className="inline-flex shrink-0 items-center gap-1">
-      {all.slice(0, SHOWN).map((kind) => (
+      {all.slice(0, shown).map((kind) => (
         <Badge key={kind} kind={kind} className={className} />
       ))}
       {rest.length > 0 && (
