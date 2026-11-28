@@ -6559,17 +6559,23 @@
       return;
     }
     const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-    // The number and asset symbol scale together; the gap does not.
+    // The number and asset symbol scale together; the gap does not, nor
+    // does the SOL / USDC menu, a pill of its own size.
+    const pill = unit.classList.contains("asset-menu-toggle");
     const width = (size) => {
       balance.style.fontSize = size + "px";
       glyph.style.fontSize = size + "px";
-      unit.style.fontSize = Math.max(12, size / 3) + "px";
+      unit.style.fontSize = pill ? "" : Math.max(12, size / 3) + "px";
       return glyph.getBoundingClientRect().width + balance.getBoundingClientRect().width + unit.getBoundingClientRect().width + 2 * gap;
     };
-    const measured = width(100) - 2 * gap;
-    let size = Math.max(20, Math.min(52, 100 * (inner - 2 * gap) / measured));
-    if (width(size) > inner) size = Math.max(20, size * (inner - 2 * gap) / (width(size) - 2 * gap) - 0.5);
-    width(size);
+    // The largest size, to half a point, that keeps it all on one line.
+    let low = 20, high = 52;
+    if (width(high) <= inner) low = high;
+    else while (high - low > 0.5) {
+      const mid = (low + high) / 2;
+      if (width(mid) <= inner) low = mid; else high = mid;
+    }
+    width(low);
   }
   window.addEventListener("resize", fitBalance);
   async function refresh() {
