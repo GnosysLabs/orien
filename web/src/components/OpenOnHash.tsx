@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 
 /** Opens the <details> with this id when the address points at it, as a
- * menu link to /try/#cli does, and brings it into view. */
+ * menu link to /try/#cli did, and brings it into view. */
 export function OpenOnHash({ id }: { id: string }) {
   useEffect(() => {
     const open = () => {

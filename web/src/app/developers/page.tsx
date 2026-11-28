@@ -334,7 +334,15 @@ export default function DevelopersPage() {
           dashboard. Its scripts are in the code, in hiveos/orien.
         </p>
         <p>
-          <Link href="/try/#hiveos">How to set it up</Link>
+          <Link href="/advanced/#hiveos">How to set it up</Link>
+        </p>
+        <h3 id="docker" className="pt-2 text-lg font-semibold text-ink">Servers with Docker</h3>
+        <p>
+          The image oriennetwork/miner mines on any Linux server, x86 or ARM, for the ORN address given. Its
+          files are in the code, in docker/miner.
+        </p>
+        <p>
+          <Link href="/advanced/#docker">How to start it</Link>
         </p>
       </Section>
 

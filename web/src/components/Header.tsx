@@ -23,6 +23,9 @@ import {
   type LucideIcon,
   Landmark,
   Server,
+  Container,
+  ShieldCheck,
+  SlidersHorizontal,
   Image as ImageIcon,
   MessageCircle,
 } from "lucide-react";
@@ -126,18 +129,6 @@ const DOWNLOADS: {
     label: "Orien Wallet for iPhone",
     detail: "Public beta, through TestFlight",
     icon: Smartphone,
-  },
-  {
-    href: "/try/#cli",
-    label: "orien command line",
-    detail: "Mac, Linux and Windows",
-    icon: Terminal,
-  },
-  {
-    href: "/try/#hiveos",
-    label: "Orien for HiveOS",
-    detail: "Mining rigs, as a custom miner",
-    icon: Server,
   },
 ];
 
@@ -319,12 +310,18 @@ const LEARN: MenuItem[] = [
   { href: "/paper/", label: "Technical paper", detail: "Every rule of the network, stated exactly", icon: FileText },
   { href: "/changelog/", label: "Changelog", detail: "What changed, release by release", icon: History },
 ];
+/** For people running servers and rigs: the command line, mining rigs and validators. */
+const ADVANCED: MenuItem[] = [
+  { href: "/advanced/#cli", label: "orien command line", detail: "Mac, Linux and Windows", icon: Terminal },
+  { href: "/advanced/#hiveos", label: "Orien for HiveOS", detail: "Mining rigs, as a custom miner", icon: Server },
+  { href: "/advanced/#docker", label: "Orien on Docker", detail: "Mine on any Linux server", icon: Container },
+  { href: "/developers/validators/", label: "Run a validator", detail: "Stake ORN, run a validator and earn fees", icon: ShieldCheck },
+];
 const BUILD: MenuItem[] = [
   { href: "/developers/", label: "Developers", detail: "Everything you need to build with Orien", icon: Code2 },
   ...(WALLET_SIGN_IN_DOCS
     ? [{ href: "/developers/sign-in/", label: "Sign in with Orien Wallet", detail: "Let people sign in to your website with their wallet", icon: KeyRound }]
     : []),
-  { href: "/developers/validators/", label: "Run a validator", detail: "Stake ORN, run a validator and earn fees", icon: Server },
   { href: "/developers/exchanges/", label: "Exchanges", detail: "Listing ORN: what an exchange needs", icon: Landmark },
   { href: "https://explorer.orien.network/api/", label: "Explorer API", detail: "The network's figures, as JSON", icon: Activity },
   { href: "/brand/", label: "Logos", detail: "The ORN coin icon, as SVG and PNG", icon: ImageIcon },
@@ -458,6 +455,7 @@ export function Header() {
             <NavMenu label="Learn" icon={BookOpen} items={LEARN} on={LEARN.some((i) => pathname.startsWith(i.href))} />
             <NavMenu label="Build" icon={Code2} items={BUILD} on={pathname.startsWith("/developers") || pathname.startsWith("/brand")} />
             <DownloadsMenu />
+            <NavMenu label="Advanced" icon={SlidersHorizontal} items={ADVANCED} on={pathname.startsWith("/advanced")} />
           </nav>
         )}
 

@@ -1,8 +1,7 @@
 import type { Metadata } from 'next'
-import { OpenOnHash } from '@/components/OpenOnHash'
+import { ToAdvanced } from '@/components/ToAdvanced'
 import Link from 'next/link'
-import { ArrowRight, ChevronDown, Server, Terminal } from 'lucide-react'
-import { CopyText } from '@/components/CopyText'
+import { ArrowRight } from 'lucide-react'
 import { WalletDownload } from '@/components/WalletDownload'
 import { ReferralInvite } from '@/components/ReferralInvite'
 import { SOURCE_CODE } from '@/lib/brand'
@@ -82,6 +81,7 @@ export default function GetStartedPage() {
         </p>
       </header>
 
+      <ToAdvanced />
       <ReferralInvite />
       <WalletDownload />
       <p className="mt-4 text-center text-sm text-muted">
@@ -111,100 +111,15 @@ export default function GetStartedPage() {
         ))}
       </ol>
 
-      <OpenOnHash id="cli" />
-      <details id="cli" className="group mt-16 scroll-mt-24 rounded-2xl border border-line bg-surface">
-        <summary className="flex cursor-pointer list-none items-center gap-4 p-6 transition hover:bg-raised sm:px-8 [&::-webkit-details-marker]:hidden group-open:rounded-t-2xl rounded-2xl">
-          <Terminal className="h-5 w-5 shrink-0 text-pearl" strokeWidth={1.75} aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block font-bold text-ink">Prefer the command line?</span>
-            <span className="block text-sm text-muted">
-              The orien program does everything in a terminal, and runs validators.
-            </span>
-          </span>
-          <ChevronDown className="h-5 w-5 shrink-0 text-muted transition group-open:rotate-180" aria-hidden />
-        </summary>
-
-        <div className="space-y-10 border-t border-line p-6 leading-relaxed text-muted sm:p-8 [&_strong]:font-semibold [&_strong]:text-ink">
-          <div className="space-y-4">
-            <h3 className="text-lg font-bold tracking-tight text-ink">Install orien</h3>
-            <p>Paste one line into a terminal. It picks the right version for your computer and checks it first.</p>
-            <CopyText label="Mac and Linux" text="curl -fsSL https://orien.network/install.sh | sh" />
-            <CopyText label="Windows (PowerShell)" text="irm https://orien.network/install.ps1 | iex" />
-            <p className="text-sm">
-              Then open a new terminal window. orien uses the same wallet as Orien Wallet, so you can use both.
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            <h3 className="text-lg font-bold tracking-tight text-ink">Everyday commands</h3>
-            <CopyText label="Make a wallet" text="orien wallet new" />
-            <CopyText label="Restore one with its 24 words" text="orien wallet restore" />
-            <CopyText label="Find how many cores earn the most, once" text="orien benchmark" />
-            <CopyText label="Mine (press Ctrl-C to stop)" text="orien mine" />
-            <CopyText label="Your balance" text="orien balance" />
-            <CopyText label="Your address, to share with whoever pays you" text="orien wallet address" />
-            <CopyText label="Pay someone" text="orien send --to THEIR_ADDRESS --amount 5" />
-            <CopyText label="Update, only to releases signed by Orien" text="orien update" />
-          </div>
-
-          <div className="space-y-4">
-            <h3 className="text-lg font-bold tracking-tight text-ink">Run a validator</h3>
-            <p>
-              Validators check payments and earn the network’s fees, shared by stake. It takes at least 10,000 ORN and a
-              server that stays on.
-            </p>
-            <Link
-              href="/developers/validators/"
-              className="inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-bg px-5 text-sm font-semibold text-ink transition hover:border-pearl"
-            >
-              Run a validator <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-          </div>
-        </div>
-      </details>
-
-      <OpenOnHash id="hiveos" />
-      <details id="hiveos" className="group mt-6 scroll-mt-24 rounded-2xl border border-line bg-surface">
-        <summary className="flex cursor-pointer list-none items-center gap-4 p-6 transition hover:bg-raised sm:px-8 [&::-webkit-details-marker]:hidden group-open:rounded-t-2xl rounded-2xl">
-          <Server className="h-5 w-5 shrink-0 text-pearl" strokeWidth={1.75} aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block font-bold text-ink">Mining rigs on HiveOS?</span>
-            <span className="block text-sm text-muted">
-              Orien is a HiveOS custom miner: one flight sheet sets every rig mining.
-            </span>
-          </span>
-          <ChevronDown className="h-5 w-5 shrink-0 text-muted transition group-open:rotate-180" aria-hidden />
-        </summary>
-
-        <div className="space-y-10 border-t border-line p-6 leading-relaxed text-muted sm:p-8 [&_strong]:font-semibold [&_strong]:text-ink">
-          <div className="space-y-4">
-            <h3 className="text-lg font-bold tracking-tight text-ink">Make a flight sheet</h3>
-            <p>
-              In the HiveOS dashboard, add a wallet for the coin ORN with your ORN address. Then make a flight sheet with
-              that wallet, the pool “Configure in miner” and the miner “Custom”, press “Setup Miner Config”, and fill it
-              in:
-            </p>
-            <CopyText label="Installation URL" text="https://orien.network/downloads/hiveos/orien-1.0.tar.gz" />
-            <CopyText label="Hash algorithm" text="randomx" />
-            <CopyText label="Wallet and worker template" text="%WAL%" />
-            <CopyText label="Pool URL" text="orien.network" />
-            <CopyText label="Extra config arguments: empty mines on every core; this uses 8" text="--threads 8" />
-          </div>
-
-          <div className="space-y-4">
-            <h3 className="text-lg font-bold tracking-tight text-ink">Apply it to your rigs</h3>
-            <p>
-              Choose the rigs, as many as you like, and apply the flight sheet. Each shows its hashrate and uptime in the
-              dashboard, and all of them mine for your address. The miner keeps itself up to date with each signed
-              release.
-            </p>
-            <p className="text-sm">
-              It needs a HiveOS image on Ubuntu 20.04 or newer, and about 2.5 GB of memory per rig for full speed; with
-              less, it mines in a slower mode.
-            </p>
-          </div>
-        </div>
-      </details>
+      <div className="mt-16 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-6">
+        <p className="font-semibold text-ink">Mining on servers or rigs, or from a terminal?</p>
+        <Link
+          href="/advanced/"
+          className="flex h-11 items-center gap-2 rounded-xl border border-line bg-bg px-5 text-sm font-semibold text-ink transition hover:border-pearl"
+        >
+          Advanced <ArrowRight className="h-4 w-4" aria-hidden />
+        </Link>
+      </div>
 
       <div className="mb-8 mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-6">
         <p className="font-semibold text-ink">Curious what happens under the hood?</p>
