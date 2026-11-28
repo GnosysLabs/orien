@@ -562,7 +562,8 @@ impl Store {
                 let emoji = reaction["emoji"].as_str().unwrap_or_default().to_string();
                 reaction["names"] = json!(names.remove(&emoji).unwrap_or_default());
             }
-            let mut who = json!({ "id": author, "name": name, "picture": picture, "verified": verified });
+            let badges = self.badges(author).unwrap_or_default();
+            let mut who = json!({ "id": author, "name": name, "picture": picture, "verified": verified, "badges": badges });
             // Only moderators see who is banned.
             if moderator && banned {
                 who["banned"] = json!(true);

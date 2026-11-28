@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { BadgeRow } from './Badges'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Ban, Check, Flag, ImagePlus, Reply, Send, SmilePlus, Trash2, X } from 'lucide-react'
 import { ago, ask, MarketError, profileHref, sentence } from '@/lib/market'
@@ -19,7 +20,7 @@ import { ReactionChip, type ReactionCount } from './ReactionChip'
  * reacting take a verified wallet, and every message is checked like a
  * post. */
 
-type Author = { id: number; name: string; picture: string | null; verified: boolean; moderator?: boolean; banned?: boolean }
+type Author = { id: number; name: string; picture: string | null; verified: boolean; moderator?: boolean; banned?: boolean; badges?: string[] }
 type RoomMessage = {
   id: number
   author: Author
@@ -439,7 +440,8 @@ function Row({
             <Link href={profileHref(a.name)} className="truncate text-sm font-semibold text-ink hover:underline">
               {a.name}
             </Link>
-            {a.moderator && <span className="shrink-0 rounded-full bg-white/[0.08] px-2 py-px text-[10.5px] font-semibold text-muted">Moderator</span>}
+            <span className="self-center"><BadgeRow badges={a.badges} verified={a.verified} className="h-3.5 w-3.5" /></span>
+            {a.moderator && !a.badges?.includes('moderator') && <span className="shrink-0 rounded-full bg-white/[0.08] px-2 py-px text-[10.5px] font-semibold text-muted">Moderator</span>}
             {a.banned && <span className="shrink-0 rounded-full bg-stop/15 px-2 py-px text-[10.5px] font-semibold text-stop">Banned</span>}
             <span className="shrink-0 text-[11px] text-muted">{time(m.created)}</span>
           </div>

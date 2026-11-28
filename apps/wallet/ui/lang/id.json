@@ -2663,5 +2663,22 @@
   "Your account is for the Community and the Exchange. Your wallets stay in this app.": "Akun Anda untuk Komunitas dan Bursa. Dompet Anda tetap tersimpan di aplikasi ini.",
   "Help with the wallet, mining, the Exchange and more.": "Bantuan untuk dompet, penambangan, Bursa, dan lainnya.",
   "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "Beli ORN dengan SOL di Bursa, di Orien Wallet pada komputer, dengan dompet yang sama tertaut ke sana.",
-  "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.": "Profil ini menautkan dompet dan membuktikan bahwa dompet itu miliknya, dengan pembayaran kecil yang hanya bisa dilakukan pemilik dompet."
+  "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.": "Profil ini menautkan dompet dan membuktikan bahwa dompet itu miliknya, dengan pembayaran kecil yang hanya bisa dilakukan pemilik dompet.",
+  "Orien team": "Tim Orien",
+  "Part of the team that builds Orien.": "Bagian dari tim yang membangun Orien.",
+  "Validator": "Validator",
+  "Runs a validator: it checks payments for the network, with ORN staked behind it.": "Menjalankan validator: memeriksa pembayaran untuk jaringan, dengan ORN yang di-stake di belakangnya.",
+  "Early": "Awal",
+  "Linked a wallet in Orien’s first month.": "Menautkan dompet di bulan pertama Orien.",
+  "Streak": "Beruntun",
+  "Mined 168 hours in a row: a whole week without a break.": "Menambang 168 jam berturut-turut: seminggu penuh tanpa henti.",
+  "Holder": "Holder",
+  "Holds 10,000 ORN or more in their linked wallets.": "Menyimpan 10.000 ORN atau lebih di dompet tertautnya.",
+  "Referrer": "Perujuk",
+  "Brought someone to Orien who linked a wallet and mined.": "Mengajak seseorang ke Orien yang menautkan dompet dan menambang.",
+  "Trader": "Trader",
+  "Finished a trade on the Exchange.": "Menyelesaikan satu perdagangan di Bursa.",
+  "Helps keep the Community’s group chat friendly.": "Membantu menjaga obrolan grup Komunitas tetap ramah.",
+  "Bug hunter": "Pemburu bug",
+  "Reported a problem in Orien Wallet that got fixed.": "Melaporkan masalah di Orien Wallet yang kemudian diperbaiki."
 }

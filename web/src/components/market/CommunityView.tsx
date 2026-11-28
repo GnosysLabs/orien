@@ -21,7 +21,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react'
-import { VerifiedBadge } from './WalletCheck'
+import { BadgeRow } from './Badges'
 import { shrinkPicture } from '@/lib/shrink'
 import { ask, pictureUrl, profileHref } from '@/lib/market'
 import { checkpointHref, orn, short } from '@/lib/explorer'
@@ -1318,7 +1318,7 @@ function YouCard({ you, onChange }: { you: You | null; onChange: () => void }) {
 
 const MEDALS = ['🥇', '🥈', '🥉']
 
-type Member = { name: string; picture: string | null; verified: boolean; rank: number | null }
+type Member = { name: string; picture: string | null; verified: boolean; rank: number | null; badges?: string[] }
 
 /** Finds members by name, as they type, each leading to their profile. */
 function FindMembers() {
@@ -1372,7 +1372,7 @@ function FindMembers() {
                     {member.rank <= 3 ? MEDALS[member.rank - 1] : `#${member.rank}`} miner
                   </span>
                 ) : (
-                  member.verified && <VerifiedBadge />
+                  <BadgeRow badges={member.badges} verified={member.verified} />
                 )}
               </Link>
             ))

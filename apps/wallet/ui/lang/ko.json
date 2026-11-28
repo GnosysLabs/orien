@@ -2663,5 +2663,22 @@
   "Your account is for the Community and the Exchange. Your wallets stay in this app.": "계정은 커뮤니티와 거래소에 사용됩니다. 지갑은 이 앱 안에 안전하게 보관됩니다.",
   "Help with the wallet, mining, the Exchange and more.": "지갑, 채굴, 거래소 등에 관한 도움말.",
   "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "같은 지갑을 연결한 컴퓨터용 Orien Wallet의 거래소에서 SOL로 ORN을 구매하세요.",
-  "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.": "이 프로필은 지갑을 연결하고, 지갑 주인만 할 수 있는 소액 결제로 자신의 지갑임을 증명했습니다."
+  "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.": "이 프로필은 지갑을 연결하고, 지갑 주인만 할 수 있는 소액 결제로 자신의 지갑임을 증명했습니다.",
+  "Orien team": "Orien 팀",
+  "Part of the team that builds Orien.": "Orien을 만드는 팀의 일원입니다.",
+  "Validator": "검증자",
+  "Runs a validator: it checks payments for the network, with ORN staked behind it.": "검증자를 운영합니다. ORN을 스테이킹하고 네트워크의 결제를 검증합니다.",
+  "Early": "얼리",
+  "Linked a wallet in Orien’s first month.": "Orien의 첫 달에 지갑을 연결했습니다.",
+  "Streak": "연속 채굴",
+  "Mined 168 hours in a row: a whole week without a break.": "168시간 연속 채굴했습니다. 쉬지 않고 꼬박 일주일입니다.",
+  "Holder": "홀더",
+  "Holds 10,000 ORN or more in their linked wallets.": "연결된 지갑에 10,000 ORN 이상을 보유하고 있습니다.",
+  "Referrer": "추천인",
+  "Brought someone to Orien who linked a wallet and mined.": "지갑을 연결하고 채굴한 사람을 Orien에 데려왔습니다.",
+  "Trader": "트레이더",
+  "Finished a trade on the Exchange.": "거래소에서 거래를 완료했습니다.",
+  "Helps keep the Community’s group chat friendly.": "커뮤니티 그룹 채팅을 친근하게 유지하도록 돕습니다.",
+  "Bug hunter": "버그 헌터",
+  "Reported a problem in Orien Wallet that got fixed.": "Orien Wallet의 문제를 신고했고 수정되었습니다."
 }

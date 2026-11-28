@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { Ban, MessageCircle } from 'lucide-react'
-import { VerifiedBadge } from './WalletCheck'
+import { BadgeRow } from './Badges'
 import { ask, me, memberSince, pictureUrl, profileHref, type Account, type Listing, type VerifiedWallet } from '@/lib/market'
 import { Linked } from './Linked'
 import { Avatar } from './Avatar'
@@ -92,7 +92,7 @@ export function ProfileView() {
         <div className={`relative min-w-0 space-y-2 ${account.banner ? 'profile-halo' : ''}`}>
           <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
             <h1 className="text-3xl font-bold tracking-tight text-ink">{account.name}</h1>
-            {wallets.length > 0 && <VerifiedBadge className="h-7 w-7" />}
+            <BadgeRow badges={account.badges} verified={wallets.length > 0} className="h-7 w-7" />
           </div>
           <p className="text-sm text-muted">{memberSince(account.created)}</p>
           {wallets.length > 0 && (

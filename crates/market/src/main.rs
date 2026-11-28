@@ -157,6 +157,15 @@ enum Admin {
         #[arg(long)]
         remove: bool,
     },
+    /// Give an account (by number or email) a badge by hand, such as team or
+    /// validator, or with --remove take a given one away. The rest are
+    /// worked out by themselves.
+    Badge {
+        who: String,
+        kind: String,
+        #[arg(long)]
+        remove: bool,
+    },
     /// Let an account (by number or email) share themes without the daily
     /// and live limits, or with --remove put the limits back. Kept in the
     /// database, never in the code.
@@ -219,6 +228,16 @@ fn admin(store: &Store, images: &Folder, command: Admin) -> Result<()> {
             let Some(account) = account else { anyhow::bail!("no account {who}") };
             store.room_set_moderator(account.id, !remove)?;
             println!("{} ({}) is {} a group chat moderator", account.name, account.id, if remove { "no longer" } else { "now" });
+        }
+        Admin::Badge { who, kind, remove } => {
+            let id = match who.parse::<i64>() {
+                Ok(id) => Some(id),
+                Err(_) => store.account_by_email(&who.trim().to_lowercase())?,
+            };
+            let account = id.and_then(|id| store.account(id).ok().flatten());
+            let Some(account) = account else { anyhow::bail!("no account {who}") };
+            store.give_badge(account.id, kind.trim(), !remove)?;
+            println!("{} ({}) {} the {kind} badge; their badges: {}", account.name, account.id, if remove { "no longer has" } else { "now has" }, store.badges(account.id)?.join(", "));
         }
         Admin::ThemesUnlimited { who, remove } => {
             let id = match who.parse::<i64>() {
@@ -374,6 +393,7 @@ async fn main() -> Result<()> {
     orien_market::proofs::watch(app.clone());
     orien_market::orders::watch(app.clone());
     orien_market::books::watch(app.clone());
+    orien_market::badges::watch(app.clone());
     let openrouter = match &args.openrouter_key {
         Some(path) => Some(std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?.trim().to_string()),
         None => None,

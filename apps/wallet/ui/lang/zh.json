@@ -2663,5 +2663,22 @@
   "Your account is for the Community and the Exchange. Your wallets stay in this app.": "你的账号用于社区和交易所，你的钱包始终保存在本应用中。",
   "Help with the wallet, mining, the Exchange and more.": "有关钱包、挖矿、交易所等的帮助。",
   "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "在电脑版 Orien Wallet 中关联此钱包，即可在交易所用 SOL 买入 ORN。",
-  "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.": "此个人资料已关联一个钱包，并通过一笔只有钱包主人才能发起的小额付款，证明该钱包属于自己。"
+  "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.": "此个人资料已关联一个钱包，并通过一笔只有钱包主人才能发起的小额付款，证明该钱包属于自己。",
+  "Orien team": "Orien 团队",
+  "Part of the team that builds Orien.": "构建 Orien 的团队成员。",
+  "Validator": "验证者",
+  "Runs a validator: it checks payments for the network, with ORN staked behind it.": "运行一个验证者：用质押的 ORN 为网络核验付款。",
+  "Early": "早期用户",
+  "Linked a wallet in Orien’s first month.": "在 Orien 上线的第一个月关联了钱包。",
+  "Streak": "连续挖矿",
+  "Mined 168 hours in a row: a whole week without a break.": "连续挖矿 168 小时：整整一周没有间断。",
+  "Holder": "持有者",
+  "Holds 10,000 ORN or more in their linked wallets.": "在已关联的钱包中持有 10,000 ORN 或更多。",
+  "Referrer": "推荐人",
+  "Brought someone to Orien who linked a wallet and mined.": "邀请了一位关联钱包并挖矿的人加入 Orien。",
+  "Trader": "交易者",
+  "Finished a trade on the Exchange.": "在交易所完成了一笔交易。",
+  "Helps keep the Community’s group chat friendly.": "帮助保持社区群聊友好。",
+  "Bug hunter": "漏洞猎人",
+  "Reported a problem in Orien Wallet that got fixed.": "报告了 Orien Wallet 中的一个问题，并已修复。"
 }

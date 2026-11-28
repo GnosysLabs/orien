@@ -102,6 +102,8 @@ pub struct Account {
     /// Who may start a direct conversation with them: one of MESSAGES_FROM.
     /// Messages about their listings always come through.
     pub messages_from: String,
+    /// Their badges, in the order they're shown (see badges.rs).
+    pub badges: Vec<String>,
 }
 
 /// Who may message an account: anyone, only people they have talked with
@@ -331,6 +333,7 @@ impl Store {
         store.create_support_tables()?;
         store.create_nickname_table()?;
         store.create_book_tables()?;
+        store.create_badge_table()?;
         store.allow_direct_conversations()?;
         // Names are unique whatever their case.
         store.db.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_name ON accounts (lower(name))", [])?;
@@ -463,7 +466,7 @@ impl Store {
             "INSERT INTO accounts (name, handle, email, created) VALUES (?1, ?2, ?3, ?4)",
             params![name, handle, email, created],
         )?;
-        Ok(Account { id: self.db.last_insert_rowid(), name, bio: String::new(), picture: None, banner: None, wallet: None, wallet_verified: false, contact: Contact::default(), created, messages_from: MESSAGES_FROM[0].into() })
+        Ok(Account { id: self.db.last_insert_rowid(), name, bio: String::new(), picture: None, banner: None, wallet: None, wallet_verified: false, contact: Contact::default(), created, messages_from: MESSAGES_FROM[0].into() , badges: Vec::new() })
     }
 
     /// A new account that signs in by email. The email must be one a code
@@ -668,10 +671,15 @@ impl Store {
                         contact: Contact { discord: row.get(6)?, telegram: row.get(7)?, x: row.get(8)? },
                         created: row.get(5)?,
                         messages_from: row.get(11)?,
+                        badges: Vec::new(),
                     })
                 },
             )
-            .optional()?)
+            .optional()?
+            .map(|mut account| {
+                account.badges = self.badges(account.id).unwrap_or_default();
+                account
+            }))
     }
 
     /// Signs an account in: returns the secret token the browser keeps.

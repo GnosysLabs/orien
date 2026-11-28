@@ -1088,7 +1088,7 @@
   .sl-hero .sl-face { flex: none; width: 96px; height: 96px; font-size: 36px; box-shadow: 0 0 0 4px var(--surface); }
   .sl-info { min-width: 0; width: 100%; }
   .sl-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
-  .sl-name .verified { font-size: 26px; }
+  .sl-name .badges { font-size: 26px; }
   @media (min-width: 720px) {
     .sl-hero { flex-direction: row; align-items: flex-start; gap: 24px; padding: 28px; text-align: left; }
     .sl-hero.banner { padding-top: 28px; min-height: 224px; }
@@ -1115,22 +1115,28 @@
       overscroll-behavior: contain; scrollbar-width: none; border-radius: 18px; }
     .sl-side::-webkit-scrollbar { display: none; }
   }
-  /* The Verified mark: a solid green badge with the check cut out of it,
-     sized to the name beside it. */
-  .verified { display: inline-flex; align-items: center; color: var(--good); vertical-align: middle; line-height: 1; }
-  .verified svg { width: 1.05em; height: 1.05em; flex: none; }
-  /* Green pearl: the app's metallic sheen, drifting, in greens. */
-  .verified .vb-fill { fill: url(#vb-sheen); }
-  .verified .vb-tick { fill: none; stroke: #0d2b1f; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-  .vb-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+  /* Badges beside a name: each sized to the name's text, with a small gap. */
+  .badges { display: inline-flex; align-items: center; gap: 0.2em; vertical-align: middle; line-height: 1; }
+  .badge { display: inline-flex; align-items: center; vertical-align: middle; line-height: 1; }
+  .badge svg { width: 1.05em; height: 1.05em; flex: none; }
+  .badge .vb-tick { fill: none; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+  .badge .vb-glyph { fill: none; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+  /* Each badge's own shape, its corners softened. */
+  .badge .vb-shape { stroke-width: 1.6; stroke-linejoin: round; }
   .badge-mark { cursor: default; border-radius: 50%; }
   .badge-mark:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  /* A badge's card: what the badge means. */
-  .badge-pop { position: fixed; z-index: 80; width: max-content; max-width: 260px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px;
-    background: var(--surface); color: var(--ink); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); pointer-events: none; opacity: 0; transition: opacity 0.12s ease; }
+  .badge-more { display: inline-grid; place-items: center; min-width: 1.05em; height: 1.05em; padding: 0 0.25em; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--surface-hover); color: var(--dim); font-size: 0.62em; font-weight: 700; letter-spacing: 0; line-height: 1;
+    box-sizing: content-box; vertical-align: middle; }
+  .vb-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+  /* A badge's card: what each badge means. */
+  .badge-pop { position: fixed; z-index: 80; width: max-content; max-width: 260px; max-height: calc(100vh - 20px); overflow-y: auto; padding: 14px 16px;
+    border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    pointer-events: none; opacity: 0; transition: opacity 0.12s ease; }
   .badge-pop.on { opacity: 1; }
+  .badge-pop .bp-item + .bp-item { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
   .badge-pop .bp-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-  .badge-pop .bp-head .verified { font-size: 20px; }
+  .badge-pop .bp-head .badge { font-size: 20px; }
   .badge-pop p { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--dim); font-weight: 400; letter-spacing: 0; text-align: left; white-space: normal; }
   .sl-since { text-align: center; font-size: 13px; color: var(--dim); margin-top: 6px; }
   .sl-bio { margin: 12px 0 0; white-space: pre-line; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; text-align: center; color: var(--dim); font-size: 14.5px; line-height: 1.55; }
@@ -1414,6 +1420,7 @@
   @media (hover: hover) { .rm-msg:hover .rm-at { opacity: 1; } }
   .rm-main { min-width: 0; }
   .rm-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .rm-head .badges { align-self: center; font-size: 15px; }
   .rm-name { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (hover: hover) { .rm-name:hover { text-decoration: underline; } }
@@ -10217,7 +10224,7 @@
     $("mb-title").textContent = name;
     $("mb-face").innerHTML = esc(name.slice(0, 1).toUpperCase()) + (a.picture ? picImg(a.picture) : robot(a.name));
     const verified = (info && info.wallets) || [];
-    $("mb-name").innerHTML = `<span>${esc(name)}</span>` + (verified.length ? VERIFIED : "");
+    $("mb-name").innerHTML = `<span>${esc(name)}</span>` + badgeRow(a.badges, verified.length);
     $("mb-message").hidden = !!(board.me && board.me.id === id) || (info && (info.takes_messages === false || info.gone));
     $("mb-profile").hidden = !!(info && info.gone);
     // Each linked wallet's ORN address, with its Solana address right under
@@ -12808,43 +12815,68 @@
   const bsNameOk = usernameField($("bs-name"), "bs-name-hint");
   const pfNameOk = usernameField($("pf-name"), "pf-name-hint");
 
-  // The Verified mark, as on X: a solid green badge with a check cut into
-  // it, and no word. What it means is in its tooltip and for screen readers.
-  const BADGE = '<svg aria-hidden="true" viewBox="0 0 24 24"><path class="vb-fill" d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path class="vb-tick" d="m16 9-5.5 5.5L8 12"/></svg>';
-  // Badges beside names: each says what it is in a small card shown on
-  // hover, focus or tap. More kinds go in BADGES.
+  // Badges beside names, each in its own colour of the app's metallic
+  // sheen, drifting. Verified, as on X, is a scalloped badge with a check
+  // cut into it; the rest are coins with a glyph. Each says what it is in a
+  // small card shown on hover, focus or tap. The Market server works out
+  // who has which (crates/market/src/badges.rs), in the order shown here.
   const BADGES = {
-    verified: { title: "Verified", text: "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.", icon: () => BADGE, cls: "verified" },
+    verified: { title: "Verified", text: "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.", colors: ["#5ee0a8", "#429d76", "#59d5a0", "#378261", "#5ee0a8", "#3c8f6c", "#4fbc8d", "#5ee0a8"], ink: "#000000", glyph: "" },
+    team: { title: "Orien team", text: "Part of the team that builds Orien.", colors: ["#f4b6d4", "#818bb2", "#c8adf2", "#60887c", "#f9dda4", "#767fa3", "#cd99b2", "#f4b6d4"], ink: "#000000", glyph: "<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\"/><path d=\"M20 2v4\"/><path d=\"M22 4h-4\"/><circle cx=\"4\" cy=\"20\" r=\"2\"/>", shape: "<polygon points=\"12,0.7 15.52,3.5 19.99,4.01 20.5,8.48 23.3,12 20.5,15.52 19.99,19.99 15.52,20.5 12,23.3 8.48,20.5 4.01,19.99 3.5,15.52 0.7,12 3.5,8.48 4.01,4.01 8.48,3.5\"/>", scale: 0.54, cy: 12 },
+    validator: { title: "Validator", text: "Runs a validator: it checks payments for the network, with ORN staked behind it.", colors: ["#7ea8ff", "#5876b2", "#78a0f2", "#496194", "#7ea8ff", "#516ca3", "#6a8dd6", "#7ea8ff"], ink: "#000000", glyph: "<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>", shape: "<polygon points=\"6.5,3 17.5,3 22.3,12 17.5,21 6.5,21 1.7,12\"/>", scale: 0.56, cy: 12 },
+    early: { title: "Early", text: "Linked a wallet in Orien’s first month.", colors: ["#ffa284", "#b2715c", "#f29a7d", "#945e4d", "#ffa284", "#a36854", "#d6886f", "#ffa284"], ink: "#000000", glyph: "<path d=\"M12 2v8\"/><path d=\"m4.93 10.93 1.41 1.41\"/><path d=\"M2 18h2\"/><path d=\"M20 18h2\"/><path d=\"m19.07 10.93-1.41 1.41\"/><path d=\"M22 22H2\"/><path d=\"m8 6 4-4 4 4\"/><path d=\"M16 18a4 4 0 0 0-8 0\"/>", shape: "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" rx=\"6\"/>", scale: 0.6, cy: 12 },
+    streak: { title: "Streak", text: "Mined 168 hours in a row: a whole week without a break.", colors: ["#ff8f45", "#b26430", "#f28842", "#945328", "#ff8f45", "#a35c2c", "#d6783a", "#ff8f45"], ink: "#000000", glyph: "<path d=\"M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4\"/>", shape: "<path d=\"M12 1.6C14.5 4.4 21 9.6 21 14.6a9 9 0 0 1-18 0C3 9.6 9.5 4.4 12 1.6Z\"/>", scale: 0.52, cy: 14.3 },
+    holder: { title: "Holder", text: "Holds 10,000 ORN or more in their linked wallets.", colors: ["#b78cff", "#8062b2", "#ae85f2", "#6a5194", "#b78cff", "#755aa3", "#9a76d6", "#b78cff"], ink: "#000000", glyph: "<path d=\"M10.5 3 8 9l4 13 4-13-2.5-6\"/><path d=\"M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3z\"/><path d=\"M2 9h20\"/>", shape: "<polygon points=\"12,1.4 22.6,12 12,22.6 1.4,12\"/>", scale: 0.5, cy: 12 },
+    referrer: { title: "Referrer", text: "Brought someone to Orien who linked a wallet and mined.", colors: ["#f7c948", "#ad8d32", "#ebbf44", "#8f752a", "#f7c948", "#9e812e", "#cfa93c", "#f7c948"], ink: "#000000", glyph: "<path d=\"M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17\"/><path d=\"m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\"/><path d=\"m2 16 6 6\"/><circle cx=\"16\" cy=\"9\" r=\"2.9\"/><circle cx=\"6\" cy=\"5\" r=\"3\"/>", shape: "<circle cx=\"12\" cy=\"12\" r=\"10.6\"/>", scale: 0.58, cy: 12 },
+    trader: { title: "Trader", text: "Finished a trade on the Exchange.", colors: ["#45d3ea", "#3094a4", "#42c8de", "#287a88", "#45d3ea", "#2c8796", "#3ab1c5", "#45d3ea"], ink: "#000000", glyph: "<path d=\"M8 3 4 7l4 4\"/><path d=\"M4 7h16\"/><path d=\"m16 21 4-4-4-4\"/><path d=\"M20 17H4\"/>", shape: "<rect x=\"1.2\" y=\"3.6\" width=\"21.6\" height=\"16.8\" rx=\"8.4\"/>", scale: 0.56, cy: 12 },
+    moderator: { title: "Moderator", text: "Helps keep the Community’s group chat friendly.", colors: ["#c8ced8", "#8c9097", "#bec4cd", "#74777d", "#c8ced8", "#80848a", "#a8adb5", "#c8ced8"], ink: "#000000", glyph: "<path d=\"m14 13-8.381 8.38a1 1 0 0 1-3.001-3l8.384-8.381\"/><path d=\"m16 16 6-6\"/><path d=\"m21.5 10.5-8-8\"/><path d=\"m8 8 6-6\"/><path d=\"m8.5 7.5 8 8\"/>", shape: "<polygon points=\"8.2,2 15.8,2 22,8.2 22,15.8 15.8,22 8.2,22 2,15.8 2,8.2\"/>", scale: 0.56, cy: 12 },
+    bughunter: { title: "Bug hunter", text: "Reported a problem in Orien Wallet that got fixed.", colors: ["#f472c8", "#ab508c", "#e86cbe", "#8e4274", "#f472c8", "#9c4980", "#cd60a8", "#f472c8"], ink: "#000000", glyph: "<path d=\"M12 20v-9\"/><path d=\"M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4z\"/><path d=\"M14.12 3.88 16 2\"/><path d=\"M21 21a4 4 0 0 0-3.81-4\"/><path d=\"M21 5a4 4 0 0 1-3.55 3.97\"/><path d=\"M22 13h-4\"/><path d=\"M3 21a4 4 0 0 1 3.81-4\"/><path d=\"M3 5a4 4 0 0 0 3.55 3.97\"/><path d=\"M6 13H2\"/><path d=\"m8 2 1.88 1.88\"/><path d=\"M9 7.13V6a3 3 0 1 1 6 0v1.13\"/>", shape: "<polygon points=\"12,1.7 22.3,9.2 18.4,21.3 5.6,21.3 1.7,9.2\"/>", scale: 0.52, cy: 12.8 },
   };
-  const badgeMark = (kind) => { const b = BADGES[kind]; return `<span class="${b.cls} badge-mark" data-badge="${kind}" role="img" aria-label="${b.title}" tabindex="0">${b.icon()}</span>`; };
-  const VERIFIED = badgeMark("verified");
-  // The Verified badge's green sheen, drawn once for every badge.
-  document.body.insertAdjacentHTML("afterbegin", `<svg class="vb-defs" aria-hidden="true" focusable="false"><defs><linearGradient id="vb-sheen" gradientUnits="userSpaceOnUse" x1="-24" y1="0" x2="48" y2="12">
-    <stop offset="0" stop-color="#b9f6dd"/><stop offset=".14" stop-color="#62dcae"/><stop offset=".28" stop-color="#cbf8e6"/><stop offset=".42" stop-color="#42c996"/>
-    <stop offset=".56" stop-color="#d8fbea"/><stop offset=".7" stop-color="#55d2ab"/><stop offset=".84" stop-color="#a2ecd0"/><stop offset="1" stop-color="#b9f6dd"/>
-    <animateTransform attributeName="gradientTransform" type="translate" values="0 0; 24 0; 0 0" dur="12s" repeatCount="indefinite"/></linearGradient></defs></svg>`);
+  const SCALLOP = "M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z";
+  const badgeIcon = (kind) => {
+    const b = BADGES[kind];
+    return kind === "verified"
+      ? `<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="url(#vb-${kind})" d="${SCALLOP}"/><path class="vb-tick" stroke="${b.ink}" d="m16 9-5.5 5.5L8 12"/></svg>`
+      : `<svg aria-hidden="true" viewBox="0 0 24 24"><g class="vb-shape" fill="url(#vb-${kind})" stroke="url(#vb-${kind})">${b.shape}</g><g class="vb-glyph" stroke="${b.ink}" transform="translate(12 ${b.cy}) scale(${b.scale}) translate(-12 -12)">${b.glyph}</g></svg>`;
+  };
+  const badgeMark = (kind) => BADGES[kind] ? `<span class="badge badge-mark" data-badge="${kind}" role="img" aria-label="${esc(BADGES[kind].title)}" tabindex="0">${badgeIcon(kind)}</span>` : "";
+  // A person's badges: the first three, then a "+" with the rest in its card.
+  // From a server before badges: Verified alone, when they linked a wallet.
+  const BADGES_SHOWN = 3;
+  function badgeRow(badges, verified) {
+    const all = (Array.isArray(badges) ? badges : verified ? ["verified"] : []).filter((k) => BADGES[k]);
+    if (!all.length) return "";
+    const rest = all.slice(BADGES_SHOWN);
+    return `<span class="badges">${all.slice(0, BADGES_SHOWN).map(badgeMark).join("")}`
+      + (rest.length ? `<span class="badge-more badge-mark" data-badge-more="${rest.join(" ")}" role="img" aria-label="${rest.length} more badges" tabindex="0">+${rest.length}</span>` : "") + `</span>`;
+  }
+  // Every badge's sheen, drawn once.
+  document.body.insertAdjacentHTML("afterbegin", `<svg class="vb-defs" aria-hidden="true" focusable="false"><defs>${Object.entries(BADGES).map(([kind, b]) =>
+    `<linearGradient id="vb-${kind}" gradientUnits="userSpaceOnUse" x1="-24" y1="0" x2="48" y2="12">${b.colors.map((c, i) => `<stop offset="${(i / (b.colors.length - 1)).toFixed(3)}" stop-color="${c}"/>`).join("")}`
+    + `<animateTransform attributeName="gradientTransform" type="translate" values="0 0; 24 0; 0 0" dur="12s" repeatCount="indefinite"/></linearGradient>`).join("")}</defs></svg>`);
   (() => {
     const pop = document.createElement("div");
     pop.className = "badge-pop"; pop.setAttribute("role", "tooltip"); pop.hidden = true;
     document.body.append(pop);
     let shownFor = null, hideTimer = 0;
+    const entry = (kind) => `<div class="bp-item"><div class="bp-head"><span class="badge">${badgeIcon(kind)}</span><b>${esc(BADGES[kind].title)}</b></div><p>${esc(BADGES[kind].text)}</p></div>`;
     const show = (mark) => {
-      const b = BADGES[mark.dataset.badge];
-      if (!b) return;
+      const kinds = mark.dataset.badgeMore ? mark.dataset.badgeMore.split(" ") : [mark.dataset.badge];
+      if (!kinds.every((k) => BADGES[k])) return;
       clearTimeout(hideTimer);
       shownFor = mark;
-      pop.innerHTML = `<div class="bp-head"><span class="${b.cls}">${b.icon()}</span><b>${esc(b.title)}</b></div><p>${esc(b.text)}</p>`;
+      pop.innerHTML = kinds.map(entry).join("");
       pop.hidden = false;
       // Below the badge if there's room, else above; never off the window.
       const at = mark.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
       const left = Math.max(10, Math.min(window.innerWidth - w - 10, at.left + at.width / 2 - w / 2));
       const below = at.bottom + 8 + h < window.innerHeight - 10;
       pop.style.left = `${left}px`;
-      pop.style.top = `${below ? at.bottom + 8 : at.top - 8 - h}px`;
+      pop.style.top = `${below ? at.bottom + 8 : Math.max(10, at.top - 8 - h)}px`;
       pop.classList.add("on");
     };
     const hide = () => { shownFor = null; pop.classList.remove("on"); pop.hidden = true; };
-    const mark = (e) => e.target.closest && e.target.closest("[data-badge]");
+    const mark = (e) => e.target.closest && e.target.closest(".badge-mark");
     if (!phone) {
       document.addEventListener("mouseover", (e) => { const m = mark(e); if (m && m !== shownFor) show(m); });
       document.addEventListener("mouseout", (e) => { const m = mark(e); if (m && !m.contains(e.relatedTarget)) hideTimer = setTimeout(hide, 120); });
@@ -14030,7 +14062,7 @@
     $("ls-title").textContent = l.title;
     $("ls-price").innerHTML = priceHtml(l);
     $("ls-seller").innerHTML = `${mkAvatar(seller.name || l.seller_name, seller.picture || l.seller_picture)}
-      <div><div class="nm">${esc(seller.name || l.seller_name || "")}${seller.wallet_verified ? " " + VERIFIED : ""}</div><div class="sub">${esc(since(seller.created))}</div></div>
+      <div><div class="nm">${esc(seller.name || l.seller_name || "")}${badgeRow(seller.badges, seller.wallet_verified) ? " " + badgeRow(seller.badges, seller.wallet_verified) : ""}</div><div class="sub">${esc(since(seller.created))}</div></div>
       <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`;
     const who = esc(seller.name || l.seller_name || "the seller");
     $("ls-note").innerHTML = market.mine
@@ -14066,7 +14098,7 @@
     $("sl-banner").innerHTML = a.banner ? picImg(a.banner) : "";
     $("sl-hero").classList.toggle("banner", !!a.banner);
     $("sl-face").innerHTML = esc((a.name || "?").slice(0, 1).toUpperCase()) + (a.picture ? picImg(a.picture) : robot(a.name));
-    $("sl-name").innerHTML = `<span>${esc(a.name || "")}</span>` + (a.wallet_verified || (answer.wallets || []).length ? VERIFIED : "");
+    $("sl-name").innerHTML = `<span>${esc(a.name || "")}</span>` + badgeRow(a.badges, a.wallet_verified || (answer.wallets || []).length);
     $("sl-since").textContent = since(a.created);
     $("sl-bio").textContent = a.bio || "";
     $("sl-bio").hidden = !a.bio;
@@ -15281,7 +15313,7 @@
       ${q ? `<button class="rm-quote" data-rm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc(q.body || "")}</span></button>` : ""}
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture)}</button>`}
       <div class="rm-main">
-        ${cont ? "" : `<div class="rm-head"><button class="rm-name" data-rm-who="${a.id || ""}">${esc(a.name || "Someone")}</button>${a.moderator ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
+        ${cont ? "" : `<div class="rm-head"><button class="rm-name" data-rm-who="${a.id || ""}">${esc(a.name || "Someone")}</button>${badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
         ${m.body ? `<div class="rm-body">${esc(m.body)}</div>` : ""}
         ${cmMedia({ pictures: roomPics(m), gif: m.gif })}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}

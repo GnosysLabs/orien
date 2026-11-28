@@ -4,6 +4,7 @@
 
 pub mod account_wallets;
 pub mod app_reports;
+pub mod badges;
 pub mod alerts;
 pub mod admin;
 pub mod api;

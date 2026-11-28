@@ -10,6 +10,8 @@ export type Account = {
   wallet: string | null
   /** Whether that wallet proved it is theirs, by a small payment. */
   wallet_verified?: boolean
+  /** Their badges, in the order they're shown (see Badges.tsx). */
+  badges?: string[]
   contact: Contact
   created: number
   /** Who may start a direct conversation with them. Messages about their

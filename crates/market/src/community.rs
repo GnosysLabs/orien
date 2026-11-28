@@ -1343,7 +1343,8 @@ impl Community {
         for row in rows {
             let (id, name, picture, verified) = row?;
             let rank = self.stats_of(id).map(|stats| stats.rank);
-            found.push(json!({ "name": name, "picture": picture, "verified": verified, "rank": rank }));
+            let badges = store.badges(id).unwrap_or_default();
+            found.push(json!({ "name": name, "picture": picture, "verified": verified, "rank": rank, "badges": badges }));
         }
         Ok(found)
     }
