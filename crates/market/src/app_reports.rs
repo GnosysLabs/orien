@@ -17,7 +17,7 @@ use axum::http::HeaderMap;
 use axum::response::IntoResponse;
 use axum::routing::post;
 use axum::{Json, Router};
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -244,6 +244,16 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Deletes a report for good. Gives its screenshots' names, whose files
+    /// can go.
+    pub fn delete_app_report(&self, id: i64) -> Result<Vec<String>> {
+        let shots: Option<String> =
+            self.db.query_row("SELECT screenshots FROM app_reports WHERE id = ?1", [id], |r| r.get(0)).optional()?;
+        let Some(shots) = shots else { anyhow::bail!("there is no report {id}") };
+        self.db.execute("DELETE FROM app_reports WHERE id = ?1", [id])?;
+        Ok(serde_json::from_str(&shots).unwrap_or_default())
+    }
+
     pub fn app_report_done(&self, id: i64, now: u64) -> Result<()> {
         let changed = self.db.execute("UPDATE app_reports SET done = ?2 WHERE id = ?1 AND done IS NULL", params![id, now as i64])?;
         if changed == 0 && self.db.query_row("SELECT COUNT(*) FROM app_reports WHERE id = ?1", [id], |r| r.get::<_, i64>(0))? == 0 {
@@ -429,6 +439,9 @@ mod tests {
         store.app_report_done(id, 1_795_600_300).unwrap();
         assert_eq!(store.app_reports().unwrap()[0].done, Some(1_795_600_300));
         assert!(store.app_report_done(99, 1).is_err());
+        assert_eq!(store.delete_app_report(id).unwrap(), vec!["a.jpg".to_string()], "its screenshots go too");
+        assert!(store.app_reports().unwrap().is_empty());
+        assert!(store.delete_app_report(id).is_err());
         let text = message(id, Some("Maya"), &report, 2);
         assert!(text.contains("📎 2 screenshots, on the dashboard"));
         assert!(text.contains("Problem report 1** · Send"));

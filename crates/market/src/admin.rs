@@ -78,6 +78,7 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .route("/api/admin/themes/{id}/remove", post(remove_theme))
         .route("/api/admin/app-reports", get(app_reports))
         .route("/api/admin/app-reports/{id}/done", post(app_report_done))
+        .route("/api/admin/app-reports/{id}/delete", post(delete_app_report))
         .route("/api/admin/app-reports/shots/{name}", get(app_report_shot))
         .route("/api/admin/sites", get(sites))
         .route("/api/admin/sites/{id}/off", post(site_off))
@@ -566,6 +567,16 @@ async fn app_report_done(State(admin): State<Admin>, headers: HeaderMap, Path(id
     admin.admins.check(&headers)?;
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     admin.app.store().app_report_done(id, now).map_err(refused)?;
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+/// Deletes a problem report for good, its screenshots with it.
+async fn delete_app_report(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+    admin.admins.check(&headers)?;
+    let shots = admin.app.store().delete_app_report(id).map_err(refused)?;
+    for shot in shots {
+        admin.app.report_shots.remove(&shot);
+    }
     Ok(Json(json!({ "ok": true })).into_response())
 }
 
