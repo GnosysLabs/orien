@@ -15149,9 +15149,17 @@
     const have = ["usd", "sol"].concat(EX_CURS.filter((c) => c !== "usd" && (board.solRates || {})[c]));
     menu.innerHTML = have.map((c) => `<button class="menu-row${c === exCur() ? " on" : ""}" data-cur="${c}" role="menuitem"><span>${EX_NAMES[c] || c.toUpperCase()}</span><b>${c.toUpperCase()}</b></button>`).join("");
     const b = anchor.getBoundingClientRect();
-    menu.style.top = `${Math.round(b.bottom + 8)}px`;
     menu.style.right = "auto";
+    // Below the button, or above it when there's more room there; never
+    // past the window's edge: a menu taller than the room scrolls.
+    // What's actually visible, less the home bar's strip at the bottom of a phone.
+    const tall = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const below = tall - b.bottom - (document.body.classList.contains("phone") ? 44 : 24), above = b.top - 24;
+    const down = below >= 260 || below >= above;
+    menu.style.maxHeight = `${Math.round(Math.min(tall * 0.6, down ? below : above))}px`;
+    menu.style.top = `${Math.round(b.bottom + 8)}px`;
     menu.hidden = false;
+    if (!down) menu.style.top = `${Math.round(b.top - 8 - menu.getBoundingClientRect().height)}px`;
     // Under the button, from its left edge where it fits, else ending at
     // its right edge, and never past either side of the window.
     const width = menu.getBoundingClientRect().width;
