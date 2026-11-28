@@ -16968,13 +16968,13 @@
     };
     // With a card open over the app, only what's in the card counts.
     const popped = () => document.body.classList.contains("pop") ? [...document.querySelectorAll("main > .screen:not([hidden])")].filter((s) => getComputedStyle(s).position === "fixed") : null;
-    const scrollers = () => [...document.querySelectorAll(".screen, .st-pane, .ex-pane, #mine, #board-signin, #board-post, #board-take, #swaps, #swap-sell, #swap-buy, #swap-detail, .scroll, #recent, #solana-recent, #board-offers, #hist-list, .ex-card-body")].filter((el) => {
+    const scrollers = () => [...document.querySelectorAll(".screen, .st-pane, .ex-pane, #mine, #board-signin, #board-post, #board-take, #swaps, #ex-pane-ticket, #swap-sell, #swap-buy, #swap-detail, .scroll, #recent, #solana-recent, #board-offers, #hist-list, .ex-card-body")].filter((el) => {
       // Hidden ones out (a card over the app has no offsetParent, being fixed).
       if (el.id === "ch-log" || !el.getClientRects().length) return false;
       const cards = popped();
       if (cards && !cards.some((c) => c.contains(el))) return false;
       const y = getComputedStyle(el).overflowY;
-      return (y === "auto" || y === "scroll") && el.scrollHeight > el.clientHeight + 24 && el.clientHeight > 120;
+      return (y === "auto" || y === "scroll") && el.scrollHeight > el.clientHeight + 24 && el.clientHeight > 90;
     });
     const check = () => {
       // Never over the sunrise while something loads behind it.
