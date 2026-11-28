@@ -227,7 +227,7 @@ function WithCard({ label, kinds, children }: { label: string; kinds: string[]; 
       {at && (
         <span
           role="tooltip"
-          className="pointer-events-none fixed z-[80] max-h-[calc(100vh-20px)] w-[260px] overflow-y-auto rounded-xl border border-line bg-surface p-4 text-left font-normal normal-case tracking-normal shadow-2xl shadow-black/40"
+          className="pointer-events-none fixed z-[80] max-h-[calc(100vh-20px)] w-[260px] overflow-y-auto whitespace-normal break-words rounded-xl border border-line bg-surface p-4 text-left text-base font-normal normal-case leading-normal tracking-normal shadow-2xl shadow-black/40"
           style={at.below ? { left: at.left, top: at.top } : { left: at.left, top: Math.max(10, at.top), transform: 'translateY(-100%)' }}
         >
           {kinds.map((kind, i) => (
@@ -264,7 +264,8 @@ export function BadgeRow({ badges, verified, all: every = false, className = 'h-
   const all = (badges ?? (verified ? ['verified'] : [])).filter((kind) => BADGES[kind])
   if (!all.length) return null
   // On a profile, every badge shows; elsewhere the first three and a "+".
-  const shown = every ? all.length : SHOWN
+  // A "+1" takes the room of the badge it hides: show that badge instead.
+  const shown = every || all.length === SHOWN + 1 ? all.length : SHOWN
   const rest = all.slice(shown)
   return (
     <span className="inline-flex shrink-0 items-center gap-1">
