@@ -2662,5 +2662,6 @@
   "The Exchange passes your offer to the buyer's wallet, and their reply back": "交易所会将你的报价传递给买家的钱包，并将对方的回复传回",
   "Your account is for the Community and the Exchange. Your wallets stay in this app.": "你的账号用于社区和交易所，你的钱包始终保存在本应用中。",
   "Help with the wallet, mining, the Exchange and more.": "有关钱包、挖矿、交易所等的帮助。",
-  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "在电脑版 Orien Wallet 中关联此钱包，即可在交易所用 SOL 买入 ORN。"
+  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "在电脑版 Orien Wallet 中关联此钱包，即可在交易所用 SOL 买入 ORN。",
+  "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.": "此个人资料已关联一个钱包，并通过一笔只有钱包主人才能发起的小额付款，证明该钱包属于自己。"
 }

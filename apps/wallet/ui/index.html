@@ -1088,7 +1088,7 @@
   .sl-hero .sl-face { flex: none; width: 96px; height: 96px; font-size: 36px; box-shadow: 0 0 0 4px var(--surface); }
   .sl-info { min-width: 0; width: 100%; }
   .sl-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
-  .sl-name .verified { font-size: 12px; letter-spacing: 0; }
+  .sl-name .verified { font-size: 26px; }
   @media (min-width: 720px) {
     .sl-hero { flex-direction: row; align-items: flex-start; gap: 24px; padding: 28px; text-align: left; }
     .sl-hero.banner { padding-top: 28px; min-height: 224px; }
@@ -1115,10 +1115,23 @@
       overscroll-behavior: contain; scrollbar-width: none; border-radius: 18px; }
     .sl-side::-webkit-scrollbar { display: none; }
   }
-  /* The website's Verified mark: a green badge-check in a soft green pill. */
-  .verified { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #a6e3c626;
-    color: var(--good); font-size: 12px; font-weight: 600; line-height: 1.4; vertical-align: middle; white-space: nowrap; }
-  .verified svg { width: 14px; height: 14px; flex: none; }
+  /* The Verified mark: a solid green badge with the check cut out of it,
+     sized to the name beside it. */
+  .verified { display: inline-flex; align-items: center; color: var(--good); vertical-align: middle; line-height: 1; }
+  .verified svg { width: 1.05em; height: 1.05em; flex: none; }
+  /* Green pearl: the app's metallic sheen, drifting, in greens. */
+  .verified .vb-fill { fill: url(#vb-sheen); }
+  .verified .vb-tick { fill: none; stroke: #0d2b1f; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .vb-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .badge-mark { cursor: default; border-radius: 50%; }
+  .badge-mark:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  /* A badge's card: what the badge means. */
+  .badge-pop { position: fixed; z-index: 80; width: max-content; max-width: 260px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px;
+    background: var(--surface); color: var(--ink); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); pointer-events: none; opacity: 0; transition: opacity 0.12s ease; }
+  .badge-pop.on { opacity: 1; }
+  .badge-pop .bp-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .badge-pop .bp-head .verified { font-size: 20px; }
+  .badge-pop p { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--dim); font-weight: 400; letter-spacing: 0; text-align: left; white-space: normal; }
   .sl-since { text-align: center; font-size: 13px; color: var(--dim); margin-top: 6px; }
   .sl-bio { margin: 12px 0 0; white-space: pre-line; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; text-align: center; color: var(--dim); font-size: 14.5px; line-height: 1.55; }
   .sl-contact { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
@@ -12795,8 +12808,57 @@
   const bsNameOk = usernameField($("bs-name"), "bs-name-hint");
   const pfNameOk = usernameField($("pf-name"), "pf-name-hint");
 
-  const BADGE = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m16 9-5.5 5.5L8 12"/></svg>';
-  const VERIFIED = `<span class="verified" title="This wallet proved it belongs to this profile">${BADGE} Verified</span>`;
+  // The Verified mark, as on X: a solid green badge with a check cut into
+  // it, and no word. What it means is in its tooltip and for screen readers.
+  const BADGE = '<svg aria-hidden="true" viewBox="0 0 24 24"><path class="vb-fill" d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path class="vb-tick" d="m16 9-5.5 5.5L8 12"/></svg>';
+  // Badges beside names: each says what it is in a small card shown on
+  // hover, focus or tap. More kinds go in BADGES.
+  const BADGES = {
+    verified: { title: "Verified", text: "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.", icon: () => BADGE, cls: "verified" },
+  };
+  const badgeMark = (kind) => { const b = BADGES[kind]; return `<span class="${b.cls} badge-mark" data-badge="${kind}" role="img" aria-label="${b.title}" tabindex="0">${b.icon()}</span>`; };
+  const VERIFIED = badgeMark("verified");
+  // The Verified badge's green sheen, drawn once for every badge.
+  document.body.insertAdjacentHTML("afterbegin", `<svg class="vb-defs" aria-hidden="true" focusable="false"><defs><linearGradient id="vb-sheen" gradientUnits="userSpaceOnUse" x1="-24" y1="0" x2="48" y2="12">
+    <stop offset="0" stop-color="#b9f6dd"/><stop offset=".14" stop-color="#62dcae"/><stop offset=".28" stop-color="#cbf8e6"/><stop offset=".42" stop-color="#42c996"/>
+    <stop offset=".56" stop-color="#d8fbea"/><stop offset=".7" stop-color="#55d2ab"/><stop offset=".84" stop-color="#a2ecd0"/><stop offset="1" stop-color="#b9f6dd"/>
+    <animateTransform attributeName="gradientTransform" type="translate" values="0 0; 24 0; 0 0" dur="12s" repeatCount="indefinite"/></linearGradient></defs></svg>`);
+  (() => {
+    const pop = document.createElement("div");
+    pop.className = "badge-pop"; pop.setAttribute("role", "tooltip"); pop.hidden = true;
+    document.body.append(pop);
+    let shownFor = null, hideTimer = 0;
+    const show = (mark) => {
+      const b = BADGES[mark.dataset.badge];
+      if (!b) return;
+      clearTimeout(hideTimer);
+      shownFor = mark;
+      pop.innerHTML = `<div class="bp-head"><span class="${b.cls}">${b.icon()}</span><b>${esc(b.title)}</b></div><p>${esc(b.text)}</p>`;
+      pop.hidden = false;
+      // Below the badge if there's room, else above; never off the window.
+      const at = mark.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+      const left = Math.max(10, Math.min(window.innerWidth - w - 10, at.left + at.width / 2 - w / 2));
+      const below = at.bottom + 8 + h < window.innerHeight - 10;
+      pop.style.left = `${left}px`;
+      pop.style.top = `${below ? at.bottom + 8 : at.top - 8 - h}px`;
+      pop.classList.add("on");
+    };
+    const hide = () => { shownFor = null; pop.classList.remove("on"); pop.hidden = true; };
+    const mark = (e) => e.target.closest && e.target.closest("[data-badge]");
+    if (!phone) {
+      document.addEventListener("mouseover", (e) => { const m = mark(e); if (m && m !== shownFor) show(m); });
+      document.addEventListener("mouseout", (e) => { const m = mark(e); if (m && !m.contains(e.relatedTarget)) hideTimer = setTimeout(hide, 120); });
+    }
+    document.addEventListener("focusin", (e) => { const m = mark(e); if (m) show(m); });
+    document.addEventListener("focusout", (e) => { if (mark(e)) hide(); });
+    // A tap shows it (and doesn't open what the badge sits on); any other tap or scroll hides it.
+    document.addEventListener("click", (e) => {
+      const m = mark(e);
+      if (m) { e.preventDefault(); e.stopPropagation(); if (m === shownFor) hide(); else show(m); return; }
+      if (shownFor) hide();
+    }, true);
+    document.addEventListener("scroll", () => { if (shownFor) hide(); }, true);
+  })();
   // ---- Orien Market ----
   const CATS = [["", "Everything"], ["design", "Design"], ["software", "Software"], ["teaching", "Teaching"], ["goods", "Goods"], ["other", "Other"]];
   const CAT_ICON = {

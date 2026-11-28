@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Ban,
-  BadgeCheck,
   CheckCircle2,
   Coins,
   Flag,
@@ -22,6 +21,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react'
+import { VerifiedBadge } from './WalletCheck'
 import { shrinkPicture } from '@/lib/shrink'
 import { ask, pictureUrl, profileHref } from '@/lib/market'
 import { checkpointHref, orn, short } from '@/lib/explorer'
@@ -1284,7 +1284,7 @@ function YouCard({ you, onChange }: { you: You | null; onChange: () => void }) {
         <Avatar name={you.name} picture={you.picture} size={44} />
         <div className="min-w-0 flex-1">
           <Name person={you} className="block truncate" />
-          <p className="truncate text-sm text-muted">{you.verified ? 'Verified wallet' : 'No verified wallet yet'}</p>
+          <p className="truncate text-sm text-muted">{you.verified ? 'Linked wallet' : 'No linked wallet yet'}</p>
         </div>
       </div>
       {you.stats ? (
@@ -1372,7 +1372,7 @@ function FindMembers() {
                     {member.rank <= 3 ? MEDALS[member.rank - 1] : `#${member.rank}`} miner
                   </span>
                 ) : (
-                  member.verified && <BadgeCheck className="h-4 w-4 shrink-0 text-go" aria-label="Verified" />
+                  member.verified && <VerifiedBadge />
                 )}
               </Link>
             ))

@@ -2662,5 +2662,6 @@
   "The Exchange passes your offer to the buyer's wallet, and their reply back": "L'Échange transmet votre offre au portefeuille de l'acheteur, puis vous renvoie sa réponse",
   "Your account is for the Community and the Exchange. Your wallets stay in this app.": "Votre compte sert pour la Communauté et l'Échange. Vos portefeuilles restent dans cette application.",
   "Help with the wallet, mining, the Exchange and more.": "De l'aide sur le portefeuille, le minage, l'Échange et plus encore.",
-  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "Achetez des ORN avec des SOL sur l'Échange, dans Orien Wallet sur un ordinateur auquel ce même portefeuille est lié."
+  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "Achetez des ORN avec des SOL sur l'Échange, dans Orien Wallet sur un ordinateur auquel ce même portefeuille est lié.",
+  "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.": "Ce profil a lié un portefeuille et a prouvé qu’il lui appartient, avec un petit paiement que seul le propriétaire du portefeuille pouvait faire."
 }

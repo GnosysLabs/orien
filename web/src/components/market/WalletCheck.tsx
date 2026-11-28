@@ -2,20 +2,17 @@
 
 import { WalletNetworkGlyph } from '@/components/WalletNetworkGlyph'
 import { useEffect, useRef, useState } from 'react'
-import { BadgeCheck, MoreHorizontal, Plus, Wallet } from 'lucide-react'
+import { MoreHorizontal, Plus, Wallet } from 'lucide-react'
+import { Badge } from './Badges'
 import { CopyText } from '@/components/CopyText'
 import { ask, sentence, type Account, type WalletProof } from '@/lib/market'
 import { Notice } from './Shell'
 
 const short = (address: string) => `${address.slice(0, 8)}…${address.slice(-8)}`
 
-/** A small green "Verified" mark for a wallet proven to be its owner's. */
-export function VerifiedBadge() {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-go/15 px-2 py-0.5 text-xs font-semibold text-go">
-      <BadgeCheck className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden /> Verified
-    </span>
-  )
+/** The Verified mark, with its card saying what it means. */
+export function VerifiedBadge({ className = 'h-4 w-4' }: { className?: string }) {
+  return <Badge kind="verified" className={className} />
 }
 
 type Named = { address: string; name: string }

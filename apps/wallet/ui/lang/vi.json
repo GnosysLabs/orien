@@ -2662,5 +2662,6 @@
   "The Exchange passes your offer to the buyer's wallet, and their reply back": "Sàn giao dịch chuyển đề nghị của bạn đến ví người mua và chuyển phản hồi của họ lại cho bạn",
   "Your account is for the Community and the Exchange. Your wallets stay in this app.": "Tài khoản của bạn dùng cho Cộng đồng và Sàn giao dịch. Các ví của bạn vẫn nằm trong ứng dụng này.",
   "Help with the wallet, mining, the Exchange and more.": "Trợ giúp về ví, việc đào, Sàn giao dịch và nhiều nội dung khác.",
-  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "Mua ORN bằng SOL trên Sàn giao dịch, trong Orien Wallet trên máy tính đã liên kết cùng ví này."
+  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "Mua ORN bằng SOL trên Sàn giao dịch, trong Orien Wallet trên máy tính đã liên kết cùng ví này.",
+  "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.": "Hồ sơ này đã liên kết một ví và chứng minh ví đó là của họ, bằng một khoản thanh toán nhỏ mà chỉ chủ ví mới có thể thực hiện."
 }

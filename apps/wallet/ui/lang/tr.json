@@ -2662,5 +2662,6 @@
   "The Exchange passes your offer to the buyer's wallet, and their reply back": "Borsa teklifinizi alıcının cüzdanına, yanıtını da size iletir",
   "Your account is for the Community and the Exchange. Your wallets stay in this app.": "Hesabınız Topluluk ve Borsa içindir. Cüzdanlarınız bu uygulamada kalır.",
   "Help with the wallet, mining, the Exchange and more.": "Cüzdan, madencilik, Borsa ve daha fazlası için yardım.",
-  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "Bu aynı cüzdanın bağlı olduğu bir bilgisayarda, Orien Wallet'taki Borsadan SOL ile ORN satın alın."
+  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "Bu aynı cüzdanın bağlı olduğu bir bilgisayarda, Orien Wallet'taki Borsadan SOL ile ORN satın alın.",
+  "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.": "Bu profil bir cüzdan bağladı ve yalnızca cüzdanın sahibinin yapabileceği küçük bir ödemeyle cüzdanın kendisine ait olduğunu kanıtladı."
 }

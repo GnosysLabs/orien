@@ -2662,5 +2662,6 @@
   "The Exchange passes your offer to the buyer's wallet, and their reply back": "Биржа передаёт ваше предложение кошельку покупателя, а его ответ обратно вам",
   "Your account is for the Community and the Exchange. Your wallets stay in this app.": "Ваш аккаунт нужен для Сообщества и Биржи. Кошельки хранятся только в этом приложении.",
   "Help with the wallet, mining, the Exchange and more.": "Помощь с кошельком, майнингом, Биржей и не только.",
-  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "Покупайте ORN за SOL на Бирже в Orien Wallet на компьютере с привязанным этим же кошельком."
+  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "Покупайте ORN за SOL на Бирже в Orien Wallet на компьютере с привязанным этим же кошельком.",
+  "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.": "Этот профиль привязал кошелёк и доказал, что он принадлежит ему, небольшим платежом, который мог сделать только владелец кошелька."
 }

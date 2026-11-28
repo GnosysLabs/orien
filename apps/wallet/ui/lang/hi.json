@@ -2662,5 +2662,6 @@
   "The Exchange passes your offer to the buyer's wallet, and their reply back": "एक्सचेंज आपका ऑफ़र खरीदार के वॉलेट तक पहुँचाता है, और उनका उत्तर वापस लाता है",
   "Your account is for the Community and the Exchange. Your wallets stay in this app.": "आपका खाता समुदाय और एक्सचेंज के लिए है। आपके वॉलेट्स इसी ऐप में रहते हैं।",
   "Help with the wallet, mining, the Exchange and more.": "वॉलेट, माइनिंग, एक्सचेंज और बहुत कुछ में मदद।",
-  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "कंप्यूटर पर Orien Wallet में, इसी वॉलेट को लिंक करके, एक्सचेंज पर SOL से ORN खरीदें।"
+  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "कंप्यूटर पर Orien Wallet में, इसी वॉलेट को लिंक करके, एक्सचेंज पर SOL से ORN खरीदें।",
+  "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.": "इस प्रोफ़ाइल ने एक वॉलेट लिंक किया और एक छोटे भुगतान से साबित किया कि वह उसी का है, जिसे केवल वॉलेट का मालिक ही कर सकता था।"
 }

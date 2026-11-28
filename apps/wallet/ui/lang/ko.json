@@ -2662,5 +2662,6 @@
   "The Exchange passes your offer to the buyer's wallet, and their reply back": "거래소가 주문을 구매자 지갑으로 전달하고 응답을 받아옵니다",
   "Your account is for the Community and the Exchange. Your wallets stay in this app.": "계정은 커뮤니티와 거래소에 사용됩니다. 지갑은 이 앱 안에 안전하게 보관됩니다.",
   "Help with the wallet, mining, the Exchange and more.": "지갑, 채굴, 거래소 등에 관한 도움말.",
-  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "같은 지갑을 연결한 컴퓨터용 Orien Wallet의 거래소에서 SOL로 ORN을 구매하세요."
+  "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.": "같은 지갑을 연결한 컴퓨터용 Orien Wallet의 거래소에서 SOL로 ORN을 구매하세요.",
+  "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.": "이 프로필은 지갑을 연결하고, 지갑 주인만 할 수 있는 소액 결제로 자신의 지갑임을 증명했습니다."
 }
