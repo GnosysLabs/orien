@@ -28,8 +28,8 @@ const BADGES: Record<string, Def> = {
     colors: ["#f4b6d4", "#818bb2", "#c8adf2", "#60887c", "#f9dda4", "#767fa3", "#cd99b2", "#f4b6d4"],
     ink: '#000000',
     shape: <><polygon points="12,0.7 15.52,3.5 19.99,4.01 20.5,8.48 23.3,12 20.5,15.52 19.99,19.99 15.52,20.5 12,23.3 8.48,20.5 4.01,19.99 3.5,15.52 0.7,12 3.5,8.48 4.01,4.01 8.48,3.5" /></>,
-    glyph: <><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /><path d="M20 2v4" /><path d="M22 4h-4" /><circle cx="4" cy="20" r="2" /></>,
-    scale: 0.54,
+    glyph: <><g transform="translate(12 12) scale(.0469) translate(-256 -258)" fill="#000" stroke="none"><rect x="239" y="74" width="36" height="66" rx="18" /><rect x="239" y="74" width="36" height="66" rx="18" transform="rotate(-44 256 298)" /><rect x="239" y="74" width="36" height="66" rx="18" transform="rotate(44 256 298)" /><path d="M138 298 A118 118 0 0 1 374 298 Z" /><rect x="76" y="338" width="360" height="40" rx="20" /><rect x="156" y="406" width="200" height="36" rx="18" /></g></>,
+    scale: 0.66,
     cy: 12,
   },
   validator: {
