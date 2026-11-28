@@ -13,7 +13,7 @@ use rusqlite::params;
 use crate::store::{Store, now};
 
 /// Every kind, in the order they're shown: Verified first, then the rarer.
-pub const KINDS: [&str; 10] = ["verified", "team", "validator", "early", "trader", "streak", "holder", "referrer", "moderator", "bughunter"];
+pub const KINDS: [&str; 9] = ["verified", "team", "validator", "early", "trader", "streak", "holder", "referrer", "bughunter"];
 
 /// Linked a wallet before this time (14 December 2026, UTC): Orien's
 /// first month, the network having opened on 14 November.
@@ -116,7 +116,6 @@ impl Store {
              ) GROUP BY account HAVING COUNT(*) >= ?1",
             Some(TRADES),
         )?;
-        each("moderator", "SELECT account FROM room_moderators", None)?;
         each("bughunter", "SELECT DISTINCT account FROM app_reports WHERE done IS NOT NULL AND account IS NOT NULL", None)?;
         Ok(found)
     }

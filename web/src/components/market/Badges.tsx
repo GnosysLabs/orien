@@ -92,16 +92,6 @@ const BADGES: Record<string, Def> = {
     scale: 0.56,
     cy: 12,
   },
-  moderator: {
-    title: "Moderator",
-    text: "Helps keep the Community’s group chat friendly.",
-    colors: ["#8f9bb0", "#646c7b", "#8893a7", "#535a66", "#8f9bb0", "#5c6371", "#788294", "#8f9bb0"],
-    ink: '#000000',
-    shape: <><polygon points="8.2,2 15.8,2 22,8.2 22,15.8 15.8,22 8.2,22 2,15.8 2,8.2" /></>,
-    glyph: <><path d="m14 13-8.381 8.38a1 1 0 0 1-3.001-3l8.384-8.381" /><path d="m16 16 6-6" /><path d="m21.5 10.5-8-8" /><path d="m8 8 6-6" /><path d="m8.5 7.5 8 8" /></>,
-    scale: 0.56,
-    cy: 12,
-  },
   bughunter: {
     title: "Bug hunter",
     text: "Reported a problem in Orien Wallet that got fixed.",
@@ -150,10 +140,6 @@ const ART: Record<string, { grad: string; mask: string }> = {
   "trader": {
     "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Crect x='1.2' y='3.6' width='21.6' height='16.8' rx='8.4'/%3E%3C/g%3E%3C/svg%3E\")",
     "grad": "linear-gradient(115deg, #2fb8a6 0%, #218174 14%, #2daf9e 29%, #1b6b60 43%, #2fb8a6 57%, #1e766a 71%, #279b8b 86%, #2fb8a6 100%)"
-  },
-  "moderator": {
-    "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpolygon points='8.2,2 15.8,2 22,8.2 22,15.8 15.8,22 8.2,22 2,15.8 2,8.2'/%3E%3C/g%3E%3C/svg%3E\")",
-    "grad": "linear-gradient(115deg, #8f9bb0 0%, #646c7b 14%, #8893a7 29%, #535a66 43%, #8f9bb0 57%, #5c6371 71%, #788294 86%, #8f9bb0 100%)"
   },
   "bughunter": {
     "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpolygon points='12,1.7 22.3,9.2 18.4,21.3 5.6,21.3 1.7,9.2'/%3E%3C/g%3E%3C/svg%3E\")",
