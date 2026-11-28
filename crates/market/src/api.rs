@@ -566,6 +566,9 @@ struct PingBody {
     p: String,
     #[serde(default)]
     r: String,
+    /// The campaign link the visit came through (`?from=`), if any.
+    #[serde(default)]
+    c: Option<String>,
 }
 
 /// A page's traffic ping. Always answers 204; anything odd is dropped.
@@ -585,6 +588,7 @@ async fn ping(State(app): State<Arc<App>>, headers: HeaderMap, body: axum::body:
             browser: header("user-agent"),
             country,
             host: header("host"),
+            campaign: body.c,
         });
     }
     StatusCode::NO_CONTENT

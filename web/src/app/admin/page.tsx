@@ -284,6 +284,42 @@ type TrafficDay = {
   files: Record<string, number>
   /** Times play was pressed on a video on the site, by video. */
   plays?: Record<string, number>
+  /** Visits through ad and campaign links (?from=NAME), by name. */
+  campaigns?: Record<string, { visitors: number; pageviews: number; downloads: number }>
+}
+
+/** How each ad or campaign link (?from=NAME) is doing: who came, and how
+ * many of them downloaded the wallet. */
+function Ads({ days }: { days: TrafficDay[] }) {
+  const total = (list: TrafficDay[]) => {
+    const out: Record<string, { visitors: number; pageviews: number; downloads: number }> = {}
+    for (const d of list)
+      for (const [name, c] of Object.entries(d.campaigns ?? {})) {
+        const t = (out[name] ??= { visitors: 0, pageviews: 0, downloads: 0 })
+        t.visitors += c.visitors
+        t.pageviews += c.pageviews
+        t.downloads += c.downloads
+      }
+    return out
+  }
+  const today = total(days.slice(-1))
+  const week = total(days.slice(-7))
+  const month = total(days)
+  const names = Object.keys(month).sort((a, b) => month[b].visitors - month[a].visitors)
+  const rate = (c?: { visitors: number; downloads: number }) => (c && c.visitors ? `${Math.round((100 * c.downloads) / c.visitors)}%` : '—')
+  const pair = (c?: { visitors: number; downloads: number }) => (c ? `${count(c.visitors)} · ${count(c.downloads)}` : '0 · 0')
+  return (
+    <>
+      <h2 className="-mb-2 text-sm font-bold text-muted">Ad performance</h2>
+      <Card title="Visitors · wallet downloads, by ad link (?from=)">
+        <Table
+          head={['Ad', 'Today', '7 days', '30 days', 'Downloaded, 30 days']}
+          rows={names.map((name) => [name, pair(today[name]), pair(week[name]), pair(month[name]), rate(month[name])])}
+          empty="No visits through an ad link yet. Links look like orien.network/mine/?from=aads."
+        />
+      </Card>
+    </>
+  )
 }
 
 const COUNTRIES = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['en'], { type: 'region' }) : null
@@ -331,6 +367,7 @@ function Traffic() {
           <Tile label="Video plays today" value={count(plays([today]))} sub={`${count(plays(week))} this week · ${count(plays(days))} in 30 days`} />
         </div>
       </section>
+      <Ads days={days} />
       <section className="grid gap-3 lg:grid-cols-3">
         <DailyChart title="Visitors per day" data={fortnight.map((d) => ({ date: d.date, value: d.visitors }))} />
         <DailyChart title="Page views per day" data={fortnight.map((d) => ({ date: d.date, value: d.pageviews }))} />

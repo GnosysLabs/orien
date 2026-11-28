@@ -11,6 +11,19 @@ import { usePathname } from 'next/navigation'
 // ?notrack=0 counts it again.
 let firstView = true
 const OPT_OUT = 'orien_no_analytics'
+const CAMPAIGN = 'orien_from'
+
+/** The ad or campaign link this visit came through (?from=NAME), kept for
+ * the visit only (this tab), so its downloads count for that ad too. */
+function campaign(): string | undefined {
+  try {
+    const from = new URLSearchParams(location.search).get('from')
+    if (from && /^[a-z0-9_-]{1,24}$/i.test(from)) sessionStorage.setItem(CAMPAIGN, from.toLowerCase())
+    return sessionStorage.getItem(CAMPAIGN) ?? undefined
+  } catch {
+    return undefined
+  }
+}
 
 const optedOut = () => {
   try {
@@ -66,7 +79,7 @@ export function Analytics() {
       setTimeout(() => setNotice(null), 5000)
     }
     if (pathname.startsWith('/admin')) return
-    send({ t: 'view', p: pathname, r: firstView ? document.referrer : '' })
+    send({ t: 'view', p: pathname, r: firstView ? document.referrer : '', c: campaign() })
     firstView = false
   }, [pathname])
 
@@ -74,7 +87,7 @@ export function Analytics() {
     const onClick = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
       const file = link && download(link.getAttribute('href') ?? '')
-      if (file) send({ t: 'download', p: file })
+      if (file) send({ t: 'download', p: file, c: campaign() })
     }
     document.addEventListener('click', onClick, true)
     return () => document.removeEventListener('click', onClick, true)

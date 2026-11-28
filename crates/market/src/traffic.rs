@@ -37,6 +37,12 @@ pub struct Day {
     /// Times play was pressed on a video on the site, by video.
     #[serde(default)]
     pub plays: BTreeMap<String, u64>,
+    /// Visits that came through an ad or campaign link (`?from=NAME`), by name.
+    #[serde(default)]
+    pub campaigns: BTreeMap<String, Campaign>,
+    /// Visitor hash and campaign, for counting each visitor once a campaign.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    campaign_seen: Option<std::collections::HashSet<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     salt: Option<String>,
     /// Visitor hash, and when it was last seen (seconds since 1970).
@@ -53,8 +59,23 @@ impl Day {
 
     /// The counts alone, as kept once the day is over.
     fn closed(&self) -> Day {
-        Day { salt: None, seen: None, ..self.clone() }
+        Day { salt: None, seen: None, campaign_seen: None, ..self.clone() }
     }
+}
+
+/// One campaign's day: who came through its link, and what they did.
+#[derive(Clone, Default, Serialize, Deserialize, PartialEq, Debug)]
+pub struct Campaign {
+    pub visitors: u64,
+    pub pageviews: u64,
+    pub downloads: u64,
+}
+
+/// A campaign's name as a link gives it: letters, digits, - and _ only,
+/// lower case, at most 24 characters; anything else is no campaign.
+fn campaign_name(raw: &str) -> Option<String> {
+    let name = raw.trim().to_ascii_lowercase();
+    (!name.is_empty() && name.len() <= 24 && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')).then_some(name)
 }
 
 /// What a page sent, and who sent it, as the request says.
@@ -68,6 +89,8 @@ pub struct Ping {
     pub browser: String,
     pub country: Option<String>,
     pub host: String,
+    /// The campaign link this visit came through, if any.
+    pub campaign: Option<String>,
 }
 
 struct Inner {
@@ -177,11 +200,20 @@ impl Traffic {
         self.roll(&mut inner);
         let day = &mut inner.day;
         let path: String = ping.path.split(['?', '#']).next().unwrap_or("/").chars().take(80).collect();
+        let campaign = ping.campaign.as_deref().and_then(campaign_name);
+        // Most campaigns one day keeps, so a flood of made-up names can't grow it.
+        let campaign = campaign.filter(|name| day.campaigns.contains_key(name) || day.campaigns.len() < 50);
         match ping.kind.as_str() {
             "view" => {
                 let visitor = blake3::hash(format!("{}|{}|{}", day.salt.as_deref().unwrap_or(""), ping.address, ping.browser).as_bytes())
                     .to_hex()[..20]
                     .to_string();
+                if let Some(name) = &campaign {
+                    let fresh = day.campaign_seen.get_or_insert_with(Default::default).insert(format!("{visitor}|{name}"));
+                    let counts = day.campaigns.entry(name.clone()).or_default();
+                    counts.pageviews += 1;
+                    counts.visitors += u64::from(fresh);
+                }
                 let seen = day.seen.get_or_insert_with(HashMap::new);
                 let first = seen.insert(visitor, now()).is_none();
                 day.pageviews += 1;
@@ -196,6 +228,9 @@ impl Traffic {
             }
             "download" => {
                 day.downloads += 1;
+                if let Some(name) = &campaign {
+                    day.campaigns.entry(name.clone()).or_default().downloads += 1;
+                }
                 bump(&mut day.files, path.rsplit('/').next().unwrap_or(&path));
             }
             "play" => bump(&mut day.plays, path.rsplit('/').next().unwrap_or(&path)),
@@ -277,7 +312,27 @@ mod tests {
             browser: browser.into(),
             country: Some("us".into()),
             host: "orien.network".into(),
+            campaign: None,
         }
+    }
+
+    #[test]
+    fn counts_each_campaign_s_visitors_views_and_downloads() {
+        let traffic = Traffic::in_memory();
+        let mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605";
+        let from = |kind: &str, path: &str, address: &str, campaign: &str| Ping { campaign: Some(campaign.into()), ..ping(kind, path, address, mac) };
+        traffic.record(from("view", "/mine/", "1.2.3.4", "AADS"));
+        traffic.record(from("view", "/try/", "1.2.3.4", "aads"));
+        traffic.record(from("download", "/wallet/Orien-Wallet.dmg", "1.2.3.4", "aads"));
+        traffic.record(from("view", "/mine/", "5.6.7.8", "aads"));
+        traffic.record(from("view", "/mine/", "5.6.7.8", "x"));
+        traffic.record(from("view", "/", "9.9.9.9", "not ok!"));
+        let day = traffic.stats(1).days.pop().unwrap();
+        assert_eq!(day.campaigns["aads"], Campaign { visitors: 2, pageviews: 3, downloads: 1 });
+        assert_eq!(day.campaigns["x"], Campaign { visitors: 1, pageviews: 1, downloads: 0 });
+        assert_eq!(day.campaigns.len(), 2, "a name with other characters is no campaign");
+        assert_eq!(day.visitors, 3);
+        assert!(day.campaign_seen.is_none(), "no hashes leave the server");
     }
 
     #[test]
