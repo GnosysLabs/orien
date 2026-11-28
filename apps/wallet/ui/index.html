@@ -1922,15 +1922,15 @@
     body:not(.phone) #swaps #swap-list, body:not(.phone) #swaps #hist-list { flex: 1; min-height: 0; max-height: none; overflow-y: auto; }
   }
   /* Small windows: the open tab's panel reaches down to the same margin as
-     the big windows' columns; its list scrolls inside it. Buy / Sell grows
-     with its form, and the page scrolls if the window is shorter. */
+     the big windows' columns, and what it holds scrolls inside it: Buy /
+     Sell's form too, when the window is shorter than the form. */
   @media (max-width: 859px) {
     body:not(.phone) #swaps { display: flex; flex-direction: column; }
     body:not(.phone) #swaps > .ex-grid { flex: 1 1 0; min-height: 280px; }
-    body:not(.phone) #swaps:has(#ex-pane-ticket:not([hidden])) > .ex-grid { flex: 1 0 auto; }
+    body:not(.phone) #swaps #ex-pane-ticket { overflow-y: auto; overscroll-behavior: contain; }
     /* Buy / Sell grows with the window's height: taller controls and wider
        gaps fill the panel, never smaller than usual. */
-    body:not(.phone) #swaps #ex-pane-ticket .ex-ticket-body { flex: 1; justify-content: space-between; gap: clamp(16px, 2.8vh, 30px); padding-top: clamp(18px, 2.8vh, 30px); padding-bottom: clamp(20px, 2.8vh, 30px); }
+    body:not(.phone) #swaps #ex-pane-ticket .ex-ticket-body { flex: 1 0 auto; justify-content: space-between; gap: clamp(16px, 2.8vh, 30px); padding-top: clamp(18px, 2.8vh, 30px); padding-bottom: clamp(20px, 2.8vh, 30px); }
     body:not(.phone) #swaps #ex-pane-ticket .ex-side { height: clamp(36px, 5.2vh, 52px); font-size: clamp(13px, 1.7vh, 15px); }
     body:not(.phone) #swaps #ex-pane-ticket .ex-field .box { height: clamp(42px, 6.4vh, 62px); }
     body:not(.phone) #swaps #ex-pane-ticket .ex-field.ex-in label { height: clamp(42px, 6.4vh, 62px); }
