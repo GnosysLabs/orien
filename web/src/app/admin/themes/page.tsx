@@ -21,7 +21,8 @@ type StoreTheme = {
 export default function AdminThemesPage() {
   const found = usePoll<{ themes: StoreTheme[] }>('/themes', 30_000)
   const reload = () => void found.reload()
-  const themes = found.data?.themes ?? []
+  // People's themes only: Orien's own are in the app and can't be taken down.
+  const themes = (found.data?.themes ?? []).filter((t) => !t.builtin)
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-5 pb-16 pt-10">
       <header className="flex flex-wrap items-center justify-between gap-3">
