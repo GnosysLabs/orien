@@ -32,8 +32,8 @@ echo "Building static site in web/"
 (cd web && pnpm typecheck && NEXT_PUBLIC_MARKETPLACE="$MARKETPLACE" pnpm build)
 
 if [ "$MARKETPLACE" != 1 ]; then
-    rm -rf web/out/marketplace web/out/swap web/out/privacy
-    find web/out \( -name '*marketplace*' -o -name '*.swap.*' -o -name 'swap.*' -o -name '*privacy*' \) -prune -exec rm -rf {} +
+    rm -rf web/out/marketplace web/out/swap web/out/exchange web/out/privacy
+    find web/out \( -name '*marketplace*' -o -name '*.swap.*' -o -name 'swap.*' -o -name '*.exchange.*' -o -name 'exchange.*' -o -name '*privacy*' \) -prune -exec rm -rf {} +
 fi
 
 echo "Uploading web/out/ to $HOST:$WEB_ROOT/releases/$RELEASE"

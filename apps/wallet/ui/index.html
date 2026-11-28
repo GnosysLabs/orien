@@ -7435,7 +7435,7 @@
   // size and quality only as far as a very detailed photo needs. Never
   // refused for being too big.
   const PICTURE_MOST = 1.6 * 1024 * 1024;
-  function fitPicture(img) {
+  function fitPicture(img, most = PICTURE_MOST) {
     const w = img.naturalWidth, h = img.naturalHeight, canvas = document.createElement("canvas");
     let url = "";
     for (const [side, quality] of [[2560, 0.86], [2200, 0.82], [1920, 0.8], [1600, 0.76], [1280, 0.72]]) {
@@ -7443,7 +7443,7 @@
       canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
       canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
       url = canvas.toDataURL("image/jpeg", quality);
-      if (url.length * 0.75 <= PICTURE_MOST) break;
+      if (url.length * 0.75 <= most) break;
     }
     return url;
   }
@@ -8133,7 +8133,8 @@
   }
   async function bugAddShot(url) {
     if (bugShots.length >= BUG_SHOTS) return;
-    try { bugShots.push(fitPicture(await pictureOf(url))); } catch { problem("bug-problem", "That picture couldn't be read. Try a PNG or JPEG."); }
+    // At most about 1.1 MB each, so four fit in one report.
+    try { bugShots.push(fitPicture(await pictureOf(url), 1.1 * 1024 * 1024)); } catch { problem("bug-problem", "That picture couldn't be read. Try a PNG or JPEG."); }
     bugPaintShots();
   }
   $("bug-shots").onclick = async (e) => {
