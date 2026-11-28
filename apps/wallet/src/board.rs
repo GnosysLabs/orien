@@ -606,6 +606,47 @@ pub fn remove_wallet(dir: &Path, address: &str) -> Result<(), String> {
 
 /// The account's wallets and where each stands: verified, or waiting for
 /// its payment.
+/// When this device last asked the account for linked Solana addresses.
+static ASKED_LINKED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+/// This device's wallets whose Solana address it hasn't seen yet take it
+/// from the account, where the wallet was linked on another device: proven
+/// by a payment from the ORN wallet and a signature by its Solana key. So
+/// showing their SOL and USDC needs no unlocking here. Unlocking later
+/// works the address out again and keeps that one.
+fn adopt_linked_sol(dir: &Path) {
+    let missing: Vec<String> = crate::known_wallets(dir)
+        .into_iter()
+        .filter_map(|w| orien_net::keys::Wallet::peek(&w.path).ok().map(|(own, _)| own.to_string()))
+        .filter(|own| crate::assets::cached_devnet_address(dir, own).is_none())
+        .collect();
+    if missing.is_empty() || load(dir).cookie.is_none() {
+        return;
+    }
+    {
+        let mut asked = ASKED_LINKED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if asked.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(600)) {
+            return;
+        }
+        *asked = Some(std::time::Instant::now());
+    }
+    let Ok(states) = wallet_states(dir) else { return };
+    for proof in states.as_array().into_iter().flatten() {
+        if proof["verified"].as_bool() != Some(true) {
+            continue;
+        }
+        let (Some(owner), Some(sol)) = (proof["address"].as_str(), proof["solana_devnet"].as_str()) else { continue };
+        if !missing.iter().any(|own| own == owner) {
+            continue;
+        }
+        if let Ok(key) = orien_swap::solana::address(sol)
+            && orien_swap::solana::is_wallet_key(&key)
+        {
+            crate::assets::save_devnet_address(dir, owner, &orien_swap::solana::text(&key));
+        }
+    }
+}
+
 pub fn wallet_states(dir: &Path) -> Result<Value, String> {
     Ok(call(dir, "GET", "/me/wallet", None)?["wallets"].clone())
 }
@@ -1112,6 +1153,7 @@ pub fn drive_on(
 ) -> Result<Value, String> {
     let mine = mine(dir)?;
     let mine = if merge_own_sales(dir, &mine) { self::mine(dir)? } else { mine };
+    adopt_linked_sol(dir);
     let device = device(dir)?;
     let mut saved = load(dir);
     for item in mine.as_array().into_iter().flatten() {

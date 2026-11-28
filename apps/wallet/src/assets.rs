@@ -20,9 +20,14 @@ pub(crate) fn cached_devnet_address(dir: &Path, owner: &str) -> Option<String> {
 pub(crate) fn remember_devnet_address(dir: &Path, wallet: &Wallet) -> String {
     let key = Keypair::from_secret(&wallet.solana_devnet_secret());
     let address = solana::text(&key.pubkey());
-    let owner = wallet.address().to_string();
+    save_devnet_address(dir, &wallet.address().to_string(), &address);
+    address
+}
+
+/// Keeps `address` as the public Solana address of Orien wallet `owner`.
+pub(crate) fn save_devnet_address(dir: &Path, owner: &str, address: &str) {
     let _cache = DEVNET_ADDRESSES.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    if cached_devnet_address(dir, &owner).as_deref() != Some(address.as_str()) {
+    if cached_devnet_address(dir, owner).as_deref() != Some(address) {
         let cache_dir = dir.join("solana-devnet-addresses-v1");
         let result = fs::create_dir_all(&cache_dir)
             .and_then(|()| write_replacing(&cache_dir.join(owner), address.as_bytes(), true));
@@ -31,7 +36,6 @@ pub(crate) fn remember_devnet_address(dir: &Path, wallet: &Wallet) -> String {
             eprintln!("Could not save the public Solana address: {error}");
         }
     }
-    address
 }
 
 pub(crate) fn devnet_address(dir: &Path, path: &Path, wallet_address: &str, password: Option<&str>) -> Result<String, String> {
