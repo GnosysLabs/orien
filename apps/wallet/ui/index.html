@@ -15534,7 +15534,9 @@
   function roomDot() {
     const m = room.last, open = chat.room && !$("chat").hidden;
     if (m && m.mine) setRoomRead(m.id);
-    roomNew = !roomMuted() && !!(m && m.id > roomRead() && !open);
+    // Not before the account is known: what was read is kept there, and this
+    // device's own note may be older.
+    roomNew = !!board.me && !roomMuted() && !!(m && m.id > roomRead() && !open);
     paintUnread();
   }
   roomPeek();
@@ -17418,7 +17420,7 @@
   loadBook().then(loadIcons).then(start).then(syncBook).catch((e) => { covered(false); problem("welcome-problem", e); });
   // Signed in to the Market: this app's swaps move along from the start,
   // even with the window closed, as soon as someone takes an offer.
-  invoke("board_me").then((me) => { board.me = me; if (me) { stepSwaps(); paintUnread(); marketNews(); } }).catch(() => {});
+  invoke("board_me").then((me) => { board.me = me; if (me) { stepSwaps(); roomDot(); marketNews(); } }).catch(() => {});
 </script>
 <button id="more-below" class="more-below" type="button" aria-label="More below"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
 <script>
