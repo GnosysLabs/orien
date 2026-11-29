@@ -26,6 +26,17 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-11-29',
+    products: ['wallet', 'orien'],
+    version: '1.9.45',
+    title: 'Steadier mining on Windows, simpler Messages',
+    changes: [
+      'Mining no longer closes the app now and then on Windows computers set up for large pages. With no large page free, RandomX could not make a mining machine, and the first hash stopped the app. orien 1.10.10 and the HiveOS package have the same fix.',
+      'In a big window, a chat always shows beside Messages, wherever you open it from, and Back returns to where you were. From a notification, it goes back Home.',
+      'A chat opened from a notification loads your conversations beside it at once.',
+    ],
+  },
+  {
     date: '2026-11-28',
     products: ['wallet', 'orien'],
     version: '1.9.44',
