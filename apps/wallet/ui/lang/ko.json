@@ -2703,10 +2703,10 @@
   "New code": "새 코드",
   "With HiveOS, add": "HiveOS에서는",
   "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "을(를) 플라이트 시트의 Extra config arguments에 추가하세요. 각 리그는 워커 이름으로 표시됩니다. 새 코드를 만들면 이전 코드로는 리그가 참여할 수 없으며, 이미 여기 있는 리그는 그대로 남습니다.",
-  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "각 기기의 보상은 체크포인트마다 해당 기기의 주소로 갑니다. 예상치는 이번 시간 지금까지의 셰어로 계산됩니다.",
   "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "아직 기기가 없습니다. 로그인한 상태로 Orien Wallet에서 채굴하거나 리그를 추가하세요.",
   "None yet": "아직 없음",
   "Waiting for its first report": "첫 보고를 기다리는 중",
   "Not mining": "채굴 안 함",
-  "this hour": "이번 시간"
+  "this hour": "이번 시간",
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "각 기기의 보상은 그 기기가 채굴하는 주소로, 체크포인트마다 들어갑니다. 추정치는 이번 시간 지금까지의 셰어로 계산합니다."
 }

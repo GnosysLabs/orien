@@ -2703,10 +2703,10 @@
   "New code": "नया कोड",
   "With HiveOS, add": "HiveOS में,",
   "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "को फ़्लाइट शीट के Extra config arguments में जोड़ें; हर रिग अपने वर्कर नाम से दिखेगा। नया कोड पुराने कोड से रिग को जुड़ने से रोकता है; जो रिग पहले से यहाँ हैं, वे बने रहते हैं।",
-  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "हर मशीन के रिवॉर्ड हर चेकपॉइंट पर उसके अपने पते पर जाते हैं। अनुमान इस घंटे अब तक के उसके शेयर से बनते हैं।",
   "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "अभी कोई मशीन नहीं। साइन इन रहते हुए Orien Wallet में माइन करें, या रिग जोड़ें।",
   "None yet": "अभी कोई नहीं",
   "Waiting for its first report": "पहली रिपोर्ट का इंतज़ार",
   "Not mining": "माइन नहीं कर रहा",
-  "this hour": "इस घंटे"
+  "this hour": "इस घंटे",
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "हर मशीन के इनाम उसी पते पर जाते हैं जिसके लिए वह माइन करती है, हर चेकपॉइंट पर। अनुमान इस घंटे अब तक के उसके शेयरों से आते हैं।"
 }

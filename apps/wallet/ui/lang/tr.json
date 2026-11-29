@@ -2703,10 +2703,10 @@
   "New code": "Yeni kod",
   "With HiveOS, add": "HiveOS’ta",
   "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "kodunu flight sheet’in Extra config arguments alanına ekle; her rig worker adıyla listelenir. Yeni kod, rig’lerin eski kodla katılmasını engeller; zaten burada olan rig’ler kalır.",
-  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "Her makinenin ödülleri, her kontrol noktasında kendi adresine gider. Tahminler, bu saat şu ana kadarki paylarından hesaplanır.",
   "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "Henüz makine yok. Giriş yapmışken Orien Wallet’ta kazı yap veya bir rig ekle.",
   "None yet": "Henüz yok",
   "Waiting for its first report": "İlk raporu bekleniyor",
   "Not mining": "Kazmıyor",
-  "this hour": "bu saat"
+  "this hour": "bu saat",
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Her makinenin ödülleri, madencilik yaptığı adrese her checkpoint'te gider. Tahminler, bu saatte şimdiye kadarki paylarından hesaplanır."
 }

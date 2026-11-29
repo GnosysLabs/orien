@@ -2703,10 +2703,10 @@
   "New code": "新配对码",
   "With HiveOS, add": "使用 HiveOS 时，将",
   "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "添加到飞行表的 Extra config arguments；每台矿机会以其 worker 名称列出。新配对码会让矿机无法再用旧配对码加入；已在这里的矿机会保留。",
-  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "每台机器的奖励会在每个检查点发送到它自己的地址。预估值来自它本小时至今的份额。",
   "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "还没有机器。登录后在 Orien Wallet 中挖矿，或添加矿机。",
   "None yet": "暂无",
   "Waiting for its first report": "等待首次报告",
   "Not mining": "未在挖矿",
-  "this hour": "本小时"
+  "this hour": "本小时",
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "每台机器的奖励会在每个检查点发到它挖矿用的地址。估算依据它本小时至今的份额。"
 }

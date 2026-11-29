@@ -2703,10 +2703,10 @@
   "New code": "Nieuwe code",
   "With HiveOS, add": "Voeg bij HiveOS",
   "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "toe aan de Extra config arguments van de flight sheet; elke rig staat onder zijn workernaam. Een nieuwe code voorkomt dat rigs met de oude meedoen; rigs die hier al staan, blijven.",
-  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "De beloningen van elke machine gaan bij elk checkpoint naar zijn eigen adres. Schattingen komen uit zijn shares tot nu toe dit uur.",
   "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "Nog geen machines. Mine in Orien Wallet terwijl je bent ingelogd, of voeg een rig toe.",
   "None yet": "Nog geen",
   "Waiting for its first report": "Wacht op eerste melding",
   "Not mining": "Mint niet",
-  "this hour": "dit uur"
+  "this hour": "dit uur",
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "De beloningen van elke machine gaan naar het adres waarvoor hij mint, bij elk checkpoint. Schattingen komen uit zijn shares van dit uur tot nu toe."
 }

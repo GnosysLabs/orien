@@ -2703,10 +2703,10 @@
   "New code": "Kode baru",
   "With HiveOS, add": "Dengan HiveOS, tambahkan",
   "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "ke Extra config arguments di flight sheet; setiap rig tampil dengan nama worker-nya. Kode baru mencegah rig bergabung dengan kode lama; rig yang sudah ada di sini tetap.",
-  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "Hadiah setiap mesin dikirim ke alamatnya sendiri di setiap checkpoint. Perkiraan dihitung dari share-nya sejauh ini dalam jam ini.",
   "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "Belum ada mesin. Menambanglah di Orien Wallet saat masuk, atau tambah rig.",
   "None yet": "Belum ada",
   "Waiting for its first report": "Menunggu laporan pertamanya",
   "Not mining": "Tidak menambang",
-  "this hour": "jam ini"
+  "this hour": "jam ini",
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Hadiah tiap mesin masuk ke alamat yang ditambangnya, di setiap checkpoint. Perkiraan berasal dari share-nya sejauh ini pada jam ini."
 }

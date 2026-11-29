@@ -2703,10 +2703,10 @@
   "New code": "新しいコード",
   "With HiveOS, add": "HiveOS では、",
   "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "をフライトシートの Extra config arguments に追加します。各リグはワーカー名で表示されます。新しいコードを作ると古いコードでは参加できなくなりますが、すでにここにあるリグはそのまま残ります。",
-  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "各マシンの報酬は、チェックポイントごとにそのマシン自身のアドレスに送られます。推定値はこの1時間のこれまでのシェアから算出されます。",
   "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "まだマシンがありません。サインインした状態で Orien Wallet でマイニングするか、リグを追加してください。",
   "None yet": "まだありません",
   "Waiting for its first report": "最初の報告を待っています",
   "Not mining": "マイニングしていません",
-  "this hour": "この1時間"
+  "this hour": "この1時間",
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "各マシンの報酬は、そのマシンがマイニングしているアドレスに、チェックポイントごとに届きます。推定は、この1時間のこれまでのシェアから計算しています。"
 }

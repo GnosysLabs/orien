@@ -2703,10 +2703,10 @@
   "New code": "Новый код",
   "With HiveOS, add": "В HiveOS добавьте",
   "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "в поле Extra config arguments полётного листа; каждый риг отображается по имени воркера. Новый код не даёт ригам подключаться со старым; риги, которые уже здесь, остаются.",
-  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "Награды каждой машины поступают на её собственный адрес в каждой контрольной точке. Оценка основана на её шарах за этот час.",
   "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "Машин пока нет. Майните в Orien Wallet, войдя в аккаунт, или добавьте риг.",
   "None yet": "Пока нет",
   "Waiting for its first report": "Ждём первый отчёт",
   "Not mining": "Не майнит",
-  "this hour": "за этот час"
+  "this hour": "за этот час",
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Награды каждой машины идут на адрес, для которого она майнит, на каждом чекпоинте. Оценка — по её шарам за этот час на данный момент."
 }
