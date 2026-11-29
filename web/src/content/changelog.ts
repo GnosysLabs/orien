@@ -28,6 +28,15 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-11-29',
     products: ['wallet', 'orien'],
+    version: '1.9.46',
+    title: 'Full mining speed with large pages again',
+    changes: [
+      'Mining with large pages is back to full speed: each thread works in a large page again, as before 1.9.45, and moves to plain memory only when none are left, so it still never stops the app. orien 1.10.11 and the HiveOS package have the same fix.',
+    ],
+  },
+  {
+    date: '2026-11-29',
+    products: ['wallet', 'orien'],
     version: '1.9.45',
     title: 'Steadier mining on Windows, simpler Messages',
     changes: [
