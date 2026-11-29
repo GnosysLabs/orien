@@ -2709,5 +2709,7 @@
   "this hour": "dit uur",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "De beloningen van elke machine gaan naar het adres waarvoor hij mint, bij elk checkpoint. Schattingen komen uit zijn shares van dit uur tot nu toe.",
   "Change code": "Code wijzigen",
-  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "Mine op de rig één keer met je koppelcode. Hij verschijnt hier binnen een minuut en blijft bijgewerkt."
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "Mine op de rig één keer met je koppelcode. Hij verschijnt hier binnen een minuut en blijft bijgewerkt.",
+  "ORN this hour": "ORN dit uur",
+  "At this speed, estimated": "Bij deze snelheid, geschat"
 }

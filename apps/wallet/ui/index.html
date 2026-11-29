@@ -4296,7 +4296,7 @@
       <aside class="home-side" id="home-side">
         <div class="hs-card" id="hs-mine">
           <button class="hs-head hs-open" id="hs-mine-more" title="Open Mine"><span class="hs-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-8.381 8.38a1 1 0 0 1-3.001-3L11 9.999"/><path d="M15.973 4.027A13 13 0 0 0 5.902 2.373c-1.398.342-1.092 2.158.277 2.601a19.9 19.9 0 0 1 5.822 3.024"/><path d="M16.001 11.999a19.9 19.9 0 0 1 3.024 5.824c.444 1.369 2.26 1.676 2.603.278A13 13 0 0 0 20 8.069"/><path d="M18.352 3.352a1.205 1.205 0 0 0-1.704 0l-5.296 5.296a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l5.296-5.296a1.205 1.205 0 0 0 0-1.704z"/></svg></span><span class="hs-title"><b>Mining</b><small class="hs-state" id="hs-mine-state">Stopped</small></span><span class="hs-arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span></button>
-          <div class="hs-figs"><div><span id="hs-speed-label">Speed</span><b id="hs-speed">—</b></div><div><span id="hs-rate-label">Shares</span><b id="hs-rate">—</b></div><div><span>Network</span><b id="hs-net" title="Every miner on Orien together, estimated">—</b></div></div>
+          <div class="hs-figs"><div><span id="hs-speed-label">Speed</span><b id="hs-speed">—</b></div><div><span id="hs-rate-label">ORN this hour</span><b id="hs-rate">—</b></div><div><span>Network</span><b id="hs-net" title="Every miner on Orien together, estimated">—</b></div></div>
           <div class="hs-acts"><button class="pill pearl" id="hs-mine-go">Start mining</button></div>
         </div>
         <div class="hs-card hs-net" id="hs-net-card">
@@ -7139,25 +7139,25 @@
     const putDot = (el, html) => { if (el.dataset.dot !== html || !el.querySelector(".hs-dot")) { el.innerHTML = html; el.dataset.dot = html; } };
     const mineDot = `<i class="hs-dot ${s.running ? "on" : "off"}" role="img" aria-label="${s.running ? "Getting ready" : "Mining is off"}"></i>`;
     if (s.running && s.tries_per_second) $("hs-speed").textContent = `${speed(s.tries_per_second)}/s`; else putDot($("hs-speed"), mineDot);
-    $("hs-rate-label").textContent = small === "for each share" ? "Each share" : "Shares an hour";
-    if (big) $("hs-rate").textContent = big; else putDot($("hs-rate"), mineDot);
     // With other machines mining for this account (Your rigs), the card
     // shows them all together: this computer's speed now, theirs as last
     // reported.
     const others = homeRigs.filter((r) => r.mining && r.id !== myRigId);
     $("hs-speed-label").textContent = others.length ? `${others.length + (s.running ? 1 : 0)} machines` : "Speed";
-    if (others.length) {
-      const all = (s.running ? s.tries_per_second || 0 : 0) + others.reduce((n, r) => n + (r.tries_per_second || 0), 0);
-      $("hs-speed").textContent = `${speed(all)}/s`;
-      // At today's difficulty; or, when this computer isn't mining, from
-      // its slice of the network's speed and the shares the network takes.
-      const net = mnOver && mnOver.hashrate ? mnOver.hashrate.per_second : 0;
-      const perHour = s.one_in ? all * 3600 / s.one_in : net ? homeWanted * all / net : 0;
-      if (perHour) {
-        $("hs-rate-label").textContent = "Shares an hour";
-        $("hs-rate").textContent = perHour >= 1.5 ? Math.round(perHour).toLocaleString() : perHour >= 0.75 ? "1" : "<1";
-      }
-    }
+    const all = (s.running ? s.tries_per_second || 0 : 0) + others.reduce((n, r) => n + (r.tries_per_second || 0), 0);
+    if (others.length) $("hs-speed").textContent = `${speed(all)}/s`;
+    // About how much ORN all of them earn in an hour: their shares an hour
+    // (at today's difficulty, or from their slice of the network's speed),
+    // out of the shares the network takes, of the hour's new ORN.
+    const net = mnOver && mnOver.hashrate ? mnOver.hashrate.per_second : 0;
+    const shares = all ? (s.one_in ? all * 3600 / s.one_in : net ? homeWanted * all / net : 0) : 0;
+    const hourOrn = mnOver && mnOver.supply ? Number(mnOver.supply.per_hour) / 1e9 : 0;
+    $("hs-rate-label").textContent = "ORN this hour";
+    if (shares && hourOrn) {
+      const orn = Math.min(hourOrn, hourOrn * shares / homeWanted);
+      $("hs-rate").textContent = `≈ ${orn >= 10 ? Math.round(orn).toLocaleString() : orn.toLocaleString(undefined, { maximumFractionDigits: orn >= 1 ? 1 : 2 })}`;
+      $("hs-rate").title = "At this speed, estimated";
+    } else putDot($("hs-rate"), mineDot);
     // Someone new starts on the Mine screen, with the processor and the
     // benchmark in view; after their first mining or benchmark, Home starts it.
     if (s.running || mineSweet) localStorage.setItem("mined-before", "1");

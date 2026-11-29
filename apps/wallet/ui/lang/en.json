@@ -1590,5 +1590,7 @@
   "this hour": "this hour",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.",
   "Change code": "Change code",
-  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date."
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.",
+  "ORN this hour": "ORN this hour",
+  "At this speed, estimated": "At this speed, estimated"
 }

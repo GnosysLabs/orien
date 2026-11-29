@@ -2709,5 +2709,7 @@
   "this hour": "jam ini",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Hadiah tiap mesin masuk ke alamat yang ditambangnya, di setiap checkpoint. Perkiraan berasal dari share-nya sejauh ini pada jam ini.",
   "Change code": "Ganti kode",
-  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "Di rig, tambang sekali dengan kode pasanganmu. Rig muncul di sini dalam satu menit dan terus diperbarui."
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "Di rig, tambang sekali dengan kode pasanganmu. Rig muncul di sini dalam satu menit dan terus diperbarui.",
+  "ORN this hour": "ORN jam ini",
+  "At this speed, estimated": "Pada kecepatan ini, perkiraan"
 }

@@ -2709,5 +2709,7 @@
   "this hour": "इस घंटे",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "हर मशीन के इनाम उसी पते पर जाते हैं जिसके लिए वह माइन करती है, हर चेकपॉइंट पर। अनुमान इस घंटे अब तक के उसके शेयरों से आते हैं।",
   "Change code": "कोड बदलें",
-  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "रिग पर एक बार अपने पेयरिंग कोड के साथ माइन करें। यह एक मिनट के भीतर यहाँ दिखेगा और अपडेट रहेगा।"
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "रिग पर एक बार अपने पेयरिंग कोड के साथ माइन करें। यह एक मिनट के भीतर यहाँ दिखेगा और अपडेट रहेगा।",
+  "ORN this hour": "इस घंटे ORN",
+  "At this speed, estimated": "इस रफ़्तार पर, अनुमानित"
 }

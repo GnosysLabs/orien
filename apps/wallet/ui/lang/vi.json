@@ -2709,5 +2709,7 @@
   "this hour": "giờ này",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Phần thưởng của mỗi máy về địa chỉ mà máy đó đào cho, ở mỗi checkpoint. Ước tính dựa trên các share của máy trong giờ này đến giờ.",
   "Change code": "Đổi mã",
-  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "Trên máy đào, đào một lần với mã ghép nối. Máy sẽ hiện ở đây trong vòng một phút và luôn được cập nhật."
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "Trên máy đào, đào một lần với mã ghép nối. Máy sẽ hiện ở đây trong vòng một phút và luôn được cập nhật.",
+  "ORN this hour": "ORN giờ này",
+  "At this speed, estimated": "Ở tốc độ này, ước tính"
 }
