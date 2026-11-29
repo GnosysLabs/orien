@@ -2680,5 +2680,7 @@
   "Finished a trade on the Exchange.": "Borsa’da bir işlemi tamamladı.",
   "Helps keep the Community’s group chat friendly.": "Topluluk grup sohbetinin dostça kalmasına yardım ediyor.",
   "Bug hunter": "Hata avcısı",
-  "Reported a problem in Orien Wallet that got fixed.": "Orien Wallet’ta düzeltilen bir sorunu bildirdi."
+  "Reported a problem in Orien Wallet that got fixed.": "Orien Wallet’ta düzeltilen bir sorunu bildirdi.",
+  "It opens again in a few seconds, on the newest version.": "Birkaç saniye içinde en yeni sürümle yeniden açılır.",
+  "New versions install as the app opens, or after ten minutes untouched": "Yeni sürümler uygulama açılırken ya da on dakika kullanılmadığında yüklenir"
 }

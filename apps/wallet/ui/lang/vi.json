@@ -2680,5 +2680,7 @@
   "Finished a trade on the Exchange.": "Đã hoàn tất một giao dịch trên Sàn giao dịch.",
   "Helps keep the Community’s group chat friendly.": "Giúp giữ cho nhóm trò chuyện của Cộng đồng thân thiện.",
   "Bug hunter": "Thợ săn lỗi",
-  "Reported a problem in Orien Wallet that got fixed.": "Đã báo một sự cố trong Orien Wallet và sự cố đó đã được sửa."
+  "Reported a problem in Orien Wallet that got fixed.": "Đã báo một sự cố trong Orien Wallet và sự cố đó đã được sửa.",
+  "It opens again in a few seconds, on the newest version.": "Ứng dụng sẽ mở lại sau vài giây với phiên bản mới nhất.",
+  "New versions install as the app opens, or after ten minutes untouched": "Phiên bản mới được cài khi mở ứng dụng hoặc sau mười phút không dùng"
 }

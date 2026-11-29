@@ -2680,5 +2680,7 @@
   "Finished a trade on the Exchange.": "एक्सचेंज पर एक ट्रेड पूरा किया।",
   "Helps keep the Community’s group chat friendly.": "समुदाय की ग्रुप चैट को दोस्ताना बनाए रखने में मदद करते हैं।",
   "Bug hunter": "बग हंटर",
-  "Reported a problem in Orien Wallet that got fixed.": "Orien Wallet में एक समस्या बताई जो ठीक कर दी गई।"
+  "Reported a problem in Orien Wallet that got fixed.": "Orien Wallet में एक समस्या बताई जो ठीक कर दी गई।",
+  "It opens again in a few seconds, on the newest version.": "यह कुछ ही सेकंड में नए संस्करण के साथ फिर खुल जाएगा।",
+  "New versions install as the app opens, or after ten minutes untouched": "नए संस्करण ऐप खुलते ही, या दस मिनट तक इस्तेमाल न होने पर इंस्टॉल होते हैं"
 }

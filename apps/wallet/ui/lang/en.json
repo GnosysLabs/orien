@@ -1561,5 +1561,7 @@
   "Finished a trade on the Exchange.": "Finished a trade on the Exchange.",
   "Helps keep the Community’s group chat friendly.": "Helps keep the Community’s group chat friendly.",
   "Bug hunter": "Bug hunter",
-  "Reported a problem in Orien Wallet that got fixed.": "Reported a problem in Orien Wallet that got fixed."
+  "Reported a problem in Orien Wallet that got fixed.": "Reported a problem in Orien Wallet that got fixed.",
+  "It opens again in a few seconds, on the newest version.": "It opens again in a few seconds, on the newest version.",
+  "New versions install as the app opens, or after ten minutes untouched": "New versions install as the app opens, or after ten minutes untouched"
 }

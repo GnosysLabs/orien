@@ -2680,5 +2680,7 @@
   "Finished a trade on the Exchange.": "Завершил сделку на Бирже.",
   "Helps keep the Community’s group chat friendly.": "Помогает сохранять групповой чат Сообщества дружелюбным.",
   "Bug hunter": "Охотник за багами",
-  "Reported a problem in Orien Wallet that got fixed.": "Сообщил о проблеме в Orien Wallet, которую исправили."
+  "Reported a problem in Orien Wallet that got fixed.": "Сообщил о проблеме в Orien Wallet, которую исправили.",
+  "It opens again in a few seconds, on the newest version.": "Через несколько секунд оно откроется снова, уже в новейшей версии.",
+  "New versions install as the app opens, or after ten minutes untouched": "Новые версии устанавливаются при запуске приложения или после десяти минут без использования"
 }

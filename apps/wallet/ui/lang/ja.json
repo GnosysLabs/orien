@@ -2680,5 +2680,7 @@
   "Finished a trade on the Exchange.": "取引所で取引を 1 件完了しました。",
   "Helps keep the Community’s group chat friendly.": "コミュニティのグループチャットを和やかに保つ手助けをしています。",
   "Bug hunter": "バグハンター",
-  "Reported a problem in Orien Wallet that got fixed.": "修正された Orien Wallet の問題を報告しました。"
+  "Reported a problem in Orien Wallet that got fixed.": "修正された Orien Wallet の問題を報告しました。",
+  "It opens again in a few seconds, on the newest version.": "数秒後に最新バージョンで再び開きます。",
+  "New versions install as the app opens, or after ten minutes untouched": "新しいバージョンは、アプリを開いたとき、または10分間操作がないときにインストールされます"
 }

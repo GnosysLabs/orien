@@ -2680,5 +2680,7 @@
   "Finished a trade on the Exchange.": "Concluiu uma negociação na Exchange.",
   "Helps keep the Community’s group chat friendly.": "Ajuda a manter o chat em grupo da Comunidade amigável.",
   "Bug hunter": "Caçador de bugs",
-  "Reported a problem in Orien Wallet that got fixed.": "Relatou um problema no Orien Wallet que foi corrigido."
+  "Reported a problem in Orien Wallet that got fixed.": "Relatou um problema no Orien Wallet que foi corrigido.",
+  "It opens again in a few seconds, on the newest version.": "Ele abre de novo em alguns segundos, na versão mais recente.",
+  "New versions install as the app opens, or after ten minutes untouched": "Novas versões são instaladas quando o app abre ou após dez minutos sem uso"
 }

@@ -2680,5 +2680,7 @@
   "Finished a trade on the Exchange.": "거래소에서 거래를 완료했습니다.",
   "Helps keep the Community’s group chat friendly.": "커뮤니티 그룹 채팅을 친근하게 유지하도록 돕습니다.",
   "Bug hunter": "버그 헌터",
-  "Reported a problem in Orien Wallet that got fixed.": "Orien Wallet의 문제를 신고했고 수정되었습니다."
+  "Reported a problem in Orien Wallet that got fixed.": "Orien Wallet의 문제를 신고했고 수정되었습니다.",
+  "It opens again in a few seconds, on the newest version.": "몇 초 후 최신 버전으로 다시 열립니다.",
+  "New versions install as the app opens, or after ten minutes untouched": "새 버전은 앱을 열 때 또는 10분 동안 사용하지 않을 때 설치됩니다"
 }

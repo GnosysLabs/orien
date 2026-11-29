@@ -2680,5 +2680,7 @@
   "Finished a trade on the Exchange.": "Rondde een handel af op de Beurs.",
   "Helps keep the Community’s group chat friendly.": "Helpt de groepschat van de Community vriendelijk te houden.",
   "Bug hunter": "Bugjager",
-  "Reported a problem in Orien Wallet that got fixed.": "Meldde een probleem in Orien Wallet dat is opgelost."
+  "Reported a problem in Orien Wallet that got fixed.": "Meldde een probleem in Orien Wallet dat is opgelost.",
+  "It opens again in a few seconds, on the newest version.": "Hij opent over een paar seconden weer, met de nieuwste versie.",
+  "New versions install as the app opens, or after ten minutes untouched": "Nieuwe versies worden geïnstalleerd als de app opent, of na tien minuten zonder gebruik"
 }

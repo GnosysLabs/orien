@@ -4029,7 +4029,7 @@
         <div class="set-group" id="st-computer-options" hidden>
         <label class="set-row"><span class="set-txt"><b>Open at login</b><small>Start Orien Wallet when you log in</small></span><input type="checkbox" class="switch" id="st-login"></label>
         <label class="set-row"><span class="set-txt"><b>Keep running when closed</b><small>Swaps and payments carry on from the menu bar</small></span><input type="checkbox" class="switch" id="st-running"></label>
-        <label class="set-row"><span class="set-txt"><b>Update automatically</b><small>New versions install while you're away from the app</small></span><input type="checkbox" class="switch" id="st-autoupdate"></label>
+        <label class="set-row"><span class="set-txt"><b>Update automatically</b><small>New versions install as the app opens, or after ten minutes untouched</small></span><input type="checkbox" class="switch" id="st-autoupdate"></label>
         <label class="set-row"><span class="set-txt"><b>Keep this computer awake</b><small>So swap offers stay open, and payments and mining carry on. The screen can still turn off.</small></span><input type="checkbox" class="switch" id="st-awake"></label>
         </div>
       </div>
@@ -17077,13 +17077,33 @@
   setInterval(checkUpdate, 60 * 60 * 1000);
 
   // ---- Updating by itself ----
-  // A newer version downloads quietly, then installs once the app has been
-  // left alone for ten minutes (closed, minimized, or behind other windows)
-  // with nothing underway: no swap moving, no buyer waiting, nothing typed
-  // and unsent, no question open. It comes back the way it was, without a
-  // word: seamless.
+  // A newer version installs as the app opens. One that comes out later
+  // downloads quietly, then installs once the app has been left untouched
+  // for ten minutes (closed, minimized, behind other windows, or in front
+  // with nobody using it) with nothing underway: no swap moving, no buyer
+  // waiting, nothing typed and unsent, no question open. It comes back the
+  // way it was, without a word: seamless.
   let readyVersion = null, autoInstalling = false;
-  invoke("computer_settings").then((c) => { if (c && c[2] === false) { autoUpdate = false; if (update) checkUpdate(); } }).catch(() => {});
+  const settingsRead = invoke("computer_settings").then((c) => { if (c && c[2] === false) { autoUpdate = false; if (update) checkUpdate(); } }).catch(() => {});
+  // The last mouse, keyboard or touch use, so an app left open in front of
+  // an empty chair still updates.
+  let lastInput = Date.now();
+  for (const kind of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) {
+    document.addEventListener(kind, () => { lastInput = Date.now(); }, { capture: true, passive: true });
+  }
+  async function updateAtLaunch() {
+    await settingsRead;
+    if (phone || !autoUpdate || autoInstalling) return;
+    let found = null;
+    try { found = await invoke("check_update"); } catch { return; } // offline: later, as usual
+    if (!found || busyNow()) return;
+    update = found;
+    autoInstalling = true;
+    updCard("wait", "Updating", "It opens again in a few seconds, on the newest version.", []);
+    try { await invoke("install_update"); } // the app restarts here
+    catch { autoInstalling = false; updClose(); checkUpdate(); }
+  }
+  updateAtLaunch();
   // Words the person typed (not ones the app filled in), still in a box
   // that shows.
   const typedInto = new Set();
@@ -17111,6 +17131,8 @@
     // How long the window has been closed, minimized or behind other apps.
     let away = 0;
     try { away = await invoke("away_seconds"); } catch { return; }
+    // Or in front, but nobody has touched it for as long.
+    away = Math.max(away, (Date.now() - lastInput) / 1000);
     if (away < 10 * 60 || busyNow()) return;
     autoInstalling = true;
     try { await invoke("install_update", { quiet: true }); } // the app restarts here

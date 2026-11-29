@@ -2680,5 +2680,7 @@
   "Finished a trade on the Exchange.": "在交易所完成了一笔交易。",
   "Helps keep the Community’s group chat friendly.": "帮助保持社区群聊友好。",
   "Bug hunter": "漏洞猎人",
-  "Reported a problem in Orien Wallet that got fixed.": "报告了 Orien Wallet 中的一个问题，并已修复。"
+  "Reported a problem in Orien Wallet that got fixed.": "报告了 Orien Wallet 中的一个问题，并已修复。",
+  "It opens again in a few seconds, on the newest version.": "几秒后会以最新版本重新打开。",
+  "New versions install as the app opens, or after ten minutes untouched": "新版本会在打开应用时，或闲置十分钟后安装"
 }
