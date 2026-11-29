@@ -2458,7 +2458,7 @@
         "Masuk ke Orien Network. Setiap komputer dengan Orien Wallet yang masuk ke akun yang sama otomatis bergabung ke daftar.",
         "Di Beranda, klik <b>Tambang</b>, tombol bulat bergambar beliung, lalu tab <b>Rig kamu</b>.",
         "Setiap mesin menampilkan kecepatannya, share per jam, dan core yang dipakai. Titiknya hijau saat menambang dan menjadi abu-abu saat diam.",
-        "Untuk mengganti nama mesin, klik pensil di samping namanya, ketik, lalu klik <b>Simpan</b>. Tempat sampah di sampingnya menghapus mesin yang sudah tidak dipakai dari daftar."
+        "Untuk mengganti nama mesin, klik pensil di samping namanya, ketik, lalu klik <b>Simpan</b>. Untuk rig yang dipasangkan dengan kodemu, tempat sampah di sampingnya menghapusnya dari daftar."
       ],
       "note": "Selama mesinmu menambang, kartu Penambangan di Beranda menampilkan jumlah semuanya."
     },

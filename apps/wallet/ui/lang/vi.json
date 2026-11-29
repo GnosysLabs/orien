@@ -2458,7 +2458,7 @@
         "Đăng nhập Orien Network. Mọi máy tính chạy Orien Wallet đăng nhập cùng tài khoản sẽ tự vào danh sách.",
         "Ở Trang chủ, nhấp <b>Đào</b>, nút tròn có cái cuốc, rồi nhấp thẻ <b>Máy đào của bạn</b>.",
         "Mỗi máy hiện tốc độ, số share mỗi giờ và số nhân đang dùng. Chấm của máy xanh khi đang đào và chuyển xám khi im lặng.",
-        "Để đổi tên máy, nhấp cây bút cạnh tên, gõ tên mới rồi nhấp <b>Lưu</b>. Thùng rác bên cạnh gỡ máy không dùng nữa khỏi danh sách."
+        "Để đổi tên máy, nhấp cây bút cạnh tên, gõ tên mới rồi nhấp <b>Lưu</b>. Với máy đào ghép nối bằng mã của bạn, thùng rác bên cạnh gỡ nó khỏi danh sách."
       ],
       "note": "Khi các máy đang đào, thẻ Đào trên Trang chủ hiện tổng của tất cả."
     },

@@ -2458,7 +2458,7 @@
         "Melde dich bei Orien Network an. Jeder Computer mit Orien Wallet, der beim selben Konto angemeldet ist, erscheint von selbst in der Liste.",
         "Klicke auf Start auf <b>Minen</b>, den runden Button mit der Spitzhacke, dann auf den Tab <b>Deine Rigs</b>.",
         "Jedes Gerät zeigt seine Geschwindigkeit, seine Shares pro Stunde und die genutzten Kerne. Sein Punkt ist grün, solange es mint, und wird grau, wenn es still wird.",
-        "Um ein Gerät umzubenennen, klicke auf den Stift neben dem Namen, tippe und klicke auf <b>Speichern</b>. Der Papierkorb daneben nimmt ein ausgedientes Gerät von der Liste."
+        "Um ein Gerät umzubenennen, klicke auf den Stift neben dem Namen, tippe und klicke auf <b>Speichern</b>. Bei einem Rig, das mit deinem Code gekoppelt ist, nimmt es der Papierkorb daneben von der Liste."
       ],
       "note": "Solange deine Geräte minen, zeigt die Karte Mining auf Start alle zusammengezählt."
     },

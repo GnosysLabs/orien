@@ -2458,7 +2458,7 @@
         "Orien Network’e giriş yap. Aynı hesaba giriş yapmış Orien Wallet’lı her bilgisayar listeye kendiliğinden katılır.",
         "Ana ekranda kazmalı yuvarlak düğme <b>Kaz</b>’a, ardından <b>Rig’lerin</b> sekmesine tıkla.",
         "Her makine hızını, saatlik share sayısını ve kullandığı çekirdekleri gösterir. Kazı yaparken noktası yeşildir, sessizleşince griye döner.",
-        "Bir makinenin adını değiştirmek için adının yanındaki kaleme tıkla, yaz ve <b>Kaydet</b>’e tıkla. Yanındaki çöp kutusu emekli bir makineyi listeden çıkarır."
+        "Bir makinenin adını değiştirmek için adının yanındaki kaleme tıkla, yaz ve <b>Kaydet</b>’e tıkla. Kodunla eşleştirilmiş bir rig’i yanındaki çöp kutusu listeden çıkarır."
       ],
       "note": "Makinelerin kazı yaparken ana ekrandaki Kazı kartı hepsinin toplamını gösterir."
     },

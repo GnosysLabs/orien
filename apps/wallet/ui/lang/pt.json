@@ -2458,7 +2458,7 @@
         "Entre no Orien Network. Todo computador com o Orien Wallet conectado à mesma conta entra na lista sozinho.",
         "Na tela inicial, clique em <b>Minerar</b>, o botão redondo com uma picareta, e depois na aba <b>Seus rigs</b>.",
         "Cada máquina mostra a velocidade, os shares por hora e os núcleos em uso. O ponto fica verde enquanto ela minera e cinza quando ela para.",
-        "Para renomear uma máquina, clique no lápis ao lado do nome, digite e clique em <b>Salvar</b>. A lixeira ao lado tira da lista uma máquina aposentada."
+        "Para renomear uma máquina, clique no lápis ao lado do nome, digite e clique em <b>Salvar</b>. Para um rig pareado com seu código, a lixeira ao lado o tira da lista."
       ],
       "note": "Enquanto suas máquinas mineram, o cartão Mineração na tela inicial mostra a soma de todas."
     },

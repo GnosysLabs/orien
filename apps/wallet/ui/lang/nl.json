@@ -2458,7 +2458,7 @@
         "Log in bij Orien Network. Elke computer met Orien Wallet die bij hetzelfde account is ingelogd, komt vanzelf in de lijst.",
         "Klik op Start op <b>Minen</b>, de ronde knop met een houweel, en dan op het tabblad <b>Je rigs</b>.",
         "Elke machine toont zijn snelheid, zijn shares per uur en de cores die hij gebruikt. Het bolletje is groen zolang hij mint en wordt grijs als hij stil valt.",
-        "Om een machine te hernoemen, klik je op het potlood naast de naam, typ je en klik je op <b>Opslaan</b>. Het prullenbakje ernaast haalt een afgedankte machine van de lijst."
+        "Om een machine te hernoemen, klik je op het potlood naast de naam, typ je en klik je op <b>Opslaan</b>. Bij een rig die met je code is gekoppeld, haalt het prullenbakje ernaast hem van de lijst."
       ],
       "note": "Zolang je machines minen, toont de kaart Minen op Start ze allemaal opgeteld."
     },

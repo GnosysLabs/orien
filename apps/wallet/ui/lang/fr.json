@@ -2458,7 +2458,7 @@
         "Connectez-vous à Orien Network. Chaque ordinateur avec Orien Wallet connecté au même compte rejoint la liste tout seul.",
         "Sur l'Accueil, cliquez sur <b>Miner</b>, le bouton rond avec une pioche, puis sur l'onglet <b>Vos rigs</b>.",
         "Chaque machine affiche sa vitesse, ses shares par heure et les cœurs utilisés. Son point est vert tant qu’elle mine et devient gris quand elle se tait.",
-        "Pour renommer une machine, cliquez sur le crayon à côté de son nom, tapez, puis cliquez sur <b>Enregistrer</b>. La corbeille à côté retire de la liste une machine à la retraite."
+        "Pour renommer une machine, cliquez sur le crayon à côté de son nom, tapez, puis cliquez sur <b>Enregistrer</b>. Pour un rig appairé avec votre code, la corbeille à côté le retire de la liste."
       ],
       "note": "Tant que vos machines minent, la carte Minage de l'Accueil affiche leur total."
     },
