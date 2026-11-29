@@ -3089,6 +3089,8 @@ pub fn run() {
     #[cfg(desktop)]
     large_pages::grant_if_asked();
     #[cfg(target_os = "linux")]
+    linux::take_over_older_copy();
+    #[cfg(target_os = "linux")]
     linux::register_appimage();
     // Linux with NVIDIA graphics: WebKit's newer way of drawing crashes the
     // app (seen switching themes); the older way is steady everywhere.
