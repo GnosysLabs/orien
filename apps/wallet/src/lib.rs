@@ -2302,6 +2302,7 @@ async fn rig_report(app: AppHandle, mut report: serde_json::Value) -> Result<Opt
         report["name"] = serde_json::json!(board::machine_name());
         report["version"] = serde_json::json!(env!("CARGO_PKG_VERSION"));
         report["system"] = serde_json::json!(format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH));
+        report["machine"] = serde_json::json!(orien_net::machine::tag());
         board::rig_report_app(&dir, report)
     })
     .await

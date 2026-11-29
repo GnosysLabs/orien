@@ -7482,13 +7482,8 @@
       return;
     }
     // In one order, by name, so a card never moves as machines start and stop.
-    const ordered = rigs.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }) || a.id.localeCompare(b.id));
-    $("rg-list").innerHTML = ordered.map(rigFresh).map((r) => {
-      // This computer as it is right now, not as it last reported.
-      if (r.id === myRigId && rigLocal) {
-        const on = !!(rigLocal.running && rigLocal.tries_per_second);
-        r = { ...r, online: true, mining: on, tries_per_second: on ? rigLocal.tries_per_second : 0, threads: rigLocal.threads || r.threads, last_seen: Math.floor(Date.now() / 1000) };
-      }
+    const ordered = rigOneEach(rigs.map(rigFresh).map(rigSelf)).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }) || a.id.localeCompare(b.id));
+    $("rg-list").innerHTML = ordered.map((r) => {
       const kind = r.kind === "app" ? `Orien Wallet${r.system ? " · " + rigSystem(r.system) : ""}` : `orien${r.version ? " " + r.version : ""}${r.system ? " · " + rigSystem(r.system) : ""}`;
       const state = !r.online ? (r.last_seen ? `<span>Offline</span> · <span>${esc(ago(r.last_seen))}</span>` : "<span>Waiting for its first report</span>")
         : r.mining ? `<span>Mining</span> · <span>${esc(ago(r.last_seen))}</span>${r.threads ? ` · <span>${r.threads} cores</span>` : ""}` : "<span>Not mining</span>";
@@ -7545,6 +7540,33 @@
   }
   // A machine counts as online while its reports keep coming (every few
   // seconds); one that goes quiet turns grey within about 20 seconds.
+  // This computer as it is right now, not as it last reported.
+  const rigSelf = (r) => {
+    if (r.id !== myRigId || !rigLocal) return r;
+    const on = !!(rigLocal.running && rigLocal.tries_per_second);
+    return { ...r, online: true, mining: on, tries_per_second: on ? rigLocal.tries_per_second : 0, threads: rigLocal.threads || r.threads, last_seen: Math.floor(Date.now() / 1000) };
+  };
+  // One card per computer: Orien Wallet and orien on the same one report
+  // apart, under the same machine tag; an entry from before the tag counts
+  // as the same computer when an Orien Wallet and an orien one share its
+  // name and system. The one mining shows, else the one online, else the
+  // one seen last.
+  const rigOneEach = (list) => {
+    const score = (r) => (r.mining ? 2 : 0) + (r.online ? 1 : 0);
+    const named = (r) => `name:${(r.name || "").toLowerCase()}|${r.system || ""}`;
+    const groups = new Map(), byName = new Map();
+    const add = (key, r) => { if (!groups.has(key)) groups.set(key, []); groups.get(key).push(r); };
+    for (const r of list) if (r.machine) { add(r.machine, r); byName.set(named(r), r.machine); }
+    for (const r of list) if (!r.machine) add(byName.get(named(r)) || named(r), r);
+    const out = [];
+    for (const [key, group] of groups) {
+      // Two of a kind under a name alone may be two computers: both stay.
+      const kinds = new Set(group.map((r) => r.kind));
+      if (key.startsWith("name:") && kinds.size < group.length) { out.push(...group); continue; }
+      out.push(group.reduce((a, b) => score(b) > score(a) || (score(b) === score(a) && (b.last_seen || 0) > (a.last_seen || 0)) ? b : a));
+    }
+    return out;
+  };
   const rigFresh = (r) => {
     const fresh = r.last_seen && Date.now() / 1000 - r.last_seen <= ((rigsData && rigsData.online_for) || 20) + 3;
     return fresh ? r : { ...r, online: false, mining: false, tries_per_second: 0 };

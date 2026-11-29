@@ -131,6 +131,7 @@ impl Reporter {
             "tries_per_second": tries_per_second, "threads": self.threads,
             "epoch": self.epoch, "shares": self.taken,
             "address": self.address, "version": env!("CARGO_PKG_VERSION"), "system": system(),
+            "machine": orien_net::machine::tag(),
         });
         let warned = self.warned;
         self.warned = true;

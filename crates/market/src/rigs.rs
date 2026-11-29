@@ -53,6 +53,9 @@ pub struct Rig {
     pub shares: u64,
     pub version: Option<String>,
     pub system: Option<String>,
+    /// An anonymous tag for the computer, the same from Orien Wallet and
+    /// from `orien` on it, so the app shows the computer once.
+    pub machine: Option<String>,
     pub last_seen: u64,
     pub online: bool,
 }
@@ -78,6 +81,8 @@ pub struct Report {
     pub version: Option<String>,
     #[serde(default)]
     pub system: Option<String>,
+    #[serde(default)]
+    pub machine: Option<String>,
 }
 
 fn clean_name(name: &str) -> Result<String> {
@@ -92,6 +97,10 @@ fn clean_short(text: Option<&str>, most: usize) -> Option<String> {
 
 fn clean_address(address: Option<&str>) -> Option<String> {
     address.map(|a| a.trim().to_ascii_lowercase()).filter(|a| a.len() == 64 && a.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+fn clean_machine(machine: Option<&str>) -> Option<String> {
+    machine.map(|m| m.trim().to_ascii_lowercase()).filter(|m| m.len() == 32 && m.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 fn new_code() -> Result<String> {
@@ -118,6 +127,11 @@ impl Store {
             CREATE UNIQUE INDEX IF NOT EXISTS rigs_device ON rigs(account, device) WHERE device IS NOT NULL;
             CREATE TABLE IF NOT EXISTS rig_codes (account INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, created INTEGER NOT NULL);",
         )?;
+        let has_machine: bool =
+            self.db.query_row("SELECT COUNT(*) FROM pragma_table_info('rigs') WHERE name = 'machine'", [], |r| r.get::<_, i64>(0))? > 0;
+        if !has_machine {
+            self.db.execute_batch("ALTER TABLE rigs ADD COLUMN machine TEXT")?;
+        }
         Ok(())
     }
 
@@ -177,7 +191,8 @@ impl Store {
         let tries = if report.tries_per_second.is_finite() { report.tries_per_second.clamp(0.0, 1e9) } else { 0.0 };
         self.db.execute(
             "UPDATE rigs SET address = COALESCE(?2, address), mining = ?3, tries = ?4, threads = ?5, epoch = ?6, shares = ?7,
-                version = COALESCE(?8, version), system = COALESCE(?9, system), last_seen = ?10 WHERE id = ?1",
+                version = COALESCE(?8, version), system = COALESCE(?9, system), last_seen = ?10,
+                machine = COALESCE(?11, machine) WHERE id = ?1",
             params![
                 id,
                 clean_address(report.address.as_deref()),
@@ -188,7 +203,8 @@ impl Store {
                 report.shares,
                 clean_short(report.version.as_deref(), 20),
                 clean_short(report.system.as_deref(), 40),
-                now()
+                now(),
+                clean_machine(report.machine.as_deref())
             ],
         )?;
         Ok(())
@@ -243,7 +259,7 @@ impl Store {
         Ok(self
             .db
             .query_row(
-                "SELECT id, name, kind, address, mining, tries, threads, epoch, shares, version, system, last_seen, account
+                "SELECT id, name, kind, address, mining, tries, threads, epoch, shares, version, system, last_seen, account, machine
                  FROM rigs WHERE id = ?1",
                 [id],
                 |r| {
@@ -262,6 +278,7 @@ impl Store {
                             shares: r.get(8)?,
                             version: r.get(9)?,
                             system: r.get(10)?,
+                            machine: r.get(13)?,
                             last_seen,
                             online: last_seen > 0 && at.saturating_sub(last_seen) <= ONLINE_FOR,
                         },
@@ -274,7 +291,7 @@ impl Store {
     /// Every machine of the account, by name.
     pub fn rigs(&self, account: i64) -> Result<Vec<Rig>> {
         let mut query = self.db.prepare(
-            "SELECT id, name, kind, address, mining, tries, threads, epoch, shares, version, system, last_seen
+            "SELECT id, name, kind, address, mining, tries, threads, epoch, shares, version, system, last_seen, machine
              FROM rigs WHERE account = ?1 ORDER BY name COLLATE NOCASE",
         )?;
         let at = now();
@@ -294,6 +311,7 @@ impl Store {
                     shares: r.get(8)?,
                     version: r.get(9)?,
                     system: r.get(10)?,
+                    machine: r.get(12)?,
                     last_seen,
                     online,
                 })
@@ -367,6 +385,9 @@ impl Live {
         }
         if let Some(system) = clean_short(report.system.as_deref(), 40) {
             rig.system = Some(system);
+        }
+        if let Some(machine) = clean_machine(report.machine.as_deref()) {
+            rig.machine = Some(machine);
         }
         rig.last_seen = now();
         rig.online = true;
@@ -643,5 +664,20 @@ mod tests {
         store.rename_rig(maya, &first, "Work laptop").unwrap();
         store.app_report(maya, "device-a", &Report { name: "MacBook".into(), ..report(1.0) }).unwrap();
         assert!(store.rigs(maya).unwrap().iter().any(|r| r.name == "Work laptop"), "a name given in the list stays");
+    }
+
+    #[test]
+    fn the_wallet_and_orien_on_one_computer_share_its_tag() {
+        let store = Store::in_memory().unwrap();
+        let maya = store.create_account("Maya", "maya").unwrap().id;
+        let tag = "0123456789abcdef0123456789abcdef";
+        store.app_report(maya, "device-a", &Report { name: "Box".into(), machine: Some(tag.into()), ..report(0.0) }).unwrap();
+        let code = store.rig_code(maya, false).unwrap();
+        let (id, secret) = store.join_rig(&code, "Box").unwrap();
+        store.rig_report(&id, &secret, &Report { machine: Some(tag.to_uppercase()), ..report(5000.0) }).unwrap();
+        store.rig_report(&id, &secret, &Report { machine: Some("not a tag".into()), ..report(5000.0) }).unwrap();
+        let rigs = store.rigs(maya).unwrap();
+        assert_eq!(rigs.len(), 2);
+        assert!(rigs.iter().all(|r| r.machine.as_deref() == Some(tag)), "both carry the tag; a bad one is ignored");
     }
 }
