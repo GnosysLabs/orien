@@ -907,6 +907,9 @@
   .ar-read p { margin: 0 0 16px; }
   .ar-read a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
   .ar-read figure { margin: 22px 0; }
+  .ar-read code { font-family: ui-monospace, Menlo, monospace; font-size: 0.9em; padding: 2px 6px; border-radius: 6px; background: rgba(var(--tint), 0.08); }
+  .ar-read pre { margin: 0 0 16px; padding: 14px 16px; overflow-x: auto; border-radius: 12px; background: rgba(var(--tint), 0.06); }
+  .ar-read pre code { padding: 0; background: none; }
   .ar-read figure img { display: block; width: 100%; border-radius: 12px; }
   /* Squircle corners on every picture in an article: a 9-slice mask keeps
      the corner curve the same whatever the picture's shape. */
@@ -7312,70 +7315,81 @@
     mineTimer = setInterval(() => { if ($("mine").hidden) clearInterval(mineTimer); else mineStatus(false); }, 2000);
   };
   // ---- Articles: posted on orien.network, read here. A red dot on the
-  // button while there's one this device hasn't opened. ----
-  let articles = [];
-  const AR_OPENED = "articles-opened";
+  // button while the site has one newer than the last time this device
+  // looked at the list; "New" on each card not opened yet. ----
+  let articles = [], arNewest = 0;
+  const AR_OPENED = "articles-opened", AR_SEEN = "articles-seen";
   const arOpened = () => { try { return new Set(JSON.parse(localStorage.getItem(AR_OPENED) || "[]")); } catch { return new Set(); } };
   function arMark(slug) {
     const seen = arOpened(); seen.add(slug);
     localStorage.setItem(AR_OPENED, JSON.stringify([...seen].slice(-300)));
-    arDot();
   }
   function arDot() {
-    const seen = arOpened(), fresh = articles.some((a) => !seen.has(a.slug));
+    const fresh = arNewest > Number(localStorage.getItem(AR_SEEN) || 0);
     $("articles-dot").hidden = $("hd-articles-dot").hidden = !fresh;
   }
   async function loadArticles() {
-    try { const answer = await invoke("articles_list"); articles = (answer && answer.articles) || []; } catch { return false; }
+    try {
+      const answer = await invoke("articles_list");
+      articles = (answer && answer.articles) || [];
+      arNewest = Number(answer && answer.newest) || Math.max(0, ...articles.map((a) => Number(a.published) || 0));
+    } catch { return false; }
     arDot();
     return true;
   }
+  // Pictures come as addresses on orien.network; the app fetches them by name.
+  function arPic(url) {
+    const m = /^https:\/\/orien\.network\/api\/market\/images\/([A-Za-z0-9._-]+)$/.exec(String(url || "").split(/[?#]/)[0]);
+    return m ? picImg(m[1]) : "";
+  }
   const arDate = (t) => new Date(t * 1000).toLocaleDateString([], { year: "numeric", month: "long", day: "numeric" });
   function paintArticles() {
-    const seen = arOpened();
+    const opened = arOpened();
     $("ar-list").innerHTML = articles.length ? articles.map((a) => `<button class="ar-card" type="button" data-article="${esc(a.slug)}">
-        ${a.cover ? `<span class="ar-cover">${picImg(a.cover)}</span>` : ""}
-        <span class="ar-card-in">${seen.has(a.slug) ? "" : '<span class="ar-new">New</span>'}<b data-no-i18n>${esc(a.title)}</b><time>${esc(arDate(a.published))}</time>${a.summary ? `<p data-no-i18n>${esc(a.summary)}</p>` : ""}</span>
+        ${a.cover ? `<span class="ar-cover">${arPic(a.cover)}</span>` : ""}
+        <span class="ar-card-in">${opened.has(a.slug) ? "" : '<span class="ar-new">New</span>'}<b data-no-i18n>${esc(a.title)}</b><time>${esc(arDate(a.published))}</time>${a.summary ? `<p data-no-i18n>${esc(a.summary)}</p>` : ""}</span>
       </button>`).join("") : '<div class="empty">No articles yet.</div>';
     for (const card of $("ar-list").querySelectorAll("[data-article]")) card.onclick = () => openArticle(card.dataset.article);
   }
+  function arSeen() { if (arNewest) localStorage.setItem(AR_SEEN, String(arNewest)); arDot(); }
   async function openArticles() {
     show("articles");
-    paintArticles();
-    if (await loadArticles()) { $("ar-problem").hidden = true; paintArticles(); }
+    paintArticles(); arSeen();
+    if (await loadArticles()) { $("ar-problem").hidden = true; paintArticles(); arSeen(); }
     else if (!articles.length) problem("ar-problem", "Articles can't be loaded right now. Check your internet connection.");
   }
-  // One article's words, as plain text with bold, italics and links.
-  function arSpans(spans) {
-    return (spans || []).map((s) => {
-      let t = esc(s.text || "");
-      if (s.bold) t = `<b>${t}</b>`;
-      if (s.italic) t = `<i>${t}</i>`;
-      if (s.link && /^https?:\/\//.test(s.link)) t = `<a href="#" data-post-url="${esc(s.link)}">${t}</a>`;
-      return t;
+  // The article's HTML, rebuilt from scratch: only these tags, no
+  // attributes but a link's address and a picture's, nothing else kept.
+  const AR_TAGS = new Set(["h2", "h3", "p", "strong", "b", "em", "i", "code", "pre", "a", "ul", "ol", "li", "blockquote", "figure", "img", "figcaption", "br", "hr"]);
+  function arHtml(html) {
+    const doc = new DOMParser().parseFromString(`<body>${html || ""}</body>`, "text/html");
+    const walk = (node) => [...node.childNodes].map((n) => {
+      if (n.nodeType === 3) return esc(n.textContent);
+      if (n.nodeType !== 1) return "";
+      let tag = n.tagName.toLowerCase();
+      if (tag === "h1") tag = "h2";
+      if (["h4", "h5", "h6"].includes(tag)) tag = "h3";
+      if (!AR_TAGS.has(tag)) return ["script", "style", "iframe", "object", "embed", "template"].includes(tag) ? "" : walk(n);
+      if (tag === "img") return arPic(n.getAttribute("src"));
+      if (tag === "br" || tag === "hr") return `<${tag}>`;
+      if (tag === "a") {
+        const href = n.getAttribute("href") || "";
+        return /^https:\/\//.test(href) ? `<a href="#" data-post-url="${esc(href)}">${walk(n)}</a>` : walk(n);
+      }
+      return `<${tag}>${walk(n)}</${tag}>`;
     }).join("");
-  }
-  function arBlock(b) {
-    switch (b.type) {
-      case "heading": return b.level >= 3 ? `<h3>${esc(b.text || "")}</h3>` : `<h2>${esc(b.text || "")}</h2>`;
-      case "paragraph": return `<p>${arSpans(b.spans)}</p>`;
-      case "quote": return `<blockquote>${arSpans(b.spans)}</blockquote>`;
-      case "list": { const tag = b.ordered ? "ol" : "ul"; return `<${tag}>${(b.items || []).map((i) => `<li>${arSpans(i)}</li>`).join("")}</${tag}>`; }
-      case "image": return b.image ? `<figure>${picImg(b.image)}${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ""}</figure>` : "";
-      case "divider": return "<hr>";
-      default: return "";
-    }
+    return walk(doc.body);
   }
   async function openArticle(slug) {
     show("article");
     $("ar-read").innerHTML = '<div class="empty">Loading…</div>';
     let a;
-    try { a = (await invoke("article_get", { slug })).article; } catch (e) { $("ar-read").innerHTML = `<div class="problem">${esc(String(e))}</div>`; return; }
+    try { const answer = await invoke("article_get", { slug }); a = answer.article || answer; } catch (e) { $("ar-read").innerHTML = `<div class="problem">${esc(String(e))}</div>`; return; }
     arMark(slug);
-    $("ar-read").innerHTML = `${a.cover ? `<div class="ar-cover">${picImg(a.cover)}</div>` : ""}
+    $("ar-read").innerHTML = `${a.cover ? `<div class="ar-cover">${arPic(a.cover)}</div>` : ""}
       <h1 data-no-i18n>${esc(a.title)}</h1><time>${esc(arDate(a.published))}</time>
-      <div data-no-i18n>${(a.blocks || []).map(arBlock).join("")}</div>
-      ${a.x_url ? `<div class="ar-x"><button class="pill" type="button" data-post-url="${esc(a.x_url)}">Also on X</button></div>` : ""}`;
+      <div data-no-i18n>${arHtml(a.html)}</div>
+      ${/^https:\/\//.test(a.x_url || "") ? `<div class="ar-x"><button class="pill" type="button" data-post-url="${esc(a.x_url)}">Also on X</button></div>` : ""}`;
     $("article").scrollTop = 0;
   }
   $("ar-back").onclick = () => { show("articles"); paintArticles(); };
