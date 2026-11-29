@@ -335,7 +335,7 @@ mod spare {
         if page == 0 {
             return Vec::new();
         }
-        let size = (2 << 20usize).div_ceil(page) * page;
+        let size = (2usize << 20).div_ceil(page) * page;
         let mut blocks = Vec::new();
         for _ in 0..count {
             let address = unsafe {
