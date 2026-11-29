@@ -2155,6 +2155,10 @@
     [
       "^(\\d+) machines$",
       "{0} equipos"
+    ],
+    [
+      "^(\\d+) shares this hour$",
+      "{0} acciones esta hora"
     ]
   ],
   "_guides": {
@@ -2707,7 +2711,7 @@
   "Waiting for its first report": "Esperando su primer informe",
   "Not mining": "No está minando",
   "this hour": "esta hora",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Las recompensas de cada equipo van a la dirección para la que mina, en cada checkpoint. Las estimaciones salen de sus acciones de esta hora hasta ahora.",
   "Change code": "Cambiar código",
-  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "En el rig, mina una vez con tu código de vinculación. Aparece aquí en menos de un minuto y se mantiene al día."
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "En el rig, mina una vez con tu código de vinculación. Aparece aquí en menos de un minuto y se mantiene al día.",
+  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "Las recompensas de cada equipo van a la dirección para la que mina, en cada checkpoint."
 }

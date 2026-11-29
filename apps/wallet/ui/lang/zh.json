@@ -2155,6 +2155,10 @@
     [
       "^(\\d+) machines$",
       "{0} 台机器"
+    ],
+    [
+      "^(\\d+) shares this hour$",
+      "本小时 {0} 个份额"
     ]
   ],
   "_guides": {
@@ -2707,7 +2711,7 @@
   "Waiting for its first report": "等待首次报告",
   "Not mining": "未在挖矿",
   "this hour": "本小时",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "每台机器的奖励会在每个检查点发到它挖矿用的地址。估算依据它本小时至今的份额。",
   "Change code": "更换代码",
-  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "在矿机上用配对码挖矿一次。它会在一分钟内出现在这里，并保持更新。"
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "在矿机上用配对码挖矿一次。它会在一分钟内出现在这里，并保持更新。",
+  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "每台机器的奖励会在每个检查点发到它挖矿用的地址。"
 }

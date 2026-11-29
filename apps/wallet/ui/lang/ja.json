@@ -2155,6 +2155,10 @@
     [
       "^(\\d+) machines$",
       "{0}台"
+    ],
+    [
+      "^(\\d+) shares this hour$",
+      "この1時間で{0}シェア"
     ]
   ],
   "_guides": {
@@ -2707,7 +2711,7 @@
   "Waiting for its first report": "最初の報告を待っています",
   "Not mining": "マイニングしていません",
   "this hour": "この1時間",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "各マシンの報酬は、そのマシンがマイニングしているアドレスに、チェックポイントごとに届きます。推定は、この1時間のこれまでのシェアから計算しています。",
   "Change code": "コードを変更",
-  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "リグで、ペアリングコードを付けて一度マイニングしてください。1分以内にここに表示され、最新の状態に保たれます。"
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "リグで、ペアリングコードを付けて一度マイニングしてください。1分以内にここに表示され、最新の状態に保たれます。",
+  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "各マシンの報酬は、そのマシンがマイニングしているアドレスに、チェックポイントごとに届きます。"
 }

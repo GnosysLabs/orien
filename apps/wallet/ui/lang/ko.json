@@ -2155,6 +2155,10 @@
     [
       "^(\\d+) machines$",
       "{0}대"
+    ],
+    [
+      "^(\\d+) shares this hour$",
+      "이번 시간 셰어 {0}개"
     ]
   ],
   "_guides": {
@@ -2707,7 +2711,7 @@
   "Waiting for its first report": "첫 보고를 기다리는 중",
   "Not mining": "채굴 안 함",
   "this hour": "이번 시간",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "각 기기의 보상은 그 기기가 채굴하는 주소로, 체크포인트마다 들어갑니다. 추정치는 이번 시간 지금까지의 셰어로 계산합니다.",
   "Change code": "코드 변경",
-  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "리그에서 페어링 코드로 한 번 채굴하세요. 1분 안에 여기에 표시되고 계속 최신 상태로 유지됩니다."
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "리그에서 페어링 코드로 한 번 채굴하세요. 1분 안에 여기에 표시되고 계속 최신 상태로 유지됩니다.",
+  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "각 기기의 보상은 그 기기가 채굴하는 주소로, 체크포인트마다 들어갑니다."
 }
