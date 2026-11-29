@@ -24,6 +24,7 @@ pub mod pair;
 pub mod prices;
 pub mod proofs;
 mod sol_profile;
+mod rigs;
 pub mod solana_relay;
 pub mod push;
 mod referrals;

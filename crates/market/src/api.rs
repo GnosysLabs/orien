@@ -405,7 +405,7 @@ pub(crate) fn refused(error: anyhow::Error) -> Failure {
     Failure::Refused(error.to_string())
 }
 
-type Answer = Result<Response, Failure>;
+pub(crate) type Answer = Result<Response, Failure>;
 
 /// Runs a check by the screening model, off the async threads. Anything it
 /// refuses, or cannot check, is not saved.
@@ -548,6 +548,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::notices::routes())
         .merge(crate::room::routes())
         .merge(crate::app_reports::routes())
+        .merge(crate::rigs::routes())
         .merge(crate::themes::routes())
         .merge(crate::support::routes())
         .merge(crate::solana_relay::routes())
