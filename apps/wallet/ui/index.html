@@ -854,18 +854,21 @@
   .bench .bt b { display: block; font-weight: 500; }
   .bench .bt span { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.45; color: var(--dim); }
   .bench button { flex: none; width: auto; margin: 0; padding: 0 16px; height: 36px; }
-  /* The Mine button while mining: a soft green aura, always there, breathing
-     in strength; no solid ring. */
+  /* The Mine button while mining: a green half circle round its icon,
+     its tail fading, chasing itself round. */
   #go-mine { position: relative; }
   :root { --aura: 46, 230, 140; }
   html[data-base="light"], [data-theme="daylight"] { --aura: 22, 196, 110; }
-  #go-mine.on .icon { animation: drift 24s linear infinite, mining 2.8s ease-in-out infinite; }
-  @keyframes mining {
-    0%, 100% { box-shadow: 0 5px 14px rgba(0, 0, 0, 0.26), 0 0 12px 3px rgba(var(--aura), 0.5), 0 0 26px 8px rgba(var(--aura), 0.22); }
-    50% { box-shadow: 0 5px 14px rgba(0, 0, 0, 0.26), 0 0 16px 5px rgba(var(--aura), 0.8), 0 0 36px 13px rgba(var(--aura), 0.4); }
+  #go-mine.on .icon, #hs-mine.mining .hs-ico { position: relative; }
+  #go-mine.on .icon::after, #hs-mine.mining .hs-ico::after {
+    content: ""; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none;
+    background: conic-gradient(from 0deg, rgba(var(--aura), 0) 0deg, rgba(var(--aura), 0) 180deg, rgba(var(--aura), 0.12) 200deg, rgb(var(--aura)) 360deg);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+    animation: mine-chase 1.2s linear infinite;
   }
-  /* The same aura round the mining card's icon in big windows. */
-  #hs-mine.mining .hs-ico { --glow-color: rgb(var(--aura)); animation: drift 24s linear infinite, mining-small 2.8s ease-in-out infinite; }
+  #hs-mine.mining .hs-ico::after { inset: -5px; }
+  @keyframes mine-chase { to { transform: rotate(360deg); } }
   #go-referrals::before, body.phone.at-home #hd-referrals::before {
     content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 36%, transparent),
@@ -873,14 +876,9 @@
     animation: referral-glow 2.8s ease-in-out infinite;
   }
   @keyframes referral-glow { 0%, 100% { opacity: .58; } 50% { opacity: 1; } }
-  @keyframes mining-small {
-    0%, 100% { box-shadow: 0 0 9px 2px color-mix(in srgb, var(--glow-color) 50%, transparent), 0 0 18px 6px color-mix(in srgb, var(--glow-color) 20%, transparent); }
-    50% { box-shadow: 0 0 12px 4px color-mix(in srgb, var(--glow-color) 80%, transparent), 0 0 26px 9px color-mix(in srgb, var(--glow-color) 38%, transparent); }
-  }
   @media (prefers-reduced-motion: reduce) {
     #go-referrals::before, body.phone.at-home #hd-referrals::before { animation: none; opacity: .8; }
-    #hs-mine.mining .hs-ico { animation: drift 24s linear infinite; box-shadow: 0 0 10px 3px rgba(var(--aura), 0.65), 0 0 22px 7px rgba(var(--aura), 0.3); }
-    #go-mine.on .icon { animation: drift 24s linear infinite; box-shadow: 0 5px 14px rgba(0, 0, 0, 0.26), 0 0 14px 4px rgba(var(--aura), 0.65), 0 0 30px 10px rgba(var(--aura), 0.3); }
+    #go-mine.on .icon::after, #hs-mine.mining .hs-ico::after { animation: none; }
   }
   #mine { overflow-y: auto; margin: -8px -8px 0; padding: 8px 8px 16px; }
   #mine > *, #mine .mn-col > * { flex-shrink: 0; }
@@ -938,15 +936,8 @@
   .rg-list .empty { grid-column: 1 / -1; padding: 18px; color: var(--dim); text-align: center; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   .rg-row { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   .rg-main { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 14px 16px; }
-  /* Offline or idle: a small grey dot. Mining: a green half circle whose
-     tail fades, chasing itself round. */
-  .rg-dot { flex: none; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, var(--faint) 4px, transparent 4.5px); }
-  .rg-dot.on { background: conic-gradient(from 0deg, rgba(52, 199, 89, 0) 0deg, rgba(52, 199, 89, 0) 180deg, rgba(52, 199, 89, 0.15) 200deg, #34c759 360deg);
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
-    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
-    animation: rg-chase 1.1s linear infinite; }
-  @keyframes rg-chase { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .rg-dot.on { animation: none; } }
+  .rg-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--faint); }
+  .rg-dot.on { background: #34c759; box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.18); }
   .rg-name { flex: 1; min-width: 0; cursor: text; }
   .rg-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
   /* The name, editable where it stands, in the same size and weight. */
