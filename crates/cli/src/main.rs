@@ -484,7 +484,16 @@ fn end_quietly_on_a_closed_pipe() {}
 
 fn main() {
     end_quietly_on_a_closed_pipe();
-    if let Err(error) = run(Cli::parse()) {
+    // A space typed with Option held (on a Mac) or pasted from a web page
+    // can be a non-breaking one, which the shell doesn't split on: split
+    // on it here, so `ADDRESS\u{a0}--pair CODE` works as it looks.
+    let args = std::env::args_os().flat_map(|arg| match arg.to_str() {
+        Some(text) if text.contains('\u{a0}') => {
+            text.split('\u{a0}').filter(|part| !part.is_empty()).map(std::ffi::OsString::from).collect::<Vec<_>>()
+        }
+        _ => vec![arg],
+    });
+    if let Err(error) = run(Cli::parse_from(args)) {
         eprintln!("error: {error:#}");
         std::process::exit(1);
     }
