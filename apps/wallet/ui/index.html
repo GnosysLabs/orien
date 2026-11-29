@@ -940,13 +940,20 @@
   .rg-main { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 14px 16px; }
   .rg-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--faint); }
   .rg-dot.on { background: #34c759; box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.18); }
-  .rg-name { flex: 1; min-width: 0; cursor: text; }
-  .rg-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+  .rg-name { flex: 1; min-width: 0; }
+  .rg-title { display: flex; align-items: center; gap: 6px; min-width: 0; height: 1.3em; }
+  .rg-title b { min-width: 0; }
+  .rg-pen { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%;
+    background: transparent; color: var(--dim); cursor: pointer; }
+  @media (hover: hover) { .rg-pen:hover { color: var(--ink); background: var(--surface-hover); } }
+  .rg-pen:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   /* The name, editable where it stands, in the same size and weight. */
   .rg-name-in { display: block; width: 100%; height: 1.3em; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--select, var(--line));
     border-radius: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 600; line-height: 1.3; outline: none; }
   .rg-acts { flex: none; display: flex; gap: 8px; }
   .rg-acts .pill.icon { width: 34px; height: 34px; }
+  /* The tick on Save, in the dark ink of a pearl button, so it reads. */
+  .rg-acts .pill.pearl { color: var(--pearl-ink); }
   .rg-name b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rg-name small { display: block; margin-top: 3px; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rg-rate { flex: none; display: grid; gap: 3px; text-align: right; }
@@ -7294,6 +7301,7 @@
     if (!rigOpen) paintRigs();
   }
   const RG_TRASH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+  const RG_PEN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a2.83 2.83 0 0 0-4-4L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg>';
   const RG_CHECK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
   // The list from what was last loaded. A machine's name is edited where it
   // stands: the name becomes a field and the speed gives way to Remove and
@@ -7321,23 +7329,20 @@
       const editing = rigOpen === r.id;
       const name = editing
         ? `<input class="rg-name-in" maxlength="40" value="${esc(r.name)}" aria-label="Name" data-no-i18n>`
-        : `<b data-no-i18n>${esc(r.name)}</b>`;
+        : `<span class="rg-title"><b data-no-i18n>${esc(r.name)}</b><button class="rg-pen" type="button" aria-label="Rename ${esc(r.name)}" title="Rename">${RG_PEN}</button></span>`;
       const right = editing
         ? `<span class="rg-acts"><button class="pill icon rg-remove" type="button" aria-label="Remove" title="Remove">${RG_TRASH}</button><button class="pill icon pearl rg-save" type="button" aria-label="Save" title="Save">${RG_CHECK}</button></span>`
         : `<span class="rg-rate"><b>${r.mining ? esc(rigSpeed(r.tries_per_second || 0)) : "—"}</b><small>${rate ? `<span data-no-i18n>${rate}</span> <span>shares an hour</span>` : ""}</small></span>`;
       return `<div class="rg-row${editing ? " editing" : ""}" data-rig="${esc(r.id)}">
         <div class="rg-main"><span class="rg-dot${r.online && r.mining ? " on" : ""}" aria-hidden="true"></span>
-          <span class="rg-name" ${editing ? "" : `role="button" tabindex="0" title="Rename" aria-label="Rename ${esc(r.name)}"`}>${name}<small>${state} · <span data-no-i18n>${esc(kind)}</span></small></span>
+          <span class="rg-name">${name}<small>${state} · <span data-no-i18n>${esc(kind)}</span></small></span>
           ${right}</div>
       </div>`;
     }).join("");
     for (const row of $("rg-list").querySelectorAll(".rg-row")) {
       const id = row.dataset.rig;
-      const pick = row.querySelector('.rg-name[role="button"]');
-      if (pick) {
-        pick.onclick = () => { rigOpen = id; paintRigs(); };
-        pick.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick.onclick(); } };
-      }
+      const pen = row.querySelector(".rg-pen");
+      if (pen) pen.onclick = () => { rigOpen = id; paintRigs(); };
       const input = row.querySelector(".rg-name-in");
       const save = async () => {
         const name = input.value.trim();
