@@ -3,8 +3,14 @@
 //! for it. It's a hash of the system's own machine id: nothing about the
 //! computer can be read back from it.
 
-/// The tag, or None where the system has no machine id to give.
+/// The tag, or None where the system has no machine id to give. Worked out
+/// once: on Macs and Windows it asks the system each time otherwise.
 pub fn tag() -> Option<String> {
+    static TAG: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    TAG.get_or_init(work_out).clone()
+}
+
+fn work_out() -> Option<String> {
     let id = system_id()?;
     let id = id.trim();
     if id.is_empty() {

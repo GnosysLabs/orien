@@ -466,6 +466,20 @@ impl Live {
         Ok(list)
     }
 
+    /// An app's computer tag, said when it lists its machines.
+    fn tag_app(&self, store: &Store, account: i64, device: &str, machine: &str) -> Result<()> {
+        let id: Option<String> = store
+            .db
+            .query_row("SELECT id FROM rigs WHERE account = ?1 AND device = ?2", params![account, device], |r| r.get(0))
+            .optional()?;
+        let Some(id) = id else { return Ok(()) };
+        store.db.execute("UPDATE rigs SET machine = ?2 WHERE id = ?1 AND machine IS NOT ?2", params![id, machine])?;
+        if let Some(cached) = self.rigs.lock().unwrap().get_mut(&id) {
+            cached.rig.machine = Some(machine.to_string());
+        }
+        Ok(())
+    }
+
     fn renamed(&self, account: i64, id: &str, name: &str) {
         let mut rigs = self.rigs.lock().unwrap();
         if let Some(cached) = rigs.get_mut(id) {
@@ -485,11 +499,17 @@ impl Live {
 struct ListQuery {
     /// The asking app's device, so it can tell which machine is itself.
     device: Option<String>,
+    /// Its computer's tag: an app that isn't mining sends no reports, so it
+    /// says it here, and its entry joins the computer's other ones.
+    machine: Option<String>,
 }
 
 async fn list(State(app): State<Arc<App>>, headers: HeaderMap, axum::extract::Query(query): axum::extract::Query<ListQuery>) -> Answer {
     let account = app.signed_in(&headers)?;
     let store = app.store();
+    if let (Some(device), Some(machine)) = (query.device.as_deref().map(str::trim).filter(|d| !d.is_empty()), clean_machine(query.machine.as_deref())) {
+        LIVE.tag_app(&store, account, device, &machine).map_err(refused)?;
+    }
     let rigs = LIVE.list(&store, account).map_err(refused)?;
     let code = store.rig_code(account, false).map_err(refused)?;
     let this: Option<String> = match query.device.as_deref().map(str::trim).filter(|d| !d.is_empty()) {

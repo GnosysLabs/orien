@@ -697,7 +697,8 @@ pub fn rigs(dir: &Path) -> Result<Option<Value>, String> {
     if load(dir).cookie.is_none() {
         return Ok(None);
     }
-    match call(dir, "GET", &format!("/rigs?device={}", device(dir)?), None) {
+    let machine = orien_net::machine::tag().map(|tag| format!("&machine={tag}")).unwrap_or_default();
+    match call(dir, "GET", &format!("/rigs?device={}{machine}", device(dir)?), None) {
         Ok(answer) => Ok(Some(answer)),
         Err(Failed::SignIn) => Ok(None),
         Err(failed) => Err(failed.into()),
