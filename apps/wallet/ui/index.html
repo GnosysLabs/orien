@@ -15176,7 +15176,9 @@
     if (!l) return;
     // Big windows: in Messages, beside the other conversations.
     const into = !handset && wide.matches ? "inbox" : "notices";
-    // A chat opened from a notification: Back goes Home.
+    // A chat opened from a notification: Back goes Home. In a big window your
+    // conversations load beside it, as when Messages is opened.
+    if (into === "inbox" && !inbox.loaded && (l.kind === "message" || l.kind === "room_reply")) loadInbox();
     if (l.kind === "message") { closeNotices(); const opening = openChat(l.conversation, into); chat.fromNotice = true; return opening; }
     if (l.kind === "room_reply") { closeNotices(); const opening = openRoom(into); chat.fromNotice = true; return opening; }
     // The post on its own in the Community, its comments open.
@@ -15276,13 +15278,14 @@
           </button>`;
         }).join("")}</div>`
       + (!signedIn ? '<div class="ib-signin">Sign in to Orien Network to see your own messages and to chat.<button class="pill pearl" id="ib-signin">Sign in</button></div>'
-        : inbox.items.length ? "" : '<div class="empty">No messages of your own yet. To write to someone, open their profile and tap Message.</div>');
+        : inbox.items.length ? "" : !inbox.loaded ? '<div class="empty">Loading…</div>' : '<div class="empty">No messages of your own yet. To write to someone, open their profile and tap Message.</div>');
   }
   async function loadInbox() {
     roomPeek();
     if (!board.me) { inbox.items = []; paintInbox(); return; }
     try { inbox.items = (await mk("GET", "/conversations")).conversations || []; $("ib-problem").hidden = true; }
     catch (e) { problem("ib-problem", mkProblem(e)); }
+    inbox.loaded = true;
     paintInbox();
     preloadChats(inbox.items);
   }
