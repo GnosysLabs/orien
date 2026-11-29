@@ -71,8 +71,12 @@ function sources(days: Day[]): SourceRow[] {
   const rows: Record<string, SourceRow> = {}
   const row = (name: string) => (rows[name] ??= { name, visitors: 0, pageviews: 0, downloads: 0, landings: {} })
   for (const d of days) {
-    if (d.sources && Object.keys(d.sources).length > 0) {
-      for (const [name, s] of Object.entries(d.sources)) {
+    // A day counts by its recorded sources when they cover all its visitors;
+    // else (before SOURCES_FROM, or the part of 29 Nov before they were
+    // recorded) by its referring sites, which always do.
+    const recorded = Object.values(d.sources ?? {}).reduce((n, s) => n + s.visitors, 0)
+    if (recorded > 0 && recorded >= d.visitors) {
+      for (const [name, s] of Object.entries(d.sources ?? {})) {
         const r = row(name)
         r.visitors += s.visitors
         r.pageviews += s.pageviews
@@ -88,7 +92,9 @@ function sources(days: Day[]): SourceRow[] {
       }
     }
   }
-  return Object.values(rows).sort((a, b) => b.visitors - a.visitors)
+  return Object.values(rows)
+    .filter((r) => r.visitors > 0)
+    .sort((a, b) => b.visitors - a.visitors)
 }
 
 function Change({ now, before }: { now: number; before: number }) {
