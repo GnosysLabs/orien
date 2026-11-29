@@ -217,8 +217,12 @@ fn reopen_on_the_mac(app: &AppHandle, quiet: bool) {
     // .../Orien Wallet.app/Contents/MacOS/orien-wallet
     let Some(bundle) = binary.ancestors().nth(3).filter(|b| b.extension().is_some_and(|e| e == "app")) else { return };
     // `-g`: installed by itself, so it opens without coming in front.
+    // Right after this copy ends, the Mac can still count it as open for a
+    // moment, and an `open` then only reaches the closing copy and does
+    // nothing: so it waits a second, opens, and tries again until the app
+    // is really running (up to eight times).
     let script = format!(
-        "while kill -0 {} 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open {}\"$0\"",
+        "while kill -0 {} 2>/dev/null; do sleep 0.2; done; i=0; while [ $i -lt 8 ]; do sleep 1; pgrep -qf \"$0/Contents/MacOS/\" && exit 0; /usr/bin/open {}\"$0\"; i=$((i+1)); sleep 2; done",
         std::process::id(),
         if quiet { "-g " } else { "" }
     );

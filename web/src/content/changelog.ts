@@ -27,6 +27,16 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-11-29',
+    products: ['wallet'],
+    version: '1.9.47',
+    title: 'Reopens after every update on Macs',
+    unreleased: true,
+    changes: [
+      'On Macs, Orien Wallet reopens by itself after updating every time. Right after closing, the Mac could still count the old copy as open, and reopening then did nothing; it now waits a moment and tries again until the app is back.',
+    ],
+  },
+  {
+    date: '2026-11-29',
     products: ['wallet', 'orien'],
     version: '1.9.46',
     title: 'Full mining speed with large pages again',
