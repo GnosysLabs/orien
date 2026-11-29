@@ -938,8 +938,15 @@
   .rg-list .empty { grid-column: 1 / -1; padding: 18px; color: var(--dim); text-align: center; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   .rg-row { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   .rg-main { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 14px 16px; }
-  .rg-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--faint); }
-  .rg-dot.on { background: #34c759; box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.18); }
+  /* Offline or idle: a small grey dot. Mining: a green half circle whose
+     tail fades, chasing itself round. */
+  .rg-dot { flex: none; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, var(--faint) 4px, transparent 4.5px); }
+  .rg-dot.on { background: conic-gradient(from 0deg, rgba(52, 199, 89, 0) 0deg, rgba(52, 199, 89, 0) 180deg, rgba(52, 199, 89, 0.15) 200deg, #34c759 360deg);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+    animation: rg-chase 1.1s linear infinite; }
+  @keyframes rg-chase { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .rg-dot.on { animation: none; } }
   .rg-name { flex: 1; min-width: 0; cursor: text; }
   .rg-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
   /* The name, editable where it stands, in the same size and weight. */
