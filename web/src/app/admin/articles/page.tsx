@@ -172,7 +172,7 @@ function Editor({ start, editing, problems, onDone, onCancel }: { start: Draft; 
             value={draft.x_url ?? ''}
             onChange={(e) => set({ x_url: e.target.value || null })}
             className={`${field} h-11`}
-            placeholder="https://x.com/OrienNetwork/article/… (shown as “Also on X”; leave empty if it isn’t on X)"
+            placeholder="https://x.com/OrienNetwork/status/… (shown as “Also on X”; leave empty if it isn’t on X)"
           />
         </label>
 
@@ -233,7 +233,7 @@ export default function AdminArticlesPage() {
       {!open && (
         <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <h2 className="text-base font-bold text-ink">Import from X</h2>
-          <p className="mt-1 text-xs leading-relaxed text-muted">Paste the article’s link. Its title, cover, words and pictures come in for you to check; nothing is posted until you press Post.</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted">Paste the link to the article’s post on X. Its title, cover, words and pictures come in for you to check; nothing is posted until you press Post.</p>
           <form
             className="mt-5 flex flex-wrap gap-3"
             onSubmit={(e) => {
@@ -241,7 +241,7 @@ export default function AdminArticlesPage() {
               if (link.trim() && !importing) void startImport()
             }}
           >
-            <input value={link} onChange={(e) => setLink(e.target.value)} className={`${field} h-10 min-w-[280px] flex-1`} placeholder="https://x.com/OrienNetwork/article/…" />
+            <input value={link} onChange={(e) => setLink(e.target.value)} className={`${field} h-10 min-w-[280px] flex-1`} placeholder="https://x.com/OrienNetwork/status/…" />
             <button type="submit" className={primary} disabled={importing || !link.trim()}>
               {importing ? 'Importing…' : 'Import'}
             </button>

@@ -85,7 +85,7 @@ impl Draft {
         self.x_url = self.x_url.map(|u| u.trim().to_string()).filter(|u| !u.is_empty());
         if let Some(link) = &self.x_url {
             if x_article(link).is_none() {
-                return Err("the X link should look like https://x.com/OrienNetwork/article/…".into());
+                return Err("the X link should look like https://x.com/OrienNetwork/status/…".into());
             }
         }
         Ok(self)
@@ -121,7 +121,9 @@ pub fn x_article(link: &str) -> Option<String> {
     }
     let parts: Vec<&str> = url.path_segments()?.filter(|p| !p.is_empty()).collect();
     match parts.as_slice() {
-        [name, "article", id, ..] if id.bytes().all(|b| b.is_ascii_digit()) && !id.is_empty() => Some(format!("https://x.com/{name}/article/{id}")),
+        // The article's own address, or the post X shares it as (the
+        // same number: x.com/NAME/status/ID is x.com/NAME/article/ID).
+        [name, "article" | "status", id, ..] if id.bytes().all(|b| b.is_ascii_digit()) && !id.is_empty() => Some(format!("https://x.com/{name}/article/{id}")),
         // An article's own address, without the account's name.
         ["i", "article", id, ..] if id.bytes().all(|b| b.is_ascii_digit()) && !id.is_empty() => Some(format!("https://x.com/i/article/{id}")),
         _ => None,
@@ -444,7 +446,7 @@ pub struct Imported {
 /// Fetches an X article and saves its pictures here: the draft to show in
 /// the editor. Pictures that can't be fetched are left out, and said.
 pub fn import(link: &str, folder: &crate::images::Folder) -> Result<(Draft, Vec<String>)> {
-    let x_url = x_article(link).context("that isn't an X article's link (https://x.com/NAME/article/…)")?;
+    let x_url = x_article(link).context("that isn't a link to an X post or article (https://x.com/NAME/status/… or …/article/…)")?;
     let page = crate::links::fetch_html(&x_url, PAGE_BYTES).context("X didn't answer; try again in a moment")?;
     let imported = read_x(&page)?;
     let mut problems = Vec::new();
@@ -496,7 +498,7 @@ fn cut(text: &str, most: usize) -> String {
 /// Reads an article from X's page for it.
 pub fn read_x(page: &str) -> Result<Imported> {
     let marker = page.find("data-article-body-html").context(
-        "X's page didn't have the article in it. X may have changed its pages; write or paste the article below instead",
+        "X's page didn't have an article in it: if the link is to an ordinary post rather than an article, there's nothing to import. Otherwise X may have changed its pages; write or paste the article in the editor instead",
     )?;
     let start = page[..marker].rfind('<').context("X's page is not as expected")?;
     let tokens = tokenize(&page[start..]);
@@ -1107,7 +1109,8 @@ mod tests {
     fn links_slugs_summaries_and_pictures() {
         assert_eq!(x_article("https://x.com/OrienNetwork/article/2126905808344723483?s=20").as_deref(), Some("https://x.com/OrienNetwork/article/2126905808344723483"));
         assert_eq!(x_article("https://twitter.com/i/article/123").as_deref(), Some("https://x.com/i/article/123"));
-        assert_eq!(x_article("https://x.com/OrienNetwork/status/123"), None);
+        assert_eq!(x_article("https://x.com/OrienNetwork/status/2126905808344723483").as_deref(), Some("https://x.com/OrienNetwork/article/2126905808344723483"));
+        assert_eq!(x_article("https://x.com/OrienNetwork/likes"), None);
         assert_eq!(x_article("https://evil.com/OrienNetwork/article/123"), None);
         assert_eq!(slug("Every machine you mine on, in one place!"), "every-machine-you-mine-on-in-one-place");
         assert_eq!(slug("???"), "article");
