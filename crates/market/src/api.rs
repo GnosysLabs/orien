@@ -548,6 +548,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::notices::routes())
         .merge(crate::room::routes())
         .merge(crate::app_reports::routes())
+        .merge(crate::articles::routes())
         .merge(crate::rigs::routes())
         .merge(crate::themes::routes())
         .merge(crate::support::routes())

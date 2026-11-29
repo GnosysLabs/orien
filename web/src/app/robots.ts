@@ -11,7 +11,8 @@ export default function robots(): MetadataRoute.Robots {
       // Private pages: your account, your messages, the admin dashboard.
       disallow: ['/admin/', '/api/', '/account/', '/marketplace/account/', '/marketplace/messages/', '/messages/', '/marketplace/sell/'],
     },
-    sitemap: `${SITE_URL}/sitemap.xml`,
+    // The articles' pages come and go, so the server lists them itself.
+    sitemap: [`${SITE_URL}/sitemap.xml`, `${SITE_URL}/sitemap-articles.xml`],
     host: SITE_URL,
   }
 }

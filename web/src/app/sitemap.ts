@@ -21,6 +21,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ['/developers/exchanges/', 0.6, 'monthly'],
     ['/developers/validators/', 0.6, 'monthly'],
     ['/news/randomx/', 0.6, 'yearly'],
+    ['/articles/', 0.7, 'weekly'],
     ['/changelog/', 0.5, 'weekly'],
     ['/contact/', 0.4, 'yearly'],
     ['/brand/', 0.3, 'yearly'],

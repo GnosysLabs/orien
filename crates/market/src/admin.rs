@@ -80,6 +80,15 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .route("/api/admin/app-reports/{id}/done", post(app_report_done))
         .route("/api/admin/app-reports/{id}/delete", post(delete_app_report))
         .route("/api/admin/app-reports/shots/{name}", get(app_report_shot))
+        .route("/api/admin/articles", get(articles).post(post_article))
+        .route("/api/admin/articles/import", post(import_article))
+        .route("/api/admin/articles/preview", post(preview_article))
+        .route(
+            "/api/admin/articles/picture",
+            post(article_picture).layer(axum::extract::DefaultBodyLimit::max(crate::images::MAX_UPLOAD * 2)),
+        )
+        .route("/api/admin/articles/{id}", post(edit_article))
+        .route("/api/admin/articles/{id}/remove", post(remove_article))
         .route("/api/admin/sites", get(sites))
         .route("/api/admin/sites/{id}/off", post(site_off))
         .route("/api/admin/sites/{id}/on", post(site_on))
@@ -583,6 +592,95 @@ async fn remove_theme(State(admin): State<Admin>, headers: HeaderMap, Path(id): 
     admin.app.images.remove(&picture);
     admin.app.images.remove(&thumb);
     println!("{login} took down theme {id}");
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+// ---- Articles (see articles.rs) ----
+
+/// Every posted article, whole, for the dashboard's list and editor.
+async fn articles(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
+    admin.admins.check(&headers)?;
+    let origin = admin.app.origin().to_string();
+    let list: Vec<_> = admin.app.store().articles()?.iter().map(|a| crate::articles::whole(&origin, a)).collect();
+    Ok(Json(json!({ "articles": list })).into_response())
+}
+
+#[derive(Deserialize)]
+struct ImportLink {
+    url: String,
+}
+
+/// Reads an X article into a draft, its pictures saved here. Nothing is
+/// posted: the dashboard shows the draft to check first.
+async fn import_article(State(admin): State<Admin>, headers: HeaderMap, Json(link): Json<ImportLink>) -> Answer {
+    let login = admin.admins.check(&headers)?;
+    let app = admin.app.clone();
+    let (draft, problems) = tokio::task::spawn_blocking(move || crate::articles::import(&link.url, app.images()))
+        .await
+        .map_err(|e| Failure::Broken(e.into()))?
+        .map_err(|e| Failure::Refused(format!("{e:#}")))?;
+    println!("{login} imported an article from {}", draft.x_url.as_deref().unwrap_or("X"));
+    Ok(Json(json!({ "draft": draft, "problems": problems })).into_response())
+}
+
+#[derive(Deserialize)]
+struct PreviewBody {
+    body: String,
+}
+
+/// The words as the pages will show them.
+async fn preview_article(State(admin): State<Admin>, headers: HeaderMap, Json(text): Json<PreviewBody>) -> Answer {
+    admin.admins.check(&headers)?;
+    Ok(Json(json!({ "html": crate::articles::html(&text.body, admin.app.origin()) })).into_response())
+}
+
+#[derive(Deserialize)]
+struct PictureUpload {
+    /// The picture, in base64 (a data: address is fine too).
+    data: String,
+}
+
+/// A picture for an article, added in the editor: saved as our own JPEG.
+async fn article_picture(State(admin): State<Admin>, headers: HeaderMap, Json(upload): Json<PictureUpload>) -> Answer {
+    admin.admins.check(&headers)?;
+    use base64::Engine;
+    let data = upload.data.rsplit_once(',').map_or(upload.data.as_str(), |(_, d)| d);
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(|_| Failure::Refused("that isn't a picture".into()))?;
+    let (jpeg, _, _) = crate::images::post_picture(&bytes).map_err(refused)?;
+    let name = admin.app.images().save(&jpeg)?;
+    Ok(Json(json!({ "name": name, "url": format!("/api/market/images/{name}") })).into_response())
+}
+
+/// Posts an article to the website and the app.
+async fn post_article(State(admin): State<Admin>, headers: HeaderMap, Json(draft): Json<crate::articles::Draft>) -> Answer {
+    let login = admin.admins.check(&headers)?;
+    let draft = draft.checked().map_err(Failure::Refused)?;
+    let article = admin.app.store().post_article(&draft, now())?;
+    println!("{login} posted article {} ({})", article.id, article.slug);
+    Ok(Json(crate::articles::whole(admin.app.origin(), &article)).into_response())
+}
+
+/// Saves changes to a posted article; its address and date stay.
+async fn edit_article(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>, Json(draft): Json<crate::articles::Draft>) -> Answer {
+    let login = admin.admins.check(&headers)?;
+    let draft = draft.checked().map_err(Failure::Refused)?;
+    let unused = admin.app.store().edit_article(id, &draft, now()).map_err(refused)?;
+    for picture in unused {
+        admin.app.images().remove(&picture);
+    }
+    let article = admin.app.store().article_by_id(id)?.ok_or(Failure::NotFound)?;
+    println!("{login} edited article {id}");
+    Ok(Json(crate::articles::whole(admin.app.origin(), &article)).into_response())
+}
+
+/// Takes an article down from the website and the app, its pictures with it.
+async fn remove_article(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+    let login = admin.admins.check(&headers)?;
+    let pictures = admin.app.store().remove_article(id).map_err(refused)?;
+    for picture in pictures {
+        admin.app.images().remove(&picture);
+    }
+    println!("{login} removed article {id}");
     Ok(Json(json!({ "ok": true })).into_response())
 }
 

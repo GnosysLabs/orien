@@ -29,6 +29,7 @@ import {
   SlidersHorizontal,
   Image as ImageIcon,
   MessageCircle,
+  Newspaper,
 } from "lucide-react";
 import { COMMUNITY_LIVE, MARKETPLACE_LIVE, WALLET_SIGN_IN_DOCS } from "@/lib/brand";
 import { SIDEBAR } from "@/lib/nav";
@@ -307,6 +308,7 @@ const COMMUNITY: MenuItem[] = [
     : []),
 ];
 const LEARN: MenuItem[] = [
+  { href: "/articles/", label: "Articles", detail: "News and guides from the Orien team", icon: Newspaper },
   { href: "/how-it-works/", label: "How it works", detail: "Payments and mining, in plain words", icon: BookOpen },
   { href: "/paper/", label: "Technical paper", detail: "Every rule of the network, stated exactly", icon: FileText },
   { href: "/changelog/", label: "Changelog", detail: "What changed, release by release", icon: History },
