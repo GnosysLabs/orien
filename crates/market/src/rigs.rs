@@ -271,14 +271,14 @@ impl Store {
             .optional()?)
     }
 
-    /// Every machine of the account, those mining first, then by name.
+    /// Every machine of the account, by name.
     pub fn rigs(&self, account: i64) -> Result<Vec<Rig>> {
         let mut query = self.db.prepare(
             "SELECT id, name, kind, address, mining, tries, threads, epoch, shares, version, system, last_seen
              FROM rigs WHERE account = ?1 ORDER BY name COLLATE NOCASE",
         )?;
         let at = now();
-        let mut rigs: Vec<Rig> = query
+        let rigs: Vec<Rig> = query
             .query_map([account], |r| {
                 let last_seen: u64 = r.get(11)?;
                 let online = last_seen > 0 && at.saturating_sub(last_seen) <= ONLINE_FOR;
@@ -299,7 +299,6 @@ impl Store {
                 })
             })?
             .collect::<rusqlite::Result<_>>()?;
-        rigs.sort_by_key(|r| !r.mining);
         Ok(rigs)
     }
 
@@ -430,7 +429,7 @@ impl Live {
     pub fn list(&self, store: &Store, account: i64) -> Result<Vec<Rig>> {
         let rigs = self.rigs.lock().unwrap();
         let at = now();
-        let mut list: Vec<Rig> = store
+        let list: Vec<Rig> = store
             .rigs(account)?
             .into_iter()
             .map(|saved| {
@@ -443,7 +442,6 @@ impl Live {
                 rig
             })
             .collect();
-        list.sort_by_key(|r| !r.mining);
         Ok(list)
     }
 

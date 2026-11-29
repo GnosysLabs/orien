@@ -7313,7 +7313,9 @@
       $("rg-list").innerHTML = '<div class="empty">No machines yet. Mine in Orien Wallet while signed in, or add a rig.</div>';
       return;
     }
-    $("rg-list").innerHTML = rigs.map(rigFresh).map((r) => {
+    // In one order, by name, so a card never moves as machines start and stop.
+    const ordered = rigs.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }) || a.id.localeCompare(b.id));
+    $("rg-list").innerHTML = ordered.map(rigFresh).map((r) => {
       // This computer as it is right now, not as it last reported.
       if (r.id === myRigId && rigLocal) {
         const on = !!(rigLocal.running && rigLocal.tries_per_second);
