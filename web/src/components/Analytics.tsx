@@ -13,11 +13,26 @@ let firstView = true
 const OPT_OUT = 'orien_no_analytics'
 const CAMPAIGN = 'orien_from'
 
-/** The ad or campaign link this visit came through (?from=NAME), kept for
- * the visit only (this tab), so its downloads count for that ad too. */
+/** Ad networks whose clicks count as their ad even when the ad's link has
+ * no ?from=: the referrer's host, and the name it counts under. */
+const AD_NETWORKS: [RegExp, string][] = [[/(^|\.)a-ads\.com$/i, 'aads']]
+
+/** The ad network a click came from, by the referrer, if it's one we know. */
+function adNetwork(): string | undefined {
+  try {
+    const host = document.referrer ? new URL(document.referrer).hostname : ''
+    return AD_NETWORKS.find(([pattern]) => pattern.test(host))?.[1]
+  } catch {
+    return undefined
+  }
+}
+
+/** The ad or campaign link this visit came through (?from=NAME, or a known
+ * ad network's click), kept for the visit only (this tab), so its downloads
+ * count for that ad too. */
 function campaign(): string | undefined {
   try {
-    const from = new URLSearchParams(location.search).get('from')
+    const from = new URLSearchParams(location.search).get('from') ?? (sessionStorage.getItem(CAMPAIGN) ? null : adNetwork())
     if (from && /^[a-z0-9_-]{1,24}$/i.test(from)) sessionStorage.setItem(CAMPAIGN, from.toLowerCase())
     return sessionStorage.getItem(CAMPAIGN) ?? undefined
   } catch {
