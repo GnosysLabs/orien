@@ -381,12 +381,15 @@ impl Prepared {
         let flags = RandomXFlag::get_recommended_flags();
         #[cfg(feature = "randomx")]
         let vm = match (&self.dataset, &self.cache) {
-            // Each machine's 2 MB scratchpad is in plain memory, even when the
-            // dataset is in large pages: randomx-rs hands back a machine
-            // whether or not RandomX could make one, and with no large page
-            // left for its scratchpad RandomX can't, so the first hash
-            // stopped the whole app.
-            (Some(dataset), _) => Some(RandomXVM::new(flags | RandomXFlag::FLAG_FULL_MEM, None, Some(dataset.0.clone())).expect("RandomX cannot make a machine")),
+            // Each machine's 2 MB scratchpad goes in a large page too when the
+            // dataset does (much faster), and in plain memory when no large
+            // page is left: RandomX then can't make the machine, which our
+            // randomx-rs reports instead of crashing on the first hash.
+            (Some(dataset), _) => {
+                let full = flags | RandomXFlag::FLAG_FULL_MEM;
+                let large = if self.large { RandomXVM::new(full | RandomXFlag::FLAG_LARGE_PAGES, None, Some(dataset.0.clone())).ok() } else { None };
+                Some(large.unwrap_or_else(|| RandomXVM::new(full, None, Some(dataset.0.clone())).expect("RandomX cannot make a machine")))
+            }
             (None, Some(cache)) => Some(RandomXVM::new(flags, Some(cache.0.clone()), None).expect("RandomX cannot make a machine")),
             (None, None) => None,
         };
