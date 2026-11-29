@@ -2147,6 +2147,10 @@
     [
       "^≈ (.+) SOL per ORN, fixed when you place the order$",
       "ORN başına ≈ {0} SOL, emri verdiğinizde sabitlenir"
+    ],
+    [
+      "^(\\d+) cores$",
+      "{0} çekirdek"
     ]
   ],
   "_guides": {
@@ -2682,5 +2686,23 @@
   "Bug hunter": "Hata avcısı",
   "Reported a problem in Orien Wallet that got fixed.": "Orien Wallet’ta düzeltilen bir sorunu bildirdi.",
   "It opens again in a few seconds, on the newest version.": "Birkaç saniye içinde en yeni sürümle yeniden açılır.",
-  "New versions install as the app opens, or after ten minutes untouched": "Yeni sürümler uygulama açılırken ya da on dakika kullanılmadığında yüklenir"
+  "New versions install as the app opens, or after ten minutes untouched": "Yeni sürümler uygulama açılırken ya da on dakika kullanılmadığında yüklenir",
+  "Your rigs": "Rig’lerin",
+  "Sign in to Orien Network to see every computer and rig that mines for you, in one list.": "Senin için kazan tüm bilgisayarları ve rig’leri tek listede görmek için Orien Network’e giriş yap.",
+  "Mining now": "Şu an kazılıyor",
+  "Machines mining": "Kazan makineler",
+  "This hour, estimated": "Bu saat, tahmini",
+  "Machines": "Makineler",
+  "Add a rig": "Rig ekle",
+  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "Rig’de eşleştirme kodunla bir kez kazı yap. Ardından burada görünür ve birkaç dakikada bir rapor verir.",
+  "Pairing code": "Eşleştirme kodu",
+  "New code": "Yeni kod",
+  "With HiveOS, add": "HiveOS’ta",
+  "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "kodunu flight sheet’in Extra config arguments alanına ekle; her rig worker adıyla listelenir. Yeni kod, rig’lerin eski kodla katılmasını engeller; zaten burada olan rig’ler kalır.",
+  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "Her makinenin ödülleri, her kontrol noktasında kendi adresine gider. Tahminler, bu saat şu ana kadarki paylarından hesaplanır.",
+  "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "Henüz makine yok. Giriş yapmışken Orien Wallet’ta kazı yap veya bir rig ekle.",
+  "None yet": "Henüz yok",
+  "Waiting for its first report": "İlk raporu bekleniyor",
+  "Not mining": "Kazmıyor",
+  "this hour": "bu saat"
 }

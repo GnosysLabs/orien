@@ -2147,6 +2147,10 @@
     [
       "^≈ (.+) SOL per ORN, fixed when you place the order$",
       "≈ {0} SOL mỗi ORN, cố định khi bạn đặt lệnh"
+    ],
+    [
+      "^(\\d+) cores$",
+      "{0} nhân"
     ]
   ],
   "_guides": {
@@ -2682,5 +2686,23 @@
   "Bug hunter": "Thợ săn lỗi",
   "Reported a problem in Orien Wallet that got fixed.": "Đã báo một sự cố trong Orien Wallet và sự cố đó đã được sửa.",
   "It opens again in a few seconds, on the newest version.": "Ứng dụng sẽ mở lại sau vài giây với phiên bản mới nhất.",
-  "New versions install as the app opens, or after ten minutes untouched": "Phiên bản mới được cài khi mở ứng dụng hoặc sau mười phút không dùng"
+  "New versions install as the app opens, or after ten minutes untouched": "Phiên bản mới được cài khi mở ứng dụng hoặc sau mười phút không dùng",
+  "Your rigs": "Máy đào của bạn",
+  "Sign in to Orien Network to see every computer and rig that mines for you, in one list.": "Đăng nhập Orien Network để xem mọi máy tính và máy đào đang đào cho bạn trong một danh sách.",
+  "Mining now": "Đang đào",
+  "Machines mining": "Máy đang đào",
+  "This hour, estimated": "Giờ này, ước tính",
+  "Machines": "Máy",
+  "Add a rig": "Thêm máy đào",
+  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "Trên máy đào, hãy đào một lần với mã ghép nối của bạn. Sau đó máy sẽ hiện ở đây và báo cáo vài phút một lần.",
+  "Pairing code": "Mã ghép nối",
+  "New code": "Mã mới",
+  "With HiveOS, add": "Với HiveOS, thêm",
+  "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "vào Extra config arguments của flight sheet; mỗi máy đào hiện theo tên worker. Mã mới ngăn máy đào tham gia bằng mã cũ; các máy đào đã có ở đây vẫn giữ nguyên.",
+  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "Phần thưởng của mỗi máy được gửi đến địa chỉ riêng của máy đó tại mỗi điểm kiểm tra. Ước tính dựa trên phần việc của máy trong giờ này đến nay.",
+  "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "Chưa có máy nào. Hãy đào trong Orien Wallet khi đã đăng nhập, hoặc thêm máy đào.",
+  "None yet": "Chưa có",
+  "Waiting for its first report": "Đang chờ báo cáo đầu tiên",
+  "Not mining": "Không đào",
+  "this hour": "giờ này"
 }

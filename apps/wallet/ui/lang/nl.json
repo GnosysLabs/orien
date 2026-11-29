@@ -2147,6 +2147,10 @@
     [
       "^≈ (.+) SOL per ORN, fixed when you place the order$",
       "≈ {0} SOL per ORN, vast zodra je de order plaatst"
+    ],
+    [
+      "^(\\d+) cores$",
+      "{0} kernen"
     ]
   ],
   "_guides": {
@@ -2682,5 +2686,23 @@
   "Bug hunter": "Bugjager",
   "Reported a problem in Orien Wallet that got fixed.": "Meldde een probleem in Orien Wallet dat is opgelost.",
   "It opens again in a few seconds, on the newest version.": "Hij opent over een paar seconden weer, met de nieuwste versie.",
-  "New versions install as the app opens, or after ten minutes untouched": "Nieuwe versies worden geïnstalleerd als de app opent, of na tien minuten zonder gebruik"
+  "New versions install as the app opens, or after ten minutes untouched": "Nieuwe versies worden geïnstalleerd als de app opent, of na tien minuten zonder gebruik",
+  "Your rigs": "Je rigs",
+  "Sign in to Orien Network to see every computer and rig that mines for you, in one list.": "Log in bij Orien Network om alle computers en rigs die voor je minen in één lijst te zien.",
+  "Mining now": "Nu aan het minen",
+  "Machines mining": "Machines aan het minen",
+  "This hour, estimated": "Dit uur, geschat",
+  "Machines": "Machines",
+  "Add a rig": "Rig toevoegen",
+  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "Mine op de rig één keer met je koppelcode. Daarna verschijnt hij hier en meldt hij zich om de paar minuten.",
+  "Pairing code": "Koppelcode",
+  "New code": "Nieuwe code",
+  "With HiveOS, add": "Voeg bij HiveOS",
+  "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "toe aan de Extra config arguments van de flight sheet; elke rig staat onder zijn workernaam. Een nieuwe code voorkomt dat rigs met de oude meedoen; rigs die hier al staan, blijven.",
+  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "De beloningen van elke machine gaan bij elk checkpoint naar zijn eigen adres. Schattingen komen uit zijn shares tot nu toe dit uur.",
+  "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "Nog geen machines. Mine in Orien Wallet terwijl je bent ingelogd, of voeg een rig toe.",
+  "None yet": "Nog geen",
+  "Waiting for its first report": "Wacht op eerste melding",
+  "Not mining": "Mint niet",
+  "this hour": "dit uur"
 }

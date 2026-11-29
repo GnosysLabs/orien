@@ -2147,6 +2147,10 @@
     [
       "^≈ (.+) SOL per ORN, fixed when you place the order$",
       "≈ {0} SOL por ORN, fijado al colocar la orden"
+    ],
+    [
+      "^(\\d+) cores$",
+      "{0} núcleos"
     ]
   ],
   "_guides": {
@@ -2682,5 +2686,23 @@
   "Bug hunter": "Cazador de bugs",
   "Reported a problem in Orien Wallet that got fixed.": "Informó de un problema en Orien Wallet que se solucionó.",
   "It opens again in a few seconds, on the newest version.": "Se abre de nuevo en unos segundos, con la versión más reciente.",
-  "New versions install as the app opens, or after ten minutes untouched": "Las versiones nuevas se instalan al abrir la app o tras diez minutos sin usarla"
+  "New versions install as the app opens, or after ten minutes untouched": "Las versiones nuevas se instalan al abrir la app o tras diez minutos sin usarla",
+  "Your rigs": "Tus rigs",
+  "Sign in to Orien Network to see every computer and rig that mines for you, in one list.": "Inicia sesión en Orien Network para ver en una sola lista todas las computadoras y rigs que minan para ti.",
+  "Mining now": "Minando ahora",
+  "Machines mining": "Máquinas minando",
+  "This hour, estimated": "Esta hora, estimado",
+  "Machines": "Máquinas",
+  "Add a rig": "Añadir un rig",
+  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "En el rig, mina una vez con tu código de vinculación. Después aparece aquí e informa cada pocos minutos.",
+  "Pairing code": "Código de vinculación",
+  "New code": "Código nuevo",
+  "With HiveOS, add": "Con HiveOS, añade",
+  "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "a los Extra config arguments de la flight sheet; cada rig aparece con su nombre de worker. Un código nuevo impide que se unan rigs con el anterior; los rigs que ya están aquí se quedan.",
+  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "Las recompensas de cada máquina van a su propia dirección en cada punto de control. Las estimaciones salen de sus acciones de esta hora hasta ahora.",
+  "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "Aún no hay máquinas. Mina en Orien Wallet con la sesión iniciada o añade un rig.",
+  "None yet": "Aún no hay",
+  "Waiting for its first report": "Esperando su primer informe",
+  "Not mining": "No está minando",
+  "this hour": "esta hora"
 }

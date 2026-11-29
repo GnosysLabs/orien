@@ -2147,6 +2147,10 @@
     [
       "^≈ (.+) SOL per ORN, fixed when you place the order$",
       "1 ORN あたり ≈ {0} SOL（注文時に固定）"
+    ],
+    [
+      "^(\\d+) cores$",
+      "{0} コア"
     ]
   ],
   "_guides": {
@@ -2682,5 +2686,23 @@
   "Bug hunter": "バグハンター",
   "Reported a problem in Orien Wallet that got fixed.": "修正された Orien Wallet の問題を報告しました。",
   "It opens again in a few seconds, on the newest version.": "数秒後に最新バージョンで再び開きます。",
-  "New versions install as the app opens, or after ten minutes untouched": "新しいバージョンは、アプリを開いたとき、または10分間操作がないときにインストールされます"
+  "New versions install as the app opens, or after ten minutes untouched": "新しいバージョンは、アプリを開いたとき、または10分間操作がないときにインストールされます",
+  "Your rigs": "あなたのリグ",
+  "Sign in to Orien Network to see every computer and rig that mines for you, in one list.": "Orien Network にサインインすると、あなたのためにマイニングしているすべてのコンピューターとリグを一覧で確認できます。",
+  "Mining now": "現在のマイニング",
+  "Machines mining": "マイニング中のマシン",
+  "This hour, estimated": "この1時間（推定）",
+  "Machines": "マシン",
+  "Add a rig": "リグを追加",
+  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "リグでペアリングコードを使って一度マイニングしてください。その後ここに表示され、数分ごとに報告されます。",
+  "Pairing code": "ペアリングコード",
+  "New code": "新しいコード",
+  "With HiveOS, add": "HiveOS では、",
+  "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "をフライトシートの Extra config arguments に追加します。各リグはワーカー名で表示されます。新しいコードを作ると古いコードでは参加できなくなりますが、すでにここにあるリグはそのまま残ります。",
+  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "各マシンの報酬は、チェックポイントごとにそのマシン自身のアドレスに送られます。推定値はこの1時間のこれまでのシェアから算出されます。",
+  "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "まだマシンがありません。サインインした状態で Orien Wallet でマイニングするか、リグを追加してください。",
+  "None yet": "まだありません",
+  "Waiting for its first report": "最初の報告を待っています",
+  "Not mining": "マイニングしていません",
+  "this hour": "この1時間"
 }

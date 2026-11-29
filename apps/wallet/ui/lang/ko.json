@@ -2147,6 +2147,10 @@
     [
       "^≈ (.+) SOL per ORN, fixed when you place the order$",
       "ORN당 ≈ {0} SOL, 주문 시 고정"
+    ],
+    [
+      "^(\\d+) cores$",
+      "{0}코어"
     ]
   ],
   "_guides": {
@@ -2682,5 +2686,23 @@
   "Bug hunter": "버그 헌터",
   "Reported a problem in Orien Wallet that got fixed.": "Orien Wallet의 문제를 신고했고 수정되었습니다.",
   "It opens again in a few seconds, on the newest version.": "몇 초 후 최신 버전으로 다시 열립니다.",
-  "New versions install as the app opens, or after ten minutes untouched": "새 버전은 앱을 열 때 또는 10분 동안 사용하지 않을 때 설치됩니다"
+  "New versions install as the app opens, or after ten minutes untouched": "새 버전은 앱을 열 때 또는 10분 동안 사용하지 않을 때 설치됩니다",
+  "Your rigs": "내 리그",
+  "Sign in to Orien Network to see every computer and rig that mines for you, in one list.": "Orien Network에 로그인하면 나를 위해 채굴하는 모든 컴퓨터와 리그를 한 목록에서 볼 수 있습니다.",
+  "Mining now": "현재 채굴",
+  "Machines mining": "채굴 중인 기기",
+  "This hour, estimated": "이번 시간, 예상",
+  "Machines": "기기",
+  "Add a rig": "리그 추가",
+  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "리그에서 페어링 코드로 한 번 채굴하세요. 그러면 여기에 표시되고 몇 분마다 보고합니다.",
+  "Pairing code": "페어링 코드",
+  "New code": "새 코드",
+  "With HiveOS, add": "HiveOS에서는",
+  "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "을(를) 플라이트 시트의 Extra config arguments에 추가하세요. 각 리그는 워커 이름으로 표시됩니다. 새 코드를 만들면 이전 코드로는 리그가 참여할 수 없으며, 이미 여기 있는 리그는 그대로 남습니다.",
+  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "각 기기의 보상은 체크포인트마다 해당 기기의 주소로 갑니다. 예상치는 이번 시간 지금까지의 셰어로 계산됩니다.",
+  "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "아직 기기가 없습니다. 로그인한 상태로 Orien Wallet에서 채굴하거나 리그를 추가하세요.",
+  "None yet": "아직 없음",
+  "Waiting for its first report": "첫 보고를 기다리는 중",
+  "Not mining": "채굴 안 함",
+  "this hour": "이번 시간"
 }

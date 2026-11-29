@@ -2147,6 +2147,10 @@
     [
       "^≈ (.+) SOL per ORN, fixed when you place the order$",
       "≈ {0} SOL par ORN, fixé au moment de passer l’ordre"
+    ],
+    [
+      "^(\\d+) cores$",
+      "{0} cœurs"
     ]
   ],
   "_guides": {
@@ -2682,5 +2686,23 @@
   "Bug hunter": "Chasseur de bugs",
   "Reported a problem in Orien Wallet that got fixed.": "A signalé un problème dans Orien Wallet qui a été corrigé.",
   "It opens again in a few seconds, on the newest version.": "Elle se rouvre dans quelques secondes, dans sa version la plus récente.",
-  "New versions install as the app opens, or after ten minutes untouched": "Les nouvelles versions s’installent à l’ouverture de l’app, ou après dix minutes sans utilisation"
+  "New versions install as the app opens, or after ten minutes untouched": "Les nouvelles versions s’installent à l’ouverture de l’app, ou après dix minutes sans utilisation",
+  "Your rigs": "Vos rigs",
+  "Sign in to Orien Network to see every computer and rig that mines for you, in one list.": "Connectez-vous à Orien Network pour voir dans une seule liste tous les ordinateurs et rigs qui minent pour vous.",
+  "Mining now": "Minage en cours",
+  "Machines mining": "Machines en minage",
+  "This hour, estimated": "Cette heure, estimation",
+  "Machines": "Machines",
+  "Add a rig": "Ajouter un rig",
+  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "Sur le rig, minez une fois avec votre code d’appairage. Il apparaît ensuite ici et se signale toutes les quelques minutes.",
+  "Pairing code": "Code d’appairage",
+  "New code": "Nouveau code",
+  "With HiveOS, add": "Avec HiveOS, ajoutez",
+  "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "aux Extra config arguments du flight sheet ; chaque rig apparaît sous son nom de worker. Un nouveau code empêche les rigs de rejoindre avec l’ancien ; les rigs déjà ici restent.",
+  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "Les récompenses de chaque machine vont à sa propre adresse, à chaque point de contrôle. Les estimations se fondent sur ses parts de cette heure jusqu’ici.",
+  "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "Aucune machine pour l’instant. Minez dans Orien Wallet en étant connecté, ou ajoutez un rig.",
+  "None yet": "Aucune pour l’instant",
+  "Waiting for its first report": "En attente de son premier rapport",
+  "Not mining": "Ne mine pas",
+  "this hour": "cette heure"
 }

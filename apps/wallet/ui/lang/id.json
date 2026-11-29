@@ -2147,6 +2147,10 @@
     [
       "^≈ (.+) SOL per ORN, fixed when you place the order$",
       "≈ {0} SOL per ORN, tetap sejak order dipasang"
+    ],
+    [
+      "^(\\d+) cores$",
+      "{0} inti"
     ]
   ],
   "_guides": {
@@ -2682,5 +2686,23 @@
   "Bug hunter": "Pemburu bug",
   "Reported a problem in Orien Wallet that got fixed.": "Melaporkan masalah di Orien Wallet yang kemudian diperbaiki.",
   "It opens again in a few seconds, on the newest version.": "Aplikasi terbuka lagi dalam beberapa detik, dengan versi terbaru.",
-  "New versions install as the app opens, or after ten minutes untouched": "Versi baru terpasang saat aplikasi dibuka, atau setelah sepuluh menit tidak disentuh"
+  "New versions install as the app opens, or after ten minutes untouched": "Versi baru terpasang saat aplikasi dibuka, atau setelah sepuluh menit tidak disentuh",
+  "Your rigs": "Rig kamu",
+  "Sign in to Orien Network to see every computer and rig that mines for you, in one list.": "Masuk ke Orien Network untuk melihat semua komputer dan rig yang menambang untukmu dalam satu daftar.",
+  "Mining now": "Menambang sekarang",
+  "Machines mining": "Mesin yang menambang",
+  "This hour, estimated": "Jam ini, perkiraan",
+  "Machines": "Mesin",
+  "Add a rig": "Tambah rig",
+  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "Di rig, tambang sekali dengan kode pasangan kamu. Setelah itu rig muncul di sini dan melapor setiap beberapa menit.",
+  "Pairing code": "Kode pasangan",
+  "New code": "Kode baru",
+  "With HiveOS, add": "Dengan HiveOS, tambahkan",
+  "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "ke Extra config arguments di flight sheet; setiap rig tampil dengan nama worker-nya. Kode baru mencegah rig bergabung dengan kode lama; rig yang sudah ada di sini tetap.",
+  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "Hadiah setiap mesin dikirim ke alamatnya sendiri di setiap checkpoint. Perkiraan dihitung dari share-nya sejauh ini dalam jam ini.",
+  "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "Belum ada mesin. Menambanglah di Orien Wallet saat masuk, atau tambah rig.",
+  "None yet": "Belum ada",
+  "Waiting for its first report": "Menunggu laporan pertamanya",
+  "Not mining": "Tidak menambang",
+  "this hour": "jam ini"
 }

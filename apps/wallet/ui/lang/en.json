@@ -1417,6 +1417,10 @@
     [
       "^Code accepted\\. Mine with wallet ([0-9a-fA-F…]+) in Orien Wallet on a computer\\.$",
       "Code accepted. Mine with wallet {0} in Orien Wallet on a computer."
+    ],
+    [
+      "^(\\d+) cores$",
+      "{0} cores"
     ]
   ],
   "Enter the 12-character invite code.": "Enter the 12-character invite code.",
@@ -1563,5 +1567,23 @@
   "Bug hunter": "Bug hunter",
   "Reported a problem in Orien Wallet that got fixed.": "Reported a problem in Orien Wallet that got fixed.",
   "It opens again in a few seconds, on the newest version.": "It opens again in a few seconds, on the newest version.",
-  "New versions install as the app opens, or after ten minutes untouched": "New versions install as the app opens, or after ten minutes untouched"
+  "New versions install as the app opens, or after ten minutes untouched": "New versions install as the app opens, or after ten minutes untouched",
+  "Your rigs": "Your rigs",
+  "Sign in to Orien Network to see every computer and rig that mines for you, in one list.": "Sign in to Orien Network to see every computer and rig that mines for you, in one list.",
+  "Mining now": "Mining now",
+  "Machines mining": "Machines mining",
+  "This hour, estimated": "This hour, estimated",
+  "Machines": "Machines",
+  "Add a rig": "Add a rig",
+  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.",
+  "Pairing code": "Pairing code",
+  "New code": "New code",
+  "With HiveOS, add": "With HiveOS, add",
+  "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.",
+  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.",
+  "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "No machines yet. Mine in Orien Wallet while signed in, or add a rig.",
+  "None yet": "None yet",
+  "Waiting for its first report": "Waiting for its first report",
+  "Not mining": "Not mining",
+  "this hour": "this hour"
 }

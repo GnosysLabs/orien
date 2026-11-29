@@ -2147,6 +2147,10 @@
     [
       "^≈ (.+) SOL per ORN, fixed when you place the order$",
       "每 ORN ≈ {0} SOL，下單時固定"
+    ],
+    [
+      "^(\\d+) cores$",
+      "{0} 核心"
     ]
   ],
   "_guides": {
@@ -2682,5 +2686,23 @@
   "Bug hunter": "漏洞獵人",
   "Reported a problem in Orien Wallet that got fixed.": "回報了 Orien Wallet 中的一個問題，並已修復。",
   "It opens again in a few seconds, on the newest version.": "幾秒後會以最新版本重新開啟。",
-  "New versions install as the app opens, or after ten minutes untouched": "新版本會在開啟 App 時，或閒置十分鐘後安裝"
+  "New versions install as the app opens, or after ten minutes untouched": "新版本會在開啟 App 時，或閒置十分鐘後安裝",
+  "Your rigs": "你的礦機",
+  "Sign in to Orien Network to see every computer and rig that mines for you, in one list.": "登入 Orien Network，即可在同一個清單中查看所有為你挖礦的電腦與礦機。",
+  "Mining now": "目前挖礦",
+  "Machines mining": "挖礦中的機器",
+  "This hour, estimated": "本小時預估",
+  "Machines": "機器",
+  "Add a rig": "新增礦機",
+  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "在礦機上用你的配對碼挖礦一次，之後它就會顯示在這裡，並每隔幾分鐘回報一次。",
+  "Pairing code": "配對碼",
+  "New code": "新配對碼",
+  "With HiveOS, add": "使用 HiveOS 時，將",
+  "to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.": "加入飛行表的 Extra config arguments；每台礦機會以其 worker 名稱列出。新配對碼會讓礦機無法再用舊配對碼加入；已在這裡的礦機會保留。",
+  "Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.": "每台機器的獎勵會在每個檢查點發送到它自己的地址。預估值來自它本小時至今的份額。",
+  "No machines yet. Mine in Orien Wallet while signed in, or add a rig.": "還沒有機器。登入後在 Orien Wallet 中挖礦，或新增礦機。",
+  "None yet": "尚無",
+  "Waiting for its first report": "等待第一次回報",
+  "Not mining": "未在挖礦",
+  "this hour": "本小時"
 }
