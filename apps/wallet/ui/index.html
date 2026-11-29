@@ -15458,7 +15458,10 @@
     const pw = document.getElementById("ch-pay-pw");
     if (pw) pw.focus();
   }
-  $("ch-back").onclick = () => { const wasRoom = chat.room || chat.ai; leaveRoom(); chat.id = null; chat.direct = null; if (wasRoom && chat.from === "inbox") return openInbox(); chat.from === "listing" ? show("listing") : chat.from === "profile" ? show("seller") : chat.from === "contact" ? show("contact") : chat.from === "notices" ? (phone ? openNotices() : home()) : chat.from === "help" ? goBack("chat") : chat.from === "member" ? show("member") : openInbox(); };
+  // Leaving a conversation takes it off the trail first, so the screen it
+  // goes back to never leads back into it (a chat opened from a
+  // notification goes back to Messages, whose Back then goes Home).
+  $("ch-back").onclick = () => { const at = trail.lastIndexOf("chat"); if (at > 0) trail.length = at; const wasRoom = chat.room || chat.ai; leaveRoom(); chat.id = null; chat.direct = null; if (wasRoom && chat.from === "inbox") return openInbox(); chat.from === "listing" ? show("listing") : chat.from === "profile" ? show("seller") : chat.from === "contact" ? show("contact") : chat.from === "notices" ? (phone ? openNotices() : home()) : chat.from === "help" ? goBack("chat") : chat.from === "member" ? show("member") : openInbox(); };
   $("ch-who").onclick = () => { if (chat.conv && chat.conv.with) { market.sellerFrom = "chat"; openSeller(chat.conv.with); } };
   $("ch-about").onclick = () => chat.conv && chat.conv.listing && openListing(chat.conv.listing, "chat");
   // Delete conversation: gone from your Messages (theirs stays); asks twice.
