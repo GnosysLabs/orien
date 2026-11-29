@@ -7289,7 +7289,9 @@
     const rigs = answer.rigs || [];
     const address = (view && view.address) || "YOUR_ORN_ADDRESS";
     $("rg-code").textContent = answer.code || "—";
-    $("rg-cmd").textContent = `orien mine ${address} --name rig-01 --pair ${answer.code}`;
+    // The same line works on every rig: each is listed by its own computer
+    // name, unless given --name.
+    $("rg-cmd").textContent = `orien mine ${address} --pair ${answer.code}`;
     $("rg-hive").textContent = `--pair ${answer.code}`;
     if (!rigs.length) {
       $("rg-list").innerHTML = '<div class="empty">No machines yet. Mine in Orien Wallet while signed in, or add a rig.</div>';
