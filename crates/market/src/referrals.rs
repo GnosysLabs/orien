@@ -498,7 +498,7 @@ impl Store {
                 return Ok(());
             }
         }
-        anyhow::bail!("no new finalized reward payment from the campaign wallet was found")
+        anyhow::bail!("no 7 ORN payment from the campaign wallet to this address was found yet")
     }
 }
 
@@ -527,8 +527,10 @@ pub(crate) fn paid_sequences(
             let (sender, sequence) = entry.order?;
             (sender == from
                 && entry.income == Income::Payment
+                // Final as soon as it's in the history: the hour's
+                // checkpoint, still to come for the current hour, only
+                // dates it.
                 && entry.amount == REWARD
-                && entry.time.is_some()
                 && entry.epoch >= epoch)
                 .then_some(sequence)
         }));
