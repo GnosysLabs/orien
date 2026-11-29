@@ -281,6 +281,78 @@ pub struct Prepared {
     cache: Option<Cache>,
     /// Whether the dataset sits in large pages, which makes RandomX faster.
     large: bool,
+    /// Large pages claimed for the mining threads before the dataset took
+    /// its 2 GB, each handed over as a thread starts (Windows).
+    spare: std::sync::Mutex<Vec<spare::Block>>,
+    /// Set when a thread's 2 MB still had to go in plain memory.
+    plain_threads: std::sync::atomic::AtomicBool,
+}
+
+/// On Windows, memory that has been in use for hours is scattered, and few
+/// unbroken 2 MB blocks are left for large pages: the dataset could take
+/// the last of them and leave the threads' scratchpads in plain memory,
+/// about 15% slower. So a block per processor thread is claimed first,
+/// right after the cache (whose large pages switch on the right to lock
+/// memory), and each is freed the moment a thread asks for its own.
+mod spare {
+    #[cfg(all(feature = "randomx", target_os = "windows"))]
+    pub struct Block(*mut std::ffi::c_void);
+    #[cfg(not(all(feature = "randomx", target_os = "windows")))]
+    pub struct Block;
+
+    #[cfg(all(feature = "randomx", target_os = "windows"))]
+    mod win {
+        use std::ffi::c_void;
+        pub const MEM_COMMIT: u32 = 0x1000;
+        pub const MEM_RESERVE: u32 = 0x2000;
+        pub const MEM_LARGE_PAGES: u32 = 0x2000_0000;
+        pub const MEM_RELEASE: u32 = 0x8000;
+        pub const PAGE_READWRITE: u32 = 0x04;
+        unsafe extern "system" {
+            pub fn VirtualAlloc(address: *mut c_void, size: usize, kind: u32, protect: u32) -> *mut c_void;
+            pub fn VirtualFree(address: *mut c_void, size: usize, kind: u32) -> i32;
+            pub fn GetLargePageMinimum() -> usize;
+        }
+    }
+
+    // SAFETY: the block is only ever freed, from whichever thread holds it.
+    #[cfg(all(feature = "randomx", target_os = "windows"))]
+    unsafe impl Send for Block {}
+
+    #[cfg(all(feature = "randomx", target_os = "windows"))]
+    impl Drop for Block {
+        fn drop(&mut self) {
+            // SAFETY: allocated by VirtualAlloc below, freed once.
+            unsafe { win::VirtualFree(self.0, 0, win::MEM_RELEASE) };
+        }
+    }
+
+    /// Up to `count` blocks of 2 MB in large pages, as many as there are.
+    #[cfg(all(feature = "randomx", target_os = "windows"))]
+    pub fn claim(count: usize) -> Vec<Block> {
+        // SAFETY: plain Windows calls; a null result means none was given.
+        let page = unsafe { win::GetLargePageMinimum() };
+        if page == 0 {
+            return Vec::new();
+        }
+        let size = (2 << 20usize).div_ceil(page) * page;
+        let mut blocks = Vec::new();
+        for _ in 0..count {
+            let address = unsafe {
+                win::VirtualAlloc(std::ptr::null_mut(), size, win::MEM_COMMIT | win::MEM_RESERVE | win::MEM_LARGE_PAGES, win::PAGE_READWRITE)
+            };
+            if address.is_null() {
+                break;
+            }
+            blocks.push(Block(address));
+        }
+        blocks
+    }
+
+    #[cfg(not(all(feature = "randomx", target_os = "windows")))]
+    pub fn claim(_count: usize) -> Vec<Block> {
+        Vec::new()
+    }
 }
 
 /// Flags for mining machines and their memory: large pages first where the
@@ -312,6 +384,8 @@ impl Prepared {
         let _ = try_large;
         #[allow(unused_mut)]
         let (mut dataset, mut cache, mut large) = (None, None, false);
+        #[allow(unused_mut)]
+        let mut spare: Vec<spare::Block> = Vec::new();
         #[cfg(not(feature = "randomx"))]
         if math == Math::RandomX {
             no_randomx();
@@ -324,6 +398,9 @@ impl Prepared {
                 .flatten()
                 .or_else(|| cache_in(false))
                 .expect("RandomX cannot allocate its 256 MB cache");
+            if try_large {
+                spare = spare::claim(std::thread::available_parallelism().map_or(8, |n| n.get()));
+            }
             if try_large && let Ok(full) = RandomXDataset::new(mining_flags(true) | RandomXFlag::FLAG_FULL_MEM, made.clone(), 0) {
                 dataset = Some(Shared(full));
                 large = true;
@@ -334,7 +411,10 @@ impl Prepared {
                 }
             }
         }
-        Prepared { math, seed: *seed, dataset, cache, large }
+        if !large {
+            spare.clear();
+        }
+        Prepared { math, seed: *seed, dataset, cache, large, spare: std::sync::Mutex::new(spare), plain_threads: Default::default() }
     }
 
     /// Makes ready to mine in light mode only: no 2 GB dataset, a quick
@@ -344,7 +424,7 @@ impl Prepared {
         let cache = (math == Math::RandomX).then(|| Shared(light_cache(seed)));
         #[cfg(not(feature = "randomx"))]
         let cache = if math == Math::RandomX { no_randomx() } else { None };
-        Prepared { math, seed: *seed, dataset: None, cache, large: false }
+        Prepared { math, seed: *seed, dataset: None, cache, large: false, spare: Default::default(), plain_threads: Default::default() }
     }
 
     pub fn math(&self) -> Math {
@@ -359,6 +439,11 @@ impl Prepared {
     /// Whether the dataset sits in large pages: RandomX runs faster so.
     pub fn large_pages(&self) -> bool {
         self.large
+    }
+
+    /// Whether every mining thread so far also has its 2 MB in large pages.
+    pub fn threads_in_large_pages(&self) -> bool {
+        self.large && !self.plain_threads.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// How many tries to make between looks at whether to stop.
@@ -387,7 +472,16 @@ impl Prepared {
             // randomx-rs reports instead of crashing on the first hash.
             (Some(dataset), _) => {
                 let full = flags | RandomXFlag::FLAG_FULL_MEM;
-                let large = if self.large { RandomXVM::new(full | RandomXFlag::FLAG_LARGE_PAGES, None, Some(dataset.0.clone())).ok() } else { None };
+                let large = if self.large {
+                    // The block claimed for this thread, freed for its machine.
+                    drop(self.spare.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).pop());
+                    RandomXVM::new(full | RandomXFlag::FLAG_LARGE_PAGES, None, Some(dataset.0.clone())).ok()
+                } else {
+                    None
+                };
+                if self.large && large.is_none() {
+                    self.plain_threads.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
                 Some(large.unwrap_or_else(|| RandomXVM::new(full, None, Some(dataset.0.clone())).expect("RandomX cannot make a machine")))
             }
             (None, Some(cache)) => Some(RandomXVM::new(flags, Some(cache.0.clone()), None).expect("RandomX cannot make a machine")),
@@ -424,7 +518,7 @@ mod tests {
     fn miners_and_validators_agree_on_every_share() {
         let seed = Hash32([5; 32]);
         let shares: Vec<Share> = (0..4).map(|nonce| Share { account: Hash32([9; 32]), nonce }).collect();
-        let light = Prepared { math: Math::RandomX, seed, dataset: None, cache: Some(Shared(light_cache(&seed))), large: false };
+        let light = Prepared { math: Math::RandomX, seed, dataset: None, cache: Some(Shared(light_cache(&seed))), large: false, spare: Default::default(), plain_threads: Default::default() };
         let hasher = light.hasher();
         for share in &shares {
             let judged = judge(Math::RandomX, &seed, share);
