@@ -13624,7 +13624,19 @@
         try { const fresh = await cmCall("GET", `/posts/${cm.pinned.id}`); if (fresh && fresh.post) cm.pinned = fresh.post; } catch {}
       }
       cmPaintFeed();
+      cmPreviewSoon();
     } catch (e) { problem("cm-problem", e); }
+  }
+  // A link's preview is fetched just after its post goes up: while a new
+  // post's preview is still on its way, look again every few seconds, so it
+  // appears by itself.
+  let cmPreviewTimer = 0, cmPreviewTries = 0;
+  function cmPreviewSoon() {
+    clearTimeout(cmPreviewTimer);
+    const waiting = cm.posts.slice(0, 20).some((p) => !p.link && p.body && /https?:\/\//.test(p.body) && !/youtube\.com|youtu\.be/.test(p.body) && Date.now() / 1000 - (p.created || 0) < 180);
+    if (!waiting) { cmPreviewTries = 0; return; }
+    if (++cmPreviewTries > 15) return;
+    cmPreviewTimer = setTimeout(() => { if (!$("community").hidden) cmLoad(false); }, 3000);
   }
   async function cmLoadYou() {
     try { const found = await cmCall("GET", "/board"); cm.you = found.you || null; cm.board = found.board || null; } catch { cm.you = null; }
