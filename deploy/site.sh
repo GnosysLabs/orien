@@ -23,6 +23,17 @@ if [ ! -f web/public/downloads/latest ]; then
     exit 1
 fi
 
+# The network map page loads the files web/src/lib/netviz.json names. They
+# must be the ones in web/public/netviz/, or the map is a blank page. The
+# map's publish-to-site.mjs writes both together; commit both together.
+for netviz_file in $(grep -oE '"(js|css)": "/netviz/[^"]+"' web/src/lib/netviz.json | sed -E 's|.*/netviz/([^"]+)"|\1|'); do
+    if [ ! -f "web/public/netviz/$netviz_file" ]; then
+        echo "web/src/lib/netviz.json names /netviz/$netviz_file, which isn't in web/public/netviz/," >&2
+        echo "so the network map would be blank. Commit the map's files and netviz.json together." >&2
+        exit 1
+    fi
+done
+
 # The marketplace, the swap board and the privacy page need the marketplace's
 # server. MARKETPLACE=1 publishes them, with links to them in the menus;
 # without it, they stay off the live site and out of the menus.
