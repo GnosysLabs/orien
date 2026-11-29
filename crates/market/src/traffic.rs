@@ -20,7 +20,7 @@ const MOST_KEYS: usize = 500;
 /// Pings one address may send in a minute; more are dropped.
 const PINGS_PER_MINUTE: u32 = 120;
 /// A wallet heard from this recently is open now: it checks for an update
-/// every five minutes (from 1.10.8; once an hour before).
+/// every five minutes (from 1.9.42; once an hour before).
 const LIVE_WALLET: u64 = 10 * 60;
 /// Most wallets kept for `wallets_now`, so made-up checks can't grow it.
 const MOST_LIVE_WALLETS: usize = 100_000;
@@ -367,7 +367,7 @@ impl Traffic {
     }
 
     /// Notes a wallet's update check: its `version` and system as the
-    /// update address carries them (none from copies before 1.10.8). Only
+    /// update address carries them (none from copies before 1.9.42). Only
     /// the last check of each wallet is kept, in memory, for `wallets_now`.
     pub fn record_wallet(&self, address: &str, version: Option<&str>, system: Option<&str>) {
         let version = match version {
@@ -554,17 +554,17 @@ mod tests {
     fn wallets_now_counts_each_open_wallet_once_by_its_latest_version() {
         let traffic = Traffic::in_memory();
         for _ in 0..3 {
-            traffic.record_wallet("1.1.1.1", Some("1.10.8"), Some("darwin"));
+            traffic.record_wallet("1.1.1.1", Some("1.9.42"), Some("darwin"));
         }
         traffic.record_wallet("1.1.1.1", Some("1.10.9"), Some("darwin"));
-        traffic.record_wallet("2.2.2.2", Some("1.10.8"), Some("windows"));
+        traffic.record_wallet("2.2.2.2", Some("1.9.42"), Some("windows"));
         traffic.record_wallet("3.3.3.3", None, None);
-        traffic.record_wallet("4.4.4.4", Some("1.10.8; rm -rf"), Some("linux"));
-        traffic.record_wallet("4.4.4.4", Some("1.10.8"), Some("amiga"));
+        traffic.record_wallet("4.4.4.4", Some("1.9.42; rm -rf"), Some("linux"));
+        traffic.record_wallet("4.4.4.4", Some("1.9.42"), Some("amiga"));
         let live = traffic.wallets_now();
         assert_eq!(live.total, 3);
         assert_eq!(live.versions.get("1.10.9"), Some(&1));
-        assert_eq!(live.versions.get("1.10.8"), Some(&1));
+        assert_eq!(live.versions.get("1.9.42"), Some(&1));
         assert_eq!(live.versions.get("older"), Some(&1));
         assert_eq!(live.systems.get("Mac"), Some(&1));
         assert_eq!(live.systems.get("Windows"), Some(&1));

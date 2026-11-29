@@ -153,7 +153,7 @@ function Bars({ rows, total, empty, label = (k: string) => k }: { rows: [string,
   )
 }
 
-/** Wallet versions, newest first, with "older" (copies before 1.10.8) last. */
+/** Wallet versions, newest first, with "older" (copies before 1.9.42) last. */
 function byVersion(counts: Record<string, number>): [string, number][] {
   const key = (v: string) => (v === 'older' ? [-1] : v.split('.').map(Number))
   return Object.entries(counts).sort(([a], [b]) => {
@@ -436,7 +436,7 @@ export default function AdminTraffic() {
               return (
                 <Panel
                   title="Wallets open right now"
-                  sub="Wallet apps heard from in the last 10 minutes, each counted once; updates every 20 seconds. Copies before 1.10.8 check in only once an hour and don't say their version, so they show as older and may be undercounted. Phones aren't counted yet."
+                  sub="Wallet apps heard from in the last 10 minutes, each counted once; updates every 20 seconds. Copies before 1.9.42 check in only once an hour and don't say their version, so they show as older and may be undercounted. Phones aren't counted yet."
                   right={
                     <div className="flex items-center gap-2.5 rounded-full border border-line bg-raised px-4 py-2 text-sm">
                       <span className="relative flex h-2.5 w-2.5">
@@ -451,7 +451,7 @@ export default function AdminTraffic() {
                   <div className="grid gap-8 lg:grid-cols-2">
                     <div>
                       <h3 className="mb-4 text-sm font-semibold text-ink">By version</h3>
-                      <Bars rows={versions} total={live.total} empty={none} label={(v) => (v === 'older' ? 'Older than 1.10.8' : v)} />
+                      <Bars rows={versions} total={live.total} empty={none} label={(v) => (v === 'older' ? 'Older than 1.9.42' : v)} />
                     </div>
                     <div>
                       <h3 className="mb-4 text-sm font-semibold text-ink">By system</h3>
