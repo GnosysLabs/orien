@@ -2709,7 +2709,5 @@
   "this hour": "за этот час",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Награды каждой машины идут на адрес, для которого она майнит, на каждом чекпоинте. Оценка — по её шарам за этот час на данный момент.",
   "Change code": "Сменить код",
-  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "На риге запустите майнинг один раз с кодом привязки. Он появится здесь в течение минуты и будет обновляться.",
-  "ORN this hour": "ORN за этот час",
-  "At this speed, estimated": "При этой скорости, примерно"
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "На риге запустите майнинг один раз с кодом привязки. Он появится здесь в течение минуты и будет обновляться."
 }

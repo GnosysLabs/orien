@@ -2709,7 +2709,5 @@
   "this hour": "この1時間",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "各マシンの報酬は、そのマシンがマイニングしているアドレスに、チェックポイントごとに届きます。推定は、この1時間のこれまでのシェアから計算しています。",
   "Change code": "コードを変更",
-  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "リグで、ペアリングコードを付けて一度マイニングしてください。1分以内にここに表示され、最新の状態に保たれます。",
-  "ORN this hour": "この1時間のORN",
-  "At this speed, estimated": "この速度での推定"
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "リグで、ペアリングコードを付けて一度マイニングしてください。1分以内にここに表示され、最新の状態に保たれます。"
 }

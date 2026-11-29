@@ -2709,7 +2709,5 @@
   "this hour": "esta hora",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Las recompensas de cada equipo van a la dirección para la que mina, en cada checkpoint. Las estimaciones salen de sus acciones de esta hora hasta ahora.",
   "Change code": "Cambiar código",
-  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "En el rig, mina una vez con tu código de vinculación. Aparece aquí en menos de un minuto y se mantiene al día.",
-  "ORN this hour": "ORN esta hora",
-  "At this speed, estimated": "A esta velocidad, estimado"
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "En el rig, mina una vez con tu código de vinculación. Aparece aquí en menos de un minuto y se mantiene al día."
 }
