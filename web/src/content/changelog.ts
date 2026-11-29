@@ -30,10 +30,10 @@ export const CHANGELOG: Entry[] = [
     products: ['wallet', 'orien'],
     version: '1.9.48',
     title: 'One card per computer in Your rigs',
-    unreleased: true,
     changes: [
       'Your rigs shows each computer once, even when both Orien Wallet and orien report from it: the one mining shows, else the one online. orien 1.10.12 and the HiveOS package say which computer they run on, the same way the wallet does.',
       'An Orien Wallet in Your rigs that is offline can be removed.',
+      'On Linux, opening a newer Orien Wallet while an older one still runs in the background starts the newer one, instead of showing the older one.',
     ],
   },
   {
