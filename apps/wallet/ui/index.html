@@ -862,7 +862,9 @@
   #go-mine.on .icon, #hs-mine.mining .hs-ico { position: relative; }
   #go-mine.on .icon::after, #hs-mine.mining .hs-ico::after {
     content: ""; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none;
-    background: conic-gradient(from 0deg, rgba(var(--aura), 0) 0deg, rgba(var(--aura), 0) 180deg, rgba(var(--aura), 0.12) 200deg, rgb(var(--aura)) 360deg);
+    /* The head's round tip, then the arc fading back from it. */
+    background: radial-gradient(circle at 50% 1.5px, rgb(var(--aura)) 1.5px, transparent 1.8px),
+      conic-gradient(from 0deg, rgba(var(--aura), 0) 0deg, rgba(var(--aura), 0) 180deg, rgba(var(--aura), 0.12) 200deg, rgb(var(--aura)) 360deg);
     -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
     mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
     animation: mine-chase 1.2s linear infinite;
