@@ -6757,7 +6757,20 @@
     setTimeout(() => { cover.hidden = true; }, 260);
   }
   let walletPage;
-  async function showWallets() {
+  async function showWallets(quiet = false) {
+    // Back from a wallet's settings: the list as it was, its names fresh,
+    // and the balances it already had, with nothing covered or reloaded.
+    const kept = walletPage;
+    if (quiet && kept && kept.wallets.length) {
+      show("wallets");
+      const fresh = await loadWallets().catch(() => null);
+      if (kept !== walletPage || $("wallets").hidden || !fresh) return;
+      kept.wallets = fresh;
+      renderWallets(kept);
+      paintWalletBalances(kept);
+      paintSyncCard("sync-wallets");
+      return;
+    }
     const page = walletPage = { wallets: [], orn: {}, sol: new Map() };
     const screen = $("wallets");
     screen.setAttribute("aria-busy", "true");
@@ -7301,7 +7314,7 @@
     clearTimeout(nameTimer);
     nameTimer = setTimeout(saveName, 700);
   });
-  $("wr-back").onclick = async () => { await saveName(); await showWallets(); };
+  $("wr-back").onclick = async () => { await saveName(); await showWallets(true); };
 
   $("wf-go").onclick = async () => {
     try {
