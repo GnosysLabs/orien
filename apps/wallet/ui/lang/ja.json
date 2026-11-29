@@ -2708,5 +2708,6 @@
   "Waiting for its first report": "最初の報告を待っています",
   "Not mining": "マイニングしていません",
   "this hour": "この1時間",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "各マシンの報酬は、そのマシンがマイニングしているアドレスに、チェックポイントごとに届きます。推定は、この1時間のこれまでのシェアから計算しています。"
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "各マシンの報酬は、そのマシンがマイニングしているアドレスに、チェックポイントごとに届きます。推定は、この1時間のこれまでのシェアから計算しています。",
+  "Change code": "コードを変更"
 }

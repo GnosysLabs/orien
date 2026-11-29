@@ -2708,5 +2708,6 @@
   "Waiting for its first report": "Esperando su primer informe",
   "Not mining": "No está minando",
   "this hour": "esta hora",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Las recompensas de cada equipo van a la dirección para la que mina, en cada checkpoint. Las estimaciones salen de sus acciones de esta hora hasta ahora."
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Las recompensas de cada equipo van a la dirección para la que mina, en cada checkpoint. Las estimaciones salen de sus acciones de esta hora hasta ahora.",
+  "Change code": "Cambiar código"
 }

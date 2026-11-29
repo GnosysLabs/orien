@@ -1589,5 +1589,6 @@
   "Waiting for its first report": "Waiting for its first report",
   "Not mining": "Not mining",
   "this hour": "this hour",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour."
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.",
+  "Change code": "Change code"
 }

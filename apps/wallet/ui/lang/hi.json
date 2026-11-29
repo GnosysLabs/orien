@@ -2708,5 +2708,6 @@
   "Waiting for its first report": "पहली रिपोर्ट का इंतज़ार",
   "Not mining": "माइन नहीं कर रहा",
   "this hour": "इस घंटे",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "हर मशीन के इनाम उसी पते पर जाते हैं जिसके लिए वह माइन करती है, हर चेकपॉइंट पर। अनुमान इस घंटे अब तक के उसके शेयरों से आते हैं।"
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "हर मशीन के इनाम उसी पते पर जाते हैं जिसके लिए वह माइन करती है, हर चेकपॉइंट पर। अनुमान इस घंटे अब तक के उसके शेयरों से आते हैं।",
+  "Change code": "कोड बदलें"
 }

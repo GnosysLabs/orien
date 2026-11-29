@@ -923,11 +923,7 @@
   #rg-out { display: grid; gap: 16px; justify-items: center; padding: 28px 20px; text-align: center; color: var(--dim);
     border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   #rg-out p { margin: 0; max-width: 360px; line-height: 1.5; }
-  .rg-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--line); }
-  .rg-sum > div { display: grid; gap: 6px; padding: 14px 16px; background: var(--surface); min-width: 0; }
-  .rg-sum span { font-size: 12px; color: var(--dim); }
-  .rg-sum b { font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 4px 10px; }
+  .rg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 4px 12px; }
   .rg-head b { font-size: 14px; }
   .rg-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
   .rg-pair p { margin: 0; color: var(--dim); line-height: 1.5; font-size: 13.5px; }
@@ -4875,15 +4871,10 @@
           <button class="primary pearl" id="rg-signin">Sign in</button>
         </div>
         <div id="rg-in" hidden>
-          <div class="rg-sum">
-            <div><span>Mining now</span><b id="rg-total">—</b></div>
-            <div><span>Machines mining</span><b id="rg-count">—</b></div>
-            <div><span>This hour, estimated</span><b id="rg-earn">—</b></div>
-          </div>
           <div class="rg-head"><b>Machines</b><button class="pill pearl" id="rg-add" aria-expanded="false">Add a rig</button></div>
           <div class="rg-pair" id="rg-pair" hidden>
             <p>On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.</p>
-            <div class="rg-code"><span>Pairing code</span><b id="rg-code" data-no-i18n>—</b><button class="pill" id="rg-code-new">New code</button></div>
+            <div class="rg-code"><span>Pairing code</span><b id="rg-code" data-no-i18n>—</b><button class="pill" id="rg-code-new">Change code</button></div>
             <div class="rg-cmd"><code id="rg-cmd" data-no-i18n></code><button class="pill" id="rg-copy">Copy</button></div>
             <p class="fineprint">With HiveOS, add <code id="rg-hive" data-no-i18n></code> to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.</p>
           </div>
@@ -7295,12 +7286,7 @@
     if (!answer) return;
     rigsData = answer;
     if (Date.now() - mnOverAt > 60000) { mnOverAt = Date.now(); try { mnOver = await invoke("explorer", { path: "/overview" }); } catch { mnOverAt = 0; } }
-    const rigs = answer.rigs || [], mining = rigs.filter((r) => r.mining);
-    const total = mining.reduce((n, r) => n + (r.tries_per_second || 0), 0);
-    const earn = rigs.reduce((n, r) => n + rigEarn(r, mnOver, answer.wanted), 0);
-    $("rg-total").textContent = mining.length ? exRate(total) : "—";
-    $("rg-count").textContent = rigs.length ? `${mining.length} of ${rigs.length}` : "None yet";
-    $("rg-earn").textContent = earn > 0 ? `≈ ${rigOrn(earn)} ORN` : "—";
+    const rigs = answer.rigs || [];
     const address = (view && view.address) || "YOUR_ORN_ADDRESS";
     $("rg-code").textContent = answer.code || "—";
     $("rg-cmd").textContent = `orien mine ${address} --name rig-01 --pair ${answer.code}`;

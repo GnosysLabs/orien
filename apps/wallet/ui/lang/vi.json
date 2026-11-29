@@ -2708,5 +2708,6 @@
   "Waiting for its first report": "Đang chờ báo cáo đầu tiên",
   "Not mining": "Không đào",
   "this hour": "giờ này",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Phần thưởng của mỗi máy về địa chỉ mà máy đó đào cho, ở mỗi checkpoint. Ước tính dựa trên các share của máy trong giờ này đến giờ."
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Phần thưởng của mỗi máy về địa chỉ mà máy đó đào cho, ở mỗi checkpoint. Ước tính dựa trên các share của máy trong giờ này đến giờ.",
+  "Change code": "Đổi mã"
 }

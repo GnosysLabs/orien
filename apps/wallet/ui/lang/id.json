@@ -2708,5 +2708,6 @@
   "Waiting for its first report": "Menunggu laporan pertamanya",
   "Not mining": "Tidak menambang",
   "this hour": "jam ini",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Hadiah tiap mesin masuk ke alamat yang ditambangnya, di setiap checkpoint. Perkiraan berasal dari share-nya sejauh ini pada jam ini."
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Hadiah tiap mesin masuk ke alamat yang ditambangnya, di setiap checkpoint. Perkiraan berasal dari share-nya sejauh ini pada jam ini.",
+  "Change code": "Ganti kode"
 }

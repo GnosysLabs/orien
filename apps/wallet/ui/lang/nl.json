@@ -2708,5 +2708,6 @@
   "Waiting for its first report": "Wacht op eerste melding",
   "Not mining": "Mint niet",
   "this hour": "dit uur",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "De beloningen van elke machine gaan naar het adres waarvoor hij mint, bij elk checkpoint. Schattingen komen uit zijn shares van dit uur tot nu toe."
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "De beloningen van elke machine gaan naar het adres waarvoor hij mint, bij elk checkpoint. Schattingen komen uit zijn shares van dit uur tot nu toe.",
+  "Change code": "Code wijzigen"
 }

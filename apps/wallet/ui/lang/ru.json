@@ -2708,5 +2708,6 @@
   "Waiting for its first report": "Ждём первый отчёт",
   "Not mining": "Не майнит",
   "this hour": "за этот час",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Награды каждой машины идут на адрес, для которого она майнит, на каждом чекпоинте. Оценка — по её шарам за этот час на данный момент."
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Награды каждой машины идут на адрес, для которого она майнит, на каждом чекпоинте. Оценка — по её шарам за этот час на данный момент.",
+  "Change code": "Сменить код"
 }

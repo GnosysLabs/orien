@@ -2708,5 +2708,6 @@
   "Waiting for its first report": "İlk raporu bekleniyor",
   "Not mining": "Kazmıyor",
   "this hour": "bu saat",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Her makinenin ödülleri, madencilik yaptığı adrese her checkpoint'te gider. Tahminler, bu saatte şimdiye kadarki paylarından hesaplanır."
+  "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Her makinenin ödülleri, madencilik yaptığı adrese her checkpoint'te gider. Tahminler, bu saatte şimdiye kadarki paylarından hesaplanır.",
+  "Change code": "Kodu değiştir"
 }
