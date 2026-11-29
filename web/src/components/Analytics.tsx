@@ -4,7 +4,10 @@ import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 
 // The website's own traffic pings, for the admin dashboard: one per page
-// viewed, and one per wallet download. No cookies; the server keeps counts
+// viewed, and one per wallet download. A visit counts only once the person
+// does something on the page (scrolls, moves the mouse, taps or types):
+// programs that load pages and leave are not people. The pages viewed
+// before that are sent then. No cookies; the server keeps counts
 // only (see crates/market/src/traffic.rs). The referrer goes only with the
 // first page of a visit. The dashboard and the tailnet are not counted, nor
 // a browser opted out with ?notrack=1 (the dashboard links to it);
@@ -12,6 +15,33 @@ import { usePathname } from 'next/navigation'
 let firstView = true
 const OPT_OUT = 'orien_no_analytics'
 const CAMPAIGN = 'orien_from'
+const HUMAN = 'orien_human'
+
+/** Page views waiting for the person to do something on the page. */
+const waiting: object[] = []
+const human = () => {
+  try {
+    return sessionStorage.getItem(HUMAN) === '1'
+  } catch {
+    return false
+  }
+}
+const ACTIVITY = ['scroll', 'pointermove', 'pointerdown', 'touchstart', 'keydown', 'wheel'] as const
+function onActivity(event: Event) {
+  if (!event.isTrusted) return
+  for (const name of ACTIVITY) window.removeEventListener(name, onActivity, true)
+  try {
+    sessionStorage.setItem(HUMAN, '1')
+  } catch {}
+  for (const view of waiting.splice(0)) send(view)
+}
+/** Sends a page view now if the person has done something on the site in
+ * this tab, else once they do. */
+function view(body: object) {
+  if (human()) return send(body)
+  if (waiting.length === 0) for (const name of ACTIVITY) window.addEventListener(name, onActivity, { capture: true, passive: true })
+  waiting.push(body)
+}
 
 /** Ad networks whose clicks count as their ad even when the ad's link has
  * no ?from=: the referrer's host, and the name it counts under. */
@@ -95,7 +125,7 @@ export function Analytics() {
       setTimeout(() => setNotice(null), 5000)
     }
     if (pathname.startsWith('/admin')) return
-    send({ t: 'view', p: pathname, r: firstView ? document.referrer : '', c: campaign() })
+    view({ t: 'view', p: pathname, r: firstView ? document.referrer : '', c: campaign() })
     firstView = false
   }, [pathname])
 
