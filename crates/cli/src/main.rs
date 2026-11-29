@@ -20,6 +20,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 mod autoupdate;
 mod release;
+mod rig;
 mod touchid;
 
 #[derive(Parser)]
@@ -235,6 +236,15 @@ enum Command {
         /// leaves it doing work nobody counts.
         #[arg(long)]
         no_auto_update: bool,
+        /// This machine's name in Orien Wallet's Your rigs list (default:
+        /// the computer's own name)
+        #[arg(long)]
+        name: Option<String>,
+        /// The pairing code from Orien Wallet (Mining, Your rigs, Add a
+        /// rig): this machine then shows in your list. Needed once; the
+        /// pairing is kept
+        #[arg(long)]
+        pair: Option<String>,
     },
     /// Find this computer's sweet spot for mining: mines at a few numbers
     /// of cores for a couple of minutes and says which earns the most
@@ -606,19 +616,34 @@ fn run(cli: Cli) -> Result<()> {
         Command::Benchmark { account, network } => {
             benchmark(&account.unwrap_or_else(|| default_wallet().display().to_string()), &network.file())
         }
-        Command::Mine { account, cpu, threads, network, no_auto_update } => {
+        Command::Mine { account, cpu, threads, network, no_auto_update, name, pair } => {
             let threads = mining_threads(cpu, threads)?;
             let account = account.unwrap_or_else(|| default_wallet().display().to_string());
+            let name = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(rig::hostname);
+            // Paired once; the pairing is kept, so starting again needs no code.
+            let paired = match pair.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
+                Some(code) => match rig::pair(code, &name) {
+                    Ok(paired) => {
+                        println!("paired as {name}: it shows in Orien Wallet, under Mining, Your rigs");
+                        Some(paired)
+                    }
+                    Err(error) => {
+                        println!("could not pair as {name} ({error}); mining carries on");
+                        rig::saved(&name)
+                    }
+                },
+                None => rig::saved(&name),
+            };
             if !no_auto_update {
                 // Started again on a new version with the same choices, never
                 // asking the number again.
                 let account = account.clone();
                 let mut args: Vec<std::ffi::OsString> =
-                    vec!["mine".into(), account.into(), "--threads".into(), threads.to_string().into()];
+                    vec!["mine".into(), account.into(), "--threads".into(), threads.to_string().into(), "--name".into(), name.clone().into()];
                 args.extend(network.args());
                 autoupdate::keep_mining_current(&network.file(), args);
             }
-            mine(&account, threads, &network.file())
+            mine(&account, threads, &network.file(), paired)
         }
         Command::Node { key, data, listen, network, no_auto_update, max_connections, max_per_address } => {
             let limits = orien_net::node::Limits {
@@ -1555,7 +1580,12 @@ fn benchmark(account: &str, genesis_file: &Path) -> Result<()> {
     Ok(())
 }
 
-fn mine(account: &str, threads: usize, genesis_file: &Path) -> Result<()> {
+/// Where people who mine from a terminal are pointed, now and then.
+const WALLET_LINE: &str = "See your rewards, swap and chat in Orien Wallet: https://orien.network";
+/// How often that line is shown while mining.
+const WALLET_LINE_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
+
+fn mine(account: &str, threads: usize, genesis_file: &Path, paired: Option<rig::Paired>) -> Result<()> {
     use orien_net::miner::{self, Event};
 
     let (genesis, client) = connect(genesis_file)?;
@@ -1566,9 +1596,15 @@ fn mine(account: &str, threads: usize, genesis_file: &Path) -> Result<()> {
         account.short(),
         threads * 100 / cores
     );
+    println!("{WALLET_LINE}");
+    let mut said = std::time::Instant::now();
+    let mut reporter = paired.map(|p| rig::Reporter::new(p, account.to_string(), threads));
     let never = std::sync::atomic::AtomicBool::new(false);
     miner::run(&client, account, threads, &never, |client, event| match event {
         Event::Epoch { epoch, target } => {
+            if let Some(reporter) = reporter.as_mut() {
+                reporter.epoch(epoch);
+            }
             let balance = client.proven(&account).map_or(0, |a| a.balance);
             println!(
                 "epoch {epoch}: about one try in {} makes a share; the account holds {}",
@@ -1595,6 +1631,13 @@ fn mine(account: &str, threads: usize, genesis_file: &Path) -> Result<()> {
                 format!("{}", tries_per_second.round() as u64)
             };
             println!("  {rate} tries a second; {sent} share(s) found, {taken} taken by validators");
+            if let Some(reporter) = reporter.as_mut() {
+                reporter.round(tries_per_second, taken);
+            }
+            if said.elapsed() >= WALLET_LINE_EVERY {
+                said = std::time::Instant::now();
+                println!("{WALLET_LINE}");
+            }
             if sent > 0 && taken == 0 {
                 println!(
                     "  the validators have counted all the shares they take until the next checkpoint, {}; \
