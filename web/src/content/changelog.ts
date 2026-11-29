@@ -28,6 +28,19 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-11-28',
     products: ['wallet', 'orien'],
+    version: '1.9.44',
+    title: 'Articles, in the wallet',
+    changes: [
+      'Articles from orien.network are in the app: a round button after Messages on computers, and a newspaper at the top of Home on iPhone, with a red dot when there is a new one. Each opens in a clean reader, with its pictures and a link to the post on X.',
+      'Web addresses in Community posts and replies are links that open in your browser, and a new post’s link preview appears by itself.',
+      'The User Guide shows how to see all your machines mining and how to add a server or HiveOS rig.',
+      'The Updating spinner is bigger and in the text’s colour, so it shows on every theme.',
+      'orien 1.10.9 takes a non-breaking space (Option+Space on a Mac, or one pasted in) between arguments as an ordinary space.',
+    ],
+  },
+  {
+    date: '2026-11-28',
+    products: ['wallet', 'orien'],
     version: '1.9.43',
     title: 'Your rigs: every machine, live',
     changes: [
