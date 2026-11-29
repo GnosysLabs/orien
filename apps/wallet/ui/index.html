@@ -5945,6 +5945,11 @@
   // back to it, and Home starts over. Back leaves for the screen before.
   const trail = ["home"];
   let goingBack = false;
+  // Big windows: a chat always shows beside Messages, and the pair has one
+  // Back, which returns to the screen Messages was entered from (Home, from
+  // a notification). A listing or profile opened from a chat, and back,
+  // keeps that place.
+  let msgExit = null, msgPendingExit = null;
   function goBack(from) {
     const at = trail.lastIndexOf(from);
     if (at >= 0) trail.length = at;
@@ -5980,7 +5985,14 @@
     if (!ADD_FLOW.includes(id)) addFlow = false;
     const addPop = (addFlow || EDIT_FLOW.includes(id)) && !handset && wide.matches;
     const underSplit = signinPop && document.body.classList.contains("split");
-    const both = !handset && wide.matches && (id === "inbox" || (id === "chat" && chat.from === "inbox" && (chat.id || chat.direct)));
+    const both = !handset && wide.matches && (id === "inbox" || id === "chat");
+    if (id === "home") { msgExit = null; msgPendingExit = null; }
+    if (both && $("inbox").hidden && $("chat").hidden) {
+      const detour = (lastBase === "listing" && market.from === "chat") || (lastBase === "seller" && market.sellerFrom === "chat");
+      if (!detour || !msgExit) msgExit = msgPendingExit || (lastBase === "board-signin" ? "home" : lastBase);
+      msgPendingExit = null;
+      if (!inbox.loaded) loadInbox();
+    }
     // Big windows: Send and Receive float over Home rather than replace it.
     // So does Contacts, with the contact or member opened from it.
     const inContacts = document.body.classList.contains("pop") && ["contacts", "contact", "member"].some((x) => !$(x).hidden);
@@ -6006,7 +6018,7 @@
     }
     document.body.classList.toggle("at-home", id === "home");
     if (id === "seller" && typeof slFitEdges === "function") slFitEdges();
-    if (both) { $("chat").classList.toggle("none", !(chat.id || chat.direct)); paintInbox(); }
+    if (both) { $("chat").classList.toggle("none", id === "inbox" && !(chat.id || chat.direct)); paintInbox(); }
     else if (id === "chat") $("chat").classList.remove("none");
     for (const p of document.querySelectorAll(".problem")) p.hidden = true;
     for (const m of document.querySelectorAll(".ch-menu")) m.hidden = true;
@@ -15176,11 +15188,14 @@
     if (!l) return;
     // Big windows: in Messages, beside the other conversations.
     const into = !handset && wide.matches ? "inbox" : "notices";
-    // A chat opened from a notification: Back goes Home. In a big window your
-    // conversations load beside it, as when Messages is opened.
-    if (into === "inbox" && !inbox.loaded && (l.kind === "message" || l.kind === "room_reply")) loadInbox();
-    if (l.kind === "message") { closeNotices(); const opening = openChat(l.conversation, into); chat.fromNotice = true; return opening; }
-    if (l.kind === "room_reply") { closeNotices(); const opening = openRoom(into); chat.fromNotice = true; return opening; }
+    // A chat opened from a notification: Back goes Home.
+    if (l.kind === "message" || l.kind === "room_reply") {
+      closeNotices();
+      if (into === "inbox") { msgPendingExit = "home"; if (!$("inbox").hidden || !$("chat").hidden) msgExit = "home"; }
+      const opening = l.kind === "message" ? openChat(l.conversation, into) : openRoom(into);
+      chat.fromNotice = true;
+      return opening;
+    }
     // The post on its own in the Community, its comments open.
     let found;
     try { found = await cmCall("GET", `/posts/${l.post}`); } catch (err) { problem("nt-problem", /not found|gone|no such/i.test(String(err)) ? "That post has been removed." : err); return; }
@@ -15297,7 +15312,18 @@
   // Messages stands on its own: its own button on the home screen.
   // Open to everyone: the group chat reads without signing in.
   $("go-messages").onclick = () => openInbox();
-  $("ib-back").onclick = () => { const notice = chat.fromNotice; chat.fromNotice = false; if (notice && (chat.room || chat.ai)) leaveRoom(); chat.id = null; chat.direct = null; if (notice) return home(); goBack("inbox"); };
+  // Big windows: Messages and its chat close together, back to where they
+  // were opened from.
+  function leaveMessages() {
+    const to = msgExit || "home";
+    msgExit = null; msgPendingExit = null;
+    leaveRoom(); chat.id = null; chat.direct = null; chat.fromNotice = false;
+    while (trail.length > 1 && ["chat", "inbox"].includes(trail[trail.length - 1])) trail.pop();
+    if (to === "home" || !$(to)) return home();
+    goingBack = true;
+    try { show(to); } finally { goingBack = false; }
+  }
+  $("ib-back").onclick = () => { if (!handset && wide.matches) return leaveMessages(); const notice = chat.fromNotice; chat.fromNotice = false; if (notice && (chat.room || chat.ai)) leaveRoom(); chat.id = null; chat.direct = null; if (notice) return home(); goBack("inbox"); };
   // Writing to anyone by their Orien Network name: the conversation the two
   // already have, or a new one that starts with the first message.
   let messageAfterSignin = null;
@@ -15466,7 +15492,7 @@
   // Leaving a conversation takes it off the trail first, so the screen it
   // goes back to never leads back into it (a chat opened from a
   // notification goes back to Messages, whose Back then goes Home).
-  $("ch-back").onclick = () => { const at = trail.lastIndexOf("chat"); if (at > 0) trail.length = at; const wasRoom = chat.room || chat.ai; leaveRoom(); if (chat.fromNotice) { chat.fromNotice = false; chat.id = null; chat.direct = null; return home(); } chat.id = null; chat.direct = null; if (wasRoom && chat.from === "inbox") return openInbox(); chat.from === "listing" ? show("listing") : chat.from === "profile" ? show("seller") : chat.from === "contact" ? show("contact") : chat.from === "notices" ? (phone ? openNotices() : home()) : chat.from === "help" ? goBack("chat") : chat.from === "member" ? show("member") : openInbox(); };
+  $("ch-back").onclick = () => { if (!handset && wide.matches) return leaveMessages(); const at = trail.lastIndexOf("chat"); if (at > 0) trail.length = at; const wasRoom = chat.room || chat.ai; leaveRoom(); if (chat.fromNotice) { chat.fromNotice = false; chat.id = null; chat.direct = null; return home(); } chat.id = null; chat.direct = null; if (wasRoom && chat.from === "inbox") return openInbox(); chat.from === "listing" ? show("listing") : chat.from === "profile" ? show("seller") : chat.from === "contact" ? show("contact") : chat.from === "notices" ? (phone ? openNotices() : home()) : chat.from === "help" ? goBack("chat") : chat.from === "member" ? show("member") : openInbox(); };
   $("ch-who").onclick = () => { if (chat.conv && chat.conv.with) { market.sellerFrom = "chat"; openSeller(chat.conv.with); } };
   $("ch-about").onclick = () => chat.conv && chat.conv.listing && openListing(chat.conv.listing, "chat");
   // Delete conversation: gone from your Messages (theirs stays); asks twice.
