@@ -7268,6 +7268,8 @@
   $("mn-tab-here").onclick = () => mnTab("here");
   $("mn-tab-rigs").onclick = () => mnTab("rigs");
   $("rg-signin").onclick = () => { signinReturn = "mine"; resetSignin(); show("board-signin"); };
+  // Speed as Home's mining card writes it: tries a second.
+  const rigSpeed = (n) => `${n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : n >= 1e4 ? Math.round(n).toLocaleString() : n.toFixed(n < 10 ? 1 : 0)}/s`;
   function rigSystem(system) {
     const os = String(system || "").split("-")[0];
     return { macos: "Mac", linux: "Linux", windows: "Windows", ios: "iPhone" }[os] || os;
@@ -7316,7 +7318,7 @@
         : `<b data-no-i18n>${esc(r.name)}</b>`;
       const right = editing
         ? `<span class="rg-acts"><button class="pill icon rg-remove" type="button" aria-label="Remove" title="Remove">${RG_TRASH}</button><button class="pill icon pearl rg-save" type="button" aria-label="Save" title="Save">${RG_CHECK}</button></span>`
-        : `<span class="rg-rate"><b>${r.mining ? esc(exRate(r.tries_per_second || 0)) : "—"}</b><small>${rate ? `<span data-no-i18n>${rate}</span> <span>shares an hour</span>` : ""}</small></span>`;
+        : `<span class="rg-rate"><b>${r.mining ? esc(rigSpeed(r.tries_per_second || 0)) : "—"}</b><small>${rate ? `<span data-no-i18n>${rate}</span> <span>shares an hour</span>` : ""}</small></span>`;
       return `<div class="rg-row${editing ? " editing" : ""}" data-rig="${esc(r.id)}">
         <div class="rg-main"><span class="rg-dot${r.online && r.mining ? " on" : ""}" aria-hidden="true"></span>
           <span class="rg-name" ${editing ? "" : `role="button" tabindex="0" title="Rename" aria-label="Rename ${esc(r.name)}"`}>${name}<small>${state} · <span data-no-i18n>${esc(kind)}</span></small></span>
