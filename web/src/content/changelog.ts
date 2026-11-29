@@ -27,6 +27,20 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-11-28',
+    products: ['wallet'],
+    version: '1.9.42',
+    title: 'Always the newest version',
+    changes: [
+      'A newer version installs as the app opens, and one that comes out later installs after ten minutes nobody has used the app, even with its window in front. Nothing installs while a swap is moving or something is typed and unsent, and Update automatically in Settings turns it off.',
+      'A wallet linked to your Orien Network account shows its SOL and USDC on your other devices without asking you to unlock Solana there.',
+      'Contacts and Community swap places on Home, and Community has a megaphone.',
+      'The currency of a balance’s value sits right beside it, and its menu opens under it and stays on screen.',
+      'Closing a wallet’s settings goes back to the wallet list without reloading it.',
+      'On phones: a long SOL balance shrinks to fit on one line, rows no longer stay highlighted after a touch, and the SOL / USDC swap button is the same size as the refresh button.',
+    ],
+  },
+  {
+    date: '2026-11-28',
     products: ['orien'],
     version: '1.10.7',
     title: 'Runs on older Linux',
