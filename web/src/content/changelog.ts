@@ -27,6 +27,17 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-11-29',
+    products: ['wallet', 'orien'],
+    version: '1.9.48',
+    title: 'One card per computer in Your rigs',
+    unreleased: true,
+    changes: [
+      'Your rigs shows each computer once, even when both Orien Wallet and orien report from it: the one mining shows, else the one online. orien 1.10.12 and the HiveOS package say which computer they run on, the same way the wallet does.',
+      'An Orien Wallet in Your rigs that is offline can be removed.',
+    ],
+  },
+  {
+    date: '2026-11-29',
     products: ['wallet'],
     version: '1.9.47',
     title: 'Linux opens again, Macs reopen after updating',
