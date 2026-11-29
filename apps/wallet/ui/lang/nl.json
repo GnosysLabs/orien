@@ -2151,6 +2151,10 @@
     [
       "^(\\d+) cores$",
       "{0} kernen"
+    ],
+    [
+      "^(\\d+) machines$",
+      "{0} machines"
     ]
   ],
   "_guides": {

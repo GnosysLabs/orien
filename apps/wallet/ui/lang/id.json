@@ -2151,6 +2151,10 @@
     [
       "^(\\d+) cores$",
       "{0} inti"
+    ],
+    [
+      "^(\\d+) machines$",
+      "{0} mesin"
     ]
   ],
   "_guides": {

@@ -710,13 +710,15 @@ pub fn rig_remove(dir: &Path, id: &str) -> Result<(), String> {
 
 /// This app's own line in Your rigs: how it's mining now, as this device.
 /// Quietly nothing when signed out.
-pub fn rig_report_app(dir: &Path, mut report: Value) -> Result<(), String> {
+/// Its id in the list, so this app can tell itself apart there.
+pub fn rig_report_app(dir: &Path, mut report: Value) -> Result<Option<String>, String> {
     if load(dir).cookie.is_none() {
-        return Ok(());
+        return Ok(None);
     }
     report["device"] = json!(device(dir)?);
     match call(dir, "POST", "/rigs/app", Some(report)) {
-        Ok(_) | Err(Failed::SignIn) => Ok(()),
+        Ok(answer) => Ok(answer["rig"].as_str().map(str::to_string)),
+        Err(Failed::SignIn) => Ok(None),
         Err(failed) => Err(failed.into()),
     }
 }

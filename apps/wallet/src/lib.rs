@@ -2284,7 +2284,7 @@ async fn rig_remove(app: AppHandle, id: String) -> Result<(), String> {
 
 /// This app's own report for Your rigs, named after this computer.
 #[tauri::command]
-async fn rig_report(app: AppHandle, mut report: serde_json::Value) -> Result<(), String> {
+async fn rig_report(app: AppHandle, mut report: serde_json::Value) -> Result<Option<String>, String> {
     let dir = folder(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         report["name"] = serde_json::json!(board::machine_name());
