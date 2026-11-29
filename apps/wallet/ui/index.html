@@ -933,11 +933,11 @@
   .rg-code b { flex: 1; white-space: nowrap; font-family: var(--mono, ui-monospace, monospace); font-size: 20px; letter-spacing: 0.08em; }
   .rg-cmd { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 10px 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--ground-deep, rgba(0,0,0,0.25)); }
   .rg-cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; }
-  .rg-list { display: grid; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
-  .rg-list .empty { padding: 18px; color: var(--dim); text-align: center; }
-  .rg-row + .rg-row { border-top: 1px solid var(--line); }
+  /* One card per machine: two side by side where there's room. */
+  .rg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; align-items: start; }
+  .rg-list .empty { grid-column: 1 / -1; padding: 18px; color: var(--dim); text-align: center; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+  .rg-row { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   .rg-main { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  @media (hover: hover) { .rg-main:hover { background: var(--surface-hover); } }
   .rg-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--faint); }
   .rg-dot.on { background: #34c759; box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.18); }
   .rg-name { flex: 1; min-width: 0; }
@@ -946,7 +946,7 @@
   .rg-rate { flex: none; display: grid; gap: 3px; text-align: right; }
   .rg-rate b { font-weight: 600; font-variant-numeric: tabular-nums; }
   .rg-rate small { font-size: 12px; color: var(--dim); }
-  .rg-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 2px 16px 16px 37px; }
+  .rg-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 2px 16px 16px; }
   .rg-edit input { flex: 1 1 200px; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px;
     background: var(--ground-deep, rgba(0, 0, 0, 0.25)); color: var(--ink); font: inherit; }
   .rg-edit-go { display: flex; gap: 10px; margin-left: auto; }
@@ -7358,6 +7358,8 @@
     try { m = await invoke("mine_status"); } catch { return; }
     const s = m.status, mining = !!s.running;
     if (!mining && !rigWasMining) return;
+    // Mining, but not trying yet (getting RandomX ready): wait for a speed.
+    if (mining && !s.tries_per_second) return;
     if (mining && rigWasMining && Date.now() - rigReportedAt < 170000) return;
     rigWasMining = mining; rigReportedAt = Date.now();
     invoke("rig_report", { report: { mining, tries_per_second: s.tries_per_second || 0, threads: s.threads || 0, epoch: s.epoch || 0, shares: s.taken || 0, address: s.address || (view && view.address) || null } }).then((id) => { if (id) myRigId = id; }).catch(() => {});
