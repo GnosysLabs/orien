@@ -918,6 +918,42 @@
     .mn-net span { display: block; font-size: 11.5px; color: var(--faint); }
     .mn-net b { display: block; margin-top: 3px; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   }
+  /* Mining: this computer, or every machine of the account. */
+  .mn-tabs { margin: 0 0 18px; }
+  #rg-out { display: grid; gap: 16px; justify-items: center; padding: 28px 20px; text-align: center; color: var(--dim);
+    border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+  #rg-out p { margin: 0; max-width: 360px; line-height: 1.5; }
+  .rg-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--line); }
+  .rg-sum > div { display: grid; gap: 6px; padding: 14px 16px; background: var(--surface); min-width: 0; }
+  .rg-sum span { font-size: 12px; color: var(--dim); }
+  .rg-sum b { font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 4px 10px; }
+  .rg-head b { font-size: 14px; }
+  .rg-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+  .rg-pair p { margin: 0; color: var(--dim); line-height: 1.5; font-size: 13.5px; }
+  .rg-pair code { font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; }
+  .rg-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .rg-code span { font-size: 12.5px; color: var(--dim); }
+  .rg-code b { flex: 1; white-space: nowrap; font-family: var(--mono, ui-monospace, monospace); font-size: 20px; letter-spacing: 0.08em; }
+  .rg-cmd { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 10px 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--ground-deep, rgba(0,0,0,0.25)); }
+  .rg-cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; }
+  .rg-list { display: grid; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+  .rg-list .empty { padding: 18px; color: var(--dim); text-align: center; }
+  .rg-row + .rg-row { border-top: 1px solid var(--line); }
+  .rg-main { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  @media (hover: hover) { .rg-main:hover { background: var(--surface-hover); } }
+  .rg-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--faint); }
+  .rg-dot.on { background: #34c759; box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.18); }
+  .rg-name { flex: 1; min-width: 0; }
+  .rg-name b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rg-name small { display: block; margin-top: 3px; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rg-rate { flex: none; display: grid; gap: 3px; text-align: right; }
+  .rg-rate b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .rg-rate small { font-size: 12px; color: var(--dim); }
+  .rg-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 2px 16px 16px 37px; }
+  .rg-edit input { flex: 1 1 200px; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--ground-deep, rgba(0, 0, 0, 0.25)); color: var(--ink); font: inherit; }
+  .rg-edit-go { display: flex; gap: 10px; margin-left: auto; }
   .mine-status { display: flex; align-items: center; gap: 20px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   .mine-status .speed { font-size: 20px; font-weight: 500; }
   .mine-status .sub { margin-top: 4px; font-size: 12.5px; color: var(--dim); }
@@ -4787,6 +4823,11 @@
     <!-- Mining -->
     <section class="screen" id="mine" hidden>
       <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Mine ORN</h2></div>
+      <div class="tabs mn-tabs" role="tablist" aria-label="Mining">
+        <button class="tab on" role="tab" id="mn-tab-here" aria-selected="true">This computer</button>
+        <button class="tab" role="tab" id="mn-tab-rigs" aria-selected="false">Your rigs</button>
+      </div>
+      <div id="mn-here">
       <p class="lede">Earn a share of each hour's new ORN while this app is open.</p>
       <div class="mn-cols"><div class="mn-col">
       <div class="mine-status">
@@ -4825,6 +4866,32 @@
       <p class="fineprint" id="mn-light" hidden>Light mode: under 2 GB of free memory, so it mines more slowly.</p>
       <p class="fineprint" id="mn-large-on" hidden>Mining in large pages of memory, for extra speed.</p>
       <p class="fineprint"><span id="mn-odds"></span>Needs about 2 GB of memory. Rewards depend on how much everyone else mines.</p>
+      </div>
+      <!-- Every machine that mines for this account: Orien Wallets signed in
+           to it, and headless rigs paired with its code. -->
+      <div id="mn-rigs" hidden>
+        <div class="rg-out" id="rg-out" hidden>
+          <p>Sign in to Orien Network to see every computer and rig that mines for you, in one list.</p>
+          <button class="primary pearl" id="rg-signin">Sign in</button>
+        </div>
+        <div id="rg-in" hidden>
+          <div class="rg-sum">
+            <div><span>Mining now</span><b id="rg-total">—</b></div>
+            <div><span>Machines mining</span><b id="rg-count">—</b></div>
+            <div><span>This hour, estimated</span><b id="rg-earn">—</b></div>
+          </div>
+          <div class="rg-head"><b>Machines</b><button class="pill pearl" id="rg-add" aria-expanded="false">Add a rig</button></div>
+          <div class="rg-pair" id="rg-pair" hidden>
+            <p>On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.</p>
+            <div class="rg-code"><span>Pairing code</span><b id="rg-code" data-no-i18n>—</b><button class="pill" id="rg-code-new">New code</button></div>
+            <div class="rg-cmd"><code id="rg-cmd" data-no-i18n></code><button class="pill" id="rg-copy">Copy</button></div>
+            <p class="fineprint">With HiveOS, add <code id="rg-hive" data-no-i18n></code> to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.</p>
+          </div>
+          <div class="rg-list" id="rg-list"><div class="empty">Loading…</div></div>
+          <div class="problem" id="rg-problem" hidden></div>
+          <p class="fineprint">Each machine’s rewards go to its own address, at every checkpoint. Estimates come from its shares so far this hour.</p>
+        </div>
+      </div>
     </section>
 
     <!-- Wallets: switching, naming, adding -->
@@ -7167,10 +7234,116 @@
   }
   $("go-mine").onclick = async () => {
     show("mine");
+    if (!$("mn-rigs").hidden) mnTab("rigs");
     await mineStatus(true);
     clearInterval(mineTimer);
     mineTimer = setInterval(() => { if ($("mine").hidden) clearInterval(mineTimer); else mineStatus(false); }, 2000);
   };
+  // ---- Your rigs: every machine that mines for this account ----
+  let rigsTimer = 0, rigsData = null, rigOpen = null;
+  function mnTab(which) {
+    const rigs = which === "rigs";
+    $("mn-tab-here").classList.toggle("on", !rigs); $("mn-tab-here").setAttribute("aria-selected", String(!rigs));
+    $("mn-tab-rigs").classList.toggle("on", rigs); $("mn-tab-rigs").setAttribute("aria-selected", String(rigs));
+    $("mn-here").hidden = rigs; $("mn-rigs").hidden = !rigs;
+    clearInterval(rigsTimer);
+    if (rigs) {
+      loadRigs();
+      rigsTimer = setInterval(() => { if ($("mine").hidden || $("mn-rigs").hidden) clearInterval(rigsTimer); else loadRigs(); }, 30000);
+    }
+  }
+  $("mn-tab-here").onclick = () => mnTab("here");
+  $("mn-tab-rigs").onclick = () => mnTab("rigs");
+  $("rg-signin").onclick = () => { signinReturn = "mine"; resetSignin(); show("board-signin"); };
+  // About how much ORN this machine earns this hour, from its shares so far:
+  // each hour's coins are shared by the shares the network takes, about
+  // `wanted` of them.
+  function rigEarn(r, o, wanted) {
+    if (!o || !o.supply || !wanted || !r.online || r.epoch !== o.epoch || !r.shares) return 0;
+    return Number(o.supply.per_hour) / 1e9 * r.shares / wanted;
+  }
+  const rigOrn = (n) => n >= 10 ? Math.round(n).toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: n >= 1 ? 1 : 3 });
+  function rigSystem(system) {
+    const os = String(system || "").split("-")[0];
+    return { macos: "Mac", linux: "Linux", windows: "Windows", ios: "iPhone" }[os] || os;
+  }
+  async function loadRigs() {
+    let answer;
+    try { answer = await invoke("rigs_list"); } catch (e) { problem("rg-problem", e); return; }
+    $("rg-problem").hidden = true;
+    $("rg-out").hidden = !!answer; $("rg-in").hidden = !answer;
+    if (!answer) return;
+    rigsData = answer;
+    if (Date.now() - mnOverAt > 60000) { mnOverAt = Date.now(); try { mnOver = await invoke("explorer", { path: "/overview" }); } catch { mnOverAt = 0; } }
+    const rigs = answer.rigs || [], mining = rigs.filter((r) => r.mining);
+    const total = mining.reduce((n, r) => n + (r.tries_per_second || 0), 0);
+    const earn = rigs.reduce((n, r) => n + rigEarn(r, mnOver, answer.wanted), 0);
+    $("rg-total").textContent = mining.length ? exRate(total) : "—";
+    $("rg-count").textContent = rigs.length ? `${mining.length} of ${rigs.length}` : "None yet";
+    $("rg-earn").textContent = earn > 0 ? `≈ ${rigOrn(earn)} ORN` : "—";
+    const address = (view && view.address) || "YOUR_ORN_ADDRESS";
+    $("rg-code").textContent = answer.code || "—";
+    $("rg-cmd").textContent = `orien mine ${address} --name rig-01 --pair ${answer.code}`;
+    $("rg-hive").textContent = `--pair ${answer.code}`;
+    if (!rigs.length) {
+      $("rg-list").innerHTML = '<div class="empty">No machines yet. Mine in Orien Wallet while signed in, or add a rig.</div>';
+      return;
+    }
+    $("rg-list").innerHTML = rigs.map((r) => {
+      const kind = r.kind === "app" ? `Orien Wallet${r.system ? " · " + rigSystem(r.system) : ""}` : `orien${r.version ? " " + r.version : ""}${r.system ? " · " + rigSystem(r.system) : ""}`;
+      const state = !r.online ? (r.last_seen ? `<span>Offline</span> · <span>${esc(ago(r.last_seen))}</span>` : "<span>Waiting for its first report</span>")
+        : r.mining ? `<span>Mining</span> · <span>${esc(ago(r.last_seen))}</span>` : "<span>Not mining</span>";
+      const e = rigEarn(r, mnOver, answer.wanted);
+      return `<div class="rg-row" data-rig="${esc(r.id)}">
+        <button class="rg-main" type="button" aria-expanded="${rigOpen === r.id}"><span class="rg-dot${r.online && r.mining ? " on" : ""}" aria-hidden="true"></span>
+          <span class="rg-name"><b data-no-i18n>${esc(r.name)}</b><small>${state} · <span data-no-i18n>${esc(kind)}</span></small></span>
+          <span class="rg-rate"><b>${r.mining ? esc(exRate(r.tries_per_second || 0)) : "—"}</b><small>${e > 0 ? `<span data-no-i18n>≈ ${esc(rigOrn(e))} ORN</span> <span>this hour</span>` : r.mining ? `<span>${r.threads} cores</span>` : ""}</small></span></button>
+        ${rigOpen === r.id ? `<div class="rg-edit"><input class="rg-name-in" maxlength="40" value="${esc(r.name)}" aria-label="Name" data-no-i18n><span class="rg-edit-go"><button class="pill rg-remove">Remove</button><button class="pill pearl rg-save">Save</button></span></div>` : ""}
+      </div>`;
+    }).join("");
+    for (const row of $("rg-list").querySelectorAll(".rg-row")) {
+      const id = row.dataset.rig;
+      row.querySelector(".rg-main").onclick = () => { rigOpen = rigOpen === id ? null : id; loadRigs(); };
+      const save = row.querySelector(".rg-save"), remove = row.querySelector(".rg-remove");
+      if (save) save.onclick = async () => {
+        const name = row.querySelector(".rg-name-in").value.trim();
+        if (!name) return;
+        try { await invoke("rig_rename", { id, name }); rigOpen = null; loadRigs(); } catch (e) { problem("rg-problem", e); }
+      };
+      if (remove) remove.onclick = async () => {
+        try { await invoke("rig_remove", { id }); rigOpen = null; loadRigs(); } catch (e) { problem("rg-problem", e); }
+      };
+    }
+  }
+  $("rg-add").onclick = () => {
+    const open = $("rg-pair").hidden;
+    $("rg-pair").hidden = !open;
+    $("rg-add").setAttribute("aria-expanded", String(open));
+  };
+  $("rg-code-new").onclick = async () => {
+    try { await invoke("rigs_new_code"); loadRigs(); } catch (e) { problem("rg-problem", e); }
+  };
+  $("rg-copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($("rg-cmd").textContent);
+      $("rg-copy").textContent = "Copied"; feel("success");
+      setTimeout(() => { $("rg-copy").textContent = "Copy"; }, 1400);
+    } catch { problem("rg-problem", "Couldn’t copy. Try again."); }
+  };
+  // This app's own line in Your rigs: while it mines, every few minutes,
+  // and once more when it stops. Phones don't mine, so don't report.
+  let rigReportedAt = 0, rigWasMining = false;
+  async function reportRig() {
+    if (phone || !board.me) return;
+    let m;
+    try { m = await invoke("mine_status"); } catch { return; }
+    const s = m.status, mining = !!s.running;
+    if (!mining && !rigWasMining) return;
+    if (mining && rigWasMining && Date.now() - rigReportedAt < 170000) return;
+    rigWasMining = mining; rigReportedAt = Date.now();
+    invoke("rig_report", { report: { mining, tries_per_second: s.tries_per_second || 0, threads: s.threads || 0, epoch: s.epoch || 0, shares: s.taken || 0, address: s.address || (view && view.address) || null } }).catch(() => {});
+  }
+  setInterval(reportRig, 30000);
   $("mn-cpu").oninput = cpuText;
   // A new percent while mining takes effect within a few seconds, without
   // getting ready again; when stopped, it's remembered for next time.
@@ -16432,6 +16605,7 @@
         if (phone) invoke("push_sync").catch(() => {});
         if (signinReturn === "referrals") { signinReturn = "swaps"; await loadBoard(); openReferrals(); return; }
         if (signinReturn === "home") { signinReturn = "swaps"; await loadBoard(); home(); return; }
+        if (signinReturn === "mine") { signinReturn = "swaps"; await loadBoard(); show("mine"); mnTab("rigs"); return; }
         if (signinReturn === "community") { signinReturn = "swaps"; await loadBoard(); openCommunity(); return; }
         if (signinReturn === "messages") { signinReturn = "swaps"; await loadBoard(); openInbox(); return; }
         if (signinReturn === "message-person") { signinReturn = "swaps"; await loadBoard(); const m = messageAfterSignin; messageAfterSignin = null; if (m) messagePerson(m.person, m.from); else openInbox(); return; }

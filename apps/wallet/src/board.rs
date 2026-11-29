@@ -680,6 +680,66 @@ pub(crate) fn finish_devnet_link(dir: &Path, account: i64, orn: &str, key: &orie
     Ok(())
 }
 
+/// This account's mining machines, its pairing code and the network's
+/// shares an hour, for Your rigs. None when signed out.
+pub fn rigs(dir: &Path) -> Result<Option<Value>, String> {
+    if load(dir).cookie.is_none() {
+        return Ok(None);
+    }
+    match call(dir, "GET", "/rigs", None) {
+        Ok(answer) => Ok(Some(answer)),
+        Err(Failed::SignIn) => Ok(None),
+        Err(failed) => Err(failed.into()),
+    }
+}
+
+/// A new pairing code: rigs can no longer join with the old one.
+pub fn rigs_new_code(dir: &Path) -> Result<String, String> {
+    Ok(call(dir, "POST", "/rigs/code", Some(json!({})))?["code"].as_str().unwrap_or_default().to_string())
+}
+
+pub fn rig_rename(dir: &Path, id: &str, name: &str) -> Result<(), String> {
+    call(dir, "PUT", &format!("/rigs/{id}"), Some(json!({ "name": name })))?;
+    Ok(())
+}
+
+pub fn rig_remove(dir: &Path, id: &str) -> Result<(), String> {
+    call(dir, "DELETE", &format!("/rigs/{id}"), None)?;
+    Ok(())
+}
+
+/// This app's own line in Your rigs: how it's mining now, as this device.
+/// Quietly nothing when signed out.
+pub fn rig_report_app(dir: &Path, mut report: Value) -> Result<(), String> {
+    if load(dir).cookie.is_none() {
+        return Ok(());
+    }
+    report["device"] = json!(device(dir)?);
+    match call(dir, "POST", "/rigs/app", Some(report)) {
+        Ok(_) | Err(Failed::SignIn) => Ok(()),
+        Err(failed) => Err(failed.into()),
+    }
+}
+
+/// This computer's name, as its system shows it.
+pub fn machine_name() -> String {
+    let run = |program: &str, args: &[&str]| {
+        std::process::Command::new(program)
+            .args(args)
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .map(|n| n.trim().to_string())
+            .filter(|n| !n.is_empty())
+    };
+    let named = if cfg!(target_os = "macos") { run("scutil", &["--get", "ComputerName"]) } else { None };
+    named
+        .or_else(|| std::env::var("COMPUTERNAME").ok().filter(|n| !n.is_empty()))
+        .or_else(|| run("hostname", &[]))
+        .map(|n| n.trim_end_matches(".local").to_string())
+        .unwrap_or_else(|| "This computer".into())
+}
+
 /// Saves the signed-in account's name, bio and public usernames.
 pub fn save_profile(dir: &Path, name: &str, bio: &str, telegram: &str, x: &str, discord: &str, messages_from: Option<&str>) -> Result<(), String> {
     let mut profile = json!({
