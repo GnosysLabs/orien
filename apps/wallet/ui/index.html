@@ -2609,7 +2609,9 @@
   #upd-icon.ok { color: var(--good); background: rgba(166, 227, 198, 0.12); border: 1px solid rgba(166, 227, 198, 0.35); }
   #upd-icon.new { color: var(--pearl-ink); background: var(--pearl); background-size: 300% 100%; animation: drift 24s linear infinite; }
   #upd-icon.off { color: #f5b14c; background: rgba(245, 177, 76, 0.12); border: 1px solid rgba(245, 177, 76, 0.35); }
-  #upd-icon.wait .spinner { margin: 0; }
+  /* Updating: a big ring in the text's own colour, so it shows on any theme. */
+  #upd-icon.wait .spinner { width: 34px; height: 34px; margin: 0; vertical-align: 0; border-width: 3px;
+    border-color: color-mix(in srgb, var(--ink) 18%, transparent); border-top-color: var(--ink); }
   #upd-title { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
   #upd-text { margin: 8px auto 0; max-width: 260px; color: var(--dim); font-size: 14px; line-height: 1.45; }
   #upd-buttons { display: grid; gap: 10px; margin-top: 22px; }
