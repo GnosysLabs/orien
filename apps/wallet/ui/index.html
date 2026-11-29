@@ -2953,6 +2953,7 @@
   .cm-x svg { width: 14px; height: 14px; }
   .cm-attach .cm-media img { cursor: default; }
   /* A link's preview: picture, site, title and a few words. */
+  .cm-url { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
   .cm-link { display: flex; width: 100%; margin-top: 12px; padding: 0; border: 0; background: rgba(var(--tint), 0.05);
     color: var(--ink); font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
   @media (hover: hover) { .cm-link:hover { background: rgba(var(--tint), 0.08); } }
@@ -13370,6 +13371,20 @@
     ? `<span class="face">${esc(person.name.slice(0, 1).toUpperCase())}${person.picture ? picImg(person.picture) : robot(person.name)}</span>`
     : '<span class="cm-net"><span class="mark"></span></span>';
   const cmOrn = (units) => (Number(units || 0) / 1e9).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  // A post's words with each web address as a link, opened in the browser
+  // the way a link preview is (through open_post_link). Punctuation that
+  // ends a sentence stays out of the link.
+  function cmLinked(text) {
+    let out = "", at = 0;
+    for (const m of text.matchAll(/https?:\/\/[^\s<>"']+/g)) {
+      let url = m[0];
+      const trail = /[.,;:!?)\]}]+$/.exec(url);
+      if (trail) url = url.slice(0, -trail[0].length);
+      out += esc(text.slice(at, m.index)) + `<a class="cm-url" href="#" data-post-url="${esc(url)}" title="${esc(url)}">${esc(url)}</a>`;
+      at = m.index + url.length;
+    }
+    return out + esc(text.slice(at));
+  }
   function cmNames(faces, count) {
     // Each name opens that person's profile.
     const named = faces.filter((f) => f.name).map((f) => `<b data-user="${esc(f.name)}">${esc(f.name)}</b>${badgeRow(f.badges)}`);
@@ -13508,7 +13523,7 @@
     const replies = inThread || post.parent ? "" : `<button class="cm-chip${cm.open.has(post.id) ? " on" : ""}" data-open="${post.id}">${REPLY_ICON}${post.replies ? `<b>${post.replies}</b>` : ""}</button>`;
     return `<article class="cm-card${network ? " network" : ""}" data-post="${post.id}">${art}
       <div class="cm-in"><div class="cm-head">${head}</div>
-      ${network ? cmNews(post) : `<div class="cm-text">${esc(post.body || "")}</div>${cmYouTube(post.body)}${cmMedia(post)}`}
+      ${network ? cmNews(post) : `<div class="cm-text">${cmLinked(post.body || "")}</div>${cmYouTube(post.body)}${cmMedia(post)}`}
       <div class="cm-foot">${replies}${chips}<button class="cm-chip" data-pick="${post.id}" aria-label="React" title="React">${SMILE_ICON}</button>${!network && !post.mine && post.author && post.author.tip_to ? `<button class="cm-chip" data-tip="${post.id}" title="Tip ${esc(post.author.name || "")} some ORN">${COINS_ICON}<span>Tip</span></button>` : ""}${network ? "" : cmTips(post)}</div>
       ${!post.parent && !inThread && cm.open.has(post.id) ? cmInline(post) : ""}</div></article>`;
   }
@@ -13529,7 +13544,7 @@
       return `<div class="cm-reply-row" data-post="${r.id}">
         <span data-user="${esc(name)}">${cmFace(r.author)}</span>
         <div class="cm-reply-main"><div class="cm-reply-head"><b data-user="${esc(name)}">${esc(name)}</b>${badgeRow(r.author && r.author.badges)}<span class="cm-when">· ${ago(r.created)}</span>${!r.mine ? `<button class="cm-more" data-post-menu="${r.id}" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>` : ""}${r.mine ? `<button class="cm-del" data-del="${r.id}" data-parent="${post.id}" aria-label="Delete" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>` : ""}</div>
-        ${r.body ? `<div class="cm-text">${esc(r.body)}</div>` : ""}${cmYouTube(r.body)}${cmMedia(r)}
+        ${r.body ? `<div class="cm-text">${cmLinked(r.body)}</div>` : ""}${cmYouTube(r.body)}${cmMedia(r)}
         <div class="cm-foot">${(r.reactions || []).map((x) => `<button class="cm-chip${x.me ? " on" : ""}" data-react="${r.id}" data-parent="${post.id}" data-emoji="${esc(x.emoji)}"${reactWho(x)}><span>${esc(x.emoji)}</span><b>${x.count}</b></button>`).join("")}<button class="cm-chip bare" data-pick="${r.id}" data-parent="${post.id}" aria-label="React" title="React">${SMILE_ICON}</button>${r.id === root ? `<button class="cm-chip bare" data-answer="${post.id}:${root}:${esc(name)}" title="Reply to ${esc(name)}">${REPLY_ARROW}<span>Reply</span></button>` : ""}${!r.mine && r.author && r.author.tip_to ? `<button class="cm-chip bare" data-tip="${r.id}" title="Tip ${esc(name)} some ORN">${COINS_ICON}<span>Tip</span></button>` : ""}${cmTips(r)}</div></div></div>`;
     };
     const box = (key, placeholder, small) => you && you.verified
@@ -14337,7 +14352,7 @@
   // Voting, and opening a picture: from any post, wherever it shows.
   document.addEventListener("click", async (e) => {
     const link = e.target.closest("[data-post-url]");
-    if (link) { e.stopPropagation(); invoke("open_post_link", { url: link.dataset.postUrl }).catch(() => {}); return; }
+    if (link) { e.preventDefault(); e.stopPropagation(); invoke("open_post_link", { url: link.dataset.postUrl }).catch(() => {}); return; }
     const big = e.target.closest("img[data-big]");
     if (big && big.src && !big.closest(".cm-attach")) { e.stopPropagation(); picOpen(big.src); return; }
     const v = e.target.closest("[data-vote]");
