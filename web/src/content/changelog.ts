@@ -29,9 +29,9 @@ export const CHANGELOG: Entry[] = [
     date: '2026-11-29',
     products: ['wallet'],
     version: '1.9.47',
-    title: 'Reopens after every update on Macs',
-    unreleased: true,
+    title: 'Linux opens again, Macs reopen after updating',
     changes: [
+      'On Linux, Orien Wallet opens normally again. The 1.9.46 AppImage was damaged and showed an empty grey window; if you have it, download Orien Wallet again from orien.network.',
       'On Macs, Orien Wallet reopens by itself after updating every time. Right after closing, the Mac could still count the old copy as open, and reopening then did nothing; it now waits a moment and tries again until the app is back.',
     ],
   },
