@@ -2713,5 +2713,6 @@
   "this hour": "本小時",
   "Change code": "更換代碼",
   "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "在礦機上用配對碼挖礦一次。它會在一分鐘內出現在這裡，並保持更新。",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "每台機器的獎勵會在每個檢查點發到它挖礦用的地址。"
+  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "每台機器的獎勵會在每個檢查點發到它挖礦用的地址。",
+  "1 machine": "1 台機器"
 }

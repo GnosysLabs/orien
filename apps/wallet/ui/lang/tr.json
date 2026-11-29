@@ -2713,5 +2713,6 @@
   "this hour": "bu saat",
   "Change code": "Kodu değiştir",
   "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "Rig'de eşleştirme kodunla bir kez madencilik yap. Bir dakika içinde burada görünür ve güncel kalır.",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "Her makinenin ödülleri, madencilik yaptığı adrese her checkpoint'te gider."
+  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "Her makinenin ödülleri, madencilik yaptığı adrese her checkpoint'te gider.",
+  "1 machine": "1 makine"
 }

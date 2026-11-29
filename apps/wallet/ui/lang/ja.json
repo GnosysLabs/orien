@@ -2713,5 +2713,6 @@
   "this hour": "この1時間",
   "Change code": "コードを変更",
   "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "リグで、ペアリングコードを付けて一度マイニングしてください。1分以内にここに表示され、最新の状態に保たれます。",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "各マシンの報酬は、そのマシンがマイニングしているアドレスに、チェックポイントごとに届きます。"
+  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "各マシンの報酬は、そのマシンがマイニングしているアドレスに、チェックポイントごとに届きます。",
+  "1 machine": "1台"
 }

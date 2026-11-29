@@ -952,8 +952,7 @@
     border-radius: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 600; line-height: 1.3; outline: none; }
   .rg-acts { flex: none; display: flex; gap: 8px; }
   .rg-acts .pill.icon { width: 34px; height: 34px; }
-  /* The tick on Save, in the dark ink of a pearl button, so it reads. */
-  .rg-acts .pill.pearl { color: var(--pearl-ink); }
+  .rg-acts .rg-save { color: var(--ink); }
   .rg-name b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rg-name small { display: block; margin-top: 3px; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rg-rate { flex: none; display: grid; gap: 3px; text-align: right; }
@@ -7152,7 +7151,8 @@
     // shows them all together: this computer's speed now, theirs as last
     // reported.
     const others = homeRigs.map(rigFresh).filter((r) => r.mining && r.id !== myRigId);
-    $("hs-speed-label").textContent = others.length ? `${others.length + (s.running ? 1 : 0)} machines` : "Speed";
+    const machines = others.length + (s.running ? 1 : 0);
+    $("hs-speed-label").textContent = !others.length ? "Speed" : machines === 1 ? "1 machine" : `${machines} machines`;
     if (others.length) {
       const all = (s.running ? s.tries_per_second || 0 : 0) + others.reduce((n, r) => n + (r.tries_per_second || 0), 0);
       $("hs-speed").textContent = `${speed(all)}/s`;
@@ -7289,6 +7289,7 @@
     $("rg-out").hidden = !!answer; $("rg-in").hidden = !answer;
     if (!answer) return;
     rigsData = answer;
+    if (answer.this) myRigId = answer.this;
     if (Date.now() - mnOverAt > 60000) { mnOverAt = Date.now(); try { mnOver = await invoke("explorer", { path: "/overview" }); } catch { mnOverAt = 0; } }
     const rigs = answer.rigs || [];
     const address = (view && view.address) || "YOUR_ORN_ADDRESS";
@@ -7331,7 +7332,7 @@
         ? `<input class="rg-name-in" maxlength="40" value="${esc(r.name)}" aria-label="Name" data-no-i18n>`
         : `<span class="rg-title"><b data-no-i18n>${esc(r.name)}</b><button class="rg-pen" type="button" aria-label="Rename ${esc(r.name)}" title="Rename">${RG_PEN}</button></span>`;
       const right = editing
-        ? `<span class="rg-acts"><button class="pill icon rg-remove" type="button" aria-label="Remove" title="Remove">${RG_TRASH}</button><button class="pill icon pearl rg-save" type="button" aria-label="Save" title="Save">${RG_CHECK}</button></span>`
+        ? `<span class="rg-acts"><button class="pill icon rg-remove" type="button" aria-label="Remove" title="Remove">${RG_TRASH}</button><button class="pill icon rg-save" type="button" aria-label="Save" title="Save">${RG_CHECK}</button></span>`
         : `<span class="rg-rate"><b>${r.mining ? esc(rigSpeed(r.tries_per_second || 0)) : "—"}</b><small>${rate ? `<span data-no-i18n>${rate}</span> <span>shares an hour</span>` : ""}</small></span>`;
       return `<div class="rg-row${editing ? " editing" : ""}" data-rig="${esc(r.id)}">
         <div class="rg-main"><span class="rg-dot${r.online && r.mining ? " on" : ""}" aria-hidden="true"></span>
@@ -7416,7 +7417,12 @@
   // minute while signed in, on computers.
   async function loadHomeRigs() {
     if (phone || !board.me) { homeRigs = []; return; }
-    try { const answer = await invoke("rigs_list"); homeRigs = (answer && answer.rigs) || []; if (answer && answer.wanted) homeWanted = answer.wanted; } catch { return; }
+    try {
+      const answer = await invoke("rigs_list");
+      homeRigs = (answer && answer.rigs) || [];
+      if (answer && answer.wanted) homeWanted = answer.wanted;
+      if (answer && answer.this) myRigId = answer.this;
+    } catch { return; }
     if (!homeRigs.some((r) => r.mining)) return;
     if (Date.now() - mnOverAt > 60000) { mnOverAt = Date.now(); try { mnOver = await invoke("explorer", { path: "/overview" }); } catch { mnOverAt = 0; } }
     if (!$("home").hidden) mineStatus(false);

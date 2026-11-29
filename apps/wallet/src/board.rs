@@ -686,7 +686,7 @@ pub fn rigs(dir: &Path) -> Result<Option<Value>, String> {
     if load(dir).cookie.is_none() {
         return Ok(None);
     }
-    match call(dir, "GET", "/rigs", None) {
+    match call(dir, "GET", &format!("/rigs?device={}", device(dir)?), None) {
         Ok(answer) => Ok(Some(answer)),
         Err(Failed::SignIn) => Ok(None),
         Err(failed) => Err(failed.into()),

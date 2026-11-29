@@ -2713,5 +2713,6 @@
   "this hour": "за этот час",
   "Change code": "Сменить код",
   "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "На риге запустите майнинг один раз с кодом привязки. Он появится здесь в течение минуты и будет обновляться.",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "Награды каждой машины идут на адрес, для которого она майнит, на каждом чекпоинте."
+  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "Награды каждой машины идут на адрес, для которого она майнит, на каждом чекпоинте.",
+  "1 machine": "1 машина"
 }

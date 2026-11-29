@@ -462,12 +462,26 @@ impl Live {
     }
 }
 
-async fn list(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
+#[derive(Deserialize)]
+struct ListQuery {
+    /// The asking app's device, so it can tell which machine is itself.
+    device: Option<String>,
+}
+
+async fn list(State(app): State<Arc<App>>, headers: HeaderMap, axum::extract::Query(query): axum::extract::Query<ListQuery>) -> Answer {
     let account = app.signed_in(&headers)?;
     let store = app.store();
     let rigs = LIVE.list(&store, account).map_err(refused)?;
     let code = store.rig_code(account, false).map_err(refused)?;
-    Ok(Json(json!({ "rigs": rigs, "code": code, "wanted": orien_ledger::work::LIVE_MOST_SHARES, "online_for": ONLINE_FOR })).into_response())
+    let this: Option<String> = match query.device.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+        Some(device) => store
+            .db
+            .query_row("SELECT id FROM rigs WHERE account = ?1 AND device = ?2", params![account, device], |r| r.get(0))
+            .optional()
+            .map_err(|e| refused(e.into()))?,
+        None => None,
+    };
+    Ok(Json(json!({ "rigs": rigs, "code": code, "wanted": orien_ledger::work::LIVE_MOST_SHARES, "online_for": ONLINE_FOR, "this": this })).into_response())
 }
 
 async fn new_code_for(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {

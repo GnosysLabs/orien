@@ -2713,5 +2713,6 @@
   "this hour": "nesta hora",
   "Change code": "Trocar código",
   "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "No rig, minere uma vez com seu código de pareamento. Ele aparece aqui em até um minuto e fica atualizado.",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "As recompensas de cada máquina vão para o endereço para o qual ela minera, a cada checkpoint."
+  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "As recompensas de cada máquina vão para o endereço para o qual ela minera, a cada checkpoint.",
+  "1 machine": "1 máquina"
 }

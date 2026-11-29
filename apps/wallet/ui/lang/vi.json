@@ -2713,5 +2713,6 @@
   "this hour": "giờ này",
   "Change code": "Đổi mã",
   "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "Trên máy đào, đào một lần với mã ghép nối. Máy sẽ hiện ở đây trong vòng một phút và luôn được cập nhật.",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "Phần thưởng của mỗi máy về địa chỉ mà máy đó đào cho, ở mỗi checkpoint."
+  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "Phần thưởng của mỗi máy về địa chỉ mà máy đó đào cho, ở mỗi checkpoint.",
+  "1 machine": "1 máy"
 }

@@ -2713,5 +2713,6 @@
   "this hour": "이번 시간",
   "Change code": "코드 변경",
   "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "리그에서 페어링 코드로 한 번 채굴하세요. 1분 안에 여기에 표시되고 계속 최신 상태로 유지됩니다.",
-  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "각 기기의 보상은 그 기기가 채굴하는 주소로, 체크포인트마다 들어갑니다."
+  "Each machine’s rewards go to the address it mines for, at every checkpoint.": "각 기기의 보상은 그 기기가 채굴하는 주소로, 체크포인트마다 들어갑니다.",
+  "1 machine": "1대"
 }
