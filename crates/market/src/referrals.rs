@@ -319,6 +319,13 @@ impl Store {
             .optional()?
             .ok_or_else(|| anyhow::anyhow!("that referral code was not found"))?;
         ensure!(inviter != account, "you can't use your own referral code");
+        // Two people entering each other's codes bring no one new.
+        let mutual: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM referral_claims WHERE invitee = ?1 AND inviter = ?2)",
+            params![inviter, account],
+            |r| r.get(0),
+        )?;
+        ensure!(!mutual, "that person already entered your code, so you can't enter theirs");
         ensure!(
             self.referral_wallet(&inviter, &campaign.wallet)?.is_some(),
             "that referral code is no longer available"
@@ -604,6 +611,16 @@ mod tests {
             by_epoch,
             times,
         }
+    }
+
+    #[test]
+    fn two_people_cannot_enter_each_others_codes() {
+        let (store, inviter, invitee, code) = campaign();
+        store.claim_referral(invitee, &code).unwrap();
+        store.verified_wallet_for_tests(invitee, INVITEE_WALLET).unwrap();
+        let back = store.referral_status(invitee, "https://orien.network").unwrap().code.unwrap();
+        let refused = store.claim_referral(inviter, &back).unwrap_err().to_string();
+        assert!(refused.contains("already entered your code"), "{refused}");
     }
 
     #[test]
