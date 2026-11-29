@@ -11,6 +11,7 @@ export const ADMIN_PAGES: { href: string; label: string }[] = [
   { href: '/admin/people/', label: 'People' },
   { href: '/admin/traffic/', label: 'Traffic' },
   { href: '/admin/server/', label: 'Server' },
+  { href: '/admin/articles/', label: 'Articles' },
   { href: '/admin/themes/', label: 'Theme Store' },
   { href: '/admin/referrals/', label: 'Referrals' },
 ]

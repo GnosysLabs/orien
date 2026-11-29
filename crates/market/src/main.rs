@@ -417,7 +417,12 @@ async fn main() -> Result<()> {
     }
     let mut routes = router(app);
     if let Some(site) = &args.site {
-        routes = routes.fallback_service(tower_http::services::ServeDir::new(site));
+        // As nginx does on the server: each /articles/NAME/ is the one article page.
+        let article = tower_http::services::ServeFile::new(site.join("articles/read/index.html"));
+        routes = routes
+            .route_service("/articles/{slug}/", article.clone())
+            .route_service("/articles/{slug}", article)
+            .fallback_service(tower_http::services::ServeDir::new(site));
     }
     axum::serve(listener, routes)
         .with_graceful_shutdown(async {

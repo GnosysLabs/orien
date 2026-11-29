@@ -133,6 +133,15 @@ pub fn fetch_page(link: &str) -> Result<Page> {
     Ok(read_page(&String::from_utf8_lossy(&bytes), &base))
 }
 
+/// Fetches a web page whole, up to `most` bytes (an X article, for the
+/// dashboard's import).
+pub fn fetch_html(link: &str, most: usize) -> Result<String> {
+    let mut response = agent().get(link).header("Accept", "text/html").call().context("the page didn't answer")?;
+    let mut bytes = Vec::new();
+    response.body_mut().as_reader().take(most as u64).read_to_end(&mut bytes)?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
 /// Fetches a picture, up to `most` bytes.
 pub fn fetch_picture(link: &str, most: usize) -> Result<Vec<u8>> {
     let mut response = agent().get(link).header("Accept", "image/*").call().context("the picture didn't answer")?;
