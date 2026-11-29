@@ -27,6 +27,18 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-11-28',
+    products: ['wallet', 'orien'],
+    version: '1.9.43',
+    title: 'Your rigs: every machine, live',
+    changes: [
+      'Mining has two tabs, This computer and Your rigs. Your rigs lists every machine mining for your Orien Network account, with its speed, shares an hour and cores, and changes the moment they do.',
+      'Orien Wallets signed in to your account join the list by themselves. Headless rigs join once with your pairing code: orien mine YOUR_ADDRESS --pair YOUR_CODE, from Add a rig. Rename them with the pencil, or remove them.',
+      'The Home mining card adds up all your machines while they mine, and its icon has a green ring chasing round it.',
+      'orien 1.10.8 adds --pair and --name for this, and points to Orien Wallet now and then. The HiveOS package is 1.2: add --pair YOUR_CODE to the flight sheet’s Extra config arguments, and each rig is listed by its worker name.',
+    ],
+  },
+  {
+    date: '2026-11-28',
     products: ['wallet'],
     version: '1.9.42',
     title: 'Always the newest version',

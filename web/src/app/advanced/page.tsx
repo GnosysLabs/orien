@@ -53,6 +53,7 @@ export default function AdvancedPage() {
             <CopyText label="Restore one with its 24 words" text="orien wallet restore" />
             <CopyText label="Find how many cores earn the most, once" text="orien benchmark" />
             <CopyText label="Mine (press Ctrl-C to stop)" text="orien mine" />
+            <CopyText label="Mine and show in Orien Wallet's Your rigs (the code is under Mining, Your rigs, Add a rig)" text="orien mine YOUR_ORN_ADDRESS --pair YOUR_CODE" />
             <CopyText label="Your balance" text="orien balance" />
             <CopyText label="Your address, to share with whoever pays you" text="orien wallet address" />
             <CopyText label="Pay someone" text="orien send --to THEIR_ADDRESS --amount 5" />
@@ -81,11 +82,12 @@ export default function AdvancedPage() {
               that wallet, the pool “Configure in miner” and the miner “Custom”, press “Setup Miner Config”, and fill it
               in:
             </p>
-            <CopyText label="Installation URL" text="https://orien.network/downloads/hiveos/orien-1.1.tar.gz" />
+            <CopyText label="Installation URL" text="https://orien.network/downloads/hiveos/orien-1.2.tar.gz" />
             <CopyText label="Hash algorithm" text="randomx" />
             <CopyText label="Wallet and worker template" text="%WAL%" />
             <CopyText label="Pool URL" text="orien.network" />
             <CopyText label="Extra config arguments: empty mines on every core; this uses 8" text="--threads 8" />
+            <CopyText label="Add to Extra config arguments to show each rig in Orien Wallet's Your rigs, by its worker name" text="--pair YOUR_CODE" />
           </div>
 
           <div className="space-y-4">
@@ -122,6 +124,7 @@ export default function AdvancedPage() {
             </p>
             <CopyText label="Command" text="docker run -d --restart unless-stopped --name orien oriennetwork/miner YOUR_ORN_ADDRESS" />
             <CopyText label="Or using half the processor" text="docker run -d --restart unless-stopped --name orien oriennetwork/miner YOUR_ORN_ADDRESS --cpu 50" />
+            <CopyText label="And shown in Orien Wallet's Your rigs" text="docker run -d --restart unless-stopped --name orien oriennetwork/miner YOUR_ORN_ADDRESS --pair YOUR_CODE" />
           </div>
 
           <div className="space-y-4">
