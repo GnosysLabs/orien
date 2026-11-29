@@ -647,6 +647,17 @@ fn adopt_linked_sol(dir: &Path) {
     }
 }
 
+/// Articles from Orien, newest first (anyone may read them).
+pub fn articles(dir: &Path) -> Result<Value, String> {
+    Ok(call(dir, "GET", "/articles", None)?)
+}
+
+/// One article, with its blocks of words and pictures.
+pub fn article(dir: &Path, slug: &str) -> Result<Value, String> {
+    let slug: String = slug.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(120).collect();
+    Ok(call(dir, "GET", &format!("/articles/{slug}"), None)?)
+}
+
 pub fn wallet_states(dir: &Path) -> Result<Value, String> {
     Ok(call(dir, "GET", "/me/wallet", None)?["wallets"].clone())
 }

@@ -2714,5 +2714,11 @@
   "Change code": "코드 변경",
   "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "리그에서 페어링 코드로 한 번 채굴하세요. 1분 안에 여기에 표시되고 계속 최신 상태로 유지됩니다.",
   "Each machine’s rewards go to the address it mines for, at every checkpoint.": "각 기기의 보상은 그 기기가 채굴하는 주소로, 체크포인트마다 들어갑니다.",
-  "1 machine": "1대"
+  "1 machine": "1대",
+  "Articles": "기사",
+  "Article": "기사",
+  "No articles yet.": "아직 기사가 없습니다.",
+  "New": "새 글",
+  "Also on X": "X에서도 보기",
+  "Articles can't be loaded right now. Check your internet connection.": "지금은 기사를 불러올 수 없습니다. 인터넷 연결을 확인하세요."
 }

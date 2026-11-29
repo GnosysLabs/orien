@@ -2714,5 +2714,11 @@
   "Change code": "कोड बदलें",
   "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "रिग पर एक बार अपने पेयरिंग कोड के साथ माइन करें। यह एक मिनट के भीतर यहाँ दिखेगा और अपडेट रहेगा।",
   "Each machine’s rewards go to the address it mines for, at every checkpoint.": "हर मशीन के इनाम उसी पते पर जाते हैं जिसके लिए वह माइन करती है, हर चेकपॉइंट पर। अनुमान इस घंटे अब तक के उसके शेयरों से आते हैं।",
-  "1 machine": "1 मशीन"
+  "1 machine": "1 मशीन",
+  "Articles": "लेख",
+  "Article": "लेख",
+  "No articles yet.": "अभी कोई लेख नहीं।",
+  "New": "नया",
+  "Also on X": "X पर भी",
+  "Articles can't be loaded right now. Check your internet connection.": "अभी लेख लोड नहीं हो सकते। अपना इंटरनेट कनेक्शन जाँचें।"
 }

@@ -2714,5 +2714,11 @@
   "Change code": "Ganti kode",
   "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "Di rig, tambang sekali dengan kode pasanganmu. Rig muncul di sini dalam satu menit dan terus diperbarui.",
   "Each machine’s rewards go to the address it mines for, at every checkpoint.": "Hadiah tiap mesin masuk ke alamat yang ditambangnya, di setiap checkpoint.",
-  "1 machine": "1 mesin"
+  "1 machine": "1 mesin",
+  "Articles": "Artikel",
+  "Article": "Artikel",
+  "No articles yet.": "Belum ada artikel.",
+  "New": "Baru",
+  "Also on X": "Juga di X",
+  "Articles can't be loaded right now. Check your internet connection.": "Artikel tidak bisa dimuat sekarang. Periksa koneksi internetmu."
 }

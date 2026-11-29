@@ -2714,5 +2714,11 @@
   "Change code": "Сменить код",
   "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "На риге запустите майнинг один раз с кодом привязки. Он появится здесь в течение минуты и будет обновляться.",
   "Each machine’s rewards go to the address it mines for, at every checkpoint.": "Награды каждой машины идут на адрес, для которого она майнит, на каждом чекпоинте.",
-  "1 machine": "1 машина"
+  "1 machine": "1 машина",
+  "Articles": "Статьи",
+  "Article": "Статья",
+  "No articles yet.": "Статей пока нет.",
+  "New": "Новое",
+  "Also on X": "Также в X",
+  "Articles can't be loaded right now. Check your internet connection.": "Сейчас не удаётся загрузить статьи. Проверьте подключение к интернету."
 }

@@ -2714,5 +2714,11 @@
   "Change code": "Cambiar código",
   "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "En el rig, mina una vez con tu código de vinculación. Aparece aquí en menos de un minuto y se mantiene al día.",
   "Each machine’s rewards go to the address it mines for, at every checkpoint.": "Las recompensas de cada equipo van a la dirección para la que mina, en cada checkpoint.",
-  "1 machine": "1 equipo"
+  "1 machine": "1 equipo",
+  "Articles": "Artículos",
+  "Article": "Artículo",
+  "No articles yet.": "Aún no hay artículos.",
+  "New": "Nuevo",
+  "Also on X": "También en X",
+  "Articles can't be loaded right now. Check your internet connection.": "No se pueden cargar los artículos ahora. Revisa tu conexión a internet."
 }

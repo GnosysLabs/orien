@@ -2714,5 +2714,11 @@
   "Change code": "コードを変更",
   "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "リグで、ペアリングコードを付けて一度マイニングしてください。1分以内にここに表示され、最新の状態に保たれます。",
   "Each machine’s rewards go to the address it mines for, at every checkpoint.": "各マシンの報酬は、そのマシンがマイニングしているアドレスに、チェックポイントごとに届きます。",
-  "1 machine": "1台"
+  "1 machine": "1台",
+  "Articles": "記事",
+  "Article": "記事",
+  "No articles yet.": "まだ記事はありません。",
+  "New": "新着",
+  "Also on X": "Xでも読む",
+  "Articles can't be loaded right now. Check your internet connection.": "今は記事を読み込めません。インターネット接続を確認してください。"
 }

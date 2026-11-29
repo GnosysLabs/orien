@@ -883,6 +883,41 @@
     #go-mine.on .icon::after, #hs-mine.mining .hs-ico::after { animation: none; }
   }
   #mine { overflow-y: auto; margin: -8px -8px 0; padding: 8px 8px 16px; }
+  /* Articles: cards with their cover, then a quiet reader. */
+  #articles, #article { overflow-y: auto; margin: -8px -8px 0; padding: 8px 8px 24px; }
+  .ar-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; align-items: start; }
+  .ar-list .empty { grid-column: 1 / -1; padding: 24px; color: var(--dim); text-align: center; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+  .ar-card { display: block; width: 100%; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--surface);
+    color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  @media (hover: hover) { .ar-card:hover { border-color: var(--select, var(--line)); } }
+  .ar-cover { display: block; aspect-ratio: 5 / 2; background: rgba(var(--tint), 0.05); }
+  .ar-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .ar-card-in { display: grid; gap: 6px; padding: 14px 16px 16px; }
+  .ar-card-in b { font-size: 16px; font-weight: 600; line-height: 1.35; }
+  .ar-card-in time { font-size: 12.5px; color: var(--dim); }
+  .ar-card-in p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--dim);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ar-new { justify-self: start; padding: 2px 8px; border-radius: 999px; background: #ff453a; color: #fff; font-size: 11px; font-weight: 600; }
+  .ar-read { max-width: 680px; margin: 0 auto; line-height: 1.65; }
+  .ar-read .ar-cover { overflow: hidden; margin-bottom: 22px; }
+  .ar-read h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.2; letter-spacing: -0.01em; }
+  .ar-read > time { display: block; margin-bottom: 26px; font-size: 13px; color: var(--dim); }
+  .ar-read h2 { margin: 30px 0 10px; font-size: 21px; line-height: 1.3; }
+  .ar-read h3 { margin: 24px 0 8px; font-size: 17px; }
+  .ar-read p { margin: 0 0 16px; }
+  .ar-read a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .ar-read figure { margin: 22px 0; }
+  .ar-read figure img { display: block; width: 100%; border-radius: 12px; }
+  /* Squircle corners on every picture in an article: a 9-slice mask keeps
+     the corner curve the same whatever the picture's shape. */
+  .ar-read .ar-cover, .ar-read figure img { border-radius: 0;
+    -webkit-mask-box-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Cpath d='M40 0H60C91 0 100 9 100 40V60C100 91 91 100 60 100H40C9 100 0 91 0 60V40C0 9 9 0 40 0Z'/%3E%3C/svg%3E") 40 fill / 26px; mask-border: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Cpath d='M40 0H60C91 0 100 9 100 40V60C100 91 91 100 60 100H40C9 100 0 91 0 60V40C0 9 9 0 40 0Z'/%3E%3C/svg%3E") 40 fill / 26px; }
+  .ar-read figcaption { margin-top: 8px; font-size: 13px; color: var(--dim); text-align: center; }
+  .ar-read blockquote { margin: 18px 0; padding: 2px 0 2px 16px; border-left: 3px solid var(--accent); color: var(--dim); }
+  .ar-read ul, .ar-read ol { margin: 0 0 16px; padding-left: 22px; }
+  .ar-read li { margin-bottom: 6px; }
+  .ar-read hr { margin: 28px 0; border: 0; border-top: 1px solid var(--line); }
+  .ar-x { display: flex; justify-content: center; margin-top: 30px; }
   #mine > *, #mine .mn-col > * { flex-shrink: 0; }
   /* One column until a big window; then the status and network on the
      left, the processor and speed-ups on the right. */
@@ -1233,7 +1268,7 @@
   /* Market messages */
   .pill.icon { position: relative; }
   .pill .dot, .tile .dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 0 2px var(--ground-deep); }
-  #go-market, #go-messages { position: relative; }
+  #go-market, #go-messages, #go-articles { position: relative; }
   .tile .dot { top: 9px; right: 9px; }
   /* On the round Messages button the dot sits on its rim, half outside. */
   .pill.icon .dot { top: -1px; right: -1px; width: 10px; height: 10px; }
@@ -3806,9 +3841,11 @@
   body.phone.at-home .hd-right { right: max(16px, env(safe-area-inset-right)); }
   body.phone.at-home #hd-referrals { right: calc(max(16px, env(safe-area-inset-right)) + 42px); }
   body.phone.at-home #hd-referrals:has(+ #hd-notices[hidden]) { right: max(16px, env(safe-area-inset-right)); }
+  body.phone.at-home #hd-articles { right: calc(max(16px, env(safe-area-inset-right)) + 42px); }
+  body.phone.at-home #hd-articles:has(+ #hd-notices[hidden]) { right: max(16px, env(safe-area-inset-right)); }
   /* iPhones and iPads: Referrals lives in Settings, not on Home. */
   body:is(.phone, .ipad) :is(#go-referrals, #hd-referrals) { display: none !important; }
-  body.phone .home-left :is(#go-settings, #go-notices) { display: none; }
+  body.phone .home-left :is(#go-settings, #go-notices, #go-articles) { display: none; }
   body.phone #swaps, body.phone #swap-sell, body.phone #swap-buy, body.phone #swap-detail, body.phone #mine,
   body.phone #board-signin, body.phone #board-post, body.phone #board-take { margin: -8px -8px 0; padding: 8px 8px 16px; }
   body.phone .scroll { margin: 0 -8px; padding: 0 8px 16px; }
@@ -3845,6 +3882,7 @@
          top corners, beside the wordmark, so the bar below has room. -->
     <button class="pill icon hd-btn hd-left" id="hd-settings" aria-label="Settings"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     <button class="pill icon hd-btn" id="hd-referrals" aria-label="Referrals" title="Referrals"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/></svg></button>
+    <button class="pill icon hd-btn" id="hd-articles" aria-label="Articles"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18h-5"/><path d="M18 14h-8"/><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><rect width="8" height="4" x="10" y="6" rx="1"/></svg><span class="dot" id="hd-articles-dot" hidden></span></button>
     <button class="pill icon hd-btn hd-right" id="hd-notices" aria-label="Notifications" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg><span class="dot" id="hd-notices-dot" hidden></span></button>
     <div class="wm-wrap"><h1 class="wordmark" id="wm-home" role="button" tabindex="0" title="Home" aria-label="Home"><span class="mark brand"></span><span class="word brand">ORIEN</span></h1>
       <button class="status" id="status" hidden><i></i><span id="status-text"></span></button></div>
@@ -4188,7 +4226,7 @@
 
     <!-- Home -->
     <section class="screen" id="home" hidden>
-      <div class="home-top"><div class="home-left"><button class="pill icon" id="go-settings" aria-label="Settings" title="Settings"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="wallet-chip" id="wallet-chip"><span id="wallet-name">Wallet</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button><button class="pill icon" id="go-contacts" aria-label="Contacts" title="Contacts"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg></button><button class="pill icon" id="go-explorer" aria-label="Explorer" title="Explorer"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10.065 12.493-6.18 1.318a.934.934 0 0 1-1.108-.702l-.537-2.15a1.07 1.07 0 0 1 .691-1.265l13.504-4.44"/><path d="m13.56 11.747 4.332-.924"/><path d="m16 21-3.105-6.21"/><path d="M16.485 5.94a2 2 0 0 1 1.455-2.425l1.09-.272a1 1 0 0 1 1.212.727l1.515 6.06a1 1 0 0 1-.727 1.213l-1.09.272a2 2 0 0 1-2.425-1.455z"/><path d="m6.158 8.633 1.114 4.456"/><path d="m8 21 3.105-6.21"/><circle cx="12" cy="13" r="2"/></svg></button><button class="pill icon hm-extra" id="go-help" aria-label="Help" title="Help" aria-haspopup="menu"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/></svg></button><button class="pill icon hm-extra" id="go-referrals" aria-label="Referrals" title="Referrals"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/></svg></button><button class="pill icon" id="go-notices" aria-label="Notifications" title="Notifications" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg><span class="dot" id="notices-dot" hidden></span></button></div>
+      <div class="home-top"><div class="home-left"><button class="pill icon" id="go-settings" aria-label="Settings" title="Settings"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="wallet-chip" id="wallet-chip"><span id="wallet-name">Wallet</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button><button class="pill icon" id="go-contacts" aria-label="Contacts" title="Contacts"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg></button><button class="pill icon" id="go-explorer" aria-label="Explorer" title="Explorer"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10.065 12.493-6.18 1.318a.934.934 0 0 1-1.108-.702l-.537-2.15a1.07 1.07 0 0 1 .691-1.265l13.504-4.44"/><path d="m13.56 11.747 4.332-.924"/><path d="m16 21-3.105-6.21"/><path d="M16.485 5.94a2 2 0 0 1 1.455-2.425l1.09-.272a1 1 0 0 1 1.212.727l1.515 6.06a1 1 0 0 1-.727 1.213l-1.09.272a2 2 0 0 1-2.425-1.455z"/><path d="m6.158 8.633 1.114 4.456"/><path d="m8 21 3.105-6.21"/><circle cx="12" cy="13" r="2"/></svg></button><button class="pill icon hm-extra" id="go-help" aria-label="Help" title="Help" aria-haspopup="menu"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/></svg></button><button class="pill icon hm-extra" id="go-referrals" aria-label="Referrals" title="Referrals"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/></svg></button><button class="pill icon" id="go-articles" aria-label="Articles" title="Articles"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18h-5"/><path d="M18 14h-8"/><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><rect width="8" height="4" x="10" y="6" rx="1"/></svg><span class="dot" id="articles-dot" hidden></span></button><button class="pill icon" id="go-notices" aria-label="Notifications" title="Notifications" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg><span class="dot" id="notices-dot" hidden></span></button></div>
         <div class="account"><button class="pill icon" id="go-size" aria-label="Make the window wide" title="Make the window wide"></button><button class="me-face" id="board-who" hidden aria-label="Your profile" title="Your profile"></button><button class="pill" id="board-signin-go">Sign in</button></div></div>
       <div class="home-body"><div class="home-main">
       <!-- A swap that needs you, or is under way: impossible to miss. -->
@@ -4494,6 +4532,17 @@
 
     <!-- iPhones: Notifications as a page (computers use the panel below; its
          list moves in here). -->
+    <!-- Articles from Orien, posted on orien.network: the list, then one to read. -->
+    <section class="screen" id="articles" hidden>
+      <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Articles</h2></div>
+      <div class="ar-list" id="ar-list"><div class="empty">Loading…</div></div>
+      <div class="problem" id="ar-problem" hidden></div>
+    </section>
+    <section class="screen" id="article" hidden>
+      <div class="topline"><button class="back" id="ar-back" aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Article</h2></div>
+      <article class="ar-read" id="ar-read"></article>
+    </section>
+
     <section class="screen" id="notices" hidden>
       <div class="topline"><button class="back" id="nt-back" aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Notifications</h2></div>
     </section>
@@ -5578,7 +5627,7 @@
   // For Report a Problem: the last few screens and the errors shown, kept
   // only in memory. Screen names and error words only: anything that looks
   // like an address or an amount of ORN is left out.
-  const BUG_SCREENS = { home: "Home", get: "Get ORN", activity: "Activity", explorer: "Explorer", contacts: "Contacts", contact: "Contact", member: "Contact", community: "Community", "cm-thread": "Post", market: "Market", listing: "Listing", sell: "Sell", notices: "Notifications", inbox: "Messages", chat: "Chat", seller: "Profile", profile: "Your profile", blocks: "Blocked", send: "Send", "solana-send": "Send SOL", receive: "Receive", mine: "Mining", wallets: "Wallets", "wallet-add-choose": "Add a wallet", "wallet-add": "Add a wallet", "pair-invite": "Link a device", reveal: "Recovery words", "wallet-rename": "Rename wallet", "wallet-forget": "Remove wallet", swaps: "Exchange", "board-signin": "Sign in", "board-post": "Post an offer", "swap-waiting": "Exchange", "swap-posted": "Exchange", "board-take": "Take an offer", "swap-detail": "Exchange", settings: "Settings", "theme-build": "Build a theme", "theme-store": "Theme Store", phrase: "Recovery words", password: "Password", restore: "Restore" };
+  const BUG_SCREENS = { articles: "Articles", article: "Article", home: "Home", get: "Get ORN", activity: "Activity", explorer: "Explorer", contacts: "Contacts", contact: "Contact", member: "Contact", community: "Community", "cm-thread": "Post", market: "Market", listing: "Listing", sell: "Sell", notices: "Notifications", inbox: "Messages", chat: "Chat", seller: "Profile", profile: "Your profile", blocks: "Blocked", send: "Send", "solana-send": "Send SOL", receive: "Receive", mine: "Mining", wallets: "Wallets", "wallet-add-choose": "Add a wallet", "wallet-add": "Add a wallet", "pair-invite": "Link a device", reveal: "Recovery words", "wallet-rename": "Rename wallet", "wallet-forget": "Remove wallet", swaps: "Exchange", "board-signin": "Sign in", "board-post": "Post an offer", "swap-waiting": "Exchange", "swap-posted": "Exchange", "board-take": "Take an offer", "swap-detail": "Exchange", settings: "Settings", "theme-build": "Build a theme", "theme-store": "Theme Store", phrase: "Recovery words", password: "Password", restore: "Restore" };
   const bugTrail = [], bugErrors = [];
   // Set by the Theme Store: leaving it takes off a theme being tried.
   let leaveStore = null;
@@ -7262,6 +7311,79 @@
     clearInterval(mineTimer);
     mineTimer = setInterval(() => { if ($("mine").hidden) clearInterval(mineTimer); else mineStatus(false); }, 2000);
   };
+  // ---- Articles: posted on orien.network, read here. A red dot on the
+  // button while there's one this device hasn't opened. ----
+  let articles = [];
+  const AR_OPENED = "articles-opened";
+  const arOpened = () => { try { return new Set(JSON.parse(localStorage.getItem(AR_OPENED) || "[]")); } catch { return new Set(); } };
+  function arMark(slug) {
+    const seen = arOpened(); seen.add(slug);
+    localStorage.setItem(AR_OPENED, JSON.stringify([...seen].slice(-300)));
+    arDot();
+  }
+  function arDot() {
+    const seen = arOpened(), fresh = articles.some((a) => !seen.has(a.slug));
+    $("articles-dot").hidden = $("hd-articles-dot").hidden = !fresh;
+  }
+  async function loadArticles() {
+    try { const answer = await invoke("articles_list"); articles = (answer && answer.articles) || []; } catch { return false; }
+    arDot();
+    return true;
+  }
+  const arDate = (t) => new Date(t * 1000).toLocaleDateString([], { year: "numeric", month: "long", day: "numeric" });
+  function paintArticles() {
+    const seen = arOpened();
+    $("ar-list").innerHTML = articles.length ? articles.map((a) => `<button class="ar-card" type="button" data-article="${esc(a.slug)}">
+        ${a.cover ? `<span class="ar-cover">${picImg(a.cover)}</span>` : ""}
+        <span class="ar-card-in">${seen.has(a.slug) ? "" : '<span class="ar-new">New</span>'}<b data-no-i18n>${esc(a.title)}</b><time>${esc(arDate(a.published))}</time>${a.summary ? `<p data-no-i18n>${esc(a.summary)}</p>` : ""}</span>
+      </button>`).join("") : '<div class="empty">No articles yet.</div>';
+    for (const card of $("ar-list").querySelectorAll("[data-article]")) card.onclick = () => openArticle(card.dataset.article);
+  }
+  async function openArticles() {
+    show("articles");
+    paintArticles();
+    if (await loadArticles()) { $("ar-problem").hidden = true; paintArticles(); }
+    else if (!articles.length) problem("ar-problem", "Articles can't be loaded right now. Check your internet connection.");
+  }
+  // One article's words, as plain text with bold, italics and links.
+  function arSpans(spans) {
+    return (spans || []).map((s) => {
+      let t = esc(s.text || "");
+      if (s.bold) t = `<b>${t}</b>`;
+      if (s.italic) t = `<i>${t}</i>`;
+      if (s.link && /^https?:\/\//.test(s.link)) t = `<a href="#" data-post-url="${esc(s.link)}">${t}</a>`;
+      return t;
+    }).join("");
+  }
+  function arBlock(b) {
+    switch (b.type) {
+      case "heading": return b.level >= 3 ? `<h3>${esc(b.text || "")}</h3>` : `<h2>${esc(b.text || "")}</h2>`;
+      case "paragraph": return `<p>${arSpans(b.spans)}</p>`;
+      case "quote": return `<blockquote>${arSpans(b.spans)}</blockquote>`;
+      case "list": { const tag = b.ordered ? "ol" : "ul"; return `<${tag}>${(b.items || []).map((i) => `<li>${arSpans(i)}</li>`).join("")}</${tag}>`; }
+      case "image": return b.image ? `<figure>${picImg(b.image)}${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ""}</figure>` : "";
+      case "divider": return "<hr>";
+      default: return "";
+    }
+  }
+  async function openArticle(slug) {
+    show("article");
+    $("ar-read").innerHTML = '<div class="empty">Loading…</div>';
+    let a;
+    try { a = (await invoke("article_get", { slug })).article; } catch (e) { $("ar-read").innerHTML = `<div class="problem">${esc(String(e))}</div>`; return; }
+    arMark(slug);
+    $("ar-read").innerHTML = `${a.cover ? `<div class="ar-cover">${picImg(a.cover)}</div>` : ""}
+      <h1 data-no-i18n>${esc(a.title)}</h1><time>${esc(arDate(a.published))}</time>
+      <div data-no-i18n>${(a.blocks || []).map(arBlock).join("")}</div>
+      ${a.x_url ? `<div class="ar-x"><button class="pill" type="button" data-post-url="${esc(a.x_url)}">Also on X</button></div>` : ""}`;
+    $("article").scrollTop = 0;
+  }
+  $("ar-back").onclick = () => { show("articles"); paintArticles(); };
+  $("go-articles").onclick = openArticles;
+  $("hd-articles").onclick = openArticles;
+  setTimeout(loadArticles, 4000);
+  setInterval(loadArticles, 10 * 60 * 1000);
+
   // ---- Your rigs: every machine that mines for this account ----
   let rigsTimer = 0, rigsData = null, rigOpen = null;
   function mnTab(which) {
