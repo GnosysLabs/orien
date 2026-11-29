@@ -32,7 +32,8 @@ function adNetwork(): string | undefined {
  * count for that ad too. */
 function campaign(): string | undefined {
   try {
-    const from = new URLSearchParams(location.search).get('from') ?? (sessionStorage.getItem(CAMPAIGN) ? null : adNetwork())
+    const params = new URLSearchParams(location.search)
+    const from = params.get('from') ?? params.get('ref') ?? (sessionStorage.getItem(CAMPAIGN) ? null : adNetwork())
     if (from && /^[a-z0-9_-]{1,24}$/i.test(from)) sessionStorage.setItem(CAMPAIGN, from.toLowerCase())
     return sessionStorage.getItem(CAMPAIGN) ?? undefined
   } catch {

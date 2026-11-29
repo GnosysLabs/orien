@@ -384,9 +384,46 @@ async fn overview(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
 }
 
 /// The website's visitors and downloads over the last 30 days.
-async fn traffic(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
+#[derive(Deserialize)]
+struct TrafficRange {
+    /// How many days, today last: 1 to 120, 30 if not said.
+    days: Option<u64>,
+}
+
+/// The website's traffic for the last `days` days, with how many wallets
+/// were paid for mining for the first time each day (the explorer's
+/// records, which start at checkpoint 12).
+async fn traffic(State(admin): State<Admin>, headers: HeaderMap, Query(range): Query<TrafficRange>) -> Answer {
     admin.admins.check(&headers)?;
-    Ok(Json(admin.app.traffic().stats(30)).into_response())
+    let days = range.days.unwrap_or(30).clamp(1, 120);
+    let stats = admin.app.traffic().stats(days);
+    let app = admin.app.clone();
+    let mined = tokio::task::spawn_blocking(move || app.explorer().mined(app.payments().as_ref()))
+        .await
+        .map_err(|e| Failure::Broken(e.into()))?;
+    let mut new_miners: std::collections::BTreeMap<String, u64> = std::collections::BTreeMap::new();
+    let mut since = None;
+    if let Some(mined) = mined {
+        let mut first: std::collections::HashMap<&str, u64> = std::collections::HashMap::new();
+        for (epoch, paid) in &mined.by_epoch {
+            for (address, _) in paid {
+                first.entry(address.as_str()).or_insert(*epoch);
+            }
+        }
+        // A wallet first seen at the records' very first checkpoint may have
+        // mined before it: not counted as new.
+        for epoch in first.values().filter(|epoch| **epoch > mined.since) {
+            if let Some(at) = mined.times.get(epoch) {
+                *new_miners.entry(date(at / 86_400)).or_default() += 1;
+            }
+        }
+        since = mined.times.get(&mined.since).map(|at| date(at / 86_400));
+    }
+    let mut answer = serde_json::to_value(&stats).map_err(|e| Failure::Broken(e.into()))?;
+    answer["new_miners"] = json!(new_miners);
+    answer["miners_since"] = json!(since);
+    answer["wallets_now"] = json!(admin.app.traffic().wallets_now());
+    Ok(Json(answer).into_response())
 }
 
 async fn tokenomics(State(admin): State<Admin>, headers: HeaderMap) -> Answer {

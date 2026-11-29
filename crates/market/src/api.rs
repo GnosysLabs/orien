@@ -518,6 +518,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/reports", post(report))
         .route("/api/market/contact", post(contact))
         .route("/api/market/t", post(ping))
+        .route("/api/market/v", get(wallet_check))
         .route("/api/market/push/register", post(crate::push::register))
         .route("/api/market/pair", post(crate::pair::open))
         .route("/api/market/pair/{code}", axum::routing::delete(crate::pair::close))
@@ -590,6 +591,26 @@ async fn ping(State(app): State<Arc<App>>, headers: HeaderMap, body: axum::body:
             host: header("host"),
             campaign: body.c,
         });
+    }
+    StatusCode::NO_CONTENT
+}
+
+#[derive(Deserialize)]
+struct WalletCheck {
+    v: Option<String>,
+    os: Option<String>,
+}
+
+/// A copy of a wallet's update check (nginx mirrors each request for
+/// /wallet/latest.json here), counted by version and system.
+async fn wallet_check(State(app): State<Arc<App>>, headers: HeaderMap, Query(check): Query<WalletCheck>) -> StatusCode {
+    let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("").trim().to_string();
+    if header("user-agent").starts_with("tauri-plugin-updater") {
+        let address = [header("cf-connecting-ip"), header("x-forwarded-for").split(',').next().unwrap_or("").trim().to_string()]
+            .into_iter()
+            .find(|a| !a.is_empty())
+            .unwrap_or_else(|| "unknown".into());
+        app.traffic.record_wallet(&address, check.v.as_deref(), check.os.as_deref());
     }
     StatusCode::NO_CONTENT
 }

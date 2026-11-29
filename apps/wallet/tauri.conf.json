@@ -62,7 +62,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEMwNTE1RTgyNDBEMzk1MzAKUldRd2xkTkFnbDVSd0QyVWk2cHJBemZyOTNDZ0tpUFdQaVRESS8vVWhqOVBDcklNb1VCNnBhc2YK",
       "endpoints": [
-        "https://orien.network/wallet/latest.json"
+        "https://orien.network/wallet/latest.json?v={{current_version}}&os={{target}}"
       ],
       "windows": {
         "installMode": "quiet"
