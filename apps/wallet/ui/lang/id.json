@@ -2451,6 +2451,26 @@
         "Penjual dapat memenuhi seluruhnya atau sebagian. ORN tiba dengan sendirinya setiap kali satu bagian terpenuhi, bahkan saat Orien Wallet tertutup.",
         "Untuk membatalkan sisanya, klik <b>Order Anda</b>, lalu <b>Batal</b> pada order itu di <b>Beli terbuka</b>. SOL yang tidak terpakai kembali."
       ]
+    },
+    "rigs": {
+      "title": "Lihat semua mesinmu yang menambang",
+      "steps": [
+        "Masuk ke Orien Network. Setiap komputer dengan Orien Wallet yang masuk ke akun yang sama otomatis bergabung ke daftar.",
+        "Di Beranda, klik <b>Tambang</b>, tombol bulat bergambar beliung, lalu tab <b>Rig kamu</b>.",
+        "Setiap mesin menampilkan kecepatannya, share per jam, dan core yang dipakai. Titiknya hijau saat menambang dan menjadi abu-abu saat diam.",
+        "Untuk mengganti nama mesin, klik pensil di samping namanya, ketik, lalu klik <b>Simpan</b>. Tempat sampah di sampingnya menghapus mesin yang sudah tidak dipakai dari daftar."
+      ],
+      "note": "Selama mesinmu menambang, kartu Penambangan di Beranda menampilkan jumlah semuanya."
+    },
+    "rig-add": {
+      "title": "Tambahkan server atau rig HiveOS",
+      "steps": [
+        "Di <b>Rig kamu</b>, klik <b>Tambah rig</b>. Kode pemasangan dan perintah yang perlu dijalankan akan muncul.",
+        "Di server, instal orien (lihat halaman Advanced di orien.network), lalu jalankan perintahnya: klik <b>Salin</b> di sampingnya. Penambang Docker memakai baris <b>--pair</b> yang sama.",
+        "Di HiveOS, tambahkan <b>--pair</b> dan kodemu ke <b>Extra config arguments</b> flight sheet. Setiap rig tercantum dengan nama worker-nya.",
+        "Mesin muncul di Rig kamu dalam satu menit."
+      ],
+      "note": "Ganti kode mencegah rig baru bergabung dengan kode lama; rig yang sudah ada tetap. Hadiah setiap mesin masuk ke alamat yang ditambangnya."
     }
   },
   "Referrals": "Referal",

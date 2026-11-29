@@ -2451,6 +2451,26 @@
         "Les vendeurs peuvent le remplir en entier ou en partie. Les ORN arrivent tout seuls à mesure que chaque partie est remplie, même si Orien Wallet est fermé.",
         "Pour annuler ce qui reste, cliquez sur <b>Vos ordres</b>, puis sur <b>Annuler</b> sur cet ordre dans <b>Achats actifs</b>. Les SOL non utilisés vous reviennent."
       ]
+    },
+    "rigs": {
+      "title": "Voir toutes vos machines qui minent",
+      "steps": [
+        "Connectez-vous à Orien Network. Chaque ordinateur avec Orien Wallet connecté au même compte rejoint la liste tout seul.",
+        "Sur l'Accueil, cliquez sur <b>Miner</b>, le bouton rond avec une pioche, puis sur l'onglet <b>Vos rigs</b>.",
+        "Chaque machine affiche sa vitesse, ses shares par heure et les cœurs utilisés. Son point est vert tant qu’elle mine et devient gris quand elle se tait.",
+        "Pour renommer une machine, cliquez sur le crayon à côté de son nom, tapez, puis cliquez sur <b>Enregistrer</b>. La corbeille à côté retire de la liste une machine à la retraite."
+      ],
+      "note": "Tant que vos machines minent, la carte Minage de l'Accueil affiche leur total."
+    },
+    "rig-add": {
+      "title": "Ajouter un serveur ou un rig HiveOS",
+      "steps": [
+        "Dans <b>Vos rigs</b>, cliquez sur <b>Ajouter un rig</b>. Votre code d'appairage et la commande à lancer s'affichent.",
+        "Sur un serveur, installez orien (voir la page Advanced sur orien.network), puis lancez la commande : cliquez sur <b>Copier</b> à côté. Le mineur Docker accepte la même ligne <b>--pair</b>.",
+        "Sur HiveOS, ajoutez <b>--pair</b> et votre code aux <b>Extra config arguments</b> de la flight sheet. Chaque rig apparaît sous son nom de worker.",
+        "La machine apparaît dans Vos rigs en moins d'une minute."
+      ],
+      "note": "Changer le code empêche de nouveaux rigs de rejoindre avec l'ancien code ; ceux déjà listés restent. Les récompenses de chaque machine vont à l'adresse pour laquelle elle mine."
     }
   },
   "Referrals": "Parrainage",

@@ -2451,6 +2451,26 @@
         "Os vendedores podem atender a ordem inteira ou só uma parte. Os ORN chegam sozinhos conforme cada parte é atendida, mesmo com o Orien Wallet fechado.",
         "Para cancelar o que sobrou, clique em <b>Suas ordens</b> e depois em <b>Cancelar</b> na ordem em <b>Compras ativas</b>. O SOL não usado volta."
       ]
+    },
+    "rigs": {
+      "title": "Ver todas as suas máquinas minerando",
+      "steps": [
+        "Entre no Orien Network. Todo computador com o Orien Wallet conectado à mesma conta entra na lista sozinho.",
+        "Na tela inicial, clique em <b>Minerar</b>, o botão redondo com uma picareta, e depois na aba <b>Seus rigs</b>.",
+        "Cada máquina mostra a velocidade, os shares por hora e os núcleos em uso. O ponto fica verde enquanto ela minera e cinza quando ela para.",
+        "Para renomear uma máquina, clique no lápis ao lado do nome, digite e clique em <b>Salvar</b>. A lixeira ao lado tira da lista uma máquina aposentada."
+      ],
+      "note": "Enquanto suas máquinas mineram, o cartão Mineração na tela inicial mostra a soma de todas."
+    },
+    "rig-add": {
+      "title": "Adicionar um servidor ou rig HiveOS",
+      "steps": [
+        "Em <b>Seus rigs</b>, clique em <b>Adicionar um rig</b>. Ele mostra seu código de pareamento e o comando a executar.",
+        "Em um servidor, instale o orien (veja a página Advanced em orien.network) e execute o comando: clique em <b>Copiar</b> ao lado. O minerador Docker aceita a mesma linha <b>--pair</b>.",
+        "No HiveOS, adicione <b>--pair</b> e seu código aos <b>Extra config arguments</b> da flight sheet. Cada rig aparece com o nome do worker.",
+        "A máquina aparece em Seus rigs em até um minuto."
+      ],
+      "note": "Mudar código impede que novos rigs entrem com o código antigo; os que já estão na lista ficam. As recompensas de cada máquina vão para o endereço para o qual ela minera."
     }
   },
   "Referrals": "Indicações",

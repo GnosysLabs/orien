@@ -2451,6 +2451,26 @@
         "Satıcılar emrin tamamını veya bir kısmını karşılayabilir. ORN'ler, Orien Wallet kapalı olsa bile her kısım karşılandıkça kendiliğinden ulaşır.",
         "Kalanı iptal etmek için <b>Emirleriniz</b>'e, ardından <b>Açık alışlar</b> altında emrin üzerindeki <b>İptal</b>'e tıklayın. Kullanılmayan SOL geri gelir."
       ]
+    },
+    "rigs": {
+      "title": "Kazı yapan tüm makinelerini gör",
+      "steps": [
+        "Orien Network’e giriş yap. Aynı hesaba giriş yapmış Orien Wallet’lı her bilgisayar listeye kendiliğinden katılır.",
+        "Ana ekranda kazmalı yuvarlak düğme <b>Kaz</b>’a, ardından <b>Rig’lerin</b> sekmesine tıkla.",
+        "Her makine hızını, saatlik share sayısını ve kullandığı çekirdekleri gösterir. Kazı yaparken noktası yeşildir, sessizleşince griye döner.",
+        "Bir makinenin adını değiştirmek için adının yanındaki kaleme tıkla, yaz ve <b>Kaydet</b>’e tıkla. Yanındaki çöp kutusu emekli bir makineyi listeden çıkarır."
+      ],
+      "note": "Makinelerin kazı yaparken ana ekrandaki Kazı kartı hepsinin toplamını gösterir."
+    },
+    "rig-add": {
+      "title": "Sunucu veya HiveOS rig’i ekle",
+      "steps": [
+        "<b>Rig’lerin</b> bölümünde <b>Rig ekle</b>’ye tıkla. Eşleştirme kodun ve çalıştırılacak komut görünür.",
+        "Sunucuda orien’i kur (orien.network’teki Advanced sayfasına bak), sonra komutu çalıştır: yanındaki <b>Kopyala</b>’ya tıkla. Docker madencisi de aynı <b>--pair</b> satırını kullanır.",
+        "HiveOS’ta flight sheet’in <b>Extra config arguments</b> alanına <b>--pair</b> ve kodunu ekle. Her rig worker adıyla listelenir.",
+        "Makine bir dakika içinde Rig’lerin bölümünde görünür."
+      ],
+      "note": "Kodu değiştir, yeni rig’lerin eski kodla katılmasını durdurur; listedekiler kalır. Her makinenin ödülü, kazı yaptığı adrese gider."
     }
   },
   "Referrals": "Davetler",

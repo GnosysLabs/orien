@@ -2451,6 +2451,26 @@
         "Verkäufer können sie ganz oder teilweise ausführen. Die ORN treffen automatisch ein, sobald ein Teil ausgeführt wird, auch wenn Orien Wallet geschlossen ist.",
         "Um den Rest abzubrechen, klicke auf <b>Deine Orders</b> und dann unter <b>Offene Käufe</b> bei der Order auf <b>Abbrechen</b>. Die nicht genutzten SOL kommen zurück."
       ]
+    },
+    "rigs": {
+      "title": "Alle deine Geräte beim Minen sehen",
+      "steps": [
+        "Melde dich bei Orien Network an. Jeder Computer mit Orien Wallet, der beim selben Konto angemeldet ist, erscheint von selbst in der Liste.",
+        "Klicke auf Start auf <b>Minen</b>, den runden Button mit der Spitzhacke, dann auf den Tab <b>Deine Rigs</b>.",
+        "Jedes Gerät zeigt seine Geschwindigkeit, seine Shares pro Stunde und die genutzten Kerne. Sein Punkt ist grün, solange es mint, und wird grau, wenn es still wird.",
+        "Um ein Gerät umzubenennen, klicke auf den Stift neben dem Namen, tippe und klicke auf <b>Speichern</b>. Der Papierkorb daneben nimmt ein ausgedientes Gerät von der Liste."
+      ],
+      "note": "Solange deine Geräte minen, zeigt die Karte Mining auf Start alle zusammengezählt."
+    },
+    "rig-add": {
+      "title": "Einen Server oder HiveOS-Rig hinzufügen",
+      "steps": [
+        "Klicke in <b>Deine Rigs</b> auf <b>Rig hinzufügen</b>. Dort stehen dein Kopplungscode und der Befehl, den du ausführst.",
+        "Installiere auf einem Server orien (siehe die Seite Advanced auf orien.network) und führe den Befehl aus: Klicke daneben auf <b>Kopieren</b>. Der Docker-Miner nimmt dieselbe Zeile <b>--pair</b>.",
+        "Füge bei HiveOS <b>--pair</b> und deinen Code zu den <b>Extra config arguments</b> des Flight Sheets hinzu. Jedes Rig erscheint mit seinem Worker-Namen.",
+        "Das Gerät erscheint innerhalb einer Minute in Deine Rigs."
+      ],
+      "note": "Code ändern verhindert, dass neue Rigs mit dem alten Code beitreten; Rigs, die schon da sind, bleiben. Die Belohnungen jedes Geräts gehen an die Adresse, für die es mint."
     }
   },
   "Referrals": "Empfehlungen",

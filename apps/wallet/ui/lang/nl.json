@@ -2451,6 +2451,26 @@
         "Verkopers kunnen de order helemaal of gedeeltelijk vullen. De ORN komen vanzelf binnen zodra een deel is gevuld, ook als Orien Wallet gesloten is.",
         "Om de rest te annuleren klik je op <b>Jouw orders</b> en daarna op <b>Annuleren</b> bij de order onder <b>Open aankopen</b>. De ongebruikte SOL komt terug."
       ]
+    },
+    "rigs": {
+      "title": "Al je minende machines zien",
+      "steps": [
+        "Log in bij Orien Network. Elke computer met Orien Wallet die bij hetzelfde account is ingelogd, komt vanzelf in de lijst.",
+        "Klik op Start op <b>Minen</b>, de ronde knop met een houweel, en dan op het tabblad <b>Je rigs</b>.",
+        "Elke machine toont zijn snelheid, zijn shares per uur en de cores die hij gebruikt. Het bolletje is groen zolang hij mint en wordt grijs als hij stil valt.",
+        "Om een machine te hernoemen, klik je op het potlood naast de naam, typ je en klik je op <b>Opslaan</b>. Het prullenbakje ernaast haalt een afgedankte machine van de lijst."
+      ],
+      "note": "Zolang je machines minen, toont de kaart Minen op Start ze allemaal opgeteld."
+    },
+    "rig-add": {
+      "title": "Een server of HiveOS-rig toevoegen",
+      "steps": [
+        "Klik in <b>Je rigs</b> op <b>Rig toevoegen</b>. Je ziet je koppelcode en het commando dat je uitvoert.",
+        "Installeer op een server orien (zie de pagina Advanced op orien.network) en voer het commando uit: klik ernaast op <b>Kopiëren</b>. De Docker-miner neemt dezelfde regel <b>--pair</b>.",
+        "Voeg in HiveOS <b>--pair</b> en je code toe aan de <b>Extra config arguments</b> van het flight sheet. Elke rig staat er met zijn workernaam.",
+        "De machine verschijnt binnen een minuut in Je rigs."
+      ],
+      "note": "Code wijzigen zorgt dat nieuwe rigs niet meer met de oude code kunnen meedoen; rigs die er al staan blijven. De beloningen van elke machine gaan naar het adres waarvoor hij mint."
     }
   },
   "Referrals": "Doorverwijzingen",

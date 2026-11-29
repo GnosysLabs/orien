@@ -2451,6 +2451,26 @@
         "Người bán có thể khớp toàn bộ hoặc một phần. ORN sẽ tự động về ví mỗi khi một phần được khớp, kể cả khi Orien Wallet đã đóng.",
         "Để hủy phần còn lại, nhấn <b>Lệnh của bạn</b>, sau đó nhấn <b>Hủy</b> trên lệnh đó trong mục <b>Lệnh mua mở</b>. Số SOL chưa dùng sẽ được hoàn lại."
       ]
+    },
+    "rigs": {
+      "title": "Xem tất cả máy đang đào của bạn",
+      "steps": [
+        "Đăng nhập Orien Network. Mọi máy tính chạy Orien Wallet đăng nhập cùng tài khoản sẽ tự vào danh sách.",
+        "Ở Trang chủ, nhấp <b>Đào</b>, nút tròn có cái cuốc, rồi nhấp thẻ <b>Máy đào của bạn</b>.",
+        "Mỗi máy hiện tốc độ, số share mỗi giờ và số nhân đang dùng. Chấm của máy xanh khi đang đào và chuyển xám khi im lặng.",
+        "Để đổi tên máy, nhấp cây bút cạnh tên, gõ tên mới rồi nhấp <b>Lưu</b>. Thùng rác bên cạnh gỡ máy không dùng nữa khỏi danh sách."
+      ],
+      "note": "Khi các máy đang đào, thẻ Đào trên Trang chủ hiện tổng của tất cả."
+    },
+    "rig-add": {
+      "title": "Thêm máy chủ hoặc máy đào HiveOS",
+      "steps": [
+        "Trong <b>Máy đào của bạn</b>, nhấp <b>Thêm máy đào</b>. Mã ghép nối và lệnh cần chạy sẽ hiện ra.",
+        "Trên máy chủ, cài orien (xem trang Advanced trên orien.network), rồi chạy lệnh: nhấp <b>Sao chép</b> bên cạnh. Trình đào Docker dùng cùng dòng <b>--pair</b>.",
+        "Trên HiveOS, thêm <b>--pair</b> và mã của bạn vào <b>Extra config arguments</b> của flight sheet. Mỗi máy đào hiện theo tên worker.",
+        "Máy sẽ hiện trong Máy đào của bạn trong vòng một phút."
+      ],
+      "note": "Đổi mã sẽ chặn máy đào mới tham gia bằng mã cũ; các máy đào đã có vẫn giữ nguyên. Phần thưởng của mỗi máy về địa chỉ mà máy đó đào cho."
     }
   },
   "Referrals": "Giới thiệu bạn bè",

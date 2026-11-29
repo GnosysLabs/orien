@@ -8929,6 +8929,18 @@
         "Click <b>Start mining</b>. Each hour you earn a share of the new ORN.",
         "To mine with the window closed, turn on <b>Keep running when closed</b> in Settings, <b>This computer</b>. To stop the computer sleeping, turn on <b>Keep this computer awake</b> there too.",
       ], "If the app updates while mining, mining starts again by itself.");
+      add("Getting ORN", "rigs", "See all your machines mining", [
+        "Sign in to Orien Network. Every computer running Orien Wallet and signed in to the same account joins the list by itself.",
+        `On Home, click ${round("Mine", "a pickaxe")}, then the <b>Your rigs</b> tab.`,
+        "Each machine shows its speed, its shares an hour and the cores it uses. Its dot is green while it mines and turns grey when it goes quiet.",
+        "To rename a machine, click the pencil beside its name, type, and click <b>Save</b>. The bin beside it takes a retired machine off the list.",
+      ], "While your machines mine, the Mining card on Home shows all of them added up.");
+      add("Getting ORN", "rig-add", "Add a server or HiveOS rig", [
+        "In <b>Your rigs</b>, click <b>Add a rig</b>. It shows your pairing code and the command to run.",
+        "On a server, install orien (see the Advanced page on orien.network), then run the command: click <b>Copy</b> beside it. The Docker miner takes the same <b>--pair</b> line.",
+        "On HiveOS, add <b>--pair</b> and your code to the flight sheet’s <b>Extra config arguments</b>. Each rig is listed by its worker name.",
+        "The machine shows in Your rigs within a minute.",
+      ], "Change code stops new rigs joining with the old code; rigs already listed stay. Each machine’s rewards go to the address it mines for.");
       const SMALL = "In a small window, open the <b>Buy / Sell</b> tab first.";
       const APPROVE = apple ? `confirm with ${bio}` : "type the wallet’s password if it has one";
       add("Getting ORN", "buy", "Buy ORN with SOL", [

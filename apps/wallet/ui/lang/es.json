@@ -2451,6 +2451,26 @@
         "Los vendedores pueden completarla entera o solo una parte. Los ORN llegan solos a medida que se completa cada parte, incluso con Orien Wallet cerrado.",
         "Para cancelar lo que queda, haz clic en <b>Tus órdenes</b> y luego en <b>Cancelar</b> sobre ella en <b>Compras activas</b>. El SOL sin usar vuelve."
       ]
+    },
+    "rigs": {
+      "title": "Ver todas tus máquinas minando",
+      "steps": [
+        "Inicia sesión en Orien Network. Cada computadora con Orien Wallet que haya iniciado sesión en la misma cuenta se une a la lista sola.",
+        "En Inicio, haz clic en <b>Minar</b>, el botón redondo con un pico, y luego en la pestaña <b>Tus rigs</b>.",
+        "Cada máquina muestra su velocidad, sus shares por hora y los núcleos que usa. Su punto está verde mientras mina y se vuelve gris cuando se queda en silencio.",
+        "Para renombrar una máquina, haz clic en el lápiz junto a su nombre, escribe y haz clic en <b>Guardar</b>. La papelera de al lado quita de la lista una máquina retirada."
+      ],
+      "note": "Mientras tus máquinas minan, la tarjeta Minería en Inicio muestra la suma de todas."
+    },
+    "rig-add": {
+      "title": "Añadir un servidor o un rig de HiveOS",
+      "steps": [
+        "En <b>Tus rigs</b>, haz clic en <b>Añadir un rig</b>. Muestra tu código de vinculación y el comando que debes ejecutar.",
+        "En un servidor, instala orien (mira la página Advanced en orien.network) y ejecuta el comando: haz clic en <b>Copiar</b> a su lado. El minero de Docker acepta la misma línea <b>--pair</b>.",
+        "En HiveOS, añade <b>--pair</b> y tu código a los <b>Extra config arguments</b> de la flight sheet. Cada rig aparece con su nombre de worker.",
+        "La máquina aparece en Tus rigs en menos de un minuto."
+      ],
+      "note": "Cambiar código impide que nuevos rigs se unan con el código anterior; los que ya están se quedan. Las recompensas de cada máquina van a la dirección para la que mina."
     }
   },
   "Referrals": "Invitaciones",
