@@ -7305,15 +7305,18 @@
       const kind = r.kind === "app" ? `Orien Wallet${r.system ? " · " + rigSystem(r.system) : ""}` : `orien${r.version ? " " + r.version : ""}${r.system ? " · " + rigSystem(r.system) : ""}`;
       const state = !r.online ? (r.last_seen ? `<span>Offline</span> · <span>${esc(ago(r.last_seen))}</span>` : "<span>Waiting for its first report</span>")
         : r.mining ? `<span>Mining</span> · <span>${esc(ago(r.last_seen))}</span>${r.threads ? ` · <span>${r.threads} cores</span>` : ""}` : "<span>Not mining</span>";
-      // Shares the validators counted for it this hour, as it reported them.
-      const thisHour = r.online && mnOver && r.epoch === mnOver.epoch && r.shares > 0;
+      // Shares an hour at its speed, worked out as on Home's mining card:
+      // its slice of the network's speed, of the shares the network takes.
+      const net = mnOver && mnOver.hashrate ? mnOver.hashrate.per_second : 0;
+      const perHour = r.mining && net ? (answer.wanted || homeWanted) * (r.tries_per_second || 0) / net : 0;
+      const rate = perHour >= 1.5 ? Math.round(perHour).toLocaleString() : perHour >= 0.75 ? "1" : perHour > 0 ? "<1" : "";
       const editing = rigOpen === r.id;
       const name = editing
         ? `<input class="rg-name-in" maxlength="40" value="${esc(r.name)}" aria-label="Name" data-no-i18n>`
         : `<b data-no-i18n>${esc(r.name)}</b>`;
       const right = editing
         ? `<span class="rg-acts"><button class="pill icon rg-remove" type="button" aria-label="Remove" title="Remove">${RG_TRASH}</button><button class="pill icon pearl rg-save" type="button" aria-label="Save" title="Save">${RG_CHECK}</button></span>`
-        : `<span class="rg-rate"><b>${r.mining ? esc(exRate(r.tries_per_second || 0)) : "—"}</b><small>${thisHour ? `<span>${r.shares.toLocaleString()} shares this hour</span>` : ""}</small></span>`;
+        : `<span class="rg-rate"><b>${r.mining ? esc(exRate(r.tries_per_second || 0)) : "—"}</b><small>${rate ? `<span data-no-i18n>${rate}</span> <span>shares an hour</span>` : ""}</small></span>`;
       return `<div class="rg-row${editing ? " editing" : ""}" data-rig="${esc(r.id)}">
         <div class="rg-main"><span class="rg-dot${r.online && r.mining ? " on" : ""}" aria-hidden="true"></span>
           <span class="rg-name" ${editing ? "" : `role="button" tabindex="0" title="Rename" aria-label="Rename ${esc(r.name)}"`}>${name}<small>${state} · <span data-no-i18n>${esc(kind)}</span></small></span>
