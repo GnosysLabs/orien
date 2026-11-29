@@ -7304,6 +7304,11 @@
       return;
     }
     $("rg-list").innerHTML = rigs.map((r) => {
+      // This computer as it is right now, not as it last reported.
+      if (r.id === myRigId && rigLocal) {
+        const on = !!(rigLocal.running && rigLocal.tries_per_second);
+        r = { ...r, online: true, mining: on, tries_per_second: on ? rigLocal.tries_per_second : 0, threads: rigLocal.threads || r.threads, last_seen: Math.floor(Date.now() / 1000) };
+      }
       const kind = r.kind === "app" ? `Orien Wallet${r.system ? " · " + rigSystem(r.system) : ""}` : `orien${r.version ? " " + r.version : ""}${r.system ? " · " + rigSystem(r.system) : ""}`;
       const state = !r.online ? (r.last_seen ? `<span>Offline</span> · <span>${esc(ago(r.last_seen))}</span>` : "<span>Waiting for its first report</span>")
         : r.mining ? `<span>Mining</span> · <span>${esc(ago(r.last_seen))}</span>${r.threads ? ` · <span>${r.threads} cores</span>` : ""}` : "<span>Not mining</span>";
@@ -7386,12 +7391,16 @@
   setTimeout(loadHomeRigs, 5000);
   // This app's own line in Your rigs: while it mines, about twice a minute,
   // and once more when it stops. Phones don't mine, so don't report.
-  let rigReportedAt = 0, rigWasMining = false;
+  let rigReportedAt = 0, rigWasMining = false, rigLocal = null;
   async function reportRig() {
     if (phone || !board.me) return;
     let m;
     try { m = await invoke("mine_status"); } catch { return; }
     const s = m.status, mining = !!s.running;
+    // This computer's card in Your rigs follows it live.
+    const was = rigLocal && rigLocal.running;
+    rigLocal = s;
+    if (myRigId && rigsData && !rigOpen && !$("mn-rigs").hidden && (was !== mining || mining)) paintRigs();
     if (!mining && !rigWasMining) return;
     // Mining, but not trying yet (getting RandomX ready): wait for a speed.
     if (mining && !s.tries_per_second) return;
@@ -7399,7 +7408,9 @@
     rigWasMining = mining; rigReportedAt = Date.now();
     invoke("rig_report", { report: { mining, tries_per_second: s.tries_per_second || 0, threads: s.threads || 0, epoch: s.epoch || 0, shares: s.taken || 0, address: s.address || (view && view.address) || null } }).then((id) => { if (id) myRigId = id; }).catch(() => {});
   }
-  setInterval(reportRig, 30000);
+  // Checked every few seconds: a start or stop is reported at once, steady
+  // mining about twice a minute.
+  setInterval(reportRig, 3000);
   $("mn-cpu").oninput = cpuText;
   // A new percent while mining takes effect within a few seconds, without
   // getting ready again; when stopped, it's remembered for next time.

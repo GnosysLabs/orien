@@ -23,8 +23,9 @@ use std::sync::Arc;
 
 /// Most machines one account keeps.
 const MOST_RIGS: i64 = 200;
-/// A machine that hasn't reported for this long shows as offline.
-pub const ONLINE_FOR: u64 = 10 * 60;
+/// A machine that hasn't reported for this long shows as offline: they
+/// report about twice a minute, so a few missed reports.
+pub const ONLINE_FOR: u64 = 90;
 /// Reports closer together than this from one machine are dropped.
 const REPORT_GAP: u64 = 30;
 /// Letters for pairing codes: no 0/O or 1/I/L to misread.
