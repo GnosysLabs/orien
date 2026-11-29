@@ -35,6 +35,8 @@ export const CHANGELOG: Entry[] = [
       'In a big window, a chat always shows beside Messages, wherever you open it from, and Back returns to where you were. From a notification, it goes back Home.',
       'A chat opened from a notification loads your conversations beside it at once.',
       'In Your rigs, a computer signed in to Orien Network can no longer be removed, as it comes back by itself; rigs paired with your code still can.',
+      'On computers, the click that brings Orien Wallet back to the front only does that, so it never presses whatever it lands on.',
+      'Checkpoints on the Network card fit on one line: payments, and a tick with how many validators agreed.',
     ],
   },
   {

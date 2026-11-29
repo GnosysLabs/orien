@@ -886,6 +886,8 @@
   /* Articles: cards with their cover, then a quiet reader. */
   #articles, #article { overflow-y: auto; }
   body.phone :is(#articles, #article) { margin: -8px -8px 0; padding: 8px 8px 24px; }
+  .hs-agreed { white-space: nowrap; }
+  .hs-agreed svg { vertical-align: -1px; margin-right: 3px; }
   .ar-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; align-items: stretch; }
   .ar-list .empty { grid-column: 1 / -1; padding: 24px; color: var(--dim); text-align: center; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   .ar-card { display: flex; flex-direction: column; justify-content: flex-start; width: 100%; height: 100%; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--surface);
@@ -9582,11 +9584,26 @@
   for (const b of document.querySelectorAll("[data-pop-close]")) b.onclick = closePop;
   // The click that brings this window back to the front only does that: it
   // doesn't also land on the dimmed backdrop and close the pop-up there.
-  let cameBackAt = 0;
+  // On computers the click that brings the window back to the front does
+  // nothing else, as in most Mac apps, so it never presses whatever it lands
+  // on. The window can come forward just before or just after that click
+  // arrives; a click a moment later is an ordinary one.
+  let cameBackAt = 0, downAt = 0, swallow = false;
   window.addEventListener("focus", () => { cameBackAt = Date.now(); });
-  document.addEventListener("click", (e) => {
-    if (Date.now() - cameBackAt < 600 && e.target instanceof Element && e.target.matches("#pop-shade, [id$='-veil']")) { e.stopPropagation(); e.preventDefault(); }
-  }, true);
+  if (!handset) {
+    const firstClick = () => downAt <= cameBackAt ? Date.now() - cameBackAt < 1000 : downAt - cameBackAt < 250;
+    document.addEventListener("pointerdown", (e) => {
+      downAt = Date.now();
+      swallow = firstClick();
+      if (swallow) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    document.addEventListener("mousedown", (e) => { if (swallow) { e.preventDefault(); e.stopPropagation(); } }, true);
+    document.addEventListener("click", (e) => {
+      // Only a real mouse click: never one the app makes, nor Enter on a button.
+      if (!e.isTrusted || e.detail === 0) return;
+      if (swallow || (downAt <= cameBackAt && Date.now() - cameBackAt < 1000)) { swallow = false; e.preventDefault(); e.stopPropagation(); }
+    }, true);
+  }
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && document.body.classList.contains("pop") && !document.querySelector('[id$="-veil"]:not([hidden])')) closePop();
   });
@@ -16577,8 +16594,10 @@
       })();
     }
     const plural = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? "" : "s"}`;
+    // Agreed by so many of the validators: a tick, and "5 of 5".
+    const HS_TICK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="Agreed by"><path d="M20 6 9 17l-5-5"/></svg>';
     paintKeeping($("hs-cps"), cps.length ? cps.map((c) => `<button class="hs-cp" data-hs-cp="${c.epoch}"><span class="ex-num">#${c.epoch}</span>
-      <span class="mw0"><b>${hsMiners.has(c.epoch) ? `${plural(hsMiners.get(c.epoch), "miner")} paid` : "Checkpoint " + c.epoch}</b><span class="sub">${esc(exAgo(c.time))}${c.payments ? ` · ${plural(c.payments, "payment")}` : ""} · agreed by ${c.agreed.length} of ${c.of}</span></span>
+      <span class="mw0"><b>${hsMiners.has(c.epoch) ? `${plural(hsMiners.get(c.epoch), "miner")} paid` : "Checkpoint " + c.epoch}</b><span class="sub"><span>${esc(exAgo(c.time))}</span>${c.payments ? ` · <span>${c.payments.toLocaleString()} ${c.payments === 1 ? "pmt" : "pmts"}</span>` : ""} · <span class="hs-agreed">${HS_TICK}<span>${c.agreed.length} of ${c.of}</span></span></span></span>
       <span class="amt">+${exOrn(c.released, 0)}</span></button>`).join("") : '<div class="hs-empty">No checkpoints yet.</div>');
     hsFitCps();
   }

@@ -2159,6 +2159,14 @@
     [
       "^(\\d+) shares this hour$",
       "{0} shares dit uur"
+    ],
+    [
+      "^([0-9.,]+) pmts?$",
+      "{0} betal."
+    ],
+    [
+      "^(\\d+) of (\\d+)$",
+      "{0} van {1}"
     ]
   ],
   "_guides": {

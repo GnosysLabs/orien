@@ -2159,6 +2159,14 @@
     [
       "^(\\d+) shares this hour$",
       "{0} share trong giờ này"
+    ],
+    [
+      "^([0-9.,]+) pmts?$",
+      "{0} khoản"
+    ],
+    [
+      "^(\\d+) of (\\d+)$",
+      "{0}/{1}"
     ]
   ],
   "_guides": {

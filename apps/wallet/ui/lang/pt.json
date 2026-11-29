@@ -2159,6 +2159,14 @@
     [
       "^(\\d+) shares this hour$",
       "{0} shares nesta hora"
+    ],
+    [
+      "^([0-9.,]+) pmts?$",
+      "{0} pgtos"
+    ],
+    [
+      "^(\\d+) of (\\d+)$",
+      "{0} de {1}"
     ]
   ],
   "_guides": {

@@ -2159,6 +2159,14 @@
     [
       "^(\\d+) shares this hour$",
       "{0} share jam ini"
+    ],
+    [
+      "^([0-9.,]+) pmts?$",
+      "{0} pmb."
+    ],
+    [
+      "^(\\d+) of (\\d+)$",
+      "{0} dari {1}"
     ]
   ],
   "_guides": {
