@@ -21,7 +21,8 @@ type StoreTheme = {
 export default function AdminThemesPage() {
   const found = usePoll<{ themes: StoreTheme[] }>('/themes', 30_000)
   const reload = () => void found.reload()
-  const themes = found.data?.themes ?? []
+  // People's themes only: Orien's own are in the app and can't be taken down.
+  const themes = (found.data?.themes ?? []).filter((t) => !t.builtin)
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-5 pb-16 pt-10">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -29,12 +30,6 @@ export default function AdminThemesPage() {
           <h1 className="text-2xl font-bold tracking-tight text-ink">Theme Store</h1>
           {found.data && <p className="mt-1 text-xs text-muted">{count(themes.length)} {themes.length === 1 ? 'theme' : 'themes'}</p>}
         </div>
-        <Link
-          href="/admin/"
-          className="flex h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink transition hover:border-pearl"
-        >
-          Back to dashboard
-        </Link>
       </header>
       {found.error && <p role="alert" className="rounded-xl border border-stop/40 bg-stop/10 px-4 py-2 text-sm text-ink">{found.error}</p>}
       {!found.data && !found.error && <p role="status" className="text-sm text-muted">Loading themes…</p>}

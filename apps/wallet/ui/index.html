@@ -17074,7 +17074,9 @@
   // The extension switched wallets: show the one it opened.
   window.__TAURI__.event.listen("wallet-switched", () => { walletOpened(); home(); }).catch(() => {});
   checkUpdate();
-  setInterval(checkUpdate, 60 * 60 * 1000);
+  // Every five minutes: quick (a small file), and the dashboard counts the
+  // wallets open right now from these checks.
+  setInterval(checkUpdate, 5 * 60 * 1000);
 
   // ---- Updating by itself ----
   // A newer version installs as the app opens. One that comes out later

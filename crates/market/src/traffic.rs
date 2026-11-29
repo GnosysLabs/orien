@@ -19,6 +19,11 @@ use std::time::{Duration, Instant};
 const MOST_KEYS: usize = 500;
 /// Pings one address may send in a minute; more are dropped.
 const PINGS_PER_MINUTE: u32 = 120;
+/// A wallet heard from this recently is open now: it checks for an update
+/// every five minutes (from 1.9.42; once an hour before).
+const LIVE_WALLET: u64 = 10 * 60;
+/// Most wallets kept for `wallets_now`, so made-up checks can't grow it.
+const MOST_LIVE_WALLETS: usize = 100_000;
 /// A visitor seen this recently is "active now".
 const ACTIVE: u64 = 5 * 60;
 
@@ -40,9 +45,18 @@ pub struct Day {
     /// Visits that came through an ad or campaign link (`?from=NAME`), by name.
     #[serde(default)]
     pub campaigns: BTreeMap<String, Campaign>,
+    /// Where visitors came from, by source ("X", "Google", "A-ADS",
+    /// "Direct", a site's name…): what they did, and where they landed.
+    /// Recorded from 29 November 2026 on.
+    #[serde(default)]
+    pub sources: BTreeMap<String, Source>,
     /// Visitor hash and campaign, for counting each visitor once a campaign.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     campaign_seen: Option<std::collections::HashSet<String>>,
+    /// Visitor hash and their source today, so their later pages and
+    /// downloads count for it too. Dropped with the salt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    visitor_source: Option<HashMap<String, String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     salt: Option<String>,
     /// Visitor hash, and when it was last seen (seconds since 1970).
@@ -59,7 +73,70 @@ impl Day {
 
     /// The counts alone, as kept once the day is over.
     fn closed(&self) -> Day {
-        Day { salt: None, seen: None, campaign_seen: None, ..self.clone() }
+        Day { salt: None, seen: None, campaign_seen: None, visitor_source: None, ..self.clone() }
+    }
+}
+
+/// One source's day: its visitors, their pages and downloads, and the
+/// pages they first landed on.
+#[derive(Clone, Default, Serialize, Deserialize, PartialEq, Debug)]
+pub struct Source {
+    pub visitors: u64,
+    pub pageviews: u64,
+    pub downloads: u64,
+    pub landings: BTreeMap<String, u64>,
+}
+
+/// Most sources one day keeps, and landing pages per source.
+const MOST_SOURCES: usize = 80;
+const MOST_LANDINGS: usize = 40;
+
+/// The source a visit came from, by name: an ad or campaign link first
+/// (`?from=` or `?ref=`), then the referring site, grouped where several
+/// addresses are one place (x.com and t.co are X), else the site's name.
+pub fn classify(referrer_host: &str, campaign: Option<&str>) -> String {
+    if let Some(name) = campaign {
+        return match name {
+            "x" | "twitter" => "X".into(),
+            "aads" | "a-ads" => "A-ADS".into(),
+            "discord" => "Discord".into(),
+            "bitcointalk" | "btctalk" => "Bitcointalk".into(),
+            "reddit" => "Reddit".into(),
+            "telegram" => "Telegram".into(),
+            "youtube" => "YouTube".into(),
+            other => format!("Link: {other}"),
+        };
+    }
+    let host = referrer_host.trim_start_matches("www.");
+    let is = |domain: &str| host == domain || host.ends_with(&format!(".{domain}"));
+    if host.is_empty() || host == "Direct" {
+        "Direct".into()
+    } else if is("x.com") || is("t.co") || is("twitter.com") {
+        "X".into()
+    } else if host.starts_with("google.") || host.contains(".google.") || is("googleusercontent.com") {
+        "Google".into()
+    } else if is("bing.com") {
+        "Bing".into()
+    } else if is("duckduckgo.com") {
+        "DuckDuckGo".into()
+    } else if is("a-ads.com") {
+        "A-ADS".into()
+    } else if is("bitcointalk.org") {
+        "Bitcointalk".into()
+    } else if is("discord.com") || is("discordapp.com") || is("discord.gg") {
+        "Discord".into()
+    } else if is("reddit.com") {
+        "Reddit".into()
+    } else if is("t.me") || is("telegram.org") {
+        "Telegram".into()
+    } else if is("youtube.com") || is("youtu.be") {
+        "YouTube".into()
+    } else if is("github.com") {
+        "GitHub".into()
+    } else if is("orien.network") {
+        "Orien (explorer and apps)".into()
+    } else {
+        host.to_string()
     }
 }
 
@@ -100,6 +177,18 @@ struct Inner {
     /// Pings per address this minute.
     pings: HashMap<String, u32>,
     minute: Instant,
+    /// Wallet hash: its version, system, and when it last checked in.
+    /// Memory only; the hash's salt is new each time the server starts.
+    wallets: HashMap<String, (String, &'static str, u64)>,
+    wallet_salt: String,
+}
+
+/// Wallets open right now, by version and by system.
+#[derive(Default, Serialize)]
+pub struct WalletsNow {
+    pub total: usize,
+    pub versions: BTreeMap<String, usize>,
+    pub systems: BTreeMap<String, usize>,
 }
 
 pub struct Traffic {
@@ -178,6 +267,12 @@ impl Traffic {
                 saved: Instant::now(),
                 pings: HashMap::new(),
                 minute: Instant::now(),
+                wallets: HashMap::new(),
+                wallet_salt: {
+                    let mut salt = [0u8; 16];
+                    getrandom::fill(&mut salt).expect("the system makes random numbers");
+                    hex::encode(salt)
+                },
             }),
         }
     }
@@ -215,9 +310,27 @@ impl Traffic {
                     counts.visitors += u64::from(fresh);
                 }
                 let seen = day.seen.get_or_insert_with(HashMap::new);
-                let first = seen.insert(visitor, now()).is_none();
+                let first = seen.insert(visitor.clone(), now()).is_none();
                 day.pageviews += 1;
                 bump(&mut day.paths, &path);
+                // The visitor's source: set on their first page today, kept
+                // for the rest of their day.
+                let sources = day.visitor_source.get_or_insert_with(HashMap::new);
+                let new_source = !sources.contains_key(&visitor);
+                let from = sources
+                    .entry(visitor)
+                    .or_insert_with(|| classify(&source(&ping.referrer, &ping.host), campaign.as_deref()))
+                    .clone();
+                if day.sources.contains_key(&from) || day.sources.len() < MOST_SOURCES {
+                    let counts = day.sources.entry(from).or_default();
+                    counts.pageviews += 1;
+                    if new_source {
+                        counts.visitors += 1;
+                        if counts.landings.contains_key(&path) || counts.landings.len() < MOST_LANDINGS {
+                            *counts.landings.entry(path.clone()).or_default() += 1;
+                        }
+                    }
+                }
                 if first {
                     day.visitors += 1;
                     bump(&mut day.referrers, &source(&ping.referrer, &ping.host));
@@ -228,6 +341,17 @@ impl Traffic {
             }
             "download" => {
                 day.downloads += 1;
+                let visitor = blake3::hash(format!("{}|{}|{}", day.salt.as_deref().unwrap_or(""), ping.address, ping.browser).as_bytes())
+                    .to_hex()[..20]
+                    .to_string();
+                let from = day
+                    .visitor_source
+                    .as_ref()
+                    .and_then(|sources| sources.get(&visitor).cloned())
+                    .unwrap_or_else(|| classify("", campaign.as_deref()));
+                if day.sources.contains_key(&from) || day.sources.len() < MOST_SOURCES {
+                    day.sources.entry(from).or_default().downloads += 1;
+                }
                 if let Some(name) = &campaign {
                     day.campaigns.entry(name.clone()).or_default().downloads += 1;
                 }
@@ -240,6 +364,45 @@ impl Traffic {
         if inner.saved.elapsed() > Duration::from_secs(30) {
             self.save(&mut inner);
         }
+    }
+
+    /// Notes a wallet's update check: its `version` and system as the
+    /// update address carries them (none from copies before 1.9.42). Only
+    /// the last check of each wallet is kept, in memory, for `wallets_now`.
+    pub fn record_wallet(&self, address: &str, version: Option<&str>, system: Option<&str>) {
+        let version = match version {
+            None | Some("") => "older".to_string(),
+            Some(v) if v.len() <= 20 && v.split('.').count() == 3 && v.split('.').all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) => v.to_string(),
+            Some(_) => return,
+        };
+        let system = match system.unwrap_or("").to_ascii_lowercase().as_str() {
+            "darwin" | "macos" | "mac" => "Mac",
+            "windows" => "Windows",
+            "linux" => "Linux",
+            "" => "Unknown",
+            _ => return,
+        };
+        let mut inner = self.inner.lock().unwrap();
+        let wallet = blake3::hash(format!("{}|{}|{}", inner.wallet_salt, address, system).as_bytes()).to_hex()[..20].to_string();
+        let now = now();
+        inner.wallets.retain(|_, w| now - w.2 < LIVE_WALLET);
+        if inner.wallets.len() < MOST_LIVE_WALLETS || inner.wallets.contains_key(&wallet) {
+            inner.wallets.insert(wallet, (version, system, now));
+        }
+    }
+
+    /// Wallets open right now (heard from in the last ten minutes), by
+    /// version and by system.
+    pub fn wallets_now(&self) -> WalletsNow {
+        let mut inner = self.inner.lock().unwrap();
+        let now = now();
+        inner.wallets.retain(|_, w| now - w.2 < LIVE_WALLET);
+        let mut live = WalletsNow { total: inner.wallets.len(), ..WalletsNow::default() };
+        for (version, system, _) in inner.wallets.values() {
+            *live.versions.entry(version.clone()).or_default() += 1;
+            *live.systems.entry(system.to_string()).or_default() += 1;
+        }
+        live
     }
 
     /// The last `days` days, today included, and who is here now.
@@ -385,5 +548,59 @@ mod tests {
         let again = Traffic::open(dir.clone());
         assert_eq!(again.stats(1).days[0].pageviews, 1, "picked up after a restart");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn wallets_now_counts_each_open_wallet_once_by_its_latest_version() {
+        let traffic = Traffic::in_memory();
+        for _ in 0..3 {
+            traffic.record_wallet("1.1.1.1", Some("1.9.42"), Some("darwin"));
+        }
+        traffic.record_wallet("1.1.1.1", Some("1.10.9"), Some("darwin"));
+        traffic.record_wallet("2.2.2.2", Some("1.9.42"), Some("windows"));
+        traffic.record_wallet("3.3.3.3", None, None);
+        traffic.record_wallet("4.4.4.4", Some("1.9.42; rm -rf"), Some("linux"));
+        traffic.record_wallet("4.4.4.4", Some("1.9.42"), Some("amiga"));
+        let live = traffic.wallets_now();
+        assert_eq!(live.total, 3);
+        assert_eq!(live.versions.get("1.10.9"), Some(&1));
+        assert_eq!(live.versions.get("1.9.42"), Some(&1));
+        assert_eq!(live.versions.get("older"), Some(&1));
+        assert_eq!(live.systems.get("Mac"), Some(&1));
+        assert_eq!(live.systems.get("Windows"), Some(&1));
+        assert_eq!(live.systems.get("Unknown"), Some(&1));
+        traffic.inner.lock().unwrap().wallets.values_mut().for_each(|w| w.2 -= LIVE_WALLET);
+        assert_eq!(traffic.wallets_now().total, 0);
+    }
+
+    #[test]
+    fn each_visitor_counts_for_their_first_source_with_landing_page_and_downloads() {
+        let traffic = Traffic::in_memory();
+        let mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605";
+        let visit = |path: &str, address: &str, referrer: &str, campaign: Option<&str>| Ping {
+            referrer: referrer.into(),
+            campaign: campaign.map(Into::into),
+            ..ping("view", path, address, mac)
+        };
+        // From an X post: lands on /mine/, reads on, downloads.
+        traffic.record(visit("/mine/", "1.1.1.1", "https://t.co/abc", None));
+        traffic.record(visit("/try/", "1.1.1.1", "https://orien.network/mine/", None));
+        traffic.record(Ping { referrer: String::new(), ..ping("download", "/wallet/Orien-Wallet.dmg", "1.1.1.1", mac) });
+        // From an A-ADS ad with no ?from=, and one with it.
+        traffic.record(visit("/mine/", "2.2.2.2", "https://click.a-ads.com/123", None));
+        traffic.record(visit("/", "3.3.3.3", "", Some("aads")));
+        // Typed in.
+        traffic.record(visit("/", "4.4.4.4", "", None));
+        let day = traffic.stats(1).days.pop().unwrap();
+        let x = &day.sources["X"];
+        assert_eq!((x.visitors, x.pageviews, x.downloads), (1, 2, 1));
+        assert_eq!(x.landings, [("/mine/".to_string(), 1)].into());
+        assert_eq!(day.sources["A-ADS"].visitors, 2);
+        assert_eq!(day.sources["Direct"].visitors, 1);
+        assert_eq!(classify("www.google.co.uk", None), "Google");
+        assert_eq!(classify("bitcointalk.org", None), "Bitcointalk");
+        assert_eq!(classify("", Some("x")), "X");
+        assert_eq!(classify("example.com", Some("spring")), "Link: spring");
+        assert_eq!(classify("news.example.com", None), "news.example.com");
     }
 }

@@ -2,6 +2,7 @@
 
 import { DISCORD, IPHONE_BETA, OPERATOR_URL, SOURCE_CODE, X_ACCOUNT, YOUTUBE } from "@/lib/brand";
 import Link from "next/link";
+import { AdminNav } from "@/app/admin/nav";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -410,17 +411,20 @@ export function Header() {
     <header className={`sticky top-0 z-30 print:hidden border-b border-line/70 bg-bg/55 backdrop-blur-md ${SIDEBAR && !admin ? "lg:hidden" : ""}`}>
       <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-3 px-4">
         <Link
-          href="/"
-          aria-label="Orien home"
-          className="flex items-center text-xl sm:text-2xl"
+          href={admin ? "/admin/" : "/"}
+          aria-label={admin ? "Dashboard overview" : "Orien home"}
+          className="flex shrink-0 items-center text-xl sm:text-2xl"
         >
           <Wordmark />
         </Link>
 
         {admin ? (
-          <span className="ml-1 rounded-md border border-line px-2 py-0.5 text-xs font-semibold text-muted">
-            Admin
-          </span>
+          <>
+            <span className="ml-1 shrink-0 rounded-md border border-line px-2 py-0.5 text-xs font-semibold text-muted">
+              Admin
+            </span>
+            <AdminNav />
+          </>
         ) : (
           <nav
             aria-label="Pages"
