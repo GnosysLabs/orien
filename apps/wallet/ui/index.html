@@ -15176,8 +15176,9 @@
     if (!l) return;
     // Big windows: in Messages, beside the other conversations.
     const into = !handset && wide.matches ? "inbox" : "notices";
-    if (l.kind === "message") { closeNotices(); return openChat(l.conversation, into); }
-    if (l.kind === "room_reply") { closeNotices(); return openRoom(into); }
+    // A chat opened from a notification: Back goes Home.
+    if (l.kind === "message") { closeNotices(); const opening = openChat(l.conversation, into); chat.fromNotice = true; return opening; }
+    if (l.kind === "room_reply") { closeNotices(); const opening = openRoom(into); chat.fromNotice = true; return opening; }
     // The post on its own in the Community, its comments open.
     let found;
     try { found = await cmCall("GET", `/posts/${l.post}`); } catch (err) { problem("nt-problem", /not found|gone|no such/i.test(String(err)) ? "That post has been removed." : err); return; }
@@ -15293,7 +15294,7 @@
   // Messages stands on its own: its own button on the home screen.
   // Open to everyone: the group chat reads without signing in.
   $("go-messages").onclick = () => openInbox();
-  $("ib-back").onclick = () => { chat.id = null; chat.direct = null; goBack("inbox"); };
+  $("ib-back").onclick = () => { const notice = chat.fromNotice; chat.fromNotice = false; if (notice && (chat.room || chat.ai)) leaveRoom(); chat.id = null; chat.direct = null; if (notice) return home(); goBack("inbox"); };
   // Writing to anyone by their Orien Network name: the conversation the two
   // already have, or a new one that starts with the first message.
   let messageAfterSignin = null;
@@ -15378,6 +15379,7 @@
     logPinned = true;
     leaveRoom();
     swapDraft(`c${id}`);
+    chat.fromNotice = false;
     chat.id = id; chat.from = from || "inbox"; chat.paying = null; chat.blockArmed = false; chat.draft = null; chat.direct = null;
     // Opened: no longer unread in the list beside it.
     const listed = inbox.items.find((c) => c.id === id);
@@ -15461,7 +15463,7 @@
   // Leaving a conversation takes it off the trail first, so the screen it
   // goes back to never leads back into it (a chat opened from a
   // notification goes back to Messages, whose Back then goes Home).
-  $("ch-back").onclick = () => { const at = trail.lastIndexOf("chat"); if (at > 0) trail.length = at; const wasRoom = chat.room || chat.ai; leaveRoom(); chat.id = null; chat.direct = null; if (wasRoom && chat.from === "inbox") return openInbox(); chat.from === "listing" ? show("listing") : chat.from === "profile" ? show("seller") : chat.from === "contact" ? show("contact") : chat.from === "notices" ? (phone ? openNotices() : home()) : chat.from === "help" ? goBack("chat") : chat.from === "member" ? show("member") : openInbox(); };
+  $("ch-back").onclick = () => { const at = trail.lastIndexOf("chat"); if (at > 0) trail.length = at; const wasRoom = chat.room || chat.ai; leaveRoom(); if (chat.fromNotice) { chat.fromNotice = false; chat.id = null; chat.direct = null; return home(); } chat.id = null; chat.direct = null; if (wasRoom && chat.from === "inbox") return openInbox(); chat.from === "listing" ? show("listing") : chat.from === "profile" ? show("seller") : chat.from === "contact" ? show("contact") : chat.from === "notices" ? (phone ? openNotices() : home()) : chat.from === "help" ? goBack("chat") : chat.from === "member" ? show("member") : openInbox(); };
   $("ch-who").onclick = () => { if (chat.conv && chat.conv.with) { market.sellerFrom = "chat"; openSeller(chat.conv.with); } };
   $("ch-about").onclick = () => chat.conv && chat.conv.listing && openListing(chat.conv.listing, "chat");
   // Delete conversation: gone from your Messages (theirs stays); asks twice.
@@ -15776,6 +15778,7 @@
     logPinned = true;
     if (chat.ai) { chat.ai = false; $("chat").classList.remove("ai"); }
     if (!chat.room) swapDraft("room");
+    chat.fromNotice = false;
     chat.room = true; chat.id = "room"; chat.from = from || "inbox"; chat.conv = null; chat.draft = null; chat.direct = null; chat.paying = null;
     $("chat").classList.add("room");
     $("ch-askbox").hidden = true; $("ch-menu").hidden = true; $("ch-problem").hidden = true;
@@ -16142,6 +16145,7 @@
     logPinned = true;
     leaveRoom();
     if (!chat.ai) swapDraft("ai");
+    chat.fromNotice = false;
     chat.ai = true; chat.id = "ai"; chat.from = from || "inbox"; chat.conv = null; chat.draft = null; chat.direct = null; chat.paying = null;
     ai.resetArmed = false;
     $("chat").classList.add("ai");
