@@ -723,6 +723,34 @@ pub fn rig_report_app(dir: &Path, mut report: Value) -> Result<Option<String>, S
     }
 }
 
+/// Listens to the account's machines as they change, for as long as the app
+/// runs: each update (`{"rig": …}` or `{"removed": id}`) goes to `each`. One
+/// open line to Orien Network, opened again a few seconds after it drops;
+/// while signed out it waits.
+pub fn rigs_live(dir: &Path, each: impl Fn(Value)) -> ! {
+    use std::io::BufRead;
+    loop {
+        let Some(cookie) = load(dir).cookie else {
+            std::thread::sleep(Duration::from_secs(10));
+            continue;
+        };
+        // No overall timeout: the line stays open; the server writes every
+        // 15 seconds, so a dead one is noticed within a minute.
+        let agent = ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(15)).timeout_read(Duration::from_secs(60)).user_agent("orien-wallet").build();
+        if let Ok(response) = agent.get(&format!("{}/api/market/rigs/live", base())).set("Cookie", &format!("{COOKIE}={cookie}")).call() {
+            for line in std::io::BufReader::new(response.into_reader()).lines() {
+                let Ok(line) = line else { break };
+                if let Some(data) = line.strip_prefix("data: ")
+                    && let Ok(value) = serde_json::from_str::<Value>(data)
+                {
+                    each(value);
+                }
+            }
+        }
+        std::thread::sleep(Duration::from_secs(3));
+    }
+}
+
 /// This computer's name, as its system shows it.
 pub fn machine_name() -> String {
     let run = |program: &str, args: &[&str]| {

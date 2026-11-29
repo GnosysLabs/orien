@@ -19,15 +19,22 @@ use axum::{Json, Router};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::Duration;
+use tokio::sync::broadcast;
 
 /// Most machines one account keeps.
 const MOST_RIGS: i64 = 200;
 /// A machine that hasn't reported for this long shows as offline: they
-/// report about twice a minute, so a few missed reports.
-pub const ONLINE_FOR: u64 = 90;
-/// Reports closer together than this from one machine are dropped.
-const REPORT_GAP: u64 = 30;
+/// report every few seconds, so a few missed reports.
+pub const ONLINE_FOR: u64 = 20;
+/// Reports from one machine closer together than this, in milliseconds,
+/// are dropped.
+const REPORT_GAP_MS: u128 = 2_000;
+/// How often a machine's state is saved to the database while nothing about
+/// it changes; in between it lives in memory.
+const SAVE_EVERY: u64 = 60;
 /// Letters for pairing codes: no 0/O or 1/I/L to misread.
 const CODE_LETTERS: &[u8] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
@@ -167,10 +174,6 @@ impl Store {
     }
 
     fn write_report(&self, id: &str, report: &Report) -> Result<()> {
-        let last: u64 = self.db.query_row("SELECT last_seen FROM rigs WHERE id = ?1", [id], |r| r.get(0))?;
-        if now().saturating_sub(last) < REPORT_GAP {
-            return Ok(());
-        }
         let tries = if report.tries_per_second.is_finite() { report.tries_per_second.clamp(0.0, 1e9) } else { 0.0 };
         self.db.execute(
             "UPDATE rigs SET address = COALESCE(?2, address), mining = ?3, tries = ?4, threads = ?5, epoch = ?6, shares = ?7,
@@ -234,6 +237,40 @@ impl Store {
         Ok(id)
     }
 
+    /// One machine and its account, as saved.
+    fn rig_row(&self, id: &str) -> Result<Option<(i64, Rig)>> {
+        let at = now();
+        Ok(self
+            .db
+            .query_row(
+                "SELECT id, name, kind, address, mining, tries, threads, epoch, shares, version, system, last_seen, account
+                 FROM rigs WHERE id = ?1",
+                [id],
+                |r| {
+                    let last_seen: u64 = r.get(11)?;
+                    Ok((
+                        r.get(12)?,
+                        Rig {
+                            id: r.get(0)?,
+                            name: r.get(1)?,
+                            kind: r.get(2)?,
+                            address: r.get(3)?,
+                            mining: r.get(4)?,
+                            tries_per_second: r.get(5)?,
+                            threads: r.get(6)?,
+                            epoch: r.get(7)?,
+                            shares: r.get(8)?,
+                            version: r.get(9)?,
+                            system: r.get(10)?,
+                            last_seen,
+                            online: last_seen > 0 && at.saturating_sub(last_seen) <= ONLINE_FOR,
+                        },
+                    ))
+                },
+            )
+            .optional()?)
+    }
+
     /// Every machine of the account, those mining first, then by name.
     pub fn rigs(&self, account: i64) -> Result<Vec<Rig>> {
         let mut query = self.db.prepare(
@@ -280,12 +317,157 @@ impl Store {
     }
 }
 
+/// Every machine's latest state, kept in memory and pushed to the account's
+/// open apps the moment it changes; saved to the database now and then.
+pub struct Live {
+    rigs: Mutex<HashMap<String, Cached>>,
+    /// An app's rig, by account and device.
+    apps: Mutex<HashMap<(i64, String), String>>,
+    tx: broadcast::Sender<(i64, String)>,
+}
+
+struct Cached {
+    account: i64,
+    /// For a headless rig, its secret's hash, checked once against the database.
+    secret: Option<String>,
+    rig: Rig,
+    heard: std::time::Instant,
+    saved_at: u64,
+    saved_mining: bool,
+}
+
+pub static LIVE: LazyLock<Live> = LazyLock::new(|| Live {
+    rigs: Mutex::new(HashMap::new()),
+    apps: Mutex::new(HashMap::new()),
+    tx: broadcast::channel(1024).0,
+});
+
+impl Live {
+    fn send(&self, account: i64, message: serde_json::Value) {
+        let _ = self.tx.send((account, message.to_string()));
+    }
+
+    /// A report for a machine already in memory: kept, pushed, and saved if
+    /// it's time or mining started or stopped.
+    fn take(&self, store: &Store, id: &str, cached: &mut Cached, report: &Report) -> Result<()> {
+        if cached.heard.elapsed().as_millis() < REPORT_GAP_MS && cached.rig.last_seen > 0 && cached.rig.mining == report.mining {
+            return Ok(());
+        }
+        cached.heard = std::time::Instant::now();
+        let rig = &mut cached.rig;
+        if let Some(address) = clean_address(report.address.as_deref()) {
+            rig.address = Some(address);
+        }
+        rig.mining = report.mining;
+        rig.tries_per_second = if report.tries_per_second.is_finite() { report.tries_per_second.clamp(0.0, 1e9) } else { 0.0 };
+        rig.threads = report.threads.min(4096);
+        rig.epoch = report.epoch;
+        rig.shares = report.shares;
+        if let Some(version) = clean_short(report.version.as_deref(), 20) {
+            rig.version = Some(version);
+        }
+        if let Some(system) = clean_short(report.system.as_deref(), 40) {
+            rig.system = Some(system);
+        }
+        rig.last_seen = now();
+        rig.online = true;
+        if now().saturating_sub(cached.saved_at) >= SAVE_EVERY || rig.mining != cached.saved_mining {
+            store.write_report(id, report)?;
+            cached.saved_at = now();
+            cached.saved_mining = rig.mining;
+        }
+        self.send(cached.account, json!({ "rig": cached.rig }));
+        Ok(())
+    }
+
+    fn cache(&self, store: &Store, id: &str, secret: Option<String>) -> Result<Cached> {
+        let (account, rig) = store.rig_row(id)?.ok_or_else(|| anyhow::anyhow!("this rig was removed: pair it again"))?;
+        Ok(Cached { account, secret, saved_mining: rig.mining, saved_at: rig.last_seen, rig, heard: std::time::Instant::now() - Duration::from_secs(60) })
+    }
+
+    /// A headless rig's report: its secret checked against the database the
+    /// first time, then from memory.
+    pub fn rig_report(&self, store: &Store, id: &str, secret: &str, report: &Report) -> Result<()> {
+        let hashed = hash(secret);
+        let mut rigs = self.rigs.lock().unwrap();
+        if rigs.get(id).is_none_or(|c| c.secret.as_deref() != Some(hashed.as_str())) {
+            let kept: Option<String> =
+                store.db.query_row("SELECT secret FROM rigs WHERE id = ?1 AND kind = 'rig'", [id], |r| r.get(0)).optional()?;
+            match kept {
+                Some(kept) if kept == hashed => {
+                    let cached = self.cache(store, id, Some(kept))?;
+                    rigs.insert(id.to_string(), cached);
+                }
+                Some(_) => bail!("this rig was paired again elsewhere: pair it again"),
+                None => bail!("this rig was removed: pair it again"),
+            }
+        }
+        let cached = rigs.get_mut(id).expect("just cached");
+        self.take(store, id, cached, report)
+    }
+
+    /// An Orien Wallet's report, as its device; joins the list by itself.
+    pub fn app_report(&self, store: &Store, account: i64, device: &str, report: &Report) -> Result<String> {
+        let key = (account, device.trim().chars().take(64).collect::<String>());
+        let known = self.apps.lock().unwrap().get(&key).cloned();
+        let mut rigs = self.rigs.lock().unwrap();
+        let id = match known.filter(|id| rigs.contains_key(id)) {
+            Some(id) => id,
+            None => {
+                let id = store.app_report(account, &key.1, report)?;
+                let cached = self.cache(store, &id, None)?;
+                rigs.insert(id.clone(), cached);
+                self.apps.lock().unwrap().insert(key, id.clone());
+                id
+            }
+        };
+        let cached = rigs.get_mut(&id).expect("just cached");
+        self.take(store, &id, cached, report)?;
+        Ok(id)
+    }
+
+    /// The account's machines, as saved, with the latest from memory.
+    pub fn list(&self, store: &Store, account: i64) -> Result<Vec<Rig>> {
+        let rigs = self.rigs.lock().unwrap();
+        let at = now();
+        let mut list: Vec<Rig> = store
+            .rigs(account)?
+            .into_iter()
+            .map(|saved| {
+                let mut rig = rigs.get(&saved.id).map_or(saved.clone(), |c| Rig { name: saved.name.clone(), ..c.rig.clone() });
+                rig.online = rig.last_seen > 0 && at.saturating_sub(rig.last_seen) <= ONLINE_FOR;
+                if !rig.online {
+                    rig.mining = false;
+                    rig.tries_per_second = 0.0;
+                }
+                rig
+            })
+            .collect();
+        list.sort_by_key(|r| !r.mining);
+        Ok(list)
+    }
+
+    fn renamed(&self, account: i64, id: &str, name: &str) {
+        let mut rigs = self.rigs.lock().unwrap();
+        if let Some(cached) = rigs.get_mut(id) {
+            cached.rig.name = name.to_string();
+            self.send(account, json!({ "rig": cached.rig }));
+        }
+    }
+
+    fn removed(&self, account: i64, id: &str) {
+        self.rigs.lock().unwrap().remove(id);
+        self.apps.lock().unwrap().retain(|_, rig| rig != id);
+        self.send(account, json!({ "removed": id }));
+    }
+}
+
 async fn list(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let account = app.signed_in(&headers)?;
     let store = app.store();
-    let rigs = store.rigs(account).map_err(refused)?;
+    let rigs = LIVE.list(&store, account).map_err(refused)?;
     let code = store.rig_code(account, false).map_err(refused)?;
-    Ok(Json(json!({ "rigs": rigs, "code": code, "wanted": orien_ledger::work::LIVE_MOST_SHARES })).into_response())
+    Ok(Json(json!({ "rigs": rigs, "code": code, "wanted": orien_ledger::work::LIVE_MOST_SHARES, "online_for": ONLINE_FOR })).into_response())
 }
 
 async fn new_code_for(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
@@ -314,7 +496,7 @@ struct RigReport {
 }
 
 async fn report(State(app): State<Arc<App>>, Json(request): Json<RigReport>) -> Answer {
-    app.store().rig_report(&request.rig, &request.secret, &request.report).map_err(refused)?;
+    LIVE.rig_report(&app.store(), &request.rig, &request.secret, &request.report).map_err(refused)?;
     Ok(Json(json!({ "ok": true })).into_response())
 }
 
@@ -327,7 +509,7 @@ struct AppReport {
 
 async fn report_app(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<AppReport>) -> Answer {
     let account = app.signed_in(&headers)?;
-    let id = app.store().app_report(account, &request.device, &request.report).map_err(refused)?;
+    let id = LIVE.app_report(&app.store(), account, &request.device, &request.report).map_err(refused)?;
     Ok(Json(json!({ "rig": id })).into_response())
 }
 
@@ -339,13 +521,43 @@ struct Rename {
 async fn rename(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>, Json(request): Json<Rename>) -> Answer {
     let account = app.signed_in(&headers)?;
     app.store().rename_rig(account, &id, &request.name).map_err(refused)?;
+    LIVE.renamed(account, &id, request.name.trim());
     Ok(Json(json!({ "ok": true })).into_response())
 }
 
 async fn remove(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>) -> Answer {
     let account = app.signed_in(&headers)?;
     app.store().remove_rig(account, &id).map_err(refused)?;
+    LIVE.removed(account, &id);
     Ok(Json(json!({ "ok": true })).into_response())
+}
+
+/// The account's machines as they change, the moment they do: one line of
+/// JSON an event, `{"rig": …}` or `{"removed": id}`, and a comment every 15
+/// seconds to keep the line open.
+async fn live(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
+    use tokio::sync::broadcast::error::RecvError;
+    let account = app.signed_in(&headers)?;
+    let events = futures_util::stream::unfold(LIVE.tx.subscribe(), move |mut rx| async move {
+        loop {
+            let next = match tokio::time::timeout(Duration::from_secs(15), rx.recv()).await {
+                Ok(Ok((to, message))) if to == account => format!("data: {message}\n\n"),
+                Ok(Ok(_)) | Ok(Err(RecvError::Lagged(_))) => continue,
+                Ok(Err(RecvError::Closed)) => return None,
+                Err(_) => ": open\n\n".to_string(),
+            };
+            return Some((Ok::<_, std::convert::Infallible>(axum::body::Bytes::from(next)), rx));
+        }
+    });
+    Ok((
+        [
+            (axum::http::header::CONTENT_TYPE, "text/event-stream"),
+            (axum::http::header::CACHE_CONTROL, "no-cache"),
+            (axum::http::HeaderName::from_static("x-accel-buffering"), "no"),
+        ],
+        axum::body::Body::from_stream(events),
+    )
+        .into_response())
 }
 
 pub fn routes() -> Router<Arc<App>> {
@@ -355,6 +567,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/market/rigs/join", post(join))
         .route("/api/market/rigs/report", post(report))
         .route("/api/market/rigs/app", post(report_app))
+        .route("/api/market/rigs/live", get(live))
         .route("/api/market/rigs/{id}", delete(remove).put(rename))
 }
 
@@ -414,8 +627,7 @@ mod tests {
         let rigs = store.rigs(maya).unwrap();
         assert_eq!(rigs.len(), 2);
         assert!(rigs.iter().all(|r| r.kind == "app"));
-        // Reports closer than REPORT_GAP are dropped: the first figure stands.
-        assert_eq!(rigs.iter().find(|r| r.name == "MacBook").unwrap().tries_per_second, 800.0);
+        assert_eq!(rigs.iter().find(|r| r.name == "MacBook").unwrap().tries_per_second, 900.0);
         store.rename_rig(maya, &first, "Work laptop").unwrap();
         store.app_report(maya, "device-a", &Report { name: "MacBook".into(), ..report(1.0) }).unwrap();
         assert!(store.rigs(maya).unwrap().iter().any(|r| r.name == "Work laptop"), "a name given in the list stays");

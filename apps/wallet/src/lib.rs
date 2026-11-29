@@ -3124,6 +3124,16 @@ pub fn run() {
             extension::serve(app.handle().clone());
             #[cfg(desktop)]
             std::thread::spawn(firefox::register);
+            // Your rigs, live: each machine's change reaches the window at once.
+            if let Ok(dir) = folder(app.handle()) {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    use tauri::Emitter;
+                    board::rigs_live(&dir, |update| {
+                        let _ = handle.emit("rig-update", update);
+                    })
+                });
+            }
             #[cfg(mobile)]
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();

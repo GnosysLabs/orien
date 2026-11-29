@@ -1,6 +1,6 @@
 //! A machine mining with `orien mine`, as Orien Wallet's Your rigs list
 //! shows it: paired once with the account's code (`--pair`), then
-//! reporting its name, speed and this hour's shares about twice a minute to
+//! reporting its name, speed and this hour's shares every five seconds to
 //! orien.network. Its rewards still come from the network, by address;
 //! these reports are only for the list.
 //!
@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 const API: &str = "https://orien.network/api/market/rigs";
 /// How often a rig reports.
-const EVERY: Duration = Duration::from_secs(35);
+const EVERY: Duration = Duration::from_secs(5);
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Paired {

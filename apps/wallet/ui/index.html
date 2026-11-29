@@ -7144,7 +7144,7 @@
     // With other machines mining for this account (Your rigs), the card
     // shows them all together: this computer's speed now, theirs as last
     // reported.
-    const others = homeRigs.filter((r) => r.mining && r.id !== myRigId);
+    const others = homeRigs.map(rigFresh).filter((r) => r.mining && r.id !== myRigId);
     $("hs-speed-label").textContent = others.length ? `${others.length + (s.running ? 1 : 0)} machines` : "Speed";
     if (others.length) {
       const all = (s.running ? s.tries_per_second || 0 : 0) + others.reduce((n, r) => n + (r.tries_per_second || 0), 0);
@@ -7262,7 +7262,8 @@
     clearInterval(rigsTimer);
     if (rigs) {
       loadRigs();
-      rigsTimer = setInterval(() => { if ($("mine").hidden || $("mn-rigs").hidden) clearInterval(rigsTimer); else loadRigs(); }, 10000);
+      // Updates arrive live; this only catches up after a dropped line.
+      rigsTimer = setInterval(() => { if ($("mine").hidden || $("mn-rigs").hidden) clearInterval(rigsTimer); else loadRigs(); }, 60000);
     }
   }
   $("mn-tab-here").onclick = () => mnTab("here");
@@ -7303,7 +7304,7 @@
       $("rg-list").innerHTML = '<div class="empty">No machines yet. Mine in Orien Wallet while signed in, or add a rig.</div>';
       return;
     }
-    $("rg-list").innerHTML = rigs.map((r) => {
+    $("rg-list").innerHTML = rigs.map(rigFresh).map((r) => {
       // This computer as it is right now, not as it last reported.
       if (r.id === myRigId && rigLocal) {
         const on = !!(rigLocal.running && rigLocal.tries_per_second);
@@ -7363,6 +7364,34 @@
       }
     }
   }
+  // A machine counts as online while its reports keep coming (every few
+  // seconds); one that goes quiet turns grey within about 20 seconds.
+  const rigFresh = (r) => {
+    const fresh = r.last_seen && Date.now() / 1000 - r.last_seen <= ((rigsData && rigsData.online_for) || 20) + 3;
+    return fresh ? r : { ...r, online: false, mining: false, tries_per_second: 0 };
+  };
+  // Live: each machine's change arrives the moment it reports.
+  let rigHomeTimer = 0;
+  function rigRepaint() {
+    if (rigsData && !rigOpen && !$("mine").hidden && !$("mn-rigs").hidden) paintRigs();
+    clearTimeout(rigHomeTimer);
+    rigHomeTimer = setTimeout(() => { if (!$("home").hidden && homeRigs.length) mineStatus(false); }, 600);
+  }
+  window.__TAURI__.event.listen("rig-update", (e) => {
+    const u = e.payload || {};
+    const apply = (list) => {
+      if (u.removed) return list.filter((r) => r.id !== u.removed);
+      if (!u.rig) return list;
+      const i = list.findIndex((r) => r.id === u.rig.id);
+      if (i >= 0) list[i] = u.rig; else list.push(u.rig);
+      return list;
+    };
+    if (rigsData) rigsData.rigs = apply(rigsData.rigs || []);
+    homeRigs = apply(homeRigs.slice());
+    rigRepaint();
+  }).catch(() => {});
+  // Machines that went quiet turn grey without waiting for news.
+  setInterval(() => { if ((rigsData && rigsData.rigs && rigsData.rigs.length) || homeRigs.length) rigRepaint(); }, 3000);
   $("rg-add").onclick = () => {
     const open = $("rg-pair").hidden;
     $("rg-pair").hidden = !open;
@@ -7387,9 +7416,9 @@
     if (Date.now() - mnOverAt > 60000) { mnOverAt = Date.now(); try { mnOver = await invoke("explorer", { path: "/overview" }); } catch { mnOverAt = 0; } }
     if (!$("home").hidden) mineStatus(false);
   }
-  setInterval(loadHomeRigs, 20000);
+  setInterval(loadHomeRigs, 60000);
   setTimeout(loadHomeRigs, 5000);
-  // This app's own line in Your rigs: while it mines, about twice a minute,
+  // This app's own line in Your rigs: while it mines, every five seconds,
   // and once more when it stops. Phones don't mine, so don't report.
   let rigReportedAt = 0, rigWasMining = false, rigLocal = null;
   async function reportRig() {
@@ -7404,12 +7433,12 @@
     if (!mining && !rigWasMining) return;
     // Mining, but not trying yet (getting RandomX ready): wait for a speed.
     if (mining && !s.tries_per_second) return;
-    if (mining && rigWasMining && Date.now() - rigReportedAt < 28000) return;
+    if (mining && rigWasMining && Date.now() - rigReportedAt < 4500) return;
     rigWasMining = mining; rigReportedAt = Date.now();
     invoke("rig_report", { report: { mining, tries_per_second: s.tries_per_second || 0, threads: s.threads || 0, epoch: s.epoch || 0, shares: s.taken || 0, address: s.address || (view && view.address) || null } }).then((id) => { if (id) myRigId = id; }).catch(() => {});
   }
   // Checked every few seconds: a start or stop is reported at once, steady
-  // mining about twice a minute.
+  // mining every five seconds.
   setInterval(reportRig, 3000);
   $("mn-cpu").oninput = cpuText;
   // A new percent while mining takes effect within a few seconds, without

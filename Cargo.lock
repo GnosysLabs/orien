@@ -1782,6 +1782,7 @@ dependencies = [
  "blake3",
  "borsh",
  "clap",
+ "futures-util",
  "getrandom 0.3.4",
  "hex",
  "http-body-util",
