@@ -401,7 +401,15 @@ impl Prepared {
             if try_large {
                 spare = spare::claim(std::thread::available_parallelism().map_or(8, |n| n.get()));
             }
-            if try_large && let Ok(full) = RandomXDataset::new(mining_flags(true) | RandomXFlag::FLAG_FULL_MEM, made.clone(), 0) {
+            let in_large = || RandomXDataset::new(mining_flags(true) | RandomXFlag::FLAG_FULL_MEM, made.clone(), 0).ok();
+            let mut full_large = if try_large { in_large() } else { None };
+            // The blocks set aside may be what the dataset lacked: it comes
+            // first, so give them back and try again.
+            if try_large && full_large.is_none() && !spare.is_empty() {
+                spare.clear();
+                full_large = in_large();
+            }
+            if let Some(full) = full_large {
                 dataset = Some(Shared(full));
                 large = true;
             } else {
