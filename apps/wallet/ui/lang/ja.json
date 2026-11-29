@@ -2698,7 +2698,6 @@
   "This hour, estimated": "この1時間（推定）",
   "Machines": "マシン",
   "Add a rig": "リグを追加",
-  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "リグでペアリングコードを使って一度マイニングしてください。その後ここに表示され、数分ごとに報告されます。",
   "Pairing code": "ペアリングコード",
   "New code": "新しいコード",
   "With HiveOS, add": "HiveOS では、",
@@ -2709,5 +2708,6 @@
   "Not mining": "マイニングしていません",
   "this hour": "この1時間",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "各マシンの報酬は、そのマシンがマイニングしているアドレスに、チェックポイントごとに届きます。推定は、この1時間のこれまでのシェアから計算しています。",
-  "Change code": "コードを変更"
+  "Change code": "コードを変更",
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "リグで、ペアリングコードを付けて一度マイニングしてください。1分以内にここに表示され、最新の状態に保たれます。"
 }

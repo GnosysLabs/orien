@@ -2698,7 +2698,6 @@
   "This hour, estimated": "이번 시간, 예상",
   "Machines": "기기",
   "Add a rig": "리그 추가",
-  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "리그에서 페어링 코드로 한 번 채굴하세요. 그러면 여기에 표시되고 몇 분마다 보고합니다.",
   "Pairing code": "페어링 코드",
   "New code": "새 코드",
   "With HiveOS, add": "HiveOS에서는",
@@ -2709,5 +2708,6 @@
   "Not mining": "채굴 안 함",
   "this hour": "이번 시간",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "각 기기의 보상은 그 기기가 채굴하는 주소로, 체크포인트마다 들어갑니다. 추정치는 이번 시간 지금까지의 셰어로 계산합니다.",
-  "Change code": "코드 변경"
+  "Change code": "코드 변경",
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "리그에서 페어링 코드로 한 번 채굴하세요. 1분 안에 여기에 표시되고 계속 최신 상태로 유지됩니다."
 }

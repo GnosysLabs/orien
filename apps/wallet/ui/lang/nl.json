@@ -2698,7 +2698,6 @@
   "This hour, estimated": "Dit uur, geschat",
   "Machines": "Machines",
   "Add a rig": "Rig toevoegen",
-  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "Mine op de rig één keer met je koppelcode. Daarna verschijnt hij hier en meldt hij zich om de paar minuten.",
   "Pairing code": "Koppelcode",
   "New code": "Nieuwe code",
   "With HiveOS, add": "Voeg bij HiveOS",
@@ -2709,5 +2708,6 @@
   "Not mining": "Mint niet",
   "this hour": "dit uur",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "De beloningen van elke machine gaan naar het adres waarvoor hij mint, bij elk checkpoint. Schattingen komen uit zijn shares van dit uur tot nu toe.",
-  "Change code": "Code wijzigen"
+  "Change code": "Code wijzigen",
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "Mine op de rig één keer met je koppelcode. Hij verschijnt hier binnen een minuut en blijft bijgewerkt."
 }

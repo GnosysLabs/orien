@@ -2698,7 +2698,6 @@
   "This hour, estimated": "Bu saat, tahmini",
   "Machines": "Makineler",
   "Add a rig": "Rig ekle",
-  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "Rig’de eşleştirme kodunla bir kez kazı yap. Ardından burada görünür ve birkaç dakikada bir rapor verir.",
   "Pairing code": "Eşleştirme kodu",
   "New code": "Yeni kod",
   "With HiveOS, add": "HiveOS’ta",
@@ -2709,5 +2708,6 @@
   "Not mining": "Kazmıyor",
   "this hour": "bu saat",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Her makinenin ödülleri, madencilik yaptığı adrese her checkpoint'te gider. Tahminler, bu saatte şimdiye kadarki paylarından hesaplanır.",
-  "Change code": "Kodu değiştir"
+  "Change code": "Kodu değiştir",
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "Rig'de eşleştirme kodunla bir kez madencilik yap. Bir dakika içinde burada görünür ve güncel kalır."
 }

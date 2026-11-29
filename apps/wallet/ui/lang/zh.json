@@ -2698,7 +2698,6 @@
   "This hour, estimated": "本小时预估",
   "Machines": "机器",
   "Add a rig": "添加矿机",
-  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "在矿机上用你的配对码挖矿一次，之后它就会显示在这里，并每隔几分钟报告一次。",
   "Pairing code": "配对码",
   "New code": "新配对码",
   "With HiveOS, add": "使用 HiveOS 时，将",
@@ -2709,5 +2708,6 @@
   "Not mining": "未在挖矿",
   "this hour": "本小时",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "每台机器的奖励会在每个检查点发到它挖矿用的地址。估算依据它本小时至今的份额。",
-  "Change code": "更换代码"
+  "Change code": "更换代码",
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "在矿机上用配对码挖矿一次。它会在一分钟内出现在这里，并保持更新。"
 }

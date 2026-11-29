@@ -2698,7 +2698,6 @@
   "This hour, estimated": "Jam ini, perkiraan",
   "Machines": "Mesin",
   "Add a rig": "Tambah rig",
-  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "Di rig, tambang sekali dengan kode pasangan kamu. Setelah itu rig muncul di sini dan melapor setiap beberapa menit.",
   "Pairing code": "Kode pasangan",
   "New code": "Kode baru",
   "With HiveOS, add": "Dengan HiveOS, tambahkan",
@@ -2709,5 +2708,6 @@
   "Not mining": "Tidak menambang",
   "this hour": "jam ini",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Hadiah tiap mesin masuk ke alamat yang ditambangnya, di setiap checkpoint. Perkiraan berasal dari share-nya sejauh ini pada jam ini.",
-  "Change code": "Ganti kode"
+  "Change code": "Ganti kode",
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "Di rig, tambang sekali dengan kode pasanganmu. Rig muncul di sini dalam satu menit dan terus diperbarui."
 }

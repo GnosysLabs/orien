@@ -2698,7 +2698,6 @@
   "This hour, estimated": "Giờ này, ước tính",
   "Machines": "Máy",
   "Add a rig": "Thêm máy đào",
-  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "Trên máy đào, hãy đào một lần với mã ghép nối của bạn. Sau đó máy sẽ hiện ở đây và báo cáo vài phút một lần.",
   "Pairing code": "Mã ghép nối",
   "New code": "Mã mới",
   "With HiveOS, add": "Với HiveOS, thêm",
@@ -2709,5 +2708,6 @@
   "Not mining": "Không đào",
   "this hour": "giờ này",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "Phần thưởng của mỗi máy về địa chỉ mà máy đó đào cho, ở mỗi checkpoint. Ước tính dựa trên các share của máy trong giờ này đến giờ.",
-  "Change code": "Đổi mã"
+  "Change code": "Đổi mã",
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "Trên máy đào, đào một lần với mã ghép nối. Máy sẽ hiện ở đây trong vòng một phút và luôn được cập nhật."
 }

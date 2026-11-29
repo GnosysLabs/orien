@@ -2698,7 +2698,6 @@
   "This hour, estimated": "Esta hora, estimado",
   "Machines": "Máquinas",
   "Add a rig": "Adicionar um rig",
-  "On the rig, mine with your pairing code, once. It then shows here and reports every few minutes.": "No rig, minere uma vez com seu código de pareamento. Depois ele aparece aqui e informa a cada poucos minutos.",
   "Pairing code": "Código de pareamento",
   "New code": "Novo código",
   "With HiveOS, add": "No HiveOS, adicione",
@@ -2709,5 +2708,6 @@
   "Not mining": "Não está minerando",
   "this hour": "nesta hora",
   "Each machine’s rewards go to the address it mines for, at every checkpoint. Estimates come from its shares so far this hour.": "As recompensas de cada máquina vão para o endereço para o qual ela minera, a cada checkpoint. As estimativas vêm dos shares dela nesta hora até agora.",
-  "Change code": "Trocar código"
+  "Change code": "Trocar código",
+  "On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.": "No rig, minere uma vez com seu código de pareamento. Ele aparece aqui em até um minuto e fica atualizado."
 }
