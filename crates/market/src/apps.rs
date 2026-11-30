@@ -34,7 +34,7 @@ pub const ICON_SIDE: u32 = 512;
 const MOST_ICON: u64 = 1 << 20;
 const MOST_SCREENSHOTS: usize = 8;
 /// What an app may ask the wallet for.
-const PERMISSIONS: [&str; 3] = ["signIn", "pay", "leaderboard"];
+const PERMISSIONS: [&str; 4] = ["signIn", "pay", "leaderboard", "folder"];
 /// The categories Discover groups apps by: the id an app's manifest names,
 /// and the name people see. An app without one shows under All only.
 pub const CATEGORIES: [(&str, &str); 6] =
@@ -171,7 +171,7 @@ pub fn check(zipped: &[u8]) -> Result<(Manifest, Vec<(String, Vec<u8>)>)> {
     );
     ensure!(manifest.about.chars().count() <= 4000, "about is up to 4,000 characters");
     ensure!(manifest.servers.len() <= 20 && manifest.servers.iter().all(|s| valid_server(s)), "each server must be an https:// or wss:// address with nothing after the name, such as https://api.example.com");
-    ensure!(manifest.permissions.iter().all(|p| PERMISSIONS.contains(&p.as_str())), "permissions can be signIn, pay and leaderboard");
+    ensure!(manifest.permissions.iter().all(|p| PERMISSIONS.contains(&p.as_str())), "permissions can be signIn, pay, leaderboard and folder");
     ensure!(
         manifest.leaderboard.as_ref().and_then(|l| l.most).is_none_or(|most| (1..=crate::app_scores::MOST_SCORE).contains(&most)),
         "leaderboard.most must be a whole number from 1 up"

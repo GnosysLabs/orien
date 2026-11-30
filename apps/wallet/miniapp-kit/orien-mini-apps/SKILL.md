@@ -111,6 +111,26 @@ const { top, you, signedIn: viewerSignedIn } = await lb.top({ limit: 10 })   // 
 - Boards exist once the app is in Discover. In Developer Mode, an app whose `id` is already published posts to its real board; a new app's calls are refused until it's approved.
 - Signing in is the reason to: say what it gets them (their name on the board, their saves on every computer) next to the button, at the moment it matters (the end of a good run).
 
+### A folder of the person's files: `orien.folder`
+
+For a music player, a photo viewer, a reader: add `"folder"` to `permissions`. The person chooses a folder once in the wallet's own folder picker; the wallet keeps it for the app, **read-only**, so next time the app opens straight to it. The app can read only that folder (and the folders inside it), never change anything, never anything outside it.
+
+```js
+const folder = window.orien?.folder              // undefined outside the wallet: fall back to <input type="file">
+let kept = await folder.get()                    // { name } of the folder chosen before, or null
+if (!kept) kept = await folder.choose()          // the wallet's folder picker; null if they cancel. Call it from a button.
+const { name, files } = await folder.list({ extensions: ["mp3", "m4a", "flac"] })
+// files → [{ path: "Album/01 Song.mp3", size, modified }], every file in it and its folders (hidden files left out)
+audio.src = folder.url(files[0].path)            // an address in the app's own origin: <audio>, <video>, <img>, fetch()
+const head = await fetch(folder.url(path), { headers: { Range: "bytes=0-1048575" } })   // read part of a file
+await folder.forget()                            // the app no longer keeps it
+```
+
+- Files are served in parts (`Range`), so audio and video seek without loading the whole file; one answer gives up to 16 MB.
+- To read tags or thumbnails, fetch the first megabyte with `Range` rather than whole files.
+- `list` gives up to 100,000 files. Keep what you work out (tags, covers) in IndexedDB keyed by `path`, `size` and `modified`, so the next open is quick.
+- Removing the app forgets the folder. Nothing in it is uploaded or synced; only the app's `localStorage` follows the account.
+
 **Never trust the app's word that a payment happened.** Confirm it on your server from the network. The explorer's API lists an address's activity:
 
 ```
@@ -151,7 +171,7 @@ A zip with `index.html` and `orien-app.json` **at the top level** (not inside a 
 | `icon` | Required. **Square, at least 512 × 512 px**, PNG, JPEG or WebP, up to 1 MB. Full-bleed artwork; the wallet rounds the corners itself. |
 | `screenshots` | Required: **1 to 8** pictures of the running app, inside the zip. Landscape, around 1280 × 800 or larger. |
 | `servers` | Up to 20 origins, `https://` or `wss://`, with nothing after the host name or port (no path, no trailing slash). List every server the app talks to. |
-| `permissions` | Any of `signIn`, `pay`, `leaderboard`. List only what the app uses. |
+| `permissions` | Any of `signIn`, `pay`, `leaderboard`, `folder`. List only what the app uses. |
 | `leaderboard` | Optional: `{ "lowerIsBetter": true }` when the lowest score wins (a time), and `"most"`: the highest score that can be real. See Leaderboards. |
 
 Package limits (the app, without `source/`): 50 MB zipped, 150 MB unzipped, 4,000 files. The whole upload, source included, is up to 100 MB. No hidden files (names starting with `.`), no symlinks, no `..` in paths. macOS `__MACOSX/` folders are ignored.
@@ -169,6 +189,8 @@ rm -rf upload && mkdir -p upload/source && cp -R dist/. upload/ && rsync -a --ex
 ```
 
 ## Design so it feels at home
+
+- People can **pop an app out** into a window of its own (the button beside Close), keep it running (music keeps playing) and use the wallet or other apps meanwhile. That window can be resized down to 480 × 360, so lay the app out for any size from there up, and keep working when it's in the background.
 
 - Full-bleed: give the page its own background edge to edge; don't draw a phone-sized column in the middle of a big window.
 - Dark-first works best beside the wallet. Generous spacing: nothing cramped against edges or other elements.

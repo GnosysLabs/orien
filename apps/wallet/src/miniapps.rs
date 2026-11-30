@@ -18,6 +18,15 @@
 //! The one way to the wallet is `window.orien`, which posts to
 //! `/__orien/ask` on the same scheme. A payment or a sign-in is asked of the
 //! person with the wallet's own prompt, over the app (hidden meanwhile).
+//!
+//! An app with the `folder` permission may keep one folder the person
+//! chooses, read-only: it lists it and reads its files at
+//! `/__orien/folder/…` (in parts, so music and video can seek), never
+//! anything outside it.
+//!
+//! An app can be popped out of the wallet's window into a window of its own
+//! (the same page, moved, so nothing stops), and the wallet goes back to
+//! its own screens.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -47,7 +56,8 @@ pub struct Manifest {
     /// The servers it may reach: `https://…` or `wss://…` origins.
     #[serde(default)]
     pub servers: Vec<String>,
-    /// What it may ask the wallet for: `signIn`, `pay`, `leaderboard`.
+    /// What it may ask the wallet for: `signIn`, `pay`, `leaderboard`,
+    /// `folder`.
     #[serde(default)]
     pub permissions: Vec<String>,
     /// Best played with a game controller: asked for as the app opens.
@@ -142,6 +152,11 @@ fn label(id: &str) -> String {
     format!("miniapp-{id}")
 }
 
+/// The window an app is popped out into.
+fn popped_label(id: &str) -> String {
+    format!("popped-{id}")
+}
+
 /// Which app a webview is, from its label.
 fn app_of(label: &str) -> Option<&str> {
     label.strip_prefix("miniapp-")
@@ -219,6 +234,27 @@ fn bridge(m: &Manifest, sync: Option<&serde_json::Value>) -> String {
       signIn() {{
         return ask({{ account: true }});
       }},
+    }}),
+    /** A folder the person chooses, kept for this app, read-only: for apps
+     *  with the "folder" permission. */
+    folder: Object.freeze({{
+      /** Asks the person to choose a folder: {{ name }}, or null if they didn't. */
+      choose() {{ return ask({{ folder: {{ do: "choose" }} }}).then((a) => a.folder); }},
+      /** The folder chosen before: {{ name }}, or null. */
+      get() {{ return ask({{ folder: {{ do: "get" }} }}).then((a) => a.folder); }},
+      /** Every file in it, in its folders too: {{ name, files: [{{ path, size, modified }}] }}.
+       *  extensions: only files ending so, such as ["mp3", "flac"]. */
+      list({{ extensions }} = {{}}) {{
+        if (extensions !== undefined && (!Array.isArray(extensions) || extensions.some((e) => typeof e !== "string"))) return Promise.reject(new Error("extensions is a list of file endings, such as [\"mp3\"]."));
+        return ask({{ folder: {{ do: "list", extensions }} }}).then((a) => a.folder);
+      }},
+      /** The address of a file in it, for <audio>, <img>, fetch(): it can be read in parts. */
+      url(path) {{
+        if (typeof path !== "string" || !path) throw new Error("url needs a file's path, as list gives it.");
+        return "/__orien/folder/" + path.split("/").map(encodeURIComponent).join("/");
+      }},
+      /** Forgets the folder. */
+      forget() {{ return ask({{ folder: {{ do: "forget" }} }}).then(() => null); }},
     }}),
   }});
   Object.defineProperty(window, "orien", {{ value: orien, writable: false, configurable: false }});
@@ -459,6 +495,103 @@ pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<
     Ok(m)
 }
 
+/// Apps popped out into windows of their own.
+static POPPED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn is_popped(id: &str) -> bool {
+    POPPED.lock().unwrap().iter().any(|p| p == id)
+}
+
+/// Moves the open app into a window of its own: the same page, so music
+/// keeps playing and nothing reloads. The wallet's window goes back to its
+/// own screens and size. Closing the app's window closes the app.
+/// Async, as making a window from a synchronous command deadlocks on Windows.
+#[tauri::command]
+pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
+    let id = OPEN.lock().unwrap().clone().ok_or("No app is open.")?;
+    let webview = app.get_webview(&label(&id)).ok_or("No app is open.")?;
+    let main = app.get_window("main").ok_or("no window")?;
+    let m = manifest(&files_of(&apps_dir(&app)?, &id)).ok_or("That app isn't on this computer.")?;
+    let scale = main.scale_factor().unwrap_or(1.0);
+    let size = webview.size().map(|s| s.to_logical::<f64>(scale)).map_err(|error| error.to_string())?;
+    let place = main.outer_position().map(|p| p.to_logical::<f64>(scale)).unwrap_or(tauri::LogicalPosition::new(80.0, 80.0));
+    let (red, green, blue) = *crate::BACKDROP.lock().unwrap();
+    let window = tauri::window::WindowBuilder::new(&app, popped_label(&id))
+        .title(&m.name)
+        .inner_size(size.width.max(480.0), size.height.max(360.0))
+        .min_inner_size(480.0, 360.0)
+        .position(place.x + 36.0, place.y + 36.0)
+        .background_color(tauri::window::Color(red, green, blue, 255))
+        .build()
+        .map_err(|error| error.to_string())?;
+    webview.reparent(&window).map_err(|error| error.to_string())?;
+    let inner = window.inner_size().map(|s| s.to_logical::<f64>(window.scale_factor().unwrap_or(scale))).unwrap_or(size);
+    let _ = webview.set_position(tauri::LogicalPosition::new(0.0, 0.0));
+    let _ = webview.set_size(inner);
+    let _ = webview.set_auto_resize(true);
+    OPEN.lock().unwrap().take();
+    POPPED.lock().unwrap().push(id.clone());
+    {
+        let (handle, webview, closing) = (app.clone(), webview.clone(), window.clone());
+        window.on_window_event(move |event| match event {
+            tauri::WindowEvent::CloseRequested { api, .. } => {
+                // What it saved last goes to the account, then it closes.
+                api.prevent_close();
+                let _ = webview.eval("window.__orienFlush && window.__orienFlush()");
+                let (handle, webview, closing) = (handle.clone(), webview.clone(), closing.clone());
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(400));
+                    let _ = webview.close();
+                    let _ = closing.destroy();
+                    if let Some(at) = webview_app(&webview) {
+                        POPPED.lock().unwrap().retain(|p| p != &at);
+                    }
+                    let _ = handle.emit_to("main", "miniapp-closed", ());
+                });
+            }
+            tauri::WindowEvent::Focused(true) => no_cursor_rects(&handle, &closing.label().to_string()),
+            _ => {}
+        });
+    }
+    no_cursor_rects(&app, &popped_label(&id));
+    let _ = window.set_focus();
+    let _ = webview.set_focus();
+    // The wallet's window: its own size again, and resizable.
+    Ok(restore_window(&app).is_some())
+}
+
+fn webview_app(webview: &tauri::Webview) -> Option<String> {
+    app_of(webview.label()).map(str::to_string)
+}
+
+/// An app already in a window of its own comes to the front instead of
+/// opening again. True when it was.
+#[tauri::command]
+pub fn app_focus_popped(app: AppHandle, id: String) -> bool {
+    if !is_popped(&id) {
+        return false;
+    }
+    match app.get_window(&popped_label(&id)) {
+        Some(window) => {
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+            true
+        }
+        None => {
+            POPPED.lock().unwrap().retain(|p| p != &id);
+            false
+        }
+    }
+}
+
+/// Closes an app popped out into its own window, if it is.
+fn close_popped(app: &AppHandle, id: &str) {
+    if let Some(window) = app.get_window(&popped_label(id)) {
+        let _ = window.close();
+    }
+}
+
 /// Closes the open app.
 #[tauri::command]
 pub fn app_close(app: AppHandle) -> Result<bool, String> {
@@ -545,11 +678,16 @@ fn reveal(app: &AppHandle, id: &str) {
 /// claim and stops setting its cursor. With the window's cursor areas off,
 /// it sets it as it always did.
 pub fn page_owns_cursor(app: &AppHandle) {
+    no_cursor_rects(app, "main");
+}
+
+/// The same, for any of the wallet's windows (an app's own, popped out).
+fn no_cursor_rects(app: &AppHandle, window: &str) {
     #[cfg(target_os = "macos")]
     {
-        let handle = app.clone();
+        let (handle, window_label) = (app.clone(), window.to_string());
         let _ = app.run_on_main_thread(move || {
-            if let Some(window) = handle.get_window("main")
+            if let Some(window) = handle.get_window(&window_label)
                 && let Ok(ns_window) = window.ns_window()
             {
                 let ns_window = ns_window as *mut objc2::runtime::AnyObject;
@@ -562,7 +700,7 @@ pub fn page_owns_cursor(app: &AppHandle) {
         });
     }
     #[cfg(not(target_os = "macos"))]
-    let _ = app;
+    let _ = (app, window);
 }
 
 /// Set while the app has stepped aside for the wallet's prompt.
@@ -571,6 +709,21 @@ static ASIDE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new
 /// While the wallet asks the person something, the app steps aside.
 fn aside(app: &AppHandle, id: &str, hidden: bool) {
     ASIDE.store(hidden, std::sync::atomic::Ordering::Relaxed);
+    let popped = is_popped(id);
+    // Popped out: the app stays put, and the wallet's window, where the
+    // prompt is, comes to the front; then the app's window again.
+    if popped {
+        let to_front = if hidden { app.get_window("main") } else { app.get_window(&popped_label(id)) };
+        if let Some(window) = to_front {
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+        if !hidden && let Some(webview) = app.get_webview(&label(id)) {
+            let _ = webview.set_focus();
+        }
+        return;
+    }
     if let Some(webview) = app.get_webview(&label(id)) {
         let _ = if hidden { webview.hide() } else { webview.show() };
         if !hidden {
@@ -604,8 +757,13 @@ fn kind(path: &Path) -> &'static str {
         "woff" => "font/woff",
         "ttf" => "font/ttf",
         "mp3" => "audio/mpeg",
-        "ogg" => "audio/ogg",
+        "ogg" | "oga" | "opus" => "audio/ogg",
         "wav" => "audio/wav",
+        "m4a" | "m4b" | "aac" => "audio/mp4",
+        "flac" => "audio/flac",
+        "aif" | "aiff" => "audio/aiff",
+        "mov" => "video/quicktime",
+        "m4v" => "video/mp4",
         "mp4" => "video/mp4",
         "webm" => "video/webm",
         "txt" => "text/plain; charset=utf-8",
@@ -671,6 +829,17 @@ pub fn serve(app: &AppHandle, webview: &str, request: tauri::http::Request<Vec<u
         });
         return;
     }
+    // A file in its chosen folder, read off the main thread.
+    if let Some(rest) = path.strip_prefix("/__orien/folder/") {
+        let may = apps_dir(app).ok().and_then(|d| manifest(&files_of(&d, &id))).is_some_and(|m| m.permissions.iter().any(|p| p == "folder"));
+        if !may {
+            return responder.respond(reply(403, serde_json::json!({ "error": "This app didn't say it would use a folder." })));
+        }
+        let range = request.headers().get("range").and_then(|r| r.to_str().ok()).map(str::to_string);
+        let (app, rest) = (app.clone(), rest.to_string());
+        std::thread::spawn(move || responder.respond(folder_file(&app, &id, &rest, range.as_deref())));
+        return;
+    }
     // Only this app's own files, never another's.
     let Some(rest) = path.strip_prefix(&format!("/{id}/")) else {
         return responder.respond(reply(404, serde_json::json!({ "error": "not found" })));
@@ -712,6 +881,147 @@ struct Question {
     board: Option<BoardAsk>,
     /// Signing in to Orien Network, to be on its leaderboards.
     account: Option<bool>,
+    /// The app's chosen folder.
+    folder: Option<FolderAsk>,
+}
+
+#[derive(Deserialize)]
+struct FolderAsk {
+    #[serde(rename = "do")]
+    what: String,
+    #[serde(default)]
+    extensions: Option<Vec<String>>,
+}
+
+/// The most files a folder's list gives.
+const MOST_LISTED: usize = 100_000;
+
+/// The folder the person chose for an app, if it's still there.
+fn kept_folder(app: &AppHandle, id: &str) -> Option<PathBuf> {
+    let text = std::fs::read_to_string(apps_dir(app).ok()?.join(id).join("folder.json")).ok()?;
+    let path = PathBuf::from(serde_json::from_str::<serde_json::Value>(&text).ok()?["path"].as_str()?);
+    path.is_dir().then_some(path)
+}
+
+fn folder_name(path: &Path) -> String {
+    path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string())
+}
+
+/// An app's question about its folder.
+fn folder(app: &AppHandle, id: &str, name: &str, asked: FolderAsk) -> Result<serde_json::Value, String> {
+    let kept = || kept_folder(app, id);
+    match asked.what.as_str() {
+        "get" => Ok(serde_json::json!({ "folder": kept().map(|p| serde_json::json!({ "name": folder_name(&p) })) })),
+        "forget" => {
+            let _ = std::fs::remove_file(apps_dir(app)?.join(id).join("folder.json"));
+            Ok(serde_json::json!({ "folder": null }))
+        }
+        "choose" => {
+            use tauri_plugin_dialog::DialogExt;
+            let mut dialog = app.dialog().file().set_title(format!("Choose a folder for {name}: it can read what's in it, and change nothing"));
+            if let Some(start) = kept() {
+                dialog = dialog.set_directory(start);
+            }
+            let parent = app.get_window(&popped_label(id)).or_else(|| app.get_window("main"));
+            if let Some(parent) = &parent {
+                dialog = dialog.set_parent(parent);
+            }
+            let Some(path) = dialog.blocking_pick_folder().and_then(|f| f.into_path().ok()) else {
+                return Ok(serde_json::json!({ "folder": null }));
+            };
+            let dir = apps_dir(app)?.join(id);
+            std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+            std::fs::write(dir.join("folder.json"), serde_json::json!({ "path": path }).to_string()).map_err(|error| error.to_string())?;
+            Ok(serde_json::json!({ "folder": { "name": folder_name(&path) } }))
+        }
+        "list" => {
+            let Some(root) = kept() else { return Ok(serde_json::json!({ "folder": null })) };
+            let endings: Option<Vec<String>> = asked.extensions.map(|e| e.iter().map(|x| x.trim_start_matches('.').to_ascii_lowercase()).collect());
+            let mut files = Vec::new();
+            let mut waiting = vec![(root.clone(), String::new(), 0)];
+            while let Some((dir, prefix, depth)) = waiting.pop() {
+                let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+                for entry in entries.flatten() {
+                    let file_name = entry.file_name().to_string_lossy().into_owned();
+                    if file_name.starts_with('.') {
+                        continue;
+                    }
+                    // Links are left out: nothing outside the folder.
+                    let Ok(kind) = entry.file_type() else { continue };
+                    let path = if prefix.is_empty() { file_name.clone() } else { format!("{prefix}/{file_name}") };
+                    if kind.is_dir() && depth < 16 {
+                        waiting.push((entry.path(), path, depth + 1));
+                    } else if kind.is_file() {
+                        let ending = file_name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+                        if endings.as_ref().is_some_and(|e| !e.contains(&ending)) {
+                            continue;
+                        }
+                        let meta = entry.metadata().ok();
+                        let modified = meta.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0);
+                        files.push(serde_json::json!({ "path": path, "size": meta.map(|m| m.len()).unwrap_or(0), "modified": modified }));
+                        if files.len() >= MOST_LISTED {
+                            waiting.clear();
+                            break;
+                        }
+                    }
+                }
+            }
+            Ok(serde_json::json!({ "folder": { "name": folder_name(&root), "files": files } }))
+        }
+        _ => Err("Orien Wallet didn't understand the question.".into()),
+    }
+}
+
+/// The most of a file one answer gives: a player asks for the rest as it goes.
+const MOST_PART: u64 = 16 << 20;
+
+/// A file in an app's chosen folder, whole or the part asked for.
+fn folder_file(app: &AppHandle, id: &str, rest: &str, range: Option<&str>) -> tauri::http::Response<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let missing = || reply(404, serde_json::json!({ "error": "not found" }));
+    let Some(root) = kept_folder(app, id).and_then(|r| r.canonicalize().ok()) else { return missing() };
+    let rest = decoded(rest);
+    if rest.is_empty() || rest.split('/').any(|part| part.is_empty() || part == ".." || part.starts_with('.')) || rest.contains('\\') {
+        return missing();
+    }
+    let Ok(file) = root.join(&rest).canonicalize() else { return missing() };
+    if !file.starts_with(&root) || !file.is_file() {
+        return missing();
+    }
+    let Ok(mut opened) = std::fs::File::open(&file) else { return missing() };
+    let length = opened.metadata().map(|m| m.len()).unwrap_or(0);
+    // "bytes=start-end", "bytes=start-" or "bytes=-last".
+    let asked = range.and_then(|r| r.trim().strip_prefix("bytes=")).and_then(|r| r.split(',').next()).and_then(|r| {
+        let (from, to) = r.trim().split_once('-')?;
+        match (from.parse::<u64>().ok(), to.parse::<u64>().ok()) {
+            (Some(from), Some(to)) => Some((from, to.min(length.saturating_sub(1)))),
+            (Some(from), None) => Some((from, length.saturating_sub(1))),
+            (None, Some(last)) => Some((length.saturating_sub(last), length.saturating_sub(1))),
+            _ => None,
+        }
+    });
+    let builder = tauri::http::Response::builder()
+        .header("Content-Type", kind(&file))
+        .header("Accept-Ranges", "bytes")
+        .header("X-Content-Type-Options", "nosniff");
+    match asked {
+        Some((from, _)) if from >= length => builder.status(416).header("Content-Range", format!("bytes */{length}")).body(Vec::new()).unwrap_or_default(),
+        Some((from, to)) => {
+            let to = to.max(from).min(from + MOST_PART - 1);
+            let mut part = vec![0u8; (to - from + 1) as usize];
+            if opened.seek(SeekFrom::Start(from)).is_err() || opened.read_exact(&mut part).is_err() {
+                return missing();
+            }
+            builder.status(206).header("Content-Range", format!("bytes {from}-{to}/{length}")).body(part).unwrap_or_default()
+        }
+        None => {
+            let mut whole = Vec::with_capacity(length as usize);
+            if opened.read_to_end(&mut whole).is_err() {
+                return missing();
+            }
+            builder.status(200).body(whole).unwrap_or_default()
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -847,6 +1157,12 @@ fn ask(app: &AppHandle, id: &str, body: &[u8]) -> Result<serde_json::Value, Stri
     let question: Question = serde_json::from_slice(body).map_err(|_| "Orien Wallet didn't understand the question.".to_string())?;
     let m = apps_dir(app).ok().and_then(|d| manifest(&files_of(&d, id))).ok_or("That app isn't on this computer.")?;
     let may = |what: &str| m.permissions.iter().any(|p| p == what);
+    if let Some(asked) = question.folder {
+        if !may("folder") {
+            return Err("This app didn't say it would use a folder, so it can't.".into());
+        }
+        return folder(app, id, &m.name, asked);
+    }
     if question.score.is_some() || question.board.is_some() || question.account.is_some() {
         if !may("leaderboard") {
             return Err("This app didn't say it would use leaderboards, so it can't.".into());
@@ -1082,6 +1398,7 @@ pub fn app_remove(app: AppHandle, id: String) -> Result<(), String> {
     if OPEN.lock().unwrap().as_deref() == Some(id.as_str()) {
         let _ = app_close(app.clone())?;
     }
+    close_popped(&app, &id);
     let apps = apps_dir(&app)?;
     let dev = is_dev(&apps, &id);
     let dir = apps.join(&id);
@@ -1260,6 +1577,7 @@ fn sync(app: &AppHandle) -> Result<bool, String> {
             if OPEN.lock().unwrap().as_deref() == Some(id) {
                 let _ = app_close(app.clone());
             }
+            close_popped(app, id);
             let _ = std::fs::remove_dir_all(apps.join(id));
             DATA_IN.lock().unwrap().get_or_insert_with(HashMap::new).remove(id);
             changed = true;

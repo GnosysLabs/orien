@@ -2884,7 +2884,8 @@
   #app-host .ah-beat.ok { background: var(--good); animation: heartbeat 3.2s ease-in-out infinite; }
   #app-host .ah-beat.warn { background: #ecc58e; }
   #app-host .ah-beat.bad { background: var(--bad); }
-  #ah-close { margin-left: auto; }
+  #ah-pop { margin-left: auto; }
+  #app-host .ah-bar #ah-close { margin-left: -4px; }
   /* A post's ... button, and reporting it on a card over the app. */
   /* Frosted, so its dots show over a post's banner as well as without. */
   .cm-more { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid rgba(var(--tint), 0.14);
@@ -5754,6 +5755,7 @@
     <span class="ah-icon" id="ah-icon" data-tauri-drag-region></span>
     <span class="ah-name" id="ah-name" data-tauri-drag-region data-no-i18n></span>
     <span class="ah-brand" data-tauri-drag-region aria-hidden="true"><span class="wordmark"><span class="mark brand"></span><span class="word brand">ORIEN</span></span><i class="ah-beat" id="ah-beat"></i></span>
+    <button class="pill icon" id="ah-pop" type="button" aria-label="Pop out into its own window" title="Pop out into its own window"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg></button>
     <button class="pill icon" id="ah-close" type="button" aria-label="Close" title="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="ah-loading" role="status" aria-label="Loading"><span class="mark brand"></span></div>
@@ -7902,6 +7904,7 @@
     if ((a.permissions || []).includes("pay")) asks.push(`${glyph('<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>')}Pay with ORN`);
     const ranked = (a.permissions || []).includes("leaderboard");
     if (ranked) asks.push(`${glyph(TROPHY)}Post your scores`);
+    if ((a.permissions || []).includes("folder")) asks.push(`${glyph('<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>')}Read a folder you choose`);
     const size = a.size >= 1048576 ? `${(a.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(a.size / 1024))} KB`;
     const note = apPreview ? `<div class="ap-preview-note"><b>Store page preview</b><span class="hint">This is how Discover will show your app, from the files in its folder.</span>${a.issues.length
       ? `<ul>${a.issues.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<span class="ok">Ready to submit: nothing Discover would refuse.</span>`}</div>` : "";
@@ -8013,6 +8016,8 @@
     return kept && kept < screen.availWidth - 16 ? kept : null;
   };
   async function openApp(id) {
+    // Already in a window of its own: that window comes forward.
+    if (await invoke("app_focus_popped", { id }).catch(() => false)) return;
     const kept = appsKept.find((a) => a.id === id) || (appsFound || []).find((a) => a.id === id);
     $("ah-name").textContent = kept ? kept.name : "";
     $("ah-icon").innerHTML = kept ? apIcon(kept) : "";
@@ -8037,6 +8042,20 @@
     document.body.classList.remove("app-open");
   }
   $("ah-close").onclick = closeApp;
+  // Pop out: the app moves to a window of its own (still playing), and this
+  // window goes back to the wallet at its own size.
+  $("ah-pop").onclick = async () => {
+    $("ah-pop").disabled = true;
+    const before = window.innerWidth;
+    try {
+      $("app-host").classList.add("closing");
+      const shrinking = await invoke("app_pop_out");
+      for (let i = 0; i < 10 && shrinking && window.innerWidth === before; i++) await new Promise((done) => setTimeout(done, 50));
+      $("app-host").hidden = true;
+      document.body.classList.remove("app-open");
+    } catch (e) { problem($("app-page").hidden ? "ap-problem" : "ap-page-problem", e); }
+    finally { $("app-host").classList.remove("closing"); $("ah-pop").disabled = false; }
+  };
   $("hd-articles").onclick = openArticles;
   setTimeout(loadArticles, 4000);
   setInterval(loadArticles, 10 * 60 * 1000);
@@ -18338,7 +18357,7 @@
   // sign-in, with the app set aside meanwhile, then back to the app.
   let appSigninFrom = null;
   window.__TAURI__.event.listen("miniapp-account", (e) => {
-    appSigninFrom = { lede: $("bs-lede").textContent };
+    appSigninFrom = { lede: $("bs-lede").textContent, inside: !$("app-host").hidden };
     $("bs-lede").textContent = `Sign in to put your scores on ${e.payload}'s leaderboards, under your Orien Network username and picture. Enter your email and type the 6-digit code we send; new here, you'll pick a username too.`;
     $("app-host").hidden = true;
     document.body.classList.remove("app-open");
@@ -18349,11 +18368,11 @@
   async function appSigninDone(signedIn) {
     if (!appSigninFrom) return;
     $("bs-lede").textContent = appSigninFrom.lede;
+    const inside = appSigninFrom.inside;
     appSigninFrom = null;
     signinReturn = "swaps";
     show(signinBack);
-    $("app-host").hidden = false;
-    document.body.classList.add("app-open");
+    if (inside) { $("app-host").hidden = false; document.body.classList.add("app-open"); }
     await invoke("app_account_answer", { signedIn }).catch(() => {});
   }
   window.__TAURI__.event.listen("miniapp-pay-gone", (e) => { if (paAsk && paAsk.id === e.payload) siClose(); }).catch(() => {});

@@ -18,6 +18,8 @@ const FEATURES: { title: string; text: string }[] = [
   { title: 'Saves that follow people', text: 'What your app keeps in localStorage follows the person to every computer signed in to their account.' },
   { title: 'Made for games', text: 'Full window, no scroll bars, and Bluetooth or USB controllers through the standard Gamepad API.' },
   { title: 'Leaderboards', text: 'Post scores and show the top players, with their Orien Network names and pictures. No server of your own.' },
+  { title: 'Your own files', text: 'A player or viewer can keep a folder the person chooses, read-only, and open straight to it next time.' },
+  { title: 'Its own window', text: 'People can pop an app out into a window of its own and keep it playing while they use the wallet.' },
   { title: 'Reviewed and walled off', text: 'Every version is reviewed. Apps reach only the servers they list and never touch the wallet itself.' },
 ]
 
@@ -133,7 +135,8 @@ export default function AppsForDevelopersPage() {
         <p className="text-sm leading-relaxed text-muted">
           <b className="text-ink">servers</b> are the only addresses your app can reach (https:// or wss://, nothing after the
           name); the wallet blocks every other one. <b className="text-ink">permissions</b> say what your app may ask the
-          wallet for: <code>signIn</code>, <code>pay</code>, <code>leaderboard</code>, any of them or none. Your servers must let the app’s pages read them
+          wallet for: <code>signIn</code>, <code>pay</code>, <code>leaderboard</code>, <code>folder</code>, any of them or
+          none. Your servers must let the app’s pages read them
           (CORS). <b className="text-ink">category</b> is where Discover lists it: <code>games</code>,{' '}
           <code>entertainment</code>, <code>tools</code>, <code>finance</code>, <code>social</code> or{' '}
           <code>education</code>. Orien may move it to a better fit. For a game that plays best with a controller, add{' '}
@@ -166,6 +169,11 @@ export default function AppsForDevelopersPage() {
   // offer a button that calls window.orien.leaderboard.signIn(), then post again.
   const { top, you } = await window.orien.leaderboard.top({ limit: 10 })
   // top = [{ rank, name, picture, score, you }], best first. Boards: post(score, { board: "speedrun" }).
+
+  // A folder the person chooses once, kept for your app, read-only.
+  const kept = (await window.orien.folder.get()) || (await window.orien.folder.choose())
+  const { files } = await window.orien.folder.list({ extensions: ["mp3", "flac"] })
+  audio.src = window.orien.folder.url(files[0].path) // streams in parts, so it can seek
 }`}</pre>
       </section>
 
