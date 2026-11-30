@@ -42,7 +42,6 @@ async function upload<T>(path: string, file: File): Promise<T> {
 export function SubmitApp() {
   const { account } = useMe()
   const [app, setApp] = useState<File | null>(null)
-  const [source, setSource] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [sent, setSent] = useState('')
@@ -59,16 +58,14 @@ export function SubmitApp() {
   }, [account, load])
 
   const submit = async () => {
-    if (!app || !source) return
+    if (!app) return
     setBusy(true)
     setProblem('')
     setSent('')
     try {
       const made = await upload<{ id: number; name: string; version: string }>('/apps/submissions', app)
-      await upload(`/apps/submissions/${made.id}/source`, source)
       setSent(`${made.name} ${made.version} is in for review. You’ll see the decision here.`)
       setApp(null)
-      setSource(null)
       load()
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error))
@@ -95,20 +92,11 @@ export function SubmitApp() {
       {account && (
         <div className="space-y-5 rounded-2xl border border-line bg-surface p-6">
           <label className="block space-y-2">
-            <span className="text-sm font-semibold text-ink">Your app (zip)</span>
+            <span className="text-sm font-semibold text-ink">Your app (one zip, with its source in a source folder)</span>
             <input
               type="file"
               accept=".zip,application/zip"
               onChange={(e) => setApp(e.target.files?.[0] ?? null)}
-              className="block w-full text-sm text-muted file:mr-4 file:h-10 file:rounded-xl file:border file:border-line file:bg-raised file:px-4 file:text-sm file:font-semibold file:text-ink"
-            />
-          </label>
-          <label className="block space-y-2">
-            <span className="text-sm font-semibold text-ink">Its source code (zip, kept private)</span>
-            <input
-              type="file"
-              accept=".zip,application/zip"
-              onChange={(e) => setSource(e.target.files?.[0] ?? null)}
               className="block w-full text-sm text-muted file:mr-4 file:h-10 file:rounded-xl file:border file:border-line file:bg-raised file:px-4 file:text-sm file:font-semibold file:text-ink"
             />
           </label>
@@ -117,7 +105,7 @@ export function SubmitApp() {
           <button
             type="button"
             onClick={submit}
-            disabled={!app || !source || busy}
+            disabled={!app || busy}
             className="h-11 rounded-xl bg-pearl px-5 text-sm font-semibold text-bg transition hover:opacity-90 disabled:opacity-40"
           >
             {busy ? 'Sending…' : 'Submit for review'}

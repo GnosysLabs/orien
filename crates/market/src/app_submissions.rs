@@ -1,6 +1,7 @@
-//! Developers submit mini apps on orien.network, signed in with Orien: the
-//! app's package (what people will run) and its source code (kept private,
-//! for review). Each package is checked as `apps::check` does, then an AI
+//! Developers submit mini apps on orien.network, signed in with Orien, as
+//! one zip: the app's built files at its top (what people will run) and its
+//! source code in a `source/` folder, which is split off here and kept
+//! private, for review only. Each package is checked as `apps::check` does, then an AI
 //! reads every file and writes a report: hidden or obfuscated code, data
 //! sent anywhere unexpected, payments the description doesn't mention. The
 //! founder reads the report on the dashboard and approves or rejects; only
@@ -26,8 +27,10 @@ use crate::api::{Answer, App, Failure, refused};
 use crate::apps::{self, Manifest};
 use crate::store::{Store, now};
 
-/// The largest package and source upload.
-const MOST_UPLOAD: usize = 50 << 20;
+/// The largest upload: the app and its source together.
+const MOST_UPLOAD: usize = 100 << 20;
+/// The folder at the top of an upload that holds the source code.
+const SOURCE: &str = "source/";
 /// Submissions one account may have waiting at once.
 const MOST_WAITING: i64 = 5;
 /// The model that reviews apps, through OpenRouter.
@@ -359,14 +362,51 @@ async fn mine(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     Ok(Json(json!({ "submissions": shown })).into_response())
 }
 
+/// Splits an upload in two: the app's package (everything but `source/`),
+/// as people will get it, and the source, with `source/` taken off its
+/// names (None if there's none); its hidden files and `node_modules` are
+/// left out.
+pub fn split_upload(upload: &[u8]) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
+    use std::io::Cursor;
+    let mut archive = zip::ZipArchive::new(Cursor::new(upload)).context("that isn't a zip file")?;
+    let mut package = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let mut source = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let mut has_source = false;
+    for i in 0..archive.len() {
+        let entry = archive.by_index_raw(i)?;
+        let name = entry.name().to_string();
+        if let Some(inner) = name.strip_prefix(SOURCE) {
+            let parts: Vec<&str> = inner.split('/').collect();
+            let skip = inner.is_empty() || entry.is_dir() || entry.is_symlink() || parts.iter().any(|p| p.starts_with('.') || *p == "node_modules" || p.is_empty());
+            ensure!(!parts.contains(&"..") && !inner.contains('\\') && !inner.starts_with('/'), "the source has a file name that isn't allowed: {name}");
+            if !skip {
+                source.raw_copy_file_rename(entry, inner)?;
+                has_source = true;
+            }
+        } else {
+            package.raw_copy_file(entry)?;
+        }
+    }
+    let package = package.finish()?.into_inner();
+    let source = has_source.then(|| source.finish().map(|c| c.into_inner())).transpose()?;
+    Ok((package, source))
+}
+
 async fn upload_package(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Answer {
     let account = app.signed_in(&headers)?;
-    let (manifest, _) = apps::check(&body).map_err(|e| Failure::Refused(e.to_string()))?;
+    let (package, source) = split_upload(&body).map_err(|e| Failure::Refused(e.to_string()))?;
+    let Some(source) = source else {
+        return Err(Failure::Refused("add your app's source code in a folder named source at the top of the zip, beside index.html".into()));
+    };
+    let (manifest, _) = apps::check(&package).map_err(|e| Failure::Refused(e.to_string()))?;
     let id = app.store().add_submission(account, &manifest).map_err(|e| Failure::Refused(e.to_string()))?;
     let dir = folder(&app.data_dir(), id);
     std::fs::create_dir_all(&dir).map_err(|e| refused(e.into()))?;
-    std::fs::write(dir.join("package.zip"), &body).map_err(|e| refused(e.into()))?;
-    Ok(Json(json!({ "id": id, "app": manifest.id, "name": manifest.name, "version": manifest.version })).into_response())
+    std::fs::write(dir.join("package.zip"), &package).map_err(|e| refused(e.into()))?;
+    std::fs::write(dir.join("source.zip"), &source).map_err(|e| refused(e.into()))?;
+    app.store().set_submission(id, "reviewing", None, None)?;
+    start_review(app.clone(), id);
+    Ok(Json(json!({ "id": id, "app": manifest.id, "name": manifest.name, "version": manifest.version, "reviewing": true })).into_response())
 }
 
 async fn upload_source(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, body: Bytes) -> Answer {
@@ -469,5 +509,31 @@ mod tests {
         assert!(newer("2.0.0", "1.9.9"));
         assert!(!newer("1.0.0", "1.0.0"));
         assert!(!newer("0.9.0", "1.0.0"));
+    }
+}
+
+#[cfg(test)]
+mod split_tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn one_upload_splits_into_the_package_and_its_source() {
+        let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (name, body) in [("index.html", "<p>hi</p>"), ("orien-app.json", "{}"), ("source/src/main.ts", "let a = 1"), ("source/.git/HEAD", "x"), ("source/node_modules/x/i.js", "x")] {
+            out.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            out.write_all(body.as_bytes()).unwrap();
+        }
+        let upload = out.finish().unwrap().into_inner();
+        let (package, source) = split_upload(&upload).unwrap();
+        let names = |z: &[u8]| {
+            let mut a = zip::ZipArchive::new(std::io::Cursor::new(z.to_vec())).unwrap();
+            (0..a.len()).map(|i| a.by_index(i).unwrap().name().to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(names(&package), vec!["index.html", "orien-app.json"]);
+        assert_eq!(names(&source.unwrap()), vec!["src/main.ts"]);
+        // An upload without a source folder has none.
+        let (_, none) = split_upload(&package).unwrap();
+        assert!(none.is_none());
     }
 }

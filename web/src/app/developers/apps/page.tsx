@@ -23,7 +23,7 @@ const FEATURES: { title: string; text: string }[] = [
 const STEPS: { title: string; text: string }[] = [
   { title: 'Build it', text: 'Any web app or game engine that builds to plain files: an index.html and an orien-app.json beside it.' },
   { title: 'Try it in the wallet', text: 'Turn on Developer Mode in Settings, load your folder in Apps, and press Store page to see your Discover page.' },
-  { title: 'Send it', text: 'Upload the app and its source below. An AI review runs first, then Orien reviews it.' },
+  { title: 'Send it', text: 'Upload one zip below, with your source in a source folder. An AI review runs first, then Orien reviews it.' },
   { title: 'In Discover', text: 'Once approved, people find it in Apps › Discover under its category and add it in a click.' },
 ]
 
@@ -70,7 +70,7 @@ export default function AppsForDevelopersPage() {
         <h2 className="text-xl font-semibold text-ink">What to send</h2>
         <ul className="space-y-3 text-sm leading-relaxed text-ink">
           <li>
-            <b>Your app</b>, as a zip of its built files: <code>index.html</code> at the top, with <code>orien-app.json</code>{' '}
+            <b>One zip</b> of your app’s built files: <code>index.html</code> at the top, with <code>orien-app.json</code>{' '}
             beside it.
           </li>
           <li>
@@ -78,7 +78,8 @@ export default function AppsForDevelopersPage() {
             the zip.
           </li>
           <li>
-            <b>Its source code</b>, as a second zip. It stays private and is only used to review the app.
+            <b>Its source code</b>, in a folder named <code>source</code> at the top of the same zip. Orien takes it out
+            before publishing: it stays private and is only used to review the app.
           </li>
         </ul>
         <pre className="overflow-x-auto rounded-xl border border-line bg-surface p-4 text-xs leading-relaxed text-ink">{`{

@@ -128,10 +128,10 @@ A zip with `index.html` and `orien-app.json` **at the top level** (not inside a 
 | `servers` | Up to 20 origins, `https://` or `wss://`, with nothing after the host name or port (no path, no trailing slash). List every server the app talks to. |
 | `permissions` | Any of `signIn`, `pay`. List only what the app uses. |
 
-Package limits: 50 MB zipped, 150 MB unzipped, 4,000 files. No hidden files (names starting with `.`), no symlinks, no `..` in paths. macOS `__MACOSX/` folders are ignored. Make the zip from inside the build folder:
+Package limits (the app, without `source/`): 50 MB zipped, 150 MB unzipped, 4,000 files. The whole upload, source included, is up to 100 MB. No hidden files (names starting with `.`), no symlinks, no `..` in paths. macOS `__MACOSX/` folders are ignored. Make the one zip from the project folder, with the build in `dist/`:
 
 ```bash
-cd dist && zip -r -X ../my-app-1.0.0.zip . -x ".*" -x "__MACOSX/*"
+rm -rf upload && mkdir -p upload/source && cp -R dist/. upload/ && rsync -a --exclude node_modules --exclude dist --exclude upload --exclude '.*' ./ upload/source/ && (cd upload && zip -r -X ../my-app-1.0.0.zip . -x "*/.*" -x ".*" -x "__MACOSX/*") && rm -rf upload
 ```
 
 ## Design so it feels at home
@@ -164,12 +164,12 @@ Developer Mode applies the same walls as a published app (only listed servers, `
 ## Submit it
 
 1. Go to **https://orien.network/developers/apps/** and sign in with Orien Network.
-2. Upload **your app** (the package zip) and **its source code** (a second zip of the project, kept private and used only for review).
+2. Upload **one zip**: your built app at its top (`index.html`, `orien-app.json` and everything they load), and the project's source code in a folder named **`source/`** beside them. Orien takes `source/` out before publishing: it stays private and is used only for review. Hidden files and `node_modules` inside it are left out.
 3. The package is checked at once (manifest, icon, screenshots, files); fix anything it names and upload again.
 4. Then an AI reads every file and reports to Orien, and a person approves or rejects. The page shows the decision and, when not approved, why.
 5. Approved versions appear in **Discover** in Orien Wallet exactly as submitted. People add it from its page, which shows its screenshots, what it can ask for and which servers it talks to.
 
-Reviews look for, and reject: hidden or obfuscated code (packed scripts, encoded code that is decoded and run), data sent anywhere the description doesn't explain, payments the description and about text don't make clear, repeated or surprising payment prompts, fake wallet prompts or forms asking for a recovery phrase or password, attempts to reach the wallet's internals or unlisted servers, and anything harmful, deceptive, illegal or adult. Minified builds of well-known libraries are fine; the source zip lets reviewers check the rest.
+Reviews look for, and reject: hidden or obfuscated code (packed scripts, encoded code that is decoded and run), data sent anywhere the description doesn't explain, payments the description and about text don't make clear, repeated or surprising payment prompts, fake wallet prompts or forms asking for a recovery phrase or password, attempts to reach the wallet's internals or unlisted servers, and anything harmful, deceptive, illegal or adult. Minified builds of well-known libraries are fine; the source lets reviewers check the rest.
 
 Each update is a new version and is reviewed again. Orien can pull an app from Discover at once if it's reported and found harmful.
 
