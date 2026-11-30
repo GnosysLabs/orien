@@ -2745,7 +2745,9 @@
     border-bottom: 1px solid rgba(255,255,255,0.10); box-shadow: 0 1px 0 rgba(0,0,0,0.25), 0 10px 30px -18px rgba(0,0,0,0.6); }
   #app-host .ah-bar .pill.icon { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.12); }
   #app-host .ah-bar .pill.icon[hidden] { display: none; }
-  .ah-loading { position: absolute; inset: 52px 0 0; display: grid; place-items: center; }
+  /* Under the bar: the theme's own plain ground (dark, or light on light
+     themes), as behind the mark while a wallet switches; never the picture. */
+  .ah-loading { position: absolute; inset: 52px 0 0; display: grid; place-items: center; background: var(--ground-deep); }
   .ah-loading .mark { width: 56px; height: 56px; animation: brand-drift 12s ease-in-out infinite, breathe 1.6s ease-in-out infinite; }
   body.windows #app-host .ah-bar { padding-left: 14px; }
   #app-host .ah-icon { width: 26px; height: 26px; border-radius: 8px; overflow: hidden; flex: none; display: grid; place-items: center;
