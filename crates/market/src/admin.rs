@@ -91,6 +91,7 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .route("/api/admin/articles/{id}/remove", post(remove_article))
         .route("/api/admin/apps", get(mini_apps))
         .route("/api/admin/apps/{id}/pull", post(pull_app))
+        .route("/api/admin/apps/{id}/category", post(set_app_category))
         .route("/api/admin/app-submissions", get(app_submissions))
         .route("/api/admin/app-submissions/{id}/approve", post(approve_app))
         .route("/api/admin/app-submissions/{id}/reject", post(reject_app))
@@ -614,6 +615,18 @@ async fn pull_app(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path
     let login = admin.admins.check(&headers)?;
     admin.app.store().app_pull(&id).map_err(refused)?;
     println!("{login} pulled the app {id}");
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+#[derive(serde::Deserialize)]
+struct CategoryAsk {
+    category: String,
+}
+
+async fn set_app_category(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<String>, Json(ask): Json<CategoryAsk>) -> Answer {
+    let login = admin.admins.check(&headers)?;
+    admin.app.store().app_set_category(&id, ask.category.trim()).map_err(refused)?;
+    println!("{login} set the app {id}'s category to {:?}", ask.category);
     Ok(Json(json!({ "ok": true })).into_response())
 }
 

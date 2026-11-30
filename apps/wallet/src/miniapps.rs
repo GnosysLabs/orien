@@ -787,6 +787,53 @@ pub fn app_remove(app: AppHandle, id: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Developer Mode: an app loaded from a folder as its Discover page would
+/// show it: its manifest as written, its icon and screenshots as pictures,
+/// and its size. The page checks it against what Discover asks for.
+#[tauri::command]
+pub fn app_preview(app: AppHandle, id: String) -> Result<serde_json::Value, String> {
+    use base64::Engine;
+    let id = clean_id(&id).ok_or("no such app")?.to_string();
+    let apps = apps_dir(&app)?;
+    if !is_dev(&apps, &id) {
+        return Err("Only apps loaded from a folder have a preview.".into());
+    }
+    let files = files_of(&apps, &id);
+    let text = std::fs::read_to_string(files.join("orien-app.json")).map_err(|_| "orien-app.json can't be read.".to_string())?;
+    let mut m: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("orien-app.json isn't valid JSON: {e}"))?;
+    let picture = |name: &str| -> serde_json::Value {
+        if name.contains("..") || name.starts_with('/') {
+            return serde_json::Value::Null;
+        }
+        let path = files.join(name);
+        match std::fs::read(&path) {
+            Ok(bytes) if bytes.len() <= 8 << 20 && kind(&path).starts_with("image/") => format!("data:{};base64,{}", kind(&path), base64::engine::general_purpose::STANDARD.encode(bytes)).into(),
+            _ => serde_json::Value::Null,
+        }
+    };
+    m["icon_data"] = m["icon"].as_str().map(picture).unwrap_or(serde_json::Value::Null);
+    let shots: Vec<serde_json::Value> = m["screenshots"].as_array().into_iter().flatten().take(12).filter_map(|s| s.as_str()).map(picture).collect();
+    m["screenshot_data"] = shots.into();
+    fn size_of(dir: &Path) -> u64 {
+        std::fs::read_dir(dir)
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
+                    .map(|e| match e.file_type() {
+                        Ok(t) if t.is_dir() => size_of(&e.path()),
+                        Ok(t) if t.is_file() => e.metadata().map(|m| m.len()).unwrap_or(0),
+                        _ => 0,
+                    })
+                    .sum()
+            })
+            .unwrap_or(0)
+    }
+    m["size"] = size_of(&files).into();
+    m["has_index"] = files.join("index.html").is_file().into();
+    Ok(m)
+}
+
 // ---- Kept with the Orien Network account ----
 
 /// The most an app keeps with the account, as JSON (the Market's limit).

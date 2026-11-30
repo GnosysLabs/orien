@@ -35,6 +35,14 @@ const MOST_ICON: u64 = 1 << 20;
 const MOST_SCREENSHOTS: usize = 8;
 /// What an app may ask the wallet for.
 const PERMISSIONS: [&str; 2] = ["signIn", "pay"];
+/// The categories Discover groups apps by: the id an app's manifest names,
+/// and the name people see. An app without one shows under All only.
+pub const CATEGORIES: [(&str, &str); 6] =
+    [("games", "Games"), ("entertainment", "Entertainment"), ("tools", "Tools"), ("finance", "Finance"), ("social", "Social"), ("education", "Education")];
+
+pub fn valid_category(category: &str) -> bool {
+    category.is_empty() || CATEGORIES.iter().any(|(id, _)| *id == category)
+}
 
 #[derive(Clone, Serialize, Deserialize, Default, Debug)]
 pub struct Manifest {
@@ -52,6 +60,9 @@ pub struct Manifest {
     pub servers: Vec<String>,
     #[serde(default)]
     pub permissions: Vec<String>,
+    /// One of `CATEGORIES`, or empty.
+    #[serde(default)]
+    pub category: String,
 }
 
 /// An app as Discover shows it.
@@ -64,6 +75,8 @@ pub struct Listed {
     pub version: String,
     pub servers: Vec<String>,
     pub permissions: Vec<String>,
+    /// Its category: the one Orien set for it, else its manifest's.
+    pub category: String,
     pub icon: String,
     pub screenshots: Vec<String>,
     /// The package's BLAKE3 hash and size, which the wallet checks.
@@ -139,6 +152,11 @@ pub fn check(zipped: &[u8]) -> Result<(Manifest, Vec<(String, Vec<u8>)>)> {
     ensure!(manifest.about.chars().count() <= 4000, "about is up to 4,000 characters");
     ensure!(manifest.servers.len() <= 20 && manifest.servers.iter().all(|s| valid_server(s)), "each server must be an https:// or wss:// address with nothing after the name, such as https://api.example.com");
     ensure!(manifest.permissions.iter().all(|p| PERMISSIONS.contains(&p.as_str())), "permissions can be signIn and pay");
+    ensure!(
+        valid_category(&manifest.category),
+        "the category must be one of {}",
+        CATEGORIES.iter().map(|(id, _)| *id).collect::<Vec<_>>().join(", ")
+    );
     ensure!(files.iter().any(|(n, _)| n == "index.html"), "the package has no index.html at its top");
     // The icon: there, an image, square, big enough.
     let icon = files.iter().find(|(n, _)| *n == manifest.icon).map(|(_, b)| b).context("the icon named in orien-app.json isn't in the package")?;
@@ -165,18 +183,33 @@ impl Store {
                 size INTEGER NOT NULL, live INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL, updated INTEGER NOT NULL
             );",
         )?;
+        // The category Orien set for an app, over its manifest's: added later.
+        let has: bool = self.db.query_row("SELECT COUNT(*) FROM pragma_table_info('mini_apps') WHERE name = 'category'", [], |r| r.get::<_, i64>(0))? > 0;
+        if !has {
+            self.db.execute_batch("ALTER TABLE mini_apps ADD COLUMN category TEXT")?;
+        }
+        Ok(())
+    }
+
+    /// Sets an app's category in Discover, over its manifest's; empty puts
+    /// it back to the manifest's.
+    pub fn app_set_category(&self, id: &str, category: &str) -> Result<()> {
+        ensure!(valid_category(category), "that isn't a category");
+        let set = (!category.is_empty()).then_some(category);
+        let changed = self.db.execute("UPDATE mini_apps SET category = ?2 WHERE id = ?1", params![id, set])?;
+        ensure!(changed == 1, "no app {id}");
         Ok(())
     }
 
     /// The apps people can add, by name.
     pub fn apps_live(&self) -> Result<Vec<Listed>> {
-        let mut query = self.db.prepare("SELECT manifest, hash, size, updated FROM mini_apps WHERE live = 1")?;
+        let mut query = self.db.prepare("SELECT manifest, hash, size, updated, category FROM mini_apps WHERE live = 1")?;
         let mut apps: Vec<Listed> = query
-            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?)))?
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?, r.get::<_, Option<String>>(4)?)))?
             .filter_map(|row| row.ok())
-            .filter_map(|(manifest, hash, size, updated)| {
+            .filter_map(|(manifest, hash, size, updated, category)| {
                 let m: Manifest = serde_json::from_str(&manifest).ok()?;
-                Some(listed(m, hash, size as u64, updated as u64))
+                Some(listed(m, hash, size as u64, updated as u64, category))
             })
             .collect();
         apps.sort_by_key(|a| a.name.to_lowercase());
@@ -186,11 +219,11 @@ impl Store {
     fn app_live(&self, id: &str) -> Result<Option<Listed>> {
         Ok(self
             .db
-            .query_row("SELECT manifest, hash, size, updated FROM mini_apps WHERE id = ?1 AND live = 1", [id], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?))
+            .query_row("SELECT manifest, hash, size, updated, category FROM mini_apps WHERE id = ?1 AND live = 1", [id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?, r.get::<_, Option<String>>(4)?))
             })
             .optional()?
-            .and_then(|(manifest, hash, size, updated)| Some(listed(serde_json::from_str(&manifest).ok()?, hash, size as u64, updated as u64))))
+            .and_then(|(manifest, hash, size, updated, category)| Some(listed(serde_json::from_str(&manifest).ok()?, hash, size as u64, updated as u64, category))))
     }
 
     fn app_save(&self, m: &Manifest, hash: &str, size: u64) -> Result<()> {
@@ -213,9 +246,10 @@ impl Store {
     }
 }
 
-fn listed(m: Manifest, hash: String, size: u64, updated: u64) -> Listed {
+fn listed(m: Manifest, hash: String, size: u64, updated: u64, category: Option<String>) -> Listed {
     let base = format!("/api/market/apps/{}/{}", m.id, m.version);
     Listed {
+        category: category.filter(|c| valid_category(c)).unwrap_or_else(|| m.category.clone()),
         icon: format!("{base}/asset/{}", m.icon),
         screenshots: m.screenshots.iter().map(|s| format!("{base}/asset/{s}")).collect(),
         id: m.id,
@@ -274,7 +308,8 @@ fn picture_kind(name: &str) -> &'static str {
 
 async fn list(State(app): State<Arc<App>>) -> Result<Json<serde_json::Value>, Failure> {
     let apps = app.store().apps_live().map_err(crate::api::refused)?;
-    Ok(Json(json!({ "apps": apps })))
+    let categories: Vec<serde_json::Value> = CATEGORIES.iter().map(|(id, name)| json!({ "id": id, "name": name })).collect();
+    Ok(Json(json!({ "apps": apps, "categories": categories })))
 }
 
 async fn one(State(app): State<Arc<App>>, Path(id): Path<String>) -> Result<Json<serde_json::Value>, Failure> {
@@ -369,6 +404,27 @@ mod tests {
         assert!(publish(&store, &data, &changed).is_err());
         store.app_pull("demo").unwrap();
         assert!(store.apps_live().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn a_category_is_checked_and_orien_can_set_another() {
+        let with = |category: &str| {
+            let mut m: serde_json::Value = serde_json::from_slice(&manifest("icon.png")).unwrap();
+            m["category"] = json!(category);
+            package(&[("orien-app.json", m.to_string().into_bytes()), ("index.html", b"x".to_vec()), ("icon.png", icon(512, 512)), ("shot.png", icon(800, 500))])
+        };
+        let wrong = check(&with("casino")).unwrap_err().to_string();
+        assert!(wrong.contains("category"), "{wrong}");
+        let store = Store::in_memory().unwrap();
+        let data = std::env::temp_dir().join(format!("orien-apps-cat-{}", std::process::id()));
+        publish(&store, &data, &with("games")).unwrap();
+        assert_eq!(store.apps_live().unwrap()[0].category, "games");
+        store.app_set_category("demo", "tools").unwrap();
+        assert_eq!(store.apps_live().unwrap()[0].category, "tools");
+        store.app_set_category("demo", "").unwrap();
+        assert_eq!(store.apps_live().unwrap()[0].category, "games");
+        assert!(store.app_set_category("demo", "casino").is_err());
         let _ = std::fs::remove_dir_all(&data);
     }
 

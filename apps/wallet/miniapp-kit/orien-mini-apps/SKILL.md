@@ -106,6 +106,7 @@ A zip with `index.html` and `orien-app.json` **at the top level** (not inside a 
   "name": "My App",
   "version": "1.0.0",
   "description": "One line, up to 80 characters.",
+  "category": "games",
   "about": "What it does, in a few paragraphs. Say plainly if and why it asks for ORN.",
   "icon": "icon.png",
   "screenshots": ["shot-1.jpg", "shot-2.jpg"],
@@ -120,6 +121,7 @@ A zip with `index.html` and `orien-app.json` **at the top level** (not inside a 
 | `name` | 1–30 characters. |
 | `version` | `major.minor.patch`, numbers only. Every new submission needs a higher version; a published version never changes. |
 | `description` | One line, 1–80 characters. |
+| `category` | Where Discover lists it: `games`, `entertainment`, `tools`, `finance`, `social` or `education`. Optional, but an app without one shows under All only. Orien may move it to a better fit. |
 | `about` | Up to 4,000 characters. |
 | `icon` | Required. **Square, at least 512 × 512 px**, PNG, JPEG or WebP, up to 1 MB. Full-bleed artwork; the wallet rounds the corners itself. |
 | `screenshots` | Required: **1 to 8** pictures of the running app, inside the zip. Landscape, around 1280 × 800 or larger. |
@@ -155,6 +157,7 @@ Apps get the standard web Gamepad API, so Bluetooth and USB controllers (Xbox, P
 1. In Orien Wallet on a computer: **Settings → Developers → Developer Mode** on.
 2. **Apps → My Apps → Load an app from a folder**, and choose the folder that holds `index.html` and `orien-app.json` (your build output).
 3. The app appears in My Apps marked **Dev**. Open it as people will. After a rebuild, close and open it again to load the new files; **Remove** takes it off without touching the folder.
+4. Press **Store page** under it to see its Discover page as people will (icon, screenshots, description, category, permissions, servers), with a list of anything the submission would refuse. Fix those before you submit.
 
 Developer Mode applies the same walls as a published app (only listed servers, `window.orien` only for the listed permissions, real payment prompts), so what works there works after review. It is relaxed only on the icon and screenshots, which the submission checks. Payments made while testing are **real ORN**: test with small amounts, between your own wallets.
 

@@ -47,6 +47,7 @@ export default function AppsForDevelopersPage() {
   "name": "My App",
   "version": "1.0.0",
   "description": "One line, up to 80 characters.",
+  "category": "games",
   "about": "A few paragraphs people read before adding it.",
   "icon": "icon.png",
   "screenshots": ["shot-1.png", "shot-2.png"],
@@ -57,7 +58,14 @@ export default function AppsForDevelopersPage() {
           <b className="text-ink">servers</b> are the only addresses your app can reach (https:// or wss://, nothing after the
           name); the wallet blocks every other one. <b className="text-ink">permissions</b> say what your app may ask the
           wallet for: <code>signIn</code>, <code>pay</code>, both or neither. Your servers must let the app’s pages read them
-          (CORS).
+          (CORS). <b className="text-ink">category</b> is where Discover lists it: <code>games</code>,{' '}
+          <code>entertainment</code>, <code>tools</code>, <code>finance</code>, <code>social</code> or{' '}
+          <code>education</code>. Orien may move it to a better fit.
+        </p>
+        <p className="text-sm leading-relaxed text-muted">
+          To see your store page before you send it, turn on Developer Mode in Orien Wallet’s Settings, load your app’s
+          folder in Apps, and press <b className="text-ink">Store page</b> under it. It shows the page as Discover will,
+          and lists anything Discover would refuse.
         </p>
       </section>
 

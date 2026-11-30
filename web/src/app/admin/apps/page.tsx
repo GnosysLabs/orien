@@ -1,7 +1,7 @@
 'use client'
 
 import { ago } from '@/lib/market'
-import { Action, count, usePoll } from '../admin-client'
+import { Action, call, count, usePoll } from '../admin-client'
 
 type Finding = { file?: string; severity?: string; issue?: string }
 type Review = { verdict?: string; summary?: string; payments?: string; data?: string; findings?: Finding[]; raw?: string }
@@ -19,7 +19,38 @@ type Submission = {
   manifest: { about?: string; servers?: string[]; permissions?: string[] }
   developer: { id: number; name: string | null }
 }
-type LiveApp = { id: string; name: string; description: string; version: string; live: boolean; updated: number; owner: number | null }
+type LiveApp = { id: string; name: string; description: string; version: string; live: boolean; updated: number; owner: number | null; category: string }
+
+// Discover's categories, as the Market server lists them (apps.rs).
+const CATEGORIES: [string, string][] = [
+  ['', 'None (All only)'],
+  ['games', 'Games'],
+  ['entertainment', 'Entertainment'],
+  ['tools', 'Tools'],
+  ['finance', 'Finance'],
+  ['social', 'Social'],
+  ['education', 'Education'],
+]
+
+function CategoryPick({ app, reload }: { app: LiveApp; reload: () => void }) {
+  return (
+    <select
+      aria-label={`${app.name}'s category`}
+      className="rounded-lg border border-line bg-raised px-2.5 py-1.5 text-xs text-ink"
+      value={app.category ?? ''}
+      onChange={async (e) => {
+        await call(`/apps/${app.id}/category`, 'POST', { category: e.target.value }).catch(() => {})
+        reload()
+      }}
+    >
+      {CATEGORIES.map(([id, name]) => (
+        <option key={id} value={id}>
+          {name}
+        </option>
+      ))}
+    </select>
+  )
+}
 type AppReport = { id: number; app: string; account: number | null; reason: string; created: number; done: number | null }
 
 const VERDICT: Record<string, { label: string; tone: string }> = {
@@ -158,7 +189,10 @@ export default function AdminAppsPage() {
                 <p className="truncate text-sm font-semibold text-ink">{a.name} <span className="font-normal text-muted">{a.version}</span></p>
                 <p className="truncate text-xs text-muted">{a.live ? `Live · updated ${ago(a.updated)}` : 'Pulled'}</p>
               </div>
-              {a.live && <Action label="Pull" sure={`Take ${a.name} out of Discover now? People who added it keep their copy.`} path={`/apps/${a.id}/pull`} onDone={reload} danger />}
+              <div className="flex flex-none items-center gap-2">
+                <CategoryPick app={a} reload={reload} />
+                {a.live && <Action label="Pull" sure={`Take ${a.name} out of Discover now? People who added it keep their copy.`} path={`/apps/${a.id}/pull`} onDone={reload} danger />}
+              </div>
             </li>
           ))}
         </ul>
