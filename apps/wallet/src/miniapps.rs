@@ -804,6 +804,11 @@ fn linux_layout(app: &AppHandle) {
                 };
                 child.set_size_request(-1, ask);
                 column.set_child_packing(&child, !shown || !wallet, true, 0, gtk::PackType::Start);
+                // The app's view is shown and hidden here too: hiding it
+                // through Tauri alone left it in place on Linux.
+                if !wallet {
+                    if shown { child.show_all() } else { child.hide() }
+                }
             }
             column.queue_resize();
         });
