@@ -9676,7 +9676,12 @@
   // on. The window can come forward just before or just after that click
   // arrives; a click a moment later is an ordinary one.
   let cameBackAt = 0, downAt = 0, swallow = false;
-  window.addEventListener("focus", () => { cameBackAt = Date.now(); });
+  // The whole window coming forward, as the computer tells it: moving
+  // between a mini app and the wallet inside the window isn't that, so a
+  // click on the wallet's own prompt over an app counts the first time.
+  const appWin = window.__TAURI__ && window.__TAURI__.window && window.__TAURI__.window.getCurrentWindow();
+  if (appWin && appWin.onFocusChanged) appWin.onFocusChanged(({ payload }) => { if (payload) cameBackAt = Date.now(); }).catch(() => {});
+  else window.addEventListener("focus", () => { cameBackAt = Date.now(); });
   if (!handset) {
     const firstClick = () => downAt <= cameBackAt ? Date.now() - cameBackAt < 1000 : downAt - cameBackAt < 250;
     document.addEventListener("pointerdown", (e) => {
