@@ -174,6 +174,11 @@ enum Admin {
         #[arg(long)]
         remove: bool,
     },
+    /// Publish a mini app's package (a zip with orien-app.json at its top):
+    /// it's checked, kept as it is, and offered in Orien Wallet's Discover.
+    AppPublish { file: std::path::PathBuf },
+    /// Take a mini app out of Discover at once.
+    AppPull { id: String },
 }
 
 fn admin(store: &Store, images: &Folder, command: Admin) -> Result<()> {
@@ -253,6 +258,15 @@ fn admin(store: &Store, images: &Folder, command: Admin) -> Result<()> {
                 account.id,
                 if remove { "no longer may" } else { "may now" }
             );
+        }
+        Admin::AppPublish { file } => {
+            let zipped = std::fs::read(&file)?;
+            let m = orien_market::apps::publish(store, &images.parent_dir(), &zipped)?;
+            println!("published {} {} ({}): it's in Discover now", m.name, m.version, m.id);
+        }
+        Admin::AppPull { id } => {
+            store.app_pull(&id)?;
+            println!("{id} is out of Discover");
         }
         Admin::Account { who } => {
             let id = match who.parse::<i64>() {

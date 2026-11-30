@@ -1,8 +1,16 @@
 {
   "id": "demo",
   "name": "Orien Demo",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Tries what a mini app can do: sign in, ask for a payment, and the walls around it.",
-  "icon": "icon.svg",
-  "servers": ["https://orien.network"]
+  "icon": "icon.png",
+  "servers": [
+    "https://orien.network"
+  ],
+  "permissions": [
+    "signIn",
+    "pay"
+  ],
+  "about": "A small app that shows what mini apps can do in Orien Wallet: sign in with Orien, ask for a payment, and the walls that keep apps apart from your wallet.",
+  "screenshots": []
 }

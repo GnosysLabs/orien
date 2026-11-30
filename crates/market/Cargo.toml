@@ -25,6 +25,7 @@ orien-net.workspace = true
 orien-crypto.workspace = true
 orien-ledger = { workspace = true, features = ["randomx"] }
 orien-swap = { path = "../swap" }
+zip = { version = "2", default-features = false, features = ["deflate"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 base64 = "0.22"
 ureq = { version = "3", features = ["json"] }

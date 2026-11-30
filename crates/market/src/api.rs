@@ -292,6 +292,11 @@ impl App {
         format!("{}{path}", self.origin.trim_end_matches('/'))
     }
 
+    /// The folder the marketplace keeps its data in, beside its pictures.
+    pub(crate) fn data_dir(&self) -> std::path::PathBuf {
+        self.images.parent_dir()
+    }
+
     pub(crate) fn store(&self) -> std::sync::MutexGuard<'_, Store> {
         self.store.lock().unwrap()
     }
@@ -551,6 +556,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::articles::routes())
         .merge(crate::rigs::routes())
         .merge(crate::themes::routes())
+        .merge(crate::apps::routes())
         .merge(crate::support::routes())
         .merge(crate::solana_relay::routes())
         .route("/api/explorer/overview", get(crate::explorer::overview))

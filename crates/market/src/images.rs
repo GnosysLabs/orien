@@ -106,6 +106,11 @@ impl Folder {
         Folder::open(&self.dir.parent().unwrap_or(Path::new(".")).join(name))
     }
 
+    /// The folder this one sits in: the marketplace's data folder.
+    pub fn parent_dir(&self) -> PathBuf {
+        self.dir.parent().unwrap_or(Path::new(".")).to_path_buf()
+    }
+
     pub fn remove(&self, name: &str) {
         if self.read(name).is_some() {
             let _ = std::fs::remove_file(self.dir.join(name));

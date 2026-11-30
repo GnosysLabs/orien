@@ -37,6 +37,7 @@ serde_json = "1"
 semver = "1"
 ureq = { version = "2", features = ["json"] }
 base64 = "0.22"
+zip = { version = "2", default-features = false, features = ["deflate"] }
 getrandom = "0.3"
 # Moving a wallet to another of one's own devices with a short code.
 spake2 = "0.4"

@@ -2686,6 +2686,35 @@
     background: var(--card, rgba(255,255,255,0.08)); border: 1px solid var(--line); font-size: 30px; font-weight: 650; }
   .ap-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ap-name { max-width: 104px; font-size: 12.5px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ap-tabs { margin: 0 0 18px; }
+  .ap-cell { display: grid; justify-items: center; gap: 8px; }
+  .ap-cell .pill { padding: 6px 14px; font-size: 12px; }
+  .ap-remove { color: #f1a9a9; border-color: #f1a9a944; }
+  .ap-empty { padding: 26px 4px; color: var(--dim); line-height: 1.5; }
+  /* Discover: a card per app, two side by side where there's room. */
+  .ap-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+  .ap-card { display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 20px; border: 1px solid var(--line);
+    background: var(--card, rgba(255,255,255,0.05)); cursor: pointer; text-align: left; color: inherit; font: inherit; }
+  .ap-card .ap-icon { width: 60px; height: 60px; border-radius: 17px; font-size: 24px; flex: none; }
+  .ap-card-in { flex: 1; min-width: 0; display: grid; gap: 4px; }
+  .ap-card-in b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ap-card-in span { color: var(--dim); font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ap-card .pill { flex: none; }
+  /* An app's own page. */
+  .ap-head { display: flex; align-items: center; gap: 20px; margin: 4px 0 22px; }
+  .ap-head .ap-icon { width: 104px; height: 104px; border-radius: 28px; font-size: 40px; flex: none; }
+  .ap-head-in { flex: 1; min-width: 0; display: grid; gap: 6px; }
+  .ap-head-in h3 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+  .ap-head-in p { margin: 0; color: var(--dim); line-height: 1.45; }
+  .ap-acts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  .ap-shots { display: flex; gap: 14px; overflow-x: auto; padding: 2px 2px 14px; margin: 0 0 18px; scroll-snap-type: x mandatory; }
+  .ap-shots img { height: 300px; border-radius: 16px; border: 1px solid var(--line); flex: none; scroll-snap-align: start; }
+  .ap-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+  .ap-fact { padding: 16px 18px; border-radius: 18px; border: 1px solid var(--line); background: var(--card, rgba(255,255,255,0.05)); }
+  .ap-fact h4 { margin: 0 0 10px; font-size: 13px; color: var(--dim); font-weight: 600; }
+  .ap-fact ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .ap-fact li { font-size: 14px; overflow-wrap: anywhere; }
+  .ap-about { margin: 0 0 18px; line-height: 1.55; white-space: pre-line; }
   /* An open app: the Orien bar; the app's webview lies over the rest. */
   #app-host { position: fixed; inset: 0; z-index: 60; background: var(--bg, #0c0c0e); }
   #app-host .ah-bar { height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 12px;
@@ -4573,8 +4602,18 @@
     </section>
     <section class="screen" id="apps" hidden>
       <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Apps</h2></div>
-      <div class="ap-grid" id="ap-grid"><div class="empty">Loading…</div></div>
+      <div class="tabs ap-tabs" role="tablist" aria-label="Apps">
+        <button class="tab on" role="tab" id="ap-tab-mine" aria-selected="true">My Apps</button>
+        <button class="tab" role="tab" id="ap-tab-find" aria-selected="false">Discover</button>
+      </div>
+      <div id="ap-mine"><div class="ap-grid" id="ap-grid"><div class="empty">Loading…</div></div></div>
+      <div id="ap-find" hidden><div class="ap-list" id="ap-list"><div class="empty">Loading…</div></div></div>
       <div class="problem" id="ap-problem" hidden></div>
+    </section>
+    <section class="screen" id="app-page" hidden>
+      <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>App</h2></div>
+      <div id="ap-page"></div>
+      <div class="problem" id="ap-page-problem" hidden></div>
     </section>
 
     <section class="screen" id="notices" hidden>
@@ -7460,27 +7499,143 @@
   $("go-articles").onclick = openArticles;
 
   // ---- Mini apps ----
-  // My Apps: the apps kept on this computer. One opens over the whole
-  // window, under the Orien bar, in a webview of its own.
-  let appsKept = [];
-  const apIcon = (a) => a.icon_data ? `<img src="${esc(a.icon_data)}" alt="">` : esc((a.name || "?").slice(0, 1).toUpperCase());
+  // My Apps: the apps kept on this computer, like a phone's home screen
+  // (press and hold one to remove it). Discover: the apps Orien offers.
+  // One opens over the whole window, under the Orien bar, in a webview of
+  // its own.
+  let appsKept = [], appsFound = null, apHolding = null, apTabNow = "mine";
+  const apIcon = (a) => a.icon_data ? `<img src="${esc(a.icon_data)}" alt="">`
+    : /^https:\/\//.test(a.icon || "") ? `<img src="${esc(a.icon)}" alt="">` : esc((a.name || "?").slice(0, 1).toUpperCase());
+  function apTab(which) {
+    apTabNow = which;
+    const find = which === "find";
+    $("ap-tab-mine").classList.toggle("on", !find); $("ap-tab-mine").setAttribute("aria-selected", String(!find));
+    $("ap-tab-find").classList.toggle("on", find); $("ap-tab-find").setAttribute("aria-selected", String(find));
+    $("ap-mine").hidden = find; $("ap-find").hidden = !find;
+    $("ap-problem").hidden = true;
+    if (find) loadDiscover(); else loadMine();
+  }
+  $("ap-tab-mine").onclick = () => apTab("mine");
+  $("ap-tab-find").onclick = () => apTab("find");
   async function openApps() {
     show("apps");
-    $("ap-problem").hidden = true;
-    try { appsKept = await invoke("apps_installed"); } catch (e) { problem("ap-problem", e); appsKept = []; }
-    $("ap-grid").innerHTML = appsKept.length
-      ? appsKept.map((a) => `<button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span></button>`).join("")
-      : '<div class="empty">No apps yet.</div>';
+    apTab(apTabNow);
   }
+  async function loadMine() {
+    try { appsKept = await invoke("apps_installed"); } catch (e) { problem("ap-problem", e); appsKept = []; }
+    paintMine();
+  }
+  function paintMine() {
+    $("ap-grid").innerHTML = appsKept.length
+      ? appsKept.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span></button>${apHolding === a.id ? `<button class="pill ap-remove" type="button" data-remove="${esc(a.id)}">Remove</button>` : ""}</div>`).join("")
+      : '<div class="ap-empty">No apps yet. Find some in Discover.</div>';
+  }
+  async function loadDiscover() {
+    if (!appsFound) $("ap-list").innerHTML = '<div class="empty">Loading…</div>';
+    try { appsFound = (await invoke("apps_discover")).apps || []; }
+    catch (e) { if (!appsFound) { $("ap-list").innerHTML = ""; problem("ap-problem", "Apps can't be loaded right now. Check your internet connection."); } return; }
+    paintDiscover();
+  }
+  const apButton = (a) => !a.kept ? `<button class="pill pearl" type="button" data-add="${esc(a.id)}">Add</button>`
+    : a.kept !== a.version ? `<button class="pill pearl" type="button" data-add="${esc(a.id)}">Update</button>`
+    : `<button class="pill" type="button" data-open="${esc(a.id)}">Open</button>`;
+  function paintDiscover() {
+    const list = appsFound || [];
+    $("ap-list").innerHTML = list.length
+      ? list.map((a) => `<div class="ap-card" data-page="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-card-in"><b data-no-i18n>${esc(a.name)}</b><span data-no-i18n>${esc(a.description)}</span></span>${apButton(a)}</div>`).join("")
+      : '<div class="ap-empty">No apps yet. They\'ll show here as they arrive.</div>';
+  }
+  // Press and hold an app (or right-click it) to remove it.
+  let apHoldTimer = 0, apHeld = false;
+  $("ap-grid").addEventListener("pointerdown", (e) => {
+    const b = e.target.closest("[data-app]");
+    clearTimeout(apHoldTimer); apHeld = false;
+    if (b) apHoldTimer = setTimeout(() => { apHeld = true; apHolding = b.dataset.app; paintMine(); feel("selection"); }, 550);
+  });
+  for (const kind of ["pointerup", "pointerleave", "pointercancel"]) $("ap-grid").addEventListener(kind, () => clearTimeout(apHoldTimer));
+  $("ap-grid").addEventListener("contextmenu", (e) => {
+    const b = e.target.closest("[data-app]");
+    if (b) { e.preventDefault(); apHolding = b.dataset.app; paintMine(); }
+  });
+  $("ap-grid").onclick = async (e) => {
+    const remove = e.target.closest("[data-remove]"), open = e.target.closest("[data-app]");
+    if (remove) {
+      remove.disabled = true;
+      try { await invoke("app_remove", { id: remove.dataset.remove }); apHolding = null; if (appsFound) appsFound.forEach((a) => { if (a.id === remove.dataset.remove) a.kept = null; }); await loadMine(); }
+      catch (err) { remove.disabled = false; problem("ap-problem", err); }
+      return;
+    }
+    if (apHeld) { apHeld = false; return; }
+    if (apHolding) { apHolding = null; paintMine(); return; }
+    if (open) openApp(open.dataset.app);
+  };
+  async function addApp(id, button) {
+    const was = button ? button.textContent : "";
+    if (button) { button.disabled = true; button.innerHTML = '<span class="spinner"></span>Adding'; }
+    try {
+      await invoke("app_add", { id });
+      const found = (appsFound || []).find((a) => a.id === id);
+      if (found) found.kept = found.version;
+      appsKept = await invoke("apps_installed").catch(() => appsKept);
+      feel("success");
+      return true;
+    } catch (e) {
+      if (button) { button.disabled = false; button.textContent = was; }
+      problem(button && button.closest("#ap-page") ? "ap-page-problem" : "ap-problem", e);
+      return false;
+    }
+  }
+  $("ap-list").onclick = async (e) => {
+    const add = e.target.closest("[data-add]"), open = e.target.closest("[data-open]"), card = e.target.closest("[data-page]");
+    if (add) { if (await addApp(add.dataset.add, add)) paintDiscover(); return; }
+    if (open) { openApp(open.dataset.open); return; }
+    if (card) openAppPage(card.dataset.page);
+  };
+  // An app's own page: what it is, what it can ask you for, and which
+  // servers it talks to.
+  let apPageId = null;
+  function openAppPage(id) {
+    apPageId = id;
+    show("app-page");
+    paintAppPage();
+  }
+  function paintAppPage() {
+    const a = (appsFound || []).find((x) => x.id === apPageId);
+    if (!a) { $("ap-page").innerHTML = ""; return; }
+    const asks = [];
+    if ((a.permissions || []).includes("signIn")) asks.push("Sign in with Orien, to know who you are");
+    if ((a.permissions || []).includes("pay")) asks.push("Pay with ORN, each time shown to you to approve");
+    const size = a.size >= 1048576 ? `${(a.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(a.size / 1024))} KB`;
+    $("ap-page").innerHTML = `
+      <div class="ap-head"><span class="ap-icon">${apIcon(a)}</span><div class="ap-head-in"><h3 data-no-i18n>${esc(a.name)}</h3><p data-no-i18n>${esc(a.description)}</p>
+        <div class="ap-acts">${apButton(a)}${a.kept ? `<button class="pill" type="button" data-remove-page="${esc(a.id)}">Remove</button>` : ""}</div></div></div>
+      ${(a.screenshots || []).length ? `<div class="ap-shots">${a.screenshots.map((u) => `<img src="${esc(u)}" alt="">`).join("")}</div>` : ""}
+      ${a.about ? `<p class="ap-about" data-no-i18n>${esc(a.about)}</p>` : ""}
+      <div class="ap-facts">
+        <div class="ap-fact"><h4>It can ask you to</h4><ul>${asks.length ? asks.map((t) => `<li>${t}</li>`).join("") : "<li>Nothing: it never asks the wallet for anything</li>"}</ul></div>
+        <div class="ap-fact"><h4>It talks to</h4><ul>${(a.servers || []).length ? a.servers.map((s) => `<li class="mono" data-no-i18n>${esc(s.replace(/^https:\/\//, ""))}</li>`).join("") : "<li>No servers: it works on its own</li>"}</ul></div>
+        <div class="ap-fact"><h4>Version</h4><ul><li><span data-no-i18n>${esc(a.version)}</span> · <span data-no-i18n>${size}</span></li></ul></div>
+      </div>`;
+  }
+  $("ap-page").onclick = async (e) => {
+    const add = e.target.closest("[data-add]"), open = e.target.closest("[data-open]"), remove = e.target.closest("[data-remove-page]");
+    $("ap-page-problem").hidden = true;
+    if (add) { if (await addApp(add.dataset.add, add)) paintAppPage(); return; }
+    if (open) { openApp(open.dataset.open); return; }
+    if (remove) {
+      remove.disabled = true;
+      try { await invoke("app_remove", { id: remove.dataset.removePage }); const a = (appsFound || []).find((x) => x.id === remove.dataset.removePage); if (a) a.kept = null; appsKept = await invoke("apps_installed").catch(() => appsKept); paintAppPage(); }
+      catch (err) { remove.disabled = false; problem("ap-page-problem", err); }
+    }
+  };
   $("go-apps").onclick = openApps;
-  $("ap-grid").onclick = (e) => { const b = e.target.closest("[data-app]"); if (b) openApp(b.dataset.app); };
   async function openApp(id) {
-    const kept = appsKept.find((a) => a.id === id);
+    const kept = appsKept.find((a) => a.id === id) || (appsFound || []).find((a) => a.id === id);
     $("ah-name").textContent = kept ? kept.name : "";
     $("ah-icon").innerHTML = kept ? apIcon(kept) : "";
     $("app-host").hidden = false;
     try { await invoke("app_open", { id }); }
-    catch (e) { $("app-host").hidden = true; problem("ap-problem", e); }
+    catch (e) { $("app-host").hidden = true; problem($("app-page").hidden ? "ap-problem" : "ap-page-problem", e); }
   }
   async function closeApp() {
     await invoke("app_close").catch(() => {});

@@ -42,6 +42,9 @@ pub struct Manifest {
     /// The servers it may reach: `https://…` or `wss://…` origins.
     #[serde(default)]
     pub servers: Vec<String>,
+    /// What it may ask the wallet for: `signIn`, `pay`.
+    #[serde(default)]
+    pub permissions: Vec<String>,
 }
 
 fn apps_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -407,6 +410,13 @@ static NEXT: Mutex<u64> = Mutex::new(0);
 fn ask(app: &AppHandle, id: &str, body: &[u8]) -> Result<serde_json::Value, String> {
     let question: Question = serde_json::from_slice(body).map_err(|_| "Orien Wallet didn't understand the question.".to_string())?;
     let m = apps_dir(app).ok().and_then(|d| manifest(&d.join(id).join("files"))).ok_or("That app isn't on this computer.")?;
+    let may = |what: &str| m.permissions.iter().any(|p| p == what);
+    if question.sign_in.is_some() && !may("signIn") {
+        return Err("This app didn't say it would ask you to sign in, so it can't.".into());
+    }
+    if question.pay.is_some() && !may("pay") {
+        return Err("This app didn't say it would ask for payments, so it can't.".into());
+    }
     if let Some(nonce) = question.sign_in {
         aside(app, id, true);
         // Signs for the app's own name on orien.network, which its server
@@ -483,6 +493,113 @@ pub async fn app_pay_answer(app: AppHandle, id: u64, approve: bool, password: Op
         {
             return Err(problem);
         }
+    }
+    Ok(())
+}
+
+/// The apps in Discover, each marked with the version kept here, if any.
+#[tauri::command]
+pub async fn apps_discover(app: AppHandle) -> Result<serde_json::Value, String> {
+    let dir = apps_dir(&app)?;
+    let mut catalog = tauri::async_runtime::spawn_blocking(|| crate::board::apps_catalog(None)).await.map_err(|error| error.to_string())??;
+    if let Some(apps) = catalog["apps"].as_array_mut() {
+        for listed in apps {
+            let id = listed["id"].as_str().unwrap_or("").to_string();
+            let kept = clean_id(&id).and_then(|id| std::fs::read_to_string(dir.join(id).join("kept.json")).ok());
+            let kept: Option<serde_json::Value> = kept.and_then(|k| serde_json::from_str(&k).ok());
+            listed["kept"] = kept.map(|k| k["version"].clone()).unwrap_or(serde_json::Value::Null);
+            for key in ["icon", "screenshots"] {
+                let absolute = |v: &serde_json::Value| v.as_str().map(|p| format!("{}{p}", crate::board::base()));
+                listed[key] = match &listed[key] {
+                    serde_json::Value::Array(list) => list.iter().filter_map(absolute).collect::<Vec<_>>().into(),
+                    one => absolute(one).into(),
+                };
+            }
+        }
+    }
+    Ok(catalog)
+}
+
+/// A package's files, checked: safe names only, within size.
+fn unpack(zipped: &[u8], into: &Path) -> Result<(), String> {
+    use std::io::Read;
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zipped)).map_err(|_| "The app's package is damaged.".to_string())?;
+    let mut total = 0u64;
+    for i in 0..archive.len() {
+        let mut entry = archive.by_index(i).map_err(|_| "The app's package is damaged.".to_string())?;
+        if entry.is_dir() {
+            continue;
+        }
+        let name = entry.name().to_string();
+        if name.starts_with("__MACOSX/") || name.ends_with(".DS_Store") {
+            continue;
+        }
+        let safe = !name.starts_with('/') && !name.contains('\\') && name.split('/').all(|p| !p.is_empty() && p != "." && p != ".." && !p.starts_with('.'));
+        if !safe || entry.is_symlink() {
+            return Err("The app's package has a file that isn't allowed.".into());
+        }
+        total += entry.size();
+        if total > 150 << 20 {
+            return Err("That app is too big.".into());
+        }
+        let target = into.join(&name);
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        }
+        let mut bytes = Vec::new();
+        (&mut entry).take(150 << 20).read_to_end(&mut bytes).map_err(|_| "The app's package is damaged.".to_string())?;
+        std::fs::write(&target, bytes).map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
+/// Adds an app, or brings it to Discover's version: the package is
+/// downloaded, checked against the catalog's hash, and kept here as is.
+/// What the app saved (its storage) stays.
+#[tauri::command]
+pub async fn app_add(app: AppHandle, id: String) -> Result<(), String> {
+    let id = clean_id(&id).ok_or("no such app")?.to_string();
+    let dir = apps_dir(&app)?.join(&id);
+    tauri::async_runtime::spawn_blocking(move || {
+        let listed = crate::board::apps_catalog(Some(&id))?;
+        let listed = &listed["app"];
+        let version = listed["version"].as_str().ok_or("That app isn't offered right now.")?.to_string();
+        let hash = listed["hash"].as_str().ok_or("That app isn't offered right now.")?.to_string();
+        let zipped = crate::board::app_package(&id, &version)?;
+        if blake3::hash(&zipped).to_hex().as_str() != hash {
+            return Err("The app's download didn't match what was published, so it wasn't added. Try again.".into());
+        }
+        let fresh = dir.join("files.new");
+        let _ = std::fs::remove_dir_all(&fresh);
+        std::fs::create_dir_all(&fresh).map_err(|error| error.to_string())?;
+        if let Err(problem) = unpack(&zipped, &fresh) {
+            let _ = std::fs::remove_dir_all(&fresh);
+            return Err(problem);
+        }
+        let unpacked = manifest(&fresh).filter(|m| m.id == id);
+        if unpacked.is_none() {
+            let _ = std::fs::remove_dir_all(&fresh);
+            return Err("The app's package isn't right.".into());
+        }
+        let files = dir.join("files");
+        let _ = std::fs::remove_dir_all(&files);
+        std::fs::rename(&fresh, &files).map_err(|error| error.to_string())?;
+        std::fs::write(dir.join("kept.json"), serde_json::json!({ "version": version, "hash": hash }).to_string()).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Removes an app and everything it saved here.
+#[tauri::command]
+pub fn app_remove(app: AppHandle, id: String) -> Result<(), String> {
+    let id = clean_id(&id).ok_or("no such app")?.to_string();
+    if OPEN.lock().unwrap().as_deref() == Some(id.as_str()) {
+        app_close(app.clone())?;
+    }
+    let dir = apps_dir(&app)?.join(&id);
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).map_err(|error| error.to_string())?;
     }
     Ok(())
 }
