@@ -2753,7 +2753,16 @@
   #app-host .ah-icon { width: 26px; height: 26px; border-radius: 8px; overflow: hidden; flex: none; display: grid; place-items: center;
     background: var(--card, rgba(255,255,255,0.08)); font-size: 13px; font-weight: 650; }
   #app-host .ah-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  #app-host .ah-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* The app's icon and name on the left, Close on the right, and the Orien
+     wordmark with the network's heartbeat in the middle. */
+  #app-host .ah-name { min-width: 0; max-width: calc(50% - 190px); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #app-host .ah-brand { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; pointer-events: none; }
+  #app-host .ah-brand .wordmark { font: 800 15px/1 "Jost", sans-serif; }
+  #app-host .ah-beat { position: absolute; left: calc(100% + 9px); top: 50%; margin-top: -3.5px; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+  #app-host .ah-beat.ok { background: var(--good); animation: heartbeat 3.2s ease-in-out infinite; }
+  #app-host .ah-beat.warn { background: #ecc58e; }
+  #app-host .ah-beat.bad { background: var(--bad); }
+  #ah-close { margin-left: auto; }
   /* A post's ... button, and reporting it on a card over the app. */
   /* Frosted, so its dots show over a post's banner as well as without. */
   .cm-more { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid rgba(var(--tint), 0.14);
@@ -5617,9 +5626,9 @@
      app's own webview fills the rest, laid over this by the app. -->
 <div id="app-host" hidden>
   <div class="ah-bar" data-tauri-drag-region>
-    <button class="pill icon" id="ah-back" type="button" aria-label="Back" title="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
     <span class="ah-icon" id="ah-icon" data-tauri-drag-region></span>
     <span class="ah-name" id="ah-name" data-tauri-drag-region data-no-i18n></span>
+    <span class="ah-brand" data-tauri-drag-region aria-hidden="true"><span class="wordmark"><span class="mark brand"></span><span class="word brand">ORIEN</span></span><i class="ah-beat" id="ah-beat"></i></span>
     <button class="pill icon" id="ah-close" type="button" aria-label="Close" title="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="ah-loading" role="status" aria-label="Loading"><span class="mark brand"></span></div>
@@ -6230,6 +6239,7 @@
   function setStatus(kind, text) {
     $("status").hidden = false;
     $("status").className = "status " + kind;
+    $("ah-beat").className = "ah-beat " + kind;
     // All well: the dot alone. Otherwise, what's wrong, in a word or two.
     if (!statusPeek) $("status-text").textContent = kind === "ok" ? "" : text;
     $("status").setAttribute("aria-label", text);
@@ -7694,7 +7704,6 @@
     const kept = appsKept.find((a) => a.id === id) || (appsFound || []).find((a) => a.id === id);
     $("ah-name").textContent = kept ? kept.name : "";
     $("ah-icon").innerHTML = kept ? apIcon(kept) : "";
-    $("ah-back").hidden = true;
     $("app-host").hidden = false;
     document.body.classList.add("app-open");
     try { await invoke("app_open", { id }); }
@@ -7705,10 +7714,7 @@
     $("app-host").hidden = true;
     document.body.classList.remove("app-open");
   }
-  // Back shows only when the app has a page to go back to.
-  window.__TAURI__.event.listen("miniapp-nav", (e) => { $("ah-back").hidden = !e.payload; }).catch(() => {});
   $("ah-close").onclick = closeApp;
-  $("ah-back").onclick = () => invoke("app_back").catch(() => {});
   $("hd-articles").onclick = openArticles;
   setTimeout(loadArticles, 4000);
   setInterval(loadArticles, 10 * 60 * 1000);

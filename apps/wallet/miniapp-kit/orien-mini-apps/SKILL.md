@@ -5,7 +5,7 @@ description: Build, test and submit mini apps for Orien Wallet: small web apps (
 
 # Orien mini apps
 
-A mini app is a small web app that runs **inside Orien Wallet on computers** (Mac, Windows, Linux). It is never in the phone app. It opens edge to edge in the wallet's window, under a thin Orien bar (about 52 px tall) that shows **Back**, the app's icon and name, and **Close**. Everything below the bar is the app's.
+A mini app is a small web app that runs **inside Orien Wallet on computers** (Mac, Windows, Linux). It is never in the phone app. It opens edge to edge in the wallet's window, under a thin Orien bar (about 52 px tall) that shows the app's icon and name, and **Close**. There is no Back button: if your app has pages, give it its own way back. Everything below the bar is the app's.
 
 Orien is a quantum-safe cryptocurrency; its coin is **ORN**, with nine decimals (1 ORN = 1,000,000,000 units). Payments are final within seconds.
 
@@ -19,7 +19,7 @@ Apps run sealed off from the wallet. Plan for these from the start; they are not
 - **Network**: the app can reach **only the servers listed in its manifest** (`https://` or `wss://` origins). Everything else is blocked by the wallet's content policy: fetch, XHR, WebSocket, images, media, fonts. Images and fonts from the app's own files, `data:` and `blob:` always work.
 - **CORS**: your servers must let the app's pages read them. Answer with `Access-Control-Allow-Origin` set to the request's `Origin` (it is `orienapp://localhost` on Mac/Linux and `http://orienapp.localhost` on Windows) or `*`. Without it, calls fail even to a listed server.
 - **Scripts**: inline scripts, `eval`, WebAssembly and blob workers are allowed. Frames (`<iframe>`), plugins and form posts are not.
-- **Navigation**: the app can't leave its own pages, open new windows or pop-ups. `window.open` and external links do nothing. Single-page apps should use `history.pushState`; the bar's **Back** runs `history.back()` inside the app.
+- **Navigation**: the app can't leave its own pages, open new windows or pop-ups. `window.open` and external links do nothing. Single-page apps can use `history.pushState`, but the wallet adds no Back button: draw your own navigation (a back arrow, tabs, a home button) where your design needs it.
 - **No wallet access**: the app can't read keys, balances or files, and can't call the wallet's internals. The only way to the wallet is `window.orien` (below). Anything else is refused.
 - **Storage**: `localStorage`, `sessionStorage`, IndexedDB and cookies are the app's own, kept between launches, separate from the wallet and from other apps. Removing the app deletes them.
 - **Avoid** `alert`, `confirm` and `prompt`: build your own dialogs.
@@ -135,7 +135,7 @@ cd dist && zip -r -X ../my-app-1.0.0.zip . -x ".*" -x "__MACOSX/*"
 
 - Full-bleed: give the page its own background edge to edge; don't draw a phone-sized column in the middle of a big window.
 - Dark-first works best beside the wallet. Generous spacing: nothing cramped against edges or other elements.
-- Don't draw your own top bar with a close button: the Orien bar already has Back, your name and Close.
+- Don't draw your own top bar with a close button: the Orien bar already has your name and Close.
 - Actions are buttons, not underlined text.
 - Show clearly what something costs before calling `pay`, and show the result after.
 
