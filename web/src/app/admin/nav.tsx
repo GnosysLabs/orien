@@ -13,6 +13,7 @@ export const ADMIN_PAGES: { href: string; label: string }[] = [
   { href: '/admin/server/', label: 'Server' },
   { href: '/admin/articles/', label: 'Articles' },
   { href: '/admin/themes/', label: 'Theme Store' },
+  { href: '/admin/apps/', label: 'Apps' },
   { href: '/admin/referrals/', label: 'Referrals' },
 ]
 
@@ -48,7 +49,12 @@ export function AdminNav() {
   const overview = usePoll<Health>('/overview', 60_000)
   const server = serverTrouble(overview.data)
   // Which pages need attention: a red dot, or for Reports how many wait.
-  const dot: Record<string, boolean> = { '/admin/': waiting > 0 || server, '/admin/server/': server }
+  // Apps: a submission waiting for a decision, or a report about an app.
+  const apps = usePoll<{ submissions: { status: string }[] }>('/app-submissions', 60_000)
+  const appReports = usePoll<{ reports: { done: number | null }[] }>('/apps', 60_000)
+  const appsWaiting =
+    (apps.data?.submissions.some((s) => s.status === 'waiting') ?? false) || (appReports.data?.reports.some((r) => r.done === null) ?? false)
+  const dot: Record<string, boolean> = { '/admin/': waiting > 0 || server, '/admin/server/': server, '/admin/apps/': appsWaiting }
   const here = (href: string) => (href === '/admin/' ? pathname === '/admin' || pathname === '/admin/' : pathname.startsWith(href.replace(/\/$/, '')))
   return (
     <nav aria-label="Dashboard" className="ml-2 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">

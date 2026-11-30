@@ -1,0 +1,75 @@
+import type { Metadata } from 'next'
+import { pageMeta } from '@/lib/seo'
+import { SubmitApp } from './submit-app'
+
+export const metadata: Metadata = {
+  ...pageMeta({
+    title: 'Mini apps for Orien Wallet: submit yours',
+    description:
+      'Build a mini app that runs inside Orien Wallet on computers, then submit it for review. Every version is reviewed before people can add it.',
+    path: '/developers/apps/',
+  }),
+  // Kept out of search results until mini apps open to everyone.
+  robots: { index: false },
+}
+
+export default function AppsForDevelopersPage() {
+  return (
+    <main className="mx-auto max-w-[860px] px-5 pb-24 pt-14">
+      <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Mini apps for Orien Wallet</h1>
+      <p className="mt-4 max-w-[640px] text-base leading-relaxed text-muted">
+        A mini app is a small web app that opens inside Orien Wallet on computers, edge to edge. It can sign people in with
+        Orien and ask them to pay in ORN, always through the wallet’s own prompt. Every version is reviewed before anyone can
+        add it.
+      </p>
+
+      <section className="mt-10 space-y-4">
+        <h2 className="text-xl font-semibold text-ink">What to send</h2>
+        <ul className="space-y-3 text-sm leading-relaxed text-ink">
+          <li>
+            <b>Your app</b>, as a zip of its built files: <code>index.html</code> at the top, with <code>orien-app.json</code>{' '}
+            beside it.
+          </li>
+          <li>
+            <b>A square icon</b> of at least 512 × 512 pixels (PNG, JPEG or WebP), and <b>1 to 8 screenshots</b>, both inside
+            the zip.
+          </li>
+          <li>
+            <b>Its source code</b>, as a second zip. It stays private and is only used to review the app.
+          </li>
+        </ul>
+        <pre className="overflow-x-auto rounded-xl border border-line bg-surface p-4 text-xs leading-relaxed text-ink">{`{
+  "id": "my-app",
+  "name": "My App",
+  "version": "1.0.0",
+  "description": "One line, up to 80 characters.",
+  "about": "A few paragraphs people read before adding it.",
+  "icon": "icon.png",
+  "screenshots": ["shot-1.png", "shot-2.png"],
+  "servers": ["https://api.my-app.com"],
+  "permissions": ["signIn", "pay"]
+}`}</pre>
+        <p className="text-sm leading-relaxed text-muted">
+          <b className="text-ink">servers</b> are the only addresses your app can reach (https:// or wss://, nothing after the
+          name); the wallet blocks every other one. <b className="text-ink">permissions</b> say what your app may ask the
+          wallet for: <code>signIn</code>, <code>pay</code>, both or neither. Your servers must let the app’s pages read them
+          (CORS).
+        </p>
+      </section>
+
+      <section className="mt-10 space-y-4">
+        <h2 className="text-xl font-semibold text-ink">Inside the wallet</h2>
+        <pre className="overflow-x-auto rounded-xl border border-line bg-surface p-4 text-xs leading-relaxed text-ink">{`if (window.orien?.inWallet) {
+  // Signs the person in: your server checks the proof.
+  const { address, proof } = await window.orien.signIn({ nonce })
+
+  // Asks them to pay: the wallet shows the amount and who gets it.
+  const paid = await window.orien.pay({ to: "64-character address", amount: "12.5", memo: "10 messages" })
+  // paid = { from, to, amount, fee, seq }: check it on the network from your server.
+}`}</pre>
+      </section>
+
+      <SubmitApp />
+    </main>
+  )
+}

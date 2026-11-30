@@ -642,6 +642,8 @@ async fn approve_app(State(admin): State<Admin>, headers: HeaderMap, Path(id): P
 
 #[derive(Deserialize)]
 struct RejectApp {
+    /// Why, for the developer. The dashboard's buttons send it as `reason`.
+    #[serde(alias = "reason")]
     note: String,
 }
 

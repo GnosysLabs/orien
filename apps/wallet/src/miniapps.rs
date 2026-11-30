@@ -603,3 +603,15 @@ pub fn app_remove(app: AppHandle, id: String) -> Result<(), String> {
     }
     Ok(())
 }
+
+/// Reports an app to Orien: what's wrong with it, in the person's words.
+#[tauri::command]
+pub async fn app_report(app: AppHandle, id: String, reason: String) -> Result<(), String> {
+    let id = clean_id(&id).ok_or("no such app")?.to_string();
+    let reason: String = reason.trim().chars().take(1000).collect();
+    if reason.is_empty() {
+        return Err("Say what's wrong with the app.".into());
+    }
+    let dir = crate::folder(&app)?;
+    tauri::async_runtime::spawn_blocking(move || crate::board::app_report(&dir, &id, &reason)).await.map_err(|error| error.to_string())?
+}

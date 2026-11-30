@@ -24,6 +24,14 @@ use std::time::Duration;
 const LIVE: &str = "https://orien.network";
 const COOKIE: &str = "orien_market";
 
+/// Reports a mini app to Orien, with the person's account when signed in.
+pub fn app_report(dir: &Path, id: &str, reason: &str) -> Result<(), String> {
+    match call(dir, "POST", &format!("/apps/{id}/report"), Some(serde_json::json!({ "reason": reason }))) {
+        Ok(_) => Ok(()),
+        Err(failed) => Err(failed.into()),
+    }
+}
+
 /// The mini apps people can add (Discover), or one of them.
 pub fn apps_catalog(id: Option<&str>) -> Result<Value, String> {
     let path = match id {
