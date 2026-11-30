@@ -2705,6 +2705,26 @@
   .ap-cell .pill { padding: 6px 14px; font-size: 12px; }
   .ap-remove { color: #f1a9a9; border-color: #f1a9a944; }
   .ap-empty { grid-column: 1 / -1; padding: 26px 4px; color: var(--dim); line-height: 1.5; }
+  /* My Apps with nothing in it yet: a welcome, centred. */
+  .ap-welcome { grid-column: 1 / -1; display: grid; justify-items: center; text-align: center; padding: 34px 8px 12px; }
+  .ap-welcome h3 { margin: 28px 0 0; font: 600 24px/1.2 "Jost", sans-serif; letter-spacing: -0.01em; }
+  .ap-welcome > p { margin: 12px 0 0; max-width: 440px; color: var(--dim); font-size: 14.5px; line-height: 1.55; }
+  .ap-go { margin-top: 24px; padding: 11px 24px; font-size: 14px; }
+  .ap-art { position: relative; width: 184px; height: 132px; }
+  .ap-art .t { position: absolute; border-radius: 24px; border: 1px solid var(--line); background: var(--card, rgba(255,255,255,0.06));
+    box-shadow: 0 18px 40px -22px rgba(0,0,0,0.7); animation: ap-float 7s ease-in-out infinite; }
+  .ap-art .t1 { width: 62px; height: 62px; left: 0; top: 40px; border-radius: 19px; transform: rotate(-12deg); animation-delay: -1.5s; opacity: 0.75; }
+  .ap-art .t2 { width: 54px; height: 54px; right: 2px; top: 6px; border-radius: 17px; transform: rotate(10deg); animation-delay: -3s; opacity: 0.6; }
+  .ap-art .t4 { width: 46px; height: 46px; right: 14px; bottom: 0; border-radius: 15px; transform: rotate(-6deg); animation-delay: -4.5s; opacity: 0.5; }
+  .ap-art .t3 { width: 92px; height: 92px; left: 46px; top: 18px; border-radius: 27px; display: grid; place-items: center; z-index: 1;
+    background: linear-gradient(160deg, rgba(255,255,255,0.12), rgba(255,255,255,0.02)), var(--ground-deep); }
+  .ap-art .t3 .mark { width: 44px; height: 44px; }
+  .ap-art .t1, .ap-art .t2, .ap-art .t4 { background: var(--brand); background-size: 300% 300%; border: 0; animation: ap-float 7s ease-in-out infinite, brand-drift 12s ease-in-out infinite; }
+  @keyframes ap-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -7px; } }
+  @media (prefers-reduced-motion: reduce) { .ap-art .t { animation: none; } }
+  .ap-suggest { width: 100%; max-width: 760px; margin-top: 44px; text-align: left; }
+  .ap-suggest[hidden] { display: none; }
+  .ap-suggest h4 { margin: 0 0 12px 2px; font-size: 13px; font-weight: 600; color: var(--dim); }
   /* Discover: a card per app, two side by side where there's room. */
   .ap-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
   .ap-card { display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 20px; border: 1px solid var(--line);
@@ -7584,7 +7604,28 @@
     $("ap-dev").hidden = !devMode;
     $("ap-grid").innerHTML = appsKept.length
       ? appsKept.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span>${a.dev ? '<span class="ap-devtag">Dev</span>' : ""}</button>${apHolding === a.id ? `<button class="pill ap-remove" type="button" data-remove="${esc(a.id)}">Remove</button>` : ""}</div>`).join("")
-      : '<div class="ap-empty">No apps yet. Find some in Discover.</div>';
+      : apWelcome();
+    if (!appsKept.length) apSuggest();
+  }
+  // No apps yet: a welcome with a way into Discover and a few apps to start
+  // with, rather than a bare line of text.
+  const apCardHtml = (a) => `<div class="ap-card" data-page="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-card-in"><b data-no-i18n>${esc(a.name)}</b><span data-no-i18n>${esc(a.description)}</span></span>${a.kept ? `<span class="ap-added">${a.kept !== a.version ? "Update" : "Added"}</span>` : ""}</div>`;
+  function apWelcome() {
+    return `<div class="ap-welcome">
+      <div class="ap-art" aria-hidden="true"><span class="t t1"></span><span class="t t2"></span><span class="t t3"><span class="mark brand"></span></span><span class="t t4"></span></div>
+      <h3>Your apps live here</h3>
+      <p>Games, tools and more, made for Orien. Add one from Discover and it waits here, a click away. Sign in and pay with your wallet, without a password.</p>
+      <button class="pill pearl ap-go" type="button" data-go-find>Explore Discover</button>
+      <div class="ap-suggest" id="ap-suggest" hidden><h4>To start with</h4><div class="ap-list" id="ap-suggest-list"></div></div>
+    </div>`;
+  }
+  async function apSuggest() {
+    if (!appsFound) { try { appsFound = (await invoke("apps_discover")).apps || []; } catch { return; } }
+    const box = $("ap-suggest");
+    const picks = (appsFound || []).filter((a) => !a.kept).slice(0, 4);
+    if (!box || !picks.length || appsKept.length) return;
+    $("ap-suggest-list").innerHTML = picks.map(apCardHtml).join("");
+    box.hidden = false;
   }
   async function loadDiscover() {
     if (!appsFound) $("ap-list").innerHTML = '<div class="empty">Loading…</div>';
@@ -7598,7 +7639,7 @@
   function paintDiscover() {
     const list = appsFound || [];
     $("ap-list").innerHTML = list.length
-      ? list.map((a) => `<div class="ap-card" data-page="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-card-in"><b data-no-i18n>${esc(a.name)}</b><span data-no-i18n>${esc(a.description)}</span></span>${a.kept ? `<span class="ap-added">${a.kept !== a.version ? "Update" : "Added"}</span>` : ""}</div>`).join("")
+      ? list.map(apCardHtml).join("")
       : '<div class="ap-empty">No apps yet. They\'ll show here as they arrive.</div>';
   }
   // Press and hold an app (or right-click it) to remove it.
@@ -7614,6 +7655,9 @@
     if (b) { e.preventDefault(); apHolding = b.dataset.app; paintMine(); }
   });
   $("ap-grid").onclick = async (e) => {
+    if (e.target.closest("[data-go-find]")) { apTab("find"); return; }
+    const pick = e.target.closest(".ap-suggest [data-page]");
+    if (pick) { openAppPage(pick.dataset.page); return; }
     const remove = e.target.closest("[data-remove]"), open = e.target.closest("[data-app]");
     if (remove) {
       remove.disabled = true;
