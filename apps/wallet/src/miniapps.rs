@@ -490,7 +490,11 @@ pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<
             }
             url.starts_with(&home)
         })
-        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+        // Nothing saved to the computer from an app.
+        .on_download(|_, _| false)
+        // No camera, microphone, location or the like: refused, never asked.
+        .on_permission_request(|_, _| tauri::webview::PermissionResponse::Deny);
     // Storage of its own.
     #[cfg(any(windows, target_os = "linux"))]
     {
@@ -1056,6 +1060,9 @@ fn folder(app: &AppHandle, id: &str, name: &str, asked: FolderAsk) -> Result<ser
 
 /// The most of a file one answer gives: a player asks for the rest as it goes.
 const MOST_PART: u64 = 16 << 20;
+/// The largest file read whole (without asking for a part): bigger ones are
+/// read in parts, so an app can't have the wallet load a huge file at once.
+const MOST_WHOLE: u64 = 64 << 20;
 
 /// A file in an app's chosen folder, whole or the part asked for.
 fn folder_file(app: &AppHandle, id: &str, rest: &str, range: Option<&str>) -> tauri::http::Response<Vec<u8>> {
@@ -1096,6 +1103,10 @@ fn folder_file(app: &AppHandle, id: &str, rest: &str, range: Option<&str>) -> ta
             }
             builder.status(206).header("Content-Range", format!("bytes {from}-{to}/{length}")).body(part).unwrap_or_default()
         }
+        None if length > MOST_WHOLE => builder
+            .status(413)
+            .body(b"This file is too big to read whole: ask for it in parts (a Range header). Audio and video do this by themselves.".to_vec())
+            .unwrap_or_default(),
         None => {
             let mut whole = Vec::with_capacity(length as usize);
             if opened.read_to_end(&mut whole).is_err() {
@@ -1262,7 +1273,12 @@ static NEXT: Mutex<u64> = Mutex::new(0);
 /// An app's question, answered by the person through the wallet.
 fn ask(app: &AppHandle, id: &str, body: &[u8]) -> Result<serde_json::Value, String> {
     let question: Question = serde_json::from_slice(body).map_err(|_| "Orien Wallet didn't understand the question.".to_string())?;
-    let m = apps_dir(app).ok().and_then(|d| manifest(&files_of(&d, id))).ok_or("That app isn't on this computer.")?;
+    let mut m = apps_dir(app).ok().and_then(|d| manifest(&files_of(&d, id))).ok_or("That app isn't on this computer.")?;
+    // A copy loaded from a folder says so in every prompt: it acts as the
+    // published app's id, so the person must see it isn't that app.
+    if apps_dir(app).is_ok_and(|d| is_dev(&d, id)) {
+        m.name = format!("{} (in development)", m.name);
+    }
     let may = |what: &str| m.permissions.iter().any(|p| p == what);
     if let Some(asked) = question.folder {
         if !may("folder") {
@@ -1422,7 +1438,9 @@ pub async fn apps_discover(app: AppHandle) -> Result<serde_json::Value, String> 
 fn unpack(zipped: &[u8], into: &Path) -> Result<(), String> {
     use std::io::Read;
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zipped)).map_err(|_| "The app's package is damaged.".to_string())?;
-    let mut total = 0u64;
+    const MOST_UNPACKED: u64 = 150 << 20;
+    const MOST_FILES: usize = 4000;
+    let (mut total, mut files) = (0u64, 0usize);
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i).map_err(|_| "The app's package is damaged.".to_string())?;
         if entry.is_dir() {
@@ -1436,16 +1454,22 @@ fn unpack(zipped: &[u8], into: &Path) -> Result<(), String> {
         if !safe || entry.is_symlink() {
             return Err("The app's package has a file that isn't allowed.".into());
         }
-        total += entry.size();
-        if total > 150 << 20 {
-            return Err("That app is too big.".into());
+        files += 1;
+        if files > MOST_FILES {
+            return Err("That app has too many files.".into());
         }
         let target = into.join(&name);
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
+        // What it really unpacks to is counted, not what the zip says.
+        let left = MOST_UNPACKED.saturating_sub(total);
         let mut bytes = Vec::new();
-        (&mut entry).take(150 << 20).read_to_end(&mut bytes).map_err(|_| "The app's package is damaged.".to_string())?;
+        (&mut entry).take(left + 1).read_to_end(&mut bytes).map_err(|_| "The app's package is damaged.".to_string())?;
+        total += bytes.len() as u64;
+        if total > MOST_UNPACKED {
+            return Err("That app is too big.".into());
+        }
         std::fs::write(&target, bytes).map_err(|error| error.to_string())?;
     }
     Ok(())

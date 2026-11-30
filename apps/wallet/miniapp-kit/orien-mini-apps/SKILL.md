@@ -22,6 +22,7 @@ Apps run sealed off from the wallet. Plan for these from the start; they are not
 - **Navigation**: the app can't leave its own pages, open new windows or pop-ups. `window.open` and external links do nothing. Single-page apps can use `history.pushState`, but the wallet adds no Back button: draw your own navigation (a back arrow, tabs, a home button) where your design needs it.
 - **No wallet access**: the app can't read keys, balances or files, and can't call the wallet's internals. The only way to the wallet is `window.orien` (below). Anything else is refused.
 - **Storage**: `localStorage`, `sessionStorage`, IndexedDB and cookies are the app's own, kept between launches, separate from the wallet and from other apps. Removing the app deletes them.
+- **No downloads, camera, microphone or location**: an app can't save files to the computer, and requests for the camera, microphone, location and similar are refused without asking.
 - **Synced with the account**: when the person is signed in to Orien Network, `localStorage` (up to 1 MB) follows them to every computer: the wallet starts the app from the account's copy and saves changes back about 1.5 seconds after each one. The latest copy wins, so keep each record under its own key (`"save.slot1"`, `"reading.<id>"`) rather than one big value. IndexedDB, cookies and `sessionStorage` stay on the computer. It's private to the person's account but not end-to-end encrypted: never keep secrets, keys or tokens in `localStorage`. Apps loaded in Developer Mode don't sync.
 - **Avoid** `alert`, `confirm` and `prompt`: build your own dialogs.
 - **Window size**: an app always opens in the wallet's wide window, at least 860 points wide (if the wallet is in its small size it widens for the app, and goes back when the app closes). The window can't be resized while the app is open, so the size holds for the whole visit, but it differs between people and computers: from about 860 × 600 points up to full screen. Make the layout fill whatever it gets; there is no phone layout to design.
@@ -135,7 +136,7 @@ const head = await fetch(folder.url(path), { headers: { Range: "bytes=0-1048575"
 await folder.forget()                            // the app no longer keeps it
 ```
 
-- Files are served in parts (`Range`), so audio and video seek without loading the whole file; one answer gives up to 16 MB.
+- Files are served in parts (`Range`), so audio and video seek without loading the whole file; one answer gives up to 16 MB. A file over 64 MB can only be read in parts: `fetch` without a `Range` header gets status 413 for it.
 - To read tags or thumbnails, fetch the first megabyte with `Range` rather than whole files.
 - `list` gives up to 100,000 files. Keep what you work out (tags, covers) in IndexedDB keyed by `path`, `size` and `modified`, so the next open is quick.
 - Removing the app forgets the folder. Nothing in it is uploaded or synced; only the app's `localStorage` follows the account.
