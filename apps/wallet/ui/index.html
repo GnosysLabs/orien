@@ -2687,15 +2687,19 @@
   .ap-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ap-name { max-width: 104px; font-size: 12.5px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ap-tabs { margin: 0 0 18px; }
-  .ap-dev { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 22px; }
-  .ap-dev .hint { margin: 0; }
+  /* Developer Mode, at the Apps screen's top right. */
+  .ap-dev { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .ap-dev[hidden] { display: none; }
+  .ap-devmode { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--card, rgba(255,255,255,0.05)); color: var(--dim); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .ap-devdot { width: 7px; height: 7px; border-radius: 50%; background: #9be15d; box-shadow: 0 0 0 3px rgba(155,225,93,0.18); }
   .ap-devtag { margin-top: -4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; }
   .st-dev-note { margin-top: 16px; }
   .st-dev-acts { margin: 14px 0 0; }
   .ap-cell { display: grid; justify-items: center; gap: 8px; }
   .ap-cell .pill { padding: 6px 14px; font-size: 12px; }
   .ap-remove { color: #f1a9a9; border-color: #f1a9a944; }
-  .ap-empty { padding: 26px 4px; color: var(--dim); line-height: 1.5; }
+  .ap-empty { grid-column: 1 / -1; padding: 26px 4px; color: var(--dim); line-height: 1.5; }
   /* Discover: a card per app, two side by side where there's room. */
   .ap-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
   .ap-card { display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 20px; border: 1px solid var(--line);
@@ -4619,12 +4623,12 @@
       <article class="ar-read" id="ar-read"></article>
     </section>
     <section class="screen" id="apps" hidden>
-      <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Apps</h2></div>
+      <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Apps</h2><div class="ap-dev" id="ap-dev" hidden><span class="ap-devmode"><span class="ap-devdot" aria-hidden="true"></span>Developer Mode</span><button class="pill" type="button" id="ap-load">Load an app from a folder</button></div></div>
       <div class="tabs ap-tabs" role="tablist" aria-label="Apps">
         <button class="tab on" role="tab" id="ap-tab-mine" aria-selected="true">My Apps</button>
         <button class="tab" role="tab" id="ap-tab-find" aria-selected="false">Discover</button>
       </div>
-      <div id="ap-mine"><div class="ap-dev" id="ap-dev" hidden><button class="pill" type="button" id="ap-load">Load an app from a folder</button><span class="hint">Developer Mode is on</span></div><div class="ap-grid" id="ap-grid"><div class="empty">Loading…</div></div></div>
+      <div id="ap-mine"><div class="ap-grid" id="ap-grid"><div class="empty">Loading…</div></div></div>
       <div id="ap-find" hidden><div class="ap-list" id="ap-list"><div class="empty">Loading…</div></div></div>
       <div class="problem" id="ap-problem" hidden></div>
     </section>
@@ -7545,7 +7549,7 @@
     apTab(apTabNow);
   }
   async function loadMine() {
-    try { appsKept = await invoke("apps_installed"); } catch (e) { problem("ap-problem", e); appsKept = []; }
+    try { appsKept = (await invoke("apps_installed")) || []; } catch (e) { problem("ap-problem", e); appsKept = []; }
     paintMine();
   }
   function paintMine() {
