@@ -21,10 +21,11 @@ type Submission = {
   developer: { id: number; name: string | null }
 }
 type LiveApp = { id: string; name: string; description: string; version: string; live: boolean; updated: number; owner: number | null; category: string }
+type AppReport = { id: number; app: string; account: number | null; reason: string; created: number; done: number | null }
 
 // Discover's categories, as the Market server lists them (apps.rs).
 const CATEGORIES: [string, string][] = [
-  ['', 'None (All only)'],
+  ['', 'No category'],
   ['games', 'Games'],
   ['entertainment', 'Entertainment'],
   ['tools', 'Tools'],
@@ -33,11 +34,124 @@ const CATEGORIES: [string, string][] = [
   ['education', 'Education'],
 ]
 
+const VERDICT: Record<string, { label: string; tone: string }> = {
+  clean: { label: 'AI found nothing', tone: 'border-go/40 bg-go/10' },
+  concerns: { label: 'AI has concerns', tone: 'border-amber-400/40 bg-amber-400/10' },
+  reject: { label: 'AI says reject', tone: 'border-stop/40 bg-stop/10' },
+  unreviewed: { label: 'No AI review', tone: 'border-line bg-raised' },
+}
+
+const ASKS: Record<string, string> = { signIn: 'Sign in', pay: 'Payments in ORN', leaderboard: 'Leaderboard', folder: 'A folder' }
+
+const by = (s: Submission) => s.developer.name ?? `account ${s.developer.id}`
+
+function Pill({ children, tone = 'border-line bg-raised' }: { children: React.ReactNode; tone?: string }) {
+  return <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold text-ink ${tone}`}>{children}</span>
+}
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-1.5 sm:grid-cols-[140px_1fr] sm:gap-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted sm:pt-0.5">{label}</p>
+      <div className="text-sm leading-relaxed text-ink">{children}</div>
+    </div>
+  )
+}
+
+const quiet = 'inline-flex h-9 items-center rounded-lg border border-line px-3.5 text-xs font-semibold text-ink hover:bg-raised'
+
+/** One submission: what it is, what the AI found, and the decision. */
+function Submitted({ s, reload }: { s: Submission; reload: () => void }) {
+  const verdict = VERDICT[s.review?.verdict ?? ''] ?? null
+  const findings = [...(s.review?.findings ?? [])].sort((a, b) => rank(b.severity) - rank(a.severity))
+  const asks = s.manifest.permissions ?? []
+  const servers = s.manifest.servers ?? []
+  return (
+    <article className="space-y-6 rounded-2xl border border-line bg-surface p-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className="text-lg font-semibold text-ink">
+            {s.name} <span className="text-sm font-normal text-muted">{s.version}</span>
+          </h3>
+          <p className="mt-1 text-sm text-muted">{s.description}</p>
+          <p className="mt-2 text-xs text-muted">
+            by {by(s)} · sent {ago(s.created)}
+          </p>
+        </div>
+        {s.status === 'reviewing' ? <Pill>AI is reading it…</Pill> : verdict && <Pill tone={verdict.tone}>{verdict.label}</Pill>}
+      </header>
+
+      {s.review?.summary && <p className="text-sm leading-relaxed text-ink">{s.review.summary}</p>}
+
+      <div className="space-y-4 border-t border-line pt-5">
+        <Fact label="It can ask for">
+          {asks.length === 0 ? (
+            <span className="text-muted">Nothing</span>
+          ) : (
+            <span className="flex flex-wrap gap-2">
+              {asks.map((a) => (
+                <Pill key={a}>{ASKS[a] ?? a}</Pill>
+              ))}
+            </span>
+          )}
+        </Fact>
+        <Fact label="Payments">{s.review?.payments || <span className="text-muted">Not checked</span>}</Fact>
+        <Fact label="Data it sends">{s.review?.data || <span className="text-muted">Not checked</span>}</Fact>
+        <Fact label="It talks to">
+          {servers.length === 0 ? <span className="text-muted">No servers</span> : <span className="break-all">{servers.join(', ')}</span>}
+        </Fact>
+      </div>
+
+      {findings.length > 0 && (
+        <details className="group rounded-xl border border-line" open={findings.some((f) => f.severity === 'high')}>
+          <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-ink">
+            What the AI noticed ({findings.length})
+            <span className="text-xs font-normal text-muted group-open:hidden">Show</span>
+            <span className="hidden text-xs font-normal text-muted group-open:inline">Hide</span>
+          </summary>
+          <ul className="space-y-3 border-t border-line px-4 py-4">
+            {findings.map((f, i) => (
+              <li key={i} className="text-sm leading-relaxed">
+                <span className={`mr-2 text-xs font-semibold uppercase ${f.severity === 'high' ? 'text-stop' : f.severity === 'medium' ? 'text-amber-400' : 'text-muted'}`}>
+                  {f.severity}
+                </span>
+                {f.file && <span className="font-mono text-xs text-muted">{f.file}</span>}
+                <p className="mt-0.5 text-ink">{f.issue}</p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {s.note && <p className="text-sm text-muted">Your note to them: {s.note}</p>}
+
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+        <div className="flex flex-wrap gap-2">
+          <a className={quiet} href={`/api/admin/app-submissions/${s.id}/package.zip`}>
+            Download the app
+          </a>
+          <a className={quiet} href={`/api/admin/app-submissions/${s.id}/source.zip`}>
+            Download the source
+          </a>
+        </div>
+        {s.status === 'waiting' && (
+          <div className="flex flex-wrap gap-2">
+            <Action label="Reject" ask={`Why? ${by(s)} sees this, so they can fix it.`} path={`/app-submissions/${s.id}/reject`} onDone={reload} danger />
+            <Action label="Approve" sure={`Put ${s.name} ${s.version} in Discover for everyone?`} path={`/app-submissions/${s.id}/approve`} onDone={reload} />
+          </div>
+        )}
+      </footer>
+    </article>
+  )
+}
+
+const rank = (severity?: string) => (severity === 'high' ? 3 : severity === 'medium' ? 2 : severity === 'low' ? 1 : 0)
+
 function CategoryPick({ app, reload }: { app: LiveApp; reload: () => void }) {
   return (
     <select
       aria-label={`${app.name}'s category`}
-      className="rounded-lg border border-line bg-raised px-2.5 py-1.5 text-xs text-ink"
+      className="h-9 rounded-lg border border-line bg-raised px-2.5 text-xs text-ink"
       value={app.category ?? ''}
       onChange={async (e) => {
         await call(`/apps/${app.id}/category`, 'POST', { category: e.target.value }).catch(() => {})
@@ -52,196 +166,171 @@ function CategoryPick({ app, reload }: { app: LiveApp; reload: () => void }) {
     </select>
   )
 }
-type AppReport = { id: number; app: string; account: number | null; reason: string; created: number; done: number | null }
 
-const VERDICT: Record<string, { label: string; tone: string }> = {
-  clean: { label: 'AI: clean', tone: 'border-go/40 bg-go/10 text-ink' },
-  concerns: { label: 'AI: concerns', tone: 'border-amber-400/40 bg-amber-400/10 text-ink' },
-  reject: { label: 'AI: reject', tone: 'border-stop/40 bg-stop/10 text-ink' },
-  unreviewed: { label: 'No AI review', tone: 'border-line bg-raised text-muted' },
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className="rounded-2xl border border-dashed border-line px-6 py-10 text-center text-sm text-muted">{children}</p>
 }
 
-const STATUS: Record<string, string> = {
-  reviewing: 'AI is reviewing',
-  waiting: 'Waiting for you',
-  approved: 'Approved',
-  rejected: 'Rejected',
-}
-
-/** A decided submission: one line, which opens to the whole report. */
-function DecidedRow({ s, reload }: { s: Submission; reload: () => void }) {
-  const [open, setOpen] = useState(false)
-  if (open) {
-    return (
-      <li className="space-y-2">
-        <ul>
-          <SubmissionCard s={s} reload={reload} />
-        </ul>
-        <button type="button" onClick={() => setOpen(false)} className="h-8 rounded-lg border border-line px-3 text-xs font-semibold text-ink hover:bg-raised">
-          Hide the report
-        </button>
-      </li>
-    )
-  }
-  const approved = s.status === 'approved'
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-bg px-5 py-3.5">
-      <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-ink">
-          {s.name} <span className="font-normal text-muted">{s.version}</span>
-        </p>
-        <p className="truncate text-xs text-muted">
-          by {s.developer.name ?? `account ${s.developer.id}`} · {STATUS[s.status] ?? s.status}
-          {s.decided ? ` ${ago(s.decided)}` : ''}
-        </p>
-      </div>
-      <div className="flex flex-none items-center gap-2">
-        <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${approved ? 'border-go/40 bg-go/10 text-ink' : 'border-stop/40 bg-stop/10 text-ink'}`}>
-          {approved ? 'Approved' : 'Rejected'}
-        </span>
-        <button type="button" onClick={() => setOpen(true)} className="h-8 rounded-lg border border-line px-3 text-xs font-semibold text-ink hover:bg-raised">
-          Show the report
-        </button>
-      </div>
-    </li>
-  )
-}
-
-function SubmissionCard({ s, reload }: { s: Submission; reload: () => void }) {
-  const verdict = VERDICT[s.review?.verdict ?? ''] ?? null
-  const findings = s.review?.findings ?? []
-  return (
-    <li className="space-y-4 rounded-xl border border-line bg-bg p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-lg font-semibold text-ink">
-            {s.name} <span className="text-sm font-normal text-muted">{s.version} · {s.app}</span>
-          </p>
-          <p className="mt-1 text-sm text-muted">{s.description}</p>
-          <p className="mt-1 text-xs text-muted">
-            by {s.developer.name ?? `account ${s.developer.id}`} · sent {ago(s.created)} · {STATUS[s.status] ?? s.status}
-          </p>
-        </div>
-        {verdict && <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${verdict.tone}`}>{verdict.label}</span>}
-      </div>
-      {s.review?.summary && <p className="text-sm leading-relaxed text-ink">{s.review.summary}</p>}
-      <div className="grid gap-3 text-sm sm:grid-cols-2">
-        <div className="rounded-lg border border-line p-3">
-          <p className="mb-1 text-xs font-semibold text-muted">Payments</p>
-          <p className="text-ink">{s.review?.payments ?? '—'}</p>
-        </div>
-        <div className="rounded-lg border border-line p-3">
-          <p className="mb-1 text-xs font-semibold text-muted">Data it sends</p>
-          <p className="text-ink">{s.review?.data ?? '—'}</p>
-        </div>
-        <div className="rounded-lg border border-line p-3">
-          <p className="mb-1 text-xs font-semibold text-muted">It can ask for</p>
-          <p className="text-ink">{(s.manifest.permissions ?? []).join(', ') || 'nothing'}</p>
-        </div>
-        <div className="rounded-lg border border-line p-3">
-          <p className="mb-1 text-xs font-semibold text-muted">It talks to</p>
-          <p className="break-all text-ink">{(s.manifest.servers ?? []).join(', ') || 'no servers'}</p>
-        </div>
-      </div>
-      {findings.length > 0 && (
-        <ul className="space-y-2">
-          {findings.map((f, i) => (
-            <li key={i} className="rounded-lg border border-line p-3 text-sm">
-              <span className={`mr-2 text-xs font-semibold ${f.severity === 'high' ? 'text-stop' : 'text-muted'}`}>{f.severity ?? ''}</span>
-              <span className="font-mono text-xs text-muted">{f.file}</span>
-              <p className="mt-1 text-ink">{f.issue}</p>
-            </li>
-          ))}
-        </ul>
-      )}
-      {s.note && <p className="text-sm text-muted">Your note: {s.note}</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        <a className="h-8 rounded-lg border border-line px-3 text-xs font-semibold leading-8 text-ink hover:bg-raised" href={`/api/admin/app-submissions/${s.id}/package.zip`}>
-          Download the app
-        </a>
-        <a className="h-8 rounded-lg border border-line px-3 text-xs font-semibold leading-8 text-ink hover:bg-raised" href={`/api/admin/app-submissions/${s.id}/source.zip`}>
-          Download the source
-        </a>
-        {s.status === 'waiting' && (
-          <>
-            <Action label="Approve" sure={`Put ${s.name} ${s.version} in Discover for everyone?`} path={`/app-submissions/${s.id}/approve`} onDone={reload} />
-            <Action label="Reject" ask={`Why? ${s.developer.name ?? 'The developer'} sees this, so they can fix it.`} path={`/app-submissions/${s.id}/reject`} onDone={reload} danger />
-          </>
-        )}
-      </div>
-    </li>
-  )
-}
+type Tab = 'review' | 'reports' | 'live' | 'history'
 
 export default function AdminAppsPage() {
   const subs = usePoll<{ submissions: Submission[] }>('/app-submissions', 20_000)
   const apps = usePoll<{ apps: LiveApp[]; reports: AppReport[] }>('/apps', 30_000)
+  const [picked, setPicked] = useState<Tab | null>(null)
+  const [opened, setOpened] = useState<number | null>(null)
   const reload = () => {
     void subs.reload()
     void apps.reload()
   }
-  const waiting = (subs.data?.submissions ?? []).filter((s) => s.status === 'waiting' || s.status === 'reviewing')
-  const decided = (subs.data?.submissions ?? []).filter((s) => s.status === 'approved' || s.status === 'rejected')
+  const all = subs.data?.submissions ?? []
+  const waiting = all.filter((s) => s.status === 'waiting' || s.status === 'reviewing')
+  const decided = all.filter((s) => s.status === 'approved' || s.status === 'rejected')
   const reports = (apps.data?.reports ?? []).filter((r) => r.done === null)
+  const listed = apps.data?.apps ?? []
+  const live = listed.filter((a) => a.live)
+  const pulled = listed.filter((a) => !a.live)
+  const nameOf = (id: string) => listed.find((a) => a.id === id)?.name ?? id
+
+  // Opens on what needs the founder: submissions, then reports, else the apps.
+  const tab: Tab = picked ?? (waiting.length > 0 ? 'review' : reports.length > 0 ? 'reports' : 'live')
+  const TABS: { id: Tab; label: string; n?: number; alert?: boolean }[] = [
+    { id: 'review', label: 'To review', n: waiting.length, alert: waiting.length > 0 },
+    { id: 'reports', label: 'Reports', n: reports.length, alert: reports.length > 0 },
+    { id: 'live', label: 'In Discover', n: live.length },
+    { id: 'history', label: 'Past decisions', n: decided.length },
+  ]
+
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-8 pb-16 pt-10">
-      <header>
+    <div className="mx-auto flex max-w-[960px] flex-col gap-8 pb-16 pt-10">
+      <header className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-ink">Apps</h1>
-        <p className="mt-1 text-xs text-muted">
-          Mini apps for Orien Wallet. A version reaches Discover only when you approve it.
-        </p>
+        <p className="text-sm text-muted">Mini apps for Orien Wallet. A version reaches Discover only when you approve it.</p>
       </header>
-      {(subs.error || apps.error) && <p role="alert" className="rounded-xl border border-stop/40 bg-stop/10 px-4 py-2 text-sm text-ink">{subs.error || apps.error}</p>}
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-ink">Waiting for you {waiting.length > 0 && <span className="text-muted">({count(waiting.length)})</span>}</h2>
-        {subs.data && waiting.length === 0 && <p className="text-sm text-muted">Nothing waiting. New submissions also show in Discord.</p>}
-        <ul className="space-y-4">{waiting.map((s) => <SubmissionCard key={s.id} s={s} reload={reload} />)}</ul>
-      </section>
+      {(subs.error || apps.error) && (
+        <p role="alert" className="rounded-xl border border-stop/40 bg-stop/10 px-4 py-2 text-sm text-ink">
+          {subs.error || apps.error}
+        </p>
+      )}
 
-      {reports.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-ink">Reports about apps</h2>
-          <ul className="space-y-3">
-            {reports.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line bg-bg p-4">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-ink">{r.app} <span className="font-normal text-muted">· {ago(r.created)}</span></p>
-                  <p className="mt-1 whitespace-pre-line text-sm text-ink">{r.reason}</p>
-                </div>
-                <div className="flex gap-2">
-                  <Action label="Pull the app" sure={`Take ${r.app} out of Discover now?`} path={`/apps/${r.app}/pull`} onDone={reload} danger />
-                  <Action label="Done" path={`/mini-app-reports/${r.id}/done`} onDone={reload} />
-                </div>
-              </li>
-            ))}
-          </ul>
+      <div role="tablist" aria-label="Apps" className="flex flex-wrap gap-1 self-start rounded-xl border border-line bg-surface p-1">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setPicked(t.id)}
+            className={`flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-semibold transition ${tab === t.id ? 'bg-raised text-ink' : 'text-muted hover:text-ink'}`}
+          >
+            {t.label}
+            {t.n !== undefined && t.n > 0 && (
+              <span className={`num rounded-full px-2 text-xs leading-5 ${t.alert ? 'bg-pearl text-bg' : 'bg-bg text-muted'}`}>{count(t.n)}</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'review' && (
+        <section className="space-y-5">
+          {subs.data && waiting.length === 0 && <Empty>Nothing to review. New submissions also show in Discord.</Empty>}
+          {waiting.map((s) => (
+            <Submitted key={s.id} s={s} reload={reload} />
+          ))}
         </section>
       )}
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-ink">In Discover</h2>
-        {apps.data && apps.data.apps.length === 0 && <p className="text-sm text-muted">No apps yet.</p>}
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {(apps.data?.apps ?? []).map((a) => (
-            <li key={a.id} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-bg p-4">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-ink">{a.name} <span className="font-normal text-muted">{a.version}</span></p>
-                <p className="truncate text-xs text-muted">{a.live ? `Live · updated ${ago(a.updated)}` : 'Pulled'}</p>
+      {tab === 'reports' && (
+        <section className="space-y-4">
+          {apps.data && reports.length === 0 && <Empty>No open reports. People report an app from its page in the wallet.</Empty>}
+          {reports.map((r) => (
+            <article key={r.id} className="space-y-4 rounded-2xl border border-line bg-surface p-6">
+              <p className="text-sm font-semibold text-ink">
+                {nameOf(r.app)} <span className="font-normal text-muted">· reported {ago(r.created)}</span>
+              </p>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{r.reason}</p>
+              <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+                <Action label="Pull the app" sure={`Take ${nameOf(r.app)} out of Discover now?`} path={`/apps/${r.app}/pull`} onDone={reload} danger />
+                <Action label="Dealt with" path={`/mini-app-reports/${r.id}/done`} onDone={reload} />
               </div>
-              <div className="flex flex-none items-center gap-2">
-                <CategoryPick app={a} reload={reload} />
-                {a.live && <Action label="Pull" sure={`Take ${a.name} out of Discover now? People who added it keep their copy.`} path={`/apps/${a.id}/pull`} onDone={reload} danger />}
-              </div>
-            </li>
+            </article>
           ))}
-        </ul>
-      </section>
+        </section>
+      )}
 
-      {decided.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-ink">Decided</h2>
-          <ul className="space-y-3">{decided.map((s) => <DecidedRow key={s.id} s={s} reload={reload} />)}</ul>
+      {tab === 'live' && (
+        <section className="space-y-8">
+          {apps.data && live.length === 0 && <Empty>No apps in Discover yet.</Empty>}
+          {live.length > 0 && (
+            <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+              {live.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-ink">
+                      {a.name} <span className="font-normal text-muted">{a.version}</span>
+                    </p>
+                    <p className="truncate text-xs text-muted">
+                      {a.description} · updated {ago(a.updated)}
+                    </p>
+                  </div>
+                  <div className="flex flex-none items-center gap-2">
+                    <CategoryPick app={a} reload={reload} />
+                    <Action label="Pull" sure={`Take ${a.name} out of Discover now? People who added it keep their copy.`} path={`/apps/${a.id}/pull`} onDone={reload} danger />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {pulled.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="text-sm font-semibold text-muted">Pulled from Discover</h2>
+              <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
+                {pulled.map((a) => (
+                  <li key={a.id} className="px-5 py-3.5 text-sm text-muted">
+                    <span className="font-semibold text-ink">{a.name}</span> {a.version} · {ago(a.updated)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'history' && (
+        <section className="space-y-4">
+          {subs.data && decided.length === 0 && <Empty>No decisions yet.</Empty>}
+          {decided.length > 0 && (
+            <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+              {decided.map((s) => (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    onClick={() => setOpened(opened === s.id ? null : s.id)}
+                    aria-expanded={opened === s.id}
+                    className="flex w-full flex-wrap items-center justify-between gap-3 px-5 py-4 text-left hover:bg-raised"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-ink">
+                        {s.name} <span className="font-normal text-muted">{s.version}</span>
+                      </span>
+                      <span className="block truncate text-xs text-muted">
+                        by {by(s)}
+                        {s.decided ? ` · ${ago(s.decided)}` : ''}
+                      </span>
+                    </span>
+                    <Pill tone={s.status === 'approved' ? 'border-go/40 bg-go/10' : 'border-stop/40 bg-stop/10'}>
+                      {s.status === 'approved' ? 'Approved' : 'Rejected'}
+                    </Pill>
+                  </button>
+                  {opened === s.id && (
+                    <div className="border-t border-line bg-bg p-4">
+                      <Submitted s={s} reload={reload} />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
     </div>

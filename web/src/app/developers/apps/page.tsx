@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import { pageMeta } from '@/lib/seo'
-import { SubmitApp } from './submit-app'
 
 export const metadata: Metadata = {
   ...pageMeta({
@@ -26,7 +25,7 @@ const FEATURES: { title: string; text: string }[] = [
 const STEPS: { title: string; text: string }[] = [
   { title: 'Build it', text: 'Any web app or game engine that builds to plain files: an index.html and an orien-app.json beside it.' },
   { title: 'Try it in the wallet', text: 'Turn on Developer Mode in Settings, load your folder in the In development tab of Apps, and press Store page to see your Discover page.' },
-  { title: 'Send it', text: 'Upload one zip below. An AI review runs first, then Orien reviews it.' },
+  { title: 'Send it', text: 'Upload one zip on the Submit an app page. An AI review runs first, then Orien reviews it.' },
   { title: 'In Discover', text: 'Once approved, people find it in Apps › Discover under its category and add it in a click.' },
 ]
 
@@ -37,7 +36,15 @@ export default function AppsForDevelopersPage() {
         <span className="h-2 w-2 flex-none rounded-full bg-amber-400" aria-hidden="true" />
         Pending a future Orien Wallet update. Apps submitted now are reviewed, ready for it.
       </div>
-      <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Orien Mini Apps</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Orien Mini Apps</h1>
+        <a
+          href="/developers/apps/submit/"
+          className="inline-flex h-11 items-center rounded-xl bg-pearl px-5 text-sm font-semibold text-bg transition hover:opacity-90"
+        >
+          Submit an app
+        </a>
+      </div>
       <p className="mt-4 max-w-[640px] text-base leading-relaxed text-muted">
         Apps and games that open inside Orien Wallet on computers, edge to edge. They can sign people in with Orien and ask
         them to pay in ORN, always through the wallet’s own prompt. Every version is reviewed before anyone can add it.
@@ -177,7 +184,18 @@ export default function AppsForDevelopersPage() {
 }`}</pre>
       </section>
 
-      <SubmitApp />
+      <section className="mt-12 space-y-4 rounded-2xl border border-line bg-surface p-7">
+        <h2 className="text-xl font-semibold text-ink">Ready to send it?</h2>
+        <p className="max-w-[640px] text-sm leading-relaxed text-muted">
+          Read the rules for apps, upload your zip, and follow its review. Your apps and every decision are on one page.
+        </p>
+        <a
+          href="/developers/apps/submit/"
+          className="inline-flex h-11 items-center rounded-xl bg-pearl px-5 text-sm font-semibold text-bg transition hover:opacity-90"
+        >
+          Submit an app
+        </a>
+      </section>
     </main>
   )
 }

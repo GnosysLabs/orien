@@ -17,13 +17,23 @@ type Mine = {
   decided: number | null
   review: { summary?: string; findings?: Finding[] } | null
 }
+type Listed = { id: string; name: string; version: string; description: string; category: string; icon: string; developer: { id: number } | null }
 
-const STATUS: Record<string, string> = {
-  'needs-source': 'Waiting for its source code',
-  reviewing: 'Being reviewed',
-  waiting: 'Being reviewed',
-  approved: 'Approved: it’s in Discover',
-  rejected: 'Not approved',
+const STATUS: Record<string, { label: string; tone: string }> = {
+  'needs-source': { label: 'Waiting for its source code', tone: 'border-amber-400/40 bg-amber-400/10' },
+  reviewing: { label: 'In review', tone: 'border-line bg-raised' },
+  waiting: { label: 'In review', tone: 'border-line bg-raised' },
+  approved: { label: 'Approved', tone: 'border-go/40 bg-go/10' },
+  rejected: { label: 'Not approved', tone: 'border-stop/40 bg-stop/10' },
+}
+
+const CATEGORY: Record<string, string> = {
+  games: 'Games',
+  entertainment: 'Entertainment',
+  tools: 'Tools',
+  finance: 'Finance',
+  social: 'Social',
+  education: 'Education',
 }
 
 /** Sends a zip as the request's body. */
@@ -39,18 +49,34 @@ async function upload<T>(path: string, file: File): Promise<T> {
   return data as T
 }
 
+function Heading({ children, sub }: { children: React.ReactNode; sub?: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <h2 className="text-xl font-semibold text-ink">{children}</h2>
+      {sub && <p className="text-sm leading-relaxed text-muted">{sub}</p>}
+    </div>
+  )
+}
+
+/** The signed-in developer's apps in Discover, the upload, and their submissions. */
 export function SubmitApp() {
   const { account } = useMe()
   const [app, setApp] = useState<File | null>(null)
+  const [agreed, setAgreed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [sent, setSent] = useState('')
   const [mine, setMine] = useState<Mine[] | null>(null)
+  const [live, setLive] = useState<Listed[] | null>(null)
 
   const load = useCallback(() => {
     ask<{ submissions: Mine[] }>('/apps/submissions').then(
       (found) => setMine(found.submissions),
       () => setMine([]),
+    )
+    ask<{ apps: Listed[] }>('/apps').then(
+      (found) => setLive(found.apps),
+      () => setLive([]),
     )
   }, [])
   useEffect(() => {
@@ -58,14 +84,15 @@ export function SubmitApp() {
   }, [account, load])
 
   const submit = async () => {
-    if (!app) return
+    if (!app || !agreed) return
     setBusy(true)
     setProblem('')
     setSent('')
     try {
       const made = await upload<{ id: number; name: string; version: string }>('/apps/submissions', app)
-      setSent(`${made.name} ${made.version} is in for review. You’ll see the decision here.`)
+      setSent(`${made.name} ${made.version} is in for review. Its decision shows under Your submissions.`)
       setApp(null)
+      setAgreed(false)
       load()
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error))
@@ -73,23 +100,44 @@ export function SubmitApp() {
     setBusy(false)
   }
 
+  if (account === undefined) return <p className="text-sm text-muted">One moment…</p>
+  if (account === null) {
+    return (
+      <div className="space-y-5 rounded-2xl border border-line bg-surface p-7">
+        <p className="text-sm leading-relaxed text-ink">Sign in with Orien Network to submit an app, follow its review and manage your apps.</p>
+        <button type="button" onClick={openSignIn} className="h-11 rounded-xl bg-pearl px-5 text-sm font-semibold text-bg transition hover:opacity-90">
+          Sign in
+        </button>
+      </div>
+    )
+  }
+
+  const yours = (live ?? []).filter((a) => a.developer?.id === account.id)
+
   return (
-    <section className="mt-12 space-y-5">
-      <h2 className="text-xl font-semibold text-ink">Submit an app</h2>
-      {account === undefined && <p className="text-sm text-muted">One moment…</p>}
-      {account === null && (
-        <div className="space-y-4 rounded-2xl border border-line bg-surface p-6">
-          <p className="text-sm leading-relaxed text-ink">Sign in with Orien Network to submit an app and follow its review.</p>
-          <button
-            type="button"
-            onClick={openSignIn}
-            className="h-11 rounded-xl bg-pearl px-5 text-sm font-semibold text-bg transition hover:opacity-90"
-          >
-            Sign in
-          </button>
-        </div>
+    <div className="space-y-14">
+      {yours.length > 0 && (
+        <section className="space-y-5">
+          <Heading sub="Send a new version with a higher version number below. It's reviewed like the first.">Your apps in Discover</Heading>
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {yours.map((a) => (
+              <li key={a.id} className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={a.icon} alt="" className="h-14 w-14 flex-none rounded-xl border border-line object-cover" />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-ink">{a.name}</p>
+                  <p className="truncate text-xs text-muted">
+                    {a.version} · {CATEGORY[a.category] ?? 'No category'}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
-      {account && (
+
+      <section className="space-y-5">
+        <Heading sub="A new app or a new version of one of yours: the zip's orien-app.json says which.">Send an app for review</Heading>
         <div className="space-y-7 rounded-2xl border border-line bg-surface p-7">
           <label className="block">
             <span className="block text-sm font-semibold text-ink">Your app</span>
@@ -100,46 +148,71 @@ export function SubmitApp() {
               type="file"
               accept=".zip,application/zip"
               onChange={(e) => setApp(e.target.files?.[0] ?? null)}
-              className="mt-4 block w-full text-sm text-muted file:mr-4 file:h-10 file:rounded-xl file:border file:border-line file:bg-raised file:px-4 file:text-sm file:font-semibold file:text-ink"
+              className="mt-4 block w-full text-sm text-muted file:mr-4 file:h-10 file:cursor-pointer file:rounded-xl file:border file:border-line file:bg-raised file:px-4 file:text-sm file:font-semibold file:text-ink"
             />
           </label>
-          {problem && <p role="alert" className="rounded-xl border border-stop/40 bg-stop/10 px-4 py-3 text-sm text-ink">{problem}</p>}
-          {sent && <p role="status" className="rounded-xl border border-go/40 bg-go/10 px-4 py-3 text-sm text-ink">{sent}</p>}
+          <label className="flex cursor-pointer items-start gap-3">
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 flex-none accent-current" />
+            <span className="text-sm leading-relaxed text-ink">
+              My app follows the <a href="#rules" className="underline underline-offset-2">rules for apps</a>.
+            </span>
+          </label>
+          {problem && (
+            <p role="alert" className="rounded-xl border border-stop/40 bg-stop/10 px-4 py-3 text-sm text-ink">
+              {problem}
+            </p>
+          )}
+          {sent && (
+            <p role="status" className="rounded-xl border border-go/40 bg-go/10 px-4 py-3 text-sm text-ink">
+              {sent}
+            </p>
+          )}
           <button
             type="button"
             onClick={submit}
-            disabled={!app || busy}
+            disabled={!app || !agreed || busy}
             className="h-11 rounded-xl bg-pearl px-5 text-sm font-semibold text-bg transition hover:opacity-90 disabled:opacity-40"
           >
             {busy ? 'Sending…' : 'Submit for review'}
           </button>
         </div>
-      )}
-      {account && mine && mine.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="text-base font-semibold text-ink">Your submissions</h3>
+      </section>
+
+      <section className="space-y-5">
+        <Heading>Your submissions</Heading>
+        {mine === null && <p className="text-sm text-muted">One moment…</p>}
+        {mine && mine.length === 0 && (
+          <p className="rounded-2xl border border-dashed border-line px-6 py-8 text-center text-sm text-muted">Nothing sent yet. Your submissions and their decisions show here.</p>
+        )}
+        {mine && mine.length > 0 && (
           <ul className="space-y-3">
-            {mine.map((s) => (
-              <li key={s.id} className="space-y-2 rounded-2xl border border-line bg-surface p-5">
-                <p className="text-sm font-semibold text-ink">
-                  {s.name} <span className="font-normal text-muted">{s.version} · sent {ago(s.created)}</span>
-                </p>
-                <p className="text-sm text-ink">{STATUS[s.status] ?? s.status}</p>
-                {s.note && <p className="text-sm text-ink">Why: {s.note}</p>}
-                {s.status === 'rejected' && s.review?.findings && s.review.findings.length > 0 && (
-                  <ul className="space-y-1 text-sm text-muted">
-                    {s.review.findings.map((f, i) => (
-                      <li key={i}>
-                        <span className="font-mono text-xs">{f.file}</span> {f.issue}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
+            {mine.map((s) => {
+              const status = STATUS[s.status] ?? { label: s.status, tone: 'border-line bg-raised' }
+              return (
+                <li key={s.id} className="space-y-3 rounded-2xl border border-line bg-surface p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm font-semibold text-ink">
+                      {s.name} <span className="font-normal text-muted">{s.version} · sent {ago(s.created)}</span>
+                    </p>
+                    <span className={`rounded-full border px-3 py-1 text-xs font-semibold text-ink ${status.tone}`}>{status.label}</span>
+                  </div>
+                  {s.status === 'approved' && <p className="text-sm text-muted">It’s in Discover in Orien Wallet.</p>}
+                  {s.note && <p className="text-sm leading-relaxed text-ink">Why: {s.note}</p>}
+                  {s.status === 'rejected' && s.review?.findings && s.review.findings.length > 0 && (
+                    <ul className="space-y-1.5 border-t border-line pt-3 text-sm text-muted">
+                      {s.review.findings.map((f, i) => (
+                        <li key={i}>
+                          <span className="font-mono text-xs">{f.file}</span> {f.issue}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              )
+            })}
           </ul>
-        </div>
-      )}
-    </section>
+        )}
+      </section>
+    </div>
   )
 }
