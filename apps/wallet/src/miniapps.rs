@@ -606,10 +606,21 @@ pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
         let _ = window.set_position(place);
     }
     webview.reparent(&window).map_err(|error| error.to_string())?;
-    let inner = window.inner_size().map(|s| s.to_logical::<f64>(window.scale_factor().unwrap_or(scale))).unwrap_or(inner);
-    let _ = webview.set_position(tauri::LogicalPosition::new(0.0, 0.0));
-    let _ = webview.set_size(inner);
-    let _ = webview.set_auto_resize(true);
+    // The app fills its window exactly, to the pixel: set now, and again
+    // once the window has settled at its size (on Windows the size and the
+    // move land a moment later), and whenever the window's size or screen
+    // changes. (Not auto-resize: that scales whatever bounds the view had,
+    // and on Windows those were still the old window's.)
+    fill(&window, &webview);
+    {
+        let (window, webview) = (window.clone(), webview.clone());
+        std::thread::spawn(move || {
+            for wait in [80, 250, 700] {
+                std::thread::sleep(Duration::from_millis(wait));
+                fill(&window, &webview);
+            }
+        });
+    }
     OPEN.lock().unwrap().take();
     POPPED.lock().unwrap().push(id.clone());
     {
@@ -631,6 +642,7 @@ pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
                 });
             }
             tauri::WindowEvent::Focused(true) => no_cursor_rects(&handle, &closing.label().to_string()),
+            tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. } => fill(&closing, &webview),
             _ => {}
         });
     }
@@ -639,6 +651,14 @@ pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
     let _ = webview.set_focus();
     // The wallet's window: its own size again, and resizable.
     Ok(restore_window(&app).is_some())
+}
+
+/// A popped-out app's view, to its window's edges.
+fn fill(window: &tauri::Window, webview: &tauri::Webview) {
+    if let Ok(inner) = window.inner_size() {
+        let _ = webview.set_position(tauri::PhysicalPosition::new(0, 0));
+        let _ = webview.set_size(inner);
+    }
 }
 
 fn webview_app(webview: &tauri::Webview) -> Option<String> {
