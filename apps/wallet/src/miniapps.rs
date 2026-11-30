@@ -665,8 +665,9 @@ fn is_popped(id: &str) -> bool {
 }
 
 /// Moves the open app into a window of its own, the wallet window's size
-/// and place: the same page, so music keeps playing and nothing reloads. The wallet's window goes back to its
-/// own screens and size. Closing the app's window closes the app.
+/// and place: the same page, so music keeps playing and nothing reloads. It
+/// resizes as the wallet's window does with an app in it. The wallet's window
+/// goes back to its own screens and size. Closing the app's window closes the app.
 /// Async, as making a window from a synchronous command deadlocks on Windows.
 #[tauri::command]
 pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
@@ -706,8 +707,6 @@ pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
     let window = tauri::window::WindowBuilder::new(&app, popped_label(&id))
         .title(&m.name)
         .inner_size(inner.width, inner.height)
-        .resizable(false)
-        .maximizable(false)
         .position(place.x, place.y)
         .background_color(tauri::window::Color(red, green, blue, 255))
         .build()
@@ -716,8 +715,12 @@ pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
     if let (Ok(now_outer), Ok(now_inner)) = (window.outer_size(), window.inner_size()) {
         let frame_w = now_outer.to_logical::<f64>(scale).width - now_inner.to_logical::<f64>(scale).width;
         let frame_h = now_outer.to_logical::<f64>(scale).height - now_inner.to_logical::<f64>(scale).height;
-        let _ = window.set_size(tauri::LogicalSize::new((outer.width - frame_w).max(320.0), (outer.height - frame_h).max(240.0)));
+        let (width, height) = ((outer.width - frame_w).max(320.0), (outer.height - frame_h).max(240.0));
+        let _ = window.set_size(tauri::LogicalSize::new(width, height));
         let _ = window.set_position(place);
+        // The same rules as in the wallet's window: larger and back, never
+        // smaller than an app's smallest window (its title bar counted).
+        let _ = window.set_min_size(Some(tauri::LogicalSize::new(APP_MIN_WIDTH.min(width), (APP_MIN_HEIGHT - frame_h).min(height))));
     }
     linux_unpin(&webview);
     webview.reparent(&window).map_err(|error| error.to_string())?;
