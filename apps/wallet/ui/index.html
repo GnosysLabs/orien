@@ -17884,12 +17884,12 @@
   // A website asking to sign in with this wallet, through the browser
   // extension: Sign in signs its one-time value; nothing else happens.
   let siAsk = null;
-  function siOpen(ask) {
-    siAsk = ask; paAsk = null;
-    $("si-title").textContent = `Sign in to ${ask.site}?`;
-    $("si-text").innerHTML = ask.app ? "The app learns this wallet's address.<br>No ORN moves." : "The website learns this wallet's address.<br>No ORN moves.";
-    // Signed in to Orien Network: you, as people know you there, with the
-    // wallet that signs underneath. Otherwise the wallet itself.
+  // Who answers: signed in to Orien Network, you as people know you there,
+  // with the wallet underneath; otherwise the wallet itself.
+  const SI_ICON = document.getElementById("si-icon").innerHTML;
+  // Hands with coins, as on Referrals.
+  const PAY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/></svg>';
+  function siWho(ask) {
     const me = board && board.me;
     if (me && me.name) {
       $("si-face").className = "si-person";
@@ -17905,6 +17905,14 @@
       $("si-face").className = "coin" + (icon ? " emoji" : "");
       $("si-face").textContent = icon || ask.wallet.slice(0, 1).toUpperCase();
     }
+  }
+  function siOpen(ask) {
+    siAsk = ask; paAsk = null;
+    $("si-title").textContent = `Sign in to ${ask.site}?`;
+    $("si-text").innerHTML = ask.app ? "The app learns this wallet's address.<br>No ORN moves." : "The website learns this wallet's address.<br>No ORN moves.";
+    siWho(ask);
+    $("si-icon").innerHTML = SI_ICON;
+    $("si-text").hidden = false;
     $("si-pw-box").hidden = !ask.password;
     $("si-pw").value = "";
     $("si-problem").hidden = true;
@@ -17920,13 +17928,11 @@
   function paOpen(ask) {
     paAsk = ask; siAsk = null;
     $("si-title").innerHTML = `Pay ${esc(ask.amount)} ORN to <span data-no-i18n>${esc(ask.app)}</span>?`;
-    $("si-text").innerHTML = `${ask.memo ? `For “<span data-no-i18n>${esc(ask.memo)}</span>”, to` : "To"} <span class="mono" data-no-i18n>${esc(short(ask.to))}</span>.${ask.signs_in ? "<br>This also signs you in: the app learns this wallet's address." : ""}`;
-    $("si-name").innerHTML = walletLabel(ask.wallet);
-    $("si-addr").className = "si-addr";
-    $("si-addr").textContent = short(ask.address);
-    const icon = typeof iconOf === "function" ? iconOf(ask.address) : "";
-    $("si-face").className = "coin" + (icon ? " emoji" : "");
-    $("si-face").textContent = icon || ask.wallet.slice(0, 1).toUpperCase();
+    $("si-icon").innerHTML = PAY_ICON;
+    const what = [ask.memo ? `For “<span data-no-i18n>${esc(ask.memo)}</span>”.` : "", ask.signs_in ? "This also signs you in to the app." : ""].filter(Boolean);
+    $("si-text").innerHTML = what.join("<br>");
+    $("si-text").hidden = !what.length;
+    siWho(ask);
     $("si-pw-box").hidden = !ask.password;
     $("si-pw").value = "";
     $("si-problem").hidden = true;
