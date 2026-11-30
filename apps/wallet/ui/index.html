@@ -2795,9 +2795,14 @@
   .ap-fact li:has(svg) { display: flex; align-items: center; gap: 9px; }
   .ap-fact li svg { width: 16px; height: 16px; flex: none; color: var(--dim); }
   .ap-about { margin: 0 0 18px; line-height: 1.55; white-space: pre-line; }
-  .ap-report { margin-top: 22px; display: grid; gap: 12px; justify-items: start; }
-  .ap-report .field { width: min(100%, 560px); }
-  .ap-report textarea { width: 100%; resize: vertical; }
+  /* Report: a quiet button at the head's top right; its form opens as a
+     card just under the head. */
+  .ap-flag { align-self: flex-start; flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; font-size: 12.5px; color: var(--dim); }
+  .ap-flag svg { width: 14px; height: 14px; }
+  .ap-report { margin: 0 0 22px; padding: 16px 18px; border-radius: 16px; border: 1px solid var(--line); background: var(--card, rgba(255,255,255,0.05)); display: grid; gap: 12px; justify-items: start; }
+  .ap-report b { font-size: 14px; }
+  .ap-report .ap-acts { margin-top: 0; }
+  .ap-report .report-box { width: 100%; margin: 0; }
   .ap-reported { margin: 0; color: var(--dim); }
   .ap-report[hidden] { display: none; }
   /* An open app: the Orien bar, frosted glass over the theme's picture, with
@@ -7818,18 +7823,17 @@
     $("ap-page").innerHTML = `${note}
       <div class="ap-head"><span class="ap-icon">${apIcon(a)}</span><div class="ap-head-in"><h3 data-no-i18n>${esc(a.name)}</h3><p data-no-i18n>${esc(a.description)}</p>
         ${apCatName(a.category) ? `<span class="ap-cat">${esc(apCatName(a.category))}</span>` : ""}
-        <div class="ap-acts">${acts}</div></div></div>
+        <div class="ap-acts">${acts}</div></div>${apPreview || apReporting || apReported ? "" : `<button class="pill ap-flag" type="button" data-report><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></svg>Report</button>`}</div>
+      ${apReporting ? `<div class="ap-report" id="ap-report"><b>Report this app</b><div class="report-box"><textarea id="ap-report-text" rows="3" maxlength="1000" placeholder="What's wrong with this app?"></textarea></div>
+           <div class="ap-acts"><button class="pill pearl" type="button" data-report-send>Send report</button><button class="pill" type="button" data-report-cancel>Cancel</button></div></div>`
+        : apReported ? `<div class="ap-report" id="ap-report"><p class="ap-reported">Thanks: Orien will look at it.</p></div>` : ""}
       ${(a.screenshots || []).length ? `<div class="ap-shots">${a.screenshots.map((u) => `<img src="${esc(u)}" alt="">`).join("")}</div>` : ""}
       ${a.about ? `<p class="ap-about" data-no-i18n>${esc(a.about)}</p>` : ""}
       <div class="ap-facts">
         <div class="ap-fact"><h4>It can ask you to</h4><ul>${asks.length ? asks.map((t) => `<li>${t}</li>`).join("") : "<li>Nothing: it never asks the wallet for anything</li>"}</ul></div>
         <div class="ap-fact"><h4>It talks to</h4><ul>${(a.servers || []).length ? a.servers.map((s) => `<li class="mono" data-no-i18n>${esc(s.replace(/^https:\/\//, ""))}</li>`).join("") : "<li>No servers: it works on its own</li>"}</ul></div>
         <div class="ap-fact"><h4>Version</h4><ul><li><span data-no-i18n>${esc(a.version)}</span> · <span data-no-i18n>${size}</span></li></ul></div>
-      </div>
-      <div class="ap-report" id="ap-report" ${apPreview ? "hidden" : ""}>${apReporting
-        ? `<div class="field"><div class="box plain"><textarea id="ap-report-text" rows="3" maxlength="1000" placeholder="What's wrong with this app?"></textarea></div></div>
-           <div class="ap-acts"><button class="pill pearl" type="button" data-report-send>Send report</button><button class="pill" type="button" data-report-cancel>Cancel</button></div>`
-        : apReported ? `<p class="ap-reported">Thanks: Orien will look at it.</p>` : `<button class="pill" type="button" data-report>Report this app</button>`}</div>`;
+      </div>`;
   }
   $("ap-page").onclick = async (e) => {
     const add = e.target.closest("[data-add]"), open = e.target.closest("[data-open]"), remove = e.target.closest("[data-remove-page]");

@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { ago } from '@/lib/market'
 import { Action, call, count, usePoll } from '../admin-client'
 
@@ -65,6 +66,45 @@ const STATUS: Record<string, string> = {
   waiting: 'Waiting for you',
   approved: 'Approved',
   rejected: 'Rejected',
+}
+
+/** A decided submission: one line, which opens to the whole report. */
+function DecidedRow({ s, reload }: { s: Submission; reload: () => void }) {
+  const [open, setOpen] = useState(false)
+  if (open) {
+    return (
+      <li className="space-y-2">
+        <ul>
+          <SubmissionCard s={s} reload={reload} />
+        </ul>
+        <button type="button" onClick={() => setOpen(false)} className="h-8 rounded-lg border border-line px-3 text-xs font-semibold text-ink hover:bg-raised">
+          Hide the report
+        </button>
+      </li>
+    )
+  }
+  const approved = s.status === 'approved'
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-bg px-5 py-3.5">
+      <div className="min-w-0">
+        <p className="truncate text-sm font-semibold text-ink">
+          {s.name} <span className="font-normal text-muted">{s.version}</span>
+        </p>
+        <p className="truncate text-xs text-muted">
+          by {s.developer.name ?? `account ${s.developer.id}`} · {STATUS[s.status] ?? s.status}
+          {s.decided ? ` ${ago(s.decided)}` : ''}
+        </p>
+      </div>
+      <div className="flex flex-none items-center gap-2">
+        <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${approved ? 'border-go/40 bg-go/10 text-ink' : 'border-stop/40 bg-stop/10 text-ink'}`}>
+          {approved ? 'Approved' : 'Rejected'}
+        </span>
+        <button type="button" onClick={() => setOpen(true)} className="h-8 rounded-lg border border-line px-3 text-xs font-semibold text-ink hover:bg-raised">
+          Show the report
+        </button>
+      </div>
+    </li>
+  )
 }
 
 function SubmissionCard({ s, reload }: { s: Submission; reload: () => void }) {
@@ -201,7 +241,7 @@ export default function AdminAppsPage() {
       {decided.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-ink">Decided</h2>
-          <ul className="space-y-4">{decided.map((s) => <SubmissionCard key={s.id} s={s} reload={reload} />)}</ul>
+          <ul className="space-y-3">{decided.map((s) => <DecidedRow key={s.id} s={s} reload={reload} />)}</ul>
         </section>
       )}
     </div>
