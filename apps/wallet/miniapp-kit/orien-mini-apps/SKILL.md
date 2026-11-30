@@ -155,8 +155,8 @@ Apps get the standard web Gamepad API, so Bluetooth and USB controllers (Xbox, P
 ## Test it in Orien Wallet: Developer Mode
 
 1. In Orien Wallet on a computer: **Settings → Developers → Developer Mode** on.
-2. **Apps → My Apps → Load an app from a folder**, and choose the folder that holds `index.html` and `orien-app.json` (your build output).
-3. The app appears in My Apps marked **Dev**. Open it as people will. After a rebuild, close and open it again to load the new files; **Remove** takes it off without touching the folder.
+2. **Apps → In development** (the tab Developer Mode adds) **→ Load an app from a folder**, and choose the folder that holds `index.html` and `orien-app.json` (your build output).
+3. The app appears in the In development tab, apart from the apps added from Discover. Open it as people will. After a rebuild, close and open it again to load the new files; press and hold it (or right-click) for **Remove**, which takes it off without touching the folder.
 4. Press **Store page** under it to see its Discover page as people will (icon, screenshots, description, category, permissions, servers), with a list of anything the submission would refuse. Fix those before you submit.
 
 Developer Mode applies the same walls as a published app (only listed servers, `window.orien` only for the listed permissions, real payment prompts), so what works there works after review. It is relaxed only on the icon and screenshots, which the submission checks. Payments made while testing are **real ORN**: test with small amounts, between your own wallets.

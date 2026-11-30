@@ -22,7 +22,7 @@ const FEATURES: { title: string; text: string }[] = [
 
 const STEPS: { title: string; text: string }[] = [
   { title: 'Build it', text: 'Any web app or game engine that builds to plain files: an index.html and an orien-app.json beside it.' },
-  { title: 'Try it in the wallet', text: 'Turn on Developer Mode in Settings, load your folder in Apps, and press Store page to see your Discover page.' },
+  { title: 'Try it in the wallet', text: 'Turn on Developer Mode in Settings, load your folder in the In development tab of Apps, and press Store page to see your Discover page.' },
   { title: 'Send it', text: 'Upload one zip below, with your source in a source folder. An AI review runs first, then Orien reviews it.' },
   { title: 'In Discover', text: 'Once approved, people find it in Apps › Discover under its category and add it in a click.' },
 ]
@@ -104,7 +104,8 @@ export default function AppsForDevelopersPage() {
         </p>
         <p className="text-sm leading-relaxed text-muted">
           To see your store page before you send it, turn on Developer Mode in Orien Wallet’s Settings, load your app’s
-          folder in Apps, and press <b className="text-ink">Store page</b> under it. It shows the page as Discover will,
+          folder in the <b className="text-ink">In development</b> tab of Apps, and press{' '}
+          <b className="text-ink">Store page</b> under it. It shows the page as Discover will,
           and lists anything Discover would refuse.
         </p>
       </section>

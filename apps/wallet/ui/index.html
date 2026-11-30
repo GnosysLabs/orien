@@ -2717,6 +2717,12 @@
   /* The whole name, over as many lines as it takes: never cut short. */
   .ap-name { max-width: 104px; font-size: 12.5px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
   .ap-preview-btn { padding: 5px 12px; font-size: 11.5px; }
+  /* In development: the tile that loads another folder, and the plus in the
+     empty tab's artwork. */
+  .ap-load-tile .ap-icon { border-style: dashed; background: none; color: var(--dim); }
+  .ap-load-tile .ap-icon svg { width: 26px; height: 26px; }
+  .ap-load-tile .ap-name { color: var(--dim); }
+  .ap-art .t3 svg { width: 38px; height: 38px; color: var(--dim); }
   .ap-tabs { margin: 0 0 18px; }
   /* Developer Mode, at the Apps screen's top right. */
   .ap-dev { margin-left: auto; display: flex; align-items: center; gap: 12px; }
@@ -4725,10 +4731,11 @@
       <article class="ar-read" id="ar-read"></article>
     </section>
     <section class="screen" id="apps" hidden>
-      <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Apps</h2><div class="ap-dev" id="ap-dev" hidden><span class="ap-devmode"><span class="ap-devdot" aria-hidden="true"></span>Developer Mode</span><button class="pill" type="button" id="ap-load">Load an app from a folder</button></div></div>
+      <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Apps</h2><div class="ap-dev" id="ap-dev" hidden><span class="ap-devmode"><span class="ap-devdot" aria-hidden="true"></span>Developer Mode</span></div></div>
       <div class="tabs ap-tabs" role="tablist" aria-label="Apps">
         <button class="tab on" role="tab" id="ap-tab-mine" aria-selected="true">My Apps</button>
         <button class="tab" role="tab" id="ap-tab-find" aria-selected="false">Discover</button>
+        <button class="tab" role="tab" id="ap-tab-dev" aria-selected="false" hidden>In development</button>
       </div>
       <div id="ap-mine"><div class="ap-grid" id="ap-grid"><div class="empty">Loading…</div></div></div>
       <div id="ap-find" hidden><div class="ap-cats" id="ap-cats" role="tablist" aria-label="Categories" hidden></div><div class="ap-list" id="ap-list"><div class="empty">Loading…</div></div></div>
@@ -7637,27 +7644,35 @@
   const apCatName = (id) => (appCats.find(([c]) => c === id) || [])[1] || "";
   const apIcon = (a) => a.icon_data ? `<img src="${esc(a.icon_data)}" alt="">`
     : /^https:\/\//.test(a.icon || "") ? `<img src="${esc(a.icon)}" alt="">` : esc((a.name || "?").slice(0, 1).toUpperCase());
+  // My Apps, Discover and, in Developer Mode, In development: the apps
+  // loaded from a folder, apart from the ones added from Discover.
   function apTab(which) {
+    if (which === "dev" && !devMode) which = "mine";
     apTabNow = which;
     const find = which === "find";
-    $("ap-tab-mine").classList.toggle("on", !find); $("ap-tab-mine").setAttribute("aria-selected", String(!find));
-    $("ap-tab-find").classList.toggle("on", find); $("ap-tab-find").setAttribute("aria-selected", String(find));
+    for (const [id, name] of [["ap-tab-mine", "mine"], ["ap-tab-find", "find"], ["ap-tab-dev", "dev"]]) {
+      $(id).classList.toggle("on", which === name); $(id).setAttribute("aria-selected", String(which === name));
+    }
+    $("ap-tab-dev").hidden = !devMode;
+    $("ap-tab-dev").parentElement.classList.toggle("three", devMode);
     $("ap-mine").hidden = find; $("ap-find").hidden = !find;
     $("ap-problem").hidden = true;
+    apHolding = null;
     if (find) loadDiscover(); else loadMine();
   }
   $("ap-tab-mine").onclick = () => apTab("mine");
-  $("ap-load").onclick = async () => {
+  $("ap-tab-dev").onclick = () => apTab("dev");
+  async function apLoadFolder() {
     $("ap-problem").hidden = true;
-    try { const m = await invoke("app_load_folder"); if (m) { await loadMine(); feel("success"); } }
+    try { const m = await invoke("app_load_folder"); if (m) { apTabNow = "dev"; await loadMine(); feel("success"); } }
     catch (e) { problem("ap-problem", e); }
-  };
+  }
   $("ap-tab-find").onclick = () => apTab("find");
   async function openApps() {
     show("apps");
     apTab(apTabNow);
     // Apps added or removed on other computers signed in to the account.
-    invoke("apps_sync").then((changed) => { if (changed) { appsFound = null; if (apTabNow === "mine") loadMine(); else loadDiscover(); } }).catch(() => {});
+    invoke("apps_sync").then((changed) => { if (changed) { appsFound = null; if (apTabNow === "find") loadDiscover(); else loadMine(); } }).catch(() => {});
   }
   async function loadMine() {
     try { appsKept = (await invoke("apps_installed")) || []; } catch (e) { problem("ap-problem", e); appsKept = []; }
@@ -7665,10 +7680,29 @@
   }
   function paintMine() {
     $("ap-dev").hidden = !devMode;
-    $("ap-grid").innerHTML = appsKept.length
-      ? appsKept.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span>${a.dev ? '<span class="ap-devtag">Dev</span>' : ""}</button>${a.dev && apHolding !== a.id ? `<button class="pill ap-preview-btn" type="button" data-preview="${esc(a.id)}">Store page</button>` : ""}${apHolding === a.id ? `<button class="pill ap-remove" type="button" data-remove="${esc(a.id)}">Remove</button>` : ""}</div>`).join("")
+    if (apTabNow === "dev") { paintDev(); return; }
+    // Apps loaded from a folder have their own tab while Developer Mode is
+    // on; with it off they show here, so they're never out of reach.
+    const mine = appsKept.filter((a) => !a.dev || !devMode);
+    $("ap-grid").innerHTML = mine.length
+      ? mine.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span>${a.dev ? '<span class="ap-devtag">Dev</span>' : ""}</button>${a.dev && apHolding !== a.id ? `<button class="pill ap-preview-btn" type="button" data-preview="${esc(a.id)}">Store page</button>` : ""}${apHolding === a.id ? `<button class="pill ap-remove" type="button" data-remove="${esc(a.id)}">Remove</button>` : ""}</div>`).join("")
       : apWelcome();
-    if (!appsKept.length) apSuggest();
+    if (!mine.length) apSuggest();
+  }
+  // In development: each folder-loaded app with its Store page preview,
+  // and the way to load another.
+  function paintDev() {
+    const dev = appsKept.filter((a) => a.dev);
+    const plus = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
+    $("ap-grid").innerHTML = dev.length
+      ? dev.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span></button>${apHolding === a.id ? `<button class="pill ap-remove" type="button" data-remove="${esc(a.id)}">Remove</button>` : `<button class="pill ap-preview-btn" type="button" data-preview="${esc(a.id)}">Store page</button>`}</div>`).join("")
+        + `<div class="ap-cell"><button class="ap-app ap-load-tile" type="button" data-load-folder><span class="ap-icon">${plus}</span><span class="ap-name">Load a folder</span></button></div>`
+      : `<div class="ap-welcome">
+          <div class="ap-art" aria-hidden="true"><span class="t t1"></span><span class="t t2"></span><span class="t t3">${plus}</span><span class="t t4"></span></div>
+          <h3>Apps you’re building</h3>
+          <p>Load your app’s folder, the one with index.html and orien-app.json, to try it here as people will. Each one gets a Store page preview that lists anything Discover would refuse.</p>
+          <button class="pill pearl ap-go" type="button" data-load-folder>Load an app from a folder</button>
+        </div>`;
   }
   // No apps yet: a welcome with a way into Discover and a few apps to start
   // with, rather than a bare line of text.
@@ -7686,7 +7720,7 @@
     if (!appsFound) { try { appsFound = (await invoke("apps_discover")).apps || []; } catch { return; } }
     const box = $("ap-suggest");
     const picks = (appsFound || []).filter((a) => !a.kept).slice(0, 4);
-    if (!box || !picks.length || appsKept.length) return;
+    if (!box || !picks.length || apTabNow !== "mine") return;
     $("ap-suggest-list").innerHTML = picks.map(apCardHtml).join("");
     box.hidden = false;
   }
@@ -7728,6 +7762,7 @@
   });
   $("ap-grid").onclick = async (e) => {
     if (e.target.closest("[data-go-find]")) { apTab("find"); return; }
+    if (e.target.closest("[data-load-folder]")) { apLoadFolder(); return; }
     const preview = e.target.closest("[data-preview]");
     if (preview) { previewAppPage(preview.dataset.preview); return; }
     const pick = e.target.closest(".ap-suggest [data-page]");
