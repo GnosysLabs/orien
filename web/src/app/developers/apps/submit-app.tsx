@@ -17,10 +17,21 @@ type Mine = {
   decided: number | null
   review: { summary?: string; findings?: Finding[] } | null
 }
-type Listed = { id: string; name: string; version: string; description: string; category: string; icon: string; developer: { id: number } | null }
+type Listed = {
+  id: string
+  name: string
+  version: string
+  description: string
+  category: string
+  icon: string
+  developer: { id: number } | null
+}
 
 const STATUS: Record<string, { label: string; tone: string }> = {
-  'needs-source': { label: 'Waiting for its source code', tone: 'border-amber-400/40 bg-amber-400/10' },
+  'needs-source': {
+    label: 'Waiting for its source code',
+    tone: 'border-amber-400/40 bg-amber-400/10',
+  },
   reviewing: { label: 'In review', tone: 'border-line bg-raised' },
   waiting: { label: 'In review', tone: 'border-line bg-raised' },
   approved: { label: 'Approved', tone: 'border-go/40 bg-go/10' },
@@ -58,8 +69,51 @@ function Heading({ children, sub }: { children: React.ReactNode; sub?: React.Rea
   )
 }
 
-/** The signed-in developer's apps in Discover, the upload, and their submissions. */
-export function SubmitApp() {
+type Tab = 'submit' | 'yours' | 'rules'
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'submit', label: 'Submit' },
+  { id: 'yours', label: 'Your apps' },
+  { id: 'rules', label: 'Rules' },
+]
+
+/** The submit page's tabs: the upload, the developer's apps and submissions, and the rules (given as children). */
+export function SubmitApp({ children: rules }: { children: React.ReactNode }) {
+  const [tab, setTab] = useState<Tab>('submit')
+  useEffect(() => {
+    const fromHash = () => {
+      const hash = location.hash.slice(1)
+      if (hash === 'rules' || hash === 'yours' || hash === 'submit') setTab(hash)
+    }
+    fromHash()
+    window.addEventListener('hashchange', fromHash)
+    return () => window.removeEventListener('hashchange', fromHash)
+  }, [])
+  const pick = (id: Tab) => {
+    setTab(id)
+    history.replaceState(null, '', id === 'submit' ? location.pathname : `#${id}`)
+  }
+  return (
+    <div className="space-y-10">
+      <div role="tablist" aria-label="Submit an app" className="flex w-fit rounded-xl border border-line bg-surface p-1">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => pick(t.id)}
+            className={`h-10 rounded-lg px-5 text-sm font-semibold transition ${tab === t.id ? 'bg-raised text-ink' : 'text-muted hover:text-ink'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'rules' ? rules : <Signed tab={tab} onRules={() => pick('rules')} onYours={() => pick('yours')} />}
+    </div>
+  )
+}
+
+function Signed({ tab, onRules, onYours }: { tab: Tab; onRules: () => void; onYours: () => void }) {
   const { account } = useMe()
   const [app, setApp] = useState<File | null>(null)
   const [agreed, setAgreed] = useState(false)
@@ -90,7 +144,7 @@ export function SubmitApp() {
     setSent('')
     try {
       const made = await upload<{ id: number; name: string; version: string }>('/apps/submissions', app)
-      setSent(`${made.name} ${made.version} is in for review. Its decision shows under Your submissions.`)
+      setSent(`${made.name} ${made.version} is in for review. Its decision shows in Your apps.`)
       setApp(null)
       setAgreed(false)
       load()
@@ -105,7 +159,12 @@ export function SubmitApp() {
     return (
       <div className="space-y-5 rounded-2xl border border-line bg-surface p-7">
         <p className="text-sm leading-relaxed text-ink">Sign in with Orien Network to submit an app, follow its review and manage your apps.</p>
-        <button type="button" onClick={openSignIn} className="h-11 rounded-xl bg-pearl px-5 text-sm font-semibold text-bg transition hover:opacity-90">
+        <p className="text-sm leading-relaxed text-muted">The rules for apps are open to everyone in the Rules tab.</p>
+        <button
+          type="button"
+          onClick={openSignIn}
+          className="h-11 rounded-xl bg-pearl px-5 text-sm font-semibold text-bg transition hover:opacity-90"
+        >
           Sign in
         </button>
       </div>
@@ -114,11 +173,83 @@ export function SubmitApp() {
 
   const yours = (live ?? []).filter((a) => a.developer?.id === account.id)
 
+  if (tab === 'submit')
+    return (
+      <div className="space-y-14">
+        <section className="space-y-5">
+          <Heading sub="A new app or a new version of one of yours: the zip's orien-app.json says which.">Send an app for review</Heading>
+          <div className="space-y-7 rounded-2xl border border-line bg-surface p-7">
+            <label className="block">
+              <span className="block text-sm font-semibold text-ink">Your app</span>
+              <span className="mt-1.5 block text-sm leading-relaxed text-muted">
+                One zip with the app at its top. Built from other code? Add that code in a folder named <code>source</code>.
+              </span>
+              <input
+                type="file"
+                accept=".zip,application/zip"
+                onChange={(e) => setApp(e.target.files?.[0] ?? null)}
+                className="mt-4 block w-full text-sm text-muted file:mr-4 file:h-10 file:cursor-pointer file:rounded-xl file:border file:border-line file:bg-raised file:px-4 file:text-sm file:font-semibold file:text-ink"
+              />
+            </label>
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                checked={agreed}
+                onChange={(e) => setAgreed(e.target.checked)}
+                className="mt-0.5 h-4 w-4 flex-none accent-current"
+              />
+              <span className="text-sm leading-relaxed text-ink">
+                My app follows the{' '}
+                <button type="button" onClick={onRules} className="font-semibold underline underline-offset-2">
+                  rules for apps
+                </button>
+                .
+              </span>
+            </label>
+            {problem && (
+              <p role="alert" className="rounded-xl border border-stop/40 bg-stop/10 px-4 py-3 text-sm text-ink">
+                {problem}
+              </p>
+            )}
+            {sent && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-go/40 bg-go/10 px-4 py-3 text-sm text-ink"
+              >
+                {sent}
+                <button
+                  type="button"
+                  onClick={onYours}
+                  className="h-9 rounded-lg border border-line bg-surface px-3.5 text-xs font-semibold text-ink hover:bg-raised"
+                >
+                  Open Your apps
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={submit}
+              disabled={!app || !agreed || busy}
+              className="h-11 rounded-xl bg-pearl px-5 text-sm font-semibold text-bg transition hover:opacity-90 disabled:opacity-40"
+            >
+              {busy ? 'Sending…' : 'Submit for review'}
+            </button>
+          </div>
+        </section>
+      </div>
+    )
+
   return (
     <div className="space-y-14">
-      {yours.length > 0 && (
+      {
         <section className="space-y-5">
-          <Heading sub="Send a new version with a higher version number below. It's reviewed like the first.">Your apps in Discover</Heading>
+          <Heading sub="To update one, send a new version with a higher version number in Submit. It's reviewed like the first.">In Discover</Heading>
+          {live === null && <p className="text-sm text-muted">One moment…</p>}
+          {live && yours.length === 0 && (
+            <p className="rounded-2xl border border-dashed border-line px-6 py-8 text-center text-sm text-muted">
+              None of your apps is in Discover yet.
+            </p>
+          )}
           <ul className="grid gap-4 sm:grid-cols-2">
             {yours.map((a) => (
               <li key={a.id} className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-5">
@@ -134,65 +265,31 @@ export function SubmitApp() {
             ))}
           </ul>
         </section>
-      )}
+      }
 
       <section className="space-y-5">
-        <Heading sub="A new app or a new version of one of yours: the zip's orien-app.json says which.">Send an app for review</Heading>
-        <div className="space-y-7 rounded-2xl border border-line bg-surface p-7">
-          <label className="block">
-            <span className="block text-sm font-semibold text-ink">Your app</span>
-            <span className="mt-1.5 block text-sm leading-relaxed text-muted">
-              One zip with the app at its top. Built from other code? Add that code in a folder named <code>source</code>.
-            </span>
-            <input
-              type="file"
-              accept=".zip,application/zip"
-              onChange={(e) => setApp(e.target.files?.[0] ?? null)}
-              className="mt-4 block w-full text-sm text-muted file:mr-4 file:h-10 file:cursor-pointer file:rounded-xl file:border file:border-line file:bg-raised file:px-4 file:text-sm file:font-semibold file:text-ink"
-            />
-          </label>
-          <label className="flex cursor-pointer items-start gap-3">
-            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 flex-none accent-current" />
-            <span className="text-sm leading-relaxed text-ink">
-              My app follows the <a href="#rules" className="underline underline-offset-2">rules for apps</a>.
-            </span>
-          </label>
-          {problem && (
-            <p role="alert" className="rounded-xl border border-stop/40 bg-stop/10 px-4 py-3 text-sm text-ink">
-              {problem}
-            </p>
-          )}
-          {sent && (
-            <p role="status" className="rounded-xl border border-go/40 bg-go/10 px-4 py-3 text-sm text-ink">
-              {sent}
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={submit}
-            disabled={!app || !agreed || busy}
-            className="h-11 rounded-xl bg-pearl px-5 text-sm font-semibold text-bg transition hover:opacity-90 disabled:opacity-40"
-          >
-            {busy ? 'Sending…' : 'Submit for review'}
-          </button>
-        </div>
-      </section>
-
-      <section className="space-y-5">
-        <Heading>Your submissions</Heading>
+        <Heading>Submissions</Heading>
         {mine === null && <p className="text-sm text-muted">One moment…</p>}
         {mine && mine.length === 0 && (
-          <p className="rounded-2xl border border-dashed border-line px-6 py-8 text-center text-sm text-muted">Nothing sent yet. Your submissions and their decisions show here.</p>
+          <p className="rounded-2xl border border-dashed border-line px-6 py-8 text-center text-sm text-muted">
+            Nothing sent yet. Your submissions and their decisions show here.
+          </p>
         )}
         {mine && mine.length > 0 && (
           <ul className="space-y-3">
             {mine.map((s) => {
-              const status = STATUS[s.status] ?? { label: s.status, tone: 'border-line bg-raised' }
+              const status = STATUS[s.status] ?? {
+                label: s.status,
+                tone: 'border-line bg-raised',
+              }
               return (
                 <li key={s.id} className="space-y-3 rounded-2xl border border-line bg-surface p-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm font-semibold text-ink">
-                      {s.name} <span className="font-normal text-muted">{s.version} · sent {ago(s.created)}</span>
+                      {s.name}{' '}
+                      <span className="font-normal text-muted">
+                        {s.version} · sent {ago(s.created)}
+                      </span>
                     </p>
                     <span className={`rounded-full border px-3 py-1 text-xs font-semibold text-ink ${status.tone}`}>{status.label}</span>
                   </div>

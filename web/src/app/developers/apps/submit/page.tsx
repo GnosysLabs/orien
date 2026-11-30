@@ -43,10 +43,7 @@ const RULES: { title: string; points: string[] }[] = [
   },
   {
     title: 'Content',
-    points: [
-      'Nothing illegal, harmful, hateful, deceptive or adult.',
-      'Use only names, art, music and code you have the right to use.',
-    ],
+    points: ['Nothing illegal, harmful, hateful, deceptive or adult.', 'Use only names, art, music and code you have the right to use.'],
   },
   {
     title: 'A finished app, shown honestly',
@@ -70,43 +67,47 @@ const RULES: { title: string; points: string[] }[] = [
 export default function SubmitAppPage() {
   return (
     <main className="mx-auto max-w-[860px] px-5 pb-24 pt-14">
-      <a href="/developers/apps/" className="inline-flex h-9 items-center rounded-full border border-line px-4 text-sm font-semibold text-muted transition hover:text-ink">
+      <a
+        href="/developers/apps/"
+        className="inline-flex h-9 items-center rounded-full border border-line px-4 text-sm font-semibold text-muted transition hover:text-ink"
+      >
         ← Orien Mini Apps
       </a>
       <h1 className="mt-8 text-3xl font-bold tracking-tight text-ink sm:text-4xl">Submit an app</h1>
       <p className="mt-4 max-w-[640px] text-base leading-relaxed text-muted">
-        Send your app or a new version for review, follow its decision, and see your apps in Discover. Every app follows
-        the rules at the bottom of this page.
+        Send your app or a new version for review, follow its decision, and see your apps in Discover. Every app follows the rules for apps.
       </p>
 
-      <div className="mt-12">
-        <SubmitApp />
+      <div className="mt-10">
+        <SubmitApp>
+          <section className="space-y-6">
+            <div className="space-y-1.5">
+              <h2 className="text-xl font-semibold text-ink">Rules for apps</h2>
+              <p className="text-sm leading-relaxed text-muted">What every app in Discover follows. Reviews check each one.</p>
+            </div>
+            <ol className="space-y-4">
+              {RULES.map((rule, i) => (
+                <li key={rule.title} className="flex gap-4 rounded-2xl border border-line bg-surface p-6">
+                  <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-raised text-sm font-semibold text-ink">
+                    {i + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-semibold text-ink">{rule.title}</h3>
+                    <ul className="mt-2.5 space-y-2">
+                      {rule.points.map((p) => (
+                        <li key={p} className="flex gap-2.5 text-sm leading-relaxed text-muted">
+                          <span className="mt-2 h-1 w-1 flex-none rounded-full bg-muted" aria-hidden="true" />
+                          {p}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </SubmitApp>
       </div>
-
-      <section id="rules" className="mt-16 scroll-mt-24 space-y-6">
-        <div className="space-y-1.5">
-          <h2 className="text-xl font-semibold text-ink">Rules for apps</h2>
-          <p className="text-sm leading-relaxed text-muted">What every app in Discover follows. Reviews check each one.</p>
-        </div>
-        <ol className="space-y-4">
-          {RULES.map((rule, i) => (
-            <li key={rule.title} className="flex gap-4 rounded-2xl border border-line bg-surface p-6">
-              <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-raised text-sm font-semibold text-ink">{i + 1}</span>
-              <div className="min-w-0">
-                <h3 className="text-base font-semibold text-ink">{rule.title}</h3>
-                <ul className="mt-2.5 space-y-2">
-                  {rule.points.map((p) => (
-                    <li key={p} className="flex gap-2.5 text-sm leading-relaxed text-muted">
-                      <span className="mt-2 h-1 w-1 flex-none rounded-full bg-muted" aria-hidden="true" />
-                      {p}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
     </main>
   )
 }
