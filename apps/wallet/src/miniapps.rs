@@ -822,6 +822,12 @@ pub fn serve(app: &AppHandle, webview: &str, request: tauri::http::Request<Vec<u
         let body = request.body().clone();
         std::thread::spawn(move || {
             let answer = ask(&app, &id, &body);
+            // Test copies note each question and its answer (not the
+            // published wallet): /tmp/orien-miniapp-window.log.
+            trace(&app, &format!("ask {id}: {} -> {}", String::from_utf8_lossy(&body).chars().take(160).collect::<String>(), match &answer {
+                Ok(value) => value.to_string().chars().take(160).collect::<String>(),
+                Err(error) => format!("refused: {error}"),
+            }));
             responder.respond(match answer {
                 Ok(value) => reply(200, value),
                 Err(error) => reply(400, serde_json::json!({ "error": error })),
