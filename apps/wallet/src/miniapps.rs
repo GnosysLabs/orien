@@ -502,8 +502,8 @@ fn is_popped(id: &str) -> bool {
     POPPED.lock().unwrap().iter().any(|p| p == id)
 }
 
-/// Moves the open app into a window of its own, at the size it had: the
-/// same page, so music keeps playing and nothing reloads. The wallet's window goes back to its
+/// Moves the open app into a window of its own, the wallet window's size
+/// and place: the same page, so music keeps playing and nothing reloads. The wallet's window goes back to its
 /// own screens and size. Closing the app's window closes the app.
 /// Async, as making a window from a synchronous command deadlocks on Windows.
 #[tauri::command]
@@ -512,22 +512,31 @@ pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
     let webview = app.get_webview(&label(&id)).ok_or("No app is open.")?;
     let main = app.get_window("main").ok_or("no window")?;
     let m = manifest(&files_of(&apps_dir(&app)?, &id)).ok_or("That app isn't on this computer.")?;
+    // The new window takes the wallet window's exact size and place, its
+    // frame included, so the app neither grows nor shrinks as it pops out.
     let scale = main.scale_factor().unwrap_or(1.0);
-    let size = webview.size().map(|s| s.to_logical::<f64>(scale)).map_err(|error| error.to_string())?;
+    let outer = main.outer_size().map(|s| s.to_logical::<f64>(scale)).map_err(|error| error.to_string())?;
+    let inner = main.inner_size().map(|s| s.to_logical::<f64>(scale)).map_err(|error| error.to_string())?;
     let place = main.outer_position().map(|p| p.to_logical::<f64>(scale)).unwrap_or(tauri::LogicalPosition::new(80.0, 80.0));
     let (red, green, blue) = *crate::BACKDROP.lock().unwrap();
     let window = tauri::window::WindowBuilder::new(&app, popped_label(&id))
         .title(&m.name)
-        // The size the app had in the wallet, kept: it can't be resized.
-        .inner_size(size.width.max(480.0), size.height.max(360.0))
+        .inner_size(inner.width, inner.height)
         .resizable(false)
         .maximizable(false)
-        .position(place.x + 36.0, place.y + 36.0)
+        .position(place.x, place.y)
         .background_color(tauri::window::Color(red, green, blue, 255))
         .build()
         .map_err(|error| error.to_string())?;
+    // Its own frame (a title bar) comes off the inside, so the outside matches.
+    if let (Ok(now_outer), Ok(now_inner)) = (window.outer_size(), window.inner_size()) {
+        let frame_w = now_outer.to_logical::<f64>(scale).width - now_inner.to_logical::<f64>(scale).width;
+        let frame_h = now_outer.to_logical::<f64>(scale).height - now_inner.to_logical::<f64>(scale).height;
+        let _ = window.set_size(tauri::LogicalSize::new((outer.width - frame_w).max(320.0), (outer.height - frame_h).max(240.0)));
+        let _ = window.set_position(place);
+    }
     webview.reparent(&window).map_err(|error| error.to_string())?;
-    let inner = window.inner_size().map(|s| s.to_logical::<f64>(window.scale_factor().unwrap_or(scale))).unwrap_or(size);
+    let inner = window.inner_size().map(|s| s.to_logical::<f64>(window.scale_factor().unwrap_or(scale))).unwrap_or(inner);
     let _ = webview.set_position(tauri::LogicalPosition::new(0.0, 0.0));
     let _ = webview.set_size(inner);
     let _ = webview.set_auto_resize(true);
