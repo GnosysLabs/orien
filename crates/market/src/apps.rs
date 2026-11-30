@@ -146,7 +146,10 @@ pub fn check(zipped: &[u8]) -> Result<(Manifest, Vec<(String, Vec<u8>)>)> {
     let picture = image::load_from_memory(icon).context("the icon must be a PNG, JPEG or WebP picture")?;
     ensure!(picture.width() == picture.height(), "the icon must be square");
     ensure!(picture.width() >= ICON_SIDE, "the icon must be at least {ICON_SIDE}×{ICON_SIDE} pixels");
-    ensure!(manifest.screenshots.len() <= MOST_SCREENSHOTS, "up to {MOST_SCREENSHOTS} screenshots");
+    ensure!(
+        (1..=MOST_SCREENSHOTS).contains(&manifest.screenshots.len()),
+        "add 1 to {MOST_SCREENSHOTS} screenshots, so people can see the app before adding it"
+    );
     for shot in &manifest.screenshots {
         let bytes = files.iter().find(|(n, _)| n == shot).map(|(_, b)| b).with_context(|| format!("the screenshot {shot} isn't in the package"))?;
         image::load_from_memory(bytes).with_context(|| format!("the screenshot {shot} isn't a picture"))?;
@@ -345,7 +348,7 @@ mod tests {
 
     fn manifest(icon: &str) -> Vec<u8> {
         json!({ "id": "demo", "name": "Demo", "version": "1.0.0", "description": "Tries things.", "icon": icon,
-                "servers": ["https://api.example.com"], "permissions": ["pay"] })
+                "screenshots": ["shot.png"], "servers": ["https://api.example.com"], "permissions": ["pay"] })
         .to_string()
         .into_bytes()
     }
@@ -354,7 +357,7 @@ mod tests {
     fn a_good_package_is_published_and_listed() {
         let store = Store::in_memory().unwrap();
         let data = std::env::temp_dir().join(format!("orien-apps-{}", std::process::id()));
-        let zipped = package(&[("orien-app.json", manifest("icon.png")), ("index.html", b"<p>hi</p>".to_vec()), ("icon.png", icon(512, 512))]);
+        let zipped = package(&[("orien-app.json", manifest("icon.png")), ("index.html", b"<p>hi</p>".to_vec()), ("icon.png", icon(512, 512)), ("shot.png", icon(800, 500))]);
         let m = publish(&store, &data, &zipped).unwrap();
         assert_eq!(m.id, "demo");
         let apps = store.apps_live().unwrap();
@@ -362,7 +365,7 @@ mod tests {
         assert_eq!(apps[0].hash, blake3::hash(&zipped).to_hex().to_string());
         assert_eq!(apps[0].icon, "/api/market/apps/demo/1.0.0/asset/icon.png");
         // The same version can't change.
-        let changed = package(&[("orien-app.json", manifest("icon.png")), ("index.html", b"<p>changed</p>".to_vec()), ("icon.png", icon(512, 512))]);
+        let changed = package(&[("orien-app.json", manifest("icon.png")), ("index.html", b"<p>changed</p>".to_vec()), ("icon.png", icon(512, 512)), ("shot.png", icon(800, 500))]);
         assert!(publish(&store, &data, &changed).is_err());
         store.app_pull("demo").unwrap();
         assert!(store.apps_live().unwrap().is_empty());
@@ -372,7 +375,7 @@ mod tests {
     #[test]
     fn packages_without_a_proper_icon_or_with_unsafe_files_are_refused() {
         let base = |extra: (&str, Vec<u8>), icon_bytes: Vec<u8>| {
-            package(&[("orien-app.json", manifest("icon.png")), ("index.html", b"x".to_vec()), ("icon.png", icon_bytes), extra])
+            package(&[("orien-app.json", manifest("icon.png")), ("index.html", b"x".to_vec()), ("icon.png", icon_bytes), ("shot.png", icon(800, 500)), extra])
         };
         let small = check(&base(("a.txt", vec![1]), icon(256, 256))).unwrap_err().to_string();
         assert!(small.contains("at least 512"), "{small}");
