@@ -104,6 +104,7 @@ button { font: inherit; cursor: pointer; }
   font-weight: 650;
 }
 .go.sign { background: var(--warn); }
+.go.sure { background: #ffffff; color: var(--accent-ink); }
 .go:disabled { opacity: 0.6; cursor: default; }
 .go.done { background: var(--raised); color: var(--ink); }
 

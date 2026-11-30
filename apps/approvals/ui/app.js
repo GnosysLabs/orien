@@ -47,7 +47,15 @@ document.addEventListener("click", async (e) => {
   const button = e.target.closest(".go");
   if (!button || button.disabled) return;
   const kind = button.dataset.kind;
-  if (kind === "submission" && !confirm(`Put ${button.dataset.name} in Discover for everyone?`)) return;
+  // A second press confirms an approval: this app's window has no
+  // confirm boxes (a web view in an app shows none, and says no).
+  if (kind === "submission" && !button.classList.contains("sure")) {
+    for (const other of document.querySelectorAll(".go.sure")) { other.classList.remove("sure"); other.textContent = "Approve"; }
+    button.classList.add("sure");
+    button.textContent = "Press again to approve";
+    notice(`Approving puts ${button.dataset.name} in Discover for everyone.`, true);
+    return;
+  }
   if (needsPassword && !$("password").value) {
     notice("Type your main wallet's password first.");
     $("password").focus();
@@ -71,7 +79,8 @@ document.addEventListener("click", async (e) => {
     else if (text === "password: wrong") { $("password").select(); notice("That isn't your main wallet's password."); }
     else notice(text);
     button.disabled = false;
-    button.textContent = label;
+    button.classList.remove("sure");
+    button.textContent = kind === "submission" ? "Approve" : label;
   }
 });
 
