@@ -2722,9 +2722,14 @@
   .ap-art .t1, .ap-art .t2, .ap-art .t4 { background: var(--brand); background-size: 300% 300%; border: 0; animation: ap-float 7s ease-in-out infinite, brand-drift 12s ease-in-out infinite; }
   @keyframes ap-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -7px; } }
   @media (prefers-reduced-motion: reduce) { .ap-art .t { animation: none; } }
+  /* The grid's columns are icon-wide; the welcome takes the whole width. */
+  .ap-grid:has(.ap-welcome) { display: block; }
   .ap-suggest { width: 100%; max-width: 760px; margin-top: 44px; text-align: left; }
+  .ap-suggest .ap-list { display: flex; flex-wrap: wrap; justify-content: center; }
+  .ap-suggest .ap-card { flex: 0 1 373px; min-width: min(100%, 300px); }
+  .ap-suggest h4 { text-align: center; }
   .ap-suggest[hidden] { display: none; }
-  .ap-suggest h4 { margin: 0 0 12px 2px; font-size: 13px; font-weight: 600; color: var(--dim); }
+  .ap-suggest h4 { margin: 0 0 14px; font-size: 13px; font-weight: 600; color: var(--dim); }
   /* Discover: a card per app, two side by side where there's room. */
   .ap-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
   .ap-card { display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 20px; border: 1px solid var(--line);
