@@ -2906,6 +2906,15 @@
     background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04)), rgba(16,16,22,0.42);
     -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%);
     border-bottom: 1px solid rgba(255,255,255,0.10); box-shadow: 0 1px 0 rgba(0,0,0,0.25), 0 10px 30px -18px rgba(0,0,0,0.6); }
+  /* Linux's web view can't blur what's behind, which left the theme's
+     picture sharp under the bar: the bar carries its own copy of the
+     picture, blurred, laid where the window's picture is. */
+  body.linux #app-host .ah-bar { overflow: hidden; background: var(--ground-deep, #121318); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body.linux #app-host .ah-bar::before, body.linux #app-host .ah-bar::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+  body.linux #app-host .ah-bar::before { left: -60px; top: -60px; width: calc(100vw + 120px); height: calc(100vh + 120px);
+    background: var(--scene, none) center / cover no-repeat; opacity: 0.55; filter: blur(28px) saturate(170%); }
+  html[data-base] body.linux #app-host .ah-bar::before { opacity: 1; }
+  body.linux #app-host .ah-bar::after { inset: 0; background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04)), rgba(16,16,22,0.42); }
   #app-host .ah-bar .pill.icon { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.12); }
   #app-host .ah-bar .pill.icon[hidden] { display: none; }
   /* Under the bar: the theme's own plain ground (dark, or light on light
