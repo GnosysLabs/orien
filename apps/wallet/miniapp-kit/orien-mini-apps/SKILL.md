@@ -71,6 +71,21 @@ const paid = await window.orien.pay({
 
 The wallet shows the app's name, the amount, the recipient and the memo, and sends only if the person presses **Pay** (with their password or Touch ID when needed). The memo is shown in the prompt; it is **not** written to the network.
 
+### Pay and sign in at once: `orien.pay({ to, amount, memo, nonce })`
+
+For a paid service that also needs to know who paid (a reading, a credit pack), pass a `nonce` from your server. The person sees **one** prompt, "Pay 1 ORN to My App?", which says it also signs them in; pressing Pay signs them in first, then pays. The app needs both `signIn` and `pay` in its manifest's `permissions`.
+
+```js
+const { nonce, payTo, price } = await fetch("https://api.example.com/challenge", { method: "POST" }).then((r) => r.json())
+const paid = await window.orien.pay({ to: payTo, amount: price, memo: "One reading", nonce })
+// paid → { from, to, amount, fee, seq, address, proof }
+await fetch("https://api.example.com/reading", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ nonce, proof: paid.proof, from: paid.from }) })
+```
+
+On the server: check the proof with `verifySignIn` (it gives the wallet's address, which must equal `paid.from`), then confirm on the network that this address sent the price to your receiving address, counting each payment once (keep how many of that payer's payments you have already used, and serve only when the network shows more). Have the server hand the app its receiving address and price, rather than writing them into the app.
+
+A wallet can't pay its own address: while developing, receive into a separate wallet (in Orien Wallet: Wallets → Add) and pay from your main one.
+
 **Never trust the app's word that a payment happened.** Confirm it on your server from the network. The explorer's API lists an address's activity:
 
 ```

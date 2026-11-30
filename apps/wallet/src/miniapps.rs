@@ -179,12 +179,14 @@ fn bridge(m: &Manifest) -> String {
       if (typeof nonce !== "string" || !nonce || nonce.length > 200) return Promise.reject(new Error("signIn needs a nonce from your server (up to 200 characters)."));
       return ask({{ signIn: nonce }});
     }},
-    /** Asks the person to pay ORN: {{ to, amount, memo }} → {{ from, to, amount, seq }}. */
-    pay({{ to, amount, memo }} = {{}}) {{
+    /** Asks the person to pay ORN: {{ to, amount, memo, nonce }} → {{ from, to, amount, fee, seq }},
+     *  plus {{ address, proof }} when a nonce asks the same Pay to sign them in. */
+    pay({{ to, amount, memo, nonce }} = {{}}) {{
       if (typeof to !== "string" || !/^[0-9a-fA-F]{{64}}$/.test(to)) return Promise.reject(new Error("pay needs an Orien address (64 letters and digits)."));
       if (typeof amount !== "string" || !/^\d+(\.\d{{1,9}})?$/.test(amount) || Number(amount) <= 0) return Promise.reject(new Error("pay needs an amount, as a string such as \"12.5\"."));
       if (memo !== undefined && (typeof memo !== "string" || memo.length > 120)) return Promise.reject(new Error("A memo is up to 120 characters."));
-      return ask({{ pay: {{ to, amount, memo: memo || "" }} }});
+      if (nonce !== undefined && (typeof nonce !== "string" || !nonce || nonce.length > 200)) return Promise.reject(new Error("A nonce is a value from your server, up to 200 characters."));
+      return ask({{ pay: {{ to, amount, memo: memo || "", nonce }} }});
     }},
   }});
   Object.defineProperty(window, "orien", {{ value: orien, writable: false, configurable: false }});
@@ -455,6 +457,13 @@ struct PayAsk {
     amount: String,
     #[serde(default)]
     memo: String,
+    /// Given, the same Pay also signs the person in to the app, with this
+    /// one-time value from the app's server: one prompt for both.
+    #[serde(default)]
+    nonce: Option<String>,
+    /// The app's sign-in origin, set here, never by the app.
+    #[serde(skip)]
+    origin: String,
 }
 
 /// What the window shows for a payment.
@@ -469,6 +478,8 @@ struct PayShown {
     address: String,
     /// The wallet has a password and Touch ID doesn't hold it: ask for it.
     password: bool,
+    /// Paying also signs the person in to the app.
+    signs_in: bool,
 }
 
 type Waiting = HashMap<u64, (Sender<Result<serde_json::Value, String>>, PayAsk)>;
@@ -494,7 +505,16 @@ fn ask(app: &AppHandle, id: &str, body: &[u8]) -> Result<serde_json::Value, Stri
         aside(app, id, false);
         return answer;
     }
-    let Some(pay) = question.pay else { return Err("Orien Wallet didn't understand the question.".into()) };
+    let Some(mut pay) = question.pay else { return Err("Orien Wallet didn't understand the question.".into()) };
+    if let Some(nonce) = &pay.nonce {
+        if !may("signIn") {
+            return Err("This app didn't say it would ask you to sign in, so it can't.".into());
+        }
+        if nonce.is_empty() || nonce.len() > 200 || nonce.chars().any(|c| c.is_control()) {
+            return Err("The app's sign-in value isn't valid.".into());
+        }
+    }
+    pay.origin = format!("https://{id}.apps.orien.network");
     if pay.to.len() != 64 || !pay.to.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err("That is not an Orien address.".into());
     }
@@ -515,7 +535,7 @@ fn ask(app: &AppHandle, id: &str, body: &[u8]) -> Result<serde_json::Value, Stri
     let _ = app.emit_to(
         "main",
         "miniapp-pay",
-        PayShown { id: number, app: m.name.clone(), to: pay.to.to_lowercase(), amount: pay.amount, memo: pay.memo, wallet, address, password },
+        PayShown { id: number, app: m.name.clone(), to: pay.to.to_lowercase(), amount: pay.amount, memo: pay.memo, wallet, address, password, signs_in: pay.nonce.is_some() },
     );
     let answer = rx.recv_timeout(WAIT).unwrap_or_else(|_| Err("There was no answer in Orien Wallet.".into()));
     if let Some(waiting) = WAITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_mut()
@@ -536,6 +556,22 @@ pub async fn app_pay_answer(app: AppHandle, id: u64, approve: bool, password: Op
         waiting.as_ref().and_then(|w| w.get(&id)).map(|(_, asked)| asked.clone()).ok_or("The app stopped waiting.")?
     };
     let answer = if approve {
+        // Signed in first, so a payment never goes out without the proof
+        // the app needs to know who paid.
+        let signed = match asked.nonce.clone() {
+            Some(nonce) => {
+                let (handle, origin, password) = (app.clone(), asked.origin.clone(), password.clone());
+                let signed = tauri::async_runtime::spawn_blocking(move || crate::sitesignin::approved(&handle, origin, nonce, password))
+                    .await
+                    .map_err(|error| error.to_string())?;
+                match signed {
+                    Ok(signed) => Some(signed),
+                    Err(problem) if problem.starts_with("password:") => return Err(problem),
+                    Err(problem) => return Err(problem),
+                }
+            }
+            None => None,
+        };
         let sent = crate::send_payment(app.clone(), asked.to.clone(), asked.amount.clone(), password).await;
         match sent {
             Err(problem) if problem.starts_with("password:") => return Err(problem),
@@ -547,7 +583,12 @@ pub async fn app_pay_answer(app: AppHandle, id: u64, approve: bool, password: Op
                     .and_then(|f| orien_net::keys::Wallet::peek(&f).ok())
                     .map(|w| w.0.to_string())
                     .unwrap_or_default();
-                Ok(serde_json::json!({ "from": from, "to": sent.to, "amount": sent.amount_text, "fee": sent.fee_text, "seq": sent.seq }))
+                let mut paid = serde_json::json!({ "from": from, "to": sent.to, "amount": sent.amount_text, "fee": sent.fee_text, "seq": sent.seq });
+                if let Some(signed) = signed {
+                    paid["address"] = signed["address"].clone();
+                    paid["proof"] = signed["proof"].clone();
+                }
+                Ok(paid)
             }
         }
     } else {

@@ -17919,8 +17919,8 @@
   let paAsk = null;
   function paOpen(ask) {
     paAsk = ask; siAsk = null;
-    $("si-title").textContent = `Pay ${ask.amount} ORN?`;
-    $("si-text").innerHTML = `<b data-no-i18n>${esc(ask.app)}</b> asks you to pay <b>${esc(ask.amount)} ORN</b> to <span class="mono" data-no-i18n>${esc(short(ask.to))}</span>${ask.memo ? `, for “<span data-no-i18n>${esc(ask.memo)}</span>”` : ""}.`;
+    $("si-title").innerHTML = `Pay ${esc(ask.amount)} ORN to <span data-no-i18n>${esc(ask.app)}</span>?`;
+    $("si-text").innerHTML = `${ask.memo ? `For “<span data-no-i18n>${esc(ask.memo)}</span>”, to` : "To"} <span class="mono" data-no-i18n>${esc(short(ask.to))}</span>.${ask.signs_in ? "<br>This also signs you in: the app learns this wallet's address." : ""}`;
     $("si-name").innerHTML = walletLabel(ask.wallet);
     $("si-addr").className = "si-addr";
     $("si-addr").textContent = short(ask.address);
