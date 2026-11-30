@@ -2740,6 +2740,12 @@
   .ap-devtag { margin-top: -4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; }
   .st-dev-note { margin-top: 16px; }
   .st-dev-acts { margin: 14px 0 0; }
+  #st-approvals { margin-top: 28px; }
+  .st-appr-label { margin: 0 0 10px; }
+  .st-appr-row { display: flex; align-items: center; gap: 14px; }
+  .st-appr-row .set-txt { flex: 1; min-width: 0; }
+  .st-appr-row .pill { flex: none; }
+  #st-approvals .st-hint { margin-top: 12px; }
   .ap-cell { display: grid; justify-items: center; align-content: start; gap: 8px; }
   .ap-app { align-content: start; }
   .ap-cell .pill { padding: 6px 14px; font-size: 12px; }
@@ -4369,6 +4375,13 @@
       </div>
       <p class="hint st-hint st-dev-note">Apps you load have the same walls as published ones, and their payments are real ORN: test with small amounts.</p>
       <div class="st-dev-acts"><button type="button" class="pill" id="st-dev-docs">How to build an app</button></div>
+      <div id="st-approvals" hidden>
+        <div class="set-label st-appr-label">Orien approvals</div>
+        <div class="set-group" id="st-appr-list"></div>
+        <div class="field" id="st-appr-pw-field" hidden><label for="st-appr-pw">Wallet password, once on this computer</label><div class="box plain"><input id="st-appr-pw" type="password" autocomplete="current-password"></div></div>
+        <p class="hint st-hint" id="st-appr-note">Signed with your main wallet, so Orien Wallet installs these versions. No ORN moves.</p>
+        <div class="problem" id="st-appr-problem" hidden></div>
+      </div>
       </div>
       <div class="st-page" data-page="extensions" hidden>
       <p class="hint st-hint">Send ORN, see your balance, and sign in to orien.network with one click, right from your browser. Your keys never leave Orien Wallet.</p>
@@ -9349,6 +9362,7 @@
     if (page === "report" && !$("bug-sent").hidden) bugPaintSent();
     settingsAt = page;
     if (page === "computer") loadComputerSettings();
+    if (page === "developers") loadApprovals();
     if (page === "referrals") {
       referral.value = null;
       referral.phase = "loading";
@@ -9976,6 +9990,40 @@
     if (want) invoke("apps_sync").catch(() => {});
   };
   $("st-dev-docs").onclick = () => invoke("open_site", { path: "/developers/apps/" }).catch(() => {});
+  // Orien's approvals: only where Orien's dashboard answers (the founder's
+  // computers). Approve and Sign are signed here with the main wallet.
+  async function loadApprovals() {
+    if (phone) return;
+    const found = await invoke("orien_approvals").catch(() => null);
+    const items = found ? [...found.waiting, ...found.unsigned] : [];
+    $("st-approvals").hidden = !found;
+    if (!found) return;
+    $("st-appr-list").innerHTML = items.length
+      ? items.map((it) => `<div class="set-row st-appr-row"><span class="set-txt"><b data-no-i18n>${esc(it.name || it.app)} ${esc(it.version)}</b><small>${it.kind === "submission" ? "Waiting for your approval" : "In Discover, not signed yet"}</small></span><button type="button" class="pill${it.kind === "submission" ? " pearl" : ""}" data-appr-kind="${esc(it.kind)}" data-appr-id="${esc(String(it.id))}" data-appr-name="${esc(it.name || it.app)} ${esc(it.version)}">${it.kind === "submission" ? "Approve" : "Sign"}</button></div>`).join("")
+      : `<div class="set-row"><span class="set-txt"><b>Nothing waiting</b><small>Every version in Discover is signed.</small></span></div>`;
+    $("st-appr-note").textContent = found.signer ? "Signed with your main wallet, so Orien Wallet installs these versions. No ORN moves." : "Switch to your main wallet to approve: only it signs for Orien.";
+  }
+  $("st-appr-list").onclick = async (e) => {
+    const button = e.target.closest("[data-appr-kind]");
+    if (!button) return;
+    const kind = button.dataset.apprKind;
+    if (kind === "submission" && !confirm(`Approve ${button.dataset.apprName} and put it in Discover for everyone?`)) return;
+    $("st-appr-problem").hidden = true;
+    const label = button.textContent;
+    button.disabled = true; button.innerHTML = '<span class="spinner"></span>Signing';
+    try {
+      const password = $("st-appr-pw-field").hidden ? null : $("st-appr-pw").value;
+      await invoke("orien_approve", { kind, id: button.dataset.apprId, password });
+      $("st-appr-pw-field").hidden = true; $("st-appr-pw").value = "";
+      feel("success");
+      await loadApprovals();
+    } catch (err) {
+      const text = String(err);
+      if (text.startsWith("password:")) { $("st-appr-pw-field").hidden = false; $("st-appr-pw").focus(); }
+      problem("st-appr-problem", text === "password: needed" ? "Type this wallet's password, once on this computer." : text === "password: wrong" ? "That isn't this wallet's password." : err);
+      button.disabled = false; button.textContent = label;
+    }
+  };
   // Orien elsewhere: Discord, X and YouTube, in the browser.
   for (const [id, url] of [["st-discord", "https://discord.gg/5FFRZAw3u9"], ["st-x", "https://x.com/OrienNetwork"], ["st-youtube", "https://www.youtube.com/@OrienNetwork"]])
     $(id).onclick = () => invoke("open_post_link", { url }).catch(() => {});
