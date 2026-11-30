@@ -4730,7 +4730,7 @@
       <div class="problem" id="ap-problem" hidden></div>
     </section>
     <section class="screen" id="app-page" hidden>
-      <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>App</h2></div>
+      <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2 id="ap-page-title" data-no-i18n></h2></div>
       <div id="ap-page"></div>
       <div class="problem" id="ap-page-problem" hidden></div>
     </section>
@@ -7804,6 +7804,8 @@
   }
   function paintAppPage() {
     const a = apPreview || (appsFound || []).find((x) => x.id === apPageId);
+    // The page is headed by the app's own name.
+    $("ap-page-title").textContent = a ? a.name : "";
     if (!a) { $("ap-page").innerHTML = ""; return; }
     const asks = [];
     const glyph = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;

@@ -24,7 +24,7 @@ Apps run sealed off from the wallet. Plan for these from the start; they are not
 - **Storage**: `localStorage`, `sessionStorage`, IndexedDB and cookies are the app's own, kept between launches, separate from the wallet and from other apps. Removing the app deletes them.
 - **Synced with the account**: when the person is signed in to Orien Network, `localStorage` (up to 1 MB) follows them to every computer: the wallet starts the app from the account's copy and saves changes back about 1.5 seconds after each one. The latest copy wins, so keep each record under its own key (`"save.slot1"`, `"reading.<id>"`) rather than one big value. IndexedDB, cookies and `sessionStorage` stay on the computer. It's private to the person's account but not end-to-end encrypted: never keep secrets, keys or tokens in `localStorage`. Apps loaded in Developer Mode don't sync.
 - **Avoid** `alert`, `confirm` and `prompt`: build your own dialogs.
-- **Window size**: the window is resizable, from about 730 × 600 points up to full screen. Make the layout fill the space and adapt; there is no phone layout to design.
+- **Window size**: an app always opens in the wallet's wide window, at least 860 points wide (if the wallet is in its small size it widens for the app, and goes back when the app closes). The window can't be resized while the app is open, so the size holds for the whole visit, but it differs between people and computers: from about 860 × 600 points up to full screen. Make the layout fill whatever it gets; there is no phone layout to design.
 
 ## window.orien
 
@@ -238,6 +238,6 @@ Each update is a new version and is reviewed again. Orien can pull an app from D
 - [ ] Description and about say plainly what the app does and what it charges for.
 - [ ] Payments confirmed on your server from the network, never from the app's word.
 - [ ] Sign-in proofs checked on your server with origin `https://<id>.apps.orien.network`.
-- [ ] Tested in Orien Wallet with Developer Mode, at a small and a large window size.
+- [ ] Tested in Orien Wallet with Developer Mode, at a small and a large wide-window size (resize the wallet before opening the app: it can't be resized while the app is open).
 - [ ] A `category` set, and **Store page** in Developer Mode shows nothing Discover would refuse.
 - [ ] Version higher than the one already published.
