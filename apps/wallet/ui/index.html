@@ -7779,7 +7779,7 @@
   }
   // No apps yet: a welcome with a way into Discover and a few apps to start
   // with, rather than a bare line of text.
-  const apCardHtml = (a) => `<div class="ap-card" data-page="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-card-in"><b data-no-i18n>${esc(a.name)}</b><span data-no-i18n>${esc(a.description)}</span></span>${a.kept ? `<span class="ap-added">${a.kept !== a.version ? "Update" : "Added"}</span>` : ""}</div>`;
+  const apCardHtml = (a) => `<div class="ap-card" data-page="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-card-in"><b data-no-i18n>${esc(a.name)}</b><span data-no-i18n>${esc(a.description)}</span></span>${a.kept ? `<span class="ap-added">Added</span>` : ""}</div>`;
   function apWelcome() {
     return `<div class="ap-welcome">
       <div class="ap-art" aria-hidden="true"><span class="t t1"></span><span class="t t2"></span><span class="t t3"><span class="mark brand"></span></span><span class="t t4"></span></div>
@@ -7807,8 +7807,8 @@
     catch (e) { if (!appsFound) { $("ap-list").innerHTML = ""; problem("ap-problem", "Apps can't be loaded right now. Check your internet connection."); } return; }
     paintDiscover();
   }
+  // Added apps keep themselves up to date: no Update button, ever.
   const apButton = (a) => !a.kept ? `<button class="pill pearl" type="button" data-add="${esc(a.id)}">Add</button>`
-    : a.kept !== a.version ? `<button class="pill pearl" type="button" data-add="${esc(a.id)}">Update</button>`
     : `<button class="pill" type="button" data-open="${esc(a.id)}">Open</button>`;
   function paintDiscover() {
     const all = appsFound || [];
@@ -8058,8 +8058,8 @@
     $("ah-icon").innerHTML = kept ? apIcon(kept) : "";
     $("app-host").hidden = false;
     document.body.classList.add("app-open");
-    // What it saved with the account, if that comes quickly.
-    await Promise.race([invoke("app_data_pull", { id }).catch(() => {}), new Promise((done) => setTimeout(done, 2500))]);
+    // The newest version and what it saved with the account, if they come quickly.
+    await Promise.race([Promise.all([invoke("app_freshen", { id }).catch(() => {}), invoke("app_data_pull", { id }).catch(() => {})]), new Promise((done) => setTimeout(done, 4000))]);
     try { await invoke("app_open", { id, widen: wideForApp() }); }
     catch (e) { $("app-host").hidden = true; document.body.classList.remove("app-open"); invoke("app_close").catch(() => {}); problem($("app-page").hidden ? "ap-problem" : "ap-page-problem", e); }
   }
@@ -18388,6 +18388,8 @@
   window.__TAURI__.event.listen("site-signin", (e) => siOpen(e.payload)).catch(() => {});
   window.__TAURI__.event.listen("site-signin-gone", (e) => { if (siAsk && siAsk.id === e.payload) siClose(); }).catch(() => {});
   window.__TAURI__.event.listen("miniapp-pay", (e) => paOpen(e.payload)).catch(() => {});
+  // Apps updated themselves in the background: the lists show it.
+  window.__TAURI__.event.listen("miniapps-updated", () => { appsFound = null; if (!$("apps").hidden) { if (apTabNow === "find") loadDiscover(); else loadMine(); } }).catch(() => {});
   // An app's leaderboard asked to sign in to Orien Network: the wallet's own
   // sign-in, with the app set aside meanwhile, then back to the app.
   let appSigninFrom = null;

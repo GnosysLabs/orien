@@ -1455,6 +1455,70 @@ pub async fn app_add(app: AppHandle, id: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Apps update themselves: every app added from Discover whose published
+/// version is newer is fetched again, quietly. One that's open (in the
+/// window or popped out) waits for next time, so it never changes under the
+/// person. True when any changed.
+fn update_all(app: &AppHandle) -> bool {
+    static UPDATING: Mutex<()> = Mutex::new(());
+    let Ok(_one) = UPDATING.try_lock() else { return false };
+    let Ok(apps) = apps_dir(app) else { return false };
+    let Ok(catalog) = crate::board::apps_catalog(None) else { return false };
+    let mut changed = false;
+    for listed in catalog["apps"].as_array().into_iter().flatten() {
+        let (Some(id), Some(version)) = (listed["id"].as_str().and_then(clean_id), listed["version"].as_str()) else { continue };
+        let kept = std::fs::read_to_string(apps.join(id).join("kept.json")).ok().and_then(|k| serde_json::from_str::<serde_json::Value>(&k).ok());
+        let Some(kept) = kept else { continue };
+        if kept["version"].as_str() == Some(version) || OPEN.lock().unwrap().as_deref() == Some(id) || is_popped(id) {
+            continue;
+        }
+        if fetch(&apps, id).is_ok() {
+            changed = true;
+        }
+    }
+    if changed {
+        let _ = app.emit_to("main", "miniapps-updated", ());
+    }
+    changed
+}
+
+/// Keeps apps up to date in the background: a minute after the wallet
+/// starts, then every few hours.
+pub fn keep_updated(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(60));
+        loop {
+            update_all(&app);
+            std::thread::sleep(Duration::from_secs(4 * 60 * 60));
+        }
+    });
+}
+
+/// An app about to open: if a newer version is published, it's fetched
+/// first (the page waits a moment for it, then opens what's here).
+#[tauri::command]
+pub async fn app_freshen(app: AppHandle, id: String) -> Result<bool, String> {
+    let id = clean_id(&id).ok_or("no such app")?.to_string();
+    let apps = apps_dir(&app)?;
+    if is_dev(&apps, &id) || is_popped(&id) {
+        return Ok(false);
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(kept) = std::fs::read_to_string(apps.join(&id).join("kept.json")).ok().and_then(|k| serde_json::from_str::<serde_json::Value>(&k).ok()) else {
+            return Ok(false);
+        };
+        let listed = crate::board::apps_catalog(Some(&id))?;
+        let Some(version) = listed["app"]["version"].as_str() else { return Ok(false) };
+        if kept["version"].as_str() == Some(version) {
+            return Ok(false);
+        }
+        fetch(&apps, &id).map(|_| true)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// Downloads an app from Discover and keeps it here.
 fn fetch(apps: &Path, id: &str) -> Result<(), String> {
     let dir = apps.join(id);
@@ -1693,7 +1757,8 @@ fn sync(app: &AppHandle) -> Result<bool, String> {
 /// list is drawn again.
 #[tauri::command]
 pub async fn apps_sync(app: AppHandle) -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(move || sync(&app)).await.map_err(|error| error.to_string())?
+    // Brought in line with the account, then up to date.
+    tauri::async_runtime::spawn_blocking(move || sync(&app).map(|changed| update_all(&app) || changed)).await.map_err(|error| error.to_string())?
 }
 
 /// Whether apps go with the account, read, or switched with `on`.

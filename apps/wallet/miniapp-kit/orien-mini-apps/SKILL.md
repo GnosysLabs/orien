@@ -241,7 +241,7 @@ Developer Mode applies the same walls as a published app (only listed servers, `
 
 Reviews look for, and reject: hidden or obfuscated code (packed scripts, encoded code that is decoded and run), data sent anywhere the description doesn't explain, payments the description and about text don't make clear, repeated or surprising payment prompts, fake wallet prompts or forms asking for a recovery phrase or password, attempts to reach the wallet's internals or unlisted servers, and anything harmful, deceptive, illegal or adult. Minified builds of well-known libraries are fine; for a built app, the source lets reviewers check the rest.
 
-Each update is a new version and is reviewed again. Orien can pull an app from Discover at once if it's reported and found harmful.
+Each update is a new version and is reviewed again. Once approved it reaches everyone who added the app by itself: wallets fetch new versions in the background and when the app opens, never while it's open, and people never press an Update button. Orien can pull an app from Discover at once if it's reported and found harmful.
 
 ## A minimal app
 
