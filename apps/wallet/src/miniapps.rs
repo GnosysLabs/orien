@@ -502,8 +502,8 @@ fn is_popped(id: &str) -> bool {
     POPPED.lock().unwrap().iter().any(|p| p == id)
 }
 
-/// Moves the open app into a window of its own: the same page, so music
-/// keeps playing and nothing reloads. The wallet's window goes back to its
+/// Moves the open app into a window of its own, at the size it had: the
+/// same page, so music keeps playing and nothing reloads. The wallet's window goes back to its
 /// own screens and size. Closing the app's window closes the app.
 /// Async, as making a window from a synchronous command deadlocks on Windows.
 #[tauri::command]
@@ -518,8 +518,10 @@ pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
     let (red, green, blue) = *crate::BACKDROP.lock().unwrap();
     let window = tauri::window::WindowBuilder::new(&app, popped_label(&id))
         .title(&m.name)
+        // The size the app had in the wallet, kept: it can't be resized.
         .inner_size(size.width.max(480.0), size.height.max(360.0))
-        .min_inner_size(480.0, 360.0)
+        .resizable(false)
+        .maximizable(false)
         .position(place.x + 36.0, place.y + 36.0)
         .background_color(tauri::window::Color(red, green, blue, 255))
         .build()

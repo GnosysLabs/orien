@@ -190,7 +190,7 @@ rm -rf upload && mkdir -p upload/source && cp -R dist/. upload/ && rsync -a --ex
 
 ## Design so it feels at home
 
-- People can **pop an app out** into a window of its own (the button beside Close), keep it running (music keeps playing) and use the wallet or other apps meanwhile. That window can be resized down to 480 × 360, so lay the app out for any size from there up, and keep working when it's in the background.
+- People can **pop an app out** into a window of its own (the button beside Close), keep it running (music keeps playing) and use the wallet or other apps meanwhile. That window keeps the size the app had in the wallet and can't be resized. Keep working when it's in the background.
 
 - Full-bleed: give the page its own background edge to edge; don't draw a phone-sized column in the middle of a big window.
 - Dark-first works best beside the wallet. Generous spacing: nothing cramped against edges or other elements.
