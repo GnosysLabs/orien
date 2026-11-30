@@ -89,7 +89,9 @@ A wallet can't pay its own address: while developing, receive into a separate wa
 
 ### Leaderboards: `orien.leaderboard`
 
-Orien Network keeps leaderboards for apps: no server of your own. Add `"leaderboard"` to `permissions`. Players signed in to Orien Network are on the boards under their Orien Network username and picture; anyone can look. Each player keeps their **best** score per board.
+Orien Network keeps leaderboards for apps: no server of your own. Add `"leaderboard"` to `permissions`. Each player keeps their **best** score per board; anyone can look.
+
+**Posting is automatic.** A player whose Orien Wallet is signed in to Orien Network is on the boards under their Orien Network username and picture the moment you call `post`: there is no prompt, no approval and nothing to choose, in the wallet or in your app. Don't add a "share your score?" step or an opt-in; just post when a run ends. The only time a player sees anything is when their wallet isn't signed in to Orien Network: then `post` returns `signedIn: false`, and you offer the sign-in button below.
 
 ```js
 const lb = window.orien?.leaderboard            // undefined outside the wallet: hide your leaderboard UI
