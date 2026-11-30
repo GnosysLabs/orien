@@ -2776,7 +2776,9 @@
   .ap-skel-grid { display: grid; grid-template-columns: repeat(auto-fill, 104px); gap: 26px 18px; padding: 10px 2px 24px; }
   .ap-skel-cell { display: grid; justify-items: center; gap: 12px; }
   .ap-skel-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
-  .ap-skel-card { display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--card, rgba(255,255,255,0.05)); }
+  .ap-skel-card { display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; border: 1px solid var(--line); background: var(--card, rgba(255,255,255,0.05)); }
+  .ap-skel-row { display: flex; align-items: center; gap: 16px; padding: 16px; }
+  .ap-skel.ap-skel-shot { width: 100%; aspect-ratio: 16 / 9; border-radius: 0; }
   .ap-skel-lines { flex: 1; display: grid; gap: 10px; }
   .ap-skel { display: block; border-radius: 8px; background: linear-gradient(100deg, rgba(255,255,255,0.05) 30%, rgba(255,255,255,0.13) 50%, rgba(255,255,255,0.05) 70%) 0 0 / 300% 100%; animation: ap-shimmer 1.5s ease-in-out infinite; }
   .ap-skel-icon { width: 76px; height: 76px; border-radius: 22px; }
@@ -2822,8 +2824,15 @@
   .ap-preview-note .ok { color: var(--good); font-size: 13px; }
   /* Discover: a card per app, two side by side where there's room. */
   .ap-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
-  .ap-card { display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 20px; border: 1px solid var(--line);
+  .ap-card { display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; border: 1px solid var(--line);
     background: var(--card, rgba(255,255,255,0.05)); cursor: pointer; text-align: left; color: inherit; font: inherit; }
+  .ap-card-row { display: flex; align-items: center; gap: 16px; padding: 16px; }
+  /* Discover: the app's first screenshot across the top of its card,
+     shimmering in its place until it has loaded. */
+  .ap-card-shot { display: block; aspect-ratio: 16 / 9; border-bottom: 1px solid var(--line);
+    background: linear-gradient(100deg, rgba(255,255,255,0.05) 30%, rgba(255,255,255,0.12) 50%, rgba(255,255,255,0.05) 70%) 0 0 / 300% 100%; animation: ap-shimmer 1.5s ease-in-out infinite; }
+  .ap-card-shot.in { animation: none; background: none; }
+  .ap-card-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ap-card .ap-icon { width: 60px; height: 60px; border-radius: 17px; font-size: 24px; flex: none; }
   .ap-card-in { flex: 1; min-width: 0; display: grid; gap: 4px; }
   .ap-card-in b { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
@@ -2846,10 +2855,10 @@
   .ap-shot.in { min-width: 0; animation: none; background: none; }
   .ap-shots img { height: 300px; border-radius: 16px; border: 1px solid var(--line); display: block; box-sizing: border-box; }
   /* Pictures on the app pages and in Discover appear once loaded, never as an empty frame. */
-  .ap-shots img, .ap-icon img, .ap-by .avatar img, .ap-board .avatar img { opacity: 0; transition: opacity .35s ease; }
+  .ap-shots img, .ap-card-shot img, .ap-icon img, .ap-by .avatar img, .ap-board .avatar img { opacity: 0; transition: opacity .35s ease; }
   .ap-icon:has(> img:not(.in)) { background: linear-gradient(100deg, rgba(255,255,255,0.05) 30%, rgba(255,255,255,0.12) 50%, rgba(255,255,255,0.05) 70%) 0 0 / 300% 100%; animation: ap-shimmer 1.5s ease-in-out infinite; }
-  @media (prefers-reduced-motion: reduce) { .ap-shot, .ap-icon { animation: none !important; } }
-  .ap-shots img.in, .ap-icon img.in, .ap-by .avatar img.in, .ap-board .avatar img.in { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .ap-shot, .ap-card-shot, .ap-icon { animation: none !important; } }
+  .ap-shots img.in, .ap-card-shot img.in, .ap-icon img.in, .ap-by .avatar img.in, .ap-board .avatar img.in { opacity: 1; }
   .ap-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
   .ap-fact { padding: 16px 18px; border-radius: 18px; border: 1px solid var(--line); background: var(--card, rgba(255,255,255,0.05)); }
   .ap-fact h4 { margin: 0 0 10px; font-size: 13px; color: var(--dim); font-weight: 600; }
@@ -4815,7 +4824,7 @@
         <button class="tab" role="tab" id="ap-tab-dev" aria-selected="false" hidden>In development</button>
       </div>
       <div id="ap-mine"><div class="ap-grid" id="ap-grid"><div class="ap-skel-grid" aria-label="Loading your apps" role="status"><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div></div></div></div>
-      <div id="ap-find" hidden><div class="ap-cats" id="ap-cats" role="tablist" aria-label="Categories" hidden></div><div class="ap-list" id="ap-list"><div class="ap-skel-list" aria-label="Loading Discover" role="status"><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div></div></div></div>
+      <div id="ap-find" hidden><div class="ap-cats" id="ap-cats" role="tablist" aria-label="Categories" hidden></div><div class="ap-list" id="ap-list"><div class="ap-skel-list" aria-label="Loading Discover" role="status"><div class="ap-skel-card"><span class="ap-skel ap-skel-shot"></span><span class="ap-skel-row"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-shot"></span><span class="ap-skel-row"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-shot"></span><span class="ap-skel-row"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-shot"></span><span class="ap-skel-row"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></span></div></div></div></div>
       <div class="problem" id="ap-problem" hidden></div>
     </section>
     <section class="screen" id="app-page" hidden>
@@ -7753,7 +7762,7 @@
   }
   $("ap-tab-find").onclick = () => apTab("find");
   // While the apps load: their shapes, softly shimmering, not a word.
-  const AP_LIST_LOADING = '<div class="ap-skel-list" aria-label="Loading Discover" role="status"><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div></div>';
+  const AP_LIST_LOADING = '<div class="ap-skel-list" aria-label="Loading Discover" role="status"><div class="ap-skel-card"><span class="ap-skel ap-skel-shot"></span><span class="ap-skel-row"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-shot"></span><span class="ap-skel-row"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-shot"></span><span class="ap-skel-row"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-shot"></span><span class="ap-skel-row"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></span></div></div>';
   async function openApps() {
     show("apps");
     apTab(apTabNow);
@@ -7797,7 +7806,8 @@
   }
   // No apps yet: a welcome with a way into Discover and a few apps to start
   // with, rather than a bare line of text.
-  const apCardHtml = (a) => `<div class="ap-card" data-page="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-card-in"><b data-no-i18n>${esc(a.name)}</b><span data-no-i18n>${esc(a.description)}</span></span>${a.kept ? `<span class="ap-added" role="img" aria-label="Added"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>` : ""}</div>`;
+  const apCardShot = (a) => { const u = (a.screenshots || [])[0]; return u ? `<span class="ap-card-shot${apSeen.has(u) ? " in" : ""}">${apImg(u)}</span>` : ""; };
+  const apCardHtml = (a, shot) => `<div class="ap-card" data-page="${esc(a.id)}">${shot ? apCardShot(a) : ""}<span class="ap-card-row"><span class="ap-icon">${apIcon(a)}</span><span class="ap-card-in"><b data-no-i18n>${esc(a.name)}</b><span data-no-i18n>${esc(a.description)}</span></span>${a.kept ? `<span class="ap-added" role="img" aria-label="Added"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>` : ""}</span></div>`;
   function apWelcome() {
     return `<div class="ap-welcome">
       <div class="ap-art" aria-hidden="true"><span class="t t1"></span><span class="t t2"></span><span class="t t3"><span class="mark brand"></span></span><span class="t t4"></span></div>
@@ -7812,7 +7822,7 @@
     const box = $("ap-suggest");
     const picks = (appsFound || []).filter((a) => !a.kept).slice(0, 4);
     if (!box || !picks.length || apTabNow !== "mine") return;
-    $("ap-suggest-list").innerHTML = picks.map(apCardHtml).join("");
+    $("ap-suggest-list").innerHTML = picks.map((a) => apCardHtml(a)).join("");
     box.hidden = false;
   }
   async function loadDiscover() {
@@ -7838,7 +7848,7 @@
     $("ap-cats").innerHTML = [["all", "All"], ...used].map(([id, name]) => `<button class="pill${apCat === id ? " pearl on" : ""}" type="button" role="tab" aria-selected="${apCat === id}" data-cat="${esc(id)}">${esc(name)}</button>`).join("");
     const list = apCat === "all" ? all : all.filter((a) => a.category === apCat);
     apDraw($("ap-list"), list.length
-      ? list.map(apCardHtml).join("")
+      ? list.map((a) => apCardHtml(a, true)).join("")
       : '<div class="ap-empty">No apps yet. They\'ll show here as they arrive.</div>');
   }
   // Press and hold an app (or right-click it) to remove it.
@@ -7995,7 +8005,7 @@
   const apBoard = {};
   // Pictures fade in as they finish loading (see .ap-shots img.in); one
   // already in the cache shows at once.
-  const apLoaded = (img) => { apSeen.add(img.getAttribute("src")); img.classList.add("in"); if (img.parentElement.classList.contains("ap-shot")) img.parentElement.classList.add("in"); };
+  const apLoaded = (img) => { apSeen.add(img.getAttribute("src")); img.classList.add("in"); if (img.parentElement.matches(".ap-shot, .ap-card-shot")) img.parentElement.classList.add("in"); };
   document.addEventListener("load", (e) => { if (e.target.tagName === "IMG" && e.target.closest("#apps, #app-page")) apLoaded(e.target); }, true);
   const apShowLoaded = (root) => root.querySelectorAll("img:not(.in)").forEach((img) => { if (img.complete && img.naturalWidth) apLoaded(img); });
   for (const id of ["apps", "app-page"]) new MutationObserver(() => apShowLoaded($(id))).observe($(id), { childList: true, subtree: true });

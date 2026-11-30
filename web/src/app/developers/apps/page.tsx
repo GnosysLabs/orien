@@ -118,7 +118,7 @@ export default function AppsForDevelopersPage() {
           </li>
           <li>
             <b>A square icon</b> of at least 512 × 512 pixels (PNG, JPEG or WebP), and <b>1 to 8 screenshots</b>, both inside
-            the zip.
+            the zip. The first screenshot is your app&apos;s card in Discover, so make it your best screen.
           </li>
           <li>
             <b>Its source code</b>, only if those files are built from other code (a bundler, a game engine): put that

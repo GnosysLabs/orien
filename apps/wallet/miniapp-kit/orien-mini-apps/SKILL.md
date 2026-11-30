@@ -179,7 +179,7 @@ A zip with `index.html` and `orien-app.json` **at the top level** (not inside a 
 | `bestWithController` | Optional, `true` for a game that plays best with a controller. Its page in Discover shows **Best with controller**, and as the app opens the wallet shows a card asking the player to press a button on their controller, with **Play without one**. The card goes the moment a controller answers, so don't draw your own. Keyboard controls must still work. |
 | `about` | Up to 4,000 characters. |
 | `icon` | Required. **Square, at least 512 × 512 px**, PNG, JPEG or WebP, up to 1 MB. Full-bleed artwork; the wallet rounds the corners itself. |
-| `screenshots` | Required: **1 to 8** pictures of the running app, inside the zip. Landscape, around 1280 × 800 or larger. |
+| `screenshots` | Required: **1 to 8** pictures of the running app, inside the zip. Landscape, around 1280 × 800 or larger. **The first one is your card in Discover**, shown 16:9 across the top: pick your best-looking screen, with the action near the middle. |
 | `servers` | Up to 20 origins, `https://` or `wss://`, with nothing after the host name or port (no path, no trailing slash). List every server the app talks to. |
 | `permissions` | Any of `signIn`, `pay`, `leaderboard`, `folder`. List only what the app uses. |
 | `leaderboard` | Optional: `"lowerIsBetter": true` when the lowest score wins, `"most"`: the highest score that can be real, `"format": "time"` for milliseconds, `"boards"`: up to 10 `{ id, name }`. See Leaderboards. |
