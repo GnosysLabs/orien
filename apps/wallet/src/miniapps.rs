@@ -85,7 +85,45 @@ fn is_dev(apps: &Path, id: &str) -> bool {
 }
 
 fn clean_id(id: &str) -> Option<&str> {
-    (!id.is_empty() && id.len() <= 40 && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')).then_some(id)
+    let bare = id.strip_suffix(DEV).unwrap_or(id);
+    (!bare.is_empty() && bare.len() <= 40 && bare.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')).then_some(id)
+}
+
+/// An app loaded from a folder is kept apart from the published one, under
+/// its id with this after it (`dust-and-doom_dev`), so both can be on this
+/// computer at once, each with its own storage. App ids can't hold `_`.
+const DEV: &str = "_dev";
+
+/// The app's own id, from the name it's kept under.
+fn app_id(key: &str) -> &str {
+    key.strip_suffix(DEV).unwrap_or(key)
+}
+
+/// Before dev copies were kept apart they shared the published app's place:
+/// they move to their own, and a published copy there stays (or, if it was
+/// replaced, comes back from the account the next time apps are synced).
+fn move_dev_copies(apps: &Path) {
+    let Ok(entries) = std::fs::read_dir(apps) else { return };
+    for entry in entries.flatten() {
+        let key = entry.file_name().to_string_lossy().to_string();
+        let old = entry.path();
+        if key.ends_with(DEV) || !old.join("dev.json").exists() {
+            continue;
+        }
+        let new = apps.join(format!("{key}{DEV}"));
+        if std::fs::create_dir_all(&new).is_err() {
+            continue;
+        }
+        for name in ["dev.json", "folder.json"] {
+            if old.join(name).exists() {
+                let _ = std::fs::rename(old.join(name), new.join(name));
+            }
+        }
+        // Nothing of the published app there: the place goes.
+        if !old.join("kept.json").exists() && !old.join("files").exists() {
+            let _ = std::fs::remove_dir_all(&old);
+        }
+    }
 }
 
 fn manifest(dir: &Path) -> Option<Manifest> {
@@ -123,6 +161,7 @@ pub struct Kept {
 pub fn apps_installed(app: AppHandle) -> Result<Vec<Kept>, String> {
     use base64::Engine;
     let dir = apps_dir(&app)?;
+    move_dev_copies(&dir);
     let mut apps: Vec<Kept> = std::fs::read_dir(&dir)
         .map(|entries| {
             entries
@@ -130,7 +169,7 @@ pub fn apps_installed(app: AppHandle) -> Result<Vec<Kept>, String> {
                 .filter_map(|e| {
                     let id = e.file_name().to_string_lossy().to_string();
                     let files = files_of(&dir, &id);
-                    let m = manifest(&files).filter(|m| id == m.id)?;
+                    let mut m = manifest(&files).filter(|m| app_id(&id) == m.id)?;
                     let icon_data = m.icon.as_deref().filter(|i| !i.contains("..")).and_then(|icon| {
                         let path = files.join(icon);
                         let bytes = std::fs::read(&path).ok().filter(|b| b.len() <= 512 * 1024)?;
@@ -138,6 +177,11 @@ pub fn apps_installed(app: AppHandle) -> Result<Vec<Kept>, String> {
                         kind.starts_with("image/").then(|| format!("data:{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
                     });
                     let dev = is_dev(&dir, &id);
+                    // A dev copy is opened, previewed and removed by the
+                    // name it's kept under.
+                    if dev {
+                        m.id = id.clone();
+                    }
                     Some(Kept { manifest: m, icon_data, dev })
                 })
                 .collect()
@@ -1085,8 +1129,11 @@ static ACCOUNT: Mutex<Option<Sender<bool>>> = Mutex::new(None);
 const ACCOUNT_WAIT: Duration = Duration::from_secs(900);
 
 /// An app's question about its leaderboards.
-fn leaderboard(app: &AppHandle, id: &str, name: &str, question: Question) -> Result<serde_json::Value, String> {
+fn leaderboard(app: &AppHandle, key: &str, name: &str, question: Question) -> Result<serde_json::Value, String> {
     let dir = crate::folder(app)?;
+    // Boards are the app's own, whichever copy asks (a dev copy posts to
+    // the published app's boards).
+    let id = app_id(key);
     if let Some(ScoreAsk { board, score }) = question.score {
         if !valid_board(&board) || score < 0 {
             return Err("That score or board isn't valid.".into());
@@ -1125,11 +1172,11 @@ fn leaderboard(app: &AppHandle, id: &str, name: &str, question: Question) -> Res
     }
     let (tx, rx) = channel();
     *ACCOUNT.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(tx);
-    aside(app, id, true);
+    aside(app, key, true);
     let _ = app.emit_to("main", "miniapp-account", name.to_string());
     let signed_in = rx.recv_timeout(ACCOUNT_WAIT).unwrap_or(false);
     ACCOUNT.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
-    aside(app, id, false);
+    aside(app, key, false);
     Ok(serde_json::json!({ "signedIn": signed_in && crate::board::signed_in(&dir) }))
 }
 
@@ -1231,7 +1278,7 @@ fn ask(app: &AppHandle, id: &str, body: &[u8]) -> Result<serde_json::Value, Stri
         aside(app, id, true);
         // Signs for the app's own name on orien.network, which its server
         // checks the proof against.
-        let answer = crate::sitesignin::request_as(app, format!("https://{id}.apps.orien.network"), nonce, Some(m.name.clone()));
+        let answer = crate::sitesignin::request_as(app, format!("https://{}.apps.orien.network", app_id(id)), nonce, Some(m.name.clone()));
         aside(app, id, false);
         return answer;
     }
@@ -1244,7 +1291,7 @@ fn ask(app: &AppHandle, id: &str, body: &[u8]) -> Result<serde_json::Value, Stri
             return Err("The app's sign-in value isn't valid.".into());
         }
     }
-    pay.origin = format!("https://{id}.apps.orien.network");
+    pay.origin = format!("https://{}.apps.orien.network", app_id(id));
     if pay.to.len() != 64 || !pay.to.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err("That is not an Orien address.".into());
     }
@@ -1486,10 +1533,13 @@ pub fn app_load_demo(app: AppHandle) -> Result<Manifest, String> {
     for (name, bytes) in DEMO {
         std::fs::write(folder.join(name), bytes).map_err(|error| error.to_string())?;
     }
-    let m = manifest(&folder).ok_or("The demo app couldn't be read.")?;
-    let kept = dir.join("apps").join(&m.id);
+    let mut m = manifest(&folder).ok_or("The demo app couldn't be read.")?;
+    move_dev_copies(&dir.join("apps"));
+    let key = format!("{}{DEV}", m.id);
+    let kept = dir.join("apps").join(&key);
     std::fs::create_dir_all(&kept).map_err(|error| error.to_string())?;
     std::fs::write(kept.join("dev.json"), serde_json::json!({ "path": folder }).to_string()).map_err(|error| error.to_string())?;
+    m.id = key;
     Ok(m)
 }
 
@@ -1720,9 +1770,12 @@ pub async fn app_load_folder(app: AppHandle) -> Result<Option<Manifest>, String>
     if !folder.join("index.html").is_file() {
         return Err("That folder has no index.html beside orien-app.json.".into());
     }
-    let m = manifest(&folder).ok_or("orien-app.json isn't right: it needs an id (lowercase letters, digits and dashes) and a name.")?;
-    let kept = dir.join("apps").join(&m.id);
+    let mut m = manifest(&folder).ok_or("orien-app.json isn't right: it needs an id (lowercase letters, digits and dashes) and a name.")?;
+    move_dev_copies(&dir.join("apps"));
+    let key = format!("{}{DEV}", m.id);
+    let kept = dir.join("apps").join(&key);
     std::fs::create_dir_all(&kept).map_err(|error| error.to_string())?;
     std::fs::write(kept.join("dev.json"), serde_json::json!({ "path": folder }).to_string()).map_err(|error| error.to_string())?;
+    m.id = key;
     Ok(Some(m))
 }
