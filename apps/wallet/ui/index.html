@@ -17864,7 +17864,7 @@
   function siOpen(ask) {
     siAsk = ask; paAsk = null;
     $("si-title").textContent = `Sign in to ${ask.site}?`;
-    $("si-text").innerHTML = "The website learns this wallet's address.<br>No ORN moves.";
+    $("si-text").innerHTML = ask.app ? "The app learns this wallet's address.<br>No ORN moves." : "The website learns this wallet's address.<br>No ORN moves.";
     $("si-name").innerHTML = walletLabel(ask.wallet);
     $("si-addr").textContent = short(ask.address);
     const icon = typeof iconOf === "function" ? iconOf(ask.address) : "";

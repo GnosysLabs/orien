@@ -440,7 +440,7 @@ fn ask(app: &AppHandle, id: &str, body: &[u8]) -> Result<serde_json::Value, Stri
         aside(app, id, true);
         // Signs for the app's own name on orien.network, which its server
         // checks the proof against.
-        let answer = crate::sitesignin::request(app, format!("https://{id}.apps.orien.network"), nonce);
+        let answer = crate::sitesignin::request_as(app, format!("https://{id}.apps.orien.network"), nonce, Some(m.name.clone()));
         aside(app, id, false);
         return answer;
     }

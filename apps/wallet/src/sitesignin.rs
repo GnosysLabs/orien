@@ -79,6 +79,8 @@ struct Ask {
     address: String,
     /// The wallet has a password and Touch ID doesn't hold it: ask for it.
     password: bool,
+    /// A mini app asks, under its own name, rather than a website.
+    app: bool,
 }
 
 /// The website's name as people know it: `example.com`, `localhost:3000`.
@@ -109,6 +111,11 @@ pub fn approved(app: &AppHandle, origin: String, nonce: String, password: Option
 }
 
 pub fn request(app: &AppHandle, origin: String, nonce: String) -> Result<serde_json::Value, String> {
+    request_as(app, origin, nonce, None)
+}
+
+/// A sign-in asked by a mini app: the prompt names the app, not its origin.
+pub fn request_as(app: &AppHandle, origin: String, nonce: String, name: Option<String>) -> Result<serde_json::Value, String> {
     check(&origin, &nonce)?;
     let dir = crate::folder(app)?;
     let file = crate::wallet_file(&dir).ok_or("Make a wallet in Orien Wallet first.")?;
@@ -130,7 +137,9 @@ pub fn request(app: &AppHandle, origin: String, nonce: String) -> Result<serde_j
         .insert(id, (tx, Asked { origin: origin.clone(), nonce }));
     #[cfg(desktop)]
     crate::background::show(app);
-    let _ = app.emit("site-signin", Ask { id, site: site(&origin), origin, wallet, address, password });
+    let is_app = name.is_some();
+    let shown = name.unwrap_or_else(|| site(&origin));
+    let _ = app.emit("site-signin", Ask { id, site: shown, origin, wallet, address, password, app: is_app });
     let answer = rx.recv_timeout(WAIT).unwrap_or_else(|_| Err("There was no answer in Orien Wallet.".into()));
     if let Some(waiting) = WAITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_mut()
         && waiting.remove(&id).is_some()
