@@ -191,6 +191,14 @@ fn bridge(m: &Manifest) -> String {
   }});
   Object.defineProperty(window, "orien", {{ value: orien, writable: false, configurable: false }});
   window.dispatchEvent(new Event("orien#initialized"));
+  // Shown only once it has fully drawn: its page, pictures and fonts loaded,
+  // and a moment for the layout to settle, so nothing shifts after.
+  let shown = false;
+  const ready = () => {{ if (shown) return; shown = true; fetch("/__orien/ready", {{ method: "POST" }}).catch(() => {{}}); }};
+  window.addEventListener("load", () => {{
+    const fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+    Promise.race([fonts, new Promise((done) => setTimeout(done, 2500))]).then(() => setTimeout(ready, 150));
+  }}, {{ once: true }});
   // No scroll bars in apps: they scroll as before, without the bars.
   const bars = document.createElement("style");
   bars.textContent = "*{{scrollbar-width:none!important}}*::-webkit-scrollbar{{display:none!important;width:0!important;height:0!important}}";
@@ -266,13 +274,7 @@ pub fn app_open(app: AppHandle, id: String) -> Result<Manifest, String> {
             }
             url.starts_with(&home)
         })
-        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
-        // Shown once its page has loaded, not as a blank flash before.
-        .on_page_load(|webview, payload| {
-            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) && !ASIDE.load(std::sync::atomic::Ordering::Relaxed) {
-                let _ = webview.show();
-            }
-        });
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
     // Storage of its own.
     #[cfg(any(windows, target_os = "linux"))]
     {
@@ -287,6 +289,14 @@ pub fn app_open(app: AppHandle, id: String) -> Result<Manifest, String> {
     }
     let webview = window.add_child(builder, position, size).map_err(|error| error.to_string())?;
     let _ = webview.hide();
+    // Shown when the app says it has drawn; at the latest after eight seconds.
+    {
+        let (app, id) = (app.clone(), id.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(8));
+            reveal(&app, &id);
+        });
+    }
     *OPEN.lock().unwrap() = Some(id);
     Ok(m)
 }
@@ -320,6 +330,16 @@ pub fn fit(app: &AppHandle) {
     {
         let _ = webview.set_position(position);
         let _ = webview.set_size(size);
+    }
+}
+
+/// Shows the open app once it has drawn, unless it's aside for a prompt.
+fn reveal(app: &AppHandle, id: &str) {
+    if OPEN.lock().unwrap().as_deref() != Some(id) || ASIDE.load(std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    if let Some(webview) = app.get_webview(&label(id)) {
+        let _ = webview.show();
     }
 }
 
@@ -395,6 +415,10 @@ pub fn serve(app: &AppHandle, webview: &str, request: tauri::http::Request<Vec<u
         return responder.respond(reply(403, serde_json::json!({ "error": "not an app" })));
     };
     let path = request.uri().path().to_string();
+    if path == "/__orien/ready" && request.method() == tauri::http::Method::POST {
+        reveal(app, &id);
+        return responder.respond(reply(200, serde_json::json!({ "ok": true })));
+    }
     if path == "/__orien/nav" && request.method() == tauri::http::Method::POST {
         let back = serde_json::from_slice::<serde_json::Value>(request.body()).ok().and_then(|v| v["back"].as_bool()).unwrap_or(false);
         if OPEN.lock().unwrap().as_deref() == Some(id.as_str()) {
