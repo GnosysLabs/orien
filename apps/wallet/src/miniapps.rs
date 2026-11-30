@@ -10,6 +10,11 @@
 //!   wallet's own webview only);
 //! - its storage is its own, apart from the wallet's and other apps'.
 //!
+//! Signed in to Orien Network, the apps added and what each saved (its
+//! `localStorage`) are kept with the account too, so they follow the person
+//! to every computer (see `apps_sync` and `/__orien/data`). Apps loaded in
+//! Developer Mode stay on this computer.
+//!
 //! The one way to the wallet is `window.orien`, which posts to
 //! `/__orien/ask` on the same scheme. A payment or a sign-in is asked of the
 //! person with the wallet's own prompt, over the app (hidden meanwhile).
@@ -157,7 +162,8 @@ fn policy(m: &Manifest) -> String {
 }
 
 /// The page script every app gets: `window.orien`.
-fn bridge(m: &Manifest) -> String {
+fn bridge(m: &Manifest, sync: Option<&serde_json::Value>) -> String {
+    let saved = sync.map(|kept| synced_storage(kept)).unwrap_or_default();
     let name = serde_json::to_string(&m.name).unwrap_or_else(|_| "\"\"".into());
     let id = serde_json::to_string(&m.id).unwrap_or_else(|_| "\"\"".into());
     format!(
@@ -204,7 +210,51 @@ fn bridge(m: &Manifest) -> String {
   bars.textContent = "*{{scrollbar-width:none!important}}*::-webkit-scrollbar{{display:none!important;width:0!important;height:0!important}}";
   const putBars = () => (document.head || document.documentElement).append(bars);
   if (document.documentElement) putBars(); else document.addEventListener("DOMContentLoaded", putBars, {{ once: true }});
+{saved}
 }})();"#
+    )
+}
+
+/// The part of the page script that keeps the app's `localStorage` with the
+/// account: it starts from the account's copy when that's later than the
+/// one here (merged with what's here, the first time on this computer), and
+/// sends the whole of it back a moment after each change.
+fn synced_storage(kept: &serde_json::Value) -> String {
+    let kept = serde_json::to_string(kept).unwrap_or_else(|_| "null".into());
+    format!(
+        r#"  (() => {{
+    let ls; try {{ ls = window.localStorage; }} catch {{ return; }}
+    if (!ls) return;
+    const SYNC = {kept};
+    const MARK = "__orien_synced";
+    const S = Storage.prototype, set = S.setItem, rem = S.removeItem, clr = S.clear;
+    let timer = 0;
+    const send = (keep) => {{
+      timer = 0;
+      const data = {{}};
+      for (let i = 0; i < ls.length; i++) {{ const k = ls.key(i); if (k !== MARK) data[k] = ls.getItem(k); }}
+      const changed = Date.now();
+      set.call(ls, MARK, String(changed));
+      fetch("/__orien/data", {{ method: "POST", body: JSON.stringify({{ data, changed }}), keepalive: !!keep }}).catch(() => {{}});
+    }};
+    const dirty = () => {{ clearTimeout(timer); timer = setTimeout(send, 1500); }};
+    const here = Number(ls.getItem(MARK) || 0);
+    const before = ls.length;
+    const theirs = SYNC && SYNC.data && typeof SYNC.data === "object" ? SYNC.data : null;
+    const at = SYNC && Number(SYNC.changed) || 0;
+    if (theirs && at > here) {{
+      if (here) clr.call(ls);
+      for (const [k, v] of Object.entries(theirs)) if (k !== MARK) set.call(ls, k, String(v));
+      set.call(ls, MARK, String(at));
+      if (!here && before) dirty();
+    }} else if (here > at || (!here && before)) dirty();
+    S.setItem = function (k, v) {{ set.call(this, k, v); if (this === ls && k !== MARK) dirty(); }};
+    S.removeItem = function (k) {{ rem.call(this, k); if (this === ls && k !== MARK) dirty(); }};
+    S.clear = function () {{ clr.call(this); if (this === ls) dirty(); }};
+    const flush = () => {{ if (timer) {{ clearTimeout(timer); send(true); }} }};
+    Object.defineProperty(window, "__orienFlush", {{ value: flush }});
+    window.addEventListener("pagehide", flush);
+  }})();"#
     )
 }
 
@@ -231,13 +281,17 @@ pub fn app_open(app: AppHandle, id: String) -> Result<Manifest, String> {
         let _ = webview.close();
     }
     let (position, size) = bounds(&window).ok_or("no window size")?;
+    // Kept with the account: what it saved there, fetched just before by
+    // `app_data_pull`. If that couldn't be fetched (offline), this time the
+    // app keeps to this computer, so an older copy never goes over a newer.
+    let synced = if syncing(&app, &id) { DATA_IN.lock().unwrap().as_ref().and_then(|d| d.get(&id).cloned()) } else { None };
     let url = format!("{SCHEME}://localhost/{id}/index.html").parse().map_err(|_| "bad address")?;
     let home = format!("{SCHEME}://localhost/{id}/");
     #[cfg(windows)]
     let home_alt = format!("http://{SCHEME}.localhost/{id}/");
     #[allow(unused_mut)]
     let mut builder = tauri::webview::WebviewBuilder::new(label(&id), tauri::WebviewUrl::CustomProtocol(url))
-        .initialization_script(bridge(&m))
+        .initialization_script(bridge(&m, synced.as_ref()))
         // Only its own pages: no other website, no new windows.
         .on_navigation(move |url| {
             let url = url.as_str();
@@ -280,7 +334,13 @@ pub fn app_close(app: AppHandle) -> Result<(), String> {
     if let Some(open) = OPEN.lock().unwrap().take()
         && let Some(webview) = app.get_webview(&label(&open))
     {
-        webview.close().map_err(|error| error.to_string())?;
+        // What it saved last goes to the account before it closes.
+        let _ = webview.hide();
+        let _ = webview.eval("window.__orienFlush && window.__orienFlush()");
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(400));
+            let _ = webview.close();
+        });
     }
     Ok(())
 }
@@ -380,6 +440,21 @@ pub fn serve(app: &AppHandle, webview: &str, request: tauri::http::Request<Vec<u
     let path = request.uri().path().to_string();
     if path == "/__orien/ready" && request.method() == tauri::http::Method::POST {
         reveal(app, &id);
+        return responder.respond(reply(200, serde_json::json!({ "ok": true })));
+    }
+    if path == "/__orien/data" && request.method() == tauri::http::Method::POST {
+        if request.body().len() <= MOST_SAVED + 4096 && syncing(app, &id)
+            && let Ok(saved) = serde_json::from_slice::<serde_json::Value>(request.body())
+            && saved["data"].is_object()
+            && let Some(changed) = saved["changed"].as_i64()
+        {
+            DATA_IN.lock().unwrap().get_or_insert_with(HashMap::new).insert(id.clone(), serde_json::json!({ "data": saved["data"], "changed": changed }));
+            if let Ok(dir) = crate::folder(app) {
+                std::thread::spawn(move || {
+                    let _ = crate::board::save_app_data(&dir, &id, &saved["data"], changed);
+                });
+            }
+        }
         return responder.respond(reply(200, serde_json::json!({ "ok": true })));
     }
     if path == "/__orien/ask" && request.method() == tauri::http::Method::POST {
@@ -649,8 +724,18 @@ fn unpack(zipped: &[u8], into: &Path) -> Result<(), String> {
 #[tauri::command]
 pub async fn app_add(app: AppHandle, id: String) -> Result<(), String> {
     let id = clean_id(&id).ok_or("no such app")?.to_string();
-    let dir = apps_dir(&app)?.join(&id);
-    tauri::async_runtime::spawn_blocking(move || {
+    let apps = apps_dir(&app)?;
+    let added = id.clone();
+    tauri::async_runtime::spawn_blocking(move || fetch(&apps, &added)).await.map_err(|error| error.to_string())??;
+    mark(&app, &id, true);
+    Ok(())
+}
+
+/// Downloads an app from Discover and keeps it here.
+fn fetch(apps: &Path, id: &str) -> Result<(), String> {
+    let dir = apps.join(id);
+    let id = id.to_string();
+    {
         let listed = crate::board::apps_catalog(Some(&id))?;
         let listed = &listed["app"];
         let version = listed["version"].as_str().ok_or("That app isn't offered right now.")?.to_string();
@@ -677,9 +762,7 @@ pub async fn app_add(app: AppHandle, id: String) -> Result<(), String> {
         // The published copy replaces one loaded from a folder.
         let _ = std::fs::remove_file(dir.join("dev.json"));
         std::fs::write(dir.join("kept.json"), serde_json::json!({ "version": version, "hash": hash }).to_string()).map_err(|error| error.to_string())
-    })
-    .await
-    .map_err(|error| error.to_string())?
+    }
 }
 
 /// Removes an app and everything it saved here.
@@ -689,9 +772,152 @@ pub fn app_remove(app: AppHandle, id: String) -> Result<(), String> {
     if OPEN.lock().unwrap().as_deref() == Some(id.as_str()) {
         app_close(app.clone())?;
     }
-    let dir = apps_dir(&app)?.join(&id);
+    let apps = apps_dir(&app)?;
+    let dev = is_dev(&apps, &id);
+    let dir = apps.join(&id);
     if dir.exists() {
         std::fs::remove_dir_all(&dir).map_err(|error| error.to_string())?;
+    }
+    DATA_IN.lock().unwrap().get_or_insert_with(HashMap::new).remove(&id);
+    if !dev {
+        mark(&app, &id, false);
+    }
+    Ok(())
+}
+
+// ---- Kept with the Orien Network account ----
+
+/// The most an app keeps with the account, as JSON (the Market's limit).
+const MOST_SAVED: usize = 1 << 20;
+
+/// What each app saved, as last known from the account or sent to it.
+static DATA_IN: Mutex<Option<HashMap<String, serde_json::Value>>> = Mutex::new(None);
+
+/// Apps and their data go with the account: signed in, the setting on, and
+/// not an app loaded from a folder.
+fn syncing(app: &AppHandle, id: &str) -> bool {
+    let Ok(dir) = crate::folder(app) else { return false };
+    !crate::settings(&dir).apps_unsynced && crate::board::signed_in(&dir) && apps_dir(app).is_ok_and(|apps| !is_dev(&apps, id))
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+}
+
+/// This computer's lines: each app added or removed here, and when.
+fn lines_file(apps: &Path) -> PathBuf {
+    apps.join("sync.json")
+}
+
+fn lines(apps: &Path) -> serde_json::Map<String, serde_json::Value> {
+    std::fs::read_to_string(lines_file(apps)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+fn save_lines(apps: &Path, lines: &serde_json::Map<String, serde_json::Value>) {
+    let _ = std::fs::create_dir_all(apps);
+    let _ = std::fs::write(lines_file(apps), serde_json::Value::Object(lines.clone()).to_string());
+}
+
+/// Notes an app added or removed here, then tells the account.
+fn mark(app: &AppHandle, id: &str, added: bool) {
+    let Ok(apps) = apps_dir(app) else { return };
+    let mut kept = lines(&apps);
+    kept.insert(id.to_string(), serde_json::json!({ "added": added, "changed": now_ms() }));
+    save_lines(&apps, &kept);
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let _ = sync(&app);
+    });
+}
+
+static SYNCING: Mutex<()> = Mutex::new(());
+
+/// Sends this computer's lines and brings this computer to the merged
+/// list: apps added elsewhere are downloaded, apps removed elsewhere are
+/// removed here. True when anything here changed.
+fn sync(app: &AppHandle) -> Result<bool, String> {
+    let _one = SYNCING.lock().unwrap();
+    let dir = crate::folder(app)?;
+    if crate::settings(&dir).apps_unsynced {
+        return Ok(false);
+    }
+    let apps = apps_dir(app)?;
+    let mut mine = lines(&apps);
+    // Apps kept here from before, without a line yet.
+    if let Ok(entries) = std::fs::read_dir(&apps) {
+        for entry in entries.flatten() {
+            let id = entry.file_name().to_string_lossy().to_string();
+            let kept = entry.path().join("kept.json");
+            if clean_id(&id).is_some() && !mine.contains_key(&id) && kept.exists() && !is_dev(&apps, &id) {
+                let when = std::fs::metadata(&kept).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(1);
+                mine.insert(id, serde_json::json!({ "added": true, "changed": when }));
+            }
+        }
+    }
+    let sent: Vec<serde_json::Value> = mine.iter().map(|(id, l)| serde_json::json!({ "id": id, "added": l["added"], "changed": l["changed"] })).collect();
+    let Some(merged) = crate::board::apps_synced(&dir, &serde_json::Value::Array(sent))? else { return Ok(false) };
+    let mut changed = false;
+    let mut kept = serde_json::Map::new();
+    for line in merged.as_array().into_iter().flatten() {
+        let Some(id) = line["id"].as_str().and_then(clean_id) else { continue };
+        let added = line["added"].as_bool().unwrap_or(false);
+        let here = apps.join(id).join("kept.json").exists();
+        if is_dev(&apps, id) {
+            // A folder being tested here stays as it is.
+        } else if added && !here {
+            if fetch(&apps, id).is_err() {
+                // Pulled from Discover, or offline: tried again next time.
+                continue;
+            }
+            changed = true;
+        } else if !added && here {
+            if OPEN.lock().unwrap().as_deref() == Some(id) {
+                let _ = app_close(app.clone());
+            }
+            let _ = std::fs::remove_dir_all(apps.join(id));
+            DATA_IN.lock().unwrap().get_or_insert_with(HashMap::new).remove(id);
+            changed = true;
+        }
+        kept.insert(id.to_string(), serde_json::json!({ "added": added, "changed": line["changed"] }));
+    }
+    save_lines(&apps, &kept);
+    Ok(changed)
+}
+
+/// Brings My Apps in line with the account. True when it changed, so the
+/// list is drawn again.
+#[tauri::command]
+pub async fn apps_sync(app: AppHandle) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || sync(&app)).await.map_err(|error| error.to_string())?
+}
+
+/// Whether apps go with the account, read, or switched with `on`.
+#[tauri::command]
+pub fn apps_sync_setting(app: AppHandle, on: Option<bool>) -> Result<bool, String> {
+    let dir = crate::folder(&app)?;
+    let mut saved = crate::settings(&dir);
+    if let Some(on) = on {
+        saved.apps_unsynced = !on;
+        crate::save_settings(&dir, &saved)?;
+    }
+    Ok(!saved.apps_unsynced)
+}
+
+/// Fetches what an app saved with the account, just before it opens.
+#[tauri::command]
+pub async fn app_data_pull(app: AppHandle, id: String) -> Result<(), String> {
+    let id = clean_id(&id).ok_or("no such app")?.to_string();
+    if !syncing(&app, &id) {
+        return Ok(());
+    }
+    DATA_IN.lock().unwrap().get_or_insert_with(HashMap::new).remove(&id);
+    let dir = crate::folder(&app)?;
+    let fetched = {
+        let id = id.clone();
+        tauri::async_runtime::spawn_blocking(move || crate::board::app_data(&dir, &id)).await.map_err(|error| error.to_string())?
+    };
+    if let Ok(Some(kept)) = fetched {
+        DATA_IN.lock().unwrap().get_or_insert_with(HashMap::new).insert(id, serde_json::json!({ "data": kept["data"], "changed": kept["changed"] }));
     }
     Ok(())
 }

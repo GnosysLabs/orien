@@ -4137,6 +4137,7 @@
       <div class="st-page" data-page="privacy" hidden>
       <div class="set-group">
         <label class="set-row" id="st-lock-row"><span class="set-txt"><b>Lock with Touch ID</b><small>Ask each time Orien Wallet opens</small></span><input type="checkbox" class="switch" id="st-lock"></label>
+        <label class="set-row" id="st-appsync-row"><span class="set-txt"><b>Keep apps in your account</b><small>Your apps and what they save follow you to every computer signed in to Orien Network</small></span><input type="checkbox" class="switch" id="st-appsync"></label>
       </div>
       </div>
       <div class="st-page" data-page="notify" hidden>
@@ -7600,6 +7601,8 @@
   async function openApps() {
     show("apps");
     apTab(apTabNow);
+    // Apps added or removed on other computers signed in to the account.
+    invoke("apps_sync").then((changed) => { if (changed) { appsFound = null; if (apTabNow === "mine") loadMine(); else loadDiscover(); } }).catch(() => {});
   }
   async function loadMine() {
     try { appsKept = (await invoke("apps_installed")) || []; } catch (e) { problem("ap-problem", e); appsKept = []; }
@@ -7755,6 +7758,8 @@
     $("ah-icon").innerHTML = kept ? apIcon(kept) : "";
     $("app-host").hidden = false;
     document.body.classList.add("app-open");
+    // What it saved with the account, if that comes quickly.
+    await Promise.race([invoke("app_data_pull", { id }).catch(() => {}), new Promise((done) => setTimeout(done, 2500))]);
     try { await invoke("app_open", { id }); }
     catch (e) { $("app-host").hidden = true; document.body.classList.remove("app-open"); problem($("app-page").hidden ? "ap-problem" : "ap-page-problem", e); }
   }
@@ -9549,7 +9554,7 @@
     $("st-cat-developers").hidden = phone;
     $("st-cat-extensions").hidden = phone;
     $("st-ext-safari").hidden = !apple || phone;
-    $("st-cat-privacy").hidden = !apple;
+    $("st-cat-privacy").hidden = !apple && phone;
     $("st-updates").hidden = phone;
     $("st-running").closest(".set-row").querySelector("small").textContent = `Swaps and payments carry on from ${apple ? "the menu bar" : "the system tray"}`;
   }
@@ -9614,6 +9619,13 @@
     const want = $("st-devmode").checked;
     try { devMode = await invoke("developer_mode", { on: want }); } catch { $("st-devmode").checked = devMode; }
     if (!$("apps").hidden) paintMine();
+  };
+  if (phone) $("st-appsync-row").hidden = true;
+  else invoke("apps_sync_setting").then((on) => { $("st-appsync").checked = !!on; }).catch(() => {});
+  $("st-appsync").onchange = async () => {
+    const want = $("st-appsync").checked;
+    try { $("st-appsync").checked = await invoke("apps_sync_setting", { on: want }); } catch { $("st-appsync").checked = !want; }
+    if (want) invoke("apps_sync").catch(() => {});
   };
   $("st-dev-docs").onclick = () => invoke("open_site", { path: "/developers/apps/" }).catch(() => {});
   // Orien elsewhere: Discord, X and YouTube, in the browser.

@@ -32,6 +32,49 @@ pub fn app_report(dir: &Path, id: &str, reason: &str) -> Result<(), String> {
     }
 }
 
+/// Whether this app is signed in to Orien Network.
+pub fn signed_in(dir: &Path) -> bool {
+    load(dir).cookie.is_some()
+}
+
+/// Sends this computer's added and removed apps and gets the account's
+/// back, merged. None when signed out.
+pub fn apps_synced(dir: &Path, lines: &Value) -> Result<Option<Value>, String> {
+    if load(dir).cookie.is_none() {
+        return Ok(None);
+    }
+    match call(dir, "PUT", "/me/apps", Some(json!({ "apps": lines }))) {
+        Ok(answer) => Ok(Some(answer["apps"].clone())),
+        Err(Failed::SignIn) => Ok(None),
+        Err(failed) => Err(failed.into()),
+    }
+}
+
+/// What an app saved, as kept with the account: `{ data, changed }`.
+pub fn app_data(dir: &Path, id: &str) -> Result<Option<Value>, String> {
+    if load(dir).cookie.is_none() {
+        return Ok(None);
+    }
+    match call(dir, "GET", &format!("/me/apps/{id}/data"), None) {
+        Ok(answer) => Ok(Some(answer)),
+        Err(Failed::SignIn) => Ok(None),
+        Err(failed) => Err(failed.into()),
+    }
+}
+
+/// Keeps what an app saved with the account. The answer says if a later
+/// copy was there instead.
+pub fn save_app_data(dir: &Path, id: &str, data: &Value, changed: i64) -> Result<Option<Value>, String> {
+    if load(dir).cookie.is_none() {
+        return Ok(None);
+    }
+    match call(dir, "PUT", &format!("/me/apps/{id}/data"), Some(json!({ "data": data, "changed": changed }))) {
+        Ok(answer) => Ok(Some(answer)),
+        Err(Failed::SignIn) => Ok(None),
+        Err(failed) => Err(failed.into()),
+    }
+}
+
 /// The mini apps people can add (Discover), or one of them.
 pub fn apps_catalog(id: Option<&str>) -> Result<Value, String> {
     let path = match id {
