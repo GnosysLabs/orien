@@ -4,14 +4,28 @@ import { SubmitApp } from './submit-app'
 
 export const metadata: Metadata = {
   ...pageMeta({
-    title: 'Mini apps for Orien Wallet: submit yours',
+    title: 'Orien Mini Apps: apps and games inside Orien Wallet',
     description:
-      'Build a mini app that runs inside Orien Wallet on computers, then submit it for review. Every version is reviewed before people can add it.',
+      'Build apps and games that open inside Orien Wallet on computers: sign people in with Orien, take payments in ORN, and reach everyone with the wallet. Every version is reviewed.',
     path: '/developers/apps/',
   }),
-  // Kept out of search results until mini apps open to everyone.
-  robots: { index: false },
 }
+
+const FEATURES: { title: string; text: string }[] = [
+  { title: 'Edge to edge', text: 'Your app fills the Orien Wallet window under a slim bar with its name, on Mac, Windows and Linux.' },
+  { title: 'Sign in with Orien', text: 'People sign in with their wallet in one prompt: no accounts, no passwords, a proof your server checks.' },
+  { title: 'Paid in ORN', text: 'Ask for a payment and the wallet shows exactly what it is for. One prompt can pay and sign in at once.' },
+  { title: 'Saves that follow people', text: 'What your app keeps in localStorage follows the person to every computer signed in to their account.' },
+  { title: 'Made for games', text: 'Full window, no scroll bars, and Bluetooth or USB controllers through the standard Gamepad API.' },
+  { title: 'Reviewed and walled off', text: 'Every version is reviewed. Apps reach only the servers they list and never touch the wallet itself.' },
+]
+
+const STEPS: { title: string; text: string }[] = [
+  { title: 'Build it', text: 'Any web app or game engine that builds to plain files: an index.html and an orien-app.json beside it.' },
+  { title: 'Try it in the wallet', text: 'Turn on Developer Mode in Settings, load your folder in Apps, and press Store page to see your Discover page.' },
+  { title: 'Send it', text: 'Upload the app and its source below. An AI review runs first, then Orien reviews it.' },
+  { title: 'In Discover', text: 'Once approved, people find it in Apps › Discover under its category and add it in a click.' },
+]
 
 export default function AppsForDevelopersPage() {
   return (
@@ -20,14 +34,39 @@ export default function AppsForDevelopersPage() {
         <span className="h-2 w-2 flex-none rounded-full bg-amber-400" aria-hidden="true" />
         Pending a future Orien Wallet update. Apps submitted now are reviewed, ready for it.
       </div>
-      <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Mini apps for Orien Wallet</h1>
+      <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Orien Mini Apps</h1>
       <p className="mt-4 max-w-[640px] text-base leading-relaxed text-muted">
-        A mini app is a small web app that opens inside Orien Wallet on computers, edge to edge. It can sign people in with
-        Orien and ask them to pay in ORN, always through the wallet’s own prompt. Every version is reviewed before anyone can
-        add it.
+        Apps and games that open inside Orien Wallet on computers, edge to edge. They can sign people in with Orien and ask
+        them to pay in ORN, always through the wallet’s own prompt. Every version is reviewed before anyone can add it.
       </p>
 
-      <section className="mt-10 space-y-4">
+      <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {FEATURES.map((f) => (
+          <li key={f.title} className="rounded-2xl border border-line bg-surface p-5">
+            <h2 className="text-base font-semibold text-ink">{f.title}</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted">{f.text}</p>
+          </li>
+        ))}
+      </ul>
+
+      <section className="mt-12">
+        <h2 className="text-xl font-semibold text-ink">From your folder to Discover</h2>
+        <ol className="mt-5 grid gap-4 sm:grid-cols-2">
+          {STEPS.map((step, i) => (
+            <li key={step.title} className="flex gap-4 rounded-2xl border border-line p-5">
+              <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-surface text-sm font-semibold text-ink">
+                {i + 1}
+              </span>
+              <div>
+                <h3 className="text-base font-semibold text-ink">{step.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted">{step.text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="mt-12 space-y-4">
         <h2 className="text-xl font-semibold text-ink">What to send</h2>
         <ul className="space-y-3 text-sm leading-relaxed text-ink">
           <li>
