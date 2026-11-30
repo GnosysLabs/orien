@@ -1,0 +1,8 @@
+{
+  "id": "demo",
+  "name": "Orien Demo",
+  "version": "0.1.0",
+  "description": "Tries what a mini app can do: sign in, ask for a payment, and the walls around it.",
+  "icon": "icon.svg",
+  "servers": ["https://orien.network"]
+}

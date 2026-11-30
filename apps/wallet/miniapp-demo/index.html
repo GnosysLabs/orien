@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orien Demo</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; font: 15px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; color: #eef2e8;
+    background: radial-gradient(1200px 600px at 20% -10%, #2a3d14 0%, transparent 60%), radial-gradient(900px 500px at 110% 110%, #13324a 0%, transparent 55%), #0b0d0a; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 28px 60px; }
+  h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .lead { color: #a9b4a0; margin: 0 0 28px; }
+  .card { padding: 22px; margin: 0 0 18px; border-radius: 20px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09); }
+  .card h2 { font-size: 16px; margin: 0 0 6px; }
+  .card p { margin: 0 0 14px; color: #a9b4a0; font-size: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  input { flex: 1; min-width: 200px; padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.3); color: inherit; font: 14px ui-monospace, Menlo, monospace; }
+  input.amount { flex: 0 0 120px; min-width: 0; font-family: inherit; }
+  button { padding: 11px 18px; border: 0; border-radius: 999px; font: 600 14px inherit; font-family: inherit; color: #0d1a05; background: linear-gradient(135deg, #d6f57c, #7fd14e); cursor: pointer; }
+  button.ghost { color: inherit; background: rgba(255,255,255,0.1); }
+  pre { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: rgba(0,0,0,0.35); color: #cfe7b8; font: 12.5px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; min-height: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Orien Demo</h1>
+  <p class="lead" id="where">Checking where this runs…</p>
+
+  <div class="card">
+    <h2>Sign in with Orien</h2>
+    <p>The app asks; Orien Wallet asks you. The app only learns your address.</p>
+    <div class="row"><button id="signin">Sign in</button></div>
+    <pre id="signin-out"></pre>
+  </div>
+
+  <div class="card">
+    <h2>Ask for a payment</h2>
+    <p>The app asks; Orien Wallet shows the amount and who gets it. Nothing moves unless you press Pay.</p>
+    <div class="row">
+      <input id="to" placeholder="Orien address to pay (64 letters and digits)" spellcheck="false">
+      <input id="amount" class="amount" value="0.01" inputmode="decimal">
+      <button id="pay">Pay</button>
+    </div>
+    <pre id="pay-out"></pre>
+  </div>
+
+  <div class="card">
+    <h2>The walls around an app</h2>
+    <p>An app can only reach the servers it lists (this one lists orien.network) and can't call the wallet directly.</p>
+    <div class="row">
+      <button class="ghost" id="allowed">Reach orien.network</button>
+      <button class="ghost" id="blocked">Reach example.com</button>
+      <button class="ghost" id="wallet">Call the wallet directly</button>
+    </div>
+    <pre id="walls-out"></pre>
+  </div>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const say = (id, text) => { $(id).textContent = typeof text === "string" ? text : JSON.stringify(text, null, 2); };
+  $("where").textContent = window.orien && window.orien.inWallet
+    ? `Running inside Orien Wallet as “${window.orien.app.name}”.`
+    : "Not inside Orien Wallet.";
+  $("signin").onclick = async () => {
+    say("signin-out", "Waiting for you in Orien Wallet…");
+    try { say("signin-out", await window.orien.signIn({ nonce: "demo-" + Date.now() })); }
+    catch (e) { say("signin-out", "No: " + e.message); }
+  };
+  $("pay").onclick = async () => {
+    say("pay-out", "Waiting for you in Orien Wallet…");
+    try { say("pay-out", await window.orien.pay({ to: $("to").value.trim(), amount: $("amount").value.trim(), memo: "Orien Demo test" })); }
+    catch (e) { say("pay-out", "No: " + e.message); }
+  };
+  $("allowed").onclick = async () => {
+    try { const r = await fetch("https://orien.network/downloads/latest"); say("walls-out", "orien.network answered: " + (await r.text()).trim()); }
+    catch (e) { say("walls-out", "orien.network: blocked (" + e.message + ")"); }
+  };
+  $("blocked").onclick = async () => {
+    try { await fetch("https://example.com/"); say("walls-out", "example.com answered (this should not happen)"); }
+    catch (e) { say("walls-out", "example.com: blocked, as it should be"); }
+  };
+  $("wallet").onclick = async () => {
+    try {
+      const t = window.__TAURI_INTERNALS__;
+      if (!t) return say("walls-out", "The wallet isn't reachable from here.");
+      await t.invoke("wallet_balances");
+      say("walls-out", "The wallet answered (this should not happen)");
+    } catch (e) { say("walls-out", "Refused, as it should be: " + (e.message || e)); }
+  };
+</script>
+</body>
+</html>

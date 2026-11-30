@@ -226,6 +226,10 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             if let WindowEvent::Focused(focused) = event {
                 crate::update::window_focus(*focused);
             }
+            // A mini app open over the window keeps to its edges.
+            if let WindowEvent::Resized(_) = event {
+                crate::miniapps::fit(&handle);
+            }
             if matches!(event, WindowEvent::Resized(_) | WindowEvent::Moved(_)) {
                 static MOVES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
                 let this = MOVES.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;

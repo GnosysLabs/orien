@@ -27,7 +27,7 @@ orien-crypto = { path = "../../crates/crypto" }
 borsh = "1.5"
 hex = "0.4"
 anyhow = "1"
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri = { version = "2", features = ["tray-icon", "image-png", "unstable"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-haptics = "2"
 tauri-plugin-notification = "2"

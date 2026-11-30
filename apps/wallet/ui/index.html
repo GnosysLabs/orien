@@ -2679,6 +2679,22 @@
   #si-pw-box { margin-top: 16px; text-align: left; }
   #si-card .problem { margin-top: 12px; text-align: left; }
   #si-buttons { display: grid; gap: 10px; margin-top: 20px; }
+  /* Mini apps: My Apps, laid out like a phone's home screen. */
+  .ap-grid { display: grid; grid-template-columns: repeat(auto-fill, 104px); gap: 26px 18px; padding: 10px 2px 24px; }
+  .ap-app { display: grid; justify-items: center; gap: 10px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; }
+  .ap-icon { width: 76px; height: 76px; border-radius: 22px; overflow: hidden; display: grid; place-items: center;
+    background: var(--card, rgba(255,255,255,0.08)); border: 1px solid var(--line); font-size: 30px; font-weight: 650; }
+  .ap-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ap-name { max-width: 104px; font-size: 12.5px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* An open app: the Orien bar; the app's webview lies over the rest. */
+  #app-host { position: fixed; inset: 0; z-index: 60; background: var(--bg, #0c0c0e); }
+  #app-host .ah-bar { height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 12px;
+    padding: 0 14px 0 84px; border-bottom: 1px solid var(--line); -webkit-user-select: none; user-select: none; }
+  body.windows #app-host .ah-bar { padding-left: 14px; }
+  #app-host .ah-icon { width: 26px; height: 26px; border-radius: 8px; overflow: hidden; flex: none; display: grid; place-items: center;
+    background: var(--card, rgba(255,255,255,0.08)); font-size: 13px; font-weight: 650; }
+  #app-host .ah-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #app-host .ah-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* A post's ... button, and reporting it on a card over the app. */
   /* Frosted, so its dots show over a post's banner as well as without. */
   .cm-more { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid rgba(var(--tint), 0.14);
@@ -4321,6 +4337,10 @@
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18h-5"/><path d="M18 14h-8"/><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><rect width="8" height="4" x="10" y="6" rx="1"/></svg><span class="dot" id="articles-dot" hidden></span></span>
           Articles
         </button>
+        <button class="tile desk-tile" id="go-apps" aria-label="Apps" title="Apps">
+          <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg></span>
+          Apps
+        </button>
         <button class="tile" id="go-mine" aria-label="Mine" title="Mine">
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-8.381 8.38a1 1 0 0 1-3.001-3L11 9.999"/><path d="M15.973 4.027A13 13 0 0 0 5.902 2.373c-1.398.342-1.092 2.158.277 2.601a19.9 19.9 0 0 1 5.822 3.024"/><path d="M16.001 11.999a19.9 19.9 0 0 1 3.024 5.824c.444 1.369 2.26 1.676 2.603.278A13 13 0 0 0 20 8.069"/><path d="M18.352 3.352a1.205 1.205 0 0 0-1.704 0l-5.296 5.296a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l5.296-5.296a1.205 1.205 0 0 0 0-1.704z"/></svg></span>
           <span id="mine-label">Mine</span>
@@ -4550,6 +4570,11 @@
     <section class="screen" id="article" hidden>
       <div class="topline"><button class="back" id="ar-back" aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Article</h2></div>
       <article class="ar-read" id="ar-read"></article>
+    </section>
+    <section class="screen" id="apps" hidden>
+      <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Apps</h2></div>
+      <div class="ap-grid" id="ap-grid"><div class="empty">Loading…</div></div>
+      <div class="problem" id="ap-problem" hidden></div>
     </section>
 
     <section class="screen" id="notices" hidden>
@@ -5510,6 +5535,16 @@
   <div id="sol-swap-message" role="status" hidden></div>
   <button type="button" class="pill" id="sol-swap-explorer" hidden>View transaction ↗</button>
 </dialog>
+<!-- A mini app, open over the whole window: the Orien bar on top; the
+     app's own webview fills the rest, laid over this by the app. -->
+<div id="app-host" hidden>
+  <div class="ah-bar" data-tauri-drag-region>
+    <button class="pill icon" id="ah-back" type="button" aria-label="Back" title="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+    <span class="ah-icon" id="ah-icon" data-tauri-drag-region></span>
+    <span class="ah-name" id="ah-name" data-tauri-drag-region data-no-i18n></span>
+    <button class="pill icon" id="ah-close" type="button" aria-label="Close" title="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+  </div>
+</div>
 <div id="si-veil" hidden><div id="si-card" role="dialog" aria-modal="true" aria-labelledby="si-title">
   <div id="si-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg></div>
   <div id="si-title"></div>
@@ -7423,6 +7458,36 @@
   }
   $("ar-back").onclick = () => { show("articles"); paintArticles(); };
   $("go-articles").onclick = openArticles;
+
+  // ---- Mini apps ----
+  // My Apps: the apps kept on this computer. One opens over the whole
+  // window, under the Orien bar, in a webview of its own.
+  let appsKept = [];
+  const apIcon = (a) => a.icon_data ? `<img src="${esc(a.icon_data)}" alt="">` : esc((a.name || "?").slice(0, 1).toUpperCase());
+  async function openApps() {
+    show("apps");
+    $("ap-problem").hidden = true;
+    try { appsKept = await invoke("apps_installed"); } catch (e) { problem("ap-problem", e); appsKept = []; }
+    $("ap-grid").innerHTML = appsKept.length
+      ? appsKept.map((a) => `<button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span></button>`).join("")
+      : '<div class="empty">No apps yet.</div>';
+  }
+  $("go-apps").onclick = openApps;
+  $("ap-grid").onclick = (e) => { const b = e.target.closest("[data-app]"); if (b) openApp(b.dataset.app); };
+  async function openApp(id) {
+    const kept = appsKept.find((a) => a.id === id);
+    $("ah-name").textContent = kept ? kept.name : "";
+    $("ah-icon").innerHTML = kept ? apIcon(kept) : "";
+    $("app-host").hidden = false;
+    try { await invoke("app_open", { id }); }
+    catch (e) { $("app-host").hidden = true; problem("ap-problem", e); }
+  }
+  async function closeApp() {
+    await invoke("app_close").catch(() => {});
+    $("app-host").hidden = true;
+  }
+  $("ah-close").onclick = closeApp;
+  $("ah-back").onclick = () => invoke("app_back").catch(() => {});
   $("hd-articles").onclick = openArticles;
   setTimeout(loadArticles, 4000);
   setInterval(loadArticles, 10 * 60 * 1000);
@@ -17584,8 +17649,9 @@
   // extension: Sign in signs its one-time value; nothing else happens.
   let siAsk = null;
   function siOpen(ask) {
-    siAsk = ask;
+    siAsk = ask; paAsk = null;
     $("si-title").textContent = `Sign in to ${ask.site}?`;
+    $("si-text").innerHTML = "The website learns this wallet's address.<br>No ORN moves.";
     $("si-name").innerHTML = walletLabel(ask.wallet);
     $("si-addr").textContent = short(ask.address);
     const icon = typeof iconOf === "function" ? iconOf(ask.address) : "";
@@ -17600,12 +17666,55 @@
     if (veil.hidden) { veil.hidden = false; requestAnimationFrame(() => veil.classList.add("on")); }
     if (ask.password) setTimeout(() => $("si-pw").focus(), 50);
   }
+  // A mini app asks for a payment: the same card, with the amount, who
+  // gets it and what for. Only Pay sends it.
+  let paAsk = null;
+  function paOpen(ask) {
+    paAsk = ask; siAsk = null;
+    $("si-title").textContent = `Pay ${ask.amount} ORN?`;
+    $("si-text").innerHTML = `<b data-no-i18n>${esc(ask.app)}</b> asks you to pay <b>${esc(ask.amount)} ORN</b> to <span class="mono" data-no-i18n>${esc(short(ask.to))}</span>${ask.memo ? `, for “<span data-no-i18n>${esc(ask.memo)}</span>”` : ""}.`;
+    $("si-name").innerHTML = walletLabel(ask.wallet);
+    $("si-addr").textContent = short(ask.address);
+    const icon = typeof iconOf === "function" ? iconOf(ask.address) : "";
+    $("si-face").className = "coin" + (icon ? " emoji" : "");
+    $("si-face").textContent = icon || ask.wallet.slice(0, 1).toUpperCase();
+    $("si-pw-box").hidden = !ask.password;
+    $("si-pw").value = "";
+    $("si-problem").hidden = true;
+    $("si-yes").hidden = false;
+    $("si-yes").disabled = $("si-no").disabled = false;
+    $("si-yes").textContent = "Pay";
+    const veil = $("si-veil");
+    if (veil.hidden) { veil.hidden = false; requestAnimationFrame(() => veil.classList.add("on")); }
+    if (ask.password) setTimeout(() => $("si-pw").focus(), 50);
+  }
+  async function paAnswer(approve) {
+    if (!paAsk) return;
+    const id = paAsk.id;
+    $("si-yes").disabled = $("si-no").disabled = true;
+    if (approve) $("si-yes").innerHTML = '<span class="spinner"></span>Paying';
+    try {
+      const password = $("si-pw-box").hidden ? null : $("si-pw").value;
+      if (approve && !password && view && view.locked && view.biometric) await invoke("biometric_unlock");
+      await invoke("app_pay_answer", { id, approve, password });
+      if (approve) { feel("success"); refresh(); }
+      siClose();
+    } catch (err) {
+      const text = String(err);
+      $("si-yes").disabled = $("si-no").disabled = false;
+      $("si-yes").textContent = "Pay";
+      if (text === "password: needed") { $("si-pw-box").hidden = false; $("si-pw").focus(); problem("si-problem", "Type this wallet's password to pay."); }
+      else if (text === "password: wrong") { $("si-pw").select(); problem("si-problem", "That is not this wallet's password."); }
+      else { problem("si-problem", text); $("si-yes").hidden = true; $("si-no").textContent = "Close"; $("si-no").onclick = () => { $("si-yes").hidden = false; $("si-no").textContent = "Cancel"; $("si-no").onclick = () => siAnswer(false); siClose(); }; }
+    }
+  }
   function siClose() {
-    siAsk = null;
+    siAsk = null; paAsk = null;
     const veil = $("si-veil"); veil.classList.remove("on");
     setTimeout(() => { if (!siAsk) veil.hidden = true; }, 200);
   }
   async function siAnswer(approve) {
+    if (paAsk) return paAnswer(approve);
     if (!siAsk) return;
     const id = siAsk.id;
     $("si-yes").disabled = $("si-no").disabled = true;
@@ -17628,6 +17737,8 @@
   $("si-pw").addEventListener("keydown", (e) => { if (e.key === "Enter") siAnswer(true); });
   window.__TAURI__.event.listen("site-signin", (e) => siOpen(e.payload)).catch(() => {});
   window.__TAURI__.event.listen("site-signin-gone", (e) => { if (siAsk && siAsk.id === e.payload) siClose(); }).catch(() => {});
+  window.__TAURI__.event.listen("miniapp-pay", (e) => paOpen(e.payload)).catch(() => {});
+  window.__TAURI__.event.listen("miniapp-pay-gone", (e) => { if (paAsk && paAsk.id === e.payload) siClose(); }).catch(() => {});
   // The extension switched wallets: show the one it opened.
   window.__TAURI__.event.listen("wallet-switched", () => { walletOpened(); home(); }).catch(() => {});
   checkUpdate();

@@ -38,6 +38,32 @@ mod extension;
 #[cfg(desktop)]
 mod firefox;
 mod sitesignin;
+#[cfg(desktop)]
+mod miniapps;
+/// Mini apps are for computers only.
+#[cfg(mobile)]
+mod miniapps {
+    #[tauri::command]
+    pub fn apps_installed() -> Result<Vec<()>, String> {
+        Ok(Vec::new())
+    }
+    #[tauri::command]
+    pub fn app_open() -> Result<(), String> {
+        Err("Apps open on computers.".into())
+    }
+    #[tauri::command]
+    pub fn app_close() -> Result<(), String> {
+        Ok(())
+    }
+    #[tauri::command]
+    pub fn app_back() -> Result<(), String> {
+        Ok(())
+    }
+    #[tauri::command]
+    pub fn app_pay_answer() -> Result<(), String> {
+        Ok(())
+    }
+}
 mod solana_send;
 
 /// iPhones: no "previous / next / done" bar above the keyboard. Web views
@@ -3076,6 +3102,21 @@ async fn push_sync() {
 
 /// Starts the app: the desktop program's main, and the iPhone app's entry.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// The wallet's commands answer the wallet's own page only: a mini app's
+/// webview is turned away, whatever it calls.
+fn guarded<R: tauri::Runtime>(
+    handler: impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static,
+) -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
+    move |invoke| {
+        #[cfg(desktop)]
+        if !miniapps::allowed(invoke.message.webview_ref().label()) {
+            invoke.resolver.reject("Apps can't use the wallet directly: ask through window.orien.");
+            return true;
+        }
+        handler(invoke)
+    }
+}
+
 pub fn run() {
     // Started by Firefox for its extension: pass its questions to the
     // running app and nothing else.
@@ -3100,6 +3141,11 @@ pub fn run() {
         unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
     }
     let builder = tauri::Builder::default();
+    // Mini apps' files and their questions for the wallet.
+    #[cfg(desktop)]
+    let builder = builder.register_asynchronous_uri_scheme_protocol(miniapps::SCHEME, |ctx, request, responder| {
+        miniapps::serve(ctx.app_handle(), ctx.webview_label(), request, responder)
+    });
     // Reopening after an update that installed by itself: stay behind the
     // app the person is using (a Mac brings a starting app in front).
     #[cfg(target_os = "macos")]
@@ -3162,8 +3208,8 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![share_address, biometry_kind, assets::solana_devnet_address, assets::solana_devnet_balances, assets::solana_devnet_history, assets::solana_devnet_transaction_activity, solana_send::solana_devnet_quote, solana_send::solana_devnet_send, solana_send::solana_devnet_receipt, solana_send::swap::devnet_swap_quote, solana_send::swap::devnet_swap_approve, solana_send::swap::devnet_swap_status, has_wallet, create_wallet, save_phrase, restore_wallet, set_password, choose_wallet, overview_now, send_payment, activity, quote, contacts, save_contact, delete_contact, contacts_sync, members, save_member, delete_member, biometric_unlock, biometric_enable, update::check_update, update::install_update, update::download_update, update::away_seconds, mine_start, mine_stop, mine_resume, mine_set, mine_status, mine_benchmark, mine_benchmark_cancel, large_pages_state, large_pages_set_up, wallets, wallet_balances, use_wallet, rename_wallet, add_wallet, forget_wallet, swap_list, swap_sell, swap_buy, swap_accept, swap_step, swap_smallest, board_offers, board_me, board_here, board_email_start, board_email_finish, board_sign_out, board_post, board_take, board_withdraw, board_link, notifications_ask, push_sync, open_network_map, board_wallets_sync, board_post_sol, board_take_sol, board_post_buy, board_post_buy_sol, board_take_buy, board_take_buy_sol, order_list, order_create_buy, order_fill_buy, order_fill_book, order_cancel_buy, sol_open, sol_cluster, sol_payout_check, open_site, qr_code, address_qr, wallet_profiles, board_profile_save, board_picture_pick, board_verify, link_devnet_sol, profile_link::profile_link_quote, profile_link::profile_link_confirm, board_wallet_states, articles_list, article_get, rigs_list, rigs_new_code, rig_rename, rig_remove, rig_report, market_image,
-            theme_store_picture, board_banner_remove, market_search, market_listings, market_listing, market_profile, market_call, market_pick_pictures, market_listing_picture, community_picture, klipy_gifs, dock_badge, mac_notify, board_delete_account, wallet_icons, set_wallet_icon, vault_ready, vault_unlock, open_contact, pair_offer, pair_offer_wait, pair_offer_send, pair_join, pair_join_wait, pair_invite, pair_invite_wait, pair_accept, pair_wallets, pair_accept_send, pair_cancel, wallet_phrase, phrase_check, app_theme, set_app_theme, set_backdrop, theme_picture_save, theme_picture_load, theme_picture_delete, explorer, window_wide, window_ready, app_prefs, set_app_pref, app_unlock, computer_settings, set_computer_setting, notifications_muted, set_notification, open_legal, open_post_link, open_extension, haptics::haptic, haptics::haptic_ready, sitesignin::site_signin_answer, board_paid_wallet, board_wallet_remove])
+        .invoke_handler(guarded(tauri::generate_handler![miniapps::apps_installed, miniapps::app_open, miniapps::app_close, miniapps::app_back, miniapps::app_pay_answer, share_address, biometry_kind, assets::solana_devnet_address, assets::solana_devnet_balances, assets::solana_devnet_history, assets::solana_devnet_transaction_activity, solana_send::solana_devnet_quote, solana_send::solana_devnet_send, solana_send::solana_devnet_receipt, solana_send::swap::devnet_swap_quote, solana_send::swap::devnet_swap_approve, solana_send::swap::devnet_swap_status, has_wallet, create_wallet, save_phrase, restore_wallet, set_password, choose_wallet, overview_now, send_payment, activity, quote, contacts, save_contact, delete_contact, contacts_sync, members, save_member, delete_member, biometric_unlock, biometric_enable, update::check_update, update::install_update, update::download_update, update::away_seconds, mine_start, mine_stop, mine_resume, mine_set, mine_status, mine_benchmark, mine_benchmark_cancel, large_pages_state, large_pages_set_up, wallets, wallet_balances, use_wallet, rename_wallet, add_wallet, forget_wallet, swap_list, swap_sell, swap_buy, swap_accept, swap_step, swap_smallest, board_offers, board_me, board_here, board_email_start, board_email_finish, board_sign_out, board_post, board_take, board_withdraw, board_link, notifications_ask, push_sync, open_network_map, board_wallets_sync, board_post_sol, board_take_sol, board_post_buy, board_post_buy_sol, board_take_buy, board_take_buy_sol, order_list, order_create_buy, order_fill_buy, order_fill_book, order_cancel_buy, sol_open, sol_cluster, sol_payout_check, open_site, qr_code, address_qr, wallet_profiles, board_profile_save, board_picture_pick, board_verify, link_devnet_sol, profile_link::profile_link_quote, profile_link::profile_link_confirm, board_wallet_states, articles_list, article_get, rigs_list, rigs_new_code, rig_rename, rig_remove, rig_report, market_image,
+            theme_store_picture, board_banner_remove, market_search, market_listings, market_listing, market_profile, market_call, market_pick_pictures, market_listing_picture, community_picture, klipy_gifs, dock_badge, mac_notify, board_delete_account, wallet_icons, set_wallet_icon, vault_ready, vault_unlock, open_contact, pair_offer, pair_offer_wait, pair_offer_send, pair_join, pair_join_wait, pair_invite, pair_invite_wait, pair_accept, pair_wallets, pair_accept_send, pair_cancel, wallet_phrase, phrase_check, app_theme, set_app_theme, set_backdrop, theme_picture_save, theme_picture_load, theme_picture_delete, explorer, window_wide, window_ready, app_prefs, set_app_pref, app_unlock, computer_settings, set_computer_setting, notifications_muted, set_notification, open_legal, open_post_link, open_extension, haptics::haptic, haptics::haptic_ready, sitesignin::site_signin_answer, board_paid_wallet, board_wallet_remove]))
         .build(tauri::generate_context!())
         .expect("the wallet window could not start")
         .run(|_app, _event| {
