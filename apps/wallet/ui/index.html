@@ -771,33 +771,29 @@
   .actions.five .tile .dot { top: 1px; right: calc(50% - 26px); width: 11px; height: 11px; }
   @media (hover: hover) { .actions.five .tile:hover { background: none; } .actions.five .tile:hover .icon { transform: translateY(-1px); filter: brightness(1.07); } }
   /* The name of the button under the pointer, in a pearl bubble that drips
-     out beneath it and oozes along to the next one. The goo filter melts the
-     bubble and its droplet together; the words sit above, sharp. */
+     out beneath it on a little neck and oozes along to the next one: the
+     neck leans back as it travels and wobbles upright when it arrives. One
+     solid colour (the theme's pearl, picked by the script), so the neck and
+     the bubble are one shape. */
   #home .actions.five { position: relative; }
-  .tile-tip { position: absolute; left: 0; top: 0; z-index: 30; pointer-events: none; height: 0; width: 0; }
-  .tile-tip .tt-defs { position: absolute; width: 0; height: 0; }
-  .tile-tip .tt-goo { position: absolute; left: 0; top: 0; filter: url(#tt-goo) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.28)); }
-  .tile-tip .tt-blob, .tile-tip .tt-nub, .tile-tip .tt-text { position: absolute; left: 0; top: 0; will-change: transform; }
-  .tile-tip .tt-blob { height: 30px; width: var(--tt-w, 80px); border-radius: 999px; background: var(--pearl); background-size: 300% 100%; animation: drift 24s linear infinite;
-    transform: translate(calc(var(--tt-x, 0px) - var(--tt-w, 80px) / 2), var(--tt-y, 0px)) scale(0.2); transform-origin: 50% 0; opacity: 0;
-    transition: transform 0.55s cubic-bezier(0.34, 1.5, 0.5, 1), width 0.45s cubic-bezier(0.34, 1.4, 0.5, 1), opacity 0.2s ease; }
-  .tile-tip .tt-nub { width: 18px; height: 18px; border-radius: 50%; background: var(--pearl); background-size: 300% 100%;
-    transform: translate(calc(var(--tt-x, 0px) - 9px), calc(var(--tt-y, 0px) - 4px)) scale(0.2); opacity: 0;
-    transition: transform 0.75s cubic-bezier(0.25, 1.6, 0.4, 1) 0.04s, opacity 0.2s ease; }
-  .tile-tip .tt-text { height: 30px; display: grid; place-items: center; width: var(--tt-w, 80px); color: var(--pearl-ink); font-size: 12.5px; font-weight: 650; white-space: nowrap; letter-spacing: 0.01em;
-    transform: translate(calc(var(--tt-x, 0px) - var(--tt-w, 80px) / 2), var(--tt-y, 0px)); opacity: 0;
-    transition: transform 0.55s cubic-bezier(0.34, 1.5, 0.5, 1), width 0.45s cubic-bezier(0.34, 1.4, 0.5, 1), opacity 0.15s ease; }
-  .tile-tip.on .tt-blob { transform: translate(calc(var(--tt-x, 0px) - var(--tt-w, 80px) / 2), var(--tt-y, 0px)) scale(1); opacity: 1; }
-  .tile-tip.on .tt-nub { transform: translate(calc(var(--tt-x, 0px) - 9px), calc(var(--tt-y, 0px) - 11px)) scale(1); opacity: 1; }
-  .tile-tip.on .tt-text { opacity: 1; transition-delay: 0s, 0s, 0.08s; }
-  /* Placed at once, with no slide, when it first appears. */
-  .tile-tip.jump .tt-blob, .tile-tip.jump .tt-nub, .tile-tip.jump .tt-text { transition-property: opacity; }
-  /* Squashed as it sets off, wobbling back into shape as it arrives. */
-  .tile-tip.moving .tt-goo { animation: tt-squish 0.6s ease; }
-  .tile-tip.moving .tt-text span { animation: tt-word 0.32s ease; }
-  @keyframes tt-squish { 0% { transform: scale(1, 1); } 25% { transform: scale(1.06, 0.86); } 55% { transform: scale(0.97, 1.06); } 100% { transform: scale(1, 1); } }
+  .tile-tip { position: absolute; left: 0; top: 0; z-index: 30; pointer-events: none; width: 0; height: 0; --tt-c: #d3c6ff; }
+  .tile-tip .tt-move { position: absolute; left: 0; top: 0; width: var(--tt-w, 80px); height: 44px; opacity: 0;
+    transform: translate(calc(var(--tt-x, 0px) - var(--tt-w, 80px) / 2), var(--tt-y, 0px)) scale(0.3); transform-origin: 50% 0;
+    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.28));
+    transition: transform 0.55s cubic-bezier(0.34, 1.5, 0.5, 1), width 0.45s cubic-bezier(0.34, 1.4, 0.5, 1), opacity 0.18s ease; }
+  .tile-tip.on .tt-move { opacity: 1; transform: translate(calc(var(--tt-x, 0px) - var(--tt-w, 80px) / 2), var(--tt-y, 0px)) scale(1); }
+  .tile-tip .tt-neck { position: absolute; left: 50%; top: 0; width: 34px; height: 16px; margin-left: -17px; transform-origin: 50% 100%; fill: var(--tt-c); }
+  .tile-tip .tt-blob { position: absolute; left: 0; right: 0; top: 14px; height: 30px; border-radius: 999px; background: var(--tt-c);
+    display: grid; place-items: center; color: var(--pearl-ink); font-size: 12.5px; font-weight: 650; white-space: nowrap; letter-spacing: 0.01em; transform-origin: 50% 0; }
+  .tile-tip.jump .tt-move { transition-property: opacity; }
+  .tile-tip.moving .tt-neck { animation: tt-lean 0.7s cubic-bezier(0.3, 0.7, 0.4, 1); }
+  .tile-tip.moving .tt-blob { animation: tt-squish 0.65s ease; }
+  .tile-tip.moving .tt-blob span { animation: tt-word 0.32s ease; }
+  @keyframes tt-lean { 0% { transform: skewX(calc(var(--tt-dir, 1) * 38deg)) scaleY(1.25); } 40% { transform: skewX(calc(var(--tt-dir, 1) * -14deg)) scaleY(0.9); }
+    70% { transform: skewX(calc(var(--tt-dir, 1) * 6deg)); } 100% { transform: none; } }
+  @keyframes tt-squish { 0% { transform: scale(1, 1); } 25% { transform: scale(1.07, 0.86); } 55% { transform: scale(0.97, 1.06); } 100% { transform: scale(1, 1); } }
   @keyframes tt-word { 0% { opacity: 0; filter: blur(3px); } 100% { opacity: 1; filter: blur(0); } }
-  @media (prefers-reduced-motion: reduce) { .tile-tip .tt-blob, .tile-tip .tt-nub, .tile-tip .tt-text { transition-duration: 0.01s; } .tile-tip.moving .tt-goo, .tile-tip.moving .tt-text span { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .tile-tip .tt-move { transition-duration: 0.01s; } .tile-tip.moving .tt-neck, .tile-tip.moving .tt-blob, .tile-tip.moving .tt-blob span { animation: none; } }
   .actions.four .tile { flex-direction: column; gap: 6px; height: auto; padding: 12px 4px; font-size: 12.5px; }
   /* Swaps */
   .codebox { font: 11.5px ui-monospace, "SF Mono", monospace; word-break: break-all; color: var(--dim);
@@ -4448,7 +4444,7 @@
       </div>
 
       <div class="actions five">
-        <div class="tile-tip" id="tile-tip" aria-hidden="true"><svg width="0" height="0" class="tt-defs"><defs><filter id="tt-goo"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8" result="g"/><feComposite in="SourceGraphic" in2="g" operator="atop"/></filter></defs></svg><div class="tt-goo"><span class="tt-blob"></span><span class="tt-nub"></span></div><span class="tt-text"><span></span></span></div>
+        <div class="tile-tip" id="tile-tip" aria-hidden="true"><div class="tt-move"><svg class="tt-neck" viewBox="0 0 34 16" aria-hidden="true"><path d="M0 16 C10 16 10.5 6 17 6 C23.5 6 24 16 34 16 Z"/><circle cx="17" cy="6.5" r="6"/></svg><div class="tt-blob"><span></span></div></div></div>
         <button class="tile" id="go-send" aria-label="Send" title="Send">
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span>
           Send
@@ -6371,8 +6367,9 @@
     $("asset-menu-toggle").setAttribute("aria-label", `Choose Solana asset, ${walletAsset} selected`);
     $("asset-menu-unit").textContent = walletAsset;
     $("go-send").disabled = preview && !devnetAssets.address;
-    $("go-send").title = preview ? `Send ${walletAsset}` : "Send";
-    $("go-receive").title = preview ? `Receive on ${solNetName()}` : "Receive";
+    // Their names, for the bubble under Home's buttons (no system tooltip).
+    $("go-send").setAttribute("aria-label", preview ? `Send ${walletAsset}` : "Send");
+    $("go-receive").setAttribute("aria-label", preview ? `Receive on ${solNetName()}` : "Receive");
     for (const button of assetButtons) button.setAttribute("aria-pressed", String(button.dataset.walletAsset === (preview ? "SOL" : "ORN")));
     for (const button of solanaAssetButtons) button.setAttribute("aria-pressed", String(button.dataset.solanaAsset === walletAsset));
     $("asset-devnet-unlock").hidden = !devnetAssets.locked || devnetAssets.pending;
@@ -7855,7 +7852,12 @@
   (() => {
     const tip = $("tile-tip");
     if (!tip || phone || !matchMedia("(hover: hover)").matches) return;
-    const row = tip.parentElement, words = tip.querySelector(".tt-text span");
+    const row = tip.parentElement, words = tip.querySelector(".tt-blob span");
+    // The theme's pearl as one colour: the middle of its sheen.
+    const colour = () => {
+      const stops = (getComputedStyle(document.documentElement).getPropertyValue("--pearl").match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi) || []);
+      return stops[Math.floor((stops.length - 1) / 2)] || "#d3c6ff";
+    };
     let hideTimer = 0, at = null;
     const show = (tile) => {
       clearTimeout(hideTimer);
@@ -7865,9 +7867,13 @@
       words.textContent = label;
       const width = Math.ceil(words.getBoundingClientRect().width) + 30;
       const fresh = !tip.classList.contains("on");
+      const x = icon.left + icon.width / 2 - box.left;
+      const was = parseFloat(tip.style.getPropertyValue("--tt-x")) || x;
+      tip.style.setProperty("--tt-dir", x >= was ? "1" : "-1");
+      if (fresh) tip.style.setProperty("--tt-c", colour());
       tip.classList.toggle("jump", fresh);
       tip.style.setProperty("--tt-x", `${icon.left + icon.width / 2 - box.left}px`);
-      tip.style.setProperty("--tt-y", `${icon.bottom - box.top + 14}px`);
+      tip.style.setProperty("--tt-y", `${icon.bottom - box.top + 4}px`);
       tip.style.setProperty("--tt-w", `${Math.max(56, width)}px`);
       if (fresh) { void tip.offsetWidth; tip.classList.remove("jump"); tip.classList.add("on"); }
       else { tip.classList.remove("moving"); void tip.offsetWidth; tip.classList.add("moving"); }
