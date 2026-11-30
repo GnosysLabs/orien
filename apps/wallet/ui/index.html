@@ -2739,7 +2739,14 @@
   .ap-cell { display: grid; justify-items: center; align-content: start; gap: 8px; }
   .ap-app { align-content: start; }
   .ap-cell .pill { padding: 6px 14px; font-size: 12px; }
-  .ap-remove { color: #f1a9a9; border-color: #f1a9a944; }
+  /* The bin on a held app: a red circle over the icon's top right corner. */
+  .ap-cell { position: relative; }
+  .ap-trash { position: absolute; top: -9px; left: calc(50% + 38px - 19px); width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 2.5px solid var(--ground-deep);
+    background: #ff453a; color: #fff; display: grid; place-items: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); animation: ap-trash-in 0.22s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .ap-trash svg { width: 14px; height: 14px; }
+  @media (hover: hover) { .ap-trash:hover { background: #ff5b51; transform: scale(1.06); } }
+  .ap-trash:disabled { opacity: 0.6; }
+  @keyframes ap-trash-in { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   .ap-empty { grid-column: 1 / -1; padding: 26px 4px; color: var(--dim); line-height: 1.5; }
   /* My Apps with nothing in it yet: a welcome, centred. */
   .ap-welcome { grid-column: 1 / -1; display: grid; justify-items: center; text-align: center; padding: 34px 8px 12px; }
@@ -7685,6 +7692,8 @@
     try { appsKept = (await invoke("apps_installed")) || []; } catch (e) { problem("ap-problem", e); appsKept = []; }
     paintMine();
   }
+  // Held (or right-clicked): a red bin on the app's top right corner removes it.
+  const apTrash = (a) => `<button class="ap-trash" type="button" data-remove="${esc(a.id)}" aria-label="Remove ${esc(a.name)}" title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>`;
   function paintMine() {
     $("ap-dev").hidden = !devMode;
     if (apTabNow === "dev") { paintDev(); return; }
@@ -7692,7 +7701,7 @@
     // on; with it off they show here, so they're never out of reach.
     const mine = appsKept.filter((a) => !a.dev || !devMode);
     $("ap-grid").innerHTML = mine.length
-      ? mine.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span>${a.dev ? '<span class="ap-devtag">Dev</span>' : ""}</button>${a.dev && apHolding !== a.id ? `<button class="pill ap-preview-btn" type="button" data-preview="${esc(a.id)}">Store page</button>` : ""}${apHolding === a.id ? `<button class="pill ap-remove" type="button" data-remove="${esc(a.id)}">Remove</button>` : ""}</div>`).join("")
+      ? mine.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span>${a.dev ? '<span class="ap-devtag">Dev</span>' : ""}</button>${a.dev && apHolding !== a.id ? `<button class="pill ap-preview-btn" type="button" data-preview="${esc(a.id)}">Store page</button>` : ""}${apHolding === a.id ? apTrash(a) : ""}</div>`).join("")
       : apWelcome();
     if (!mine.length) apSuggest();
   }
@@ -7703,7 +7712,7 @@
     const plus = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
     const spark = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>';
     $("ap-grid").innerHTML = dev.length
-      ? dev.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span></button>${apHolding === a.id ? `<button class="pill ap-remove" type="button" data-remove="${esc(a.id)}">Remove</button>` : `<button class="pill ap-preview-btn" type="button" data-preview="${esc(a.id)}">Store page</button>`}</div>`).join("")
+      ? dev.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span></button><button class="pill ap-preview-btn" type="button" data-preview="${esc(a.id)}">Store page</button>${apHolding === a.id ? apTrash(a) : ""}</div>`).join("")
         + `<div class="ap-cell"><button class="ap-app ap-load-tile" type="button" data-load-folder><span class="ap-icon">${plus}</span><span class="ap-name">Load a folder</span></button></div>`
         + (dev.some((a) => a.id === "demo") ? "" : `<div class="ap-cell"><button class="ap-app ap-load-tile" type="button" data-load-demo><span class="ap-icon">${spark}</span><span class="ap-name">Try the demo app</span></button></div>`)
       : `<div class="ap-welcome">
