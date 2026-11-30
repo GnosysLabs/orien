@@ -1,7 +1,8 @@
 //! Developers submit mini apps on orien.network, signed in with Orien, as
-//! one zip: the app's built files at its top (what people will run) and its
-//! source code in a `source/` folder, which is split off here and kept
-//! private, for review only. Each package is checked as `apps::check` does, then an AI
+//! one zip: the app's files at its top (what people will run) and, when
+//! those are built from other code (a bundler, a game engine), that code in
+//! a `source/` folder, which is split off here and kept private, for review
+//! only. An app written as plain files is its own source and needs none. Each package is checked as `apps::check` does, then an AI
 //! reads every file and writes a report: hidden or obfuscated code, data
 //! sent anywhere unexpected, payments the description doesn't mention. The
 //! founder reads the report on the dashboard and approves or rejects; only
@@ -395,15 +396,14 @@ pub fn split_upload(upload: &[u8]) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
 async fn upload_package(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Answer {
     let account = app.signed_in(&headers)?;
     let (package, source) = split_upload(&body).map_err(|e| Failure::Refused(e.to_string()))?;
-    let Some(source) = source else {
-        return Err(Failure::Refused("add your app's source code in a folder named source at the top of the zip, beside index.html".into()));
-    };
     let (manifest, _) = apps::check(&package).map_err(|e| Failure::Refused(e.to_string()))?;
     let id = app.store().add_submission(account, &manifest).map_err(|e| Failure::Refused(e.to_string()))?;
     let dir = folder(&app.data_dir(), id);
     std::fs::create_dir_all(&dir).map_err(|e| refused(e.into()))?;
     std::fs::write(dir.join("package.zip"), &package).map_err(|e| refused(e.into()))?;
-    std::fs::write(dir.join("source.zip"), &source).map_err(|e| refused(e.into()))?;
+    if let Some(source) = &source {
+        std::fs::write(dir.join("source.zip"), source).map_err(|e| refused(e.into()))?;
+    }
     app.store().set_submission(id, "reviewing", None, None)?;
     start_review(app.clone(), id);
     Ok(Json(json!({ "id": id, "app": manifest.id, "name": manifest.name, "version": manifest.version, "reviewing": true })).into_response())

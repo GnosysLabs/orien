@@ -75,6 +75,25 @@ pub fn save_app_data(dir: &Path, id: &str, data: &Value, changed: i64) -> Result
     }
 }
 
+/// Puts a score on an app's leaderboard for the person: `{ best, rank,
+/// improved }`. None when signed out.
+pub fn post_app_score(dir: &Path, id: &str, board: &str, score: i64) -> Result<Option<Value>, String> {
+    if load(dir).cookie.is_none() {
+        return Ok(None);
+    }
+    match call(dir, "PUT", &format!("/me/apps/{id}/scores"), Some(json!({ "board": board, "score": score }))) {
+        Ok(answer) => Ok(Some(answer)),
+        Err(Failed::SignIn) => Ok(None),
+        Err(failed) => Err(failed.into()),
+    }
+}
+
+/// The top of an app's leaderboard, `{ top, you, signedIn }`; signed in, the
+/// person is marked on it.
+pub fn app_scores(dir: &Path, id: &str, board: &str, limit: usize) -> Result<Value, String> {
+    call(dir, "GET", &format!("/apps/{id}/scores?board={board}&limit={limit}"), None).map_err(String::from)
+}
+
 /// The mini apps people can add (Discover), or one of them.
 pub fn apps_catalog(id: Option<&str>) -> Result<Value, String> {
     let path = match id {

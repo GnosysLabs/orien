@@ -2826,6 +2826,23 @@
   .ap-fact li:has(svg) { display: flex; align-items: center; gap: 9px; }
   .ap-fact li svg { width: 16px; height: 16px; flex: none; color: var(--dim); }
   .ap-about { margin: 0 0 18px; line-height: 1.55; white-space: pre-line; }
+  /* An app's leaderboard: the top five, you marked, a way to sign in. */
+  .ap-board { margin: 0 0 18px; padding: 16px 18px; border-radius: 18px; border: 1px solid var(--line); background: var(--card, rgba(255,255,255,0.05)); }
+  .ap-board h4 { display: flex; align-items: center; gap: 9px; margin: 0 0 12px; font-size: 13px; color: var(--dim); font-weight: 600; }
+  .ap-board h4 svg { width: 16px; height: 16px; flex: none; }
+  .ap-board ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .ap-board li { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 4px 10px; border-radius: 12px; font-size: 14px; }
+  .ap-board li b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .ap-board li.you { background: var(--surface-hover); }
+  .ap-board li.gap { min-height: 0; padding: 0 10px; color: var(--dim); }
+  .ap-board .ap-rank { width: 22px; flex: none; text-align: right; font-variant-numeric: tabular-nums; color: var(--dim); font-weight: 600; }
+  .ap-board li:nth-child(-n+3) .ap-rank { color: var(--ink, inherit); }
+  .ap-board .avatar { position: relative; overflow: hidden; flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--surface-hover); color: var(--ink); }
+  .ap-board .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ap-board .ap-you { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--surface-hover); color: var(--dim); }
+  .ap-board .ap-score { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .ap-board .hint { margin: 0; }
+  .ap-board-in { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
   /* Report: a quiet button at the head's top right; its form opens as a
      card just under the head. */
   .ap-flag { align-self: flex-start; flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; font-size: 12.5px; color: var(--dim); }
@@ -5476,7 +5493,7 @@
     <!-- The swap board: signing in, posting an offer, taking one -->
     <section class="screen" id="board-signin" hidden>
       <div class="topline"><button class="back" data-to="swaps" aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Sign in to Orien Network</h2><button class="pop-x" data-pop-close aria-label="Close" title="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <p class="lede">One account for all of Orien Network. Enter your email and type the 6-digit code we send; new here, you'll pick a username too. Signed up on orien.network already? Use the same email.</p>
+      <p class="lede" id="bs-lede">One account for all of Orien Network. Enter your email and type the 6-digit code we send; new here, you'll pick a username too. Signed up on orien.network already? Use the same email.</p>
       <div class="field">
         <label for="bs-email" data-gap="sm">Email</label>
         <div class="box plain"><input id="bs-email" type="email" placeholder="you@example.com" autocomplete="email" spellcheck="false"></div>
@@ -7873,6 +7890,7 @@
     show("app-page");
     paintAppPage();
   }
+  const TROPHY = '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>';
   function paintAppPage() {
     const a = apPreview || (appsFound || []).find((x) => x.id === apPageId);
     // The page is headed by the app's own name.
@@ -7882,6 +7900,8 @@
     const glyph = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
     if ((a.permissions || []).includes("signIn")) asks.push(`${glyph('<path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>')}Sign in`);
     if ((a.permissions || []).includes("pay")) asks.push(`${glyph('<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>')}Pay with ORN`);
+    const ranked = (a.permissions || []).includes("leaderboard");
+    if (ranked) asks.push(`${glyph(TROPHY)}Post your scores`);
     const size = a.size >= 1048576 ? `${(a.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(a.size / 1024))} KB`;
     const note = apPreview ? `<div class="ap-preview-note"><b>Store page preview</b><span class="hint">This is how Discover will show your app, from the files in its folder.</span>${a.issues.length
       ? `<ul>${a.issues.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<span class="ok">Ready to submit: nothing Discover would refuse.</span>`}</div>` : "";
@@ -7896,13 +7916,29 @@
         : apReported ? `<div class="ap-report" id="ap-report"><p class="ap-reported">Thanks: Orien will look at it.</p></div>` : ""}
       ${(a.screenshots || []).length ? `<div class="ap-shots">${a.screenshots.map((u) => `<img src="${esc(u)}" alt="">`).join("")}</div>` : ""}
       ${a.about ? `<p class="ap-about" data-no-i18n>${esc(a.about)}</p>` : ""}
+      ${ranked && !apPreview ? `<div class="ap-board" id="ap-board"><h4>${glyph(TROPHY)}Leaderboard</h4><div class="ap-board-rows"><p class="hint">Loading…</p></div></div>` : ""}
       <div class="ap-facts">
         <div class="ap-fact"><h4>It can ask you to</h4><ul>${asks.length ? asks.map((t) => `<li>${t}</li>`).join("") : "<li>Nothing: it never asks the wallet for anything</li>"}</ul></div>
         <div class="ap-fact"><h4>It talks to</h4><ul>${(a.servers || []).length ? a.servers.map((s) => `<li class="mono" data-no-i18n>${esc(s.replace(/^https:\/\//, ""))}</li>`).join("") : "<li>No servers: it works on its own</li>"}</ul></div>
         <div class="ap-fact"><h4>Version</h4><ul><li><span data-no-i18n>${esc(a.version)}</span> · <span data-no-i18n>${size}</span></li></ul></div>
       </div>`;
+    if (ranked && !apPreview) paintAppBoard(a.id);
+  }
+  // An app's leaderboard on its page: the top five, and you if further down.
+  async function paintAppBoard(id) {
+    const rows = document.querySelector("#ap-board .ap-board-rows");
+    if (!rows) return;
+    let seen;
+    try { seen = await invoke("app_board", { id, limit: 5 }); } catch { rows.innerHTML = `<p class="hint">The leaderboard isn't available just now.</p>`; return; }
+    if (apPageId !== id || !document.querySelector("#ap-board")) return;
+    const row = (e) => `<li class="${e.you ? "you" : ""}"><span class="ap-rank">${e.rank}</span><span class="avatar">${esc(String(e.name || "?").slice(0, 1).toUpperCase())}${e.picture ? `<img src="${esc(e.picture)}" alt="">` : ""}</span><b data-no-i18n>${esc(e.name)}</b>${e.you ? `<span class="ap-you">You</span>` : ""}<span class="ap-score">${Number(e.score).toLocaleString()}</span></li>`;
+    const top = seen.top || [];
+    const you = seen.you && !top.some((e) => e.you) ? seen.you : null;
+    rows.innerHTML = (top.length ? `<ol>${top.map(row).join("")}${you ? `<li class="gap" aria-hidden="true">···</li>${row(you)}` : ""}</ol>` : `<p class="hint">No scores yet. Play it to be first.</p>`)
+      + (seen.signedIn ? "" : `<div class="ap-board-in"><span class="hint">Sign in to Orien Network to put your scores here.</span><button class="pill" type="button" data-board-signin>Sign in</button></div>`);
   }
   $("ap-page").onclick = async (e) => {
+    if (e.target.closest("[data-board-signin]")) { signinReturn = "app-page"; resetSignin(); show("board-signin"); return; }
     const add = e.target.closest("[data-add]"), open = e.target.closest("[data-open]"), remove = e.target.closest("[data-remove-page]");
     $("ap-page-problem").hidden = true;
     const by = e.target.closest("[data-developer]");
@@ -10164,6 +10200,8 @@
   // Send opened from a profile goes back to it; anything else, home.
   var sendFrom = "home", sendOverContacts = false;
   const closePop = () => {
+    // Signing in for an app: turned back, the app shows again.
+    if (signinReturn === "app" && !$("board-signin").hidden) { appSigninDone(false); return; }
     // Blocked accounts floats over the profile it was opened from.
     if (!$("blocks").hidden) { show("profile"); return; }
     // Adding a wallet: closed back to Wallets, but never past a new wallet's
@@ -17586,6 +17624,8 @@
         resetSignin();
         invoke("board_wallets_sync").catch(() => {});
         if (phone) invoke("push_sync").catch(() => {});
+        if (signinReturn === "app") { signinReturn = "swaps"; loadBoard(); appSigninDone(true); return; }
+        if (signinReturn === "app-page") { signinReturn = "swaps"; loadBoard(); show("app-page"); paintAppPage(); return; }
         if (signinReturn === "referrals") { signinReturn = "swaps"; await loadBoard(); openReferrals(); return; }
         if (signinReturn === "home") { signinReturn = "swaps"; await loadBoard(); home(); return; }
         if (signinReturn === "mine") { signinReturn = "swaps"; await loadBoard(); show("mine"); mnTab("rigs"); return; }
@@ -17606,6 +17646,8 @@
 
   for (const b of document.querySelectorAll("[data-to]")) b.onclick = () => b.dataset.to === "wallets" ? showWallets() : show(b.dataset.to);
   document.querySelector("#board-signin .back").onclick = () => {
+    if (signinReturn === "app") { appSigninDone(false); return; }
+    if (signinReturn === "app-page") { signinReturn = "swaps"; show("app-page"); return; }
     if (signinReturn === "referrals") { signinReturn = "swaps"; openReferrals(); }
     else show(signinBack);
   };
@@ -18292,6 +18334,28 @@
   window.__TAURI__.event.listen("site-signin", (e) => siOpen(e.payload)).catch(() => {});
   window.__TAURI__.event.listen("site-signin-gone", (e) => { if (siAsk && siAsk.id === e.payload) siClose(); }).catch(() => {});
   window.__TAURI__.event.listen("miniapp-pay", (e) => paOpen(e.payload)).catch(() => {});
+  // An app's leaderboard asked to sign in to Orien Network: the wallet's own
+  // sign-in, with the app set aside meanwhile, then back to the app.
+  let appSigninFrom = null;
+  window.__TAURI__.event.listen("miniapp-account", (e) => {
+    appSigninFrom = { lede: $("bs-lede").textContent };
+    $("bs-lede").textContent = `Sign in to put your scores on ${e.payload}'s leaderboards, under your Orien Network username and picture. Enter your email and type the 6-digit code we send; new here, you'll pick a username too.`;
+    $("app-host").hidden = true;
+    document.body.classList.remove("app-open");
+    signinReturn = "app";
+    resetSignin();
+    show("board-signin");
+  }).catch(() => {});
+  async function appSigninDone(signedIn) {
+    if (!appSigninFrom) return;
+    $("bs-lede").textContent = appSigninFrom.lede;
+    appSigninFrom = null;
+    signinReturn = "swaps";
+    show(signinBack);
+    $("app-host").hidden = false;
+    document.body.classList.add("app-open");
+    await invoke("app_account_answer", { signedIn }).catch(() => {});
+  }
   window.__TAURI__.event.listen("miniapp-pay-gone", (e) => { if (paAsk && paAsk.id === e.payload) siClose(); }).catch(() => {});
   // The extension switched wallets: show the one it opened.
   window.__TAURI__.event.listen("wallet-switched", () => { walletOpened(); home(); }).catch(() => {});

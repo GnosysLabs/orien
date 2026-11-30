@@ -94,7 +94,7 @@ export function SubmitApp() {
           <label className="block">
             <span className="block text-sm font-semibold text-ink">Your app</span>
             <span className="mt-1.5 block text-sm leading-relaxed text-muted">
-              One zip: the built app at its top, with its source code in a folder named <code>source</code>.
+              One zip with the app at its top. Built from other code? Add that code in a folder named <code>source</code>.
             </span>
             <input
               type="file"

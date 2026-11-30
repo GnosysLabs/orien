@@ -17,13 +17,14 @@ const FEATURES: { title: string; text: string }[] = [
   { title: 'Paid in ORN', text: 'Ask for a payment and the wallet shows exactly what it is for. One prompt can pay and sign in at once.' },
   { title: 'Saves that follow people', text: 'What your app keeps in localStorage follows the person to every computer signed in to their account.' },
   { title: 'Made for games', text: 'Full window, no scroll bars, and Bluetooth or USB controllers through the standard Gamepad API.' },
+  { title: 'Leaderboards', text: 'Post scores and show the top players, with their Orien Network names and pictures. No server of your own.' },
   { title: 'Reviewed and walled off', text: 'Every version is reviewed. Apps reach only the servers they list and never touch the wallet itself.' },
 ]
 
 const STEPS: { title: string; text: string }[] = [
   { title: 'Build it', text: 'Any web app or game engine that builds to plain files: an index.html and an orien-app.json beside it.' },
   { title: 'Try it in the wallet', text: 'Turn on Developer Mode in Settings, load your folder in the In development tab of Apps, and press Store page to see your Discover page.' },
-  { title: 'Send it', text: 'Upload one zip below, with your source in a source folder. An AI review runs first, then Orien reviews it.' },
+  { title: 'Send it', text: 'Upload one zip below. An AI review runs first, then Orien reviews it.' },
   { title: 'In Discover', text: 'Once approved, people find it in Apps › Discover under its category and add it in a click.' },
 ]
 
@@ -111,8 +112,10 @@ export default function AppsForDevelopersPage() {
             the zip.
           </li>
           <li>
-            <b>Its source code</b>, in a folder named <code>source</code> at the top of the same zip. Orien takes it out
-            before publishing: it stays private and is only used to review the app.
+            <b>Its source code</b>, only if those files are built from other code (a bundler, a game engine): put that
+            code in a folder named <code>source</code> at the top of the same zip. Orien takes it out before publishing:
+            it stays private and is only used to review the app. An app written as plain HTML, CSS and JavaScript is its
+            own source and needs none.
           </li>
         </ul>
         <pre className="overflow-x-auto rounded-xl border border-line bg-surface p-4 text-xs leading-relaxed text-ink">{`{
@@ -125,17 +128,19 @@ export default function AppsForDevelopersPage() {
   "icon": "icon.png",
   "screenshots": ["shot-1.png", "shot-2.png"],
   "servers": ["https://api.my-app.com"],
-  "permissions": ["signIn", "pay"]
+  "permissions": ["signIn", "pay", "leaderboard"]
 }`}</pre>
         <p className="text-sm leading-relaxed text-muted">
           <b className="text-ink">servers</b> are the only addresses your app can reach (https:// or wss://, nothing after the
           name); the wallet blocks every other one. <b className="text-ink">permissions</b> say what your app may ask the
-          wallet for: <code>signIn</code>, <code>pay</code>, both or neither. Your servers must let the app’s pages read them
+          wallet for: <code>signIn</code>, <code>pay</code>, <code>leaderboard</code>, any of them or none. Your servers must let the app’s pages read them
           (CORS). <b className="text-ink">category</b> is where Discover lists it: <code>games</code>,{' '}
           <code>entertainment</code>, <code>tools</code>, <code>finance</code>, <code>social</code> or{' '}
           <code>education</code>. Orien may move it to a better fit. For a game that plays best with a controller, add{' '}
           <code>&quot;bestWithController&quot;: true</code>: its page says so, and the wallet asks for a controller as it
-          opens.
+          opens. A game whose best score is the lowest (a time) adds{' '}
+          <code>&quot;leaderboard&quot;: {'{'} &quot;lowerIsBetter&quot;: true {'}'}</code>, and{' '}
+          <code>&quot;most&quot;</code> there caps what a score can be.
         </p>
         <p className="text-sm leading-relaxed text-muted">
           To see your store page before you send it, turn on Developer Mode in Orien Wallet’s Settings, load your app’s
@@ -154,6 +159,13 @@ export default function AppsForDevelopersPage() {
   // Asks them to pay: the wallet shows the amount and who gets it.
   const paid = await window.orien.pay({ to: "64-character address", amount: "12.5", memo: "10 messages" })
   // paid = { from, to, amount, fee, seq }: check it on the network from your server.
+
+  // Leaderboards: each player keeps their best score, under their Orien Network name.
+  const posted = await window.orien.leaderboard.post(18450)
+  // posted = { posted, signedIn, best, rank, improved }. Signed out, posted is false:
+  // offer a button that calls window.orien.leaderboard.signIn(), then post again.
+  const { top, you } = await window.orien.leaderboard.top({ limit: 10 })
+  // top = [{ rank, name, picture, score, you }], best first. Boards: post(score, { board: "speedrun" }).
 }`}</pre>
       </section>
 

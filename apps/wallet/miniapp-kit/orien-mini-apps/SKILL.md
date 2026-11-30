@@ -1,6 +1,6 @@
 ---
 name: orien-mini-apps
-description: Build, test and submit mini apps for Orien Wallet: small web apps (HTML/CSS/JS, any framework or game engine) that open full-window inside the Orien Wallet desktop app, sign people in with Orien and ask them to pay in ORN through the wallet's own prompt. Use when the user wants to make an Orien mini app, write or fix an orien-app.json manifest, use window.orien (inWallet, signIn, pay), check an ORN payment or a sign-in proof on their server, package an app for review, test it with Developer Mode, or submit it on orien.network.
+description: Build, test and submit mini apps for Orien Wallet: small web apps (HTML/CSS/JS, any framework or game engine) that open full-window inside the Orien Wallet desktop app, sign people in with Orien, ask them to pay in ORN through the wallet's own prompt, and keep leaderboards on Orien Network. Use when the user wants to make an Orien mini app, write or fix an orien-app.json manifest, use window.orien (inWallet, signIn, pay, leaderboard), check an ORN payment or a sign-in proof on their server, package an app for review, test it with Developer Mode, or submit it on orien.network.
 ---
 
 # Orien mini apps
@@ -87,6 +87,30 @@ On the server: check the proof with `verifySignIn` (it gives the wallet's addres
 
 A wallet can't pay its own address: while developing, receive into a separate wallet (in Orien Wallet: Wallets → Add) and pay from your main one.
 
+### Leaderboards: `orien.leaderboard`
+
+Orien Network keeps leaderboards for apps: no server of your own. Add `"leaderboard"` to `permissions`. Players signed in to Orien Network are on the boards under their Orien Network username and picture; anyone can look. Each player keeps their **best** score per board.
+
+```js
+const lb = window.orien?.leaderboard            // undefined outside the wallet: hide your leaderboard UI
+const posted = await lb.post(18450)              // a whole number, 0 or more
+// posted → { posted: true, signedIn: true, best, rank, improved }
+// Signed out → { posted: false, signedIn: false }: show "Sign in to put 18,450 on the leaderboard"
+// with a button that calls:
+const { signedIn } = await lb.signIn()           // the wallet's own Orien Network sign-in, over the app
+if (signedIn) await lb.post(18450)               // then post the score that was waiting
+
+const { top, you, signedIn: viewerSignedIn } = await lb.top({ limit: 10 })   // up to 100
+// top → [{ rank, name, picture, score, you }], best first; picture is an https address or null.
+// you → the player's own entry when they're further down than the limit, else null.
+```
+
+- Boards: `post(score, { board: "endless" })` and `top({ board: "endless" })`. `"main"` is the default; names are 1–24 lowercase letters, digits and dashes; up to 10 boards per app.
+- Higher wins. For a time or a move count, set `"leaderboard": { "lowerIsBetter": true }` in `orien-app.json`; add `"most": 3600` there to refuse scores above what's possible (a score above `most` is rejected).
+- Post when a run ends (each call keeps only the best, so posting every run is fine). Scores come from the player's computer, so nothing proves them: keep `most` honest, and Orien can take a cheating score down.
+- Boards exist once the app is in Discover. In Developer Mode, an app whose `id` is already published posts to its real board; a new app's calls are refused until it's approved.
+- Signing in is the reason to: say what it gets them (their name on the board, their saves on every computer) next to the button, at the moment it matters (the end of a good run).
+
 **Never trust the app's word that a payment happened.** Confirm it on your server from the network. The explorer's API lists an address's activity:
 
 ```
@@ -127,9 +151,18 @@ A zip with `index.html` and `orien-app.json` **at the top level** (not inside a 
 | `icon` | Required. **Square, at least 512 × 512 px**, PNG, JPEG or WebP, up to 1 MB. Full-bleed artwork; the wallet rounds the corners itself. |
 | `screenshots` | Required: **1 to 8** pictures of the running app, inside the zip. Landscape, around 1280 × 800 or larger. |
 | `servers` | Up to 20 origins, `https://` or `wss://`, with nothing after the host name or port (no path, no trailing slash). List every server the app talks to. |
-| `permissions` | Any of `signIn`, `pay`. List only what the app uses. |
+| `permissions` | Any of `signIn`, `pay`, `leaderboard`. List only what the app uses. |
+| `leaderboard` | Optional: `{ "lowerIsBetter": true }` when the lowest score wins (a time), and `"most"`: the highest score that can be real. See Leaderboards. |
 
-Package limits (the app, without `source/`): 50 MB zipped, 150 MB unzipped, 4,000 files. The whole upload, source included, is up to 100 MB. No hidden files (names starting with `.`), no symlinks, no `..` in paths. macOS `__MACOSX/` folders are ignored. Make the one zip from the project folder, with the build in `dist/`:
+Package limits (the app, without `source/`): 50 MB zipped, 150 MB unzipped, 4,000 files. The whole upload, source included, is up to 100 MB. No hidden files (names starting with `.`), no symlinks, no `..` in paths. macOS `__MACOSX/` folders are ignored.
+
+An app written as plain HTML, CSS and JavaScript (no build step) is its own source: zip its folder as it is, with nothing else.
+
+```bash
+(cd my-app && zip -r -X ../my-app-1.0.0.zip . -x "*/.*" -x ".*" -x "__MACOSX/*")
+```
+
+An app **built** from other code (a bundler, TypeScript, a game engine export) adds that code in a `source/` folder. Make the one zip from the project folder, with the build in `dist/`:
 
 ```bash
 rm -rf upload && mkdir -p upload/source && cp -R dist/. upload/ && rsync -a --exclude node_modules --exclude dist --exclude upload --exclude '.*' ./ upload/source/ && (cd upload && zip -r -X ../my-app-1.0.0.zip . -x "*/.*" -x ".*" -x "__MACOSX/*") && rm -rf upload
@@ -170,12 +203,12 @@ Developer Mode applies the same walls as a published app (only listed servers, `
 ## Submit it
 
 1. Go to **https://orien.network/developers/apps/** and sign in with Orien Network.
-2. Upload **one zip**: your built app at its top (`index.html`, `orien-app.json` and everything they load), and the project's source code in a folder named **`source/`** beside them. Orien takes `source/` out before publishing: it stays private and is used only for review. Hidden files and `node_modules` inside it are left out.
+2. Upload **one zip** with your app at its top (`index.html`, `orien-app.json` and everything they load). If those files are built from other code, put that code in a folder named **`source/`** beside them; Orien takes it out before publishing: it stays private and is used only for review. Hidden files and `node_modules` inside it are left out. Plain HTML, CSS and JavaScript need no `source/`.
 3. The package is checked at once (manifest, icon, screenshots, files); fix anything it names and upload again.
 4. Then an AI reads every file and reports to Orien, and a person approves or rejects. The page shows the decision and, when not approved, why.
 5. Approved versions appear in **Discover** in Orien Wallet exactly as submitted. People add it from its page, which shows its screenshots, what it can ask for and which servers it talks to.
 
-Reviews look for, and reject: hidden or obfuscated code (packed scripts, encoded code that is decoded and run), data sent anywhere the description doesn't explain, payments the description and about text don't make clear, repeated or surprising payment prompts, fake wallet prompts or forms asking for a recovery phrase or password, attempts to reach the wallet's internals or unlisted servers, and anything harmful, deceptive, illegal or adult. Minified builds of well-known libraries are fine; the source lets reviewers check the rest.
+Reviews look for, and reject: hidden or obfuscated code (packed scripts, encoded code that is decoded and run), data sent anywhere the description doesn't explain, payments the description and about text don't make clear, repeated or surprising payment prompts, fake wallet prompts or forms asking for a recovery phrase or password, attempts to reach the wallet's internals or unlisted servers, and anything harmful, deceptive, illegal or adult. Minified builds of well-known libraries are fine; for a built app, the source lets reviewers check the rest.
 
 Each update is a new version and is reviewed again. Orien can pull an app from Discover at once if it's reported and found harmful.
 
@@ -241,6 +274,7 @@ Each update is a new version and is reviewed again. Orien can pull an app from D
 - [ ] Icon square, at least 512 px; 1–8 screenshots; all inside the zip and named in the manifest.
 - [ ] Every server the app calls is in `servers`, and each answers with CORS for the app's origin.
 - [ ] `permissions` lists exactly what the app uses.
+- [ ] With `leaderboard`: the UI hides when `window.orien?.leaderboard` is missing, and a signed-out player gets a Sign in button where their score is shown.
 - [ ] Description and about say plainly what the app does and what it charges for.
 - [ ] Payments confirmed on your server from the network, never from the app's word.
 - [ ] Sign-in proofs checked on your server with origin `https://<id>.apps.orien.network`.

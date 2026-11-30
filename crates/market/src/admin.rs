@@ -92,6 +92,7 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .route("/api/admin/apps", get(mini_apps))
         .route("/api/admin/apps/{id}/pull", post(pull_app))
         .route("/api/admin/apps/{id}/category", post(set_app_category))
+        .route("/api/admin/apps/{id}/scores/{board}/{handle}/remove", post(remove_app_score))
         .route("/api/admin/app-submissions", get(app_submissions))
         .route("/api/admin/app-submissions/{id}/approve", post(approve_app))
         .route("/api/admin/app-submissions/{id}/reject", post(reject_app))
@@ -627,6 +628,13 @@ async fn set_app_category(State(admin): State<Admin>, headers: HeaderMap, Path(i
     let login = admin.admins.check(&headers)?;
     admin.app.store().app_set_category(&id, ask.category.trim()).map_err(refused)?;
     println!("{login} set the app {id}'s category to {:?}", ask.category);
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+async fn remove_app_score(State(admin): State<Admin>, headers: HeaderMap, Path((id, board, handle)): Path<(String, String, String)>) -> Answer {
+    let login = admin.admins.check(&headers)?;
+    admin.app.store().remove_score(&id, &board, &handle).map_err(refused)?;
+    println!("{login} took {handle}'s score off the app {id}'s board {board}");
     Ok(Json(json!({ "ok": true })).into_response())
 }
 

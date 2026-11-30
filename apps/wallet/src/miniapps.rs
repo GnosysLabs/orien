@@ -47,7 +47,7 @@ pub struct Manifest {
     /// The servers it may reach: `https://…` or `wss://…` origins.
     #[serde(default)]
     pub servers: Vec<String>,
-    /// What it may ask the wallet for: `signIn`, `pay`.
+    /// What it may ask the wallet for: `signIn`, `pay`, `leaderboard`.
     #[serde(default)]
     pub permissions: Vec<String>,
     /// Best played with a game controller: asked for as the app opens.
@@ -156,6 +156,8 @@ pub fn allowed(webview_label: &str) -> bool {
 fn policy(m: &Manifest) -> String {
     let servers: Vec<String> = m.servers.iter().filter_map(|s| server_origin(s)).collect();
     let servers = servers.join(" ");
+    // Leaderboards show players' pictures, from Orien Network.
+    let servers = if m.permissions.iter().any(|p| p == "leaderboard") { format!("{servers} {}", crate::board::base()) } else { servers };
     format!(
         "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; \
          style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {servers}; media-src 'self' data: blob: {servers}; \
@@ -198,6 +200,26 @@ fn bridge(m: &Manifest, sync: Option<&serde_json::Value>) -> String {
       if (nonce !== undefined && (typeof nonce !== "string" || !nonce || nonce.length > 200)) return Promise.reject(new Error("A nonce is a value from your server, up to 200 characters."));
       return ask({{ pay: {{ to, amount, memo: memo || "", nonce }} }});
     }},
+    /** The app's leaderboards, for apps with the "leaderboard" permission.
+     *  Players signed in to Orien Network are on them; anyone can look. */
+    leaderboard: Object.freeze({{
+      /** Puts a score on a board (each player keeps their best):
+       *  {{ posted, signedIn, best, rank, improved }}. Signed out, posted is false. */
+      post(score, {{ board = "main" }} = {{}}) {{
+        if (!Number.isSafeInteger(score) || score < 0) return Promise.reject(new Error("A score is a whole number, 0 or more."));
+        if (typeof board !== "string" || !/^[a-z0-9-]{{1,24}}$/.test(board)) return Promise.reject(new Error("A board's name is 1 to 24 lowercase letters, digits and dashes."));
+        return ask({{ score: {{ board, score }} }});
+      }},
+      /** The top of a board, best first: {{ top: [{{ rank, name, picture, score, you }}], you, signedIn }}. */
+      top({{ board = "main", limit = 10 }} = {{}}) {{
+        if (typeof board !== "string" || !/^[a-z0-9-]{{1,24}}$/.test(board)) return Promise.reject(new Error("A board's name is 1 to 24 lowercase letters, digits and dashes."));
+        return ask({{ board: {{ board, limit: Math.max(1, Math.min(100, Number(limit) || 10)) }} }});
+      }},
+      /** Opens Orien Wallet's sign-in to Orien Network: {{ signedIn }}. */
+      signIn() {{
+        return ask({{ account: true }});
+      }},
+    }}),
   }});
   Object.defineProperty(window, "orien", {{ value: orien, writable: false, configurable: false }});
   window.dispatchEvent(new Event("orien#initialized"));
@@ -684,6 +706,105 @@ struct Question {
     #[serde(rename = "signIn")]
     sign_in: Option<String>,
     pay: Option<PayAsk>,
+    /// A score for one of the app's leaderboards.
+    score: Option<ScoreAsk>,
+    /// A look at one of its leaderboards.
+    board: Option<BoardAsk>,
+    /// Signing in to Orien Network, to be on its leaderboards.
+    account: Option<bool>,
+}
+
+#[derive(Deserialize)]
+struct ScoreAsk {
+    board: String,
+    score: i64,
+}
+
+#[derive(Deserialize)]
+struct BoardAsk {
+    board: String,
+    limit: usize,
+}
+
+fn valid_board(board: &str) -> bool {
+    (1..=24).contains(&board.len()) && board.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// Waiting for the person to sign in to Orien Network for an app.
+static ACCOUNT: Mutex<Option<Sender<bool>>> = Mutex::new(None);
+/// How long an app waits for that: an email code can take a while.
+const ACCOUNT_WAIT: Duration = Duration::from_secs(900);
+
+/// An app's question about its leaderboards.
+fn leaderboard(app: &AppHandle, id: &str, name: &str, question: Question) -> Result<serde_json::Value, String> {
+    let dir = crate::folder(app)?;
+    if let Some(ScoreAsk { board, score }) = question.score {
+        if !valid_board(&board) || score < 0 {
+            return Err("That score or board isn't valid.".into());
+        }
+        return Ok(match crate::board::post_app_score(&dir, id, &board, score)? {
+            Some(posted) => serde_json::json!({ "posted": true, "signedIn": true, "best": posted["best"], "rank": posted["rank"], "improved": posted["improved"] }),
+            None => serde_json::json!({ "posted": false, "signedIn": false }),
+        });
+    }
+    if let Some(BoardAsk { board, limit }) = question.board {
+        if !valid_board(&board) {
+            return Err("That board isn't valid.".into());
+        }
+        let mut seen = crate::board::app_scores(&dir, id, &board, limit.clamp(1, 100))?;
+        // Pictures as whole addresses, which the app's page may show.
+        let base = crate::board::base();
+        let shown = |entry: &mut serde_json::Value| {
+            if let Some(picture) = entry["picture"].as_str().map(|p| format!("{base}{p}")) {
+                entry["picture"] = picture.into();
+            }
+            if let Some(object) = entry.as_object_mut() {
+                object.remove("handle");
+            }
+        };
+        for entry in seen["top"].as_array_mut().into_iter().flatten() {
+            shown(entry);
+        }
+        if let Some(you) = seen.get_mut("you").filter(|you| you.is_object()) {
+            shown(you);
+        }
+        return Ok(seen);
+    }
+    // Signing in: the wallet's own sign-in, over the app.
+    if crate::board::signed_in(&dir) {
+        return Ok(serde_json::json!({ "signedIn": true }));
+    }
+    let (tx, rx) = channel();
+    *ACCOUNT.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(tx);
+    aside(app, id, true);
+    let _ = app.emit_to("main", "miniapp-account", name.to_string());
+    let signed_in = rx.recv_timeout(ACCOUNT_WAIT).unwrap_or(false);
+    ACCOUNT.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
+    aside(app, id, false);
+    Ok(serde_json::json!({ "signedIn": signed_in && crate::board::signed_in(&dir) }))
+}
+
+/// The top of an app's leaderboard, for its page in Discover.
+#[tauri::command]
+pub async fn app_board(app: AppHandle, id: String, board: Option<String>, limit: Option<usize>) -> Result<serde_json::Value, String> {
+    let id = clean_id(&id).ok_or("no such app")?.to_string();
+    let board = board.unwrap_or_else(|| "main".into());
+    if !valid_board(&board) {
+        return Err("That board isn't valid.".into());
+    }
+    let dir = crate::folder(&app)?;
+    tauri::async_runtime::spawn_blocking(move || crate::board::app_scores(&dir, &id, &board, limit.unwrap_or(5).clamp(1, 100)))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+/// The person signed in to Orien Network for an app, or turned back.
+#[tauri::command]
+pub fn app_account_answer(signed_in: bool) -> Result<(), String> {
+    if let Some(tx) = ACCOUNT.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take() {
+        let _ = tx.send(signed_in);
+    }
+    Ok(())
 }
 
 #[derive(Deserialize, Clone)]
@@ -726,6 +847,12 @@ fn ask(app: &AppHandle, id: &str, body: &[u8]) -> Result<serde_json::Value, Stri
     let question: Question = serde_json::from_slice(body).map_err(|_| "Orien Wallet didn't understand the question.".to_string())?;
     let m = apps_dir(app).ok().and_then(|d| manifest(&files_of(&d, id))).ok_or("That app isn't on this computer.")?;
     let may = |what: &str| m.permissions.iter().any(|p| p == what);
+    if question.score.is_some() || question.board.is_some() || question.account.is_some() {
+        if !may("leaderboard") {
+            return Err("This app didn't say it would use leaderboards, so it can't.".into());
+        }
+        return leaderboard(app, id, &m.name, question);
+    }
     if question.sign_in.is_some() && !may("signIn") {
         return Err("This app didn't say it would ask you to sign in, so it can't.".into());
     }

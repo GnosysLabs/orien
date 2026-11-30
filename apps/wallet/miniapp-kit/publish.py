@@ -70,8 +70,10 @@ Make it yours:
 
 Payments while testing are real ORN: use small amounts, between your own wallets.
 
-To submit: one zip with these files at its top and your source code in a
-folder named source beside them, at https://orien.network/developers/apps/
+To submit: zip these files (with index.html at the top of the zip) and upload
+it at https://orien.network/developers/apps/. Plain files like these are their
+own source; if you later build the app from other code, add that code in a
+folder named source beside them.
 """
 
 pack(out / "orien-mini-apps-skill.zip",
