@@ -1106,14 +1106,27 @@ fn leaderboard(app: &AppHandle, id: &str, name: &str, question: Question) -> Res
 #[tauri::command]
 pub async fn app_board(app: AppHandle, id: String, board: Option<String>, limit: Option<usize>) -> Result<serde_json::Value, String> {
     let id = clean_id(&id).ok_or("no such app")?.to_string();
-    let board = board.unwrap_or_else(|| "main".into());
-    if !valid_board(&board) {
-        return Err("That board isn't valid.".into());
-    }
     let dir = crate::folder(&app)?;
-    tauri::async_runtime::spawn_blocking(move || crate::board::app_scores(&dir, &id, &board, limit.unwrap_or(5).clamp(1, 100)))
-        .await
-        .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        // No board named: the app's first, from a first look at "main".
+        let limit = limit.unwrap_or(5).clamp(1, 100);
+        let board = match board {
+            Some(board) => board,
+            None => {
+                let first = crate::board::app_scores(&dir, &id, "main", limit)?;
+                match first["boards"].get(0).and_then(|b| b["id"].as_str()) {
+                    Some(board) if board != "main" => board.to_string(),
+                    _ => return Ok(first),
+                }
+            }
+        };
+        if !valid_board(&board) {
+            return Err("That board isn't valid.".into());
+        }
+        crate::board::app_scores(&dir, &id, &board, limit)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// The person signed in to Orien Network for an app, or turned back.

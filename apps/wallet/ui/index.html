@@ -2842,6 +2842,8 @@
   .ap-board .ap-you { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--surface-hover); color: var(--dim); }
   .ap-board .ap-score { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
   .ap-board .hint { margin: 0; }
+  .ap-board-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+  .ap-board-tabs .pill.on { background: var(--surface-hover); color: var(--ink); border-color: var(--line); }
   .ap-board-in { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
   /* Report: a quiet button at the head's top right; its form opens as a
      card just under the head. */
@@ -7932,16 +7934,27 @@
     const rows = document.querySelector("#ap-board .ap-board-rows");
     if (!rows) return;
     let seen;
-    try { seen = await invoke("app_board", { id, limit: 5 }); } catch { rows.innerHTML = `<p class="hint">The leaderboard isn't available just now.</p>`; return; }
+    try { seen = await invoke("app_board", { id, board: apBoard[id] || null, limit: 5 }); } catch { rows.innerHTML = `<p class="hint">The leaderboard isn't available just now.</p>`; return; }
     if (apPageId !== id || !document.querySelector("#ap-board")) return;
-    const row = (e) => `<li class="${e.you ? "you" : ""}"><span class="ap-rank">${e.rank}</span><span class="avatar">${esc(String(e.name || "?").slice(0, 1).toUpperCase())}${e.picture ? `<img src="${esc(e.picture)}" alt="">` : ""}</span><b data-no-i18n>${esc(e.name)}</b>${e.you ? `<span class="ap-you">You</span>` : ""}<span class="ap-score">${Number(e.score).toLocaleString()}</span></li>`;
+    // A time (milliseconds) reads as minutes and seconds.
+    const shown = (score) => seen.format === "time"
+      ? `${Math.floor(score / 60000)}:${String(Math.floor(score / 1000) % 60).padStart(2, "0")}.${String(score % 1000).padStart(3, "0")}`
+      : Number(score).toLocaleString();
+    const row = (e) => `<li class="${e.you ? "you" : ""}"><span class="ap-rank">${e.rank}</span><span class="avatar">${esc(String(e.name || "?").slice(0, 1).toUpperCase())}${e.picture ? `<img src="${esc(e.picture)}" alt="">` : ""}</span><b data-no-i18n>${esc(e.name)}</b>${e.you ? `<span class="ap-you">You</span>` : ""}<span class="ap-score">${shown(Number(e.score))}</span></li>`;
     const top = seen.top || [];
     const you = seen.you && !top.some((e) => e.you) ? seen.you : null;
-    rows.innerHTML = (top.length ? `<ol>${top.map(row).join("")}${you ? `<li class="gap" aria-hidden="true">···</li>${row(you)}` : ""}</ol>` : `<p class="hint">No scores yet. Play it to be first.</p>`)
+    // Several boards: chips to switch between them.
+    const boards = seen.boards || [];
+    const chips = boards.length > 1 ? `<div class="ap-board-tabs">${boards.map((b) => `<button class="pill${b.id === seen.board ? " on" : ""}" type="button" data-board-pick="${esc(b.id)}" data-no-i18n>${esc(b.name)}</button>`).join("")}</div>` : "";
+    rows.innerHTML = chips + (top.length ? `<ol>${top.map(row).join("")}${you ? `<li class="gap" aria-hidden="true">···</li>${row(you)}` : ""}</ol>` : `<p class="hint">No scores yet. Play it to be first.</p>`)
       + (seen.signedIn ? "" : `<div class="ap-board-in"><span class="hint">Sign in to Orien Network to put your scores here.</span><button class="pill" type="button" data-board-signin>Sign in</button></div>`);
   }
+  // The board each app's page shows, when it has several.
+  const apBoard = {};
   $("ap-page").onclick = async (e) => {
     if (e.target.closest("[data-board-signin]")) { signinReturn = "app-page"; resetSignin(); show("board-signin"); return; }
+    const pick = e.target.closest("[data-board-pick]");
+    if (pick) { apBoard[apPageId] = pick.dataset.boardPick; paintAppBoard(apPageId); return; }
     const add = e.target.closest("[data-add]"), open = e.target.closest("[data-open]"), remove = e.target.closest("[data-remove-page]");
     $("ap-page-problem").hidden = true;
     const by = e.target.closest("[data-developer]");

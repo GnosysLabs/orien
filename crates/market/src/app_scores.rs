@@ -42,6 +42,33 @@ pub struct Spec {
     /// The highest score that can be real.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub most: Option<i64>,
+    /// How a score reads: "number" (the default) or "time" (milliseconds).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+    /// The boards, in order, with the names people see; the first is shown
+    /// on the app's page. None: just "main".
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub boards: Vec<BoardName>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct BoardName {
+    pub id: String,
+    pub name: String,
+}
+
+impl Spec {
+    /// Whether a manifest's leaderboard settings can be kept.
+    pub fn check(&self) -> Result<()> {
+        ensure!(self.most.is_none_or(|most| (1..=MOST_SCORE).contains(&most)), "leaderboard.most must be a whole number from 1 up");
+        ensure!(matches!(self.format.as_deref(), None | Some("number") | Some("time")), "leaderboard.format can be number or time");
+        ensure!(self.boards.len() as i64 <= MOST_BOARDS, "an app can keep up to {MOST_BOARDS} boards");
+        for board in &self.boards {
+            ensure!(valid_board(&board.id), "a board's id is 1 to 24 lowercase letters, digits and dashes");
+            ensure!(!board.name.trim().is_empty() && board.name.chars().count() <= 30, "a board's name is 1 to 30 characters");
+        }
+        Ok(())
+    }
 }
 
 /// One person's place on a board.
@@ -87,7 +114,7 @@ impl Store {
     }
 
     /// A live app's board rules, or an error if it isn't in Discover.
-    fn board_spec(&self, app: &str) -> Result<Spec> {
+    pub fn board_spec(&self, app: &str) -> Result<Spec> {
         let manifest: Option<String> = self.db.query_row("SELECT manifest FROM mini_apps WHERE id = ?1 AND live = 1", [app], |r| r.get(0)).optional()?;
         let manifest = manifest.context("leaderboards work once an app is in Discover")?;
         let manifest: serde_json::Value = serde_json::from_str(&manifest)?;
@@ -228,8 +255,19 @@ async fn look(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<St
         Err(Failure::SignIn) => None,
         Err(failure) => return Err(failure),
     };
-    let (top, mine) = app.store().board_top(&id, &look.board, look.limit.unwrap_or(25), me).map_err(refused)?;
-    Ok(Json(json!({ "board": look.board, "top": top, "you": mine, "signedIn": me.is_some() })).into_response())
+    let store = app.store();
+    let (top, mine) = store.board_top(&id, &look.board, look.limit.unwrap_or(25), me).map_err(refused)?;
+    let spec = store.board_spec(&id).map_err(refused)?;
+    Ok(Json(json!({
+        "board": look.board,
+        "top": top,
+        "you": mine,
+        "signedIn": me.is_some(),
+        "lowerIsBetter": spec.lower_is_better,
+        "format": spec.format.unwrap_or_else(|| "number".into()),
+        "boards": spec.boards,
+    }))
+    .into_response())
 }
 
 pub fn routes() -> Router<Arc<App>> {
@@ -281,7 +319,9 @@ mod tests {
 
     #[test]
     fn lower_can_be_better_and_impossible_scores_are_refused() {
-        let store = store_with_app(json!({ "lowerIsBetter": true, "most": 3600 }));
+        let store = store_with_app(json!({ "lowerIsBetter": true, "most": 3600, "format": "time", "boards": [{ "id": "fastest", "name": "Fastest" }] }));
+        assert_eq!(store.board_spec("game").unwrap().boards[0].name, "Fastest");
+        assert!(Spec { format: Some("feet".into()), ..Spec::default() }.check().is_err());
         store.post_score("game", "fastest", 1, 300).unwrap();
         assert!(store.post_score("game", "fastest", 1, 250).unwrap().improved);
         assert!(!store.post_score("game", "fastest", 1, 400).unwrap().improved);

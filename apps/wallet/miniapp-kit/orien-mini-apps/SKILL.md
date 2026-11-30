@@ -107,6 +107,13 @@ const { top, you, signedIn: viewerSignedIn } = await lb.top({ limit: 10 })   // 
 
 - Boards: `post(score, { board: "endless" })` and `top({ board: "endless" })`. `"main"` is the default; names are 1–24 lowercase letters, digits and dashes; up to 10 boards per app.
 - Higher wins. For a time or a move count, set `"leaderboard": { "lowerIsBetter": true }` in `orien-app.json`; add `"most": 3600` there to refuse scores above what's possible (a score above `most` is rejected).
+- A time: post milliseconds and add `"format": "time"`, and the app's page in Discover shows `2:21.022`.
+- Several boards: name them in order, `"boards": [{ "id": "easy", "name": "Easy" }, { "id": "hard", "name": "Hard" }]`; the app's page shows the first, with a button for each. Example for a fighting game's fastest wins:
+
+```json
+"leaderboard": { "lowerIsBetter": true, "format": "time", "most": 3600000,
+  "boards": [{ "id": "polite", "name": "Polite" }, { "id": "spicy", "name": "Spicy" }] }
+```
 - Post when a run ends (each call keeps only the best, so posting every run is fine). Scores come from the player's computer, so nothing proves them: keep `most` honest, and Orien can take a cheating score down.
 - Boards exist once the app is in Discover. In Developer Mode, an app whose `id` is already published posts to its real board; a new app's calls are refused until it's approved.
 - Signing in is the reason to: say what it gets them (their name on the board, their saves on every computer) next to the button, at the moment it matters (the end of a good run).
@@ -172,7 +179,7 @@ A zip with `index.html` and `orien-app.json` **at the top level** (not inside a 
 | `screenshots` | Required: **1 to 8** pictures of the running app, inside the zip. Landscape, around 1280 × 800 or larger. |
 | `servers` | Up to 20 origins, `https://` or `wss://`, with nothing after the host name or port (no path, no trailing slash). List every server the app talks to. |
 | `permissions` | Any of `signIn`, `pay`, `leaderboard`, `folder`. List only what the app uses. |
-| `leaderboard` | Optional: `{ "lowerIsBetter": true }` when the lowest score wins (a time), and `"most"`: the highest score that can be real. See Leaderboards. |
+| `leaderboard` | Optional: `"lowerIsBetter": true` when the lowest score wins, `"most"`: the highest score that can be real, `"format": "time"` for milliseconds, `"boards"`: up to 10 `{ id, name }`. See Leaderboards. |
 
 Package limits (the app, without `source/`): 50 MB zipped, 150 MB unzipped, 4,000 files. The whole upload, source included, is up to 100 MB. No hidden files (names starting with `.`), no symlinks, no `..` in paths. macOS `__MACOSX/` folders are ignored.
 

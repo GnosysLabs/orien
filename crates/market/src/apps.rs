@@ -172,10 +172,9 @@ pub fn check(zipped: &[u8]) -> Result<(Manifest, Vec<(String, Vec<u8>)>)> {
     ensure!(manifest.about.chars().count() <= 4000, "about is up to 4,000 characters");
     ensure!(manifest.servers.len() <= 20 && manifest.servers.iter().all(|s| valid_server(s)), "each server must be an https:// or wss:// address with nothing after the name, such as https://api.example.com");
     ensure!(manifest.permissions.iter().all(|p| PERMISSIONS.contains(&p.as_str())), "permissions can be signIn, pay, leaderboard and folder");
-    ensure!(
-        manifest.leaderboard.as_ref().and_then(|l| l.most).is_none_or(|most| (1..=crate::app_scores::MOST_SCORE).contains(&most)),
-        "leaderboard.most must be a whole number from 1 up"
-    );
+    if let Some(leaderboard) = &manifest.leaderboard {
+        leaderboard.check()?;
+    }
     ensure!(
         valid_category(&manifest.category),
         "the category must be one of {}",
