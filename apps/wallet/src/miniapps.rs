@@ -512,12 +512,34 @@ pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
     let webview = app.get_webview(&label(&id)).ok_or("No app is open.")?;
     let main = app.get_window("main").ok_or("no window")?;
     let m = manifest(&files_of(&apps_dir(&app)?, &id)).ok_or("That app isn't on this computer.")?;
-    // The new window takes the wallet window's exact size and place, its
-    // frame included, so the app neither grows nor shrinks as it pops out.
+    // The new window takes the wallet window's exact size, its frame
+    // included, so the app neither grows nor shrinks as it pops out.
     let scale = main.scale_factor().unwrap_or(1.0);
     let outer = main.outer_size().map(|s| s.to_logical::<f64>(scale)).map_err(|error| error.to_string())?;
     let inner = main.inner_size().map(|s| s.to_logical::<f64>(scale)).map_err(|error| error.to_string())?;
-    let place = main.outer_position().map(|p| p.to_logical::<f64>(scale)).unwrap_or(tauri::LogicalPosition::new(80.0, 80.0));
+    let at = main.outer_position().map(|p| p.to_logical::<f64>(scale)).unwrap_or(tauri::LogicalPosition::new(80.0, 80.0));
+    // A little down and to the right of it, so the wallet shows behind;
+    // up and to the left instead where that would leave the screen.
+    let place = {
+        const STEP: f64 = 40.0;
+        let screen = main.current_monitor().ok().flatten().map(|m| {
+            let (p, s) = (m.position().to_logical::<f64>(scale), m.size().to_logical::<f64>(scale));
+            (p.x, p.y, p.x + s.width, p.y + s.height)
+        });
+        let shift = |from: f64, length: f64, low: f64, high: f64| {
+            if from + STEP + length <= high {
+                from + STEP
+            } else if from - STEP >= low {
+                from - STEP
+            } else {
+                from
+            }
+        };
+        match screen {
+            Some((left, top, right, bottom)) => tauri::LogicalPosition::new(shift(at.x, outer.width, left, right), shift(at.y, outer.height, top, bottom)),
+            None => tauri::LogicalPosition::new(at.x + STEP, at.y + STEP),
+        }
+    };
     let (red, green, blue) = *crate::BACKDROP.lock().unwrap();
     let window = tauri::window::WindowBuilder::new(&app, popped_label(&id))
         .title(&m.name)
