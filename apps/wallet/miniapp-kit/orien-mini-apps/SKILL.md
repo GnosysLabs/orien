@@ -224,8 +224,10 @@ A working example to start from: the **demo app**, a small app that signs in and
 
 1. In Orien Wallet on a computer: **Settings → Developers → Developer Mode** on.
 2. **Apps → In development** (the tab Developer Mode adds) **→ Load an app from a folder**, and choose the folder that holds `index.html` and `orien-app.json` (your build output).
-3. The app appears in the In development tab, apart from the apps added from Discover. Open it as people will. After a rebuild, close and open it again to load the new files; press and hold it (or right-click) and press the red bin on its corner to remove it, which takes it off without touching the folder.
+3. The app appears in the In development tab, apart from the apps added from Discover: if your app is already published, the published copy stays in My Apps beside it, and the two keep separate storage. Leaderboards, sign-in and payments from the dev copy act as your app's own id. Open it as people will. After a rebuild, close and open it again to load the new files; press and hold it (or right-click) and press the red bin on its corner to remove it, which takes it off without touching the folder.
 4. Press **Store page** under it to see its Discover page as people will (icon, screenshots, description, category, permissions, servers), with a list of anything the submission would refuse. Fix those before you submit.
+
+Keep the project folder outside iCloud Drive (not on a synced Desktop or Documents): the wallet reads the app's files straight from the folder, and iCloud can hold a file back or swap it out mid-test. A folder under your home, such as `~/Dev/my-app`, is best.
 
 Developer Mode applies the same walls as a published app (only listed servers, `window.orien` only for the listed permissions, real payment prompts), so what works there works after review. It is relaxed only on the icon and screenshots, which the submission checks. Payments made while testing are **real ORN**: test with small amounts, between your own wallets.
 
