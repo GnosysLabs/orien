@@ -2687,6 +2687,10 @@
   .ap-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ap-name { max-width: 104px; font-size: 12.5px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ap-tabs { margin: 0 0 18px; }
+  .ap-dev { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 22px; }
+  .ap-dev .hint { margin: 0; }
+  .ap-devtag { margin-top: -4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; }
+  .st-dev-acts { margin: 4px 0 0; }
   .ap-cell { display: grid; justify-items: center; gap: 8px; }
   .ap-cell .pill { padding: 6px 14px; font-size: 12px; }
   .ap-remove { color: #f1a9a9; border-color: #f1a9a944; }
@@ -4029,6 +4033,7 @@
         <button class="set-row st-cat" data-page="referrals" id="st-cat-referrals"><span class="st-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/></svg></span><span class="set-txt"><b>Referrals</b></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
         <button class="set-row st-cat" data-page="computer" id="st-cat-computer"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg></span><span class="set-txt"><b>This computer</b></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
         <button class="set-row st-cat" data-page="extensions" id="st-cat-extensions"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/></svg></span><span class="set-txt"><b>Browser Extensions</b></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+        <button class="set-row st-cat" data-page="developers" id="st-cat-developers"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg></span><span class="set-txt"><b>Developers</b></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
         <button class="set-row st-cat" data-page="guide" id="st-cat-guide"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg></span><span class="set-txt"><b>User Guide</b></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
         <button class="set-row st-cat" data-page="report" id="st-cat-report"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-9"/><path d="M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4z"/><path d="M14.12 3.88 16 2"/><path d="M21 21a4 4 0 0 0-3.81-4"/><path d="M21 5a4 4 0 0 1-3.55 3.97"/><path d="M22 13h-4"/><path d="M3 21a4 4 0 0 1 3.81-4"/><path d="M3 5a4 4 0 0 0 3.55 3.97"/><path d="M6 13H2"/><path d="m8 2 1.88 1.88"/><path d="M9 7.13V6a3 3 0 1 1 6 0v1.13"/></svg></span><span class="set-txt"><b>Report a Problem</b></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
         <button class="set-row st-cat" data-page="about" id="st-cat-about"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span><span class="set-txt"><b>About</b></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
@@ -4167,6 +4172,14 @@
         <label class="set-row"><span class="set-txt"><b>Update automatically</b><small>New versions install as the app opens, or after ten minutes untouched</small></span><input type="checkbox" class="switch" id="st-autoupdate"></label>
         <label class="set-row"><span class="set-txt"><b>Keep this computer awake</b><small>So swap offers stay open, and payments and mining carry on. The screen can still turn off.</small></span><input type="checkbox" class="switch" id="st-awake"></label>
         </div>
+      </div>
+      <div class="st-page" data-page="developers" hidden>
+      <p class="hint st-hint">Build mini apps for Orien Wallet and try them here before you submit them.</p>
+      <div class="set-group">
+        <label class="set-row"><span class="set-txt"><b>Developer Mode</b><small>Load mini apps from a folder on this computer, in Apps, to test them</small></span><input type="checkbox" class="switch" id="st-devmode"></label>
+      </div>
+      <p class="hint st-hint">Apps you load have the same walls as published ones, and their payments are real ORN: test with small amounts.</p>
+      <div class="st-dev-acts"><button type="button" class="pill" id="st-dev-docs">How to build an app</button></div>
       </div>
       <div class="st-page" data-page="extensions" hidden>
       <p class="hint st-hint">Send ORN, see your balance, and sign in to orien.network with one click, right from your browser. Your keys never leave Orien Wallet.</p>
@@ -4610,7 +4623,7 @@
         <button class="tab on" role="tab" id="ap-tab-mine" aria-selected="true">My Apps</button>
         <button class="tab" role="tab" id="ap-tab-find" aria-selected="false">Discover</button>
       </div>
-      <div id="ap-mine"><div class="ap-grid" id="ap-grid"><div class="empty">Loading…</div></div></div>
+      <div id="ap-mine"><div class="ap-dev" id="ap-dev" hidden><button class="pill" type="button" id="ap-load">Load an app from a folder</button><span class="hint">Developer Mode is on</span></div><div class="ap-grid" id="ap-grid"><div class="empty">Loading…</div></div></div>
       <div id="ap-find" hidden><div class="ap-list" id="ap-list"><div class="empty">Loading…</div></div></div>
       <div class="problem" id="ap-problem" hidden></div>
     </section>
@@ -7520,6 +7533,11 @@
     if (find) loadDiscover(); else loadMine();
   }
   $("ap-tab-mine").onclick = () => apTab("mine");
+  $("ap-load").onclick = async () => {
+    $("ap-problem").hidden = true;
+    try { const m = await invoke("app_load_folder"); if (m) { await loadMine(); feel("success"); } }
+    catch (e) { problem("ap-problem", e); }
+  };
   $("ap-tab-find").onclick = () => apTab("find");
   async function openApps() {
     show("apps");
@@ -7530,8 +7548,9 @@
     paintMine();
   }
   function paintMine() {
+    $("ap-dev").hidden = !devMode;
     $("ap-grid").innerHTML = appsKept.length
-      ? appsKept.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span></button>${apHolding === a.id ? `<button class="pill ap-remove" type="button" data-remove="${esc(a.id)}">Remove</button>` : ""}</div>`).join("")
+      ? appsKept.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span>${a.dev ? '<span class="ap-devtag">Dev</span>' : ""}</button>${apHolding === a.id ? `<button class="pill ap-remove" type="button" data-remove="${esc(a.id)}">Remove</button>` : ""}</div>`).join("")
       : '<div class="ap-empty">No apps yet. Find some in Discover.</div>';
   }
   async function loadDiscover() {
@@ -8877,7 +8896,7 @@
     show("settings"); settingsPage("appearance");
   };
   // The categories, each with a hint of what's set; a tap opens its page.
-  const settingsTitles = { link: "Link a new device", appearance: "Appearance", language: "Language", privacy: "Privacy and security", notify: "Notifications", referrals: "Referrals", computer: "This computer", extensions: "Browser Extensions", about: "About", report: "Report a Problem", social: "Social Links", guide: "User Guide", "guide-view": "User Guide" };
+  const settingsTitles = { link: "Link a new device", appearance: "Appearance", language: "Language", privacy: "Privacy and security", notify: "Notifications", referrals: "Referrals", computer: "This computer", developers: "Developers", extensions: "Browser Extensions", about: "About", report: "Report a Problem", social: "Social Links", guide: "User Guide", "guide-view": "User Guide" };
   // Pages inside another page: Back returns there.
   const settingsParent = { social: "about", "guide-view": "guide" };
   let settingsAt = null;
@@ -9444,6 +9463,7 @@
     // Every kind on iPhones too: the network sends them as push notifications,
     // and these switches tell it which to leave out.
     $("st-cat-computer").hidden = phone;
+    $("st-cat-developers").hidden = phone;
     $("st-cat-extensions").hidden = phone;
     $("st-ext-safari").hidden = !apple || phone;
     $("st-cat-privacy").hidden = !apple;
@@ -9504,6 +9524,15 @@
   $("st-updates").onclick = () => checkForUpdatesNow();
   for (const browser of ["safari", "chrome", "firefox", "edge", "brave"]) $(`st-ext-${browser}`).onclick = () => invoke("open_extension", { browser }).catch(() => {});
   $("st-site").onclick = () => invoke("open_site").catch(() => {});
+  // Developers: Developer Mode lets mini apps load from a folder to test.
+  let devMode = false;
+  if (!phone) invoke("developer_mode").then((on) => { devMode = !!on; $("st-devmode").checked = devMode; }).catch(() => {});
+  $("st-devmode").onchange = async () => {
+    const want = $("st-devmode").checked;
+    try { devMode = await invoke("developer_mode", { on: want }); } catch { $("st-devmode").checked = devMode; }
+    if (!$("apps").hidden) paintMine();
+  };
+  $("st-dev-docs").onclick = () => invoke("open_site", { path: "/developers/apps/" }).catch(() => {});
   // Orien elsewhere: Discord, X and YouTube, in the browser.
   for (const [id, url] of [["st-discord", "https://discord.gg/5FFRZAw3u9"], ["st-x", "https://x.com/OrienNetwork"], ["st-youtube", "https://www.youtube.com/@OrienNetwork"]])
     $(id).onclick = () => invoke("open_post_link", { url }).catch(() => {});

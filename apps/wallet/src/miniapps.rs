@@ -51,6 +51,21 @@ fn apps_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(crate::folder(app)?.join("apps"))
 }
 
+/// Where an app's files are: the folder it was loaded from in Developer
+/// Mode, or the copy kept here.
+fn files_of(apps: &Path, id: &str) -> PathBuf {
+    let kept = apps.join(id);
+    std::fs::read_to_string(kept.join("dev.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| v["path"].as_str().map(PathBuf::from))
+        .unwrap_or_else(|| kept.join("files"))
+}
+
+fn is_dev(apps: &Path, id: &str) -> bool {
+    apps.join(id).join("dev.json").exists()
+}
+
 fn clean_id(id: &str) -> Option<&str> {
     (!id.is_empty() && id.len() <= 40 && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')).then_some(id)
 }
@@ -81,6 +96,8 @@ pub struct Kept {
     #[serde(flatten)]
     manifest: Manifest,
     icon_data: Option<String>,
+    /// Loaded from a folder in Developer Mode.
+    dev: bool,
 }
 
 /// The apps kept on this computer.
@@ -93,15 +110,17 @@ pub fn apps_installed(app: AppHandle) -> Result<Vec<Kept>, String> {
             entries
                 .flatten()
                 .filter_map(|e| {
-                    let files = e.path().join("files");
-                    let m = manifest(&files).filter(|m| e.file_name() == m.id.as_str())?;
+                    let id = e.file_name().to_string_lossy().to_string();
+                    let files = files_of(&dir, &id);
+                    let m = manifest(&files).filter(|m| id == m.id)?;
                     let icon_data = m.icon.as_deref().filter(|i| !i.contains("..")).and_then(|icon| {
                         let path = files.join(icon);
                         let bytes = std::fs::read(&path).ok().filter(|b| b.len() <= 512 * 1024)?;
                         let kind = kind(&path);
                         kind.starts_with("image/").then(|| format!("data:{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
                     });
-                    Some(Kept { manifest: m, icon_data })
+                    let dev = is_dev(&dir, &id);
+                    Some(Kept { manifest: m, icon_data, dev })
                 })
                 .collect()
         })
@@ -188,7 +207,7 @@ fn bounds(window: &tauri::Window) -> Option<(tauri::LogicalPosition<f64>, tauri:
 #[tauri::command]
 pub fn app_open(app: AppHandle, id: String) -> Result<Manifest, String> {
     let id = clean_id(&id).ok_or("no such app")?.to_string();
-    let files = apps_dir(&app)?.join(&id).join("files");
+    let files = files_of(&apps_dir(&app)?, &id);
     let m = manifest(&files).ok_or("That app isn't on this computer.")?;
     let window = app.get_window("main").ok_or("no window")?;
     if let Some(open) = OPEN.lock().unwrap().take()
@@ -347,7 +366,7 @@ pub fn serve(app: &AppHandle, webview: &str, request: tauri::http::Request<Vec<u
     let Some(rest) = path.strip_prefix(&format!("/{id}/")) else {
         return responder.respond(reply(404, serde_json::json!({ "error": "not found" })));
     };
-    let Ok(files) = apps_dir(app).map(|d| d.join(&id).join("files")) else {
+    let Ok(files) = apps_dir(app).map(|d| files_of(&d, &id)) else {
         return responder.respond(reply(404, serde_json::json!({ "error": "not found" })));
     };
     let rest = decoded(rest);
@@ -409,7 +428,7 @@ static NEXT: Mutex<u64> = Mutex::new(0);
 /// An app's question, answered by the person through the wallet.
 fn ask(app: &AppHandle, id: &str, body: &[u8]) -> Result<serde_json::Value, String> {
     let question: Question = serde_json::from_slice(body).map_err(|_| "Orien Wallet didn't understand the question.".to_string())?;
-    let m = apps_dir(app).ok().and_then(|d| manifest(&d.join(id).join("files"))).ok_or("That app isn't on this computer.")?;
+    let m = apps_dir(app).ok().and_then(|d| manifest(&files_of(&d, id))).ok_or("That app isn't on this computer.")?;
     let may = |what: &str| m.permissions.iter().any(|p| p == what);
     if question.sign_in.is_some() && !may("signIn") {
         return Err("This app didn't say it would ask you to sign in, so it can't.".into());
@@ -584,6 +603,8 @@ pub async fn app_add(app: AppHandle, id: String) -> Result<(), String> {
         let files = dir.join("files");
         let _ = std::fs::remove_dir_all(&files);
         std::fs::rename(&fresh, &files).map_err(|error| error.to_string())?;
+        // The published copy replaces one loaded from a folder.
+        let _ = std::fs::remove_file(dir.join("dev.json"));
         std::fs::write(dir.join("kept.json"), serde_json::json!({ "version": version, "hash": hash }).to_string()).map_err(|error| error.to_string())
     })
     .await
@@ -614,4 +635,41 @@ pub async fn app_report(app: AppHandle, id: String, reason: String) -> Result<()
     }
     let dir = crate::folder(&app)?;
     tauri::async_runtime::spawn_blocking(move || crate::board::app_report(&dir, &id, &reason)).await.map_err(|error| error.to_string())?
+}
+
+/// Developer Mode, read, or switched on or off with `on`.
+#[tauri::command]
+pub fn developer_mode(app: AppHandle, on: Option<bool>) -> Result<bool, String> {
+    let dir = crate::folder(&app)?;
+    let mut saved = crate::settings(&dir);
+    if let Some(on) = on {
+        saved.developer_mode = on;
+        crate::save_settings(&dir, &saved)?;
+    }
+    Ok(saved.developer_mode)
+}
+
+/// Developer Mode: loads an app from a folder on this computer to test it,
+/// with the same walls as a published app. The files stay where they are,
+/// so a rebuild shows the next time the app opens.
+#[tauri::command]
+pub async fn app_load_folder(app: AppHandle) -> Result<Option<Manifest>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let dir = crate::folder(&app)?;
+    if !crate::settings(&dir).developer_mode {
+        return Err("Turn on Developer Mode in Settings first.".into());
+    }
+    let picked = app.dialog().file().set_title("Choose your app's folder (with index.html and orien-app.json)").blocking_pick_folder();
+    let Some(folder) = picked.and_then(|f| f.into_path().ok()) else { return Ok(None) };
+    if !folder.join("orien-app.json").is_file() {
+        return Err("That folder has no orien-app.json. Choose the folder with your app's index.html and orien-app.json.".into());
+    }
+    if !folder.join("index.html").is_file() {
+        return Err("That folder has no index.html beside orien-app.json.".into());
+    }
+    let m = manifest(&folder).ok_or("orien-app.json isn't right: it needs an id (lowercase letters, digits and dashes) and a name.")?;
+    let kept = dir.join("apps").join(&m.id);
+    std::fs::create_dir_all(&kept).map_err(|error| error.to_string())?;
+    std::fs::write(kept.join("dev.json"), serde_json::json!({ "path": folder }).to_string()).map_err(|error| error.to_string())?;
+    Ok(Some(m))
 }
