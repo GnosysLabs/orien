@@ -90,14 +90,17 @@ export function SubmitApp() {
         </div>
       )}
       {account && (
-        <div className="space-y-5 rounded-2xl border border-line bg-surface p-6">
-          <label className="block space-y-2">
-            <span className="text-sm font-semibold text-ink">Your app (one zip, with its source in a source folder)</span>
+        <div className="space-y-7 rounded-2xl border border-line bg-surface p-7">
+          <label className="block">
+            <span className="block text-sm font-semibold text-ink">Your app</span>
+            <span className="mt-1.5 block text-sm leading-relaxed text-muted">
+              One zip: the built app at its top, with its source code in a folder named <code>source</code>.
+            </span>
             <input
               type="file"
               accept=".zip,application/zip"
               onChange={(e) => setApp(e.target.files?.[0] ?? null)}
-              className="block w-full text-sm text-muted file:mr-4 file:h-10 file:rounded-xl file:border file:border-line file:bg-raised file:px-4 file:text-sm file:font-semibold file:text-ink"
+              className="mt-4 block w-full text-sm text-muted file:mr-4 file:h-10 file:rounded-xl file:border file:border-line file:bg-raised file:px-4 file:text-sm file:font-semibold file:text-ink"
             />
           </label>
           {problem && <p role="alert" className="rounded-xl border border-stop/40 bg-stop/10 px-4 py-3 text-sm text-ink">{problem}</p>}
