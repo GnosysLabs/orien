@@ -511,26 +511,39 @@ fn bounds(window: &tauri::Window) -> Option<(tauri::LogicalPosition<f64>, tauri:
     Some((tauri::LogicalPosition::new(0.0, BAR), tauri::LogicalSize::new(size.width, (size.height - BAR).max(0.0))))
 }
 
-/// Opens an app over the wallet's window, edge to edge under the bar.
-/// Async: on Windows, making a webview from a synchronous command
-/// deadlocks the window (Tauri's note on `add_child`).
-/// The smallest an app's window can be made while it's open.
-const APP_MIN_WIDTH: f64 = 800.0;
-const APP_MIN_HEIGHT: f64 = 560.0;
+/// The smallest an app's window is, and can be made while it's open (or as
+/// near as the screen allows).
+const APP_MIN_WIDTH: f64 = 1050.0;
+const APP_MIN_HEIGHT: f64 = 700.0;
 
-/// Apps use the whole wide window: from the small one it widens (to
-/// `widen`, the person's own wide width, when given), and the exact size and
-/// place it had come back when the app closes. Whether it widened.
+/// Apps get a window at least `APP_MIN_WIDTH` by `APP_MIN_HEIGHT`: a smaller
+/// one grows (wide to `widen`, the person's own wide width, when that's at
+/// least as wide), and the exact size and place it had come back when the app
+/// closes. Whether it grew.
 fn widen_window(app: &AppHandle, window: &tauri::Window, widen: Option<f64>) -> bool {
     let scale = window.scale_factor().unwrap_or(1.0);
-    let width = window.inner_size().map(|s| s.width as f64 / scale).unwrap_or(0.0);
-    if width <= 0.0 || width >= 860.0 || window.is_fullscreen().unwrap_or(false) {
+    let Ok(inner) = window.inner_size().map(|s| s.to_logical::<f64>(scale)) else { return false };
+    if inner.width <= 0.0 || (inner.width >= APP_MIN_WIDTH && inner.height >= APP_MIN_HEIGHT) || window.is_fullscreen().unwrap_or(false) {
         return false;
     }
     let (Ok(size), Ok(place)) = (window.outer_size(), window.outer_position()) else { return false };
     *RESTORE.lock().unwrap() = Some((size, place));
     trace(app, &format!("open: saved {size:?} {place:?}, widening"));
-    let _ = crate::window_wide(app.clone(), true, widen);
+    let width = widen.unwrap_or(1200.0).max(APP_MIN_WIDTH).max(inner.width);
+    let _ = crate::window_wide(app.clone(), true, Some(width));
+    // Taller too, if it's short: kept on the screen.
+    if inner.height < APP_MIN_HEIGHT
+        && let Ok(now) = window.inner_size().map(|s| s.to_logical::<f64>(scale))
+    {
+        let room = window.current_monitor().ok().flatten().map(|m| m.size().height as f64 / m.scale_factor() - 60.0).unwrap_or(APP_MIN_HEIGHT);
+        let _ = window.set_size(tauri::LogicalSize::new(now.width, APP_MIN_HEIGHT.min(room).max(inner.height)));
+        if let (Some(m), Ok(pos), Ok(outer)) = (window.current_monitor().ok().flatten(), window.outer_position(), window.outer_size()) {
+            let bottom = m.position().y + m.size().height as i32;
+            if pos.y + outer.height as i32 > bottom {
+                let _ = window.set_position(tauri::PhysicalPosition::new(pos.x, (bottom - outer.height as i32).max(m.position().y)));
+            }
+        }
+    }
     true
 }
 
@@ -542,6 +555,9 @@ pub fn app_widen(app: AppHandle, widen: Option<f64>) -> bool {
     app.get_window("main").is_some_and(|window| widen_window(&app, &window, widen))
 }
 
+/// Opens an app over the wallet's window, edge to edge under the bar.
+/// Async: on Windows, making a webview from a synchronous command
+/// deadlocks the window (Tauri's note on `add_child`).
 #[tauri::command]
 pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<Manifest, String> {
     let id = clean_id(&id).ok_or("no such app")?.to_string();
