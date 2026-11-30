@@ -1548,6 +1548,37 @@ fn window_ready(app: AppHandle) {
 /// width it last had wide, else 1200, and never past the screen) or its
 /// smallest (719), keeping its height, and kept on the screen. Not async, so
 /// it runs where the window lives (the main thread), never beside it.
+/// The cursor the page wants under the pointer, set on the window too. The
+/// Mac's web view shows the page's cursor only until the window's own view
+/// (an arrow everywhere) takes over again, on a resize, a change of focus
+/// or a redraw; setting it here as well keeps the pointing hand over
+/// whatever is clickable.
+#[tauri::command]
+fn window_cursor(app: AppHandle, kind: String) {
+    #[cfg(desktop)]
+    if let Some(window) = app.get_window("main") {
+        use tauri::CursorIcon;
+        let icon = match kind.as_str() {
+            "pointer" => CursorIcon::Hand,
+            "text" => CursorIcon::Text,
+            "zoom-in" => CursorIcon::ZoomIn,
+            "zoom-out" => CursorIcon::ZoomOut,
+            "not-allowed" => CursorIcon::NotAllowed,
+            "grab" => CursorIcon::Grab,
+            "grabbing" => CursorIcon::Grabbing,
+            "move" => CursorIcon::Move,
+            "ew-resize" | "col-resize" => CursorIcon::EwResize,
+            "ns-resize" | "row-resize" => CursorIcon::NsResize,
+            "progress" => CursorIcon::Progress,
+            "wait" => CursorIcon::Wait,
+            _ => CursorIcon::Default,
+        };
+        let _ = window.set_cursor_icon(icon);
+    }
+    #[cfg(not(desktop))]
+    let _ = (app, kind);
+}
+
 #[tauri::command]
 fn window_wide(app: AppHandle, wide: bool, width: Option<f64>) -> Result<bool, String> {
     #[cfg(desktop)]
@@ -3258,7 +3289,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(guarded(tauri::generate_handler![miniapps::apps_installed, miniapps::apps_discover, miniapps::app_add, miniapps::app_remove, miniapps::app_report, miniapps::developer_mode, miniapps::app_load_folder, miniapps::app_open, miniapps::app_close, miniapps::app_pay_answer, miniapps::apps_sync, miniapps::apps_sync_setting, miniapps::app_data_pull, miniapps::app_preview, miniapps::app_load_demo, share_address, biometry_kind, assets::solana_devnet_address, assets::solana_devnet_balances, assets::solana_devnet_history, assets::solana_devnet_transaction_activity, solana_send::solana_devnet_quote, solana_send::solana_devnet_send, solana_send::solana_devnet_receipt, solana_send::swap::devnet_swap_quote, solana_send::swap::devnet_swap_approve, solana_send::swap::devnet_swap_status, has_wallet, create_wallet, save_phrase, restore_wallet, set_password, choose_wallet, overview_now, send_payment, activity, quote, contacts, save_contact, delete_contact, contacts_sync, members, save_member, delete_member, biometric_unlock, biometric_enable, update::check_update, update::install_update, update::download_update, update::away_seconds, mine_start, mine_stop, mine_resume, mine_set, mine_status, mine_benchmark, mine_benchmark_cancel, large_pages_state, large_pages_set_up, wallets, wallet_balances, use_wallet, rename_wallet, add_wallet, forget_wallet, swap_list, swap_sell, swap_buy, swap_accept, swap_step, swap_smallest, board_offers, board_me, board_here, board_email_start, board_email_finish, board_sign_out, board_post, board_take, board_withdraw, board_link, notifications_ask, push_sync, open_network_map, board_wallets_sync, board_post_sol, board_take_sol, board_post_buy, board_post_buy_sol, board_take_buy, board_take_buy_sol, order_list, order_create_buy, order_fill_buy, order_fill_book, order_cancel_buy, sol_open, sol_cluster, sol_payout_check, open_site, qr_code, address_qr, wallet_profiles, board_profile_save, board_picture_pick, board_verify, link_devnet_sol, profile_link::profile_link_quote, profile_link::profile_link_confirm, board_wallet_states, articles_list, article_get, rigs_list, rigs_new_code, rig_rename, rig_remove, rig_report, market_image,
-            theme_store_picture, board_banner_remove, market_search, market_listings, market_listing, market_profile, market_call, market_pick_pictures, market_listing_picture, community_picture, klipy_gifs, dock_badge, mac_notify, board_delete_account, wallet_icons, set_wallet_icon, vault_ready, vault_unlock, open_contact, pair_offer, pair_offer_wait, pair_offer_send, pair_join, pair_join_wait, pair_invite, pair_invite_wait, pair_accept, pair_wallets, pair_accept_send, pair_cancel, wallet_phrase, phrase_check, app_theme, set_app_theme, set_backdrop, theme_picture_save, theme_picture_load, theme_picture_delete, explorer, window_wide, window_ready, app_prefs, set_app_pref, app_unlock, computer_settings, set_computer_setting, notifications_muted, set_notification, open_legal, open_post_link, open_extension, haptics::haptic, haptics::haptic_ready, sitesignin::site_signin_answer, board_paid_wallet, board_wallet_remove]))
+            theme_store_picture, board_banner_remove, market_search, market_listings, market_listing, market_profile, market_call, market_pick_pictures, market_listing_picture, community_picture, klipy_gifs, dock_badge, mac_notify, board_delete_account, wallet_icons, set_wallet_icon, vault_ready, vault_unlock, open_contact, pair_offer, pair_offer_wait, pair_offer_send, pair_join, pair_join_wait, pair_invite, pair_invite_wait, pair_accept, pair_wallets, pair_accept_send, pair_cancel, wallet_phrase, phrase_check, app_theme, set_app_theme, set_backdrop, theme_picture_save, theme_picture_load, theme_picture_delete, explorer, window_wide, window_cursor, window_ready, app_prefs, set_app_pref, app_unlock, computer_settings, set_computer_setting, notifications_muted, set_notification, open_legal, open_post_link, open_extension, haptics::haptic, haptics::haptic_ready, sitesignin::site_signin_answer, board_paid_wallet, board_wallet_remove]))
         .build(tauri::generate_context!())
         .expect("the wallet window could not start")
         .run(|_app, _event| {
