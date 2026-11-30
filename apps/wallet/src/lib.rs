@@ -1548,7 +1548,7 @@ fn window_ready(app: AppHandle) {
 fn window_wide(app: AppHandle, wide: bool, width: Option<f64>) -> Result<bool, String> {
     #[cfg(desktop)]
     {
-        let window = app.get_webview_window("main").ok_or("no window")?;
+        let window = app.get_window("main").ok_or("no window")?;
         // In full screen: out of it first. The size waits until it has left
         // (the page asks again), as a window can't be resized meanwhile.
         if window.is_fullscreen().unwrap_or(false) {
@@ -1774,7 +1774,7 @@ fn set_computer_setting(app: AppHandle, name: String, on: bool) -> Result<(), St
 fn set_backdrop(app: AppHandle, red: u8, green: u8, blue: u8, light: Option<bool>) {
     let light = light.unwrap_or(false);
     #[cfg(desktop)]
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_window("main") {
         let _ = window.set_background_color(Some(tauri::window::Color(red, green, blue, 255)));
         let _ = window.set_theme(Some(if light { tauri::Theme::Light } else { tauri::Theme::Dark }));
     }

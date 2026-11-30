@@ -90,10 +90,14 @@ pub fn show(app: &AppHandle) {
 }
 
 fn bring_forward(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
+    // As a plain window: with a mini app open it holds two views, and
+    // `get_webview_window` finds nothing.
+    if let Some(window) = app.get_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+    }
+    if let Some(window) = app.get_webview_window("main") {
         shown(&window);
     }
 }

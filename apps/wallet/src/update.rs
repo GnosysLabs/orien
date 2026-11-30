@@ -71,7 +71,8 @@ pub fn window_focus(focused: bool) {
 #[tauri::command]
 pub fn away_seconds(app: AppHandle) -> u64 {
     use tauri::Manager;
-    let focused = app.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false));
+    // As a plain window, so a mini app open in it still counts as in use.
+    let focused = app.get_window("main").is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false));
     if focused {
         window_focus(true);
         return 0;
@@ -114,7 +115,7 @@ pub async fn download_update(app: AppHandle) -> Result<Option<String>, String> {
 /// "minimized", or "behind" (open, under other windows).
 fn window_now(app: &AppHandle) -> &'static str {
     use tauri::Manager;
-    let Some(window) = app.get_webview_window("main") else { return "hidden" };
+    let Some(window) = app.get_window("main") else { return "hidden" };
     if !window.is_visible().unwrap_or(false) {
         "hidden"
     } else if window.is_minimized().unwrap_or(false) {

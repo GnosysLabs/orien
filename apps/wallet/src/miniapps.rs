@@ -258,6 +258,27 @@ fn synced_storage(kept: &serde_json::Value) -> String {
     )
 }
 
+/// Debug builds: a line in /tmp/orien-miniapp-window.log, to follow the
+/// window's size through an app opening and closing.
+fn trace(app: &AppHandle, what: &str) {
+    #[cfg(debug_assertions)]
+    {
+        use std::io::Write;
+        let seen = app.get_window("main").map(|w| {
+            format!(
+                "inner {:?} outer {:?} at {:?} max {:?} full {:?} resizable {:?}",
+                w.inner_size().ok(), w.outer_size().ok(), w.outer_position().ok(), w.is_maximized().ok(), w.is_fullscreen().ok(), w.is_resizable().ok()
+            )
+        });
+        let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() % 1_000_000).unwrap_or(0);
+        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/orien-miniapp-window.log") {
+            let _ = writeln!(file, "{at:>6} {what}: {}", seen.unwrap_or_else(|| "no window".into()));
+        }
+    }
+    #[cfg(not(debug_assertions))]
+    let _ = (app, what);
+}
+
 /// The app open in the window, if any.
 static OPEN: Mutex<Option<String>> = Mutex::new(None);
 /// The window's size and place before an app widened it, for when it closes.
@@ -282,13 +303,17 @@ pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<
     // Apps use the whole wide window: from the small one it widens (to
     // `widen`, the person's own wide width, when given), and the exact size
     // and place it had come back when the app closes.
-    if let Some(webview_window) = app.get_webview_window("main") {
-        let scale = webview_window.scale_factor().unwrap_or(1.0);
-        let width = webview_window.inner_size().map(|s| s.width as f64 / scale).unwrap_or(0.0);
-        if width > 0.0 && width < 860.0 && !webview_window.is_fullscreen().unwrap_or(false) {
-            let before = (webview_window.outer_size().ok(), webview_window.outer_position().ok());
+    // (The window is looked up as a plain window throughout: with an app's
+    // view in it, it has two views and is no longer a "webview window", so
+    // `get_webview_window` finds nothing until the app closes.)
+    {
+        let scale = window.scale_factor().unwrap_or(1.0);
+        let width = window.inner_size().map(|s| s.width as f64 / scale).unwrap_or(0.0);
+        if width > 0.0 && width < 860.0 && !window.is_fullscreen().unwrap_or(false) {
+            let before = (window.outer_size().ok(), window.outer_position().ok());
             if let (Some(size), Some(place)) = before {
                 *RESTORE.lock().unwrap() = Some((size, place));
+                trace(&app, &format!("open: saved {size:?} {place:?}, widening"));
                 let _ = crate::window_wide(app.clone(), true, widen);
                 // The new size takes a moment to settle before the app's
                 // edges are worked out.
@@ -335,11 +360,10 @@ pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<
         identifier.copy_from_slice(&digest.as_bytes()[..16]);
         builder = builder.data_store_identifier(identifier);
     }
+    trace(&app, "open: before the app's view is added");
     let webview = window.add_child(builder, position, size).map_err(|error| error.to_string())?;
     // Its size stays put while the app is open.
-    if let Some(main) = app.get_webview_window("main") {
-        let _ = main.set_resizable(false);
-    }
+    let _ = window.set_resizable(false);
     let _ = webview.hide();
     // Shown when the app says it has drawn; at the latest after eight seconds.
     {
@@ -364,16 +388,21 @@ pub fn app_close(app: AppHandle) -> Result<bool, String> {
         let _ = webview.eval("window.__orienFlush && window.__orienFlush()");
         // Back to its size at once, behind the app's plain ground; set
         // again once the app's view is gone, in case it held it.
+        trace(&app, "close: start");
         let size = restore_window(&app);
         let restored = size.is_some();
         let app = app.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(400));
-            let _ = webview.close();
-            if let (Some((size, place)), Some(window)) = (size, app.get_webview_window("main")) {
-                let _ = window.set_size(size);
+            trace(&app, "close: 400 ms on, before the view closes");
+            let closed = webview.close();
+            if let (Some((size, place)), Some(window)) = (size, app.get_window("main")) {
+                let set = window.set_size(size);
                 let _ = window.set_position(place);
+                trace(&app, &format!("close: view closed {closed:?}, size set again {set:?}"));
             }
+            std::thread::sleep(Duration::from_millis(600));
+            trace(&app, "close: a second on");
         });
         return Ok(restored);
     }
@@ -383,14 +412,17 @@ pub fn app_close(app: AppHandle) -> Result<bool, String> {
 /// After an app: the window can be resized again and, if it was widened
 /// for the app, goes back to the size and place it had.
 fn restore_window(app: &AppHandle) -> Option<(tauri::PhysicalSize<u32>, tauri::PhysicalPosition<i32>)> {
-    let window = app.get_webview_window("main")?;
+    let window = app.get_window("main")?;
     let _ = window.set_resizable(true);
-    let (size, place) = RESTORE.lock().unwrap().take()?;
+    let saved = RESTORE.lock().unwrap().take();
+    trace(app, &format!("restore: saved {saved:?}"));
+    let (size, place) = saved?;
     if window.is_maximized().unwrap_or(false) {
         let _ = window.unmaximize();
     }
-    let _ = window.set_size(size);
+    let set = window.set_size(size);
     let _ = window.set_position(place);
+    trace(app, &format!("restore: size set {set:?}"));
     Some((size, place))
 }
 
