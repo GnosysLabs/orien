@@ -605,6 +605,7 @@ pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
         let _ = window.set_size(tauri::LogicalSize::new((outer.width - frame_w).max(320.0), (outer.height - frame_h).max(240.0)));
         let _ = window.set_position(place);
     }
+    linux_unpin(&webview);
     webview.reparent(&window).map_err(|error| error.to_string())?;
     // The app fills its window exactly, to the pixel: set now, and again
     // once the window has settled at its size (on Windows the size and the
@@ -778,10 +779,12 @@ fn reveal(app: &AppHandle, id: &str) {
 }
 
 /// Linux lays a window's views out one under another (in a GTK box) and
-/// ignores where each is put: the wallet's own view is held to the bar's
-/// height while an app shows beneath it, and fills the window otherwise
-/// (while the app loads, steps aside for a prompt, or is closed), so the
-/// app starts right under the bar and the wallet's prompts are whole.
+/// ignores where each is put; a web view's own preferred height (its page's)
+/// then decides how the box splits. So the heights are pinned: while an app
+/// shows, the wallet's view asks for exactly the bar's height and the app's
+/// view for exactly the rest, which together fill the window, so neither
+/// grows. Otherwise (the app loading, stepped aside for a prompt, closed or
+/// popped out) nothing is pinned and the wallet's view fills the window.
 #[cfg(target_os = "linux")]
 fn linux_layout(app: &AppHandle) {
     let shown = OPEN.lock().unwrap().clone().is_some_and(|id| !ASIDE.load(std::sync::atomic::Ordering::Relaxed) && !is_popped(&id));
@@ -790,16 +793,36 @@ fn linux_layout(app: &AppHandle) {
             use gtk::prelude::*;
             let widget: gtk::Widget = view.inner().upcast();
             let Some(column) = widget.parent().and_then(|p| p.downcast::<gtk::Box>().ok()) else { return };
-            if shown {
-                widget.set_size_request(-1, BAR as i32);
-                column.set_child_packing(&widget, false, true, 0, gtk::PackType::Start);
-            } else {
-                widget.set_size_request(-1, -1);
-                column.set_child_packing(&widget, true, true, 0, gtk::PackType::Start);
+            let height = column.allocated_height();
+            let bar = BAR as i32;
+            for child in column.children() {
+                let wallet = child == widget;
+                let ask = match (shown, wallet) {
+                    (true, true) => bar,
+                    (true, false) => (height - bar).max(1),
+                    (false, _) => -1,
+                };
+                child.set_size_request(-1, ask);
+                column.set_child_packing(&child, !shown || !wallet, true, 0, gtk::PackType::Start);
             }
+            column.queue_resize();
         });
     }
 }
+
+/// Before an app's view leaves the wallet's window (popping out), on Linux:
+/// its pinned height goes, so it fits its own window.
+#[cfg(target_os = "linux")]
+fn linux_unpin(webview: &tauri::Webview) {
+    let _ = webview.with_webview(|view| {
+        use gtk::prelude::*;
+        let widget: gtk::Widget = view.inner().upcast();
+        widget.set_size_request(-1, -1);
+    });
+}
+
+#[cfg(not(target_os = "linux"))]
+fn linux_unpin(_webview: &tauri::Webview) {}
 
 #[cfg(not(target_os = "linux"))]
 fn linux_layout(_app: &AppHandle) {}

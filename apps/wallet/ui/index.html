@@ -2906,17 +2906,10 @@
     background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04)), rgba(16,16,22,0.42);
     -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%);
     border-bottom: 1px solid rgba(255,255,255,0.10); box-shadow: 0 1px 0 rgba(0,0,0,0.25), 0 10px 30px -18px rgba(0,0,0,0.6); }
-  /* Linux's web view can't blur what's behind, which left the theme's
-     picture sharp under the bar: the bar carries its own copy of the
-     picture, blurred, laid where the window's picture is. */
-  body.linux #app-host .ah-bar { overflow: hidden; background: var(--ground-deep, #121318); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  body.linux #app-host .ah-bar::before, body.linux #app-host .ah-bar::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
-  /* Sized to the whole window, not the page: on Linux the wallet's page is
-     only the bar's height while an app shows (see linux_layout). */
-  body.linux #app-host .ah-bar::before { left: -60px; top: -60px; width: calc(var(--win-w, 100vw) + 120px); height: calc(var(--win-h, 100vh) + 120px);
-    background: var(--scene, none) center / cover no-repeat; opacity: 0.55; filter: blur(28px) saturate(170%); }
-  html[data-base] body.linux #app-host .ah-bar::before { opacity: 1; }
-  body.linux #app-host .ah-bar::after { inset: 0; background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04)), rgba(16,16,22,0.42); }
+  /* Linux's web view can't blur what's behind: there the bar is solid,
+     the theme's own ground with the same light sheen, and no picture. */
+  body.linux #app-host .ah-bar { -webkit-backdrop-filter: none; backdrop-filter: none;
+    background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)), var(--ground-deep, #121318); }
   #app-host .ah-bar .pill.icon { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.12); }
   #app-host .ah-bar .pill.icon[hidden] { display: none; }
   /* Under the bar: the theme's own plain ground (dark, or light on light
@@ -8117,21 +8110,12 @@
     const kept = Number(localStorage.getItem("wide-width")) || null;
     return kept && kept < screen.availWidth - 16 ? kept : null;
   };
-  // The window's full size, for the bar's picture on Linux: kept from while
-  // the wallet's page fills the window, never from the bar-high page.
-  function winSize() {
-    if (innerHeight < 200) return;
-    $("app-host").style.setProperty("--win-w", innerWidth + "px");
-    $("app-host").style.setProperty("--win-h", innerHeight + "px");
-  }
-  addEventListener("resize", winSize);
   async function openApp(id) {
     // Already in a window of its own: that window comes forward.
     if (await invoke("app_focus_popped", { id }).catch(() => false)) return;
     const kept = appsKept.find((a) => a.id === id) || (appsFound || []).find((a) => a.id === id);
     $("ah-name").textContent = kept ? kept.name : "";
     $("ah-icon").innerHTML = kept ? apIcon(kept) : "";
-    winSize();
     $("app-host").hidden = false;
     document.body.classList.add("app-open");
     // The newest version and what it saved with the account, if they come quickly.
