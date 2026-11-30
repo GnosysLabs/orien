@@ -2896,21 +2896,16 @@
   .ap-report .report-box { width: 100%; margin: 0; }
   .ap-reported { margin: 0; color: var(--dim); }
   .ap-report[hidden] { display: none; }
-  /* An open app: the Orien bar, frosted glass over the theme's picture, with
-     the wallet's own screens set aside; the app's webview lies over the rest
-     once it has loaded, a spinner until then. */
+  /* An open app: the Orien bar, a plain strip a shade off the theme's ground
+     (dark on dark themes, light on light ones), with the wallet's own screens
+     set aside; the app's webview lies under it once it has loaded, the
+     loading mark until then. */
   body.app-open > :not(#app-host):not(#si-veil):not(#lock-veil) { visibility: hidden; }
   #app-host { position: fixed; inset: 0; z-index: 60; background: transparent; }
   #app-host .ah-bar { position: relative; z-index: 1; height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 12px;
     padding: 0 14px 0 96px; -webkit-user-select: none; user-select: none;
-    background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04)), rgba(16,16,22,0.42);
-    -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%);
-    border-bottom: 1px solid rgba(255,255,255,0.10); box-shadow: 0 1px 0 rgba(0,0,0,0.25), 0 10px 30px -18px rgba(0,0,0,0.6); }
-  /* Linux's web view can't blur what's behind: there the bar is solid,
-     the theme's own ground with the same light sheen, and no picture. */
-  body.linux #app-host .ah-bar { -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom: 0; box-shadow: none;
-    background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)), var(--ground-deep, #121318); }
-  #app-host .ah-bar .pill.icon { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.12); }
+    background: color-mix(in srgb, var(--ground-deep, #121318) 93%, rgb(var(--tint, 255, 255, 255))); }
+  #app-host .ah-bar .pill.icon { background: rgba(var(--tint), 0.08); border-color: rgba(var(--tint), 0.12); }
   #app-host .ah-bar .pill.icon[hidden] { display: none; }
   /* Under the bar: the theme's own plain ground (dark, or light on light
      themes), as behind the mark while a wallet switches; never the picture. */
@@ -8114,6 +8109,13 @@
     // Already in a window of its own: that window comes forward.
     if (await invoke("app_focus_popped", { id }).catch(() => false)) return;
     const kept = appsKept.find((a) => a.id === id) || (appsFound || []).find((a) => a.id === id);
+    // From the small window: it widens first, with this page in it, and the
+    // app's bar shows once it's wide (not stretched through the sizes between).
+    const before = window.innerWidth;
+    if (await invoke("app_widen", { widen: wideForApp() }).catch(() => false)) {
+      for (let i = 0; i < 12 && window.innerWidth === before; i++) await new Promise((done) => setTimeout(done, 25));
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }
     $("ah-name").textContent = kept ? kept.name : "";
     $("ah-icon").innerHTML = kept ? apIcon(kept) : "";
     $("app-host").hidden = false;

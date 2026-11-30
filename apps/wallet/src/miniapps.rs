@@ -514,32 +514,45 @@ fn bounds(window: &tauri::Window) -> Option<(tauri::LogicalPosition<f64>, tauri:
 /// Opens an app over the wallet's window, edge to edge under the bar.
 /// Async: on Windows, making a webview from a synchronous command
 /// deadlocks the window (Tauri's note on `add_child`).
+/// Apps use the whole wide window: from the small one it widens (to
+/// `widen`, the person's own wide width, when given), and the exact size and
+/// place it had come back when the app closes. Whether it widened.
+fn widen_window(app: &AppHandle, window: &tauri::Window, widen: Option<f64>) -> bool {
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let width = window.inner_size().map(|s| s.width as f64 / scale).unwrap_or(0.0);
+    if width <= 0.0 || width >= 860.0 || window.is_fullscreen().unwrap_or(false) {
+        return false;
+    }
+    let (Ok(size), Ok(place)) = (window.outer_size(), window.outer_position()) else { return false };
+    *RESTORE.lock().unwrap() = Some((size, place));
+    trace(app, &format!("open: saved {size:?} {place:?}, widening"));
+    let _ = crate::window_wide(app.clone(), true, widen);
+    true
+}
+
+/// Widens the small window for an app, before the app's bar shows: the
+/// wallet's page grows with it once, instead of the bar and loading mark
+/// going through the sizes in between.
+#[tauri::command]
+pub fn app_widen(app: AppHandle, widen: Option<f64>) -> bool {
+    app.get_window("main").is_some_and(|window| widen_window(&app, &window, widen))
+}
+
 #[tauri::command]
 pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<Manifest, String> {
     let id = clean_id(&id).ok_or("no such app")?.to_string();
     let files = files_of(&apps_dir(&app)?, &id);
     let m = manifest(&files).ok_or("That app isn't on this computer.")?;
     let window = app.get_window("main").ok_or("no window")?;
-    // Apps use the whole wide window: from the small one it widens (to
-    // `widen`, the person's own wide width, when given), and the exact size
-    // and place it had come back when the app closes.
+    // Apps use the whole wide window (the page widens it first, `app_widen`;
+    // done here too in case it didn't).
     // (The window is looked up as a plain window throughout: with an app's
     // view in it, it has two views and is no longer a "webview window", so
     // `get_webview_window` finds nothing until the app closes.)
-    {
-        let scale = window.scale_factor().unwrap_or(1.0);
-        let width = window.inner_size().map(|s| s.width as f64 / scale).unwrap_or(0.0);
-        if width > 0.0 && width < 860.0 && !window.is_fullscreen().unwrap_or(false) {
-            let before = (window.outer_size().ok(), window.outer_position().ok());
-            if let (Some(size), Some(place)) = before {
-                *RESTORE.lock().unwrap() = Some((size, place));
-                trace(&app, &format!("open: saved {size:?} {place:?}, widening"));
-                let _ = crate::window_wide(app.clone(), true, widen);
-                // The new size takes a moment to settle before the app's
-                // edges are worked out.
-                let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(Duration::from_millis(250))).await;
-            }
-        }
+    if widen_window(&app, &window, widen) {
+        // The new size takes a moment to settle before the app's edges are
+        // worked out.
+        let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(Duration::from_millis(250))).await;
     }
     if let Some(open) = OPEN.lock().unwrap().take()
         && let Some(webview) = app.get_webview(&label(&open))
