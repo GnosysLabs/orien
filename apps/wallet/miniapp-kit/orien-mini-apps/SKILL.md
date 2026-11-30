@@ -238,7 +238,7 @@ Developer Mode applies the same walls as a published app (only listed servers, `
 1. Go to **https://orien.network/developers/apps/** and sign in with Orien Network.
 2. Upload **one zip** with your app at its top (`index.html`, `orien-app.json` and everything they load). If those files are built from other code, put that code in a folder named **`source/`** beside them; Orien takes it out before publishing: it stays private and is used only for review. Hidden files and `node_modules` inside it are left out. Plain HTML, CSS and JavaScript need no `source/`.
 3. The package is checked at once (manifest, icon, screenshots, files); fix anything it names and upload again.
-4. Then an AI reads every file and reports to Orien, and a person approves or rejects. The page shows the decision and, when not approved, why.
+4. Then Orien reviews every file in depth, source included, and approves or rejects. The page shows the decision and, when not approved, why.
 5. Approved versions appear in **Discover** in Orien Wallet exactly as submitted. People add it from its page, which shows its screenshots, what it can ask for and which servers it talks to.
 
 Reviews look for, and reject: hidden or obfuscated code (packed scripts, encoded code that is decoded and run), data sent anywhere the description doesn't explain, payments the description and about text don't make clear, repeated or surprising payment prompts, fake wallet prompts or forms asking for a recovery phrase or password, attempts to reach the wallet's internals or unlisted servers, and anything harmful, deceptive, illegal or adult. Minified builds of well-known libraries are fine; for a built app, the source lets reviewers check the rest.

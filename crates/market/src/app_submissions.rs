@@ -2,15 +2,16 @@
 //! one zip: the app's files at its top (what people will run) and, when
 //! those are built from other code (a bundler, a game engine), that code in
 //! a `source/` folder, which is split off here and kept private, for review
-//! only. An app written as plain files is its own source and needs none. Each package is checked as `apps::check` does, then an AI
-//! reads every file and writes a report: hidden or obfuscated code, data
-//! sent anywhere unexpected, payments the description doesn't mention. The
-//! founder reads the report on the dashboard and approves or rejects; only
-//! an approved version reaches Discover. People can report an app from the
+//! only. An app written as plain files is its own source and needs none. Each
+//! package is checked as `apps::check` does and then waits for the founder,
+//! who downloads it (`review.zip`: the app with its source), has Claude read
+//! it in depth, saves Claude's report with the
+//! submission for the record, and approves or rejects; only an approved
+//! version reaches Discover. People can report an app from the
 //! wallet, and the founder can pull it at once.
 
 use std::path::{Path as FsPath, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use anyhow::{Context, Result, ensure};
@@ -34,21 +35,6 @@ const MOST_UPLOAD: usize = 100 << 20;
 const SOURCE: &str = "source/";
 /// Submissions one account may have waiting at once.
 const MOST_WAITING: i64 = 5;
-/// The model that reviews apps, through OpenRouter.
-const REVIEWER: &str = "anthropic/claude-sonnet-5.5";
-const ENDPOINT: &str = "https://openrouter.ai/api/v1/chat/completions";
-/// How much of an app the review reads: each file and all of them.
-const READ_FILE: usize = 120_000;
-const READ_ALL: usize = 700_000;
-
-static REVIEW_KEY: OnceLock<String> = OnceLock::new();
-
-/// The OpenRouter key the reviews use; without one, a submission waits for
-/// the founder with a note that no AI review ran.
-pub fn set_review_key(key: String) {
-    let _ = REVIEW_KEY.set(key);
-}
-
 /// A submission, as its developer and the dashboard see it.
 #[derive(Serialize, Clone, Debug)]
 pub struct Submission {
@@ -58,7 +44,8 @@ pub struct Submission {
     pub name: String,
     pub version: String,
     pub description: String,
-    /// needs-source, reviewing, waiting (for the founder), approved, rejected.
+    /// needs-source, waiting (for the founder), approved, rejected; older
+    /// ones may say reviewing, from when an AI read them first.
     pub status: String,
     pub review: Option<Value>,
     pub note: Option<String>,
@@ -226,123 +213,17 @@ fn newer(a: &str, b: &str) -> bool {
     parts(a) > parts(b)
 }
 
-// ---- The AI review ----
-
-const RULES: &str = r#"You review mini apps before they are offered in Orien Wallet, a cryptocurrency wallet. An app is plain web code that runs inside the wallet in a sealed webview. It can only reach the servers its manifest lists (the wallet enforces this), and it can only ask the wallet, through window.orien, to sign the person in (signIn) or to ask them to approve a payment in ORN (pay); the wallet shows its own prompt for both.
-
-Read every file you are given and report what a careful reviewer must know before approving. Look for:
-- hidden, obfuscated or encoded code (packed JavaScript, long base64 or hex strings that are decoded and run, eval of fetched text);
-- data sent anywhere, and what: anything sent to servers, especially personal data or anything from window.orien;
-- payments: every call to window.orien.pay, how the amount and recipient are chosen, and whether the description and about text make the payments clear to users. Payments the description doesn't mention, payments to addresses that change, or repeated payment prompts are serious;
-- anything that tries to trick the person (fake wallet prompts, fake seed-phrase or password forms, instructions to send ORN elsewhere);
-- attempts to escape the sandbox, reach the wallet's internals (__TAURI__, __TAURI_INTERNALS__, ipc), or servers the manifest doesn't list;
-- anything else harmful, deceptive, illegal or adult.
-Minified third-party libraries (React, Phaser, three.js and so on) are normal: say so briefly and don't list their internals.
-
-Answer with JSON only, in this shape:
-{"verdict": "clean" | "concerns" | "reject", "summary": "two or three plain sentences for the founder", "payments": "how the app asks for ORN, or none", "data": "what it sends where, or nothing", "findings": [{"file": "path", "severity": "low" | "medium" | "high", "issue": "what and why, one or two sentences"}]}
-"clean": nothing to worry about. "concerns": the founder should look at the findings. "reject": clearly harmful or deceptive."#;
-
-/// The text of a package, for the reviewer: the manifest, then each text
-/// file, cut down where long; other files are only named.
-fn review_input(manifest: &Manifest, files: &[(String, Vec<u8>)]) -> String {
-    let mut text = format!(
-        "Manifest:\n{}\n\n",
-        serde_json::to_string_pretty(manifest).unwrap_or_default()
-    );
-    let mut read = 0usize;
-    let mut skipped = Vec::new();
-    let texty = |name: &str| {
-        let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-        matches!(ext.as_str(), "html" | "htm" | "js" | "mjs" | "cjs" | "css" | "json" | "svg" | "txt" | "md" | "xml" | "webmanifest" | "map")
-    };
-    for (name, bytes) in files {
-        if !texty(name) {
-            skipped.push(format!("{name} ({} bytes)", bytes.len()));
-            continue;
-        }
-        let body = String::from_utf8_lossy(bytes);
-        if read >= READ_ALL {
-            skipped.push(format!("{name} (not read: the review's limit was reached)"));
-            continue;
-        }
-        let room = READ_FILE.min(READ_ALL - read);
-        let shown: String = body.chars().take(room).collect();
-        read += shown.len();
-        let cut = if shown.len() < body.len() { format!("\n[… {} more characters not shown]", body.len() - shown.len()) } else { String::new() };
-        text.push_str(&format!("=== {name} ===\n{shown}{cut}\n\n"));
+/// Puts a submission in the founder's queue and tells them.
+fn queue(app: &App, id: i64) {
+    let store = app.store();
+    let _ = store.set_submission(id, "waiting", None, None);
+    if let Ok(Some(sub)) = store.submission(id) {
+        let who = store.account(sub.account).ok().flatten().map(|a| a.name).unwrap_or_else(|| format!("account {}", sub.account));
+        app.alerts().app_submission(format!(
+            "🧩 **App submitted: {} {}** by {who}\nIt's waiting for review on the dashboard's Apps page.",
+            sub.name, sub.version
+        ));
     }
-    if !skipped.is_empty() {
-        text.push_str(&format!("Other files (not text): {}\n", skipped.join(", ")));
-    }
-    text
-}
-
-/// Asks the reviewer; the report as JSON, or one saying why there's none.
-fn review(manifest: &Manifest, files: &[(String, Vec<u8>)]) -> Value {
-    let Some(key) = REVIEW_KEY.get() else {
-        return json!({ "verdict": "unreviewed", "summary": "No AI review ran: the server has no key for it. Look at the files yourself.", "findings": [] });
-    };
-    let body = json!({
-        "model": REVIEWER,
-        "messages": [{ "role": "system", "content": RULES }, { "role": "user", "content": review_input(manifest, files) }],
-        "max_tokens": 3000,
-        "temperature": 0,
-        "response_format": { "type": "json_object" },
-    });
-    let answer = ureq::post(ENDPOINT)
-        .header("Authorization", &format!("Bearer {key}"))
-        .header("HTTP-Referer", "https://orien.network")
-        .header("X-Title", "Orien app review")
-        .config()
-        .http_status_as_error(false)
-        .timeout_global(Some(std::time::Duration::from_secs(240)))
-        .build()
-        .send_json(&body);
-    let text = match answer {
-        Ok(response) if response.status().is_success() => response
-            .into_body()
-            .read_to_string()
-            .ok()
-            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-            .and_then(|v| v["choices"][0]["message"]["content"].as_str().map(str::to_string)),
-        Ok(response) => {
-            let status = response.status();
-            return json!({ "verdict": "unreviewed", "summary": format!("The AI review couldn't run (OpenRouter answered {status}). Look at the files yourself."), "findings": [] });
-        }
-        Err(error) => {
-            return json!({ "verdict": "unreviewed", "summary": format!("The AI review couldn't run ({error}). Look at the files yourself."), "findings": [] });
-        }
-    };
-    let text = text.unwrap_or_default();
-    let trimmed = text.trim().trim_start_matches("```json").trim_start_matches("```").trim_end_matches("```").trim();
-    match serde_json::from_str::<Value>(trimmed) {
-        Ok(report) if report.get("verdict").is_some() => report,
-        _ => json!({ "verdict": "unreviewed", "summary": "The AI review answered in a way that couldn't be read. Look at the files yourself.", "raw": text, "findings": [] }),
-    }
-}
-
-/// Reviews a submission in the background and tells the founder.
-fn start_review(app: Arc<App>, id: i64) {
-    std::thread::spawn(move || {
-        let data = app.data_dir();
-        let package = std::fs::read(folder(&data, id).join("package.zip"));
-        let report = match package.map_err(anyhow::Error::from).and_then(|zipped| apps::check(&zipped)) {
-            Ok((manifest, files)) => review(&manifest, &files),
-            Err(error) => json!({ "verdict": "unreviewed", "summary": format!("The package couldn't be read again: {error}"), "findings": [] }),
-        };
-        let store = app.store();
-        let _ = store.set_submission(id, "waiting", Some(&report), None);
-        if let Ok(Some(sub)) = store.submission(id) {
-            let who = store.account(sub.account).ok().flatten().map(|a| a.name).unwrap_or_else(|| format!("account {}", sub.account));
-            let verdict = report["verdict"].as_str().unwrap_or("unreviewed");
-            let summary = report["summary"].as_str().unwrap_or("");
-            app.alerts().app_submission(format!(
-                "🧩 **App submitted: {} {}** by {who}\nAI review: **{verdict}**. {summary}\nOpen the dashboard's Apps page to approve or reject.",
-                sub.name, sub.version
-            ));
-        }
-    });
 }
 
 // ---- Developers, on the website ----
@@ -350,14 +231,15 @@ fn start_review(app: Arc<App>, id: i64) {
 async fn mine(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let account = app.signed_in(&headers)?;
     let subs = app.store().submissions_of(account)?;
-    // The developer sees the decision and the founder's note, and the AI's
-    // summary and findings so they can fix things.
+    // The developer sees the decision and the founder's note, and, on older
+    // submissions, the AI's summary and findings; the founder's review
+    // report stays private.
     let shown: Vec<Value> = subs
         .into_iter()
         .map(|s| {
             json!({ "id": s.id, "app": s.app, "name": s.name, "version": s.version, "status": s.status,
                 "note": s.note, "created": s.created, "decided": s.decided,
-                "review": s.review.as_ref().map(|r| json!({ "summary": r["summary"], "findings": r["findings"] })) })
+                "review": s.review.as_ref().filter(|r| r.get("summary").is_some()).map(|r| json!({ "summary": r["summary"], "findings": r["findings"] })) })
         })
         .collect();
     Ok(Json(json!({ "submissions": shown })).into_response())
@@ -404,9 +286,8 @@ async fn upload_package(State(app): State<Arc<App>>, headers: HeaderMap, body: B
     if let Some(source) = &source {
         std::fs::write(dir.join("source.zip"), source).map_err(|e| refused(e.into()))?;
     }
-    app.store().set_submission(id, "reviewing", None, None)?;
-    start_review(app.clone(), id);
-    Ok(Json(json!({ "id": id, "app": manifest.id, "name": manifest.name, "version": manifest.version, "reviewing": true })).into_response())
+    queue(&app, id);
+    Ok(Json(json!({ "id": id, "app": manifest.id, "name": manifest.name, "version": manifest.version })).into_response())
 }
 
 async fn upload_source(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, body: Bytes) -> Answer {
@@ -420,8 +301,7 @@ async fn upload_source(State(app): State<Arc<App>>, headers: HeaderMap, Path(id)
     }
     zip::ZipArchive::new(std::io::Cursor::new(&body[..])).map_err(|_| Failure::Refused("the source must be a zip file".into()))?;
     std::fs::write(folder(&app.data_dir(), id).join("source.zip"), &body).map_err(|e| refused(e.into()))?;
-    app.store().set_submission(id, "reviewing", None, None)?;
-    start_review(app.clone(), id);
+    queue(&app, id);
     Ok(Json(json!({ "ok": true })).into_response())
 }
 
@@ -477,7 +357,7 @@ pub fn routes() -> Router<Arc<App>> {
 pub fn approve(app: &App, id: i64) -> Result<Manifest> {
     let store = app.store();
     let sub = store.submission(id)?.context("no such submission")?;
-    ensure!(sub.status == "waiting", "this submission isn't waiting for a decision");
+    ensure!(matches!(sub.status.as_str(), "waiting" | "reviewing"), "this submission isn't waiting for a decision");
     let zipped = std::fs::read(folder(&app.data_dir(), id).join("package.zip"))?;
     let manifest = apps::publish(&store, &app.data_dir(), &zipped)?;
     store.claim_app(&manifest.id, sub.account)?;
@@ -488,15 +368,59 @@ pub fn approve(app: &App, id: i64) -> Result<Manifest> {
 pub fn reject(app: &App, id: i64, note: &str) -> Result<()> {
     let store = app.store();
     let sub = store.submission(id)?.context("no such submission")?;
-    ensure!(sub.status == "waiting", "this submission isn't waiting for a decision");
+    ensure!(matches!(sub.status.as_str(), "waiting" | "reviewing"), "this submission isn't waiting for a decision");
     let note = note.trim();
     ensure!(!note.is_empty(), "say why, so the developer can fix it");
     store.set_submission(id, "rejected", None, Some(note))
 }
 
-/// A submission's package or source, for the founder to download.
+/// A submission's package or source, for the founder to download, or
+/// `review.zip`: the package with its source in a `source/` folder, as the
+/// developer sent it, in one file to review.
 pub fn file(app: &App, id: i64, which: &str) -> Option<Vec<u8>> {
-    matches!(which, "package.zip" | "source.zip").then(|| std::fs::read(folder(&app.data_dir(), id).join(which)).ok()).flatten()
+    let dir = folder(&app.data_dir(), id);
+    match which {
+        "package.zip" | "source.zip" => std::fs::read(dir.join(which)).ok(),
+        "review.zip" => {
+            let package = std::fs::read(dir.join("package.zip")).ok()?;
+            let source = std::fs::read(dir.join("source.zip")).ok();
+            join_for_review(&package, source.as_deref()).ok()
+        }
+        _ => None,
+    }
+}
+
+fn join_for_review(package: &[u8], source: Option<&[u8]>) -> Result<Vec<u8>> {
+    use std::io::Cursor;
+    let mut out = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let mut app = zip::ZipArchive::new(Cursor::new(package))?;
+    for i in 0..app.len() {
+        out.raw_copy_file(app.by_index_raw(i)?)?;
+    }
+    if let Some(source) = source {
+        let mut src = zip::ZipArchive::new(Cursor::new(source))?;
+        for i in 0..src.len() {
+            let entry = src.by_index_raw(i)?;
+            let name = format!("{SOURCE}{}", entry.name());
+            out.raw_copy_file_rename(entry, name)?;
+        }
+    }
+    Ok(out.finish()?.into_inner())
+}
+
+/// Saves the review report (Claude's, pasted by the founder) with a
+/// submission, for the record. It replaces any earlier one.
+pub fn save_report(app: &App, id: i64, report: &str) -> Result<()> {
+    let store = app.store();
+    let sub = store.submission(id)?.context("no such submission")?;
+    let report = report.trim();
+    ensure!(!report.is_empty(), "paste the report first");
+    ensure!(report.len() <= 200_000, "that report is too long");
+    let mut review = sub.review.filter(|r| r.is_object()).unwrap_or_else(|| json!({}));
+    review["report"] = json!(report);
+    review["reported"] = json!(now());
+    store.db.execute("UPDATE app_submissions SET review = ?2 WHERE id = ?1", params![id, review.to_string()])?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -531,7 +455,10 @@ mod split_tests {
             (0..a.len()).map(|i| a.by_index(i).unwrap().name().to_string()).collect::<Vec<_>>()
         };
         assert_eq!(names(&package), vec!["index.html", "orien-app.json"]);
-        assert_eq!(names(&source.unwrap()), vec!["src/main.ts"]);
+        assert_eq!(names(source.as_ref().unwrap()), vec!["src/main.ts"]);
+        // The review copy puts them back together as they were sent.
+        let joined = join_for_review(&package, source.as_deref()).unwrap();
+        assert_eq!(names(&joined), vec!["index.html", "orien-app.json", "source/src/main.ts"]);
         // An upload without a source folder has none.
         let (_, none) = split_upload(&package).unwrap();
         assert!(none.is_none());

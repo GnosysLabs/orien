@@ -96,6 +96,7 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .route("/api/admin/app-submissions", get(app_submissions))
         .route("/api/admin/app-submissions/{id}/approve", post(approve_app))
         .route("/api/admin/app-submissions/{id}/reject", post(reject_app))
+        .route("/api/admin/app-submissions/{id}/report", post(save_app_report))
         .route("/api/admin/app-submissions/{id}/{file}", get(app_submission_file))
         .route("/api/admin/mini-app-reports/{id}/done", post(mini_app_report_done))
         .route("/api/admin/sites", get(sites))
@@ -672,6 +673,18 @@ async fn reject_app(State(admin): State<Admin>, headers: HeaderMap, Path(id): Pa
     let login = admin.admins.check(&headers)?;
     crate::app_submissions::reject(&admin.app, id, &body.note).map_err(refused)?;
     println!("{login} rejected submission {id}");
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+#[derive(Deserialize)]
+struct AppReport {
+    report: String,
+}
+
+async fn save_app_report(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>, Json(body): Json<AppReport>) -> Answer {
+    let login = admin.admins.check(&headers)?;
+    crate::app_submissions::save_report(&admin.app, id, &body.report).map_err(refused)?;
+    println!("{login} saved the review report for submission {id}");
     Ok(Json(json!({ "ok": true })).into_response())
 }
 

@@ -1,11 +1,21 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ago } from '@/lib/market'
 import { Action, call, count, usePoll } from '../admin-client'
 
 type Finding = { file?: string; severity?: string; issue?: string }
-type Review = { verdict?: string; summary?: string; payments?: string; data?: string; findings?: Finding[]; raw?: string }
+/** Older submissions carry an automatic AI review; every one can carry the founder's saved review report. */
+type Review = {
+  verdict?: string
+  summary?: string
+  payments?: string
+  data?: string
+  findings?: Finding[]
+  raw?: string
+  report?: string
+  reported?: number
+}
 type Submission = {
   id: number
   app: string
@@ -20,7 +30,16 @@ type Submission = {
   manifest: { about?: string; servers?: string[]; permissions?: string[] }
   developer: { id: number; name: string | null }
 }
-type LiveApp = { id: string; name: string; description: string; version: string; live: boolean; updated: number; owner: number | null; category: string }
+type LiveApp = {
+  id: string
+  name: string
+  description: string
+  version: string
+  live: boolean
+  updated: number
+  owner: number | null
+  category: string
+}
 type AppReport = { id: number; app: string; account: number | null; reason: string; created: number; done: number | null }
 
 // Discover's categories, as the Market server lists them (apps.rs).
@@ -60,7 +79,79 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 
 const quiet = 'inline-flex h-9 items-center rounded-lg border border-line px-3.5 text-xs font-semibold text-ink hover:bg-raised'
 
-/** One submission: what it is, what the AI found, and the decision. */
+/** The review report saved with a submission, for the record: shown when saved, a box to paste one into otherwise. */
+function Report({ s, reload }: { s: Submission; reload: () => void }) {
+  const saved = s.review?.report ?? ''
+  const [editing, setEditing] = useState(!saved)
+  const [text, setText] = useState(saved)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  useEffect(() => {
+    setText(saved)
+    setEditing(!saved)
+  }, [saved])
+  const save = async () => {
+    setBusy(true)
+    setProblem('')
+    try {
+      await call(`/app-submissions/${s.id}/report`, 'POST', { report: text })
+      reload()
+    } catch (e) {
+      setProblem((e as Error).message)
+    }
+    setBusy(false)
+  }
+  if (!editing)
+    return (
+      <div className="space-y-3 rounded-xl border border-line p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm font-semibold text-ink">
+            Review report {s.review?.reported && <span className="font-normal text-muted">· saved {ago(s.review.reported)}</span>}
+          </p>
+          <button type="button" onClick={() => setEditing(true)} className={quiet}>
+            Replace it
+          </button>
+        </div>
+        <div className="max-h-[420px] overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed text-ink">{saved}</div>
+      </div>
+    )
+  return (
+    <div className="space-y-3 rounded-xl border border-line p-4">
+      <div className="space-y-1">
+        <p className="text-sm font-semibold text-ink">Review report</p>
+        <p className="text-xs leading-relaxed text-muted">
+          Download it for review and ask Claude to review submission {s.id}, then paste Claude’s report here. It’s kept with the submission; the
+          developer doesn’t see it.
+        </p>
+      </div>
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        rows={8}
+        placeholder="Paste the report"
+        className="block w-full rounded-lg border border-line bg-bg px-3 py-2.5 text-sm leading-relaxed text-ink placeholder:text-muted focus:outline-none"
+      />
+      {problem && <p className="text-sm text-stop">{problem}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={save}
+          disabled={busy || !text.trim()}
+          className="h-9 rounded-lg bg-pearl px-3.5 text-xs font-semibold text-bg transition hover:opacity-90 disabled:opacity-40"
+        >
+          {busy ? 'Saving…' : 'Save report'}
+        </button>
+        {saved && (
+          <button type="button" onClick={() => (setText(saved), setEditing(false))} className={quiet}>
+            Cancel
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** One submission: what it is, its review, and the decision. */
 function Submitted({ s, reload }: { s: Submission; reload: () => void }) {
   const verdict = VERDICT[s.review?.verdict ?? ''] ?? null
   const findings = [...(s.review?.findings ?? [])].sort((a, b) => rank(b.severity) - rank(a.severity))
@@ -78,7 +169,13 @@ function Submitted({ s, reload }: { s: Submission; reload: () => void }) {
             by {by(s)} · sent {ago(s.created)}
           </p>
         </div>
-        {s.status === 'reviewing' ? <Pill>AI is reading it…</Pill> : verdict && <Pill tone={verdict.tone}>{verdict.label}</Pill>}
+        {s.review?.report ? (
+          <Pill tone="border-go/40 bg-go/10">Reviewed</Pill>
+        ) : verdict ? (
+          <Pill tone={verdict.tone}>{verdict.label}</Pill>
+        ) : (
+          (s.status === 'waiting' || s.status === 'reviewing') && <Pill tone="border-amber-400/40 bg-amber-400/10">Not reviewed yet</Pill>
+        )}
       </header>
 
       {s.review?.summary && <p className="text-sm leading-relaxed text-ink">{s.review.summary}</p>}
@@ -95,8 +192,8 @@ function Submitted({ s, reload }: { s: Submission; reload: () => void }) {
             </span>
           )}
         </Fact>
-        <Fact label="Payments">{s.review?.payments || <span className="text-muted">Not checked</span>}</Fact>
-        <Fact label="Data it sends">{s.review?.data || <span className="text-muted">Not checked</span>}</Fact>
+        {s.review?.payments && <Fact label="Payments">{s.review.payments}</Fact>}
+        {s.review?.data && <Fact label="Data it sends">{s.review.data}</Fact>}
         <Fact label="It talks to">
           {servers.length === 0 ? <span className="text-muted">No servers</span> : <span className="break-all">{servers.join(', ')}</span>}
         </Fact>
@@ -105,14 +202,15 @@ function Submitted({ s, reload }: { s: Submission; reload: () => void }) {
       {findings.length > 0 && (
         <details className="group rounded-xl border border-line" open={findings.some((f) => f.severity === 'high')}>
           <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-ink">
-            What the AI noticed ({findings.length})
-            <span className="text-xs font-normal text-muted group-open:hidden">Show</span>
+            What the AI noticed ({findings.length})<span className="text-xs font-normal text-muted group-open:hidden">Show</span>
             <span className="hidden text-xs font-normal text-muted group-open:inline">Hide</span>
           </summary>
           <ul className="space-y-3 border-t border-line px-4 py-4">
             {findings.map((f, i) => (
               <li key={i} className="text-sm leading-relaxed">
-                <span className={`mr-2 text-xs font-semibold uppercase ${f.severity === 'high' ? 'text-stop' : f.severity === 'medium' ? 'text-amber-400' : 'text-muted'}`}>
+                <span
+                  className={`mr-2 text-xs font-semibold uppercase ${f.severity === 'high' ? 'text-stop' : f.severity === 'medium' ? 'text-amber-400' : 'text-muted'}`}
+                >
                   {f.severity}
                 </span>
                 {f.file && <span className="font-mono text-xs text-muted">{f.file}</span>}
@@ -123,21 +221,31 @@ function Submitted({ s, reload }: { s: Submission; reload: () => void }) {
         </details>
       )}
 
+      <Report s={s} reload={reload} />
+
       {s.note && <p className="text-sm text-muted">Your note to them: {s.note}</p>}
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
         <div className="flex flex-wrap gap-2">
-          <a className={quiet} href={`/api/admin/app-submissions/${s.id}/package.zip`}>
-            Download the app
-          </a>
-          <a className={quiet} href={`/api/admin/app-submissions/${s.id}/source.zip`}>
-            Download the source
+          <a className={quiet} href={`/api/admin/app-submissions/${s.id}/review.zip`}>
+            Download for review
           </a>
         </div>
-        {s.status === 'waiting' && (
+        {(s.status === 'waiting' || s.status === 'reviewing') && (
           <div className="flex flex-wrap gap-2">
-            <Action label="Reject" ask={`Why? ${by(s)} sees this, so they can fix it.`} path={`/app-submissions/${s.id}/reject`} onDone={reload} danger />
-            <Action label="Approve" sure={`Put ${s.name} ${s.version} in Discover for everyone?`} path={`/app-submissions/${s.id}/approve`} onDone={reload} />
+            <Action
+              label="Reject"
+              ask={`Why? ${by(s)} sees this, so they can fix it.`}
+              path={`/app-submissions/${s.id}/reject`}
+              onDone={reload}
+              danger
+            />
+            <Action
+              label="Approve"
+              sure={`Put ${s.name} ${s.version} in Discover for everyone?`}
+              path={`/app-submissions/${s.id}/approve`}
+              onDone={reload}
+            />
           </div>
         )}
       </footer>
@@ -250,7 +358,13 @@ export default function AdminAppsPage() {
               </p>
               <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{r.reason}</p>
               <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
-                <Action label="Pull the app" sure={`Take ${nameOf(r.app)} out of Discover now?`} path={`/apps/${r.app}/pull`} onDone={reload} danger />
+                <Action
+                  label="Pull the app"
+                  sure={`Take ${nameOf(r.app)} out of Discover now?`}
+                  path={`/apps/${r.app}/pull`}
+                  onDone={reload}
+                  danger
+                />
                 <Action label="Dealt with" path={`/mini-app-reports/${r.id}/done`} onDone={reload} />
               </div>
             </article>
@@ -275,7 +389,13 @@ export default function AdminAppsPage() {
                   </div>
                   <div className="flex flex-none items-center gap-2">
                     <CategoryPick app={a} reload={reload} />
-                    <Action label="Pull" sure={`Take ${a.name} out of Discover now? People who added it keep their copy.`} path={`/apps/${a.id}/pull`} onDone={reload} danger />
+                    <Action
+                      label="Pull"
+                      sure={`Take ${a.name} out of Discover now? People who added it keep their copy.`}
+                      path={`/apps/${a.id}/pull`}
+                      onDone={reload}
+                      danger
+                    />
                   </div>
                 </li>
               ))}

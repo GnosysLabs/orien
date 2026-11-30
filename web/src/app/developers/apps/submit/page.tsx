@@ -56,7 +56,7 @@ const RULES: { title: string; points: string[] }[] = [
   {
     title: 'Updates and review',
     points: [
-      'Every version is reviewed before anyone gets it: first by AI, then by Orien.',
+      'Orien reviews every version in depth, code included, before anyone gets it.',
       'Each update needs a higher version number. One version per app can wait for review at a time, and up to 5 submissions in all.',
       'An app’s id is yours once you first send it.',
       'Orien may change an app’s category, decline a version, or take an app out of Discover if it breaks these rules. People who added it keep their copy.',
