@@ -1147,22 +1147,7 @@ fn leaderboard(app: &AppHandle, key: &str, name: &str, question: Question) -> Re
             return Err("That board isn't valid.".into());
         }
         let mut seen = crate::board::app_scores(&dir, id, &board, limit.clamp(1, 100))?;
-        // Pictures as whole addresses, which the app's page may show.
-        let base = crate::board::base();
-        let shown = |entry: &mut serde_json::Value| {
-            if let Some(picture) = entry["picture"].as_str().map(|p| format!("{base}{p}")) {
-                entry["picture"] = picture.into();
-            }
-            if let Some(object) = entry.as_object_mut() {
-                object.remove("handle");
-            }
-        };
-        for entry in seen["top"].as_array_mut().into_iter().flatten() {
-            shown(entry);
-        }
-        if let Some(you) = seen.get_mut("you").filter(|you| you.is_object()) {
-            shown(you);
-        }
+        shown_board(&mut seen);
         return Ok(seen);
     }
     // Signing in: the wallet's own sign-in, over the app.
@@ -1204,6 +1189,30 @@ pub async fn app_board(app: AppHandle, id: String, board: Option<String>, limit:
     })
     .await
     .map_err(|error| error.to_string())?
+    .map(|mut seen| {
+        shown_board(&mut seen);
+        seen
+    })
+}
+
+/// A board as an app or a page shows it: pictures as whole addresses
+/// (Orien Network's), and no account handles.
+fn shown_board(seen: &mut serde_json::Value) {
+    let base = crate::board::base();
+    let shown = |entry: &mut serde_json::Value| {
+        if let Some(picture) = entry["picture"].as_str().filter(|p| p.starts_with('/')).map(|p| format!("{base}{p}")) {
+            entry["picture"] = picture.into();
+        }
+        if let Some(object) = entry.as_object_mut() {
+            object.remove("handle");
+        }
+    };
+    for entry in seen["top"].as_array_mut().into_iter().flatten() {
+        shown(entry);
+    }
+    if let Some(you) = seen.get_mut("you").filter(|you| you.is_object()) {
+        shown(you);
+    }
 }
 
 /// The person signed in to Orien Network for an app, or turned back.
