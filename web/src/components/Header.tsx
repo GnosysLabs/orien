@@ -30,7 +30,7 @@ import {
   Image as ImageIcon,
   MessageCircle,
   Newspaper,
-  PackagePlus,
+  FaceSlightlySmilingPlus,
 } from "lucide-react";
 import { COMMUNITY_LIVE, MARKETPLACE_LIVE, WALLET_SIGN_IN_DOCS } from "@/lib/brand";
 import { SIDEBAR } from "@/lib/nav";
@@ -323,7 +323,7 @@ const ADVANCED: MenuItem[] = [
 ];
 const BUILD: MenuItem[] = [
   { href: "/developers/", label: "Developers", detail: "Everything you need to build with Orien", icon: Code2 },
-  { href: "/developers/apps/", label: "Orien Mini Apps", detail: "Apps and games that open inside Orien Wallet", icon: PackagePlus },
+  { href: "/developers/apps/", label: "Orien Mini Apps", detail: "Apps and games that open inside Orien Wallet", icon: FaceSlightlySmilingPlus },
   ...(WALLET_SIGN_IN_DOCS
     ? [{ href: "/developers/sign-in/", label: "Sign in with Orien Wallet", detail: "Let people sign in to your website with their wallet", icon: KeyRound }]
     : []),
@@ -667,7 +667,7 @@ export function Sidebar() {
             icon={Code2}
             on={pathname.startsWith("/developers") && !pathname.startsWith("/developers/sign-in") && !pathname.startsWith("/developers/validators") && !pathname.startsWith("/developers/apps")}
           />
-          <SidebarLink href="/developers/apps/" label="Orien Mini Apps" icon={PackagePlus} on={pathname.startsWith("/developers/apps")} />
+          <SidebarLink href="/developers/apps/" label="Orien Mini Apps" icon={FaceSlightlySmilingPlus} on={pathname.startsWith("/developers/apps")} />
           {WALLET_SIGN_IN_DOCS && (
             <SidebarLink
               href="/developers/sign-in/"
