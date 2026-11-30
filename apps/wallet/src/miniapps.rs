@@ -623,6 +623,7 @@ pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
     }
     OPEN.lock().unwrap().take();
     POPPED.lock().unwrap().push(id.clone());
+    linux_layout(&app);
     {
         let (handle, webview, closing) = (app.clone(), webview.clone(), window.clone());
         window.on_window_event(move |event| match event {
@@ -703,6 +704,7 @@ pub fn app_close(app: AppHandle) -> Result<bool, String> {
     {
         // What it saved last goes to the account before it closes.
         let _ = webview.hide();
+        linux_layout(&app);
         let _ = webview.eval("window.__orienFlush && window.__orienFlush()");
         // Back to its size at once, behind the app's plain ground; set
         // again once the app's view is gone, in case it held it.
@@ -772,7 +774,35 @@ fn reveal(app: &AppHandle, id: &str) {
         // a controller's buttons only while it has the focus.
         let _ = webview.set_focus();
     }
+    linux_layout(app);
 }
+
+/// Linux lays a window's views out one under another (in a GTK box) and
+/// ignores where each is put: the wallet's own view is held to the bar's
+/// height while an app shows beneath it, and fills the window otherwise
+/// (while the app loads, steps aside for a prompt, or is closed), so the
+/// app starts right under the bar and the wallet's prompts are whole.
+#[cfg(target_os = "linux")]
+fn linux_layout(app: &AppHandle) {
+    let shown = OPEN.lock().unwrap().clone().is_some_and(|id| !ASIDE.load(std::sync::atomic::Ordering::Relaxed) && !is_popped(&id));
+    if let Some(main) = app.get_webview("main") {
+        let _ = main.with_webview(move |view| {
+            use gtk::prelude::*;
+            let widget: gtk::Widget = view.inner().upcast();
+            let Some(column) = widget.parent().and_then(|p| p.downcast::<gtk::Box>().ok()) else { return };
+            if shown {
+                widget.set_size_request(-1, BAR as i32);
+                column.set_child_packing(&widget, false, true, 0, gtk::PackType::Start);
+            } else {
+                widget.set_size_request(-1, -1);
+                column.set_child_packing(&widget, true, true, 0, gtk::PackType::Start);
+            }
+        });
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn linux_layout(_app: &AppHandle) {}
 
 /// The page, not the window beneath it, chooses the cursor (the pointing
 /// hand over what's clickable). With mini apps the wallet's page is a view
@@ -833,6 +863,7 @@ fn aside(app: &AppHandle, id: &str, hidden: bool) {
             let _ = webview.set_focus();
         }
     }
+    linux_layout(app);
 }
 
 fn reply(status: u16, body: serde_json::Value) -> tauri::http::Response<Vec<u8>> {

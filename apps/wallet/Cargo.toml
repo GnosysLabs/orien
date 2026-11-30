@@ -50,6 +50,10 @@ qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 [profile.dev]
 opt-level = 2
 
+# Linux: setting out a window's views (a mini app under the wallet's bar).
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+
 # Desktop copies update themselves; iPhone copies come from the App Store.
 [target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
 tauri-plugin-updater = "2"
