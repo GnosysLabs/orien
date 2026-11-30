@@ -69,6 +69,15 @@ pub struct Manifest {
     pub best_with_controller: bool,
 }
 
+/// An app's developer as Discover shows them: their profile's name and
+/// picture (under /api/market/images/), and its id to open it.
+#[derive(Serialize, Debug, Clone)]
+pub struct Developer {
+    pub id: i64,
+    pub name: String,
+    pub picture: Option<String>,
+}
+
 /// An app as Discover shows it.
 #[derive(Serialize, Debug, Clone)]
 pub struct Listed {
@@ -83,6 +92,8 @@ pub struct Listed {
     pub category: String,
     #[serde(rename = "bestWithController")]
     pub best_with_controller: bool,
+    /// Who made it: the Orien Network account that submitted it, if known.
+    pub developer: Option<Developer>,
     pub icon: String,
     pub screenshots: Vec<String>,
     /// The package's BLAKE3 hash and size, which the wallet checks.
@@ -209,15 +220,8 @@ impl Store {
 
     /// The apps people can add, by name.
     pub fn apps_live(&self) -> Result<Vec<Listed>> {
-        let mut query = self.db.prepare("SELECT manifest, hash, size, updated, category FROM mini_apps WHERE live = 1")?;
-        let mut apps: Vec<Listed> = query
-            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?, r.get::<_, Option<String>>(4)?)))?
-            .filter_map(|row| row.ok())
-            .filter_map(|(manifest, hash, size, updated, category)| {
-                let m: Manifest = serde_json::from_str(&manifest).ok()?;
-                Some(listed(m, hash, size as u64, updated as u64, category))
-            })
-            .collect();
+        let mut query = self.db.prepare(&format!("{LISTED} WHERE m.live = 1"))?;
+        let mut apps: Vec<Listed> = query.query_map([], listed_row)?.filter_map(|row| row.ok()).flatten().collect();
         apps.sort_by_key(|a| a.name.to_lowercase());
         Ok(apps)
     }
@@ -225,11 +229,9 @@ impl Store {
     fn app_live(&self, id: &str) -> Result<Option<Listed>> {
         Ok(self
             .db
-            .query_row("SELECT manifest, hash, size, updated, category FROM mini_apps WHERE id = ?1 AND live = 1", [id], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?, r.get::<_, Option<String>>(4)?))
-            })
+            .query_row(&format!("{LISTED} WHERE m.id = ?1 AND m.live = 1"), [id], listed_row)
             .optional()?
-            .and_then(|(manifest, hash, size, updated, category)| Some(listed(serde_json::from_str(&manifest).ok()?, hash, size as u64, updated as u64, category))))
+            .flatten())
     }
 
     fn app_save(&self, m: &Manifest, hash: &str, size: u64) -> Result<()> {
@@ -252,9 +254,24 @@ impl Store {
     }
 }
 
-fn listed(m: Manifest, hash: String, size: u64, updated: u64, category: Option<String>) -> Listed {
+/// An app as Discover lists it, with its developer's account beside it.
+const LISTED: &str = "SELECT m.manifest, m.hash, m.size, m.updated, m.category, a.id, a.name, a.picture FROM mini_apps m \
+     LEFT JOIN app_owners o ON o.app = m.id LEFT JOIN accounts a ON a.id = o.account";
+
+fn listed_row(r: &rusqlite::Row) -> rusqlite::Result<Option<Listed>> {
+    let manifest: String = r.get(0)?;
+    let developer = match (r.get::<_, Option<i64>>(5)?, r.get::<_, Option<String>>(6)?) {
+        (Some(id), Some(name)) => Some(Developer { id, name, picture: r.get::<_, Option<String>>(7)?.map(|p| format!("/api/market/images/{p}")) }),
+        _ => None,
+    };
+    let Ok(m) = serde_json::from_str::<Manifest>(&manifest) else { return Ok(None) };
+    Ok(Some(listed(m, r.get(1)?, r.get::<_, i64>(2)? as u64, r.get::<_, i64>(3)? as u64, r.get(4)?, developer)))
+}
+
+fn listed(m: Manifest, hash: String, size: u64, updated: u64, category: Option<String>, developer: Option<Developer>) -> Listed {
     let base = format!("/api/market/apps/{}/{}", m.id, m.version);
     Listed {
+        developer,
         category: category.filter(|c| valid_category(c)).unwrap_or_else(|| m.category.clone()),
         best_with_controller: m.best_with_controller,
         icon: format!("{base}/asset/{}", m.icon),
@@ -428,6 +445,12 @@ mod tests {
         publish(&store, &data, &with("games")).unwrap();
         assert_eq!(store.apps_live().unwrap()[0].category, "games");
         assert!(!store.apps_live().unwrap()[0].best_with_controller);
+        assert!(store.apps_live().unwrap()[0].developer.is_none());
+        store.db.execute("INSERT INTO accounts (name, handle, email, picture, created) VALUES ('Ada', 'ada', 'ada@example.com', 'p.jpg', 0)", []).unwrap();
+        let ada = store.db.last_insert_rowid();
+        store.db.execute("INSERT INTO app_owners (app, account, created) VALUES ('demo', ?1, 0)", [ada]).unwrap();
+        let dev = store.apps_live().unwrap()[0].developer.clone().unwrap();
+        assert_eq!((dev.name.as_str(), dev.picture.as_deref()), ("Ada", Some("/api/market/images/p.jpg")));
         store.app_set_category("demo", "tools").unwrap();
         assert_eq!(store.apps_live().unwrap()[0].category, "tools");
         store.app_set_category("demo", "").unwrap();

@@ -802,6 +802,9 @@ pub async fn apps_discover(app: AppHandle) -> Result<serde_json::Value, String> 
                     one => absolute(one).into(),
                 };
             }
+            if let Some(picture) = listed["developer"]["picture"].as_str().map(|p| format!("{}{p}", crate::board::base())) {
+                listed["developer"]["picture"] = picture.into();
+            }
         }
     }
     Ok(catalog)

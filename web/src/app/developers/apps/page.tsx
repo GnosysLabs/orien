@@ -67,6 +67,23 @@ export default function AppsForDevelopersPage() {
       </section>
 
       <section className="mt-12 space-y-4">
+        <h2 className="text-xl font-semibold text-ink">Build it with AI</h2>
+        <p className="max-w-[640px] text-sm leading-relaxed text-muted">
+          The Orien mini apps skill teaches an AI coding agent (Claude Code, Codex and others) everything here: the
+          manifest, sign-in and payments, checking payments on your server, controllers, testing and review. Unzip it and
+          copy the <code>orien-mini-apps</code> folder into <code>~/.claude/skills/</code> for Claude Code or{' '}
+          <code>~/.codex/skills/</code> for Codex, then ask it to build an Orien mini app.
+        </p>
+        <a
+          href="/developers/apps/orien-mini-apps-skill.zip"
+          download
+          className="inline-flex h-11 items-center rounded-xl bg-pearl px-5 text-sm font-semibold text-bg transition hover:opacity-90"
+        >
+          Download the AI skill
+        </a>
+      </section>
+
+      <section className="mt-12 space-y-4">
         <h2 className="text-xl font-semibold text-ink">Start from a working app</h2>
         <p className="max-w-[640px] text-sm leading-relaxed text-muted">
           The starter is a small app that signs people in and asks for a payment in ORN. Unzip it, load its folder in
