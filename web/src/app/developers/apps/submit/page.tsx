@@ -56,6 +56,7 @@ const RULES: { title: string; points: string[] }[] = [
   {
     title: 'Updates and review',
     points: [
+      'Only approved Orien developers can submit apps. Apply once, with a short application and an ID check.',
       'Orien reviews every version in depth, code included, before anyone gets it.',
       'Each update needs a higher version number. One version per app can wait for review at a time, and up to 5 submissions in all.',
       'An app’s id is yours once you first send it.',

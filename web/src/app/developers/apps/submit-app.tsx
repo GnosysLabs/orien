@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ago, ask, MarketError } from '@/lib/market'
 import { useMe } from '@/lib/useMe'
 import { openSignIn } from '@/components/market/SignInDialog'
+import { Apply, useDeveloper } from './apply'
 
 type Finding = { file?: string; severity?: string; issue?: string }
 type Mine = {
@@ -115,6 +116,7 @@ export function SubmitApp({ children: rules }: { children: React.ReactNode }) {
 
 function Signed({ tab, onRules, onYours }: { tab: Tab; onRules: () => void; onYours: () => void }) {
   const { account } = useMe()
+  const developer = useDeveloper(!!account)
   const [app, setApp] = useState<File | null>(null)
   const [agreed, setAgreed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -172,6 +174,10 @@ function Signed({ tab, onRules, onYours }: { tab: Tab; onRules: () => void; onYo
   }
 
   const yours = (live ?? []).filter((a) => a.developer?.id === account.id)
+
+  if (tab === 'submit' && developer.state === null) return <p className="text-sm text-muted">One moment…</p>
+  if (tab === 'submit' && developer.state && developer.state.developer.status !== 'approved')
+    return <Apply state={developer.state} reload={developer.reload} onRules={onRules} />
 
   if (tab === 'submit')
     return (

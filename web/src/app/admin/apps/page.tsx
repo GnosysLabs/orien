@@ -270,7 +270,12 @@ function ApproveButton({ s, reload }: { s: Submission; reload: () => void }) {
     setBusy(false)
   }
   return (
-    <button type="button" onClick={run} disabled={busy} className="h-8 whitespace-nowrap rounded-lg border border-line px-3 text-xs font-semibold text-ink transition hover:bg-raised disabled:opacity-50">
+    <button
+      type="button"
+      onClick={run}
+      disabled={busy}
+      className="h-8 whitespace-nowrap rounded-lg border border-line px-3 text-xs font-semibold text-ink transition hover:bg-raised disabled:opacity-50"
+    >
       {busy ? 'Signing…' : 'Approve and sign'}
     </button>
   )
@@ -292,7 +297,12 @@ function SignButton({ app, reload }: { app: LiveApp; reload: () => void }) {
     setBusy(false)
   }
   return (
-    <button type="button" onClick={run} disabled={busy} className="h-8 whitespace-nowrap rounded-lg border border-amber-400/50 px-3 text-xs font-semibold text-ink transition hover:bg-amber-400/10 disabled:opacity-50">
+    <button
+      type="button"
+      onClick={run}
+      disabled={busy}
+      className="h-8 whitespace-nowrap rounded-lg border border-amber-400/50 px-3 text-xs font-semibold text-ink transition hover:bg-amber-400/10 disabled:opacity-50"
+    >
       {busy ? 'Signing…' : 'Sign'}
     </button>
   )
@@ -320,7 +330,11 @@ function Signing() {
           </p>
         </div>
         {able && (
-          <button type="button" onClick={async () => setKey(await makeSigningKey())} className="h-9 rounded-lg bg-pearl px-3.5 text-xs font-semibold text-bg transition hover:opacity-90">
+          <button
+            type="button"
+            onClick={async () => setKey(await makeSigningKey())}
+            className="h-9 rounded-lg bg-pearl px-3.5 text-xs font-semibold text-bg transition hover:opacity-90"
+          >
             Set up signing
           </button>
         )}
@@ -373,17 +387,127 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="rounded-2xl border border-dashed border-line px-6 py-10 text-center text-sm text-muted">{children}</p>
 }
 
-type Tab = 'review' | 'reports' | 'live' | 'history'
+type Dev = {
+  account: number
+  name: string | null
+  status: string
+  about: string
+  plans: string
+  links: string
+  identity: string
+  id_name: string | null
+  same_face: number[]
+  note: string | null
+  created: number
+  sent: number | null
+  decided: number | null
+}
+
+const DEV_STATUS: Record<string, { label: string; tone: string }> = {
+  applying: { label: 'Still applying', tone: 'border-line bg-raised' },
+  waiting: { label: 'Waiting for you', tone: 'border-amber-400/40 bg-amber-400/10' },
+  approved: { label: 'Approved', tone: 'border-go/40 bg-go/10' },
+  declined: { label: 'Declined', tone: 'border-stop/40 bg-stop/10' },
+  revoked: { label: 'Revoked', tone: 'border-stop/40 bg-stop/10' },
+}
+
+const ID_LABEL: Record<string, string> = { passed: 'Passed', failed: 'Failed', checking: 'Being checked', started: 'Started', none: 'Not done' }
+
+/** One developer application: who, what they'll build, the ID check, and the decision. */
+function Applicant({ d, reload }: { d: Dev; reload: () => void }) {
+  const who = d.name ?? `account ${d.account}`
+  const status = DEV_STATUS[d.status] ?? { label: d.status, tone: 'border-line bg-raised' }
+  const links = d.links.split(/\s+/).filter((l) => /^https?:\/\//.test(l))
+  return (
+    <article className="space-y-5 rounded-2xl border border-line bg-surface p-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className="text-lg font-semibold text-ink">{who}</h3>
+          <p className="mt-1 text-xs text-muted">
+            Account {d.account}
+            {d.sent ? ` · sent ${ago(d.sent)}` : ` · started ${ago(d.created)}`}
+          </p>
+        </div>
+        <Pill tone={status.tone}>{status.label}</Pill>
+      </header>
+      {d.same_face.length > 0 && (
+        <p role="alert" className="rounded-xl border border-stop/40 bg-stop/10 px-4 py-3 text-sm text-ink">
+          The same face passed an ID check for another account: {d.same_face.map((a) => `account ${a}`).join(', ')}.
+        </p>
+      )}
+      <div className="space-y-4 border-t border-line pt-5">
+        <Fact label="ID check">
+          {ID_LABEL[d.identity] ?? d.identity}
+          {d.id_name && <span className="text-muted"> · name on the ID: {d.id_name}</span>}
+        </Fact>
+        {d.about && (
+          <Fact label="Who they are">
+            <span className="whitespace-pre-wrap">{d.about}</span>
+          </Fact>
+        )}
+        {d.plans && (
+          <Fact label="What they'll build">
+            <span className="whitespace-pre-wrap">{d.plans}</span>
+          </Fact>
+        )}
+        {d.links && (
+          <Fact label="Their work">
+            {links.length > 0 ? (
+              <span className="flex flex-col gap-1">
+                {links.map((l) => (
+                  <a key={l} href={l} target="_blank" rel="noreferrer noopener" className="break-all underline underline-offset-2">
+                    {l}
+                  </a>
+                ))}
+              </span>
+            ) : (
+              <span className="whitespace-pre-wrap break-all">{d.links}</span>
+            )}
+          </Fact>
+        )}
+        {d.note && <Fact label="Your note">{d.note}</Fact>}
+      </div>
+      <footer className="flex flex-wrap justify-end gap-2 border-t border-line pt-5">
+        {(d.status === 'waiting' || d.status === 'applying') && (
+          <>
+            <Action label="Decline" ask={`Why? ${who} sees this.`} path={`/developers/${d.account}/decline`} onDone={reload} danger />
+            <Action label="Approve" sure={`Let ${who} submit apps?`} path={`/developers/${d.account}/approve`} onDone={reload} />
+          </>
+        )}
+        {d.status === 'approved' && (
+          <Action
+            label="Revoke"
+            ask={`Why? ${who} can't submit apps any more and sees this.`}
+            path={`/developers/${d.account}/revoke`}
+            onDone={reload}
+            danger
+          />
+        )}
+        {(d.status === 'declined' || d.status === 'revoked') && (
+          <Action label="Approve after all" sure={`Let ${who} submit apps?`} path={`/developers/${d.account}/approve`} onDone={reload} />
+        )}
+      </footer>
+    </article>
+  )
+}
+
+type Tab = 'review' | 'developers' | 'reports' | 'live' | 'history'
 
 export default function AdminAppsPage() {
   const subs = usePoll<{ submissions: Submission[] }>('/app-submissions', 20_000)
   const apps = usePoll<{ apps: LiveApp[]; reports: AppReport[] }>('/apps', 30_000)
+  const devs = usePoll<{ developers: Dev[] }>('/developers', 30_000)
   const [picked, setPicked] = useState<Tab | null>(null)
   const [opened, setOpened] = useState<number | null>(null)
   const reload = () => {
     void subs.reload()
     void apps.reload()
+    void devs.reload()
   }
+  const developers = devs.data?.developers ?? []
+  const applied = developers.filter((d) => d.status === 'waiting')
+  const approvedDevs = developers.filter((d) => d.status === 'approved')
+  const otherDevs = developers.filter((d) => d.status !== 'waiting' && d.status !== 'approved')
   const all = subs.data?.submissions ?? []
   const waiting = all.filter((s) => s.status === 'waiting' || s.status === 'reviewing')
   const decided = all.filter((s) => s.status === 'approved' || s.status === 'rejected')
@@ -394,9 +518,10 @@ export default function AdminAppsPage() {
   const nameOf = (id: string) => listed.find((a) => a.id === id)?.name ?? id
 
   // Opens on what needs the founder: submissions, then reports, else the apps.
-  const tab: Tab = picked ?? (waiting.length > 0 ? 'review' : reports.length > 0 ? 'reports' : 'live')
+  const tab: Tab = picked ?? (waiting.length > 0 ? 'review' : applied.length > 0 ? 'developers' : reports.length > 0 ? 'reports' : 'live')
   const TABS: { id: Tab; label: string; n?: number; alert?: boolean }[] = [
     { id: 'review', label: 'To review', n: waiting.length, alert: waiting.length > 0 },
+    { id: 'developers', label: 'Developers', n: applied.length, alert: applied.length > 0 },
     { id: 'reports', label: 'Reports', n: reports.length, alert: reports.length > 0 },
     { id: 'live', label: 'In Discover', n: live.length },
     { id: 'history', label: 'Past decisions', n: decided.length },
@@ -411,9 +536,9 @@ export default function AdminAppsPage() {
 
       <Signing />
 
-      {(subs.error || apps.error) && (
+      {(subs.error || apps.error || devs.error) && (
         <p role="alert" className="rounded-xl border border-stop/40 bg-stop/10 px-4 py-2 text-sm text-ink">
-          {subs.error || apps.error}
+          {subs.error || apps.error || devs.error}
         </p>
       )}
 
@@ -508,6 +633,35 @@ export default function AdminAppsPage() {
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'developers' && (
+        <section className="space-y-8">
+          <p className="text-sm leading-relaxed text-muted">
+            Only approved developers can submit apps. People apply on the Submit an app page and pass an ID check first; people who already had an app
+            were approved automatically.
+          </p>
+          {devs.data && applied.length === 0 && <Empty>No applications waiting. New ones also show in Discord.</Empty>}
+          {applied.map((d) => (
+            <Applicant key={d.account} d={d} reload={reload} />
+          ))}
+          {approvedDevs.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="text-sm font-semibold text-ink">Approved ({approvedDevs.length})</h2>
+              {approvedDevs.map((d) => (
+                <Applicant key={d.account} d={d} reload={reload} />
+              ))}
+            </div>
+          )}
+          {otherDevs.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="text-sm font-semibold text-ink">Applying, declined and revoked ({otherDevs.length})</h2>
+              {otherDevs.map((d) => (
+                <Applicant key={d.account} d={d} reload={reload} />
+              ))}
             </div>
           )}
         </section>

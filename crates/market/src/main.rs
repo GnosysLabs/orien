@@ -36,6 +36,12 @@ struct Args {
     /// on this computer.
     #[arg(long)]
     openrouter_key: Option<PathBuf>,
+    /// A file holding the Didit API key, for developer ID checks; with
+    /// --didit-workflow, the ID-check workflow to run.
+    #[arg(long, requires = "didit_workflow")]
+    didit_key: Option<PathBuf>,
+    #[arg(long)]
+    didit_workflow: Option<String>,
     /// A file holding the KLIPY key for GIFs in the community composer.
     /// Without it, GIFs can't be searched.
     #[arg(long)]
@@ -416,6 +422,10 @@ async fn main() -> Result<()> {
         orien_market::api::watch_screening(app.clone());
     }
     orien_market::alerts::watch(app.clone(), openrouter);
+    if let (Some(path), Some(workflow)) = (&args.didit_key, &args.didit_workflow) {
+        let key = std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?.trim().to_string();
+        orien_market::developers::set_id_checks(key, workflow.clone());
+    }
     let listener = tokio::net::TcpListener::bind(&args.listen).await?;
     println!("marketplace server for {} listening on {}", args.origin, args.listen);
     if let Some(at) = &args.admin_listen {

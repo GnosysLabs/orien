@@ -25,7 +25,7 @@ const FEATURES: { title: string; text: string }[] = [
 const STEPS: { title: string; text: string }[] = [
   { title: 'Build it', text: 'Any web app or game engine that builds to plain files: an index.html and an orien-app.json beside it.' },
   { title: 'Try it in the wallet', text: 'Turn on Developer Mode in Settings, load your folder in the In development tab of Apps, and press Store page to see your Discover page.' },
-  { title: 'Send it', text: 'Upload one zip on the Submit an app page. Orien reviews it in depth, code included.' },
+  { title: 'Send it', text: 'Apply once to become an Orien developer, then upload one zip on the Submit an app page. Orien reviews it in depth, code included.' },
   { title: 'In Discover', text: 'Once approved, people find it in Apps › Discover under its category and add it in a click.' },
 ]
 

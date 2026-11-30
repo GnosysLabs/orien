@@ -100,6 +100,8 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .route("/api/admin/apps/{id}/sign", post(sign_app))
         .route("/api/admin/app-submissions/{id}/reject", post(reject_app))
         .route("/api/admin/app-submissions/{id}/report", post(save_app_report))
+        .route("/api/admin/developers", get(developers))
+        .route("/api/admin/developers/{account}/{decision}", post(decide_developer))
         .route("/api/admin/app-submissions/{id}/{file}", get(app_submission_file))
         .route("/api/admin/mini-app-reports/{id}/done", post(mini_app_report_done))
         .route("/api/admin/sites", get(sites))
@@ -714,6 +716,30 @@ async fn reject_app(State(admin): State<Admin>, headers: HeaderMap, Path(id): Pa
     let login = admin.admins.check(&headers)?;
     crate::app_submissions::reject(&admin.app, id, &body.note).map_err(refused)?;
     println!("{login} rejected submission {id}");
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+async fn developers(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
+    admin.admins.check(&headers)?;
+    let store = admin.app.store();
+    let list: Vec<serde_json::Value> = store
+        .developers()?
+        .iter()
+        .map(|d| d.for_founder(store.account(d.account).ok().flatten().map(|a| a.name)))
+        .collect();
+    Ok(Json(json!({ "developers": list })).into_response())
+}
+
+async fn decide_developer(State(admin): State<Admin>, headers: HeaderMap, Path((account, decision)): Path<(i64, String)>, Json(body): Json<RejectApp>) -> Answer {
+    let login = admin.admins.check(&headers)?;
+    let status = match decision.as_str() {
+        "approve" => "approved",
+        "decline" => "declined",
+        "revoke" => "revoked",
+        _ => return Err(refused(anyhow::anyhow!("not a decision"))),
+    };
+    admin.app.store().decide_developer(account, status, &body.note).map_err(refused)?;
+    println!("{login} {status} developer account {account}");
     Ok(Json(json!({ "ok": true })).into_response())
 }
 

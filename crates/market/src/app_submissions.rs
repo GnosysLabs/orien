@@ -277,6 +277,7 @@ pub fn split_upload(upload: &[u8]) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
 
 async fn upload_package(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Answer {
     let account = app.signed_in(&headers)?;
+    crate::developers::may_submit(&app.store(), account)?;
     let (package, source) = split_upload(&body).map_err(|e| Failure::Refused(e.to_string()))?;
     let (manifest, _) = apps::check(&package).map_err(|e| Failure::Refused(e.to_string()))?;
     let id = app.store().add_submission(account, &manifest).map_err(|e| Failure::Refused(e.to_string()))?;
