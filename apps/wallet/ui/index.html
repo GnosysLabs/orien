@@ -7720,8 +7720,14 @@
   let appCats = [["games", "Games"], ["entertainment", "Entertainment"], ["tools", "Tools"], ["finance", "Finance"], ["social", "Social"], ["education", "Education"]];
   let apCat = "all", apPreview = null;
   const apCatName = (id) => (appCats.find(([c]) => c === id) || [])[1] || "";
-  const apIcon = (a) => a.icon_data ? `<img src="${esc(a.icon_data)}" alt="">`
-    : /^https:\/\//.test(a.icon || "") ? `<img src="${esc(a.icon)}" alt="">` : esc((a.name || "?").slice(0, 1).toUpperCase());
+  // Pictures already shown once come back at once (no fade, no flash).
+  const apSeen = new Set();
+  const apImg = (src) => `<img src="${esc(src)}" alt=""${apSeen.has(src) ? ' class="in"' : ""}>`;
+  const apIcon = (a) => a.icon_data ? apImg(a.icon_data)
+    : /^https:\/\//.test(a.icon || "") ? apImg(a.icon) : esc((a.name || "?").slice(0, 1).toUpperCase());
+  // Lists are only drawn again when what they show changed, so their
+  // pictures never blink as a tab is opened again.
+  const apDraw = (el, html) => { if (el.dataset.drawn !== html) { el.innerHTML = html; el.dataset.drawn = html; } };
   // My Apps, Discover and, in Developer Mode, In development: the apps
   // loaded from a folder, apart from the ones added from Discover.
   function apTab(which) {
@@ -7766,9 +7772,9 @@
     // Apps loaded from a folder have their own tab while Developer Mode is
     // on; with it off they show here, so they're never out of reach.
     const mine = appsKept.filter((a) => !a.dev || !devMode);
-    $("ap-grid").innerHTML = mine.length
+    apDraw($("ap-grid"), mine.length
       ? mine.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span>${a.dev ? '<span class="ap-devtag">Dev</span>' : ""}</button>${a.dev && apHolding !== a.id ? `<button class="pill ap-preview-btn" type="button" data-preview="${esc(a.id)}">Store page</button>` : ""}${apHolding === a.id ? apTrash(a) : ""}</div>`).join("")
-      : apWelcome();
+      : apWelcome());
     if (!mine.length) apSuggest();
   }
   // In development: each folder-loaded app with its Store page preview,
@@ -7777,7 +7783,7 @@
     const dev = appsKept.filter((a) => a.dev);
     const plus = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
     const spark = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>';
-    $("ap-grid").innerHTML = dev.length
+    apDraw($("ap-grid"), dev.length
       ? dev.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span></button><button class="pill ap-preview-btn" type="button" data-preview="${esc(a.id)}">Store page</button>${apHolding === a.id ? apTrash(a) : ""}</div>`).join("")
         + `<div class="ap-cell"><button class="ap-app ap-load-tile" type="button" data-load-folder><span class="ap-icon">${plus}</span><span class="ap-name">Load a folder</span></button></div>`
         + (dev.some((a) => a.id === "demo") ? "" : `<div class="ap-cell"><button class="ap-app ap-load-tile" type="button" data-load-demo><span class="ap-icon">${spark}</span><span class="ap-name">Try the demo app</span></button></div>`)
@@ -7787,7 +7793,7 @@
           <p>Load your app’s folder, the one with index.html and orien-app.json, to try it here as people will. Each one gets a Store page preview that lists anything Discover would refuse.</p>
           <div class="ap-dev-acts"><button class="pill pearl" type="button" data-load-folder>Load an app from a folder</button><button class="pill" type="button" data-load-demo>Try the demo app</button></div>
           <p class="hint ap-dev-hint">The demo is a small working app that signs in and asks for a payment: open it, then copy from it.</p>
-        </div>`;
+        </div>`);
   }
   // No apps yet: a welcome with a way into Discover and a few apps to start
   // with, rather than a bare line of text.
@@ -7810,13 +7816,15 @@
     box.hidden = false;
   }
   async function loadDiscover() {
-    if (!appsFound) $("ap-list").innerHTML = AP_LIST_LOADING;
+    // What was found last time shows at once; the fresh list replaces it
+    // only where something changed.
+    if (appsFound) paintDiscover(); else apDraw($("ap-list"), AP_LIST_LOADING);
     try {
       const catalog = await invoke("apps_discover");
       appsFound = catalog.apps || [];
       if (Array.isArray(catalog.categories) && catalog.categories.length) appCats = catalog.categories.map((c) => [c.id, c.name]);
     }
-    catch (e) { if (!appsFound) { $("ap-list").innerHTML = ""; problem("ap-problem", "Apps can't be loaded right now. Check your internet connection."); } return; }
+    catch (e) { if (!appsFound) { apDraw($("ap-list"), ""); problem("ap-problem", "Apps can't be loaded right now. Check your internet connection."); } return; }
     paintDiscover();
   }
   // Added apps keep themselves up to date: no Update button, ever.
@@ -7829,9 +7837,9 @@
     $("ap-cats").hidden = !used.length;
     $("ap-cats").innerHTML = [["all", "All"], ...used].map(([id, name]) => `<button class="pill${apCat === id ? " pearl on" : ""}" type="button" role="tab" aria-selected="${apCat === id}" data-cat="${esc(id)}">${esc(name)}</button>`).join("");
     const list = apCat === "all" ? all : all.filter((a) => a.category === apCat);
-    $("ap-list").innerHTML = list.length
+    apDraw($("ap-list"), list.length
       ? list.map(apCardHtml).join("")
-      : '<div class="ap-empty">No apps yet. They\'ll show here as they arrive.</div>';
+      : '<div class="ap-empty">No apps yet. They\'ll show here as they arrive.</div>');
   }
   // Press and hold an app (or right-click it) to remove it.
   let apHoldTimer = 0, apHeld = false;
@@ -7953,7 +7961,7 @@
       ${apReporting ? `<div class="ap-report" id="ap-report"><b>Report this app</b><div class="report-box"><textarea id="ap-report-text" rows="3" maxlength="1000" placeholder="What's wrong with this app?"></textarea></div>
            <div class="ap-acts"><button class="pill pearl" type="button" data-report-send>Send report</button><button class="pill" type="button" data-report-cancel>Cancel</button></div></div>`
         : apReported ? `<div class="ap-report" id="ap-report"><p class="ap-reported">Thanks: Orien will look at it.</p></div>` : ""}
-      ${(a.screenshots || []).length ? `<div class="ap-shots">${a.screenshots.map((u) => `<span class="ap-shot"><img src="${esc(u)}" alt=""></span>`).join("")}</div>` : ""}
+      ${(a.screenshots || []).length ? `<div class="ap-shots">${a.screenshots.map((u) => `<span class="ap-shot${apSeen.has(u) ? " in" : ""}">${apImg(u)}</span>`).join("")}</div>` : ""}
       ${a.about ? `<p class="ap-about" data-no-i18n>${esc(a.about)}</p>` : ""}
       ${ranked && !apPreview ? `<div class="ap-board" id="ap-board"><h4>${glyph(TROPHY)}Leaderboard</h4><div class="ap-board-rows"><p class="hint">Loading…</p></div></div>` : ""}
       <div class="ap-facts">
@@ -7987,7 +7995,7 @@
   const apBoard = {};
   // Pictures fade in as they finish loading (see .ap-shots img.in); one
   // already in the cache shows at once.
-  const apLoaded = (img) => { img.classList.add("in"); if (img.parentElement.classList.contains("ap-shot")) img.parentElement.classList.add("in"); };
+  const apLoaded = (img) => { apSeen.add(img.getAttribute("src")); img.classList.add("in"); if (img.parentElement.classList.contains("ap-shot")) img.parentElement.classList.add("in"); };
   document.addEventListener("load", (e) => { if (e.target.tagName === "IMG" && e.target.closest("#apps, #app-page")) apLoaded(e.target); }, true);
   const apShowLoaded = (root) => root.querySelectorAll("img:not(.in)").forEach((img) => { if (img.complete && img.naturalWidth) apLoaded(img); });
   for (const id of ["apps", "app-page"]) new MutationObserver(() => apShowLoaded($(id))).observe($(id), { childList: true, subtree: true });
