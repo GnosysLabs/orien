@@ -225,6 +225,13 @@ fn bridge(m: &Manifest, sync: Option<&serde_json::Value>) -> String {
 /// It goes the moment a controller answers.
 const CONTROLLER_ASK: &str = r#"  (() => {
     const pads = () => { try { return [...navigator.getGamepads()].some(Boolean); } catch { return false; } };
+    const say = (what) => { try { fetch("/__orien/trace", { method: "POST", body: what + ": pads " + pads() + ", focus " + document.hasFocus() + ", " + document.visibilityState }).catch(() => {}); } catch {} };
+    say("start");
+    window.addEventListener("gamepadconnected", () => say("gamepadconnected event"));
+    window.addEventListener("focus", () => say("window focus event"));
+    window.addEventListener("blur", () => say("window blur event"));
+    window.addEventListener("pointerdown", () => { say("pointer down"); setTimeout(() => say("a second after pointer down"), 1000); }, true);
+    let ticks = 0; const tick = setInterval(() => { say("tick " + (++ticks)); if (ticks >= 15) clearInterval(tick); }, 1000);
     if (pads()) return;
     const show = () => {
       if (pads() || document.getElementById("__orien_pad")) return;
@@ -493,9 +500,56 @@ fn reveal(app: &AppHandle, id: &str) {
     if let Some(webview) = app.get_webview(&label(id)) {
         let _ = webview.show();
         // The keyboard and controllers go to the app: a web view is told of
-        // a controller's buttons only while it has the focus.
+        // a controller's buttons only while it has the focus. Asked again
+        // over the next moments, in case the focus is taken back as it shows.
         let _ = webview.set_focus();
+        responder(app, id, "reveal");
+        let (app, id) = (app.clone(), id.to_string());
+        std::thread::spawn(move || {
+            for wait in [250u64, 750, 2000] {
+                std::thread::sleep(Duration::from_millis(wait));
+                if OPEN.lock().unwrap().as_deref() != Some(id.as_str()) || ASIDE.load(std::sync::atomic::Ordering::Relaxed) {
+                    return;
+                }
+                responder(&app, &id, "before refocus");
+                if let Some(webview) = app.get_webview(&label(&id)) {
+                    let _ = webview.set_focus();
+                }
+            }
+            std::thread::sleep(Duration::from_millis(500));
+            responder(&app, &id, "settled");
+        });
     }
+}
+
+/// Debug builds on a Mac: which view holds the window's focus, beside the
+/// app's own view, in the trace file.
+fn responder(app: &AppHandle, id: &str, what: &str) {
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    {
+        use objc2::runtime::AnyObject;
+        // The app's own view first (asked of the main thread, answered
+        // here), then the window's focus, on the main thread.
+        let (tx, rx) = std::sync::mpsc::channel();
+        if let Some(webview) = app.get_webview(&label(id)) {
+            let _ = webview.with_webview(move |w| {
+                let _ = tx.send(w.inner() as usize);
+            });
+        }
+        let app_view = rx.recv_timeout(Duration::from_millis(500)).unwrap_or(0);
+        let (handle, what) = (app.clone(), what.to_string());
+        let _ = app.run_on_main_thread(move || {
+            let Some(window) = handle.get_window("main") else { return };
+            let Ok(ns_window) = window.ns_window() else { return };
+            let ns_window = ns_window as *mut AnyObject;
+            let first: *mut AnyObject = unsafe { objc2::msg_send![ns_window, firstResponder] };
+            let class = if first.is_null() { "none".to_string() } else { unsafe { (*first).class().name().to_string_lossy().into_owned() } };
+            let key: bool = unsafe { objc2::msg_send![ns_window, isKeyWindow] };
+            trace(&handle, &format!("focus {what}: first responder {class} {:#x}, the app's view {app_view:#x}, same {}, key window {key}", first as usize, first as usize == app_view));
+        });
+    }
+    #[cfg(not(all(debug_assertions, target_os = "macos")))]
+    let _ = (app, id, what);
 }
 
 /// The page, not the window beneath it, chooses the cursor (the pointing
@@ -600,6 +654,12 @@ pub fn serve(app: &AppHandle, webview: &str, request: tauri::http::Request<Vec<u
         return responder.respond(reply(403, serde_json::json!({ "error": "not an app" })));
     };
     let path = request.uri().path().to_string();
+    if path == "/__orien/trace" && request.method() == tauri::http::Method::POST {
+        // Debug builds: a line from the app's page for the trace file.
+        let text: String = String::from_utf8_lossy(request.body()).chars().take(300).collect();
+        trace(app, &format!("page {id}: {text}"));
+        return responder.respond(reply(200, serde_json::json!({ "ok": true })));
+    }
     if path == "/__orien/ready" && request.method() == tauri::http::Method::POST {
         reveal(app, &id);
         return responder.respond(reply(200, serde_json::json!({ "ok": true })));
