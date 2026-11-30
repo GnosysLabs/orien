@@ -7837,9 +7837,11 @@
     catch (e) { if (!appsFound) { apDraw($("ap-list"), ""); problem("ap-problem", "Apps can't be loaded right now. Check your internet connection."); } return; }
     paintDiscover();
   }
-  // Added apps keep themselves up to date: no Update button, ever.
+  // Added apps keep themselves up to date; while a newer version waits for
+  // that, its page also offers Update, for anyone who'd rather not wait.
   const apButton = (a) => !a.kept ? `<button class="pill pearl" type="button" data-add="${esc(a.id)}">Add</button>`
-    : `<button class="pill" type="button" data-open="${esc(a.id)}">Open</button>`;
+    : (a.kept !== a.version ? `<button class="pill pearl" type="button" data-update="${esc(a.id)}">Update to ${esc(a.version)}</button>` : "")
+      + `<button class="pill" type="button" data-open="${esc(a.id)}">Open</button>`;
   function paintDiscover() {
     const all = appsFound || [];
     const used = appCats.filter(([id]) => all.some((a) => a.category === id));
@@ -7882,6 +7884,23 @@
     if (apHolding) { apHolding = null; paintMine(); return; }
     if (open) openApp(open.dataset.app);
   };
+  async function updateApp(id, button) {
+    const was = button.textContent;
+    button.disabled = true; button.innerHTML = '<span class="spinner"></span>Updating';
+    try {
+      const done = await invoke("app_freshen", { id });
+      const found = (appsFound || []).find((a) => a.id === id);
+      if (!done && found && found.kept !== found.version) throw "Close the app's window first, then update.";
+      if (found) found.kept = found.version;
+      appsKept = await invoke("apps_installed").catch(() => appsKept);
+      feel("success");
+      return true;
+    } catch (e) {
+      button.disabled = false; button.textContent = was;
+      problem("ap-page-problem", e);
+      return false;
+    }
+  }
   async function addApp(id, button) {
     const was = button ? button.textContent : "";
     if (button) { button.disabled = true; button.innerHTML = '<span class="spinner"></span>Adding'; }
@@ -8013,7 +8032,7 @@
     if (e.target.closest("[data-board-signin]")) { signinReturn = "app-page"; resetSignin(); show("board-signin"); return; }
     const pick = e.target.closest("[data-board-pick]");
     if (pick) { apBoard[apPageId] = pick.dataset.boardPick; paintAppBoard(apPageId); return; }
-    const add = e.target.closest("[data-add]"), open = e.target.closest("[data-open]"), remove = e.target.closest("[data-remove-page]");
+    const add = e.target.closest("[data-add]"), open = e.target.closest("[data-open]"), remove = e.target.closest("[data-remove-page]"), update = e.target.closest("[data-update]");
     $("ap-page-problem").hidden = true;
     const by = e.target.closest("[data-developer]");
     if (by) { openPerson(by.dataset.developer, "app-page"); return; }
@@ -8030,6 +8049,7 @@
     }
     // Added or removed here: Discover and My Apps, behind this page, say so too.
     if (add) { if (await addApp(add.dataset.add, add)) { paintAppPage(); paintDiscover(); paintMine(); } return; }
+    if (update) { if (await updateApp(update.dataset.update, update)) { paintAppPage(); paintMine(); } return; }
     if (open) { openApp(open.dataset.open); return; }
     if (remove) {
       remove.disabled = true;
