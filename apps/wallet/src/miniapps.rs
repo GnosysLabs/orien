@@ -163,7 +163,7 @@ fn bridge(m: &Manifest) -> String {
     /** Asks the person to pay ORN: {{ to, amount, memo }} → {{ from, to, amount, seq }}. */
     pay({{ to, amount, memo }} = {{}}) {{
       if (typeof to !== "string" || !/^[0-9a-fA-F]{{64}}$/.test(to)) return Promise.reject(new Error("pay needs an Orien address (64 letters and digits)."));
-      if (typeof amount !== "string" || !/^\d+(\.\d{{1,8}})?$/.test(amount) || Number(amount) <= 0) return Promise.reject(new Error("pay needs an amount, as a string such as \"12.5\"."));
+      if (typeof amount !== "string" || !/^\d+(\.\d{{1,9}})?$/.test(amount) || Number(amount) <= 0) return Promise.reject(new Error("pay needs an amount, as a string such as \"12.5\"."));
       if (memo !== undefined && (typeof memo !== "string" || memo.length > 120)) return Promise.reject(new Error("A memo is up to 120 characters."));
       return ask({{ pay: {{ to, amount, memo: memo || "" }} }});
     }},

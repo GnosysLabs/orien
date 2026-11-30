@@ -1,0 +1,212 @@
+---
+name: orien-mini-apps
+description: Build, test and submit mini apps for Orien Wallet: small web apps (HTML/CSS/JS, any framework or game engine) that open full-window inside the Orien Wallet desktop app, sign people in with Orien and ask them to pay in ORN through the wallet's own prompt. Use when the user wants to make an Orien mini app, write or fix an orien-app.json manifest, use window.orien (inWallet, signIn, pay), check an ORN payment or a sign-in proof on their server, package an app for review, test it with Developer Mode, or submit it on orien.network.
+---
+
+# Orien mini apps
+
+A mini app is a small web app that runs **inside Orien Wallet on computers** (Mac, Windows, Linux). It is never in the phone app. It opens edge to edge in the wallet's window, under a thin Orien bar (about 52 px tall) that shows **Back**, the app's icon and name, and **Close**. Everything below the bar is the app's.
+
+Orien is a quantum-safe cryptocurrency; its coin is **ORN**, with nine decimals (1 ORN = 1,000,000,000 units). Payments are final within seconds.
+
+Build the app as plain web files. Any framework or engine works (React, Svelte, Vue, Phaser, three.js, PixiJS, WebAssembly), as long as the **built output** is static files that run from the app's own folder.
+
+## The rules the wallet enforces
+
+Apps run sealed off from the wallet. Plan for these from the start; they are not configurable:
+
+- **Files**: served from the app's own package only, at `orienapp://localhost/<id>/` (on Windows `http://orienapp.localhost/<id>/`). Use **relative paths** for everything (`./assets/app.js`, not `/assets/app.js`). In Vite set `base: './'`; in Create React App set `"homepage": "."`; in Next.js use a static export with relative asset paths.
+- **Network**: the app can reach **only the servers listed in its manifest** (`https://` or `wss://` origins). Everything else is blocked by the wallet's content policy: fetch, XHR, WebSocket, images, media, fonts. Images and fonts from the app's own files, `data:` and `blob:` always work.
+- **CORS**: your servers must let the app's pages read them. Answer with `Access-Control-Allow-Origin` set to the request's `Origin` (it is `orienapp://localhost` on Mac/Linux and `http://orienapp.localhost` on Windows) or `*`. Without it, calls fail even to a listed server.
+- **Scripts**: inline scripts, `eval`, WebAssembly and blob workers are allowed. Frames (`<iframe>`), plugins and form posts are not.
+- **Navigation**: the app can't leave its own pages, open new windows or pop-ups. `window.open` and external links do nothing. Single-page apps should use `history.pushState`; the bar's **Back** runs `history.back()` inside the app.
+- **No wallet access**: the app can't read keys, balances or files, and can't call the wallet's internals. The only way to the wallet is `window.orien` (below). Anything else is refused.
+- **Storage**: `localStorage`, `sessionStorage`, IndexedDB and cookies are the app's own, kept between launches, separate from the wallet and from other apps. Removing the app deletes them.
+- **Avoid** `alert`, `confirm` and `prompt`: build your own dialogs.
+- **Window size**: the window is resizable, from about 730 × 600 points up to full screen. Make the layout fill the space and adapt; there is no phone layout to design.
+
+## window.orien
+
+Present only inside Orien Wallet. Detect it rather than assume it:
+
+```js
+const inOrien = Boolean(window.orien?.inWallet)
+// window.orien.app → { id, name } of this app
+// The wallet sets window.orien before your scripts run; "orien#initialized" also fires on window.
+```
+
+Both calls show the **wallet's own prompt** over the app; the app is hidden while the person answers. Each promise rejects with an `Error` whose `message` is a plain sentence you can show (for example, the person chose not to pay). An app may only use the calls its manifest lists in `permissions`; others are refused.
+
+### Sign in: `orien.signIn({ nonce })`
+
+```js
+// 1. Your server makes a one-time nonce (up to 200 characters) and remembers it.
+const { nonce } = await fetch("https://api.example.com/sign-in/nonce").then((r) => r.json())
+// 2. The wallet asks "Sign in to <id>.apps.orien.network?"; no ORN moves.
+const { address, proof } = await window.orien.signIn({ nonce })
+// 3. Send both to your server, which checks the proof.
+await fetch("https://api.example.com/sign-in", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address, proof }) })
+```
+
+On the server, check the proof offline with Orien's checker (download `https://orien.network/orien-sign-in.js`, no dependencies, MIT):
+
+```js
+const { verifySignIn, newNonce } = require("./orien-sign-in.js")
+const address = verifySignIn(proof, { origin: "https://<your-app-id>.apps.orien.network", nonce })
+// Throws with a plain reason if the proof isn't good. Accept each nonce once, then forget it.
+```
+
+The **origin is always `https://<id>.apps.orien.network`**, where `<id>` is your manifest's `id`. A proof is good for five minutes.
+
+### Payment: `orien.pay({ to, amount, memo })`
+
+```js
+const paid = await window.orien.pay({
+  to: "64-character Orien address",   // 64 hex characters
+  amount: "12.5",                     // ORN, as a string, up to 9 decimals
+  memo: "10 message credits",         // optional, up to 120 characters, shown to the person
+})
+// paid → { from, to, amount, fee, seq }
+```
+
+The wallet shows the app's name, the amount, the recipient and the memo, and sends only if the person presses **Pay** (with their password or Touch ID when needed). The memo is shown in the prompt; it is **not** written to the network.
+
+**Never trust the app's word that a payment happened.** Confirm it on your server from the network. The explorer's API lists an address's activity:
+
+```
+GET https://explorer.orien.network/api/explorer/address/<your-receiving-address>
+→ { "balance": "...", "activity": [ { "kind": "received", "amount": "12500000000", "counterparty": "<payer>", "epoch": 141, "time": null }, ... ] }
+```
+
+`amount` is in units (12.5 ORN = `"12500000000"`), `counterparty` is the payer (`paid.from`), and `time` stays `null` until the hour's checkpoint even though the payment is already final. To match payments to orders cleanly, give each order its own receiving address, or record `{ from, amount, seq }` and match the next unmatched `received` entry from that payer and amount. Full details: https://explorer.orien.network/api/ and https://orien.network/developers/
+
+## The package
+
+A zip with `index.html` and `orien-app.json` **at the top level** (not inside a folder), plus the icon, screenshots and everything the app loads.
+
+```json
+{
+  "id": "my-app",
+  "name": "My App",
+  "version": "1.0.0",
+  "description": "One line, up to 80 characters.",
+  "about": "What it does, in a few paragraphs. Say plainly if and why it asks for ORN.",
+  "icon": "icon.png",
+  "screenshots": ["shot-1.jpg", "shot-2.jpg"],
+  "servers": ["https://api.my-app.com", "wss://live.my-app.com"],
+  "permissions": ["signIn", "pay"]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `id` | 3–40 characters: lowercase letters, digits, dashes; not starting or ending with a dash. Yours once your first version is approved. |
+| `name` | 1–30 characters. |
+| `version` | `major.minor.patch`, numbers only. Every new submission needs a higher version; a published version never changes. |
+| `description` | One line, 1–80 characters. |
+| `about` | Up to 4,000 characters. |
+| `icon` | Required. **Square, at least 512 × 512 px**, PNG, JPEG or WebP, up to 1 MB. Full-bleed artwork; the wallet rounds the corners itself. |
+| `screenshots` | Required: **1 to 8** pictures of the running app, inside the zip. Landscape, around 1280 × 800 or larger. |
+| `servers` | Up to 20 origins, `https://` or `wss://`, with nothing after the host name or port (no path, no trailing slash). List every server the app talks to. |
+| `permissions` | Any of `signIn`, `pay`. List only what the app uses. |
+
+Package limits: 50 MB zipped, 150 MB unzipped, 4,000 files. No hidden files (names starting with `.`), no symlinks, no `..` in paths. macOS `__MACOSX/` folders are ignored. Make the zip from inside the build folder:
+
+```bash
+cd dist && zip -r -X ../my-app-1.0.0.zip . -x ".*" -x "__MACOSX/*"
+```
+
+## Design so it feels at home
+
+- Full-bleed: give the page its own background edge to edge; don't draw a phone-sized column in the middle of a big window.
+- Dark-first works best beside the wallet. Generous spacing: nothing cramped against edges or other elements.
+- Don't draw your own top bar with a close button: the Orien bar already has Back, your name and Close.
+- Actions are buttons, not underlined text.
+- Show clearly what something costs before calling `pay`, and show the result after.
+
+## Test it in Orien Wallet: Developer Mode
+
+1. In Orien Wallet on a computer: **Settings → Developers → Developer Mode** on.
+2. **Apps → My Apps → Load an app from a folder**, and choose the folder that holds `index.html` and `orien-app.json` (your build output).
+3. The app appears in My Apps marked **Dev**. Open it as people will. After a rebuild, close and open it again to load the new files; **Remove** takes it off without touching the folder.
+
+Developer Mode applies the same walls as a published app (only listed servers, `window.orien` only for the listed permissions, real payment prompts), so what works there works after review. It is relaxed only on the icon and screenshots, which the submission checks. Payments made while testing are **real ORN**: test with small amounts, between your own wallets.
+
+## Submit it
+
+1. Go to **https://orien.network/developers/apps/** and sign in with Orien Network.
+2. Upload **your app** (the package zip) and **its source code** (a second zip of the project, kept private and used only for review).
+3. The package is checked at once (manifest, icon, screenshots, files); fix anything it names and upload again.
+4. Then an AI reads every file and reports to Orien, and a person approves or rejects. The page shows the decision and, when not approved, why.
+5. Approved versions appear in **Discover** in Orien Wallet exactly as submitted. People add it from its page, which shows its screenshots, what it can ask for and which servers it talks to.
+
+Reviews look for, and reject: hidden or obfuscated code (packed scripts, encoded code that is decoded and run), data sent anywhere the description doesn't explain, payments the description and about text don't make clear, repeated or surprising payment prompts, fake wallet prompts or forms asking for a recovery phrase or password, attempts to reach the wallet's internals or unlisted servers, and anything harmful, deceptive, illegal or adult. Minified builds of well-known libraries are fine; the source zip lets reviewers check the rest.
+
+Each update is a new version and is reviewed again. Orien can pull an app from Discover at once if it's reported and found harmful.
+
+## A minimal app
+
+`index.html`:
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tip Jar</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0d0a; color: #eef2e8; font: 16px/1.5 system-ui, sans-serif; }
+    button { padding: 12px 22px; border: 0; border-radius: 999px; background: #c8f26b; color: #0d1a05; font: 600 15px system-ui, sans-serif; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Tip Jar</h1>
+    <p id="state">Send a small tip in ORN.</p>
+    <button id="tip">Tip 1 ORN</button>
+  </main>
+  <script>
+    const TO = "PUT-YOUR-64-CHARACTER-ADDRESS-HERE"
+    const state = document.getElementById("state")
+    document.getElementById("tip").onclick = async () => {
+      if (!window.orien?.inWallet) return (state.textContent = "Open this in Orien Wallet to tip.")
+      try {
+        const paid = await window.orien.pay({ to: TO, amount: "1", memo: "A tip, thank you!" })
+        state.textContent = `Thank you! Payment ${paid.seq} from ${paid.from.slice(0, 6)}… is on its way.`
+      } catch (error) {
+        state.textContent = error.message
+      }
+    }
+  </script>
+</body>
+</html>
+```
+
+`orien-app.json`:
+
+```json
+{
+  "id": "tip-jar",
+  "name": "Tip Jar",
+  "version": "1.0.0",
+  "description": "Send a tip in ORN.",
+  "about": "A one-button tip jar. Each tip is 1 ORN, shown in Orien Wallet before it's sent.",
+  "icon": "icon.png",
+  "screenshots": ["shot-1.png"],
+  "servers": [],
+  "permissions": ["pay"]
+}
+```
+
+## Checklist before submitting
+
+- [ ] `index.html` and `orien-app.json` at the top of the zip; every path relative.
+- [ ] Icon square, at least 512 px; 1–8 screenshots; all inside the zip and named in the manifest.
+- [ ] Every server the app calls is in `servers`, and each answers with CORS for the app's origin.
+- [ ] `permissions` lists exactly what the app uses.
+- [ ] Description and about say plainly what the app does and what it charges for.
+- [ ] Payments confirmed on your server from the network, never from the app's word.
+- [ ] Sign-in proofs checked on your server with origin `https://<id>.apps.orien.network`.
+- [ ] Tested in Orien Wallet with Developer Mode, at a small and a large window size.
+- [ ] Version higher than the one already published.

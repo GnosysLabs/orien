@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orien mini apps"
+  short_description: "Build, test and submit mini apps for Orien Wallet"
+  default_prompt: "Use $orien-mini-apps to build an Orien Wallet mini app."
