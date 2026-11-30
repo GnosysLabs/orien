@@ -653,11 +653,13 @@ pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
     Ok(restore_window(&app).is_some())
 }
 
-/// A popped-out app's view, to its window's edges.
+/// A popped-out app's view, to its window's edges. Place and size in one
+/// step: on Windows a view moved to another window still measures its place
+/// against the first one, so setting the size alone (which keeps the place
+/// it reads) shifts it by the gap between the two windows.
 fn fill(window: &tauri::Window, webview: &tauri::Webview) {
     if let Ok(inner) = window.inner_size() {
-        let _ = webview.set_position(tauri::PhysicalPosition::new(0, 0));
-        let _ = webview.set_size(inner);
+        let _ = webview.set_bounds(tauri::Rect { position: tauri::PhysicalPosition::new(0, 0).into(), size: inner.into() });
     }
 }
 
