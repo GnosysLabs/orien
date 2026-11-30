@@ -5,6 +5,7 @@
 pub mod account_wallets;
 pub mod app_reports;
 pub mod app_scores;
+pub mod app_signing;
 pub mod apps;
 pub mod app_submissions;
 pub mod app_sync;

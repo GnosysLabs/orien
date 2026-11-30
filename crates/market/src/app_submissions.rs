@@ -193,14 +193,14 @@ impl Store {
     /// Every app, live or pulled, for the dashboard.
     pub fn apps_all(&self) -> Result<Vec<Value>> {
         let mut query = self.db.prepare(
-            "SELECT m.id, m.manifest, m.version, m.live, m.updated, o.account, m.category FROM mini_apps m LEFT JOIN app_owners o ON o.app = m.id ORDER BY m.id",
+            "SELECT m.id, m.manifest, m.version, m.live, m.updated, o.account, m.category, m.signer FROM mini_apps m LEFT JOIN app_owners o ON o.app = m.id ORDER BY m.id",
         )?;
         Ok(query
             .query_map([], |r| {
                 let manifest: Value = serde_json::from_str(&r.get::<_, String>(1)?).unwrap_or(Value::Null);
                 Ok(json!({ "id": r.get::<_, String>(0)?, "name": manifest["name"], "description": manifest["description"],
                     "version": r.get::<_, String>(2)?, "live": r.get::<_, bool>(3)?, "updated": r.get::<_, i64>(4)?,
-                    "owner": r.get::<_, Option<i64>>(5)?,
+                    "owner": r.get::<_, Option<i64>>(5)?, "signer": r.get::<_, Option<String>>(7)?,
                     "category": r.get::<_, Option<String>>(6)?.unwrap_or_else(|| manifest["category"].as_str().unwrap_or("").to_string()) }))
             })?
             .collect::<rusqlite::Result<_>>()?)
@@ -354,12 +354,16 @@ pub fn routes() -> Router<Arc<App>> {
 // ---- The founder, on the dashboard (see admin.rs) ----
 
 /// Approves a submission: its package is published as it was reviewed.
-pub fn approve(app: &App, id: i64) -> Result<Manifest> {
+pub fn approve(app: &App, id: i64, key: &str, signature: &str) -> Result<Manifest> {
     let store = app.store();
     let sub = store.submission(id)?.context("no such submission")?;
     ensure!(matches!(sub.status.as_str(), "waiting" | "reviewing"), "this submission isn't waiting for a decision");
     let zipped = std::fs::read(folder(&app.data_dir(), id).join("package.zip"))?;
+    // Signed for exactly this package before anything is published.
+    let hash = blake3::hash(&zipped).to_hex().to_string();
+    crate::app_signing::check(&sub.app, &sub.version, &hash, key, signature)?;
     let manifest = apps::publish(&store, &app.data_dir(), &zipped)?;
+    store.app_sign(&manifest.id, &manifest.version, key, signature)?;
     store.claim_app(&manifest.id, sub.account)?;
     store.set_submission(id, "approved", None, None)?;
     Ok(manifest)

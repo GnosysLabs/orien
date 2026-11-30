@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { ago } from '@/lib/market'
 import { Action, call, count, usePoll } from '../admin-client'
+import { canSign, makeSigningKey, sign, signingKey } from './signing'
 
 type Finding = { file?: string; severity?: string; issue?: string }
 /** Older submissions carry an automatic AI review; every one can carry the founder's saved review report. */
@@ -39,6 +40,8 @@ type LiveApp = {
   updated: number
   owner: number | null
   category: string
+  /** The key its offered version is signed with, or null if it isn't signed. */
+  signer: string | null
 }
 type AppReport = { id: number; app: string; account: number | null; reason: string; created: number; done: number | null }
 
@@ -240,16 +243,107 @@ function Submitted({ s, reload }: { s: Submission; reload: () => void }) {
               onDone={reload}
               danger
             />
-            <Action
-              label="Approve"
-              sure={`Put ${s.name} ${s.version} in Discover for everyone?`}
-              path={`/app-submissions/${s.id}/approve`}
-              onDone={reload}
-            />
+            <ApproveButton s={s} reload={reload} />
           </div>
         )}
       </footer>
     </article>
+  )
+}
+
+type ToSign = { app: string; version: string; hash: string; message: string }
+
+/** Approve: this browser signs exactly the package that was reviewed, then it goes to Discover. */
+function ApproveButton({ s, reload }: { s: Submission; reload: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const run = async () => {
+    if (!window.confirm(`Put ${s.name} ${s.version} in Discover for everyone? Your browser signs it.`)) return
+    setBusy(true)
+    try {
+      const what = await call<ToSign>(`/app-submissions/${s.id}/to-sign`)
+      if (what.app !== s.app || what.version !== s.version) throw new Error('The submission changed: reload the page.')
+      await call(`/app-submissions/${s.id}/approve`, 'POST', await sign(what.message))
+      reload()
+    } catch (e) {
+      window.alert((e as Error).message)
+    }
+    setBusy(false)
+  }
+  return (
+    <button type="button" onClick={run} disabled={busy} className="h-8 whitespace-nowrap rounded-lg border border-line px-3 text-xs font-semibold text-ink transition hover:bg-raised disabled:opacity-50">
+      {busy ? 'Signing…' : 'Approve and sign'}
+    </button>
+  )
+}
+
+/** An app in Discover whose offered version isn't signed (from before signing): sign it here. */
+function SignButton({ app, reload }: { app: LiveApp; reload: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const run = async () => {
+    if (!window.confirm(`Sign ${app.name} ${app.version}, the version in Discover now? Wallets only install signed versions.`)) return
+    setBusy(true)
+    try {
+      const what = await call<ToSign>(`/apps/${app.id}/to-sign`)
+      await call(`/apps/${app.id}/sign`, 'POST', { version: what.version, ...(await sign(what.message)) })
+      reload()
+    } catch (e) {
+      window.alert((e as Error).message)
+    }
+    setBusy(false)
+  }
+  return (
+    <button type="button" onClick={run} disabled={busy} className="h-8 whitespace-nowrap rounded-lg border border-amber-400/50 px-3 text-xs font-semibold text-ink transition hover:bg-amber-400/10 disabled:opacity-50">
+      {busy ? 'Signing…' : 'Sign'}
+    </button>
+  )
+}
+
+/** This browser's signing key: set up once, its public half shown to put in the wallet. */
+function Signing() {
+  const [key, setKey] = useState<string | null | undefined>(undefined)
+  const [able, setAble] = useState(true)
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    void signingKey().then(setKey)
+    void canSign().then(setAble)
+  }, [])
+  if (key === undefined) return null
+  if (!key)
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-400/40 bg-amber-400/10 px-5 py-4">
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="text-sm font-semibold text-ink">Set up app signing on this browser</p>
+          <p className="text-xs leading-relaxed text-muted">
+            {able
+              ? 'Makes a key that stays in this browser and can’t be copied out. You sign each version as you approve it, and Orien Wallet installs only versions you signed.'
+              : 'This browser can’t make signing keys. Use Safari 17 or newer, or a current Chrome or Firefox.'}
+          </p>
+        </div>
+        {able && (
+          <button type="button" onClick={async () => setKey(await makeSigningKey())} className="h-9 rounded-lg bg-pearl px-3.5 text-xs font-semibold text-bg transition hover:opacity-90">
+            Set up signing
+          </button>
+        )}
+      </div>
+    )
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-5 py-4">
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="text-sm font-semibold text-ink">Signing with this browser’s key</p>
+        <p className="truncate font-mono text-xs text-muted">{key}</p>
+      </div>
+      <button
+        type="button"
+        onClick={async () => {
+          await navigator.clipboard.writeText(key)
+          setCopied(true)
+          setTimeout(() => setCopied(false), 1600)
+        }}
+        className={quiet}
+      >
+        {copied ? 'Copied' : 'Copy key'}
+      </button>
+    </div>
   )
 }
 
@@ -314,6 +408,8 @@ export default function AdminAppsPage() {
         <h1 className="text-2xl font-bold tracking-tight text-ink">Apps</h1>
         <p className="text-sm text-muted">Mini apps for Orien Wallet. A version reaches Discover only when you approve it.</p>
       </header>
+
+      <Signing />
 
       {(subs.error || apps.error) && (
         <p role="alert" className="rounded-xl border border-stop/40 bg-stop/10 px-4 py-2 text-sm text-ink">
@@ -388,6 +484,7 @@ export default function AdminAppsPage() {
                     </p>
                   </div>
                   <div className="flex flex-none items-center gap-2">
+                    {!a.signer && <SignButton app={a} reload={reload} />}
                     <CategoryPick app={a} reload={reload} />
                     <Action
                       label="Pull"

@@ -103,6 +103,10 @@ pub struct Listed {
     pub hash: String,
     pub size: u64,
     pub updated: u64,
+    /// The founder's signature over this version (see `app_signing`), and
+    /// the key it's by: wallets install only signed versions.
+    pub signature: Option<String>,
+    pub signer: Option<String>,
 }
 
 fn valid_id(id: &str) -> bool {
@@ -245,7 +249,9 @@ impl Store {
         self.db.execute(
             "INSERT INTO mini_apps (id, manifest, version, hash, size, live, created, updated) VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6, ?6)
              ON CONFLICT(id) DO UPDATE SET manifest = excluded.manifest, version = excluded.version, hash = excluded.hash,
-                size = excluded.size, live = 1, updated = excluded.updated",
+                size = excluded.size, live = 1, updated = excluded.updated,
+                signature = CASE WHEN version = excluded.version AND hash = excluded.hash THEN signature END,
+                signer = CASE WHEN version = excluded.version AND hash = excluded.hash THEN signer END",
             params![m.id, serde_json::to_string(m)?, m.version, hash, size as i64, at],
         )?;
         Ok(())
@@ -261,7 +267,7 @@ impl Store {
 }
 
 /// An app as Discover lists it, with its developer's account beside it.
-const LISTED: &str = "SELECT m.manifest, m.hash, m.size, m.updated, m.category, a.id, a.name, a.picture FROM mini_apps m \
+const LISTED: &str = "SELECT m.manifest, m.hash, m.size, m.updated, m.category, a.id, a.name, a.picture, m.signature, m.signer FROM mini_apps m \
      LEFT JOIN app_owners o ON o.app = m.id LEFT JOIN accounts a ON a.id = o.account";
 
 fn listed_row(r: &rusqlite::Row) -> rusqlite::Result<Option<Listed>> {
@@ -271,7 +277,10 @@ fn listed_row(r: &rusqlite::Row) -> rusqlite::Result<Option<Listed>> {
         _ => None,
     };
     let Ok(m) = serde_json::from_str::<Manifest>(&manifest) else { return Ok(None) };
-    Ok(Some(listed(m, r.get(1)?, r.get::<_, i64>(2)? as u64, r.get::<_, i64>(3)? as u64, r.get(4)?, developer)))
+    let mut shown = listed(m, r.get(1)?, r.get::<_, i64>(2)? as u64, r.get::<_, i64>(3)? as u64, r.get(4)?, developer);
+    shown.signature = r.get(8)?;
+    shown.signer = r.get(9)?;
+    Ok(Some(shown))
 }
 
 fn listed(m: Manifest, hash: String, size: u64, updated: u64, category: Option<String>, developer: Option<Developer>) -> Listed {
@@ -292,6 +301,8 @@ fn listed(m: Manifest, hash: String, size: u64, updated: u64, category: Option<S
         hash,
         size,
         updated,
+        signature: None,
+        signer: None,
     }
 }
 

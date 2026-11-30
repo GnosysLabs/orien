@@ -95,6 +95,9 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .route("/api/admin/apps/{id}/scores/{board}/{handle}/remove", post(remove_app_score))
         .route("/api/admin/app-submissions", get(app_submissions))
         .route("/api/admin/app-submissions/{id}/approve", post(approve_app))
+        .route("/api/admin/app-submissions/{id}/to-sign", get(submission_to_sign))
+        .route("/api/admin/apps/{id}/to-sign", get(app_to_sign))
+        .route("/api/admin/apps/{id}/sign", post(sign_app))
         .route("/api/admin/app-submissions/{id}/reject", post(reject_app))
         .route("/api/admin/app-submissions/{id}/report", post(save_app_report))
         .route("/api/admin/app-submissions/{id}/{file}", get(app_submission_file))
@@ -655,9 +658,47 @@ async fn app_submissions(State(admin): State<Admin>, headers: HeaderMap) -> Answ
     Ok(Json(json!({ "submissions": subs })).into_response())
 }
 
-async fn approve_app(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+/// The founder's signature over a version, made in their browser.
+#[derive(Deserialize)]
+struct Signed {
+    key: String,
+    signature: String,
+}
+
+/// What a submission's approval signs: its app, version and package hash.
+async fn submission_to_sign(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+    admin.admins.check(&headers)?;
+    let store = admin.app.store();
+    let sub = store.submission(id)?.ok_or_else(|| refused(anyhow::anyhow!("no such submission")))?;
+    let zipped = crate::app_submissions::file(&admin.app, id, "package.zip").ok_or_else(|| refused(anyhow::anyhow!("no package")))?;
+    let hash = blake3::hash(&zipped).to_hex().to_string();
+    Ok(Json(json!({ "app": sub.app, "version": sub.version, "hash": hash, "message": crate::app_signing::message(&sub.app, &sub.version, &hash) })).into_response())
+}
+
+/// What signing an app already in Discover covers: its offered version.
+async fn app_to_sign(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<String>) -> Answer {
+    admin.admins.check(&headers)?;
+    let (version, hash) = admin.app.store().app_to_sign(&id).map_err(refused)?;
+    Ok(Json(json!({ "app": id, "version": version, "hash": hash, "message": crate::app_signing::message(&id, &version, &hash) })).into_response())
+}
+
+#[derive(Deserialize)]
+struct SignApp {
+    version: String,
+    key: String,
+    signature: String,
+}
+
+async fn sign_app(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<SignApp>) -> Answer {
     let login = admin.admins.check(&headers)?;
-    let manifest = crate::app_submissions::approve(&admin.app, id).map_err(refused)?;
+    admin.app.store().app_sign(&id, &body.version, &body.key, &body.signature).map_err(refused)?;
+    println!("{login} signed {id} {}", body.version);
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+async fn approve_app(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>, Json(signed): Json<Signed>) -> Answer {
+    let login = admin.admins.check(&headers)?;
+    let manifest = crate::app_submissions::approve(&admin.app, id, &signed.key, &signed.signature).map_err(refused)?;
     println!("{login} approved {} {} (submission {id})", manifest.id, manifest.version);
     Ok(Json(json!({ "ok": true })).into_response())
 }

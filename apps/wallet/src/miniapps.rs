@@ -1552,6 +1552,39 @@ pub async fn app_freshen(app: AppHandle, id: String) -> Result<bool, String> {
     .map_err(|error| error.to_string())?
 }
 
+/// The keys Orien signs approved app versions with (Ed25519, hex): the
+/// founder's browser makes each signature as they approve. Only a version
+/// signed by one of these is installed or updated, so an app this wallet
+/// runs was approved by Orien, whatever the server says.
+const APP_SIGNERS: &[&str] = &[];
+
+/// What a signature covers (the Market server's `app_signing::message`).
+fn signed_text(app: &str, version: &str, hash: &str) -> String {
+    format!("orien-app/1\n{app}\n{version}\n{hash}")
+}
+
+/// Whether a version is signed by one of Orien's keys. A test copy before
+/// any key is set takes unsigned versions; a published wallet never does.
+fn signed_by_orien(app: &str, version: &str, hash: &str, signer: Option<&str>, signature: Option<&str>) -> Result<(), String> {
+    use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+    let refused = || Err("Orien hasn't signed this version of the app, so it wasn't added.".to_string());
+    if APP_SIGNERS.is_empty() && cfg!(debug_assertions) {
+        return Ok(());
+    }
+    let (Some(signer), Some(signature)) = (signer, signature) else { return refused() };
+    if !APP_SIGNERS.iter().any(|k| k.eq_ignore_ascii_case(signer)) {
+        return refused();
+    }
+    let key: Option<[u8; 32]> = hex::decode(signer).ok().and_then(|k| k.try_into().ok());
+    let signature: Option<[u8; 64]> = hex::decode(signature).ok().and_then(|s| s.try_into().ok());
+    let (Some(key), Some(signature)) = (key, signature) else { return refused() };
+    let Ok(key) = VerifyingKey::from_bytes(&key) else { return refused() };
+    match key.verify(signed_text(app, version, hash).as_bytes(), &Signature::from_bytes(&signature)) {
+        Ok(()) => Ok(()),
+        Err(_) => refused(),
+    }
+}
+
 /// Downloads an app from Discover and keeps it here.
 fn fetch(apps: &Path, id: &str) -> Result<(), String> {
     let dir = apps.join(id);
@@ -1565,6 +1598,8 @@ fn fetch(apps: &Path, id: &str) -> Result<(), String> {
         if blake3::hash(&zipped).to_hex().as_str() != hash {
             return Err("The app's download didn't match what was published, so it wasn't added. Try again.".into());
         }
+        // Approved by Orien: signed by a key this wallet carries.
+        signed_by_orien(&id, &version, &hash, listed["signer"].as_str(), listed["signature"].as_str())?;
         let fresh = dir.join("files.new");
         let _ = std::fs::remove_dir_all(&fresh);
         std::fs::create_dir_all(&fresh).map_err(|error| error.to_string())?;
