@@ -269,8 +269,10 @@ fn bounds(window: &tauri::Window) -> Option<(tauri::LogicalPosition<f64>, tauri:
 }
 
 /// Opens an app over the wallet's window, edge to edge under the bar.
+/// Async: on Windows, making a webview from a synchronous command
+/// deadlocks the window (Tauri's note on `add_child`).
 #[tauri::command]
-pub fn app_open(app: AppHandle, id: String) -> Result<Manifest, String> {
+pub async fn app_open(app: AppHandle, id: String) -> Result<Manifest, String> {
     let id = clean_id(&id).ok_or("no such app")?.to_string();
     let files = files_of(&apps_dir(&app)?, &id);
     let m = manifest(&files).ok_or("That app isn't on this computer.")?;
