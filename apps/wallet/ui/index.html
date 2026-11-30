@@ -2911,7 +2911,9 @@
      picture, blurred, laid where the window's picture is. */
   body.linux #app-host .ah-bar { overflow: hidden; background: var(--ground-deep, #121318); -webkit-backdrop-filter: none; backdrop-filter: none; }
   body.linux #app-host .ah-bar::before, body.linux #app-host .ah-bar::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
-  body.linux #app-host .ah-bar::before { left: -60px; top: -60px; width: calc(100vw + 120px); height: calc(100vh + 120px);
+  /* Sized to the whole window, not the page: on Linux the wallet's page is
+     only the bar's height while an app shows (see linux_layout). */
+  body.linux #app-host .ah-bar::before { left: -60px; top: -60px; width: calc(var(--win-w, 100vw) + 120px); height: calc(var(--win-h, 100vh) + 120px);
     background: var(--scene, none) center / cover no-repeat; opacity: 0.55; filter: blur(28px) saturate(170%); }
   html[data-base] body.linux #app-host .ah-bar::before { opacity: 1; }
   body.linux #app-host .ah-bar::after { inset: 0; background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04)), rgba(16,16,22,0.42); }
@@ -8115,12 +8117,21 @@
     const kept = Number(localStorage.getItem("wide-width")) || null;
     return kept && kept < screen.availWidth - 16 ? kept : null;
   };
+  // The window's full size, for the bar's picture on Linux: kept from while
+  // the wallet's page fills the window, never from the bar-high page.
+  function winSize() {
+    if (innerHeight < 200) return;
+    $("app-host").style.setProperty("--win-w", innerWidth + "px");
+    $("app-host").style.setProperty("--win-h", innerHeight + "px");
+  }
+  addEventListener("resize", winSize);
   async function openApp(id) {
     // Already in a window of its own: that window comes forward.
     if (await invoke("app_focus_popped", { id }).catch(() => false)) return;
     const kept = appsKept.find((a) => a.id === id) || (appsFound || []).find((a) => a.id === id);
     $("ah-name").textContent = kept ? kept.name : "";
     $("ah-icon").innerHTML = kept ? apIcon(kept) : "";
+    winSize();
     $("app-host").hidden = false;
     document.body.classList.add("app-open");
     // The newest version and what it saved with the account, if they come quickly.
