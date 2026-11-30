@@ -2839,7 +2839,17 @@
   .ap-head-in p { margin: 0; color: var(--dim); line-height: 1.45; }
   .ap-acts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
   .ap-shots { display: flex; gap: 14px; overflow-x: auto; padding: 2px 2px 14px; margin: 0 0 18px; scroll-snap-type: x mandatory; }
-  .ap-shots img { height: 300px; border-radius: 16px; border: 1px solid var(--line); flex: none; scroll-snap-align: start; }
+  /* Screenshots hold their place while they load (a 16:10 frame,
+     shimmering), then fade in at their own shape. */
+  .ap-shot { flex: none; height: 300px; min-width: 480px; border-radius: 16px; overflow: hidden; scroll-snap-align: start;
+    background: linear-gradient(100deg, rgba(255,255,255,0.05) 30%, rgba(255,255,255,0.12) 50%, rgba(255,255,255,0.05) 70%) 0 0 / 300% 100%; animation: ap-shimmer 1.5s ease-in-out infinite; }
+  .ap-shot.in { min-width: 0; animation: none; background: none; }
+  .ap-shots img { height: 300px; border-radius: 16px; border: 1px solid var(--line); display: block; box-sizing: border-box; }
+  /* Pictures on the app pages and in Discover appear once loaded, never as an empty frame. */
+  .ap-shots img, .ap-icon img, .ap-by .avatar img, .ap-board .avatar img { opacity: 0; transition: opacity .35s ease; }
+  .ap-icon:has(> img:not(.in)) { background: linear-gradient(100deg, rgba(255,255,255,0.05) 30%, rgba(255,255,255,0.12) 50%, rgba(255,255,255,0.05) 70%) 0 0 / 300% 100%; animation: ap-shimmer 1.5s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .ap-shot, .ap-icon { animation: none !important; } }
+  .ap-shots img.in, .ap-icon img.in, .ap-by .avatar img.in, .ap-board .avatar img.in { opacity: 1; }
   .ap-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
   .ap-fact { padding: 16px 18px; border-radius: 18px; border: 1px solid var(--line); background: var(--card, rgba(255,255,255,0.05)); }
   .ap-fact h4 { margin: 0 0 10px; font-size: 13px; color: var(--dim); font-weight: 600; }
@@ -7943,7 +7953,7 @@
       ${apReporting ? `<div class="ap-report" id="ap-report"><b>Report this app</b><div class="report-box"><textarea id="ap-report-text" rows="3" maxlength="1000" placeholder="What's wrong with this app?"></textarea></div>
            <div class="ap-acts"><button class="pill pearl" type="button" data-report-send>Send report</button><button class="pill" type="button" data-report-cancel>Cancel</button></div></div>`
         : apReported ? `<div class="ap-report" id="ap-report"><p class="ap-reported">Thanks: Orien will look at it.</p></div>` : ""}
-      ${(a.screenshots || []).length ? `<div class="ap-shots">${a.screenshots.map((u) => `<img src="${esc(u)}" alt="">`).join("")}</div>` : ""}
+      ${(a.screenshots || []).length ? `<div class="ap-shots">${a.screenshots.map((u) => `<span class="ap-shot"><img src="${esc(u)}" alt=""></span>`).join("")}</div>` : ""}
       ${a.about ? `<p class="ap-about" data-no-i18n>${esc(a.about)}</p>` : ""}
       ${ranked && !apPreview ? `<div class="ap-board" id="ap-board"><h4>${glyph(TROPHY)}Leaderboard</h4><div class="ap-board-rows"><p class="hint">Loading…</p></div></div>` : ""}
       <div class="ap-facts">
@@ -7975,6 +7985,12 @@
   }
   // The board each app's page shows, when it has several.
   const apBoard = {};
+  // Pictures fade in as they finish loading (see .ap-shots img.in); one
+  // already in the cache shows at once.
+  const apLoaded = (img) => { img.classList.add("in"); if (img.parentElement.classList.contains("ap-shot")) img.parentElement.classList.add("in"); };
+  document.addEventListener("load", (e) => { if (e.target.tagName === "IMG" && e.target.closest("#apps, #app-page")) apLoaded(e.target); }, true);
+  const apShowLoaded = (root) => root.querySelectorAll("img:not(.in)").forEach((img) => { if (img.complete && img.naturalWidth) apLoaded(img); });
+  for (const id of ["apps", "app-page"]) new MutationObserver(() => apShowLoaded($(id))).observe($(id), { childList: true, subtree: true });
   $("ap-page").onclick = async (e) => {
     if (e.target.closest("[data-board-signin]")) { signinReturn = "app-page"; resetSignin(); show("board-signin"); return; }
     const pick = e.target.closest("[data-board-pick]");
