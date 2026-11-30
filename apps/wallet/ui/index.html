@@ -80,6 +80,10 @@
     -webkit-font-smoothing: antialiased;
   }
   button { font: inherit; color: inherit; }
+  /* Everything you can click shows the pointing hand, as on the web; a
+     disabled control keeps the arrow. :where() adds no weight, so any
+     rule that asks for something else still wins. */
+  :where(button:not(:disabled), [role="button"], [role="tab"], a[href], summary, select:not(:disabled), label:has(> input:not(:disabled)), [data-app], [data-page], [data-open], [data-add]) { cursor: pointer; }
   [hidden] { display: none !important; }
 
   /* The website's wordmark: the sunrise mark beside ORIEN, both in the
