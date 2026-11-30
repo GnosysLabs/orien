@@ -139,6 +139,16 @@ cd dist && zip -r -X ../my-app-1.0.0.zip . -x ".*" -x "__MACOSX/*"
 - Actions are buttons, not underlined text.
 - Show clearly what something costs before calling `pay`, and show the result after.
 
+## Games and controllers
+
+Apps get the standard web Gamepad API, so Bluetooth and USB controllers (Xbox, PlayStation, Switch Pro, most others) work with no setup or permission.
+
+- Read them with `navigator.getGamepads()` once per frame inside `requestAnimationFrame`, and listen for `gamepadconnected` / `gamepaddisconnected`.
+- A controller appears only after the player presses a button on it while your app is open: show "Press any button on your controller" until then.
+- Prefer `gamepad.mapping === "standard"` (button 0 is the bottom face button, axes 0/1 the left stick); offer keyboard controls too, since many players have no controller.
+- Input arrives only while Orien Wallet is the active window, so pause the game on `blur`.
+- Engines that use the Gamepad API (Phaser, Babylon.js, Three.js add-ons, Godot's web export, Unity WebGL) work as they are.
+
 ## Test it in Orien Wallet: Developer Mode
 
 1. In Orien Wallet on a computer: **Settings → Developers → Developer Mode** on.
