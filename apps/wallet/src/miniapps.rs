@@ -530,6 +530,8 @@ pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<
     }
     let _ = webview.hide();
     let _ = webview.set_position(position);
+    // Hidden until it has drawn (OPEN isn't set yet, so it counts as not shown).
+    linux_layout(&app);
     page_owns_cursor(&app);
     // Shown when the app says it has drawn; at the latest after eight seconds.
     {
@@ -785,8 +787,17 @@ fn reveal(app: &AppHandle, id: &str) {
 /// view for exactly the rest, which together fill the window, so neither
 /// grows. Otherwise (the app loading, stepped aside for a prompt, closed or
 /// popped out) nothing is pinned and the wallet's view fills the window.
+/// Done from a thread of its own: reaching a view's GTK widget waits for the
+/// window's thread, which a command running on it (closing) would hold.
 #[cfg(target_os = "linux")]
 fn linux_layout(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || linux_layout_now(&app));
+}
+
+#[cfg(target_os = "linux")]
+fn linux_layout_now(app: &AppHandle) {
+    // As things are when it runs, so calls close together end the right way.
     let shown = OPEN.lock().unwrap().clone().is_some_and(|id| !ASIDE.load(std::sync::atomic::Ordering::Relaxed) && !is_popped(&id));
     if let Some(main) = app.get_webview("main") {
         let _ = main.with_webview(move |view| {
@@ -804,9 +815,11 @@ fn linux_layout(app: &AppHandle) {
                 };
                 child.set_size_request(-1, ask);
                 column.set_child_packing(&child, !shown || !wallet, true, 0, gtk::PackType::Start);
-                // The app's view is shown and hidden here too: hiding it
-                // through Tauri alone left it in place on Linux.
+                // The app's view is shown and hidden here too, and kept out
+                // of the window's "show everything" (which bringing the
+                // window forward for a prompt does), or it came straight back.
                 if !wallet {
+                    child.set_no_show_all(!shown);
                     if shown { child.show_all() } else { child.hide() }
                 }
             }
@@ -819,10 +832,13 @@ fn linux_layout(app: &AppHandle) {
 /// its pinned height goes, so it fits its own window.
 #[cfg(target_os = "linux")]
 fn linux_unpin(webview: &tauri::Webview) {
+    // app_pop_out is async (off the window's thread), so this may wait.
     let _ = webview.with_webview(|view| {
         use gtk::prelude::*;
         let widget: gtk::Widget = view.inner().upcast();
         widget.set_size_request(-1, -1);
+        widget.set_no_show_all(false);
+        widget.show_all();
     });
 }
 
