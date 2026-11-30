@@ -2,7 +2,7 @@
   "id": "demo",
   "name": "Orien Demo",
   "version": "1.0.0",
-  "description": "Tries what a mini app can do: sign in, ask for a payment, and the walls around it.",
+  "description": "Try sign-in, payments and the walls around an app.",
   "icon": "icon.png",
   "servers": [
     "https://orien.network"
