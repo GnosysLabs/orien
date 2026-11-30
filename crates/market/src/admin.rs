@@ -89,6 +89,13 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         )
         .route("/api/admin/articles/{id}", post(edit_article))
         .route("/api/admin/articles/{id}/remove", post(remove_article))
+        .route("/api/admin/apps", get(mini_apps))
+        .route("/api/admin/apps/{id}/pull", post(pull_app))
+        .route("/api/admin/app-submissions", get(app_submissions))
+        .route("/api/admin/app-submissions/{id}/approve", post(approve_app))
+        .route("/api/admin/app-submissions/{id}/reject", post(reject_app))
+        .route("/api/admin/app-submissions/{id}/{file}", get(app_submission_file))
+        .route("/api/admin/mini-app-reports/{id}/done", post(mini_app_report_done))
         .route("/api/admin/sites", get(sites))
         .route("/api/admin/sites/{id}/off", post(site_off))
         .route("/api/admin/sites/{id}/on", post(site_on))
@@ -592,6 +599,69 @@ async fn remove_theme(State(admin): State<Admin>, headers: HeaderMap, Path(id): 
     admin.app.images.remove(&picture);
     admin.app.images.remove(&thumb);
     println!("{login} took down theme {id}");
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+// ---- Mini apps (see apps.rs and app_submissions.rs) ----
+
+async fn mini_apps(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
+    admin.admins.check(&headers)?;
+    let store = admin.app.store();
+    Ok(Json(json!({ "apps": store.apps_all()?, "reports": store.mini_app_reports()? })).into_response())
+}
+
+async fn pull_app(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<String>) -> Answer {
+    let login = admin.admins.check(&headers)?;
+    admin.app.store().app_pull(&id).map_err(refused)?;
+    println!("{login} pulled the app {id}");
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+async fn app_submissions(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
+    admin.admins.check(&headers)?;
+    let store = admin.app.store();
+    let subs: Vec<serde_json::Value> = store
+        .submissions_recent()?
+        .into_iter()
+        .map(|s| {
+            let who = store.account(s.account).ok().flatten();
+            let mut shown = serde_json::to_value(&s).unwrap_or_default();
+            shown["developer"] = json!({ "id": s.account, "name": who.as_ref().map(|a| a.name.clone()) });
+            shown
+        })
+        .collect();
+    Ok(Json(json!({ "submissions": subs })).into_response())
+}
+
+async fn approve_app(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+    let login = admin.admins.check(&headers)?;
+    let manifest = crate::app_submissions::approve(&admin.app, id).map_err(refused)?;
+    println!("{login} approved {} {} (submission {id})", manifest.id, manifest.version);
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+#[derive(Deserialize)]
+struct RejectApp {
+    note: String,
+}
+
+async fn reject_app(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>, Json(body): Json<RejectApp>) -> Answer {
+    let login = admin.admins.check(&headers)?;
+    crate::app_submissions::reject(&admin.app, id, &body.note).map_err(refused)?;
+    println!("{login} rejected submission {id}");
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+async fn app_submission_file(State(admin): State<Admin>, headers: HeaderMap, Path((id, file)): Path<(i64, String)>) -> Answer {
+    admin.admins.check(&headers)?;
+    let bytes = crate::app_submissions::file(&admin.app, id, &file).ok_or_else(|| refused(anyhow::anyhow!("no such file")))?;
+    let name = format!("attachment; filename=\"submission-{id}-{file}\"");
+    Ok(([(axum::http::header::CONTENT_TYPE, "application/zip".to_string()), (axum::http::header::CONTENT_DISPOSITION, name)], bytes).into_response())
+}
+
+async fn mini_app_report_done(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+    admin.admins.check(&headers)?;
+    admin.app.store().mini_app_report_done(id)?;
     Ok(Json(json!({ "ok": true })).into_response())
 }
 

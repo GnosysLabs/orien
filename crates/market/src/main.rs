@@ -412,8 +412,9 @@ async fn main() -> Result<()> {
         Some(path) => Some(std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?.trim().to_string()),
         None => None,
     };
-    if openrouter.is_some() {
+    if let Some(key) = &openrouter {
         orien_market::api::watch_screening(app.clone());
+        orien_market::app_submissions::set_review_key(key.clone());
     }
     orien_market::alerts::watch(app.clone(), openrouter);
     let listener = tokio::net::TcpListener::bind(&args.listen).await?;

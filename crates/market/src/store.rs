@@ -332,6 +332,7 @@ impl Store {
         store.create_articles_table()?;
         store.create_theme_tables()?;
         store.create_app_tables()?;
+        store.create_app_submission_tables()?;
         store.create_support_tables()?;
         store.create_nickname_table()?;
         store.create_book_tables()?;

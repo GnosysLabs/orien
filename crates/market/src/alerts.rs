@@ -82,6 +82,12 @@ impl Alerts {
         self.post_to("report", format!("problem report {id}"), text);
     }
 
+    /// A mini app submitted for review, or reported: to the founder, where
+    /// problem reports go.
+    pub fn app_submission(&self, text: String) {
+        self.post_to("report", "a mini app".into(), text);
+    }
+
     /// A newly shared theme, for the bot's private #new-themes channel.
     pub fn theme(&self, text: String) {
         self.post_to("theme", "a new theme".into(), text);

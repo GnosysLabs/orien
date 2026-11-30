@@ -5,6 +5,7 @@
 pub mod account_wallets;
 pub mod app_reports;
 pub mod apps;
+pub mod app_submissions;
 pub mod articles;
 pub mod badges;
 pub mod alerts;
