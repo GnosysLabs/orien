@@ -514,6 +514,10 @@ fn bounds(window: &tauri::Window) -> Option<(tauri::LogicalPosition<f64>, tauri:
 /// Opens an app over the wallet's window, edge to edge under the bar.
 /// Async: on Windows, making a webview from a synchronous command
 /// deadlocks the window (Tauri's note on `add_child`).
+/// The smallest an app's window can be made while it's open.
+const APP_MIN_WIDTH: f64 = 800.0;
+const APP_MIN_HEIGHT: f64 = 560.0;
+
 /// Apps use the whole wide window: from the small one it widens (to
 /// `widen`, the person's own wide width, when given), and the exact size and
 /// place it had come back when the app closes. Whether it widened.
@@ -611,12 +615,13 @@ pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<
         let _ = main.set_focus();
     }
     let webview = window.add_child(builder, tauri::LogicalPosition::new(-30000.0, -30000.0), size).map_err(|error| error.to_string())?;
-    // While the app is open the window can be made larger, and back, but
-    // never smaller than the size the app opened at. (Not `set_resizable`:
-    // on a Mac that hands the focus to the bare window beneath, and
-    // controllers go unseen.)
-    if let Ok(now) = window.inner_size() {
-        let _ = window.set_min_size(Some(now));
+    // While the app is open the window can be resized freely, down to a
+    // smallest size apps can still use (or the size it's at, if that's
+    // smaller). (Not `set_resizable`: on a Mac that hands the focus to the
+    // bare window beneath, and controllers go unseen.)
+    if let (Ok(now), Ok(scale)) = (window.inner_size(), window.scale_factor()) {
+        let now = now.to_logical::<f64>(scale);
+        let _ = window.set_min_size(Some(tauri::LogicalSize::new(now.width.min(APP_MIN_WIDTH), now.height.min(APP_MIN_HEIGHT))));
         let _ = window.set_max_size(None::<tauri::Size>);
     }
     let _ = webview.hide();
