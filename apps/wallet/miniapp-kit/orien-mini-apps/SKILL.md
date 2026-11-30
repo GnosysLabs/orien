@@ -220,6 +220,7 @@ Each update is a new version and is reviewed again. Orien can pull an app from D
   "name": "Tip Jar",
   "version": "1.0.0",
   "description": "Send a tip in ORN.",
+  "category": "tools",
   "about": "A one-button tip jar. Each tip is 1 ORN, shown in Orien Wallet before it's sent.",
   "icon": "icon.png",
   "screenshots": ["shot-1.png"],
@@ -238,4 +239,5 @@ Each update is a new version and is reviewed again. Orien can pull an app from D
 - [ ] Payments confirmed on your server from the network, never from the app's word.
 - [ ] Sign-in proofs checked on your server with origin `https://<id>.apps.orien.network`.
 - [ ] Tested in Orien Wallet with Developer Mode, at a small and a large window size.
+- [ ] A `category` set, and **Store page** in Developer Mode shows nothing Discover would refuse.
 - [ ] Version higher than the one already published.
