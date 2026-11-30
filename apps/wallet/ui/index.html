@@ -781,6 +781,8 @@
     transform: translate(calc(var(--tt-x, 0px) - var(--tt-w, 80px) / 2), calc(var(--tt-y, 0px) - 12px)) scale(0.4); transform-origin: 50% 0;
     transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.5, 1), width 0.42s cubic-bezier(0.34, 1.4, 0.5, 1), opacity 0.16s ease; }
   .tile-tip.on .tt-move { opacity: 1; transform: translate(calc(var(--tt-x, 0px) - var(--tt-w, 80px) / 2), var(--tt-y, 0px)) scale(1); }
+  /* Its own width, not the last name's, so a longer name measures whole. */
+  .tile-tip .tt-blob span { width: max-content; }
   .tile-tip .tt-blob { position: absolute; inset: 0; border-radius: 999px; background: var(--tt-bg, var(--pearl)); background-size: 300% 100%;
     box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
     display: grid; place-items: center; color: var(--tt-ink, var(--pearl-ink)); font-size: 12.5px; font-weight: 650; white-space: nowrap; letter-spacing: 0.01em; }
@@ -2789,6 +2791,8 @@
   .ap-fact h4 { margin: 0 0 10px; font-size: 13px; color: var(--dim); font-weight: 600; }
   .ap-fact ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
   .ap-fact li { font-size: 14px; overflow-wrap: anywhere; }
+  .ap-fact li:has(svg) { display: flex; align-items: center; gap: 9px; }
+  .ap-fact li svg { width: 16px; height: 16px; flex: none; color: var(--dim); }
   .ap-about { margin: 0 0 18px; line-height: 1.55; white-space: pre-line; }
   .ap-report { margin-top: 22px; display: grid; gap: 12px; justify-items: start; }
   .ap-report .field { width: min(100%, 560px); }
@@ -7799,8 +7803,9 @@
     const a = apPreview || (appsFound || []).find((x) => x.id === apPageId);
     if (!a) { $("ap-page").innerHTML = ""; return; }
     const asks = [];
-    if ((a.permissions || []).includes("signIn")) asks.push("Sign in with Orien, to know who you are");
-    if ((a.permissions || []).includes("pay")) asks.push("Pay with ORN, each time shown to you to approve");
+    const glyph = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+    if ((a.permissions || []).includes("signIn")) asks.push(`${glyph('<path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>')}Sign in`);
+    if ((a.permissions || []).includes("pay")) asks.push(`${glyph('<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>')}Pay with ORN`);
     const size = a.size >= 1048576 ? `${(a.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(a.size / 1024))} KB`;
     const note = apPreview ? `<div class="ap-preview-note"><b>Store page preview</b><span class="hint">This is how Discover will show your app, from the files in its folder.</span>${a.issues.length
       ? `<ul>${a.issues.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<span class="ok">Ready to submit: nothing Discover would refuse.</span>`}</div>` : "";
@@ -7857,7 +7862,8 @@
       const label = tile.getAttribute("aria-label") || tile.textContent.trim();
       const icon = (tile.querySelector(".icon") || tile).getBoundingClientRect(), box = row.getBoundingClientRect();
       words.textContent = label;
-      const width = Math.ceil(words.getBoundingClientRect().width) + 30;
+      // offsetWidth: its own size, not shrunk by the bubble's pop-in scale.
+      const width = Math.ceil(words.offsetWidth) + 30;
       const fresh = !tip.classList.contains("on");
       const x = icon.left + icon.width / 2 - box.left;
       const was = parseFloat(tip.style.getPropertyValue("--tt-x")) || x;
