@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ask } from '@/lib/market'
 
 export type DeveloperState = {
@@ -29,7 +29,20 @@ export function useDeveloper(signedIn: boolean) {
   return { state, reload: load }
 }
 
-const box = 'block w-full rounded-xl border border-line bg-bg px-4 py-3 text-sm leading-relaxed text-ink placeholder:text-muted focus:outline-none'
+const box =
+  'block w-full resize-none overflow-hidden rounded-xl border border-line bg-bg px-4 py-3 text-sm leading-relaxed text-ink placeholder:text-muted focus:outline-none'
+
+/** A text box with no resize grip that grows with what's typed. */
+function GrowingBox(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + 2}px`
+  }, [props.value])
+  return <textarea ref={ref} {...props} />
+}
 const primary = 'h-11 rounded-xl bg-pearl px-5 text-sm font-semibold text-bg transition hover:opacity-90 disabled:opacity-40'
 const secondary = 'h-11 rounded-xl border border-line px-5 text-sm font-semibold text-ink transition hover:bg-raised disabled:opacity-40'
 
@@ -122,7 +135,7 @@ export function Apply({
         <Step n={1} title="Tell us about you" done={!!d.about && !!d.plans}>
           <label className="block space-y-2">
             <span className="block text-sm font-semibold text-ink">Who you are</span>
-            <textarea
+            <GrowingBox
               value={about}
               onChange={(e) => setAbout(e.target.value)}
               rows={3}
@@ -133,7 +146,7 @@ export function Apply({
           </label>
           <label className="block space-y-2">
             <span className="block text-sm font-semibold text-ink">What you’ll build</span>
-            <textarea
+            <GrowingBox
               value={plans}
               onChange={(e) => setPlans(e.target.value)}
               rows={3}
@@ -146,7 +159,7 @@ export function Apply({
             <span className="block text-sm font-semibold text-ink">
               Your work <span className="font-normal text-muted">(optional)</span>
             </span>
-            <textarea
+            <GrowingBox
               value={links}
               onChange={(e) => setLinks(e.target.value)}
               rows={2}
