@@ -2815,6 +2815,8 @@
   /* Under the bar: the theme's own plain ground (dark, or light on light
      themes), as behind the mark while a wallet switches; never the picture. */
   .ah-loading { position: absolute; inset: 52px 0 0; display: grid; place-items: center; background: var(--ground-deep); }
+  /* Closing: the plain ground alone, no loading mark. */
+  #app-host.closing .ah-loading .mark { visibility: hidden; }
   .ah-loading .mark { width: 56px; height: 56px; animation: brand-drift 12s ease-in-out infinite, breathe 1.6s ease-in-out infinite; }
   body.windows #app-host .ah-bar { padding-left: 14px; }
   #app-host .ah-icon { width: 26px; height: 26px; border-radius: 8px; overflow: hidden; flex: none; display: grid; place-items: center;
@@ -7909,9 +7911,17 @@
     try { await invoke("app_open", { id, widen: wideForApp() }); }
     catch (e) { $("app-host").hidden = true; document.body.classList.remove("app-open"); invoke("app_close").catch(() => {}); problem($("app-page").hidden ? "ap-problem" : "ap-page-problem", e); }
   }
+  // Closing: the app's plain ground stays up while the window goes back to
+  // its size, then Home shows, already at that size.
   async function closeApp() {
-    await invoke("app_close").catch(() => {});
+    $("app-host").classList.add("closing");
+    const before = window.innerWidth;
+    const shrinking = await invoke("app_close").catch(() => false);
+    // Widened for the app: wait for the window to settle back (at most half a second).
+    for (let i = 0; i < 10 && shrinking && window.innerWidth === before; i++) await new Promise((done) => setTimeout(done, 50));
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     $("app-host").hidden = true;
+    $("app-host").classList.remove("closing");
     document.body.classList.remove("app-open");
   }
   $("ah-close").onclick = closeApp;

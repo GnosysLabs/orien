@@ -355,37 +355,43 @@ pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<
 
 /// Closes the open app.
 #[tauri::command]
-pub fn app_close(app: AppHandle) -> Result<(), String> {
+pub fn app_close(app: AppHandle) -> Result<bool, String> {
     if let Some(open) = OPEN.lock().unwrap().take()
         && let Some(webview) = app.get_webview(&label(&open))
     {
         // What it saved last goes to the account before it closes.
         let _ = webview.hide();
         let _ = webview.eval("window.__orienFlush && window.__orienFlush()");
+        // Back to its size at once, behind the app's plain ground; set
+        // again once the app's view is gone, in case it held it.
+        let size = restore_window(&app);
+        let restored = size.is_some();
         let app = app.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(400));
             let _ = webview.close();
-            restore_window(&app);
+            if let (Some((size, place)), Some(window)) = (size, app.get_webview_window("main")) {
+                let _ = window.set_size(size);
+                let _ = window.set_position(place);
+            }
         });
-    } else {
-        restore_window(&app);
+        return Ok(restored);
     }
-    Ok(())
+    Ok(restore_window(&app).is_some())
 }
 
 /// After an app: the window can be resized again and, if it was widened
 /// for the app, goes back to the size and place it had.
-fn restore_window(app: &AppHandle) {
-    let Some(window) = app.get_webview_window("main") else { return };
+fn restore_window(app: &AppHandle) -> Option<(tauri::PhysicalSize<u32>, tauri::PhysicalPosition<i32>)> {
+    let window = app.get_webview_window("main")?;
     let _ = window.set_resizable(true);
-    if let Some((size, place)) = RESTORE.lock().unwrap().take() {
-        if window.is_maximized().unwrap_or(false) {
-            let _ = window.unmaximize();
-        }
-        let _ = window.set_size(size);
-        let _ = window.set_position(place);
+    let (size, place) = RESTORE.lock().unwrap().take()?;
+    if window.is_maximized().unwrap_or(false) {
+        let _ = window.unmaximize();
     }
+    let _ = window.set_size(size);
+    let _ = window.set_position(place);
+    Some((size, place))
 }
 
 /// Keeps the open app's webview to the window as it's resized.
@@ -813,7 +819,7 @@ fn fetch(apps: &Path, id: &str) -> Result<(), String> {
 pub fn app_remove(app: AppHandle, id: String) -> Result<(), String> {
     let id = clean_id(&id).ok_or("no such app")?.to_string();
     if OPEN.lock().unwrap().as_deref() == Some(id.as_str()) {
-        app_close(app.clone())?;
+        let _ = app_close(app.clone())?;
     }
     let apps = apps_dir(&app)?;
     let dev = is_dev(&apps, &id);
