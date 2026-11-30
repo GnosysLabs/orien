@@ -2675,6 +2675,11 @@
   #si-wallet .coin.emoji { font: 20px/1 system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
   #si-wallet .si-name { font-weight: 600; }
   #si-wallet .si-addr { color: var(--dim); font: 12px ui-monospace, "SF Mono", Menlo, monospace; }
+  #si-wallet .si-addr.si-sub { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 2px; font: 12.5px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif; }
+  #si-wallet .si-addr.si-sub .mono { font: 12px ui-monospace, "SF Mono", Menlo, monospace; }
+  #si-wallet .si-person .avatar { position: relative; width: 40px; height: 40px; font-size: 16px; overflow: hidden; }
+  #si-wallet .si-person { flex: none; width: 40px; height: 40px; }
+  #si-wallet .si-person .avatar img, #si-wallet .si-person .avatar svg { width: 100%; height: 100%; object-fit: cover; display: block; }
   #si-text { margin: 12px auto 0; max-width: 300px; color: var(--dim); font-size: 13px; line-height: 1.45; }
   #si-pw-box { margin-top: 16px; text-align: left; }
   #si-card .problem { margin-top: 12px; text-align: left; }
@@ -17881,11 +17886,23 @@
     siAsk = ask; paAsk = null;
     $("si-title").textContent = `Sign in to ${ask.site}?`;
     $("si-text").innerHTML = ask.app ? "The app learns this wallet's address.<br>No ORN moves." : "The website learns this wallet's address.<br>No ORN moves.";
-    $("si-name").innerHTML = walletLabel(ask.wallet);
-    $("si-addr").textContent = short(ask.address);
-    const icon = typeof iconOf === "function" ? iconOf(ask.address) : "";
-    $("si-face").className = "coin" + (icon ? " emoji" : "");
-    $("si-face").textContent = icon || ask.wallet.slice(0, 1).toUpperCase();
+    // Signed in to Orien Network: you, as people know you there, with the
+    // wallet that signs underneath. Otherwise the wallet itself.
+    const me = board && board.me;
+    if (me && me.name) {
+      $("si-face").className = "si-person";
+      $("si-face").innerHTML = avatar({ seller_name: me.name, seller_picture: me.picture });
+      $("si-name").innerHTML = `<span data-no-i18n>${esc(me.name)}</span>`;
+      $("si-addr").className = "si-addr si-sub";
+      $("si-addr").innerHTML = `${walletLabel(ask.wallet)} · <span class="mono" data-no-i18n>${esc(short(ask.address))}</span>`;
+    } else {
+      $("si-name").innerHTML = walletLabel(ask.wallet);
+      $("si-addr").className = "si-addr";
+      $("si-addr").textContent = short(ask.address);
+      const icon = typeof iconOf === "function" ? iconOf(ask.address) : "";
+      $("si-face").className = "coin" + (icon ? " emoji" : "");
+      $("si-face").textContent = icon || ask.wallet.slice(0, 1).toUpperCase();
+    }
     $("si-pw-box").hidden = !ask.password;
     $("si-pw").value = "";
     $("si-problem").hidden = true;
@@ -17903,6 +17920,7 @@
     $("si-title").textContent = `Pay ${ask.amount} ORN?`;
     $("si-text").innerHTML = `<b data-no-i18n>${esc(ask.app)}</b> asks you to pay <b>${esc(ask.amount)} ORN</b> to <span class="mono" data-no-i18n>${esc(short(ask.to))}</span>${ask.memo ? `, for “<span data-no-i18n>${esc(ask.memo)}</span>”` : ""}.`;
     $("si-name").innerHTML = walletLabel(ask.wallet);
+    $("si-addr").className = "si-addr";
     $("si-addr").textContent = short(ask.address);
     const icon = typeof iconOf === "function" ? iconOf(ask.address) : "";
     $("si-face").className = "coin" + (icon ? " emoji" : "");
