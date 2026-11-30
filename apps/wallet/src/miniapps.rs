@@ -189,6 +189,33 @@ fn bridge(m: &Manifest) -> String {
   }});
   Object.defineProperty(window, "orien", {{ value: orien, writable: false, configurable: false }});
   window.dispatchEvent(new Event("orien#initialized"));
+  // How far into its own pages the app is, so the Orien bar shows Back only
+  // when there is a page to go back to. Each history entry the app makes is
+  // marked with its place; the mark rides along in its state.
+  const KEY = "__orien_place";
+  const marked = (state, place) => (state === null || state === undefined || (typeof state === "object" && !Array.isArray(state))) ? Object.assign({{}}, state || {{}}, {{ __orien: place }}) : state;
+  const placeOf = (state) => (state && typeof state === "object" && Number.isInteger(state.__orien)) ? state.__orien : null;
+  let place = placeOf(history.state);
+  if (place === null) {{
+    const before = Number(sessionStorage.getItem(KEY));
+    place = sessionStorage.getItem(KEY) === null ? 0 : before + 1;
+  }}
+  const push = history.pushState.bind(history), replace = history.replaceState.bind(history);
+  const tell = () => {{
+    try {{ sessionStorage.setItem(KEY, String(place)); }} catch {{}}
+    fetch("/__orien/nav", {{ method: "POST", body: JSON.stringify({{ back: place > 0 }}) }}).catch(() => {{}});
+  }};
+  replace(marked(history.state, place), "");
+  history.pushState = function (state, title, url) {{ place += 1; push(marked(state, place), title, url); tell(); }};
+  history.replaceState = function (state, title, url) {{ replace(marked(state, place), title, url); }};
+  const landed = () => {{
+    const found = placeOf(history.state);
+    if (found === null) {{ place += 1; replace(marked(history.state, place), ""); }} else place = found;
+    tell();
+  }};
+  window.addEventListener("popstate", landed);
+  window.addEventListener("hashchange", () => {{ if (placeOf(history.state) !== place) landed(); }});
+  tell();
 }})();"#
     )
 }
@@ -232,7 +259,13 @@ pub fn app_open(app: AppHandle, id: String) -> Result<Manifest, String> {
             }
             url.starts_with(&home)
         })
-        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+        // Shown once its page has loaded, not as a blank flash before.
+        .on_page_load(|webview, payload| {
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) && !ASIDE.load(std::sync::atomic::Ordering::Relaxed) {
+                let _ = webview.show();
+            }
+        });
     // Storage of its own.
     #[cfg(any(windows, target_os = "linux"))]
     {
@@ -245,7 +278,8 @@ pub fn app_open(app: AppHandle, id: String) -> Result<Manifest, String> {
         identifier.copy_from_slice(&digest.as_bytes()[..16]);
         builder = builder.data_store_identifier(identifier);
     }
-    window.add_child(builder, position, size).map_err(|error| error.to_string())?;
+    let webview = window.add_child(builder, position, size).map_err(|error| error.to_string())?;
+    let _ = webview.hide();
     *OPEN.lock().unwrap() = Some(id);
     Ok(m)
 }
@@ -282,8 +316,12 @@ pub fn fit(app: &AppHandle) {
     }
 }
 
+/// Set while the app has stepped aside for the wallet's prompt.
+static ASIDE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// While the wallet asks the person something, the app steps aside.
 fn aside(app: &AppHandle, id: &str, hidden: bool) {
+    ASIDE.store(hidden, std::sync::atomic::Ordering::Relaxed);
     if let Some(webview) = app.get_webview(&label(id)) {
         let _ = if hidden { webview.hide() } else { webview.show() };
     }
@@ -350,6 +388,13 @@ pub fn serve(app: &AppHandle, webview: &str, request: tauri::http::Request<Vec<u
         return responder.respond(reply(403, serde_json::json!({ "error": "not an app" })));
     };
     let path = request.uri().path().to_string();
+    if path == "/__orien/nav" && request.method() == tauri::http::Method::POST {
+        let back = serde_json::from_slice::<serde_json::Value>(request.body()).ok().and_then(|v| v["back"].as_bool()).unwrap_or(false);
+        if OPEN.lock().unwrap().as_deref() == Some(id.as_str()) {
+            let _ = app.emit_to("main", "miniapp-nav", back);
+        }
+        return responder.respond(reply(200, serde_json::json!({ "ok": true })));
+    }
     if path == "/__orien/ask" && request.method() == tauri::http::Method::POST {
         let app = app.clone();
         let body = request.body().clone();

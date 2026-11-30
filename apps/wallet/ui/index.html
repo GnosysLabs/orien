@@ -2728,10 +2728,20 @@
   .ap-report .field { width: min(100%, 560px); }
   .ap-report textarea { width: 100%; resize: vertical; }
   .ap-reported { margin: 0; color: var(--dim); }
-  /* An open app: the Orien bar; the app's webview lies over the rest. */
-  #app-host { position: fixed; inset: 0; z-index: 60; background: var(--bg, #0c0c0e); }
-  #app-host .ah-bar { height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 12px;
-    padding: 0 14px 0 96px; border-bottom: 1px solid var(--line); -webkit-user-select: none; user-select: none; }
+  /* An open app: the Orien bar, frosted glass over the theme's picture, with
+     the wallet's own screens set aside; the app's webview lies over the rest
+     once it has loaded, a spinner until then. */
+  body.app-open > :not(#app-host):not(#si-veil):not(#lock-veil) { visibility: hidden; }
+  #app-host { position: fixed; inset: 0; z-index: 60; background: transparent; }
+  #app-host .ah-bar { position: relative; z-index: 1; height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 12px;
+    padding: 0 14px 0 96px; -webkit-user-select: none; user-select: none;
+    background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04)), rgba(16,16,22,0.42);
+    -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%);
+    border-bottom: 1px solid rgba(255,255,255,0.10); box-shadow: 0 1px 0 rgba(0,0,0,0.25), 0 10px 30px -18px rgba(0,0,0,0.6); }
+  #app-host .ah-bar .pill.icon { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.12); }
+  #app-host .ah-bar .pill.icon[hidden] { display: none; }
+  .ah-loading { position: absolute; inset: 52px 0 0; display: grid; place-items: center; }
+  .ah-loading .mark { width: 56px; height: 56px; animation: brand-drift 12s ease-in-out infinite, breathe 1.6s ease-in-out infinite; }
   body.windows #app-host .ah-bar { padding-left: 14px; }
   #app-host .ah-icon { width: 26px; height: 26px; border-radius: 8px; overflow: hidden; flex: none; display: grid; place-items: center;
     background: var(--card, rgba(255,255,255,0.08)); font-size: 13px; font-weight: 650; }
@@ -5605,6 +5615,7 @@
     <span class="ah-name" id="ah-name" data-tauri-drag-region data-no-i18n></span>
     <button class="pill icon" id="ah-close" type="button" aria-label="Close" title="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
+  <div class="ah-loading" role="status" aria-label="Loading"><span class="mark brand"></span></div>
 </div>
 <div id="si-veil" hidden><div id="si-card" role="dialog" aria-modal="true" aria-labelledby="si-title">
   <div id="si-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg></div>
@@ -7676,14 +7687,19 @@
     const kept = appsKept.find((a) => a.id === id) || (appsFound || []).find((a) => a.id === id);
     $("ah-name").textContent = kept ? kept.name : "";
     $("ah-icon").innerHTML = kept ? apIcon(kept) : "";
+    $("ah-back").hidden = true;
     $("app-host").hidden = false;
+    document.body.classList.add("app-open");
     try { await invoke("app_open", { id }); }
-    catch (e) { $("app-host").hidden = true; problem($("app-page").hidden ? "ap-problem" : "ap-page-problem", e); }
+    catch (e) { $("app-host").hidden = true; document.body.classList.remove("app-open"); problem($("app-page").hidden ? "ap-problem" : "ap-page-problem", e); }
   }
   async function closeApp() {
     await invoke("app_close").catch(() => {});
     $("app-host").hidden = true;
+    document.body.classList.remove("app-open");
   }
+  // Back shows only when the app has a page to go back to.
+  window.__TAURI__.event.listen("miniapp-nav", (e) => { $("ah-back").hidden = !e.payload; }).catch(() => {});
   $("ah-close").onclick = closeApp;
   $("ah-back").onclick = () => invoke("app_back").catch(() => {});
   $("hd-articles").onclick = openArticles;
