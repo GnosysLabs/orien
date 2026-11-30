@@ -2908,7 +2908,7 @@
     border-bottom: 1px solid rgba(255,255,255,0.10); box-shadow: 0 1px 0 rgba(0,0,0,0.25), 0 10px 30px -18px rgba(0,0,0,0.6); }
   /* Linux's web view can't blur what's behind: there the bar is solid,
      the theme's own ground with the same light sheen, and no picture. */
-  body.linux #app-host .ah-bar { -webkit-backdrop-filter: none; backdrop-filter: none;
+  body.linux #app-host .ah-bar { -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom: 0; box-shadow: none;
     background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)), var(--ground-deep, #121318); }
   #app-host .ah-bar .pill.icon { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.12); }
   #app-host .ah-bar .pill.icon[hidden] { display: none; }

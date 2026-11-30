@@ -1041,11 +1041,16 @@ fn app_file(app: &AppHandle, id: &str, path: &str, range: Option<&str>) -> tauri
         return missing();
     }
     let file = files.join(&rest);
+    // A player (music, video) asks for parts; WebKit on Linux needs them.
+    if range.is_some() && file.is_file() {
+        return ranged(&file, range, Some(policy(&m)));
+    }
     match std::fs::read(&file) {
         Ok(bytes) => tauri::http::Response::builder()
             .status(200)
             .header("Content-Type", kind(&file))
             .header("Content-Security-Policy", policy(&m))
+            .header("Accept-Ranges", "bytes")
             .header("X-Content-Type-Options", "nosniff")
             .body(bytes)
             .unwrap_or_default(),
@@ -1163,7 +1168,6 @@ const MOST_WHOLE: u64 = 64 << 20;
 
 /// A file in an app's chosen folder, whole or the part asked for.
 fn folder_file(app: &AppHandle, id: &str, rest: &str, range: Option<&str>) -> tauri::http::Response<Vec<u8>> {
-    use std::io::{Read, Seek, SeekFrom};
     let missing = || reply(404, serde_json::json!({ "error": "not found" }));
     let Some(root) = kept_folder(app, id).and_then(|r| r.canonicalize().ok()) else { return missing() };
     let rest = decoded(rest);
@@ -1174,7 +1178,14 @@ fn folder_file(app: &AppHandle, id: &str, rest: &str, range: Option<&str>) -> ta
     if !file.starts_with(&root) || !file.is_file() {
         return missing();
     }
-    let Ok(mut opened) = std::fs::File::open(&file) else { return missing() };
+    ranged(&file, range, None)
+}
+
+/// A file, whole or the part asked for ("bytes=..." in a Range header).
+fn ranged(file: &Path, range: Option<&str>, policy: Option<String>) -> tauri::http::Response<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let missing = || reply(404, serde_json::json!({ "error": "not found" }));
+    let Ok(mut opened) = std::fs::File::open(file) else { return missing() };
     let length = opened.metadata().map(|m| m.len()).unwrap_or(0);
     // "bytes=start-end", "bytes=start-" or "bytes=-last".
     let asked = range.and_then(|r| r.trim().strip_prefix("bytes=")).and_then(|r| r.split(',').next()).and_then(|r| {
@@ -1186,10 +1197,13 @@ fn folder_file(app: &AppHandle, id: &str, rest: &str, range: Option<&str>) -> ta
             _ => None,
         }
     });
-    let builder = tauri::http::Response::builder()
-        .header("Content-Type", kind(&file))
+    let mut builder = tauri::http::Response::builder()
+        .header("Content-Type", kind(file))
         .header("Accept-Ranges", "bytes")
         .header("X-Content-Type-Options", "nosniff");
+    if let Some(policy) = policy {
+        builder = builder.header("Content-Security-Policy", policy);
+    }
     match asked {
         Some((from, _)) if from >= length => builder.status(416).header("Content-Range", format!("bytes */{length}")).body(Vec::new()).unwrap_or_default(),
         Some((from, to)) => {
