@@ -660,11 +660,11 @@ async fn app_submissions(State(admin): State<Admin>, headers: HeaderMap) -> Answ
     Ok(Json(json!({ "submissions": subs })).into_response())
 }
 
-/// The founder's signature over a version, made in their browser.
+/// The founder's wallet's approval of a version: a sign-in proof made on the
+/// dashboard (see `app_signing`).
 #[derive(Deserialize)]
 struct Signed {
-    key: String,
-    signature: String,
+    proof: String,
 }
 
 /// What a submission's approval signs: its app, version and package hash.
@@ -687,20 +687,19 @@ async fn app_to_sign(State(admin): State<Admin>, headers: HeaderMap, Path(id): P
 #[derive(Deserialize)]
 struct SignApp {
     version: String,
-    key: String,
-    signature: String,
+    proof: String,
 }
 
 async fn sign_app(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<SignApp>) -> Answer {
     let login = admin.admins.check(&headers)?;
-    admin.app.store().app_sign(&id, &body.version, &body.key, &body.signature).map_err(refused)?;
-    println!("{login} signed {id} {}", body.version);
+    let wallet = admin.app.store().app_sign(&id, &body.version, &body.proof, crate::store::now()).map_err(refused)?;
+    println!("{login} signed {id} {} with the wallet {wallet}", body.version);
     Ok(Json(json!({ "ok": true })).into_response())
 }
 
 async fn approve_app(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>, Json(signed): Json<Signed>) -> Answer {
     let login = admin.admins.check(&headers)?;
-    let manifest = crate::app_submissions::approve(&admin.app, id, &signed.key, &signed.signature).map_err(refused)?;
+    let manifest = crate::app_submissions::approve(&admin.app, id, &signed.proof).map_err(refused)?;
     println!("{login} approved {} {} (submission {id})", manifest.id, manifest.version);
     Ok(Json(json!({ "ok": true })).into_response())
 }

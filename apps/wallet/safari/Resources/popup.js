@@ -420,7 +420,13 @@ async function checkAsking() {
   show("approve");
   let site = pending.origin;
   try { site = new URL(pending.origin).host; } catch {}
-  $("ask-title").textContent = `Sign in to ${site}?`;
+  // Orien's dashboard approving an app version for Discover: said as such.
+  const approving = /^orien-app\/1 (\S+) (\S+) [0-9a-f]{64}$/.exec(pending.nonce || "");
+  $("ask-title").textContent = approving ? `Approve ${approving[1]} ${approving[2]} for Discover?` : `Sign in to ${site}?`;
+  $("ask-text").textContent = approving
+    ? "Your wallet signs this exact version, so Orien Wallet will install it. No ORN moves."
+    : "The website learns this wallet's address. No ORN moves.";
+  $("ask-yes").textContent = approving ? "Approve" : "Sign in";
   const name = (wallet && wallet.name) || "Wallet";
   $("ask-name").textContent = name;
   $("ask-address").textContent = wallet && wallet.address ? short(wallet.address) : "";
@@ -432,7 +438,7 @@ async function answer(approve) {
   if (!asking) return window.close();
   $("ask-yes").disabled = $("ask-no").disabled = true;
   $("ask-note").hidden = true;
-  if (approve) $("ask-yes").textContent = "Signing in…";
+  if (approve) $("ask-yes").textContent = $("ask-yes").textContent === "Approve" ? "Signing…" : "Signing in…";
   const password = $("ask-pw-field").hidden ? "" : $("ask-pw").value;
   const reply = await extensionApi.runtime.sendMessage({ ask: "answer", id: asking.id, approve, password }).catch(() => null);
   $("ask-yes").disabled = $("ask-no").disabled = false;

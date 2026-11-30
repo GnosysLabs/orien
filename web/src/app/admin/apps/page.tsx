@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { ago } from '@/lib/market'
 import { Action, call, count, usePoll } from '../admin-client'
-import { canSign, makeSigningKey, sign, signingKey } from './signing'
+import { canSign, sign } from './signing'
 
 type Finding = { file?: string; severity?: string; issue?: string }
 /** Older submissions carry an automatic AI review; every one can carry the founder's saved review report. */
@@ -257,12 +257,13 @@ type ToSign = { app: string; version: string; hash: string; message: string }
 function ApproveButton({ s, reload }: { s: Submission; reload: () => void }) {
   const [busy, setBusy] = useState(false)
   const run = async () => {
-    if (!window.confirm(`Put ${s.name} ${s.version} in Discover for everyone? Your browser signs it.`)) return
+    if (!window.confirm(`Put ${s.name} ${s.version} in Discover for everyone? Your Orien wallet signs it next.`)) return
     setBusy(true)
     try {
       const what = await call<ToSign>(`/app-submissions/${s.id}/to-sign`)
       if (what.app !== s.app || what.version !== s.version) throw new Error('The submission changed: reload the page.')
-      await call(`/app-submissions/${s.id}/approve`, 'POST', await sign(what.message))
+      const { proof } = await sign(what.message)
+      await call(`/app-submissions/${s.id}/approve`, 'POST', { proof })
       reload()
     } catch (e) {
       window.alert((e as Error).message)
@@ -289,7 +290,8 @@ function SignButton({ app, reload }: { app: LiveApp; reload: () => void }) {
     setBusy(true)
     try {
       const what = await call<ToSign>(`/apps/${app.id}/to-sign`)
-      await call(`/apps/${app.id}/sign`, 'POST', { version: what.version, ...(await sign(what.message)) })
+      const { proof } = await sign(what.message)
+      await call(`/apps/${app.id}/sign`, 'POST', { version: what.version, proof })
       reload()
     } catch (e) {
       window.alert((e as Error).message)
@@ -308,55 +310,21 @@ function SignButton({ app, reload }: { app: LiveApp; reload: () => void }) {
   )
 }
 
-/** This browser's signing key: set up once, its public half shown to put in the wallet. */
+/** How approvals are signed: by the founder's Orien wallet, through the extension. */
 function Signing() {
-  const [key, setKey] = useState<string | null | undefined>(undefined)
-  const [able, setAble] = useState(true)
-  const [copied, setCopied] = useState(false)
+  const [able, setAble] = useState<boolean | null>(null)
   useEffect(() => {
-    void signingKey().then(setKey)
     void canSign().then(setAble)
   }, [])
-  if (key === undefined) return null
-  if (!key)
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-400/40 bg-amber-400/10 px-5 py-4">
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-sm font-semibold text-ink">Set up app signing on this browser</p>
-          <p className="text-xs leading-relaxed text-muted">
-            {able
-              ? 'Makes a key that stays in this browser and can’t be copied out. You sign each version as you approve it, and Orien Wallet installs only versions you signed.'
-              : 'This browser can’t make signing keys. Use Safari 17 or newer, or a current Chrome or Firefox.'}
-          </p>
-        </div>
-        {able && (
-          <button
-            type="button"
-            onClick={async () => setKey(await makeSigningKey())}
-            className="h-9 rounded-lg bg-pearl px-3.5 text-xs font-semibold text-bg transition hover:opacity-90"
-          >
-            Set up signing
-          </button>
-        )}
-      </div>
-    )
+  if (able === null) return null
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-5 py-4">
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className="text-sm font-semibold text-ink">Signing with this browser’s key</p>
-        <p className="truncate font-mono text-xs text-muted">{key}</p>
-      </div>
-      <button
-        type="button"
-        onClick={async () => {
-          await navigator.clipboard.writeText(key)
-          setCopied(true)
-          setTimeout(() => setCopied(false), 1600)
-        }}
-        className={quiet}
-      >
-        {copied ? 'Copied' : 'Copy key'}
-      </button>
+    <div className={`rounded-2xl border px-5 py-4 ${able ? 'border-line bg-surface' : 'border-amber-400/40 bg-amber-400/10'}`}>
+      <p className="text-sm font-semibold text-ink">{able ? 'Approvals are signed by your Orien wallet' : 'Add the Orien extension to approve apps'}</p>
+      <p className="mt-1 text-xs leading-relaxed text-muted">
+        {able
+          ? 'Approve and Sign ask your main wallet to sign, as a sign-in does. Orien Wallet installs only versions your wallet signed here.'
+          : 'Your Orien wallet signs each approval through the Orien browser extension, and it isn’t in this browser. Open this page in Safari with Orien Wallet installed.'}
+      </p>
     </div>
   )
 }

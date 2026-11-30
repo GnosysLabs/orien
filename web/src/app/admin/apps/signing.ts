@@ -1,73 +1,27 @@
-// App signing on the dashboard. The founder's browser holds an Ed25519 key
-// made here with WebCrypto, kept in IndexedDB and never extractable: no one,
-// not even this site, can copy it out. Approving a version signs its app,
-// version and package hash; Orien Wallet installs only versions signed by a
-// key it carries (miniapps.rs APP_SIGNERS), so a version the founder didn't
-// approve never reaches anyone, even if the server is taken over.
+// Approving an app version on the dashboard: the founder's Orien wallet
+// signs it, asked through the Orien browser extension as a website asks it
+// to sign in (window.orien.signIn), with a one-time value naming the
+// version (`orien-app/1 <app> <version> <hash>`, from the Market server).
+// Orien Wallet installs only versions the founder's wallet signed on this
+// dashboard, so a version this server offers but the founder didn't
+// approve never reaches anyone. The key is the wallet's own, backed up by
+// its recovery phrase: nothing to set up, nothing to lose.
 
-const DB = 'orien-admin-signing'
-const STORE = 'keys'
-const NAME = 'apps'
+type Orien = { signIn: (ask: { nonce: string }) => Promise<{ address: string; proof: string }> }
 
-function open(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB, 1)
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE)
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
-}
+const orien = (): Orien | null => (window as unknown as { orien?: Orien }).orien ?? null
 
-async function kept(): Promise<CryptoKeyPair | null> {
-  const db = await open()
-  return new Promise((resolve) => {
-    const request = db.transaction(STORE).objectStore(STORE).get(NAME)
-    request.onsuccess = () => resolve((request.result as CryptoKeyPair) ?? null)
-    request.onerror = () => resolve(null)
-  })
-}
-
-async function keep(pair: CryptoKeyPair): Promise<void> {
-  const db = await open()
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite')
-    tx.objectStore(STORE).put(pair, NAME)
-    tx.oncomplete = () => resolve()
-    tx.onerror = () => reject(tx.error)
-  })
-}
-
-const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
-
-/** Whether this browser can make Ed25519 keys (Safari 17+, Chrome 137+, Firefox 129+). */
+/** Whether the Orien extension is here to ask the wallet (it says so a moment after the page loads). */
 export async function canSign(): Promise<boolean> {
-  try {
-    await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign', 'verify'])
-    return true
-  } catch {
-    return false
-  }
+  if (orien()) return true
+  await new Promise((done) => setTimeout(done, 600))
+  return !!orien()
 }
 
-/** This browser's signing key, as 64 hex characters, or null before it's set up. */
-export async function signingKey(): Promise<string | null> {
-  const pair = await kept().catch(() => null)
-  return pair ? hex(await crypto.subtle.exportKey('raw', pair.publicKey)) : null
-}
-
-/** Makes this browser's signing key (once) and gives its public half. */
-export async function makeSigningKey(): Promise<string> {
-  const existing = await signingKey()
-  if (existing) return existing
-  const pair = (await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign', 'verify'])) as CryptoKeyPair
-  await keep(pair)
-  return hex(await crypto.subtle.exportKey('raw', pair.publicKey))
-}
-
-/** Signs what the server says a version is (the text `orien-app/1`, app, version, hash). */
-export async function sign(message: string): Promise<{ key: string; signature: string }> {
-  const pair = await kept()
-  if (!pair) throw new Error('Set up app signing on this browser first (at the top of this page).')
-  const signature = await crypto.subtle.sign({ name: 'Ed25519' }, pair.privateKey, new TextEncoder().encode(message))
-  return { key: hex(await crypto.subtle.exportKey('raw', pair.publicKey)), signature: hex(signature) }
+/** Asks the wallet to sign a version's approval: its proof, and which wallet signed. */
+export async function sign(message: string): Promise<{ proof: string; address: string }> {
+  const wallet = orien()
+  if (!wallet) throw new Error('Install the Orien extension in this browser to approve apps: your Orien wallet signs each approval.')
+  const { address, proof } = await wallet.signIn({ nonce: message })
+  return { proof, address }
 }

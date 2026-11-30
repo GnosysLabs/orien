@@ -355,16 +355,17 @@ pub fn routes() -> Router<Arc<App>> {
 // ---- The founder, on the dashboard (see admin.rs) ----
 
 /// Approves a submission: its package is published as it was reviewed.
-pub fn approve(app: &App, id: i64, key: &str, signature: &str) -> Result<Manifest> {
+pub fn approve(app: &App, id: i64, proof: &str) -> Result<Manifest> {
     let store = app.store();
     let sub = store.submission(id)?.context("no such submission")?;
     ensure!(matches!(sub.status.as_str(), "waiting" | "reviewing"), "this submission isn't waiting for a decision");
     let zipped = std::fs::read(folder(&app.data_dir(), id).join("package.zip"))?;
     // Signed for exactly this package before anything is published.
     let hash = blake3::hash(&zipped).to_hex().to_string();
-    crate::app_signing::check(&sub.app, &sub.version, &hash, key, signature)?;
+    let now = crate::store::now();
+    crate::app_signing::signer(&sub.app, &sub.version, &hash, proof, Some(now))?;
     let manifest = apps::publish(&store, &app.data_dir(), &zipped)?;
-    store.app_sign(&manifest.id, &manifest.version, key, signature)?;
+    store.app_sign(&manifest.id, &manifest.version, proof, now)?;
     store.claim_app(&manifest.id, sub.account)?;
     store.set_submission(id, "approved", None, None)?;
     Ok(manifest)

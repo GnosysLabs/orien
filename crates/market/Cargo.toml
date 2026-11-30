@@ -10,7 +10,6 @@ repository.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 hex.workspace = true
-ed25519-dalek = "2"
 serde.workspace = true
 serde_json.workspace = true
 getrandom.workspace = true
@@ -29,12 +28,12 @@ orien-swap = { path = "../swap" }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 base64 = "0.22"
+borsh.workspace = true
 ureq = { version = "3", features = ["json"] }
 tower-http = { version = "0.6", features = ["fs"] }
 # Articles are written in Markdown; the pages and the app get its HTML.
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 
 [dev-dependencies]
-borsh.workspace = true
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"

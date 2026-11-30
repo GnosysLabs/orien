@@ -1802,7 +1802,6 @@ dependencies = [
  "blake3",
  "borsh",
  "clap",
- "ed25519-dalek",
  "futures-util",
  "getrandom 0.3.4",
  "hex",

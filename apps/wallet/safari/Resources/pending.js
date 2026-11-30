@@ -47,7 +47,7 @@ function finishSignIn(id, answer) {
 function pendingMessage(message) {
   if (message.ask === "pending") {
     const last = [...PENDING.entries()].pop();
-    return Promise.resolve(last ? { id: last[0], origin: last[1].origin } : null);
+    return Promise.resolve(last ? { id: last[0], origin: last[1].origin, nonce: last[1].nonce } : null);
   }
   if (message.ask === "answer") {
     const waiting = PENDING.get(message.id);

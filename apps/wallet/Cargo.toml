@@ -19,7 +19,6 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-ed25519-dalek = "2"
 # RandomX, for mining, only where the app mines: not on iPhones.
 orien-net = { path = "../../crates/net", default-features = false }
 orien-ledger = { path = "../../crates/ledger", default-features = false }

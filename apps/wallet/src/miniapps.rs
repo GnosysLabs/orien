@@ -1552,39 +1552,39 @@ pub async fn app_freshen(app: AppHandle, id: String) -> Result<bool, String> {
     .map_err(|error| error.to_string())?
 }
 
-/// The keys Orien signs approved app versions with (Ed25519, hex): the
-/// founder's browser makes each signature as they approve. Only a version
-/// signed by one of these is installed or updated, so an app this wallet
-/// runs was approved by Orien, whatever the server says.
-const APP_SIGNERS: &[&str] = &[
-    // The founder's, made in Safari on their Mac (2026-11-30).
-    "1f260a5e8fdda8e93df09751edb782598803d0fb02df19ec92ee239848779d36",
-];
+/// The wallets that approve app versions for Orien: the founder's main
+/// wallet. Approving on the dashboard asks it to sign, as a website asks it
+/// to sign in, so the key is the wallet's own, backed up by its recovery
+/// phrase. Only a version one of these signed is installed or updated, so
+/// an app this wallet runs was approved by Orien, whatever the server says.
+const APP_SIGNERS: &[&str] = &["be5b7cc81cbe475fe002bee2597c30b0ae4f030434e93f12ade7f1a266c6258b"];
 
-/// What a signature covers (the Market server's `app_signing::message`).
-fn signed_text(app: &str, version: &str, hash: &str) -> String {
-    format!("orien-app/1\n{app}\n{version}\n{hash}")
+/// Where approvals are signed: Orien's dashboard, on its private network.
+/// The browser reports the page's address, so no other website can sign
+/// one, even with the founder's wallet.
+const APPROVED_ON: &[&str] = &["https://cyphers-vps.yakalo-lizard.ts.net:8448"];
+
+/// What an approval signs: the Market server's `app_signing::message`.
+fn approval_text(app: &str, version: &str, hash: &str) -> String {
+    format!("orien-app/1 {app} {version} {hash}")
 }
 
-/// Whether a version is signed by one of Orien's keys. A test copy before
-/// any key is set takes unsigned versions; a published wallet never does.
+/// Whether a version carries an approval from one of Orien's wallets: a
+/// sign-in proof made on the dashboard over exactly this app, version and
+/// package (kept, so its time window doesn't apply).
 fn signed_by_orien(app: &str, version: &str, hash: &str, signer: Option<&str>, signature: Option<&str>) -> Result<(), String> {
-    use ed25519_dalek::{Signature, Verifier, VerifyingKey};
-    let refused = || Err("Orien hasn't signed this version of the app, so it wasn't added.".to_string());
-    if APP_SIGNERS.is_empty() && cfg!(debug_assertions) {
-        return Ok(());
-    }
+    use base64::Engine;
+    let refused = || Err("Orien hasn't approved this version of the app, so it wasn't added.".to_string());
     let (Some(signer), Some(signature)) = (signer, signature) else { return refused() };
     if !APP_SIGNERS.iter().any(|k| k.eq_ignore_ascii_case(signer)) {
         return refused();
     }
-    let key: Option<[u8; 32]> = hex::decode(signer).ok().and_then(|k| k.try_into().ok());
-    let signature: Option<[u8; 64]> = hex::decode(signature).ok().and_then(|s| s.try_into().ok());
-    let (Some(key), Some(signature)) = (key, signature) else { return refused() };
-    let Ok(key) = VerifyingKey::from_bytes(&key) else { return refused() };
-    match key.verify(signed_text(app, version, hash).as_bytes(), &Signature::from_bytes(&signature)) {
-        Ok(()) => Ok(()),
-        Err(_) => refused(),
+    let Ok(bytes) = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(signature.trim_end_matches('=')) else { return refused() };
+    let Ok(proof) = borsh::from_slice::<orien_crypto::signin::Proof>(&bytes) else { return refused() };
+    let Some(origin) = APPROVED_ON.iter().find(|o| **o == proof.message.origin) else { return refused() };
+    match orien_crypto::signin::verify(&proof, origin, &approval_text(app, version, hash), proof.message.issued) {
+        Ok(wallet) if wallet.to_string().eq_ignore_ascii_case(signer) => Ok(()),
+        _ => refused(),
     }
 }
 
