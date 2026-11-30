@@ -1556,7 +1556,10 @@ pub async fn app_freshen(app: AppHandle, id: String) -> Result<bool, String> {
 /// founder's browser makes each signature as they approve. Only a version
 /// signed by one of these is installed or updated, so an app this wallet
 /// runs was approved by Orien, whatever the server says.
-const APP_SIGNERS: &[&str] = &[];
+const APP_SIGNERS: &[&str] = &[
+    // The founder's, made in Safari on their Mac (2026-11-30).
+    "1f260a5e8fdda8e93df09751edb782598803d0fb02df19ec92ee239848779d36",
+];
 
 /// What a signature covers (the Market server's `app_signing::message`).
 fn signed_text(app: &str, version: &str, hash: &str) -> String {

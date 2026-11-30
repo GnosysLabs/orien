@@ -172,7 +172,7 @@ function DownloadsMenu() {
             : "text-muted hover:bg-raised/60 hover:text-ink"
         }`}
       >
-        <Download className="hidden h-4 w-4 shrink-0 xl:block" strokeWidth={2} aria-hidden />
+        <Download className="hidden h-4 w-4 shrink-0 2xl:block" strokeWidth={2} aria-hidden />
         <span>Download</span>
         <ChevronDown
           className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`}
@@ -261,7 +261,7 @@ function NavMenu({ label, icon: Icon, items, on }: { label: string; icon: Lucide
           open || on ? "bg-raised text-ink" : "text-muted hover:bg-raised/60 hover:text-ink"
         }`}
       >
-        <Icon className={`hidden h-4 w-4 shrink-0 xl:block ${on ? "text-pearl" : ""}`} strokeWidth={2} aria-hidden />
+        <Icon className={`hidden h-4 w-4 shrink-0 2xl:block ${on ? "text-pearl" : ""}`} strokeWidth={2} aria-hidden />
         <span>{label}</span>
         <ChevronDown className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`} strokeWidth={2.25} aria-hidden />
       </button>
@@ -449,7 +449,7 @@ export function Header() {
                   }`}
                 >
                   <Icon
-                    className={`hidden h-4 w-4 shrink-0 xl:block ${on ? "text-pearl" : ""}`}
+                    className={`hidden h-4 w-4 shrink-0 2xl:block ${on ? "text-pearl" : ""}`}
                     strokeWidth={2}
                     aria-hidden
                   />
@@ -475,7 +475,7 @@ export function Header() {
               rel="noopener noreferrer"
               aria-label="Join Orien on Discord"
               title="Join Orien on Discord"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink"
+              className="hidden h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink 2xl:flex"
             >
               <DiscordIcon className="h-5 w-5" />
             </a>
@@ -485,7 +485,7 @@ export function Header() {
               rel="noopener noreferrer"
               aria-label="Follow Orien on X"
               title="Follow Orien on X"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink"
+              className="hidden h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink 2xl:flex"
             >
               <XIcon className="h-[18px] w-[18px]" />
             </a>
@@ -495,7 +495,7 @@ export function Header() {
               rel="noopener noreferrer"
               aria-label="Watch Orien on YouTube"
               title="Watch Orien on YouTube"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink"
+              className="hidden h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink 2xl:flex"
             >
               <YouTubeIcon className="h-5 w-5" />
             </a>
@@ -503,7 +503,7 @@ export function Header() {
             <Link
               href="/try/"
               aria-current={onTry ? "page" : undefined}
-              className="pearl-fill pearl-sheen ml-1.5 hidden h-10 items-center gap-2 whitespace-nowrap rounded-[10px] px-3.5 text-sm font-bold transition hover:brightness-105 lg:flex"
+              className="pearl-fill pearl-sheen ml-1.5 hidden h-10 items-center gap-2 whitespace-nowrap rounded-[10px] px-3.5 text-sm font-bold transition hover:brightness-105 xl:flex"
             >
               <Rocket className="h-4 w-4" strokeWidth={2.25} aria-hidden />
               <span>Get started</span>
