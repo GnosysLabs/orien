@@ -2767,7 +2767,7 @@
   .ap-cats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
   .ap-cats[hidden] { display: none; }
   .ap-cats .pill { padding: 7px 16px; font-size: 13px; }
-  .ap-cats .pill.on { background: var(--ink, #fff); color: var(--ground-deep); border-color: transparent; }
+  /* The chosen category wears the theme's pearl, as its main buttons do. */
   .ap-cat { justify-self: start; margin-top: 2px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); font-size: 12px; font-weight: 600; }
   /* Developer Mode: an app's store page, as Discover would show it. */
   .ap-preview-note { display: grid; gap: 6px; margin: 0 0 22px; padding: 14px 18px; border-radius: 16px; border: 1px solid var(--line); background: var(--card, rgba(255,255,255,0.05)); }
@@ -7742,7 +7742,7 @@
     const used = appCats.filter(([id]) => all.some((a) => a.category === id));
     if (apCat !== "all" && !used.some(([id]) => id === apCat)) apCat = "all";
     $("ap-cats").hidden = !used.length;
-    $("ap-cats").innerHTML = [["all", "All"], ...used].map(([id, name]) => `<button class="pill${apCat === id ? " on" : ""}" type="button" role="tab" aria-selected="${apCat === id}" data-cat="${esc(id)}">${esc(name)}</button>`).join("");
+    $("ap-cats").innerHTML = [["all", "All"], ...used].map(([id, name]) => `<button class="pill${apCat === id ? " pearl on" : ""}" type="button" role="tab" aria-selected="${apCat === id}" data-cat="${esc(id)}">${esc(name)}</button>`).join("");
     const list = apCat === "all" ? all : all.filter((a) => a.category === apCat);
     $("ap-list").innerHTML = list.length
       ? list.map(apCardHtml).join("")
