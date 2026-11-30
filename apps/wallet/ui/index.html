@@ -17406,7 +17406,8 @@
   // full screen or a maximised window, though: those fill the screen, and
   // aren't the size you chose.
   const fillsScreen = () => window.innerWidth >= screen.availWidth - 16;
-  const keepWide = () => { if (window.innerWidth >= 860 && !fillsScreen()) localStorage.setItem("wide-width", String(window.innerWidth)); };
+  // (A size given to an app's window isn't kept: that's the app's.)
+  const keepWide = () => { if (window.innerWidth >= 860 && !fillsScreen() && !document.body.classList.contains("app-open")) localStorage.setItem("wide-width", String(window.innerWidth)); };
   $("go-size").onclick = () => {
     if (phone) return;
     const goWide = window.innerWidth < 860;

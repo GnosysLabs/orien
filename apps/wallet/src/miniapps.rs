@@ -611,12 +611,13 @@ pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<
         let _ = main.set_focus();
     }
     let webview = window.add_child(builder, tauri::LogicalPosition::new(-30000.0, -30000.0), size).map_err(|error| error.to_string())?;
-    // Its size stays put while the app is open: held between a smallest and
-    // largest size that are the same. (Not `set_resizable`: on a Mac that
-    // hands the focus to the bare window beneath, and controllers go unseen.)
+    // While the app is open the window can be made larger, and back, but
+    // never smaller than the size the app opened at. (Not `set_resizable`:
+    // on a Mac that hands the focus to the bare window beneath, and
+    // controllers go unseen.)
     if let Ok(now) = window.inner_size() {
         let _ = window.set_min_size(Some(now));
-        let _ = window.set_max_size(Some(now));
+        let _ = window.set_max_size(None::<tauri::Size>);
     }
     let _ = webview.hide();
     let _ = webview.set_position(position);
@@ -853,6 +854,8 @@ pub fn fit(app: &AppHandle) {
     {
         let _ = webview.set_position(position);
         let _ = webview.set_size(size);
+        // Linux lays the views out in a column: the app's share is set again.
+        linux_layout(app);
     }
 }
 
