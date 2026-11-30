@@ -2,6 +2,7 @@
   "id": "demo",
   "name": "Orien Demo",
   "version": "1.0.1",
+  "category": "tools",
   "description": "Try sign-in, payments and the walls around an app.",
   "icon": "icon.png",
   "servers": [

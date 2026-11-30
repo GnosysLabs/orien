@@ -67,6 +67,22 @@ export default function AppsForDevelopersPage() {
       </section>
 
       <section className="mt-12 space-y-4">
+        <h2 className="text-xl font-semibold text-ink">Start from a working app</h2>
+        <p className="max-w-[640px] text-sm leading-relaxed text-muted">
+          The starter is a small app that signs people in and asks for a payment in ORN. Unzip it, load its folder in
+          Orien Wallet, and change it into yours. The same app is built into the wallet: in Developer Mode, the{' '}
+          <b className="text-ink">In development</b> tab of Apps has <b className="text-ink">Try the demo app</b>.
+        </p>
+        <a
+          href="/developers/apps/orien-mini-app-starter.zip"
+          download
+          className="inline-flex h-11 items-center rounded-xl bg-pearl px-5 text-sm font-semibold text-bg transition hover:opacity-90"
+        >
+          Download the starter app
+        </a>
+      </section>
+
+      <section className="mt-12 space-y-4">
         <h2 className="text-xl font-semibold text-ink">What to send</h2>
         <ul className="space-y-3 text-sm leading-relaxed text-ink">
           <li>

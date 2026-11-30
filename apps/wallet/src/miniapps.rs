@@ -866,6 +866,35 @@ pub fn app_remove(app: AppHandle, id: String) -> Result<(), String> {
     Ok(())
 }
 
+/// The demo app, built in: a working example of sign-in and payments for
+/// developers to open and copy from (apps/wallet/miniapp-demo).
+const DEMO: [(&str, &[u8]); 4] = [
+    ("orien-app.json", include_bytes!("../miniapp-demo/orien-app.json")),
+    ("index.html", include_bytes!("../miniapp-demo/index.html")),
+    ("icon.png", include_bytes!("../miniapp-demo/icon.png")),
+    ("screenshot-1.jpg", include_bytes!("../miniapp-demo/screenshot-1.jpg")),
+];
+
+/// Developer Mode: puts the demo app in In development, as an app loaded
+/// from a folder (its files are written beside the wallet's own).
+#[tauri::command]
+pub fn app_load_demo(app: AppHandle) -> Result<Manifest, String> {
+    let dir = crate::folder(&app)?;
+    if !crate::settings(&dir).developer_mode {
+        return Err("Turn on Developer Mode in Settings first.".into());
+    }
+    let folder = dir.join("apps-demo");
+    std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    for (name, bytes) in DEMO {
+        std::fs::write(folder.join(name), bytes).map_err(|error| error.to_string())?;
+    }
+    let m = manifest(&folder).ok_or("The demo app couldn't be read.")?;
+    let kept = dir.join("apps").join(&m.id);
+    std::fs::create_dir_all(&kept).map_err(|error| error.to_string())?;
+    std::fs::write(kept.join("dev.json"), serde_json::json!({ "path": folder }).to_string()).map_err(|error| error.to_string())?;
+    Ok(m)
+}
+
 /// Developer Mode: an app loaded from a folder as its Discover page would
 /// show it: its manifest as written, its icon and screenshots as pictures,
 /// and its size. The page checks it against what Discover asks for.

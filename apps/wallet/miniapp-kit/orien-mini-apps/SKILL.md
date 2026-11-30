@@ -154,6 +154,8 @@ Apps get the standard web Gamepad API, so Bluetooth and USB controllers (Xbox, P
 
 ## Test it in Orien Wallet: Developer Mode
 
+A working example to start from: the **demo app**, a small app that signs in and asks for a payment. In Developer Mode, **Apps → In development → Try the demo app** loads it; its files are the starter at https://orien.network/developers/apps/orien-mini-app-starter.zip (unzip, load the folder, change it into yours).
+
 1. In Orien Wallet on a computer: **Settings → Developers → Developer Mode** on.
 2. **Apps → In development** (the tab Developer Mode adds) **→ Load an app from a folder**, and choose the folder that holds `index.html` and `orien-app.json` (your build output).
 3. The app appears in the In development tab, apart from the apps added from Discover. Open it as people will. After a rebuild, close and open it again to load the new files; press and hold it (or right-click) for **Remove**, which takes it off without touching the folder.

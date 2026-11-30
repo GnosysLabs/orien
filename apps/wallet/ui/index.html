@@ -2722,6 +2722,9 @@
   .ap-load-tile .ap-icon { border-style: dashed; background: none; color: var(--dim); }
   .ap-load-tile .ap-icon svg { width: 26px; height: 26px; }
   .ap-load-tile .ap-name { color: var(--dim); }
+  .ap-dev-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 24px; }
+  .ap-dev-acts .pill { padding: 11px 22px; font-size: 14px; }
+  .ap-welcome > .ap-dev-hint { margin-top: 16px; font-size: 13px; max-width: 420px; }
   .ap-art .t3 svg { width: 38px; height: 38px; color: var(--dim); }
   .ap-tabs { margin: 0 0 18px; }
   /* Developer Mode, at the Apps screen's top right. */
@@ -7662,9 +7665,9 @@
   }
   $("ap-tab-mine").onclick = () => apTab("mine");
   $("ap-tab-dev").onclick = () => apTab("dev");
-  async function apLoadFolder() {
+  async function apLoadFolder(demo) {
     $("ap-problem").hidden = true;
-    try { const m = await invoke("app_load_folder"); if (m) { apTabNow = "dev"; await loadMine(); feel("success"); } }
+    try { const m = await invoke(demo ? "app_load_demo" : "app_load_folder"); if (m) { apTabNow = "dev"; await loadMine(); feel("success"); } }
     catch (e) { problem("ap-problem", e); }
   }
   $("ap-tab-find").onclick = () => apTab("find");
@@ -7694,14 +7697,17 @@
   function paintDev() {
     const dev = appsKept.filter((a) => a.dev);
     const plus = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
+    const spark = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>';
     $("ap-grid").innerHTML = dev.length
       ? dev.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span></button>${apHolding === a.id ? `<button class="pill ap-remove" type="button" data-remove="${esc(a.id)}">Remove</button>` : `<button class="pill ap-preview-btn" type="button" data-preview="${esc(a.id)}">Store page</button>`}</div>`).join("")
         + `<div class="ap-cell"><button class="ap-app ap-load-tile" type="button" data-load-folder><span class="ap-icon">${plus}</span><span class="ap-name">Load a folder</span></button></div>`
+        + (dev.some((a) => a.id === "demo") ? "" : `<div class="ap-cell"><button class="ap-app ap-load-tile" type="button" data-load-demo><span class="ap-icon">${spark}</span><span class="ap-name">Try the demo app</span></button></div>`)
       : `<div class="ap-welcome">
           <div class="ap-art" aria-hidden="true"><span class="t t1"></span><span class="t t2"></span><span class="t t3">${plus}</span><span class="t t4"></span></div>
           <h3>Apps you’re building</h3>
           <p>Load your app’s folder, the one with index.html and orien-app.json, to try it here as people will. Each one gets a Store page preview that lists anything Discover would refuse.</p>
-          <button class="pill pearl ap-go" type="button" data-load-folder>Load an app from a folder</button>
+          <div class="ap-dev-acts"><button class="pill pearl" type="button" data-load-folder>Load an app from a folder</button><button class="pill" type="button" data-load-demo>Try the demo app</button></div>
+          <p class="hint ap-dev-hint">The demo is a small working app that signs in and asks for a payment: open it, then copy from it.</p>
         </div>`;
   }
   // No apps yet: a welcome with a way into Discover and a few apps to start
@@ -7763,6 +7769,7 @@
   $("ap-grid").onclick = async (e) => {
     if (e.target.closest("[data-go-find]")) { apTab("find"); return; }
     if (e.target.closest("[data-load-folder]")) { apLoadFolder(); return; }
+    if (e.target.closest("[data-load-demo]")) { apLoadFolder(true); return; }
     const preview = e.target.closest("[data-preview]");
     if (preview) { previewAppPage(preview.dataset.preview); return; }
     const pick = e.target.closest(".ap-suggest [data-page]");
