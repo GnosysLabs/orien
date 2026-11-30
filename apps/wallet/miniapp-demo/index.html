@@ -73,7 +73,7 @@
     catch (e) { say("pay-out", "No: " + e.message); }
   };
   $("allowed").onclick = async () => {
-    try { const r = await fetch("https://orien.network/downloads/latest"); say("walls-out", "orien.network answered: " + (await r.text()).trim()); }
+    try { const r = await fetch("https://orien.network/api/market/articles"); const a = await r.json(); say("walls-out", "orien.network answered: " + (a.articles || a).length + " articles"); }
     catch (e) { say("walls-out", "orien.network: blocked (" + e.message + ")"); }
   };
   $("blocked").onclick = async () => {
