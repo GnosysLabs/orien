@@ -158,7 +158,7 @@ pub struct Kept {
 
 /// The apps kept on this computer.
 #[tauri::command]
-pub fn apps_installed(app: AppHandle) -> Result<Vec<Kept>, String> {
+pub async fn apps_installed(app: AppHandle) -> Result<Vec<Kept>, String> {
     use base64::Engine;
     let dir = apps_dir(&app)?;
     move_dev_copies(&dir);
@@ -912,44 +912,43 @@ pub fn serve(app: &AppHandle, webview: &str, request: tauri::http::Request<Vec<u
         });
         return;
     }
-    // A file in its chosen folder, read off the main thread.
+    // Files are read off the main thread: an app's folder may be in iCloud
+    // Drive (the Desktop, say), where a read can wait, and the window would
+    // freeze meanwhile.
+    let app = app.clone();
+    let range = request.headers().get("range").and_then(|r| r.to_str().ok()).map(str::to_string);
+    std::thread::spawn(move || responder.respond(app_file(&app, &id, &path, range.as_deref())));
+}
+
+/// One of an app's own files, or one in its chosen folder.
+fn app_file(app: &AppHandle, id: &str, path: &str, range: Option<&str>) -> tauri::http::Response<Vec<u8>> {
+    let missing = || reply(404, serde_json::json!({ "error": "not found" }));
+    let Ok(files) = apps_dir(app).map(|d| files_of(&d, id)) else { return missing() };
+    let Some(m) = manifest(&files) else { return missing() };
+    // A file in its chosen folder.
     if let Some(rest) = path.strip_prefix("/__orien/folder/") {
-        let may = apps_dir(app).ok().and_then(|d| manifest(&files_of(&d, &id))).is_some_and(|m| m.permissions.iter().any(|p| p == "folder"));
-        if !may {
-            return responder.respond(reply(403, serde_json::json!({ "error": "This app didn't say it would use a folder." })));
+        if !m.permissions.iter().any(|p| p == "folder") {
+            return reply(403, serde_json::json!({ "error": "This app didn't say it would use a folder." }));
         }
-        let range = request.headers().get("range").and_then(|r| r.to_str().ok()).map(str::to_string);
-        let (app, rest) = (app.clone(), rest.to_string());
-        std::thread::spawn(move || responder.respond(folder_file(&app, &id, &rest, range.as_deref())));
-        return;
+        return folder_file(app, id, rest, range);
     }
     // Only this app's own files, never another's.
-    let Some(rest) = path.strip_prefix(&format!("/{id}/")) else {
-        return responder.respond(reply(404, serde_json::json!({ "error": "not found" })));
-    };
-    let Ok(files) = apps_dir(app).map(|d| files_of(&d, &id)) else {
-        return responder.respond(reply(404, serde_json::json!({ "error": "not found" })));
-    };
+    let Some(rest) = path.strip_prefix(&format!("/{id}/")) else { return missing() };
     let rest = decoded(rest);
     let rest = if rest.is_empty() || rest.ends_with('/') { format!("{rest}index.html") } else { rest };
     if rest.split('/').any(|part| part == ".." || part.starts_with('.')) || rest.contains('\\') {
-        return responder.respond(reply(404, serde_json::json!({ "error": "not found" })));
+        return missing();
     }
     let file = files.join(&rest);
-    let Some(m) = manifest(&files) else {
-        return responder.respond(reply(404, serde_json::json!({ "error": "not found" })));
-    };
     match std::fs::read(&file) {
-        Ok(bytes) => responder.respond(
-            tauri::http::Response::builder()
-                .status(200)
-                .header("Content-Type", kind(&file))
-                .header("Content-Security-Policy", policy(&m))
-                .header("X-Content-Type-Options", "nosniff")
-                .body(bytes)
-                .unwrap_or_default(),
-        ),
-        Err(_) => responder.respond(reply(404, serde_json::json!({ "error": "not found" }))),
+        Ok(bytes) => tauri::http::Response::builder()
+            .status(200)
+            .header("Content-Type", kind(&file))
+            .header("Content-Security-Policy", policy(&m))
+            .header("X-Content-Type-Options", "nosniff")
+            .body(bytes)
+            .unwrap_or_default(),
+        Err(_) => missing(),
     }
 }
 
@@ -1492,7 +1491,7 @@ fn fetch(apps: &Path, id: &str) -> Result<(), String> {
 
 /// Removes an app and everything it saved here.
 #[tauri::command]
-pub fn app_remove(app: AppHandle, id: String) -> Result<(), String> {
+pub async fn app_remove(app: AppHandle, id: String) -> Result<(), String> {
     let id = clean_id(&id).ok_or("no such app")?.to_string();
     if OPEN.lock().unwrap().as_deref() == Some(id.as_str()) {
         let _ = app_close(app.clone())?;
@@ -1523,7 +1522,7 @@ const DEMO: [(&str, &[u8]); 4] = [
 /// Developer Mode: puts the demo app in In development, as an app loaded
 /// from a folder (its files are written beside the wallet's own).
 #[tauri::command]
-pub fn app_load_demo(app: AppHandle) -> Result<Manifest, String> {
+pub async fn app_load_demo(app: AppHandle) -> Result<Manifest, String> {
     let dir = crate::folder(&app)?;
     if !crate::settings(&dir).developer_mode {
         return Err("Turn on Developer Mode in Settings first.".into());
@@ -1547,7 +1546,7 @@ pub fn app_load_demo(app: AppHandle) -> Result<Manifest, String> {
 /// show it: its manifest as written, its icon and screenshots as pictures,
 /// and its size. The page checks it against what Discover asks for.
 #[tauri::command]
-pub fn app_preview(app: AppHandle, id: String) -> Result<serde_json::Value, String> {
+pub async fn app_preview(app: AppHandle, id: String) -> Result<serde_json::Value, String> {
     use base64::Engine;
     let id = clean_id(&id).ok_or("no such app")?.to_string();
     let apps = apps_dir(&app)?;
