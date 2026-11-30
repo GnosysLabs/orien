@@ -193,7 +193,10 @@ impl Store {
     /// Every app, live or pulled, for the dashboard.
     pub fn apps_all(&self) -> Result<Vec<Value>> {
         let mut query = self.db.prepare(
-            "SELECT m.id, m.manifest, m.version, m.live, m.updated, o.account, m.category, m.signer FROM mini_apps m LEFT JOIN app_owners o ON o.app = m.id ORDER BY m.id",
+            "SELECT m.id, m.manifest, m.version, m.live, m.updated, o.account, m.category, m.signer,
+                (SELECT COUNT(*) FROM account_apps x WHERE x.app = m.id AND x.added = 1),
+                (SELECT COUNT(*) FROM account_apps x WHERE x.app = m.id)
+             FROM mini_apps m LEFT JOIN app_owners o ON o.app = m.id ORDER BY m.id",
         )?;
         Ok(query
             .query_map([], |r| {
@@ -201,6 +204,8 @@ impl Store {
                 Ok(json!({ "id": r.get::<_, String>(0)?, "name": manifest["name"], "description": manifest["description"],
                     "version": r.get::<_, String>(2)?, "live": r.get::<_, bool>(3)?, "updated": r.get::<_, i64>(4)?,
                     "owner": r.get::<_, Option<i64>>(5)?, "signer": r.get::<_, Option<String>>(7)?,
+                    // Signed-in people who have it now, and who ever added it.
+                    "people": r.get::<_, i64>(8)?, "ever": r.get::<_, i64>(9)?,
                     "category": r.get::<_, Option<String>>(6)?.unwrap_or_else(|| manifest["category"].as_str().unwrap_or("").to_string()) }))
             })?
             .collect::<rusqlite::Result<_>>()?)

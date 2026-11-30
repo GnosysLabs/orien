@@ -41,6 +41,8 @@ type LiveApp = {
   category: string
   /** The key its offered version is signed with, or null if it isn't signed. */
   signer: string | null
+  people: number
+  ever: number
 }
 type AppReport = { id: number; app: string; account: number | null; reason: string; created: number; done: number | null }
 
@@ -242,7 +244,9 @@ function Submitted({ s, reload }: { s: Submission; reload: () => void }) {
               onDone={reload}
               danger
             />
-            <span className="inline-flex h-8 items-center whitespace-nowrap rounded-lg border border-line px-3 text-xs text-muted">Approve in Orien Approvals</span>
+            <span className="inline-flex h-8 items-center whitespace-nowrap rounded-lg border border-line px-3 text-xs text-muted">
+              Approve in Orien Approvals
+            </span>
           </div>
         )}
       </footer>
@@ -256,7 +260,8 @@ function Signing() {
     <div className="rounded-2xl border border-line bg-surface px-5 py-4">
       <p className="text-sm font-semibold text-ink">Approve and sign in Orien Approvals</p>
       <p className="mt-1 text-xs leading-relaxed text-muted">
-        The Orien Approvals app on your Mac lists the versions waiting and those in Discover not signed yet, and signs them with your main wallet. Orien Wallet installs only versions your wallet signed.
+        The Orien Approvals app on your Mac lists the versions waiting and those in Discover not signed yet, and signs them with your main wallet.
+        Orien Wallet installs only versions your wallet signed.
       </p>
     </div>
   )
@@ -499,30 +504,49 @@ export default function AdminAppsPage() {
           {apps.data && live.length === 0 && <Empty>No apps in Discover yet.</Empty>}
           {live.length > 0 && (
             <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
-              {live.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-ink">
-                      {a.name} <span className="font-normal text-muted">{a.version}</span>
-                    </p>
-                    <p className="truncate text-xs text-muted">
-                      {a.description} · updated {ago(a.updated)}
-                    </p>
-                  </div>
-                  <div className="flex flex-none items-center gap-2">
-                    {!a.signer && <span className="whitespace-nowrap rounded-lg border border-amber-400/50 px-3 py-1.5 text-xs font-semibold text-ink">Not signed</span>}
-                    <CategoryPick app={a} reload={reload} />
-                    <Action
-                      label="Pull"
-                      sure={`Take ${a.name} out of Discover now? People who added it keep their copy.`}
-                      path={`/apps/${a.id}/pull`}
-                      onDone={reload}
-                      danger
-                    />
-                  </div>
-                </li>
-              ))}
+              {[...live]
+                .sort((x, y) => y.people - x.people)
+                .map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-ink">
+                        {a.name} <span className="font-normal text-muted">{a.version}</span>
+                      </p>
+                      <p className="truncate text-xs text-muted">
+                        {a.description} · updated {ago(a.updated)}
+                      </p>
+                    </div>
+                    <div className="flex flex-none items-center gap-2">
+                      <span
+                        className="num whitespace-nowrap px-2 text-right text-xs text-muted"
+                        title={`${count(a.people)} signed-in people have it now; ${count(a.ever)} have ever added it`}
+                      >
+                        <span className="text-sm font-semibold text-ink">{count(a.people)}</span>{' '}
+                        {a.people === 1 ? 'person has it' : 'people have it'}
+                      </span>
+                      {!a.signer && (
+                        <span className="whitespace-nowrap rounded-lg border border-amber-400/50 px-3 py-1.5 text-xs font-semibold text-ink">
+                          Not signed
+                        </span>
+                      )}
+                      <CategoryPick app={a} reload={reload} />
+                      <Action
+                        label="Pull"
+                        sure={`Take ${a.name} out of Discover now? People who added it keep their copy.`}
+                        path={`/apps/${a.id}/pull`}
+                        onDone={reload}
+                        danger
+                      />
+                    </div>
+                  </li>
+                ))}
             </ul>
+          )}
+          {live.length > 0 && (
+            <p className="-mt-5 text-xs leading-relaxed text-muted">
+              Counts are signed-in people who have the app now (hover for how many ever added it). People who keep their apps on their computer only
+              aren’t counted.
+            </p>
           )}
           {pulled.length > 0 && (
             <div className="space-y-3">
