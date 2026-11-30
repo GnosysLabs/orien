@@ -189,6 +189,11 @@ fn bridge(m: &Manifest) -> String {
   }});
   Object.defineProperty(window, "orien", {{ value: orien, writable: false, configurable: false }});
   window.dispatchEvent(new Event("orien#initialized"));
+  // No scroll bars in apps: they scroll as before, without the bars.
+  const bars = document.createElement("style");
+  bars.textContent = "*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}";
+  const putBars = () => (document.head || document.documentElement).append(bars);
+  if (document.documentElement) putBars(); else document.addEventListener("DOMContentLoaded", putBars, {{ once: true }});
   // How far into its own pages the app is, so the Orien bar shows Back only
   // when there is a page to go back to. Each history entry the app makes is
   // marked with its place; the mark rides along in its state.
