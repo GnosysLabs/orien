@@ -122,6 +122,7 @@ A zip with `index.html` and `orien-app.json` **at the top level** (not inside a 
 | `version` | `major.minor.patch`, numbers only. Every new submission needs a higher version; a published version never changes. |
 | `description` | One line, 1–80 characters. |
 | `category` | Where Discover lists it: `games`, `entertainment`, `tools`, `finance`, `social` or `education`. Optional, but an app without one shows under All only. Orien may move it to a better fit. |
+| `bestWithController` | Optional, `true` for a game that plays best with a controller. Its page in Discover shows **Best with controller**, and as the app opens the wallet shows a card asking the player to press a button on their controller, with **Play without one**. The card goes the moment a controller answers, so don't draw your own. Keyboard controls must still work. |
 | `about` | Up to 4,000 characters. |
 | `icon` | Required. **Square, at least 512 × 512 px**, PNG, JPEG or WebP, up to 1 MB. Full-bleed artwork; the wallet rounds the corners itself. |
 | `screenshots` | Required: **1 to 8** pictures of the running app, inside the zip. Landscape, around 1280 × 800 or larger. |
@@ -148,6 +149,7 @@ Apps get the standard web Gamepad API, so Bluetooth and USB controllers (Xbox, P
 
 - Read them with `navigator.getGamepads()` once per frame inside `requestAnimationFrame`, and listen for `gamepadconnected` / `gamepaddisconnected`.
 - A controller appears only after the player presses a button on it while your app is open: show "Press any button on your controller" until then.
+- For a game that's best with a controller, set `"bestWithController": true` in `orien-app.json`: the wallet shows the "press any button on your controller" card for you as the app opens, and the badge on its page.
 - Prefer `gamepad.mapping === "standard"` (button 0 is the bottom face button, axes 0/1 the left stick); offer keyboard controls too, since many players have no controller.
 - Input arrives only while Orien Wallet is the active window, so pause the game on `blur`.
 - Engines that use the Gamepad API (Phaser, Babylon.js, Three.js add-ons, Godot's web export, Unity WebGL) work as they are.

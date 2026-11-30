@@ -116,7 +116,9 @@ export default function AppsForDevelopersPage() {
           wallet for: <code>signIn</code>, <code>pay</code>, both or neither. Your servers must let the app’s pages read them
           (CORS). <b className="text-ink">category</b> is where Discover lists it: <code>games</code>,{' '}
           <code>entertainment</code>, <code>tools</code>, <code>finance</code>, <code>social</code> or{' '}
-          <code>education</code>. Orien may move it to a better fit.
+          <code>education</code>. Orien may move it to a better fit. For a game that plays best with a controller, add{' '}
+          <code>&quot;bestWithController&quot;: true</code>: its page says so, and the wallet asks for a controller as it
+          opens.
         </p>
         <p className="text-sm leading-relaxed text-muted">
           To see your store page before you send it, turn on Developer Mode in Orien Wallet’s Settings, load your app’s

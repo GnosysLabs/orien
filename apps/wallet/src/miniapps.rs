@@ -50,6 +50,9 @@ pub struct Manifest {
     /// What it may ask the wallet for: `signIn`, `pay`.
     #[serde(default)]
     pub permissions: Vec<String>,
+    /// Best played with a game controller: asked for as the app opens.
+    #[serde(default, rename = "bestWithController")]
+    pub best_with_controller: bool,
 }
 
 fn apps_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -164,6 +167,7 @@ fn policy(m: &Manifest) -> String {
 /// The page script every app gets: `window.orien`.
 fn bridge(m: &Manifest, sync: Option<&serde_json::Value>) -> String {
     let saved = sync.map(|kept| synced_storage(kept)).unwrap_or_default();
+    let saved = if m.best_with_controller { format!("{saved}\n{CONTROLLER_ASK}") } else { saved };
     let name = serde_json::to_string(&m.name).unwrap_or_else(|_| "\"\"".into());
     let id = serde_json::to_string(&m.id).unwrap_or_else(|_| "\"\"".into());
     format!(
@@ -214,6 +218,43 @@ fn bridge(m: &Manifest, sync: Option<&serde_json::Value>) -> String {
 }})();"#
     )
 }
+
+/// For an app that's best with a controller: as it opens, a card over it
+/// asks the player to press a button on theirs (a web page is only told of
+/// a controller once one of its buttons is pressed), or to play without.
+/// It goes the moment a controller answers.
+const CONTROLLER_ASK: &str = r#"  (() => {
+    const pads = () => { try { return [...navigator.getGamepads()].some(Boolean); } catch { return false; } };
+    if (pads()) return;
+    const show = () => {
+      if (pads() || document.getElementById("__orien_pad")) return;
+      const host = document.createElement("div");
+      host.id = "__orien_pad";
+      host.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:rgba(6,7,12,0.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;color:#eef0f6;opacity:0;transition:opacity .25s ease";
+      const root = host.attachShadow({ mode: "closed" });
+      root.innerHTML = `<style>
+        .card{width:min(360px,calc(100vw - 48px));padding:28px 26px 22px;border-radius:22px;background:rgba(24,26,34,0.96);border:1px solid rgba(255,255,255,0.12);box-shadow:0 30px 70px -20px rgba(0,0,0,0.8);text-align:center}
+        svg{width:44px;height:44px;color:#c9c2ff}
+        h1{margin:14px 0 0;font-size:19px;font-weight:650;letter-spacing:-0.01em}
+        p{margin:8px 0 0;color:#a9aec0;font-size:14px}
+        button{margin-top:20px;height:40px;padding:0 20px;border-radius:999px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.08);color:inherit;font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+        button:hover{background:rgba(255,255,255,0.14)}
+        .pulse{animation:p 1.6s ease-in-out infinite}@keyframes p{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+      </style><div class="card" role="dialog" aria-label="Best with a controller">
+        <svg class="pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>
+        <h1>Best with a controller</h1>
+        <p>Press any button on your controller to connect it.</p>
+        <button type="button">Play without one</button>
+      </div>`;
+      const gone = () => { host.style.opacity = "0"; setTimeout(() => host.remove(), 260); window.removeEventListener("gamepadconnected", gone); clearInterval(watch); };
+      root.querySelector("button").addEventListener("click", gone);
+      window.addEventListener("gamepadconnected", gone);
+      const watch = setInterval(() => { if (pads()) gone(); }, 400);
+      (document.body || document.documentElement).append(host);
+      requestAnimationFrame(() => { host.style.opacity = "1"; });
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show, { once: true }); else show();
+  })();"#;
 
 /// The part of the page script that keeps the app's `localStorage` with the
 /// account: it starts from the account's copy when that's later than the

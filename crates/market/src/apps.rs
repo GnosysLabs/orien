@@ -63,6 +63,10 @@ pub struct Manifest {
     /// One of `CATEGORIES`, or empty.
     #[serde(default)]
     pub category: String,
+    /// Best played with a game controller: the app's page says so, and the
+    /// wallet asks for one as the app opens.
+    #[serde(default, rename = "bestWithController")]
+    pub best_with_controller: bool,
 }
 
 /// An app as Discover shows it.
@@ -77,6 +81,8 @@ pub struct Listed {
     pub permissions: Vec<String>,
     /// Its category: the one Orien set for it, else its manifest's.
     pub category: String,
+    #[serde(rename = "bestWithController")]
+    pub best_with_controller: bool,
     pub icon: String,
     pub screenshots: Vec<String>,
     /// The package's BLAKE3 hash and size, which the wallet checks.
@@ -250,6 +256,7 @@ fn listed(m: Manifest, hash: String, size: u64, updated: u64, category: Option<S
     let base = format!("/api/market/apps/{}/{}", m.id, m.version);
     Listed {
         category: category.filter(|c| valid_category(c)).unwrap_or_else(|| m.category.clone()),
+        best_with_controller: m.best_with_controller,
         icon: format!("{base}/asset/{}", m.icon),
         screenshots: m.screenshots.iter().map(|s| format!("{base}/asset/{s}")).collect(),
         id: m.id,
@@ -420,6 +427,7 @@ mod tests {
         let data = std::env::temp_dir().join(format!("orien-apps-cat-{}", std::process::id()));
         publish(&store, &data, &with("games")).unwrap();
         assert_eq!(store.apps_live().unwrap()[0].category, "games");
+        assert!(!store.apps_live().unwrap()[0].best_with_controller);
         store.app_set_category("demo", "tools").unwrap();
         assert_eq!(store.apps_live().unwrap()[0].category, "tools");
         store.app_set_category("demo", "").unwrap();
