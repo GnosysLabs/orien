@@ -2771,6 +2771,26 @@
   @media (prefers-reduced-motion: reduce) { .ap-art .t { animation: none; } }
   /* The grid's columns are icon-wide; the welcome takes the whole width. */
   .ap-grid:has(.ap-welcome) { display: block; }
+  /* Loading: the shapes of what's coming, shimmering. */
+  .ap-grid:has(.ap-skel-grid), .ap-list:has(.ap-skel-list) { display: block; }
+  .ap-skel-grid { display: grid; grid-template-columns: repeat(auto-fill, 104px); gap: 26px 18px; padding: 10px 2px 24px; }
+  .ap-skel-cell { display: grid; justify-items: center; gap: 12px; }
+  .ap-skel-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+  .ap-skel-card { display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--card, rgba(255,255,255,0.05)); }
+  .ap-skel-lines { flex: 1; display: grid; gap: 10px; }
+  .ap-skel { display: block; border-radius: 8px; background: linear-gradient(100deg, rgba(255,255,255,0.05) 30%, rgba(255,255,255,0.13) 50%, rgba(255,255,255,0.05) 70%) 0 0 / 300% 100%; animation: ap-shimmer 1.5s ease-in-out infinite; }
+  .ap-skel-icon { width: 76px; height: 76px; border-radius: 22px; }
+  .ap-skel-card .ap-skel-icon { width: 60px; height: 60px; border-radius: 17px; flex: none; }
+  .ap-skel-name { width: 62px; height: 11px; border-radius: 6px; }
+  .ap-skel-line { height: 13px; width: 70%; }
+  .ap-skel-line.short { width: 92%; height: 11px; opacity: 0.7; }
+  .ap-skel-cell:nth-child(2) .ap-skel, .ap-skel-card:nth-child(2) .ap-skel { animation-delay: 0.1s; }
+  .ap-skel-cell:nth-child(3) .ap-skel, .ap-skel-card:nth-child(3) .ap-skel { animation-delay: 0.2s; }
+  .ap-skel-cell:nth-child(4) .ap-skel, .ap-skel-card:nth-child(4) .ap-skel { animation-delay: 0.3s; }
+  .ap-skel-cell:nth-child(5) .ap-skel { animation-delay: 0.4s; }
+  .ap-skel-cell:nth-child(6) .ap-skel { animation-delay: 0.5s; }
+  @keyframes ap-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+  @media (prefers-reduced-motion: reduce) { .ap-skel { animation: none; } }
   .ap-suggest { width: 100%; max-width: 760px; margin-top: 44px; text-align: left; }
   .ap-suggest .ap-list { display: flex; flex-wrap: wrap; justify-content: center; }
   .ap-suggest .ap-card { flex: 0 1 373px; min-width: min(100%, 300px); }
@@ -4782,8 +4802,8 @@
         <button class="tab" role="tab" id="ap-tab-find" aria-selected="false">Discover</button>
         <button class="tab" role="tab" id="ap-tab-dev" aria-selected="false" hidden>In development</button>
       </div>
-      <div id="ap-mine"><div class="ap-grid" id="ap-grid"><div class="empty">Loading…</div></div></div>
-      <div id="ap-find" hidden><div class="ap-cats" id="ap-cats" role="tablist" aria-label="Categories" hidden></div><div class="ap-list" id="ap-list"><div class="empty">Loading…</div></div></div>
+      <div id="ap-mine"><div class="ap-grid" id="ap-grid"><div class="ap-skel-grid" aria-label="Loading your apps" role="status"><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div></div></div></div>
+      <div id="ap-find" hidden><div class="ap-cats" id="ap-cats" role="tablist" aria-label="Categories" hidden></div><div class="ap-list" id="ap-list"><div class="ap-skel-list" aria-label="Loading Discover" role="status"><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div></div></div></div>
       <div class="problem" id="ap-problem" hidden></div>
     </section>
     <section class="screen" id="app-page" hidden>
@@ -7714,6 +7734,8 @@
     catch (e) { problem("ap-problem", e); }
   }
   $("ap-tab-find").onclick = () => apTab("find");
+  // While the apps load: their shapes, softly shimmering, not a word.
+  const AP_LIST_LOADING = '<div class="ap-skel-list" aria-label="Loading Discover" role="status"><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></div></div>';
   async function openApps() {
     show("apps");
     apTab(apTabNow);
@@ -7776,7 +7798,7 @@
     box.hidden = false;
   }
   async function loadDiscover() {
-    if (!appsFound) $("ap-list").innerHTML = '<div class="empty">Loading…</div>';
+    if (!appsFound) $("ap-list").innerHTML = AP_LIST_LOADING;
     try {
       const catalog = await invoke("apps_discover");
       appsFound = catalog.apps || [];
