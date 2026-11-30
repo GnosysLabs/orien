@@ -18,6 +18,7 @@ const SECTIONS = [
   { id: 'send', title: 'Sending ORN' },
   { id: 'read', title: 'Reading the network' },
   ...(WALLET_SIGN_IN_DOCS ? [{ id: 'sign-in', title: 'Sign in with Orien Wallet' }] : []),
+  { id: 'mini-apps', title: 'Mini apps' },
   { id: 'locks', title: 'Locked payments and swaps' },
   { id: 'mining', title: 'Mining' },
   { id: 'validators', title: 'Running a validator' },
@@ -280,6 +281,18 @@ export default function DevelopersPage() {
           try.
         </p>
       </Section>}
+
+      <Section id="mini-apps" title="Mini apps">
+        <p>
+          Build a small web app that opens inside Orien Wallet on computers, edge to edge. It signs people in with
+          Orien and asks them to pay in ORN through the wallet’s own prompt. Games can use controllers. Mini apps are
+          pending a future Orien Wallet update.
+        </p>
+        <p>
+          <Link href="/developers/apps/">Mini apps for Orien Wallet</Link> says what to send and takes your app for
+          review.
+        </p>
+      </Section>
 
       <Section id="locks" title="Locked payments and swaps">
         <p>
