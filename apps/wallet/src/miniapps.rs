@@ -260,6 +260,8 @@ fn synced_storage(kept: &serde_json::Value) -> String {
 
 /// The app open in the window, if any.
 static OPEN: Mutex<Option<String>> = Mutex::new(None);
+/// The window's size and place before an app widened it, for when it closes.
+static RESTORE: Mutex<Option<(tauri::PhysicalSize<u32>, tauri::PhysicalPosition<i32>)>> = Mutex::new(None);
 
 /// Where an app's webview sits: under the bar, to the window's edges.
 fn bounds(window: &tauri::Window) -> Option<(tauri::LogicalPosition<f64>, tauri::LogicalSize<f64>)> {
@@ -272,11 +274,28 @@ fn bounds(window: &tauri::Window) -> Option<(tauri::LogicalPosition<f64>, tauri:
 /// Async: on Windows, making a webview from a synchronous command
 /// deadlocks the window (Tauri's note on `add_child`).
 #[tauri::command]
-pub async fn app_open(app: AppHandle, id: String) -> Result<Manifest, String> {
+pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<Manifest, String> {
     let id = clean_id(&id).ok_or("no such app")?.to_string();
     let files = files_of(&apps_dir(&app)?, &id);
     let m = manifest(&files).ok_or("That app isn't on this computer.")?;
     let window = app.get_window("main").ok_or("no window")?;
+    // Apps use the whole wide window: from the small one it widens (to
+    // `widen`, the person's own wide width, when given), and the exact size
+    // and place it had come back when the app closes.
+    if let Some(webview_window) = app.get_webview_window("main") {
+        let scale = webview_window.scale_factor().unwrap_or(1.0);
+        let width = webview_window.inner_size().map(|s| s.width as f64 / scale).unwrap_or(0.0);
+        if width > 0.0 && width < 860.0 && !webview_window.is_fullscreen().unwrap_or(false) {
+            let before = (webview_window.outer_size().ok(), webview_window.outer_position().ok());
+            if let (Some(size), Some(place)) = before {
+                *RESTORE.lock().unwrap() = Some((size, place));
+                let _ = crate::window_wide(app.clone(), true, widen);
+                // The new size takes a moment to settle before the app's
+                // edges are worked out.
+                let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(Duration::from_millis(250))).await;
+            }
+        }
+    }
     if let Some(open) = OPEN.lock().unwrap().take()
         && let Some(webview) = app.get_webview(&label(&open))
     {
@@ -317,6 +336,10 @@ pub async fn app_open(app: AppHandle, id: String) -> Result<Manifest, String> {
         builder = builder.data_store_identifier(identifier);
     }
     let webview = window.add_child(builder, position, size).map_err(|error| error.to_string())?;
+    // Its size stays put while the app is open.
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.set_resizable(false);
+    }
     let _ = webview.hide();
     // Shown when the app says it has drawn; at the latest after eight seconds.
     {
@@ -339,12 +362,30 @@ pub fn app_close(app: AppHandle) -> Result<(), String> {
         // What it saved last goes to the account before it closes.
         let _ = webview.hide();
         let _ = webview.eval("window.__orienFlush && window.__orienFlush()");
+        let app = app.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(400));
             let _ = webview.close();
+            restore_window(&app);
         });
+    } else {
+        restore_window(&app);
     }
     Ok(())
+}
+
+/// After an app: the window can be resized again and, if it was widened
+/// for the app, goes back to the size and place it had.
+fn restore_window(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else { return };
+    let _ = window.set_resizable(true);
+    if let Some((size, place)) = RESTORE.lock().unwrap().take() {
+        if window.is_maximized().unwrap_or(false) {
+            let _ = window.unmaximize();
+        }
+        let _ = window.set_size(size);
+        let _ = window.set_position(place);
+    }
 }
 
 /// Keeps the open app's webview to the window as it's resized.

@@ -7892,38 +7892,27 @@
     }
   })();
   // Apps use the whole wide window: opened from the small one, the window
-  // widens to your wide size, and goes back to small when the app closes.
-  let appWidened = false;
-  async function widenForApp() {
-    if (phone || window.innerWidth >= 860) return;
+  // widens to your wide size (app_open does it, and app_close puts back the
+  // size and place it had).
+  const wideForApp = () => {
     const kept = Number(localStorage.getItem("wide-width")) || null;
-    const width = kept && kept < screen.availWidth - 16 ? kept : null;
-    try {
-      if (await invoke("window_wide", { wide: true, width })) {
-        // Out of full screen first; the size once it has left.
-        await new Promise((done) => setTimeout(done, 900));
-        await invoke("window_wide", { wide: true, width });
-      }
-      appWidened = true;
-      await new Promise((done) => setTimeout(done, 250));
-    } catch { /* stays as it is */ }
-  }
+    return kept && kept < screen.availWidth - 16 ? kept : null;
+  };
   async function openApp(id) {
     const kept = appsKept.find((a) => a.id === id) || (appsFound || []).find((a) => a.id === id);
     $("ah-name").textContent = kept ? kept.name : "";
     $("ah-icon").innerHTML = kept ? apIcon(kept) : "";
     $("app-host").hidden = false;
     document.body.classList.add("app-open");
-    // Wide, and what it saved with the account (if that comes quickly), at once.
-    await Promise.all([widenForApp(), Promise.race([invoke("app_data_pull", { id }).catch(() => {}), new Promise((done) => setTimeout(done, 2500))])]);
-    try { await invoke("app_open", { id }); }
-    catch (e) { $("app-host").hidden = true; document.body.classList.remove("app-open"); if (appWidened) { appWidened = false; invoke("window_wide", { wide: false, width: null }).catch(() => {}); } problem($("app-page").hidden ? "ap-problem" : "ap-page-problem", e); }
+    // What it saved with the account, if that comes quickly.
+    await Promise.race([invoke("app_data_pull", { id }).catch(() => {}), new Promise((done) => setTimeout(done, 2500))]);
+    try { await invoke("app_open", { id, widen: wideForApp() }); }
+    catch (e) { $("app-host").hidden = true; document.body.classList.remove("app-open"); invoke("app_close").catch(() => {}); problem($("app-page").hidden ? "ap-problem" : "ap-page-problem", e); }
   }
   async function closeApp() {
     await invoke("app_close").catch(() => {});
     $("app-host").hidden = true;
     document.body.classList.remove("app-open");
-    if (appWidened) { appWidened = false; invoke("window_wide", { wide: false, width: null }).catch(() => {}); }
   }
   $("ah-close").onclick = closeApp;
   $("hd-articles").onclick = openArticles;
