@@ -242,7 +242,7 @@ function Submitted({ s, reload }: { s: Submission; reload: () => void }) {
               onDone={reload}
               danger
             />
-            <span className="inline-flex h-8 items-center whitespace-nowrap rounded-lg border border-line px-3 text-xs text-muted">Approve in Orien Wallet</span>
+            <span className="inline-flex h-8 items-center whitespace-nowrap rounded-lg border border-line px-3 text-xs text-muted">Approve in Orien Approvals</span>
           </div>
         )}
       </footer>
@@ -250,13 +250,13 @@ function Submitted({ s, reload }: { s: Submission; reload: () => void }) {
   )
 }
 
-/** How approvals are signed: in Orien Wallet, by the founder's main wallet. */
+/** How approvals are signed: in the Orien Approvals app, by the founder's main wallet. */
 function Signing() {
   return (
     <div className="rounded-2xl border border-line bg-surface px-5 py-4">
-      <p className="text-sm font-semibold text-ink">Approve and sign in Orien Wallet</p>
+      <p className="text-sm font-semibold text-ink">Approve and sign in Orien Approvals</p>
       <p className="mt-1 text-xs leading-relaxed text-muted">
-        Settings → Developers → Orien approvals, with your main wallet chosen. It lists the versions waiting and those in Discover not signed yet; Orien Wallet installs only versions your wallet signed.
+        The Orien Approvals app on your Mac lists the versions waiting and those in Discover not signed yet, and signs them with your main wallet. Orien Wallet installs only versions your wallet signed.
       </p>
     </div>
   )

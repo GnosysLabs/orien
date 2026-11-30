@@ -1,0 +1,26 @@
+[package]
+name = "orien-approvals"
+version = "1.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Orien Approvals: the founder's main wallet approves and signs mini app versions for Discover"
+
+# Its own small app, outside the main workspace, like the wallet.
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+orien-net = { path = "../../crates/net", default-features = false }
+orien-crypto = { path = "../../crates/crypto" }
+borsh = "1.5"
+anyhow = "1"
+tauri = { version = "2", features = ["tray-icon", "image-png", "unstable"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2", features = ["json"] }
+base64 = "0.22"
+
+[profile.dev]
+opt-level = 2
