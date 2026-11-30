@@ -229,6 +229,7 @@ fn policy(m: &Manifest) -> String {
 fn bridge(m: &Manifest, sync: Option<&serde_json::Value>) -> String {
     let saved = sync.map(|kept| synced_storage(kept)).unwrap_or_default();
     let saved = if m.best_with_controller { format!("{saved}\n{CONTROLLER_ASK}") } else { saved };
+    let saved = if cfg!(target_os = "linux") { format!("{saved}\n{LINUX_MEDIA}") } else { saved };
     let name = serde_json::to_string(&m.name).unwrap_or_else(|_| "\"\"".into());
     let id = serde_json::to_string(&m.id).unwrap_or_else(|_| "\"\"".into());
     format!(
@@ -320,6 +321,82 @@ fn bridge(m: &Manifest, sync: Option<&serde_json::Value>) -> String {
 }})();"#
     )
 }
+
+/// Linux: WebKit's player plays only web addresses, never an app's own
+/// (orienapp:), so its music and video would stay silent. There each one is
+/// read in first and handed to the player as an in-memory file (blob:); the
+/// app still sees the address it gave, and play() waits for the file.
+const LINUX_MEDIA: &str = r##"  (() => {
+    const own = (u) => { try { const x = new URL(String(u), location.href); return x.protocol === location.protocol ? x.href : null; } catch { return null; } };
+    const PART = 16 << 20;
+    const whole = async (href) => {
+      const first = await fetch(href);
+      if (first.ok) return first.blob();
+      if (first.status !== 413) throw new Error("not found");
+      // A big file comes in parts.
+      const parts = [];
+      for (let from = 0; ; from += PART) {
+        const part = await fetch(href, { headers: { Range: `bytes=${from}-${from + PART - 1}` } });
+        if (part.status === 416) break;
+        if (part.status !== 206) throw new Error("not found");
+        const bytes = await part.blob();
+        parts.push(bytes);
+        const total = Number((part.headers.get("Content-Range") || "").split("/")[1]);
+        if (!bytes.size || !(from + bytes.size < total)) break;
+      }
+      return new Blob(parts, { type: first.headers.get("Content-Type") || "" });
+    };
+    const asked = new WeakMap(), pending = new WeakMap(), made = new WeakMap();
+    const hand = (el, value, set) => {
+      const href = String(value ?? "") ? own(value) : null;
+      if (!href) { asked.delete(el); pending.delete(el); return set(value); }
+      const given = String(value);
+      asked.set(el, given);
+      const job = whole(href).then((blob) => {
+        if (asked.get(el) !== given) return;
+        const old = made.get(el), url = URL.createObjectURL(blob);
+        made.set(el, url);
+        set(url);
+        if (old) URL.revokeObjectURL(old);
+      }, () => { if (asked.get(el) === given) set(given); });
+      pending.set(el, job);
+      job.finally(() => { if (pending.get(el) === job) pending.delete(el); });
+    };
+    const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+    Object.defineProperty(HTMLMediaElement.prototype, "src", {
+      configurable: true, enumerable: src.enumerable,
+      get() { return asked.has(this) ? own(asked.get(this)) : src.get.call(this); },
+      set(value) { hand(this, value, (x) => src.set.call(this, x)); },
+    });
+    const setAttribute = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function (name, value) {
+      if (this instanceof HTMLMediaElement && String(name).toLowerCase() === "src") return hand(this, value, (x) => setAttribute.call(this, "src", x));
+      return setAttribute.call(this, name, value);
+    };
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      const job = pending.get(this);
+      return job ? job.then(() => play.call(this)) : play.call(this);
+    };
+    const NativeAudio = window.Audio;
+    const Audio = function Audio(value) { const audio = new NativeAudio(); if (value !== undefined) audio.src = value; return audio; };
+    Audio.prototype = NativeAudio.prototype;
+    window.Audio = Audio;
+    // Players and sources written in the page itself.
+    const sweep = (node) => {
+      if (!(node instanceof Element)) return;
+      const found = node.matches("audio,video,source") ? [node] : [];
+      found.push(...node.querySelectorAll("audio,video,source"));
+      for (const el of found) {
+        const value = el.getAttribute("src");
+        if (!value || !own(value) || asked.get(el) === value) continue;
+        const media = el instanceof HTMLSourceElement ? el.parentElement : null;
+        hand(el, value, (x) => { setAttribute.call(el, "src", x); if (media instanceof HTMLMediaElement) media.load(); });
+      }
+    };
+    new MutationObserver((changes) => { for (const change of changes) { if (change.type === "attributes") sweep(change.target); else change.addedNodes.forEach(sweep); } })
+      .observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+  })();"##;
 
 /// For an app that's best with a controller: as it opens, a card over it
 /// asks the player to press a button on theirs (a web page is only told of

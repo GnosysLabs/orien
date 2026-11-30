@@ -3213,17 +3213,6 @@ pub fn run() {
         // SAFETY: set before any other thread starts.
         unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
     }
-    // Linux: WebKit's player plays only web addresses unless told otherwise,
-    // so a mini app's music and video (from its own address) would stay silent.
-    #[cfg(target_os = "linux")]
-    {
-        let allowed = std::env::var("WEBKIT_GST_ALLOWED_URI_PROTOCOLS").unwrap_or_default();
-        if !allowed.split(',').any(|p| p == miniapps::SCHEME) {
-            let allowed = if allowed.is_empty() { miniapps::SCHEME.to_string() } else { format!("{allowed},{}", miniapps::SCHEME) };
-            // SAFETY: set before any other thread starts.
-            unsafe { std::env::set_var("WEBKIT_GST_ALLOWED_URI_PROTOCOLS", allowed) };
-        }
-    }
     let builder = tauri::Builder::default();
     // Mini apps' files and their questions for the wallet.
     #[cfg(desktop)]
