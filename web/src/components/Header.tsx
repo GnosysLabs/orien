@@ -172,7 +172,7 @@ function DownloadsMenu() {
             : "text-muted hover:bg-raised/60 hover:text-ink"
         }`}
       >
-        <Download className="hidden h-4 w-4 shrink-0 2xl:block" strokeWidth={2} aria-hidden />
+        <Download className="hidden h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
         <span>Download</span>
         <ChevronDown
           className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`}
@@ -261,7 +261,7 @@ function NavMenu({ label, icon: Icon, items, on }: { label: string; icon: Lucide
           open || on ? "bg-raised text-ink" : "text-muted hover:bg-raised/60 hover:text-ink"
         }`}
       >
-        <Icon className={`hidden h-4 w-4 shrink-0 2xl:block ${on ? "text-pearl" : ""}`} strokeWidth={2} aria-hidden />
+        <Icon className={`hidden h-4 w-4 shrink-0 ${on ? "text-pearl" : ""}`} strokeWidth={2} aria-hidden />
         <span>{label}</span>
         <ChevronDown className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`} strokeWidth={2.25} aria-hidden />
       </button>
@@ -449,7 +449,7 @@ export function Header() {
                   }`}
                 >
                   <Icon
-                    className={`hidden h-4 w-4 shrink-0 2xl:block ${on ? "text-pearl" : ""}`}
+                    className={`hidden h-4 w-4 shrink-0 ${on ? "text-pearl" : ""}`}
                     strokeWidth={2}
                     aria-hidden
                   />
