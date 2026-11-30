@@ -402,10 +402,17 @@ pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<
         builder = builder.data_store_identifier(identifier);
     }
     trace(&app, "open: before the app's view is added");
-    let webview = window.add_child(builder, position, size).map_err(|error| error.to_string())?;
+    // Made far off the window's edge, in the wallet's own ground colour, and
+    // only moved into place once hidden: an empty view never flashes over
+    // the loading mark (it is shown when the app says it has drawn).
+    let (red, green, blue) = *crate::BACKDROP.lock().unwrap();
+    let builder = builder.background_color(tauri::window::Color(red, green, blue, 255));
+    let webview = window.add_child(builder, tauri::LogicalPosition::new(-30000.0, -30000.0), size).map_err(|error| error.to_string())?;
     // Its size stays put while the app is open.
     let _ = window.set_resizable(false);
     let _ = webview.hide();
+    let _ = webview.set_position(position);
+    page_owns_cursor(&app);
     // Shown when the app says it has drawn; at the latest after eight seconds.
     {
         let (app, id) = (app.clone(), id.clone());
@@ -485,7 +492,37 @@ fn reveal(app: &AppHandle, id: &str) {
     }
     if let Some(webview) = app.get_webview(&label(id)) {
         let _ = webview.show();
+        // The keyboard and controllers go to the app: a web view is told of
+        // a controller's buttons only while it has the focus.
+        let _ = webview.set_focus();
     }
+}
+
+/// The page, not the window beneath it, chooses the cursor (the pointing
+/// hand over what's clickable). With mini apps the wallet's page is a view
+/// laid over the window's own, whose arrow claims the whole window: once
+/// the pointer has left and come back, the Mac's web view defers to that
+/// claim and stops setting its cursor. With the window's cursor areas off,
+/// it sets it as it always did.
+pub fn page_owns_cursor(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    {
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if let Some(window) = handle.get_window("main")
+                && let Ok(ns_window) = window.ns_window()
+            {
+                let ns_window = ns_window as *mut objc2::runtime::AnyObject;
+                if !ns_window.is_null() {
+                    unsafe {
+                        let _: () = objc2::msg_send![ns_window, disableCursorRects];
+                    }
+                }
+            }
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
 }
 
 /// Set while the app has stepped aside for the wallet's prompt.
@@ -496,6 +533,9 @@ fn aside(app: &AppHandle, id: &str, hidden: bool) {
     ASIDE.store(hidden, std::sync::atomic::Ordering::Relaxed);
     if let Some(webview) = app.get_webview(&label(id)) {
         let _ = if hidden { webview.hide() } else { webview.show() };
+        if !hidden {
+            let _ = webview.set_focus();
+        }
     }
 }
 

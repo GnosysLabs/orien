@@ -224,11 +224,15 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     // The size and place are saved a moment after each resize or move, so
     // they're kept however the app ends (a Mac's Quit skips the plugin's
     // own save).
+    crate::miniapps::page_owns_cursor(app);
     if let Some(window) = app.get_webview_window("main") {
         let handle = app.clone();
         window.on_window_event(move |event| {
             if let WindowEvent::Focused(focused) = event {
                 crate::update::window_focus(*focused);
+                if *focused {
+                    crate::miniapps::page_owns_cursor(&handle);
+                }
             }
             // A mini app open over the window keeps to its edges.
             if let WindowEvent::Resized(_) = event {

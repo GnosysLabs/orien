@@ -5963,24 +5963,6 @@
     }, true);
   }
 
-  // Computers: the cursor the page wants, set on the window too, so the
-  // pointing hand shows over everything clickable every time (the Mac's web
-  // view alone lets the window's arrow take over now and then).
-  if (!phone) {
-    let shownCursor = "";
-    const field = 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, [contenteditable=""], [contenteditable="true"]';
-    const cursorOf = (el) => {
-      if (!(el instanceof Element)) return "default";
-      const c = getComputedStyle(el).cursor;
-      return c === "auto" ? (el.closest(field) ? "text" : "default") : c;
-    };
-    const setCursor = (c) => { if (c !== shownCursor) { shownCursor = c; invoke("window_cursor", { kind: c }).catch(() => {}); } };
-    document.addEventListener("mouseover", (e) => setCursor(cursorOf(e.target)), true);
-    // A button that becomes disabled (or enabled) under a still pointer.
-    document.addEventListener("click", (e) => setTimeout(() => setCursor(cursorOf(document.elementFromPoint(e.clientX, e.clientY))), 50), true);
-    document.documentElement.addEventListener("mouseleave", () => setCursor("default"));
-  }
-
   let view = null;          // the latest overview from the validators
   let pending = null;       // { to, amount } while sending
   let sending = false, passwordAsked = false;
@@ -7936,11 +7918,12 @@
       catch (err) { send.disabled = false; send.textContent = "Send report"; problem("ap-page-problem", err); }
       return;
     }
-    if (add) { if (await addApp(add.dataset.add, add)) paintAppPage(); return; }
+    // Added or removed here: Discover and My Apps, behind this page, say so too.
+    if (add) { if (await addApp(add.dataset.add, add)) { paintAppPage(); paintDiscover(); paintMine(); } return; }
     if (open) { openApp(open.dataset.open); return; }
     if (remove) {
       remove.disabled = true;
-      try { await invoke("app_remove", { id: remove.dataset.removePage }); const a = (appsFound || []).find((x) => x.id === remove.dataset.removePage); if (a) a.kept = null; appsKept = await invoke("apps_installed").catch(() => appsKept); paintAppPage(); }
+      try { await invoke("app_remove", { id: remove.dataset.removePage }); const a = (appsFound || []).find((x) => x.id === remove.dataset.removePage); if (a) a.kept = null; appsKept = await invoke("apps_installed").catch(() => appsKept); paintAppPage(); paintDiscover(); paintMine(); }
       catch (err) { remove.disabled = false; problem("ap-page-problem", err); }
     }
   };
