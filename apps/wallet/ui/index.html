@@ -10001,7 +10001,6 @@
     $("st-appr-list").innerHTML = items.length
       ? items.map((it) => `<div class="set-row st-appr-row"><span class="set-txt"><b data-no-i18n>${esc(it.name || it.app)} ${esc(it.version)}</b><small>${it.kind === "submission" ? "Waiting for your approval" : "In Discover, not signed yet"}</small></span><button type="button" class="pill${it.kind === "submission" ? " pearl" : ""}" data-appr-kind="${esc(it.kind)}" data-appr-id="${esc(String(it.id))}" data-appr-name="${esc(it.name || it.app)} ${esc(it.version)}">${it.kind === "submission" ? "Approve" : "Sign"}</button></div>`).join("")
       : `<div class="set-row"><span class="set-txt"><b>Nothing waiting</b><small>Every version in Discover is signed.</small></span></div>`;
-    $("st-appr-note").textContent = found.signer ? "Signed with your main wallet, so Orien Wallet installs these versions. No ORN moves." : "Switch to your main wallet to approve: only it signs for Orien.";
   }
   $("st-appr-list").onclick = async (e) => {
     const button = e.target.closest("[data-appr-kind]");

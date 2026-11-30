@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import { ago } from '@/lib/market'
 import { Action, call, count, usePoll } from '../admin-client'
-import { canSign, sign } from './signing'
 
 type Finding = { file?: string; severity?: string; issue?: string }
 /** Older submissions carry an automatic AI review; every one can carry the founder's saved review report. */
@@ -243,7 +242,7 @@ function Submitted({ s, reload }: { s: Submission; reload: () => void }) {
               onDone={reload}
               danger
             />
-            <ApproveButton s={s} reload={reload} />
+            <span className="inline-flex h-8 items-center whitespace-nowrap rounded-lg border border-line px-3 text-xs text-muted">Approve in Orien Wallet</span>
           </div>
         )}
       </footer>
@@ -251,79 +250,13 @@ function Submitted({ s, reload }: { s: Submission; reload: () => void }) {
   )
 }
 
-type ToSign = { app: string; version: string; hash: string; message: string }
-
-/** Approve: this browser signs exactly the package that was reviewed, then it goes to Discover. */
-function ApproveButton({ s, reload }: { s: Submission; reload: () => void }) {
-  const [busy, setBusy] = useState(false)
-  const run = async () => {
-    if (!window.confirm(`Put ${s.name} ${s.version} in Discover for everyone? Your Orien wallet signs it next.`)) return
-    setBusy(true)
-    try {
-      const what = await call<ToSign>(`/app-submissions/${s.id}/to-sign`)
-      if (what.app !== s.app || what.version !== s.version) throw new Error('The submission changed: reload the page.')
-      const { proof } = await sign(what.message)
-      await call(`/app-submissions/${s.id}/approve`, 'POST', { proof })
-      reload()
-    } catch (e) {
-      window.alert((e as Error).message)
-    }
-    setBusy(false)
-  }
-  return (
-    <button
-      type="button"
-      onClick={run}
-      disabled={busy}
-      className="h-8 whitespace-nowrap rounded-lg border border-line px-3 text-xs font-semibold text-ink transition hover:bg-raised disabled:opacity-50"
-    >
-      {busy ? 'Signing…' : 'Approve and sign'}
-    </button>
-  )
-}
-
-/** An app in Discover whose offered version isn't signed (from before signing): sign it here. */
-function SignButton({ app, reload }: { app: LiveApp; reload: () => void }) {
-  const [busy, setBusy] = useState(false)
-  const run = async () => {
-    if (!window.confirm(`Sign ${app.name} ${app.version}, the version in Discover now? Wallets only install signed versions.`)) return
-    setBusy(true)
-    try {
-      const what = await call<ToSign>(`/apps/${app.id}/to-sign`)
-      const { proof } = await sign(what.message)
-      await call(`/apps/${app.id}/sign`, 'POST', { version: what.version, proof })
-      reload()
-    } catch (e) {
-      window.alert((e as Error).message)
-    }
-    setBusy(false)
-  }
-  return (
-    <button
-      type="button"
-      onClick={run}
-      disabled={busy}
-      className="h-8 whitespace-nowrap rounded-lg border border-amber-400/50 px-3 text-xs font-semibold text-ink transition hover:bg-amber-400/10 disabled:opacity-50"
-    >
-      {busy ? 'Signing…' : 'Sign'}
-    </button>
-  )
-}
-
-/** How approvals are signed: by the founder's Orien wallet, through the extension. */
+/** How approvals are signed: in Orien Wallet, by the founder's main wallet. */
 function Signing() {
-  const [able, setAble] = useState<boolean | null>(null)
-  useEffect(() => {
-    void canSign().then(setAble)
-  }, [])
-  if (able === null) return null
   return (
-    <div className={`rounded-2xl border px-5 py-4 ${able ? 'border-line bg-surface' : 'border-amber-400/40 bg-amber-400/10'}`}>
-      <p className="text-sm font-semibold text-ink">{able ? 'Approvals are signed by your Orien wallet' : 'Add the Orien extension to approve apps'}</p>
+    <div className="rounded-2xl border border-line bg-surface px-5 py-4">
+      <p className="text-sm font-semibold text-ink">Approve and sign in Orien Wallet</p>
       <p className="mt-1 text-xs leading-relaxed text-muted">
-        {able
-          ? 'Approve and Sign ask your main wallet to sign, as a sign-in does. Orien Wallet installs only versions your wallet signed here.'
-          : 'Your Orien wallet signs each approval through the Orien browser extension, and it isn’t in this browser. Open this page in Safari with Orien Wallet installed.'}
+        Settings → Developers → Orien approvals, with your main wallet chosen. It lists the versions waiting and those in Discover not signed yet; Orien Wallet installs only versions your wallet signed.
       </p>
     </div>
   )
@@ -577,7 +510,7 @@ export default function AdminAppsPage() {
                     </p>
                   </div>
                   <div className="flex flex-none items-center gap-2">
-                    {!a.signer && <SignButton app={a} reload={reload} />}
+                    {!a.signer && <span className="whitespace-nowrap rounded-lg border border-amber-400/50 px-3 py-1.5 text-xs font-semibold text-ink">Not signed</span>}
                     <CategoryPick app={a} reload={reload} />
                     <Action
                       label="Pull"

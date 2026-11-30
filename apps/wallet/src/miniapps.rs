@@ -1635,11 +1635,12 @@ fn approving_wallet(app: &AppHandle) -> Option<String> {
 }
 
 /// What waits for Orien's approval: new versions, and versions in Discover
-/// not signed yet. None where the dashboard can't be reached (anyone but
-/// Orien), so nothing shows.
+/// not signed yet. None unless the chosen wallet is Orien's own (anyone
+/// else's wallet never even asks the dashboard) and the dashboard answers,
+/// so nothing shows for anyone else.
 #[tauri::command]
 pub async fn orien_approvals(app: AppHandle) -> Result<Option<serde_json::Value>, String> {
-    let signer = approving_wallet(&app);
+    let Some(signer) = approving_wallet(&app) else { return Ok(None) };
     tauri::async_runtime::spawn_blocking(move || {
         let (Ok(subs), Ok(apps)) = (dashboard_get("/app-submissions"), dashboard_get("/apps")) else { return Ok(None) };
         let waiting: Vec<serde_json::Value> = subs["submissions"]
