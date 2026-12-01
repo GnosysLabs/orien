@@ -1592,7 +1592,7 @@ fn window_wide(app: AppHandle, wide: bool, width: Option<f64>) -> Result<bool, S
         }
         window.set_size(tauri::LogicalSize::new(width, height)).map_err(|e| e.to_string())?;
         // Grown past the screen's right edge: moved back onto it.
-        if let (Some(m), Ok(pos), Ok(outer)) = (&monitor, window.outer_position(), window.outer_size()) {
+        if let (Some(m), (Ok(outer), Ok(pos))) = (&monitor, miniapps::outside(&window)) {
             let right = m.position().x + m.size().width as i32;
             if pos.x + outer.width as i32 > right {
                 let x = (right - outer.width as i32).max(m.position().x);
@@ -3239,8 +3239,7 @@ pub fn run() {
     // it: a start at login stays out of sight.
     #[cfg(desktop)]
     // (Not an app popped out into its own window: that opens at the wallet
-    // window's size every time. Put back to a remembered size, it came out
-    // twice as big on a Linux screen at double scale.)
+    // window's size every time, not a remembered one.)
     let builder = builder.plugin(
         tauri_plugin_window_state::Builder::default()
             .with_state_flags(background::WINDOW_STATE)

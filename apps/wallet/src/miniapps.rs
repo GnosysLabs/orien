@@ -536,6 +536,23 @@ fn bounds(window: &tauri::Window) -> Option<(tauri::LogicalPosition<f64>, tauri:
 const APP_MIN_WIDTH: f64 = 1050.0;
 const APP_MIN_HEIGHT: f64 = 700.0;
 
+/// A window's outside size and place. On Linux, its inside ones: there the
+/// outside isn't known until the window manager has placed the window (until
+/// then it reads as the window's place, so a new window's frame, outside less
+/// inside, came out hugely negative, and an app popped out was made twice the
+/// wallet's size), and afterwards it can be a dot out. The wallet's window has
+/// no frame there, so its inside and outside are the same.
+pub(crate) fn outside(window: &tauri::Window) -> (tauri::Result<tauri::PhysicalSize<u32>>, tauri::Result<tauri::PhysicalPosition<i32>>) {
+    #[cfg(target_os = "linux")]
+    {
+        (window.inner_size(), window.inner_position())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        (window.outer_size(), window.outer_position())
+    }
+}
+
 /// The size an app's window grows to, if the window is smaller than apps
 /// get (`APP_MIN_WIDTH` by `APP_MIN_HEIGHT`): wide to `widen`, the person's
 /// own wide width, when that's at least as wide, and no bigger than the
@@ -564,7 +581,7 @@ fn widen_window(app: &AppHandle, window: &tauri::Window, widen: Option<f64>) -> 
     // Its inside size (what's set again when the app closes: on Windows the
     // outside is bigger by its frame, and the window grew a little each time),
     // kept once: growing in two steps keeps the first.
-    let (Ok(inside), Ok(place)) = (window.inner_size(), window.outer_position()) else { return false };
+    let (Ok(inside), Ok(place)) = (window.inner_size(), outside(window).1) else { return false };
     RESTORE.lock().unwrap().get_or_insert((inside, place));
     trace(app, &format!("open: saved {inside:?} {place:?}, growing to {size:?}"));
     if window.is_maximized().unwrap_or(false) {
@@ -572,7 +589,7 @@ fn widen_window(app: &AppHandle, window: &tauri::Window, widen: Option<f64>) -> 
     }
     let _ = window.set_size(size);
     // Grown past the screen's right or bottom edge: moved back onto it.
-    if let (Some(m), Ok(pos), Ok(now)) = (window.current_monitor().ok().flatten(), window.outer_position(), window.outer_size()) {
+    if let (Some(m), (Ok(now), Ok(pos))) = (window.current_monitor().ok().flatten(), outside(window)) {
         let (right, bottom) = (m.position().x + m.size().width as i32, m.position().y + m.size().height as i32);
         let x = if pos.x + now.width as i32 > right { (right - now.width as i32).max(m.position().x) } else { pos.x };
         let y = if pos.y + now.height as i32 > bottom { (bottom - now.height as i32).max(m.position().y) } else { pos.y };
@@ -779,9 +796,10 @@ pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
     // The new window takes the wallet window's exact size, its frame
     // included, so the app neither grows nor shrinks as it pops out.
     let scale = main.scale_factor().unwrap_or(1.0);
-    let outer = main.outer_size().map(|s| s.to_logical::<f64>(scale)).map_err(|error| error.to_string())?;
+    let (main_size, main_place) = outside(&main);
+    let outer = main_size.map(|s| s.to_logical::<f64>(scale)).map_err(|error| error.to_string())?;
     let inner = main.inner_size().map(|s| s.to_logical::<f64>(scale)).map_err(|error| error.to_string())?;
-    let at = main.outer_position().map(|p| p.to_logical::<f64>(scale)).unwrap_or(tauri::LogicalPosition::new(80.0, 80.0));
+    let at = main_place.map(|p| p.to_logical::<f64>(scale)).unwrap_or(tauri::LogicalPosition::new(80.0, 80.0));
     // A little down and to the right of it, so the wallet shows behind;
     // up and to the left instead where that would leave the screen.
     let place = {
@@ -813,7 +831,7 @@ pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
         .build()
         .map_err(|error| error.to_string())?;
     // Its own frame (a title bar) comes off the inside, so the outside matches.
-    if let (Ok(now_outer), Ok(now_inner)) = (window.outer_size(), window.inner_size()) {
+    if let (Ok(now_outer), Ok(now_inner)) = (outside(&window).0, window.inner_size()) {
         let frame_w = now_outer.to_logical::<f64>(scale).width - now_inner.to_logical::<f64>(scale).width;
         let frame_h = now_outer.to_logical::<f64>(scale).height - now_inner.to_logical::<f64>(scale).height;
         let (width, height) = ((outer.width - frame_w).max(320.0), (outer.height - frame_h).max(240.0));
