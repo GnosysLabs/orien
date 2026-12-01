@@ -693,6 +693,7 @@ pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<
         identifier.copy_from_slice(&digest.as_bytes()[..16]);
         builder = builder.data_store_identifier(identifier);
     }
+    linux_prepare(&app);
     trace(&app, "open: before the app's view is added");
     // Made far off the window's edge, in the wallet's own ground colour, and
     // only moved into place once hidden: an empty view never flashes over
@@ -983,8 +984,6 @@ pub fn fit(app: &AppHandle) {
     {
         let _ = webview.set_position(position);
         let _ = webview.set_size(size);
-        // Linux lays the views out in a column: the app's share is set again.
-        linux_layout(app);
     }
 }
 
@@ -1017,30 +1016,71 @@ fn linux_layout(app: &AppHandle) {
     std::thread::spawn(move || linux_layout_now(&app));
 }
 
+/// Whether the open app shows under the bar in the wallet's window (Linux).
+#[cfg(target_os = "linux")]
+static LINUX_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[cfg(target_os = "linux")]
+static LINUX_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Linux puts a window's views in a column and shares its height out by
+/// what each view asks for, which for web views is whatever their pages
+/// hold. So the column's shares are set here instead, every time it's laid
+/// out, at any size: with an app showing, the wallet's view is the bar's
+/// strip and the app has the rest; otherwise the wallet's view has it all
+/// and an app's view (one just made, say) is off the bottom edge. Set up
+/// once, before the first app's view is made. Not from the window's thread.
+#[cfg(target_os = "linux")]
+fn linux_prepare(app: &AppHandle) {
+    use std::sync::atomic::Ordering::Relaxed;
+    if LINUX_READY.swap(true, Relaxed) {
+        return;
+    }
+    let Some(main) = app.get_webview("main") else { return LINUX_READY.store(false, Relaxed) };
+    let set = main.with_webview(|view| {
+        use gtk::prelude::*;
+        let wallet: gtk::Widget = view.inner().upcast();
+        let Some(column) = wallet.parent().and_then(|p| p.downcast::<gtk::Box>().ok()) else { return };
+        column.connect_size_allocate(move |column, all| {
+            let shown = LINUX_SHOWN.load(Relaxed);
+            let bar = (BAR as i32).min(all.height());
+            for child in column.children() {
+                if !child.is_visible() {
+                    continue;
+                }
+                let share = if child == wallet {
+                    gtk::Rectangle::new(all.x(), all.y(), all.width(), if shown { bar } else { all.height() })
+                } else if shown {
+                    gtk::Rectangle::new(all.x(), all.y() + bar, all.width(), (all.height() - bar).max(1))
+                } else {
+                    gtk::Rectangle::new(all.x(), all.y() + all.height(), all.width(), 1)
+                };
+                child.size_allocate(&share);
+            }
+        });
+    });
+    if set.is_err() {
+        LINUX_READY.store(false, Relaxed);
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn linux_prepare(_app: &AppHandle) {}
+
 #[cfg(target_os = "linux")]
 fn linux_layout_now(app: &AppHandle) {
     // As things are when it runs, so calls close together end the right way.
     let shown = OPEN.lock().unwrap().clone().is_some_and(|id| !ASIDE.load(std::sync::atomic::Ordering::Relaxed) && !is_popped(&id));
+    LINUX_SHOWN.store(shown, std::sync::atomic::Ordering::Relaxed);
     if let Some(main) = app.get_webview("main") {
         let _ = main.with_webview(move |view| {
             use gtk::prelude::*;
             let widget: gtk::Widget = view.inner().upcast();
             let Some(column) = widget.parent().and_then(|p| p.downcast::<gtk::Box>().ok()) else { return };
-            let height = column.allocated_height();
-            let bar = BAR as i32;
             for child in column.children() {
-                let wallet = child == widget;
-                let ask = match (shown, wallet) {
-                    (true, true) => bar,
-                    (true, false) => (height - bar).max(1),
-                    (false, _) => -1,
-                };
-                child.set_size_request(-1, ask);
-                column.set_child_packing(&child, !shown || !wallet, true, 0, gtk::PackType::Start);
                 // The app's view is shown and hidden here too, and kept out
                 // of the window's "show everything" (which bringing the
                 // window forward for a prompt does), or it came straight back.
-                if !wallet {
+                if child != widget {
                     child.set_no_show_all(!shown);
                     if shown { child.show_all() } else { child.hide() }
                 }
@@ -1051,14 +1091,13 @@ fn linux_layout_now(app: &AppHandle) {
 }
 
 /// Before an app's view leaves the wallet's window (popping out), on Linux:
-/// its pinned height goes, so it fits its own window.
+/// it shows again by itself, in its own window.
 #[cfg(target_os = "linux")]
 fn linux_unpin(webview: &tauri::Webview) {
     // app_pop_out is async (off the window's thread), so this may wait.
     let _ = webview.with_webview(|view| {
         use gtk::prelude::*;
         let widget: gtk::Widget = view.inner().upcast();
-        widget.set_size_request(-1, -1);
         widget.set_no_show_all(false);
         widget.show_all();
     });
