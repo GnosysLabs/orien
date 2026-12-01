@@ -853,6 +853,35 @@ pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
 /// against the first one, so setting the size alone (which keeps the place
 /// it reads) shifts it by the gap between the two windows.
 fn fill(window: &tauri::Window, webview: &tauri::Webview) {
+    // A Mac: the window's own inside is measured. (Asked for the inside size
+    // of a window whose one view came from another window, Tauri answers
+    // with that view's size there, so the view would be set to the size it
+    // already has and never follow the window.)
+    #[cfg(target_os = "macos")]
+    {
+        let (window, webview) = (window.clone(), webview.clone());
+        let handle = window.app_handle().clone();
+        let _ = handle.run_on_main_thread(move || {
+            use objc2::runtime::AnyObject;
+            let Ok(ns_window) = window.ns_window() else { return };
+            let ns_window = ns_window as *mut AnyObject;
+            if ns_window.is_null() {
+                return;
+            }
+            let inside: objc2_foundation::NSRect = unsafe {
+                let view: *mut AnyObject = objc2::msg_send![ns_window, contentView];
+                if view.is_null() {
+                    return;
+                }
+                objc2::msg_send![view, frame]
+            };
+            let _ = webview.set_bounds(tauri::Rect {
+                position: tauri::LogicalPosition::new(0.0, 0.0).into(),
+                size: tauri::LogicalSize::new(inside.size.width, inside.size.height).into(),
+            });
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
     if let Ok(inner) = window.inner_size() {
         let _ = webview.set_bounds(tauri::Rect { position: tauri::PhysicalPosition::new(0, 0).into(), size: inner.into() });
     }
