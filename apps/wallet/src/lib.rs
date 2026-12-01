@@ -1927,6 +1927,12 @@ async fn send_payment(app: AppHandle, to: String, amount: String, password: Opti
     let genesis = genesis_file(&dir)?;
     tauri::async_runtime::spawn_blocking(move || {
         let _turn = TURNS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        // Each payment is approved on its own: its password typed, or a
+        // Touch ID or Face ID answered for it (not one from a few minutes
+        // ago, which only keeps a swap's later steps from asking again).
+        if password.as_deref().is_none_or(str::is_empty) && biometric::enabled(&wallet_file) && !biometric::take_fresh(&wallet_file) {
+            return Err("password: needed".into());
+        }
         let mut wallet = open_signing(&wallet_file, password.as_deref())?;
         let _ = vault::keys(&dir, &wallet_file, password.as_deref());
         if to == wallet.address() {

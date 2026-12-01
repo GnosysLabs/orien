@@ -11211,7 +11211,7 @@
     button.innerHTML = '<span class="spinner"></span>Sending';
     try {
       const password = $("r-pw-field").hidden ? null : $("r-pw").value;
-      if (!password && view && view.locked && view.biometric) await invoke("biometric_unlock");
+      if (!password && view && view.biometric) await invoke("biometric_unlock");
       const sent = await invoke("send_payment", { to: pending.to, amount: String(pending.amount), password });
       if (password && $("r-bio").checked) { try { await invoke("biometric_enable", { password }); } catch {} }
       $("r-pw").value = "";
@@ -15110,7 +15110,7 @@
     $("tip-problem").hidden = true;
     try {
       const password = $("tip-pw-box").hidden ? null : $("tip-pw").value;
-      if (!password && view && view.locked && view.biometric) await invoke("biometric_unlock");
+      if (!password && view && view.biometric) await invoke("biometric_unlock");
       const sent = await invoke("send_payment", { to: p.author.tip_to, amount: String(amount), password });
       if (sent && sent.earlier) throw "An earlier payment from this wallet had to finish first, so this tip wasn't sent yet. Tap Tip again.";
       tip.busy = false;
@@ -16548,7 +16548,7 @@
     try {
       const pwBox = document.getElementById("ch-pay-pw");
       const password = pwBox ? pwBox.value : null;
-      if (!password && view && view.locked && view.biometric) await invoke("biometric_unlock");
+      if (!password && view && view.biometric) await invoke("biometric_unlock");
       const sent = await invoke("send_payment", { to: chat.conv.pay_to, amount: plainOrn(request.amount), password });
       if (sent && sent.earlier) { problem("ch-problem", "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again."); chat.paying = null; paintChat(); return; }
       await mk("POST", `/conversations/${chat.id}/paid`, { request: request.id });
@@ -18588,7 +18588,7 @@
     if (approve) $("si-yes").innerHTML = '<span class="spinner"></span>Paying';
     try {
       const password = $("si-pw-box").hidden ? null : $("si-pw").value;
-      if (approve && !password && view && view.locked && view.biometric) await invoke("biometric_unlock");
+      if (approve && !password && view && view.biometric) await invoke("biometric_unlock");
       await invoke("app_pay_answer", { id, approve, password });
       if (approve) { feel("success"); refresh(); }
       siClose();

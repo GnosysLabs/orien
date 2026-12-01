@@ -16,6 +16,23 @@ const UNLOCKED_FOR: Duration = Duration::from_secs(10 * 60);
 /// Passwords unlocked by Touch ID or Face ID, by wallet, and until when.
 static UNLOCKED: Mutex<Option<HashMap<String, (String, Instant)>>> = Mutex::new(None);
 
+/// A Touch ID or Face ID answered just now, by wallet: good for one
+/// payment, within a short while. A payment needs one of its own; the
+/// few minutes an unlock lasts are for the later steps of a swap or an
+/// order already approved, never for another payment.
+static FRESH: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
+const FRESH_FOR: Duration = Duration::from_secs(120);
+
+/// Uses up the Touch ID or Face ID just answered for this wallet, if any.
+pub fn take_fresh(wallet: &Path) -> bool {
+    FRESH
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .get_or_insert_with(HashMap::new)
+        .remove(&name(wallet))
+        .is_some_and(|at| at.elapsed() < FRESH_FOR)
+}
+
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 const SERVICE: &str = "network.orien.wallet";
 
@@ -177,6 +194,7 @@ pub fn unlock_for(wallet: &Path, what: &str) -> Result<(), String> {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .get_or_insert_with(HashMap::new)
             .insert(name(wallet), (password, Instant::now() + UNLOCKED_FOR));
+        FRESH.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).get_or_insert_with(HashMap::new).insert(name(wallet), Instant::now());
         Ok(())
     }
     #[cfg(not(any(target_os = "macos", target_os = "ios")))]
