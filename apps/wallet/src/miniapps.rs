@@ -1209,12 +1209,30 @@ fn linux_unpin(_webview: &tauri::Webview) {}
 fn linux_layout(_app: &AppHandle) {}
 
 /// The page, not the window beneath it, chooses the cursor (the pointing
-/// hand over what's clickable). With mini apps the wallet's page is a view
-/// laid over the window's own, whose arrow claims the whole window: once
-/// the pointer has left and come back, the Mac's web view defers to that
-/// claim and stops setting its cursor. With the window's cursor areas off,
-/// it sets it as it always did.
+/// hand over what's clickable). On a Mac the page is a view laid over the
+/// window's own view, and that view claims its whole area for the arrow
+/// (Tauri's window code does so in `resetCursorRects`). The Mac re-applies
+/// that claim whenever it rebuilds a window's cursor areas, which it does
+/// on a resize, a change of focus or a change in its views, so the arrow
+/// kept replacing the hand a moment after the page had set it. Here the
+/// window's view stops making that claim at all, for every window, so only
+/// the page sets the cursor; its cursor areas are also switched off, as
+/// before.
 pub fn page_owns_cursor(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| {
+            // Does nothing: the window's own view keeps no cursor area.
+            unsafe extern "C-unwind" fn keep_none(_view: *mut objc2::runtime::AnyObject, _cmd: objc2::runtime::Sel) {}
+            if let Some(class) = objc2::runtime::AnyClass::get(c"TaoView") {
+                unsafe {
+                    let imp: objc2::runtime::Imp = std::mem::transmute(keep_none as unsafe extern "C-unwind" fn(*mut objc2::runtime::AnyObject, objc2::runtime::Sel));
+                    objc2::ffi::class_replaceMethod(class as *const _ as *mut _, objc2::sel!(resetCursorRects), imp, c"v@:".as_ptr());
+                }
+            }
+        });
+    }
     no_cursor_rects(app, "main");
 }
 
