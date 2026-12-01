@@ -3238,7 +3238,15 @@ pub fn run() {
     // The window opens at the size and place it was left, never shown by
     // it: a start at login stays out of sight.
     #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_window_state::Builder::default().with_state_flags(background::WINDOW_STATE).build());
+    // (Not an app popped out into its own window: that opens at the wallet
+    // window's size every time. Put back to a remembered size, it came out
+    // twice as big on a Linux screen at double scale.)
+    let builder = builder.plugin(
+        tauri_plugin_window_state::Builder::default()
+            .with_state_flags(background::WINDOW_STATE)
+            .with_filter(|label| !label.starts_with("popped-"))
+            .build(),
+    );
     let builder = builder.plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_haptics::init()).plugin(tauri_plugin_notification::init()).plugin(tauri_plugin_opener::init());
     // iPhones scan the QR code another device shows, to move a wallet here.
     #[cfg(mobile)]
