@@ -1271,7 +1271,7 @@ pub fn page_owns_cursor(app: &AppHandle) {
     // The recorder first, so the keeper wraps it and sees AppKit or WebKit
     // as its own caller.
     #[cfg(all(target_os = "macos", debug_assertions))]
-    cursor_recorder();
+    cursor_recorder(app);
     #[cfg(target_os = "macos")]
     keep_page_cursor();
     no_cursor_rects(app, "main");
@@ -1386,7 +1386,7 @@ fn keep_page_cursor() {
 /// the code that set it go to /tmp/orien-cursor.log, to find what turns the
 /// pointing hand back into the arrow.
 #[cfg(all(target_os = "macos", debug_assertions))]
-fn cursor_recorder() {
+fn cursor_recorder(app: &AppHandle) {
     use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
     static ONCE: std::sync::Once = std::sync::Once::new();
     static ORIGINAL: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
@@ -1428,12 +1428,74 @@ fn cursor_recorder() {
             }
         }
     }
+    /// What the screen actually shows, sampled: if it isn't what the wallet
+    /// last set while the pointer is on a wallet window, the cursor showing,
+    /// the app in front and the window under the pointer are noted. Changes
+    /// nothing; it only tells whether the arrow comes from outside.
+    unsafe fn sample() {
+        unsafe {
+            let (Some(cursor), Some(event), Some(window_class), Some(app_class), Some(ws_class)) = (
+                AnyClass::get(c"NSCursor"),
+                AnyClass::get(c"NSEvent"),
+                AnyClass::get(c"NSWindow"),
+                AnyClass::get(c"NSApplication"),
+                AnyClass::get(c"NSWorkspace"),
+            ) else {
+                return;
+            };
+            let at: objc2_foundation::NSPoint = objc2::msg_send![event, mouseLocation];
+            let number: isize = objc2::msg_send![window_class, windowNumberAtPoint: at, belowWindowWithWindowNumber: 0isize];
+            let shared: *mut AnyObject = objc2::msg_send![app_class, sharedApplication];
+            let window: *mut AnyObject = objc2::msg_send![shared, windowWithWindowNumber: number];
+            if window.is_null() {
+                return;
+            }
+            let showing: *mut AnyObject = objc2::msg_send![cursor, currentSystemCursor];
+            let last = *LAST.lock().unwrap() as *mut AnyObject;
+            if showing.is_null() || last.is_null() {
+                return;
+            }
+            let hot = |c: *mut AnyObject| -> (f64, f64) { let p: objc2_foundation::NSPoint = objc2::msg_send![c, hotSpot]; (p.x, p.y) };
+            let arrow: *mut AnyObject = objc2::msg_send![cursor, arrowCursor];
+            let hand: *mut AnyObject = objc2::msg_send![cursor, pointingHandCursor];
+            let kind = |h: (f64, f64)| if h == hot(arrow) { "arrow" } else if h == hot(hand) { "hand" } else { "other" };
+            let (shown, set) = (kind(hot(showing)), kind(hot(last)));
+            static NOTED: Mutex<String> = Mutex::new(String::new());
+            let mut noted = NOTED.lock().unwrap();
+            if shown == set {
+                noted.clear();
+                return;
+            }
+            let ws: *mut AnyObject = objc2::msg_send![ws_class, sharedWorkspace];
+            let front: *mut AnyObject = objc2::msg_send![ws, frontmostApplication];
+            let id: *mut AnyObject = if front.is_null() { std::ptr::null_mut() } else { objc2::msg_send![front, bundleIdentifier] };
+            let id = if id.is_null() { String::from("?") } else { let c: *const std::ffi::c_char = objc2::msg_send![id, UTF8String]; std::ffi::CStr::from_ptr(c).to_string_lossy().into_owned() };
+            let line = format!("SCREEN shows {shown}, the wallet set {set}; app in front: {id}");
+            if *noted == line {
+                return;
+            }
+            *noted = line.clone();
+            let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() % 10_000_000).unwrap_or(0);
+            if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/orien-cursor.log") {
+                use std::io::Write;
+                let _ = writeln!(file, "{at:>7} {line}");
+            }
+        }
+    }
     ONCE.call_once(|| unsafe {
         let Some(class) = AnyClass::get(c"NSCursor") else { return };
         let Some(method) = class.instance_method(objc2::sel!(set)) else { return };
         let _ = ORIGINAL.set(method.implementation() as usize);
         let imp: Imp = std::mem::transmute(set as unsafe extern "C-unwind" fn(*mut AnyObject, Sel));
         objc2::ffi::class_replaceMethod(class as *const _ as *mut _, objc2::sel!(set), imp, c"v@:".as_ptr());
+    });
+    let app = app.clone();
+    static SAMPLER: std::sync::Once = std::sync::Once::new();
+    SAMPLER.call_once(move || {
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_millis(100));
+            let _ = app.run_on_main_thread(|| unsafe { sample() });
+        });
     });
 }
 
