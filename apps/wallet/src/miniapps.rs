@@ -478,9 +478,29 @@ fn synced_storage(kept: &serde_json::Value) -> String {
     )
 }
 
+/// To find where a window stops answering: with a file named `trace-on` in
+/// the wallet's data folder, each step of opening and closing an app is
+/// noted in `trace.log` there, as it starts (nothing is asked of the window
+/// to write it). Looked for once, as the wallet starts its first app.
+fn step(app: &AppHandle, what: &str) {
+    use std::io::Write;
+    static FILE: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    let file = FILE.get_or_init(|| {
+        let dir = apps_dir(app).ok()?.parent()?.to_path_buf();
+        dir.join("trace-on").exists().then(|| dir.join("trace.log"))
+    });
+    if let Some(file) = file
+        && let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(file)
+    {
+        let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() % 10_000_000).unwrap_or(0);
+        let _ = writeln!(file, "{at:>7} {:?} {what}", std::thread::current().id());
+    }
+}
+
 /// Debug builds: a line in /tmp/orien-miniapp-window.log, to follow the
 /// window's size through an app opening and closing.
 fn trace(app: &AppHandle, what: &str) {
+    step(app, what);
     #[cfg(debug_assertions)]
     {
         use std::io::Write;
@@ -541,9 +561,12 @@ fn grown(window: &tauri::Window, widen: Option<f64>) -> Option<(tauri::LogicalSi
 /// had come back when the app closes. Whether it grew.
 fn widen_window(app: &AppHandle, window: &tauri::Window, widen: Option<f64>) -> bool {
     let Some((_, size)) = grown(window, widen) else { return false };
-    let (Ok(outer), Ok(place)) = (window.outer_size(), window.outer_position()) else { return false };
-    *RESTORE.lock().unwrap() = Some((outer, place));
-    trace(app, &format!("open: saved {outer:?} {place:?}, growing to {size:?}"));
+    // Its inside size (what's set again when the app closes: on Windows the
+    // outside is bigger by its frame, and the window grew a little each time),
+    // kept once: growing in two steps keeps the first.
+    let (Ok(inside), Ok(place)) = (window.inner_size(), window.outer_position()) else { return false };
+    RESTORE.lock().unwrap().get_or_insert((inside, place));
+    trace(app, &format!("open: saved {inside:?} {place:?}, growing to {size:?}"));
     if window.is_maximized().unwrap_or(false) {
         let _ = window.unmaximize();
     }
@@ -613,9 +636,9 @@ pub async fn app_widen(app: AppHandle, widen: Option<f64>) -> bool {
     #[cfg(target_os = "macos")]
     {
         let Some((inner, size)) = grown(&window, widen) else { return false };
-        let (Ok(outer), Ok(place)) = (window.outer_size(), window.outer_position()) else { return false };
-        *RESTORE.lock().unwrap() = Some((outer, place));
-        trace(&app, &format!("open: saved {outer:?} {place:?}, gliding to {size:?}"));
+        let (Ok(inside), Ok(place)) = (window.inner_size(), window.outer_position()) else { return false };
+        RESTORE.lock().unwrap().get_or_insert((inside, place));
+        trace(&app, &format!("open: saved {inside:?} {place:?}, gliding to {size:?}"));
         let target = window.clone();
         let _ = app.run_on_main_thread(move || glide(&target, size.width - inner.width, size.height - inner.height));
         let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(GLIDE + Duration::from_millis(60))).await;
@@ -921,38 +944,48 @@ fn close_popped(app: &AppHandle, id: &str) {
     }
 }
 
-/// Closes the open app.
+/// Closes the open app. Async: its steps resize the window, which from a
+/// synchronous command (run on the window's own thread, inside the page's
+/// message) left the window not answering on Windows.
 #[tauri::command]
-pub fn app_close(app: AppHandle) -> Result<bool, String> {
+pub async fn app_close(app: AppHandle) -> Result<bool, String> {
+    step(&app, "close: asked");
     if let Some(open) = OPEN.lock().unwrap().take()
         && let Some(webview) = app.get_webview(&label(&open))
     {
         // What it saved last goes to the account before it closes.
+        step(&app, "close: hiding the view");
         let _ = webview.hide();
         linux_layout(&app);
+        step(&app, "close: asking the app to save");
         let _ = webview.eval("window.__orienFlush && window.__orienFlush()");
         // Back to its size at once, behind the app's plain ground; set
         // again once the app's view is gone, in case it held it.
         trace(&app, "close: start");
         let size = restore_window(&app);
         let restored = size.is_some();
-        let app = app.clone();
+        let later = app.clone();
         std::thread::spawn(move || {
+            let app = later;
             std::thread::sleep(Duration::from_millis(400));
             trace(&app, "close: 400 ms on, before the view closes");
             let closed = webview.close();
+            step(&app, "close: view closed, focus to the page");
             // The keyboard goes back to the wallet's page.
             if let Some(main) = app.get_webview("main") {
                 let _ = main.set_focus();
             }
             if let (Some((size, place)), Some(window)) = (size, app.get_window("main")) {
+                step(&app, "close: size again");
                 let set = window.set_size(size);
+                step(&app, "close: place again");
                 let _ = window.set_position(place);
                 trace(&app, &format!("close: view closed {closed:?}, size set again {set:?}"));
             }
             std::thread::sleep(Duration::from_millis(600));
             trace(&app, "close: a second on");
         });
+        step(&app, "close: answered");
         return Ok(restored);
     }
     Ok(restore_window(&app).is_some())
@@ -963,15 +996,20 @@ pub fn app_close(app: AppHandle) -> Result<bool, String> {
 fn restore_window(app: &AppHandle) -> Option<(tauri::PhysicalSize<u32>, tauri::PhysicalPosition<i32>)> {
     let window = app.get_window("main")?;
     // Resizable again, down to the window's own smallest size (tauri.conf.json).
+    step(app, "restore: no largest size");
     let _ = window.set_max_size(None::<tauri::Size>);
+    step(app, "restore: smallest size");
     let _ = window.set_min_size(Some(tauri::LogicalSize::new(719.0, 780.0)));
     let saved = RESTORE.lock().unwrap().take();
     trace(app, &format!("restore: saved {saved:?}"));
     let (size, place) = saved?;
     if window.is_maximized().unwrap_or(false) {
+        step(app, "restore: out of maximised");
         let _ = window.unmaximize();
     }
+    step(app, "restore: size");
     let set = window.set_size(size);
+    step(app, "restore: place");
     let _ = window.set_position(place);
     trace(app, &format!("restore: size set {set:?}"));
     Some((size, place))
@@ -2010,7 +2048,7 @@ fn fetch(apps: &Path, id: &str) -> Result<(), String> {
 pub async fn app_remove(app: AppHandle, id: String) -> Result<(), String> {
     let id = clean_id(&id).ok_or("no such app")?.to_string();
     if OPEN.lock().unwrap().as_deref() == Some(id.as_str()) {
-        let _ = app_close(app.clone())?;
+        let _ = app_close(app.clone()).await?;
     }
     close_popped(&app, &id);
     let apps = apps_dir(&app)?;
