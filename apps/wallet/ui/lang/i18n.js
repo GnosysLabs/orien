@@ -69,17 +69,17 @@
   function processText(node) {
     if (skipTextNode(node)) return;
     const cur = node.nodeValue || "";
-    if (!origText.has(node) || (lastText.has(node) && cur !== lastText.get(node))) {
+    // What the app wrote is the wording to translate: anything other than
+    // what was last left here is the app's, newer than the one remembered.
+    // (Remembering only the first wording seen put it back later, over what
+    // the app had written since.)
+    if (!origText.has(node) || cur !== lastText.get(node)) {
       origText.set(node, cur);
     }
     const base = origText.get(node);
     const next = currentLang === "en" ? base : translateCore(base);
-    if (next !== cur) {
-      lastText.set(node, next);
-      node.nodeValue = next;
-    } else if (currentLang === "en") {
-      lastText.delete(node);
-    }
+    if (next !== cur) node.nodeValue = next;
+    lastText.set(node, next);
   }
 
   function processAttrs(el) {
@@ -91,17 +91,16 @@
       const cur = el.getAttribute(attr) || "";
       if (!oMap) { oMap = {}; origAttr.set(el, oMap); }
       if (!lMap) { lMap = {}; lastAttr.set(el, lMap); }
-      if (!(attr in oMap) || (attr in lMap && cur !== lMap[attr])) {
+      // As for text: a value other than the one last left here is the
+      // app's own, and the newest. (A button named "Send SOL" when first
+      // seen was named so again later, on the ORN screen.)
+      if (!(attr in oMap) || cur !== lMap[attr]) {
         oMap[attr] = cur;
       }
       const base = oMap[attr];
       const next = currentLang === "en" ? base : translateCore(base);
-      if (next !== cur) {
-        lMap[attr] = next;
-        el.setAttribute(attr, next);
-      } else if (currentLang === "en") {
-        delete lMap[attr];
-      }
+      if (next !== cur) el.setAttribute(attr, next);
+      lMap[attr] = next;
     }
   }
 
