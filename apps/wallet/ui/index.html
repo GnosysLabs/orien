@@ -2762,6 +2762,7 @@
   .ap-edit-bar[hidden] { display: none; }
   .ap-edit-bar .hint { margin: 0; }
   .ap-edit-bar .pill { padding: 8px 20px; }
+  .ap-grid img, .ap-grid svg { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
   .ap-grid.editing .ap-app { cursor: grab; }
   .ap-grid.editing .ap-cell { touch-action: none; }
   .ap-grid.editing .ap-icon { animation: ap-wiggle 0.28s ease-in-out infinite alternate; }
@@ -7911,14 +7912,24 @@
   // account to the person's other computers.
   let apHoldTimer = 0, apHeld = false, apDrag = null;
   const apCells = () => [...$("ap-grid").querySelectorAll(".ap-cell[data-cell]")];
+  // Where a cell sits with nothing moving it (its place in the grid), not
+  // where it shows mid-slide.
+  const apHome = (c) => { const was = c.style.transform; c.style.transform = "none"; const r = c.getBoundingClientRect(); c.style.transform = was; return r; };
+  // No picture or text is ever dragged out of My Apps.
+  $("ap-grid").addEventListener("dragstart", (e) => e.preventDefault());
   $("ap-grid").addEventListener("pointerdown", (e) => {
     const cell = e.target.closest(".ap-cell[data-cell]");
     clearTimeout(apHoldTimer); apHeld = false;
     if (!cell || e.button !== 0 || e.target.closest("[data-remove], [data-preview]")) return;
     if (!apEditing) { apHoldTimer = setTimeout(() => { apHeld = true; apEdit(true); }, 550); return; }
-    // Arranging: this app follows the pointer once it moves a little.
+    e.preventDefault();
+    // Arranging: this app follows the pointer once it moves a little. The
+    // grid's places are taken now, fixed for the whole drag: the app goes to
+    // the place under the pointer, so nothing swaps back and forth while
+    // the others slide.
     const r = cell.getBoundingClientRect();
-    apDrag = { cell, id: cell.dataset.cell, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moving: false, pointer: e.pointerId };
+    apDrag = { cell, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moving: false, pointer: e.pointerId,
+      slots: apCells().map(apHome) };
   });
   document.addEventListener("pointermove", (e) => {
     if (!apDrag || e.pointerId !== apDrag.pointer) return;
@@ -7929,29 +7940,33 @@
       try { apDrag.cell.setPointerCapture(e.pointerId); } catch {}
     }
     const cells = apCells();
-    // The app it's over, by the middle of each cell: it takes that place.
-    const over = cells.find((c) => {
-      if (c === apDrag.cell) return false;
-      const r = c.getBoundingClientRect();
-      return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    });
-    if (over) {
+    const from = cells.indexOf(apDrag.cell);
+    // The place under the pointer; between places, the one it's nearest.
+    let to = apDrag.slots.findIndex((r) => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom);
+    if (to < 0) {
+      const centre = (r) => [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+      let best = Infinity;
+      apDrag.slots.forEach((r, i) => { const [x, y] = centre(r); const d = Math.hypot(e.clientX - x, e.clientY - y); if (d < best) { best = d; to = i; } });
+    }
+    if (to >= 0 && to !== from) {
+      // Where each shows now, then the move, then each slides from there.
       const before = new Map(cells.map((c) => [c, c.getBoundingClientRect()]));
-      const from = cells.indexOf(apDrag.cell), to = cells.indexOf(over);
-      over.parentNode.insertBefore(apDrag.cell, from < to ? over.nextSibling : over);
-      // The others slide to their new places.
-      for (const c of cells) {
-        if (c === apDrag.cell) continue;
-        const was = before.get(c), now = c.getBoundingClientRect();
-        if (was.left === now.left && was.top === now.top) continue;
+      const grid = $("ap-grid"), rest = cells.filter((c) => c !== apDrag.cell);
+      grid.insertBefore(apDrag.cell, rest[to] || rest[rest.length - 1].nextSibling);
+      for (const c of rest) {
+        const was = before.get(c);
         c.classList.remove("sliding");
+        c.style.transform = "none";
+        const now = c.getBoundingClientRect();
+        if (Math.abs(was.left - now.left) < 0.5 && Math.abs(was.top - now.top) < 0.5) { c.style.transform = ""; continue; }
         c.style.transform = `translate(${was.left - now.left}px, ${was.top - now.top}px)`;
-        requestAnimationFrame(() => { c.classList.add("sliding"); c.style.transform = ""; });
+        void c.offsetWidth;
+        c.classList.add("sliding");
+        c.style.transform = "";
       }
     }
     // The lifted app stays under the pointer, wherever its place now is.
-    apDrag.cell.style.transform = "";
-    const home = apDrag.cell.getBoundingClientRect();
+    const home = apHome(apDrag.cell);
     apDrag.cell.style.transform = `translate(${e.clientX - apDrag.dx - home.left}px, ${e.clientY - apDrag.dy - home.top}px)`;
   });
   const apDrop = () => {
