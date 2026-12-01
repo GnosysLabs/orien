@@ -26,6 +26,24 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-01',
+    products: ['wallet'],
+    version: '1.10.0',
+    title: 'Apps in Orien Wallet',
+    changes: [
+      'Orien Wallet on computers has Apps: games and tools made for Orien. Find them in Discover, add them to My Apps, and open them right in the wallet, with the Orien bar on top. Apps can sign you in and ask for payments in ORN, and the wallet always asks you first.',
+      'Discover shows each app with a screenshot, its category, what it can ask of you and the servers it talks to. A newer version of an app updates by itself, or right away with Update.',
+      'Every app version in Discover is approved by Orien and signed, and Orien Wallet installs only signed versions.',
+      'An app can open in its own window and keep going while you use the wallet. App windows can be made as big as you like, and opening an app from the small window grows it smoothly.',
+      'Signed in to Orien Network, your apps and what they save follow you to every computer. Games can post scores to leaderboards under your username.',
+      'Developer Mode, in Settings, loads an app from a folder to test it before submitting it on orien.network.',
+      'Music and video in apps play on Linux.',
+      'Home no longer shows the SOL labels on the Send and Receive buttons while ORN is picked.',
+      'Orien Wallet looks for a new version every hour while it is open, and as it opens.',
+      'The User Guide has a section on Apps, and Apps are in every language the wallet speaks.',
+    ],
+  },
+  {
     date: '2026-11-29',
     products: ['wallet', 'orien'],
     version: '1.9.48',
