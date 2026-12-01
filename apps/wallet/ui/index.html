@@ -2756,6 +2756,27 @@
   @media (hover: hover) { .ap-trash:hover { background: #ff5b51; transform: scale(1.06); } }
   .ap-trash:disabled { opacity: 0.6; }
   @keyframes ap-trash-in { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  /* Arranging My Apps (hold an app, or right-click it): every icon wiggles
+     with its bin, apps are dragged into a new order, Done ends it. */
+  .ap-edit-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 14px; }
+  .ap-edit-bar[hidden] { display: none; }
+  .ap-edit-bar .hint { margin: 0; }
+  .ap-edit-bar .pill { padding: 8px 20px; }
+  .ap-grid.editing .ap-app { cursor: grab; }
+  .ap-grid.editing .ap-cell { touch-action: none; }
+  .ap-grid.editing .ap-icon { animation: ap-wiggle 0.28s ease-in-out infinite alternate; }
+  .ap-grid.editing .ap-cell:nth-child(2n) .ap-icon { animation-duration: 0.31s; animation-delay: -0.12s; }
+  .ap-grid.editing .ap-cell:nth-child(3n) .ap-icon { animation-duration: 0.26s; animation-delay: -0.07s; }
+  @keyframes ap-wiggle { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
+  .ap-grid.editing .ap-cell.lifted { z-index: 3; cursor: grabbing; }
+  .ap-grid.editing .ap-cell.lifted .ap-icon { animation: none; transform: scale(1.08); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45); }
+  .ap-grid.editing .ap-cell.lifted .ap-trash { visibility: hidden; }
+  .ap-cell.sliding { transition: transform 0.2s ease; }
+  @media (hover: hover) { .ap-grid.editing .ap-app:hover .ap-icon { filter: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .ap-grid.editing .ap-icon { animation: none; outline: 2px solid var(--line); outline-offset: 3px; }
+    .ap-cell.sliding { transition: none; }
+  }
   .ap-empty { grid-column: 1 / -1; padding: 26px 4px; color: var(--dim); line-height: 1.5; }
   /* My Apps with nothing in it yet: a welcome, centred. */
   .ap-welcome { grid-column: 1 / -1; display: grid; justify-items: center; text-align: center; padding: 34px 8px 12px; }
@@ -4839,7 +4860,7 @@
         <button class="tab" role="tab" id="ap-tab-find" aria-selected="false">Discover</button>
         <button class="tab" role="tab" id="ap-tab-dev" aria-selected="false" hidden>In development</button>
       </div>
-      <div id="ap-mine"><div class="ap-grid" id="ap-grid"><div class="ap-skel-grid" aria-label="Loading your apps" role="status"><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div></div></div></div>
+      <div id="ap-mine"><div class="ap-edit-bar" id="ap-edit-bar" hidden><span class="hint" id="ap-edit-hint">Drag an app to move it. The bin removes it.</span><button class="pill pearl" type="button" id="ap-done">Done</button></div><div class="ap-grid" id="ap-grid"><div class="ap-skel-grid" aria-label="Loading your apps" role="status"><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div><div class="ap-skel-cell"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel ap-skel-name"></span></div></div></div></div>
       <div id="ap-find" hidden><div class="ap-cats" id="ap-cats" role="tablist" aria-label="Categories" hidden></div><div class="ap-list" id="ap-list"><div class="ap-skel-list" aria-label="Loading Discover" role="status"><div class="ap-skel-card"><span class="ap-skel ap-skel-shot"></span><span class="ap-skel-row"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-shot"></span><span class="ap-skel-row"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-shot"></span><span class="ap-skel-row"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></span></div><div class="ap-skel-card"><span class="ap-skel ap-skel-shot"></span><span class="ap-skel-row"><span class="ap-skel ap-skel-icon"></span><span class="ap-skel-lines"><span class="ap-skel ap-skel-line"></span><span class="ap-skel ap-skel-line short"></span></span></span></div></div></div></div>
       <div class="problem" id="ap-problem" hidden></div>
     </section>
@@ -7740,7 +7761,7 @@
   // (press and hold one to remove it). Discover: the apps Orien offers.
   // One opens over the whole window, under the Orien bar, in a webview of
   // its own.
-  let appsKept = [], appsFound = null, apHolding = null, apTabNow = "mine";
+  let appsKept = [], appsFound = null, apEditing = false, apTabNow = "mine";
   // Discover's categories; the Market's list replaces this when it loads.
   let appCats = [["games", "Games"], ["entertainment", "Entertainment"], ["tools", "Tools"], ["finance", "Finance"], ["social", "Social"], ["education", "Education"]];
   let apCat = "all", apPreview = null;
@@ -7766,7 +7787,7 @@
     $("ap-tab-dev").parentElement.classList.toggle("three", devMode);
     $("ap-mine").hidden = find; $("ap-find").hidden = !find;
     $("ap-problem").hidden = true;
-    apHolding = null;
+    apEditing = false;
     if (find) loadDiscover(); else loadMine();
   }
   $("ap-tab-mine").onclick = () => apTab("mine");
@@ -7789,7 +7810,7 @@
     try { appsKept = (await invoke("apps_installed")) || []; } catch (e) { problem("ap-problem", e); appsKept = []; }
     paintMine();
   }
-  // Held (or right-clicked): a red bin on the app's top right corner removes it.
+  // Arranging: a red bin on each app's top right corner removes it.
   const apTrash = (a) => `<button class="ap-trash" type="button" data-remove="${esc(a.id)}" aria-label="Remove ${esc(a.name)}" title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>`;
   function paintMine() {
     $("ap-dev").hidden = !devMode;
@@ -7797,19 +7818,34 @@
     // Apps loaded from a folder have their own tab while Developer Mode is
     // on; with it off they show here, so they're never out of reach.
     const mine = appsKept.filter((a) => !a.dev || !devMode);
+    if (!mine.length) apEditing = false;
+    $("ap-grid").classList.toggle("editing", apEditing);
+    $("ap-edit-bar").hidden = !apEditing;
+    $("ap-edit-hint").textContent = "Drag an app to move it. The bin removes it.";
     apDraw($("ap-grid"), mine.length
-      ? mine.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span>${a.dev ? '<span class="ap-devtag">Dev</span>' : ""}</button>${a.dev && apHolding !== a.id ? `<button class="pill ap-preview-btn" type="button" data-preview="${esc(a.id)}">Store page</button>` : ""}${apHolding === a.id ? apTrash(a) : ""}</div>`).join("")
+      ? mine.map((a) => `<div class="ap-cell" data-cell="${esc(a.id)}"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span>${a.dev ? '<span class="ap-devtag">Dev</span>' : ""}</button>${a.dev && !apEditing ? `<button class="pill ap-preview-btn" type="button" data-preview="${esc(a.id)}">Store page</button>` : ""}${apEditing ? apTrash(a) : ""}</div>`).join("")
       : apWelcome());
     if (!mine.length) apSuggest();
+  }
+  function apEdit(on) {
+    if (apEditing === on || apTabNow === "find") return;
+    apEditing = on;
+    paintMine();
+    if (on) feel("selection");
   }
   // In development: each folder-loaded app with its Store page preview,
   // and the way to load another.
   function paintDev() {
     const dev = appsKept.filter((a) => a.dev);
+    // Removing works here too (no arranging: these keep their own order).
+    if (!dev.length) apEditing = false;
+    $("ap-grid").classList.toggle("editing", apEditing);
+    $("ap-edit-bar").hidden = !apEditing;
+    $("ap-edit-hint").textContent = "The bin removes an app.";
     const plus = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
     const spark = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>';
     apDraw($("ap-grid"), dev.length
-      ? dev.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span></button><button class="pill ap-preview-btn" type="button" data-preview="${esc(a.id)}">Store page</button>${apHolding === a.id ? apTrash(a) : ""}</div>`).join("")
+      ? dev.map((a) => `<div class="ap-cell"><button class="ap-app" type="button" data-app="${esc(a.id)}"><span class="ap-icon">${apIcon(a)}</span><span class="ap-name" data-no-i18n>${esc(a.name)}</span></button>${apEditing ? apTrash(a) : `<button class="pill ap-preview-btn" type="button" data-preview="${esc(a.id)}">Store page</button>`}</div>`).join("")
         + `<div class="ap-cell"><button class="ap-app ap-load-tile" type="button" data-load-folder><span class="ap-icon">${plus}</span><span class="ap-name">Load a folder</span></button></div>`
         + (dev.some((a) => a.id === "demo") ? "" : `<div class="ap-cell"><button class="ap-app ap-load-tile" type="button" data-load-demo><span class="ap-icon">${spark}</span><span class="ap-name">Try the demo app</span></button></div>`)
       : `<div class="ap-welcome">
@@ -7869,18 +7905,77 @@
       ? list.map((a) => apCardHtml(a, true)).join("")
       : '<div class="ap-empty">No apps yet. They\'ll show here as they arrive.</div>');
   }
-  // Press and hold an app (or right-click it) to remove it.
-  let apHoldTimer = 0, apHeld = false;
+  // Press and hold an app (or right-click it) to arrange My Apps: every
+  // app wiggles with its bin, and is dragged to a new place. Done, Esc or a
+  // click on empty space ends it. The order is kept, and goes with the
+  // account to the person's other computers.
+  let apHoldTimer = 0, apHeld = false, apDrag = null;
+  const apCells = () => [...$("ap-grid").querySelectorAll(".ap-cell[data-cell]")];
   $("ap-grid").addEventListener("pointerdown", (e) => {
-    const b = e.target.closest("[data-app]");
+    const cell = e.target.closest(".ap-cell[data-cell]");
     clearTimeout(apHoldTimer); apHeld = false;
-    if (b) apHoldTimer = setTimeout(() => { apHeld = true; apHolding = b.dataset.app; paintMine(); feel("selection"); }, 550);
+    if (!cell || e.button !== 0 || e.target.closest("[data-remove], [data-preview]")) return;
+    if (!apEditing) { apHoldTimer = setTimeout(() => { apHeld = true; apEdit(true); }, 550); return; }
+    // Arranging: this app follows the pointer once it moves a little.
+    const r = cell.getBoundingClientRect();
+    apDrag = { cell, id: cell.dataset.cell, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moving: false, pointer: e.pointerId };
   });
+  document.addEventListener("pointermove", (e) => {
+    if (!apDrag || e.pointerId !== apDrag.pointer) return;
+    if (!apDrag.moving) {
+      if (Math.hypot(e.clientX - apDrag.x, e.clientY - apDrag.y) < 5) return;
+      apDrag.moving = true;
+      apDrag.cell.classList.add("lifted");
+      try { apDrag.cell.setPointerCapture(e.pointerId); } catch {}
+    }
+    const cells = apCells();
+    // The app it's over, by the middle of each cell: it takes that place.
+    const over = cells.find((c) => {
+      if (c === apDrag.cell) return false;
+      const r = c.getBoundingClientRect();
+      return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    });
+    if (over) {
+      const before = new Map(cells.map((c) => [c, c.getBoundingClientRect()]));
+      const from = cells.indexOf(apDrag.cell), to = cells.indexOf(over);
+      over.parentNode.insertBefore(apDrag.cell, from < to ? over.nextSibling : over);
+      // The others slide to their new places.
+      for (const c of cells) {
+        if (c === apDrag.cell) continue;
+        const was = before.get(c), now = c.getBoundingClientRect();
+        if (was.left === now.left && was.top === now.top) continue;
+        c.classList.remove("sliding");
+        c.style.transform = `translate(${was.left - now.left}px, ${was.top - now.top}px)`;
+        requestAnimationFrame(() => { c.classList.add("sliding"); c.style.transform = ""; });
+      }
+    }
+    // The lifted app stays under the pointer, wherever its place now is.
+    apDrag.cell.style.transform = "";
+    const home = apDrag.cell.getBoundingClientRect();
+    apDrag.cell.style.transform = `translate(${e.clientX - apDrag.dx - home.left}px, ${e.clientY - apDrag.dy - home.top}px)`;
+  });
+  const apDrop = () => {
+    if (!apDrag) return;
+    const { cell, moving } = apDrag;
+    apDrag = null;
+    if (!moving) return;
+    cell.classList.add("sliding");
+    cell.style.transform = "";
+    setTimeout(() => cell.classList.remove("lifted", "sliding"), 200);
+    const ids = apCells().map((c) => c.dataset.cell);
+    const at = new Map(ids.map((id, i) => [id, i]));
+    appsKept.sort((a, b) => (at.has(a.id) ? at.get(a.id) : 1e9) - (at.has(b.id) ? at.get(b.id) : 1e9));
+    invoke("app_order", { ids: appsKept.map((a) => a.id) }).catch(() => {});
+    apHeld = true;   // the click that ends a drag opens nothing
+  };
+  document.addEventListener("pointerup", apDrop);
+  document.addEventListener("pointercancel", apDrop);
   for (const kind of ["pointerup", "pointerleave", "pointercancel"]) $("ap-grid").addEventListener(kind, () => clearTimeout(apHoldTimer));
   $("ap-grid").addEventListener("contextmenu", (e) => {
-    const b = e.target.closest("[data-app]");
-    if (b) { e.preventDefault(); apHolding = b.dataset.app; paintMine(); }
+    if (e.target.closest("[data-app]")) { e.preventDefault(); apEdit(true); }
   });
+  $("ap-done").onclick = () => apEdit(false);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && apEditing && !$("apps").hidden) apEdit(false); });
   $("ap-grid").onclick = async (e) => {
     if (e.target.closest("[data-go-find]")) { apTab("find"); return; }
     if (e.target.closest("[data-load-folder]")) { apLoadFolder(); return; }
@@ -7892,12 +7987,13 @@
     const remove = e.target.closest("[data-remove]"), open = e.target.closest("[data-app]");
     if (remove) {
       remove.disabled = true;
-      try { await invoke("app_remove", { id: remove.dataset.remove }); apHolding = null; if (appsFound) appsFound.forEach((a) => { if (a.id === remove.dataset.remove) a.kept = null; }); await loadMine(); }
+      try { await invoke("app_remove", { id: remove.dataset.remove }); if (appsFound) appsFound.forEach((a) => { if (a.id === remove.dataset.remove) a.kept = null; }); await loadMine(); }
       catch (err) { remove.disabled = false; problem("ap-problem", err); }
       return;
     }
     if (apHeld) { apHeld = false; return; }
-    if (apHolding) { apHolding = null; paintMine(); return; }
+    // Arranging: a click on an app does nothing; on empty space, it ends.
+    if (apEditing) { if (!open) apEdit(false); return; }
     if (open) openApp(open.dataset.app);
   };
   async function updateApp(id, button) {
@@ -9830,6 +9926,7 @@
         "Open <b>Discover</b> and click an app to see its page, then click <b>Add</b>.",
         "Your apps wait in <b>My Apps</b>. Click one to open it: the window grows to fit it, with the Orien bar at the top.",
         "To close the app, click the cross at the right of the bar.",
+        "To arrange your apps, hold an app in <b>My Apps</b>, or right-click it, drag the apps into the order you like, then click <b>Done</b>.",
       ], "An app can ask you to sign in or to pay in ORN, and Orien Wallet always asks you first. To remove an app, hold it in My Apps, or right-click it, and click the bin.");
       add("Apps", "app-window", "Use an app in its own window", [
         "With an app open, click the square with an arrow at the right of the bar.",

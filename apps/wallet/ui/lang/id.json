@@ -2506,7 +2506,8 @@
         "Di Beranda, klik <b>Aplikasi</b>, tombol bulat dengan ikon wajah tersenyum.",
         "Buka <b>Jelajahi</b> dan klik sebuah aplikasi untuk melihat halamannya, lalu klik <b>Tambah</b>.",
         "Aplikasi Anda menunggu di <b>Aplikasi Saya</b>. Klik salah satu untuk membukanya: jendela membesar agar muat, dengan bilah Orien di bagian atas.",
-        "Untuk menutup aplikasi, klik tanda silang di sisi kanan bilah."
+        "Untuk menutup aplikasi, klik tanda silang di sisi kanan bilah.",
+        "Untuk menata aplikasi Anda, tahan sebuah aplikasi di <b>Aplikasi Saya</b>, atau klik kanan aplikasi itu, seret aplikasi ke urutan yang Anda inginkan, lalu klik <b>Selesai</b>."
       ],
       "note": "Aplikasi dapat meminta Anda masuk atau membayar dengan ORN, dan Orien Wallet selalu bertanya kepada Anda terlebih dahulu. Untuk menghapus aplikasi, tahan aplikasi itu di Aplikasi Saya, atau klik kanan, lalu klik ikon tempat sampah."
     },
@@ -2887,5 +2888,7 @@
   "Play without one": "Main tanpa kontroler",
   "Choose your app's folder (with index.html and orien-app.json)": "Pilih folder aplikasi Anda (berisi index.html dan orien-app.json)",
   "Choose a folder for {name}: it can read what's in it, and change nothing": "Pilih folder untuk {name}: aplikasi ini dapat membaca isinya, tanpa mengubah apa pun",
-  "For “": "Untuk “"
+  "For “": "Untuk “",
+  "Drag an app to move it. The bin removes it.": "Seret aplikasi untuk memindahkannya. Tempat sampah menghapusnya.",
+  "The bin removes an app.": "Tempat sampah menghapus aplikasi."
 }

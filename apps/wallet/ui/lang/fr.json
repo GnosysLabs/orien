@@ -2506,7 +2506,8 @@
         "Sur l'Accueil, cliquez sur <b>Applis</b>, le bouton rond avec un visage souriant.",
         "Ouvrez <b>Découvrir</b> et cliquez sur une appli pour voir sa page, puis cliquez sur <b>Ajouter</b>.",
         "Vos applis vous attendent dans <b>Mes applis</b>. Cliquez sur l'une d'elles pour l'ouvrir : la fenêtre s'agrandit pour l'accueillir, avec la barre Orien en haut.",
-        "Pour fermer l'appli, cliquez sur la croix à droite de la barre."
+        "Pour fermer l'appli, cliquez sur la croix à droite de la barre.",
+        "Pour ranger vos applis, maintenez une appli enfoncée dans <b>Mes applis</b>, ou faites un clic droit dessus, faites glisser les applis dans l'ordre voulu, puis cliquez sur <b>Terminé</b>."
       ],
       "note": "Une appli peut vous demander de vous connecter ou de payer en ORN, et Orien Wallet vous demande toujours votre accord d'abord. Pour retirer une appli, maintenez-la enfoncée dans Mes applis, ou faites un clic droit dessus, puis cliquez sur la corbeille."
     },
@@ -2887,5 +2888,7 @@
   "Play without one": "Jouer sans manette",
   "Choose your app's folder (with index.html and orien-app.json)": "Choisissez le dossier de votre appli (avec index.html et orien-app.json)",
   "Choose a folder for {name}: it can read what's in it, and change nothing": "Choisissez un dossier pour {name} : l'appli pourra lire son contenu, sans rien y modifier",
-  "For “": "Pour “"
+  "For “": "Pour “",
+  "Drag an app to move it. The bin removes it.": "Faites glisser une appli pour la déplacer. La corbeille la retire.",
+  "The bin removes an app.": "La corbeille retire une appli."
 }

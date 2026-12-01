@@ -2506,7 +2506,8 @@
         "在主页点击<b>应用</b>（带笑脸图标的圆形按钮）。",
         "打开<b>发现</b>，点击一个应用查看其页面，然后点击<b>添加</b>。",
         "你的应用都在<b>我的应用</b>中。点击即可打开：窗口会放大以适应应用，顶部显示 Orien 栏。",
-        "要关闭应用，请点击栏右侧的叉号。"
+        "要关闭应用，请点击栏右侧的叉号。",
+        "要整理应用，请在<b>我的应用</b>中按住某个应用或右键点击它，把应用拖成你想要的顺序，然后点击<b>完成</b>。"
       ],
       "note": "应用可能会请求你登录或用 ORN 付款，Orien Wallet 总会先征求你的同意。要移除应用，请在“我的应用”中按住它或右键点击，然后点击垃圾桶。"
     },
@@ -2887,5 +2888,7 @@
   "Play without one": "不用手柄直接玩",
   "Choose your app's folder (with index.html and orien-app.json)": "选择你的应用文件夹（包含 index.html 和 orien-app.json）",
   "Choose a folder for {name}: it can read what's in it, and change nothing": "为 {name} 选择一个文件夹：它可以读取其中的内容，但不会做任何更改",
-  "For “": "用途：“"
+  "For “": "用途：“",
+  "Drag an app to move it. The bin removes it.": "拖动应用即可移动它。点垃圾桶可将其移除。",
+  "The bin removes an app.": "点垃圾桶可移除应用。"
 }

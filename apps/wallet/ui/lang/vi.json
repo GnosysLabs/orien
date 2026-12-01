@@ -2506,7 +2506,8 @@
         "Ở Trang chủ, nhấn <b>Ứng dụng</b>, nút tròn có hình mặt cười.",
         "Mở <b>Khám phá</b> và nhấn vào một ứng dụng để xem trang của nó, sau đó nhấn <b>Thêm</b>.",
         "Ứng dụng của bạn nằm trong <b>Ứng dụng của tôi</b>. Nhấn vào một ứng dụng để mở: cửa sổ sẽ mở rộng cho vừa, với thanh Orien ở trên cùng.",
-        "Để đóng ứng dụng, nhấn dấu X ở bên phải thanh."
+        "Để đóng ứng dụng, nhấn dấu X ở bên phải thanh.",
+        "Để sắp xếp ứng dụng, nhấn giữ một ứng dụng trong <b>Ứng dụng của tôi</b> hoặc nhấp chuột phải vào nó, kéo các ứng dụng theo thứ tự bạn muốn, rồi nhấn <b>Xong</b>."
       ],
       "note": "Ứng dụng có thể yêu cầu bạn đăng nhập hoặc thanh toán bằng ORN, và Orien Wallet luôn hỏi bạn trước. Để xóa một ứng dụng, nhấn giữ ứng dụng đó trong Ứng dụng của tôi hoặc nhấp chuột phải vào nó, rồi nhấn biểu tượng thùng rác."
     },
@@ -2887,5 +2888,7 @@
   "Play without one": "Chơi không cần tay cầm",
   "Choose your app's folder (with index.html and orien-app.json)": "Chọn thư mục ứng dụng của bạn (có index.html và orien-app.json)",
   "Choose a folder for {name}: it can read what's in it, and change nothing": "Chọn một thư mục cho {name}: ứng dụng có thể đọc nội dung bên trong và không thay đổi gì",
-  "For “": "Nội dung: “"
+  "For “": "Nội dung: “",
+  "Drag an app to move it. The bin removes it.": "Kéo một ứng dụng để di chuyển nó. Thùng rác sẽ xóa nó.",
+  "The bin removes an app.": "Thùng rác xóa một ứng dụng."
 }

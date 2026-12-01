@@ -37,14 +37,15 @@ pub fn signed_in(dir: &Path) -> bool {
     load(dir).cookie.is_some()
 }
 
-/// Sends this computer's added and removed apps and gets the account's
-/// back, merged. None when signed out.
-pub fn apps_synced(dir: &Path, lines: &Value) -> Result<Option<Value>, String> {
+/// Sends this computer's added and removed apps, and the order it keeps
+/// them in, and gets the account's back, merged: `{ apps, order }`. None
+/// when signed out.
+pub fn apps_synced(dir: &Path, lines: &Value, order: &Value) -> Result<Option<Value>, String> {
     if load(dir).cookie.is_none() {
         return Ok(None);
     }
-    match call(dir, "PUT", "/me/apps", Some(json!({ "apps": lines }))) {
-        Ok(answer) => Ok(Some(answer["apps"].clone())),
+    match call(dir, "PUT", "/me/apps", Some(json!({ "apps": lines, "order": order }))) {
+        Ok(answer) => Ok(Some(answer)),
         Err(Failed::SignIn) => Ok(None),
         Err(failed) => Err(failed.into()),
     }

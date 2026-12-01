@@ -2506,7 +2506,8 @@
         "Klik op Start op <b>Apps</b>, de ronde knop met een lachend gezicht.",
         "Open <b>Ontdekken</b> en klik op een app om de pagina te zien, en klik dan op <b>Toevoegen</b>.",
         "Je apps wachten in <b>Mijn apps</b>. Klik op een app om hem te openen: het venster groeit mee, met de Orien-balk bovenaan.",
-        "Klik op het kruisje rechts in de balk om de app te sluiten."
+        "Klik op het kruisje rechts in de balk om de app te sluiten.",
+        "Om je apps te ordenen, houd je een app ingedrukt in <b>Mijn apps</b>, of klik je er met rechts op, sleep je de apps in de volgorde die je wilt en klik je op <b>Klaar</b>."
       ],
       "note": "Een app kan je vragen om in te loggen of in ORN te betalen, en Orien Wallet vraagt het jou altijd eerst. Om een app te verwijderen, houd je hem ingedrukt in Mijn apps, of klik je er met rechts op, en klik je op de prullenbak."
     },
@@ -2887,5 +2888,7 @@
   "Play without one": "Zonder controller spelen",
   "Choose your app's folder (with index.html and orien-app.json)": "Kies de map van je app (met index.html en orien-app.json)",
   "Choose a folder for {name}: it can read what's in it, and change nothing": "Kies een map voor {name}: de app kan lezen wat erin staat, en verandert niets",
-  "For “": "Voor “"
+  "For “": "Voor “",
+  "Drag an app to move it. The bin removes it.": "Sleep een app om hem te verplaatsen. De prullenbak verwijdert hem.",
+  "The bin removes an app.": "De prullenbak verwijdert een app."
 }

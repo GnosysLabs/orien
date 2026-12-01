@@ -2506,7 +2506,8 @@
         "Ana Sayfa'da gülen yüz simgeli yuvarlak düğme olan <b>Uygulamalar</b>'a tıklayın.",
         "<b>Keşfet</b>'i açın ve sayfasını görmek için bir uygulamaya tıklayın, ardından <b>Ekle</b>'ye tıklayın.",
         "Uygulamalarınız <b>Uygulamalarım</b>'da bekler. Açmak için birine tıklayın: pencere ona sığacak kadar büyür ve üstte Orien çubuğu bulunur.",
-        "Uygulamayı kapatmak için çubuğun sağındaki çarpıya tıklayın."
+        "Uygulamayı kapatmak için çubuğun sağındaki çarpıya tıklayın.",
+        "Uygulamalarınızı düzenlemek için <b>Uygulamalarım</b>'da bir uygulamaya basılı tutun veya sağ tıklayın, uygulamaları istediğiniz sıraya sürükleyin ve <b>Tamamlandı</b>'ya tıklayın."
       ],
       "note": "Bir uygulama giriş yapmanızı veya ORN ile ödemenizi isteyebilir; Orien Wallet her zaman önce size sorar. Bir uygulamayı kaldırmak için Uygulamalarım'da üzerine basılı tutun veya sağ tıklayın ve çöp kutusuna tıklayın."
     },
@@ -2887,5 +2888,7 @@
   "Play without one": "Kumandasız oyna",
   "Choose your app's folder (with index.html and orien-app.json)": "Uygulamanızın klasörünü seçin (index.html ve orien-app.json ile)",
   "Choose a folder for {name}: it can read what's in it, and change nothing": "{name} için bir klasör seçin: içindekileri okuyabilir, hiçbir şeyi değiştiremez",
-  "For “": "Açıklama: “"
+  "For “": "Açıklama: “",
+  "Drag an app to move it. The bin removes it.": "Bir uygulamayı taşımak için sürükleyin. Çöp kutusu onu kaldırır.",
+  "The bin removes an app.": "Çöp kutusu bir uygulamayı kaldırır."
 }

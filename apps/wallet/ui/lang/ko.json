@@ -2506,7 +2506,8 @@
         "홈 화면에서 웃는 얼굴 모양이 있는 동그란 버튼인 <b>앱</b>을 클릭하세요.",
         "<b>둘러보기</b>를 열고 앱을 클릭해 페이지를 확인한 뒤 <b>추가</b>를 클릭하세요.",
         "추가한 앱은 <b>내 앱</b>에 있습니다. 앱을 클릭하면 열리며, 창이 앱에 맞게 커지고 맨 위에 Orien 바가 나타납니다.",
-        "앱을 닫으려면 바 오른쪽의 X를 클릭하세요."
+        "앱을 닫으려면 바 오른쪽의 X를 클릭하세요.",
+        "앱을 정리하려면 <b>내 앱</b>에서 앱을 길게 누르거나 마우스 오른쪽 버튼으로 클릭하고, 원하는 순서로 앱을 드래그한 뒤 <b>완료</b>를 클릭하세요."
       ],
       "note": "앱이 로그인이나 ORN 결제를 요청할 수 있지만, Orien Wallet이 항상 먼저 확인을 받습니다. 앱을 제거하려면 내 앱에서 앱을 길게 누르거나 마우스 오른쪽 버튼으로 클릭한 뒤 휴지통을 클릭하세요."
     },
@@ -2887,5 +2888,7 @@
   "Play without one": "컨트롤러 없이 플레이",
   "Choose your app's folder (with index.html and orien-app.json)": "앱 폴더 선택(index.html과 orien-app.json 포함)",
   "Choose a folder for {name}: it can read what's in it, and change nothing": "{name}에서 사용할 폴더 선택: 내용을 읽기만 하고 아무것도 바꾸지 않습니다",
-  "For “": "용도: “"
+  "For “": "용도: “",
+  "Drag an app to move it. The bin removes it.": "앱을 드래그해 옮기세요. 휴지통을 누르면 제거됩니다.",
+  "The bin removes an app.": "휴지통을 누르면 앱이 제거됩니다."
 }

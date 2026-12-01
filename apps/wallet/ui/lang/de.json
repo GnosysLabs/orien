@@ -2506,7 +2506,8 @@
         "Klicke auf Start auf <b>Apps</b>, den runden Button mit dem lächelnden Gesicht.",
         "Öffne <b>Entdecken</b> und klicke auf eine App, um ihre Seite zu sehen, dann auf <b>Hinzufügen</b>.",
         "Deine Apps warten unter <b>Meine Apps</b>. Klicke auf eine, um sie zu öffnen: Das Fenster wird passend größer, mit der Orien-Leiste oben.",
-        "Um die App zu schließen, klicke auf das Kreuz rechts in der Leiste."
+        "Um die App zu schließen, klicke auf das Kreuz rechts in der Leiste.",
+        "Um deine Apps zu ordnen, halte unter <b>Meine Apps</b> eine App gedrückt oder klicke mit der rechten Maustaste darauf, ziehe die Apps in die gewünschte Reihenfolge und klicke dann auf <b>Fertig</b>."
       ],
       "note": "Eine App kann dich bitten, dich anzumelden oder in ORN zu zahlen, und Orien Wallet fragt dich immer zuerst. Um eine App zu entfernen, halte sie unter Meine Apps gedrückt oder klicke mit der rechten Maustaste darauf, und klicke dann auf den Papierkorb."
     },
@@ -2887,5 +2888,7 @@
   "Play without one": "Ohne Controller spielen",
   "Choose your app's folder (with index.html and orien-app.json)": "Wähle den Ordner deiner App (mit index.html und orien-app.json)",
   "Choose a folder for {name}: it can read what's in it, and change nothing": "Wähle einen Ordner für {name}: Die App kann seinen Inhalt lesen, aber nichts ändern",
-  "For “": "Für “"
+  "For “": "Für “",
+  "Drag an app to move it. The bin removes it.": "Ziehe eine App, um sie zu verschieben. Der Papierkorb entfernt sie.",
+  "The bin removes an app.": "Der Papierkorb entfernt eine App."
 }

@@ -187,8 +187,43 @@ pub async fn apps_installed(app: AppHandle) -> Result<Vec<Kept>, String> {
                 .collect()
         })
         .unwrap_or_default();
-    apps.sort_by_key(|a| a.manifest.name.to_lowercase());
+    // In the order the person put them in; any not placed yet after those,
+    // by name.
+    let placed = order(&dir).apps;
+    apps.sort_by_key(|a| (placed.iter().position(|id| *id == a.manifest.id).unwrap_or(usize::MAX), a.manifest.name.to_lowercase()));
     Ok(apps)
+}
+
+/// The order of the apps in My Apps, by id, and when it was arranged.
+#[derive(Serialize, Deserialize, Default, Clone)]
+struct Order {
+    apps: Vec<String>,
+    changed: i64,
+}
+
+fn order_file(apps: &Path) -> PathBuf {
+    apps.join("order.json")
+}
+
+fn order(apps: &Path) -> Order {
+    std::fs::read_to_string(order_file(apps)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+fn save_order(apps: &Path, order: &Order) {
+    let _ = std::fs::create_dir_all(apps);
+    let _ = std::fs::write(order_file(apps), serde_json::to_string(order).unwrap_or_default());
+}
+
+/// The person put My Apps in a new order: kept here, and with the account.
+#[tauri::command]
+pub fn app_order(app: AppHandle, ids: Vec<String>) -> Result<(), String> {
+    let apps = apps_dir(&app)?;
+    let ids: Vec<String> = ids.iter().filter_map(|id| clean_id(id)).map(str::to_string).take(500).collect();
+    save_order(&apps, &Order { apps: ids, changed: now_ms() });
+    std::thread::spawn(move || {
+        let _ = sync(&app);
+    });
+    Ok(())
 }
 
 /// The webview label for an app.
@@ -2453,8 +2488,19 @@ fn sync(app: &AppHandle) -> Result<bool, String> {
         }
     }
     let sent: Vec<serde_json::Value> = mine.iter().map(|(id, l)| serde_json::json!({ "id": id, "added": l["added"], "changed": l["changed"] })).collect();
-    let Some(merged) = crate::board::apps_synced(&dir, &serde_json::Value::Array(sent))? else { return Ok(false) };
+    // The order goes along once it has been arranged here.
+    let here_order = order(&apps);
+    let sent_order = if here_order.changed > 0 { serde_json::to_value(&here_order).unwrap_or_default() } else { serde_json::Value::Null };
+    let Some(answer) = crate::board::apps_synced(&dir, &serde_json::Value::Array(sent), &sent_order)? else { return Ok(false) };
+    let merged = answer["apps"].clone();
     let mut changed = false;
+    // Arranged later on another computer: that order here too.
+    if let Ok(theirs) = serde_json::from_value::<Order>(answer["order"].clone())
+        && theirs.changed > here_order.changed
+    {
+        changed |= theirs.apps != here_order.apps;
+        save_order(&apps, &theirs);
+    }
     let mut kept = serde_json::Map::new();
     for line in merged.as_array().into_iter().flatten() {
         let Some(id) = line["id"].as_str().and_then(clean_id) else { continue };
@@ -2470,7 +2516,7 @@ fn sync(app: &AppHandle) -> Result<bool, String> {
             changed = true;
         } else if !added && here {
             if OPEN.lock().unwrap().as_deref() == Some(id) {
-                let _ = app_close(app.clone());
+                let _ = tauri::async_runtime::block_on(app_close(app.clone()));
             }
             close_popped(app, id);
             let _ = std::fs::remove_dir_all(apps.join(id));

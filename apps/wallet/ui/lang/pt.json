@@ -2506,7 +2506,8 @@
         "No Início, clique em <b>Apps</b>, o botão redondo com um rosto sorridente.",
         "Abra <b>Descobrir</b> e clique em um app para ver a página dele, depois clique em <b>Adicionar</b>.",
         "Seus apps ficam em <b>Meus apps</b>. Clique em um para abri-lo: a janela cresce para caber nele, com a barra da Orien no topo.",
-        "Para fechar o app, clique no X à direita da barra."
+        "Para fechar o app, clique no X à direita da barra.",
+        "Para organizar seus apps, mantenha um app pressionado em <b>Meus apps</b>, ou clique com o botão direito nele, arraste os apps na ordem que quiser e clique em <b>Concluído</b>."
       ],
       "note": "Um app pode pedir para você entrar ou pagar em ORN, e o Orien Wallet sempre pergunta a você antes. Para remover um app, mantenha-o pressionado em Meus apps, ou clique com o botão direito nele, e clique na lixeira."
     },
@@ -2887,5 +2888,7 @@
   "Play without one": "Jogar sem controle",
   "Choose your app's folder (with index.html and orien-app.json)": "Escolha a pasta do seu app (com index.html e orien-app.json)",
   "Choose a folder for {name}: it can read what's in it, and change nothing": "Escolha uma pasta para {name}: ele pode ler o que há nela, sem alterar nada",
-  "For “": "Referente a “"
+  "For “": "Referente a “",
+  "Drag an app to move it. The bin removes it.": "Arraste um app para movê-lo. A lixeira o remove.",
+  "The bin removes an app.": "A lixeira remove um app."
 }
