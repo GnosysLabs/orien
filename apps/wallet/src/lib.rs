@@ -1804,6 +1804,11 @@ fn set_backdrop(app: AppHandle, red: u8, green: u8, blue: u8, light: Option<bool
     #[cfg(desktop)]
     if let Some(window) = app.get_window("main") {
         let _ = window.set_background_color(Some(tauri::window::Color(red, green, blue, 255)));
+        // The page's own view too: what a Mac fills a just-grown window with
+        // until the page has drawn there is this colour, not its grey.
+        if let Some(page) = app.get_webview("main") {
+            let _ = page.set_background_color(Some(tauri::window::Color(red, green, blue, 255)));
+        }
         let _ = window.set_theme(Some(if light { tauri::Theme::Light } else { tauri::Theme::Dark }));
     }
     #[cfg(target_os = "ios")]

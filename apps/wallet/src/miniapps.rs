@@ -516,43 +516,119 @@ fn bounds(window: &tauri::Window) -> Option<(tauri::LogicalPosition<f64>, tauri:
 const APP_MIN_WIDTH: f64 = 1050.0;
 const APP_MIN_HEIGHT: f64 = 700.0;
 
-/// Apps get a window at least `APP_MIN_WIDTH` by `APP_MIN_HEIGHT`: a smaller
-/// one grows (wide to `widen`, the person's own wide width, when that's at
-/// least as wide), and the exact size and place it had come back when the app
-/// closes. Whether it grew.
-fn widen_window(app: &AppHandle, window: &tauri::Window, widen: Option<f64>) -> bool {
-    let scale = window.scale_factor().unwrap_or(1.0);
-    let Ok(inner) = window.inner_size().map(|s| s.to_logical::<f64>(scale)) else { return false };
+/// The size an app's window grows to, if the window is smaller than apps
+/// get (`APP_MIN_WIDTH` by `APP_MIN_HEIGHT`): wide to `widen`, the person's
+/// own wide width, when that's at least as wide, and no bigger than the
+/// screen has room for.
+fn grown(window: &tauri::Window, widen: Option<f64>) -> Option<(tauri::LogicalSize<f64>, tauri::LogicalSize<f64>)> {
+    let scale = window.scale_factor().ok()?;
+    let inner = window.inner_size().ok()?.to_logical::<f64>(scale);
     if inner.width <= 0.0 || (inner.width >= APP_MIN_WIDTH && inner.height >= APP_MIN_HEIGHT) || window.is_fullscreen().unwrap_or(false) {
-        return false;
+        return None;
     }
-    let (Ok(size), Ok(place)) = (window.outer_size(), window.outer_position()) else { return false };
-    *RESTORE.lock().unwrap() = Some((size, place));
-    trace(app, &format!("open: saved {size:?} {place:?}, widening"));
-    let width = widen.unwrap_or(1200.0).max(APP_MIN_WIDTH).max(inner.width);
-    let _ = crate::window_wide(app.clone(), true, Some(width));
-    // Taller too, if it's short: kept on the screen.
-    if inner.height < APP_MIN_HEIGHT
-        && let Ok(now) = window.inner_size().map(|s| s.to_logical::<f64>(scale))
-    {
-        let room = window.current_monitor().ok().flatten().map(|m| m.size().height as f64 / m.scale_factor() - 60.0).unwrap_or(APP_MIN_HEIGHT);
-        let _ = window.set_size(tauri::LogicalSize::new(now.width, APP_MIN_HEIGHT.min(room).max(inner.height)));
-        if let (Some(m), Ok(pos), Ok(outer)) = (window.current_monitor().ok().flatten(), window.outer_position(), window.outer_size()) {
-            let bottom = m.position().y + m.size().height as i32;
-            if pos.y + outer.height as i32 > bottom {
-                let _ = window.set_position(tauri::PhysicalPosition::new(pos.x, (bottom - outer.height as i32).max(m.position().y)));
-            }
+    let (room_w, room_h) = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .map(|m| (m.size().width as f64 / m.scale_factor() - 40.0, m.size().height as f64 / m.scale_factor() - 60.0))
+        .unwrap_or((f64::MAX, f64::MAX));
+    let width = if inner.width >= APP_MIN_WIDTH { inner.width } else { widen.unwrap_or(1200.0).max(APP_MIN_WIDTH).min(room_w).max(inner.width) };
+    let height = inner.height.max(APP_MIN_HEIGHT.min(room_h));
+    Some((inner, tauri::LogicalSize::new(width, height)))
+}
+
+/// Grows a window too small for apps, at once; the exact size and place it
+/// had come back when the app closes. Whether it grew.
+fn widen_window(app: &AppHandle, window: &tauri::Window, widen: Option<f64>) -> bool {
+    let Some((_, size)) = grown(window, widen) else { return false };
+    let (Ok(outer), Ok(place)) = (window.outer_size(), window.outer_position()) else { return false };
+    *RESTORE.lock().unwrap() = Some((outer, place));
+    trace(app, &format!("open: saved {outer:?} {place:?}, growing to {size:?}"));
+    if window.is_maximized().unwrap_or(false) {
+        let _ = window.unmaximize();
+    }
+    let _ = window.set_size(size);
+    // Grown past the screen's right or bottom edge: moved back onto it.
+    if let (Some(m), Ok(pos), Ok(now)) = (window.current_monitor().ok().flatten(), window.outer_position(), window.outer_size()) {
+        let (right, bottom) = (m.position().x + m.size().width as i32, m.position().y + m.size().height as i32);
+        let x = if pos.x + now.width as i32 > right { (right - now.width as i32).max(m.position().x) } else { pos.x };
+        let y = if pos.y + now.height as i32 > bottom { (bottom - now.height as i32).max(m.position().y) } else { pos.y };
+        if (x, y) != (pos.x, pos.y) {
+            let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
         }
     }
     true
 }
 
-/// Widens the small window for an app, before the app's bar shows: the
-/// wallet's page grows with it once, instead of the bar and loading mark
-/// going through the sizes in between.
+/// How long a Mac's window takes to glide to its size for an app.
+#[cfg(target_os = "macos")]
+const GLIDE: Duration = Duration::from_millis(260);
+
+/// A Mac's window glides to its new size (wider by `wider`, taller by
+/// `taller`, its top left corner staying put unless that would leave the
+/// screen) instead of jumping there.
+#[cfg(target_os = "macos")]
+fn glide(window: &tauri::Window, wider: f64, taller: f64) {
+    use objc2::runtime::AnyObject;
+    use objc2_foundation::{NSPoint, NSRect, NSSize};
+    let Ok(ns_window) = window.ns_window() else { return };
+    let ns_window = ns_window as *mut AnyObject;
+    if ns_window.is_null() {
+        return;
+    }
+    unsafe {
+        let frame: NSRect = objc2::msg_send![ns_window, frame];
+        // A Mac measures up from the bottom: taller means a lower origin.
+        let mut to = NSRect::new(NSPoint::new(frame.origin.x, frame.origin.y - taller), NSSize::new(frame.size.width + wider, frame.size.height + taller));
+        let screen: *mut AnyObject = objc2::msg_send![ns_window, screen];
+        if !screen.is_null() {
+            let room: NSRect = objc2::msg_send![screen, visibleFrame];
+            let (right, top) = (room.origin.x + room.size.width, room.origin.y + room.size.height);
+            if to.origin.x + to.size.width > right {
+                to.origin.x = (right - to.size.width).max(room.origin.x);
+            }
+            if to.origin.y < room.origin.y {
+                to.origin.y = room.origin.y;
+            }
+            if to.origin.y + to.size.height > top {
+                to.origin.y = (top - to.size.height).max(room.origin.y);
+            }
+        }
+        let context = objc2::class!(NSAnimationContext);
+        let _: () = objc2::msg_send![context, beginGrouping];
+        let current: *mut AnyObject = objc2::msg_send![context, currentContext];
+        let _: () = objc2::msg_send![current, setDuration: GLIDE.as_secs_f64()];
+        let animator: *mut AnyObject = objc2::msg_send![ns_window, animator];
+        let _: () = objc2::msg_send![animator, setFrame: to, display: true];
+        let _: () = objc2::msg_send![context, endGrouping];
+    }
+}
+
+/// Grows a window too small for apps, before the app's bar shows: the page
+/// has its plain ground up meanwhile, so all that's seen is the window
+/// growing (gliding, on a Mac). Answers once it's at its size.
 #[tauri::command]
-pub fn app_widen(app: AppHandle, widen: Option<f64>) -> bool {
-    app.get_window("main").is_some_and(|window| widen_window(&app, &window, widen))
+pub async fn app_widen(app: AppHandle, widen: Option<f64>) -> bool {
+    let Some(window) = app.get_window("main") else { return false };
+    #[cfg(target_os = "macos")]
+    {
+        let Some((inner, size)) = grown(&window, widen) else { return false };
+        let (Ok(outer), Ok(place)) = (window.outer_size(), window.outer_position()) else { return false };
+        *RESTORE.lock().unwrap() = Some((outer, place));
+        trace(&app, &format!("open: saved {outer:?} {place:?}, gliding to {size:?}"));
+        let target = window.clone();
+        let _ = app.run_on_main_thread(move || glide(&target, size.width - inner.width, size.height - inner.height));
+        let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(GLIDE + Duration::from_millis(60))).await;
+        true
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let grew = widen_window(&app, &window, widen);
+        if grew {
+            let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(Duration::from_millis(120))).await;
+        }
+        grew
+    }
 }
 
 /// Opens an app over the wallet's window, edge to edge under the bar.

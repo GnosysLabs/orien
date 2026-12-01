@@ -2909,9 +2909,21 @@
   #app-host .ah-bar .pill.icon[hidden] { display: none; }
   /* Under the bar: the theme's own plain ground (dark, or light on light
      themes), as behind the mark while a wallet switches; never the picture. */
-  .ah-loading { position: absolute; inset: 52px 0 0; display: grid; place-items: center; background: var(--ground-deep); }
-  /* Closing: the plain ground alone, no loading mark. */
+  .ah-loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--ground-deep); }
+  /* Opening is one motion: the plain ground fades in over the page, the
+     window grows to an app's size with nothing else showing, then the bar
+     and the loading mark fade in at that size. */
+  #app-host { animation: ah-in 0.14s ease-out; }
+  @keyframes ah-in { from { opacity: 0; } }
+  #app-host .ah-bar, .ah-mark { transition: opacity 0.22s ease; }
+  #app-host.opening .ah-bar, #app-host.opening .ah-mark { opacity: 0; transition: none; }
+  .ah-mark { display: grid; place-items: center; }
+  /* Closing: the plain ground alone (no bar, no loading mark) while the
+     window goes back to its size, then it fades off the wallet's page. */
   #app-host.closing .ah-loading .mark { visibility: hidden; }
+  #app-host.closing .ah-bar { opacity: 0; transition: none; }
+  #app-host.leaving { opacity: 0; transition: opacity 0.16s ease; }
+  @media (prefers-reduced-motion: reduce) { #app-host { animation: none; } #app-host .ah-bar, .ah-mark, #app-host.leaving { transition: none; } }
   .ah-loading .mark { width: 56px; height: 56px; animation: brand-drift 12s ease-in-out infinite, breathe 1.6s ease-in-out infinite; }
   body.windows #app-host .ah-bar { padding-left: 14px; }
   #app-host .ah-icon { width: 26px; height: 26px; border-radius: 8px; overflow: hidden; flex: none; display: grid; place-items: center;
@@ -5800,7 +5812,7 @@
     <button class="pill icon" id="ah-pop" type="button" aria-label="Pop out into its own window" title="Pop out into its own window"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg></button>
     <button class="pill icon" id="ah-close" type="button" aria-label="Close" title="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
-  <div class="ah-loading" role="status" aria-label="Loading"><span class="mark brand"></span></div>
+  <div class="ah-loading" role="status" aria-label="Loading"><span class="ah-mark"><span class="mark brand"></span></span></div>
 </div>
 <div id="si-veil" hidden><div id="si-card" role="dialog" aria-modal="true" aria-labelledby="si-title">
   <div id="si-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg></div>
@@ -8109,21 +8121,35 @@
     // Already in a window of its own: that window comes forward.
     if (await invoke("app_focus_popped", { id }).catch(() => false)) return;
     const kept = appsKept.find((a) => a.id === id) || (appsFound || []).find((a) => a.id === id);
-    // From the small window: it widens first, with this page in it, and the
-    // app's bar shows once it's wide (not stretched through the sizes between).
-    const before = window.innerWidth;
-    if (await invoke("app_widen", { widen: wideForApp() }).catch(() => false)) {
-      for (let i = 0; i < 12 && window.innerWidth === before; i++) await new Promise((done) => setTimeout(done, 25));
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-    }
+    // One motion: the plain ground fades in over this page, the window grows
+    // to an app's size behind it (nothing else to see), then the bar and the
+    // loading mark fade in at that size.
+    const host = $("app-host"), frame = () => new Promise((done) => requestAnimationFrame(done));
     $("ah-name").textContent = kept ? kept.name : "";
     $("ah-icon").innerHTML = kept ? apIcon(kept) : "";
-    $("app-host").hidden = false;
+    host.classList.remove("closing", "leaving");
+    host.classList.add("opening");
+    host.hidden = false;
+    await new Promise((done) => setTimeout(done, 150));
     document.body.classList.add("app-open");
+    if (await invoke("app_widen", { widen: wideForApp() }).catch(() => false)) {
+      // Settled: the same width two frames running.
+      for (let i = 0, last = -1; i < 20 && last !== window.innerWidth; i++) { last = window.innerWidth; await frame(); await frame(); }
+    }
+    host.classList.remove("opening");
     // The newest version and what it saved with the account, if they come quickly.
     await Promise.race([Promise.all([invoke("app_freshen", { id }).catch(() => {}), invoke("app_data_pull", { id }).catch(() => {})]), new Promise((done) => setTimeout(done, 4000))]);
     try { await invoke("app_open", { id, widen: wideForApp() }); }
-    catch (e) { $("app-host").hidden = true; document.body.classList.remove("app-open"); invoke("app_close").catch(() => {}); problem($("app-page").hidden ? "ap-problem" : "ap-page-problem", e); }
+    catch (e) { await invoke("app_close").catch(() => {}); await leaveApp(); problem($("app-page").hidden ? "ap-problem" : "ap-page-problem", e); }
+  }
+  // The app's plain ground fades off the wallet's page.
+  async function leaveApp() {
+    const host = $("app-host");
+    document.body.classList.remove("app-open");
+    host.classList.add("leaving");
+    await new Promise((done) => setTimeout(done, 170));
+    host.hidden = true;
+    host.classList.remove("closing", "leaving", "opening");
   }
   // Closing: the app's plain ground stays up while the window goes back to
   // its size, then Home shows, already at that size.
@@ -8134,9 +8160,7 @@
     // Widened for the app: wait for the window to settle back (at most half a second).
     for (let i = 0; i < 10 && shrinking && window.innerWidth === before; i++) await new Promise((done) => setTimeout(done, 50));
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-    $("app-host").hidden = true;
-    $("app-host").classList.remove("closing");
-    document.body.classList.remove("app-open");
+    await leaveApp();
   }
   $("ah-close").onclick = closeApp;
   // Pop out: the app moves to a window of its own (still playing), and this
@@ -8148,10 +8172,9 @@
       $("app-host").classList.add("closing");
       const shrinking = await invoke("app_pop_out");
       for (let i = 0; i < 10 && shrinking && window.innerWidth === before; i++) await new Promise((done) => setTimeout(done, 50));
-      $("app-host").hidden = true;
-      document.body.classList.remove("app-open");
-    } catch (e) { problem($("app-page").hidden ? "ap-problem" : "ap-page-problem", e); }
-    finally { $("app-host").classList.remove("closing"); $("ah-pop").disabled = false; }
+      await leaveApp();
+    } catch (e) { $("app-host").classList.remove("closing"); problem($("app-page").hidden ? "ap-problem" : "ap-page-problem", e); }
+    finally { $("ah-pop").disabled = false; }
   };
   $("hd-articles").onclick = openArticles;
   setTimeout(loadArticles, 4000);
