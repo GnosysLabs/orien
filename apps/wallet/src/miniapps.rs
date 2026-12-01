@@ -1470,7 +1470,43 @@ fn cursor_recorder(app: &AppHandle) {
             let front: *mut AnyObject = objc2::msg_send![ws, frontmostApplication];
             let id: *mut AnyObject = if front.is_null() { std::ptr::null_mut() } else { objc2::msg_send![front, bundleIdentifier] };
             let id = if id.is_null() { String::from("?") } else { let c: *const std::ffi::c_char = objc2::msg_send![id, UTF8String]; std::ffi::CStr::from_ptr(c).to_string_lossy().into_owned() };
-            let line = format!("SCREEN shows {shown}, the wallet set {set}; app in front: {id}");
+            // Windows of other apps above the wallet's at the pointer.
+            unsafe extern "C" {
+                fn CGWindowListCopyWindowInfo(option: u32, relative: u32) -> *mut AnyObject;
+            }
+            let ns = |text: &std::ffi::CStr| -> *mut AnyObject { let class = AnyClass::get(c"NSString").unwrap(); objc2::msg_send![class, stringWithUTF8String: text.as_ptr()] };
+            let text_of = |o: *mut AnyObject| -> String { if o.is_null() { return String::new() } let c: *const std::ffi::c_char = objc2::msg_send![o, description]; let d: *mut AnyObject = c as *mut AnyObject; let u: *const std::ffi::c_char = objc2::msg_send![d, UTF8String]; if u.is_null() { String::new() } else { std::ffi::CStr::from_ptr(u).to_string_lossy().into_owned() } };
+            let screen_class = AnyClass::get(c"NSScreen").unwrap();
+            let main: *mut AnyObject = objc2::msg_send![screen_class, mainScreen];
+            let frame: objc2_foundation::NSRect = objc2::msg_send![main, frame];
+            let (px, py) = (at.x, frame.size.height - at.y);
+            let mine: isize = objc2::msg_send![window, windowNumber];
+            let list = CGWindowListCopyWindowInfo(1, 0);
+            let mut above = Vec::new();
+            if !list.is_null() {
+                let count: usize = objc2::msg_send![list, count];
+                for n in 0..count {
+                    let w: *mut AnyObject = objc2::msg_send![list, objectAtIndex: n];
+                    let number: *mut AnyObject = objc2::msg_send![w, objectForKey: ns(c"kCGWindowNumber")];
+                    let number: isize = if number.is_null() { 0 } else { objc2::msg_send![number, integerValue] };
+                    if number == mine {
+                        break;
+                    }
+                    let b: *mut AnyObject = objc2::msg_send![w, objectForKey: ns(c"kCGWindowBounds")];
+                    if b.is_null() {
+                        continue;
+                    }
+                    let get = |k: &std::ffi::CStr| -> f64 { let v: *mut AnyObject = objc2::msg_send![b, objectForKey: ns(k)]; if v.is_null() { 0.0 } else { objc2::msg_send![v, doubleValue] } };
+                    let (x, y, wd, ht) = (get(c"X"), get(c"Y"), get(c"Width"), get(c"Height"));
+                    if px >= x && px <= x + wd && py >= y && py <= y + ht {
+                        let owner: *mut AnyObject = objc2::msg_send![w, objectForKey: ns(c"kCGWindowOwnerName")];
+                        let layer: *mut AnyObject = objc2::msg_send![w, objectForKey: ns(c"kCGWindowLayer")];
+                        above.push(format!("{} (layer {})", text_of(owner), text_of(layer)));
+                    }
+                }
+                let _: () = objc2::msg_send![list, release];
+            }
+            let line = format!("SCREEN shows {shown}, the wallet set {set}; app in front: {id}; above the wallet here: [{}]", above.join(", "));
             if *noted == line {
                 return;
             }
