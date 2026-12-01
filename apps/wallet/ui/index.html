@@ -9796,6 +9796,25 @@
         "To take it down, open the Theme Store, then <b>Yours</b>, and click <b>Remove from store</b> twice.",
       ], "Editing your theme later doesn’t change the shared one. Share it again as a new theme if you like the new version better.");
     }
+    // Apps: computers only.
+    if (!phone) {
+      add("Apps", "apps", "Find and open apps", [
+        `On Home, click ${round("Apps", "a smiling face")}.`,
+        "Open <b>Discover</b> and click an app to see its page, then click <b>Add</b>.",
+        "Your apps wait in <b>My Apps</b>. Click one to open it: the window grows to fit it, with the Orien bar at the top.",
+        "To close the app, click the cross at the right of the bar.",
+      ], "An app can ask you to sign in or to pay in ORN, and Orien Wallet always asks you first. To remove an app, hold it in My Apps, or right-click it, and click the bin.");
+      add("Apps", "app-window", "Use an app in its own window", [
+        "With an app open, click the square with an arrow at the right of the bar.",
+        "The app moves into a window of its own and keeps going, and Orien Wallet goes back to its own screens.",
+        "Make the app’s window as big as you like. Close it to close the app.",
+      ]);
+      add("Apps", "app-sync", "Keep your apps on every computer", [
+        "Sign in to Orien Network.",
+        "Your apps, and what they save, like your progress, follow you to every computer signed in to the same account.",
+        `To keep them on this computer only, open ${gear}, then <b>Privacy and security</b>, and turn off <b>Keep apps in your account</b>.`,
+      ], "Scores on an app’s leaderboards show your Orien Network username and picture.");
+    }
     return g;
   })();
   function paintGuides() {

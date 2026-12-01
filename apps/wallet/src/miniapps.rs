@@ -225,10 +225,44 @@ fn policy(m: &Manifest) -> String {
     )
 }
 
+/// Wording the wallet shows outside its own page (the card in an app, a
+/// folder window's title), in the language picked in Settings: from the same
+/// language packs the page uses. English when there's none.
+fn say(app: &AppHandle, english: &str) -> String {
+    static PACKS: Mutex<Option<(String, serde_json::Map<String, serde_json::Value>)>> = Mutex::new(None);
+    let Some(code) = crate::folder(app).ok().and_then(|dir| crate::contacts::prefs(&dir).get("lang").map(|p| p.value.clone())) else {
+        return english.to_string();
+    };
+    if code == "en" || !code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return english.to_string();
+    }
+    let mut packs = PACKS.lock().unwrap();
+    if packs.as_ref().is_none_or(|(kept, _)| kept != &code) {
+        let pack = app
+            .asset_resolver()
+            .get(format!("lang/{code}.json"))
+            .and_then(|asset| serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(&asset.bytes).ok())
+            .unwrap_or_default();
+        *packs = Some((code, pack));
+    }
+    let key = english.replace(['\u{2018}', '\u{2019}'], "'");
+    packs.as_ref().and_then(|(_, pack)| pack.get(&key)).and_then(|v| v.as_str()).map_or_else(|| english.to_string(), str::to_string)
+}
+
 /// The page script every app gets: `window.orien`.
-fn bridge(m: &Manifest, sync: Option<&serde_json::Value>) -> String {
+fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>) -> String {
     let saved = sync.map(|kept| synced_storage(kept)).unwrap_or_default();
-    let saved = if m.best_with_controller { format!("{saved}\n{CONTROLLER_ASK}") } else { saved };
+    let saved = if m.best_with_controller {
+        // The wallet's card, in the wallet's language.
+        let mut card = CONTROLLER_ASK.to_string();
+        for words in ["Best with a controller", "Press any button on your controller to connect it.", "Play without one"] {
+            let said: String = say(app, words).chars().filter(|c| !matches!(c, '<' | '>' | '&' | '"' | '`' | '$' | '\\')).collect();
+            card = card.replace(words, &said);
+        }
+        format!("{saved}\n{card}")
+    } else {
+        saved
+    };
     let saved = if cfg!(target_os = "linux") { format!("{saved}\n{LINUX_MEDIA}") } else { saved };
     let name = serde_json::to_string(&m.name).unwrap_or_else(|_| "\"\"".into());
     let id = serde_json::to_string(&m.id).unwrap_or_else(|_| "\"\"".into());
@@ -706,7 +740,7 @@ pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<
     let home_alt = format!("http://{SCHEME}.localhost/{id}/");
     #[allow(unused_mut)]
     let mut builder = tauri::webview::WebviewBuilder::new(label(&id), tauri::WebviewUrl::CustomProtocol(url))
-        .initialization_script(bridge(&m, synced.as_ref()))
+        .initialization_script(bridge(&app, &m, synced.as_ref()))
         // Only its own pages: no other website, no new windows.
         .on_navigation(move |url| {
             let url = url.as_str();
@@ -1432,7 +1466,7 @@ fn folder(app: &AppHandle, id: &str, name: &str, asked: FolderAsk) -> Result<ser
         }
         "choose" => {
             use tauri_plugin_dialog::DialogExt;
-            let mut dialog = app.dialog().file().set_title(format!("Choose a folder for {name}: it can read what's in it, and change nothing"));
+            let mut dialog = app.dialog().file().set_title(say(app, "Choose a folder for {name}: it can read what's in it, and change nothing").replace("{name}", name));
             if let Some(start) = kept() {
                 dialog = dialog.set_directory(start);
             }
@@ -2334,7 +2368,7 @@ pub async fn app_load_folder(app: AppHandle) -> Result<Option<Manifest>, String>
     if !crate::settings(&dir).developer_mode {
         return Err("Turn on Developer Mode in Settings first.".into());
     }
-    let picked = app.dialog().file().set_title("Choose your app's folder (with index.html and orien-app.json)").blocking_pick_folder();
+    let picked = app.dialog().file().set_title(say(&app, "Choose your app's folder (with index.html and orien-app.json)")).blocking_pick_folder();
     let Some(folder) = picked.and_then(|f| f.into_path().ok()) else { return Ok(None) };
     if !folder.join("orien-app.json").is_file() {
         return Err("That folder has no orien-app.json. Choose the folder with your app's index.html and orien-app.json.".into());
