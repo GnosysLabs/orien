@@ -262,6 +262,22 @@ fi
 ln -sfn "$VERSION/SHA256SUMS" SHA256SUMS
 # The website is served from its newest release; link the wallet folder in.
 ln -sfn "$WEB_ROOT/wallet" "$WEB_ROOT/current/wallet"
+# Before anything sees it: every file arrived exactly as built here, and
+# the Linux AppImage unpacks in full on this server. (1.10.0's AppImage was
+# damaged on its way from the build machine and went out so: a check on the
+# machine that built it isn't enough.)
+(cd "$WEB_ROOT/wallet/$VERSION" && sha256sum -c --quiet SHA256SUMS) || { echo "Not published: a file on the server isn't the one built" >&2; rm -f "$WEB_ROOT/wallet/latest.json.new"; exit 1; }
+if [ -f "$VERSION/Orien-Wallet.AppImage" ]; then
+    T=$(mktemp -d)
+    cp "$VERSION/Orien-Wallet.AppImage" "$T/check.AppImage" && chmod +x "$T/check.AppImage"
+    (cd "$T" && ./check.AppImage --appimage-extract >/dev/null 2>err) || true
+    e=$(cat "$T/err"); n=$(find "$T/squashfs-root" -type f 2>/dev/null | wc -l); rm -rf "$T"
+    if [ -n "$e" ] || [ "$n" -lt 1000 ]; then
+        echo "Not published: the Linux AppImage doesn't unpack in full on the server ($n files; $e)" >&2
+        rm -f "$WEB_ROOT/wallet/latest.json.new"; exit 1
+    fi
+    echo "The Linux AppImage unpacks in full on the server ($n files)."
+fi
 # Last, and in one step: copies of the app now see the new version.
 mv "$WEB_ROOT/wallet/latest.json.new" "$WEB_ROOT/wallet/latest.json"
 REMOTE
