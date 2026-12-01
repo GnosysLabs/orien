@@ -2167,6 +2167,26 @@
     [
       "^(\\d+) of (\\d+)$",
       "{0}/{1}"
+    ],
+    [
+      "^Update to (\\S+)$",
+      "{0} sürümüne güncelle"
+    ],
+    [
+      "^Remove (.+)$",
+      "{0} uygulamasını kaldır"
+    ],
+    [
+      "^The category must be one of: (.+)\\.$",
+      "Kategori şunlardan biri olmalıdır: {0}."
+    ],
+    [
+      "^Sign in to put your scores on (.+)'s leaderboards, under your Orien Network username and picture\\. Enter your email and type the 6-digit code we send; new here, you'll pick a username too\\.$",
+      "Skorlarınızı Orien Network kullanıcı adınız ve resminizle {0} skor tablolarına eklemek için giriş yapın. E-postanızı girin ve gönderdiğimiz 6 haneli kodu yazın; yeniyseniz bir kullanıcı adı da seçeceksiniz."
+    ],
+    [
+      "^Pay ([\\d.,]+) ORN to$",
+      "{0} ORN öde:"
     ]
   ],
   "_guides": {
@@ -2479,6 +2499,33 @@
         "Makine bir dakika içinde Rig’lerin bölümünde görünür."
       ],
       "note": "Kodu değiştir, yeni rig’lerin eski kodla katılmasını durdurur; listedekiler kalır. Her makinenin ödülü, kazı yaptığı adrese gider."
+    },
+    "apps": {
+      "title": "Uygulama bulun ve açın",
+      "steps": [
+        "Ana Sayfa'da gülen yüz simgeli yuvarlak düğme olan <b>Uygulamalar</b>'a tıklayın.",
+        "<b>Keşfet</b>'i açın ve sayfasını görmek için bir uygulamaya tıklayın, ardından <b>Ekle</b>'ye tıklayın.",
+        "Uygulamalarınız <b>Uygulamalarım</b>'da bekler. Açmak için birine tıklayın: pencere ona sığacak kadar büyür ve üstte Orien çubuğu bulunur.",
+        "Uygulamayı kapatmak için çubuğun sağındaki çarpıya tıklayın."
+      ],
+      "note": "Bir uygulama giriş yapmanızı veya ORN ile ödemenizi isteyebilir; Orien Wallet her zaman önce size sorar. Bir uygulamayı kaldırmak için Uygulamalarım'da üzerine basılı tutun veya sağ tıklayın ve çöp kutusuna tıklayın."
+    },
+    "app-window": {
+      "title": "Bir uygulamayı ayrı pencerede kullanın",
+      "steps": [
+        "Bir uygulama açıkken çubuğun sağındaki oklu kareye tıklayın.",
+        "Uygulama kendi penceresine geçer ve çalışmaya devam eder; Orien Wallet kendi ekranlarına döner.",
+        "Uygulamanın penceresini istediğiniz kadar büyütün. Uygulamayı kapatmak için pencereyi kapatın."
+      ]
+    },
+    "app-sync": {
+      "title": "Uygulamalarınız her bilgisayarda olsun",
+      "steps": [
+        "Orien Network'e giriş yapın.",
+        "Uygulamalarınız ve ilerlemeniz gibi kaydettikleri, aynı hesapla giriş yapılmış her bilgisayarda sizinle gelir.",
+        "Onları yalnızca bu bilgisayarda tutmak için Ana Sayfa'daki dişli simgeli yuvarlak düğme olan <b>Ayarlar</b>'ı, ardından <b>Gizlilik ve güvenlik</b>'i açın ve <b>Uygulamaları hesapta tut</b> seçeneğini kapatın."
+      ],
+      "note": "Bir uygulamanın skor tablolarındaki skorlarda Orien Network kullanıcı adınız ve resminiz görünür."
     }
   },
   "Referrals": "Davetler",
@@ -2748,5 +2795,97 @@
   "No articles yet.": "Henüz makale yok.",
   "New": "Yeni",
   "Also on X": "X'te de",
-  "Articles can't be loaded right now. Check your internet connection.": "Makaleler şu anda yüklenemiyor. İnternet bağlantını kontrol et."
+  "Articles can't be loaded right now. Check your internet connection.": "Makaleler şu anda yüklenemiyor. İnternet bağlantını kontrol et.",
+  "Apps": "Uygulamalar",
+  "Keep apps in your account": "Uygulamaları hesapta tut",
+  "Your apps and what they save follow you to every computer signed in to Orien Network": "Uygulamalarınız ve kaydettikleri, Orien Network'e giriş yapılmış her bilgisayarda sizinle gelir",
+  "Developers": "Geliştiriciler",
+  "Build mini apps for Orien Wallet and try them here before you submit them.": "Orien Wallet için mini uygulamalar geliştirin ve göndermeden önce burada deneyin.",
+  "Developer Mode": "Geliştirici Modu",
+  "Load mini apps from a folder on this computer, in Apps, to test them": "Test etmek için mini uygulamaları bu bilgisayardaki bir klasörden Uygulamalar'a yükleyin",
+  "Apps you load have the same walls as published ones, and their payments are real ORN: test with small amounts.": "Yüklediğiniz uygulamalar yayınlananlarla aynı sınırlara sahiptir ve ödemeleri gerçek ORN'dir: küçük tutarlarla test edin.",
+  "How to build an app": "Uygulama nasıl geliştirilir",
+  "My Apps": "Uygulamalarım",
+  "Discover": "Keşfet",
+  "In development": "Geliştiriliyor",
+  "Loading your apps": "Uygulamalarınız yükleniyor",
+  "Loading Discover": "Keşfet yükleniyor",
+  "Categories": "Kategoriler",
+  "Games": "Oyunlar",
+  "Entertainment": "Eğlence",
+  "Tools": "Araçlar",
+  "Finance": "Finans",
+  "Social": "Sosyal",
+  "Education": "Eğitim",
+  "Dev": "Dev",
+  "Added": "Eklendi",
+  "Store page": "Mağaza sayfası",
+  "Store page preview": "Mağaza sayfası önizlemesi",
+  "Load a folder": "Klasör yükle",
+  "Try the demo app": "Demo uygulamayı dene",
+  "Apps you're building": "Geliştirdiğiniz uygulamalar",
+  "Load your app's folder, the one with index.html and orien-app.json, to try it here as people will. Each one gets a Store page preview that lists anything Discover would refuse.": "Uygulamanızın klasörünü, index.html ve orien-app.json dosyalarının olduğu klasörü yükleyin ve burada insanların göreceği gibi deneyin. Her birine, Keşfet'in reddedeceği her şeyi listeleyen bir mağaza sayfası önizlemesi eklenir.",
+  "Load an app from a folder": "Klasörden uygulama yükle",
+  "The demo is a small working app that signs in and asks for a payment: open it, then copy from it.": "Demo, giriş yapan ve ödeme isteyen küçük, çalışan bir uygulamadır: açın, sonra ondan kopyalayın.",
+  "Your apps live here": "Uygulamalarınız burada",
+  "Games, tools and more, made for Orien. Add one from Discover and it waits here, a click away. Sign in and pay with your Orien wallet, with no new account to make.": "Orien için yapılmış oyunlar, araçlar ve daha fazlası. Keşfet'ten bir tane ekleyin, bir tık uzağınızda burada beklesin. Orien cüzdanınızla giriş yapın ve ödeyin, yeni bir hesap açmanız gerekmez.",
+  "Explore Discover": "Keşfet'e göz at",
+  "Apps can't be loaded right now. Check your internet connection.": "Uygulamalar şu anda yüklenemiyor. İnternet bağlantınızı kontrol edin.",
+  "No apps yet. They'll show here as they arrive.": "Henüz uygulama yok. Geldikçe burada görünecekler.",
+  "Close the app's window first, then update.": "Önce uygulamanın penceresini kapatın, sonra güncelleyin.",
+  "Leaderboard": "Skor tablosu",
+  "Best with controller": "Oyun kumandasıyla daha iyi",
+  "Report this app": "Bu uygulamayı bildir",
+  "What's wrong with this app?": "Bu uygulamada ne sorun var?",
+  "Thanks: Orien will look at it.": "Teşekkürler: Orien inceleyecek.",
+  "Say what's wrong with the app.": "Uygulamada neyin yanlış olduğunu yazın.",
+  "It can ask you to": "Sizden şunları isteyebilir",
+  "Post your scores": "Skorlarınızı paylaşmak",
+  "Read a folder you choose": "Seçtiğiniz bir klasörü okumak",
+  "Nothing: it never asks the wallet for anything": "Hiçbir şey: cüzdandan asla bir şey istemez",
+  "It talks to": "Bağlandığı yerler",
+  "No servers: it works on its own": "Sunucu yok: kendi başına çalışır",
+  "The leaderboard isn't available just now.": "Skor tablosu şu anda kullanılamıyor.",
+  "No scores yet. Play it to be first.": "Henüz skor yok. İlk olmak için oynayın.",
+  "Sign in to Orien Network to put your scores here.": "Skorlarınızın burada görünmesi için Orien Network'e giriş yapın.",
+  "This is how Discover will show your app, from the files in its folder.": "Keşfet uygulamanızı, klasöründeki dosyalara göre böyle gösterecek.",
+  "Ready to submit: nothing Discover would refuse.": "Göndermeye hazır: Keşfet'in reddedeceği hiçbir şey yok.",
+  "The name must be 1 to 30 characters.": "Ad 1 ile 30 karakter arasında olmalıdır.",
+  "The version must look like 1.0.0.": "Sürüm 1.0.0 gibi görünmelidir.",
+  "The description must be one line of up to 80 characters.": "Açıklama en fazla 80 karakterlik tek bir satır olmalıdır.",
+  "No category: it will show under All only.": "Kategori yok: yalnızca Tümü altında görünecek.",
+  "Add 1 to 8 screenshots.": "1 ile 8 arasında ekran görüntüsü ekleyin.",
+  "A screenshot named in orien-app.json isn't in the folder, or isn't a picture.": "orien-app.json'da adı geçen bir ekran görüntüsü klasörde yok ya da resim değil.",
+  "There's no index.html beside orien-app.json.": "orien-app.json'ın yanında index.html yok.",
+  "The icon named in orien-app.json isn't in the folder, or isn't a picture.": "orien-app.json'da adı geçen simge klasörde yok ya da resim değil.",
+  "The icon must be square.": "Simge kare olmalıdır.",
+  "The icon must be at least 512 × 512 pixels.": "Simge en az 512 × 512 piksel olmalıdır.",
+  "The app is over 150 MB.": "Uygulama 150 MB'tan büyük.",
+  "Pop out into its own window": "Ayrı bir pencerede aç",
+  "This also signs you in to the app.": "Bu, uygulamaya da giriş yapmanızı sağlar.",
+  "Type this wallet's password to pay.": "Ödemek için bu cüzdanın parolasını yazın.",
+  "The app learns this wallet's address.": "Uygulama bu cüzdanın adresini öğrenir.",
+  "Make a wallet in Orien Wallet first.": "Önce Orien Wallet'ta bir cüzdan oluşturun.",
+  "No app is open.": "Açık uygulama yok.",
+  "Only apps loaded from a folder have a preview.": "Yalnızca klasörden yüklenen uygulamaların önizlemesi vardır.",
+  "Orien hasn't approved this version of the app, so it wasn't added.": "Orien uygulamanın bu sürümünü onaylamadı, bu yüzden eklenmedi.",
+  "That app has too many files.": "Bu uygulamada çok fazla dosya var.",
+  "That app is too big.": "Bu uygulama çok büyük.",
+  "That app isn't offered right now.": "Bu uygulama şu anda sunulmuyor.",
+  "That app isn't on this computer.": "Bu uygulama bu bilgisayarda yok.",
+  "That folder has no index.html beside orien-app.json.": "Bu klasörde orien-app.json'ın yanında index.html yok.",
+  "That folder has no orien-app.json. Choose the folder with your app's index.html and orien-app.json.": "Bu klasörde orien-app.json yok. Uygulamanızın index.html ve orien-app.json dosyalarının olduğu klasörü seçin.",
+  "The app's download didn't match what was published, so it wasn't added. Try again.": "Uygulamanın indirilen hâli yayınlananla eşleşmedi, bu yüzden eklenmedi. Tekrar deneyin.",
+  "The app's package has a file that isn't allowed.": "Uygulama paketinde izin verilmeyen bir dosya var.",
+  "The app's package is damaged.": "Uygulama paketi hasarlı.",
+  "The app's package isn't right.": "Uygulama paketi doğru değil.",
+  "The demo app couldn't be read.": "Demo uygulama okunamadı.",
+  "Turn on Developer Mode in Settings first.": "Önce Ayarlar'da Geliştirici Modu'nu açın.",
+  "An earlier payment from this wallet had to finish first. Try again.": "Bu cüzdandan önceki bir ödemenin önce tamamlanması gerekiyordu. Tekrar deneyin.",
+  "Best with a controller": "Oyun kumandasıyla daha iyi",
+  "Press any button on your controller to connect it.": "Bağlamak için kumandanızda herhangi bir düğmeye basın.",
+  "Play without one": "Kumandasız oyna",
+  "Choose your app's folder (with index.html and orien-app.json)": "Uygulamanızın klasörünü seçin (index.html ve orien-app.json ile)",
+  "Choose a folder for {name}: it can read what's in it, and change nothing": "{name} için bir klasör seçin: içindekileri okuyabilir, hiçbir şeyi değiştiremez",
+  "For “": "Açıklama: “"
 }

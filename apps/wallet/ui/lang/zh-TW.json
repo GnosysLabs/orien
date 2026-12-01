@@ -2167,6 +2167,26 @@
     [
       "^(\\d+) of (\\d+)$",
       "{0}/{1}"
+    ],
+    [
+      "^Update to (\\S+)$",
+      "更新至 {0}"
+    ],
+    [
+      "^Remove (.+)$",
+      "移除 {0}"
+    ],
+    [
+      "^The category must be one of: (.+)\\.$",
+      "分類必須是以下其中之一：{0}。"
+    ],
+    [
+      "^Sign in to put your scores on (.+)'s leaderboards, under your Orien Network username and picture\\. Enter your email and type the 6-digit code we send; new here, you'll pick a username too\\.$",
+      "登入後，就能以你的 Orien Network 使用者名稱和大頭貼，在 {0} 的排行榜上顯示分數。輸入電子郵件並填寫我們寄出的 6 位數驗證碼；新用戶還需設定使用者名稱。"
+    ],
+    [
+      "^Pay ([\\d.,]+) ORN to$",
+      "支付 {0} ORN 給"
     ]
   ],
   "_guides": {
@@ -2479,6 +2499,33 @@
         "一分鐘內,機器就會出現在你的礦機中。"
       ],
       "note": "更換配對碼後,新礦機無法再用舊碼加入;已在清單中的礦機保留。每台機器的獎勵會發到它挖礦所用的地址。"
+    },
+    "apps": {
+      "title": "尋找並開啟應用程式",
+      "steps": [
+        "在首頁點擊<b>應用程式</b>（帶笑臉圖示的圓形按鈕）。",
+        "開啟<b>探索</b>，點擊一個應用程式查看其頁面，然後點擊<b>新增</b>。",
+        "你的應用程式都在<b>我的應用程式</b>中。點擊即可開啟：視窗會放大以配合應用程式，頂部會顯示 Orien 列。",
+        "若要關閉應用程式，請點擊列右側的叉號。"
+      ],
+      "note": "應用程式可能會要求你登入或以 ORN 付款，Orien Wallet 一定會先徵求你的同意。若要移除應用程式，請在「我的應用程式」中按住它或按右鍵，然後點擊垃圾桶。"
+    },
+    "app-window": {
+      "title": "在獨立視窗中使用應用程式",
+      "steps": [
+        "開啟應用程式後，點擊列右側帶箭頭的方框。",
+        "應用程式會移到獨立視窗中繼續執行，Orien Wallet 則回到自己的畫面。",
+        "應用程式視窗可隨意調整大小。關閉視窗即會關閉應用程式。"
+      ]
+    },
+    "app-sync": {
+      "title": "在每台電腦上保留你的應用程式",
+      "steps": [
+        "登入 Orien Network。",
+        "你的應用程式及其儲存的資料（例如遊戲進度），會跟著你到每台登入同一帳號的電腦。",
+        "如果只想保留在這台電腦上，請開啟<b>設定</b>（首頁上帶齒輪的圓形按鈕），進入<b>隱私與安全</b>，然後關閉<b>將應用程式儲存在帳號中</b>。"
+      ],
+      "note": "應用程式排行榜上的分數會顯示你的 Orien Network 使用者名稱和大頭貼。"
     }
   },
   "Referrals": "推薦獎勵",
@@ -2748,5 +2795,97 @@
   "No articles yet.": "還沒有文章。",
   "New": "新",
   "Also on X": "也在 X 上",
-  "Articles can't be loaded right now. Check your internet connection.": "目前無法載入文章。請檢查網路連線。"
+  "Articles can't be loaded right now. Check your internet connection.": "目前無法載入文章。請檢查網路連線。",
+  "Apps": "應用程式",
+  "Keep apps in your account": "將應用程式儲存在帳號中",
+  "Your apps and what they save follow you to every computer signed in to Orien Network": "你的應用程式及其儲存的資料，會跟著你到每台登入 Orien Network 的電腦",
+  "Developers": "開發者",
+  "Build mini apps for Orien Wallet and try them here before you submit them.": "為 Orien Wallet 製作迷你應用程式，並在提交前先在這裡試用。",
+  "Developer Mode": "開發者模式",
+  "Load mini apps from a folder on this computer, in Apps, to test them": "從這台電腦上的資料夾將迷你應用程式載入「應用程式」中進行測試",
+  "Apps you load have the same walls as published ones, and their payments are real ORN: test with small amounts.": "你載入的應用程式與已發布的應用程式受到相同限制，其中的付款使用真實 ORN：請用小額測試。",
+  "How to build an app": "如何製作應用程式",
+  "My Apps": "我的應用程式",
+  "Discover": "探索",
+  "In development": "開發中",
+  "Loading your apps": "正在載入你的應用程式",
+  "Loading Discover": "正在載入「探索」",
+  "Categories": "分類",
+  "Games": "遊戲",
+  "Entertainment": "娛樂",
+  "Tools": "工具",
+  "Finance": "金融",
+  "Social": "社交",
+  "Education": "教育",
+  "Dev": "開發",
+  "Added": "已新增",
+  "Store page": "商店頁面",
+  "Store page preview": "商店頁面預覽",
+  "Load a folder": "載入資料夾",
+  "Try the demo app": "試用示範應用程式",
+  "Apps you're building": "你正在開發的應用程式",
+  "Load your app's folder, the one with index.html and orien-app.json, to try it here as people will. Each one gets a Store page preview that lists anything Discover would refuse.": "載入你的應用程式資料夾（含有 index.html 和 orien-app.json 的那個），就能以使用者的角度在這裡試用。每個應用程式都有商店頁面預覽，列出「探索」會拒絕的所有項目。",
+  "Load an app from a folder": "從資料夾載入應用程式",
+  "The demo is a small working app that signs in and asks for a payment: open it, then copy from it.": "示範應用程式是一個能登入並要求付款的小型程式：打開看看，然後照著它來做。",
+  "Your apps live here": "你的應用程式都在這裡",
+  "Games, tools and more, made for Orien. Add one from Discover and it waits here, a click away. Sign in and pay with your Orien wallet, with no new account to make.": "專為 Orien 打造的遊戲、工具等。從「探索」新增後，它就會在這裡等你，點一下就能開啟。用你的 Orien 錢包登入和付款，不必註冊新帳號。",
+  "Explore Discover": "前往探索",
+  "Apps can't be loaded right now. Check your internet connection.": "目前無法載入應用程式。請檢查你的網路連線。",
+  "No apps yet. They'll show here as they arrive.": "還沒有應用程式。上架後會顯示在這裡。",
+  "Close the app's window first, then update.": "請先關閉應用程式視窗，再進行更新。",
+  "Leaderboard": "排行榜",
+  "Best with controller": "建議使用手把",
+  "Report this app": "檢舉這個應用程式",
+  "What's wrong with this app?": "這個應用程式有什麼問題？",
+  "Thanks: Orien will look at it.": "謝謝：Orien 會進行查看。",
+  "Say what's wrong with the app.": "請說明這個應用程式的問題。",
+  "It can ask you to": "它可能會要求你",
+  "Post your scores": "發布你的分數",
+  "Read a folder you choose": "讀取你選擇的資料夾",
+  "Nothing: it never asks the wallet for anything": "無：它從不向錢包要求任何東西",
+  "It talks to": "它會連線至",
+  "No servers: it works on its own": "無伺服器：可獨立運作",
+  "The leaderboard isn't available just now.": "排行榜暫時無法使用。",
+  "No scores yet. Play it to be first.": "還沒有分數。快來玩，搶當第一名。",
+  "Sign in to Orien Network to put your scores here.": "登入 Orien Network，就能在這裡登上排行榜。",
+  "This is how Discover will show your app, from the files in its folder.": "這是「探索」根據資料夾中的檔案顯示你的應用程式的樣子。",
+  "Ready to submit: nothing Discover would refuse.": "可以提交了：沒有「探索」會拒絕的項目。",
+  "The name must be 1 to 30 characters.": "名稱須為 1 到 30 個字元。",
+  "The version must look like 1.0.0.": "版本號格式須類似 1.0.0。",
+  "The description must be one line of up to 80 characters.": "說明須為一行，最多 80 個字元。",
+  "No category: it will show under All only.": "無分類：只會顯示在「全部」之下。",
+  "Add 1 to 8 screenshots.": "請新增 1 到 8 張螢幕截圖。",
+  "A screenshot named in orien-app.json isn't in the folder, or isn't a picture.": "orien-app.json 中指定的螢幕截圖不在資料夾中，或不是圖片。",
+  "There's no index.html beside orien-app.json.": "orien-app.json 旁邊沒有 index.html。",
+  "The icon named in orien-app.json isn't in the folder, or isn't a picture.": "orien-app.json 中指定的圖示不在資料夾中，或不是圖片。",
+  "The icon must be square.": "圖示必須是正方形。",
+  "The icon must be at least 512 × 512 pixels.": "圖示至少須為 512 × 512 像素。",
+  "The app is over 150 MB.": "應用程式超過 150 MB。",
+  "Pop out into its own window": "在獨立視窗中開啟",
+  "This also signs you in to the app.": "這也會讓你登入該應用程式。",
+  "Type this wallet's password to pay.": "輸入此錢包的密碼以付款。",
+  "The app learns this wallet's address.": "該應用程式將取得此錢包的地址。",
+  "Make a wallet in Orien Wallet first.": "請先在 Orien Wallet 中建立錢包。",
+  "No app is open.": "沒有開啟的應用程式。",
+  "Only apps loaded from a folder have a preview.": "只有從資料夾載入的應用程式才有預覽。",
+  "Orien hasn't approved this version of the app, so it wasn't added.": "Orien 尚未核准此版本的應用程式，因此沒有新增。",
+  "That app has too many files.": "該應用程式的檔案太多。",
+  "That app is too big.": "該應用程式太大。",
+  "That app isn't offered right now.": "該應用程式目前未提供。",
+  "That app isn't on this computer.": "這台電腦上沒有該應用程式。",
+  "That folder has no index.html beside orien-app.json.": "該資料夾中 orien-app.json 旁邊沒有 index.html。",
+  "That folder has no orien-app.json. Choose the folder with your app's index.html and orien-app.json.": "該資料夾中沒有 orien-app.json。請選擇含有應用程式 index.html 和 orien-app.json 的資料夾。",
+  "The app's download didn't match what was published, so it wasn't added. Try again.": "下載的應用程式與已發布的版本不符，因此沒有新增。請再試一次。",
+  "The app's package has a file that isn't allowed.": "應用程式套件中含有不允許的檔案。",
+  "The app's package is damaged.": "應用程式套件已損毀。",
+  "The app's package isn't right.": "應用程式套件有誤。",
+  "The demo app couldn't be read.": "無法讀取示範應用程式。",
+  "Turn on Developer Mode in Settings first.": "請先在設定中開啟開發者模式。",
+  "An earlier payment from this wallet had to finish first. Try again.": "此錢包先前的一筆付款需要先完成。請再試一次。",
+  "Best with a controller": "建議使用手把遊玩",
+  "Press any button on your controller to connect it.": "按下手把上的任意按鈕即可連接。",
+  "Play without one": "不用手把直接玩",
+  "Choose your app's folder (with index.html and orien-app.json)": "選擇你的應用程式資料夾（含有 index.html 和 orien-app.json）",
+  "Choose a folder for {name}: it can read what's in it, and change nothing": "為 {name} 選擇一個資料夾：它可以讀取其中的內容，但不會做任何變更",
+  "For “": "用途：“"
 }

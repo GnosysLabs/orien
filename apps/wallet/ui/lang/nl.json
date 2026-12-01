@@ -2167,6 +2167,26 @@
     [
       "^(\\d+) of (\\d+)$",
       "{0} van {1}"
+    ],
+    [
+      "^Update to (\\S+)$",
+      "Bijwerken naar {0}"
+    ],
+    [
+      "^Remove (.+)$",
+      "{0} verwijderen"
+    ],
+    [
+      "^The category must be one of: (.+)\\.$",
+      "De categorie moet een van deze zijn: {0}."
+    ],
+    [
+      "^Sign in to put your scores on (.+)'s leaderboards, under your Orien Network username and picture\\. Enter your email and type the 6-digit code we send; new here, you'll pick a username too\\.$",
+      "Log in om je scores op de ranglijsten van {0} te zetten, onder je gebruikersnaam en foto van Orien Network. Vul je e-mailadres in en typ de 6-cijferige code die we sturen; ben je nieuw hier, dan kies je ook een gebruikersnaam."
+    ],
+    [
+      "^Pay ([\\d.,]+) ORN to$",
+      "{0} ORN betalen aan"
     ]
   ],
   "_guides": {
@@ -2479,6 +2499,33 @@
         "De machine verschijnt binnen een minuut in Je rigs."
       ],
       "note": "Code wijzigen zorgt dat nieuwe rigs niet meer met de oude code kunnen meedoen; rigs die er al staan blijven. De beloningen van elke machine gaan naar het adres waarvoor hij mint."
+    },
+    "apps": {
+      "title": "Apps vinden en openen",
+      "steps": [
+        "Klik op Start op <b>Apps</b>, de ronde knop met een lachend gezicht.",
+        "Open <b>Ontdekken</b> en klik op een app om de pagina te zien, en klik dan op <b>Toevoegen</b>.",
+        "Je apps wachten in <b>Mijn apps</b>. Klik op een app om hem te openen: het venster groeit mee, met de Orien-balk bovenaan.",
+        "Klik op het kruisje rechts in de balk om de app te sluiten."
+      ],
+      "note": "Een app kan je vragen om in te loggen of in ORN te betalen, en Orien Wallet vraagt het jou altijd eerst. Om een app te verwijderen, houd je hem ingedrukt in Mijn apps, of klik je er met rechts op, en klik je op de prullenbak."
+    },
+    "app-window": {
+      "title": "Een app in een eigen venster gebruiken",
+      "steps": [
+        "Klik met een app open op het vierkant met een pijl rechts in de balk.",
+        "De app verhuist naar een eigen venster en blijft draaien, en Orien Wallet gaat terug naar de eigen schermen.",
+        "Maak het venster van de app zo groot als je wilt. Sluit het om de app te sluiten."
+      ]
+    },
+    "app-sync": {
+      "title": "Je apps op elke computer",
+      "steps": [
+        "Log in bij Orien Network.",
+        "Je apps, en wat ze opslaan, zoals je voortgang, volgen je naar elke computer die bij hetzelfde account is ingelogd.",
+        "Om ze alleen op deze computer te houden, open je <b>Instellingen</b>, de ronde knop met een tandwiel op Start, dan <b>Privacy en beveiliging</b>, en schakel je <b>Apps in je account bewaren</b> uit."
+      ],
+      "note": "Scores op de ranglijsten van een app tonen je gebruikersnaam en foto van Orien Network."
     }
   },
   "Referrals": "Doorverwijzingen",
@@ -2748,5 +2795,97 @@
   "No articles yet.": "Nog geen artikelen.",
   "New": "Nieuw",
   "Also on X": "Ook op X",
-  "Articles can't be loaded right now. Check your internet connection.": "Artikelen kunnen nu niet worden geladen. Controleer je internetverbinding."
+  "Articles can't be loaded right now. Check your internet connection.": "Artikelen kunnen nu niet worden geladen. Controleer je internetverbinding.",
+  "Apps": "Apps",
+  "Keep apps in your account": "Apps in je account bewaren",
+  "Your apps and what they save follow you to every computer signed in to Orien Network": "Je apps en wat ze opslaan volgen je naar elke computer die bij Orien Network is ingelogd",
+  "Developers": "Ontwikkelaars",
+  "Build mini apps for Orien Wallet and try them here before you submit them.": "Maak mini-apps voor Orien Wallet en probeer ze hier uit voordat je ze indient.",
+  "Developer Mode": "Ontwikkelaarsmodus",
+  "Load mini apps from a folder on this computer, in Apps, to test them": "Laad mini-apps uit een map op deze computer, in Apps, om ze te testen",
+  "Apps you load have the same walls as published ones, and their payments are real ORN: test with small amounts.": "Apps die je laadt hebben dezelfde grenzen als gepubliceerde apps, en hun betalingen zijn echte ORN: test met kleine bedragen.",
+  "How to build an app": "Zo maak je een app",
+  "My Apps": "Mijn apps",
+  "Discover": "Ontdekken",
+  "In development": "In ontwikkeling",
+  "Loading your apps": "Je apps laden",
+  "Loading Discover": "Ontdekken laden",
+  "Categories": "Categorieën",
+  "Games": "Games",
+  "Entertainment": "Entertainment",
+  "Tools": "Tools",
+  "Finance": "Financiën",
+  "Social": "Sociaal",
+  "Education": "Onderwijs",
+  "Dev": "Dev",
+  "Added": "Toegevoegd",
+  "Store page": "Winkelpagina",
+  "Store page preview": "Voorbeeld van de winkelpagina",
+  "Load a folder": "Map laden",
+  "Try the demo app": "Probeer de demo-app",
+  "Apps you're building": "Apps waar je aan bouwt",
+  "Load your app's folder, the one with index.html and orien-app.json, to try it here as people will. Each one gets a Store page preview that lists anything Discover would refuse.": "Laad de map van je app, die met index.html en orien-app.json, om hem hier te proberen zoals anderen dat zullen doen. Elke app krijgt een voorbeeld van de winkelpagina met alles wat Ontdekken zou weigeren.",
+  "Load an app from a folder": "App laden uit een map",
+  "The demo is a small working app that signs in and asks for a payment: open it, then copy from it.": "De demo is een kleine, werkende app die inlogt en om een betaling vraagt: open hem en neem dan over wat je nodig hebt.",
+  "Your apps live here": "Hier wonen je apps",
+  "Games, tools and more, made for Orien. Add one from Discover and it waits here, a click away. Sign in and pay with your Orien wallet, with no new account to make.": "Games, tools en meer, gemaakt voor Orien. Voeg er een toe via Ontdekken en hij wacht hier op je, één klik verderop. Log in en betaal met je Orien-wallet, zonder nieuw account.",
+  "Explore Discover": "Naar Ontdekken",
+  "Apps can't be loaded right now. Check your internet connection.": "Apps kunnen nu niet worden geladen. Controleer je internetverbinding.",
+  "No apps yet. They'll show here as they arrive.": "Nog geen apps. Ze verschijnen hier zodra ze er zijn.",
+  "Close the app's window first, then update.": "Sluit eerst het venster van de app en werk dan bij.",
+  "Leaderboard": "Ranglijst",
+  "Best with controller": "Het best met controller",
+  "Report this app": "Deze app melden",
+  "What's wrong with this app?": "Wat is er mis met deze app?",
+  "Thanks: Orien will look at it.": "Bedankt: Orien gaat ernaar kijken.",
+  "Say what's wrong with the app.": "Vertel wat er mis is met de app.",
+  "It can ask you to": "Wat de app kan vragen",
+  "Post your scores": "Je scores plaatsen",
+  "Read a folder you choose": "Een map lezen die jij kiest",
+  "Nothing: it never asks the wallet for anything": "Niets: de app vraagt de wallet nooit iets",
+  "It talks to": "Maakt verbinding met",
+  "No servers: it works on its own": "Geen servers: de app werkt op zichzelf",
+  "The leaderboard isn't available just now.": "De ranglijst is nu niet beschikbaar.",
+  "No scores yet. Play it to be first.": "Nog geen scores. Speel en word de eerste.",
+  "Sign in to Orien Network to put your scores here.": "Log in bij Orien Network om je scores hier te zetten.",
+  "This is how Discover will show your app, from the files in its folder.": "Zo toont Ontdekken je app, op basis van de bestanden in de map.",
+  "Ready to submit: nothing Discover would refuse.": "Klaar om in te dienen: niets wat Ontdekken zou weigeren.",
+  "The name must be 1 to 30 characters.": "De naam moet 1 tot 30 tekens lang zijn.",
+  "The version must look like 1.0.0.": "De versie moet eruitzien als 1.0.0.",
+  "The description must be one line of up to 80 characters.": "De beschrijving moet één regel van maximaal 80 tekens zijn.",
+  "No category: it will show under All only.": "Geen categorie: de app verschijnt alleen onder Alle.",
+  "Add 1 to 8 screenshots.": "Voeg 1 tot 8 screenshots toe.",
+  "A screenshot named in orien-app.json isn't in the folder, or isn't a picture.": "Een screenshot uit orien-app.json staat niet in de map, of is geen afbeelding.",
+  "There's no index.html beside orien-app.json.": "Er staat geen index.html naast orien-app.json.",
+  "The icon named in orien-app.json isn't in the folder, or isn't a picture.": "Het icoon uit orien-app.json staat niet in de map, of is geen afbeelding.",
+  "The icon must be square.": "Het icoon moet vierkant zijn.",
+  "The icon must be at least 512 × 512 pixels.": "Het icoon moet minstens 512 × 512 pixels zijn.",
+  "The app is over 150 MB.": "De app is groter dan 150 MB.",
+  "Pop out into its own window": "In een eigen venster openen",
+  "This also signs you in to the app.": "Hiermee log je ook in bij de app.",
+  "Type this wallet's password to pay.": "Typ het wachtwoord van deze wallet om te betalen.",
+  "The app learns this wallet's address.": "De app krijgt het adres van deze wallet te zien.",
+  "Make a wallet in Orien Wallet first.": "Maak eerst een wallet aan in Orien Wallet.",
+  "No app is open.": "Er is geen app geopend.",
+  "Only apps loaded from a folder have a preview.": "Alleen apps die uit een map zijn geladen hebben een voorbeeld.",
+  "Orien hasn't approved this version of the app, so it wasn't added.": "Orien heeft deze versie van de app niet goedgekeurd, dus hij is niet toegevoegd.",
+  "That app has too many files.": "Die app heeft te veel bestanden.",
+  "That app is too big.": "Die app is te groot.",
+  "That app isn't offered right now.": "Die app wordt nu niet aangeboden.",
+  "That app isn't on this computer.": "Die app staat niet op deze computer.",
+  "That folder has no index.html beside orien-app.json.": "In die map staat geen index.html naast orien-app.json.",
+  "That folder has no orien-app.json. Choose the folder with your app's index.html and orien-app.json.": "In die map staat geen orien-app.json. Kies de map met de index.html en orien-app.json van je app.",
+  "The app's download didn't match what was published, so it wasn't added. Try again.": "De download van de app kwam niet overeen met wat is gepubliceerd, dus hij is niet toegevoegd. Probeer het opnieuw.",
+  "The app's package has a file that isn't allowed.": "Het pakket van de app bevat een bestand dat niet is toegestaan.",
+  "The app's package is damaged.": "Het pakket van de app is beschadigd.",
+  "The app's package isn't right.": "Het pakket van de app klopt niet.",
+  "The demo app couldn't be read.": "De demo-app kon niet worden gelezen.",
+  "Turn on Developer Mode in Settings first.": "Schakel eerst Ontwikkelaarsmodus in bij Instellingen.",
+  "An earlier payment from this wallet had to finish first. Try again.": "Een eerdere betaling vanuit deze wallet moest eerst worden afgerond. Probeer het opnieuw.",
+  "Best with a controller": "Het best met een controller",
+  "Press any button on your controller to connect it.": "Druk op een knop van je controller om hem te verbinden.",
+  "Play without one": "Zonder controller spelen",
+  "Choose your app's folder (with index.html and orien-app.json)": "Kies de map van je app (met index.html en orien-app.json)",
+  "Choose a folder for {name}: it can read what's in it, and change nothing": "Kies een map voor {name}: de app kan lezen wat erin staat, en verandert niets",
+  "For “": "Voor “"
 }

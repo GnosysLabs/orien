@@ -2167,6 +2167,26 @@
     [
       "^(\\d+) of (\\d+)$",
       "{0} dari {1}"
+    ],
+    [
+      "^Update to (\\S+)$",
+      "Perbarui ke {0}"
+    ],
+    [
+      "^Remove (.+)$",
+      "Hapus {0}"
+    ],
+    [
+      "^The category must be one of: (.+)\\.$",
+      "Kategori harus salah satu dari: {0}."
+    ],
+    [
+      "^Sign in to put your scores on (.+)'s leaderboards, under your Orien Network username and picture\\. Enter your email and type the 6-digit code we send; new here, you'll pick a username too\\.$",
+      "Masuk untuk menampilkan skor Anda di papan peringkat {0}, dengan nama pengguna dan foto Orien Network Anda. Masukkan email Anda dan ketik kode 6 digit yang kami kirim; jika baru di sini, Anda juga akan memilih nama pengguna."
+    ],
+    [
+      "^Pay ([\\d.,]+) ORN to$",
+      "Bayar {0} ORN ke"
     ]
   ],
   "_guides": {
@@ -2479,6 +2499,33 @@
         "Mesin muncul di Rig kamu dalam satu menit."
       ],
       "note": "Ganti kode mencegah rig baru bergabung dengan kode lama; rig yang sudah ada tetap. Hadiah setiap mesin masuk ke alamat yang ditambangnya."
+    },
+    "apps": {
+      "title": "Temukan dan buka aplikasi",
+      "steps": [
+        "Di Beranda, klik <b>Aplikasi</b>, tombol bulat dengan ikon wajah tersenyum.",
+        "Buka <b>Jelajahi</b> dan klik sebuah aplikasi untuk melihat halamannya, lalu klik <b>Tambah</b>.",
+        "Aplikasi Anda menunggu di <b>Aplikasi Saya</b>. Klik salah satu untuk membukanya: jendela membesar agar muat, dengan bilah Orien di bagian atas.",
+        "Untuk menutup aplikasi, klik tanda silang di sisi kanan bilah."
+      ],
+      "note": "Aplikasi dapat meminta Anda masuk atau membayar dengan ORN, dan Orien Wallet selalu bertanya kepada Anda terlebih dahulu. Untuk menghapus aplikasi, tahan aplikasi itu di Aplikasi Saya, atau klik kanan, lalu klik ikon tempat sampah."
+    },
+    "app-window": {
+      "title": "Gunakan aplikasi di jendelanya sendiri",
+      "steps": [
+        "Saat aplikasi terbuka, klik kotak berpanah di sisi kanan bilah.",
+        "Aplikasi pindah ke jendelanya sendiri dan tetap berjalan, dan Orien Wallet kembali ke layarnya sendiri.",
+        "Atur ukuran jendela aplikasi sebesar yang Anda mau. Tutup jendelanya untuk menutup aplikasi."
+      ]
+    },
+    "app-sync": {
+      "title": "Simpan aplikasi Anda di setiap komputer",
+      "steps": [
+        "Masuk ke Orien Network.",
+        "Aplikasi Anda, dan data yang disimpannya, seperti progres Anda, mengikuti Anda ke setiap komputer yang masuk ke akun yang sama.",
+        "Untuk menyimpannya hanya di komputer ini, buka <b>Pengaturan</b>, tombol bulat berikon roda gigi di Beranda, lalu <b>Privasi dan keamanan</b>, dan nonaktifkan <b>Simpan aplikasi di akun Anda</b>."
+      ],
+      "note": "Skor di papan peringkat aplikasi menampilkan nama pengguna dan foto Orien Network Anda."
     }
   },
   "Referrals": "Referal",
@@ -2748,5 +2795,97 @@
   "No articles yet.": "Belum ada artikel.",
   "New": "Baru",
   "Also on X": "Juga di X",
-  "Articles can't be loaded right now. Check your internet connection.": "Artikel tidak bisa dimuat sekarang. Periksa koneksi internetmu."
+  "Articles can't be loaded right now. Check your internet connection.": "Artikel tidak bisa dimuat sekarang. Periksa koneksi internetmu.",
+  "Apps": "Aplikasi",
+  "Keep apps in your account": "Simpan aplikasi di akun Anda",
+  "Your apps and what they save follow you to every computer signed in to Orien Network": "Aplikasi Anda dan data yang disimpannya mengikuti Anda ke setiap komputer yang masuk ke Orien Network",
+  "Developers": "Pengembang",
+  "Build mini apps for Orien Wallet and try them here before you submit them.": "Buat aplikasi mini untuk Orien Wallet dan coba di sini sebelum Anda mengirimkannya.",
+  "Developer Mode": "Mode Pengembang",
+  "Load mini apps from a folder on this computer, in Apps, to test them": "Muat aplikasi mini dari folder di komputer ini, di Aplikasi, untuk mengujinya",
+  "Apps you load have the same walls as published ones, and their payments are real ORN: test with small amounts.": "Aplikasi yang Anda muat memiliki batasan yang sama dengan yang sudah terbit, dan pembayarannya menggunakan ORN sungguhan: uji dengan jumlah kecil.",
+  "How to build an app": "Cara membuat aplikasi",
+  "My Apps": "Aplikasi Saya",
+  "Discover": "Jelajahi",
+  "In development": "Dalam pengembangan",
+  "Loading your apps": "Memuat aplikasi Anda",
+  "Loading Discover": "Memuat Jelajahi",
+  "Categories": "Kategori",
+  "Games": "Game",
+  "Entertainment": "Hiburan",
+  "Tools": "Alat",
+  "Finance": "Keuangan",
+  "Social": "Sosial",
+  "Education": "Pendidikan",
+  "Dev": "Dev",
+  "Added": "Ditambahkan",
+  "Store page": "Halaman toko",
+  "Store page preview": "Pratinjau halaman toko",
+  "Load a folder": "Muat folder",
+  "Try the demo app": "Coba aplikasi demo",
+  "Apps you're building": "Aplikasi yang sedang Anda buat",
+  "Load your app's folder, the one with index.html and orien-app.json, to try it here as people will. Each one gets a Store page preview that lists anything Discover would refuse.": "Muat folder aplikasi Anda, yang berisi index.html dan orien-app.json, untuk mencobanya di sini seperti yang akan dilihat orang lain. Masing-masing mendapat pratinjau halaman toko yang mencantumkan apa saja yang akan ditolak Jelajahi.",
+  "Load an app from a folder": "Muat aplikasi dari folder",
+  "The demo is a small working app that signs in and asks for a payment: open it, then copy from it.": "Demo ini adalah aplikasi kecil yang berfungsi, masuk ke akun, dan meminta pembayaran: buka, lalu salin darinya.",
+  "Your apps live here": "Aplikasi Anda ada di sini",
+  "Games, tools and more, made for Orien. Add one from Discover and it waits here, a click away. Sign in and pay with your Orien wallet, with no new account to make.": "Game, alat, dan lainnya, dibuat untuk Orien. Tambahkan satu dari Jelajahi dan aplikasi itu menunggu di sini, cukup sekali klik. Masuk dan bayar dengan dompet Orien Anda, tanpa perlu membuat akun baru.",
+  "Explore Discover": "Buka Jelajahi",
+  "Apps can't be loaded right now. Check your internet connection.": "Aplikasi tidak dapat dimuat saat ini. Periksa koneksi internet Anda.",
+  "No apps yet. They'll show here as they arrive.": "Belum ada aplikasi. Aplikasi akan muncul di sini begitu tersedia.",
+  "Close the app's window first, then update.": "Tutup jendela aplikasi terlebih dahulu, lalu perbarui.",
+  "Leaderboard": "Papan peringkat",
+  "Best with controller": "Paling seru dengan kontroler",
+  "Report this app": "Laporkan aplikasi ini",
+  "What's wrong with this app?": "Apa masalah aplikasi ini?",
+  "Thanks: Orien will look at it.": "Terima kasih: Orien akan memeriksanya.",
+  "Say what's wrong with the app.": "Jelaskan apa masalah aplikasi ini.",
+  "It can ask you to": "Aplikasi ini dapat meminta Anda untuk",
+  "Post your scores": "Mengirim skor Anda",
+  "Read a folder you choose": "Membaca folder yang Anda pilih",
+  "Nothing: it never asks the wallet for anything": "Tidak ada: aplikasi ini tidak pernah meminta apa pun dari dompet",
+  "It talks to": "Aplikasi ini terhubung ke",
+  "No servers: it works on its own": "Tanpa server: berjalan sendiri",
+  "The leaderboard isn't available just now.": "Papan peringkat sedang tidak tersedia.",
+  "No scores yet. Play it to be first.": "Belum ada skor. Mainkan untuk jadi yang pertama.",
+  "Sign in to Orien Network to put your scores here.": "Masuk ke Orien Network untuk menampilkan skor Anda di sini.",
+  "This is how Discover will show your app, from the files in its folder.": "Beginilah Jelajahi akan menampilkan aplikasi Anda, berdasarkan file di foldernya.",
+  "Ready to submit: nothing Discover would refuse.": "Siap dikirim: tidak ada yang akan ditolak Jelajahi.",
+  "The name must be 1 to 30 characters.": "Nama harus 1 sampai 30 karakter.",
+  "The version must look like 1.0.0.": "Versi harus berbentuk seperti 1.0.0.",
+  "The description must be one line of up to 80 characters.": "Deskripsi harus satu baris dengan maksimal 80 karakter.",
+  "No category: it will show under All only.": "Tanpa kategori: aplikasi hanya muncul di Semua.",
+  "Add 1 to 8 screenshots.": "Tambahkan 1 sampai 8 tangkapan layar.",
+  "A screenshot named in orien-app.json isn't in the folder, or isn't a picture.": "Tangkapan layar yang disebut di orien-app.json tidak ada di folder, atau bukan gambar.",
+  "There's no index.html beside orien-app.json.": "Tidak ada index.html di samping orien-app.json.",
+  "The icon named in orien-app.json isn't in the folder, or isn't a picture.": "Ikon yang disebut di orien-app.json tidak ada di folder, atau bukan gambar.",
+  "The icon must be square.": "Ikon harus persegi.",
+  "The icon must be at least 512 × 512 pixels.": "Ikon minimal harus 512 × 512 piksel.",
+  "The app is over 150 MB.": "Aplikasi ini lebih dari 150 MB.",
+  "Pop out into its own window": "Buka di jendela sendiri",
+  "This also signs you in to the app.": "Ini juga membuat Anda masuk ke aplikasi.",
+  "Type this wallet's password to pay.": "Ketik kata sandi dompet ini untuk membayar.",
+  "The app learns this wallet's address.": "Aplikasi akan mengetahui alamat dompet ini.",
+  "Make a wallet in Orien Wallet first.": "Buat dompet di Orien Wallet terlebih dahulu.",
+  "No app is open.": "Tidak ada aplikasi yang terbuka.",
+  "Only apps loaded from a folder have a preview.": "Hanya aplikasi yang dimuat dari folder yang memiliki pratinjau.",
+  "Orien hasn't approved this version of the app, so it wasn't added.": "Orien belum menyetujui versi aplikasi ini, jadi aplikasi tidak ditambahkan.",
+  "That app has too many files.": "Aplikasi itu memiliki terlalu banyak file.",
+  "That app is too big.": "Aplikasi itu terlalu besar.",
+  "That app isn't offered right now.": "Aplikasi itu sedang tidak tersedia.",
+  "That app isn't on this computer.": "Aplikasi itu tidak ada di komputer ini.",
+  "That folder has no index.html beside orien-app.json.": "Folder itu tidak memiliki index.html di samping orien-app.json.",
+  "That folder has no orien-app.json. Choose the folder with your app's index.html and orien-app.json.": "Folder itu tidak memiliki orien-app.json. Pilih folder yang berisi index.html dan orien-app.json aplikasi Anda.",
+  "The app's download didn't match what was published, so it wasn't added. Try again.": "Unduhan aplikasi tidak cocok dengan yang diterbitkan, jadi aplikasi tidak ditambahkan. Coba lagi.",
+  "The app's package has a file that isn't allowed.": "Paket aplikasi berisi file yang tidak diizinkan.",
+  "The app's package is damaged.": "Paket aplikasi rusak.",
+  "The app's package isn't right.": "Paket aplikasi tidak benar.",
+  "The demo app couldn't be read.": "Aplikasi demo tidak dapat dibaca.",
+  "Turn on Developer Mode in Settings first.": "Aktifkan Mode Pengembang di Pengaturan terlebih dahulu.",
+  "An earlier payment from this wallet had to finish first. Try again.": "Pembayaran sebelumnya dari dompet ini harus selesai lebih dulu. Coba lagi.",
+  "Best with a controller": "Paling seru dengan kontroler",
+  "Press any button on your controller to connect it.": "Tekan tombol apa saja di kontroler Anda untuk menghubungkannya.",
+  "Play without one": "Main tanpa kontroler",
+  "Choose your app's folder (with index.html and orien-app.json)": "Pilih folder aplikasi Anda (berisi index.html dan orien-app.json)",
+  "Choose a folder for {name}: it can read what's in it, and change nothing": "Pilih folder untuk {name}: aplikasi ini dapat membaca isinya, tanpa mengubah apa pun",
+  "For “": "Untuk “"
 }

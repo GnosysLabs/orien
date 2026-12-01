@@ -2167,6 +2167,26 @@
     [
       "^(\\d+) of (\\d+)$",
       "{0} из {1}"
+    ],
+    [
+      "^Update to (\\S+)$",
+      "Обновить до {0}"
+    ],
+    [
+      "^Remove (.+)$",
+      "Удалить {0}"
+    ],
+    [
+      "^The category must be one of: (.+)\\.$",
+      "Категория должна быть одной из: {0}."
+    ],
+    [
+      "^Sign in to put your scores on (.+)'s leaderboards, under your Orien Network username and picture\\. Enter your email and type the 6-digit code we send; new here, you'll pick a username too\\.$",
+      "Войдите, чтобы ваши результаты попали в таблицы лидеров {0} под вашим именем пользователя и фото Orien Network. Введите почту и 6-значный код из письма; новичкам также нужно выбрать имя пользователя."
+    ],
+    [
+      "^Pay ([\\d.,]+) ORN to$",
+      "Заплатить {0} ORN приложению"
     ]
   ],
   "_guides": {
@@ -2479,6 +2499,33 @@
         "Машина появится в разделе Ваши риги в течение минуты."
       ],
       "note": "Смена кода не даёт новым ригам подключиться со старым кодом; уже добавленные остаются. Награды каждой машины приходят на адрес, для которого она майнит."
+    },
+    "apps": {
+      "title": "Находите и открывайте приложения",
+      "steps": [
+        "На Главной нажмите <b>Приложения</b>, круглую кнопку со смайликом.",
+        "Откройте <b>Обзор</b> и нажмите на приложение, чтобы увидеть его страницу, затем нажмите <b>Добавить</b>.",
+        "Ваши приложения ждут в разделе <b>Мои приложения</b>. Нажмите на любое, чтобы открыть его: окно увеличится под него, а сверху будет панель Orien.",
+        "Чтобы закрыть приложение, нажмите на крестик справа на панели."
+      ],
+      "note": "Приложение может попросить вас войти или заплатить в ORN, и Orien Wallet всегда сначала спрашивает вас. Чтобы удалить приложение, зажмите его в Моих приложениях или нажмите на него правой кнопкой и нажмите на корзину."
+    },
+    "app-window": {
+      "title": "Приложение в отдельном окне",
+      "steps": [
+        "В открытом приложении нажмите на квадрат со стрелкой справа на панели.",
+        "Приложение переместится в отдельное окно и продолжит работу, а Orien Wallet вернётся к своим экранам.",
+        "Сделайте окно приложения любого размера. Закройте его, чтобы закрыть приложение."
+      ]
+    },
+    "app-sync": {
+      "title": "Ваши приложения на каждом компьютере",
+      "steps": [
+        "Войдите в Orien Network.",
+        "Ваши приложения и их сохранения, например ваш прогресс, будут доступны на каждом компьютере, где выполнен вход в тот же аккаунт.",
+        "Чтобы хранить их только на этом компьютере, откройте <b>Настройки</b>, круглую кнопку с шестерёнкой на Главной, затем <b>Конфиденциальность и безопасность</b> и выключите <b>Хранить приложения в аккаунте</b>."
+      ],
+      "note": "В таблицах лидеров приложения видны ваше имя пользователя и фото Orien Network."
     }
   },
   "Referrals": "Приглашения",
@@ -2748,5 +2795,97 @@
   "No articles yet.": "Статей пока нет.",
   "New": "Новое",
   "Also on X": "Также в X",
-  "Articles can't be loaded right now. Check your internet connection.": "Сейчас не удаётся загрузить статьи. Проверьте подключение к интернету."
+  "Articles can't be loaded right now. Check your internet connection.": "Сейчас не удаётся загрузить статьи. Проверьте подключение к интернету.",
+  "Apps": "Приложения",
+  "Keep apps in your account": "Хранить приложения в аккаунте",
+  "Your apps and what they save follow you to every computer signed in to Orien Network": "Ваши приложения и их сохранения доступны на каждом компьютере, где выполнен вход в Orien Network",
+  "Developers": "Разработчикам",
+  "Build mini apps for Orien Wallet and try them here before you submit them.": "Создавайте мини-приложения для Orien Wallet и пробуйте их здесь перед отправкой.",
+  "Developer Mode": "Режим разработчика",
+  "Load mini apps from a folder on this computer, in Apps, to test them": "Загружайте мини-приложения из папки на этом компьютере в разделе «Приложения», чтобы тестировать их",
+  "Apps you load have the same walls as published ones, and their payments are real ORN: test with small amounts.": "У загруженных вами приложений те же ограничения, что и у опубликованных, а их платежи идут в настоящих ORN: тестируйте на небольших суммах.",
+  "How to build an app": "Как создать приложение",
+  "My Apps": "Мои приложения",
+  "Discover": "Обзор",
+  "In development": "В разработке",
+  "Loading your apps": "Загрузка ваших приложений",
+  "Loading Discover": "Загрузка обзора",
+  "Categories": "Категории",
+  "Games": "Игры",
+  "Entertainment": "Развлечения",
+  "Tools": "Инструменты",
+  "Finance": "Финансы",
+  "Social": "Общение",
+  "Education": "Образование",
+  "Dev": "Разраб.",
+  "Added": "Добавлено",
+  "Store page": "Страница в магазине",
+  "Store page preview": "Предпросмотр страницы в магазине",
+  "Load a folder": "Загрузить папку",
+  "Try the demo app": "Попробовать демо-приложение",
+  "Apps you're building": "Ваши приложения в разработке",
+  "Load your app's folder, the one with index.html and orien-app.json, to try it here as people will. Each one gets a Store page preview that lists anything Discover would refuse.": "Загрузите папку вашего приложения, ту, где лежат index.html и orien-app.json, чтобы попробовать его здесь так, как увидят его люди. Для каждого будет предпросмотр страницы в магазине со списком всего, что Обзор отклонил бы.",
+  "Load an app from a folder": "Загрузить приложение из папки",
+  "The demo is a small working app that signs in and asks for a payment: open it, then copy from it.": "Демо — небольшое рабочее приложение, которое выполняет вход и запрашивает платёж: откройте его, а затем копируйте из него что нужно.",
+  "Your apps live here": "Здесь ваши приложения",
+  "Games, tools and more, made for Orien. Add one from Discover and it waits here, a click away. Sign in and pay with your Orien wallet, with no new account to make.": "Игры, инструменты и многое другое, созданное для Orien. Добавьте приложение из Обзора, и оно будет ждать здесь, в одном клике. Входите и платите своим кошельком Orien, без нового аккаунта.",
+  "Explore Discover": "Открыть Обзор",
+  "Apps can't be loaded right now. Check your internet connection.": "Сейчас не удаётся загрузить приложения. Проверьте подключение к интернету.",
+  "No apps yet. They'll show here as they arrive.": "Приложений пока нет. Они появятся здесь, когда выйдут.",
+  "Close the app's window first, then update.": "Сначала закройте окно приложения, затем обновите.",
+  "Leaderboard": "Таблица лидеров",
+  "Best with controller": "Лучше с контроллером",
+  "Report this app": "Пожаловаться на приложение",
+  "What's wrong with this app?": "Что не так с этим приложением?",
+  "Thanks: Orien will look at it.": "Спасибо: Orien проверит его.",
+  "Say what's wrong with the app.": "Опишите, что не так с приложением.",
+  "It can ask you to": "Оно может попросить вас",
+  "Post your scores": "Публиковать ваши результаты",
+  "Read a folder you choose": "Читать выбранную вами папку",
+  "Nothing: it never asks the wallet for anything": "Ничего: оно никогда ничего не запрашивает у кошелька",
+  "It talks to": "Оно связывается с",
+  "No servers: it works on its own": "Без серверов: работает само по себе",
+  "The leaderboard isn't available just now.": "Таблица лидеров сейчас недоступна.",
+  "No scores yet. Play it to be first.": "Результатов пока нет. Сыграйте, чтобы стать первым.",
+  "Sign in to Orien Network to put your scores here.": "Войдите в Orien Network, чтобы ваши результаты появились здесь.",
+  "This is how Discover will show your app, from the files in its folder.": "Так Обзор покажет ваше приложение по файлам из его папки.",
+  "Ready to submit: nothing Discover would refuse.": "Готово к отправке: Обзор ничего бы не отклонил.",
+  "The name must be 1 to 30 characters.": "Название должно содержать от 1 до 30 символов.",
+  "The version must look like 1.0.0.": "Версия должна выглядеть как 1.0.0.",
+  "The description must be one line of up to 80 characters.": "Описание должно быть одной строкой длиной до 80 символов.",
+  "No category: it will show under All only.": "Нет категории: приложение будет только в разделе «Все».",
+  "Add 1 to 8 screenshots.": "Добавьте от 1 до 8 снимков экрана.",
+  "A screenshot named in orien-app.json isn't in the folder, or isn't a picture.": "Снимка экрана, указанного в orien-app.json, нет в папке, или это не изображение.",
+  "There's no index.html beside orien-app.json.": "Рядом с orien-app.json нет index.html.",
+  "The icon named in orien-app.json isn't in the folder, or isn't a picture.": "Значка, указанного в orien-app.json, нет в папке, или это не изображение.",
+  "The icon must be square.": "Значок должен быть квадратным.",
+  "The icon must be at least 512 × 512 pixels.": "Значок должен быть не меньше 512 × 512 пикселей.",
+  "The app is over 150 MB.": "Приложение больше 150 MB.",
+  "Pop out into its own window": "Открыть в отдельном окне",
+  "This also signs you in to the app.": "Заодно это выполнит вход в приложение.",
+  "Type this wallet's password to pay.": "Введите пароль этого кошелька, чтобы оплатить.",
+  "The app learns this wallet's address.": "Приложение узнает адрес этого кошелька.",
+  "Make a wallet in Orien Wallet first.": "Сначала создайте кошелёк в Orien Wallet.",
+  "No app is open.": "Нет открытого приложения.",
+  "Only apps loaded from a folder have a preview.": "Предпросмотр есть только у приложений, загруженных из папки.",
+  "Orien hasn't approved this version of the app, so it wasn't added.": "Orien не одобрил эту версию приложения, поэтому оно не добавлено.",
+  "That app has too many files.": "В этом приложении слишком много файлов.",
+  "That app is too big.": "Это приложение слишком большое.",
+  "That app isn't offered right now.": "Это приложение сейчас недоступно.",
+  "That app isn't on this computer.": "Этого приложения нет на этом компьютере.",
+  "That folder has no index.html beside orien-app.json.": "В этой папке нет index.html рядом с orien-app.json.",
+  "That folder has no orien-app.json. Choose the folder with your app's index.html and orien-app.json.": "В этой папке нет orien-app.json. Выберите папку с index.html и orien-app.json вашего приложения.",
+  "The app's download didn't match what was published, so it wasn't added. Try again.": "Загруженное приложение не совпало с опубликованным, поэтому оно не добавлено. Попробуйте ещё раз.",
+  "The app's package has a file that isn't allowed.": "В пакете приложения есть недопустимый файл.",
+  "The app's package is damaged.": "Пакет приложения повреждён.",
+  "The app's package isn't right.": "Пакет приложения собран неправильно.",
+  "The demo app couldn't be read.": "Не удалось прочитать демо-приложение.",
+  "Turn on Developer Mode in Settings first.": "Сначала включите режим разработчика в Настройках.",
+  "An earlier payment from this wallet had to finish first. Try again.": "Сначала должен был завершиться предыдущий платёж с этого кошелька. Попробуйте ещё раз.",
+  "Best with a controller": "Лучше с контроллером",
+  "Press any button on your controller to connect it.": "Нажмите любую кнопку на контроллере, чтобы подключить его.",
+  "Play without one": "Играть без него",
+  "Choose your app's folder (with index.html and orien-app.json)": "Выберите папку вашего приложения (с index.html и orien-app.json)",
+  "Choose a folder for {name}: it can read what's in it, and change nothing": "Выберите папку для {name}: оно сможет читать её содержимое, но ничего не изменит",
+  "For “": "За «"
 }

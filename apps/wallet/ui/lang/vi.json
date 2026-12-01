@@ -2167,6 +2167,26 @@
     [
       "^(\\d+) of (\\d+)$",
       "{0}/{1}"
+    ],
+    [
+      "^Update to (\\S+)$",
+      "Cập nhật lên {0}"
+    ],
+    [
+      "^Remove (.+)$",
+      "Xóa {0}"
+    ],
+    [
+      "^The category must be one of: (.+)\\.$",
+      "Danh mục phải là một trong: {0}."
+    ],
+    [
+      "^Sign in to put your scores on (.+)'s leaderboards, under your Orien Network username and picture\\. Enter your email and type the 6-digit code we send; new here, you'll pick a username too\\.$",
+      "Đăng nhập để đưa điểm số của bạn lên bảng xếp hạng của {0}, với tên người dùng và ảnh Orien Network của bạn. Nhập email của bạn và điền mã 6 chữ số chúng tôi gửi; nếu bạn mới tham gia, bạn sẽ chọn thêm tên người dùng."
+    ],
+    [
+      "^Pay ([\\d.,]+) ORN to$",
+      "Thanh toán {0} ORN cho"
     ]
   ],
   "_guides": {
@@ -2479,6 +2499,33 @@
         "Máy sẽ hiện trong Máy đào của bạn trong vòng một phút."
       ],
       "note": "Đổi mã sẽ chặn máy đào mới tham gia bằng mã cũ; các máy đào đã có vẫn giữ nguyên. Phần thưởng của mỗi máy về địa chỉ mà máy đó đào cho."
+    },
+    "apps": {
+      "title": "Tìm và mở ứng dụng",
+      "steps": [
+        "Ở Trang chủ, nhấn <b>Ứng dụng</b>, nút tròn có hình mặt cười.",
+        "Mở <b>Khám phá</b> và nhấn vào một ứng dụng để xem trang của nó, sau đó nhấn <b>Thêm</b>.",
+        "Ứng dụng của bạn nằm trong <b>Ứng dụng của tôi</b>. Nhấn vào một ứng dụng để mở: cửa sổ sẽ mở rộng cho vừa, với thanh Orien ở trên cùng.",
+        "Để đóng ứng dụng, nhấn dấu X ở bên phải thanh."
+      ],
+      "note": "Ứng dụng có thể yêu cầu bạn đăng nhập hoặc thanh toán bằng ORN, và Orien Wallet luôn hỏi bạn trước. Để xóa một ứng dụng, nhấn giữ ứng dụng đó trong Ứng dụng của tôi hoặc nhấp chuột phải vào nó, rồi nhấn biểu tượng thùng rác."
+    },
+    "app-window": {
+      "title": "Dùng ứng dụng trong cửa sổ riêng",
+      "steps": [
+        "Khi đang mở ứng dụng, nhấn vào hình vuông có mũi tên ở bên phải thanh.",
+        "Ứng dụng chuyển sang cửa sổ riêng và tiếp tục chạy, còn Orien Wallet quay về các màn hình của mình.",
+        "Bạn có thể phóng to cửa sổ ứng dụng tùy ý. Đóng cửa sổ để đóng ứng dụng."
+      ]
+    },
+    "app-sync": {
+      "title": "Giữ ứng dụng trên mọi máy tính",
+      "steps": [
+        "Đăng nhập vào Orien Network.",
+        "Ứng dụng của bạn và dữ liệu chúng lưu, như tiến trình chơi, sẽ theo bạn đến mọi máy tính đăng nhập cùng tài khoản.",
+        "Để chỉ giữ chúng trên máy tính này, mở <b>Cài đặt</b>, nút tròn hình bánh răng ở Trang chủ, chọn <b>Quyền riêng tư và bảo mật</b> rồi tắt <b>Lưu ứng dụng trong tài khoản</b>."
+      ],
+      "note": "Điểm số trên bảng xếp hạng của ứng dụng sẽ hiển thị tên người dùng và ảnh Orien Network của bạn."
     }
   },
   "Referrals": "Giới thiệu bạn bè",
@@ -2748,5 +2795,97 @@
   "No articles yet.": "Chưa có bài viết nào.",
   "New": "Mới",
   "Also on X": "Cũng có trên X",
-  "Articles can't be loaded right now. Check your internet connection.": "Hiện không tải được bài viết. Hãy kiểm tra kết nối internet."
+  "Articles can't be loaded right now. Check your internet connection.": "Hiện không tải được bài viết. Hãy kiểm tra kết nối internet.",
+  "Apps": "Ứng dụng",
+  "Keep apps in your account": "Lưu ứng dụng trong tài khoản",
+  "Your apps and what they save follow you to every computer signed in to Orien Network": "Ứng dụng của bạn và dữ liệu chúng lưu sẽ theo bạn đến mọi máy tính đăng nhập vào Orien Network",
+  "Developers": "Nhà phát triển",
+  "Build mini apps for Orien Wallet and try them here before you submit them.": "Tạo ứng dụng mini cho Orien Wallet và dùng thử tại đây trước khi gửi duyệt.",
+  "Developer Mode": "Chế độ nhà phát triển",
+  "Load mini apps from a folder on this computer, in Apps, to test them": "Tải ứng dụng mini từ một thư mục trên máy tính này vào mục Ứng dụng để thử nghiệm",
+  "Apps you load have the same walls as published ones, and their payments are real ORN: test with small amounts.": "Ứng dụng bạn tải lên có cùng giới hạn như ứng dụng đã phát hành, và các khoản thanh toán là ORN thật: hãy thử với số lượng nhỏ.",
+  "How to build an app": "Cách tạo ứng dụng",
+  "My Apps": "Ứng dụng của tôi",
+  "Discover": "Khám phá",
+  "In development": "Đang phát triển",
+  "Loading your apps": "Đang tải ứng dụng của bạn",
+  "Loading Discover": "Đang tải Khám phá",
+  "Categories": "Danh mục",
+  "Games": "Trò chơi",
+  "Entertainment": "Giải trí",
+  "Tools": "Công cụ",
+  "Finance": "Tài chính",
+  "Social": "Mạng xã hội",
+  "Education": "Giáo dục",
+  "Dev": "Dev",
+  "Added": "Đã thêm",
+  "Store page": "Trang cửa hàng",
+  "Store page preview": "Xem trước trang cửa hàng",
+  "Load a folder": "Tải thư mục",
+  "Try the demo app": "Dùng thử ứng dụng mẫu",
+  "Apps you're building": "Ứng dụng bạn đang phát triển",
+  "Load your app's folder, the one with index.html and orien-app.json, to try it here as people will. Each one gets a Store page preview that lists anything Discover would refuse.": "Tải thư mục ứng dụng của bạn, thư mục chứa index.html và orien-app.json, để dùng thử tại đây như người dùng sẽ thấy. Mỗi ứng dụng có một bản xem trước trang cửa hàng liệt kê mọi điều mà Khám phá sẽ từ chối.",
+  "Load an app from a folder": "Tải ứng dụng từ thư mục",
+  "The demo is a small working app that signs in and asks for a payment: open it, then copy from it.": "Ứng dụng mẫu là một ứng dụng nhỏ hoạt động được, có đăng nhập và yêu cầu thanh toán: hãy mở nó rồi sao chép từ đó.",
+  "Your apps live here": "Ứng dụng của bạn nằm ở đây",
+  "Games, tools and more, made for Orien. Add one from Discover and it waits here, a click away. Sign in and pay with your Orien wallet, with no new account to make.": "Trò chơi, công cụ và nhiều hơn nữa, được tạo cho Orien. Thêm một ứng dụng từ Khám phá và nó sẽ chờ bạn ở đây, chỉ cách một cú nhấn. Đăng nhập và thanh toán bằng ví Orien của bạn, không cần tạo tài khoản mới.",
+  "Explore Discover": "Vào Khám phá",
+  "Apps can't be loaded right now. Check your internet connection.": "Hiện không thể tải ứng dụng. Hãy kiểm tra kết nối internet.",
+  "No apps yet. They'll show here as they arrive.": "Chưa có ứng dụng nào. Ứng dụng mới sẽ xuất hiện ở đây.",
+  "Close the app's window first, then update.": "Hãy đóng cửa sổ ứng dụng trước, rồi cập nhật.",
+  "Leaderboard": "Bảng xếp hạng",
+  "Best with controller": "Tốt nhất với tay cầm",
+  "Report this app": "Báo cáo ứng dụng này",
+  "What's wrong with this app?": "Ứng dụng này có vấn đề gì?",
+  "Thanks: Orien will look at it.": "Cảm ơn bạn: Orien sẽ xem xét.",
+  "Say what's wrong with the app.": "Hãy cho biết ứng dụng có vấn đề gì.",
+  "It can ask you to": "Ứng dụng có thể xin phép bạn",
+  "Post your scores": "Đăng điểm số của bạn",
+  "Read a folder you choose": "Đọc một thư mục bạn chọn",
+  "Nothing: it never asks the wallet for anything": "Không có: ứng dụng không bao giờ yêu cầu ví bất cứ điều gì",
+  "It talks to": "Ứng dụng kết nối với",
+  "No servers: it works on its own": "Không có máy chủ: ứng dụng tự hoạt động",
+  "The leaderboard isn't available just now.": "Bảng xếp hạng hiện chưa khả dụng.",
+  "No scores yet. Play it to be first.": "Chưa có điểm số nào. Hãy chơi để là người đầu tiên.",
+  "Sign in to Orien Network to put your scores here.": "Đăng nhập vào Orien Network để ghi điểm số của bạn tại đây.",
+  "This is how Discover will show your app, from the files in its folder.": "Đây là cách Khám phá sẽ hiển thị ứng dụng của bạn, dựa trên các tệp trong thư mục.",
+  "Ready to submit: nothing Discover would refuse.": "Sẵn sàng gửi duyệt: không có gì Khám phá sẽ từ chối.",
+  "The name must be 1 to 30 characters.": "Tên phải có từ 1 đến 30 ký tự.",
+  "The version must look like 1.0.0.": "Phiên bản phải có dạng 1.0.0.",
+  "The description must be one line of up to 80 characters.": "Mô tả phải là một dòng, tối đa 80 ký tự.",
+  "No category: it will show under All only.": "Chưa có danh mục: ứng dụng sẽ chỉ hiển thị trong Tất cả.",
+  "Add 1 to 8 screenshots.": "Thêm từ 1 đến 8 ảnh chụp màn hình.",
+  "A screenshot named in orien-app.json isn't in the folder, or isn't a picture.": "Một ảnh chụp màn hình khai báo trong orien-app.json không có trong thư mục, hoặc không phải là hình ảnh.",
+  "There's no index.html beside orien-app.json.": "Không có index.html bên cạnh orien-app.json.",
+  "The icon named in orien-app.json isn't in the folder, or isn't a picture.": "Biểu tượng khai báo trong orien-app.json không có trong thư mục, hoặc không phải là hình ảnh.",
+  "The icon must be square.": "Biểu tượng phải là hình vuông.",
+  "The icon must be at least 512 × 512 pixels.": "Biểu tượng phải có kích thước tối thiểu 512 × 512 pixel.",
+  "The app is over 150 MB.": "Ứng dụng vượt quá 150 MB.",
+  "Pop out into its own window": "Mở trong cửa sổ riêng",
+  "This also signs you in to the app.": "Thao tác này cũng đăng nhập bạn vào ứng dụng.",
+  "Type this wallet's password to pay.": "Nhập mật khẩu của ví này để thanh toán.",
+  "The app learns this wallet's address.": "Ứng dụng sẽ biết địa chỉ của ví này.",
+  "Make a wallet in Orien Wallet first.": "Hãy tạo ví trong Orien Wallet trước.",
+  "No app is open.": "Không có ứng dụng nào đang mở.",
+  "Only apps loaded from a folder have a preview.": "Chỉ ứng dụng tải từ thư mục mới có bản xem trước.",
+  "Orien hasn't approved this version of the app, so it wasn't added.": "Orien chưa phê duyệt phiên bản này của ứng dụng, nên ứng dụng chưa được thêm.",
+  "That app has too many files.": "Ứng dụng đó có quá nhiều tệp.",
+  "That app is too big.": "Ứng dụng đó quá lớn.",
+  "That app isn't offered right now.": "Ứng dụng đó hiện không được cung cấp.",
+  "That app isn't on this computer.": "Ứng dụng đó không có trên máy tính này.",
+  "That folder has no index.html beside orien-app.json.": "Thư mục đó không có index.html bên cạnh orien-app.json.",
+  "That folder has no orien-app.json. Choose the folder with your app's index.html and orien-app.json.": "Thư mục đó không có orien-app.json. Hãy chọn thư mục chứa index.html và orien-app.json của ứng dụng.",
+  "The app's download didn't match what was published, so it wasn't added. Try again.": "Bản tải xuống của ứng dụng không khớp với bản đã phát hành, nên ứng dụng chưa được thêm. Hãy thử lại.",
+  "The app's package has a file that isn't allowed.": "Gói ứng dụng có một tệp không được phép.",
+  "The app's package is damaged.": "Gói ứng dụng bị hỏng.",
+  "The app's package isn't right.": "Gói ứng dụng không hợp lệ.",
+  "The demo app couldn't be read.": "Không thể đọc ứng dụng mẫu.",
+  "Turn on Developer Mode in Settings first.": "Hãy bật Chế độ nhà phát triển trong Cài đặt trước.",
+  "An earlier payment from this wallet had to finish first. Try again.": "Một khoản thanh toán trước đó từ ví này cần hoàn tất trước. Hãy thử lại.",
+  "Best with a controller": "Tốt nhất với tay cầm",
+  "Press any button on your controller to connect it.": "Nhấn nút bất kỳ trên tay cầm để kết nối.",
+  "Play without one": "Chơi không cần tay cầm",
+  "Choose your app's folder (with index.html and orien-app.json)": "Chọn thư mục ứng dụng của bạn (có index.html và orien-app.json)",
+  "Choose a folder for {name}: it can read what's in it, and change nothing": "Chọn một thư mục cho {name}: ứng dụng có thể đọc nội dung bên trong và không thay đổi gì",
+  "For “": "Nội dung: “"
 }

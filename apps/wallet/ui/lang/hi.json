@@ -2167,6 +2167,26 @@
     [
       "^(\\d+) of (\\d+)$",
       "{1} में से {0}"
+    ],
+    [
+      "^Update to (\\S+)$",
+      "{0} पर अपडेट करें"
+    ],
+    [
+      "^Remove (.+)$",
+      "{0} हटाएं"
+    ],
+    [
+      "^The category must be one of: (.+)\\.$",
+      "श्रेणी इनमें से एक होनी चाहिए: {0}।"
+    ],
+    [
+      "^Sign in to put your scores on (.+)'s leaderboards, under your Orien Network username and picture\\. Enter your email and type the 6-digit code we send; new here, you'll pick a username too\\.$",
+      "{0} के लीडरबोर्ड पर अपने Orien Network उपयोगकर्ता नाम और तस्वीर के साथ अपने स्कोर दिखाने के लिए साइन इन करें। अपना ईमेल दर्ज करें और हमारे द्वारा भेजा गया 6-अंकों का कोड टाइप करें; यदि नए हैं, तो आप एक उपयोगकर्ता नाम भी चुनेंगे।"
+    ],
+    [
+      "^Pay ([\\d.,]+) ORN to$",
+      "{0} ORN का भुगतान करें:"
     ]
   ],
   "_guides": {
@@ -2479,6 +2499,33 @@
         "मशीन एक मिनट के भीतर आपके रिग में दिखती है।"
       ],
       "note": "कोड बदलें से नए रिग पुराने कोड से नहीं जुड़ पाते; पहले से मौजूद रिग बने रहते हैं। हर मशीन का इनाम उस पते पर जाता है जिसके लिए वह माइन करती है।"
+    },
+    "apps": {
+      "title": "ऐप्स खोजें और खोलें",
+      "steps": [
+        "होम पर, <b>ऐप्स</b> पर क्लिक करें, जो मुस्कुराते चेहरे वाला गोल बटन है।",
+        "<b>खोजें</b> खोलें और किसी ऐप का पेज देखने के लिए उस पर क्लिक करें, फिर <b>जोड़ें</b> पर क्लिक करें।",
+        "आपके ऐप्स <b>मेरे ऐप्स</b> में रहते हैं। किसी ऐप को खोलने के लिए उस पर क्लिक करें: विंडो उसके अनुसार बड़ी हो जाती है, और ऊपर Orien बार होता है।",
+        "ऐप बंद करने के लिए, बार के दाईं ओर क्रॉस पर क्लिक करें।"
+      ],
+      "note": "कोई ऐप आपसे साइन इन करने या ORN में भुगतान करने को कह सकता है, और Orien Wallet हमेशा पहले आपसे पूछता है। किसी ऐप को हटाने के लिए, मेरे ऐप्स में उसे दबाकर रखें या उस पर राइट-क्लिक करें, और डस्टबिन पर क्लिक करें।"
+    },
+    "app-window": {
+      "title": "किसी ऐप को उसकी अपनी विंडो में उपयोग करें",
+      "steps": [
+        "ऐप खुला होने पर, बार के दाईं ओर तीर वाले वर्ग पर क्लिक करें।",
+        "ऐप अपनी अलग विंडो में चला जाता है और चलता रहता है, और Orien Wallet अपनी स्क्रीनों पर लौट आता है।",
+        "ऐप की विंडो को जितना चाहें उतना बड़ा करें। ऐप बंद करने के लिए विंडो बंद करें।"
+      ]
+    },
+    "app-sync": {
+      "title": "अपने ऐप्स हर कंप्यूटर पर रखें",
+      "steps": [
+        "Orien Network में साइन इन करें।",
+        "आपके ऐप्स, और उनमें सहेजी गई चीज़ें, जैसे आपकी प्रगति, उसी खाते में साइन इन किए हर कंप्यूटर पर आपके साथ रहती हैं।",
+        "उन्हें केवल इस कंप्यूटर पर रखने के लिए, होम पर गियर वाले गोल बटन <b>सेटिंग्स</b> को खोलें, फिर <b>गोपनीयता और सुरक्षा</b>, और <b>ऐप्स को अपने खाते में रखें</b> को बंद करें।"
+      ],
+      "note": "किसी ऐप के लीडरबोर्ड पर स्कोर आपका Orien Network उपयोगकर्ता नाम और तस्वीर दिखाते हैं।"
     }
   },
   "Referrals": "रेफ़रल",
@@ -2748,5 +2795,97 @@
   "No articles yet.": "अभी कोई लेख नहीं।",
   "New": "नया",
   "Also on X": "X पर भी",
-  "Articles can't be loaded right now. Check your internet connection.": "अभी लेख लोड नहीं हो सकते। अपना इंटरनेट कनेक्शन जाँचें।"
+  "Articles can't be loaded right now. Check your internet connection.": "अभी लेख लोड नहीं हो सकते। अपना इंटरनेट कनेक्शन जाँचें।",
+  "Apps": "ऐप्स",
+  "Keep apps in your account": "ऐप्स को अपने खाते में रखें",
+  "Your apps and what they save follow you to every computer signed in to Orien Network": "आपके ऐप्स और उनमें सहेजी गई चीज़ें Orien Network में साइन इन किए हर कंप्यूटर पर आपके साथ रहती हैं",
+  "Developers": "डेवलपर्स",
+  "Build mini apps for Orien Wallet and try them here before you submit them.": "Orien Wallet के लिए मिनी ऐप्स बनाएं और सबमिट करने से पहले उन्हें यहाँ आज़माएं।",
+  "Developer Mode": "डेवलपर मोड",
+  "Load mini apps from a folder on this computer, in Apps, to test them": "मिनी ऐप्स को परखने के लिए उन्हें इस कंप्यूटर के किसी फ़ोल्डर से ऐप्स में लोड करें",
+  "Apps you load have the same walls as published ones, and their payments are real ORN: test with small amounts.": "आपके लोड किए गए ऐप्स पर प्रकाशित ऐप्स जैसी ही सीमाएँ होती हैं, और उनके भुगतान असली ORN में होते हैं: छोटी राशि से परखें।",
+  "How to build an app": "ऐप कैसे बनाएं",
+  "My Apps": "मेरे ऐप्स",
+  "Discover": "खोजें",
+  "In development": "विकास में",
+  "Loading your apps": "आपके ऐप्स लोड हो रहे हैं",
+  "Loading Discover": "खोजें लोड हो रहा है",
+  "Categories": "श्रेणियाँ",
+  "Games": "गेम्स",
+  "Entertainment": "मनोरंजन",
+  "Tools": "टूल्स",
+  "Finance": "वित्त",
+  "Social": "सोशल",
+  "Education": "शिक्षा",
+  "Dev": "डेव",
+  "Added": "जोड़ा गया",
+  "Store page": "स्टोर पेज",
+  "Store page preview": "स्टोर पेज पूर्वावलोकन",
+  "Load a folder": "फ़ोल्डर लोड करें",
+  "Try the demo app": "डेमो ऐप आज़माएं",
+  "Apps you're building": "आपके बनाए जा रहे ऐप्स",
+  "Load your app's folder, the one with index.html and orien-app.json, to try it here as people will. Each one gets a Store page preview that lists anything Discover would refuse.": "अपने ऐप का फ़ोल्डर, जिसमें index.html और orien-app.json हैं, लोड करें ताकि इसे यहाँ वैसे ही आज़मा सकें जैसे लोग करेंगे। हर ऐप को एक स्टोर पेज पूर्वावलोकन मिलता है, जो वह सब बताता है जिसे खोजें अस्वीकार कर देगा।",
+  "Load an app from a folder": "फ़ोल्डर से ऐप लोड करें",
+  "The demo is a small working app that signs in and asks for a payment: open it, then copy from it.": "डेमो एक छोटा, चालू ऐप है जो साइन इन करता है और भुगतान माँगता है: इसे खोलें, फिर इससे कॉपी करें।",
+  "Your apps live here": "आपके ऐप्स यहाँ रहते हैं",
+  "Games, tools and more, made for Orien. Add one from Discover and it waits here, a click away. Sign in and pay with your Orien wallet, with no new account to make.": "Orien के लिए बने गेम्स, टूल्स और बहुत कुछ। खोजें से कोई ऐप जोड़ें और वह यहाँ बस एक क्लिक की दूरी पर रहेगा। अपने Orien वॉलेट से साइन इन और भुगतान करें, कोई नया खाता बनाने की ज़रूरत नहीं।",
+  "Explore Discover": "खोजें पर जाएं",
+  "Apps can't be loaded right now. Check your internet connection.": "अभी ऐप्स लोड नहीं हो सकते। अपना इंटरनेट कनेक्शन जाँचें।",
+  "No apps yet. They'll show here as they arrive.": "अभी कोई ऐप नहीं है। जैसे-जैसे वे आएंगे, यहाँ दिखेंगे।",
+  "Close the app's window first, then update.": "पहले ऐप की विंडो बंद करें, फिर अपडेट करें।",
+  "Leaderboard": "लीडरबोर्ड",
+  "Best with controller": "कंट्रोलर के साथ सबसे अच्छा",
+  "Report this app": "इस ऐप की रिपोर्ट करें",
+  "What's wrong with this app?": "इस ऐप में क्या गलत है?",
+  "Thanks: Orien will look at it.": "धन्यवाद: Orien इसे देखेगा।",
+  "Say what's wrong with the app.": "बताएं कि ऐप में क्या गलत है।",
+  "It can ask you to": "यह आपसे अनुमति माँग सकता है",
+  "Post your scores": "अपने स्कोर पोस्ट करना",
+  "Read a folder you choose": "आपके चुने हुए फ़ोल्डर को पढ़ना",
+  "Nothing: it never asks the wallet for anything": "कुछ नहीं: यह वॉलेट से कभी कुछ नहीं माँगता",
+  "It talks to": "यह इनसे जुड़ता है",
+  "No servers: it works on its own": "कोई सर्वर नहीं: यह अपने आप चलता है",
+  "The leaderboard isn't available just now.": "लीडरबोर्ड अभी उपलब्ध नहीं है।",
+  "No scores yet. Play it to be first.": "अभी कोई स्कोर नहीं है। पहले बनने के लिए खेलें।",
+  "Sign in to Orien Network to put your scores here.": "अपने स्कोर यहाँ दिखाने के लिए Orien Network में साइन इन करें।",
+  "This is how Discover will show your app, from the files in its folder.": "खोजें आपके ऐप को उसके फ़ोल्डर की फ़ाइलों से ऐसे ही दिखाएगा।",
+  "Ready to submit: nothing Discover would refuse.": "सबमिट करने के लिए तैयार: इसमें ऐसा कुछ नहीं जिसे खोजें अस्वीकार करे।",
+  "The name must be 1 to 30 characters.": "नाम 1 से 30 अक्षरों का होना चाहिए।",
+  "The version must look like 1.0.0.": "संस्करण 1.0.0 जैसा दिखना चाहिए।",
+  "The description must be one line of up to 80 characters.": "विवरण अधिकतम 80 अक्षरों की एक पंक्ति होना चाहिए।",
+  "No category: it will show under All only.": "कोई श्रेणी नहीं: यह केवल सभी के अंतर्गत दिखेगा।",
+  "Add 1 to 8 screenshots.": "1 से 8 स्क्रीनशॉट जोड़ें।",
+  "A screenshot named in orien-app.json isn't in the folder, or isn't a picture.": "orien-app.json में बताया गया एक स्क्रीनशॉट फ़ोल्डर में नहीं है, या तस्वीर नहीं है।",
+  "There's no index.html beside orien-app.json.": "orien-app.json के साथ कोई index.html नहीं है।",
+  "The icon named in orien-app.json isn't in the folder, or isn't a picture.": "orien-app.json में बताया गया आइकन फ़ोल्डर में नहीं है, या तस्वीर नहीं है।",
+  "The icon must be square.": "आइकन वर्गाकार होना चाहिए।",
+  "The icon must be at least 512 × 512 pixels.": "आइकन कम से कम 512 × 512 पिक्सेल का होना चाहिए।",
+  "The app is over 150 MB.": "ऐप 150 MB से बड़ा है।",
+  "Pop out into its own window": "अपनी अलग विंडो में खोलें",
+  "This also signs you in to the app.": "इससे आप ऐप में साइन इन भी हो जाते हैं।",
+  "Type this wallet's password to pay.": "भुगतान करने के लिए इस वॉलेट का पासवर्ड टाइप करें।",
+  "The app learns this wallet's address.": "ऐप को इस वॉलेट का पता पता चलता है।",
+  "Make a wallet in Orien Wallet first.": "पहले Orien Wallet में एक वॉलेट बनाएं।",
+  "No app is open.": "कोई ऐप खुला नहीं है।",
+  "Only apps loaded from a folder have a preview.": "केवल फ़ोल्डर से लोड किए गए ऐप्स का पूर्वावलोकन होता है।",
+  "Orien hasn't approved this version of the app, so it wasn't added.": "Orien ने ऐप के इस संस्करण को स्वीकृत नहीं किया है, इसलिए इसे जोड़ा नहीं गया।",
+  "That app has too many files.": "उस ऐप में बहुत अधिक फ़ाइलें हैं।",
+  "That app is too big.": "वह ऐप बहुत बड़ा है।",
+  "That app isn't offered right now.": "वह ऐप अभी उपलब्ध नहीं है।",
+  "That app isn't on this computer.": "वह ऐप इस कंप्यूटर पर नहीं है।",
+  "That folder has no index.html beside orien-app.json.": "उस फ़ोल्डर में orien-app.json के साथ कोई index.html नहीं है।",
+  "That folder has no orien-app.json. Choose the folder with your app's index.html and orien-app.json.": "उस फ़ोल्डर में कोई orien-app.json नहीं है। वह फ़ोल्डर चुनें जिसमें आपके ऐप की index.html और orien-app.json हों।",
+  "The app's download didn't match what was published, so it wasn't added. Try again.": "ऐप का डाउनलोड प्रकाशित संस्करण से मेल नहीं खाया, इसलिए इसे जोड़ा नहीं गया। फिर से प्रयास करें।",
+  "The app's package has a file that isn't allowed.": "ऐप के पैकेज में एक ऐसी फ़ाइल है जिसकी अनुमति नहीं है।",
+  "The app's package is damaged.": "ऐप का पैकेज खराब है।",
+  "The app's package isn't right.": "ऐप का पैकेज सही नहीं है।",
+  "The demo app couldn't be read.": "डेमो ऐप पढ़ा नहीं जा सका।",
+  "Turn on Developer Mode in Settings first.": "पहले सेटिंग्स में डेवलपर मोड चालू करें।",
+  "An earlier payment from this wallet had to finish first. Try again.": "इस वॉलेट से पहले का एक भुगतान पहले पूरा होना था। फिर से प्रयास करें।",
+  "Best with a controller": "कंट्रोलर के साथ सबसे अच्छा",
+  "Press any button on your controller to connect it.": "कनेक्ट करने के लिए अपने कंट्रोलर का कोई भी बटन दबाएं।",
+  "Play without one": "इसके बिना खेलें",
+  "Choose your app's folder (with index.html and orien-app.json)": "अपने ऐप का फ़ोल्डर चुनें (जिसमें index.html और orien-app.json हों)",
+  "Choose a folder for {name}: it can read what's in it, and change nothing": "{name} के लिए एक फ़ोल्डर चुनें: यह उसमें मौजूद चीज़ें पढ़ सकता है, पर कुछ नहीं बदलता",
+  "For “": "विवरण: “"
 }

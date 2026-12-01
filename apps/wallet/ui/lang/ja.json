@@ -2167,6 +2167,26 @@
     [
       "^(\\d+) of (\\d+)$",
       "{1}中{0}"
+    ],
+    [
+      "^Update to (\\S+)$",
+      "{0} にアップデート"
+    ],
+    [
+      "^Remove (.+)$",
+      "{0} を削除"
+    ],
+    [
+      "^The category must be one of: (.+)\\.$",
+      "カテゴリは次のいずれかにしてください：{0}。"
+    ],
+    [
+      "^Sign in to put your scores on (.+)'s leaderboards, under your Orien Network username and picture\\. Enter your email and type the 6-digit code we send; new here, you'll pick a username too\\.$",
+      "サインインすると、Orien Network のユーザー名とプロフィール画像で {0} のリーダーボードにスコアを載せられます。メールアドレスを入力し、届く6桁のコードを入力してください（初めての方はユーザー名も選びます）。"
+    ],
+    [
+      "^Pay ([\\d.,]+) ORN to$",
+      "{0} ORN の支払先："
     ]
   ],
   "_guides": {
@@ -2479,6 +2499,33 @@
         "1分以内に、あなたのリグにマシンが表示されます。"
       ],
       "note": "コードを変更すると、古いコードで新しいリグは参加できなくなります。すでに一覧にあるリグはそのままです。各マシンの報酬は、そのマシンがマイニングしているアドレスに届きます。"
+    },
+    "apps": {
+      "title": "アプリを探して開く",
+      "steps": [
+        "ホーム画面で、笑顔アイコンの丸いボタン<b>アプリ</b>をクリックします。",
+        "<b>見つける</b>を開き、アプリをクリックしてページを表示したら、<b>追加</b>をクリックします。",
+        "追加したアプリは<b>マイアプリ</b>にあります。クリックすると開き、ウィンドウがアプリに合わせて広がり、上部に Orien バーが表示されます。",
+        "アプリを閉じるには、バーの右端にある×をクリックします。"
+      ],
+      "note": "アプリからサインインや ORN での支払いを求められることがありますが、その前に必ず Orien Wallet が確認します。アプリを削除するには、マイアプリでアプリを長押しするか右クリックして、ゴミ箱をクリックします。"
+    },
+    "app-window": {
+      "title": "アプリを別ウィンドウで使う",
+      "steps": [
+        "アプリを開いた状態で、バーの右端にある矢印付きの四角をクリックします。",
+        "アプリは専用のウィンドウに移って動作を続け、Orien Wallet は元の画面に戻ります。",
+        "アプリのウィンドウは好きな大きさに変えられます。ウィンドウを閉じるとアプリも閉じます。"
+      ]
+    },
+    "app-sync": {
+      "title": "すべてのコンピューターでアプリを使う",
+      "steps": [
+        "Orien Network にサインインします。",
+        "アプリと、進行状況などアプリに保存したデータが、同じアカウントでサインインしているすべてのコンピューターに引き継がれます。",
+        "このコンピューターだけに保存するには、ホーム画面で歯車の丸いボタン<b>設定</b>を開き、<b>プライバシーとセキュリティ</b>で<b>アプリをアカウントに保存</b>をオフにします。"
+      ],
+      "note": "アプリのリーダーボードのスコアには、Orien Network のユーザー名とプロフィール画像が表示されます。"
     }
   },
   "Referrals": "友達紹介",
@@ -2748,5 +2795,97 @@
   "No articles yet.": "まだ記事はありません。",
   "New": "新着",
   "Also on X": "Xでも読む",
-  "Articles can't be loaded right now. Check your internet connection.": "今は記事を読み込めません。インターネット接続を確認してください。"
+  "Articles can't be loaded right now. Check your internet connection.": "今は記事を読み込めません。インターネット接続を確認してください。",
+  "Apps": "アプリ",
+  "Keep apps in your account": "アプリをアカウントに保存",
+  "Your apps and what they save follow you to every computer signed in to Orien Network": "アプリとその保存データが、Orien Network にサインインしているすべてのコンピューターに引き継がれます",
+  "Developers": "開発者",
+  "Build mini apps for Orien Wallet and try them here before you submit them.": "Orien Wallet 用のミニアプリを作り、提出する前にここで試せます。",
+  "Developer Mode": "開発者モード",
+  "Load mini apps from a folder on this computer, in Apps, to test them": "このコンピューター上のフォルダからミニアプリを「アプリ」に読み込んでテストします",
+  "Apps you load have the same walls as published ones, and their payments are real ORN: test with small amounts.": "読み込んだアプリにも公開アプリと同じ制限がかかり、支払いは本物の ORN です。少額でテストしてください。",
+  "How to build an app": "アプリの作り方",
+  "My Apps": "マイアプリ",
+  "Discover": "見つける",
+  "In development": "開発中",
+  "Loading your apps": "アプリを読み込み中",
+  "Loading Discover": "「見つける」を読み込み中",
+  "Categories": "カテゴリ",
+  "Games": "ゲーム",
+  "Entertainment": "エンターテインメント",
+  "Tools": "ツール",
+  "Finance": "ファイナンス",
+  "Social": "ソーシャル",
+  "Education": "教育",
+  "Dev": "開発",
+  "Added": "追加済み",
+  "Store page": "ストアページ",
+  "Store page preview": "ストアページのプレビュー",
+  "Load a folder": "フォルダを読み込む",
+  "Try the demo app": "デモアプリを試す",
+  "Apps you're building": "開発中のアプリ",
+  "Load your app's folder, the one with index.html and orien-app.json, to try it here as people will. Each one gets a Store page preview that lists anything Discover would refuse.": "アプリのフォルダ（index.html と orien-app.json があるフォルダ）を読み込むと、利用者と同じようにここで試せます。それぞれにストアページのプレビューが付き、「見つける」で却下される点が一覧表示されます。",
+  "Load an app from a folder": "フォルダからアプリを読み込む",
+  "The demo is a small working app that signs in and asks for a payment: open it, then copy from it.": "デモは、サインインして支払いを求める小さな実働アプリです。開いて、自由に参考にしてください。",
+  "Your apps live here": "アプリはここに表示されます",
+  "Games, tools and more, made for Orien. Add one from Discover and it waits here, a click away. Sign in and pay with your Orien wallet, with no new account to make.": "Orien 向けに作られたゲームやツールなど。「見つける」から追加すると、ここからワンクリックで開けます。新しいアカウントを作らなくても、Orien ウォレットでサインインや支払いができます。",
+  "Explore Discover": "アプリを見つける",
+  "Apps can't be loaded right now. Check your internet connection.": "現在アプリを読み込めません。インターネット接続を確認してください。",
+  "No apps yet. They'll show here as they arrive.": "まだアプリはありません。公開されるとここに表示されます。",
+  "Close the app's window first, then update.": "先にアプリのウィンドウを閉じてから、アップデートしてください。",
+  "Leaderboard": "リーダーボード",
+  "Best with controller": "コントローラー推奨",
+  "Report this app": "このアプリを報告",
+  "What's wrong with this app?": "このアプリの問題点は何ですか？",
+  "Thanks: Orien will look at it.": "ありがとうございます。Orien が確認します。",
+  "Say what's wrong with the app.": "アプリの問題点を入力してください。",
+  "It can ask you to": "求める可能性のある操作",
+  "Post your scores": "スコアを投稿",
+  "Read a folder you choose": "選んだフォルダを読み取る",
+  "Nothing: it never asks the wallet for anything": "なし：ウォレットに何も求めません",
+  "It talks to": "通信先",
+  "No servers: it works on its own": "サーバーなし：単体で動作します",
+  "The leaderboard isn't available just now.": "現在リーダーボードを利用できません。",
+  "No scores yet. Play it to be first.": "まだスコアはありません。プレイして一番乗りしましょう。",
+  "Sign in to Orien Network to put your scores here.": "Orien Network にサインインすると、ここにスコアが載ります。",
+  "This is how Discover will show your app, from the files in its folder.": "フォルダ内のファイルをもとに、「見つける」ではアプリがこのように表示されます。",
+  "Ready to submit: nothing Discover would refuse.": "提出の準備ができました：「見つける」で却下される点はありません。",
+  "The name must be 1 to 30 characters.": "名前は1～30文字にしてください。",
+  "The version must look like 1.0.0.": "バージョンは 1.0.0 の形式にしてください。",
+  "The description must be one line of up to 80 characters.": "説明は80文字以内の1行にしてください。",
+  "No category: it will show under All only.": "カテゴリなし：「すべて」にのみ表示されます。",
+  "Add 1 to 8 screenshots.": "スクリーンショットを1～8枚追加してください。",
+  "A screenshot named in orien-app.json isn't in the folder, or isn't a picture.": "orien-app.json に記載されたスクリーンショットがフォルダにないか、画像ではありません。",
+  "There's no index.html beside orien-app.json.": "orien-app.json と同じ場所に index.html がありません。",
+  "The icon named in orien-app.json isn't in the folder, or isn't a picture.": "orien-app.json に記載されたアイコンがフォルダにないか、画像ではありません。",
+  "The icon must be square.": "アイコンは正方形にしてください。",
+  "The icon must be at least 512 × 512 pixels.": "アイコンは 512 × 512 ピクセル以上にしてください。",
+  "The app is over 150 MB.": "アプリが 150 MB を超えています。",
+  "Pop out into its own window": "別ウィンドウで開く",
+  "This also signs you in to the app.": "これによりアプリにもサインインします。",
+  "Type this wallet's password to pay.": "支払うには、このウォレットのパスワードを入力してください。",
+  "The app learns this wallet's address.": "アプリにこのウォレットのアドレスが共有されます。",
+  "Make a wallet in Orien Wallet first.": "先に Orien Wallet でウォレットを作成してください。",
+  "No app is open.": "開いているアプリはありません。",
+  "Only apps loaded from a folder have a preview.": "プレビューがあるのは、フォルダから読み込んだアプリだけです。",
+  "Orien hasn't approved this version of the app, so it wasn't added.": "このバージョンのアプリは Orien の承認を受けていないため、追加されませんでした。",
+  "That app has too many files.": "このアプリはファイル数が多すぎます。",
+  "That app is too big.": "このアプリはサイズが大きすぎます。",
+  "That app isn't offered right now.": "このアプリは現在提供されていません。",
+  "That app isn't on this computer.": "このアプリはこのコンピューターにありません。",
+  "That folder has no index.html beside orien-app.json.": "そのフォルダには、orien-app.json と同じ場所に index.html がありません。",
+  "That folder has no orien-app.json. Choose the folder with your app's index.html and orien-app.json.": "そのフォルダに orien-app.json がありません。アプリの index.html と orien-app.json があるフォルダを選んでください。",
+  "The app's download didn't match what was published, so it wasn't added. Try again.": "ダウンロードしたアプリが公開版と一致しなかったため、追加されませんでした。もう一度お試しください。",
+  "The app's package has a file that isn't allowed.": "アプリのパッケージに許可されていないファイルが含まれています。",
+  "The app's package is damaged.": "アプリのパッケージが破損しています。",
+  "The app's package isn't right.": "アプリのパッケージが正しくありません。",
+  "The demo app couldn't be read.": "デモアプリを読み込めませんでした。",
+  "Turn on Developer Mode in Settings first.": "先に設定で開発者モードをオンにしてください。",
+  "An earlier payment from this wallet had to finish first. Try again.": "このウォレットからの前の支払いが完了していませんでした。もう一度お試しください。",
+  "Best with a controller": "コントローラーでのプレイがおすすめ",
+  "Press any button on your controller to connect it.": "コントローラーのいずれかのボタンを押して接続してください。",
+  "Play without one": "コントローラーなしでプレイ",
+  "Choose your app's folder (with index.html and orien-app.json)": "アプリのフォルダを選択（index.html と orien-app.json を含むもの）",
+  "Choose a folder for {name}: it can read what's in it, and change nothing": "{name} が使うフォルダを選択：中身を読み取るだけで、何も変更しません",
+  "For “": "用途：“"
 }

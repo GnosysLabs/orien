@@ -2167,6 +2167,26 @@
     [
       "^(\\d+) of (\\d+)$",
       "{0} de {1}"
+    ],
+    [
+      "^Update to (\\S+)$",
+      "Actualizar a {0}"
+    ],
+    [
+      "^Remove (.+)$",
+      "Quitar {0}"
+    ],
+    [
+      "^The category must be one of: (.+)\\.$",
+      "La categoría debe ser una de estas: {0}."
+    ],
+    [
+      "^Sign in to put your scores on (.+)'s leaderboards, under your Orien Network username and picture\\. Enter your email and type the 6-digit code we send; new here, you'll pick a username too\\.$",
+      "Inicia sesión para poner tus puntuaciones en las clasificaciones de {0}, con tu nombre de usuario y tu foto de Orien Network. Ingresa tu correo y escribe el código de 6 dígitos que enviamos; si eres nuevo aquí, también elegirás un nombre de usuario."
+    ],
+    [
+      "^Pay ([\\d.,]+) ORN to$",
+      "Pagar {0} ORN a"
     ]
   ],
   "_guides": {
@@ -2479,6 +2499,33 @@
         "La máquina aparece en Tus rigs en menos de un minuto."
       ],
       "note": "Cambiar código impide que nuevos rigs se unan con el código anterior; los que ya están se quedan. Las recompensas de cada máquina van a la dirección para la que mina."
+    },
+    "apps": {
+      "title": "Encontrar y abrir apps",
+      "steps": [
+        "En Inicio, haz clic en <b>Apps</b>, el botón redondo con una cara sonriente.",
+        "Abre <b>Descubrir</b> y haz clic en una app para ver su página; luego haz clic en <b>Añadir</b>.",
+        "Tus apps te esperan en <b>Mis apps</b>. Haz clic en una para abrirla: la ventana se agranda para que quepa, con la barra de Orien arriba.",
+        "Para cerrar la app, haz clic en la cruz a la derecha de la barra."
+      ],
+      "note": "Una app puede pedirte que inicies sesión o que pagues en ORN, y Orien Wallet siempre te pregunta primero. Para quitar una app, mantenla pulsada en Mis apps, o haz clic derecho en ella, y haz clic en la papelera."
+    },
+    "app-window": {
+      "title": "Usar una app en su propia ventana",
+      "steps": [
+        "Con una app abierta, haz clic en el cuadrado con una flecha a la derecha de la barra.",
+        "La app pasa a su propia ventana y sigue funcionando, y Orien Wallet vuelve a sus propias pantallas.",
+        "Haz la ventana de la app tan grande como quieras. Ciérrala para cerrar la app."
+      ]
+    },
+    "app-sync": {
+      "title": "Ten tus apps en cada computadora",
+      "steps": [
+        "Inicia sesión en Orien Network.",
+        "Tus apps, y lo que guardan, como tu progreso, te siguen a cada computadora con sesión iniciada en la misma cuenta.",
+        "Para tenerlas solo en esta computadora, abre <b>Ajustes</b>, el botón redondo con un engranaje en Inicio, luego <b>Privacidad y seguridad</b>, y desactiva <b>Guardar las apps en tu cuenta</b>."
+      ],
+      "note": "Las puntuaciones en las clasificaciones de una app muestran tu nombre de usuario y tu foto de Orien Network."
     }
   },
   "Referrals": "Invitaciones",
@@ -2748,5 +2795,97 @@
   "No articles yet.": "Aún no hay artículos.",
   "New": "Nuevo",
   "Also on X": "También en X",
-  "Articles can't be loaded right now. Check your internet connection.": "No se pueden cargar los artículos ahora. Revisa tu conexión a internet."
+  "Articles can't be loaded right now. Check your internet connection.": "No se pueden cargar los artículos ahora. Revisa tu conexión a internet.",
+  "Apps": "Apps",
+  "Keep apps in your account": "Guardar las apps en tu cuenta",
+  "Your apps and what they save follow you to every computer signed in to Orien Network": "Tus apps y lo que guardan te siguen a cada computadora con sesión iniciada en Orien Network",
+  "Developers": "Desarrolladores",
+  "Build mini apps for Orien Wallet and try them here before you submit them.": "Crea mini apps para Orien Wallet y pruébalas aquí antes de enviarlas.",
+  "Developer Mode": "Modo desarrollador",
+  "Load mini apps from a folder on this computer, in Apps, to test them": "Carga mini apps desde una carpeta de esta computadora, en Apps, para probarlas",
+  "Apps you load have the same walls as published ones, and their payments are real ORN: test with small amounts.": "Las apps que cargas tienen los mismos límites que las publicadas, y sus pagos son ORN reales: prueba con cantidades pequeñas.",
+  "How to build an app": "Cómo crear una app",
+  "My Apps": "Mis apps",
+  "Discover": "Descubrir",
+  "In development": "En desarrollo",
+  "Loading your apps": "Cargando tus apps",
+  "Loading Discover": "Cargando Descubrir",
+  "Categories": "Categorías",
+  "Games": "Juegos",
+  "Entertainment": "Entretenimiento",
+  "Tools": "Herramientas",
+  "Finance": "Finanzas",
+  "Social": "Social",
+  "Education": "Educación",
+  "Dev": "Dev",
+  "Added": "Añadida",
+  "Store page": "Página de la tienda",
+  "Store page preview": "Vista previa de la página de la tienda",
+  "Load a folder": "Cargar una carpeta",
+  "Try the demo app": "Probar la app de demostración",
+  "Apps you're building": "Apps que estás creando",
+  "Load your app's folder, the one with index.html and orien-app.json, to try it here as people will. Each one gets a Store page preview that lists anything Discover would refuse.": "Carga la carpeta de tu app, la que tiene index.html y orien-app.json, para probarla aquí como lo harán los demás. Cada una recibe una vista previa de la página de la tienda que muestra todo lo que Descubrir rechazaría.",
+  "Load an app from a folder": "Cargar una app desde una carpeta",
+  "The demo is a small working app that signs in and asks for a payment: open it, then copy from it.": "La demostración es una pequeña app que funciona, inicia sesión y pide un pago: ábrela y luego copia lo que necesites.",
+  "Your apps live here": "Aquí viven tus apps",
+  "Games, tools and more, made for Orien. Add one from Discover and it waits here, a click away. Sign in and pay with your Orien wallet, with no new account to make.": "Juegos, herramientas y más, hechos para Orien. Añade una desde Descubrir y te esperará aquí, a un clic. Inicia sesión y paga con tu billetera de Orien, sin crear una cuenta nueva.",
+  "Explore Discover": "Ir a Descubrir",
+  "Apps can't be loaded right now. Check your internet connection.": "No se pueden cargar las apps ahora. Revisa tu conexión a internet.",
+  "No apps yet. They'll show here as they arrive.": "Aún no hay apps. Aparecerán aquí a medida que lleguen.",
+  "Close the app's window first, then update.": "Cierra primero la ventana de la app y luego actualiza.",
+  "Leaderboard": "Clasificación",
+  "Best with controller": "Mejor con mando",
+  "Report this app": "Reportar esta app",
+  "What's wrong with this app?": "¿Qué le pasa a esta app?",
+  "Thanks: Orien will look at it.": "Gracias: Orien lo revisará.",
+  "Say what's wrong with the app.": "Cuenta qué le pasa a la app.",
+  "It can ask you to": "Puede pedirte",
+  "Post your scores": "Publicar tus puntuaciones",
+  "Read a folder you choose": "Leer una carpeta que elijas",
+  "Nothing: it never asks the wallet for anything": "Nada: nunca le pide nada a la billetera",
+  "It talks to": "Se conecta con",
+  "No servers: it works on its own": "Ningún servidor: funciona por sí sola",
+  "The leaderboard isn't available just now.": "La clasificación no está disponible ahora mismo.",
+  "No scores yet. Play it to be first.": "Aún no hay puntuaciones. Juega para ocupar el primer puesto.",
+  "Sign in to Orien Network to put your scores here.": "Inicia sesión en Orien Network para que tus puntuaciones aparezcan aquí.",
+  "This is how Discover will show your app, from the files in its folder.": "Así mostrará Descubrir tu app, a partir de los archivos de su carpeta.",
+  "Ready to submit: nothing Discover would refuse.": "Lista para enviar: nada que Descubrir rechazaría.",
+  "The name must be 1 to 30 characters.": "El nombre debe tener de 1 a 30 caracteres.",
+  "The version must look like 1.0.0.": "La versión debe tener la forma 1.0.0.",
+  "The description must be one line of up to 80 characters.": "La descripción debe ser una línea de hasta 80 caracteres.",
+  "No category: it will show under All only.": "Sin categoría: solo aparecerá en Todos.",
+  "Add 1 to 8 screenshots.": "Añade de 1 a 8 capturas de pantalla.",
+  "A screenshot named in orien-app.json isn't in the folder, or isn't a picture.": "Una captura indicada en orien-app.json no está en la carpeta o no es una imagen.",
+  "There's no index.html beside orien-app.json.": "No hay ningún index.html junto a orien-app.json.",
+  "The icon named in orien-app.json isn't in the folder, or isn't a picture.": "El ícono indicado en orien-app.json no está en la carpeta o no es una imagen.",
+  "The icon must be square.": "El ícono debe ser cuadrado.",
+  "The icon must be at least 512 × 512 pixels.": "El ícono debe medir al menos 512 × 512 píxeles.",
+  "The app is over 150 MB.": "La app supera los 150 MB.",
+  "Pop out into its own window": "Abrir en su propia ventana",
+  "This also signs you in to the app.": "Esto también inicia tu sesión en la app.",
+  "Type this wallet's password to pay.": "Escribe la contraseña de esta billetera para pagar.",
+  "The app learns this wallet's address.": "La app conoce la dirección de esta billetera.",
+  "Make a wallet in Orien Wallet first.": "Crea primero una billetera en Orien Wallet.",
+  "No app is open.": "No hay ninguna app abierta.",
+  "Only apps loaded from a folder have a preview.": "Solo las apps cargadas desde una carpeta tienen vista previa.",
+  "Orien hasn't approved this version of the app, so it wasn't added.": "Orien no ha aprobado esta versión de la app, así que no se añadió.",
+  "That app has too many files.": "Esa app tiene demasiados archivos.",
+  "That app is too big.": "Esa app es demasiado grande.",
+  "That app isn't offered right now.": "Esa app no está disponible ahora mismo.",
+  "That app isn't on this computer.": "Esa app no está en esta computadora.",
+  "That folder has no index.html beside orien-app.json.": "Esa carpeta no tiene index.html junto a orien-app.json.",
+  "That folder has no orien-app.json. Choose the folder with your app's index.html and orien-app.json.": "Esa carpeta no tiene orien-app.json. Elige la carpeta con el index.html y el orien-app.json de tu app.",
+  "The app's download didn't match what was published, so it wasn't added. Try again.": "La descarga de la app no coincidía con lo publicado, así que no se añadió. Inténtalo de nuevo.",
+  "The app's package has a file that isn't allowed.": "El paquete de la app tiene un archivo que no está permitido.",
+  "The app's package is damaged.": "El paquete de la app está dañado.",
+  "The app's package isn't right.": "El paquete de la app no es correcto.",
+  "The demo app couldn't be read.": "No se pudo leer la app de demostración.",
+  "Turn on Developer Mode in Settings first.": "Activa primero el Modo desarrollador en Ajustes.",
+  "An earlier payment from this wallet had to finish first. Try again.": "Un pago anterior desde esta billetera debía completarse primero. Inténtalo de nuevo.",
+  "Best with a controller": "Mejor con un mando",
+  "Press any button on your controller to connect it.": "Pulsa cualquier botón de tu mando para conectarlo.",
+  "Play without one": "Jugar sin mando",
+  "Choose your app's folder (with index.html and orien-app.json)": "Elige la carpeta de tu app (con index.html y orien-app.json)",
+  "Choose a folder for {name}: it can read what's in it, and change nothing": "Elige una carpeta para {name}: podrá leer lo que contiene, sin cambiar nada",
+  "For “": "Para “"
 }
