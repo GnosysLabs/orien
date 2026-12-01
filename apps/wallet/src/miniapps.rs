@@ -1273,7 +1273,7 @@ pub fn page_owns_cursor(app: &AppHandle) {
     #[cfg(all(target_os = "macos", debug_assertions))]
     cursor_recorder();
     #[cfg(target_os = "macos")]
-    keep_page_cursor();
+    keep_page_cursor(app);
     no_cursor_rects(app, "main");
 }
 
@@ -1290,7 +1290,7 @@ static PAGE_WINDOWS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 /// Here, when AppKit sets the arrow while the pointer is over one of the
 /// wallet's windows, the cursor the page last asked for is set instead.
 #[cfg(target_os = "macos")]
-fn keep_page_cursor() {
+fn keep_page_cursor(app: &AppHandle) {
     use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
     use objc2_foundation::NSPoint;
     static ONCE: std::sync::Once = std::sync::Once::new();
@@ -1372,6 +1372,63 @@ fn keep_page_cursor() {
             }
             original(cursor, cmd);
         }
+    }
+    /// Other apps set the cursor too (the one in front, as its own window
+    /// redraws), and the last to set it wins, even over the wallet. A few
+    /// times a second, while the pointer is over the wallet and the page
+    /// wants something other than the arrow, the cursor showing is checked
+    /// and put back to the page's if it isn't that.
+    unsafe fn recheck() {
+        unsafe {
+            if !over_page_window() {
+                return;
+            }
+            let Some(class) = AnyClass::get(c"NSCursor") else { return };
+            let page = *PAGE.lock().unwrap() as *mut AnyObject;
+            let arrow: *mut AnyObject = objc2::msg_send![class, arrowCursor];
+            if page.is_null() || page == arrow {
+                return;
+            }
+            let showing: *mut AnyObject = objc2::msg_send![class, currentSystemCursor];
+            if showing.is_null() {
+                return;
+            }
+            let same = |a: *mut AnyObject, b: *mut AnyObject| -> bool {
+                let (ha, hb): (NSPoint, NSPoint) = (objc2::msg_send![a, hotSpot], objc2::msg_send![b, hotSpot]);
+                let (ia, ib): (*mut AnyObject, *mut AnyObject) = (objc2::msg_send![a, image], objc2::msg_send![b, image]);
+                if ia.is_null() || ib.is_null() {
+                    return false;
+                }
+                let (sa, sb): (objc2_foundation::NSSize, objc2_foundation::NSSize) = (objc2::msg_send![ia, size], objc2::msg_send![ib, size]);
+                (ha.x - hb.x).abs() < 0.5 && (ha.y - hb.y).abs() < 0.5 && (sa.width - sb.width).abs() < 0.5 && (sa.height - sb.height).abs() < 0.5
+            };
+            if same(showing, page) {
+                return;
+            }
+            #[cfg(debug_assertions)]
+            if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/orien-cursor.log") {
+                use std::io::Write;
+                let app_class = AnyClass::get(c"NSApplication").unwrap();
+                let shared: *mut AnyObject = objc2::msg_send![app_class, sharedApplication];
+                let active: bool = objc2::msg_send![shared, isActive];
+                let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() % 10_000_000).unwrap_or(0);
+                let _ = writeln!(file, "{at:>7} REASSERTED the page's cursor: something else changed it (wallet in front: {active})");
+            }
+            if let Some(original) = ORIGINAL.get() {
+                let original: unsafe extern "C-unwind" fn(*mut AnyObject, Sel) = std::mem::transmute(*original);
+                original(page, objc2::sel!(set));
+            }
+        }
+    }
+    {
+        static TIMER: std::sync::Once = std::sync::Once::new();
+        let app = app.clone();
+        TIMER.call_once(move || {
+            std::thread::spawn(move || loop {
+                std::thread::sleep(Duration::from_millis(200));
+                let _ = app.run_on_main_thread(|| unsafe { recheck() });
+            });
+        });
     }
     ONCE.call_once(|| unsafe {
         let Some(class) = AnyClass::get(c"NSCursor") else { return };
