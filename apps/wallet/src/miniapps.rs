@@ -1233,9 +1233,118 @@ pub fn page_owns_cursor(app: &AppHandle) {
             }
         });
     }
+    // The recorder first, so the keeper wraps it and sees AppKit or WebKit
+    // as its own caller.
     #[cfg(all(target_os = "macos", debug_assertions))]
     cursor_recorder();
+    #[cfg(target_os = "macos")]
+    keep_page_cursor();
     no_cursor_rects(app, "main");
+}
+
+/// The wallet's windows (their NSWindow), where the page decides the cursor.
+#[cfg(target_os = "macos")]
+static PAGE_WINDOWS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+
+/// The Mac itself also sets the cursor, apart from the page: when it brings
+/// a window forward, and each time it rebuilds a window's regions as the
+/// screen redraws (an animation, a view changing). Over a spot with no area
+/// of its own it picks the plain arrow, so the pointing hand the page had
+/// just set flicked to the arrow, now and then (the recorder showed these
+/// calls coming from AppKit's tracking-area code, never from the page).
+/// Here, when AppKit sets the arrow while the pointer is over one of the
+/// wallet's windows, the cursor the page last asked for is set instead.
+#[cfg(target_os = "macos")]
+fn keep_page_cursor() {
+    use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
+    use objc2_foundation::NSPoint;
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    static ORIGINAL: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    // The cursor WebKit (the page) last set, kept alive.
+    static PAGE: Mutex<usize> = Mutex::new(0);
+    unsafe extern "C" {
+        fn backtrace(frames: *mut *mut std::ffi::c_void, size: std::ffi::c_int) -> std::ffi::c_int;
+        fn dladdr(address: *const std::ffi::c_void, info: *mut DlInfo) -> std::ffi::c_int;
+        fn objc_retain(object: *mut AnyObject) -> *mut AnyObject;
+        fn objc_release(object: *mut AnyObject);
+    }
+    #[repr(C)]
+    struct DlInfo {
+        fname: *const std::ffi::c_char,
+        fbase: *mut std::ffi::c_void,
+        sname: *const std::ffi::c_char,
+        saddr: *mut std::ffi::c_void,
+    }
+    /// The library the code that called `set` is in: "AppKit", "WebKit"…
+    /// (frame 0 is here, 1 is `set`, 2 is whoever sent `set`.)
+    #[inline(never)]
+    unsafe fn caller() -> Option<String> {
+        unsafe {
+            let mut frames = [std::ptr::null_mut(); 3];
+            if backtrace(frames.as_mut_ptr(), 3) < 3 {
+                return None;
+            }
+            let mut info: DlInfo = std::mem::zeroed();
+            if dladdr(frames[2], &mut info) == 0 || info.fname.is_null() {
+                return None;
+            }
+            let path = std::ffi::CStr::from_ptr(info.fname).to_string_lossy();
+            Some(path.rsplit('/').next().unwrap_or_default().to_string())
+        }
+    }
+    /// Whether the pointer is over one of the wallet's windows.
+    unsafe fn over_page_window() -> bool {
+        unsafe {
+            let (Some(event), Some(window_class), Some(app_class)) = (AnyClass::get(c"NSEvent"), AnyClass::get(c"NSWindow"), AnyClass::get(c"NSApplication")) else { return false };
+            let at: NSPoint = objc2::msg_send![event, mouseLocation];
+            let number: isize = objc2::msg_send![window_class, windowNumberAtPoint: at, belowWindowWithWindowNumber: 0isize];
+            let app: *mut AnyObject = objc2::msg_send![app_class, sharedApplication];
+            let window: *mut AnyObject = objc2::msg_send![app, windowWithWindowNumber: number];
+            !window.is_null() && PAGE_WINDOWS.lock().unwrap().contains(&(window as usize))
+        }
+    }
+    unsafe extern "C-unwind" fn set(cursor: *mut AnyObject, cmd: Sel) {
+        unsafe {
+            let Some(original) = ORIGINAL.get() else { return };
+            let original: unsafe extern "C-unwind" fn(*mut AnyObject, Sel) = std::mem::transmute(*original);
+            let class = AnyClass::get(c"NSCursor").unwrap();
+            let arrow: *mut AnyObject = objc2::msg_send![class, arrowCursor];
+            let from = caller();
+            match from.as_deref() {
+                Some(lib) if lib.contains("WebKit") || lib.contains("WebCore") => {
+                    let mut page = PAGE.lock().unwrap();
+                    if *page != cursor as usize {
+                        objc_retain(cursor);
+                        if *page != 0 {
+                            objc_release(*page as *mut AnyObject);
+                        }
+                        *page = cursor as usize;
+                    }
+                }
+                Some(lib) if lib == "AppKit" && cursor == arrow && over_page_window() => {
+                    let page = *PAGE.lock().unwrap() as *mut AnyObject;
+                    if !page.is_null() && page != arrow {
+                        #[cfg(debug_assertions)]
+                        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/orien-cursor.log") {
+                            use std::io::Write;
+                            let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() % 10_000_000).unwrap_or(0);
+                            let _ = writeln!(file, "{at:>7} KEPT the page's cursor: AppKit set the arrow over the wallet");
+                        }
+                        return original(page, cmd);
+                    }
+                }
+                _ => {}
+            }
+            original(cursor, cmd);
+        }
+    }
+    ONCE.call_once(|| unsafe {
+        let Some(class) = AnyClass::get(c"NSCursor") else { return };
+        let Some(method) = class.instance_method(objc2::sel!(set)) else { return };
+        let _ = ORIGINAL.set(method.implementation() as usize);
+        let imp: Imp = std::mem::transmute(set as unsafe extern "C-unwind" fn(*mut AnyObject, Sel));
+        objc2::ffi::class_replaceMethod(class as *const _ as *mut _, objc2::sel!(set), imp, c"v@:".as_ptr());
+    });
 }
 
 /// Test copies on a Mac: each time the cursor changes, what it became and
@@ -1306,6 +1415,10 @@ fn no_cursor_rects(app: &AppHandle, window: &str) {
                 if !ns_window.is_null() {
                     unsafe {
                         let _: () = objc2::msg_send![ns_window, disableCursorRects];
+                    }
+                    let mut windows = PAGE_WINDOWS.lock().unwrap();
+                    if !windows.contains(&(ns_window as usize)) {
+                        windows.push(ns_window as usize);
                     }
                 }
             }
