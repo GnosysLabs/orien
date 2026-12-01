@@ -32,10 +32,6 @@ const STEPS: { title: string; text: string }[] = [
 export default function AppsForDevelopersPage() {
   return (
     <main className="mx-auto max-w-[860px] px-5 pb-24 pt-14">
-      <div className="mb-6 inline-flex items-center gap-2.5 rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink">
-        <span className="h-2 w-2 flex-none rounded-full bg-amber-400" aria-hidden="true" />
-        Pending a future Orien Wallet update. Apps submitted now are reviewed, ready for it.
-      </div>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Orien Mini Apps</h1>
         <a

@@ -285,8 +285,7 @@ export default function DevelopersPage() {
       <Section id="mini-apps" title="Orien Mini Apps">
         <p>
           Build a small web app that opens inside Orien Wallet on computers, edge to edge. It signs people in with
-          Orien and asks them to pay in ORN through the wallet’s own prompt. Games can use controllers. Mini apps are
-          pending a future Orien Wallet update.
+          Orien and asks them to pay in ORN through the wallet’s own prompt. Games can use controllers.
         </p>
         <p>
           <Link href="/developers/apps/">Orien Mini Apps</Link> says what to send and takes your app for review.
