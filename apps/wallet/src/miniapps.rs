@@ -1027,8 +1027,10 @@ static LINUX_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBoo
 /// hold. So the column's shares are set here instead, every time it's laid
 /// out, at any size: with an app showing, the wallet's view is the bar's
 /// strip and the app has the rest; otherwise the wallet's view has it all
-/// and an app's view (one just made, say) is off the bottom edge. Set up
-/// once, before the first app's view is made. Not from the window's thread.
+/// and an app's view is off the bottom edge, out of sight. (Off the edge, not
+/// hidden: a hidden view draws nothing, and would show white for a moment
+/// when it came back.) Set up once, before the first app's view is made.
+/// Not from the window's thread.
 #[cfg(target_os = "linux")]
 fn linux_prepare(app: &AppHandle) {
     use std::sync::atomic::Ordering::Relaxed;
@@ -1052,7 +1054,8 @@ fn linux_prepare(app: &AppHandle) {
                 } else if shown {
                     gtk::Rectangle::new(all.x(), all.y() + bar, all.width(), (all.height() - bar).max(1))
                 } else {
-                    gtk::Rectangle::new(all.x(), all.y() + all.height(), all.width(), 1)
+                    // At its full size, so it has drawn by the time it shows.
+                    gtk::Rectangle::new(all.x(), all.y() + all.height(), all.width(), (all.height() - bar).max(1))
                 };
                 child.size_allocate(&share);
             }
@@ -1077,12 +1080,12 @@ fn linux_layout_now(app: &AppHandle) {
             let widget: gtk::Widget = view.inner().upcast();
             let Some(column) = widget.parent().and_then(|p| p.downcast::<gtk::Box>().ok()) else { return };
             for child in column.children() {
-                // The app's view is shown and hidden here too, and kept out
-                // of the window's "show everything" (which bringing the
-                // window forward for a prompt does), or it came straight back.
+                // The app's view stays shown to the window (the wallet's
+                // other code hides and shows it as on a Mac or Windows): where
+                // it is, under the bar or off the edge, is the column's doing.
                 if child != widget {
-                    child.set_no_show_all(!shown);
-                    if shown { child.show_all() } else { child.hide() }
+                    child.set_no_show_all(false);
+                    child.show_all();
                 }
             }
             column.queue_resize();
