@@ -438,11 +438,11 @@ export default function AdminTraffic() {
               const live = data.wallets_now ?? { total: 0, versions: {}, systems: {} }
               const versions = byVersion(live.versions)
               const systems = Object.entries(live.systems).sort((a, b) => b[1] - a[1])
-              const none = 'No wallets open right now.'
+              const none = 'No wallets open in the last hour.'
               return (
                 <Panel
-                  title="Wallets open right now"
-                  sub="Wallet apps heard from in the last 10 minutes, each counted once; updates every 20 seconds. Copies before 1.9.42 check in only once an hour and don't say their version, so they show as older and may be undercounted. Phones aren't counted yet."
+                  title="Wallets open in the last hour"
+                  sub="Wallet apps heard from in the last hour, each counted once; updates every 20 seconds. Wallets check in as they open and then once an hour. Copies before 1.9.42 check in only once an hour and don't say their version, so they show as older and may be undercounted. Phones aren't counted yet."
                   right={
                     <div className="flex items-center gap-2.5 rounded-full border border-line bg-raised px-4 py-2 text-sm">
                       <span className="relative flex h-2.5 w-2.5">
@@ -450,7 +450,7 @@ export default function AdminTraffic() {
                         <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-go" />
                       </span>
                       <span className="num font-semibold text-ink">{count(live.total)}</span>
-                      <span className="text-muted">open now</span>
+                      <span className="text-muted">in the last hour</span>
                     </div>
                   }
                 >

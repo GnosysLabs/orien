@@ -19,9 +19,10 @@ use std::time::{Duration, Instant};
 const MOST_KEYS: usize = 500;
 /// Pings one address may send in a minute; more are dropped.
 const PINGS_PER_MINUTE: u32 = 120;
-/// A wallet heard from this recently is open now: it checks for an update
-/// every five minutes (from 1.9.42; once an hour before).
-const LIVE_WALLET: u64 = 10 * 60;
+/// A wallet heard from this recently counts as open: it checks for an update
+/// as it opens and then once an hour (every five minutes from 1.9.42 until
+/// the hourly check came back), so the window is an hour plus a little slack.
+const LIVE_WALLET: u64 = 65 * 60;
 /// Most wallets kept for `wallets_now`, so made-up checks can't grow it.
 const MOST_LIVE_WALLETS: usize = 100_000;
 /// A visitor seen this recently is "active now".
@@ -391,7 +392,7 @@ impl Traffic {
         }
     }
 
-    /// Wallets open right now (heard from in the last ten minutes), by
+    /// Wallets open lately (heard from in the last hour), by
     /// version and by system.
     pub fn wallets_now(&self) -> WalletsNow {
         let mut inner = self.inner.lock().unwrap();
