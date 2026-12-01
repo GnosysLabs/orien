@@ -719,7 +719,8 @@ pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<
     }
     let _ = webview.hide();
     let _ = webview.set_position(position);
-    // Hidden until it has drawn (OPEN isn't set yet, so it counts as not shown).
+    // Out of sight until it has drawn.
+    REVEALED.store(false, std::sync::atomic::Ordering::Relaxed);
     linux_layout(&app);
     page_owns_cursor(&app);
     // Shown when the app says it has drawn; at the latest after eight seconds.
@@ -987,11 +988,16 @@ pub fn fit(app: &AppHandle) {
     }
 }
 
+/// Set once the open app has drawn and is shown (Linux's layout goes by it:
+/// an app's view made a moment ago is in the window, but not yet to be seen).
+static REVEALED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Shows the open app once it has drawn, unless it's aside for a prompt.
 fn reveal(app: &AppHandle, id: &str) {
     if OPEN.lock().unwrap().as_deref() != Some(id) || ASIDE.load(std::sync::atomic::Ordering::Relaxed) {
         return;
     }
+    REVEALED.store(true, std::sync::atomic::Ordering::Relaxed);
     if let Some(webview) = app.get_webview(&label(id)) {
         let _ = webview.show();
         // The keyboard and controllers go to the app: a web view is told of
@@ -1072,7 +1078,7 @@ fn linux_prepare(_app: &AppHandle) {}
 #[cfg(target_os = "linux")]
 fn linux_layout_now(app: &AppHandle) {
     // As things are when it runs, so calls close together end the right way.
-    let shown = OPEN.lock().unwrap().clone().is_some_and(|id| !ASIDE.load(std::sync::atomic::Ordering::Relaxed) && !is_popped(&id));
+    let shown = REVEALED.load(std::sync::atomic::Ordering::Relaxed) && OPEN.lock().unwrap().clone().is_some_and(|id| !ASIDE.load(std::sync::atomic::Ordering::Relaxed) && !is_popped(&id));
     LINUX_SHOWN.store(shown, std::sync::atomic::Ordering::Relaxed);
     if let Some(main) = app.get_webview("main") {
         let _ = main.with_webview(move |view| {
