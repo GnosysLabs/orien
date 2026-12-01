@@ -82,7 +82,7 @@ export default function AdvancedPage() {
               that wallet, the pool “Configure in miner” and the miner “Custom”, press “Setup Miner Config”, and fill it
               in:
             </p>
-            <CopyText label="Installation URL" text="https://orien.network/downloads/hiveos/orien-1.2.tar.gz" />
+            <CopyText label="Installation URL" text="https://orien.network/downloads/hiveos/orien-1.3.tar.gz" />
             <CopyText label="Hash algorithm" text="randomx" />
             <CopyText label="Wallet and worker template" text="%WAL%" />
             <CopyText label="Pool URL" text="orien.network" />
