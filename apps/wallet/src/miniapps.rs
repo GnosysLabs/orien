@@ -1233,7 +1233,64 @@ pub fn page_owns_cursor(app: &AppHandle) {
             }
         });
     }
+    #[cfg(all(target_os = "macos", debug_assertions))]
+    cursor_recorder();
     no_cursor_rects(app, "main");
+}
+
+/// Test copies on a Mac: each time the cursor changes, what it became and
+/// the code that set it go to /tmp/orien-cursor.log, to find what turns the
+/// pointing hand back into the arrow.
+#[cfg(all(target_os = "macos", debug_assertions))]
+fn cursor_recorder() {
+    use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    static ORIGINAL: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    static LAST: Mutex<usize> = Mutex::new(0);
+    unsafe extern "C-unwind" fn set(cursor: *mut AnyObject, cmd: Sel) {
+        unsafe {
+            let changed = {
+                let mut last = LAST.lock().unwrap();
+                let changed = *last != cursor as usize;
+                *last = cursor as usize;
+                changed
+            };
+            if changed {
+                let class = AnyClass::get(c"NSCursor").unwrap();
+                let arrow: *mut AnyObject = objc2::msg_send![class, arrowCursor];
+                let hand: *mut AnyObject = objc2::msg_send![class, pointingHandCursor];
+                let beam: *mut AnyObject = objc2::msg_send![class, IBeamCursor];
+                let name = if cursor == arrow { "ARROW" } else if cursor == hand { "hand" } else if cursor == beam { "text" } else { "other" };
+                let thread = AnyClass::get(c"NSThread").unwrap();
+                let stack: *mut AnyObject = objc2::msg_send![thread, callStackSymbols];
+                let text: *mut AnyObject = objc2::msg_send![stack, description];
+                let utf8: *const std::ffi::c_char = objc2::msg_send![text, UTF8String];
+                let stack = if utf8.is_null() { String::new() } else { std::ffi::CStr::from_ptr(utf8).to_string_lossy().into_owned() };
+                let frames: Vec<String> = stack
+                    .lines()
+                    .filter_map(|l| l.split_once("0x").map(|(_, rest)| rest.split_once(' ').map_or(rest, |(_, r)| r).trim().to_string()))
+                    .skip(1)
+                    .take(14)
+                    .collect();
+                let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() % 10_000_000).unwrap_or(0);
+                if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/orien-cursor.log") {
+                    use std::io::Write;
+                    let _ = writeln!(file, "{at:>7} {name}\n    {}", frames.join("\n    "));
+                }
+            }
+            if let Some(original) = ORIGINAL.get() {
+                let original: unsafe extern "C-unwind" fn(*mut AnyObject, Sel) = std::mem::transmute(*original);
+                original(cursor, cmd);
+            }
+        }
+    }
+    ONCE.call_once(|| unsafe {
+        let Some(class) = AnyClass::get(c"NSCursor") else { return };
+        let Some(method) = class.instance_method(objc2::sel!(set)) else { return };
+        let _ = ORIGINAL.set(method.implementation() as usize);
+        let imp: Imp = std::mem::transmute(set as unsafe extern "C-unwind" fn(*mut AnyObject, Sel));
+        objc2::ffi::class_replaceMethod(class as *const _ as *mut _, objc2::sel!(set), imp, c"v@:".as_ptr());
+    });
 }
 
 /// The same, for any of the wallet's windows (an app's own, popped out).
