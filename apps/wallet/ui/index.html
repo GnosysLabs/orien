@@ -9689,28 +9689,6 @@
   $("st-cat-social").onclick = () => settingsPage("social");
   for (const [id, url] of [["st-bottts", "https://bottts.com/"], ["st-dicebear", "https://www.dicebear.com/styles/bottts-neutral/"], ["st-tradingview", "https://www.tradingview.com/"]])
     $(id).onclick = (e) => { e.preventDefault(); invoke("open_post_link", { url }).catch(() => {}); };
-  // Test copies: what the pointer is over, and the cursor the page wants
-  // there, each time either changes (to /tmp/orien-cursor.log). The
-  // published app refuses the note, and this stops at once.
-  invoke("cursor_note", { text: "page recorder on" }).then(() => {
-    let x = -1, y = -1, last = "";
-    const describe = (el) => {
-      const parts = [];
-      for (let n = el, i = 0; n && n.nodeType === 1 && i < 4; n = n.parentElement, i++) {
-        parts.push(n.tagName.toLowerCase() + (n.id ? "#" + n.id : "") + (typeof n.className === "string" && n.className.trim() ? "." + n.className.trim().split(/\s+/).slice(0, 3).join(".") : ""));
-      }
-      return parts.join(" < ");
-    };
-    const look = (why) => {
-      if (x < 0) return;
-      const el = document.elementFromPoint(x, y);
-      if (!el) return;
-      const now = getComputedStyle(el).cursor + " | " + describe(el);
-      if (now !== last) { last = now; invoke("cursor_note", { text: `${why} (${x},${y}) ${now}` }).catch(() => {}); }
-    };
-    document.addEventListener("mousemove", (e) => { x = e.clientX; y = e.clientY; look("move"); }, true);
-    setInterval(() => look("still"), 40);
-  }).catch(() => {});
   // ---- User Guide ----
   // Short guides, step by step, in the app's own words for each button.
   // What a computer has and an iPhone doesn't (and the other way) is left

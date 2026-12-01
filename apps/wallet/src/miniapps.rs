@@ -1268,10 +1268,6 @@ pub fn page_owns_cursor(app: &AppHandle) {
             }
         });
     }
-    // The recorder first, so the keeper wraps it and sees AppKit or WebKit
-    // as its own caller.
-    #[cfg(all(target_os = "macos", debug_assertions))]
-    cursor_recorder(app);
     #[cfg(target_os = "macos")]
     keep_page_cursor();
     no_cursor_rects(app, "main");
@@ -1359,12 +1355,6 @@ fn keep_page_cursor() {
                 Some(lib) if lib == "AppKit" && cursor == arrow && over_page_window() => {
                     let page = *PAGE.lock().unwrap() as *mut AnyObject;
                     if !page.is_null() && page != arrow {
-                        #[cfg(debug_assertions)]
-                        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/orien-cursor.log") {
-                            use std::io::Write;
-                            let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() % 10_000_000).unwrap_or(0);
-                            let _ = writeln!(file, "{at:>7} KEPT the page's cursor: AppKit set the arrow over the wallet");
-                        }
                         return original(page, cmd);
                     }
                 }
@@ -1379,159 +1369,6 @@ fn keep_page_cursor() {
         let _ = ORIGINAL.set(method.implementation() as usize);
         let imp: Imp = std::mem::transmute(set as unsafe extern "C-unwind" fn(*mut AnyObject, Sel));
         objc2::ffi::class_replaceMethod(class as *const _ as *mut _, objc2::sel!(set), imp, c"v@:".as_ptr());
-    });
-}
-
-/// Test copies on a Mac: each time the cursor changes, what it became and
-/// the code that set it go to /tmp/orien-cursor.log, to find what turns the
-/// pointing hand back into the arrow.
-#[cfg(all(target_os = "macos", debug_assertions))]
-fn cursor_recorder(app: &AppHandle) {
-    use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    static ORIGINAL: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    static LAST: Mutex<usize> = Mutex::new(0);
-    unsafe extern "C-unwind" fn set(cursor: *mut AnyObject, cmd: Sel) {
-        unsafe {
-            let changed = {
-                let mut last = LAST.lock().unwrap();
-                let changed = *last != cursor as usize;
-                *last = cursor as usize;
-                changed
-            };
-            if changed {
-                let class = AnyClass::get(c"NSCursor").unwrap();
-                let arrow: *mut AnyObject = objc2::msg_send![class, arrowCursor];
-                let hand: *mut AnyObject = objc2::msg_send![class, pointingHandCursor];
-                let beam: *mut AnyObject = objc2::msg_send![class, IBeamCursor];
-                let name = if cursor == arrow { "ARROW" } else if cursor == hand { "hand" } else if cursor == beam { "text" } else { "other" };
-                let thread = AnyClass::get(c"NSThread").unwrap();
-                let stack: *mut AnyObject = objc2::msg_send![thread, callStackSymbols];
-                let text: *mut AnyObject = objc2::msg_send![stack, description];
-                let utf8: *const std::ffi::c_char = objc2::msg_send![text, UTF8String];
-                let stack = if utf8.is_null() { String::new() } else { std::ffi::CStr::from_ptr(utf8).to_string_lossy().into_owned() };
-                let frames: Vec<String> = stack
-                    .lines()
-                    .filter_map(|l| l.split_once("0x").map(|(_, rest)| rest.split_once(' ').map_or(rest, |(_, r)| r).trim().to_string()))
-                    .skip(1)
-                    .take(14)
-                    .collect();
-                let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() % 10_000_000).unwrap_or(0);
-                if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/orien-cursor.log") {
-                    use std::io::Write;
-                    let _ = writeln!(file, "{at:>7} {name}\n    {}", frames.join("\n    "));
-                }
-            }
-            if let Some(original) = ORIGINAL.get() {
-                let original: unsafe extern "C-unwind" fn(*mut AnyObject, Sel) = std::mem::transmute(*original);
-                original(cursor, cmd);
-            }
-        }
-    }
-    /// What the screen actually shows, sampled: if it isn't what the wallet
-    /// last set while the pointer is on a wallet window, the cursor showing,
-    /// the app in front and the window under the pointer are noted. Changes
-    /// nothing; it only tells whether the arrow comes from outside.
-    unsafe fn sample() {
-        unsafe {
-            let (Some(cursor), Some(event), Some(window_class), Some(app_class), Some(ws_class)) = (
-                AnyClass::get(c"NSCursor"),
-                AnyClass::get(c"NSEvent"),
-                AnyClass::get(c"NSWindow"),
-                AnyClass::get(c"NSApplication"),
-                AnyClass::get(c"NSWorkspace"),
-            ) else {
-                return;
-            };
-            let at: objc2_foundation::NSPoint = objc2::msg_send![event, mouseLocation];
-            let number: isize = objc2::msg_send![window_class, windowNumberAtPoint: at, belowWindowWithWindowNumber: 0isize];
-            let shared: *mut AnyObject = objc2::msg_send![app_class, sharedApplication];
-            let window: *mut AnyObject = objc2::msg_send![shared, windowWithWindowNumber: number];
-            if window.is_null() {
-                return;
-            }
-            let showing: *mut AnyObject = objc2::msg_send![cursor, currentSystemCursor];
-            let last = *LAST.lock().unwrap() as *mut AnyObject;
-            if showing.is_null() || last.is_null() {
-                return;
-            }
-            let hot = |c: *mut AnyObject| -> (f64, f64) { let p: objc2_foundation::NSPoint = objc2::msg_send![c, hotSpot]; (p.x, p.y) };
-            let arrow: *mut AnyObject = objc2::msg_send![cursor, arrowCursor];
-            let hand: *mut AnyObject = objc2::msg_send![cursor, pointingHandCursor];
-            let kind = |h: (f64, f64)| if h == hot(arrow) { "arrow" } else if h == hot(hand) { "hand" } else { "other" };
-            let (shown, set) = (kind(hot(showing)), kind(hot(last)));
-            static NOTED: Mutex<String> = Mutex::new(String::new());
-            let mut noted = NOTED.lock().unwrap();
-            if shown == set {
-                noted.clear();
-                return;
-            }
-            let ws: *mut AnyObject = objc2::msg_send![ws_class, sharedWorkspace];
-            let front: *mut AnyObject = objc2::msg_send![ws, frontmostApplication];
-            let id: *mut AnyObject = if front.is_null() { std::ptr::null_mut() } else { objc2::msg_send![front, bundleIdentifier] };
-            let id = if id.is_null() { String::from("?") } else { let c: *const std::ffi::c_char = objc2::msg_send![id, UTF8String]; std::ffi::CStr::from_ptr(c).to_string_lossy().into_owned() };
-            // Windows of other apps above the wallet's at the pointer.
-            unsafe extern "C" {
-                fn CGWindowListCopyWindowInfo(option: u32, relative: u32) -> *mut AnyObject;
-            }
-            let ns = |text: &std::ffi::CStr| -> *mut AnyObject { let class = AnyClass::get(c"NSString").unwrap(); objc2::msg_send![class, stringWithUTF8String: text.as_ptr()] };
-            let text_of = |o: *mut AnyObject| -> String { if o.is_null() { return String::new() } let c: *const std::ffi::c_char = objc2::msg_send![o, description]; let d: *mut AnyObject = c as *mut AnyObject; let u: *const std::ffi::c_char = objc2::msg_send![d, UTF8String]; if u.is_null() { String::new() } else { std::ffi::CStr::from_ptr(u).to_string_lossy().into_owned() } };
-            let screen_class = AnyClass::get(c"NSScreen").unwrap();
-            let main: *mut AnyObject = objc2::msg_send![screen_class, mainScreen];
-            let frame: objc2_foundation::NSRect = objc2::msg_send![main, frame];
-            let (px, py) = (at.x, frame.size.height - at.y);
-            let mine: isize = objc2::msg_send![window, windowNumber];
-            let list = CGWindowListCopyWindowInfo(1, 0);
-            let mut above = Vec::new();
-            if !list.is_null() {
-                let count: usize = objc2::msg_send![list, count];
-                for n in 0..count {
-                    let w: *mut AnyObject = objc2::msg_send![list, objectAtIndex: n];
-                    let number: *mut AnyObject = objc2::msg_send![w, objectForKey: ns(c"kCGWindowNumber")];
-                    let number: isize = if number.is_null() { 0 } else { objc2::msg_send![number, integerValue] };
-                    if number == mine {
-                        break;
-                    }
-                    let b: *mut AnyObject = objc2::msg_send![w, objectForKey: ns(c"kCGWindowBounds")];
-                    if b.is_null() {
-                        continue;
-                    }
-                    let get = |k: &std::ffi::CStr| -> f64 { let v: *mut AnyObject = objc2::msg_send![b, objectForKey: ns(k)]; if v.is_null() { 0.0 } else { objc2::msg_send![v, doubleValue] } };
-                    let (x, y, wd, ht) = (get(c"X"), get(c"Y"), get(c"Width"), get(c"Height"));
-                    if px >= x && px <= x + wd && py >= y && py <= y + ht {
-                        let owner: *mut AnyObject = objc2::msg_send![w, objectForKey: ns(c"kCGWindowOwnerName")];
-                        let layer: *mut AnyObject = objc2::msg_send![w, objectForKey: ns(c"kCGWindowLayer")];
-                        above.push(format!("{} (layer {})", text_of(owner), text_of(layer)));
-                    }
-                }
-                let _: () = objc2::msg_send![list, release];
-            }
-            let line = format!("SCREEN shows {shown}, the wallet set {set}; app in front: {id}; above the wallet here: [{}]", above.join(", "));
-            if *noted == line {
-                return;
-            }
-            *noted = line.clone();
-            let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() % 10_000_000).unwrap_or(0);
-            if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/orien-cursor.log") {
-                use std::io::Write;
-                let _ = writeln!(file, "{at:>7} {line}");
-            }
-        }
-    }
-    ONCE.call_once(|| unsafe {
-        let Some(class) = AnyClass::get(c"NSCursor") else { return };
-        let Some(method) = class.instance_method(objc2::sel!(set)) else { return };
-        let _ = ORIGINAL.set(method.implementation() as usize);
-        let imp: Imp = std::mem::transmute(set as unsafe extern "C-unwind" fn(*mut AnyObject, Sel));
-        objc2::ffi::class_replaceMethod(class as *const _ as *mut _, objc2::sel!(set), imp, c"v@:".as_ptr());
-    });
-    let app = app.clone();
-    static SAMPLER: std::sync::Once = std::sync::Once::new();
-    SAMPLER.call_once(move || {
-        std::thread::spawn(move || loop {
-            std::thread::sleep(Duration::from_millis(100));
-            let _ = app.run_on_main_thread(|| unsafe { sample() });
-        });
     });
 }
 
