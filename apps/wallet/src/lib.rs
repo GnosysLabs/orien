@@ -1801,7 +1801,8 @@ fn set_backdrop(app: AppHandle, red: u8, green: u8, blue: u8, light: Option<bool
     let light = light.unwrap_or(false);
     // Kept for a mini app's view, which starts out in this colour.
     *BACKDROP.lock().unwrap() = (red, green, blue);
-    #[cfg(desktop)]
+    // (Linux: nothing shows behind the page there, so only the colour is kept.)
+    #[cfg(all(desktop, not(target_os = "linux")))]
     if let Some(window) = app.get_window("main") {
         let _ = window.set_background_color(Some(tauri::window::Color(red, green, blue, 255)));
         // The page's own view too: what a Mac fills a just-grown window with
@@ -1813,7 +1814,7 @@ fn set_backdrop(app: AppHandle, red: u8, green: u8, blue: u8, light: Option<bool
     }
     #[cfg(target_os = "ios")]
     let _ = app.run_on_main_thread(move || keyboard::backdrop(red, green, blue, light));
-    #[cfg(not(any(desktop, target_os = "ios")))]
+    #[cfg(any(target_os = "linux", not(any(desktop, target_os = "ios"))))]
     let _ = (app, red, green, blue, light);
 }
 

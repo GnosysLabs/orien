@@ -8803,7 +8803,6 @@
   }
   // The colour behind the page matches the theme's deepest ground.
   function paintBackdrop() {
-    if (/Linux/.test(navigator.userAgent)) return;   // nothing shows behind the page there
     const color = getComputedStyle(document.documentElement).getPropertyValue("--ground-deep").trim();
     const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
     const light = (document.documentElement.dataset.theme || "pearl") === "daylight" || document.documentElement.dataset.base === "light";
