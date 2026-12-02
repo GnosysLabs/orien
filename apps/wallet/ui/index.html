@@ -8151,7 +8151,7 @@
     }
     if (m.size > 150 * 1048576) issues.push("The app is over 150 MB.");
     apPreview = { id, name, description, about: m.about || "", version: m.version || "", servers: m.servers || [], permissions: m.permissions || [],
-      category: m.category || "", bestWithController: m.bestWithController === true, size: m.size || 0, icon_data: m.icon_data, screenshots: (m.screenshot_data || []).filter(Boolean), issues };
+      category: m.category || "", minWallet: typeof m.minWallet === "string" ? m.minWallet : null, bestWithController: m.bestWithController === true, size: m.size || 0, icon_data: m.icon_data, screenshots: (m.screenshot_data || []).filter(Boolean), issues };
     apPageId = id; apReporting = false; apReported = false;
     show("app-page");
     paintAppPage();
