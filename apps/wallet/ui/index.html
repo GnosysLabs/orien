@@ -18542,9 +18542,17 @@
   let paAsk = null;
   function paOpen(ask) {
     paAsk = ask; siAsk = null;
-    $("si-title").innerHTML = `Pay ${esc(ask.amount)} ORN to <span data-no-i18n>${esc(ask.app)}</span>?`;
+    const currency = ask.currency || "ORN";
+    $("si-title").innerHTML = `Pay ${esc(ask.amount)} ${esc(currency)} to <span data-no-i18n>${esc(ask.app)}</span>?`;
     $("si-icon").innerHTML = PAY_ICON;
-    const what = [ask.memo ? `For “<span data-no-i18n>${esc(ask.memo)}</span>”.` : "", ask.signs_in ? "This also signs you in to the app." : ""].filter(Boolean);
+    // SOL and USDC go from the wallet's Solana account, with Solana's fee
+    // (and, for USDC, SOL to open the receiver's account if it has none).
+    const what = [
+      ask.memo ? `For “<span data-no-i18n>${esc(ask.memo)}</span>”.` : "",
+      ask.fee ? `Solana network fee: ${esc(ask.fee)} SOL.` : "",
+      ask.deposit ? `Plus ${esc(ask.deposit)} SOL to open the receiver's USDC account.` : "",
+      ask.signs_in ? "This also signs you in to the app." : "",
+    ].filter(Boolean);
     $("si-text").innerHTML = what.join("<br>");
     $("si-text").hidden = !what.length;
     siWho(ask);

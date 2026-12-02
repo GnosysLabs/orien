@@ -1123,6 +1123,8 @@
   "replied to your post": "respondeu à sua publicação",
   "replied to your reply": "respondeu à sua resposta",
   "replied to the network's post about you": "respondeu à publicação da rede sobre você",
+  "Solana refused the payment. Nothing was paid.": "A Solana recusou o pagamento. Nada foi pago.",
+  "The payment didn't reach Solana in time. Nothing was paid.": "O pagamento não chegou à Solana a tempo. Nada foi pago.",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2187,6 +2189,18 @@
     [
       "^Pay ([\\d.,]+) ORN to$",
       "Pagar {0} ORN a"
+    ],
+    [
+      "^Pay ([\\d.,]+) (SOL|USDC) to$",
+      "Pagar {0} {1} a"
+    ],
+    [
+      "^Solana network fee: ([\\d.,]+) SOL\\.$",
+      "Taxa de rede da Solana: {0} SOL."
+    ],
+    [
+      "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
+      "Mais {0} SOL para abrir a conta USDC do destinatário."
     ]
   ],
   "_guides": {

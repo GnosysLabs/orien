@@ -17,6 +17,7 @@
   .row { display: flex; gap: 10px; flex-wrap: wrap; }
   input { flex: 1; min-width: 200px; padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.3); color: inherit; font: 14px ui-monospace, Menlo, monospace; }
   input.amount { flex: 0 0 120px; min-width: 0; font-family: inherit; }
+  select { padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.3); color: inherit; font: 14px inherit; font-family: inherit; }
   button { padding: 11px 18px; border: 0; border-radius: 999px; font: 600 14px inherit; font-family: inherit; color: #0d1a05; background: linear-gradient(135deg, #d6f57c, #7fd14e); cursor: pointer; }
   button.ghost { color: inherit; background: rgba(255,255,255,0.1); }
   pre { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: rgba(0,0,0,0.35); color: #cfe7b8; font: 12.5px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; min-height: 20px; }
@@ -36,8 +37,9 @@
 
   <div class="card">
     <h2>Ask for a payment</h2>
-    <p>The app asks; Orien Wallet shows the amount and who gets it. Nothing moves unless you press Pay.</p>
+    <p>The app asks; Orien Wallet shows the amount and who gets it. Nothing moves unless you press Pay. SOL and USDC go from the wallet's Solana account.</p>
     <div class="row">
+      <select id="currency"><option>ORN</option><option>SOL</option><option>USDC</option></select>
       <input id="to" placeholder="Orien address to pay (64 letters and digits)" spellcheck="false">
       <input id="amount" class="amount" value="0.01" inputmode="decimal">
       <button id="pay">Pay</button>
@@ -69,8 +71,14 @@
   };
   $("pay").onclick = async () => {
     say("pay-out", "Waiting for you in Orien Wallet…");
-    try { say("pay-out", await window.orien.pay({ to: $("to").value.trim(), amount: $("amount").value.trim(), memo: "Orien Demo test" })); }
+    try { say("pay-out", await window.orien.pay({ currency: $("currency").value, to: $("to").value.trim(), amount: $("amount").value.trim(), memo: "Orien Demo test" })); }
     catch (e) { say("pay-out", "No: " + e.message); }
+  };
+  // Wallets before 1.11 pay only in ORN.
+  if (!(window.orien && window.orien.currencies)) $("currency").hidden = true;
+  $("currency").onchange = () => {
+    $("to").placeholder = $("currency").value === "ORN" ? "Orien address to pay (64 letters and digits)" : "Solana wallet address to pay";
+    $("amount").value = { ORN: "0.01", SOL: "0.001", USDC: "0.01" }[$("currency").value];
   };
   $("allowed").onclick = async () => {
     try { const r = await fetch("https://orien.network/api/market/articles"); const a = await r.json(); say("walls-out", "orien.network answered: " + (a.articles || a).length + " articles"); }

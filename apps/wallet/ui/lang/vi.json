@@ -1123,6 +1123,8 @@
   "✓ Complete": "✓ Hoàn tất",
   "✓ Live on the order book (safe to leave)": "✓ Đang mở trên sổ lệnh (có thể rời đi)",
   "✓ Valid address": "✓ Địa chỉ hợp lệ",
+  "Solana refused the payment. Nothing was paid.": "Solana đã từ chối khoản thanh toán. Chưa có gì được trả.",
+  "The payment didn't reach Solana in time. Nothing was paid.": "Khoản thanh toán không đến Solana kịp lúc. Chưa có gì được trả.",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2187,6 +2189,18 @@
     [
       "^Pay ([\\d.,]+) ORN to$",
       "Thanh toán {0} ORN cho"
+    ],
+    [
+      "^Pay ([\\d.,]+) (SOL|USDC) to$",
+      "Thanh toán {0} {1} cho"
+    ],
+    [
+      "^Solana network fee: ([\\d.,]+) SOL\\.$",
+      "Phí mạng Solana: {0} SOL."
+    ],
+    [
+      "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
+      "Thêm {0} SOL để mở tài khoản USDC của người nhận."
     ]
   ],
   "_guides": {

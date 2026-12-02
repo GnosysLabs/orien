@@ -1123,6 +1123,8 @@
   "replied to your post": "回覆了你的貼文",
   "replied to your reply": "回覆了你的回覆",
   "replied to the network's post about you": "回覆了關於你的網路動態",
+  "Solana refused the payment. Nothing was paid.": "Solana 拒絕了這筆付款。沒有支付任何款項。",
+  "The payment didn't reach Solana in time. Nothing was paid.": "這筆付款未能及時送達 Solana。沒有支付任何款項。",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2187,6 +2189,18 @@
     [
       "^Pay ([\\d.,]+) ORN to$",
       "支付 {0} ORN 給"
+    ],
+    [
+      "^Pay ([\\d.,]+) (SOL|USDC) to$",
+      "支付 {0} {1} 給"
+    ],
+    [
+      "^Solana network fee: ([\\d.,]+) SOL\\.$",
+      "Solana 網路手續費：{0} SOL。"
+    ],
+    [
+      "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
+      "另加 {0} SOL，用於開立收款方的 USDC 帳戶。"
     ]
   ],
   "_guides": {

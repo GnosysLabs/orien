@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   ...pageMeta({
     title: 'Orien Mini Apps: apps and games inside Orien Wallet',
     description:
-      'Build apps and games that open inside Orien Wallet on computers: sign people in with Orien, take payments in ORN, and reach everyone with the wallet. Every version is reviewed.',
+      'Build apps and games that open inside Orien Wallet on computers: sign people in with Orien, take payments in ORN, SOL or USDC, and reach everyone with the wallet. Every version is reviewed.',
     path: '/developers/apps/',
   }),
 }
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 const FEATURES: { title: string; text: string }[] = [
   { title: 'Edge to edge', text: 'Your app fills the Orien Wallet window under a slim bar with its name, on Mac, Windows and Linux.' },
   { title: 'Sign in with Orien', text: 'People sign in with their wallet in one prompt: no accounts, no passwords, a proof your server checks.' },
-  { title: 'Paid in ORN', text: 'Ask for a payment and the wallet shows exactly what it is for. One prompt can pay and sign in at once.' },
+  { title: 'Paid in ORN, SOL or USDC', text: 'Ask for a payment and the wallet shows exactly what it is for. One prompt can pay and sign in at once.' },
   { title: 'Saves that follow people', text: 'What your app keeps in localStorage follows the person to every computer signed in to their account.' },
   { title: 'Made for games', text: 'Full window, no scroll bars, and Bluetooth or USB controllers through the standard Gamepad API.' },
   { title: 'Leaderboards', text: 'Post scores and show the top players, with their Orien Network names and pictures. No server of your own.' },
@@ -43,7 +43,7 @@ export default function AppsForDevelopersPage() {
       </div>
       <p className="mt-4 max-w-[640px] text-base leading-relaxed text-muted">
         Apps and games that open inside Orien Wallet on computers, edge to edge. They can sign people in with Orien and ask
-        them to pay in ORN, always through the wallet’s own prompt. Every version is reviewed before anyone can add it.
+        them to pay in ORN, SOL or USDC, always through the wallet’s own prompt. Every version is reviewed before anyone can add it.
       </p>
 
       <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -165,6 +165,13 @@ export default function AppsForDevelopersPage() {
   // Asks them to pay: the wallet shows the amount and who gets it.
   const paid = await window.orien.pay({ to: "64-character address", amount: "12.5", memo: "10 messages" })
   // paid = { from, to, amount, fee, seq }: check it on the network from your server.
+
+  // SOL or USDC, from the wallet's own Solana account, to your Solana address
+  // (Orien Wallet 1.11 and later: check window.orien.currencies first).
+  if (window.orien.currencies?.includes("USDC")) {
+    const paid = await window.orien.pay({ currency: "USDC", to: "Solana address", amount: "4.99", memo: "order-1182" })
+    // paid = { currency, from, to, amount, fee, memo, signature, state }: check the signature on Solana.
+  }
 
   // Leaderboards: each player keeps their best score, under their Orien Network name.
   const posted = await window.orien.leaderboard.post(18450)

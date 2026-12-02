@@ -1123,6 +1123,8 @@
   "✓ Complete": "✓ Voltooid",
   "✓ Live on the order book (safe to leave)": "✓ Live in het orderboek (veilig om te verlaten)",
   "✓ Valid address": "✓ Geldig adres",
+  "Solana refused the payment. Nothing was paid.": "Solana heeft de betaling geweigerd. Er is niets betaald.",
+  "The payment didn't reach Solana in time. Nothing was paid.": "De betaling heeft Solana niet op tijd bereikt. Er is niets betaald.",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2187,6 +2189,18 @@
     [
       "^Pay ([\\d.,]+) ORN to$",
       "{0} ORN betalen aan"
+    ],
+    [
+      "^Pay ([\\d.,]+) (SOL|USDC) to$",
+      "{0} {1} betalen aan"
+    ],
+    [
+      "^Solana network fee: ([\\d.,]+) SOL\\.$",
+      "Solana-netwerkkosten: {0} SOL."
+    ],
+    [
+      "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
+      "Plus {0} SOL om de USDC-rekening van de ontvanger te openen."
     ]
   ],
   "_guides": {

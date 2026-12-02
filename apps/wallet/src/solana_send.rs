@@ -347,3 +347,112 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 }
+
+/// Payments that apps ask for, in SOL or USDC, from the wallet's own Solana
+/// account. Kept apart from the Send screen's review, so one never replaces
+/// the other; the pending receipt is shared, so neither can send while the
+/// other's transfer is unresolved.
+static APP_REVIEW: Mutex<Option<(Prepared, String)>> = Mutex::new(None);
+
+/// Solana's Memo program: the app's note goes on Solana with the payment,
+/// so its server can match the payment to an order.
+const MEMO_PROGRAM: &str = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
+
+/// A payment an app asked for, ready for the person to approve.
+pub struct AppQuote {
+    pub id: u64,
+    /// The wallet's Solana address, which pays.
+    pub from: String,
+    pub amount: String,
+    /// Solana's network fee, in SOL.
+    pub fee: String,
+    /// SOL set aside to open the receiver's USDC account, when it has none.
+    pub deposit: Option<String>,
+}
+
+/// Checks and prices a payment an app asked for.
+pub fn app_quote(app: &AppHandle, to: &str, asset: SendAsset, amount: &str, memo: &str) -> Result<AppQuote, String> {
+    let dir = crate::folder(app)?;
+    let path = crate::wallet_file(&dir).ok_or("Make a wallet in Orien Wallet first.")?;
+    let owner = crate::peek(&path)?.0.to_string();
+    let network = crate::solswaps::network().first_answer();
+    let mut slot = APP_REVIEW.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut review = None;
+    let quote = prepare(&mut review, &network, &dir, &path, owner, to, asset, Some(amount))?;
+    let mut plan = review.ok_or("The payment couldn't be prepared.")?;
+    if !memo.is_empty() {
+        let program = solana::address(MEMO_PROGRAM).map_err(|error| error.to_string())?;
+        plan.instructions.push(solana::Instruction { program, accounts: vec![], data: memo.as_bytes().to_vec() });
+    }
+    let from = solana::text(&plan.payer);
+    *slot = Some((plan, memo.to_string()));
+    Ok(AppQuote { id: quote.id, from, amount: quote.amount, fee: quote.fee, deposit: quote.account_deposit })
+}
+
+/// Sends a payment the person approved, and waits (up to a minute) for
+/// Solana to confirm it: { currency, from, to, amount, fee, memo, signature,
+/// state }. A blockhash that ran out while the person decided is fetched
+/// again, for the same payment.
+pub fn app_send(app: &AppHandle, quote_id: u64, password: Option<&str>) -> Result<serde_json::Value, String> {
+    let dir = crate::folder(app)?;
+    let path = crate::wallet_file(&dir).ok_or("No wallet is open.")?;
+    let owner = crate::peek(&path)?.0.to_string();
+    let network = crate::solswaps::network().first_answer();
+    let mut slot = APP_REVIEW.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let (plan, memo) = slot.take().filter(|(plan, _)| plan.id == quote_id).ok_or("The app stopped waiting.")?;
+    let (asset, recipient, amount, payer) = (plan.asset, solana::text(&plan.recipient), plan.amount.clone(), plan.payer);
+    let fee_was = network.fee_for_message(&payer, &plan.instructions, plan.blockhash).map(|fee| crate::money::show(fee.into())).unwrap_or_default();
+    let mut review = Some(plan);
+    let receipt = match approve(&mut review, &network, &dir, &path, &owner, quote_id, password) {
+        Err(problem) if problem == "review: again" => {
+            // The same payment, with a fresh blockhash.
+            let mut again = None;
+            let fresh = prepare(&mut again, &network, &dir, &path, owner.clone(), &recipient, asset, Some(&amount))?;
+            let mut plan = again.ok_or("The payment couldn't be prepared.")?;
+            if !memo.is_empty() {
+                let program = solana::address(MEMO_PROGRAM).map_err(|error| error.to_string())?;
+                plan.instructions.push(solana::Instruction { program, accounts: vec![], data: memo.as_bytes().to_vec() });
+            }
+            let mut review = Some(plan);
+            approve(&mut review, &network, &dir, &path, &owner, fresh.id, password)
+        }
+        Err(problem) if problem.starts_with("password:") => {
+            // Kept, to try again with the password.
+            *slot = review.map(|plan| (plan, memo));
+            return Err(problem);
+        }
+        other => other,
+    }?;
+    drop(slot);
+    let record = receipt_path(&dir, &owner);
+    let mut state = receipt.state;
+    for _ in 0..40 {
+        if !state.unresolved() || state == State::Confirmed {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        if let Ok(Some(now)) = refresh_receipt(&network, &record) {
+            state = now.state;
+        }
+    }
+    match state {
+        State::Failed => return Err("Solana refused the payment. Nothing was paid.".into()),
+        State::Expired => return Err("The payment didn't reach Solana in time. Nothing was paid.".into()),
+        _ => {}
+    }
+    Ok(serde_json::json!({
+        "currency": match asset { SendAsset::Sol => "SOL", SendAsset::Usdc => "USDC" },
+        "from": solana::text(&payer),
+        "to": recipient,
+        "amount": amount,
+        "fee": fee_was,
+        "memo": memo,
+        "signature": receipt.signature,
+        "state": match state { State::Finalized => "finalized", State::Confirmed => "confirmed", _ => "pending" },
+    }))
+}
+
+/// Whether `to` is a Solana wallet address.
+pub fn is_solana_wallet(to: &str) -> bool {
+    solana::address(to).is_ok_and(|key| solana::is_wallet_key(&key))
+}

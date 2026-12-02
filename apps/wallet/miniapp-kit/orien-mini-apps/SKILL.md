@@ -1,6 +1,6 @@
 ---
 name: orien-mini-apps
-description: Build, test and submit mini apps for Orien Wallet: small web apps (HTML/CSS/JS, any framework or game engine) that open full-window inside the Orien Wallet desktop app, sign people in with Orien, ask them to pay in ORN through the wallet's own prompt, and keep leaderboards on Orien Network. Use when the user wants to make an Orien mini app, write or fix an orien-app.json manifest, use window.orien (inWallet, signIn, pay, leaderboard), check an ORN payment or a sign-in proof on their server, package an app for review, test it with Developer Mode, or submit it on orien.network.
+description: Build, test and submit mini apps for Orien Wallet: small web apps (HTML/CSS/JS, any framework or game engine) that open full-window inside the Orien Wallet desktop app, sign people in with Orien, ask them to pay in ORN, SOL or USDC through the wallet's own prompt, and keep leaderboards on Orien Network. Use when the user wants to make an Orien mini app, write or fix an orien-app.json manifest, use window.orien (inWallet, signIn, pay, leaderboard), check an ORN, SOL or USDC payment or a sign-in proof on their server, package an app for review, test it with Developer Mode, or submit it on orien.network.
 ---
 
 # Orien mini apps
@@ -87,6 +87,26 @@ await fetch("https://api.example.com/reading", { method: "POST", headers: { "con
 On the server: check the proof with `verifySignIn` (it gives the wallet's address, which must equal `paid.from`), then confirm on the network that this address sent the price to your receiving address, counting each payment once (keep how many of that payer's payments you have already used, and serve only when the network shows more). Have the server hand the app its receiving address and price, rather than writing them into the app.
 
 A wallet can't pay its own address: while developing, receive into a separate wallet (in Orien Wallet: Wallets → Add) and pay from your main one.
+
+### SOL and USDC: `orien.pay({ currency, to, amount, memo })`
+
+Orien Wallet 1.11 and later can also pay in **SOL** or **USDC** (Circle's, on Solana), from the wallet's own Solana account to your Solana wallet address. Check first: older wallets have no `currencies` list, and they refuse a Solana address (they never pay ORN instead), so offer ORN or ask the person to update.
+
+```js
+if (window.orien.currencies?.includes("USDC")) {
+  const paid = await window.orien.pay({
+    currency: "USDC",                   // "ORN" (the default), "SOL" or "USDC"
+    to: "Solana wallet address",        // your own wallet's address, not a token account
+    amount: "4.99",                     // as a string: up to 6 decimals for USDC, 9 for SOL
+    memo: "order-1182",                 // optional, up to 120 characters: shown to the person AND written on Solana
+  })
+  // paid → { currency, from, to, amount, fee, memo, signature, state }
+}
+```
+
+The prompt shows the amount, Solana's network fee (paid in SOL, about 0.000005) and, for USDC sent to an address that has never held USDC, the SOL that opens its USDC account (about 0.002). The wallet waits up to a minute for Solana to confirm: `state` is `"confirmed"` or `"finalized"`, rarely `"pending"` (check again later). A failed payment rejects, and nothing is paid. `nonce` works as with ORN: one prompt pays and signs in.
+
+On the server, look the payment up by its `signature` with Solana's `getTransaction` (`{"encoding": "jsonParsed", "maxSupportedTransactionVersion": 0, "commitment": "confirmed"}`) and check: no error (`meta.err` is null); for SOL, your address's balance rose by the amount (`meta.postBalances` minus `meta.preBalances` at its index in `transaction.message.accountKeys`); for USDC, `meta.postTokenBalances` minus `meta.preTokenBalances` for mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` and owner your address rose by the amount; the memo is the order's; and the signature hasn't been used before. Put a unique order id in the memo to match payments to orders.
 
 ### Leaderboards: `orien.leaderboard`
 
@@ -310,7 +330,7 @@ Each update is a new version and is reviewed again. Once approved it reaches eve
 - [ ] `permissions` lists exactly what the app uses.
 - [ ] With `leaderboard`: the UI hides when `window.orien?.leaderboard` is missing, and a signed-out player gets a Sign in button where their score is shown.
 - [ ] Description and about say plainly what the app does and what it charges for.
-- [ ] Payments confirmed on your server from the network, never from the app's word.
+- [ ] Payments confirmed on your server from the network (Orien's for ORN, Solana's for SOL and USDC), never from the app's word.
 - [ ] Sign-in proofs checked on your server with origin `https://<id>.apps.orien.network`.
 - [ ] Tested in Orien Wallet with Developer Mode, at a small and a large wide-window size (resize the wallet before opening the app: it can't be resized while the app is open).
 - [ ] A `category` set, and **Store page** in Developer Mode shows nothing Discover would refuse.

@@ -1123,6 +1123,8 @@
   "✓ Complete": "✓ पूर्ण",
   "✓ Live on the order book (safe to leave)": "✓ ऑर्डर बुक पर लाइव (छोड़ना सुरक्षित है)",
   "✓ Valid address": "✓ मान्य पता",
+  "Solana refused the payment. Nothing was paid.": "Solana ने भुगतान अस्वीकार कर दिया। कुछ भी नहीं चुकाया गया।",
+  "The payment didn't reach Solana in time. Nothing was paid.": "भुगतान समय पर Solana तक नहीं पहुँचा। कुछ भी नहीं चुकाया गया।",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2187,6 +2189,18 @@
     [
       "^Pay ([\\d.,]+) ORN to$",
       "{0} ORN का भुगतान करें:"
+    ],
+    [
+      "^Pay ([\\d.,]+) (SOL|USDC) to$",
+      "{0} {1} का भुगतान करें:"
+    ],
+    [
+      "^Solana network fee: ([\\d.,]+) SOL\\.$",
+      "Solana नेटवर्क शुल्क: {0} SOL."
+    ],
+    [
+      "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
+      "साथ में प्राप्तकर्ता का USDC खाता खोलने के लिए {0} SOL।"
     ]
   ],
   "_guides": {

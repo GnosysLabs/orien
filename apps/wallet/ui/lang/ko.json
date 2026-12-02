@@ -1123,6 +1123,8 @@
   "replied to your post": "내 게시물에 답글을 남겼습니다",
   "replied to your reply": "내 답글에 답글을 남겼습니다",
   "replied to the network's post about you": "회원님에 대한 네트워크 게시물에 답글을 남겼습니다",
+  "Solana refused the payment. Nothing was paid.": "Solana가 결제를 거부했습니다. 아무것도 결제되지 않았습니다.",
+  "The payment didn't reach Solana in time. Nothing was paid.": "결제가 제시간에 Solana에 도달하지 못했습니다. 아무것도 결제되지 않았습니다.",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2187,6 +2189,18 @@
     [
       "^Pay ([\\d.,]+) ORN to$",
       "{0} ORN 결제 대상:"
+    ],
+    [
+      "^Pay ([\\d.,]+) (SOL|USDC) to$",
+      "{0} {1} 결제 대상:"
+    ],
+    [
+      "^Solana network fee: ([\\d.,]+) SOL\\.$",
+      "Solana 네트워크 수수료: {0} SOL."
+    ],
+    [
+      "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
+      "받는 사람의 USDC 계정을 여는 데 {0} SOL이 추가로 듭니다."
     ]
   ],
   "_guides": {

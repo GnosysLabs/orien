@@ -1123,6 +1123,8 @@
   "✓ Complete": "✓ Завершено",
   "✓ Live on the order book (safe to leave)": "✓ Активен в стакане (можно закрыть)",
   "✓ Valid address": "✓ Корректный адрес",
+  "Solana refused the payment. Nothing was paid.": "Solana отклонила платёж. Ничего не списано.",
+  "The payment didn't reach Solana in time. Nothing was paid.": "Платёж не дошёл до Solana вовремя. Ничего не списано.",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2187,6 +2189,18 @@
     [
       "^Pay ([\\d.,]+) ORN to$",
       "Заплатить {0} ORN приложению"
+    ],
+    [
+      "^Pay ([\\d.,]+) (SOL|USDC) to$",
+      "Заплатить {0} {1} приложению"
+    ],
+    [
+      "^Solana network fee: ([\\d.,]+) SOL\\.$",
+      "Комиссия сети Solana: {0} SOL."
+    ],
+    [
+      "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
+      "Плюс {0} SOL на открытие USDC-счёта получателя."
     ]
   ],
   "_guides": {

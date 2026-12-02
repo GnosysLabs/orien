@@ -1123,6 +1123,8 @@
   "✓ Complete": "✓ Selesai",
   "✓ Live on the order book (safe to leave)": "✓ Aktif di buku pesanan (aman ditinggalkan)",
   "✓ Valid address": "✓ Alamat valid",
+  "Solana refused the payment. Nothing was paid.": "Solana menolak pembayaran. Tidak ada yang dibayar.",
+  "The payment didn't reach Solana in time. Nothing was paid.": "Pembayaran tidak sampai ke Solana tepat waktu. Tidak ada yang dibayar.",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2187,6 +2189,18 @@
     [
       "^Pay ([\\d.,]+) ORN to$",
       "Bayar {0} ORN ke"
+    ],
+    [
+      "^Pay ([\\d.,]+) (SOL|USDC) to$",
+      "Bayar {0} {1} ke"
+    ],
+    [
+      "^Solana network fee: ([\\d.,]+) SOL\\.$",
+      "Biaya jaringan Solana: {0} SOL."
+    ],
+    [
+      "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
+      "Ditambah {0} SOL untuk membuka akun USDC penerima."
     ]
   ],
   "_guides": {

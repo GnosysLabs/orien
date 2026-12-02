@@ -1123,6 +1123,8 @@
   "✓ Complete": "✓ Tamamlandı",
   "✓ Live on the order book (safe to leave)": "✓ Emir defterinde yayında (çıkabilirsiniz)",
   "✓ Valid address": "✓ Geçerli adres",
+  "Solana refused the payment. Nothing was paid.": "Solana ödemeyi reddetti. Hiçbir şey ödenmedi.",
+  "The payment didn't reach Solana in time. Nothing was paid.": "Ödeme Solana'ya zamanında ulaşmadı. Hiçbir şey ödenmedi.",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2187,6 +2189,18 @@
     [
       "^Pay ([\\d.,]+) ORN to$",
       "{0} ORN öde:"
+    ],
+    [
+      "^Pay ([\\d.,]+) (SOL|USDC) to$",
+      "{0} {1} öde:"
+    ],
+    [
+      "^Solana network fee: ([\\d.,]+) SOL\\.$",
+      "Solana ağ ücreti: {0} SOL."
+    ],
+    [
+      "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
+      "Ayrıca alıcının USDC hesabını açmak için {0} SOL."
     ]
   ],
   "_guides": {

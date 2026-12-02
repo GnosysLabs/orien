@@ -314,21 +314,32 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>) -> St
   const orien = Object.freeze({{
     isOrien: true,
     inWallet: true,
-    version: 1,
+    version: 2,
     app: Object.freeze({{ id: {id}, name: {name} }}),
     /** Asks the person to sign in to this app: {{ address, proof }}. */
     signIn({{ nonce }} = {{}}) {{
       if (typeof nonce !== "string" || !nonce || nonce.length > 200) return Promise.reject(new Error("signIn needs a nonce from your server (up to 200 characters)."));
       return ask({{ signIn: nonce }});
     }},
-    /** Asks the person to pay ORN: {{ to, amount, memo, nonce }} → {{ from, to, amount, fee, seq }},
-     *  plus {{ address, proof }} when a nonce asks the same Pay to sign them in. */
-    pay({{ to, amount, memo, nonce }} = {{}}) {{
-      if (typeof to !== "string" || !/^[0-9a-fA-F]{{64}}$/.test(to)) return Promise.reject(new Error("pay needs an Orien address (64 letters and digits)."));
-      if (typeof amount !== "string" || !/^\d+(\.\d{{1,9}})?$/.test(amount) || Number(amount) <= 0) return Promise.reject(new Error("pay needs an amount, as a string such as \"12.5\"."));
+    /** The currencies pay can ask for here. (Wallets before 1.11 have no
+     *  such list, and pay only in ORN.) */
+    currencies: Object.freeze(["ORN", "SOL", "USDC"]),
+    /** Asks the person to pay: {{ to, amount, memo, nonce, currency }}.
+     *  ORN (the default): to an Orien address → {{ currency, from, to, amount, fee, seq }}.
+     *  SOL or USDC: to a Solana wallet address, from the wallet's own Solana
+     *  account, the memo going on Solana with it →
+     *  {{ currency, from, to, amount, fee, memo, signature, state }}.
+     *  Plus {{ address, proof }} when a nonce asks the same Pay to sign them in. */
+    pay({{ to, amount, memo, nonce, currency = "ORN" }} = {{}}) {{
+      if (typeof currency !== "string" || !["ORN", "SOL", "USDC"].includes(currency.toUpperCase())) return Promise.reject(new Error("currency is \"ORN\", \"SOL\" or \"USDC\"."));
+      currency = currency.toUpperCase();
+      const places = {{ ORN: 9, SOL: 9, USDC: 6 }}[currency];
+      if (currency === "ORN" && (typeof to !== "string" || !/^[0-9a-fA-F]{{64}}$/.test(to))) return Promise.reject(new Error("pay needs an Orien address (64 letters and digits)."));
+      if (currency !== "ORN" && (typeof to !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{{32,44}}$/.test(to))) return Promise.reject(new Error("pay needs a Solana wallet address for " + currency + "."));
+      if (typeof amount !== "string" || !new RegExp("^\\d+(\\.\\d{{1," + places + "}})?$").test(amount) || Number(amount) <= 0) return Promise.reject(new Error("pay needs an amount, as a string such as \"12.5\" (up to " + places + " decimals for " + currency + ")."));
       if (memo !== undefined && (typeof memo !== "string" || memo.length > 120)) return Promise.reject(new Error("A memo is up to 120 characters."));
       if (nonce !== undefined && (typeof nonce !== "string" || !nonce || nonce.length > 200)) return Promise.reject(new Error("A nonce is a value from your server, up to 200 characters."));
-      return ask({{ pay: {{ to, amount, memo: memo || "", nonce }} }});
+      return ask({{ pay: {{ to, amount, memo: memo || "", nonce, currency }} }});
     }},
     /** The app's leaderboards, for apps with the "leaderboard" permission.
      *  Players signed in to Orien Network are on them; anyone can look. */
@@ -1818,9 +1829,16 @@ struct PayAsk {
     /// one-time value from the app's server: one prompt for both.
     #[serde(default)]
     nonce: Option<String>,
+    /// "ORN" (left out: ORN), "SOL" or "USDC". SOL and USDC come from the
+    /// wallet's own Solana account, to a Solana address.
+    #[serde(default)]
+    currency: Option<String>,
     /// The app's sign-in origin, set here, never by the app.
     #[serde(skip)]
     origin: String,
+    /// A SOL or USDC payment, priced and ready: its review.
+    #[serde(skip)]
+    solana: Option<(u64, crate::solana_send::SendAsset)>,
 }
 
 /// What the window shows for a payment.
@@ -1837,6 +1855,12 @@ struct PayShown {
     password: bool,
     /// Paying also signs the person in to the app.
     signs_in: bool,
+    /// "ORN", "SOL" or "USDC".
+    currency: String,
+    /// SOL and USDC: Solana's network fee, in SOL, and SOL set aside to open
+    /// the receiver's USDC account when it has none.
+    fee: Option<String>,
+    deposit: Option<String>,
 }
 
 type Waiting = HashMap<u64, (Sender<Result<serde_json::Value, String>>, PayAsk)>;
@@ -1889,13 +1913,41 @@ fn ask(app: &AppHandle, id: &str, body: &[u8]) -> Result<serde_json::Value, Stri
         }
     }
     pay.origin = format!("https://{}.apps.orien.network", app_id(id));
-    if pay.to.len() != 64 || !pay.to.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err("That is not an Orien address.".into());
+    let currency = pay.currency.clone().unwrap_or_else(|| "ORN".into()).to_uppercase();
+    let (mut fee, mut deposit, mut paid_from) = (None, None, None);
+    match currency.as_str() {
+        "ORN" => {
+            if pay.to.len() != 64 || !pay.to.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err("That is not an Orien address.".into());
+            }
+            pay.to = pay.to.to_lowercase();
+            crate::money::read(&pay.amount)?;
+        }
+        "SOL" | "USDC" => {
+            if !crate::solana_send::is_solana_wallet(&pay.to) {
+                return Err("That is not a Solana wallet address.".into());
+            }
+            if pay.memo.chars().any(char::is_control) {
+                return Err("A memo can't have line breaks or the like.".into());
+            }
+            let asset = if currency == "SOL" { crate::solana_send::SendAsset::Sol } else { crate::solana_send::SendAsset::Usdc };
+            // Priced now, so a payment the person can't make never asks them.
+            let quote = crate::solana_send::app_quote(app, &pay.to, asset, &pay.amount, &pay.memo)?;
+            pay.amount = quote.amount;
+            fee = Some(quote.fee);
+            deposit = quote.deposit;
+            paid_from = Some(quote.from);
+            pay.solana = Some((quote.id, asset));
+        }
+        _ => return Err("Apps can ask for ORN, SOL or USDC.".into()),
     }
-    crate::money::read(&pay.amount)?;
     let dir = crate::folder(app)?;
     let file = crate::wallet_file(&dir).ok_or("Make a wallet in Orien Wallet first.")?;
-    let address = orien_net::keys::Wallet::peek(&file).map_err(|error| error.to_string())?.0.to_string();
+    // SOL and USDC are paid from the wallet's Solana address: that's shown.
+    let address = match paid_from {
+        Some(from) => from,
+        None => orien_net::keys::Wallet::peek(&file).map_err(|error| error.to_string())?.0.to_string(),
+    };
     let wallet = crate::known_wallets(&dir).into_iter().find(|w| w.path == file).map(|w| w.name).unwrap_or_else(|| "Wallet".into());
     let password = crate::has_password(&file) && !crate::biometric::enabled(&file);
     let number = {
@@ -1909,7 +1961,7 @@ fn ask(app: &AppHandle, id: &str, body: &[u8]) -> Result<serde_json::Value, Stri
     let _ = app.emit_to(
         "main",
         "miniapp-pay",
-        PayShown { id: number, app: m.name.clone(), to: pay.to.to_lowercase(), amount: pay.amount, memo: pay.memo, wallet, address, password, signs_in: pay.nonce.is_some() },
+        PayShown { id: number, app: m.name.clone(), to: pay.to.clone(), amount: pay.amount, memo: pay.memo, wallet, address, password, signs_in: pay.nonce.is_some(), currency, fee, deposit },
     );
     let answer = rx.recv_timeout(WAIT).unwrap_or_else(|_| Err("There was no answer in Orien Wallet.".into()));
     if let Some(waiting) = WAITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_mut()
@@ -1946,23 +1998,47 @@ pub async fn app_pay_answer(app: AppHandle, id: u64, approve: bool, password: Op
             }
             None => None,
         };
-        let sent = crate::send_payment(app.clone(), asked.to.clone(), asked.amount.clone(), password).await;
-        match sent {
-            Err(problem) if problem.starts_with("password:") => return Err(problem),
-            Err(problem) => Err(problem),
-            Ok(sent) if sent.earlier => Err("An earlier payment from this wallet had to finish first. Try again.".into()),
-            Ok(sent) => {
-                let dir = crate::folder(&app)?;
-                let from = crate::wallet_file(&dir)
-                    .and_then(|f| orien_net::keys::Wallet::peek(&f).ok())
-                    .map(|w| w.0.to_string())
-                    .unwrap_or_default();
-                let mut paid = serde_json::json!({ "from": from, "to": sent.to, "amount": sent.amount_text, "fee": sent.fee_text, "seq": sent.seq });
-                if let Some(signed) = signed {
-                    paid["address"] = signed["address"].clone();
-                    paid["proof"] = signed["proof"].clone();
+        if let Some((quote, _)) = asked.solana {
+            // The same rule as ORN: Touch ID (or the password) for every payment.
+            let dir = crate::folder(&app)?;
+            let file = crate::wallet_file(&dir).ok_or("No wallet is open.")?;
+            if password.as_deref().is_none_or(str::is_empty) && crate::biometric::enabled(&file) && !crate::biometric::take_fresh(&file) {
+                return Err("password: needed".into());
+            }
+            let handle = app.clone();
+            let paid = tauri::async_runtime::spawn_blocking(move || crate::solana_send::app_send(&handle, quote, password.as_deref()))
+                .await
+                .map_err(|error| error.to_string())?;
+            match paid {
+                Err(problem) if problem.starts_with("password:") => return Err(problem),
+                Err(problem) => Err(problem),
+                Ok(mut paid) => {
+                    if let Some(signed) = signed {
+                        paid["address"] = signed["address"].clone();
+                        paid["proof"] = signed["proof"].clone();
+                    }
+                    Ok(paid)
                 }
-                Ok(paid)
+            }
+        } else {
+            let sent = crate::send_payment(app.clone(), asked.to.clone(), asked.amount.clone(), password).await;
+            match sent {
+                Err(problem) if problem.starts_with("password:") => return Err(problem),
+                Err(problem) => Err(problem),
+                Ok(sent) if sent.earlier => Err("An earlier payment from this wallet had to finish first. Try again.".into()),
+                Ok(sent) => {
+                    let dir = crate::folder(&app)?;
+                    let from = crate::wallet_file(&dir)
+                        .and_then(|f| orien_net::keys::Wallet::peek(&f).ok())
+                        .map(|w| w.0.to_string())
+                        .unwrap_or_default();
+                    let mut paid = serde_json::json!({ "currency": "ORN", "from": from, "to": sent.to, "amount": sent.amount_text, "fee": sent.fee_text, "seq": sent.seq });
+                    if let Some(signed) = signed {
+                        paid["address"] = signed["address"].clone();
+                        paid["proof"] = signed["proof"].clone();
+                    }
+                    Ok(paid)
+                }
             }
         }
     } else {
