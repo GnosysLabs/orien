@@ -185,3 +185,11 @@ pub fn transfer(
         deposit,
     })
 }
+
+/// Whether `owner` already has its USDC account on this network (a swap
+/// into USDC opens one otherwise, for a deposit).
+pub fn has_account(network: &Solana, owner: Pubkey) -> Result<bool> {
+    let mint = address(network.usdc)?;
+    let account = associated(owner, mint, address(TOKEN)?, address(ASSOCIATED)?)?;
+    Ok(network.account(&account)?.is_some())
+}

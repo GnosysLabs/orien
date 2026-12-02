@@ -1125,6 +1125,8 @@
   "✓ Valid address": "✓ Корректный адрес",
   "Solana refused the payment. Nothing was paid.": "Solana отклонила платёж. Ничего не списано.",
   "The payment didn't reach Solana in time. Nothing was paid.": "Платёж не дошёл до Solana вовремя. Ничего не списано.",
+  "Not enough SOL to swap and pay Solana's fees.": "Недостаточно SOL для обмена и комиссий Solana.",
+  "No USDC to swap.": "Нет USDC для обмена.",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2201,6 +2203,10 @@
     [
       "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
       "Плюс {0} SOL на открытие USDC-счёта получателя."
+    ],
+    [
+      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "Можно обменять не больше {0} {1}."
     ]
   ],
   "_guides": {

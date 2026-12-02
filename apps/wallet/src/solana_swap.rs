@@ -128,6 +128,35 @@ pub async fn devnet_swap_quote(
     .map_err(|e| e.to_string())?
 }
 
+/// The most that can be swapped from `asset` right now: all the USDC; for
+/// SOL, the balance less what the swap itself needs from it. That is the
+/// highest network and priority fee a swap may take, the deposit for the
+/// short-lived account that holds the SOL while it's swapped (back in the
+/// same transaction), the deposit for a USDC account if the wallet has none
+/// yet, and the least an account may keep (Solana refuses a swap that would
+/// leave the wallet with less, unless it's left with nothing).
+#[tauri::command]
+pub async fn devnet_swap_max(app: AppHandle, wallet_address: String, asset: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (dir, path, owner) = active_wallet(&app, &wallet_address)?;
+        let payer = solana::address(&crate::assets::devnet_address(&dir, &path, &owner, None)?).map_err(|e| e.to_string())?;
+        let network = network();
+        if asset == "USDC" {
+            let mint = solana::address(network.usdc).map_err(|e| e.to_string())?;
+            let units = network.token_balance(&payer, &mint).map_err(|e| e.to_string())?;
+            return Ok(crate::money::show(i128::from(units) * 1000));
+        }
+        let balance = network.shown_balance(&payer).map_err(|e| e.to_string())?;
+        let token_rent = network.rent(165).map_err(|e| e.to_string())?;
+        let new_account = if solana::devnet_usdc::has_account(&network, payer).map_err(|e| e.to_string())? { 0 } else { token_rent };
+        let keep = network.rent(0).map_err(|e| e.to_string())?;
+        let reserve = 5_000 + 1_000_000 + token_rent + new_account + keep;
+        Ok(crate::money::show(i128::from(balance.saturating_sub(reserve))))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub async fn devnet_swap_approve(
     app: AppHandle,

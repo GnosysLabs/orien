@@ -1125,6 +1125,8 @@
   "✓ Valid address": "✓ Địa chỉ hợp lệ",
   "Solana refused the payment. Nothing was paid.": "Solana đã từ chối khoản thanh toán. Chưa có gì được trả.",
   "The payment didn't reach Solana in time. Nothing was paid.": "Khoản thanh toán không đến Solana kịp lúc. Chưa có gì được trả.",
+  "Not enough SOL to swap and pay Solana's fees.": "Không đủ SOL để hoán đổi và trả phí Solana.",
+  "No USDC to swap.": "Không có USDC để hoán đổi.",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2201,6 +2203,10 @@
     [
       "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
       "Thêm {0} SOL để mở tài khoản USDC của người nhận."
+    ],
+    [
+      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "Bạn có thể hoán đổi tối đa {0} {1}."
     ]
   ],
   "_guides": {

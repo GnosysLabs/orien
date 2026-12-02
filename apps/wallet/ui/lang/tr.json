@@ -1125,6 +1125,8 @@
   "✓ Valid address": "✓ Geçerli adres",
   "Solana refused the payment. Nothing was paid.": "Solana ödemeyi reddetti. Hiçbir şey ödenmedi.",
   "The payment didn't reach Solana in time. Nothing was paid.": "Ödeme Solana'ya zamanında ulaşmadı. Hiçbir şey ödenmedi.",
+  "Not enough SOL to swap and pay Solana's fees.": "Takas etmek ve Solana ücretlerini ödemek için yeterli SOL yok.",
+  "No USDC to swap.": "Takas edilecek USDC yok.",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2201,6 +2203,10 @@
     [
       "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
       "Ayrıca alıcının USDC hesabını açmak için {0} SOL."
+    ],
+    [
+      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "En fazla {0} {1} takas edebilirsin."
     ]
   ],
   "_guides": {

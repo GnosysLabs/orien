@@ -1125,6 +1125,8 @@
   "replied to the network's post about you": "회원님에 대한 네트워크 게시물에 답글을 남겼습니다",
   "Solana refused the payment. Nothing was paid.": "Solana가 결제를 거부했습니다. 아무것도 결제되지 않았습니다.",
   "The payment didn't reach Solana in time. Nothing was paid.": "결제가 제시간에 Solana에 도달하지 못했습니다. 아무것도 결제되지 않았습니다.",
+  "Not enough SOL to swap and pay Solana's fees.": "스왑하고 Solana 수수료를 낼 SOL이 부족합니다.",
+  "No USDC to swap.": "스왑할 USDC가 없습니다.",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2201,6 +2203,10 @@
     [
       "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
       "받는 사람의 USDC 계정을 여는 데 {0} SOL이 추가로 듭니다."
+    ],
+    [
+      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "최대 {0} {1}까지 스왑할 수 있습니다."
     ]
   ],
   "_guides": {

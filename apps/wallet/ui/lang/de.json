@@ -1125,6 +1125,8 @@
   "replied to the network's post about you": "hat auf den Netzwerk-Beitrag über dich geantwortet",
   "Solana refused the payment. Nothing was paid.": "Solana hat die Zahlung abgelehnt. Es wurde nichts bezahlt.",
   "The payment didn't reach Solana in time. Nothing was paid.": "Die Zahlung hat Solana nicht rechtzeitig erreicht. Es wurde nichts bezahlt.",
+  "Not enough SOL to swap and pay Solana's fees.": "Nicht genug SOL, um zu tauschen und die Solana-Gebühren zu zahlen.",
+  "No USDC to swap.": "Kein USDC zum Tauschen.",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2201,6 +2203,10 @@
     [
       "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
       "Dazu {0} SOL, um das USDC-Konto des Empfängers zu eröffnen."
+    ],
+    [
+      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "Du kannst bis zu {0} {1} tauschen."
     ]
   ],
   "_guides": {

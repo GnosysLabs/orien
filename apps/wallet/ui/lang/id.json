@@ -1125,6 +1125,8 @@
   "✓ Valid address": "✓ Alamat valid",
   "Solana refused the payment. Nothing was paid.": "Solana menolak pembayaran. Tidak ada yang dibayar.",
   "The payment didn't reach Solana in time. Nothing was paid.": "Pembayaran tidak sampai ke Solana tepat waktu. Tidak ada yang dibayar.",
+  "Not enough SOL to swap and pay Solana's fees.": "SOL tidak cukup untuk menukar dan membayar biaya Solana.",
+  "No USDC to swap.": "Tidak ada USDC untuk ditukar.",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2201,6 +2203,10 @@
     [
       "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
       "Ditambah {0} SOL untuk membuka akun USDC penerima."
+    ],
+    [
+      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "Anda dapat menukar hingga {0} {1}."
     ]
   ],
   "_guides": {

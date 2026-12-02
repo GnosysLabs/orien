@@ -717,6 +717,11 @@
   #sol-swap-amount::selection { color: var(--ink); background: color-mix(in srgb, var(--accent) 35%, var(--field)); }
   .sol-swap-amount .sol-swap-line + .sol-swap-line { margin-top: 8px; }
   #sol-swap-pair { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .sol-swap-avail { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+  #sol-swap-max { height: 26px; padding: 0 11px; font-size: 12px; font-weight: 600; }
+  #sol-swap-value { min-height: 18px; color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+  #sol-swap-value.over { color: var(--warn, #ff9f0a); }
+  .sol-swap-worth { display: block; color: var(--dim); font-size: 12px; font-weight: 400; }
   #sol-swap-dialog .summary { margin: 12px 0; }
   #sol-swap-dialog .summary .row { gap: 8px; }
   #sol-swap-dialog .summary .row > :last-child { text-align: right; }
@@ -5813,11 +5818,12 @@
   <p class="sol-swap-network" id="sol-swap-network" data-no-i18n>Solana · Jupiter</p>
   <form id="sol-swap-form">
     <div class="sol-swap-amount">
-      <div class="sol-swap-line"><label id="sol-swap-pay-label" for="sol-swap-amount">You pay</label><span id="sol-swap-available"></span></div>
+      <div class="sol-swap-line"><label id="sol-swap-pay-label" for="sol-swap-amount">You pay</label><span class="sol-swap-avail"><span id="sol-swap-available"></span><button type="button" class="pill" id="sol-swap-max" hidden>Max</button></span></div>
       <div class="sol-swap-line"><input id="sol-swap-amount" inputmode="decimal" autocomplete="off" placeholder="0" required><button type="button" class="pill" id="sol-swap-pair" title="Reverse swap direction" aria-label="Reverse swap direction"><b id="sol-swap-from"></b><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg><span id="sol-swap-to"></span></button></div>
+      <div class="sol-swap-line"><span id="sol-swap-value"></span></div>
     </div>
     <div class="summary" id="sol-swap-review" hidden>
-      <div class="row"><span>Estimated receive</span><strong id="sol-swap-output"></strong></div>
+      <div class="row"><span>Estimated receive</span><span><strong id="sol-swap-output"></strong><span class="sol-swap-worth" id="sol-swap-output-value"></span></span></div>
       <div class="row"><span>Minimum received</span><span id="sol-swap-min"></span></div>
       <div class="row"><span>Network fee</span><span id="sol-swap-fee"></span></div>
       <div class="row" id="sol-swap-deposit-row" hidden><span>USDC account deposit</span><span id="sol-swap-deposit"></span></div>
@@ -6883,18 +6889,48 @@
     $("sol-swap-to").textContent = to;
     const balance = devnetAssets.balances?.[asset.toLowerCase()];
     $("sol-swap-available").textContent = balance != null && !prefs.hide ? balance + " " + asset + " available" : "";
-    $("sol-swap-amount").disabled = $("sol-swap-pair").disabled = busy;
+    $("sol-swap-max").hidden = s.max == null || s.max <= 0;
+    $("sol-swap-amount").disabled = $("sol-swap-pair").disabled = $("sol-swap-max").disabled = busy;
+    const over = swapOver(s);
+    $("sol-swap-value").classList.toggle("over", !!over);
+    $("sol-swap-value").textContent = over || swapWorth(Number($("sol-swap-amount").value), asset);
     $("sol-swap-review").hidden = !quote;
     $("sol-swap-password-field").hidden = !quote || !s.password;
     if (quote) {
       $("sol-swap-output").textContent = quote.receive;
+      $("sol-swap-output-value").textContent = swapWorth(parseFloat(quote.receive.replace(/,/g, "")), to);
       $("sol-swap-min").textContent = quote.minimum;
       $("sol-swap-fee").textContent = quote.fee;
       $("sol-swap-deposit-row").hidden = quote.deposit === "0 SOL";
       $("sol-swap-deposit").textContent = quote.deposit;
     }
     $("sol-swap-submit").textContent = busy ? (quote ? "Submitting…" : "Checking…") : quote ? "Swap " + quote.pay : "Review swap";
-    $("sol-swap-submit").disabled = busy || !$("sol-swap-amount").value.trim() || (quote && s.password && !$("sol-swap-password").value);
+    $("sol-swap-submit").disabled = busy || !(Number($("sol-swap-amount").value) > 0) || !!over || (quote && s.password && !$("sol-swap-password").value);
+  }
+  // What an amount is worth, in the currency picked for prices (dollars
+  // when that's SOL itself): SOL at the Exchange's price, USDC as dollars.
+  function swapWorth(n, asset) {
+    if (!(n > 0) || !board.solUsd) return "";
+    const cur = exCur() === "sol" ? "usd" : exCur();
+    const perSol = cur === "usd" ? board.solUsd : (board.solRates || {})[cur];
+    if (!perSol) return "";
+    const sol = asset === "SOL" ? n : n / board.solUsd;
+    return "≈ " + exMoney(sol * perSol, cur);
+  }
+  // More than the swap can take: said in place of the value, and Review is off.
+  function swapOver(s) {
+    const n = Number($("sol-swap-amount").value);
+    if (s.max == null || !(n > s.max)) return "";
+    return s.max > 0 ? `You can swap up to ${s.maxText} ${s.asset}.` : (s.asset === "SOL" ? "Not enough SOL to swap and pay Solana's fees." : "No USDC to swap.");
+  }
+  // The most this wallet can swap now, from Orien Wallet's own reckoning.
+  async function loadSwapMax(s) {
+    s.max = null;
+    try {
+      const text = String(await invoke("devnet_swap_max", { walletAddress: s.owner, asset: s.asset })).replace(/,/g, "");
+      if (swapActive(s) && Number.isFinite(Number(text))) { s.max = Number(text); s.maxText = text; }
+    } catch {}
+    if (swapActive(s)) paintPoolSwap(s);
   }
   function resetPoolQuote() {
     if (!swapActive(poolSwap) || poolSwap.busy) return;
@@ -6940,6 +6976,8 @@
       s.busy = false;
       paintPoolSwap(s);
       if (!s.receipt) $("sol-swap-amount").focus();
+      void loadSwapMax(s);
+      if (!board.solUsd) loadBoard().then(() => swapActive(s) && paintPoolSwap(s)).catch(() => {});
     }
   };
   $("sol-swap-close").onclick = () => swapDialog.close();
@@ -6950,12 +6988,27 @@
     if (!$("home").hidden && !$("asset-menu-toggle").hidden) $("asset-menu-toggle").focus();
   };
   $("sol-swap-explorer").onclick = () => openSolanaExplorer("tx", poolSwap?.receipt?.signature);
-  $("sol-swap-amount").oninput = resetPoolQuote;
+  $("sol-swap-amount").oninput = () => {
+    const field = $("sol-swap-amount");
+    const places = poolSwap?.asset === "USDC" ? 6 : 9;
+    let v = field.value.replace(/,/g, ".").replace(/[^\d.]/g, "");
+    const dot = v.indexOf(".");
+    if (dot >= 0) v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, "").slice(0, places);
+    if (v !== field.value) field.value = v;
+    resetPoolQuote();
+  };
+  $("sol-swap-max").onclick = () => {
+    if (!poolSwap || poolSwap.max == null) return;
+    $("sol-swap-amount").value = poolSwap.maxText;
+    resetPoolQuote();
+    $("sol-swap-amount").focus();
+  };
   $("sol-swap-password").oninput = () => paintPoolSwap(poolSwap);
   $("sol-swap-pair").onclick = () => {
     poolSwap.asset = poolSwap.asset === "SOL" ? "USDC" : "SOL";
     $("sol-swap-amount").value = "";
     resetPoolQuote();
+    void loadSwapMax(poolSwap);
     $("sol-swap-amount").focus();
   };
   $("sol-swap-form").onsubmit = async (event) => {

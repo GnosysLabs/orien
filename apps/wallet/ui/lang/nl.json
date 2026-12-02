@@ -1125,6 +1125,8 @@
   "✓ Valid address": "✓ Geldig adres",
   "Solana refused the payment. Nothing was paid.": "Solana heeft de betaling geweigerd. Er is niets betaald.",
   "The payment didn't reach Solana in time. Nothing was paid.": "De betaling heeft Solana niet op tijd bereikt. Er is niets betaald.",
+  "Not enough SOL to swap and pay Solana's fees.": "Niet genoeg SOL om om te wisselen en de Solana-kosten te betalen.",
+  "No USDC to swap.": "Geen USDC om om te wisselen.",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2201,6 +2203,10 @@
     [
       "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
       "Plus {0} SOL om de USDC-rekening van de ontvanger te openen."
+    ],
+    [
+      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "Je kunt tot {0} {1} omwisselen."
     ]
   ],
   "_guides": {

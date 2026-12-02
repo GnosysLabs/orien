@@ -1125,6 +1125,8 @@
   "replied to the network's post about you": "回复了关于你的网络动态",
   "Solana refused the payment. Nothing was paid.": "Solana 拒绝了这笔付款。没有支付任何款项。",
   "The payment didn't reach Solana in time. Nothing was paid.": "这笔付款未能及时送达 Solana。没有支付任何款项。",
+  "Not enough SOL to swap and pay Solana's fees.": "SOL 不足，无法兑换并支付 Solana 手续费。",
+  "No USDC to swap.": "没有可兑换的 USDC。",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2201,6 +2203,10 @@
     [
       "^Plus ([\\d.,]+) SOL to open the receiver's USDC account\\.$",
       "另加 {0} SOL，用于开立收款方的 USDC 账户。"
+    ],
+    [
+      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "最多可兑换 {0} {1}。"
     ]
   ],
   "_guides": {
