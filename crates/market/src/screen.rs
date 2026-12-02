@@ -1,17 +1,20 @@
 //! Checking listings and account names before anyone sees them, with Liquid
-//! AI's d1.2 decision model through OpenRouter's Decisions API, as
+//! AI's newest d1 Ultra decision model through OpenRouter's Decisions API, as
 //! synthrise.xyz checks coins. Each question is answered with a probability;
 //! anything that reaches a question's threshold is refused, and the seller is
 //! told why in plain words.
 //!
-//! Docs: https://openrouter.ai/liquid/d1.2/api
+//! Docs: https://openrouter.ai/liquid/d1.2/api (the API is the same for
+//! every d1 model)
 
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 const ENDPOINT: &str = "https://openrouter.ai/api/alpha/decisions";
-const MODEL: &str = "liquid/d1.2";
+/// Always the newest d1 Ultra: OpenRouter points this name at Liquid's
+/// latest (d1.3-ultra on 2026-12-02).
+const MODEL: &str = "~liquid/d1-ultra-latest";
 
 struct Check {
     id: &'static str,
