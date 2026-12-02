@@ -70,6 +70,9 @@ pub struct Manifest {
     /// How its leaderboards rank scores (see `app_scores`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub leaderboard: Option<crate::app_scores::Spec>,
+    /// The oldest Orien Wallet it runs in, such as "1.11.0".
+    #[serde(default, rename = "minWallet", skip_serializing_if = "Option::is_none")]
+    pub min_wallet: Option<String>,
 }
 
 /// An app's developer as Discover shows them: their profile's name and
@@ -107,6 +110,28 @@ pub struct Listed {
     /// the key it's by: wallets install only signed versions.
     pub signature: Option<String>,
     pub signer: Option<String>,
+    /// The oldest Orien Wallet it runs in: a wallet older than this shows
+    /// "Update Orien Wallet to Add" (from 1.11) or doesn't see it at all.
+    #[serde(rename = "minWallet", skip_serializing_if = "Option::is_none")]
+    pub min_wallet: Option<String>,
+}
+
+/// A version's three numbers, for comparing.
+fn numbers(version: &str) -> (u64, u64, u64) {
+    let mut parts = version.split('.').map(|p| p.parse::<u64>().unwrap_or(0));
+    (parts.next().unwrap_or(0), parts.next().unwrap_or(0), parts.next().unwrap_or(0))
+}
+
+/// The first Orien Wallet that understands `minWallet` (it says its version
+/// when it asks for Discover, and labels apps it's too old for). Wallets
+/// before it say only "orien-wallet": they never see an app that needs this
+/// version or later, so they never add or update into one they can't run.
+const FIRST_AWARE: (u64, u64, u64) = (1, 11, 0);
+
+/// Whether this request comes from a wallet too old to know `minWallet`,
+/// and so must not be offered `listed`.
+fn hidden_from(user_agent: &str, listed: &Listed) -> bool {
+    user_agent == "orien-wallet" && listed.min_wallet.as_deref().is_some_and(|v| numbers(v) >= FIRST_AWARE)
 }
 
 fn valid_id(id: &str) -> bool {
@@ -178,6 +203,9 @@ pub fn check(zipped: &[u8]) -> Result<(Manifest, Vec<(String, Vec<u8>)>)> {
     ensure!(manifest.permissions.iter().all(|p| PERMISSIONS.contains(&p.as_str())), "permissions can be signIn, pay, leaderboard and folder");
     if let Some(leaderboard) = &manifest.leaderboard {
         leaderboard.check()?;
+    }
+    if let Some(wallet) = &manifest.min_wallet {
+        ensure!(valid_version(wallet), "minWallet must be an Orien Wallet version, such as 1.11.0");
     }
     ensure!(
         valid_category(&manifest.category),
@@ -303,6 +331,7 @@ fn listed(m: Manifest, hash: String, size: u64, updated: u64, category: Option<S
         updated,
         signature: None,
         signer: None,
+        min_wallet: m.min_wallet,
     }
 }
 
@@ -347,16 +376,21 @@ fn picture_kind(name: &str) -> &'static str {
     }
 }
 
-async fn list(State(app): State<Arc<App>>) -> Result<Json<serde_json::Value>, Failure> {
-    let apps = app.store().apps_live().map_err(crate::api::refused)?;
+fn user_agent(headers: &axum::http::HeaderMap) -> &str {
+    headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or("").trim()
+}
+
+async fn list(State(app): State<Arc<App>>, headers: axum::http::HeaderMap) -> Result<Json<serde_json::Value>, Failure> {
+    let mut apps = app.store().apps_live().map_err(crate::api::refused)?;
+    apps.retain(|listed| !hidden_from(user_agent(&headers), listed));
     let categories: Vec<serde_json::Value> = CATEGORIES.iter().map(|(id, name)| json!({ "id": id, "name": name })).collect();
     Ok(Json(json!({ "apps": apps, "categories": categories })))
 }
 
-async fn one(State(app): State<Arc<App>>, Path(id): Path<String>) -> Result<Json<serde_json::Value>, Failure> {
+async fn one(State(app): State<Arc<App>>, Path(id): Path<String>, headers: axum::http::HeaderMap) -> Result<Json<serde_json::Value>, Failure> {
     match app.store().app_live(&id).map_err(crate::api::refused)? {
-        Some(listed) => Ok(Json(json!({ "app": listed }))),
-        None => Err(crate::api::refused(anyhow::anyhow!("no such app"))),
+        Some(listed) if !hidden_from(user_agent(&headers), &listed) => Ok(Json(json!({ "app": listed }))),
+        _ => Err(crate::api::refused(anyhow::anyhow!("no such app"))),
     }
 }
 
@@ -427,6 +461,25 @@ mod tests {
                 "screenshots": ["shot.png"], "servers": ["https://api.example.com"], "permissions": ["pay"] })
         .to_string()
         .into_bytes()
+    }
+
+    #[test]
+    fn an_app_needing_a_newer_wallet_is_kept_from_older_ones() {
+        let store = Store::in_memory().unwrap();
+        let data = std::env::temp_dir().join(format!("orien-apps-min-{}", std::process::id()));
+        let mut m: serde_json::Value = serde_json::from_slice(&manifest("icon.png")).unwrap();
+        m["minWallet"] = json!("1.11.0");
+        let zipped = package(&[("orien-app.json", m.to_string().into_bytes()), ("index.html", b"<p>hi</p>".to_vec()), ("icon.png", icon(512, 512)), ("shot.png", icon(800, 500))]);
+        publish(&store, &data, &zipped).unwrap();
+        let listed = &store.apps_live().unwrap()[0];
+        assert_eq!(listed.min_wallet.as_deref(), Some("1.11.0"));
+        assert!(hidden_from("orien-wallet", listed));
+        assert!(!hidden_from("orien-wallet/1.11.0", listed));
+        assert!(!hidden_from("Mozilla/5.0", listed));
+        m["minWallet"] = json!("next");
+        let zipped = package(&[("orien-app.json", m.to_string().into_bytes()), ("index.html", b"<p>hi</p>".to_vec()), ("icon.png", icon(512, 512)), ("shot.png", icon(800, 500))]);
+        assert!(check(&zipped).unwrap_err().to_string().contains("minWallet"));
+        let _ = std::fs::remove_dir_all(&data);
     }
 
     #[test]

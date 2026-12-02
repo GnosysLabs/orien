@@ -109,7 +109,7 @@ pub fn app_package(id: &str, version: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;
     let response = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(300))
-        .user_agent("orien-wallet")
+        .user_agent(concat!("orien-wallet/", env!("CARGO_PKG_VERSION")))
         .build()
         .get(&format!("{}/api/market/apps/{id}/{version}/package.zip", base()))
         .call()
@@ -227,7 +227,9 @@ impl From<Failed> for String {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new().timeout(Duration::from_secs(15)).user_agent("orien-wallet").build()
+    // The version too: the Market server keeps apps that need a newer wallet
+    // from wallets that don't say theirs (those before 1.11).
+    ureq::AgentBuilder::new().timeout(Duration::from_secs(15)).user_agent(concat!("orien-wallet/", env!("CARGO_PKG_VERSION"))).build()
 }
 
 /// Asks the board, sending the session cookie and keeping any renewed one.

@@ -1127,6 +1127,11 @@
   "The payment didn't reach Solana in time. Nothing was paid.": "这笔付款未能及时送达 Solana。没有支付任何款项。",
   "Not enough SOL to swap and pay Solana's fees.": "SOL 不足，无法兑换并支付 Solana 手续费。",
   "No USDC to swap.": "没有可兑换的 USDC。",
+  "Update Orien Wallet to Add": "更新 Orien Wallet 以添加",
+  "Update Orien Wallet to Open": "更新 Orien Wallet 以打开",
+  "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "此应用需要较新的 Orien Wallet。请更新 Orien Wallet 以打开。",
+  "This app needs a newer Orien Wallet. Update Orien Wallet to add it.": "此应用需要较新的 Orien Wallet。请更新 Orien Wallet 以添加。",
+  "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet 必须是 Orien Wallet 版本，例如 1.11.0。",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",

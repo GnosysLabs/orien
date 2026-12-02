@@ -1127,6 +1127,11 @@
   "The payment didn't reach Solana in time. Nothing was paid.": "O pagamento não chegou à Solana a tempo. Nada foi pago.",
   "Not enough SOL to swap and pay Solana's fees.": "SOL insuficiente para trocar e pagar as taxas da Solana.",
   "No USDC to swap.": "Sem USDC para trocar.",
+  "Update Orien Wallet to Add": "Atualize o Orien Wallet para adicionar",
+  "Update Orien Wallet to Open": "Atualize o Orien Wallet para abrir",
+  "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "Este app precisa de um Orien Wallet mais recente. Atualize o Orien Wallet para abri-lo.",
+  "This app needs a newer Orien Wallet. Update Orien Wallet to add it.": "Este app precisa de um Orien Wallet mais recente. Atualize o Orien Wallet para adicioná-lo.",
+  "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet deve ser uma versão do Orien Wallet, como 1.11.0.",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",

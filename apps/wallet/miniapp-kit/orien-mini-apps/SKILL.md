@@ -90,7 +90,7 @@ A wallet can't pay its own address: while developing, receive into a separate wa
 
 ### SOL and USDC: `orien.pay({ currency, to, amount, memo })`
 
-Orien Wallet 1.11 and later can also pay in **SOL** or **USDC** (Circle's, on Solana), from the wallet's own Solana account to your Solana wallet address. Check first: older wallets have no `currencies` list, and they refuse a Solana address (they never pay ORN instead), so offer ORN or ask the person to update.
+Orien Wallet 1.11 and later can also pay in **SOL** or **USDC** (Circle's, on Solana), from the wallet's own Solana account to your Solana wallet address. If the app takes only SOL or USDC, set `"minWallet": "1.11.0"` in `orien-app.json`, and older wallets offer to update instead. If it also takes ORN, check `window.orien.currencies` instead: older wallets have no such list, and they refuse a Solana address (they never pay ORN instead), so offer ORN there.
 
 ```js
 if (window.orien.currencies?.includes("USDC")) {
@@ -202,6 +202,7 @@ A zip with `index.html` and `orien-app.json` **at the top level** (not inside a 
 | `screenshots` | Required: **1 to 8** pictures of the running app, inside the zip. Landscape, around 1280 × 800 or larger. **The first one is your card in Discover**, shown 16:9 across the top: pick your best-looking screen, with the action near the middle. |
 | `servers` | Up to 20 origins, `https://` or `wss://`, with nothing after the host name or port (no path, no trailing slash). List every server the app talks to. |
 | `permissions` | Any of `signIn`, `pay`, `leaderboard`, `folder`. List only what the app uses. |
+| `minWallet` | Optional: the oldest Orien Wallet the app runs in, such as `"1.11.0"`. Set it when the app uses something a recent wallet added (SOL and USDC payments need 1.11.0). An older wallet shows **Update Orien Wallet to Add** (or **to Open**, for a copy already added) and never installs or updates into a version it can't run; wallets before 1.11 don't see such an app in Discover at all. |
 | `leaderboard` | Optional: `"lowerIsBetter": true` when the lowest score wins, `"most"`: the highest score that can be real, `"format": "time"` for milliseconds, `"boards"`: up to 10 `{ id, name }`. See Leaderboards. |
 
 Package limits (the app, without `source/`): 50 MB zipped, 150 MB unzipped, 4,000 files. The whole upload, source included, is up to 100 MB. No hidden files (names starting with `.`), no symlinks, no `..` in paths. macOS `__MACOSX/` folders are ignored.

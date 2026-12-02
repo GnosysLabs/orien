@@ -63,7 +63,20 @@ pub struct Manifest {
     /// Best played with a game controller: asked for as the app opens.
     #[serde(default, rename = "bestWithController")]
     pub best_with_controller: bool,
+    /// The oldest Orien Wallet it runs in, such as "1.11.0".
+    #[serde(default, rename = "minWallet", skip_serializing_if = "Option::is_none")]
+    pub min_wallet: Option<String>,
 }
+
+/// Whether this wallet is older than `needed` (a version such as "1.11.0").
+pub fn wallet_too_old(needed: Option<&str>) -> bool {
+    let numbers = |v: &str| -> Vec<u64> { v.split('.').map(|p| p.trim().parse().unwrap_or(0)).collect() };
+    needed.is_some_and(|needed| numbers(env!("CARGO_PKG_VERSION")) < numbers(needed))
+}
+
+/// What an app needing a newer wallet says, wherever it's stopped.
+const UPDATE_TO_OPEN: &str = "This app needs a newer Orien Wallet. Update Orien Wallet to open it.";
+const UPDATE_TO_ADD: &str = "This app needs a newer Orien Wallet. Update Orien Wallet to add it.";
 
 fn apps_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(crate::folder(app)?.join("apps"))
@@ -770,6 +783,9 @@ pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<
     let id = clean_id(&id).ok_or("no such app")?.to_string();
     let files = files_of(&apps_dir(&app)?, &id);
     let m = manifest(&files).ok_or("That app isn't on this computer.")?;
+    if wallet_too_old(m.min_wallet.as_deref()) {
+        return Err(UPDATE_TO_OPEN.into());
+    }
     let window = app.get_window("main").ok_or("no window")?;
     // Apps use the whole wide window (the page widens it first, `app_widen`;
     // done here too in case it didn't).
@@ -2151,7 +2167,7 @@ fn update_all(app: &AppHandle) -> bool {
         let (Some(id), Some(version)) = (listed["id"].as_str().and_then(clean_id), listed["version"].as_str()) else { continue };
         let kept = std::fs::read_to_string(apps.join(id).join("kept.json")).ok().and_then(|k| serde_json::from_str::<serde_json::Value>(&k).ok());
         let Some(kept) = kept else { continue };
-        if kept["version"].as_str() == Some(version) || OPEN.lock().unwrap().as_deref() == Some(id) || is_popped(id) {
+        if kept["version"].as_str() == Some(version) || OPEN.lock().unwrap().as_deref() == Some(id) || is_popped(id) || wallet_too_old(listed["minWallet"].as_str()) {
             continue;
         }
         if fetch(&apps, id).is_ok() {
@@ -2192,7 +2208,7 @@ pub async fn app_freshen(app: AppHandle, id: String) -> Result<bool, String> {
         };
         let listed = crate::board::apps_catalog(Some(&id))?;
         let Some(version) = listed["app"]["version"].as_str() else { return Ok(false) };
-        if kept["version"].as_str() == Some(version) {
+        if kept["version"].as_str() == Some(version) || wallet_too_old(listed["app"]["minWallet"].as_str()) {
             return Ok(false);
         }
         fetch(&apps, &id).map(|_| true)
@@ -2245,6 +2261,9 @@ fn fetch(apps: &Path, id: &str) -> Result<(), String> {
         let listed = crate::board::apps_catalog(Some(&id))?;
         let listed = &listed["app"];
         let version = listed["version"].as_str().ok_or("That app isn't offered right now.")?.to_string();
+        if wallet_too_old(listed["minWallet"].as_str()) {
+            return Err(UPDATE_TO_ADD.into());
+        }
         let hash = listed["hash"].as_str().ok_or("That app isn't offered right now.")?.to_string();
         let zipped = crate::board::app_package(&id, &version)?;
         if blake3::hash(&zipped).to_hex().as_str() != hash {

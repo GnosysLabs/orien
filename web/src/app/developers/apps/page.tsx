@@ -146,7 +146,9 @@ export default function AppsForDevelopersPage() {
           <code>&quot;bestWithController&quot;: true</code>: its page says so, and the wallet asks for a controller as it
           opens. A game whose best score is the lowest (a time) adds{' '}
           <code>&quot;leaderboard&quot;: {'{'} &quot;lowerIsBetter&quot;: true {'}'}</code>, and{' '}
-          <code>&quot;most&quot;</code> there caps what a score can be.
+          <code>&quot;most&quot;</code> there caps what a score can be. An app that needs a recent Orien Wallet (to take
+          SOL or USDC, say) adds <code>&quot;minWallet&quot;: &quot;1.11.0&quot;</code>: an older wallet offers to update
+          itself instead of adding or opening the app.
         </p>
         <p className="text-sm leading-relaxed text-muted">
           To see your store page before you send it, turn on Developer Mode in Orien Wallet’s Settings, load your app’s
@@ -167,7 +169,7 @@ export default function AppsForDevelopersPage() {
   // paid = { from, to, amount, fee, seq }: check it on the network from your server.
 
   // SOL or USDC, from the wallet's own Solana account, to your Solana address
-  // (Orien Wallet 1.11 and later: check window.orien.currencies first).
+  // (Orien Wallet 1.11 and later: set "minWallet": "1.11.0", or check window.orien.currencies first).
   if (window.orien.currencies?.includes("USDC")) {
     const paid = await window.orien.pay({ currency: "USDC", to: "Solana address", amount: "4.99", memo: "order-1182" })
     // paid = { currency, from, to, amount, fee, memo, signature, state }: check the signature on Solana.
