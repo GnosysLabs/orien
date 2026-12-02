@@ -26,6 +26,22 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-02',
+    products: ['wallet'],
+    version: '1.11.0',
+    title: 'Apps take SOL and USDC',
+    unreleased: true,
+    changes: [
+      'Apps can ask to be paid in SOL or USDC as well as ORN. The payment comes from your wallet’s own Solana account, through the same prompt, which shows Solana’s small network fee.',
+      'Every payment asks for Touch ID, Face ID or your password on its own, even right after another one.',
+      'Hold an app in My Apps (or right-click it) to arrange your apps: they wiggle, you drag them where you like, and the order follows you to every computer signed in to Orien Network.',
+      'App icons lift a little under the pointer, like the round buttons on Home.',
+      'An app can say which Orien Wallet it needs. On an older wallet its button reads Update Orien Wallet to Add (or to Open) and updates the wallet.',
+      'Swapping SOL and USDC has a Max button, shows what the amount is worth, and doesn’t let you type more than the swap can take.',
+      'On Windows and Linux, a video an app plays full screen no longer leaves the wallet’s window stuck in full screen.',
+    ],
+  },
+  {
     date: '2026-12-01',
     products: ['wallet'],
     version: '1.10.0',
