@@ -80,6 +80,10 @@ pub const WINDOW_STATE: tauri_plugin_window_state::StateFlags = tauri_plugin_win
 /// Saves the window's size and place for the next launch.
 pub fn remember_window(app: &AppHandle) {
     use tauri_plugin_window_state::AppHandleExt;
+    // Not while full screen (an app's video): that's the screen's size.
+    if app.get_window("main").is_some_and(|w| w.is_fullscreen().unwrap_or(false)) {
+        return;
+    }
     let _ = app.save_window_state(WINDOW_STATE);
 }
 

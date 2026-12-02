@@ -299,6 +299,7 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>) -> St
         saved
     };
     let saved = if cfg!(target_os = "linux") { format!("{saved}\n{LINUX_MEDIA}") } else { saved };
+    let saved = if cfg!(target_os = "macos") { saved } else { format!("{saved}\n{FULL_SCREEN_OFF}") };
     let name = serde_json::to_string(&m.name).unwrap_or_else(|_| "\"\"".into());
     let id = serde_json::to_string(&m.id).unwrap_or_else(|_| "\"\"".into());
     format!(
@@ -390,6 +391,16 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>) -> St
 }})();"#
     )
 }
+
+/// Windows and Linux: when the app's page leaves full screen, or Esc is
+/// pressed while nothing in it is full screen, the window leaves it too (see
+/// `leave_full_screen`).
+const FULL_SCREEN_OFF: &str = r#"  (() => {
+    const off = () => { if (!document.fullscreenElement) fetch("/__orien/full-screen-off", { method: "POST" }).catch(() => {}); };
+    document.addEventListener("fullscreenchange", off);
+    document.addEventListener("webkitfullscreenchange", off);
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") setTimeout(off, 50); }, true);
+  })();"#;
 
 /// Linux: WebKit's player plays only web addresses, never an app's own
 /// (orienapp:), so its music and video would stay silent. There each one is
@@ -859,6 +870,7 @@ fn is_popped(id: &str) -> bool {
 #[tauri::command]
 pub async fn app_pop_out(app: AppHandle) -> Result<bool, String> {
     let id = OPEN.lock().unwrap().clone().ok_or("No app is open.")?;
+    leave_full_screen_settled(&app).await;
     let webview = app.get_webview(&label(&id)).ok_or("No app is open.")?;
     let main = app.get_window("main").ok_or("no window")?;
     let m = manifest(&files_of(&apps_dir(&app)?, &id)).ok_or("That app isn't on this computer.")?;
@@ -1031,12 +1043,38 @@ fn close_popped(app: &AppHandle, id: &str) {
     }
 }
 
+/// Windows and Linux: a video (or anything) an app shows full screen puts
+/// its whole window in full screen, and the window comes back only when the
+/// app's page leaves full screen. If the app closes, pops out or loses track
+/// meanwhile, nothing would bring it back: the window stayed full screen,
+/// with no frame to resize it by. Out of full screen, then. Whether it was in
+/// it. (On a Mac a video's full screen is a window of its own, and full
+/// screen there is the person's own choice, so it's left alone.)
+fn leave_full_screen(window: &tauri::Window) -> bool {
+    #[cfg(not(target_os = "macos"))]
+    if window.is_fullscreen().unwrap_or(false) {
+        let _ = window.set_fullscreen(false);
+        return true;
+    }
+    #[cfg(target_os = "macos")]
+    let _ = window;
+    false
+}
+
+/// Out of full screen, and a moment for the window to take its size back.
+async fn leave_full_screen_settled(app: &AppHandle) {
+    if app.get_window("main").is_some_and(|w| leave_full_screen(&w)) {
+        let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(Duration::from_millis(250))).await;
+    }
+}
+
 /// Closes the open app. Async: its steps resize the window, which from a
 /// synchronous command (run on the window's own thread, inside the page's
 /// message) left the window not answering on Windows.
 #[tauri::command]
 pub async fn app_close(app: AppHandle) -> Result<bool, String> {
     step(&app, "close: asked");
+    leave_full_screen_settled(&app).await;
     if let Some(open) = OPEN.lock().unwrap().take()
         && let Some(webview) = app.get_webview(&label(&open))
     {
@@ -1389,6 +1427,17 @@ pub fn serve(app: &AppHandle, webview: &str, request: tauri::http::Request<Vec<u
         return responder.respond(reply(403, serde_json::json!({ "error": "not an app" })));
     };
     let path = request.uri().path().to_string();
+    // The app's page has left full screen (or Esc was pressed outside it):
+    // its window too, if it's still in it.
+    if path == "/__orien/full-screen-off" && request.method() == tauri::http::Method::POST {
+        let window = if is_popped(&id) { app.get_window(&popped_label(&id)) } else { app.get_window("main") };
+        if let Some(window) = window {
+            let _ = app.run_on_main_thread(move || {
+                leave_full_screen(&window);
+            });
+        }
+        return responder.respond(reply(200, serde_json::json!({ "ok": true })));
+    }
     if path == "/__orien/ready" && request.method() == tauri::http::Method::POST {
         reveal(app, &id);
         return responder.respond(reply(200, serde_json::json!({ "ok": true })));
