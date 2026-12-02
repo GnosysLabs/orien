@@ -30,7 +30,6 @@ export const CHANGELOG: Entry[] = [
     products: ['wallet'],
     version: '1.11.0',
     title: 'Apps take SOL and USDC',
-    unreleased: true,
     changes: [
       'Apps can ask to be paid in SOL or USDC as well as ORN. The payment comes from your wallet’s own Solana account, through the same prompt, which shows Solana’s small network fee.',
       'Every payment asks for Touch ID, Face ID or your password on its own, even right after another one.',
