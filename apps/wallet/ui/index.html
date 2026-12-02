@@ -8165,7 +8165,7 @@
     const asks = [];
     const glyph = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
     if ((a.permissions || []).includes("signIn")) asks.push(`${glyph('<path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>')}Sign in`);
-    if ((a.permissions || []).includes("pay")) asks.push(`${glyph('<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>')}Pay with ORN`);
+    if ((a.permissions || []).includes("pay")) asks.push(`${glyph('<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>')}Payments`);
     const ranked = (a.permissions || []).includes("leaderboard");
     if (ranked) asks.push(`${glyph(TROPHY)}Post your scores`);
     if ((a.permissions || []).includes("folder")) asks.push(`${glyph('<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>')}Read a folder you choose`);
