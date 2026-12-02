@@ -7950,9 +7950,9 @@
   const apButton = (a) => {
     const keptCopy = appsKept.find((k) => k.id === a.id);
     if (!a.kept) return walletTooOld(a.minWallet)
-      ? `<button class="pill pearl" type="button" data-wallet-update>Update Orien Wallet to Add</button>`
+      ? `<button class="pill pearl" type="button" data-wallet-update="${esc(a.minWallet)}">Update Orien Wallet to Add</button>`
       : `<button class="pill pearl" type="button" data-add="${esc(a.id)}">Add</button>`;
-    if (keptCopy && walletTooOld(keptCopy.minWallet)) return `<button class="pill pearl" type="button" data-wallet-update>Update Orien Wallet to Open</button>`;
+    if (keptCopy && walletTooOld(keptCopy.minWallet)) return `<button class="pill pearl" type="button" data-wallet-update="${esc(keptCopy.minWallet)}">Update Orien Wallet to Open</button>`;
     return (a.kept !== a.version && !walletTooOld(a.minWallet) ? `<button class="pill pearl" type="button" data-update="${esc(a.id)}">Update to ${esc(a.version)}</button>` : "")
       + `<button class="pill" type="button" data-open="${esc(a.id)}">Open</button>`;
   };
@@ -8111,7 +8111,7 @@
   };
   $("ap-list").onclick = async (e) => {
     const add = e.target.closest("[data-add]"), open = e.target.closest("[data-open]"), card = e.target.closest("[data-page]");
-    if (e.target.closest("[data-wallet-update]")) { checkForUpdatesNow(); return; }
+    if (e.target.closest("[data-wallet-update]")) { checkForUpdatesNow(e.target.closest("[data-wallet-update]").dataset.walletUpdate); return; }
     if (add) { if (await addApp(add.dataset.add, add)) paintDiscover(); return; }
     if (open) { openApp(open.dataset.open); return; }
     if (card) openAppPage(card.dataset.page);
@@ -8138,6 +8138,7 @@
     if (m.category && !appCats.some(([c]) => c === m.category)) issues.push(`The category must be one of: ${appCats.map(([c]) => c).join(", ")}.`);
     if (!m.category) issues.push("No category: it will show under All only.");
     if (m.minWallet != null && !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(String(m.minWallet))) issues.push("minWallet must be an Orien Wallet version, such as 1.11.0.");
+    else if (walletTooOld(m.minWallet)) issues.push(`minWallet asks for Orien Wallet ${m.minWallet}, newer than this one (${appVersion}): people on older wallets are asked to update first.`);
     const shots = (m.screenshots || []).length;
     if (shots < 1 || shots > 8) issues.push("Add 1 to 8 screenshots.");
     if ((m.screenshot_data || []).some((d) => !d)) issues.push("A screenshot named in orien-app.json isn't in the folder, or isn't a picture.");
@@ -8171,7 +8172,9 @@
     const size = a.size >= 1048576 ? `${(a.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(a.size / 1024))} KB`;
     const note = apPreview ? `<div class="ap-preview-note"><b>Store page preview</b><span class="hint">This is how Discover will show your app, from the files in its folder.</span>${a.issues.length
       ? `<ul>${a.issues.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<span class="ok">Ready to submit: nothing Discover would refuse.</span>`}</div>` : "";
-    const acts = apPreview ? `<button class="pill" type="button" data-open="${esc(a.id)}">Open</button>` : `${apButton(a)}${a.kept ? `<button class="pill" type="button" data-remove-page="${esc(a.id)}">Remove</button>` : ""}`;
+    const acts = apPreview ? (walletTooOld(a.minWallet)
+      ? `<button class="pill pearl" type="button" data-wallet-update="${esc(a.minWallet)}">Update Orien Wallet to Open</button>`
+      : `<button class="pill" type="button" data-open="${esc(a.id)}">Open</button>`) : `${apButton(a)}${a.kept ? `<button class="pill" type="button" data-remove-page="${esc(a.id)}">Remove</button>` : ""}`;
     $("ap-page").innerHTML = `${note}
       <div class="ap-head"><span class="ap-icon">${apIcon(a)}</span><div class="ap-head-in"><h3 data-no-i18n>${esc(a.name)}</h3>${a.developer && a.developer.name ? `<button class="ap-by" type="button" data-developer="${esc(a.developer.name)}"><span class="avatar">${esc(a.developer.name.slice(0, 1).toUpperCase())}${a.developer.picture ? `<img src="${esc(a.developer.picture)}" alt="">` : ""}</span><span>By <b data-no-i18n>${esc(a.developer.name)}</b></span></button>` : ""}<p data-no-i18n>${esc(a.description)}</p>
         ${apCatName(a.category) || a.bestWithController ? `<div class="ap-tags">${apCatName(a.category) ? `<span class="ap-cat">${esc(apCatName(a.category))}</span>` : ""}${a.bestWithController
@@ -8224,7 +8227,7 @@
     if (pick) { apBoard[apPageId] = pick.dataset.boardPick; paintAppBoard(apPageId); return; }
     const add = e.target.closest("[data-add]"), open = e.target.closest("[data-open]"), remove = e.target.closest("[data-remove-page]"), update = e.target.closest("[data-update]");
     $("ap-page-problem").hidden = true;
-    if (e.target.closest("[data-wallet-update]")) { checkForUpdatesNow(); return; }
+    if (e.target.closest("[data-wallet-update]")) { checkForUpdatesNow(e.target.closest("[data-wallet-update]").dataset.walletUpdate); return; }
     const by = e.target.closest("[data-developer]");
     if (by) { openPerson(by.dataset.developer, "app-page"); return; }
     if (e.target.closest("[data-report]")) { apReporting = true; paintAppPage(); setTimeout(() => $("ap-report-text") && $("ap-report-text").focus(), 30); return; }
@@ -8302,7 +8305,7 @@
     if (await invoke("app_focus_popped", { id }).catch(() => false)) return;
     const kept = appsKept.find((a) => a.id === id) || (appsFound || []).find((a) => a.id === id);
     // Needs a newer Orien Wallet: the wallet's update, rather than the app.
-    if (kept && walletTooOld(kept.minWallet)) { checkForUpdatesNow(); return; }
+    if (kept && walletTooOld(kept.minWallet)) { checkForUpdatesNow(kept.minWallet); return; }
     // One motion: the plain ground fades in over this page, the window grows
     // to an app's size behind it (nothing else to see), then the bar and the
     // loading mark fade in at that size.
@@ -18543,13 +18546,18 @@
   }
   $("upd-veil").addEventListener("click", (e) => { if (e.target.id === "upd-veil" && !$("upd-icon").classList.contains("wait")) updClose(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("upd-veil").hidden) updClose(); });
-  async function checkForUpdatesNow() {
+  // `needed`: an app needs this Orien Wallet or later (its minWallet).
+  async function checkForUpdatesNow(needed) {
+    if (typeof needed !== "string") needed = null;
     if (updAsking) return; updAsking = true;
     updCard("wait", "Checking for updates", "", []);
     let found;
     try { found = await invoke("check_update"); }
     catch { return updCard("off", "Couldn't check", "orien.network can't be reached right now. Check your connection and try again.", [["OK", "primary pearl", updClose]]); }
     update = found; checkUpdate();
+    if (needed && (!found || olderThan(found.version, needed))) {
+      return updCard("off", "This app needs a newer Orien Wallet", `It needs Orien Wallet ${needed} or later, which isn't out yet. You have ${appVersion}.`, [["OK", "primary pearl", updClose]]);
+    }
     if (!found) return updCard("ok", "You're up to date", `Orien Wallet ${appVersion || ""} is the newest version.`.replace("  ", " "), [["OK", "primary pearl", updClose]]);
     updCard("new", `Orien Wallet ${found.version} is ready`, "It installs in a moment, and the app reopens by itself.", [
       ["Update now", "primary pearl", async (e) => {
@@ -18562,12 +18570,14 @@
   let appVersion = "";
   // Whether this Orien Wallet is older than `needed` (such as "1.11.0").
   // Not known yet: not too old (the wallet itself refuses anyway).
-  function walletTooOld(needed) {
-    if (!needed || !appVersion) return false;
+  function olderThan(have, want) {
     const n = (v) => String(v).split(".").map((p) => parseInt(p, 10) || 0);
-    const [have, want] = [n(appVersion), n(needed)];
-    for (let i = 0; i < 3; i++) if ((have[i] || 0) !== (want[i] || 0)) return (have[i] || 0) < (want[i] || 0);
+    const [a, b] = [n(have), n(want)];
+    for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) < (b[i] || 0);
     return false;
+  }
+  function walletTooOld(needed) {
+    return !!needed && !!appVersion && olderThan(appVersion, needed);
   }
   window.__TAURI__.app?.getVersion?.().then((v) => { appVersion = v; }).catch(() => {});
   window.__TAURI__.event.listen("check-updates", checkForUpdatesNow).catch(() => {});

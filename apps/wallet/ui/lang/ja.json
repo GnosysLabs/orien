@@ -1132,6 +1132,7 @@
   "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "このアプリには新しい Orien Wallet が必要です。開くには Orien Wallet を更新してください。",
   "This app needs a newer Orien Wallet. Update Orien Wallet to add it.": "このアプリには新しい Orien Wallet が必要です。追加するには Orien Wallet を更新してください。",
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet は 1.11.0 のような Orien Wallet のバージョンにしてください。",
+  "This app needs a newer Orien Wallet": "このアプリには新しい Orien Wallet が必要です",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2212,6 +2213,14 @@
     [
       "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
       "交換できるのは最大 {0} {1} です。"
+    ],
+    [
+      "^It needs Orien Wallet ([\\d.]+) or later, which isn't out yet\\. You have ([\\d.]+)\\.$",
+      "Orien Wallet {0} 以降が必要ですが、まだ公開されていません。お使いのバージョンは {1} です。"
+    ],
+    [
+      "^minWallet asks for Orien Wallet ([\\d.]+), newer than this one \\(([\\d.]+)\\): people on older wallets are asked to update first\\.$",
+      "minWallet は Orien Wallet {0} を求めています。これ（{1}）より新しいため、古いウォレットの人にはまず更新が求められます。"
     ]
   ],
   "_guides": {

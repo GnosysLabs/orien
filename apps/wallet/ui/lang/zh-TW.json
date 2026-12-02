@@ -1132,6 +1132,7 @@
   "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "此應用程式需要較新的 Orien Wallet。請更新 Orien Wallet 以開啟。",
   "This app needs a newer Orien Wallet. Update Orien Wallet to add it.": "此應用程式需要較新的 Orien Wallet。請更新 Orien Wallet 以加入。",
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet 必須是 Orien Wallet 版本，例如 1.11.0。",
+  "This app needs a newer Orien Wallet": "此應用程式需要較新的 Orien Wallet",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2212,6 +2213,14 @@
     [
       "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
       "最多可兌換 {0} {1}。"
+    ],
+    [
+      "^It needs Orien Wallet ([\\d.]+) or later, which isn't out yet\\. You have ([\\d.]+)\\.$",
+      "需要 Orien Wallet {0} 或更新版本，但尚未推出。你目前是 {1}。"
+    ],
+    [
+      "^minWallet asks for Orien Wallet ([\\d.]+), newer than this one \\(([\\d.]+)\\): people on older wallets are asked to update first\\.$",
+      "minWallet 要求 Orien Wallet {0}，比這個版本（{1}）新：使用舊版錢包的人會先被要求更新。"
     ]
   ],
   "_guides": {

@@ -1132,6 +1132,7 @@
   "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "इस ऐप को नया Orien Wallet चाहिए। इसे खोलने के लिए Orien Wallet अपडेट करें।",
   "This app needs a newer Orien Wallet. Update Orien Wallet to add it.": "इस ऐप को नया Orien Wallet चाहिए। इसे जोड़ने के लिए Orien Wallet अपडेट करें।",
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet एक Orien Wallet संस्करण होना चाहिए, जैसे 1.11.0।",
+  "This app needs a newer Orien Wallet": "इस ऐप को नया Orien Wallet चाहिए",
   "_patterns": [
     [
       "^([0-9.,]+) SOL available$",
@@ -2212,6 +2213,14 @@
     [
       "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
       "आप अधिकतम {0} {1} स्वैप कर सकते हैं।"
+    ],
+    [
+      "^It needs Orien Wallet ([\\d.]+) or later, which isn't out yet\\. You have ([\\d.]+)\\.$",
+      "इसे Orien Wallet {0} या नया चाहिए, जो अभी जारी नहीं हुआ है। आपके पास {1} है।"
+    ],
+    [
+      "^minWallet asks for Orien Wallet ([\\d.]+), newer than this one \\(([\\d.]+)\\): people on older wallets are asked to update first\\.$",
+      "minWallet Orien Wallet {0} मांगता है, जो इस ({1}) से नया है: पुराने वॉलेट वालों से पहले अपडेट करने को कहा जाता है।"
     ]
   ],
   "_guides": {
