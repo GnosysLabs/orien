@@ -185,7 +185,7 @@ pub async fn apps_installed(app: AppHandle) -> Result<Vec<Kept>, String> {
                     let mut m = manifest(&files).filter(|m| app_id(&id) == m.id)?;
                     let icon_data = m.icon.as_deref().filter(|i| !i.contains("..")).and_then(|icon| {
                         let path = files.join(icon);
-                        let bytes = std::fs::read(&path).ok().filter(|b| b.len() <= 512 * 1024)?;
+                        let bytes = std::fs::read(&path).ok().filter(|b| b.len() <= 1 << 20)?; // Discover takes icons up to 1 MB, so My Apps shows them too
                         let kind = kind(&path);
                         kind.starts_with("image/").then(|| format!("data:{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
                     });
