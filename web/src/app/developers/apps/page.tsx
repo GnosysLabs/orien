@@ -165,8 +165,10 @@ export default function AppsForDevelopersPage() {
   const { address, proof } = await window.orien.signIn({ nonce })
 
   // Asks them to pay: the wallet shows the amount and who gets it.
-  const paid = await window.orien.pay({ to: "64-character address", amount: "12.5", memo: "10 messages" })
-  // paid = { from, to, amount, fee, seq }: check it on the network from your server.
+  const paid = await window.orien.pay({ to: "64-character address", amount: "12.5", memo: "10 messages", order: "order-1182" })
+  // paid = { from, to, amount, fee, seq, order, receipt }: from + seq name this payment exactly.
+  // Your server asks orien.network/api/market/apps/<your-app-id>/payments/<from>/<seq>
+  // for its receipt (Orien Wallet 1.12 and later): your app's, for that order, final. Serve it once.
 
   // SOL or USDC, from the wallet's own Solana account, to your Solana address
   // (Orien Wallet 1.11 and later: set "minWallet": "1.11.0", or check window.orien.currencies first).

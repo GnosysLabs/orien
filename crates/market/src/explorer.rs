@@ -157,6 +157,10 @@ pub struct Entry {
     pub kind: &'static str,
     pub amount: String,
     pub counterparty: Option<String>,
+    /// The payment's number in its payer's account: with the payer, it
+    /// names exactly one payment.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seq: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -593,6 +597,7 @@ impl Explorer {
                 },
                 amount: entry.amount.to_string(),
                 counterparty: entry.counterparty.map(|id| hex::encode(id.as_bytes())),
+                seq: entry.order.map(|(_, seq)| seq),
             })
             .collect();
         let found = Address {

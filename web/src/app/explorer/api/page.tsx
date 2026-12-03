@@ -90,7 +90,7 @@ const ENDPOINTS: Endpoint[] = [
       ['balance', 'ORN it can spend now.'],
       ['staked, returning', 'ORN it has staked, and ORN unstaked and on its way back.'],
       ['payments_made', 'How many payments it has sent.'],
-      ['activity', 'Each entry: the hour (epoch), when its checkpoint was made (time, null for the hour under way), kind, amount, and the other address (counterparty, where there is one).'],
+      ['activity', 'Each entry: the hour (epoch), when its checkpoint was made (time, null for the hour under way), kind, amount, the other address (counterparty, where there is one), and for a payment, its number in its payer’s account (seq): the payer and seq name exactly one payment.'],
       ['kind', '"received", "sent", "mined", "fees", "claimed", "refunded" or "unstaked".'],
       ['more', 'Whether older activity was left out.'],
       ['since, since_time', 'Activity starts at this checkpoint, made at this time.'],

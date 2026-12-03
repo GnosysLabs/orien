@@ -327,7 +327,7 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>) -> St
   const orien = Object.freeze({{
     isOrien: true,
     inWallet: true,
-    version: 2,
+    version: 3,
     app: Object.freeze({{ id: {id}, name: {name} }}),
     /** Asks the person to sign in to this app: {{ address, proof }}. */
     signIn({{ nonce }} = {{}}) {{
@@ -337,13 +337,15 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>) -> St
     /** The currencies pay can ask for here. (Wallets before 1.11 have no
      *  such list, and pay only in ORN.) */
     currencies: Object.freeze(["ORN", "SOL", "USDC"]),
-    /** Asks the person to pay: {{ to, amount, memo, nonce, currency }}.
-     *  ORN (the default): to an Orien address → {{ currency, from, to, amount, fee, seq }}.
+    /** Asks the person to pay: {{ to, amount, memo, nonce, currency, order }}.
+     *  ORN (the default): to an Orien address → {{ currency, from, to, amount, fee, seq, order, receipt }}:
+     *  final, and recorded on Orien Network as this app's, for `order`
+     *  (receipt true), so the app's server can look up exactly this payment.
      *  SOL or USDC: to a Solana wallet address, from the wallet's own Solana
      *  account, the memo going on Solana with it →
      *  {{ currency, from, to, amount, fee, memo, signature, state }}.
      *  Plus {{ address, proof }} when a nonce asks the same Pay to sign them in. */
-    pay({{ to, amount, memo, nonce, currency = "ORN" }} = {{}}) {{
+    pay({{ to, amount, memo, nonce, currency = "ORN", order }} = {{}}) {{
       if (typeof currency !== "string" || !["ORN", "SOL", "USDC"].includes(currency.toUpperCase())) return Promise.reject(new Error("currency is \"ORN\", \"SOL\" or \"USDC\"."));
       currency = currency.toUpperCase();
       const places = {{ ORN: 9, SOL: 9, USDC: 6 }}[currency];
@@ -352,7 +354,8 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>) -> St
       if (typeof amount !== "string" || !new RegExp("^\\d+(\\.\\d{{1," + places + "}})?$").test(amount) || Number(amount) <= 0) return Promise.reject(new Error("pay needs an amount, as a string such as \"12.5\" (up to " + places + " decimals for " + currency + ")."));
       if (memo !== undefined && (typeof memo !== "string" || memo.length > 120)) return Promise.reject(new Error("A memo is up to 120 characters."));
       if (nonce !== undefined && (typeof nonce !== "string" || !nonce || nonce.length > 200)) return Promise.reject(new Error("A nonce is a value from your server, up to 200 characters."));
-      return ask({{ pay: {{ to, amount, memo: memo || "", nonce, currency }} }});
+      if (order !== undefined && (typeof order !== "string" || order.length > 120 || /[\u0000-\u001f\u007f]/.test(order))) return Promise.reject(new Error("An order is up to 120 characters, on one line."));
+      return ask({{ pay: {{ to, amount, memo: memo || "", nonce, currency, order }} }});
     }},
     /** The app's leaderboards, for apps with the "leaderboard" permission.
      *  Players signed in to Orien Network are on them; anyone can look. */
@@ -1849,6 +1852,10 @@ struct PayAsk {
     /// wallet's own Solana account, to a Solana address.
     #[serde(default)]
     currency: Option<String>,
+    /// The app's own name for what's bought (an order number): an ORN
+    /// payment's receipt on Orien Network ties the payment to it.
+    #[serde(default)]
+    order: Option<String>,
     /// The app's sign-in origin, set here, never by the app.
     #[serde(skip)]
     origin: String,
@@ -1938,6 +1945,9 @@ fn ask(app: &AppHandle, id: &str, body: &[u8]) -> Result<serde_json::Value, Stri
             }
             pay.to = pay.to.to_lowercase();
             crate::money::read(&pay.amount)?;
+            if pay.order.as_ref().is_some_and(|o| o.chars().count() > 120 || o.chars().any(char::is_control)) {
+                return Err("An order is up to 120 characters, on one line.".into());
+            }
         }
         "SOL" | "USDC" => {
             if !crate::solana_send::is_solana_wallet(&pay.to) {
@@ -1989,6 +1999,36 @@ fn ask(app: &AppHandle, id: &str, body: &[u8]) -> Result<serde_json::Value, Stri
     answer
 }
 
+/// Records on Orien Network that this final ORN payment was for this app
+/// and its order, signed by the paying wallet, so the app's server can look
+/// up exactly this payment and count it once. The payment has gone either
+/// way: false if the receipt couldn't be recorded (the app's server can
+/// still find the payment on the network by its payer and number).
+async fn record_receipt(app: &AppHandle, asked: &PayAsk, seq: u64, amount: u64, password: Option<String>) -> bool {
+    let Some(app_id) = asked.origin.strip_prefix("https://").and_then(|o| o.strip_suffix(".apps.orien.network")).map(str::to_string) else {
+        return false;
+    };
+    let (handle, origin, order, to, memo) = (app.clone(), asked.origin.clone(), asked.order.clone().unwrap_or_default(), asked.to.clone(), asked.memo.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        let Ok(signed) = crate::sitesignin::approved(&handle, origin, format!("orien-pay/1 {seq} {order}"), password) else { return false };
+        let body = serde_json::json!({ "proof": signed["proof"], "to": to, "amount": amount.to_string(), "memo": memo });
+        for attempt in 0..3 {
+            if attempt > 0 {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+            }
+            match crate::board::app_payment_receipt(&app_id, &body) {
+                Ok(()) => return true,
+                // Refused (not a network problem): trying again won't help.
+                Err(problem) if problem.starts_with("refused:") => return false,
+                Err(_) => {}
+            }
+        }
+        false
+    })
+    .await
+    .unwrap_or(false)
+}
+
 /// The person's answer to a payment an app asked for. Pay sends it; a
 /// password problem keeps the question open to try again.
 #[tauri::command]
@@ -2037,6 +2077,7 @@ pub async fn app_pay_answer(app: AppHandle, id: u64, approve: bool, password: Op
                 }
             }
         } else {
+            let receipt_password = password.clone();
             let sent = crate::send_payment(app.clone(), asked.to.clone(), asked.amount.clone(), password).await;
             match sent {
                 Err(problem) if problem.starts_with("password:") => return Err(problem),
@@ -2048,7 +2089,9 @@ pub async fn app_pay_answer(app: AppHandle, id: u64, approve: bool, password: Op
                         .and_then(|f| orien_net::keys::Wallet::peek(&f).ok())
                         .map(|w| w.0.to_string())
                         .unwrap_or_default();
-                    let mut paid = serde_json::json!({ "currency": "ORN", "from": from, "to": sent.to, "amount": sent.amount_text, "fee": sent.fee_text, "seq": sent.seq });
+                    let order = asked.order.clone().unwrap_or_default();
+                    let receipt = record_receipt(&app, &asked, sent.seq, sent.amount, receipt_password).await;
+                    let mut paid = serde_json::json!({ "currency": "ORN", "from": from, "to": sent.to, "amount": sent.amount_text, "fee": sent.fee_text, "seq": sent.seq, "order": order, "receipt": receipt });
                     if let Some(signed) = signed {
                         paid["address"] = signed["address"].clone();
                         paid["proof"] = signed["proof"].clone();

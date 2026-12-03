@@ -60,18 +60,21 @@ const address = verifySignIn(proof, { origin: "https://<your-app-id>.apps.orien.
 
 The **origin is always `https://<id>.apps.orien.network`**, where `<id>` is your manifest's `id`. A proof is good for five minutes.
 
-### Payment: `orien.pay({ to, amount, memo })`
+### Payment: `orien.pay({ to, amount, memo, order })`
 
 ```js
 const paid = await window.orien.pay({
   to: "64-character Orien address",   // 64 hex characters
   amount: "12.5",                     // ORN, as a string, up to 9 decimals
   memo: "10 message credits",         // optional, up to 120 characters, shown to the person
+  order: "order-1182",                // optional, up to 120 characters: your server's id for what's bought
 })
-// paid → { from, to, amount, fee, seq }
+// paid → { currency: "ORN", from, to, amount, fee, seq, order, receipt }
 ```
 
-The wallet shows the app's name, the amount, the recipient and the memo, and sends only if the person presses **Pay** (with their password or Touch ID when needed). The memo is shown in the prompt; it is **not** written to the network.
+The wallet shows the app's name, the amount, the recipient and the memo, and sends only if the person presses **Pay** (with their password or Touch ID when needed). `pay` resolves once the payment is **final**. The memo is shown in the prompt; it is **not** written to the network.
+
+**Every ORN payment has its own name: `from` and `seq`** (the payer's address and the payment's number in their account). No other payment has both. In Orien Wallet 1.12 and later, the wallet also records a **receipt** on Orien Network as it pays, signed by the paying wallet: this payment was for this app, for this `order`. `receipt` is `true` once it's recorded (rarely `false`, if Orien Network couldn't be reached; the payment still went through). See [Confirm a payment on your server](#confirm-an-orn-payment-on-your-server).
 
 ### Pay and sign in at once: `orien.pay({ to, amount, memo, nonce })`
 
@@ -81,10 +84,10 @@ For a paid service that also needs to know who paid (a reading, a credit pack), 
 const { nonce, payTo, price } = await fetch("https://api.example.com/challenge", { method: "POST" }).then((r) => r.json())
 const paid = await window.orien.pay({ to: payTo, amount: price, memo: "One reading", nonce })
 // paid → { from, to, amount, fee, seq, address, proof }
-await fetch("https://api.example.com/reading", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ nonce, proof: paid.proof, from: paid.from }) })
+await fetch("https://api.example.com/reading", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ nonce, proof: paid.proof, from: paid.from, seq: paid.seq }) })
 ```
 
-On the server: check the proof with `verifySignIn` (it gives the wallet's address, which must equal `paid.from`), then confirm on the network that this address sent the price to your receiving address, counting each payment once (keep how many of that payer's payments you have already used, and serve only when the network shows more). Have the server hand the app its receiving address and price, rather than writing them into the app.
+On the server: check the proof with `verifySignIn` (it gives the wallet's address, which must equal `paid.from`), then confirm that exact payment (`from`, `seq`) as below, and use it once. Have the server hand the app its receiving address, price and an order id, rather than writing them into the app.
 
 A wallet can't pay its own address: while developing, receive into a separate wallet (in Orien Wallet: Wallets → Add) and pay from your main one.
 
@@ -161,14 +164,29 @@ await folder.forget()                            // the app no longer keeps it
 - `list` gives up to 100,000 files. Keep what you work out (tags, covers) in IndexedDB keyed by `path`, `size` and `modified`, so the next open is quick.
 - Removing the app forgets the folder. Nothing in it is uploaded or synced; only the app's `localStorage` follows the account.
 
-**Never trust the app's word that a payment happened.** Confirm it on your server from the network. The explorer's API lists an address's activity:
+### Confirm an ORN payment on your server
+
+**Never trust the app's word that a payment happened.** Send `paid.from` and `paid.seq` to your server and look up that exact payment there. Its receipt says which app and order it was for:
+
+```
+GET https://orien.network/api/market/apps/<your-app-id>/payments/<from>/<seq>
+→ { "app": "my-app", "from": "<payer>", "seq": 41, "to": "<your-receiving-address>",
+    "amount": "12500000000", "order": "order-1182", "memo": "10 message credits",
+    "final": true, "recorded": 1764720000 }
+```
+
+Serve the order only when: the answer is `200` (a `404` means no receipt for **your** app: another app's payment, or none), `final` is `true` (the network shows the payment, and `amount` and `to` are what the network shows), `to` is your receiving address, `amount` (in units: 12.5 ORN = `"12500000000"`) is at least the price, `order` is the order you're serving, and you haven't used this `from` + `seq` before (keep the pairs you've served). That's all: an old payment can't be counted again, and apps that share a receiving address never count each other's payments.
+
+`final` is `false` only for a moment if Orien Network hasn't caught up yet: ask again a few seconds later.
+
+**Wallets before 1.12, or `receipt: false`:** there's no receipt (the lookup answers `404`), but `from` + `seq` still name the payment exactly. Find it in your receiving address's activity on the explorer, and give that address to your app alone:
 
 ```
 GET https://explorer.orien.network/api/explorer/address/<your-receiving-address>
-→ { "balance": "...", "activity": [ { "kind": "received", "amount": "12500000000", "counterparty": "<payer>", "epoch": 141, "time": null }, ... ] }
+→ { "balance": "...", "activity": [ { "kind": "received", "amount": "12500000000", "counterparty": "<payer>", "seq": 41, "epoch": 141, "time": null }, ... ] }
 ```
 
-`amount` is in units (12.5 ORN = `"12500000000"`), `counterparty` is the payer (`paid.from`), and `time` stays `null` until the hour's checkpoint even though the payment is already final. To match payments to orders cleanly, give each order its own receiving address, or record `{ from, amount, seq }` and match the next unmatched `received` entry from that payer and amount. Full details: https://explorer.orien.network/api/ and https://orien.network/developers/
+Serve it when an entry has `kind` `"received"`, `counterparty` equal to `from`, `seq` equal to `seq`, and the amount you expect, and you haven't used that `from` + `seq` before. Without a receipt nothing ties a payment to an order, so a payment made earlier and never served could be put forward for a new one; where that matters, set `"minWallet": "1.12.0"`. `time` stays `null` until the hour's checkpoint even though the payment is already final. Full details: https://explorer.orien.network/api/ and https://orien.network/developers/
 
 ## The package
 
@@ -202,7 +220,7 @@ A zip with `index.html` and `orien-app.json` **at the top level** (not inside a 
 | `screenshots` | Required: **1 to 8** pictures of the running app, inside the zip. Landscape, around 1280 × 800 or larger. **The first one is your card in Discover**, shown 16:9 across the top: pick your best-looking screen, with the action near the middle. |
 | `servers` | Up to 20 origins, `https://` or `wss://`, with nothing after the host name or port (no path, no trailing slash). List every server the app talks to. |
 | `permissions` | Any of `signIn`, `pay`, `leaderboard`, `folder`. List only what the app uses. |
-| `minWallet` | Optional: the oldest Orien Wallet the app runs in, such as `"1.11.0"`. Set it when the app uses something a recent wallet added (SOL and USDC payments need 1.11.0). An older wallet shows **Update Orien Wallet to Add** (or **to Open**, for a copy already added) and never installs or updates into a version it can't run; wallets before 1.11 don't see such an app in Discover at all. |
+| `minWallet` | Optional: the oldest Orien Wallet the app runs in, such as `"1.11.0"`. Set it when the app uses something a recent wallet added (SOL and USDC payments need 1.11.0; ORN payment receipts, 1.12.0). An older wallet shows **Update Orien Wallet to Add** (or **to Open**, for a copy already added) and never installs or updates into a version it can't run; wallets before 1.11 don't see such an app in Discover at all. |
 | `leaderboard` | Optional: `"lowerIsBetter": true` when the lowest score wins, `"most"`: the highest score that can be real, `"format": "time"` for milliseconds, `"boards"`: up to 10 `{ id, name }`. See Leaderboards. |
 
 Package limits (the app, without `source/`): 50 MB zipped, 150 MB unzipped, 4,000 files. The whole upload, source included, is up to 100 MB. No hidden files (names starting with `.`), no symlinks, no `..` in paths. macOS `__MACOSX/` folders are ignored.

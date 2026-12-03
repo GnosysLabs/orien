@@ -341,6 +341,7 @@ impl Store {
         store.create_app_sync_tables()?;
         store.create_app_score_tables()?;
         store.create_app_signing_columns()?;
+        store.create_app_payment_tables()?;
         store.create_badge_table()?;
         store.allow_direct_conversations()?;
         // Names are unique whatever their case.

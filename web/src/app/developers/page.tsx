@@ -137,7 +137,8 @@ const ACTIVITY = `{
       "time": null,
       "kind": "received",
       "amount": "25000000000",
-      "counterparty": "c969e8…4352"
+      "counterparty": "c969e8…4352",
+      "seq": 41
     }
   ],
   …
@@ -236,7 +237,8 @@ export default function DevelopersPage() {
         <Block>{ACTIVITY}</Block>
         <p>
           Entries of kind <Code>received</Code> are payments to you, from <Code>counterparty</Code>, of{' '}
-          <Code>amount</Code> billionths of an ORN. Or ask the validators themselves, with nothing of ours in between:{' '}
+          <Code>amount</Code> billionths of an ORN. With <Code>counterparty</Code>, <Code>seq</Code> (the payment&rsquo;s number in its
+          payer&rsquo;s account) names exactly one payment. Or ask the validators themselves, with nothing of ours in between:{' '}
           <Code>orien activity ADDRESS --json</Code> lists the same payments, and{' '}
           <Code>orien balance ADDRESS --json</Code> gives the balance.
         </p>

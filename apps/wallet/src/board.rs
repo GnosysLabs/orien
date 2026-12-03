@@ -104,6 +104,16 @@ pub fn apps_catalog(id: Option<&str>) -> Result<Value, String> {
     agent().get(&format!("{}{path}", base())).call().map_err(|error| error.to_string())?.into_json().map_err(|error| error.to_string())
 }
 
+/// Records a mini app's ORN payment receipt. An answer the server refused
+/// starts "refused:".
+pub fn app_payment_receipt(app: &str, body: &Value) -> Result<(), String> {
+    match agent().post(&format!("{}/api/market/apps/{app}/payments", base())).send_json(body.clone()) {
+        Ok(_) => Ok(()),
+        Err(ureq::Error::Status(code, response)) if (400..500).contains(&code) => Err(format!("refused: {}", response.into_string().unwrap_or_default())),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
 /// A published version of an app, as its zip: at most 50 MB.
 pub fn app_package(id: &str, version: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;

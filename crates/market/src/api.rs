@@ -301,6 +301,11 @@ impl App {
         self.store.lock().unwrap()
     }
 
+    /// The store itself, for work that locks it only now and then.
+    pub(crate) fn store_cell(&self) -> &Mutex<Store> {
+        &self.store
+    }
+
     pub(crate) fn own_address(&self) -> &str {
         &self.address
     }
@@ -561,6 +566,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::developers::routes())
         .merge(crate::app_sync::routes())
         .merge(crate::app_scores::routes())
+        .merge(crate::app_payments::routes())
         .merge(crate::support::routes())
         .merge(crate::solana_relay::routes())
         .route("/api/explorer/overview", get(crate::explorer::overview))
