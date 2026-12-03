@@ -16,7 +16,7 @@
         var own = (JSON.parse(localStorage.getItem("custom-themes") || "[]") || []).filter(function (x) { return x && x.id === t; })[0];
         if (own) document.documentElement.dataset.base = own.base === "light" ? "light" : "dark";
         document.documentElement.classList.add("theming");
-        setTimeout(function () { document.documentElement.classList.remove("theming"); }, 1500);
+        setTimeout(function () { document.documentElement.classList.remove("theming"); }, 3500);
       }
     }
   } catch (e) {}
@@ -26,6 +26,14 @@
 <script src="vendor/lightweight-charts.js"></script>
 <style>
   html.theming body { visibility: hidden; }
+  /* While a theme you built waits for its picture: a small turning ring in
+     the middle of the window, only if the wait is long enough to notice. */
+  html.theming::after { content: ""; position: fixed; top: 50%; left: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px;
+    border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, 0.16); border-top-color: rgba(255, 255, 255, 0.7);
+    opacity: 0; animation: theming-in 0.2s ease 0.35s forwards, theming-turn 0.8s linear infinite; }
+  html.theming[data-base="light"]::after { border-color: rgba(0, 0, 0, 0.12); border-top-color: rgba(0, 0, 0, 0.55); }
+  @keyframes theming-in { to { opacity: 1; } }
+  @keyframes theming-turn { to { transform: rotate(360deg); } }
   /* The wordmark's typeface, bundled so the app never fetches fonts. */
   @font-face {
     font-family: "Jost";
@@ -8912,6 +8920,8 @@
   function paintOwnTheme() {
     const html = document.documentElement, t = customThemes().find((x) => x.id === html.dataset.theme);
     if (t) setThemeVars(html, t.colors, scenes.get(t.id), t.base); else clearThemeVars(html);
+    // Its picture not read yet: no picture, never Pearl's in its place.
+    if (t && !scenes.get(t.id)) { html.style.setProperty("--scene", "none"); ownVars.get(html).push("--scene"); }
     // Light ones get Daylight's softer shadows and the like.
     if (t) html.dataset.base = t.base === "light" ? "light" : "dark"; else delete html.dataset.base;
   }
@@ -9444,9 +9454,19 @@
   }
   // As this device last had it, at once; then as chosen on any device.
   try { applyTheme(localStorage.getItem("theme") || "pearl", false); } catch { paintBackdrop(); }
-  // Painted: the page can be seen.
+  // Painted: the page can be seen. A theme you built waits for its own
+  // picture too (read and drawn, at most 3 s), so no other theme's shows
+  // first, also when the page comes back after the window sat hidden.
   // (A timer, not a frame: a window that isn't shown yet draws no frames.)
-  setTimeout(() => document.documentElement.classList.remove("theming"), 0);
+  const ownPictureDrawn = (async () => {
+    const id = document.documentElement.dataset.theme;
+    if (!customThemes().some((t) => t.id === id)) return;
+    await scenesLoaded;
+    const pic = scenes.get(id);
+    if (pic) { const img = new Image(); img.src = pic; await img.decode(); }
+  })().catch(() => {});
+  Promise.race([ownPictureDrawn, new Promise((r) => setTimeout(r, 3000))])
+    .then(() => setTimeout(() => document.documentElement.classList.remove("theming"), 30));
   // At launch the window comes up only once the first screen is in place,
   // in the person's own theme with its picture drawn: nothing flashes past
   // first. (If this takes too long, the app shows the window anyway.)
