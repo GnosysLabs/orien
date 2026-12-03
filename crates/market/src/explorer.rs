@@ -523,10 +523,31 @@ impl Explorer {
             burned: t.burned.to_string(),
         });
         // Gathering rewards asks about every account, so it runs apart from
-        // this page (see `gather_rewards`); this shows what is gathered so far.
-        let miners = self.earned.try_lock().ok().and_then(|earned| earned.miners()).or_else(|| {
-            self.overview.lock().unwrap().as_ref().and_then(|(_, known)| known.miners.clone())
-        });
+        // this page (see `gather_rewards`). Except the hourly step: when only
+        // the newest checkpoint is missing, it is gathered here (some seconds,
+        // once an hour), so the page never shows the hour before's figure
+        // under the new checkpoint and then changes. The first gathering after
+        // a start, from the beginning, is not waited for.
+        let latest = self.checkpoints.lock().unwrap().keys().next_back().copied();
+        let one_behind = |earned: &Earned| matches!((earned.upto, latest), (Some(upto), Some(latest)) if upto + 1 == latest);
+        let shown = || self.overview.lock().unwrap().as_ref().and_then(|(_, known)| known.miners.clone());
+        let miners = match self.earned.try_lock() {
+            Ok(mut earned) => {
+                if one_behind(&earned)
+                    && let Some(latest) = latest
+                {
+                    let _ = earned.gather(payments, latest);
+                }
+                earned.miners()
+            }
+            // Being gathered right now: wait for it when it is the hourly
+            // step (the figure shown is the hour before's).
+            Err(_) if shown().zip(latest).is_some_and(|(miners, latest)| miners.epoch + 1 == latest) => {
+                self.earned.lock().unwrap().miners()
+            }
+            Err(_) => None,
+        }
+        .or_else(shown);
         let overview = Overview {
             epoch: status.epoch,
             epoch_started: status.epoch_started,
@@ -697,7 +718,8 @@ pub async fn overview(State(app): State<Arc<App>>) -> Answer {
         .await
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(unavailable)?;
-    // Not waited for: the miners' figures catch up on a later visit.
+    // Not waited for: after a start, the miners' figures catch up on a later
+    // visit (the hourly step is gathered in `overview` itself).
     tokio::task::spawn_blocking(move || gather_rewards(&gatherer));
     Ok(([(header::CACHE_CONTROL, "public, max-age=15")], Json(found)).into_response())
 }
