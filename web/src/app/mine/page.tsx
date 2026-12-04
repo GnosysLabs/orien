@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMeta({
 })
 
 const STEPS = [
-  { title: 'Download Orien Wallet', body: 'For Mac, Windows, Linux or iPhone, from the button above.' },
+  { title: 'Download Orien Wallet', body: 'For Mac, Windows, Linux, iPhone or Android, from the button above.' },
   { title: 'Make a wallet', body: 'It takes a few seconds. Write down the 24 words it shows you: they are your wallet.' },
   { title: 'Press Mine', body: 'Then Start mining. Your share of each hour’s coins arrives in your wallet at the hourly payout.' },
 ]

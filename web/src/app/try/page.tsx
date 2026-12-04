@@ -11,7 +11,7 @@ import { SiteVideo } from '@/components/SiteVideo'
 export const metadata: Metadata = pageMeta({
   title: 'Get started: download Orien Wallet and mine ORN',
   description:
-    'Download Orien Wallet for Mac, Windows, Linux or iPhone. Make a quantum-proof wallet, mine ORN on your computer, and send and receive in a fraction of a second.',
+    'Download Orien Wallet for Mac, Windows, Linux, iPhone or Android. Make a quantum-proof wallet, mine ORN on your computer, and send and receive in a fraction of a second.',
   path: '/try/',
 })
 

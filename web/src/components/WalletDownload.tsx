@@ -2,19 +2,19 @@
 
 import { useEffect, useState } from 'react'
 import { Download, Smartphone } from 'lucide-react'
-import { WindowsDownload } from '@/components/WindowsDownload'
+import { AndroidDownload } from '@/components/AndroidDownload'
 import { IPHONE_BETA } from '@/lib/brand'
 
-type Platform = 'mac' | 'windows' | 'linux' | 'iphone'
-/** Android and other devices Orien Wallet doesn't run on: no main button. */
+type Platform = 'mac' | 'windows' | 'linux' | 'iphone' | 'android'
+/** Devices Orien Wallet doesn't run on: no main button. */
 type Device = Platform | 'other'
 
-const NAMES: Record<Platform, string> = { mac: 'Mac', windows: 'Windows', linux: 'Linux', iphone: 'iPhone' }
+const NAMES: Record<Platform, string> = { mac: 'Mac', windows: 'Windows', linux: 'Linux', iphone: 'iPhone', android: 'Android' }
 
 /** Which device the page is open on, so its download comes first. */
 function detect(): Device {
   const agent = navigator.userAgent
-  if (/Android/.test(agent)) return 'other'
+  if (/Android/.test(agent)) return 'android'
   if (/iPhone|iPad|iPod/.test(agent)) return 'iphone'
   if (/Windows/.test(agent)) return 'windows'
   if (/Linux/.test(agent) && !/Android/.test(agent)) return 'linux'
@@ -33,9 +33,9 @@ function MainButton({ platform }: { platform: Platform }) {
       )
     case 'windows':
       return (
-        <WindowsDownload className={BIG}>
+        <a href="/wallet/Orien-Wallet-setup.exe" className={BIG}>
           <Download className="h-4 w-4" aria-hidden /> Download for Windows
-        </WindowsDownload>
+        </a>
       )
     case 'linux':
       return (
@@ -49,6 +49,12 @@ function MainButton({ platform }: { platform: Platform }) {
           <Smartphone className="h-4 w-4" aria-hidden /> Get it for iPhone
         </a>
       )
+    case 'android':
+      return (
+        <AndroidDownload className={BIG}>
+          <Download className="h-4 w-4" aria-hidden /> Download for Android
+        </AndroidDownload>
+      )
   }
 }
 
@@ -58,7 +64,7 @@ function Hint({ platform }: { platform: Platform }) {
     case 'mac':
       return <>For Macs with an Apple chip. Open the file and drag Orien Wallet into Applications.</>
     case 'windows':
-      return <>Windows shows a warning for new apps. We show you what to click.</>
+      return <>Open the file and follow the installer.</>
     case 'linux':
       return (
         <>
@@ -69,6 +75,8 @@ function Hint({ platform }: { platform: Platform }) {
       )
     case 'iphone':
       return <>A free public beta. The link shows you how to install it with Apple&apos;s TestFlight app.</>
+    case 'android':
+      return <>Straight from us, not the Play Store. We show you what to tap to install it.</>
   }
 }
 
@@ -98,7 +106,7 @@ export function WalletDownload() {
       )}
       <p className="mx-auto mt-4 min-h-10 max-w-md text-sm leading-relaxed text-muted">
         {platform === 'other'
-          ? 'Orien Wallet is for Mac, Windows, Linux and iPhone. Pick yours below.'
+          ? 'Orien Wallet is for Mac, Windows, Linux, iPhone and Android. Pick yours below.'
           : platform && <Hint platform={platform} />}
       </p>
 
