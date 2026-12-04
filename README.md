@@ -10,11 +10,13 @@ The network has been live since 14 November 2026.
 - Technical paper, which states every rule exactly:
   [orien.network/paper](https://orien.network/paper/)
 - Explorer, for every checkpoint, address and reward:
-  [explorer.orien.network](https://explorer.orien.network)
+  [explorer.orien.network](https://explorer.orien.network), and a live map
+  of the network at [explorer.orien.network/map](https://explorer.orien.network/map/)
 - What changed, release by release:
   [orien.network/changelog](https://orien.network/changelog/)
-- Community: [Discord](https://discord.gg/5FFRZAw3u9) and
-  [X](https://x.com/OrienNetwork)
+- Community: [Discord](https://discord.gg/5FFRZAw3u9),
+  [X](https://x.com/OrienNetwork) and
+  [YouTube](https://www.youtube.com/@OrienNetwork)
 
 ## The idea
 
@@ -61,8 +63,8 @@ RandomX only decides who receives new coins.
 The easiest way is **Orien Wallet**, from [orien.network](https://orien.network):
 for Mac, Windows and Linux, and for iPhone as a free public beta on
 [TestFlight](https://testflight.apple.com/join/butuQ4Ms). It makes a wallet,
-sends and receives, mines, and swaps ORN for SOL or Bitcoin. The Windows app
-is not code-signed yet, so Windows shows a warning the first time it opens.
+sends and receives, mines, swaps ORN for SOL or Bitcoin, and opens mini
+apps. The Mac and Windows apps are code-signed.
 
 For the command line, on a Mac or Linux:
 
@@ -108,7 +110,10 @@ orien send --to ADDRESS --amount 5
 - **Swaps.** Orien Wallet swaps ORN for SOL or Bitcoin with anyone, with no
   one in the middle: each side's coins are locked so that either both
   payments happen or both come back. On Solana the lock is a small program,
-  `programs/orien-lock`; on Bitcoin it is a script. Underneath, on Orien, are
+  `programs/orien-lock`; on Bitcoin it is a script. Buy orders paid in SOL
+  sit on Solana too: `programs/orien-order` holds a buyer's SOL for one
+  order, and `programs/orien-book` lets sellers fill an order in parts.
+  Underneath, on Orien, are
   **locked payments**: `orien escrow --to ADDRESS
   --amount 500 --hours 48` locks ORN that the receiver takes with
   `orien claim` by revealing a secret, and that come back on their own
@@ -118,14 +123,36 @@ orien send --to ADDRESS --amount 5
   release key signed it.
 - **Orien Wallet.** `apps/wallet` is the app (Tauri) for the same wallet, on
   desktop and iPhone: balance, history, sending, an address book, mining,
-  swaps, the Market, and making or restoring a wallet.
+  swaps, the Market, the community, themes, mini apps (on the desktop), and making
+  or restoring a wallet.
+
+## Orien Network
+
+One account, signed in to with a wallet, for everything around the coin:
+
+- **The Market**, at [orien.network/marketplace](https://orien.network/marketplace/),
+  where people offer work and things for ORN, with profiles, messages and
+  a [community](https://orien.network/community/) feed. The design is in `docs/marketplace.md`.
+- **Sign in with Orien.** Any website can let people sign in with their
+  Orien wallet: [orien.network/developers/sign-in](https://orien.network/developers/sign-in/).
+  Browser extensions for Safari, Chrome and Firefox let a website ask the
+  wallet for a sign-in, which you approve in the extension.
+- **Mini apps.** Small web apps that open inside Orien Wallet on the
+  desktop, sign people in, take payments in ORN, SOL or USDC, and keep
+  leaderboards. Approved developers submit them:
+  [orien.network/developers/apps](https://orien.network/developers/apps/).
+- **Supply figures** for exchanges and price trackers, as plain numbers in
+  whole ORN:
+  [circulating](https://explorer.orien.network/api/supply/circulating),
+  [total](https://explorer.orien.network/api/supply/total) and
+  [max](https://explorer.orien.network/api/supply/max).
 
 ## The live network
 
 Anyone can stake 10,000 ORN to run a validator (see *Staking a new
 validator* below). A network that starts with no coins has no stake, so it
 started with four **launch validators**, named in the genesis file and run by
-Gnosys Labs LLC, today on one server. From epoch 117 (18:11 UTC on 19
+Gnosys Labs LLC, each on a server of its own. From epoch 117 (18:11 UTC on 19
 November 2026) they are reached by name, `v1.orien.network` to
 `v4.orien.network`, so each can move to a server of its own without anyone
 updating. Launch seats hold no coins and never earn fees. Their voting
@@ -382,9 +409,12 @@ cargo test --release -p orien-net --test devnet throughput -- --ignored --nocapt
 | `crates/net` | The validator node, the closing of epochs, storage, sync between validators, client, wallet files |
 | `crates/cli` | The `orien` command |
 | `crates/swap` | The Bitcoin and Solana sides of swaps: the locks, claim and refund, and each side's steps |
-| `crates/market` | The server behind accounts, the Market, swap offers and the explorer |
+| `crates/market` | The server behind Orien Network: accounts, Sign in with Orien, the Market, the community, mini apps, swap offers and buy orders, and the explorer |
 | `programs/orien-lock` | The Solana program that locks SOL for swaps |
+| `programs/orien-order` | The Solana program that holds a buyer's SOL for a buy order |
+| `programs/orien-book` | The Solana program for buy orders that sellers fill in parts |
 | `apps/wallet` | Orien Wallet, for Mac, Windows, Linux and iPhone |
+| `apps/approvals` | Orien Approvals, the small Mac app that signs approved mini apps |
 | `web` | The website, orien.network, with the installers, the technical paper and the explorer |
 | `discord-bot` | The community Discord's bot, and the website's AI assistant |
 | `deploy` | Publishing the website and releases, and the live validators' service |
