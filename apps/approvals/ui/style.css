@@ -38,7 +38,7 @@ body {
   z-index: 2;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   height: 60px;
   padding: 0 18px 0 96px;
   background: rgba(11, 11, 15, 0.72);
@@ -47,7 +47,7 @@ body {
   border-bottom: 1px solid rgba(38, 38, 51, 0.7);
 }
 
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: 0.01em; }
+.brand { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: 0.01em; }
 
 /* Orien's rising sun, in living pearl. */
 .mark {
