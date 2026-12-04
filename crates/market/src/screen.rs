@@ -15,6 +15,13 @@ const ENDPOINT: &str = "https://openrouter.ai/api/alpha/decisions";
 /// Always the newest d1 Ultra: OpenRouter points this name at Liquid's
 /// latest (d1.3-ultra on 2026-12-02).
 const MODEL: &str = "~liquid/d1-ultra-latest";
+/// The smaller d1, asked when d1 Ultra stays rate-limited, so saves are
+/// not blocked (d1.2 on 2026-12-04).
+const SMALLER_MODEL: &str = "~liquid/d1-latest";
+/// Tries per model when OpenRouter is busy or the connection drops, and
+/// the wait before each try again.
+const TRIES: u32 = 3;
+const WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
 struct Check {
     id: &'static str,
@@ -203,22 +210,7 @@ impl Screener {
                 (check.id.to_string(), json!({ "type": "noul", "instructions": question }))
             })
             .collect();
-        let body = json!({ "model": MODEL, "state": state, "questions": questions });
-        let response = ureq::post(ENDPOINT)
-            .header("Authorization", &format!("Bearer {key}"))
-            .header("HTTP-Referer", "https://orien.network")
-            .header("X-Title", "Orien marketplace")
-            .config()
-            .http_status_as_error(false)
-            .timeout_global(Some(std::time::Duration::from_secs(15)))
-            .build()
-            .send_json(&body)
-            .context("cannot reach OpenRouter")?;
-        let status = response.status();
-        let text = response.into_body().read_to_string().context("cannot read OpenRouter's answer")?;
-        if !status.is_success() {
-            bail!("OpenRouter answered {status}: {}", text.chars().take(200).collect::<String>());
-        }
+        let text = ask(key, &state, &questions)?;
         let answer: Value = serde_json::from_str(&text).context("OpenRouter's answer is not JSON")?;
         let mut scores = BTreeMap::new();
         for check in &checks {
@@ -237,6 +229,80 @@ impl Screener {
             scores
         );
         Ok(if refused.is_empty() { Verdict::Allowed } else { Verdict::Refused(refused) })
+    }
+}
+
+/// Why a question to OpenRouter failed: worth trying again, or not.
+enum Failed {
+    /// Rate-limited, overloaded or the connection dropped.
+    Busy(anyhow::Error),
+    Other(anyhow::Error),
+}
+
+/// Asks d1 Ultra, trying again a few times when OpenRouter is busy, then
+/// the smaller d1 the same way; gives the answer's text.
+fn ask(key: &str, state: &[Value], questions: &serde_json::Map<String, Value>) -> Result<String> {
+    let mut last = None;
+    for model in [MODEL, SMALLER_MODEL] {
+        for attempt in 0..TRIES {
+            if attempt > 0 {
+                std::thread::sleep(WAIT * attempt);
+            }
+            match ask_once(key, model, state, questions) {
+                Ok(text) => {
+                    if model != MODEL || attempt > 0 {
+                        println!("screening answered by {model} on try {}", attempt + 1);
+                    }
+                    return Ok(text);
+                }
+                Err(Failed::Other(error)) => return Err(error),
+                Err(Failed::Busy(error)) => {
+                    println!("screening: {model} busy on try {}: {error:#}", attempt + 1);
+                    last = Some(error);
+                }
+            }
+        }
+    }
+    Err(last.expect("tried at least once"))
+}
+
+fn ask_once(key: &str, model: &str, state: &[Value], questions: &serde_json::Map<String, Value>) -> Result<String, Failed> {
+    let body = json!({ "model": model, "state": state, "questions": questions });
+    let response = ureq::post(ENDPOINT)
+        .header("Authorization", &format!("Bearer {key}"))
+        .header("HTTP-Referer", "https://orien.network")
+        .header("X-Title", "Orien marketplace")
+        .config()
+        .http_status_as_error(false)
+        .timeout_global(Some(std::time::Duration::from_secs(15)))
+        .build()
+        .send_json(&body)
+        .map_err(|e| Failed::Busy(anyhow::Error::new(e).context("cannot reach OpenRouter")))?;
+    let status = response.status();
+    let text = response
+        .into_body()
+        .read_to_string()
+        .map_err(|e| Failed::Busy(anyhow::Error::new(e).context("cannot read OpenRouter's answer")))?;
+    if !status.is_success() {
+        let error = anyhow::anyhow!("OpenRouter answered {status}: {}", text.chars().take(200).collect::<String>());
+        return Err(if busy(status.as_u16()) { Failed::Busy(error) } else { Failed::Other(error) });
+    }
+    Ok(text)
+}
+
+/// Statuses worth trying again: rate limits and an overloaded service.
+fn busy(status: u16) -> bool {
+    matches!(status, 408 | 429 | 500 | 502 | 503 | 504 | 529)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rate_limits_and_overload_are_tried_again_and_refusals_are_not() {
+        assert!(busy(429) && busy(503) && busy(502));
+        assert!(!busy(400) && !busy(401) && !busy(402) && !busy(404));
     }
 }
 

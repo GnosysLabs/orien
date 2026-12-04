@@ -424,9 +424,12 @@ pub(crate) async fn screened(app: &App, what: &str, check: impl FnOnce(&Screener
     let verdict = tokio::task::spawn_blocking(move || check(&screener)).await.map_err(|e| Failure::Broken(e.into()))?;
     match &verdict {
         Ok(_) => app.alerts().fine("screening", "Content checks are working again: posts, photos, profiles and listings can be saved."),
-        Err(error) => app.alerts().trouble(
+        // Said only after ten minutes of failures in a row: OpenRouter's
+        // rate limits come and go, and each check already tries again.
+        Err(error) => app.alerts().trouble_after(
             "screening",
-            format!("Content checks are failing, so new posts, photos, profiles and listings can't be saved.\nReason: {error:#}"),
+            format!("Content checks have been failing for 10 minutes, so new posts, photos, profiles and listings can't be saved.\nReason: {error:#}"),
+            std::time::Duration::from_secs(10 * 60),
         ),
     }
     match verdict {
@@ -446,12 +449,14 @@ pub(crate) async fn screened(app: &App, what: &str, check: impl FnOnce(&Screener
 
 /// Every 15 minutes, checks a harmless line, so a broken screening service
 /// is noticed (and told in #network-alerts) before someone runs into it.
+/// While checks are failing, every 5 minutes, so the alert and the all-clear
+/// come in good time.
 pub fn watch_screening(app: Arc<App>) {
     tokio::spawn(async move {
-        let mut every = tokio::time::interval(std::time::Duration::from_secs(15 * 60));
         loop {
-            every.tick().await;
             let _ = screened(&app, "self-check", |s| s.message("Good morning, miners. The network is running well today.")).await;
+            let wait = if app.alerts().failing("screening") { 5 } else { 15 };
+            tokio::time::sleep(std::time::Duration::from_secs(wait * 60)).await;
         }
     });
 }

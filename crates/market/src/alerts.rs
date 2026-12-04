@@ -38,11 +38,13 @@ pub struct Alerts {
     url: Option<String>,
     /// Each trouble going on, and when it was last said.
     troubles: Mutex<HashMap<String, Instant>>,
+    /// Each kind failing without a success since, and since when.
+    failing: Mutex<HashMap<String, Instant>>,
 }
 
 impl Alerts {
     pub fn to(url: Option<String>) -> Alerts {
-        Alerts { url, troubles: Mutex::new(HashMap::new()) }
+        Alerts { url, troubles: Mutex::new(HashMap::new()), failing: Mutex::new(HashMap::new()) }
     }
 
     /// `kind` is in trouble: says `text` now if it's new, or if it was last
@@ -63,8 +65,24 @@ impl Alerts {
         }
     }
 
+    /// As `trouble`, but only once `kind` has failed for `grace` with no
+    /// success in between, so a passing blip says nothing.
+    pub fn trouble_after(&self, kind: &str, text: String, grace: Duration) {
+        let now = Instant::now();
+        let since = *self.failing.lock().unwrap().entry(kind.to_string()).or_insert(now);
+        if now.duration_since(since) >= grace {
+            self.trouble(kind, text);
+        }
+    }
+
+    /// Whether `kind` has failed with no success since.
+    pub fn failing(&self, kind: &str) -> bool {
+        self.failing.lock().unwrap().contains_key(kind)
+    }
+
     /// `kind` works: says `text` if it was in trouble.
     pub fn fine(&self, kind: &str, text: &str) {
+        self.failing.lock().unwrap().remove(kind);
         if self.troubles.lock().unwrap().remove(kind).is_some() {
             self.say(format!("🟢 {text}"));
         }
@@ -385,6 +403,17 @@ mod tests {
         assert_eq!(alerts.troubles.lock().unwrap()["screening"], first, "not said again within the hour");
         alerts.fine("screening", "back");
         assert!(!alerts.in_trouble("screening"));
+    }
+
+    #[test]
+    fn a_failure_is_said_only_after_its_grace() {
+        let alerts = Alerts::to(None);
+        alerts.trouble_after("screening", "down".into(), Duration::from_secs(600));
+        assert!(alerts.failing("screening") && !alerts.in_trouble("screening"), "a first failure is held back");
+        alerts.fine("screening", "back");
+        assert!(!alerts.failing("screening"), "a success starts the count again");
+        alerts.trouble_after("screening", "down".into(), Duration::ZERO);
+        assert!(alerts.in_trouble("screening"), "said once the grace is over");
     }
 
     #[test]
