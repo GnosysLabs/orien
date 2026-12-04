@@ -2265,12 +2265,12 @@ pub async fn app_freshen(app: AppHandle, id: String) -> Result<bool, String> {
 /// to sign in, so the key is the wallet's own, backed up by its recovery
 /// phrase. Only a version one of these signed is installed or updated, so
 /// an app this wallet runs was approved by Orien, whatever the server says.
-const APP_SIGNERS: &[&str] = &["be5b7cc81cbe475fe002bee2597c30b0ae4f030434e93f12ade7f1a266c6258b"];
+pub(crate) const APP_SIGNERS: &[&str] = &["be5b7cc81cbe475fe002bee2597c30b0ae4f030434e93f12ade7f1a266c6258b"];
 
 /// Where approvals are signed: Orien's dashboard, on its private network.
 /// The browser reports the page's address, so no other website can sign
 /// one, even with the founder's wallet.
-const APPROVED_ON: &[&str] = &["https://cyphers-vps.yakalo-lizard.ts.net:8448"];
+pub(crate) const APPROVED_ON: &[&str] = &["https://cyphers-vps.yakalo-lizard.ts.net:8448"];
 
 /// What an approval signs: the Market server's `app_signing::message`.
 fn approval_text(app: &str, version: &str, hash: &str) -> String {

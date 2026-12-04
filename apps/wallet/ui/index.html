@@ -713,6 +713,26 @@
   #sol-swap-dialog, #sol-unlock-dialog { width: min(410px, calc(100vw - 28px)); max-height: calc(100dvh - 32px); margin: auto; padding: 20px;
     color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 18px 64px #0006; overflow: auto; }
   #sol-swap-dialog::backdrop, #sol-unlock-dialog::backdrop { background: #0008; }
+  /* The exchange chooser: Orien Exchange first, then outside exchanges from
+     Orien's signed list. Each a card: logo, name and a line about it, then
+     its pairs as buttons. */
+  #ex-choose { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); margin: auto; padding: 24px;
+    color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 18px 64px #0006; overflow: auto; }
+  #ex-choose::backdrop { background: #0008; }
+  #ex-choose .sol-swap-head { margin-bottom: 20px; }
+  .exc-list { display: grid; gap: 14px; }
+  .exc-card { display: grid; grid-template-columns: 52px 1fr; column-gap: 16px; row-gap: 14px; align-items: start;
+    padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-hover); }
+  .exc-logo { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; display: block; }
+  .exc-logo.own { display: grid; place-items: center; background: var(--field); border: 1px solid var(--line); font-size: 30px; }
+  .exc-txt { display: grid; gap: 4px; min-width: 0; }
+  .exc-txt b { font-size: 16px; }
+  .exc-about { color: var(--dim); font-size: 13px; line-height: 1.45; }
+  .exc-note { color: var(--dim); font-size: 12px; opacity: .85; }
+  .exc-pairs { grid-column: 2; display: flex; flex-wrap: wrap; gap: 10px; }
+  #exc-problem { margin-top: 16px; }
+  .exc-pairs .pill { height: 36px; padding: 0 18px; font-size: 14px; font-weight: 600; }
+  #go-swap[aria-busy="true"] { opacity: .7; cursor: progress; }
   .sol-swap-head, .sol-swap-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .sol-swap-head h2 { font-size: 21px; margin: 0; }
   .sol-swap-network, #sol-swap-available, #sol-swap-pay-label { color: var(--dim); font-size: 13px; }
@@ -5808,6 +5828,11 @@
 <div id="pop-shade"></div>
 <div class="ex-veil" id="ex-veil" hidden></div>
 <div id="lock-veil" hidden><div class="lv-in"><div class="mark brand"></div><button class="primary pearl" id="lock-go">Unlock</button></div></div>
+<dialog id="ex-choose" aria-labelledby="ex-choose-title">
+  <div class="sol-swap-head"><h2 id="ex-choose-title">Choose an exchange</h2><button type="button" class="pill icon" id="ex-choose-close" aria-label="Close">✕</button></div>
+  <div class="exc-list" id="exc-list"></div>
+  <div class="problem" id="exc-problem" role="alert" hidden></div>
+</dialog>
 <dialog id="sol-unlock-dialog" aria-labelledby="sol-unlock-title" aria-describedby="sol-unlock-description">
   <div class="sol-swap-head"><h2 id="sol-unlock-title">Unlock Solana</h2><button type="button" class="pill icon" id="sol-unlock-close" aria-label="Close">✕</button></div>
   <p id="sol-unlock-description">Unlock this wallet once to get its Solana address. Orien saves the public address on this device so you can check your SOL and USDC balances anytime.</p>
@@ -18017,7 +18042,34 @@
   };
 
   $("go-get").onclick = () => show("get");
-  $("go-swap").onclick = async () => { show("swaps"); await loadSwaps(); await loadWallets(); loadBoard(); stepSwaps(); };
+  const openOrienExchange = async () => { show("swaps"); await loadSwaps(); await loadWallets(); loadBoard(); stepSwaps(); };
+  // Exchange: Orien Exchange straight away, unless Orien's signed list
+  // offers outside exchanges too; then a chooser, Orien Exchange first.
+  $("go-swap").onclick = async () => {
+    const go = $("go-swap");
+    if (go.getAttribute("aria-busy") === "true") return;
+    go.setAttribute("aria-busy", "true");
+    let outside = [];
+    try { outside = await invoke("exchanges_list"); } catch { outside = []; }
+    finally { go.removeAttribute("aria-busy"); }
+    if (!Array.isArray(outside) || !outside.length) return openOrienExchange();
+    const card = (logo, name, about, note, buttons) => `<div class="exc-card">${logo}<div class="exc-txt"><b>${esc(name)}</b><span class="exc-about">${esc(about)}</span>${note ? `<span class="exc-note">${esc(note)}</span>` : ""}</div><div class="exc-pairs">${buttons}</div></div>`;
+    $("exc-list").innerHTML = card('<div class="exc-logo own"><span class="mark brand"></span></div>', "Orien Exchange", "Trade ORN for SOL or Bitcoin, wallet to wallet.", "", '<button type="button" class="pill pearl" data-exc-orien>Open</button>')
+      + outside.map((x) => card(`<img class="exc-logo" alt="" src="${esc(x.logo)}">`, x.name, x.about, "Independent exchange, not run by Orien.",
+        x.pairs.map((p) => `<button type="button" class="pill" data-exc="${esc(x.id)}" data-exc-pair="${esc(p.pair)}">${esc(p.pair)}</button>`).join(""))).join("");
+    $("exc-problem").hidden = true;
+    $("ex-choose").showModal();
+  };
+  $("ex-choose-close").onclick = () => $("ex-choose").close();
+  $("ex-choose").addEventListener("click", (e) => {
+    const r = $("ex-choose").getBoundingClientRect();
+    if (e.target === $("ex-choose") && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) return $("ex-choose").close();
+    if (e.target.closest("[data-exc-orien]")) { $("ex-choose").close(); return openOrienExchange(); }
+    const b = e.target.closest("[data-exc]");
+    if (b) invoke("exchange_open", { id: b.dataset.exc, pair: b.dataset.excPair }).then(() => $("ex-choose").close()).catch((err) => { $("exc-problem").textContent = String(err); $("exc-problem").hidden = false; });
+  });
+  // Ask for the list early, so the first click doesn't wait on it.
+  if (!phone) setTimeout(() => invoke("exchanges_list").catch(() => {}), 8000);
   $("detail-back").onclick = async () => { show("swaps"); await loadSwaps(); loadBoard(); };
   $("sd-done-back").onclick = () => $("detail-back").click();
   // Fast 3-second polling while watching an active swap or order in detail.
