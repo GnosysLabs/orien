@@ -25,6 +25,9 @@
 <!-- TradingView Lightweight Charts (Apache 2.0), kept here: the Exchange's price chart. -->
 <script src="vendor/lightweight-charts.js"></script>
 <style>
+  /* The phone's safe area. Android pages fill these in from the app, since
+     many Android web views report no safe area for a camera cutout. */
+  :root { --safe-top: env(safe-area-inset-top); --safe-right: env(safe-area-inset-right); --safe-bottom: env(safe-area-inset-bottom); --safe-left: env(safe-area-inset-left); }
   html.theming body { visibility: hidden; }
   /* While a theme you built waits for its picture: a small turning ring in
      the middle of the window, only if the wait is long enough to notice. */
@@ -470,7 +473,7 @@
   /* iPhone: room for the notch and the home bar, no window to drag, no
      mining (Apple's rules forbid it), and text big enough that typing
      doesn't zoom the page. */
-  body.phone { padding: env(safe-area-inset-top) max(20px, env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  body.phone { padding: var(--safe-top) max(20px, var(--safe-right)) calc(14px + var(--safe-bottom)) max(20px, var(--safe-left));
     -webkit-tap-highlight-color: transparent; }
   body.phone header { height: 52px; margin: 0 -20px 10px; -webkit-app-region: no-drag; }
   /* iPhones use the Market; mining and swaps stay on computers, which keep
@@ -478,15 +481,15 @@
   body:is(.phone, .ipad) :is(#go-mine, #go-swap, #swap-alert, #choose, .update) { display: none !important; }
   /* iPads: the big-window layout, below the status bar and above the home
      bar, with no window to resize and no mining panel. */
-  body.ipad { -webkit-tap-highlight-color: transparent; padding-bottom: max(28px, env(safe-area-inset-bottom)); }
-  body.ipad header { height: calc(64px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); -webkit-app-region: no-drag; }
+  body.ipad { -webkit-tap-highlight-color: transparent; padding-bottom: max(28px, var(--safe-bottom)); }
+  body.ipad header { height: calc(64px + var(--safe-top)); padding-top: var(--safe-top); -webkit-app-region: no-drag; }
   body.ipad :is(#hs-mine, #go-size) { display: none !important; }
   /* iPads, typing in Messages: the ORIEN bar slides away and the chat runs
      from the status bar down to the keyboard, so more of it shows. */
   body.ipad header { transition: height 0.25s ease, margin 0.25s ease; }
   body.ipad header > * { transition: opacity 0.2s ease; }
   body.ipad.kb-up.split { padding-bottom: 10px; }
-  body.ipad.kb-up.split header { height: env(safe-area-inset-top); margin-bottom: 30px; overflow: hidden; }
+  body.ipad.kb-up.split header { height: var(--safe-top); margin-bottom: 30px; overflow: hidden; }
   body.ipad.kb-up.split header > * { opacity: 0; pointer-events: none; }
   body.phone .actions.five { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
   /* iPhones keep Settings in the header. */
@@ -500,7 +503,7 @@
   body.phone #explorer.ex-one .ex-panel { margin-top: 12px; }
   /* At the foot of the screen, its bottom corners follow the phone's. */
   body.phone #explorer.ex-one .ex-panel:last-child { border-radius: 18px 18px 39px 39px; }
-  body.phone #explorer.ex-one .ex-panel:last-child .ex-pane { padding-bottom: max(12px, calc(env(safe-area-inset-bottom) - 12px)); }
+  body.phone #explorer.ex-one .ex-panel:last-child .ex-pane { padding-bottom: max(12px, calc(var(--safe-bottom) - 12px)); }
   /* A checkpoint's five figures: three, then two, each row filled. */
   body.phone .ex-facts.five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   body.phone .ex-facts.five > :nth-child(-n+3) { grid-column: span 2; }
@@ -2657,12 +2660,12 @@
   html.scanning body > *:not(#scanner) { visibility: hidden !important; }
   html.scanning #scanner {
     display: flex; position: fixed; inset: 0; z-index: 1000; flex-direction: column; align-items: center; justify-content: center;
-    padding: env(safe-area-inset-top) 24px calc(28px + env(safe-area-inset-bottom));
+    padding: var(--safe-top) 24px calc(28px + var(--safe-bottom));
   }
   #scanner .sc-frame { width: min(68vw, 280px); aspect-ratio: 1; border-radius: 26px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5); border: 2px solid rgba(255, 255, 255, 0.9); }
   #scanner .sc-hint { margin: 26px 0 0; color: #fff; font-size: 15px; font-weight: 500; text-align: center; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
   #scanner .sc-cancel {
-    position: absolute; left: 50%; bottom: calc(32px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    position: absolute; left: 50%; bottom: calc(32px + var(--safe-bottom)); transform: translateX(-50%);
     min-width: 160px; height: 50px; padding: 0 28px; border: 0; border-radius: 25px; cursor: pointer;
     background: rgba(255, 255, 255, 0.92); color: #16131f; font-size: 16px; font-weight: 600;
   }
@@ -3432,8 +3435,8 @@
   #gif-grid img { display: block; width: 100%; height: auto; }
 
   .gif-by { margin-top: 10px; text-align: center; color: var(--faint); font-size: 11.5px; letter-spacing: 0.04em; }
-  body.phone #gif-veil { padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px); }
-  body.phone #gif-card { width: calc(100vw - 24px); height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px); }
+  body.phone #gif-veil { padding: calc(var(--safe-top) + 12px) 12px calc(var(--safe-bottom) + 12px); }
+  body.phone #gif-card { width: calc(100vw - 24px); height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 24px); }
   /* A picture, large, over the app. */
   #pic-veil { position: fixed; inset: 0; z-index: 62; display: grid; place-items: center; padding: 32px;
     background: rgba(0, 0, 0, 0.85); opacity: 0; transition: opacity 0.2s ease; cursor: zoom-out; }
@@ -4167,7 +4170,7 @@
   /* ---- iPhone: the same design as on computers, with room for the notch
      and the home bar, a little larger text, and screens that run to the
      bottom of the glass. ---- */
-  body.phone { font-size: 15px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: 0; }
+  body.phone { font-size: 15px; padding-left: max(16px, var(--safe-left)); padding-right: max(16px, var(--safe-right)); padding-bottom: 0; }
   body.phone header { height: 44px; margin: 0 -16px 8px; }
   .hd-btn { display: none; }
   /* Bare glyphs against the page, no button around them. */
@@ -4175,19 +4178,19 @@
     padding: 0; border: 0; background: none; box-shadow: none; color: var(--dim); }
   body.phone.at-home .hd-btn svg { width: 22px; height: 22px; }
   body.phone.at-home .hd-btn .dot { top: 6px; right: 7px; }
-  body.phone.at-home .hd-left { left: max(16px, env(safe-area-inset-left)); }
-  body.phone.at-home .hd-right { right: max(16px, env(safe-area-inset-right)); }
-  body.phone.at-home #hd-referrals { right: calc(max(16px, env(safe-area-inset-right)) + 42px); }
-  body.phone.at-home #hd-referrals:has(+ #hd-notices[hidden]) { right: max(16px, env(safe-area-inset-right)); }
-  body.phone.at-home #hd-articles { right: calc(max(16px, env(safe-area-inset-right)) + 42px); }
-  body.phone.at-home #hd-articles:has(+ #hd-notices[hidden]) { right: max(16px, env(safe-area-inset-right)); }
+  body.phone.at-home .hd-left { left: max(16px, var(--safe-left)); }
+  body.phone.at-home .hd-right { right: max(16px, var(--safe-right)); }
+  body.phone.at-home #hd-referrals { right: calc(max(16px, var(--safe-right)) + 42px); }
+  body.phone.at-home #hd-referrals:has(+ #hd-notices[hidden]) { right: max(16px, var(--safe-right)); }
+  body.phone.at-home #hd-articles { right: calc(max(16px, var(--safe-right)) + 42px); }
+  body.phone.at-home #hd-articles:has(+ #hd-notices[hidden]) { right: max(16px, var(--safe-right)); }
   /* iPhones and iPads: Referrals lives in Settings, not on Home. */
   body:is(.phone, .ipad) :is(#go-referrals, #hd-referrals) { display: none !important; }
   body.phone .home-left :is(#go-settings, #go-notices, #go-articles) { display: none; }
   body.phone #swaps, body.phone #swap-sell, body.phone #swap-buy, body.phone #swap-detail, body.phone #mine,
   body.phone #board-signin, body.phone #board-post, body.phone #board-take { margin: -8px -8px 0; padding: 8px 8px 16px; }
   body.phone .scroll { margin: 0 -8px; padding: 0 8px 16px; }
-  body.phone main > .screen { padding-bottom: calc(16px + env(safe-area-inset-bottom)) !important; }
+  body.phone main > .screen { padding-bottom: calc(16px + var(--safe-bottom)) !important; }
   /* Home and Activity: the activity box runs down toward the glass's edge,
      its bottom corners following the iPhone's own (the screen corner less
      the 16 points between the box and the edge). Nothing on these screens
@@ -4199,8 +4202,8 @@
   body.phone .account .avatar, body.phone .me-face .avatar { width: 44px; height: 44px; font-size: 16px; }
   body.phone .back { width: 44px; height: 44px; }
   body.phone .mk-cats button { height: 36px; padding: 0 14px; font-size: 13.5px; }
-  body.phone #home :is(#recent, #solana-recent) { flex: 1 1 0; -webkit-overflow-scrolling: touch; border-radius: 18px 18px 39px 39px; padding-bottom: max(12px, calc(env(safe-area-inset-bottom) - 12px)); }
-  body.phone #all-activity { flex: 1 1 0; border-radius: 18px 18px 39px 39px; padding-bottom: max(12px, calc(env(safe-area-inset-bottom) - 12px)); }
+  body.phone #home :is(#recent, #solana-recent) { flex: 1 1 0; -webkit-overflow-scrolling: touch; border-radius: 18px 18px 39px 39px; padding-bottom: max(12px, calc(var(--safe-bottom) - 12px)); }
+  body.phone #all-activity { flex: 1 1 0; border-radius: 18px 18px 39px 39px; padding-bottom: max(12px, calc(var(--safe-bottom) - 12px)); }
   /* Notifications and Messages: the list is as tall as what's in it, and
      scrolls within itself once it reaches the foot of the screen. */
   body.phone main > :is(#notices, #inbox) { overflow: hidden; padding-bottom: 16px !important; }
@@ -6012,6 +6015,17 @@
   const android = /Android/i.test(navigator.userAgent);
   const ios = /iPhone|iPod/.test(navigator.userAgent) || ipad;
   const phone = ios || android;
+  // Android: the camera cutout's size comes from the app (see :root above).
+  if (android && window.OrienAndroid) {
+    window.orienInsets = () => {
+      const [top, right, bottom, left] = String(window.OrienAndroid.insets()).split(",").map(Number);
+      const root = document.documentElement.style;
+      for (const [side, px] of [["top", top], ["right", right], ["bottom", bottom], ["left", left]]) {
+        if (Number.isFinite(px) && px > 0) root.setProperty(`--safe-${side}`, `${px}px`);
+      }
+    };
+    window.orienInsets();
+  }
   // A phone-sized screen: iPhones. iPads open pop-ups and side-by-side
   // views in big windows, as computers do.
   const handset = phone && !ipad;
@@ -16241,7 +16255,7 @@
     m.style.top = `${Math.round(b.bottom + 10)}px`;
     if (phone) { m.style.left = m.style.right = "12px"; m.style.width = "auto"; }
     else { m.style.right = "auto"; m.style.width = ""; m.style.left = `${Math.round(Math.max(12, Math.min(b.left, window.innerWidth - 12 - Math.min(400, window.innerWidth - 24))))}px`; }
-    if (phone) m.style.maxHeight = `calc(100dvh - ${Math.round(b.bottom + 10)}px - max(16px, env(safe-area-inset-bottom)))`;
+    if (phone) m.style.maxHeight = `calc(100dvh - ${Math.round(b.bottom + 10)}px - max(16px, var(--safe-bottom)))`;
   }
   function closeNotices() { $("nt-panel").hidden = true; }
   // iPhones keep Notifications as a page: the list lives there.
