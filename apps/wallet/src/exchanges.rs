@@ -178,7 +178,28 @@ fn seen_file(dir: &Path) -> PathBuf {
     dir.join("exchanges-seen")
 }
 
+/// Test copies only (never in a released build): a list kept in the app's
+/// folder as `exchanges-test.json`, already in the chooser's own shape,
+/// so the chooser can be tried before Orien signs a real list.
+#[cfg(debug_assertions)]
+fn test_list(dir: &Path) -> Option<Vec<Exchange>> {
+    #[derive(Deserialize)]
+    struct Test {
+        id: String,
+        name: String,
+        about: String,
+        logo: String,
+        pairs: Vec<Pair>,
+    }
+    let tests: Vec<Test> = serde_json::from_slice(&std::fs::read(dir.join("exchanges-test.json")).ok()?).ok()?;
+    Some(tests.into_iter().map(|t| Exchange { id: t.id, name: t.name, about: t.about, logo: t.logo, pairs: t.pairs }).collect())
+}
+
 fn fetch(dir: &Path) -> Vec<Exchange> {
+    #[cfg(debug_assertions)]
+    if let Some(tests) = test_list(dir) {
+        return tests;
+    }
     let agent = agent();
     let Ok(response) = agent.get(SOURCE).call() else { return Vec::new() };
     let Ok(served) = response.into_json::<Served>() else { return Vec::new() };
