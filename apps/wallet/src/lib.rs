@@ -137,6 +137,14 @@ mod miniapps {
     pub fn app_load_folder() -> Result<(), String> {
         Err("Apps are on computers.".into())
     }
+    #[tauri::command]
+    pub fn app_widen() -> bool {
+        false
+    }
+    #[tauri::command]
+    pub fn app_order() -> Result<(), String> {
+        Ok(())
+    }
 }
 mod solana_send;
 
@@ -3199,8 +3207,6 @@ async fn push_sync() {
     let _ = tauri::async_runtime::spawn_blocking(push::sync).await;
 }
 
-/// Starts the app: the desktop program's main, and the iPhone app's entry.
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// The wallet's commands answer the wallet's own page only: a mini app's
 /// webview is turned away, whatever it calls.
 fn guarded<R: tauri::Runtime>(
@@ -3216,6 +3222,8 @@ fn guarded<R: tauri::Runtime>(
     }
 }
 
+/// Starts the app: the desktop program's main, and the phone app's entry.
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Started by Firefox for its extension: pass its questions to the
     // running app and nothing else.
