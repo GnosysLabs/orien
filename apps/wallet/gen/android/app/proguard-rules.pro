@@ -19,3 +19,10 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Orien: Rust calls Bio over JNI, so keep it whole and by name.
+-keep class network.orien.wallet.Bio { *; }
+# The page calls window.OrienAndroid (MainActivity's insets).
+-keepclassmembers class * {
+  @android.webkit.JavascriptInterface <methods>;
+}

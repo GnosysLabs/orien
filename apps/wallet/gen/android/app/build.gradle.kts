@@ -13,8 +13,25 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Orien's Android release key: kept outside the repo, in ~/.config/orien
+// (ORIEN_ANDROID_KEYSTORE / ORIEN_ANDROID_KEYPASS point elsewhere). Every
+// release must be signed with this same key, or phones refuse the update.
+val releaseStore = file(System.getenv("ORIEN_ANDROID_KEYSTORE") ?: "${System.getProperty("user.home")}/.config/orien/android-release.p12")
+val releasePass = file(System.getenv("ORIEN_ANDROID_KEYPASS") ?: "${System.getProperty("user.home")}/.config/orien/android-release.pass")
+
 android {
     compileSdk = 36
+    signingConfigs {
+        if (releaseStore.exists() && releasePass.exists()) {
+            create("release") {
+                storeFile = releaseStore
+                storeType = "pkcs12"
+                storePassword = releasePass.readText().trim()
+                keyAlias = "orien"
+                keyPassword = releasePass.readText().trim()
+            }
+        }
+    }
     namespace = "network.orien.wallet"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
@@ -38,6 +55,7 @@ android {
             }
         }
         getByName("release") {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             proguardFiles(
                 *fileTree(".") { include("**/*.pro") }
