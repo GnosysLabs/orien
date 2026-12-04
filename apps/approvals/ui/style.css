@@ -305,18 +305,6 @@ button:focus-visible { outline: 2px solid #d3b6ff; outline-offset: 2px; }
   height: 108px;
   margin-bottom: 12px;
 }
-.empty .glow {
-  position: absolute;
-  left: 50%;
-  bottom: 30px;
-  width: 150px;
-  height: 150px;
-  margin-left: -75px;
-  margin-bottom: -75px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(211, 182, 255, 0.28), transparent 62%);
-  animation: breathe 6s ease-in-out infinite;
-}
 .empty .sun {
   position: absolute;
   inset: 0;
@@ -329,10 +317,6 @@ button:focus-visible { outline: 2px solid #d3b6ff; outline-offset: 2px; }
 @keyframes rise {
   from { transform: translateY(26px); opacity: 0; }
   to { transform: none; opacity: 1; }
-}
-@keyframes breathe {
-  0%, 100% { transform: scale(0.92); opacity: 0.8; }
-  50% { transform: scale(1.05); opacity: 1; }
 }
 .empty b { font-size: 17px; }
 .away-mark {
