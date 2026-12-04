@@ -202,6 +202,7 @@ function DownloadsMenu() {
                   ? { target: "_blank", rel: "noopener noreferrer" }
                   : {})}
                 role="menuitem"
+                {...(item.href === ANDROID_APK ? { "data-explains": "" } : {})}
                 onClick={(event) => {
                   setOpen(false);
                   if (item.href === ANDROID_APK) {

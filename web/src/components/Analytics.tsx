@@ -132,7 +132,9 @@ export function Analytics() {
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
-      const file = link && download(link.getAttribute('href') ?? '')
+      // A link that only opens a window explaining the download (Android's)
+      // isn't one: the window's own Download button counts.
+      const file = link && !link.closest('[data-explains]') && download(link.getAttribute('href') ?? '')
       if (file) send({ t: 'download', p: file, c: campaign() })
     }
     document.addEventListener('click', onClick, true)

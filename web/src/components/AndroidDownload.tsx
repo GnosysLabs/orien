@@ -20,6 +20,7 @@ export function AndroidDownload({
     <>
       <a
         href={ANDROID_APK}
+        data-explains
         className={className}
         onClick={(event) => {
           event.preventDefault();
