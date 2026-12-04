@@ -10276,7 +10276,7 @@
     $("st-cat-extensions").hidden = phone;
     $("st-ext-safari").hidden = !apple || phone;
     $("st-cat-privacy").hidden = !touch && phone;
-    $("st-updates").hidden = phone;
+    $("st-updates").hidden = phone && !android;
     $("st-running").closest(".set-row").querySelector("small").textContent = `Swaps and payments carry on from ${apple ? "the menu bar" : "the system tray"}`;
   }
   async function loadPrefs() {
@@ -18663,6 +18663,37 @@
     button.classList.toggle("required", update.required);
     button.textContent = update.required ? "Update needed" : "Update to Latest";
     button.title = `Orien Wallet ${update.version} is out${update.notes ? `: ${update.notes}` : ""}`;
+    if (android) offerAndroidUpdate();
+  }
+  // Android: copies come from orien.network, and an app can't install itself
+  // there. A newer version is offered in a card (once a day after Later,
+  // always when this copy is too old); Update now downloads and checks it,
+  // then Android's installer asks the person to tap Install.
+  function offerAndroidUpdate() {
+    if (!update || updAsking || !$("upd-veil").hidden || busyNow()) return;
+    let later = null;
+    try { later = JSON.parse(localStorage.getItem("android-update-later") || "null"); } catch {}
+    if (!update.required && later && later.version === update.version && Date.now() - later.at < 24 * 3600 * 1000) return;
+    const found = update;
+    updAsking = true;
+    updCard("new", found.required ? "Update needed" : `Orien Wallet ${found.version} is ready`, found.required
+      ? `This Orien Wallet is too old for the network's rules. Update to ${found.version} to keep using it. Your wallets stay.`
+      : "It downloads in a moment, then Android asks you to tap Install. Your wallets stay.", [
+      ["Update now", "primary pearl", (e) => androidInstall(e, found)],
+      ["Later", "secondary", () => {
+        try { localStorage.setItem("android-update-later", JSON.stringify({ version: found.version, at: Date.now() })); } catch {}
+        updClose();
+      }],
+    ]);
+  }
+  async function androidInstall(e, found) {
+    e.target.disabled = true; e.target.innerHTML = '<span class="spinner"></span>Downloading';
+    try { await invoke("install_update"); }
+    catch (error) { return updCard("off", "The update didn't download", String(error), [["OK", "primary pearl", updClose]]); }
+    updCard("new", "Tap Install", `Android asks whether to install Orien Wallet ${found.version}. Tap Install: your wallets stay, and the new version opens from your home screen.`, [
+      ["Open the installer again", "primary pearl", (again) => androidInstall(again, found)],
+      ["Close", "secondary", updClose],
+    ]);
   }
   $("update").onclick = async () => {
     const button = $("update");
@@ -18712,6 +18743,10 @@
       return updCard("off", "This app needs a newer Orien Wallet", `It needs Orien Wallet ${needed} or later, which isn't out yet. You have ${appVersion}.`, [["OK", "primary pearl", updClose]]);
     }
     if (!found) return updCard("ok", "You're up to date", `Orien Wallet ${appVersion || ""} is the newest version.`.replace("  ", " "), [["OK", "primary pearl", updClose]]);
+    if (android) return updCard("new", `Orien Wallet ${found.version} is ready`, "It downloads in a moment, then Android asks you to tap Install. Your wallets stay.", [
+      ["Update now", "primary pearl", (e) => androidInstall(e, found)],
+      ["Later", "secondary", updClose],
+    ]);
     updCard("new", `Orien Wallet ${found.version} is ready`, "It installs in a moment, and the app reopens by itself.", [
       ["Update now", "primary pearl", async (e) => {
         e.target.disabled = true; e.target.innerHTML = '<span class="spinner"></span>Updating';

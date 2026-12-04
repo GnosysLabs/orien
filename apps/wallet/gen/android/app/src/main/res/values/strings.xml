@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">Orien Wallet</string>
-    <string name="main_activity_title">Orien Wallet</string>
+    <!-- The name under the icon on the home screen: short enough not to be cut off. -->
+    <string name="main_activity_title">Orien</string>
 </resources>

@@ -104,6 +104,9 @@ tauri-plugin-fs = "2"
 # Fingerprint unlock: calling the app's own Kotlin (Bio.kt) from Rust.
 jni = "0.21"
 ndk-context = "0.1"
+# Updates from orien.network: checking Orien's update signature, as the
+# desktop updater does.
+minisign-verify = "0.2"
 
 [dev-dependencies]
 # A pretend Bitcoin network, for testing whole swaps.

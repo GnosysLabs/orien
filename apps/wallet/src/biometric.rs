@@ -28,24 +28,11 @@ const FRESH_FOR: Duration = Duration::from_secs(120);
 /// app's Kotlin (`Bio.kt`), on Android's own key store.
 #[cfg(target_os = "android")]
 mod android {
-    use jni::objects::{JByteArray, JObject, JValue};
+    use jni::objects::{JByteArray, JValue};
     use jni::JNIEnv;
 
     fn with<R>(work: impl FnOnce(&mut JNIEnv, &jni::objects::JClass) -> jni::errors::Result<R>) -> Result<R, String> {
-        let context = ndk_context::android_context();
-        let vm = unsafe { jni::JavaVM::from_raw(context.vm().cast()) }.map_err(|error| error.to_string())?;
-        let mut env = vm.attach_current_thread().map_err(|error| error.to_string())?;
-        let outcome = (|| {
-            let app = unsafe { JObject::from_raw(context.context().cast()) };
-            let loader = env.call_method(&app, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
-            let name = env.new_string("network.orien.wallet.Bio")?;
-            let class = env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?.l()?;
-            work(&mut env, &class.into())
-        })();
-        if env.exception_check().unwrap_or(false) {
-            let _ = env.exception_clear();
-        }
-        outcome.map_err(|error| error.to_string())
+        crate::java::with("network.orien.wallet.Bio", work)
     }
 
     pub fn can() -> bool {
@@ -185,8 +172,8 @@ fn moved(wallet: &Path) {
 pub fn available() -> bool {
     #[cfg(target_os = "android")]
     return android::can();
-    #[allow(unreachable_code)]
-    cfg!(any(target_os = "macos", target_os = "ios"))
+    #[cfg(not(target_os = "android"))]
+    return cfg!(any(target_os = "macos", target_os = "ios"));
 }
 
 /// Whether this wallet's password is kept behind Touch ID or Face ID.

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Builds, signs and publishes a new version of Orien Wallet, the desktop app.
+# Builds, signs and publishes a new version of Orien Wallet: the desktop app,
+# and the Android app (an APK from orien.network, not the Play Store).
 #
 # Usage, from anywhere:
 #   bash apps/wallet/release.sh 0.2.0                 build and publish
 #   bash apps/wallet/release.sh 0.2.0 --minimum 0.2.0 also tell older copies
 #                                                      they no longer work
 #   bash apps/wallet/release.sh 0.2.0 --no-publish    build only, to check
+#   bash apps/wallet/release.sh 0.2.0 --no-android    leave Android out
 #   bash apps/wallet/release.sh 0.2.0 --windows SETUP.exe --linux APP.AppImage
 #                                     also publish Windows and Linux copies of
 #                                     the same version, built on those systems
@@ -41,7 +43,12 @@
 #      has Apple check it, so Macs open it without a warning.
 #   5. Signs the Windows installer and the Linux AppImage given, if any, with
 #      the same update key, so those copies update themselves too.
-#   6. Uploads to https://orien.network/wallet/<version>/, then replaces
+#   6. Builds the Android APK here, signed with Orien's Android release key
+#      (~/.config/orien/android-release.p12, set up in
+#      gen/android/app/build.gradle.kts; checked here to be that key, as
+#      phones refuse updates signed with any other), and signs it with the
+#      update key too, which the Android app checks before installing.
+#   7. Uploads to https://orien.network/wallet/<version>/, then replaces
 #      https://orien.network/wallet/latest.json, which is what copies of the
 #      app ask. Until that last step nobody is offered the new version.
 #
@@ -64,12 +71,14 @@ VERSION=${1:?"say which version, such as: bash apps/wallet/release.sh 0.2.0"}
 shift
 MINIMUM=""
 PUBLISH=1
+ANDROID=1
 WINDOWS=""
 LINUX=""
 while [ $# -gt 0 ]; do
     case $1 in
         --minimum) MINIMUM=${2:?"--minimum needs a version"}; shift 2 ;;
         --no-publish) PUBLISH=0; shift ;;
+        --no-android) ANDROID=0; shift ;;
         --windows) WINDOWS=$(cd "$(dirname "${2:?--windows needs a file}")" && pwd)/$(basename "$2"); shift 2 ;;
         --linux) LINUX=$(cd "$(dirname "${2:?--linux needs a file}")" && pwd)/$(basename "$2"); shift 2 ;;
         *) echo "unknown option: $1" >&2; exit 1 ;;
@@ -180,6 +189,28 @@ COPYFILE_DISABLE=1 tar -czf "$OUT/Orien-Wallet.app.tar.gz" -C "$BUNDLE/macos" "O
 env -u TAURI_SIGNING_PRIVATE_KEY cargo tauri signer sign -f "$KEY" "$OUT/Orien-Wallet.app.tar.gz" >/dev/null
 SIGNATURE=$(cat "$OUT/Orien-Wallet.app.tar.gz.sig")
 FILES=(Orien-Wallet.dmg Orien-Wallet.app.tar.gz)
+
+# Android: Orien's Android release key signs it as it builds. Its
+# certificate must be this one, or phones with Orien Wallet refuse it.
+ANDROID_CERT=29720767638d11f583ccaf7ce1651622d8ce7f84a9aae17864ac3fe9dcbd5f7d
+ANDROID_SIGNATURE=""
+if [ $ANDROID = 1 ]; then
+    echo "Building Orien $VERSION for Android"
+    export JAVA_HOME=${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}
+    export ANDROID_HOME=${ANDROID_HOME:-$HOME/Library/Android/sdk}
+    export NDK_HOME=${NDK_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)}
+    export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+    rustup target add aarch64-linux-android >/dev/null
+    env -u ORIEN_GENESIS -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
+        cargo tauri android build --apk --target aarch64
+    cp "$APP/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk" "$OUT/Orien-Wallet.apk"
+    APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+    "$APKSIGNER" verify --print-certs "$OUT/Orien-Wallet.apk" | grep -q "certificate SHA-256 digest: $ANDROID_CERT" \
+        || { echo "The Android copy isn't signed with Orien's Android release key, so nothing was published." >&2; exit 1; }
+    env -u TAURI_SIGNING_PRIVATE_KEY cargo tauri signer sign -f "$KEY" "$OUT/Orien-Wallet.apk" >/dev/null
+    ANDROID_SIGNATURE=$(cat "$OUT/Orien-Wallet.apk.sig")
+    FILES+=(Orien-Wallet.apk)
+fi
 if [ -n "$OTHERS_PID" ]; then
     echo "Waiting for the Windows and Linux copies"
     if ! wait "$OTHERS_PID"; then
@@ -213,9 +244,9 @@ if [ -n "$LINUX" ]; then
 fi
 (cd "$OUT" && shasum -a 256 "${FILES[@]}" > SHA256SUMS)
 
-python3 - "$VERSION" "$MINIMUM" "$SIGNATURE" "$BASE_URL" "$OUT/latest.json" "$WINDOWS_SIGNATURE" "$LINUX_SIGNATURE" <<'PY'
+python3 - "$VERSION" "$MINIMUM" "$SIGNATURE" "$BASE_URL" "$OUT/latest.json" "$WINDOWS_SIGNATURE" "$LINUX_SIGNATURE" "$ANDROID_SIGNATURE" <<'PY'
 import json, sys, datetime
-version, minimum, signature, base, out, windows, linux = sys.argv[1:]
+version, minimum, signature, base, out, windows, linux, android = sys.argv[1:]
 def platform(signature, name):
     return {"signature": signature, "url": f"{base}/{version}/{name}"}
 # Macs with Apple chips; Windows and Linux when given.
@@ -224,6 +255,9 @@ if windows:
     platforms["windows-x86_64"] = platform(windows, "Orien-Wallet-setup.exe")
 if linux:
     platforms["linux-x86_64"] = platform(linux, "Orien-Wallet.AppImage")
+# Read by the Android app itself (the desktop updater ignores it).
+if android:
+    platforms["android-aarch64"] = platform(android, "Orien-Wallet.apk")
 latest = {
     "version": version,
     "notes": f"Orien Wallet {version}",
@@ -259,6 +293,7 @@ if [ -f "$VERSION/Orien-Wallet-setup.exe" ]; then
     ln -sfn "$VERSION/Orien-Wallet-setup.exe" Orien-setup.exe
 fi
 [ ! -f "$VERSION/Orien-Wallet.AppImage" ] || ln -sfn "$VERSION/Orien-Wallet.AppImage" Orien-Wallet.AppImage
+[ ! -f "$VERSION/Orien-Wallet.apk" ] || ln -sfn "$VERSION/Orien-Wallet.apk" Orien-Wallet.apk
 ln -sfn "$VERSION/SHA256SUMS" SHA256SUMS
 # The website is served from its newest release; link the wallet folder in.
 ln -sfn "$WEB_ROOT/wallet" "$WEB_ROOT/current/wallet"

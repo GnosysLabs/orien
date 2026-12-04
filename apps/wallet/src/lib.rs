@@ -493,8 +493,14 @@ mod swaps;
 #[cfg(desktop)]
 mod update;
 mod vault;
+/// Android copies come from orien.network and update from there.
+#[cfg(target_os = "android")]
+#[path = "update_android.rs"]
+mod update;
+#[cfg(target_os = "android")]
+mod java;
 /// iPhone copies come from the App Store, which updates them.
-#[cfg(mobile)]
+#[cfg(target_os = "ios")]
 mod update {
     #[tauri::command]
     pub async fn check_update() -> Result<Option<()>, String> {
