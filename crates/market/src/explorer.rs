@@ -851,3 +851,48 @@ mod tests {
         assert_eq!(holders(&holds, 258, &digest, 5).count(), 0);
     }
 }
+
+/// Whole ORN from units (9 decimals), with no trailing zeros: 930943.876618867.
+fn whole_orn(units: u128) -> String {
+    let (whole, part) = (units / 1_000_000_000, units % 1_000_000_000);
+    if part == 0 {
+        return whole.to_string();
+    }
+    format!("{whole}.{part:09}").trim_end_matches('0').to_string()
+}
+
+/// Supply as a bare number in whole ORN, for exchange and tracker listings:
+/// `circulating` and `total` (released, less burned), and `max` (the cap).
+pub async fn supply(State(app): State<Arc<App>>, Path(which): Path<String>) -> Answer {
+    if !matches!(which.as_str(), "circulating" | "total" | "max") {
+        return Err(Failure::NotFound);
+    }
+    let found = tokio::task::spawn_blocking(move || app.payments().tokenomics())
+        .await
+        .map_err(|e| Failure::Broken(e.into()))?
+        .map_err(unavailable)?;
+    let units = match which.as_str() {
+        "max" => found.cap as u128,
+        _ => (found.released as u128).saturating_sub(found.burned),
+    };
+    Ok((
+        [
+            (header::CONTENT_TYPE, "text/plain; charset=utf-8"),
+            (header::CACHE_CONTROL, "public, max-age=60"),
+            (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+        ],
+        whole_orn(units),
+    )
+        .into_response())
+}
+
+#[cfg(test)]
+mod supply_tests {
+    #[test]
+    fn whole_orn() {
+        assert_eq!(super::whole_orn(930_943_876_618_867), "930943.876618867");
+        assert_eq!(super::whole_orn(100_000_000_000_000_000), "100000000");
+        assert_eq!(super::whole_orn(1_500_000_000), "1.5");
+        assert_eq!(super::whole_orn(5), "0.000000005");
+    }
+}
