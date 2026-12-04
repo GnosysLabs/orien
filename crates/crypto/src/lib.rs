@@ -9,6 +9,5 @@ pub mod keytree;
 pub mod merkle;
 pub mod ots;
 pub mod signin;
-pub mod signed_list;
 
 pub use hash::{Hash32, Kdf, Tag, hash, prf};

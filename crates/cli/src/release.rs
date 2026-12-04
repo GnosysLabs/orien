@@ -18,7 +18,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use orien_crypto::signed_list::{RELEASE_HEIGHT, RELEASE_ROOT};
+/// The public half of the Orien release key.
+const RELEASE_ROOT: &str = "58f7ebd7712eeeca98f1a66d23046345b462f1a1f500443d362f5a94c116d25f";
+const RELEASE_HEIGHT: u8 = 10;
 
 /// Where releases are published.
 const DOWNLOADS: &str = "https://orien.network/downloads";
@@ -56,18 +58,6 @@ pub fn keygen(path: &Path) -> Result<()> {
 /// beside it. The key's counter moves on and is saved before the signature
 /// exists, so no one-time key ever signs twice, even after a crash.
 pub fn sign(key_path: &Path, sums_path: &Path) -> Result<()> {
-    let sums = fs::read(sums_path).with_context(|| format!("cannot read {}", sums_path.display()))?;
-    sign_message(key_path, sums_path, message(&sums))
-}
-
-/// Signs a list Orien publishes for its apps (see `orien_crypto::signed_list`)
-/// with the release key, writing `<file>.sig` beside it.
-pub fn sign_list(key_path: &Path, name: &str, list_path: &Path) -> Result<()> {
-    let list = fs::read(list_path).with_context(|| format!("cannot read {}", list_path.display()))?;
-    sign_message(key_path, list_path, orien_crypto::signed_list::message(name, &list))
-}
-
-fn sign_message(key_path: &Path, sums_path: &Path, signed: Hash32) -> Result<()> {
     let text = fs::read_to_string(key_path).with_context(|| format!("cannot read {}", key_path.display()))?;
     let mut file: ReleaseKeyFile =
         serde_json::from_str(&text).with_context(|| format!("{} is not a release key", key_path.display()))?;
@@ -79,7 +69,8 @@ fn sign_message(key_path: &Path, sums_path: &Path, signed: Hash32) -> Result<()>
     file.next += 1;
     write_replacing(key_path, (serde_json::to_string_pretty(&file)? + "\n").as_bytes(), true)?;
 
-    let signature = tree.sign_with_leaf(leaf, signed.as_bytes());
+    let sums = fs::read(sums_path).with_context(|| format!("cannot read {}", sums_path.display()))?;
+    let signature = tree.sign_with_leaf(leaf, message(&sums).as_bytes());
     let out = signature_path(sums_path);
     fs::write(&out, hex::encode(borsh::to_vec(&signature)?) + "\n")?;
     println!("signed {} with release key {} (one-time key {leaf})", sums_path.display(), tree.root().short());

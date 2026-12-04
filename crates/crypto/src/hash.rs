@@ -113,8 +113,6 @@ pub enum Tag {
     SignInTree = 0x51,
     /// A spare key tying a sign-in key to its address.
     SignInKey = 0x52,
-    /// A list Orien publishes for its apps, signed with the release key.
-    SignedList = 0x53,
 }
 
 /// Hashes `parts` under `tag`. Parts are concatenated without separators, so
