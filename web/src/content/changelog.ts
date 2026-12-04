@@ -26,6 +26,17 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-03',
+    products: ['wallet'],
+    version: '1.12.0',
+    title: 'App payments with receipts',
+    changes: [
+      'When you pay ORN in an app, Orien Wallet records a receipt on Orien Network saying which app, and which order, the payment was for. The app’s server can check that exact payment, so it counts once and never as another app’s.',
+      'A theme you built opens straight onto its own picture, never another theme’s photo first.',
+      'My Apps shows every app’s own icon, including large ones that showed only a letter.',
+    ],
+  },
+  {
     date: '2026-12-02',
     products: ['wallet'],
     version: '1.11.0',
