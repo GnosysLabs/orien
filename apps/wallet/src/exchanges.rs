@@ -215,16 +215,17 @@ pub async fn exchanges_list(app: AppHandle) -> Result<Vec<Exchange>, String> {
     Ok(found)
 }
 
-/// Opens one of the list's trading pages, looked up here rather than taken
-/// from the page, so only an address Orien signed is ever opened.
+/// Opens an exchange's trading page (its first pair's, as the list orders
+/// them), looked up here rather than taken from the page, so only an
+/// address Orien signed is ever opened.
 #[tauri::command]
-pub fn exchange_open(app: AppHandle, id: String, pair: String) -> Result<(), String> {
+pub fn exchange_open(app: AppHandle, id: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     let url = KEPT
         .lock()
         .map_err(|e| e.to_string())?
         .as_ref()
-        .and_then(|(_, kept)| kept.iter().find(|e| e.id == id)?.pairs.iter().find(|p| p.pair == pair).map(|p| p.url.clone()))
+        .and_then(|(_, kept)| kept.iter().find(|e| e.id == id)?.pairs.first().map(|p| p.url.clone()))
         .ok_or("That exchange isn't offered right now.")?;
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
 }

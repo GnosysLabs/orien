@@ -721,21 +721,21 @@
   #ex-choose::backdrop { background: #0008; }
   #ex-choose .sol-swap-head { margin-bottom: 20px; }
   .exc-list { display: grid; gap: 14px; }
-  .exc-card { display: grid; grid-template-columns: 52px 1fr; column-gap: 16px; row-gap: 14px; align-items: start;
+  /* Each card one short row: logo, the words, and Open on the right. */
+  .exc-card { display: grid; grid-template-columns: 52px minmax(0, 1fr) max-content; column-gap: 16px; align-items: center;
     padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-hover); }
   .exc-logo { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; display: block; }
   .exc-logo.own { display: grid; place-items: center; background: var(--field); border: 1px solid var(--line); font-size: 30px; }
   .exc-txt { display: grid; gap: 4px; min-width: 0; }
-  .exc-txt b { font-size: 16px; }
+  .exc-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .exc-name b { font-size: 16px; }
+  /* The pairs it trades, small, beside the name. */
+  .exc-pair { padding: 1px 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--dim); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
   .exc-about { color: var(--dim); font-size: 13px; line-height: 1.45; }
   .exc-note { color: var(--dim); font-size: 12px; opacity: .85; }
-  .exc-pairs { grid-column: 2; display: flex; flex-wrap: wrap; gap: 10px; }
+  .exc-go { height: 36px; padding: 0 20px; font-size: 14px; }
   #exc-problem { margin-top: 16px; }
-  /* Orien Exchange's one button sits on the right, keeping its card short. */
-  .exc-card.own { grid-template-columns: 52px minmax(0, 1fr) max-content; align-items: center; }
-  .exc-card.own .exc-pairs { grid-column: 3; flex-wrap: nowrap; }
-  @media (max-width: 520px) { .exc-card.own { grid-template-columns: 52px minmax(0, 1fr); } .exc-card.own .exc-pairs { grid-column: 2; } }
-  .exc-pairs .pill { height: 36px; padding: 0 18px; font-size: 14px; font-weight: 600; }
+  @media (max-width: 520px) { .exc-card { grid-template-columns: 52px minmax(0, 1fr); row-gap: 14px; } .exc-go { grid-column: 2; justify-self: start; } }
   #go-swap[aria-busy="true"] { opacity: .7; cursor: progress; }
   .sol-swap-head, .sol-swap-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .sol-swap-head h2 { font-size: 21px; margin: 0; }
@@ -18062,10 +18062,10 @@
     try { outside = await invoke("exchanges_list"); } catch { outside = []; }
     finally { go.removeAttribute("aria-busy"); }
     if (!Array.isArray(outside) || !outside.length) return openOrienExchange();
-    const card = (logo, name, about, note, buttons, own) => `<div class="exc-card${own ? " own" : ""}">${logo}<div class="exc-txt"><b>${esc(name)}</b><span class="exc-about">${esc(about)}</span>${note ? `<span class="exc-note">${esc(note)}</span>` : ""}</div><div class="exc-pairs">${buttons}</div></div>`;
-    $("exc-list").innerHTML = card('<div class="exc-logo own"><span class="mark brand"></span></div>', "Orien Exchange", "Trade ORN for SOL, wallet to wallet.", "", '<button type="button" class="pill pearl" data-exc-orien>Open</button>', true)
-      + outside.map((x) => card(`<img class="exc-logo" alt="" src="${esc(x.logo)}">`, x.name, x.about, "Independent exchange, not run by Orien.",
-        x.pairs.map((p) => `<button type="button" class="pill" data-exc="${esc(x.id)}" data-exc-pair="${esc(p.pair)}">${esc(p.pair)}</button>`).join(""))).join("");
+    const card = (logo, name, pairs, about, note, button) => `<div class="exc-card">${logo}<div class="exc-txt"><div class="exc-name"><b>${esc(name)}</b>${pairs.map((p) => `<span class="exc-pair">${esc(p)}</span>`).join("")}</div><span class="exc-about">${esc(about)}</span>${note ? `<span class="exc-note">${esc(note)}</span>` : ""}</div>${button}</div>`;
+    $("exc-list").innerHTML = card('<div class="exc-logo own"><span class="mark brand"></span></div>', "Orien Exchange", [], "Trade ORN for SOL, wallet to wallet.", "", '<button type="button" class="pill pearl exc-go" data-exc-orien>Open</button>')
+      + outside.map((x) => card(`<img class="exc-logo" alt="" src="${esc(x.logo)}">`, x.name, x.pairs.map((p) => p.pair), x.about, "Independent exchange, not run by Orien.",
+        `<button type="button" class="pill exc-go" data-exc="${esc(x.id)}">Open</button>`)).join("");
     $("exc-problem").hidden = true;
     $("ex-choose").showModal();
   };
@@ -18075,7 +18075,7 @@
     if (e.target === $("ex-choose") && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) return $("ex-choose").close();
     if (e.target.closest("[data-exc-orien]")) { $("ex-choose").close(); return openOrienExchange(); }
     const b = e.target.closest("[data-exc]");
-    if (b) invoke("exchange_open", { id: b.dataset.exc, pair: b.dataset.excPair }).then(() => $("ex-choose").close()).catch((err) => { $("exc-problem").textContent = String(err); $("exc-problem").hidden = false; });
+    if (b) invoke("exchange_open", { id: b.dataset.exc }).then(() => $("ex-choose").close()).catch((err) => { $("exc-problem").textContent = String(err); $("exc-problem").hidden = false; });
   });
   // Ask for the list early, so the first click doesn't wait on it.
   if (!phone) setTimeout(() => invoke("exchanges_list").catch(() => {}), 8000);
