@@ -4705,7 +4705,7 @@
     <section class="screen" id="get" hidden>
       <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Get ORN</h2></div>
       <ul class="explain">
-        <li><strong>Buy it on the Exchange.</strong> Buy ORN with SOL or Bitcoin from other people, directly between your wallets, on the Exchange. With SOL it takes a few minutes, and you pay from the SOL wallet you already have, such as Phantom.</li>
+        <li><strong>Buy it on the Exchange.</strong> Buy ORN with SOL from other people, directly between your wallets, on the Exchange. It takes a few minutes, and you pay from the SOL wallet you already have, such as Phantom.</li>
         <li><strong>Mine it on a computer.</strong> Install Orien Wallet on your Mac, Windows or Linux computer, open this same wallet there with its recovery phrase, and press Mine. Your computer earns a share of each hour's new ORN.</li>
         <li><strong>Be paid in ORN.</strong> Give someone your address and they can send you ORN from their wallet. Payments arrive in seconds.</li>
       </ul>
@@ -18054,7 +18054,7 @@
     finally { go.removeAttribute("aria-busy"); }
     if (!Array.isArray(outside) || !outside.length) return openOrienExchange();
     const card = (logo, name, about, note, buttons) => `<div class="exc-card">${logo}<div class="exc-txt"><b>${esc(name)}</b><span class="exc-about">${esc(about)}</span>${note ? `<span class="exc-note">${esc(note)}</span>` : ""}</div><div class="exc-pairs">${buttons}</div></div>`;
-    $("exc-list").innerHTML = card('<div class="exc-logo own"><span class="mark brand"></span></div>', "Orien Exchange", "Trade ORN for SOL or Bitcoin, wallet to wallet.", "", '<button type="button" class="pill pearl" data-exc-orien>Open</button>')
+    $("exc-list").innerHTML = card('<div class="exc-logo own"><span class="mark brand"></span></div>', "Orien Exchange", "Trade ORN for SOL, wallet to wallet.", "", '<button type="button" class="pill pearl" data-exc-orien>Open</button>')
       + outside.map((x) => card(`<img class="exc-logo" alt="" src="${esc(x.logo)}">`, x.name, x.about, "Independent exchange, not run by Orien.",
         x.pairs.map((p) => `<button type="button" class="pill" data-exc="${esc(x.id)}" data-exc-pair="${esc(p.pair)}">${esc(p.pair)}</button>`).join(""))).join("");
     $("exc-problem").hidden = true;
