@@ -4268,7 +4268,7 @@
     <!-- New or restored wallet: an optional password -->
     <section class="screen" id="password" hidden>
       <div class="topline"><h2>Add a password</h2></div>
-      <p class="lede">A password protects the wallet on this computer. Without it, anyone who gets this computer's files can spend from it. You will type it each time you send.</p>
+      <p class="lede" id="pw-lede">A password protects the wallet on this computer. Without it, anyone who gets this computer's files can spend from it. You will type it each time you send.</p>
       <div class="field">
         <label for="pw1">Password</label>
         <div class="box plain"><input id="pw1" type="password" autocomplete="new-password" placeholder="At least 8 characters"></div>
@@ -5434,7 +5434,7 @@
       <div class="topline"><button class="back" data-to="wallets" aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Remove from this app</h2><button class="pop-x" data-pop-close aria-label="Close" title="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <p class="lede" id="wf-text"></p>
       <ul class="explain">
-        <li><strong>Its file stays on this computer,</strong> and its ORN stay in it. This only takes it off the list.</li>
+        <li><strong id="wf-stays">Its file stays on this computer,</strong> and its ORN stay in it. This only takes it off the list.</li>
         <li><strong>Keep its 24-word recovery phrase.</strong> It's how you add this wallet back, here or anywhere else.</li>
       </ul>
       <div class="push"></div>
@@ -6015,6 +6015,11 @@
   const android = /Android/i.test(navigator.userAgent);
   const ios = /iPhone|iPod/.test(navigator.userAgent) || ipad;
   const phone = ios || android;
+  // Phones say phone where computers say computer.
+  if (phone) {
+    document.getElementById("pw-lede").textContent = "A password protects the wallet on this phone. Without it, anyone who gets into this phone's files can spend from it. You will type it each time you send.";
+    document.getElementById("wf-stays").textContent = "Its file stays on this phone,";
+  }
   // Android: the camera cutout's size comes from the app (see :root above).
   if (android && window.OrienAndroid) {
     window.orienInsets = () => {
@@ -6031,6 +6036,9 @@
   const handset = phone && !ipad;
   // Touch ID on Macs, Face ID on iPhones; Windows and Linux keep the password.
   const apple = ios || /Macintosh/.test(navigator.userAgent);
+  // Unlocking with the body: Touch ID or Face ID on Apple devices, a
+  // fingerprint (or the phone's PIN) on Android.
+  const touch = apple || android;
   // For Report a Problem: the last few screens and the errors shown, kept
   // only in memory. Screen names and error words only: anything that looks
   // like an address or an amount of ORN is left out.
@@ -6050,7 +6058,7 @@
     if (bugErrors.length > 5) bugErrors.shift();
   }
   // Face ID or Touch ID, as the device has: iPads can have either.
-  let bio = phone ? "Face ID" : "Touch ID";
+  let bio = android ? "fingerprint" : phone ? "Face ID" : "Touch ID";
   if (ios) invoke("biometry_kind").then((kind) => { if (kind) bio = kind; }).catch(() => {});
   if (phone) {
     document.body.classList.add(ipad ? "ipad" : "phone");
@@ -7226,7 +7234,7 @@
   // before Touch ID and Face ID came to the app, gets one: once, quietly.
   const locking = new Set();
   async function lockWithBiometrics() {
-    if (!apple || !view || !view.unprotected || locking.has(view.address)) return;
+    if (!touch || !view || !view.unprotected || locking.has(view.address)) return;
     locking.add(view.address);
     try { await invoke("biometric_enable", { password: null }); } catch {}
   }
@@ -7290,10 +7298,11 @@
     // the start, with no password to choose: the app keeps a long random one
     // in the Keychain behind it. If that can't be set up, the wallet stays
     // as it is, unlocked, rather than stop here.
-    if (apple) {
-      try { await invoke("biometric_enable", { password: null }); } catch {}
-      home();
-      return;
+    // Android phones with no screen lock can't keep it: they choose a
+    // password instead.
+    if (touch) {
+      try { await invoke("biometric_enable", { password: null }); home(); return; }
+      catch { if (apple) { home(); return; } }
     }
     $("pw1").value = ""; $("pw2").value = ""; checkPassword();
     show("password"); $("pw1").focus();
@@ -7314,7 +7323,7 @@
   $("pw-skip").onclick = home;
   // On Macs and iPhones: Touch ID or Face ID instead of a typed password,
   // the same on every Apple device, since the password is never typed.
-  $("pw-bio").hidden = !apple;
+  $("pw-bio").hidden = !touch;
   $("pw-bio").textContent = `Use ${bio} instead`;
   $("pw-bio").onclick = async () => {
     $("pw-bio").disabled = true;
@@ -8472,7 +8481,7 @@
   const rigSpeed = (n) => `${n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : n >= 1e4 ? Math.round(n).toLocaleString() : n.toFixed(n < 10 ? 1 : 0)}/s`;
   function rigSystem(system) {
     const os = String(system || "").split("-")[0];
-    return { macos: "Mac", linux: "Linux", windows: "Windows", ios: "iPhone" }[os] || os;
+    return { macos: "Mac", linux: "Linux", windows: "Windows", ios: "iPhone", android: "Android" }[os] || os;
   }
   async function loadRigs() {
     let answer;
@@ -9712,7 +9721,7 @@
   // Report a Problem: where (they choose; nothing is guessed), what went
   // wrong, an email if they'd like a reply, and, shown before it's sent,
   // the app's version, the window, the last screens and errors.
-  const bugSystem = phone ? "iPhone" : /Macintosh/.test(navigator.userAgent) ? "macOS" : /Windows/.test(navigator.userAgent) ? "Windows" : "Linux";
+  const bugSystem = android ? "Android" : phone ? "iPhone" : /Macintosh/.test(navigator.userAgent) ? "macOS" : /Windows/.test(navigator.userAgent) ? "Windows" : "Linux";
   let bugWhere = "";
   const bugInfo = () => ({ version: appVersion || $("st-version").textContent || "", system: bugSystem, window: `${window.innerWidth}×${window.innerHeight}`, big: !handset && wide.matches });
   // Screenshots: up to four, made small enough to send (as Community
@@ -9863,7 +9872,7 @@
   // out where it isn't there.
   const GUIDES = (() => {
     const Tap = phone ? "Tap" : "Click", tap = phone ? "tap" : "click";
-    const bio = phone ? "Face ID" : "Touch ID";
+    const bio = android ? "fingerprint" : phone ? "Face ID" : "Touch ID";
     // Home's buttons are round, with no words: each named by what's on it.
     const round = (name, looks) => `<b>${name}</b>, the round button with ${looks}`;
     const SEND = round("Send", "an arrow pointing up"), RECEIVE = round("Receive", "an arrow pointing down");
@@ -9871,7 +9880,7 @@
     const SWAP = round("Exchange", "two arrows"), EXPLORER = round("Explorer", "a telescope");
     const CONTACTS = phone ? "<b>Contacts</b>, the button with two people at the top" : round("Contacts", "two people");
     const gear = phone ? "the gear at the top left" : "<b>Settings</b>, the round button with a gear on Home";
-    const confirm = apple ? `Confirm with ${bio}, or type the wallet’s password if it has one.` : "Type the wallet’s password if it has one.";
+    const confirm = touch ? `Confirm with ${bio}, or type the wallet’s password if it has one.` : "Type the wallet’s password if it has one.";
     const g = [];
     const add = (group, id, title, steps, note) => g.push({ group, id, title, steps, note });
     add("Getting started", "backup", "Back up your recovery phrase", [
@@ -9885,7 +9894,7 @@
       `On Home, ${tap} ${SEND}.`,
       `Under <b>To</b>, type a name or address, pick someone under <b>Recents</b>, or ${tap} <b>Paste</b>${phone ? ", or scan their Receive QR code" : ""}.`,
       `Type the amount, or ${tap} <b>Max</b> to send all you can after the fee.`,
-      `Check the total, then ${tap} <b>Send</b>.${apple ? ` ${bio} confirms it.` : ""}`,
+      `Check the total, then ${tap} <b>Send</b>.${touch ? ` ${bio[0].toUpperCase() + bio.slice(1)} confirms it.` : ""}`,
       "It arrives in seconds. Save a new address as a contact from the last screen if you like.",
     ]);
     add("Getting started", "receive", "Receive ORN", [
@@ -9911,7 +9920,7 @@
     add("Your devices", "link", "Use your wallets on another device", [
       `On the new device, ${tap} <b>Use my other device</b> (or <b>Add a wallet</b>, then <b>From my other device</b>). It shows a QR code and a code.`,
       `On the device that has your wallets, open ${gear}, then ${tap} <b>Link a new device</b>.`,
-      "On an iPhone, scan the new device’s QR code. On a computer, type its code and click <b>Continue</b>.",
+      "On a phone, scan the new device’s QR code. On a computer, type its code and click <b>Continue</b>.",
       `Check both devices show the same three pictures, then ${tap} <b>They match, send my wallets</b>.`,
       "Your wallets arrive on the new device by themselves.",
     ], "Your wallets travel encrypted, straight between your two devices.");
@@ -9941,7 +9950,7 @@
     add("Orien Network", "tip", "Tip someone", [
       `On Home, ${tap} ${COMMUNITY}.`,
       `Under a post you like, ${tap} <b>Tip</b>.`,
-      `Pick 1, 5 or 10 ORN, or type another amount, then ${tap} <b>Tip</b>.${apple ? ` ${bio} confirms it.` : ""}`,
+      `Pick 1, 5 or 10 ORN, or type another amount, then ${tap} <b>Tip</b>.${touch ? ` ${bio[0].toUpperCase() + bio.slice(1)} confirms it.` : ""}`,
       "The post shows its tips, without names. The author is told it was you.",
     ], "Tips are payments and can’t be undone.");
     add("Orien Network", "chat", "Chat with everyone", [
@@ -9981,17 +9990,17 @@
       `${Tap} ${SEND}.`,
       `Under <b>To</b>, type a name or a Solana address, or pick someone under <b>Recents</b>.`,
       `Type the amount, or ${tap} <b>Max</b>.`,
-      `${Tap} ${apple ? `<b>Send with ${bio}</b>` : "<b>Send</b>, typing the wallet’s password if it has one"}.`,
+      `${Tap} ${touch ? `<b>Send with ${bio}</b>` : "<b>Send</b>, typing the wallet’s password if it has one"}.`,
     ], "Names work for anyone whose Solana address is linked to their profile.");
     add("Solana", "sol-swap", "Swap SOL and USDC", [
       `On Home, ${tap} <b>SOL</b> above your balance, then ${COIN}.`,
       `${Tap} the swap button (two arrows) beside <b>Solana assets</b>.`,
       `Type how much to pay. ${Tap} the coins beside the amount to swap the other way.`,
       `${Tap} <b>Review swap</b> and check what you’ll receive.`,
-      `${Tap} the <b>Swap</b> button to confirm.${apple ? "" : " Type the wallet’s password first if it has one."}`,
+      `${Tap} the <b>Swap</b> button to confirm.${touch ? "" : " Type the wallet’s password first if it has one."}`,
     ], "Swaps go through Jupiter, on Solana. The wallet checks each one before it signs, and it lands in seconds.");
     if (phone) {
-      add("Getting ORN", "get", "Get ORN on iPhone", [
+      add("Getting ORN", "get", android ? "Get ORN on Android" : "Get ORN on iPhone", [
         `Be paid: share your address from ${RECEIVE}.`,
         "Buy ORN with SOL on the Exchange, in Orien Wallet on a computer, with this same wallet linked to it.",
         "Mine on a computer: install Orien Wallet there, link this wallet, and press <b>Mine</b>.",
@@ -10016,7 +10025,7 @@
         "The machine shows in Your rigs within a minute.",
       ], "Change code stops new rigs joining with the old code; rigs already listed stay. Each machine’s rewards go to the address it mines for.");
       const SMALL = "In a small window, open the <b>Buy / Sell</b> tab first.";
-      const APPROVE = apple ? `confirm with ${bio}` : "type the wallet’s password if it has one";
+      const APPROVE = touch ? `confirm with ${bio}` : "type the wallet’s password if it has one";
       add("Getting ORN", "buy", "Buy ORN with SOL", [
         "Put SOL in this wallet first (see <b>Receive SOL or USDC</b>), with about 0.005 SOL more for Solana’s small fees.",
         `On Home, click ${SWAP}. ${SMALL}`,
@@ -10040,7 +10049,7 @@
         "Keep Orien Wallet open until your sell order is taken. <b>Keep this computer awake</b> in Settings, <b>This computer</b>, keeps it open while you’re away.",
       ], "The SOL arrives in this wallet’s Solana balance, usually within a minute of a sale.");
     }
-    if (apple) add("Security and more", "lock", `Lock with ${bio}`, [
+    if (touch) add("Security and more", "lock", `Lock with ${bio}`, [
       `Open ${gear}, then <b>Privacy and security</b>.`,
       `Turn on <b>Lock with ${bio}</b>.`,
       phone ? "Orien Wallet locks whenever you leave it." : "Orien Wallet locks after a minute away.",
@@ -10063,7 +10072,7 @@
         "Pick an <b>Accent colour</b>, or click the rainbow circle to choose your own.",
         "Under <b>Background picture</b>, click <b>Choose a picture</b>. A large one looks best, at least 1920 × 1080.",
         "Watch the preview as you go, then click <b>Save theme</b>. It’s worn at once.",
-      ], "Your themes follow you to your other computers, and your iPhone wears their colours. To change one later, click the gear on its card in Appearance; the bin deletes it.");
+      ], "Your themes follow you to your other computers, and your phone wears their colours. To change one later, click the gear on its card in Appearance; the bin deletes it.");
       add("Themes", "theme-store", "Find themes in the Theme Store", [
         `Open ${gear}, then <b>Appearance</b>, and click <b>Theme Store</b> at the top.`,
         "Under <b>All</b>, pick <b>Popular</b> or <b>Newest</b> for themes people made, or <b>Official</b> for Orien's own. Each card shows the theme on a small copy of the app.",
@@ -10253,7 +10262,7 @@
   });
   function paintSettings() {
  $("st-arrow").checked = !prefs.noarrow;
-    $("st-lock-row").hidden = !apple;
+    $("st-lock-row").hidden = !touch;
     $("st-lock").checked = localStorage.getItem("app-lock") === "on";
     $("st-lock-row").querySelector("b").textContent = `Lock with ${bio}`;
     for (const kind of ["received", "mining", "market", "community", "swaps"]) $(`st-n-${kind}`).checked = !mutedKinds.includes(kind);
@@ -10263,7 +10272,7 @@
     $("st-cat-developers").hidden = phone;
     $("st-cat-extensions").hidden = phone;
     $("st-ext-safari").hidden = !apple || phone;
-    $("st-cat-privacy").hidden = !apple && phone;
+    $("st-cat-privacy").hidden = !touch && phone;
     $("st-updates").hidden = phone;
     $("st-running").closest(".set-row").querySelector("small").textContent = `Swaps and payments carry on from ${apple ? "the menu bar" : "the system tray"}`;
   }
@@ -10350,7 +10359,7 @@
   // On iPhones it locks the moment the app is left, and covers it (so the
   // app switcher shows nothing); on Macs after a minute away.
   let hiddenAt = 0, unlocking = false;
-  const lockOn = () => apple && localStorage.getItem("app-lock") === "on";
+  const lockOn = () => touch && localStorage.getItem("app-lock") === "on";
   async function lockApp() {
     if (!lockOn() || unlocking) return;
     $("lock-veil").hidden = false;
@@ -11173,7 +11182,7 @@
     }
     // With Touch ID or Face ID set up, no password box: the system asks.
     $("r-pw-field").hidden = !(ready && view && view.locked && !view.biometric) && !passwordAsked;
-    $("r-bio-row").hidden = !(apple && view && view.locked && !view.biometric);
+    $("r-bio-row").hidden = !(touch && view && view.locked && !view.biometric);
     $("r-bio-text").textContent = `Use ${bio} instead of the password from now on`;
     if (!sending) $("confirm").textContent = view && view.locked && view.biometric ? `Send with ${bio}` : "Send";
   }

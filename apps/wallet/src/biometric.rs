@@ -1,5 +1,6 @@
 //! Touch ID and Face ID instead of typing the wallet's password, on Macs and
-//! iPhones. The password itself is kept in the Keychain; the app reads it
+//! iPhones, and a fingerprint on Android phones (see `android` below). The
+//! password itself is kept in the Keychain; the app reads it
 //! only after the system's own Touch ID or Face ID prompt (or the device's
 //! passcode) succeeds, and then keeps it in memory for a few minutes, so a
 //! swap's next step doesn't ask again. Windows and Linux keep the typed
@@ -22,6 +23,102 @@ static UNLOCKED: Mutex<Option<HashMap<String, (String, Instant)>>> = Mutex::new(
 /// order already approved, never for another payment.
 static FRESH: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
 const FRESH_FOR: Duration = Duration::from_secs(120);
+
+/// Android: the fingerprint prompt and the sealed passwords live in the
+/// app's Kotlin (`Bio.kt`), on Android's own key store.
+#[cfg(target_os = "android")]
+mod android {
+    use jni::objects::{JByteArray, JObject, JValue};
+    use jni::JNIEnv;
+
+    fn with<R>(work: impl FnOnce(&mut JNIEnv, &jni::objects::JClass) -> jni::errors::Result<R>) -> Result<R, String> {
+        let context = ndk_context::android_context();
+        let vm = unsafe { jni::JavaVM::from_raw(context.vm().cast()) }.map_err(|error| error.to_string())?;
+        let mut env = vm.attach_current_thread().map_err(|error| error.to_string())?;
+        let outcome = (|| {
+            let app = unsafe { JObject::from_raw(context.context().cast()) };
+            let loader = env.call_method(&app, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
+            let name = env.new_string("network.orien.wallet.Bio")?;
+            let class = env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?.l()?;
+            work(&mut env, &class.into())
+        })();
+        if env.exception_check().unwrap_or(false) {
+            let _ = env.exception_clear();
+        }
+        outcome.map_err(|error| error.to_string())
+    }
+
+    pub fn can() -> bool {
+        with(|env, class| env.call_static_method(class, "can", "()Z", &[])?.z()).unwrap_or(false)
+    }
+    pub fn has(name: &str) -> bool {
+        with(|env, class| {
+            let name = env.new_string(name)?;
+            env.call_static_method(class, "has", "(Ljava/lang/String;)Z", &[JValue::Object(&name)])?.z()
+        })
+        .unwrap_or(false)
+    }
+    pub fn forget(name: &str) {
+        let _ = with(|env, class| {
+            let name = env.new_string(name)?;
+            env.call_static_method(class, "forget", "(Ljava/lang/String;)V", &[JValue::Object(&name)]).map(|_| ())
+        });
+    }
+    pub fn keep(name: &str, secret: &[u8]) -> bool {
+        with(|env, class| {
+            let name = env.new_string(name)?;
+            let bytes = env.byte_array_from_slice(secret)?;
+            env.call_static_method(class, "keep", "(Ljava/lang/String;[B)Z", &[JValue::Object(&name), JValue::Object(&bytes)])?.z()
+        })
+        .unwrap_or(false)
+    }
+    pub fn read(name: &str) -> Option<Vec<u8>> {
+        with(|env, class| {
+            let name = env.new_string(name)?;
+            let found = env.call_static_method(class, "read", "(Ljava/lang/String;)[B", &[JValue::Object(&name)])?.l()?;
+            if found.is_null() {
+                return Ok(None);
+            }
+            env.convert_byte_array(JByteArray::from(found)).map(Some)
+        })
+        .ok()
+        .flatten()
+    }
+    /// The system's prompt; blocks until answered.
+    pub fn ask(title: &str, subtitle: &str) -> bool {
+        with(|env, class| {
+            let title = env.new_string(title)?;
+            let subtitle = env.new_string(subtitle)?;
+            env.call_static_method(class, "ask", "(Ljava/lang/String;Ljava/lang/String;)Z", &[JValue::Object(&title), JValue::Object(&subtitle)])?.z()
+        })
+        .unwrap_or(false)
+    }
+}
+
+/// Android: the password once the prompt has been answered, kept for a
+/// few minutes like the Keychain's.
+#[cfg(target_os = "android")]
+fn android_unlock(wallet: &Path, what: &str) -> Result<(), String> {
+    if !android::ask("Orien Wallet", &capital(what)) {
+        return Err("Not unlocked.".into());
+    }
+    let password = android::read(&name(wallet)).ok_or("This wallet's password isn't kept on this phone any more. Type it instead.")?;
+    let password = String::from_utf8(password).map_err(|_| "The phone holds something damaged.".to_string())?;
+    UNLOCKED
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .get_or_insert_with(HashMap::new)
+        .insert(name(wallet), (password, Instant::now() + UNLOCKED_FOR));
+    FRESH.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).get_or_insert_with(HashMap::new).insert(name(wallet), Instant::now());
+    Ok(())
+}
+
+/// "unlock your Orien wallet" as a prompt line: "Unlock your Orien wallet".
+#[cfg(target_os = "android")]
+fn capital(what: &str) -> String {
+    let mut letters = what.chars();
+    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
+}
 
 /// Uses up the Touch ID or Face ID just answered for this wallet, if any.
 pub fn take_fresh(wallet: &Path) -> bool {
@@ -86,6 +183,9 @@ fn moved(wallet: &Path) {
 
 /// Whether this system offers Touch ID or Face ID here.
 pub fn available() -> bool {
+    #[cfg(target_os = "android")]
+    return android::can();
+    #[allow(unreachable_code)]
     cfg!(any(target_os = "macos", target_os = "ios"))
 }
 
@@ -110,7 +210,11 @@ pub fn enabled(wallet: &Path) -> bool {
         moved(wallet);
         security_framework::passwords::get_generic_password(SERVICE, &name(wallet)).is_ok()
     }
-    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    #[cfg(target_os = "android")]
+    {
+        android::has(&name(wallet))
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
     {
         let _ = wallet;
         false
@@ -124,7 +228,15 @@ pub fn remember(wallet: &Path, password: &str) -> Result<(), String> {
         security_framework::passwords::set_generic_password(SERVICE, &name(wallet), password.as_bytes())
             .map_err(|error| format!("could not keep the password in the Keychain: {error}"))
     }
-    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    #[cfg(target_os = "android")]
+    {
+        if android::keep(&name(wallet), password.as_bytes()) {
+            Ok(())
+        } else {
+            Err("This phone can't keep the password: set a screen lock or a fingerprint first.".into())
+        }
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
     {
         let _ = (wallet, password);
         Err("Touch ID and Face ID are on Macs and iPhones only.".into())
@@ -135,6 +247,8 @@ pub fn remember(wallet: &Path, password: &str) -> Result<(), String> {
 pub fn forget(wallet: &Path) {
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     let _ = security_framework::passwords::delete_generic_password(SERVICE, &name(wallet));
+    #[cfg(target_os = "android")]
+    android::forget(&name(wallet));
     if let Some(all) = UNLOCKED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_mut() {
         all.remove(&name(wallet));
     }
@@ -197,7 +311,11 @@ pub fn unlock_for(wallet: &Path, what: &str) -> Result<(), String> {
         FRESH.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).get_or_insert_with(HashMap::new).insert(name(wallet), Instant::now());
         Ok(())
     }
-    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    #[cfg(target_os = "android")]
+    {
+        android_unlock(wallet, what)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
     {
         let _ = (wallet, what);
         Err("Touch ID and Face ID are on Macs and iPhones only.".into())
@@ -235,7 +353,19 @@ pub fn unlock_all(wallets: &[std::path::PathBuf]) -> Result<(), String> {
                 .insert(name(wallet), (password, Instant::now() + UNLOCKED_FOR));
         }
     }
-    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    #[cfg(target_os = "android")]
+    for wallet in wallets {
+        if let Some(password) = android::read(&name(wallet))
+            && let Ok(password) = String::from_utf8(password)
+        {
+            UNLOCKED
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .get_or_insert_with(HashMap::new)
+                .insert(name(wallet), (password, Instant::now() + UNLOCKED_FOR));
+        }
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
     let _ = wallets;
     Ok(())
 }
@@ -273,7 +403,12 @@ fn ask(apple: &str, windows: &str) -> Result<(), String> {
             _ => Err("Not unlocked.".into()),
         }
     }
-    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    #[cfg(target_os = "android")]
+    {
+        let _ = apple;
+        if android::ask("Orien Wallet", windows) { Ok(()) } else { Err("Not unlocked.".into()) }
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
     {
         let _ = (apple, windows);
         Err("Touch ID and Face ID are on Macs and iPhones only.".into())
