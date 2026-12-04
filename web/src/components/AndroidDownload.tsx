@@ -80,7 +80,8 @@ export function AndroidInstall({ onClose }: { onClose: () => void }) {
             turn on <strong className="text-ink">Allow from this source</strong>, and go back.
           </li>
           <li>
-            Tap <strong className="text-ink">Install</strong>. If Play Protect asks about the app, tap{" "}
+            Tap <strong className="text-ink">Install</strong>. If Play Protect offers to scan the app, say yes: it
+            checks Orien Wallet and lets it install. If it asks about the app instead, tap{" "}
             <strong className="text-ink">More details</strong>, then <strong className="text-ink">Install anyway</strong>.
           </li>
         </ol>
