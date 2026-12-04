@@ -716,9 +716,11 @@
   /* The exchange chooser: Orien Exchange first, then outside exchanges from
      Orien's signed list. Each a card: logo, name and a line about it, then
      its pairs as buttons. */
-  #ex-choose { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); margin: auto; padding: 24px;
-    color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 18px 64px #0006; overflow: auto; }
-  #ex-choose::backdrop { background: #0008; }
+  #ex-choose { width: min(560px, calc(100vw - 48px)); max-height: calc(100vh - 96px); margin: auto; padding: 18px 24px 24px;
+    color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 24px; overflow: auto;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.25); animation: pop-in .2s cubic-bezier(.2, .9, .3, 1.2); }
+  /* The same veil as every other pop-up: the app blurred behind it. */
+  #ex-choose::backdrop { background: var(--veil); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); animation: pop-fade .18s ease; }
   #ex-choose:focus { outline: none; }
   #ex-choose .sol-swap-head { margin-bottom: 20px; }
   .exc-list { display: grid; gap: 14px; }
