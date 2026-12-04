@@ -302,10 +302,13 @@
     --tr: radial-gradient(circle at 0 100%, #000 calc(var(--rt) - 0.5px), transparent var(--rt));
     --bl: radial-gradient(circle at 100% 0, #000 calc(var(--rb) - 0.5px), transparent var(--rb));
     --br: radial-gradient(circle at 0 0, #000 calc(var(--rb) - 0.5px), transparent var(--rb));
-    --M: var(--m) 0 var(--rt) / 100% calc(100% - var(--rt) - var(--rb)) no-repeat,
-      var(--m) 50% 0 / calc(100% - 2 * var(--it) - 2 * var(--rt)) var(--rt) no-repeat,
+    /* The pieces overlap by a pixel: on phones whose screens scale by an
+       uneven amount (Android's 1.75, say) pieces that only touch leave a
+       hairline gap where they meet. */
+    --M: var(--m) 0 calc(var(--rt) - 1px) / 100% calc(100% - var(--rt) - var(--rb) + 2px) no-repeat,
+      var(--m) 50% 0 / calc(100% - 2 * var(--it) - 2 * var(--rt) + 2px) var(--rt) no-repeat,
       var(--tl) left var(--it) top 0 / var(--rt) var(--rt) no-repeat, var(--tr) right var(--it) top 0 / var(--rt) var(--rt) no-repeat,
-      var(--m) 50% 100% / calc(100% - 2 * var(--ib) - 2 * var(--rb)) var(--rb) no-repeat,
+      var(--m) 50% 100% / calc(100% - 2 * var(--ib) - 2 * var(--rb) + 2px) var(--rb) no-repeat,
       var(--bl) left var(--ib) bottom 0 / var(--rb) var(--rb) no-repeat, var(--br) right var(--ib) bottom 0 / var(--rb) var(--rb) no-repeat;
     -webkit-mask: var(--M); mask: var(--M); }
   /* A screen whose list scrolls on its own ends where the list does: the
