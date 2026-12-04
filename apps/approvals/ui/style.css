@@ -305,7 +305,6 @@ button:focus-visible { outline: 2px solid #d3b6ff; outline-offset: 2px; }
   width: 130px;
   height: 108px;
   margin-bottom: 12px;
-  overflow: hidden;
 }
 .empty .glow {
   position: absolute;
