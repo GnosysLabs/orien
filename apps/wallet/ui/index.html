@@ -731,6 +731,10 @@
   .exc-note { color: var(--dim); font-size: 12px; opacity: .85; }
   .exc-pairs { grid-column: 2; display: flex; flex-wrap: wrap; gap: 10px; }
   #exc-problem { margin-top: 16px; }
+  /* Orien Exchange's one button sits on the right, keeping its card short. */
+  .exc-card.own { grid-template-columns: 52px minmax(0, 1fr) max-content; align-items: center; }
+  .exc-card.own .exc-pairs { grid-column: 3; flex-wrap: nowrap; }
+  @media (max-width: 520px) { .exc-card.own { grid-template-columns: 52px minmax(0, 1fr); } .exc-card.own .exc-pairs { grid-column: 2; } }
   .exc-pairs .pill { height: 36px; padding: 0 18px; font-size: 14px; font-weight: 600; }
   #go-swap[aria-busy="true"] { opacity: .7; cursor: progress; }
   .sol-swap-head, .sol-swap-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -18053,8 +18057,8 @@
     try { outside = await invoke("exchanges_list"); } catch { outside = []; }
     finally { go.removeAttribute("aria-busy"); }
     if (!Array.isArray(outside) || !outside.length) return openOrienExchange();
-    const card = (logo, name, about, note, buttons) => `<div class="exc-card">${logo}<div class="exc-txt"><b>${esc(name)}</b><span class="exc-about">${esc(about)}</span>${note ? `<span class="exc-note">${esc(note)}</span>` : ""}</div><div class="exc-pairs">${buttons}</div></div>`;
-    $("exc-list").innerHTML = card('<div class="exc-logo own"><span class="mark brand"></span></div>', "Orien Exchange", "Trade ORN for SOL, wallet to wallet.", "", '<button type="button" class="pill pearl" data-exc-orien>Open</button>')
+    const card = (logo, name, about, note, buttons, own) => `<div class="exc-card${own ? " own" : ""}">${logo}<div class="exc-txt"><b>${esc(name)}</b><span class="exc-about">${esc(about)}</span>${note ? `<span class="exc-note">${esc(note)}</span>` : ""}</div><div class="exc-pairs">${buttons}</div></div>`;
+    $("exc-list").innerHTML = card('<div class="exc-logo own"><span class="mark brand"></span></div>', "Orien Exchange", "Trade ORN for SOL, wallet to wallet.", "", '<button type="button" class="pill pearl" data-exc-orien>Open</button>', true)
       + outside.map((x) => card(`<img class="exc-logo" alt="" src="${esc(x.logo)}">`, x.name, x.about, "Independent exchange, not run by Orien.",
         x.pairs.map((p) => `<button type="button" class="pill" data-exc="${esc(x.id)}" data-exc-pair="${esc(p.pair)}">${esc(p.pair)}</button>`).join(""))).join("");
     $("exc-problem").hidden = true;
