@@ -26,6 +26,16 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-04',
+    products: ['wallet'],
+    version: '1.12.1',
+    title: 'Choose an exchange',
+    changes: [
+      'When Orien lists other exchanges that trade ORN, Exchange shows them beside Orien Exchange, each with its logo, the pairs it trades and an Open button that takes you to its trading page. Orien signs the list, so the wallet shows only exchanges Orien added.',
+      'Small buttons in the Pearl theme stand out clearly from the card behind them, and brighten under the pointer.',
+    ],
+  },
+  {
     date: '2026-12-03',
     products: ['wallet'],
     version: '1.12.0',
