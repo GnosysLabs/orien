@@ -10,6 +10,15 @@ function notice(text, calm) {
   $("notice").hidden = !text;
 }
 
+function exchangeRow(it) {
+  const names = it.names.length ? it.names.map(esc).join(", ") : "Only Orien Exchange";
+  return `<div class="row">
+    <span class="glyph" aria-hidden="true">E</span>
+    <span class="what"><b>Exchanges in Orien Wallet</b><small>${names}</small></span>
+    <button type="button" class="go" data-kind="exchanges" data-id="list" data-name="the exchange list">Sign</button>
+  </div>`;
+}
+
 function row(it) {
   const name = it.name || it.app;
   const by = typeof it.by === "string" && it.by ? ` · by ${esc(it.by)}` : "";
@@ -27,12 +36,15 @@ async function load() {
   try {
     const found = await invoke("list");
     needsPassword = found.password && !found.unlocked;
-    $("unlock").hidden = !needsPassword || (!found.waiting.length && !found.unsigned.length);
+    const exchanges = found.exchanges || [];
+    $("unlock").hidden = !needsPassword || (!found.waiting.length && !found.unsigned.length && !exchanges.length);
+    $("exchanges").innerHTML = exchanges.map(exchangeRow).join("");
+    $("exchanges-box").hidden = !exchanges.length;
     $("waiting").innerHTML = found.waiting.map(row).join("");
     $("unsigned").innerHTML = found.unsigned.map(row).join("");
     $("waiting-box").hidden = !found.waiting.length;
     $("unsigned-box").hidden = !found.unsigned.length;
-    const none = !found.waiting.length && !found.unsigned.length;
+    const none = !found.waiting.length && !found.unsigned.length && !exchanges.length;
     $("empty").hidden = !none;
     $("empty-note").textContent = `Nothing waiting. ${found.signed} ${found.signed === 1 ? "app is" : "apps are"} in Discover, all signed.`;
     if (!found.wallet) notice("Orien's main wallet isn't on this computer, so this app can't sign here.");
@@ -49,11 +61,11 @@ document.addEventListener("click", async (e) => {
   const kind = button.dataset.kind;
   // A second press confirms an approval: this app's window has no
   // confirm boxes (a web view in an app shows none, and says no).
-  if (kind === "submission" && !button.classList.contains("sure")) {
-    for (const other of document.querySelectorAll(".go.sure")) { other.classList.remove("sure"); other.textContent = "Approve"; }
+  if ((kind === "submission" || kind === "exchanges") && !button.classList.contains("sure")) {
+    for (const other of document.querySelectorAll(".go.sure")) { other.classList.remove("sure"); other.textContent = other.dataset.kind === "exchanges" ? "Sign" : "Approve"; }
     button.classList.add("sure");
-    button.textContent = "Press again to approve";
-    notice(`Approving puts ${button.dataset.name} in Discover for everyone.`, true);
+    button.textContent = kind === "exchanges" ? "Press again to sign" : "Press again to approve";
+    notice(kind === "exchanges" ? "Signing shows this list of exchanges in everyone's Orien Wallet." : `Approving puts ${button.dataset.name} in Discover for everyone.`, true);
     return;
   }
   if (needsPassword && !$("password").value) {
@@ -72,6 +84,7 @@ document.addEventListener("click", async (e) => {
     $("unlock").hidden = true;
     button.classList.add("done");
     button.textContent = kind === "submission" ? "Approved" : "Signed";
+    if (kind === "exchanges") notice("Signed. Wallets pick up the new list within a few minutes.", true);
     setTimeout(load, 900);
   } catch (err) {
     const text = String(err);
@@ -80,7 +93,7 @@ document.addEventListener("click", async (e) => {
     else notice(text);
     button.disabled = false;
     button.classList.remove("sure");
-    button.textContent = kind === "submission" ? "Approve" : label;
+    button.textContent = kind === "submission" ? "Approve" : kind === "exchanges" ? "Sign" : label;
   }
 });
 

@@ -18,6 +18,7 @@ pub mod api;
 pub mod books;
 pub mod community;
 pub mod developers;
+pub mod exchanges;
 pub mod explorer;
 pub mod oidc;
 pub mod orders;

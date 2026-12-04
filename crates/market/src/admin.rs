@@ -98,6 +98,8 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .route("/api/admin/app-submissions/{id}/to-sign", get(submission_to_sign))
         .route("/api/admin/apps/{id}/to-sign", get(app_to_sign))
         .route("/api/admin/apps/{id}/sign", post(sign_app))
+        .route("/api/admin/exchanges/to-sign", get(exchanges_to_sign))
+        .route("/api/admin/exchanges/sign", post(sign_exchanges))
         .route("/api/admin/app-submissions/{id}/reject", post(reject_app))
         .route("/api/admin/app-submissions/{id}/report", post(save_app_report))
         .route("/api/admin/developers", get(developers))
@@ -694,6 +696,28 @@ async fn sign_app(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path
     let login = admin.admins.check(&headers)?;
     let wallet = admin.app.store().app_sign(&id, &body.version, &body.proof, crate::store::now()).map_err(refused)?;
     println!("{login} signed {id} {} with the wallet {wallet}", body.version);
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+/// The exchange list waiting for the founder's signature, if one does.
+async fn exchanges_to_sign(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
+    admin.admins.check(&headers)?;
+    let draft = admin.app.store().exchanges_to_sign()?;
+    let Some(list) = draft else { return Ok(Json(json!({ "waiting": false })).into_response()) };
+    let count = serde_json::from_str::<serde_json::Value>(&list).ok().and_then(|v| v["exchanges"].as_array().map(Vec::len)).unwrap_or(0);
+    let hash = blake3::hash(list.as_bytes()).to_hex().to_string();
+    Ok(Json(json!({ "waiting": true, "list": list, "count": count, "version": hash, "message": crate::exchanges::message(&list) })).into_response())
+}
+
+async fn sign_exchanges(State(admin): State<Admin>, headers: HeaderMap, Json(body): Json<SignApp>) -> Answer {
+    let login = admin.admins.check(&headers)?;
+    let draft = admin.app.store().exchanges_to_sign()?;
+    if let Some(list) = draft {
+        let list2 = list.clone();
+        tokio::task::spawn_blocking(move || crate::exchanges::check_logos(&list2)).await.map_err(|e| Failure::Broken(e.into()))?.map_err(refused)?;
+    }
+    let wallet = admin.app.store().exchanges_sign(&body.version, &body.proof, crate::store::now()).map_err(refused)?;
+    println!("{login} signed the exchange list with the wallet {wallet}");
     Ok(Json(json!({ "ok": true })).into_response())
 }
 

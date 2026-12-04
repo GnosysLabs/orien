@@ -108,9 +108,21 @@ async fn list() -> Result<serde_json::Value, String> {
             .filter(|a| a["live"].as_bool() == Some(true) && a["signer"].is_null())
             .map(|a| item("app", a, &a["id"], &a["id"]))
             .collect();
+        let exchanges = get("/exchanges/to-sign")?;
+        let exchange_list: Vec<_> = if exchanges["waiting"].as_bool() == Some(true) {
+            let count = exchanges["count"].as_u64().unwrap_or(0);
+            let names: Vec<String> = serde_json::from_str::<serde_json::Value>(exchanges["list"].as_str().unwrap_or("{}"))
+                .ok()
+                .and_then(|l| l["exchanges"].as_array().map(|a| a.iter().filter_map(|e| e["name"].as_str().map(str::to_string)).collect()))
+                .unwrap_or_default();
+            vec![serde_json::json!({ "kind": "exchanges", "id": "list", "name": "Exchange list", "count": count, "names": names })]
+        } else {
+            vec![]
+        };
         let signed = apps["apps"].as_array().into_iter().flatten().filter(|a| a["live"].as_bool() == Some(true) && !a["signer"].is_null()).count();
         Ok(serde_json::json!({
             "waiting": waiting,
+            "exchanges": exchange_list,
             "unsigned": unsigned,
             "signed": signed,
             "wallet": wallet.is_some(),
@@ -142,8 +154,9 @@ fn next_key(app: &AppHandle) -> Result<(u32, u32), String> {
     Ok(key)
 }
 
-/// Approves a waiting version ("submission", its number) or signs one in
-/// Discover ("app", its id) with the main wallet. The wallet's password the
+/// Approves a waiting version ("submission", its number), signs one in
+/// Discover ("app", its id) or signs the exchange list ("exchanges") with
+/// the main wallet. The wallet's password the
 /// first time, if it has one.
 #[tauri::command]
 async fn approve(app: AppHandle, kind: String, id: String, password: Option<String>) -> Result<(), String> {
@@ -151,6 +164,7 @@ async fn approve(app: AppHandle, kind: String, id: String, password: Option<Stri
         let (to_sign, post) = match kind.as_str() {
             "submission" => (format!("/app-submissions/{id}/to-sign"), format!("/app-submissions/{id}/approve")),
             "app" => (format!("/apps/{id}/to-sign"), format!("/apps/{id}/sign")),
+            "exchanges" => ("/exchanges/to-sign".to_string(), "/exchanges/sign".to_string()),
             _ => return Err("That isn't something to approve.".to_string()),
         };
         let what = get(&to_sign)?;

@@ -166,6 +166,11 @@ enum Admin {
     /// Give an account (by number or email) a badge by hand, such as team or
     /// validator, or with --remove take a given one away. The rest are
     /// worked out by themselves.
+    /// Set the exchange list that waits for the founder's signature in Orien
+    /// Approvals (the text exactly as wallets will read it).
+    ExchangesDraft { file: std::path::PathBuf },
+    /// Show the exchange list waiting to be signed and the one served.
+    Exchanges,
     Badge {
         who: String,
         kind: String,
@@ -239,6 +244,16 @@ fn admin(store: &Store, images: &Folder, command: Admin) -> Result<()> {
             let Some(account) = account else { anyhow::bail!("no account {who}") };
             store.room_set_moderator(account.id, !remove)?;
             println!("{} ({}) is {} a group chat moderator", account.name, account.id, if remove { "no longer" } else { "now" });
+        }
+        Admin::ExchangesDraft { file } => {
+            let list = std::fs::read_to_string(&file)?;
+            orien_market::exchanges::check_logos(&list)?;
+            store.exchanges_draft(&list, orien_market::store::now())?;
+            println!("The exchange list waits for your signature in Orien Approvals.");
+        }
+        Admin::Exchanges => {
+            println!("waiting: {}", store.exchanges_to_sign()?.unwrap_or_else(|| "nothing".into()));
+            println!("served:  {}", store.exchanges_file()?.map(|f| f["list"].to_string()).unwrap_or_else(|| "nothing".into()));
         }
         Admin::Badge { who, kind, remove } => {
             let id = match who.parse::<i64>() {

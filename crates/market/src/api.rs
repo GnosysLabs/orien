@@ -568,6 +568,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::app_scores::routes())
         .merge(crate::app_payments::routes())
         .merge(crate::support::routes())
+        .merge(crate::exchanges::routes())
         .merge(crate::solana_relay::routes())
         .route("/api/explorer/overview", get(crate::explorer::overview))
         .route("/api/explorer/checkpoints", get(crate::explorer::checkpoints))
