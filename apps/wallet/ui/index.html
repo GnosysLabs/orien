@@ -18064,7 +18064,7 @@
     finally { go.removeAttribute("aria-busy"); }
     if (!Array.isArray(outside) || !outside.length) return openOrienExchange();
     const card = (logo, name, pairs, about, note, button) => `<div class="exc-card">${logo}<div class="exc-txt"><div class="exc-name"><b>${esc(name)}</b>${pairs.map((p) => `<span class="exc-pair">${esc(p)}</span>`).join("")}</div><span class="exc-about">${esc(about)}</span>${note ? `<span class="exc-note">${esc(note)}</span>` : ""}</div>${button}</div>`;
-    $("exc-list").innerHTML = card('<div class="exc-logo own"><span class="mark brand"></span></div>', "Orien Exchange", [], "Trade ORN for SOL, wallet to wallet.", "", '<button type="button" class="pill pearl exc-go" data-exc-orien>Open</button>')
+    $("exc-list").innerHTML = card('<div class="exc-logo own"><span class="mark brand"></span></div>', "Orien Exchange", ["ORN/SOL"], "Trade ORN for SOL, wallet to wallet.", "", '<button type="button" class="pill pearl exc-go" data-exc-orien>Open</button>')
       + outside.map((x) => card(`<img class="exc-logo" alt="" src="${esc(x.logo)}">`, x.name, x.pairs.map((p) => p.pair), x.about, "Independent exchange, not run by Orien.",
         `<button type="button" class="pill pearl exc-go" data-exc="${esc(x.id)}">Open</button>`)).join("");
     $("exc-problem").hidden = true;
