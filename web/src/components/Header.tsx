@@ -475,7 +475,7 @@ export function Header() {
               rel="noopener noreferrer"
               aria-label="Join Orien on Discord"
               title="Join Orien on Discord"
-              className="hidden h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink 2xl:flex"
+              className="hidden h-9 w-8 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink lg:flex"
             >
               <DiscordIcon className="h-5 w-5" />
             </a>
@@ -485,7 +485,7 @@ export function Header() {
               rel="noopener noreferrer"
               aria-label="Follow Orien on X"
               title="Follow Orien on X"
-              className="hidden h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink 2xl:flex"
+              className="hidden h-9 w-8 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink lg:flex"
             >
               <XIcon className="h-[18px] w-[18px]" />
             </a>
@@ -495,7 +495,7 @@ export function Header() {
               rel="noopener noreferrer"
               aria-label="Watch Orien on YouTube"
               title="Watch Orien on YouTube"
-              className="hidden h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink 2xl:flex"
+              className="hidden h-9 w-8 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink lg:flex"
             >
               <YouTubeIcon className="h-5 w-5" />
             </a>
