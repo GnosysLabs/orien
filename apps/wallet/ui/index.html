@@ -15694,6 +15694,10 @@
     for (const t of $("ls-thumbs").querySelectorAll("button")) t.classList.toggle("on", Number(t.dataset.pic) === i);
   }
   async function openListing(id, from) {
+    // A listing from the page of a seller who was opened from a listing:
+    // that seller's Back goes where the first listing came from, so Back
+    // never bounces between a listing and its seller.
+    if (from === "seller" && market.sellerFrom === "listing") market.sellerFrom = market.from || "market";
     market.from = from || "market";
     $("ls-problem").hidden = true;
     let answer;
@@ -15730,7 +15734,8 @@
   }
   $("ls-thumbs").onclick = (e) => { const b = e.target.closest("[data-pic]"); if (b) showPicture(Number(b.dataset.pic)); };
   $("ls-back").onclick = () => market.from === "seller" ? show("seller") : market.from === "chat" ? show("chat") : market.from === "profile" ? openProfile() : openMarket();
-  $("ls-seller").onclick = () => { if (market.listing) { market.sellerFrom = "listing"; openSeller(market.listing.seller); } };
+  // Opened from its seller's page: the seller is one step back.
+  $("ls-seller").onclick = () => { if (market.listing) { if (market.from === "seller") { show("seller"); return; } market.sellerFrom = "listing"; openSeller(market.listing.seller); } };
 
   async function openSeller(id) {
     $("sl-problem").hidden = true;
@@ -15966,7 +15971,7 @@
     } catch (e) { problem("sl-problem", mkProblem(e)); }
     finally { $("sl-report-send").disabled = false; }
   };
-  $("sl-back").onclick = () => market.sellerFrom === "app-page" ? show("app-page") : market.sellerFrom === "explorer" ? show("explorer") : market.sellerFrom === "swaps" ? show("swaps") : market.sellerFrom === "member" ? (!handset && wide.matches ? home() : show("member")) : market.sellerFrom === "chat" ? show("chat") : market.sellerFrom === "community" || market.sellerFrom === "cm-thread" ? show(market.sellerFrom) : market.sellerFrom === "home" ? home() : show("listing");
+  $("sl-back").onclick = () => market.sellerFrom === "app-page" ? show("app-page") : market.sellerFrom === "explorer" ? show("explorer") : market.sellerFrom === "swaps" ? show("swaps") : market.sellerFrom === "member" ? (!handset && wide.matches ? home() : show("member")) : market.sellerFrom === "chat" ? show("chat") : market.sellerFrom === "community" || market.sellerFrom === "cm-thread" ? show(market.sellerFrom) : market.sellerFrom === "home" ? home() : market.sellerFrom === "market" ? openMarket() : market.sellerFrom === "profile" ? openProfile() : show("listing");
 
   // ---- Market messages ----
   // When: "just now", "5 min ago", "3 h ago", else a short date.
@@ -18254,7 +18259,14 @@
     const pane = $("ex-pane");
     if (pane && ex.at && ex.at.kind === "home") ex.paneTop[ex.tabs.home] = pane.scrollTop;
     if (!push && !ex.at) ex.paneTop = {};
-    if (push && ex.at) ex.stack.push(ex.at);
+    // Going to a page already behind you cuts back to it, as the app's own
+    // screens do: Back never goes round the same pages again.
+    const same = (a, b) => a && b && a.kind === b.kind && a.epoch === b.epoch && a.address === b.address;
+    if (push && ex.at && !same(ex.at, view)) {
+      const behind = ex.stack.findIndex((v) => same(v, view));
+      if (behind >= 0) ex.stack.length = behind;
+      else ex.stack.push(ex.at);
+    }
     ex.at = view;
     clearInterval(ex.timer);
     $("xp-problem").hidden = true;
