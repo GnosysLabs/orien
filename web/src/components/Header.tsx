@@ -39,7 +39,7 @@ import { AccountMenu } from "./AccountMenu";
 import { useMe } from "@/lib/useMe";
 import { Wordmark } from "./Wordmark";
 import { LanguagePicker } from "./LanguagePicker";
-import { WINDOWS_INSTALLER, WindowsInstall } from "./WindowsDownload";
+import { ANDROID_APK, AndroidInstall } from "./AndroidDownload";
 
 type NavItem = {
   href: string;
@@ -133,12 +133,19 @@ const DOWNLOADS: {
     detail: "Public beta, through TestFlight",
     icon: Smartphone,
   },
+  {
+    href: ANDROID_APK,
+    label: "Orien Wallet for Android",
+    detail: "Phone wallet, as an APK",
+    icon: Smartphone,
+  },
 ];
 
 function DownloadsMenu() {
   const [open, setOpen] = useState(false);
-  // Windows warns about new apps: its download first explains what to click.
-  const [windows, setWindows] = useState(false);
+  // Android installs apps from outside the Play Store only once allowed: its
+  // download first explains what to tap.
+  const [android, setAndroid] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -197,9 +204,9 @@ function DownloadsMenu() {
                 role="menuitem"
                 onClick={(event) => {
                   setOpen(false);
-                  if (item.href === WINDOWS_INSTALLER) {
+                  if (item.href === ANDROID_APK) {
                     event.preventDefault();
-                    setWindows(true);
+                    setAndroid(true);
                   }
                 }}
                 className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition hover:bg-raised"
@@ -220,7 +227,7 @@ function DownloadsMenu() {
           })}
         </div>
       )}
-      {windows && <WindowsInstall onClose={() => setWindows(false)} />}
+      {android && <AndroidInstall onClose={() => setAndroid(false)} />}
     </div>
   );
 }

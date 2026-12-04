@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Download, X } from 'lucide-react'
 import { CHROME_EXTENSION, FIREFOX_EXTENSION, WALLET_SIGN_IN_FOR_EVERYONE } from '@/lib/brand'
-import { WindowsDownload } from '@/components/WindowsDownload'
 
 /** What Orien Wallet's browser extension says about itself, on <html
  * data-orien-wallet>: "ready" (the wallet is running and signed in; the
@@ -210,9 +209,9 @@ function WalletHelp({ state, onClose }: { state: State | 'install' | 'no-answer'
             {here.mac ? (
               download
             ) : (
-              <WindowsDownload className={secondary}>
+              <a href="/wallet/Orien-Wallet-setup.exe" className={secondary}>
                 <Download className="h-4 w-4" aria-hidden /> Get Orien Wallet for Windows
-              </WindowsDownload>
+              </a>
             )}
           </div>
         </>

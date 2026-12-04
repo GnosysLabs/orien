@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import { SupplyCurve } from '@/components/SupplyCurve'
 import { NetworkGlobe } from '@/components/NetworkGlobe'
 import { IPhoneApp } from '@/components/IPhoneApp'
+import { AndroidApp } from '@/components/AndroidApp'
 import { SiteVideo } from '@/components/SiteVideo'
 import { DiscordIcon, YouTubeIcon } from '@/components/Header'
 import { DISCORD, INTRODUCTION_VIDEO } from '@/lib/brand'
@@ -73,6 +74,7 @@ export default function HomePage() {
           and every signature is designed to stay safe when quantum computers arrive.
         </p>
         <IPhoneApp />
+        <AndroidApp />
 
         {/* The introduction video: nothing loads until it is played. */}
         <div className="mx-auto mt-10 max-w-3xl">

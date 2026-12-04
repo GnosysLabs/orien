@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Download, ShieldAlert, X } from "lucide-react";
+import { Download, Smartphone, X } from "lucide-react";
 
-export const WINDOWS_INSTALLER = "/wallet/Orien-Wallet-setup.exe";
+export const ANDROID_APK = "/wallet/Orien-Wallet.apk";
 
-/** A Windows download link that first explains Windows' warning for new
- * apps and what to click, with the download button in the window. */
-export function WindowsDownload({
+/** An Android download link that first explains how to install an app from
+ * outside the Play Store, with the download button in the window. */
+export function AndroidDownload({
   className,
   children,
 }: {
@@ -19,7 +19,7 @@ export function WindowsDownload({
   return (
     <>
       <a
-        href={WINDOWS_INSTALLER}
+        href={ANDROID_APK}
         className={className}
         onClick={(event) => {
           event.preventDefault();
@@ -28,13 +28,13 @@ export function WindowsDownload({
       >
         {children}
       </a>
-      {open && <WindowsInstall onClose={() => setOpen(false)} />}
+      {open && <AndroidInstall onClose={() => setOpen(false)} />}
     </>
   );
 }
 
 /** The window itself, over the whole page. */
-export function WindowsInstall({ onClose }: { onClose: () => void }) {
+export function AndroidInstall({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const close = (event: KeyboardEvent) => event.key === "Escape" && onClose();
     document.addEventListener("keydown", close);
@@ -44,7 +44,7 @@ export function WindowsInstall({ onClose }: { onClose: () => void }) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="windows-install-title"
+      aria-labelledby="android-install-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
@@ -57,42 +57,45 @@ export function WindowsInstall({ onClose }: { onClose: () => void }) {
         >
           <X className="h-4 w-4" aria-hidden />
         </button>
-        <div className="flex items-center gap-3">
-          <ShieldAlert className="h-6 w-6 shrink-0 text-pearl" strokeWidth={1.75} aria-hidden />
-          <h2 id="windows-install-title" className="text-xl font-bold tracking-tight text-ink">
-            Installing Orien Wallet on Windows
+        <div className="flex items-center gap-3 pr-8">
+          <Smartphone className="h-6 w-6 shrink-0 text-pearl" strokeWidth={1.75} aria-hidden />
+          <h2 id="android-install-title" className="text-xl font-bold tracking-tight text-ink">
+            Installing Orien Wallet on Android
           </h2>
         </div>
         <p className="leading-relaxed text-muted">
-          Orien Wallet is a new app, so Windows doesn&apos;t recognise it yet and shows a warning before it opens.
-          That&apos;s normal for new apps. Here&apos;s what to click:
+          Orien Wallet for Android comes straight from us as an APK file, not from the Play Store, so Android asks
+          you to allow it once. Here&apos;s what to tap:
         </p>
         <ol className="list-decimal space-y-2 pl-5 leading-relaxed text-muted marker:font-semibold marker:text-ink">
           <li>
-            If your browser says the file isn&apos;t commonly downloaded, choose <strong className="text-ink">Keep</strong>{" "}
-            (in Edge, under the <strong className="text-ink">…</strong> next to the download).
+            Tap <strong className="text-ink">Download</strong> below. If your browser asks whether to keep the file,
+            tap <strong className="text-ink">Download anyway</strong>.
           </li>
           <li>
-            Open <strong className="text-ink">Orien-Wallet-setup.exe</strong>.
+            Open <strong className="text-ink">Orien-Wallet.apk</strong> from the notification or your Downloads.
           </li>
           <li>
-            On the blue <strong className="text-ink">Windows protected your PC</strong> screen, click{" "}
-            <strong className="text-ink">More info</strong>.
+            If Android says your browser can&apos;t install apps, tap <strong className="text-ink">Settings</strong>,
+            turn on <strong className="text-ink">Allow from this source</strong>, and go back.
           </li>
           <li>
-            Click <strong className="text-ink">Run anyway</strong>, and follow the installer.
+            Tap <strong className="text-ink">Install</strong>. If Play Protect offers to scan the app, say yes: it
+            checks Orien Wallet and lets it install. If it asks about the app instead, tap{" "}
+            <strong className="text-ink">More details</strong>, then <strong className="text-ink">Install anyway</strong>.
           </li>
         </ol>
         <p className="text-sm leading-relaxed text-muted">
-          After that, Orien Wallet opens like any other app and keeps itself up to date.
+          After that, Orien Wallet opens like any other app. A newer version installs right over it, and your wallets
+          stay.
         </p>
         <a
-          href={WINDOWS_INSTALLER}
+          href={ANDROID_APK}
           download
           onClick={onClose}
           className="pearl-fill flex h-11 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition hover:brightness-105"
         >
-          <Download className="h-4 w-4" aria-hidden /> Download for Windows
+          <Download className="h-4 w-4" aria-hidden /> Download for Android
         </a>
       </div>
     </div>,
