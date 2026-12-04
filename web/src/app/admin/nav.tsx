@@ -37,21 +37,24 @@ function serverTrouble(data: Health | null): boolean {
   return down || full || stopped || near
 }
 
+/** How often the badges look again while the tab is in view. */
+const LIVE = 10_000
+
 /** The dashboard's navigation in the top bar: a red dot on each page that
  * needs attention, and how many reports wait. */
 export function AdminNav() {
   const pathname = usePathname()
-  const reports = usePoll<{ reports: unknown[] }>('/reports', 60_000)
-  const app = usePoll<{ reports: { done: number | null }[] }>('/app-reports', 60_000)
+  const reports = usePoll<{ reports: unknown[] }>('/reports', LIVE)
+  const app = usePoll<{ reports: { done: number | null }[] }>('/app-reports', LIVE)
   const waiting = (reports.data?.reports.length ?? 0) + (app.data?.reports.filter((r) => r.done === null).length ?? 0)
   // The server needs a look when a validator isn't answering, the disk is
   // nearly full, a service isn't running, or emails near the plan's limit.
-  const overview = usePoll<Health>('/overview', 60_000)
+  const overview = usePoll<Health>('/overview', 30_000)
   const server = serverTrouble(overview.data)
   // Which pages need attention: a red dot, or for Reports how many wait.
   // Apps: a submission waiting for a decision, or a report about an app.
-  const apps = usePoll<{ submissions: { status: string }[] }>('/app-submissions', 60_000)
-  const appReports = usePoll<{ reports: { done: number | null }[] }>('/apps', 60_000)
+  const apps = usePoll<{ submissions: { status: string }[] }>('/app-submissions', LIVE)
+  const appReports = usePoll<{ reports: { done: number | null }[] }>('/apps', LIVE)
   const appsWaiting =
     (apps.data?.submissions.some((s) => s.status === 'waiting') ?? false) || (appReports.data?.reports.some((r) => r.done === null) ?? false)
   const dot: Record<string, boolean> = { '/admin/': waiting > 0 || server, '/admin/server/': server, '/admin/apps/': appsWaiting }

@@ -11,10 +11,17 @@ export async function call<T>(path: string, method = 'GET', body?: unknown): Pro
   })
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(data.error ?? `The dashboard did not answer (${response.status}).`)
+  // Something was done, such as a report dealt with: every badge and list
+  // on the page looks again at once.
+  if (method !== 'GET') window.dispatchEvent(new Event(CHANGED))
   return data as T
 }
 
-/** Fetches now and every `every` ms while the tab is visible; `reload` fetches again at once. */
+const CHANGED = 'orien-admin-changed'
+
+/** Fetches now and every `every` ms while the tab is visible, at once when
+ * the tab comes back or something is done on the dashboard; `reload`
+ * fetches again at once. */
 export function usePoll<T>(path: string, every: number) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState('')
@@ -31,7 +38,14 @@ export function usePoll<T>(path: string, every: number) {
   useEffect(() => {
     void load()
     const timer = setInterval(() => document.visibilityState === 'visible' && void load(), every)
-    return () => clearInterval(timer)
+    const again = () => document.visibilityState === 'visible' && void load()
+    window.addEventListener(CHANGED, again)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener(CHANGED, again)
+      document.removeEventListener('visibilitychange', again)
+    }
   }, [load, every])
   return { data, error, reload: load }
 }
