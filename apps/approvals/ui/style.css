@@ -1,15 +1,17 @@
+/* Orien Approvals. Orien's own colours: a near-black ground, pearl for
+   the mark and the one action that matters, calm everywhere else. */
 :root {
   color-scheme: dark;
-  --ground: #0b0d14;
-  --surface: #141826;
-  --raised: #1b2033;
-  --line: rgba(255, 255, 255, 0.08);
-  --ink: #f2f4fb;
-  --muted: #9097ad;
-  --accent: #6fd3ff;
-  --accent-ink: #04121b;
-  --warn: #f5c46b;
-  --stop: #ff7a7a;
+  --ground: #0b0b0f;
+  --surface: #14141b;
+  --raised: #1c1c26;
+  --line: #262633;
+  --ink: #ececf1;
+  --muted: #8d8d9e;
+  --go: #4ade80;
+  --stop: #f87171;
+  --warn: #fbbf24;
+  --pearl: linear-gradient(115deg, #f4b6d4 0%, #b8c7ff 20%, #d3b6ff 38%, #a6ead6 56%, #f9dda4 74%, #f4b6d4 100%);
   font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
 }
 
@@ -18,13 +20,18 @@
 html, body { margin: 0; height: 100%; }
 
 body {
-  background: radial-gradient(120% 80% at 50% -10%, #1a2140 0%, var(--ground) 60%);
+  background:
+    radial-gradient(90% 55% at 50% -12%, rgba(211, 182, 255, 0.13) 0%, transparent 70%),
+    radial-gradient(60% 40% at 100% 0%, rgba(166, 234, 214, 0.06) 0%, transparent 70%),
+    var(--ground);
+  background-attachment: fixed;
   color: var(--ink);
   -webkit-user-select: none;
   user-select: none;
   overflow-y: auto;
 }
 
+/* The top bar: room for the window's buttons on the left. */
 .bar {
   position: sticky;
   top: 0;
@@ -32,29 +39,59 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 56px;
-  padding: 0 18px 0 92px;
-  background: rgba(11, 13, 20, 0.85);
-  border-bottom: 1px solid var(--line);
+  height: 60px;
+  padding: 0 18px 0 96px;
+  background: rgba(11, 11, 15, 0.72);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(38, 38, 51, 0.7);
 }
 
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: 0.01em; }
 
+/* Orien's rising sun, in living pearl. */
 .mark {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: linear-gradient(140deg, #7ee0ff, #4f7dff);
-  color: var(--accent-ink);
+  width: 22px;
+  height: 22px;
+  background: var(--pearl);
+  background-size: 300% 300%;
+  animation: drift 12s ease-in-out infinite;
+  -webkit-mask: url("sun.svg") center / contain no-repeat;
+  mask: url("sun.svg") center / contain no-repeat;
 }
 
-main { padding: 24px 24px 40px; display: flex; flex-direction: column; gap: 24px; }
+@keyframes drift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
 
-.lede { margin: 0; color: var(--muted); font-size: 13px; }
+main { padding: 28px 24px 96px; display: flex; flex-direction: column; gap: 28px; }
 
-h2 { margin: 0 0 12px; font-size: 12px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { margin: 0; color: var(--muted); font-size: 13px; max-width: 46ch; }
+
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+h2 .count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--ink);
+  font-size: 11px;
+  letter-spacing: 0;
+  text-align: center;
+  line-height: 20px;
+}
 
 .list { display: flex; flex-direction: column; gap: 10px; }
 
@@ -64,49 +101,106 @@ h2 { margin: 0 0 12px; font-size: 12px; font-weight: 650; letter-spacing: 0.08em
   gap: 14px;
   padding: 14px 14px 14px 16px;
   border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(28, 28, 38, 0.55), rgba(20, 20, 27, 0.9));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px -16px rgba(0, 0, 0, 0.8);
+  transition: border-color 0.2s, transform 0.2s;
+  animation: arrive 0.35s ease-out both;
+}
+.row:hover { border-color: #34344a; }
+.row.signed { border-color: rgba(74, 222, 128, 0.35); }
+
+.notice { animation: lift 0.25s ease-out both; }
+@keyframes lift {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
 }
 
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Each app's letter on a soft tile of its own pearl hue. */
 .glyph {
   flex: none;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-  background: var(--raised);
-  color: var(--accent);
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: hsl(var(--hue, 265) 60% 78% / 0.14);
+  box-shadow: inset 0 0 0 1px hsl(var(--hue, 265) 70% 80% / 0.18);
+  color: hsl(var(--hue, 265) 85% 84%);
   font-weight: 700;
-  font-size: 16px;
+  font-size: 17px;
 }
+.glyph svg { width: 20px; height: 20px; }
 
 .what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .what b { font-weight: 600; overflow-wrap: anywhere; }
-.what small { color: var(--muted); font-size: 12px; }
+.what small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .what .version { color: var(--muted); font-weight: 500; }
 
+/* The row's action, with a quiet way back once it asks to be sure. */
+.act { flex: none; display: flex; align-items: center; gap: 6px; }
+
 button { font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid #d3b6ff; outline-offset: 2px; }
 
 .go {
-  flex: none;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-width: 96px;
-  height: 36px;
+  min-width: 104px;
+  height: 38px;
   padding: 0 16px;
   border: 0;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  border-radius: 12px;
+  background: var(--pearl);
+  background-size: 300% 300%;
+  animation: drift 12s ease-in-out infinite;
+  color: #0b0b0f;
   font-weight: 650;
+  transition: transform 0.12s, filter 0.2s, background 0.2s;
 }
-.go.sign { background: var(--warn); }
-.go.sure { background: #ffffff; color: var(--accent-ink); }
-.go:disabled { opacity: 0.6; cursor: default; }
-.go.done { background: var(--raised); color: var(--ink); }
+.go:hover { filter: brightness(1.06); }
+.go:active { transform: scale(0.97); }
+/* Signing an app already in Discover is routine: a quieter button. */
+.go.quiet { background: var(--raised); color: var(--ink); animation: none; box-shadow: inset 0 0 0 1px var(--line); }
+.go.quiet:hover { background: #242432; }
+/* Asking to be sure: the pearl brightens and a light passes over it. */
+.go.sure { background: var(--pearl); background-size: 300% 300%; color: #0b0b0f; min-width: 168px; }
+.go.sure::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  animation: gloss 1.6s ease-in-out infinite;
+  z-index: -1;
+}
+@keyframes gloss {
+  from { transform: translateX(-120%) skewX(-20deg); }
+  to { transform: translateX(330%) skewX(-20deg); }
+}
+.go:disabled { cursor: default; filter: saturate(0.6); }
+.go.done { background: rgba(74, 222, 128, 0.14); color: var(--go); animation: none; box-shadow: inset 0 0 0 1px rgba(74, 222, 128, 0.35); }
+
+.cancel {
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+}
+.cancel:hover { color: var(--ink); background: var(--raised); }
 
 .ghost {
   display: grid;
@@ -117,8 +211,10 @@ button { font: inherit; cursor: pointer; }
   border-radius: 10px;
   background: transparent;
   color: var(--muted);
+  transition: color 0.2s, background 0.2s;
 }
 .ghost:hover { color: var(--ink); background: var(--raised); }
+.ghost.turning svg { animation: spin 0.7s linear infinite; }
 
 .spin {
   width: 14px;
@@ -130,63 +226,143 @@ button { font: inherit; cursor: pointer; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.unlock { display: flex; flex-direction: column; gap: 8px; }
+/* A burst of pearl from a button that just approved or signed. */
+.burst { position: fixed; pointer-events: none; z-index: 5; }
+.burst i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: var(--c);
+  animation: fly 0.75s cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+}
+@keyframes fly {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--x), var(--y)) scale(0.2); opacity: 0; }
+}
+
+.unlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
 .unlock label { font-size: 13px; font-weight: 600; }
+.unlock small { color: var(--muted); font-size: 12px; }
 .unlock input {
   height: 40px;
   padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--surface);
+  background: var(--ground);
   color: var(--ink);
   font: inherit;
   -webkit-user-select: text;
   user-select: text;
 }
-.unlock input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.unlock input:focus { outline: 2px solid #d3b6ff; outline-offset: 1px; }
 
+/* Messages float at the bottom, so nothing moves under the pointer. */
 .notice {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  z-index: 4;
+  width: min(480px, calc(100% - 36px));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
   padding: 12px 14px;
-  border: 1px solid rgba(255, 122, 122, 0.4);
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.9);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(248, 113, 113, 0.4);
   border-radius: 12px;
-  background: rgba(255, 122, 122, 0.08);
+  background: rgba(40, 20, 24, 0.92);
   font-size: 13px;
   -webkit-user-select: text;
   user-select: text;
 }
-.notice.calm { border-color: var(--line); background: var(--surface); color: var(--muted); }
+.notice.calm { border-color: var(--line); background: rgba(28, 28, 38, 0.94); color: var(--ink); }
+.notice.good { border-color: rgba(74, 222, 128, 0.35); background: rgba(16, 36, 26, 0.94); color: var(--ink); }
 
+/* Nothing waiting: the sun rises, slowly, over its horizon. */
 .empty {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 48px 16px;
-  border: 1px dashed var(--line);
-  border-radius: 16px;
+  padding: 44px 16px 40px;
   text-align: center;
 }
-.empty .tick {
+.empty .sunrise {
+  position: relative;
+  width: 130px;
+  height: 108px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.empty .glow {
+  position: absolute;
+  left: 50%;
+  bottom: 30px;
+  width: 150px;
+  height: 150px;
+  margin-left: -75px;
+  margin-bottom: -75px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(211, 182, 255, 0.28), transparent 62%);
+  animation: breathe 6s ease-in-out infinite;
+}
+.empty .sun {
+  position: absolute;
+  inset: 0;
+  background: var(--pearl);
+  background-size: 300% 300%;
+  -webkit-mask: url("sun.svg") center 6px / 96px no-repeat;
+  mask: url("sun.svg") center 6px / 96px no-repeat;
+  animation: rise 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) both, drift 12s ease-in-out infinite;
+}
+@keyframes rise {
+  from { transform: translateY(26px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(0.92); opacity: 0.8; }
+  50% { transform: scale(1.05); opacity: 1; }
+}
+.empty b { font-size: 17px; }
+.away-mark {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  margin-bottom: 6px;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 10px;
   border-radius: 50%;
-  background: rgba(111, 211, 255, 0.12);
-  color: var(--accent);
+  background: var(--raised);
+  color: var(--muted);
 }
-.empty b { font-size: 16px; }
+.away .go { margin-top: 16px; }
 .empty small { color: var(--muted); }
 
 .loading { display: flex; flex-direction: column; gap: 10px; }
 .skel {
-  height: 70px;
-  border-radius: 14px;
+  height: 72px;
+  border-radius: 16px;
   background: linear-gradient(90deg, var(--surface) 0%, var(--raised) 50%, var(--surface) 100%);
   background-size: 200% 100%;
   animation: shimmer 1.3s ease-in-out infinite;
 }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .burst { display: none; }
+}
 
 [hidden] { display: none !important; }
