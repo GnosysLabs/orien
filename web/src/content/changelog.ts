@@ -28,6 +28,18 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-04',
     products: ['wallet'],
+    version: '1.12.2',
+    title: 'Orien Wallet for Android',
+    changes: [
+      'Orien Wallet runs on Android phones. Download it from orien.network: the site shows what to tap to install it. Unlock with your fingerprint or the phone’s PIN, and pair it with your other devices to bring your wallets across.',
+      'The Android app keeps itself up to date: when a new version is out, it downloads it, checks that Orien signed it, and Android asks you to tap Install. Your wallets stay.',
+      'Back never goes round in a loop. In the explorer, going from an address to a checkpoint and back no longer replays the same pages, and Back from a seller’s page returns to where you opened their listing.',
+      'A newly added exchange shows in Exchange within a minute.',
+    ],
+  },
+  {
+    date: '2026-12-04',
+    products: ['wallet'],
     version: '1.12.1',
     title: 'Choose an exchange',
     changes: [
