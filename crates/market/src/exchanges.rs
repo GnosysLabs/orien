@@ -40,13 +40,19 @@ pub fn check(list: &str, now: u64) -> Result<()> {
     let expires = parsed["expires"].as_u64().context("the list needs expires, in unix seconds")?;
     ensure!(expires > now, "the list has already expired");
     ensure!(expires <= now + LONGEST, "the list may expire at most 400 days ahead");
+    ensure!(!has_control(&parsed), "the list has control characters in its text");
     let exchanges = parsed["exchanges"].as_array().context("the list needs an exchanges array")?;
+    ensure!(exchanges.len() <= 12, "the list may hold at most 12 exchanges");
     let mut ids = std::collections::HashSet::new();
     for e in exchanges {
         let id = e["id"].as_str().filter(|s| !s.is_empty()).context("every exchange needs an id")?;
+        ensure!(
+            id.len() <= 40 && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'),
+            "{id}: an id is 1 to 40 lowercase letters, digits or -"
+        );
         ensure!(ids.insert(id), "{id} is listed twice");
         ensure!(id != "orien", "Orien Exchange isn't listed: the wallet always shows it first");
-        ensure!(e["name"].as_str().is_some_and(|s| !s.is_empty()), "{id} needs a name");
+        ensure!(e["name"].as_str().is_some_and(|s| !s.is_empty() && s.chars().count() <= 40), "{id} needs a name of 1 to 40 characters");
         let about = e["about"].as_str().with_context(|| format!("{id} needs about"))?;
         ensure!(about.chars().count() <= 80, "{id}'s about is longer than 80 characters");
         let logo = e["logo"].as_str().with_context(|| format!("{id} needs a logo"))?;
@@ -56,12 +62,28 @@ pub fn check(list: &str, now: u64) -> Result<()> {
         let hash = e["logoHash"].as_str().with_context(|| format!("{id} needs logoHash"))?;
         ensure!(hash.len() == 64 && hash.chars().all(|c| c.is_ascii_hexdigit()), "{id}'s logoHash isn't a BLAKE3 hash");
         let pairs = e["pairs"].as_array().filter(|p| !p.is_empty()).with_context(|| format!("{id} needs pairs"))?;
+        ensure!(pairs.len() <= 8, "{id} has more than 8 pairs");
         for p in pairs {
-            ensure!(p["pair"].as_str().is_some_and(|s| !s.is_empty()), "{id} has a pair with no name");
-            ensure!(p["url"].as_str().is_some_and(|u| u.starts_with("https://")), "{id}'s pair urls must be https");
+            ensure!(p["pair"].as_str().is_some_and(|s| !s.is_empty() && s.chars().count() <= 20), "{id} has a pair name that isn't 1 to 20 characters");
+            let url = p["url"].as_str().unwrap_or("");
+            let host = url.strip_prefix("https://").and_then(|rest| rest.split(['/', '?', '#']).next()).unwrap_or("");
+            ensure!(
+                !host.is_empty() && url.len() <= 512 && !url.contains(['@', '\\', ' ']) && !url.chars().any(char::is_whitespace),
+                "{id}'s pair urls must be https with a host, no @, backslash or spaces, 512 characters at most"
+            );
         }
     }
     Ok(())
+}
+
+/// Whether any string in `value` holds a control character.
+fn has_control(value: &Value) -> bool {
+    match value {
+        Value::String(s) => s.chars().any(char::is_control),
+        Value::Array(a) => a.iter().any(has_control),
+        Value::Object(o) => o.iter().any(|(k, v)| k.chars().any(char::is_control) || has_control(v)),
+        _ => false,
+    }
 }
 
 /// Downloads each logo and checks it against its hash and size, so a list
@@ -190,6 +212,14 @@ mod tests {
         assert!(check(&list(&ONE.replace("\"noirtrade\",\"name\"", "\"orien\",\"name\""), 2_000), 1_000).is_err());
         assert!(check(&list(&format!("{ONE},{ONE}"), 2_000), 1_000).is_err());
         assert!(check(&list(&ONE.replace("An exchange", &"x".repeat(81)), 2_000), 1_000).is_err());
+        assert!(check(&list(&ONE.replace("\"noirtrade\",\"name\"", "\"Noir\",\"name\""), 2_000), 1_000).is_err());
+        assert!(check(&list(&ONE.replace("NoirTrade", &"N".repeat(41)), 2_000), 1_000).is_err());
+        assert!(check(&list(&ONE.replace("ORN/USDT", &"P".repeat(21)), 2_000), 1_000).is_err());
+        assert!(check(&list(&ONE.replace("https://noirtrade.example", "https://a@noirtrade.example"), 2_000), 1_000).is_err());
+        assert!(check(&list(&ONE.replace("https://noirtrade.example", "https:///"), 2_000), 1_000).is_err());
+        assert!(check(&list(&ONE.replace("An exchange", "An\\u0007exchange"), 2_000), 1_000).is_err());
+        let many: Vec<String> = (0..13).map(|i| ONE.replace("\"noirtrade\",\"name\"", &format!("\"x{i}\",\"name\""))).collect();
+        assert!(check(&list(&many.join(","), 2_000), 1_000).is_err());
     }
 
     #[test]
