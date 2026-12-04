@@ -31,8 +31,10 @@ const MOST_EXCHANGES: usize = 12;
 const MOST_PAIRS: usize = 8;
 /// How far ahead a list may run out: about a year.
 const MOST_LIFE: u64 = 400 * 86_400;
-/// How long a fetched answer is used before asking again.
+/// How long a fetched answer is used before asking again: a list for ten
+/// minutes, no list for one, so a newly signed list shows within a minute.
 const FRESH: Duration = Duration::from_secs(10 * 60);
+const FRESH_EMPTY: Duration = Duration::from_secs(60);
 
 /// What the chooser shows for one exchange.
 #[derive(Clone, Serialize)]
@@ -226,7 +228,7 @@ fn fetch(dir: &Path) -> Vec<Exchange> {
 #[tauri::command]
 pub async fn exchanges_list(app: AppHandle) -> Result<Vec<Exchange>, String> {
     if let Some((at, kept)) = KEPT.lock().map_err(|e| e.to_string())?.as_ref() {
-        if at.elapsed() < FRESH {
+        if at.elapsed() < if kept.is_empty() { FRESH_EMPTY } else { FRESH } {
             return Ok(kept.clone());
         }
     }
@@ -318,3 +320,4 @@ mod tests {
         assert_eq!(image_kind(b"<svg onload=x>"), None);
     }
 }
+
