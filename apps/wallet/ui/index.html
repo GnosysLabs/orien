@@ -719,6 +719,7 @@
   #ex-choose { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); margin: auto; padding: 24px;
     color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 18px 64px #0006; overflow: auto; }
   #ex-choose::backdrop { background: #0008; }
+  #ex-choose:focus { outline: none; }
   #ex-choose .sol-swap-head { margin-bottom: 20px; }
   .exc-list { display: grid; gap: 14px; }
   /* Each card one short row: logo, the words, and Open on the right. */
@@ -5837,7 +5838,7 @@
 <div id="pop-shade"></div>
 <div class="ex-veil" id="ex-veil" hidden></div>
 <div id="lock-veil" hidden><div class="lv-in"><div class="mark brand"></div><button class="primary pearl" id="lock-go">Unlock</button></div></div>
-<dialog id="ex-choose" aria-labelledby="ex-choose-title">
+<dialog id="ex-choose" aria-labelledby="ex-choose-title" tabindex="-1">
   <div class="sol-swap-head"><h2 id="ex-choose-title">Choose an exchange</h2><button type="button" class="pill icon" id="ex-choose-close" aria-label="Close">✕</button></div>
   <div class="exc-list" id="exc-list"></div>
   <div class="problem" id="exc-problem" role="alert" hidden></div>
@@ -18068,6 +18069,8 @@
         `<button type="button" class="pill pearl exc-go" data-exc="${esc(x.id)}">Open</button>`)).join("");
     $("exc-problem").hidden = true;
     $("ex-choose").showModal();
+    // Focus the window itself, not its first button: no ring on ✕ before anyone presses a key.
+    $("ex-choose").focus();
   };
   $("ex-choose-close").onclick = () => $("ex-choose").close();
   $("ex-choose").addEventListener("click", (e) => {
