@@ -363,6 +363,16 @@ enum ReleaseCommand {
         key: PathBuf,
         sums: PathBuf,
     },
+    /// Sign a list Orien publishes for its apps, such as exchanges.json,
+    /// writing <file>.sig beside it
+    SignList {
+        #[arg(long)]
+        key: PathBuf,
+        /// The list's name, which the signature covers (such as exchanges)
+        #[arg(long)]
+        name: String,
+        file: PathBuf,
+    },
 }
 
 #[derive(Subcommand)]
@@ -666,6 +676,7 @@ fn run(cli: Cli) -> Result<()> {
         Command::Update => release::update(),
         Command::Release(ReleaseCommand::Keygen { out }) => release::keygen(&out),
         Command::Release(ReleaseCommand::Sign { key, sums }) => release::sign(&key, &sums),
+        Command::Release(ReleaseCommand::SignList { key, name, file }) => release::sign_list(&key, &name, &file),
         Command::Genesis(GenesisCommand::New { out, name, validators, bitcoin, start, epoch_seconds }) => {
             genesis_new(&out, &name, &validators, bitcoin, start, epoch_seconds)
         }
