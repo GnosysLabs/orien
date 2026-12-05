@@ -1628,6 +1628,7 @@
   .rm-tr.busy { cursor: default; border-style: dashed; }
   .bubble .rm-tr { display: flex; width: fit-content; margin-top: 6px; white-space: nowrap; color: inherit; opacity: 0.75;
     border-color: color-mix(in srgb, currentColor 30%, transparent); }
+  .bubble.mine .rm-tr { margin-left: auto; }
   .rm-tr.busy svg { animation: rm-tr-spin 1.6s linear infinite; }
   @keyframes rm-tr-spin { to { transform: rotate(360deg); } }
   @media (hover: hover) { .rm-tr:hover { color: var(--ink); background: rgba(var(--tint), 0.06); } }
@@ -16592,7 +16593,7 @@
   // One conversation.
   const chat = { id: null, from: "inbox", conv: null, messages: [], me: null, paying: null, blockArmed: false,
     // Messages in the reader's language, as in the group chat (by language,
-    // then message id), only what the other person wrote. `trOff`:
+    // then message id), your own messages too. `trOff`:
     // conversations where one of the two turned translation off.
     tr: {}, trTried: {}, trPending: new Set(), orig: new Set(), trBusy: false, trOff: new Set() };
   const dmTr = (id) => { const t = translateOn && (chat.tr[roomLang()] || {})[id]; return typeof t === "string" ? t : null; };
@@ -16606,7 +16607,7 @@
     if (!translateOn || !board.me || !id || chat.room || chat.ai || chat.trBusy || chat.trOff.has(id)) return;
     translateSync();
     const kept = chat.tr[lang] || (chat.tr[lang] = {}), tried = chat.trTried[lang] || (chat.trTried[lang] = {});
-    const ids = chat.messages.filter((m) => m.kind === "text" && m.body && m.sender !== chat.me && !(m.id in kept) && !(Date.now() - (tried[m.id] || 0) < 60000))
+    const ids = chat.messages.filter((m) => m.kind === "text" && m.body && !(m.id in kept) && !(Date.now() - (tried[m.id] || 0) < 60000))
       .map((m) => m.id).reverse().slice(0, 25);
     if (!ids.length) return;
     chat.trBusy = true;
@@ -16736,8 +16737,7 @@
       } else if (m.kind === "paid") {
         html += `<div class="paycard paid-note"><div class="sub">${mine ? `You paid ${orn(m.amount)} ORN.` : `${other} says they paid ${orn(m.amount)} ORN. Check your wallet to be sure it arrived.`}</div></div>`;
       } else {
-        const tr = !mine && dmTr(m.id);
-        html += `<div class="bubble${mine ? " mine" : ""}"><span class="dm-text">${esc(dmBody(m))}</span>${mine ? "" : trPill(m.id, m.body, chat.trPending.has(m.id), !!tr, !chat.orig.has(m.id), "data-dm-orig")}<time>${esc(at)}</time></div>`;
+        html += `<div class="bubble${mine ? " mine" : ""}"><span class="dm-text">${esc(dmBody(m))}</span>${trPill(m.id, m.body, chat.trPending.has(m.id), !!dmTr(m.id), !chat.orig.has(m.id), "data-dm-orig")}<time>${esc(at)}</time></div>`;
       }
     }
     $("ch-log").innerHTML = html || `<div class="empty">Say hello to ${other}.</div>`;
@@ -17019,9 +17019,9 @@
   function roomMarkRead() { setRoomRead(room.newest); if (typeof roomDot === "function") roomDot(); }
   // The group chat in the language the wallet is set to: each message is
   // translated once, on the server, and kept there for everyone reading in
-  // that language. Your own messages stay as you wrote them.
+  // that language. Your own messages too: written in someone else's
+  // language, they read back in yours.
   const roomLang = () => document.documentElement.lang || "en";
-  const roomMine = (m) => m.mine !== undefined ? !!m.mine : !!(room.you && m.author && m.author.id === room.you.id);
   const roomTr = (id) => { const t = translateOn && (room.tr[roomLang()] || {})[id]; return typeof t === "string" ? t : null; };
   // The setting as kept in the account, once a session: another device may
   // have changed it.
@@ -17063,7 +17063,7 @@
     translateSync();
     const kept = room.tr[lang] || (room.tr[lang] = {}), tried = room.trTried[lang] || (room.trTried[lang] = {});
     // Newest first, so what's on screen comes back first.
-    const ids = room.msgs.filter((m) => m.body && !roomMine(m) && !(m.id in kept) && !(Date.now() - (tried[m.id] || 0) < 60000))
+    const ids = room.msgs.filter((m) => m.body && !(m.id in kept) && !(Date.now() - (tried[m.id] || 0) < 60000))
       .map((m) => m.id).reverse().slice(0, 25);
     if (!ids.length) return;
     room.trBusy = true;

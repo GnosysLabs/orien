@@ -116,26 +116,27 @@ impl Store {
             Place::Room => {
                 "SELECT m.body, t.body, t.message IS NOT NULL
                  FROM room_messages m LEFT JOIN room_translations t ON t.message = m.id AND t.lang = ?2
-                 WHERE m.id = ?1 AND m.removed = 0 AND ?3 = 0 AND ?4 = 0 AND ?5 = 0"
+                 WHERE m.id = ?1 AND m.removed = 0 AND ?3 = 0 AND ?4 = 0"
             }
-            // Text the other side wrote in this conversation, since the
-            // reader last cleared it.
+            // Text in this conversation since the reader last cleared it,
+            // theirs too: someone writing to others in their language reads
+            // their own words back in the language they chose.
             Place::Conversation { .. } => {
                 "SELECT m.body, t.body, t.message IS NOT NULL
                  FROM messages m LEFT JOIN message_translations t ON t.message = m.id AND t.lang = ?2
-                 WHERE m.id = ?1 AND m.conversation = ?3 AND m.sender != ?4 AND m.id > ?5 AND m.kind = 'text'"
+                 WHERE m.id = ?1 AND m.conversation = ?3 AND m.id > ?4 AND m.kind = 'text'"
             }
         };
-        let (conversation, reader, cleared) = match place {
-            Place::Room => (0, 0, 0),
-            Place::Conversation { id, reader, cleared } => (id, reader, cleared),
+        let (conversation, cleared) = match place {
+            Place::Room => (0, 0),
+            Place::Conversation { id, cleared } => (id, cleared),
         };
         for &id in ids {
             let row: Option<(String, Option<Option<String>>)> = self
                 .db
                 .query_row(
                     sql,
-                    params![id, lang, conversation, reader, cleared],
+                    params![id, lang, conversation, cleared],
                     |row| {
                         let kept: bool = row.get(2)?;
                         let body: Option<String> = row.get(1)?;
@@ -195,7 +196,7 @@ impl Store {
             bail!("translation is off in this conversation");
         }
         let cleared = self.cleared(conversation, reader == buyer)?;
-        Ok(Place::Conversation { id: conversation, reader, cleared })
+        Ok(Place::Conversation { id: conversation, cleared })
     }
 
     fn translation_spent_today(&self) -> Result<f64> {
@@ -317,7 +318,7 @@ impl Translator {
 #[derive(Clone, Copy)]
 enum Place {
     Room,
-    Conversation { id: i64, reader: i64, cleared: i64 },
+    Conversation { id: i64, cleared: i64 },
 }
 
 /// Translations of `ids` into `lang`: the kept ones, and the rest made now

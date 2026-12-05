@@ -1726,8 +1726,8 @@ async fn direct_messages_are_translated_only_for_their_two_people_and_never_when
     let (status, answer) = market.ask("POST", &path, Some(&maya), Some(ask.clone())).await;
     assert_eq!(status, StatusCode::OK, "{answer}");
     assert_eq!(answer["translations"][from_sam.to_string()], "[en] 你好，我想买");
-    // Only what the other side wrote.
-    assert!(answer["translations"].get(from_maya.to_string()).is_none());
+    // Her own message too, for reading back in her language.
+    assert_eq!(answer["translations"][from_maya.to_string()], "[en] hello");
     // Not for anyone outside the conversation, nor signed out.
     let (status, _) = market.ask("POST", &path, Some(&lena), Some(ask.clone())).await;
     assert_ne!(status, StatusCode::OK);
