@@ -1624,6 +1624,14 @@
   .rm-head time { flex: none; font-size: 11px; color: var(--faint); }
   .rm-body { margin-top: 2px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
   .rm-msg.cont .rm-body { margin-top: 0; }
+  /* A video or a link's preview in a chat message: no wider than a
+     phone's screen, so it reads as part of the message. */
+  .rm-main :is(.cm-video, .cm-link) { max-width: 460px; }
+  .bubble.embeds { width: min(420px, 78%); white-space: normal; }
+  .bubble.embeds .dm-text { white-space: pre-wrap; }
+  .bubble :is(.cm-video, .cm-link) { margin-top: 8px; }
+  .bubble .cm-link { border-radius: 12px; overflow: hidden; color: inherit; text-align: left; }
+  .bubble .cm-url { color: inherit; }
   /* A message translated into the reader's language: the original is one tap away. */
   .rm-tr { display: inline-flex; align-items: center; gap: 5px; height: 22px; margin-top: 6px; padding: 0 9px; border: 1px solid var(--line);
     border-radius: 999px; background: none; color: var(--dim); font: inherit; font-size: 11.5px; cursor: pointer; }
@@ -15051,6 +15059,48 @@
   // Paints a list of posts again, keeping the pictures already showing: a
   // picture made anew (a GIF above all) shows blank until it has loaded
   // again, so a repaint would make every one of them flash.
+  // A chat's log, redrawn piece by piece: each block ([key, the HTML of one
+  // element]) that hasn't changed keeps its element, so a video playing in
+  // a message keeps playing as new ones arrive, and pictures don't load
+  // again. A changed block keeps its pictures.
+  function paintBlocks(box, blocks) {
+    const had = new Map();
+    for (const el of [...box.children]) if (el.dataset.k && !had.has(el.dataset.k)) had.set(el.dataset.k, el); else el.remove();
+    const want = new Set(blocks.map(([k]) => k));
+    for (const [k, el] of had) if (!want.has(k)) { el.remove(); had.delete(k); }
+    const make = (k, html) => {
+      const t = document.createElement("template");
+      t.innerHTML = html;
+      const el = t.content.firstElementChild;
+      el.dataset.k = k;
+      el.paintedAs = html;
+      return el;
+    };
+    let at = box.firstElementChild;
+    for (const [k, html] of blocks) {
+      let el = had.get(k);
+      if (!el) { box.insertBefore(make(k, html), at); continue; }
+      if (el.paintedAs !== html) {
+        const fresh = make(k, html);
+        const holder = document.createElement("div");
+        holder.appendChild(fresh);
+        const old = new Map();
+        for (const img of el.querySelectorAll("img[src]")) { const src = img.getAttribute("src"); if (!old.has(src)) old.set(src, []); old.get(src).push(img); }
+        for (const img of fresh.querySelectorAll("img[src]")) {
+          const keep = old.get(img.getAttribute("src"))?.shift();
+          if (!keep) continue;
+          for (const a of [...keep.attributes]) if (!img.hasAttribute(a.name)) keep.removeAttribute(a.name);
+          for (const a of img.attributes) if (keep.getAttribute(a.name) !== a.value) keep.setAttribute(a.name, a.value);
+          img.replaceWith(keep);
+        }
+        el.replaceWith(fresh);
+        if (at === el) at = fresh;
+        el = fresh;
+      }
+      if (el === at) at = at.nextElementSibling;
+      else box.insertBefore(el, at);
+    }
+  }
   function paintKeeping(box, html) {
     const old = new Map();
     for (const img of box.querySelectorAll("img[src]")) {
@@ -16878,7 +16928,7 @@
   // messaging apps do) while anything new comes in behind it. Recent ones
   // are loaded ahead, quietly, when the inbox is.
   const chatCache = new Map();
-  const chatKey = (a) => JSON.stringify([a.conversation, (a.messages || []).map((m) => m.id)]);
+  const chatKey = (a) => JSON.stringify([a.conversation, (a.messages || []).map((m) => [m.id, m.link && m.link.url])]);
   // Loading ahead peeks: the conversation stays unread until it's opened.
   async function fetchChat(id, peek) {
     const answer = await mk("GET", `/conversations/${id}${peek ? "?peek=1" : ""}`);
@@ -16948,10 +16998,12 @@
     $("ch-compose").hidden = !!c.blocked;
     $("ch-text").placeholder = `Write to ${c.with_name}`;
     const paidAmounts = chat.messages.filter((m) => m.kind === "paid");
-    let day = "", html = "";
+    let day = "";
+    const blocks = [];
     for (const m of chat.messages) {
+      let html = "";
       const d = new Date(m.created * 1000).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
-      if (d !== day) { html += `<div class="ch-day">${esc(d)}</div>`; day = d; }
+      if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; }
       const mine = m.sender === chat.me;
       const at = new Date(m.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       if (m.kind === "request") {
@@ -16969,10 +17021,14 @@
       } else if (m.kind === "paid") {
         html += `<div class="paycard paid-note"><div class="sub">${mine ? `You paid ${orn(m.amount)} ORN.` : `${other} says they paid ${orn(m.amount)} ORN. Check your wallet to be sure it arrived.`}</div></div>`;
       } else {
-        html += `<div class="bubble${mine ? " mine" : ""}"><span class="dm-text">${esc(dmBody(m))}</span>${trPill(m.id, m.body, chat.trPending.has(m.id), !!dmTr(m.id), !chat.orig.has(m.id), "data-dm-orig")}<time>${esc(at)}</time></div>`;
+        // Its link plays or previews under the words, as in the Community.
+        const embed = cmYouTube(m.body) || cmLink(m);
+        html += `<div class="bubble${mine ? " mine" : ""}${embed ? " embeds" : ""}"><span class="dm-text">${cmLinked(dmBody(m))}</span>${embed}${trPill(m.id, m.body, chat.trPending.has(m.id), !!dmTr(m.id), !chat.orig.has(m.id), "data-dm-orig")}<time>${esc(at)}</time></div>`;
       }
+      blocks.push([`d:${m.id}`, html]);
     }
-    $("ch-log").innerHTML = html || `<div class="empty">Say hello to ${other}.</div>`;
+    if (!blocks.length) blocks.push(["empty", `<div class="empty">Say hello to ${other}.</div>`]);
+    paintBlocks($("ch-log"), blocks);
     $("ch-log").scrollTop = $("ch-log").scrollHeight;
     const pw = document.getElementById("ch-pay-pw");
     if (pw) pw.focus();
@@ -17479,9 +17535,9 @@
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head"><button class="rm-name" data-rm-who="${a.id || ""}">${esc(a.name || "Someone")}</button>${badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
-        ${m.body ? `<div class="rm-body">${esc(roomBody(m))}</div>` : ""}
+        ${m.body ? `<div class="rm-body">${cmLinked(roomBody(m))}</div>` : ""}
         ${m.body ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
-        ${cmMedia({ pictures: roomPics(m), gif: m.gif })}
+        ${cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: m.link })}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
       <div class="rm-tools">
@@ -17497,21 +17553,23 @@
   }
   function roomPaint(toBottom, keepPlace) {
     if (!chat.room) return;
-    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned]), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
+    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.link && m.link.url]), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
     roomTranslate();
     if (key === room.key && !toBottom) return;
     room.key = key;
     const log = $("ch-log");
     const atBottom = toBottom || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-    let html = room.more ? "" : '<div class="rm-start">This is the start of the Orien group chat. Be kind; everything here is public.</div>', day = "", prev = null;
+    const blocks = room.more ? [] : [["start", '<div class="rm-start">This is the start of the Orien group chat. Be kind; everything here is public.</div>']];
+    let day = "", prev = null;
     for (const m of room.msgs) {
       const d = new Date(m.created * 1000).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
-      if (d !== day) { html += `<div class="ch-day">${esc(d)}</div>`; day = d; prev = null; }
-      html += roomMsg(m, prev);
+      if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; prev = null; }
+      blocks.push([`r:${m.id}`, roomMsg(m, prev)]);
       prev = m;
     }
+    if (!blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello to everyone.</div>']);
     const open = document.querySelector("#ch-log .report-box");
-    paintKeeping(log, html || '<div class="empty">No messages yet. Say hello to everyone.</div>');
+    paintBlocks(log, blocks);
     if (open) { const host = log.querySelector(`[data-rm="${open.dataset.for}"]`); if (host) host.appendChild(open); }
     if (atBottom && !keepPlace) log.scrollTop = log.scrollHeight;
     if (!$("chat").hidden) { roomMarkRead(); if (!$("inbox").hidden) paintInbox(); }
@@ -17526,6 +17584,8 @@
   async function roomClick(e) {
     const t = e.target.closest("[data-rm-orig],[data-rm-who],[data-rm-jump],[data-rm-pick],[data-rm-emoji],[data-rm-more],[data-rm-react],[data-rm-reply],[data-rm-del],[data-rm-report],[data-rm-report-send],[data-rm-ban],[data-rm-unban]");
     if (!t) {
+      // A link, its preview or a video opens or plays; it isn't a tap on the message.
+      if (e.target.closest("[data-post-url], .cm-video")) return;
       // Phones: a tap on a message shows what can be done with it.
       const row = phone && e.target.closest(".rm-msg");
       for (const r of document.querySelectorAll(".rm-msg.tools")) if (r !== row) r.classList.remove("tools");
