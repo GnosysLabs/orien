@@ -618,19 +618,23 @@
   .topline h2 { margin: 0 0 0 4px; font: 600 19px/1.2 "Jost", sans-serif; letter-spacing: 0.01em; }
   /* Back and the screen's name stay at the top as you scroll down, in a
      frosted pill, so Back is always one tap away. Same height as at rest,
-     so nothing below moves as it changes. Computers only: iPhones swipe
-     back from the edge instead. */
+     so nothing below moves as it changes. On phones too. */
   /* No fading: a fading background would show as a full-width bar for a
      moment as the pill turns back into the plain title. */
-  body:not(.phone) .screen > .topline { position: sticky; top: 6px; z-index: 6; }
+  /* Settings on phones keeps its Back and name in a wrapper that takes
+     no room of its own, so it counts as the screen's own. */
+  :is(.screen, body.phone #settings .st-side) > .topline { position: sticky; top: 6px; z-index: 6; }
   /* Not Messages beside a chat: those headers sit flush at the top, and
      neither half scrolls as a whole. */
   body.split :is(#inbox, #chat) > .topline { position: static; }
-  body:not(.phone) .screen > .topline.stuck { border-radius: 999px; width: fit-content; max-width: calc(100% - 24px); margin-left: 10px; padding: 0 18px 0 2px;
+  :is(.screen, body.phone #settings .st-side) > .topline.stuck { border-radius: 999px; width: fit-content; max-width: calc(100% - 24px); margin-left: 10px; padding: 0 18px 0 2px;
     background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
     box-shadow: inset 0 0 0 0.5px rgba(var(--tint), 0.16), 0 10px 28px rgba(0, 0, 0, 0.35); }
-  body:not(.phone) .screen > .topline.stuck > :not(.back):not(h2) { display: none; }
-  body:not(.phone) .screen > .topline.stuck h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :is(.screen, body.phone #settings .st-side) > .topline.stuck > :not(.back):not(h2) { display: none; }
+  :is(.screen, body.phone #settings .st-side) > .topline.stuck h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Phones: the pill starts at the content's edge, Back inside it. */
+  body.phone :is(.screen, #settings .st-side) > .topline.stuck { margin-left: 0; padding-left: 0; }
+  body.phone :is(.screen, #settings .st-side) > .topline.stuck .back { margin-left: 0; }
 
   .problem {
     margin-top: 14px; padding: 11px 14px; border-radius: 12px;
@@ -1066,7 +1070,7 @@
   .rg-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--faint); }
   .rg-dot.on { background: #34c759; box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.18); }
   .rg-name { flex: 1; min-width: 0; }
-  .rg-title { display: flex; align-items: center; gap: 6px; min-width: 0; height: 1.3em; }
+  .rg-title { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 1.3em; }
   .rg-title b { min-width: 0; }
   .rg-pen { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%;
     background: transparent; color: var(--dim); cursor: pointer; }
@@ -1078,8 +1082,9 @@
   .rg-acts { flex: none; display: flex; gap: 8px; }
   .rg-acts .pill.icon { width: 34px; height: 34px; }
   .rg-acts .rg-save { color: var(--ink); }
-  .rg-name b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rg-name small { display: block; margin-top: 3px; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Whole names and lines, wrapping onto a second line rather than cut short. */
+  .rg-name b { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  .rg-name small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.45; color: var(--dim); overflow-wrap: anywhere; }
   .rg-rate { flex: none; display: grid; gap: 3px; text-align: right; }
   .rg-rate b { font-weight: 600; font-variant-numeric: tabular-nums; }
   .rg-rate small { font-size: 12px; color: var(--dim); }
@@ -6561,7 +6566,7 @@
   document.addEventListener("scroll", (e) => {
     const screen = e.target;
     if (!(screen instanceof Element) || !screen.classList.contains("screen")) return;
-    const top = screen.querySelector(":scope > .topline");
+    const top = screen.querySelector(":scope > .topline") || (phone && screen.querySelector(":scope > .st-side > .topline"));
     if (top) top.classList.toggle("stuck", screen.scrollTop > 4);
   }, { capture: true, passive: true });
   function problem(id, text) { $(id).textContent = String(text); $(id).hidden = false; feel("error"); if (id !== "bug-problem") bugError(text); }
@@ -8560,7 +8565,7 @@
     $("rg-list").innerHTML = ordered.map((r) => {
       const kind = r.kind === "app" ? `Orien Wallet${r.system ? " · " + rigSystem(r.system) : ""}` : `orien${r.version ? " " + r.version : ""}${r.system ? " · " + rigSystem(r.system) : ""}`;
       const state = !r.online ? (r.last_seen ? `<span>Offline</span> · <span>${esc(ago(r.last_seen))}</span>` : "<span>Waiting for its first report</span>")
-        : r.mining ? `<span>Mining</span> · <span>${esc(ago(r.last_seen))}</span>${r.threads ? ` · <span>${r.threads} cores</span>` : ""}` : "<span>Not mining</span>";
+        : r.mining ? `<span>Mining</span>${r.threads ? ` · <span>${r.threads} cores</span>` : ""}` : "<span>Not mining</span>";
       // Shares an hour at its speed, worked out as on Home's mining card:
       // its slice of the network's speed, of the shares the network takes.
       const net = mnOver && mnOver.hashrate ? mnOver.hashrate.per_second : 0;
@@ -8572,7 +8577,7 @@
         : `<span class="rg-title"><b data-no-i18n>${esc(r.name)}</b><button class="rg-pen" type="button" aria-label="Rename ${esc(r.name)}" title="Rename">${RG_PEN}</button></span>`;
       const right = editing
         ? `<span class="rg-acts">${r.kind === "app" && r.online ? "" : `<button class="pill icon rg-remove" type="button" aria-label="Remove" title="Remove">${RG_TRASH}</button>`}<button class="pill icon rg-save" type="button" aria-label="Save" title="Save">${RG_CHECK}</button></span>`
-        : `<span class="rg-rate"><b>${r.mining ? esc(rigSpeed(r.tries_per_second || 0)) : "—"}</b><small>${rate ? `<span data-no-i18n>${rate}</span> <span>shares an hour</span>` : ""}</small></span>`;
+        : `<span class="rg-rate"><b>${r.mining ? esc(rigSpeed(r.tries_per_second || 0)) : "—"}</b><small>${rate ? `<span data-no-i18n>${rate}</span> <span>shares/hr</span>` : ""}</small></span>`;
       return `<div class="rg-row${editing ? " editing" : ""}" data-rig="${esc(r.id)}">
         <div class="rg-main"><span class="rg-dot${r.online && r.mining ? " on" : ""}" aria-hidden="true"></span>
           <span class="rg-name">${name}<small>${state} · <span data-no-i18n>${esc(kind)}</span></small></span>
