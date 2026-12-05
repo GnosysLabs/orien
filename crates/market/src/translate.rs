@@ -29,8 +29,9 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// Fast and good with every language the wallet offers.
-const MODEL: &str = "google/gemini-3.8-flash";
+/// DeepSeek V4.1 Flash: fast, cheap and good with every language the
+/// wallet offers.
+const MODEL: &str = "deepseek/deepseek-v4.1-flash";
 const ENDPOINT: &str = "https://openrouter.ai/api/v1/chat/completions";
 /// The most translations may cost in a day, in dollars: a safety net, as a
 /// normal day costs a few cents.
@@ -259,10 +260,14 @@ impl Translator {
         let body = json!({
             "model": MODEL,
             "temperature": 0.1,
-            "max_tokens": 8000,
-            "reasoning": { "effort": "low" },
+            "max_tokens": 6000,
+            // Translation needs no thinking first: it would only cost more.
+            "reasoning": { "enabled": false },
             "response_format": { "type": "json_object" },
             "usage": { "include": true },
+            // Direct messages go through it: only providers that neither
+            // keep nor train on what they are sent.
+            "provider": { "data_collection": "deny" },
             "messages": [
                 { "role": "system", "content": format!(
                     "You translate messages from a public group chat about the Orien cryptocurrency (ORN) into {name}. \
