@@ -26,6 +26,21 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-05',
+    products: ['wallet'],
+    version: '1.12.3',
+    title: 'Mining on Android phones',
+    changes: [
+      'Android phones mine ORN. Mining stays off until you turn it on in Mine, and by default it runs only while the phone charges: a switch lets it mine on battery too.',
+      'Mining on a phone pauses while the phone is hot and carries on by itself once it cools. It keeps going with the screen off, with a notification showing while it does.',
+      'Choose how many of the phone’s cores mine, up to all of them. The benchmark measures for longer on phones, so it catches a phone slowing down as it warms.',
+      'On Android, Explorer sits beside Contacts at the top of Home, so Mine fits in Home’s row of buttons.',
+      'On iPhone, a pickaxe beside Contacts opens Your rigs: every machine mining for your account, live. iPhones themselves don’t mine.',
+      'In Your rigs, Add a rig turns into Done while the pairing steps show, so the same button puts them away.',
+      'A picture opened large always fits the window, however tall it is.',
+    ],
+  },
+  {
     date: '2026-12-04',
     products: ['wallet'],
     version: '1.12.2',
