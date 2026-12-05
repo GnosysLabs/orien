@@ -1132,6 +1132,18 @@ fn short_of(spendable: &HashMap<String, u64>, wallet: &Option<String>, orn: u64)
     wallet.as_ref().and_then(|w| spendable.get(w)).is_some_and(|n| *n < orn)
 }
 
+/// While this file exists the exchange takes nothing new: no offers, buy
+/// orders or parts. What is already under way still finishes, and open
+/// orders can still be cancelled.
+const EXCHANGE_CLOSED: &str = "/var/lib/orien-market/exchange-closed";
+
+fn exchange_open() -> Result<(), Failure> {
+    if std::path::Path::new(EXCHANGE_CLOSED).exists() {
+        return Err(Failure::Refused("The exchange is closed. Open orders can still be cancelled, and anything already under way finishes.".into()));
+    }
+    Ok(())
+}
+
 async fn open_swaps(State(app): State<Arc<App>>, Query(board): Query<Board>) -> Answer {
     let wanted = board.coins.unwrap_or_else(|| "btc".into());
     let coins: Vec<&str> = wanted.split(',').map(str::trim).filter(|c| matches!(*c, "sol" | "btc")).collect();
@@ -1247,6 +1259,7 @@ async fn open_swaps(State(app): State<Arc<App>>, Query(board): Query<Board>) -> 
 }
 
 async fn post_swap(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<NewSwap>) -> Answer {
+    exchange_open()?;
     let account = app.signed_in(&headers)?;
     let side = request.side.as_deref().unwrap_or("sell");
     let coin = request.coin.as_deref().unwrap_or("btc");
@@ -1291,6 +1304,7 @@ struct AddToSwap {
 
 /// More ORN on one of the seller's open SOL sell orders, at its price.
 async fn add_to_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<AddToSwap>) -> Answer {
+    exchange_open()?;
     let account = app.signed_in(&headers)?;
     let offer = app.store.lock().unwrap().add_to_offer(account, id, request.orn, request.lamports).map_err(refused)?;
     Ok(Json(json!({ "offer": offer })).into_response())
@@ -1303,6 +1317,7 @@ struct MergeSwaps {
 
 /// Two of the seller's open SOL sell orders at one price made one.
 async fn merge_swaps(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<MergeSwaps>) -> Answer {
+    exchange_open()?;
     let account = app.signed_in(&headers)?;
     let offer = app.store.lock().unwrap().merge_offers(account, id, request.from).map_err(refused)?;
     Ok(Json(json!({ "offer": offer })).into_response())
@@ -1351,6 +1366,7 @@ struct Take {
 }
 
 async fn take_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, body: Option<Json<Take>>) -> Answer {
+    exchange_open()?;
     let account = app.signed_in(&headers)?;
     let request = body.map(|Json(b)| b).unwrap_or_default();
     // A wallet on older swap rules would refuse a newer seller's shorter
@@ -1618,6 +1634,7 @@ struct NewFundedOrder {
 }
 
 async fn post_funded_order(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<NewFundedOrder>) -> Answer {
+    exchange_open()?;
     let buyer = app.signed_in(&headers)?;
     let Some(chain) = app.order_chain.clone() else {
         return Err(Failure::Refused("Funded buy orders are not enabled on this server yet.".into()));
@@ -1669,6 +1686,7 @@ async fn reserve_funded_order(
     Path(id): Path<i64>,
     Json(request): Json<ReserveFundedOrder>,
 ) -> Answer {
+    exchange_open()?;
     let seller = app.signed_in(&headers)?;
     let Some(chain) = app.order_chain.clone() else {
         return Err(Failure::Refused("Funded buy orders are not enabled on this server yet.".into()));
@@ -1858,6 +1876,7 @@ struct NewBookOrder {
 }
 
 async fn post_book_order(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<NewBookOrder>) -> Answer {
+    exchange_open()?;
     let buyer = app.signed_in(&headers)?;
     let Some(chain) = app.book_chain.clone() else {
         return Err(Failure::Refused("Buy orders that fill in parts are not enabled on this server yet.".into()));
@@ -1909,6 +1928,7 @@ struct ReserveBookPart {
 }
 
 async fn reserve_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<ReserveBookPart>) -> Answer {
+    exchange_open()?;
     let seller = app.signed_in(&headers)?;
     let Some(chain) = app.book_chain.clone() else {
         return Err(Failure::Refused("Buy orders that fill in parts are not enabled on this server yet.".into()));
