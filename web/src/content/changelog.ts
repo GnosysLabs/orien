@@ -28,6 +28,16 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-05',
     products: ['wallet'],
+    version: '1.12.7',
+    title: 'Autocorrect on iPhone, and every language translated',
+    changes: [
+      'Autocorrect and word suggestions work again when you type on iPhone.',
+      'Translated messages now come from any language into yours: Chinese into Spanish, Turkish into Japanese and every other pair, quoted replies included.',
+    ],
+  },
+  {
+    date: '2026-12-05',
+    products: ['wallet'],
     version: '1.12.6',
     title: 'Messages in your language',
     changes: [
