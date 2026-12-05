@@ -366,7 +366,8 @@ fn mining_flags(large: bool) -> RandomXFlag {
 
 /// Whether the 2 GB dataset fits. Computers say so by failing to allocate
 /// it; Android hands the memory out anyway and then closes the app when
-/// it runs short, so there it must be free beforehand, with room to spare.
+/// it runs short, so there it must be free beforehand: the dataset's 2,080
+/// MB plus a little over 300 MB to spare.
 #[cfg(feature = "randomx")]
 fn room_for_dataset() -> bool {
     #[cfg(target_os = "android")]
@@ -374,7 +375,7 @@ fn room_for_dataset() -> bool {
         let free_kb = std::fs::read_to_string("/proc/meminfo").ok().and_then(|info| {
             info.lines().find(|l| l.starts_with("MemAvailable:"))?.split_whitespace().nth(1)?.parse::<u64>().ok()
         });
-        return free_kb.is_some_and(|kb| kb >= 3 * 1024 * 1024);
+        return free_kb.is_some_and(|kb| kb >= 2_400 * 1024);
     }
     #[cfg(not(target_os = "android"))]
     true
