@@ -29,11 +29,11 @@ export const CHANGELOG: Entry[] = [
     date: '2026-12-05',
     products: ['wallet'],
     version: '1.12.8',
-    title: 'Orien Exchange closes, buy orders kept safe, autocorrect on phones',
+    title: 'Orien Exchange closes, and autocorrect on phones',
     changes: [
-      'A buy order placed while another was being worked on could vanish from the app, leaving its SOL at the order\'s one-time address. That can no longer happen, and the app now returns SOL left at any one-time address that never became an order.',
+      'Any SOL left at a buy order\'s one-time address that never became an order goes back to your SOL wallet by itself.',
       'Autocorrect and word suggestions now work in messages, posts, replies and descriptions on iPhone and Android. Addresses and codes still keep them off.',
-      'Orien Exchange is closed to new trades. Exchange now lists the outside exchanges; if you have an order or swap there still to finish or cancel, it shows as Your Orien Exchange orders.',
+      'Orien Exchange has closed and is gone from the app. Exchange now lists the outside exchanges you can trade ORN on.',
     ],
   },
   {
