@@ -3495,7 +3495,10 @@
   #emo-card[hidden] { display: none; }
   #emo-card.on { opacity: 1; transform: none; }
   #emo-card .gif-search { flex: none; height: 38px; margin-top: 8px; }
-  #emo-body { position: relative; flex: 1; min-height: 0; margin-top: 4px; overflow-y: auto; overscroll-behavior: contain; }
+  /* The list's top few pixels are always hidden, so nothing scrolling
+     shows in a sliver above the section name pinned at the top. */
+  #emo-body { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    -webkit-mask-image: linear-gradient(transparent 8px, #000 8px); mask-image: linear-gradient(transparent 8px, #000 8px); }
   #emo-body::-webkit-scrollbar { width: 0; }
   .emo-head { position: sticky; top: 0; z-index: 1; padding: 10px 4px 6px; background: var(--surface);
     font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); }
