@@ -37,8 +37,20 @@ pub const MAX_OPTION: usize = 25;
 pub const POLL_HOURS: [u64; 3] = [24, 72, 168];
 const POSTS_AN_HOUR: i64 = 20;
 const PAGE: i64 = 30;
-/// The reactions anyone can leave.
+/// The reactions offered first, one tap away. Any emoji in EMOJI may be
+/// left.
 pub const REACTIONS: [&str; 5] = ["⛏️", "🔥", "❤️", "👏", "😂"];
+/// Every emoji a reaction may be, one a line: the full set up to Emoji 14,
+/// as the apps' pickers show it.
+const EMOJI: &str = include_str!("emoji.txt");
+/// Different emoji one post or message may carry, so none fills up with them.
+pub const REACTION_KINDS: i64 = 20;
+
+/// Whether `emoji` may be left as a reaction.
+pub fn is_reaction(emoji: &str) -> bool {
+    static ALL: std::sync::OnceLock<std::collections::HashSet<&'static str>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| EMOJI.lines().filter(|line| !line.is_empty()).collect()).contains(emoji)
+}
 
 /// How many names a reaction lists, for hovering over it; the rest are
 /// counted ("and 3 others").
@@ -601,8 +613,8 @@ impl Store {
 
     /// Adds `emoji` from `account`, or takes it back. Gives whether it is on.
     pub fn react(&self, account: i64, post: i64, emoji: &str) -> Result<bool> {
-        if !REACTIONS.contains(&emoji) {
-            bail!("that reaction isn't one of {}", REACTIONS.join(" "));
+        if !is_reaction(emoji) {
+            bail!("that reaction isn't an emoji");
         }
         let there: bool = self
             .db
@@ -617,6 +629,14 @@ impl Store {
             params![post, account, emoji],
         )?;
         if taken == 0 {
+            let others: i64 = self.db.query_row(
+                "SELECT COUNT(DISTINCT emoji) FROM reactions WHERE post = ?1 AND emoji != ?2",
+                params![post, emoji],
+                |row| row.get(0),
+            )?;
+            if others >= REACTION_KINDS {
+                bail!("that post has as many different reactions as it can take");
+            }
             self.db.execute("INSERT INTO reactions (post, account, emoji) VALUES (?1, ?2, ?3)", params![post, account, emoji])?;
         }
         self.notice_reaction(post, account, emoji, taken == 0, Some(now()))?;
@@ -756,7 +776,7 @@ impl Store {
         }
         for post in &mut posts {
             let id = post["id"].as_i64().unwrap_or(0);
-            let mut counts = self.db.prepare("SELECT emoji, COUNT(*), MAX(account = ?2) FROM reactions WHERE post = ?1 GROUP BY emoji")?;
+            let mut counts = self.db.prepare("SELECT emoji, COUNT(*), MAX(account = ?2) FROM reactions WHERE post = ?1 GROUP BY emoji ORDER BY MIN(rowid)")?;
             let reactions: Vec<(String, i64, bool)> = counts
                 .query_map(params![id, viewer.unwrap_or(-1)], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
                 .collect::<rusqlite::Result<_>>()?;

@@ -12,7 +12,7 @@
 //! answered hears it in the bell; ordinary messages ring nothing.
 
 use crate::api::{App, Failure, refused, screened};
-use crate::community::{Gif, MAX_PICTURES, REACTIONS};
+use crate::community::{Gif, MAX_PICTURES, REACTION_KINDS, REACTIONS, is_reaction};
 use crate::store::{Store, now};
 use anyhow::{Result, bail};
 use axum::extract::{Path, Query, State};
@@ -87,6 +87,7 @@ impl Store {
                  PRIMARY KEY (message, account, emoji)
              );
              -- Someone answered `account`'s message: `reply` is the answer.
+             -- Or, with an emoji, reacted to it: `reply` is their message.
              CREATE TABLE IF NOT EXISTS room_notices (
                  id INTEGER PRIMARY KEY,
                  account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -128,6 +129,15 @@ impl Store {
                  at INTEGER NOT NULL
              );",
         )?;
+        // Added for reactions ringing the bell.
+        let has_emoji: bool = self.db.query_row(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('room_notices') WHERE name = 'emoji'",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_emoji {
+            self.db.execute("ALTER TABLE room_notices ADD COLUMN emoji TEXT NOT NULL DEFAULT ''", [])?;
+        }
         Ok(())
     }
 
@@ -453,8 +463,8 @@ impl Store {
     /// whether it is on.
     pub fn room_react(&self, account: i64, id: i64, emoji: &str) -> Result<bool> {
         self.may_talk(account)?;
-        if !REACTIONS.contains(&emoji) {
-            bail!("that reaction isn't one of {}", REACTIONS.join(" "));
+        if !is_reaction(emoji) {
+            bail!("that reaction isn't an emoji");
         }
         let author: Option<i64> = self
             .db
@@ -469,7 +479,28 @@ impl Store {
             params![id, account, emoji],
         )?;
         if taken == 0 {
+            let others: i64 = self.db.query_row(
+                "SELECT COUNT(DISTINCT emoji) FROM room_reactions WHERE message = ?1 AND emoji != ?2",
+                params![id, emoji],
+                |row| row.get(0),
+            )?;
+            if others >= REACTION_KINDS {
+                bail!("that message has as many different reactions as it can take");
+            }
             self.db.execute("INSERT INTO room_reactions (message, account, emoji) VALUES (?1, ?2, ?3)", params![id, account, emoji])?;
+            // Its author hears, as for an answer (unless it's their own, or
+            // they blocked whoever reacted).
+            if author != account && !self.blocked_by(author, account)? {
+                self.db.execute(
+                    "INSERT INTO room_notices (account, reply, actor, created, emoji) VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![author, id, account, now() as i64, emoji],
+                )?;
+            }
+        } else {
+            self.db.execute(
+                "DELETE FROM room_notices WHERE reply = ?1 AND actor = ?2 AND emoji = ?3",
+                params![id, account, emoji],
+            )?;
         }
         self.bump_room_message(id)?;
         Ok(taken == 0)
@@ -551,7 +582,7 @@ impl Store {
                 None => None,
             };
             let mut counts =
-                self.db.prepare_cached("SELECT emoji, COUNT(*), MAX(account = ?2) FROM room_reactions WHERE message = ?1 GROUP BY emoji")?;
+                self.db.prepare_cached("SELECT emoji, COUNT(*), MAX(account = ?2) FROM room_reactions WHERE message = ?1 GROUP BY emoji ORDER BY MIN(rowid)")?;
             let mut reactions: Vec<Value> = counts
                 .query_map(params![id, viewer], |row| {
                     Ok(json!({ "emoji": row.get::<_, String>(0)?, "count": row.get::<_, i64>(1)?, "me": row.get::<_, bool>(2)? }))
@@ -637,14 +668,16 @@ impl Store {
     }
 
     /// The bell's lines for answers to `account`'s messages since `from`:
-    /// one per message answered, with everyone who answered it.
-    pub(crate) fn room_notices(&self, account: i64, from: u64, seen_at: u64) -> Result<Vec<Value>> {
+    /// one per message answered, with everyone who answered it. With
+    /// `reacts`, reactions to them too: one line per message, with everyone
+    /// who reacted and their emoji.
+    pub(crate) fn room_notices(&self, account: i64, from: u64, seen_at: u64, reacts: bool) -> Result<Vec<Value>> {
         let mut statement = self.db.prepare(&format!(
             "SELECT n.reply, r.reply_to, n.created, a.name, a.picture, r.body
              FROM room_notices n
              JOIN room_messages r ON r.id = n.reply
              JOIN accounts a ON a.id = n.actor
-             WHERE n.account = ?1 AND n.created > ?3 AND r.removed = 0 AND NOT {}
+             WHERE n.account = ?1 AND n.created > ?3 AND r.removed = 0 AND n.emoji = '' AND NOT {}
              ORDER BY n.created DESC, n.id DESC",
             hidden("n.actor")
         ))?;
@@ -686,6 +719,66 @@ impl Store {
                         "emojis": [],
                     }));
                 }
+            }
+        }
+        if reacts {
+            lines.extend(self.room_react_notices(account, from, seen_at)?);
+        }
+        Ok(lines)
+    }
+
+    /// Reactions to `account`'s messages since `from`, a line per message.
+    fn room_react_notices(&self, account: i64, from: u64, seen_at: u64) -> Result<Vec<Value>> {
+        let mut statement = self.db.prepare(&format!(
+            "SELECT n.reply, n.created, n.emoji, a.name, a.picture, r.body
+             FROM room_notices n
+             JOIN room_messages r ON r.id = n.reply
+             JOIN accounts a ON a.id = n.actor
+             WHERE n.account = ?1 AND n.created > ?3 AND r.removed = 0 AND n.emoji != '' AND NOT {}
+             ORDER BY n.created DESC, n.id DESC",
+            hidden("n.actor")
+        ))?;
+        let rows: Vec<(i64, i64, String, String, Option<String>, String)> = statement
+            .query_map(params![account, account, from as i64], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut lines: Vec<Value> = Vec::new();
+        for (message, created, emoji, name, picture, body) in rows {
+            let index = match lines.iter().position(|line| line["message"] == json!(message)) {
+                Some(index) => index,
+                None => {
+                    let words: String = body.split_whitespace().collect::<Vec<_>>().join(" ");
+                    let cut: String = words.chars().take(90).collect();
+                    let text = if cut.chars().count() < words.chars().count() { format!("{cut}…") } else { cut };
+                    lines.push(json!({
+                        "kind": "room_react",
+                        "message": message,
+                        "text": text,
+                        "time": created,
+                        "unseen": false,
+                        "people": [],
+                        "others": 0,
+                        "emojis": [],
+                    }));
+                    lines.len() - 1
+                }
+            };
+            let line = &mut lines[index];
+            if created as u64 > seen_at {
+                line["unseen"] = json!(true);
+            }
+            let people = line["people"].as_array_mut().expect("a list");
+            if !people.iter().any(|p| p["name"] == name) {
+                if people.len() < 3 {
+                    people.push(json!({ "name": name, "picture": picture }));
+                } else {
+                    line["others"] = json!(line["others"].as_i64().unwrap_or(0) + 1);
+                }
+            }
+            let emojis = line["emojis"].as_array_mut().expect("a list");
+            if !emojis.iter().any(|e| e == &emoji) {
+                emojis.push(json!(emoji));
             }
         }
         Ok(lines)
@@ -919,7 +1012,54 @@ mod tests {
         assert!(again["messages"].as_array().unwrap().is_empty() && again["changed"].as_array().unwrap().is_empty());
         // Reacting twice takes it back.
         assert!(!store.room_react(sam, ids[6], "🔥").unwrap());
-        assert!(store.room_react(sam, ids[6], "🙃").is_err());
+        assert!(store.room_react(sam, ids[6], "hi").is_err());
+    }
+
+    #[test]
+    fn any_emoji_reacts_up_to_twenty_kinds_and_rings_the_bell() {
+        let (store, maya, sam, ana) = people();
+        store.verified_wallet_for_tests(ana, &"2".repeat(64)).unwrap();
+        let mine = store.room_send(maya, "gm everyone", &[], None, None).unwrap();
+        assert!(store.room_react(sam, mine, "🦊").unwrap());
+        store.room_react(ana, mine, "🦊").unwrap();
+        store.room_react(ana, mine, "🚀").unwrap();
+        store.room_react(maya, mine, "🎉").unwrap();
+        // Chips in the order they were first left.
+        let page = store.room_page(Some(maya), &RoomAsk::default()).unwrap();
+        let chips: Vec<&str> = page["messages"][0]["reactions"].as_array().unwrap().iter().map(|r| r["emoji"].as_str().unwrap()).collect();
+        assert_eq!(chips, ["🦊", "🚀", "🎉"]);
+        // Only apps that ask hear of reactions; one line for the message,
+        // everyone but Maya herself.
+        assert!(store.room_notices(maya, 0, 0, false).unwrap().is_empty());
+        let lines = store.room_notices(maya, 0, 0, true).unwrap();
+        assert_eq!(lines.len(), 1, "{lines:#?}");
+        assert_eq!(lines[0]["kind"], "room_react");
+        assert_eq!(lines[0]["message"], mine);
+        assert_eq!(lines[0]["text"], "gm everyone");
+        assert_eq!(lines[0]["unseen"], true);
+        let mut who: Vec<&str> = lines[0]["people"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
+        who.sort();
+        assert_eq!(who, ["Ana", "Sam"]);
+        let mut emojis: Vec<&str> = lines[0]["emojis"].as_array().unwrap().iter().map(|e| e.as_str().unwrap()).collect();
+        emojis.sort();
+        assert_eq!(emojis, ["🚀", "🦊"]);
+        // Taken back, the bell forgets it.
+        store.room_react(ana, mine, "🚀").unwrap();
+        store.room_react(ana, mine, "🦊").unwrap();
+        let lines = store.room_notices(maya, 0, 0, true).unwrap();
+        assert_eq!(lines[0]["people"].as_array().unwrap().len(), 1);
+        assert_eq!(lines[0]["emojis"], serde_json::json!(["🦊"]));
+        // Twenty different emoji at most; ones already there still count up.
+        let many = ["😀", "😃", "😄", "😁", "😆", "😅", "🤣", "🙂", "🙃", "😉", "😊", "😇", "🥰", "😍", "🤩", "😘", "😗", "😚"];
+        for emoji in many {
+            store.room_react(sam, mine, emoji).unwrap();
+        }
+        assert!(store.room_react(ana, mine, "😋").unwrap_err().to_string().contains("as many different reactions"));
+        assert!(store.room_react(ana, mine, "🦊").unwrap());
+        // The same for posts.
+        let post = store.add_post(maya, "First block mined", None).unwrap();
+        assert!(store.react(sam, post, "🦊").unwrap());
+        assert!(store.react(sam, post, "hi").is_err());
     }
 
     #[test]
@@ -927,10 +1067,10 @@ mod tests {
         let (store, maya, sam, _ana) = people();
         let mine = store.room_send(maya, "anyone mining tonight?", &[], None, None).unwrap();
         store.room_send(sam, "me!", &[], None, Some(mine)).unwrap();
-        let lines = store.room_notices(maya, 0, 0).unwrap();
+        let lines = store.room_notices(maya, 0, 0, false).unwrap();
         assert_eq!(lines.len(), 1);
         assert_eq!((lines[0]["kind"].as_str(), lines[0]["text"].as_str(), lines[0]["reply_to"].as_i64()), (Some("room_reply"), Some("me!"), Some(mine)));
-        assert!(store.room_notices(sam, 0, 0).unwrap().is_empty());
+        assert!(store.room_notices(sam, 0, 0, false).unwrap().is_empty());
         let names = |viewer: Option<i64>| {
             store.room_page(viewer, &RoomAsk::default()).unwrap()["messages"]
                 .as_array()
@@ -943,7 +1083,7 @@ mod tests {
         assert_eq!(names(Some(maya)), ["Maya"]);
         assert_eq!(names(Some(sam)), ["Sam"]);
         assert_eq!(names(None), ["Maya", "Sam"]);
-        assert!(store.room_notices(maya, 0, 0).unwrap().is_empty(), "nothing from someone blocked");
+        assert!(store.room_notices(maya, 0, 0, false).unwrap().is_empty(), "nothing from someone blocked");
         assert!(store.room_react(sam, mine, "❤️").is_err());
     }
 
