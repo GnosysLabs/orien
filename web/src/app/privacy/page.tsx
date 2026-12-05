@@ -121,6 +121,11 @@ export default function PrivacyPage() {
             listings, names, bios, pictures and messages. They see what is checked, not who you are.
           </li>
           <li>
+            <strong>Translation:</strong> to show messages in your language, the text of group chat and direct messages
+            may be sent to a translation model through OpenRouter. You can turn this off in Orien Wallet under Settings ›
+            Language › Translate messages; then nothing you send or receive is translated.
+          </li>
+          <li>
             <strong>YouTube</strong> plays a video someone links to in the community, through its player that sets no
             cookies. YouTube’s servers see your connection when such a post is on your screen, as on any page with a
             video.
