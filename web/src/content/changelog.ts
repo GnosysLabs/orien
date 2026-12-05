@@ -28,6 +28,16 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-05',
     products: ['wallet'],
+    version: '1.12.5',
+    title: 'Faster mining on Android phones',
+    changes: [
+      'Android phones with 2.4 GB of memory free mine at full speed, about four times faster than before on most phones with 6 GB or more. Phones with less carry on in the slower light mode.',
+      'On computers, Messages beside a chat keeps its header in place again, with nothing showing above its line.',
+    ],
+  },
+  {
+    date: '2026-12-05',
+    products: ['wallet'],
     version: '1.12.4',
     title: 'Your rigs, tidier; Back always at hand on phones',
     changes: [
