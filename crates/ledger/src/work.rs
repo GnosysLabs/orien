@@ -364,6 +364,22 @@ fn mining_flags(large: bool) -> RandomXFlag {
     if large { flags | RandomXFlag::FLAG_LARGE_PAGES } else { flags }
 }
 
+/// Whether the 2 GB dataset fits. Computers say so by failing to allocate
+/// it; Android hands the memory out anyway and then closes the app when
+/// it runs short, so there it must be free beforehand, with room to spare.
+#[cfg(feature = "randomx")]
+fn room_for_dataset() -> bool {
+    #[cfg(target_os = "android")]
+    {
+        let free_kb = std::fs::read_to_string("/proc/meminfo").ok().and_then(|info| {
+            info.lines().find(|l| l.starts_with("MemAvailable:"))?.split_whitespace().nth(1)?.parse::<u64>().ok()
+        });
+        return free_kb.is_some_and(|kb| kb >= 3 * 1024 * 1024);
+    }
+    #[cfg(not(target_os = "android"))]
+    true
+}
+
 /// Whether to try large pages at all: Macs cannot use them for RandomX.
 #[cfg(feature = "randomx")]
 const TRY_LARGE: bool = cfg!(any(target_os = "windows", target_os = "linux"));
@@ -412,6 +428,8 @@ impl Prepared {
             if let Some(full) = full_large {
                 dataset = Some(Shared(full));
                 large = true;
+            } else if !room_for_dataset() {
+                cache = Some(Shared(made));
             } else {
                 match RandomXDataset::new(mining_flags(false) | RandomXFlag::FLAG_FULL_MEM, made.clone(), 0) {
                     Ok(full) => dataset = Some(Shared(full)),

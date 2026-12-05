@@ -481,7 +481,12 @@
   body.phone header { height: 52px; margin: 0 -20px 10px; -webkit-app-region: no-drag; }
   /* iPhones use the Market; mining and swaps stay on computers, which keep
      the wallet running while a swap needs it. */
-  body:is(.phone, .ipad) :is(#go-mine, #go-swap, #swap-alert, #choose, .update) { display: none !important; }
+  body:is(.phone, .ipad) :is(#go-swap, #swap-alert, #choose, .update) { display: none !important; }
+  /* Android phones mine (iPhones may not): Mine joins Home's row of
+     buttons, and the explorer moves up beside Contacts to make room. */
+  body:is(.ipad, .phone:not(.android)) #go-mine { display: none !important; }
+  body.phone.android #go-explorer-tile { display: none !important; }
+  body.phone.android #home #go-explorer { display: inline-flex !important; }
   /* iPads: the big-window layout, below the status bar and above the home
      bar, with no window to resize and no mining panel. */
   body.ipad { -webkit-tap-highlight-color: transparent; padding-bottom: max(28px, var(--safe-bottom)); }
@@ -5283,6 +5288,10 @@
         <input type="range" id="mn-cpu" min="1" max="10" step="1" value="5">
         <div class="mn-legend" id="mn-legend" hidden><span><i class="cool"></i>Cooler, fewer shares</span><span><i class="warm"></i>More heat, no more ORN</span></div>
       </div>
+      <!-- Android phones: mining waits for the charger unless this is off. -->
+      <div class="set-group" id="mn-charge-group" data-gap="lg" hidden>
+        <label class="set-row"><span class="set-txt"><b>Only while charging</b><small>Mining pauses off the charger, so it never runs the battery down</small></span><input type="checkbox" class="switch" id="mn-charge"></label>
+      </div>
       <div class="bench" data-gap="lg">
         <div class="bt"><b id="mn-bench-title">Find your sweet spot</b><span id="mn-bench-text"></span></div>
         <button class="secondary" id="mn-bench">Benchmark</button>
@@ -5300,7 +5309,7 @@
       </div>
       <p class="fineprint" id="mn-light" hidden>Light mode: under 2 GB of free memory, so it mines more slowly.</p>
       <p class="fineprint" id="mn-large-on" hidden>Mining in large pages of memory, for extra speed.</p>
-      <p class="fineprint"><span id="mn-odds"></span>Needs about 2 GB of memory. Rewards depend on how much everyone else mines.</p>
+      <p class="fineprint"><span id="mn-odds"></span><span id="mn-memory">Needs about 2 GB of memory. </span>Rewards depend on how much everyone else mines.</p>
       </div>
       <!-- Every machine that mines for this account: Orien Wallets signed in
            to it, and headless rigs paired with its code. -->
@@ -6065,6 +6074,10 @@
   if (ios) invoke("biometry_kind").then((kind) => { if (kind) bio = kind; }).catch(() => {});
   if (phone) {
     document.body.classList.add(ipad ? "ipad" : "phone");
+    if (android) {
+      document.body.classList.add("android");
+      document.getElementById("go-contacts").after(document.getElementById("go-explorer"));
+    }
     // The keyboard opens only when a box is tapped, never by itself as a
     // screen opens, so screens don't jump as they appear.
     const focus = HTMLElement.prototype.focus;
@@ -7214,7 +7227,7 @@
       if (lastBalance !== view.balance && board.me && typeof paintVerifyCard === "function") paintVerifyCard();
       lastBalance = view.balance;
       lockWithBiometrics();
-      invoke("mine_status").then((m) => mineButton(m.status.running)).catch(() => {});
+      invoke("mine_status").then((m) => mineButton(m.status.running || !!m.paused)).catch(() => {});
       // Connected when the validators that answer hold enough of the stake
       // to make payments final: one of many being down is nothing to worry
       // about, so no count here (the explorer has each validator's state).
@@ -7540,6 +7553,18 @@
   $("wallet-chip").onclick = showWallets;
 
   // ---- Mining ----
+  // Android phones mine too: their own words, and the charging switch.
+  if (android) {
+    $("mn-tab-here").textContent = "This phone";
+    $("mine").querySelector("#mn-here > .lede").textContent = "Earn a share of each hour's new ORN. Mining carries on with the screen off, and pauses while the phone is hot.";
+    $("mn-light").textContent = "Light mode: not enough free memory for full speed, so it mines more slowly.";
+    $("mn-charge-group").hidden = false;
+    $("mn-memory").hidden = true;
+  }
+  $("mn-charge").onchange = async () => {
+    try { await invoke("mine_on_battery", { on: !$("mn-charge").checked }); } catch (e) { problem("mine-problem", e); }
+    mineStatus(false);
+  };
   let mineTimer = null, mineCores = 0;
   let mineSweet = null, mineBench = null;
   // The slider's label, and its colours once the sweet spot is known.
@@ -7564,7 +7589,7 @@
   // The benchmark card: an offer, progress, or what it found.
   function benchText(s) {
     const steps = (s.bench && s.bench.steps) || Math.min(mineCores, 6) || 6;
-    const minutes = Math.max(1, Math.round(steps * 17 / 60));
+    const minutes = Math.max(1, Math.round(steps * (android ? 32 : 17) / 60));
     const go = $("mn-bench");
     if (s.bench) {
       $("mn-bench-title").textContent = "Benchmarking…";
@@ -7578,7 +7603,7 @@
       go.textContent = "Benchmark again";
     } else {
       $("mn-bench-title").textContent = "Find your sweet spot";
-      $("mn-bench-text").textContent = `Mines at a few settings for about ${minutes === 1 ? "a minute" : `${minutes} minutes`} to find the one that earns the most without wasting heat. The fans may spin up.`;
+      $("mn-bench-text").textContent = `Mines at a few settings for about ${minutes === 1 ? "a minute" : `${minutes} minutes`} to find the one that earns the most without wasting heat. ${android ? "The phone may get warm." : "The fans may spin up."}`;
       go.textContent = "Benchmark";
     }
     // The first offer shines; afterwards it's a quiet button.
@@ -7639,7 +7664,10 @@
     let m;
     try { m = await invoke("mine_status"); } catch (e) { problem("mine-problem", e); return; }
     const s = m.status;
-    mineButton(s.running);
+    // Paused for the charger or the heat: still on, and Stop ends it.
+    const paused = m.paused || null, on = s.running || !!paused;
+    mineButton(on);
+    $("mn-charge").checked = !m.on_battery;
     mineCores = s.cores;
     mineSweet = m.sweet || null;
     mineBench = s.bench || null;
@@ -7653,7 +7681,7 @@
     benchText(s);
     $("mn-wallet").textContent = m.wallet || (s.address ? short(s.address) : "this wallet");
     const speed = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : n >= 1e4 ? Math.round(n).toLocaleString() : n.toFixed(n < 10 ? 1 : 0);
-    $("mn-speed").textContent = !s.running ? "Stopped"
+    $("mn-speed").textContent = paused ? paused : !s.running ? "Stopped"
       : s.preparing ? "Getting ready (about a minute)"
       : s.tries_per_second ? `${speed(s.tries_per_second)} tries a second` : "Starting…";
     $("mn-light").hidden = !(s.running && s.light);
@@ -7685,8 +7713,8 @@
     // Ready means trying: until the first tries are counted it's still
     // getting ready, so Stop mining never flashes up in between.
     const readying = !!(s.running && (s.preparing || !s.tries_per_second));
-    $("mn-go").textContent = readying ? "Getting ready…" : s.running ? "Stop mining" : "Start mining";
-    $("mn-go").className = s.running ? "secondary" : "primary pearl";
+    $("mn-go").textContent = readying ? "Getting ready…" : on ? "Stop mining" : "Start mining";
+    $("mn-go").className = on ? "secondary" : "primary pearl";
     $("mn-go").disabled = readying;
     if (s.problem && !s.running) problem("mine-problem", s.problem); else $("mine-problem").hidden = true;
     // Home's mining card, in big windows: the same figures, briefly.
@@ -8661,10 +8689,10 @@
   setInterval(loadHomeRigs, 60000);
   setTimeout(loadHomeRigs, 5000);
   // This app's own line in Your rigs: while it mines, every five seconds,
-  // and once more when it stops. Phones don't mine, so don't report.
+  // and once more when it stops. iPhones don't mine, so don't report.
   let rigReportedAt = 0, rigWasMining = false, rigLocal = null;
   async function reportRig() {
-    if (phone || !board.me) return;
+    if ((phone && !android) || !board.me) return;
     let m;
     try { m = await invoke("mine_status"); } catch { return; }
     const s = m.status, mining = !!s.running;
@@ -8708,7 +8736,7 @@
     $("mn-go").disabled = true;
     try {
       const s = await mineStatus(false);
-      if (s && s.running) await invoke("mine_stop");
+      if (s && (s.running || $("mn-go").textContent === "Stop mining")) await invoke("mine_stop");
       else {
         // At once, before the first status arrives.
         $("mn-go").textContent = "Getting ready…"; $("mn-go").className = "secondary"; $("mn-go").disabled = true;

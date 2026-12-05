@@ -18,6 +18,17 @@ const ROUND: Duration = Duration::from_secs(5);
 
 /// The processor cores this computer has.
 pub fn cores() -> usize {
+    // Android switches cores off while the phone idles, so what's running
+    // now can be fewer than it has: count the cores present ("0-7").
+    #[cfg(target_os = "android")]
+    if let Some(n) = std::fs::read_to_string("/sys/devices/system/cpu/present").ok().and_then(|text| {
+        text.trim().split(',').map(|range| match range.split_once('-') {
+            Some((a, b)) => Some(b.parse::<usize>().ok()? + 1 - a.parse::<usize>().ok()?),
+            None => range.parse::<usize>().ok().map(|_| 1),
+        }).sum::<Option<usize>>()
+    }) {
+        return n.max(1);
+    }
     thread::available_parallelism().map_or(1, |n| n.get())
 }
 

@@ -26,20 +26,69 @@ use cmake::Config;
 
 #[allow(clippy::too_many_lines)]
 fn main() {
-    let randomx_path = Config::new(env::var("RANDOMX_DIR").unwrap_or_else(|_| "RandomX".to_string()))
-        .define("DARCH", "native")
-        .build();
+    let mut config = Config::new(env::var("RANDOMX_DIR").unwrap_or_else(|_| "RandomX".to_string()));
+    config.define("DARCH", "native");
+    // Android: CMake builds with the NDK's own toolchain file.
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        let ndk = ["NDK_HOME", "ANDROID_NDK_HOME", "ANDROID_NDK_ROOT", "ANDROID_NDK"]
+            .iter()
+            .find_map(|name| env::var(name).ok())
+            .expect("set NDK_HOME to the Android NDK");
+        let abi = match env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
+            Ok("aarch64") => "arm64-v8a",
+            Ok("arm") => "armeabi-v7a",
+            Ok("x86") => "x86",
+            _ => "x86_64",
+        };
+        config
+            .define("CMAKE_TOOLCHAIN_FILE", format!("{ndk}/build/cmake/android.toolchain.cmake"))
+            .define("ANDROID_ABI", abi)
+            .define("ANDROID_PLATFORM", "android-24");
+    }
+    let randomx_path = config.build();
 
     println!("cargo:rustc-link-search=native={}/lib64", randomx_path.display());
     println!("cargo:rustc-link-search=native={}/lib", randomx_path.display());
     println!("cargo:rustc-link-lib=static=randomx");
+    println!("cargo:rerun-if-env-changed=NDK_HOME");
     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or("linux".to_string());
     let dylib_name = match target_os.as_str() {
         "freebsd" | "macos" | "ios" => "c++", // FreeBSD, macOS and iOS use "c++"
         "windows" => "msvcrt",                // Use MSVC runtime on Windows
         _ => "stdc++",                        // Default for other systems (Linux, etc.)
     };
-    println!("cargo:rustc-link-lib=dylib={}", dylib_name);
+    if target_os == "android" {
+        // The NDK's C++ library, built in (Android apps carry no shared
+        // copy), and the compiler's helpers: RandomX's JIT clears the
+        // processor's instruction cache with __clear_cache, which lives
+        // there. Copied to a folder of their own: the NDK's library folder
+        // also holds a static libc, which must never be linked in.
+        let ndk = ["NDK_HOME", "ANDROID_NDK_HOME", "ANDROID_NDK_ROOT", "ANDROID_NDK"].iter().find_map(|name| env::var(name).ok()).unwrap_or_default();
+        let (triple, builtins) = match env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
+            Ok("aarch64") => ("aarch64-linux-android", "aarch64"),
+            Ok("arm") => ("arm-linux-androideabi", "arm"),
+            Ok("x86") => ("i686-linux-android", "i686"),
+            _ => ("x86_64-linux-android", "x86_64"),
+        };
+        let own = std::path::PathBuf::from(env::var("OUT_DIR").expect("cargo sets OUT_DIR")).join("android-libs");
+        std::fs::create_dir_all(&own).expect("making a folder in OUT_DIR");
+        for host in ["darwin-x86_64", "linux-x86_64", "windows-x86_64"] {
+            let prebuilt = std::path::PathBuf::from(format!("{ndk}/toolchains/llvm/prebuilt/{host}"));
+            for name in ["libc++_static.a", "libc++abi.a"] {
+                let _ = std::fs::copy(prebuilt.join("sysroot/usr/lib").join(triple).join(name), own.join(name));
+            }
+            for version in std::fs::read_dir(prebuilt.join("lib/clang")).into_iter().flatten().flatten() {
+                let name = format!("libclang_rt.builtins-{builtins}-android.a");
+                let _ = std::fs::copy(version.path().join("lib/linux").join(&name), own.join(&name));
+            }
+        }
+        println!("cargo:rustc-link-search=native={}", own.display());
+        println!("cargo:rustc-link-lib=static=c++_static");
+        println!("cargo:rustc-link-lib=static=c++abi");
+        println!("cargo:rustc-link-lib=static=clang_rt.builtins-{builtins}-android");
+    } else {
+        println!("cargo:rustc-link-lib=dylib={}", dylib_name);
+    }
 
     if cfg!(target_os = "windows") {
         println!("cargo:rustc-link-lib=advapi32");

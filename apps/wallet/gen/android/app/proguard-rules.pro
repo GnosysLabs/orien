@@ -23,6 +23,8 @@
 # Orien: Rust calls Bio over JNI, so keep it whole and by name.
 -keep class network.orien.wallet.Bio { *; }
 -keep class network.orien.wallet.Updates { *; }
+-keep class network.orien.wallet.Power { *; }
+-keep class network.orien.wallet.Mine { *; }
 # The page calls window.OrienAndroid (MainActivity's insets).
 -keepclassmembers class * {
   @android.webkit.JavascriptInterface <methods>;

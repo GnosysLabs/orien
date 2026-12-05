@@ -25,8 +25,10 @@ mod haptics;
 mod linux;
 #[cfg(desktop)]
 mod large_pages;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod mining;
+#[cfg(target_os = "android")]
+mod mine_guard;
 mod money;
 mod orders;
 mod pair;
@@ -604,9 +606,14 @@ struct Settings {
     #[serde(default)]
     resume_mining: Option<usize>,
     /// What the benchmark found on this computer.
-    #[cfg(desktop)]
+    #[cfg(any(desktop, target_os = "android"))]
     #[serde(default)]
     mining_sweet: Option<mining::Sweet>,
+    /// Android: mining carries on with the phone off its charger. Off
+    /// unless the person turns it on: mining pauses until the phone
+    /// charges.
+    #[serde(default)]
+    mining_on_battery: bool,
     /// This app granted Windows' "Lock pages in memory" right to the
     /// account, so mining can use large pages from the next sign-in.
     #[serde(default)]
@@ -1317,8 +1324,8 @@ fn forget_wallet(app: AppHandle, path: String) -> Result<(), String> {
     save_settings(&dir, &settings)
 }
 
-/// Mining, on desktops only.
-#[cfg(desktop)]
+/// Mining, on computers and Android phones.
+#[cfg(any(desktop, target_os = "android"))]
 mod mine_commands {
     use super::*;
 
@@ -1339,13 +1346,19 @@ pub fn mine_start(app: AppHandle, threads: usize) -> Result<(), String> {
     let mut saved = settings(&dir);
     saved.mining_threads = Some(threads.max(1));
     save_settings(&dir, &saved)?;
-    let file = genesis.clone();
-    mining::start(account, threads, move || connect(&file), genesis);
+    #[cfg(target_os = "android")]
+    crate::mine_guard::want(account, threads, genesis, saved.mining_on_battery);
+    #[cfg(desktop)]
+    {
+        let file = genesis.clone();
+        mining::start(account, threads, move || connect(&file), genesis);
+    }
     Ok(())
 }
 
 /// Notes that mining is running, just before an update restarts the app,
 /// so the new copy starts it again. Quitting or stopping never sets this.
+#[cfg(desktop)]
 pub fn remember_for_update(app: &AppHandle) {
     let status = mining::status();
     if !status.running {
@@ -1358,6 +1371,7 @@ pub fn remember_for_update(app: &AppHandle) {
 }
 
 /// An update that didn't install: nothing to start again.
+#[cfg(desktop)]
 pub fn forget_resume(app: &AppHandle) {
     let Ok(dir) = folder(app) else { return };
     let mut saved = settings(&dir);
@@ -1383,7 +1397,24 @@ pub fn mine_resume(app: AppHandle) -> Result<bool, String> {
 
 #[tauri::command]
 pub async fn mine_stop() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(mining::stop).await.map_err(|error| error.to_string())
+    #[cfg(target_os = "android")]
+    let stop = crate::mine_guard::unwant;
+    #[cfg(desktop)]
+    let stop = mining::stop;
+    tauri::async_runtime::spawn_blocking(stop).await.map_err(|error| error.to_string())
+}
+
+/// Android: whether mining carries on off the charger. Elsewhere mining
+/// doesn't ask.
+#[tauri::command]
+pub fn mine_on_battery(app: AppHandle, on: bool) -> Result<(), String> {
+    let dir = folder(&app)?;
+    let mut saved = settings(&dir);
+    saved.mining_on_battery = on;
+    save_settings(&dir, &saved)?;
+    #[cfg(target_os = "android")]
+    crate::mine_guard::on_battery(on);
+    Ok(())
 }
 
 /// Changes how many threads mine while it runs, without restarting it,
@@ -1394,6 +1425,8 @@ pub fn mine_set(app: AppHandle, threads: usize) -> Result<bool, String> {
     let mut saved = settings(&dir);
     saved.mining_threads = Some(threads.max(1));
     save_settings(&dir, &saved)?;
+    #[cfg(target_os = "android")]
+    crate::mine_guard::threads(threads);
     Ok(mining::set_threads(threads))
 }
 
@@ -1417,12 +1450,14 @@ pub fn mine_benchmark_cancel() {
 }
 
 /// Whether mining can use large pages here, and whether they're set up.
+#[cfg(desktop)]
 #[tauri::command]
 pub fn large_pages_state(app: AppHandle) -> Result<large_pages::State, String> {
     Ok(large_pages::state(settings(&folder(&app)?).large_pages_granted))
 }
 
 /// Sets this computer up for large pages, with an administrator's approval.
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn large_pages_set_up(app: AppHandle) -> Result<large_pages::State, String> {
     let dir = folder(&app)?;
@@ -1433,12 +1468,28 @@ pub async fn large_pages_set_up(app: AppHandle) -> Result<large_pages::State, St
     Ok(large_pages::state(true))
 }
 
+/// Android phones: no large pages.
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub fn large_pages_state() -> Result<serde_json::Value, String> {
+    Ok(serde_json::json!({ "supported": false }))
+}
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn large_pages_set_up() -> Result<(), String> {
+    Err("Not on phones.".into())
+}
+
 /// How mining is going, with the remembered percent, which wallet it mines
 /// to, and the last mining reward that wallet received.
 #[tauri::command]
 pub fn mine_status(app: AppHandle) -> Result<serde_json::Value, String> {
     let dir = folder(&app)?;
     let status = mining::status();
+    #[cfg(target_os = "android")]
+    let paused = crate::mine_guard::paused();
+    #[cfg(desktop)]
+    let paused: Option<String> = None;
     let open = wallet_file(&dir).and_then(|w| Wallet::peek(&w).ok()).map(|(a, _)| a.to_string());
     let address = status.address.clone().or(open);
     let name = address.as_ref().and_then(|address| {
@@ -1455,11 +1506,13 @@ pub fn mine_status(app: AppHandle) -> Result<serde_json::Value, String> {
         "sweet": settings(&dir).mining_sweet.filter(|s| s.cores == orien_net::miner::cores()),
         "wallet": name,
         "last_reward": reward,
+        "on_battery": settings(&dir).mining_on_battery,
+        "paused": paused,
     }))
 }
 }
-/// No mining on iPhones: Apple's rules forbid it, and RandomX needs 2 GB.
-#[cfg(mobile)]
+/// No mining on iPhones: Apple's rules forbid it.
+#[cfg(target_os = "ios")]
 mod mine_commands {
     #[tauri::command]
     pub fn mine_start() -> Result<(), String> {
@@ -1495,8 +1548,12 @@ mod mine_commands {
     pub fn mine_status() -> Result<serde_json::Value, String> {
         Ok(serde_json::json!({ "status": { "running": false, "cores": 0 }, "threads": 1, "unavailable": true }))
     }
+    #[tauri::command]
+    pub fn mine_on_battery() -> Result<(), String> {
+        Ok(())
+    }
 }
-use mine_commands::{large_pages_set_up, large_pages_state, mine_benchmark, mine_benchmark_cancel, mine_resume, mine_set, mine_start, mine_status, mine_stop};
+use mine_commands::{large_pages_set_up, large_pages_state, mine_benchmark, mine_benchmark_cancel, mine_on_battery, mine_resume, mine_set, mine_start, mine_status, mine_stop};
 
 /// Asks the validators about the wallet's account.
 #[tauri::command]
@@ -3364,7 +3421,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(guarded(tauri::generate_handler![exchanges::exchanges_list, exchanges::exchange_open, miniapps::apps_installed, miniapps::apps_discover, miniapps::app_add, miniapps::app_remove, miniapps::app_report, miniapps::developer_mode, miniapps::app_load_folder, miniapps::app_widen, miniapps::app_open, miniapps::app_close, miniapps::app_pay_answer, miniapps::app_account_answer, miniapps::app_board, miniapps::app_pop_out, miniapps::app_focus_popped, miniapps::app_freshen, miniapps::apps_sync, miniapps::apps_sync_setting, miniapps::app_order, miniapps::app_data_pull, miniapps::app_preview, miniapps::app_load_demo, share_address, biometry_kind, assets::solana_devnet_address, assets::solana_devnet_balances, assets::solana_devnet_history, assets::solana_devnet_transaction_activity, solana_send::solana_devnet_quote, solana_send::solana_devnet_send, solana_send::solana_devnet_receipt, solana_send::swap::devnet_swap_quote, solana_send::swap::devnet_swap_max, solana_send::swap::devnet_swap_approve, solana_send::swap::devnet_swap_status, has_wallet, create_wallet, save_phrase, restore_wallet, set_password, choose_wallet, overview_now, send_payment, activity, quote, contacts, save_contact, delete_contact, contacts_sync, members, save_member, delete_member, biometric_unlock, biometric_enable, update::check_update, update::install_update, update::download_update, update::away_seconds, mine_start, mine_stop, mine_resume, mine_set, mine_status, mine_benchmark, mine_benchmark_cancel, large_pages_state, large_pages_set_up, wallets, wallet_balances, use_wallet, rename_wallet, add_wallet, forget_wallet, swap_list, swap_sell, swap_buy, swap_accept, swap_step, swap_smallest, board_offers, board_me, board_here, board_email_start, board_email_finish, board_sign_out, board_post, board_take, board_withdraw, board_link, notifications_ask, push_sync, open_network_map, board_wallets_sync, board_post_sol, board_take_sol, board_post_buy, board_post_buy_sol, board_take_buy, board_take_buy_sol, order_list, order_create_buy, order_fill_buy, order_fill_book, order_cancel_buy, sol_open, sol_cluster, sol_payout_check, open_site, qr_code, address_qr, wallet_profiles, board_profile_save, board_picture_pick, board_verify, link_devnet_sol, profile_link::profile_link_quote, profile_link::profile_link_confirm, board_wallet_states, articles_list, article_get, rigs_list, rigs_new_code, rig_rename, rig_remove, rig_report, market_image,
+        .invoke_handler(guarded(tauri::generate_handler![exchanges::exchanges_list, exchanges::exchange_open, miniapps::apps_installed, miniapps::apps_discover, miniapps::app_add, miniapps::app_remove, miniapps::app_report, miniapps::developer_mode, miniapps::app_load_folder, miniapps::app_widen, miniapps::app_open, miniapps::app_close, miniapps::app_pay_answer, miniapps::app_account_answer, miniapps::app_board, miniapps::app_pop_out, miniapps::app_focus_popped, miniapps::app_freshen, miniapps::apps_sync, miniapps::apps_sync_setting, miniapps::app_order, miniapps::app_data_pull, miniapps::app_preview, miniapps::app_load_demo, share_address, biometry_kind, assets::solana_devnet_address, assets::solana_devnet_balances, assets::solana_devnet_history, assets::solana_devnet_transaction_activity, solana_send::solana_devnet_quote, solana_send::solana_devnet_send, solana_send::solana_devnet_receipt, solana_send::swap::devnet_swap_quote, solana_send::swap::devnet_swap_max, solana_send::swap::devnet_swap_approve, solana_send::swap::devnet_swap_status, has_wallet, create_wallet, save_phrase, restore_wallet, set_password, choose_wallet, overview_now, send_payment, activity, quote, contacts, save_contact, delete_contact, contacts_sync, members, save_member, delete_member, biometric_unlock, biometric_enable, update::check_update, update::install_update, update::download_update, update::away_seconds, mine_start, mine_stop, mine_resume, mine_set, mine_status, mine_on_battery, mine_benchmark, mine_benchmark_cancel, large_pages_state, large_pages_set_up, wallets, wallet_balances, use_wallet, rename_wallet, add_wallet, forget_wallet, swap_list, swap_sell, swap_buy, swap_accept, swap_step, swap_smallest, board_offers, board_me, board_here, board_email_start, board_email_finish, board_sign_out, board_post, board_take, board_withdraw, board_link, notifications_ask, push_sync, open_network_map, board_wallets_sync, board_post_sol, board_take_sol, board_post_buy, board_post_buy_sol, board_take_buy, board_take_buy_sol, order_list, order_create_buy, order_fill_buy, order_fill_book, order_cancel_buy, sol_open, sol_cluster, sol_payout_check, open_site, qr_code, address_qr, wallet_profiles, board_profile_save, board_picture_pick, board_verify, link_devnet_sol, profile_link::profile_link_quote, profile_link::profile_link_confirm, board_wallet_states, articles_list, article_get, rigs_list, rigs_new_code, rig_rename, rig_remove, rig_report, market_image,
             theme_store_picture, board_banner_remove, market_search, market_listings, market_listing, market_profile, market_call, market_pick_pictures, market_listing_picture, community_picture, klipy_gifs, dock_badge, mac_notify, board_delete_account, wallet_icons, set_wallet_icon, vault_ready, vault_unlock, open_contact, pair_offer, pair_offer_wait, pair_offer_send, pair_join, pair_join_wait, pair_invite, pair_invite_wait, pair_accept, pair_wallets, pair_accept_send, pair_cancel, wallet_phrase, phrase_check, app_theme, set_app_theme, set_backdrop, theme_picture_save, theme_picture_load, theme_picture_delete, explorer, window_wide, window_ready, app_prefs, set_app_pref, app_unlock, computer_settings, set_computer_setting, notifications_muted, set_notification, open_legal, open_post_link, open_extension, haptics::haptic, haptics::haptic_ready, sitesignin::site_signin_answer, board_paid_wallet, board_wallet_remove]))
         .build(tauri::generate_context!())
         .expect("the wallet window could not start")

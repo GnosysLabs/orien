@@ -884,7 +884,14 @@ pub fn machine_name() -> String {
             .map(|n| n.trim().to_string())
             .filter(|n| !n.is_empty())
     };
-    let named = if cfg!(target_os = "macos") { run("scutil", &["--get", "ComputerName"]) } else { None };
+    let named = if cfg!(target_os = "macos") {
+        run("scutil", &["--get", "ComputerName"])
+    } else if cfg!(target_os = "android") {
+        // The phone's model, "Pixel 8" say: its hostname is "localhost".
+        run("getprop", &["ro.product.model"])
+    } else {
+        None
+    };
     named
         .or_else(|| std::env::var("COMPUTERNAME").ok().filter(|n| !n.is_empty()))
         .or_else(|| run("hostname", &[]))

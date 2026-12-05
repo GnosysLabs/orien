@@ -236,9 +236,12 @@ fn measure(threads: usize) -> Option<f64> {
             }
         };
         // The round under way began on the old count: let it finish first.
+        // Phones measure longer: they slow down as they warm up, and the
+        // speed that lasts is the one that counts.
+        let rounds = if cfg!(target_os = "android") { 6 } else { 3 };
         let start = status().rounds;
         let mut speeds = Vec::new();
-        for after in start..start + 3 {
+        for after in start..start + rounds {
             match wait(after)? {
                 None => {
                     // A new epoch: wait until RandomX is ready, then again.
@@ -251,7 +254,7 @@ fn measure(threads: usize) -> Option<f64> {
                 Some(speed) => speeds.push(speed),
             }
         }
-        return Some((speeds[1] + speeds[2]) / 2.0);
+        return Some(speeds[1..].iter().sum::<f64>() / (speeds.len() - 1) as f64);
     }
 }
 
