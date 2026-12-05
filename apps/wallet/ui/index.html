@@ -3454,7 +3454,10 @@
   #pic-veil { position: fixed; inset: 0; z-index: 62; display: grid; place-items: center; padding: 32px;
     background: rgba(0, 0, 0, 0.85); opacity: 0; transition: opacity 0.2s ease; cursor: zoom-out; }
   #pic-veil.on { opacity: 1; }
-  #pic-big { max-width: 100%; max-height: 100%; border-radius: 14px; object-fit: contain; }
+  /* Sized to the window itself: a grid cell grows with a tall picture, so
+     a share of the cell would let it run off the bottom. */
+  #pic-big { max-width: calc(100vw - 64px); max-height: calc(100vh - 64px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
+    border-radius: 14px; object-fit: contain; }
   #cm-more, #sl-feed-more { display: none !important; }
   /* A post on its own replies inside its card, as in the feed. */
   #cm-thread .cm-replies, #cm-reply-box, #cm-reply-join { display: none !important; }
