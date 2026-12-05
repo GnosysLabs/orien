@@ -6406,18 +6406,78 @@
   // The screens you came through to get here, as a browser keeps its
   // history: opening one adds it, returning to one already on the trail cuts
   // back to it, and Home starts over. Back leaves for the screen before.
+  //
+  // Each place on the trail is a screen and what it shows ("chat:c12",
+  // "seller:7"), so two conversations are two places. Every Back, whatever
+  // its own button says, may only return to a place already on the trail:
+  // anything else is replaced by the place before. So Back can never go
+  // round in a loop.
   const trail = ["home"];
   let goingBack = false;
+  let shownKey = "home";
+  const idOf = (key) => key.split(":")[0];
+  function trailAt(id) {
+    for (let i = trail.length - 1; i >= 0; i--) if (idOf(trail[i]) === id) return i;
+    return -1;
+  }
+  function screenKey(id) {
+    try {
+      if (id === "chat") return chat.room ? "chat:room" : chat.ai ? "chat:ai" : chat.id ? `chat:c${chat.id}` : chat.direct ? `chat:u${chat.direct}` : "chat";
+      if (id === "seller") return `seller:${sl.id}`;
+      if (id === "listing") return `listing:${market.listing && market.listing.id}`;
+      if (id === "member") return `member:${mb.id}`;
+    } catch {}
+    return id;
+  }
+  // A Back was pressed (button, swipe or Android's): the next screen shown
+  // is checked against the trail.
+  let backing = false, backingTimer = 0;
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest || !e.target.closest(".back, [data-back]")) return;
+    backing = true;
+    clearTimeout(backingTimer);
+    backingTimer = setTimeout(() => { backing = false; }, 1500);
+  }, true);
+  // Back to the place before this one, showing what it showed.
+  function trailBack() {
+    while (trail.length > 1 && trail[trail.length - 1] === shownKey) trail.pop();
+    trailRestore(trail[trail.length - 1] || "home");
+  }
+  // The place being returned to: whatever it shows takes its spot on the
+  // trail, so a place that can't show quite the same (a conversation since
+  // removed) never adds a new one.
+  let restoring = null, restoringTimer = 0;
+  function trailRestore(key) {
+    restoring = key;
+    clearTimeout(restoringTimer);
+    restoringTimer = setTimeout(() => { restoring = null; }, 5000);
+    const id = idOf(key), arg = key.includes(":") ? key.slice(key.indexOf(":") + 1) : null;
+    const num = (a) => (/^\d+$/.test(a) ? Number(a) : a);
+    const further = () => { restoring = null; trail.pop(); trailRestore(trail[trail.length - 1] || "home"); };
+    if (id === "home" || trail.length <= 1) return home();
+    if (id === "chat" && arg) {
+      if (arg === "room") return openRoom("inbox");
+      if (arg === "ai") return openAi("inbox");
+      if (arg[0] === "c") return openChat(num(arg.slice(1)), "inbox");
+      return further();
+    }
+    if (id === "seller" && arg && arg !== "null") return sl.id === num(arg) ? show("seller") : openSeller(num(arg));
+    if (id === "listing" && arg && arg !== "null") return market.listing && market.listing.id === num(arg) ? show("listing") : openListing(num(arg), market.from);
+    if (id === "member" && arg && mb.id !== num(arg)) return further();
+    if (!$(id)) return further();
+    show(id);
+  }
   // Big windows: a chat always shows beside Messages, and the pair has one
   // Back, which returns to the screen Messages was entered from (Home, from
   // a notification). A listing or profile opened from a chat, and back,
   // keeps that place.
   let msgExit = null, msgPendingExit = null;
   function goBack(from) {
-    const at = trail.lastIndexOf(from);
+    const at = trailAt(from);
     if (at >= 0) trail.length = at;
     const to = trail[trail.length - 1];
-    if (!to || to === "home" || !$(to)) return home();
+    if (!to || to === "home" || !$(idOf(to))) return home();
+    if (to.includes(":")) return trailRestore(to);
     goingBack = true;
     try { show(to); } finally { goingBack = false; }
   }
@@ -6435,6 +6495,8 @@
   const shownOnce = new Promise((done) => { markShown = done; });
   function show(id) {
     if (phone && (id === "swaps" || id === "swap-waiting" || SWAP_POPS.includes(id))) return;
+    const wasBack = backing;
+    backing = false;
     bugStep(id);
     if (id !== "home") {
       setAssetMenu(false);
@@ -6462,13 +6524,26 @@
     const inContacts = document.body.classList.contains("pop") && ["contacts", "contact", "member"].some((x) => !$(x).hidden);
     const pop = signinPop || addPop || !handset && wide.matches && (SWAP_POPS.includes(id) || id === "send" || id === "solana-send" || id === "activity" || id === "receive" || id === "contacts" || id === "blocks" || ((id === "contact" || id === "member") && inContacts));
     // Send opened from someone's profile floats over their profile.
+    // A Back that would go somewhere not already behind you goes to the
+    // place before instead: no loops.
+    if (wasBack && !pop && !goingBack) {
+      const key = screenKey(id);
+      if (trail.lastIndexOf(key) < 0 || (key === shownKey && !document.body.classList.contains("pop"))) { trailBack(); return; }
+    }
     const under = id === "blocks" ? "profile" : addPop ? "wallets" : signinPop ? lastBase : id === "send" && (sendFrom === "seller" || sendFrom === "explorer") ? sendFrom : SWAP_POPS.includes(id) ? "swaps" : "home";
     for (const s of document.querySelectorAll(".screen")) s.hidden = !(s.id === id || ((both || underSplit) && (s.id === "inbox" || s.id === "chat")) || (pop && s.id === under));
     document.body.classList.toggle("split", both || underSplit);
     if (!pop && !goingBack) {
-      const at = trail.lastIndexOf(id);
-      if (at >= 0) trail.length = at + 1; else trail.push(id);
+      const key = screenKey(id);
+      if (restoring) {
+        const r = trail.lastIndexOf(restoring);
+        if (r > 0) trail.length = r;
+        restoring = null;
+      }
+      const at = trail.lastIndexOf(key);
+      if (at >= 0) trail.length = at + 1; else trail.push(key);
     }
+    if (!pop) shownKey = screenKey(id);
     if (!pop) lastBase = id;
     // One pop-up opening from another (or from Place order): the dimming
     // behind them carries straight over instead of fading in again.
@@ -16575,7 +16650,7 @@
     const to = msgExit || "home";
     msgExit = null; msgPendingExit = null;
     leaveRoom(); chat.id = null; chat.direct = null; chat.fromNotice = false;
-    while (trail.length > 1 && ["chat", "inbox"].includes(trail[trail.length - 1])) trail.pop();
+    while (trail.length > 1 && ["chat", "inbox"].includes(idOf(trail[trail.length - 1]))) trail.pop();
     if (to === "home" || !$(to)) return home();
     goingBack = true;
     try { show(to); } finally { goingBack = false; }
@@ -16785,7 +16860,7 @@
   // Leaving a conversation takes it off the trail first, so the screen it
   // goes back to never leads back into it (a chat opened from a
   // notification goes back to Messages, whose Back then goes Home).
-  $("ch-back").onclick = () => { if (!handset && wide.matches) return leaveMessages(); const at = trail.lastIndexOf("chat"); if (at > 0) trail.length = at; const wasRoom = chat.room || chat.ai; leaveRoom(); if (chat.fromNotice) { chat.fromNotice = false; chat.id = null; chat.direct = null; return home(); } chat.id = null; chat.direct = null; if (wasRoom && chat.from === "inbox") return openInbox(); chat.from === "listing" ? show("listing") : chat.from === "profile" ? show("seller") : chat.from === "contact" ? show("contact") : chat.from === "notices" ? (phone ? openNotices() : home()) : chat.from === "help" ? goBack("chat") : chat.from === "member" ? show("member") : openInbox(); };
+  $("ch-back").onclick = () => { if (!handset && wide.matches) return leaveMessages(); const at = trailAt("chat"); if (at > 0) trail.length = at; const wasRoom = chat.room || chat.ai; leaveRoom(); if (chat.fromNotice) { chat.fromNotice = false; chat.id = null; chat.direct = null; return home(); } chat.id = null; chat.direct = null; if (wasRoom && chat.from === "inbox") return openInbox(); chat.from === "listing" ? show("listing") : chat.from === "profile" ? show("seller") : chat.from === "contact" ? show("contact") : chat.from === "notices" ? (phone ? openNotices() : home()) : chat.from === "help" ? goBack("chat") : chat.from === "member" ? show("member") : openInbox(); };
   $("ch-who").onclick = () => { if (chat.conv && chat.conv.with) { market.sellerFrom = "chat"; openSeller(chat.conv.with); } };
   $("ch-about").onclick = () => chat.conv && chat.conv.listing && openListing(chat.conv.listing, "chat");
   // Delete conversation: gone from your Messages (theirs stays); asks twice.
