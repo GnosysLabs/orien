@@ -618,23 +618,29 @@
   .topline h2 { margin: 0 0 0 4px; font: 600 19px/1.2 "Jost", sans-serif; letter-spacing: 0.01em; }
   /* Back and the screen's name stay at the top as you scroll down, in a
      frosted pill, so Back is always one tap away. Same height as at rest,
-     so nothing below moves as it changes. On phones too. */
+     so nothing below moves as it changes. */
   /* No fading: a fading background would show as a full-width bar for a
      moment as the pill turns back into the plain title. */
-  /* Settings on phones keeps its Back and name in a wrapper that takes
-     no room of its own, so it counts as the screen's own. */
-  :is(.screen, body.phone #settings .st-side) > .topline { position: sticky; top: 6px; z-index: 6; }
+  body:not(.phone) .screen > .topline { position: sticky; top: 6px; z-index: 6; }
   /* Not Messages beside a chat: those headers sit flush at the top, and
      neither half scrolls as a whole. */
   body.split :is(#inbox, #chat) > .topline { position: static; }
-  :is(.screen, body.phone #settings .st-side) > .topline.stuck { border-radius: 999px; width: fit-content; max-width: calc(100% - 24px); margin-left: 10px; padding: 0 18px 0 2px;
+  body:not(.phone) .screen > .topline.stuck { border-radius: 999px; width: fit-content; max-width: calc(100% - 24px); margin-left: 10px; padding: 0 18px 0 2px;
     background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
     box-shadow: inset 0 0 0 0.5px rgba(var(--tint), 0.16), 0 10px 28px rgba(0, 0, 0, 0.35); }
-  :is(.screen, body.phone #settings .st-side) > .topline.stuck > :not(.back):not(h2) { display: none; }
-  :is(.screen, body.phone #settings .st-side) > .topline.stuck h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* Phones: the pill starts at the content's edge, Back inside it. */
-  body.phone :is(.screen, #settings .st-side) > .topline.stuck { margin-left: 0; padding-left: 0; }
-  body.phone :is(.screen, #settings .st-side) > .topline.stuck .back { margin-left: 0; }
+  body:not(.phone) .screen > .topline.stuck > :not(.back):not(h2) { display: none; }
+  body:not(.phone) .screen > .topline.stuck h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Phones the same, in rules of their own so nothing on computers
+     changes: the pill starts at the content's edge, Back inside it.
+     Settings keeps its Back and name in a wrapper that takes no room of
+     its own, so they count as the screen's. */
+  body.phone .screen > .topline, body.phone #settings > .st-side > .topline { position: sticky; top: 6px; z-index: 6; }
+  body.phone .screen > .topline.stuck, body.phone #settings > .st-side > .topline.stuck { border-radius: 999px; width: fit-content; max-width: calc(100% - 24px); margin-left: 0; padding: 0 18px 0 0;
+    background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
+    box-shadow: inset 0 0 0 0.5px rgba(var(--tint), 0.16), 0 10px 28px rgba(0, 0, 0, 0.35); }
+  :is(body.phone .screen, body.phone #settings > .st-side) > .topline.stuck > :not(.back):not(h2) { display: none; }
+  :is(body.phone .screen, body.phone #settings > .st-side) > .topline.stuck h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :is(body.phone .screen, body.phone #settings > .st-side) > .topline.stuck .back { margin-left: 0; }
 
   .problem {
     margin-top: 14px; padding: 11px 14px; border-radius: 12px;
