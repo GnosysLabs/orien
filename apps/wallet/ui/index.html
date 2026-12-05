@@ -2305,6 +2305,7 @@
   .add-opt .chev { flex: none; color: var(--faint); }
   /* Settings: themes as little living previews of the home screen. */
   .st-hint { margin: -4px 0 14px; padding-left: 4px; }
+  .st-hint.st-hint-after { margin-top: 22px; }
   .st-credit { margin: 16px 4px 0; color: var(--faint); font-size: 12px; }
   .st-credit a { color: var(--dim); }
   /* Every card the same width: a name with its buttons never widens one. */
@@ -4396,11 +4397,11 @@
       </div>
       </div>
       <div class="st-page" data-page="language" hidden>
-      <p class="hint st-hint">Your language follows you to your other devices.</p>
-      <div class="set-group" id="st-lang-list" data-no-i18n></div>
-      <div class="set-group" data-gap="xl">
+      <div class="set-group">
         <label class="set-row"><span class="set-txt"><b>Translate messages</b><small>Messages in other languages show in yours, with the original a tap away. Off: nothing you send or receive is sent to be translated</small></span><input type="checkbox" class="switch" id="st-translate"></label>
       </div>
+      <p class="hint st-hint st-hint-after">Your language follows you to your other devices.</p>
+      <div class="set-group" id="st-lang-list" data-no-i18n></div>
       </div>
       <div class="st-page" data-page="privacy" hidden>
       <div class="set-group">
