@@ -609,6 +609,7 @@ impl Store {
                 "body": body,
                 "pictures": self.room_pictures(id)?,
                 "gif": self.room_gif(id)?,
+                "link": self.room_link(id)?,
                 "reply_to": reply_to,
                 "reactions": reactions,
                 "created": created,
@@ -857,6 +858,14 @@ async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json
         .store()
         .room_send(author, &given.body, &given.pictures, given.gif.as_ref(), given.reply_to)
         .map_err(refused)?;
+    // The first link's preview, as for a post: the message redraws once
+    // it's fetched.
+    if let Some(link) = crate::links::first_link(&given.body)
+        && app.store().link_room_message(id, &link).unwrap_or(false)
+    {
+        let app = app.clone();
+        tokio::task::spawn_blocking(move || crate::community::preview(&app, &link));
+    }
     Ok(Json(json!({ "id": id })).into_response())
 }
 
@@ -1013,6 +1022,30 @@ mod tests {
         // Reacting twice takes it back.
         assert!(!store.room_react(sam, ids[6], "🔥").unwrap());
         assert!(store.room_react(sam, ids[6], "hi").is_err());
+    }
+
+    #[test]
+    fn links_in_chat_and_messages_show_their_preview_once_fetched() {
+        let (store, maya, sam, _ana) = people();
+        let link = "https://news.example.org/story";
+        let id = store.room_send(maya, &format!("look {link}"), &[], None, None).unwrap();
+        assert!(store.link_room_message(id, link).unwrap(), "the first to link it fetches it");
+        let page = store.room_page(Some(sam), &RoomAsk::default()).unwrap();
+        assert!(page["messages"][0]["link"].is_null(), "nothing until it's fetched");
+        let version = page["version"].as_i64().unwrap();
+        let found = crate::links::Page { site: "Example News".into(), title: "A story".into(), description: "What happened".into(), image: None };
+        store.save_preview(link, &found, None, true).unwrap();
+        // The message comes back as changed, now with its preview.
+        let poll = store.room_page(Some(sam), &ask(Some(id), None, None, Some(version))).unwrap();
+        let changed = poll["changed"].as_array().unwrap();
+        assert_eq!(changed.len(), 1, "{poll:#}");
+        assert_eq!(changed[0]["link"]["title"], "A story");
+        assert_eq!(changed[0]["link"]["url"], link);
+        // A message between two people, the same; a link already fetched isn't again.
+        let conversation = store.direct_conversation(maya, "Sam").unwrap();
+        let (message, _) = store.send(conversation, maya, &format!("this one {link}")).unwrap();
+        assert!(!store.link_message(message.id, link).unwrap());
+        assert_eq!(store.message_link(message.id).unwrap().unwrap()["site"], "Example News");
     }
 
     #[test]

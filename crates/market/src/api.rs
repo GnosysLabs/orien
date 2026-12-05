@@ -820,12 +820,19 @@ struct Write {
 
 /// Sends a message once it may be sent and the model has read it, and
 /// emails the other side if they should be told.
-async fn deliver(app: &App, conversation: i64, sender: i64, body: &str) -> Answer {
+async fn deliver(app: &Arc<App>, conversation: i64, sender: i64, body: &str) -> Answer {
     let body = Store::message_text(body).map_err(refused)?;
     app.store.lock().unwrap().may_send(conversation, sender).map_err(refused)?;
     let checked = body.clone();
     screened(app, "message", move |s| s.message(&checked)).await?;
     let (message, notice) = app.store.lock().unwrap().send(conversation, sender, &body).map_err(refused)?;
+    // The first link's preview, as for a post.
+    if let Some(link) = crate::links::first_link(&body)
+        && app.store.lock().unwrap().link_message(message.id, &link).unwrap_or(false)
+    {
+        let app = app.clone();
+        tokio::task::spawn_blocking(move || crate::community::preview(&app, &link));
+    }
     Ok(sent(app, conversation, message, notice))
 }
 
@@ -923,7 +930,17 @@ async fn conversation(State(app): State<Arc<App>>, headers: HeaderMap, Path(id):
     let store = app.store.lock().unwrap();
     let opened = if ask.peek == Some(1) { store.peek(id, account) } else { store.read(id, account) };
     let (conversation, messages) = opened.map_err(|_| Failure::NotFound)?;
-    Ok(Json(json!({ "conversation": conversation, "messages": messages, "me": account })).into_response())
+    // Each with its link's preview, once there is one.
+    let mut listed = Vec::with_capacity(messages.len());
+    for message in messages {
+        let link = store.message_link(message.id)?;
+        let mut message = serde_json::to_value(message).map_err(|e| Failure::Broken(e.into()))?;
+        if let Some(link) = link {
+            message["link"] = link;
+        }
+        listed.push(message);
+    }
+    Ok(Json(json!({ "conversation": conversation, "messages": listed, "me": account })).into_response())
 }
 
 /// Deletes a conversation for the signed-in side only.

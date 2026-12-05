@@ -438,6 +438,16 @@ impl Store {
                  post INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
                  url TEXT NOT NULL
              );
+             -- Which link a group chat message previews, and a message
+             -- between two people.
+             CREATE TABLE IF NOT EXISTS room_links (
+                 message INTEGER PRIMARY KEY REFERENCES room_messages(id) ON DELETE CASCADE,
+                 url TEXT NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS message_links (
+                 message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+                 url TEXT NOT NULL
+             );
              -- A GIF on a post, as KLIPY gave it: loaded straight from
              -- KLIPY, never copied here.
              CREATE TABLE IF NOT EXISTS post_gifs (
@@ -884,12 +894,28 @@ impl Store {
     /// A post's link preview, once it's fetched and passed its checks:
     /// {url, site, title, description, image: {name, width, height} | null}.
     fn post_link(&self, post: i64) -> Result<Option<Value>> {
+        self.linked("post_links", "post", post)
+    }
+
+    /// A group chat message's link preview, as a post's.
+    pub(crate) fn room_link(&self, message: i64) -> Result<Option<Value>> {
+        self.linked("room_links", "message", message)
+    }
+
+    /// A message's link preview, as a post's.
+    pub(crate) fn message_link(&self, message: i64) -> Result<Option<Value>> {
+        self.linked("message_links", "message", message)
+    }
+
+    fn linked(&self, table: &str, column: &str, id: i64) -> Result<Option<Value>> {
         Ok(self
             .db
-            .query_row(
+            .prepare_cached(&format!(
                 "SELECT l.url, l.site, l.title, l.description, l.image, l.width, l.height
-                 FROM post_links p JOIN link_previews l ON l.url = p.url WHERE p.post = ?1 AND l.ok = 1",
-                [post],
+                 FROM {table} p JOIN link_previews l ON l.url = p.url WHERE p.{column} = ?1 AND l.ok = 1"
+            ))?
+            .query_row(
+                [id],
                 |row| {
                     let image: Option<String> = row.get(4)?;
                     Ok(json!({
@@ -908,6 +934,22 @@ impl Store {
     /// still has to be fetched: not fetched before, or over a week ago.
     pub fn link_post(&self, post: i64, url: &str) -> Result<bool> {
         self.db.execute("INSERT OR REPLACE INTO post_links (post, url) VALUES (?1, ?2)", params![post, url])?;
+        self.claim_preview(url)
+    }
+
+    /// The same for a group chat message.
+    pub fn link_room_message(&self, message: i64, url: &str) -> Result<bool> {
+        self.db.execute("INSERT OR REPLACE INTO room_links (message, url) VALUES (?1, ?2)", params![message, url])?;
+        self.claim_preview(url)
+    }
+
+    /// The same for a message between two people.
+    pub fn link_message(&self, message: i64, url: &str) -> Result<bool> {
+        self.db.execute("INSERT OR REPLACE INTO message_links (message, url) VALUES (?1, ?2)", params![message, url])?;
+        self.claim_preview(url)
+    }
+
+    fn claim_preview(&self, url: &str) -> Result<bool> {
         let week_ago = now().saturating_sub(7 * 24 * 3600) as i64;
         // Claimed here, so a link posted twice at once is fetched once.
         let claimed = self.db.execute(
@@ -923,6 +965,12 @@ impl Store {
         self.db.execute(
             "UPDATE link_previews SET site = ?2, title = ?3, description = ?4, image = ?5, width = ?6, height = ?7, ok = ?8 WHERE url = ?1",
             params![url, page.site, page.title, page.description, image.map(|i| i.0), image.map(|i| i.1), image.map(|i| i.2), ok],
+        )?;
+        // Group chat messages with it redraw on the next poll.
+        self.db.execute(
+            "UPDATE room_messages SET version = (SELECT COALESCE(MAX(version), 0) + 1 FROM room_messages)
+             WHERE id IN (SELECT message FROM room_links WHERE url = ?1)",
+            [url],
         )?;
         Ok(())
     }
@@ -1612,7 +1660,7 @@ async fn new_post(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): 
 /// Fetches a link's preview and keeps it, checked: the words as a post's
 /// are, the picture as an uploaded photo is. A picture that can't be fetched
 /// or doesn't pass is left out; words that don't pass hide the preview.
-fn preview(app: &App, link: &str) {
+pub(crate) fn preview(app: &App, link: &str) {
     let page = match crate::links::fetch_page(link) {
         Ok(page) if !page.title.is_empty() || !page.description.is_empty() => page,
         _ => return,

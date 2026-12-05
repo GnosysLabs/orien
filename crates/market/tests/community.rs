@@ -148,7 +148,7 @@ async fn verified_accounts_post_reply_and_react_and_screening_holds() {
     let path = format!("/api/market/community/posts/{id}/react");
     assert_eq!(ask(&app, "POST", &path, Some(&nobody), Some(json!({ "emoji": "🔥" }))).await.1["on"], true);
     assert_eq!(ask(&app, "POST", &path, Some(&alice), Some(json!({ "emoji": "🔥" }))).await.1["on"], true);
-    assert_eq!(ask(&app, "POST", &path, Some(&alice), Some(json!({ "emoji": "🙃" }))).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(ask(&app, "POST", &path, Some(&alice), Some(json!({ "emoji": "hi" }))).await.0, StatusCode::BAD_REQUEST);
 
     let (_, feed) = ask(&app, "GET", "/api/market/community/feed", Some(&nobody), None).await;
     let posts = feed["posts"].as_array().unwrap();
