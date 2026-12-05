@@ -2927,5 +2927,8 @@
   "The bin removes an app.": "डस्टबिन किसी ऐप को हटा देता है।",
   "Translated": "अनुवादित",
   "Show original": "मूल देखें",
-  "Show translation": "अनुवाद देखें"
+  "Show translation": "अनुवाद देखें",
+  "Translating…": "अनुवाद हो रहा है…",
+  "Translate messages": "संदेशों का अनुवाद करें",
+  "Messages in other languages show in yours, with the original a tap away. Off: nothing you send or receive is sent to be translated": "दूसरी भाषाओं के संदेश आपकी भाषा में दिखते हैं, मूल एक टैप पर। बंद: आप जो भेजते या पाते हैं, वह अनुवाद के लिए नहीं भेजा जाता"
 }

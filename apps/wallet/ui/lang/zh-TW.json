@@ -2927,5 +2927,8 @@
   "The bin removes an app.": "點垃圾桶可移除應用程式。",
   "Translated": "已翻譯",
   "Show original": "查看原文",
-  "Show translation": "查看譯文"
+  "Show translation": "查看譯文",
+  "Translating…": "正在翻譯…",
+  "Translate messages": "翻譯訊息",
+  "Messages in other languages show in yours, with the original a tap away. Off: nothing you send or receive is sent to be translated": "其他語言的訊息會以你的語言顯示，點一下即可查看原文。關閉後：你傳送或收到的內容都不會被送去翻譯"
 }

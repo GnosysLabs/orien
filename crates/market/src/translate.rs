@@ -5,16 +5,22 @@
 //! already in the reader's language is noted as such, so it is never sent
 //! again for that language either.
 //!
-//! Only the public group chat is translated; private messages never are.
+//! Direct messages are translated the same way, kept per message and
+//! language, and given only to the conversation's two people. Anyone can
+//! turn translation off ("Translate messages" in the wallet's settings):
+//! then nothing from their conversations is ever sent to be translated,
+//! whoever asks.
+//!
 //! Translations stop for the day once they have cost `DAILY_DOLLARS`, and
 //! messages simply show as written until the next day.
 
 use crate::api::{App, Failure};
 use crate::store::{Store, now};
 use anyhow::{Context, Result, bail};
-use axum::extract::State;
+use axum::extract::{Path, State};
+use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use rusqlite::{OptionalExtension, params};
 use serde::Deserialize;
@@ -77,6 +83,19 @@ impl Store {
                  at INTEGER NOT NULL,
                  PRIMARY KEY (message, lang)
              );
+             -- The same for direct messages.
+             CREATE TABLE IF NOT EXISTS message_translations (
+                 message INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+                 lang TEXT NOT NULL,
+                 body TEXT,
+                 at INTEGER NOT NULL,
+                 PRIMARY KEY (message, lang)
+             );
+             -- People who turned translation off.
+             CREATE TABLE IF NOT EXISTS translation_off (
+                 account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                 at INTEGER NOT NULL
+             );
              -- What translating cost each day (days since 1970, UTC).
              CREATE TABLE IF NOT EXISTS translation_spend (
                  day INTEGER PRIMARY KEY,
@@ -88,18 +107,35 @@ impl Store {
     }
 
     /// The kept translations of `ids` into `lang`, and the messages still
-    /// to translate, with their text. Removed messages are left out.
-    fn room_translations(&self, lang: &str, ids: &[i64]) -> Result<(BTreeMap<i64, Option<String>>, Vec<(i64, String)>)> {
+    /// to translate, with their text. Only messages `place` lets through
+    /// are looked at: in the group chat, those not removed.
+    fn translations(&self, place: Place, lang: &str, ids: &[i64]) -> Result<(BTreeMap<i64, Option<String>>, Vec<(i64, String)>)> {
         let mut known = BTreeMap::new();
         let mut missing = Vec::new();
+        let sql = match place {
+            Place::Room => {
+                "SELECT m.body, t.body, t.message IS NOT NULL
+                 FROM room_messages m LEFT JOIN room_translations t ON t.message = m.id AND t.lang = ?2
+                 WHERE m.id = ?1 AND m.removed = 0 AND ?3 = 0 AND ?4 = 0 AND ?5 = 0"
+            }
+            // Text the other side wrote in this conversation, since the
+            // reader last cleared it.
+            Place::Conversation { .. } => {
+                "SELECT m.body, t.body, t.message IS NOT NULL
+                 FROM messages m LEFT JOIN message_translations t ON t.message = m.id AND t.lang = ?2
+                 WHERE m.id = ?1 AND m.conversation = ?3 AND m.sender != ?4 AND m.id > ?5 AND m.kind = 'text'"
+            }
+        };
+        let (conversation, reader, cleared) = match place {
+            Place::Room => (0, 0, 0),
+            Place::Conversation { id, reader, cleared } => (id, reader, cleared),
+        };
         for &id in ids {
             let row: Option<(String, Option<Option<String>>)> = self
                 .db
                 .query_row(
-                    "SELECT m.body, t.body, t.message IS NOT NULL
-                     FROM room_messages m LEFT JOIN room_translations t ON t.message = m.id AND t.lang = ?2
-                     WHERE m.id = ?1 AND m.removed = 0",
-                    params![id, lang],
+                    sql,
+                    params![id, lang, conversation, reader, cleared],
                     |row| {
                         let kept: bool = row.get(2)?;
                         let body: Option<String> = row.get(1)?;
@@ -114,7 +150,7 @@ impl Store {
                 }
                 // Pictures, GIFs, emoji and numbers only: nothing to translate.
                 Some((body, None)) if !body.chars().any(char::is_alphabetic) => {
-                    self.keep_translation(id, lang, None)?;
+                    self.keep_translation(place, id, lang, None)?;
                     known.insert(id, None);
                 }
                 Some((body, None)) => missing.push((id, body)),
@@ -123,12 +159,43 @@ impl Store {
         Ok((known, missing))
     }
 
-    fn keep_translation(&self, id: i64, lang: &str, body: Option<&str>) -> Result<()> {
+    fn keep_translation(&self, place: Place, id: i64, lang: &str, body: Option<&str>) -> Result<()> {
+        let table = match place {
+            Place::Room => "room_translations",
+            Place::Conversation { .. } => "message_translations",
+        };
         self.db.execute(
-            "INSERT OR REPLACE INTO room_translations (message, lang, body, at) VALUES (?1, ?2, ?3, ?4)",
+            &format!("INSERT OR REPLACE INTO {table} (message, lang, body, at) VALUES (?1, ?2, ?3, ?4)"),
             params![id, lang, body, now() as i64],
         )?;
         Ok(())
+    }
+
+    /// Whether `account` lets their messages be translated: yes unless
+    /// they turned it off.
+    pub fn translation_on(&self, account: i64) -> Result<bool> {
+        let off: bool = self.db.query_row("SELECT EXISTS (SELECT 1 FROM translation_off WHERE account = ?1)", [account], |row| row.get(0))?;
+        Ok(!off)
+    }
+
+    pub fn set_translation(&self, account: i64, on: bool) -> Result<()> {
+        if on {
+            self.db.execute("DELETE FROM translation_off WHERE account = ?1", [account])?;
+        } else {
+            self.db.execute("INSERT OR REPLACE INTO translation_off (account, at) VALUES (?1, ?2)", params![account, now() as i64])?;
+        }
+        Ok(())
+    }
+
+    /// Where `reader` may have this conversation's messages translated:
+    /// one of its two people, with translation on for both.
+    fn conversation_place(&self, conversation: i64, reader: i64) -> Result<Place> {
+        let (buyer, seller) = self.sides(conversation, reader)?;
+        if !self.translation_on(buyer)? || !self.translation_on(seller)? {
+            bail!("translation is off in this conversation");
+        }
+        let cleared = self.cleared(conversation, reader == buyer)?;
+        Ok(Place::Conversation { id: conversation, reader, cleared })
     }
 
     fn translation_spent_today(&self) -> Result<f64> {
@@ -245,21 +312,39 @@ impl Translator {
     }
 }
 
+/// Which messages: the group chat's, or one conversation's for one of its
+/// people.
+#[derive(Clone, Copy)]
+enum Place {
+    Room,
+    Conversation { id: i64, reader: i64, cleared: i64 },
+}
+
 /// Translations of `ids` into `lang`: the kept ones, and the rest made now
 /// unless today's spending is used up. Messages that could not be
 /// translated are left out, to be asked for again later.
 pub fn room_translate(app: &App, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64, Option<String>>> {
+    translate_in(app, Place::Room, lang, ids)
+}
+
+/// The same for a conversation's messages, asked by one of its people.
+pub fn conversation_translate(app: &App, conversation: i64, reader: i64, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64, Option<String>>> {
+    let place = app.store().conversation_place(conversation, reader)?;
+    translate_in(app, place, lang, ids)
+}
+
+fn translate_in(app: &App, place: Place, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64, Option<String>>> {
     if language(lang).is_none() {
         bail!("no such language");
     }
     let ids: Vec<i64> = ids.iter().copied().take(MOST).collect();
-    let (mut known, missing) = app.store().room_translations(lang, &ids)?;
+    let (mut known, missing) = app.store().translations(place, lang, &ids)?;
     if missing.is_empty() {
         return Ok(known);
     }
     let _one = TRANSLATING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     // Someone else may have translated them while this waited.
-    let (again, missing) = app.store().room_translations(lang, &ids)?;
+    let (again, missing) = app.store().translations(place, lang, &ids)?;
     known.extend(again);
     for batch in missing.chunks(BATCH) {
         if app.store().translation_spent_today()? >= DAILY_DOLLARS {
@@ -275,7 +360,7 @@ pub fn room_translate(app: &App, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64
         let store = app.store();
         store.add_translation_spend(cost, done.len())?;
         for (id, body) in done {
-            store.keep_translation(id, lang, body.as_deref())?;
+            store.keep_translation(place, id, lang, body.as_deref())?;
             known.insert(id, body);
         }
     }
@@ -283,7 +368,10 @@ pub fn room_translate(app: &App, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64
 }
 
 pub fn routes() -> Router<Arc<App>> {
-    Router::new().route("/api/market/room/translate", post(translate))
+    Router::new()
+        .route("/api/market/room/translate", post(translate))
+        .route("/api/market/conversations/{id}/translate", post(translate_conversation))
+        .route("/api/market/translation", get(setting).post(set_setting))
 }
 
 #[derive(Deserialize)]
@@ -300,8 +388,39 @@ async fn translate(State(app): State<Arc<App>>, Json(ask): Json<Ask>) -> Result<
         .await
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(crate::api::refused)?;
-    let translations: Map<String, Value> = answer.into_iter().map(|(id, body)| (id.to_string(), json!(body))).collect();
-    Ok(Json(json!({ "lang": lang, "translations": translations })).into_response())
+    Ok(Json(json!({ "lang": lang, "translations": as_json(answer) })).into_response())
+}
+
+fn as_json(answer: BTreeMap<i64, Option<String>>) -> Map<String, Value> {
+    answer.into_iter().map(|(id, body)| (id.to_string(), json!(body))).collect()
+}
+
+/// One of a conversation's two people asks for its messages in their
+/// language. Refused when either of them turned translation off.
+async fn translate_conversation(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(ask): Json<Ask>) -> Result<Response, Failure> {
+    let reader = app.signed_in(&headers)?;
+    let lang = ask.lang.clone();
+    let answer = tokio::task::spawn_blocking(move || conversation_translate(&app, id, reader, &ask.lang, &ask.ids))
+        .await
+        .map_err(|e| Failure::Broken(e.into()))?
+        .map_err(crate::api::refused)?;
+    Ok(Json(json!({ "lang": lang, "translations": as_json(answer) })).into_response())
+}
+
+async fn setting(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response, Failure> {
+    let account = app.signed_in(&headers)?;
+    Ok(Json(json!({ "on": app.store().translation_on(account)? })).into_response())
+}
+
+#[derive(Deserialize)]
+pub struct Setting {
+    on: bool,
+}
+
+async fn set_setting(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json<Setting>) -> Result<Response, Failure> {
+    let account = app.signed_in(&headers)?;
+    app.store().set_translation(account, given.on)?;
+    Ok(Json(json!({ "on": given.on })).into_response())
 }
 
 #[cfg(test)]

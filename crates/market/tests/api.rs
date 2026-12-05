@@ -1702,3 +1702,47 @@ async fn the_group_chat_is_translated_once_per_language_and_kept() {
     let (status, _) = market.ask("POST", "/api/market/room/translate", None, Some(json!({ "lang": "xx", "ids": [hello] }))).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test]
+async fn direct_messages_are_translated_only_for_their_two_people_and_never_when_off() {
+    use orien_market::translate::Translator;
+    let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), Arc::new(Fake::default()), MARKET)
+        .unwrap()
+        .with_translator(Translator::ForTests);
+    let market = Market { app: Arc::new(app) };
+    let maya = sign_in_for_tests(&market.app, "Maya");
+    let sam = sign_in_for_tests(&market.app, "Sam");
+    let lena = sign_in_for_tests(&market.app, "Lena");
+    let ids = |name: &str| store_for_tests(&market.app, |store| store.account_by_name(name).unwrap().unwrap());
+    let (maya_id, sam_id) = (ids("Maya"), ids("Sam"));
+    let (conversation, from_sam, from_maya) = store_for_tests(&market.app, |store| {
+        let c = store.direct_conversation(sam_id, "Maya").unwrap();
+        let a = store.send(c, sam_id, "你好，我想买").unwrap().0.id;
+        let b = store.send(c, maya_id, "hello").unwrap().0.id;
+        (c, a, b)
+    });
+    let path = format!("/api/market/conversations/{conversation}/translate");
+    let ask = json!({ "lang": "en", "ids": [from_sam, from_maya] });
+    let (status, answer) = market.ask("POST", &path, Some(&maya), Some(ask.clone())).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer["translations"][from_sam.to_string()], "[en] 你好，我想买");
+    // Only what the other side wrote.
+    assert!(answer["translations"].get(from_maya.to_string()).is_none());
+    // Not for anyone outside the conversation, nor signed out.
+    let (status, _) = market.ask("POST", &path, Some(&lena), Some(ask.clone())).await;
+    assert_ne!(status, StatusCode::OK);
+    let (status, _) = market.ask("POST", &path, None, Some(ask.clone())).await;
+    assert_ne!(status, StatusCode::OK);
+
+    // Sam turns translation off: nothing from his conversations is translated, whoever asks.
+    let (_, on) = market.ask("GET", "/api/market/translation", Some(&sam), None).await;
+    assert_eq!(on["on"], true, "on unless turned off");
+    market.ask("POST", "/api/market/translation", Some(&sam), Some(json!({ "on": false }))).await;
+    let (_, on) = market.ask("GET", "/api/market/translation", Some(&sam), None).await;
+    assert_eq!(on["on"], false);
+    let (status, answer) = market.ask("POST", &path, Some(&maya), Some(json!({ "lang": "ja", "ids": [from_sam] }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    market.ask("POST", "/api/market/translation", Some(&sam), Some(json!({ "on": true }))).await;
+    let (status, _) = market.ask("POST", &path, Some(&maya), Some(json!({ "lang": "ja", "ids": [from_sam] }))).await;
+    assert_eq!(status, StatusCode::OK);
+}

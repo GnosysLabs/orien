@@ -292,7 +292,7 @@ impl Store {
     }
 
     /// The two sides of a conversation, if `account` is one of them.
-    fn sides(&self, conversation: i64, account: i64) -> Result<(i64, i64)> {
+    pub(crate) fn sides(&self, conversation: i64, account: i64) -> Result<(i64, i64)> {
         let sides: Option<(i64, i64)> = self
             .db
             .query_row("SELECT buyer, seller FROM conversations WHERE id = ?1", [conversation], |row| {
@@ -457,7 +457,7 @@ impl Store {
     }
 
     /// The last message one side had when they deleted the conversation.
-    fn cleared(&self, conversation: i64, buying: bool) -> Result<i64> {
+    pub(crate) fn cleared(&self, conversation: i64, buying: bool) -> Result<i64> {
         let column = if buying { "buyer_cleared" } else { "seller_cleared" };
         Ok(self.db.query_row(&format!("SELECT {column} FROM conversations WHERE id = ?1"), [conversation], |row| row.get(0))?)
     }

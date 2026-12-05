@@ -2927,5 +2927,8 @@
   "The bin removes an app.": "ゴミ箱でアプリを削除できます。",
   "Translated": "翻訳済み",
   "Show original": "原文を表示",
-  "Show translation": "翻訳を表示"
+  "Show translation": "翻訳を表示",
+  "Translating…": "翻訳中…",
+  "Translate messages": "メッセージを翻訳",
+  "Messages in other languages show in yours, with the original a tap away. Off: nothing you send or receive is sent to be translated": "他の言語のメッセージをあなたの言語で表示し、タップで原文も見られます。オフ：送受信した内容は翻訳に送られません"
 }

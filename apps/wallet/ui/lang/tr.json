@@ -2927,5 +2927,8 @@
   "The bin removes an app.": "Çöp kutusu bir uygulamayı kaldırır.",
   "Translated": "Çevrildi",
   "Show original": "Orijinali göster",
-  "Show translation": "Çeviriyi göster"
+  "Show translation": "Çeviriyi göster",
+  "Translating…": "Çevriliyor…",
+  "Translate messages": "Mesajları çevir",
+  "Messages in other languages show in yours, with the original a tap away. Off: nothing you send or receive is sent to be translated": "Başka dillerdeki mesajlar senin dilinde gösterilir, orijinali bir dokunuş uzakta. Kapalı: gönderdiğin veya aldığın hiçbir şey çeviriye gönderilmez"
 }

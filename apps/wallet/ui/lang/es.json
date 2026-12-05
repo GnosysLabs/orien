@@ -2927,5 +2927,8 @@
   "The bin removes an app.": "La papelera quita una app.",
   "Translated": "Traducido",
   "Show original": "Ver original",
-  "Show translation": "Ver traducción"
+  "Show translation": "Ver traducción",
+  "Translating…": "Traduciendo…",
+  "Translate messages": "Traducir mensajes",
+  "Messages in other languages show in yours, with the original a tap away. Off: nothing you send or receive is sent to be translated": "Los mensajes en otros idiomas se muestran en el tuyo, con el original a un toque. Desactivado: nada de lo que envías o recibes se envía para traducir"
 }

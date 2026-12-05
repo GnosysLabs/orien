@@ -1625,6 +1625,11 @@
     border-radius: 999px; background: none; color: var(--dim); font: inherit; font-size: 11.5px; cursor: pointer; }
   .rm-tr svg { flex: none; width: 11px; height: 11px; }
   .rm-tr .dot { color: var(--faint); }
+  .rm-tr.busy { cursor: default; border-style: dashed; }
+  .bubble .rm-tr { display: flex; width: fit-content; margin-top: 6px; white-space: nowrap; color: inherit; opacity: 0.75;
+    border-color: color-mix(in srgb, currentColor 30%, transparent); }
+  .rm-tr.busy svg { animation: rm-tr-spin 1.6s linear infinite; }
+  @keyframes rm-tr-spin { to { transform: rotate(360deg); } }
   @media (hover: hover) { .rm-tr:hover { color: var(--ink); background: rgba(var(--tint), 0.06); } }
   .rm-quote { display: flex; align-items: center; gap: 6px; max-width: 100%; margin: 0 0 4px; padding: 0; border: 0; background: none;
     color: var(--faint); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
@@ -4393,6 +4398,9 @@
       <div class="st-page" data-page="language" hidden>
       <p class="hint st-hint">Your language follows you to your other devices.</p>
       <div class="set-group" id="st-lang-list" data-no-i18n></div>
+      <div class="set-group" data-gap="xl">
+        <label class="set-row"><span class="set-txt"><b>Translate messages</b><small>Messages in other languages show in yours, with the original a tap away. Off: nothing you send or receive is sent to be translated</small></span><input type="checkbox" class="switch" id="st-translate"></label>
+      </div>
       </div>
       <div class="st-page" data-page="privacy" hidden>
       <div class="set-group">
@@ -10216,6 +10224,9 @@
 
   // ---- Settings: balances, the app lock, notifications, this computer ----
   const prefs = { hide: false, noarrow: false };
+  // Messages in the reader's language (the group chat and direct
+  // messages): on unless turned off, kept in the account when signed in.
+  var translateOn = (() => { try { return localStorage.getItem("translate") !== "off"; } catch { return true; } })();
   let mutedKinds = [];
   // 1 while every decimal shows. A tap switches; the choice is remembered.
   let balancePeek = 0;
@@ -10325,6 +10336,7 @@
   });
   function paintSettings() {
  $("st-arrow").checked = !prefs.noarrow;
+    $("st-translate").checked = translateOn;
     $("st-lock-row").hidden = !touch;
     $("st-lock").checked = localStorage.getItem("app-lock") === "on";
     $("st-lock-row").querySelector("b").textContent = `Lock with ${bio}`;
@@ -10364,6 +10376,12 @@
     if (!$("settings").hidden) paintSettings();
   }
   const setPref = (name, on) => { prefs[name] = on; paintBalance(); invoke("set_app_pref", { name, value: on ? "on" : "off" }).catch(() => {}); };
+  $("st-translate").onchange = () => {
+    translateOn = $("st-translate").checked; feel("selection");
+    try { localStorage.setItem("translate", translateOn ? "on" : "off"); } catch {}
+    if (board.me) mk("POST", "/translation", { on: translateOn }).catch(() => {});
+    translateRepaint();
+  };
   $("st-arrow").onchange = () => {
     prefs.noarrow = !$("st-arrow").checked; feel("selection");
     invoke("set_app_pref", { name: "arrow", value: prefs.noarrow ? "off" : "on" }).catch(() => {});
@@ -16571,7 +16589,42 @@
   });
 
   // One conversation.
-  const chat = { id: null, from: "inbox", conv: null, messages: [], me: null, paying: null, blockArmed: false };
+  const chat = { id: null, from: "inbox", conv: null, messages: [], me: null, paying: null, blockArmed: false,
+    // Messages in the reader's language, as in the group chat (by language,
+    // then message id), only what the other person wrote. `trOff`:
+    // conversations where one of the two turned translation off.
+    tr: {}, trTried: {}, trPending: new Set(), orig: new Set(), trBusy: false, trOff: new Set() };
+  const dmTr = (id) => { const t = translateOn && (chat.tr[roomLang()] || {})[id]; return typeof t === "string" ? t : null; };
+  const dmBody = (m) => (!chat.orig.has(m.id) && dmTr(m.id)) || m.body;
+  function trPill(id, body, pending, translated, shown, attr) {
+    if (translated) return `<button class="rm-tr" ${attr}="${id}">${GLOBE_SMALL}${shown ? '<span>Translated</span><span class="dot">·</span><span>Show original</span>' : "<span>Show translation</span>"}</button>`;
+    return pending && roomForeign(body, roomLang()) ? `<span class="rm-tr busy">${GLOBE_SMALL}<span>Translating…</span></span>` : "";
+  }
+  async function dmTranslate() {
+    const id = chat.id, lang = roomLang();
+    if (!translateOn || !board.me || !id || chat.room || chat.ai || chat.trBusy || chat.trOff.has(id)) return;
+    translateSync();
+    const kept = chat.tr[lang] || (chat.tr[lang] = {}), tried = chat.trTried[lang] || (chat.trTried[lang] = {});
+    const ids = chat.messages.filter((m) => m.kind === "text" && m.body && m.sender !== chat.me && !(m.id in kept) && !(Date.now() - (tried[m.id] || 0) < 60000))
+      .map((m) => m.id).reverse().slice(0, 25);
+    if (!ids.length) return;
+    chat.trBusy = true;
+    for (const m of ids) { tried[m] = Date.now(); chat.trPending.add(m); }
+    dmRepaint(id);
+    try {
+      const a = await mk("POST", `/conversations/${id}/translate`, { lang, ids });
+      for (const [m, text] of Object.entries(a.translations || {})) kept[m] = text;
+    } catch (e) { if (/translation is off/i.test(String((e && e.message) || e))) chat.trOff.add(id); }
+    finally { chat.trBusy = false; for (const m of ids) chat.trPending.delete(m); }
+    dmRepaint(id);
+  }
+  // Repaints the open conversation where the reader is in it.
+  function dmRepaint(id) {
+    if (chat.id !== id || chat.room || chat.ai || !chat.conv) return;
+    const log = $("ch-log"), atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80, top = log.scrollTop;
+    paintChat();
+    if (!atBottom) log.scrollTop = top;
+  }
   // What's typed and not sent stays with its conversation: switching to
   // another shows that one's own unsent words, or an empty box.
   const drafts = new Map();
@@ -16682,13 +16735,15 @@
       } else if (m.kind === "paid") {
         html += `<div class="paycard paid-note"><div class="sub">${mine ? `You paid ${orn(m.amount)} ORN.` : `${other} says they paid ${orn(m.amount)} ORN. Check your wallet to be sure it arrived.`}</div></div>`;
       } else {
-        html += `<div class="bubble${mine ? " mine" : ""}">${esc(m.body)}<time>${esc(at)}</time></div>`;
+        const tr = !mine && dmTr(m.id);
+        html += `<div class="bubble${mine ? " mine" : ""}"><span class="dm-text">${esc(dmBody(m))}</span>${mine ? "" : trPill(m.id, m.body, chat.trPending.has(m.id), !!tr, !chat.orig.has(m.id), "data-dm-orig")}<time>${esc(at)}</time></div>`;
       }
     }
     $("ch-log").innerHTML = html || `<div class="empty">Say hello to ${other}.</div>`;
     $("ch-log").scrollTop = $("ch-log").scrollHeight;
     const pw = document.getElementById("ch-pay-pw");
     if (pw) pw.focus();
+    dmTranslate();
   }
   // Leaving a conversation takes it off the trail first, so the screen it
   // goes back to never leads back into it (a chat opened from a
@@ -16761,6 +16816,13 @@
   $("ch-log").onclick = async (e) => {
     if (chat.ai) return aiClick(e);
     if (chat.room) return roomClick(e);
+    const orig = e.target.closest("[data-dm-orig]");
+    if (orig) {
+      const id = Number(orig.dataset.dmOrig);
+      if (chat.orig.has(id)) chat.orig.delete(id); else chat.orig.add(id);
+      dmRepaint(chat.id);
+      return;
+    }
     const pay = e.target.closest("[data-pay]"), cancel = e.target.closest("[data-paycancel]"), now = e.target.closest("[data-paynow]");
     if (pay) { chat.paying = Number(pay.dataset.pay); paintChat(); return; }
     if (cancel) { chat.paying = null; paintChat(); return; }
@@ -16835,7 +16897,7 @@
     // Messages in the reader's language, by language and message id: the
     // text, or null when it is already in that language. `orig`: messages
     // the reader turned back to how they were written.
-    tr: {}, trTried: {}, trBusy: false, trv: 0, orig: new Set() };
+    tr: {}, trTried: {}, trBusy: false, trv: 0, orig: new Set(), trPending: new Set() };
   // The server marks your own reactions `mine`; Community's say `me`.
   const rmMine = (r) => !!(r.mine || r.me);
   // The Orien sunrise, as beside the wordmark.
@@ -16959,24 +17021,59 @@
   // that language. Your own messages stay as you wrote them.
   const roomLang = () => document.documentElement.lang || "en";
   const roomMine = (m) => m.mine !== undefined ? !!m.mine : !!(room.you && m.author && m.author.id === room.you.id);
-  const roomTr = (id) => { const t = (room.tr[roomLang()] || {})[id]; return typeof t === "string" ? t : null; };
+  const roomTr = (id) => { const t = translateOn && (room.tr[roomLang()] || {})[id]; return typeof t === "string" ? t : null; };
+  // The setting as kept in the account, once a session: another device may
+  // have changed it.
+  let translateSynced = false;
+  async function translateSync() {
+    if (translateSynced || !board.me) return;
+    translateSynced = true;
+    try {
+      const a = await mk("GET", "/translation");
+      if (typeof a.on === "boolean" && a.on !== translateOn) {
+        translateOn = a.on;
+        try { localStorage.setItem("translate", translateOn ? "on" : "off"); } catch {}
+        if (!$("settings").hidden) $("st-translate").checked = translateOn;
+        translateRepaint();
+      }
+    } catch { translateSynced = false; }
+  }
+  function translateRepaint() {
+    if (chat.room) { room.key = ""; roomPaint(false); }
+    else if (chat.id && chat.conv && !chat.ai) dmRepaint(chat.id);
+  }
   const roomBody = (m) => (!room.orig.has(m.id) && roomTr(m.id)) || m.body;
+  // Plainly in another writing system than the reader's (Chinese for an
+  // English reader, say): those show "Translating…" while it's made. Others
+  // are translated too, quietly, as most turn out to be in the reader's
+  // language already.
+  const ROOM_SCRIPTS = { Latin: /\p{Script=Latin}/u, Han: /\p{Script=Han}/u, Kana: /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+    Hangul: /\p{Script=Hangul}/u, Cyrillic: /\p{Script=Cyrillic}/u, Devanagari: /\p{Script=Devanagari}/u };
+  const roomScripts = (lang) => ({ zh: ["Han"], "zh-TW": ["Han"], ja: ["Han", "Kana"], ko: ["Hangul"], ru: ["Cyrillic"], hi: ["Devanagari"] })[lang] || ["Latin"];
+  function roomForeign(body, lang) {
+    const count = {};
+    for (const ch of body) for (const [name, re] of Object.entries(ROOM_SCRIPTS)) if (re.test(ch)) { count[name] = (count[name] || 0) + 1; break; }
+    const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+    return !!top && !roomScripts(lang).includes(top[0]);
+  }
   async function roomTranslate() {
     const lang = roomLang();
-    if (room.trBusy || !chat.room) return;
+    if (room.trBusy || !chat.room || !translateOn) return;
+    translateSync();
     const kept = room.tr[lang] || (room.tr[lang] = {}), tried = room.trTried[lang] || (room.trTried[lang] = {});
     // Newest first, so what's on screen comes back first.
     const ids = room.msgs.filter((m) => m.body && !roomMine(m) && !(m.id in kept) && !(Date.now() - (tried[m.id] || 0) < 60000))
       .map((m) => m.id).reverse().slice(0, 25);
     if (!ids.length) return;
     room.trBusy = true;
-    for (const id of ids) tried[id] = Date.now();
+    for (const id of ids) { tried[id] = Date.now(); room.trPending.add(id); }
+    roomPaint(false);
     try {
       const a = await mk("POST", "/room/translate", { lang, ids });
       let got = false;
       for (const [id, text] of Object.entries(a.translations || {})) { kept[id] = text; got = got || typeof text === "string"; }
       if (got) room.trv++;
-    } catch {} finally { room.trBusy = false; }
+    } catch {} finally { room.trBusy = false; for (const id of ids) room.trPending.delete(id); }
     roomPaint(false);
   }
   const roomText = (m) => roomBody(m) || ((m.pictures || []).length ? "Sent a picture" : m.gif ? "Sent a GIF" : "");
@@ -17148,7 +17245,7 @@
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head"><button class="rm-name" data-rm-who="${a.id || ""}">${esc(a.name || "Someone")}</button>${badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
         ${m.body ? `<div class="rm-body">${esc(roomBody(m))}</div>` : ""}
-        ${m.body && roomTr(m.id) ? `<button class="rm-tr" data-rm-orig="${m.id}">${GLOBE_SMALL}${room.orig.has(m.id) ? "<span>Show translation</span>" : '<span>Translated</span><span class="dot">·</span><span>Show original</span>'}</button>` : ""}
+        ${m.body ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${cmMedia({ pictures: roomPics(m), gif: m.gif })}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
@@ -17165,7 +17262,7 @@
   }
   function roomPaint(toBottom, keepPlace) {
     if (!chat.room) return;
-    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned]), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], roomLang(), room.trv, [...room.orig]]);
+    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned]), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
     roomTranslate();
     if (key === room.key && !toBottom) return;
     room.key = key;
