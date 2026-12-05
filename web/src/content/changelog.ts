@@ -28,6 +28,18 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-05',
     products: ['wallet'],
+    version: '1.12.9',
+    title: 'Every emoji for reactions, and videos and previews in chats',
+    changes: [
+      'React with any emoji: the React button opens every emoji in a small card beside it, with a search and the ones you use most first. This works in the Community and the group chat.',
+      'When someone reacts to your message in the group chat, it shows in your notifications.',
+      'YouTube videos play inside the group chat and messages, and links show a preview, as in the Community.',
+      'Message boxes no longer offer to fill in sign-in codes from Mail.',
+    ],
+  },
+  {
+    date: '2026-12-05',
+    products: ['wallet'],
     version: '1.12.8',
     title: 'Orien Exchange closes, and autocorrect on phones',
     changes: [
