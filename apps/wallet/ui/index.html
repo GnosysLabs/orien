@@ -8671,6 +8671,8 @@
     const open = $("rg-pair").hidden;
     $("rg-pair").hidden = !open;
     $("rg-add").setAttribute("aria-expanded", String(open));
+    // While the pairing steps show, the same button puts them away.
+    $("rg-add").textContent = open ? "Done" : "Add a rig";
   };
   $("rg-code-new").onclick = async () => {
     try { await invoke("rigs_new_code"); loadRigs(); } catch (e) { problem("rg-problem", e); }
