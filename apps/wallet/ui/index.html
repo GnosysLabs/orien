@@ -17095,9 +17095,11 @@
     if (room.trBusy || !chat.room || !translateOn) return;
     translateSync();
     const kept = room.tr[lang] || (room.tr[lang] = {}), tried = room.trTried[lang] || (room.trTried[lang] = {});
-    // Newest first, so what's on screen comes back first.
-    const ids = room.msgs.filter((m) => m.body && !(m.id in kept) && !(Date.now() - (tried[m.id] || 0) < 60000))
-      .map((m) => m.id).reverse().slice(0, 25);
+    // Newest first, so what's on screen comes back first; quoted messages
+    // too, even ones not loaded here.
+    const want = [];
+    for (const m of room.msgs) { if (m.reply_to && m.reply_to.body) want.push(m.reply_to.id); if (m.body) want.push(m.id); }
+    const ids = [...new Set(want.reverse())].filter((id) => !(id in kept) && !(Date.now() - (tried[id] || 0) < 60000)).slice(0, 25);
     if (!ids.length) return;
     room.trBusy = true;
     for (const id of ids) { tried[id] = Date.now(); room.trPending.add(id); }
