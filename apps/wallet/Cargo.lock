@@ -3133,7 +3133,7 @@ dependencies = [
 
 [[package]]
 name = "orien-wallet"
-version = "1.12.5"
+version = "1.12.6"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

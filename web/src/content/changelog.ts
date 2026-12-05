@@ -28,6 +28,17 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-05',
     products: ['wallet'],
+    version: '1.12.6',
+    title: 'Messages in your language',
+    changes: [
+      'The group chat and your direct messages show in the language your wallet is set to. Each message is translated once and kept, with "Translating…" while it is made and a Show original button on every translated message.',
+      'Your own messages too: write in someone else\'s language and read it back in yours. The Messages list shows each conversation\'s last message translated as well.',
+      'Settings › Language › Translate messages, on unless you turn it off. Off, your direct messages are never sent to be translated; the group chat is public, so others may still read your posts there in their language.',
+    ],
+  },
+  {
+    date: '2026-12-05',
+    products: ['wallet'],
     version: '1.12.5',
     title: 'Faster mining on Android phones',
     changes: [
