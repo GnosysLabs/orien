@@ -15063,7 +15063,7 @@
   // element]) that hasn't changed keeps its element, so a video playing in
   // a message keeps playing as new ones arrive, and pictures don't load
   // again. A changed block keeps its pictures.
-  function paintBlocks(box, blocks) {
+  function paintLog(box, blocks) {
     const had = new Map();
     for (const el of [...box.children]) if (el.dataset.k && !had.has(el.dataset.k)) had.set(el.dataset.k, el); else el.remove();
     const want = new Set(blocks.map(([k]) => k));
@@ -17028,7 +17028,7 @@
       blocks.push([`d:${m.id}`, html]);
     }
     if (!blocks.length) blocks.push(["empty", `<div class="empty">Say hello to ${other}.</div>`]);
-    paintBlocks($("ch-log"), blocks);
+    paintLog($("ch-log"), blocks);
     $("ch-log").scrollTop = $("ch-log").scrollHeight;
     const pw = document.getElementById("ch-pay-pw");
     if (pw) pw.focus();
@@ -17569,7 +17569,7 @@
     }
     if (!blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello to everyone.</div>']);
     const open = document.querySelector("#ch-log .report-box");
-    paintBlocks(log, blocks);
+    paintLog(log, blocks);
     if (open) { const host = log.querySelector(`[data-rm="${open.dataset.for}"]`); if (host) host.appendChild(open); }
     if (atBottom && !keepPlace) log.scrollTop = log.scrollHeight;
     if (!$("chat").hidden) { roomMarkRead(); if (!$("inbox").hidden) paintInbox(); }
