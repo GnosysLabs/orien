@@ -1347,7 +1347,7 @@ pub fn mine_start(app: AppHandle, threads: usize) -> Result<(), String> {
     saved.mining_threads = Some(threads.max(1));
     save_settings(&dir, &saved)?;
     #[cfg(target_os = "android")]
-    crate::mine_guard::want(account, threads, genesis, saved.mining_on_battery);
+    crate::mine_guard::want(account, threads, genesis, saved.mining_on_battery, dir.clone());
     #[cfg(desktop)]
     {
         let file = genesis.clone();
@@ -2522,17 +2522,19 @@ async fn rig_remove(app: AppHandle, id: String) -> Result<(), String> {
 
 /// This app's own report for Your rigs, named after this computer.
 #[tauri::command]
-async fn rig_report(app: AppHandle, mut report: serde_json::Value) -> Result<Option<String>, String> {
+async fn rig_report(app: AppHandle, report: serde_json::Value) -> Result<Option<String>, String> {
     let dir = folder(&app)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        report["name"] = serde_json::json!(board::machine_name());
-        report["version"] = serde_json::json!(env!("CARGO_PKG_VERSION"));
-        report["system"] = serde_json::json!(format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH));
-        report["machine"] = serde_json::json!(orien_net::machine::tag());
-        board::rig_report_app(&dir, report)
-    })
-    .await
-    .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || rig_report_now(&dir, report)).await.map_err(|error| error.to_string())?
+}
+
+/// Sends this app's line in Your rigs, with this machine's name, version
+/// and system added.
+pub fn rig_report_now(dir: &std::path::Path, mut report: serde_json::Value) -> Result<Option<String>, String> {
+    report["name"] = serde_json::json!(board::machine_name());
+    report["version"] = serde_json::json!(env!("CARGO_PKG_VERSION"));
+    report["system"] = serde_json::json!(format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH));
+    report["machine"] = serde_json::json!(orien_net::machine::tag());
+    board::rig_report_app(dir, report)
 }
 
 /// The account's wallets: which are verified, which wait for their payment.

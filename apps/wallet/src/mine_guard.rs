@@ -15,6 +15,8 @@ struct Want {
     threads: usize,
     genesis: PathBuf,
     on_battery: bool,
+    /// The app's folder, for Your rigs.
+    dir: PathBuf,
 }
 
 static WANT: Mutex<Option<Want>> = Mutex::new(None);
@@ -51,15 +53,16 @@ fn lock<T>(m: &'static Mutex<T>) -> std::sync::MutexGuard<'static, T> {
 
 /// The person started mining: mine now if the phone allows, and keep
 /// watching.
-pub fn want(account: AccountId, threads: usize, genesis: PathBuf, on_battery: bool) {
+pub fn want(account: AccountId, threads: usize, genesis: PathBuf, on_battery: bool, dir: PathBuf) {
     mining::stop();
     *lock(&PAUSED) = None;
-    *lock(&WANT) = Some(Want { account, threads, genesis, on_battery });
-    WATCHING.call_once(|| {
+    *lock(&WANT) = Some(Want { account, threads, genesis, on_battery, dir: dir.clone() });
+    WATCHING.call_once(move || {
         std::thread::spawn(|| loop {
             std::thread::sleep(Duration::from_secs(10));
             check(false);
         });
+        std::thread::spawn(move || report_rig(dir));
     });
     check(true);
 }
@@ -123,6 +126,36 @@ fn check(fresh: bool) {
         _ => {}
     }
     notice(Some(pause.map_or("Mining ORN", Pause::words)));
+}
+
+/// This phone's line in Your rigs, sent from here rather than from the
+/// page: with the screen off Android stops the page's timers, and the
+/// phone would show offline while it mines. Every five seconds while it
+/// mines, and once more when it stops.
+fn report_rig(mut dir: PathBuf) -> ! {
+    let mut was_mining = false;
+    loop {
+        std::thread::sleep(Duration::from_secs(5));
+        if let Some(want) = lock(&WANT).as_ref() {
+            dir = want.dir.clone();
+        }
+        let s = mining::status();
+        // Mining, but not trying yet (getting RandomX ready): wait for a speed.
+        let mining = s.running && s.tries_per_second > 0.0;
+        if !mining && (!was_mining || s.running) {
+            continue;
+        }
+        was_mining = mining;
+        let report = serde_json::json!({
+            "mining": mining,
+            "tries_per_second": if mining { s.tries_per_second } else { 0.0 },
+            "threads": s.threads,
+            "epoch": s.epoch.unwrap_or(0),
+            "shares": s.taken,
+            "address": s.address,
+        });
+        let _ = crate::rig_report_now(&dir, report);
+    }
 }
 
 #[derive(Clone, Copy)]

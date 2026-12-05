@@ -8712,6 +8712,9 @@
     const was = rigLocal && rigLocal.running;
     rigLocal = s;
     if (myRigId && rigsData && !rigOpen && !$("mn-rigs").hidden && (was !== mining || mining)) paintRigs();
+    // Android phones report from the app itself, which keeps going with
+    // the screen off, when this page's timers stop.
+    if (android) return;
     if (!mining && !rigWasMining) return;
     // Mining, but not trying yet (getting RandomX ready): wait for a speed.
     if (mining && !s.tries_per_second) return;
