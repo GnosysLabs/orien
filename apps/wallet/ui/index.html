@@ -6153,10 +6153,13 @@
     }
     // No capitals, corrections or word suggestions in boxes for addresses,
     // codes and recovery words: they would change what's typed, and the
-    // suggestions would learn the words. Names keep them.
-    const names = ["c-name", "wa-name", "wr-name", "bs-name"];
+    // suggestions would learn the words. Names keep them, and so does
+    // everything written in sentences: messages, posts, replies, reports,
+    // descriptions (every text area but those marked spellcheck="false").
+    const names = ["c-name", "wa-name", "wr-name", "bs-name", "se-name", "bug-place"];
     for (const box of document.querySelectorAll("input:not([type=password]):not([type=checkbox]):not([type=range]), textarea")) {
       if (names.includes(box.id)) continue;
+      if (box.matches("textarea") && box.getAttribute("spellcheck") !== "false") continue;
       box.setAttribute("autocapitalize", "none");
       box.setAttribute("autocorrect", "off");
       box.setAttribute("spellcheck", "false");
