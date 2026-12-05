@@ -2924,5 +2924,8 @@
   "Choose a folder for {name}: it can read what's in it, and change nothing": "為 {name} 選擇一個資料夾：它可以讀取其中的內容，但不會做任何變更",
   "For “": "用途：“",
   "Drag an app to move it. The bin removes it.": "拖曳應用程式即可移動。點垃圾桶可將它移除。",
-  "The bin removes an app.": "點垃圾桶可移除應用程式。"
+  "The bin removes an app.": "點垃圾桶可移除應用程式。",
+  "Translated": "已翻譯",
+  "Show original": "查看原文",
+  "Show translation": "查看譯文"
 }

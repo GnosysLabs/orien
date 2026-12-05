@@ -39,6 +39,7 @@ pub mod push;
 mod referrals;
 pub mod room;
 pub mod screen;
+pub mod translate;
 pub mod store;
 pub mod support;
 pub mod swaps;

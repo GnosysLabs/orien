@@ -2924,5 +2924,8 @@
   "Choose a folder for {name}: it can read what's in it, and change nothing": "{name} için bir klasör seçin: içindekileri okuyabilir, hiçbir şeyi değiştiremez",
   "For “": "Açıklama: “",
   "Drag an app to move it. The bin removes it.": "Bir uygulamayı taşımak için sürükleyin. Çöp kutusu onu kaldırır.",
-  "The bin removes an app.": "Çöp kutusu bir uygulamayı kaldırır."
+  "The bin removes an app.": "Çöp kutusu bir uygulamayı kaldırır.",
+  "Translated": "Çevrildi",
+  "Show original": "Orijinali göster",
+  "Show translation": "Çeviriyi göster"
 }

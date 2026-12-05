@@ -85,6 +85,8 @@ pub struct App {
     book_chain: Option<Arc<dyn crate::books::BookChain>>,
     /// Per-order SOL limit (in lamports) for funded buy orders.
     max_order_lamports: u64,
+    /// Who translates the group chat into readers' languages.
+    translator: Arc<crate::translate::Translator>,
 }
 
 /// One email, for App Store review, whose sign-in code never changes and is
@@ -145,6 +147,7 @@ impl App {
             order_chain: None,
             book_chain: None,
             max_order_lamports: crate::orders::DEFAULT_MAX_ORDER_LAMPORTS,
+            translator: Arc::new(crate::translate::Translator::Off),
         })
     }
 
@@ -189,6 +192,15 @@ impl App {
     }
 
     /// Where Orien AI Support is answered (see `support`).
+    pub fn with_translator(mut self, translator: crate::translate::Translator) -> App {
+        self.translator = Arc::new(translator);
+        self
+    }
+
+    pub(crate) fn translator(&self) -> Arc<crate::translate::Translator> {
+        self.translator.clone()
+    }
+
     pub fn with_support(mut self, url: Option<String>) -> App {
         self.support = url.filter(|u| !u.trim().is_empty());
         self
@@ -562,6 +574,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::community::routes())
         .merge(crate::notices::routes())
         .merge(crate::room::routes())
+        .merge(crate::translate::routes())
         .merge(crate::app_reports::routes())
         .merge(crate::articles::routes())
         .merge(crate::rigs::routes())

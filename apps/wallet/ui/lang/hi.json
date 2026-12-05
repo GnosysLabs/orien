@@ -2924,5 +2924,8 @@
   "Choose a folder for {name}: it can read what's in it, and change nothing": "{name} के लिए एक फ़ोल्डर चुनें: यह उसमें मौजूद चीज़ें पढ़ सकता है, पर कुछ नहीं बदलता",
   "For “": "विवरण: “",
   "Drag an app to move it. The bin removes it.": "किसी ऐप को खिसकाने के लिए उसे ड्रैग करें। डस्टबिन उसे हटा देता है।",
-  "The bin removes an app.": "डस्टबिन किसी ऐप को हटा देता है।"
+  "The bin removes an app.": "डस्टबिन किसी ऐप को हटा देता है।",
+  "Translated": "अनुवादित",
+  "Show original": "मूल देखें",
+  "Show translation": "अनुवाद देखें"
 }

@@ -2924,5 +2924,8 @@
   "Choose a folder for {name}: it can read what's in it, and change nothing": "Chọn một thư mục cho {name}: ứng dụng có thể đọc nội dung bên trong và không thay đổi gì",
   "For “": "Nội dung: “",
   "Drag an app to move it. The bin removes it.": "Kéo một ứng dụng để di chuyển nó. Thùng rác sẽ xóa nó.",
-  "The bin removes an app.": "Thùng rác xóa một ứng dụng."
+  "The bin removes an app.": "Thùng rác xóa một ứng dụng.",
+  "Translated": "Đã dịch",
+  "Show original": "Xem bản gốc",
+  "Show translation": "Xem bản dịch"
 }

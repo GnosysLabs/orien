@@ -2924,5 +2924,8 @@
   "Choose a folder for {name}: it can read what's in it, and change nothing": "Kies een map voor {name}: de app kan lezen wat erin staat, en verandert niets",
   "For “": "Voor “",
   "Drag an app to move it. The bin removes it.": "Sleep een app om hem te verplaatsen. De prullenbak verwijdert hem.",
-  "The bin removes an app.": "De prullenbak verwijdert een app."
+  "The bin removes an app.": "De prullenbak verwijdert een app.",
+  "Translated": "Vertaald",
+  "Show original": "Origineel tonen",
+  "Show translation": "Vertaling tonen"
 }

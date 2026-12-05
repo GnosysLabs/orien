@@ -325,9 +325,11 @@ async fn main() -> Result<()> {
         None if secure => anyhow::bail!("a live marketplace needs --resend-key to send sign-in codes"),
         None => Mailer::log_only(),
     };
+    let mut translator = orien_market::translate::Translator::Off;
     let screener = match &args.openrouter_key {
         Some(path) => {
             let key = std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
+            translator = orien_market::translate::Translator::OpenRouter(key.trim().to_string());
             Screener::openrouter(key.trim().to_string())
         }
         None if secure => anyhow::bail!("a live marketplace needs --openrouter-key to check listings"),
@@ -352,6 +354,7 @@ async fn main() -> Result<()> {
     .with_min_swap_version(args.min_swap_version)
     .with_alerts(args.alerts.clone())
     .with_support(Some(args.support.clone()))
+    .with_translator(translator)
     .with_klipy_key(match &args.klipy_key {
         Some(path) => std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?.trim().to_string(),
         None => String::new(),

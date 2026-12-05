@@ -2924,5 +2924,8 @@
   "Choose a folder for {name}: it can read what's in it, and change nothing": "{name} が使うフォルダを選択：中身を読み取るだけで、何も変更しません",
   "For “": "用途：“",
   "Drag an app to move it. The bin removes it.": "アプリをドラッグして移動します。ゴミ箱で削除できます。",
-  "The bin removes an app.": "ゴミ箱でアプリを削除できます。"
+  "The bin removes an app.": "ゴミ箱でアプリを削除できます。",
+  "Translated": "翻訳済み",
+  "Show original": "原文を表示",
+  "Show translation": "翻訳を表示"
 }

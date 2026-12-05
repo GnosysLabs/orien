@@ -2924,5 +2924,8 @@
   "Choose a folder for {name}: it can read what's in it, and change nothing": "{name}에서 사용할 폴더 선택: 내용을 읽기만 하고 아무것도 바꾸지 않습니다",
   "For “": "용도: “",
   "Drag an app to move it. The bin removes it.": "앱을 드래그해 옮기세요. 휴지통을 누르면 제거됩니다.",
-  "The bin removes an app.": "휴지통을 누르면 앱이 제거됩니다."
+  "The bin removes an app.": "휴지통을 누르면 앱이 제거됩니다.",
+  "Translated": "번역됨",
+  "Show original": "원문 보기",
+  "Show translation": "번역 보기"
 }

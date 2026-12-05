@@ -2924,5 +2924,8 @@
   "Choose a folder for {name}: it can read what's in it, and change nothing": "Elige una carpeta para {name}: podrá leer lo que contiene, sin cambiar nada",
   "For “": "Para “",
   "Drag an app to move it. The bin removes it.": "Arrastra una app para moverla. La papelera la quita.",
-  "The bin removes an app.": "La papelera quita una app."
+  "The bin removes an app.": "La papelera quita una app.",
+  "Translated": "Traducido",
+  "Show original": "Ver original",
+  "Show translation": "Ver traducción"
 }

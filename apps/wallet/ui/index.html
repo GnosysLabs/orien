@@ -1620,6 +1620,12 @@
   .rm-head time { flex: none; font-size: 11px; color: var(--faint); }
   .rm-body { margin-top: 2px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
   .rm-msg.cont .rm-body { margin-top: 0; }
+  /* A message translated into the reader's language: the original is one tap away. */
+  .rm-tr { display: inline-flex; align-items: center; gap: 5px; height: 22px; margin-top: 6px; padding: 0 9px; border: 1px solid var(--line);
+    border-radius: 999px; background: none; color: var(--dim); font: inherit; font-size: 11.5px; cursor: pointer; }
+  .rm-tr svg { flex: none; width: 11px; height: 11px; }
+  .rm-tr .dot { color: var(--faint); }
+  @media (hover: hover) { .rm-tr:hover { color: var(--ink); background: rgba(var(--tint), 0.06); } }
   .rm-quote { display: flex; align-items: center; gap: 6px; max-width: 100%; margin: 0 0 4px; padding: 0; border: 0; background: none;
     color: var(--faint); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
   .rm-msg > .rm-quote { grid-column: 2; }
@@ -14817,6 +14823,7 @@
     return m ? `<div class="cm-video"><iframe src="https://orien.network/embed/youtube/?v=${m[1]}" title="YouTube video" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : "";
   }
   // Replying to one message: a bent arrow, as in mail and chat apps.
+  const GLOBE_SMALL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>';
   const REPLY_ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 17-5-5 5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>';
   const REPLY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg>';
   const COINS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg>';
@@ -16824,7 +16831,11 @@
   // draws both rows.
   const AI_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>';
   const ai = { msgs: [], left: null, busy: false, loaded: false, resetArmed: false };
-  const room = { banArmed: null, msgs: [], newest: 0, version: null, more: false, loadingOlder: false, last: null, you: null, reply: null, photos: [], gif: null, key: "", armed: null, reactions: null };
+  const room = { banArmed: null, msgs: [], newest: 0, version: null, more: false, loadingOlder: false, last: null, you: null, reply: null, photos: [], gif: null, key: "", armed: null, reactions: null,
+    // Messages in the reader's language, by language and message id: the
+    // text, or null when it is already in that language. `orig`: messages
+    // the reader turned back to how they were written.
+    tr: {}, trTried: {}, trBusy: false, trv: 0, orig: new Set() };
   // The server marks your own reactions `mine`; Community's say `me`.
   const rmMine = (r) => !!(r.mine || r.me);
   // The Orien sunrise, as beside the wordmark.
@@ -16943,7 +16954,32 @@
     if (!$("inbox").hidden) paintInbox();
   };
   function roomMarkRead() { setRoomRead(room.newest); if (typeof roomDot === "function") roomDot(); }
-  const roomText = (m) => m.body || ((m.pictures || []).length ? "Sent a picture" : m.gif ? "Sent a GIF" : "");
+  // The group chat in the language the wallet is set to: each message is
+  // translated once, on the server, and kept there for everyone reading in
+  // that language. Your own messages stay as you wrote them.
+  const roomLang = () => document.documentElement.lang || "en";
+  const roomMine = (m) => m.mine !== undefined ? !!m.mine : !!(room.you && m.author && m.author.id === room.you.id);
+  const roomTr = (id) => { const t = (room.tr[roomLang()] || {})[id]; return typeof t === "string" ? t : null; };
+  const roomBody = (m) => (!room.orig.has(m.id) && roomTr(m.id)) || m.body;
+  async function roomTranslate() {
+    const lang = roomLang();
+    if (room.trBusy || !chat.room) return;
+    const kept = room.tr[lang] || (room.tr[lang] = {}), tried = room.trTried[lang] || (room.trTried[lang] = {});
+    // Newest first, so what's on screen comes back first.
+    const ids = room.msgs.filter((m) => m.body && !roomMine(m) && !(m.id in kept) && !(Date.now() - (tried[m.id] || 0) < 60000))
+      .map((m) => m.id).reverse().slice(0, 25);
+    if (!ids.length) return;
+    room.trBusy = true;
+    for (const id of ids) tried[id] = Date.now();
+    try {
+      const a = await mk("POST", "/room/translate", { lang, ids });
+      let got = false;
+      for (const [id, text] of Object.entries(a.translations || {})) { kept[id] = text; got = got || typeof text === "string"; }
+      if (got) room.trv++;
+    } catch {} finally { room.trBusy = false; }
+    roomPaint(false);
+  }
+  const roomText = (m) => roomBody(m) || ((m.pictures || []).length ? "Sent a picture" : m.gif ? "Sent a GIF" : "");
   function roomRow() {
     const m = room.last, muted = roomMuted(), unread = !muted && m && m.id > roomRead() && !(chat.room && !$("chat").hidden);
     return `<button class="ib-row${unread ? " unread" : ""}${chat.room ? " on" : ""}" data-room>
@@ -17107,11 +17143,12 @@
     const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}" data-rm-react="${m.id}" data-emoji="${esc(r.emoji)}"${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b></button>`).join("");
     const armed = room.armed === m.id;
     return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}" data-rm="${m.id}">
-      ${q ? `<button class="rm-quote" data-rm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc(q.body || "")}</span></button>` : ""}
+      ${q ? `<button class="rm-quote" data-rm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!room.orig.has(q.id) && roomTr(q.id)) || q.body || "")}</span></button>` : ""}
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head"><button class="rm-name" data-rm-who="${a.id || ""}">${esc(a.name || "Someone")}</button>${badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
-        ${m.body ? `<div class="rm-body">${esc(m.body)}</div>` : ""}
+        ${m.body ? `<div class="rm-body">${esc(roomBody(m))}</div>` : ""}
+        ${m.body && roomTr(m.id) ? `<button class="rm-tr" data-rm-orig="${m.id}">${GLOBE_SMALL}${room.orig.has(m.id) ? "<span>Show translation</span>" : '<span>Translated</span><span class="dot">·</span><span>Show original</span>'}</button>` : ""}
         ${cmMedia({ pictures: roomPics(m), gif: m.gif })}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
@@ -17128,7 +17165,8 @@
   }
   function roomPaint(toBottom, keepPlace) {
     if (!chat.room) return;
-    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned]), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned]]);
+    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned]), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], roomLang(), room.trv, [...room.orig]]);
+    roomTranslate();
     if (key === room.key && !toBottom) return;
     room.key = key;
     const log = $("ch-log");
@@ -17154,12 +17192,18 @@
     return false;
   }
   async function roomClick(e) {
-    const t = e.target.closest("[data-rm-who],[data-rm-jump],[data-rm-pick],[data-rm-emoji],[data-rm-react],[data-rm-reply],[data-rm-del],[data-rm-report],[data-rm-report-send],[data-rm-ban],[data-rm-unban]");
+    const t = e.target.closest("[data-rm-orig],[data-rm-who],[data-rm-jump],[data-rm-pick],[data-rm-emoji],[data-rm-react],[data-rm-reply],[data-rm-del],[data-rm-report],[data-rm-report-send],[data-rm-ban],[data-rm-unban]");
     if (!t) {
       // Phones: a tap on a message shows what can be done with it.
       const row = phone && e.target.closest(".rm-msg");
       for (const r of document.querySelectorAll(".rm-msg.tools")) if (r !== row) r.classList.remove("tools");
       if (row) row.classList.toggle("tools");
+      return;
+    }
+    if (t.dataset.rmOrig) {
+      const id = Number(t.dataset.rmOrig);
+      if (room.orig.has(id)) room.orig.delete(id); else room.orig.add(id);
+      roomPaint(false);
       return;
     }
     if (t.dataset.rmWho) { market.sellerFrom = "chat"; openSeller(Number(t.dataset.rmWho)); return; }

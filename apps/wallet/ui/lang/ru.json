@@ -2924,5 +2924,8 @@
   "Choose a folder for {name}: it can read what's in it, and change nothing": "Выберите папку для {name}: оно сможет читать её содержимое, но ничего не изменит",
   "For “": "За «",
   "Drag an app to move it. The bin removes it.": "Перетащите приложение, чтобы переместить его. Корзина удаляет его.",
-  "The bin removes an app.": "Корзина удаляет приложение."
+  "The bin removes an app.": "Корзина удаляет приложение.",
+  "Translated": "Переведено",
+  "Show original": "Показать оригинал",
+  "Show translation": "Показать перевод"
 }

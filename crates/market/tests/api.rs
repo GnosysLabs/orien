@@ -1659,3 +1659,46 @@ async fn a_screenshot_the_checker_refuses_stops_the_report() {
     let (status, _) = market.ask("POST", "/api/market/app-reports", None, Some(problem_report(vec![]))).await;
     assert_eq!(status, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn the_group_chat_is_translated_once_per_language_and_kept() {
+    use orien_market::translate::Translator;
+    let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), Arc::new(Fake::default()), MARKET)
+        .unwrap()
+        .with_translator(Translator::ForTests);
+    let market = Market { app: Arc::new(app) };
+    let (hello, same, emoji, gone) = store_for_tests(&market.app, |store| {
+        let maya = store.create_account_with_email("Maya", "maya@example.com").unwrap().id;
+        store.verified_wallet_for_tests(maya, &"1".repeat(64)).unwrap();
+        let send = |body: &str| store.room_send(maya, body, &[], None, None).unwrap();
+        let ids = (send("hello everyone"), send("same words"), send("🚀🚀 100"), send("bye"));
+        store.room_remove(None, ids.3).unwrap();
+        ids
+    });
+    let ask = json!({ "lang": "zh", "ids": [hello, same, emoji, gone, 999_999] });
+    // Anyone can read the chat, signed in or not.
+    let (status, answer) = market.ask("POST", "/api/market/room/translate", None, Some(ask.clone())).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let t = &answer["translations"];
+    assert_eq!(t[hello.to_string()], "[zh] hello everyone");
+    // Already in the reader's language, or nothing to translate: null.
+    assert!(t[same.to_string()].is_null() && t.get(same.to_string()).is_some());
+    assert!(t[emoji.to_string()].is_null() && t.get(emoji.to_string()).is_some());
+    // Removed and unknown messages are never translated.
+    assert!(t.get(gone.to_string()).is_none() && t.get("999999").is_none());
+
+    // Kept: the next reader gets the same copy, with no second translation.
+    let again = store_for_tests(&market.app, |store| {
+        store.translation_today().unwrap()
+    });
+    assert_eq!(again.1, 2, "two messages went to the translator: {again:?}");
+    let (_, answer) = market.ask("POST", "/api/market/room/translate", None, Some(ask)).await;
+    assert_eq!(answer["translations"][hello.to_string()], "[zh] hello everyone");
+    assert_eq!(store_for_tests(&market.app, |store| store.translation_today().unwrap()).1, 2, "nothing translated twice");
+
+    // Another language is its own translation; unknown languages are refused.
+    let (_, answer) = market.ask("POST", "/api/market/room/translate", None, Some(json!({ "lang": "ja", "ids": [hello] }))).await;
+    assert_eq!(answer["translations"][hello.to_string()], "[ja] hello everyone");
+    let (status, _) = market.ask("POST", "/api/market/room/translate", None, Some(json!({ "lang": "xx", "ids": [hello] }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}

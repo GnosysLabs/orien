@@ -2924,5 +2924,8 @@
   "Choose a folder for {name}: it can read what's in it, and change nothing": "Pilih folder untuk {name}: aplikasi ini dapat membaca isinya, tanpa mengubah apa pun",
   "For “": "Untuk “",
   "Drag an app to move it. The bin removes it.": "Seret aplikasi untuk memindahkannya. Tempat sampah menghapusnya.",
-  "The bin removes an app.": "Tempat sampah menghapus aplikasi."
+  "The bin removes an app.": "Tempat sampah menghapus aplikasi.",
+  "Translated": "Diterjemahkan",
+  "Show original": "Lihat asli",
+  "Show translation": "Lihat terjemahan"
 }
