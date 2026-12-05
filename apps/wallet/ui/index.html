@@ -6108,6 +6108,12 @@
     if (bugErrors.length > 5) bugErrors.shift();
   }
   // Face ID or Touch ID, as the device has: iPads can have either.
+  // No autofill in any box unless it asks for one (passwords, email), or
+  // the Mac offers sign-in codes from Mail in the chat box. Boxes made
+  // later get it as they're focused.
+  const noAutofill = (box) => { if (box.matches?.("input, textarea") && !box.getAttribute("autocomplete")) box.setAttribute("autocomplete", "off"); };
+  document.querySelectorAll("input, textarea").forEach(noAutofill);
+  document.addEventListener("focusin", (e) => noAutofill(e.target), true);
   let bio = android ? "fingerprint" : phone ? "Face ID" : "Touch ID";
   if (ios) invoke("biometry_kind").then((kind) => { if (kind) bio = kind; }).catch(() => {});
   if (phone) {
