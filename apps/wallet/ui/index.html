@@ -16505,7 +16505,7 @@
   function paintInbox() {
     const signedIn = !!board.me;
     $("ib-list").innerHTML = `<div class="list">${roomRow()}${aiRow()}${inbox.items.map((c) => {
-          const last = c.last ? (c.last.kind === "request" ? "Payment request" : c.last.kind === "paid" ? "Marked as paid" : c.last.body) : "";
+          const last = c.last ? (c.last.kind === "request" ? "Payment request" : c.last.kind === "paid" ? "Marked as paid" : dmBody(c.last)) : "";
           return `<button class="ib-row${c.unread ? " unread" : ""}${c.id === chat.id ? " on" : ""}" data-chat="${c.id}">
             ${mkAvatar(c.with_name, c.with_picture)}
             <div class="mw0"><div class="nm"><b>${esc(c.with_name)}</b><span class="when">${esc(ago(c.updated))}</span></div>
@@ -16515,6 +16515,39 @@
         }).join("")}</div>`
       + (!signedIn ? '<div class="ib-signin">Sign in to Orien Network to see your own messages and to chat.<button class="pill pearl" id="ib-signin">Sign in</button></div>'
         : inbox.items.length ? "" : !inbox.loaded ? '<div class="empty">Loading…</div>' : '<div class="empty">No messages of your own yet. To write to someone, open their profile and tap Message.</div>');
+    inboxTranslate();
+  }
+  // Each row's last message in the reader's language too, as it reads in
+  // the conversation: the group chat's, then the newest conversations',
+  // four at a time.
+  let inboxTranslating = false;
+  async function inboxTranslate() {
+    if (inboxTranslating || !translateOn || $("inbox").hidden) return;
+    const lang = roomLang(), now = Date.now();
+    const kept = chat.tr[lang] || (chat.tr[lang] = {}), tried = chat.trTried[lang] || (chat.trTried[lang] = {});
+    const rKept = room.tr[lang] || (room.tr[lang] = {}), rTried = room.trTried[lang] || (room.trTried[lang] = {});
+    const m = room.last, roomAsk = m && m.body && !(m.id in rKept) && !(now - (rTried[m.id] || 0) < 60000) ? m.id : null;
+    const asks = board.me ? inbox.items.slice(0, 20).filter((c) => c.last && c.last.kind === "text" && c.last.body && !chat.trOff.has(c.id)
+      && !(c.last.id in kept) && !(now - (tried[c.last.id] || 0) < 60000)) : [];
+    if (!roomAsk && !asks.length) return;
+    inboxTranslating = true;
+    let got = false;
+    try {
+      if (roomAsk) {
+        rTried[roomAsk] = now;
+        try { const a = await mk("POST", "/room/translate", { lang, ids: [roomAsk] }); for (const [id, t] of Object.entries(a.translations || {})) { rKept[id] = t; got = got || typeof t === "string"; } } catch {}
+      }
+      for (let i = 0; i < asks.length; i += 4) {
+        await Promise.all(asks.slice(i, i + 4).map(async (c) => {
+          tried[c.last.id] = now;
+          try {
+            const a = await mk("POST", `/conversations/${c.id}/translate`, { lang, ids: [c.last.id] });
+            for (const [id, t] of Object.entries(a.translations || {})) { kept[id] = t; got = got || typeof t === "string"; }
+          } catch (e) { if (/translation is off/i.test(String((e && e.message) || e))) chat.trOff.add(c.id); }
+        }));
+      }
+    } finally { inboxTranslating = false; }
+    if (got && !$("inbox").hidden) paintInbox();
   }
   async function loadInbox() {
     roomPeek();
