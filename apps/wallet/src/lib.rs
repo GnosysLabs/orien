@@ -2176,9 +2176,11 @@ async fn swap_step(app: AppHandle, password: Option<String>) -> Result<serde_jso
         if solswaps::active(&sol) {
             solswaps::step_all(orien, dir, &mut sol)?;
         }
+        // SOL left at a one-time address whose order was lost goes back.
+        orders::rescue(dir);
         let mut funded = orders::load(dir);
         if orders::active(&funded) {
-            orders::step_all(orien, dir, &mut funded)?;
+            funded = orders::step_all(orien, dir)?;
         }
         let mut sol_views: Vec<solswaps::View> = sol.iter().map(solswaps::view).collect();
         sol_views.sort_by_key(|view| std::cmp::Reverse(view.created));

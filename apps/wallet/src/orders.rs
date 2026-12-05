@@ -202,6 +202,96 @@ pub fn save(dir: &Path, all: &[KeptOrder]) -> Result<(), String> {
     write_replacing(&file(dir), text.as_bytes(), true).map_err(|e| format!("could not save the buy order: {e}"))
 }
 
+/// Held across every read-change-save of the list. The background steps
+/// spend seconds on Solana between reading and saving; without this, an
+/// order placed or cancelled meanwhile was written over by their old copy,
+/// and a new order's one-time key was lost with it.
+static LIST: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Loads the list, lets `work` change it, and saves it if `work` succeeds,
+/// all while no one else can.
+fn change<R>(dir: &Path, work: impl FnOnce(&mut Vec<KeptOrder>) -> Result<R, String>) -> Result<R, String> {
+    let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut all = load(dir);
+    let result = work(&mut all)?;
+    save(dir, &all)?;
+    Ok(result)
+}
+
+fn journal(dir: &Path) -> PathBuf {
+    dir.join("funded-orders-keys.jsonl")
+}
+
+/// One line per buy order ever placed here: its one-time key, and where
+/// SOL left at it goes back to. Only ever added to, and written before the
+/// order is, so SOL sent to a one-time address can always be had back.
+#[derive(Serialize, Deserialize)]
+struct Journaled {
+    id: String,
+    cluster: String,
+    one_time: String,
+    refund: String,
+    created: u64,
+}
+
+fn write_journal(dir: &Path, order: &KeptOrder) -> Result<(), String> {
+    use std::io::Write;
+    let Some(one_time) = order.one_time.clone() else { return Ok(()) };
+    let line = serde_json::to_string(&Journaled {
+        id: order.id.clone(),
+        cluster: order.cluster.clone(),
+        one_time,
+        refund: order.buyer_sol.clone(),
+        created: order.created,
+    })
+    .map_err(|e| e.to_string())?;
+    let mut options = fs::OpenOptions::new();
+    options.append(true).create(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(journal(dir)).map_err(|e| format!("could not save the buy order: {e}"))?;
+    file.write_all(format!("{line}\n").as_bytes()).and_then(|_| file.sync_all()).map_err(|e| format!("could not save the buy order: {e}"))
+}
+
+/// When the one-time addresses were last checked.
+static RESCUED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+/// Sends back SOL left at a one-time address whose order is no longer in
+/// the list (lost to the old overwriting), so it never becomes an order.
+/// Every ten minutes at most; costs nothing while every key is in the list.
+pub fn rescue(dir: &Path) {
+    {
+        let mut last = RESCUED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if last.is_some_and(|at| at.elapsed().as_secs() < 600) {
+            return;
+        }
+        *last = Some(std::time::Instant::now());
+    }
+    let Ok(text) = fs::read_to_string(journal(dir)) else { return };
+    let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let listed: Vec<String> = load(dir).into_iter().filter_map(|o| o.one_time).collect();
+    for entry in text.lines().filter_map(|line| serde_json::from_str::<Journaled>(line).ok()) {
+        if listed.contains(&entry.one_time) {
+            continue;
+        }
+        let (Ok(one_time), Ok(refund)) = (key_from_hex(&entry.one_time), solana::address(&entry.refund)) else { continue };
+        let sol = solswaps::solana(&entry.cluster);
+        let Ok(balance) = sol.balance(&one_time.pubkey()) else { continue };
+        if balance <= FEE {
+            continue;
+        }
+        let Ok(bh) = sol.blockhash() else { continue };
+        let ix = solana::transfer(&one_time.pubkey(), &refund, balance - FEE);
+        match solana::transaction(&one_time, &[], &[ix], bh).map_err(|e| e.to_string()).and_then(|tx| sol.send(&tx).map_err(|e| e.to_string())) {
+            Ok(sig) => eprintln!("buy order {}: returned {} SOL left at its one-time address ({sig})", entry.id, show_sol(balance - FEE)),
+            Err(error) => eprintln!("buy order {}: could not return the SOL at its one-time address: {error}", entry.id),
+        }
+    }
+}
+
 pub fn active(all: &[KeptOrder]) -> bool {
     all.iter().any(|o| !o.finished())
 }
@@ -414,19 +504,30 @@ pub fn create_buy_order(
         index: None,
     };
 
-    let mut all = load(dir);
-    all.push(kept);
     // Saved first, with its keys, so SOL sent to it can always be had back.
-    save(dir, &all)?;
-    let index = all.len() - 1;
-    all[index].self_pay = self_pay;
+    let to = kept.pay_address();
+    let to_pay = kept.to_pay;
+    change(dir, |all| {
+        write_journal(dir, &kept)?;
+        all.push(kept);
+        Ok(())
+    })?;
+    let mut problem = None;
     if let Some(key) = own.as_ref().filter(|_| self_pay)
-        && let Some(to) = all[index].pay_address()
-        && let Err(error) = solswaps::pay_from_wallet(&sol, key, &to, all[index].to_pay)
+        && let Some(to) = to
+        && let Err(error) = solswaps::pay_from_wallet(&sol, key, &to, to_pay)
     {
-        all[index].problem = Some(error);
+        problem = Some(error);
     }
-    save(dir, &all)?;
+    change(dir, |all| {
+        if let Some(order) = all.iter_mut().find(|o| o.id == id) {
+            order.self_pay = self_pay;
+            if problem.is_some() {
+                order.problem = problem;
+            }
+        }
+        Ok(())
+    })?;
     Ok(id)
 }
 
@@ -533,10 +634,11 @@ pub fn fill_buy_order(
         index: None,
     };
 
-    let mut all = load(dir);
-    all.retain(|o| o.id != id);
-    all.push(kept);
-    save(dir, &all)?;
+    change(dir, |all| {
+        all.retain(|o| o.id != id);
+        all.push(kept);
+        Ok(())
+    })?;
     Ok(id)
 }
 
@@ -638,10 +740,11 @@ pub fn fill_book_order(
         part_id: Some(part_id),
         index,
     };
-    let mut all = load(dir);
-    all.retain(|o| o.id != id);
-    all.push(kept);
-    save(dir, &all)?;
+    change(dir, |all| {
+        all.retain(|o| o.id != id);
+        all.push(kept);
+        Ok(())
+    })?;
     Ok(id)
 }
 
@@ -668,7 +771,10 @@ fn book_cancel(sol: &Solana, order: &KeptOrder) -> Result<Option<String>, String
 
 /// Buyer: 1-click cancel for a funded buy order (either before funding or while open on Solana).
 pub fn cancel_buy_order(dir: &Path, id: &str) -> Result<(), String> {
-    let mut all = load(dir);
+    change(dir, |all| cancel_in(dir, all, id))
+}
+
+fn cancel_in(dir: &Path, all: &mut [KeptOrder], id: &str) -> Result<(), String> {
     let Some(order) = all.iter_mut().find(|o| o.id == id) else {
         return Err("Could not find that buy order.".into());
     };
@@ -679,7 +785,6 @@ pub fn cancel_buy_order(dir: &Path, id: &str) -> Result<(), String> {
         OrderStage::Funding => {
             order.stage = OrderStage::Cancelled { why: "cancelled before funding; anything sent goes back to your SOL wallet".into() };
             order.problem = None;
-            save(dir, &all)?;
             Ok(())
         }
         OrderStage::Open | OrderStage::Registering | OrderStage::Settling if order.book => {
@@ -692,7 +797,6 @@ pub fn cancel_buy_order(dir: &Path, id: &str) -> Result<(), String> {
                 None => order.stage = OrderStage::Cancelled { why: "order already closed on Solana".into() },
             }
             order.problem = None;
-            save(dir, &all)?;
             Ok(())
         }
         OrderStage::Open | OrderStage::Registering | OrderStage::Settling => {
@@ -706,7 +810,6 @@ pub fn cancel_buy_order(dir: &Path, id: &str) -> Result<(), String> {
                     let _ = board::sync_funded_order(dir, sid);
                 }
                 order.stage = OrderStage::Cancelled { why: "order already closed on Solana".into() };
-                save(dir, &all)?;
                 return Ok(());
             };
             let t = sol.time().map_err(|e| e.to_string())?;
@@ -720,7 +823,6 @@ pub fn cancel_buy_order(dir: &Path, id: &str) -> Result<(), String> {
             order.sent = Some((sig, t));
             order.stage = OrderStage::Cancelling;
             order.problem = None;
-            save(dir, &all)?;
             Ok(())
         }
         OrderStage::Cancelling => Ok(()),
@@ -1264,23 +1366,27 @@ fn step_one(orien: &AppOrien, dir: &Path, order: &mut KeptOrder) -> Result<(), S
     }
 }
 
-/// Advances all active funded buy orders by one step, saving after each.
-pub fn step_all(orien: &AppOrien, dir: &Path, all: &mut [KeptOrder]) -> Result<(), String> {
-    for index in 0..all.len() {
-        if all[index].finished() {
-            continue;
-        }
-        let mut orien = orien.with_wallet(all[index].wallet.as_deref().unwrap_or(&orien.wallet_file));
-        if orien.password.is_none()
-            && let Some(key) = all[index].approval_key()
-            && let Some(password) = approval::approved(dir, key, all[index].orn, &orien.wallet_file)
-        {
-            orien = orien.with_password(password);
-        }
-        all[index].problem = step_one(&orien, dir, &mut all[index]).err();
-        save(dir, all)?;
+/// Advances all active funded buy orders by one step, saving after each,
+/// and returns the list as it then stands. Each step holds the list, so an
+/// order placed or cancelled meanwhile waits its turn rather than being
+/// written over.
+pub fn step_all(orien: &AppOrien, dir: &Path) -> Result<Vec<KeptOrder>, String> {
+    let ids: Vec<String> = load(dir).into_iter().filter(|o| !o.finished()).map(|o| o.id).collect();
+    for id in ids {
+        change(dir, |all| {
+            let Some(order) = all.iter_mut().find(|o| o.id == id && !o.finished()) else { return Ok(()) };
+            let mut orien = orien.with_wallet(order.wallet.as_deref().unwrap_or(&orien.wallet_file));
+            if orien.password.is_none()
+                && let Some(key) = order.approval_key()
+                && let Some(password) = approval::approved(dir, key, order.orn, &orien.wallet_file)
+            {
+                orien = orien.with_password(password);
+            }
+            order.problem = step_one(&orien, dir, order).err();
+            Ok(())
+        })?;
     }
-    Ok(())
+    Ok(load(dir))
 }
 
 pub fn view(o: &KeptOrder) -> View {
@@ -1378,5 +1484,57 @@ pub fn view(o: &KeptOrder) -> View {
         orn_bought: bought.map(|n| crate::money::show(n as i128)),
         sent_sig: o.sent.as_ref().map(|(sig, _)| sig.clone()),
         self_pay: o.self_pay,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(id: &str) -> KeptOrder {
+        serde_json::from_value(serde_json::json!({
+            "id": id, "role": "Buyer", "stage": "Funding", "cluster": "devnet", "program": "x",
+            "order_pubkey": "x", "orn": 1, "lamports": 1, "hash": vec![0u8; 32], "buyer_orien": "x",
+            "buyer_sol": "x", "expiry": 0, "max_fill_window": 0, "created": 0, "one_time": format!("{id}-key"),
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn an_order_placed_while_the_steps_run_is_never_written_over() {
+        let dir = std::env::temp_dir().join(format!("orien-orders-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        change(&dir, |all| {
+            all.push(sample("first"));
+            Ok(())
+        })
+        .unwrap();
+        // A slow step holds the list while an order is placed.
+        let stepping = {
+            let dir = dir.clone();
+            std::thread::spawn(move || {
+                change(&dir, |all| {
+                    std::thread::sleep(std::time::Duration::from_millis(300));
+                    all[0].problem = Some("stepped".into());
+                    Ok(())
+                })
+                .unwrap()
+            })
+        };
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let placed = sample("second");
+        change(&dir, |all| {
+            write_journal(&dir, &placed)?;
+            all.push(placed);
+            Ok(())
+        })
+        .unwrap();
+        stepping.join().unwrap();
+        let all = load(&dir);
+        assert_eq!(all.iter().map(|o| o.id.as_str()).collect::<Vec<_>>(), ["first", "second"]);
+        assert_eq!(all[0].problem.as_deref(), Some("stepped"));
+        let journaled = fs::read_to_string(journal(&dir)).unwrap();
+        assert!(journaled.contains("second-key"));
+        fs::remove_dir_all(&dir).unwrap();
     }
 }
