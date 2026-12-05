@@ -126,6 +126,11 @@ export default function PrivacyPage() {
             Language › Translate messages; then nothing you send or receive is translated.
           </li>
           <li>
+            <strong>Link previews:</strong> when a post, a group chat message or a direct message contains a link, our
+            server opens that page once to show its title, description and picture, which are checked like a post. The
+            site sees our server, not you, and the picture is shown from orien.network.
+          </li>
+          <li>
             <strong>YouTube</strong> plays a video someone links to in the community, through its player that sets no
             cookies. YouTube’s servers see your connection when such a post is on your screen, as on any page with a
             video.
