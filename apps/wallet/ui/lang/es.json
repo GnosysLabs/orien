@@ -2935,5 +2935,18 @@
   "Independent exchange, not run by Orien.": "Exchange independiente, no gestionado por Orien.",
   "No exchanges yet": "Aún no hay exchanges",
   "ORN isn't listed on any exchange yet. Exchanges will appear here as soon as they list it, so check back soon.": "ORN todavía no cotiza en ningún exchange. Los exchanges aparecerán aquí en cuanto lo listen, así que vuelve pronto.",
-  "To help get ORN listed, ask the exchanges you trade on to add it.": "Para ayudar a que ORN cotice, pide a los exchanges que usas que lo añadan."
+  "To help get ORN listed, ask the exchanges you trade on to add it.": "Para ayudar a que ORN cotice, pide a los exchanges que usas que lo añadan.",
+  "Choose a reaction": "Elige una reacción",
+  "Find an emoji": "Busca un emoji",
+  "No emoji found": "No se encontró ningún emoji",
+  "More reactions": "Más reacciones",
+  "Frequently used": "Usados con frecuencia",
+  "Smileys & People": "Caras y personas",
+  "Animals & Nature": "Animales y naturaleza",
+  "Food & Drink": "Comida y bebida",
+  "Travel & Places": "Viajes y lugares",
+  "Objects": "Objetos",
+  "Symbols": "Símbolos",
+  "Flags": "Banderas",
+  "The emoji didn't load.": "No se cargaron los emojis."
 }

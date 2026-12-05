@@ -2935,5 +2935,18 @@
   "Independent exchange, not run by Orien.": "Независимая биржа, не управляется Orien.",
   "No exchanges yet": "Бирж пока нет",
   "ORN isn't listed on any exchange yet. Exchanges will appear here as soon as they list it, so check back soon.": "ORN пока не торгуется ни на одной бирже. Биржи появятся здесь, как только добавят его, так что загляните позже.",
-  "To help get ORN listed, ask the exchanges you trade on to add it.": "Чтобы помочь ORN попасть на биржи, попросите биржи, которыми вы пользуетесь, добавить его."
+  "To help get ORN listed, ask the exchanges you trade on to add it.": "Чтобы помочь ORN попасть на биржи, попросите биржи, которыми вы пользуетесь, добавить его.",
+  "Choose a reaction": "Выберите реакцию",
+  "Find an emoji": "Найти эмодзи",
+  "No emoji found": "Эмодзи не найдены",
+  "More reactions": "Другие реакции",
+  "Frequently used": "Часто используемые",
+  "Smileys & People": "Смайлики и люди",
+  "Animals & Nature": "Животные и природа",
+  "Food & Drink": "Еда и напитки",
+  "Travel & Places": "Путешествия и места",
+  "Objects": "Предметы",
+  "Symbols": "Символы",
+  "Flags": "Флаги",
+  "The emoji didn't load.": "Не удалось загрузить эмодзи."
 }

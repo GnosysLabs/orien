@@ -2935,5 +2935,18 @@
   "Independent exchange, not run by Orien.": "Orien tarafından işletilmeyen bağımsız bir borsa.",
   "No exchanges yet": "Henüz borsa yok",
   "ORN isn't listed on any exchange yet. Exchanges will appear here as soon as they list it, so check back soon.": "ORN henüz hiçbir borsada listelenmedi. Borsalar ORN'yi listeler listelemez burada görünecek, yakında tekrar kontrol et.",
-  "To help get ORN listed, ask the exchanges you trade on to add it.": "ORN'nin listelenmesine yardım etmek için kullandığın borsalardan ORN'yi eklemelerini iste."
+  "To help get ORN listed, ask the exchanges you trade on to add it.": "ORN'nin listelenmesine yardım etmek için kullandığın borsalardan ORN'yi eklemelerini iste.",
+  "Choose a reaction": "Bir tepki seç",
+  "Find an emoji": "Emoji bul",
+  "No emoji found": "Emoji bulunamadı",
+  "More reactions": "Daha fazla tepki",
+  "Frequently used": "Sık kullanılanlar",
+  "Smileys & People": "İfadeler ve İnsanlar",
+  "Animals & Nature": "Hayvanlar ve Doğa",
+  "Food & Drink": "Yiyecek ve İçecek",
+  "Travel & Places": "Seyahat ve Yerler",
+  "Objects": "Nesneler",
+  "Symbols": "Semboller",
+  "Flags": "Bayraklar",
+  "The emoji didn't load.": "Emojiler yüklenemedi."
 }

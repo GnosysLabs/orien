@@ -2935,5 +2935,18 @@
   "Independent exchange, not run by Orien.": "स्वतंत्र एक्सचेंज, Orien द्वारा संचालित नहीं।",
   "No exchanges yet": "अभी कोई एक्सचेंज नहीं",
   "ORN isn't listed on any exchange yet. Exchanges will appear here as soon as they list it, so check back soon.": "ORN अभी किसी भी एक्सचेंज पर लिस्ट नहीं है। जैसे ही कोई एक्सचेंज इसे लिस्ट करेगा, वह यहाँ दिखेगा, इसलिए जल्द फिर देखें।",
-  "To help get ORN listed, ask the exchanges you trade on to add it.": "ORN को लिस्ट करवाने में मदद के लिए, जिन एक्सचेंज पर आप ट्रेड करते हैं उनसे इसे जोड़ने के लिए कहें।"
+  "To help get ORN listed, ask the exchanges you trade on to add it.": "ORN को लिस्ट करवाने में मदद के लिए, जिन एक्सचेंज पर आप ट्रेड करते हैं उनसे इसे जोड़ने के लिए कहें।",
+  "Choose a reaction": "प्रतिक्रिया चुनें",
+  "Find an emoji": "इमोजी खोजें",
+  "No emoji found": "कोई इमोजी नहीं मिला",
+  "More reactions": "और प्रतिक्रियाएँ",
+  "Frequently used": "अक्सर इस्तेमाल किए गए",
+  "Smileys & People": "चेहरे और लोग",
+  "Animals & Nature": "जानवर और प्रकृति",
+  "Food & Drink": "खाना और पेय",
+  "Travel & Places": "यात्रा और जगहें",
+  "Objects": "वस्तुएँ",
+  "Symbols": "प्रतीक",
+  "Flags": "झंडे",
+  "The emoji didn't load.": "इमोजी लोड नहीं हुए।"
 }

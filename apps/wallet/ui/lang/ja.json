@@ -2935,5 +2935,18 @@
   "Independent exchange, not run by Orien.": "Orien が運営していない独立した取引所です。",
   "No exchanges yet": "まだ取引所はありません",
   "ORN isn't listed on any exchange yet. Exchanges will appear here as soon as they list it, so check back soon.": "ORN はまだどの取引所にも上場していません。取引所が ORN を上場するとすぐにここに表示されるので、また確認してください。",
-  "To help get ORN listed, ask the exchanges you trade on to add it.": "ORN の上場を後押しするには、お使いの取引所に ORN の追加を依頼してください。"
+  "To help get ORN listed, ask the exchanges you trade on to add it.": "ORN の上場を後押しするには、お使いの取引所に ORN の追加を依頼してください。",
+  "Choose a reaction": "リアクションを選ぶ",
+  "Find an emoji": "絵文字を検索",
+  "No emoji found": "絵文字が見つかりません",
+  "More reactions": "その他のリアクション",
+  "Frequently used": "よく使う絵文字",
+  "Smileys & People": "顔と人",
+  "Animals & Nature": "動物と自然",
+  "Food & Drink": "食べ物と飲み物",
+  "Travel & Places": "旅行と場所",
+  "Objects": "物",
+  "Symbols": "記号",
+  "Flags": "旗",
+  "The emoji didn't load.": "絵文字を読み込めませんでした。"
 }

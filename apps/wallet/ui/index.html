@@ -3478,6 +3478,39 @@
   .gif-by { margin-top: 10px; text-align: center; color: var(--faint); font-size: 11.5px; letter-spacing: 0.04em; }
   body.phone #gif-veil { padding: calc(var(--safe-top) + 12px) 12px calc(var(--safe-bottom) + 12px); }
   body.phone #gif-card { width: calc(100vw - 24px); height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 24px); }
+  /* Every emoji, for reactions: the GIF card's look, with sections to
+     scroll through and tabs at the foot to jump between them. */
+  #emo-veil { position: fixed; inset: 0; z-index: 61; display: grid; place-items: center; padding: 56px 24px 24px;
+    background: var(--veil); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    opacity: 0; transition: opacity 0.2s ease; }
+  #emo-veil.on { opacity: 1; }
+  #emo-card { width: min(420px, calc(100vw - 48px)); height: min(560px, calc(100vh - 80px)); display: flex; flex-direction: column; padding: 16px;
+    border-radius: 24px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    transform: scale(0.96); transition: transform 0.2s ease; }
+  #emo-veil.on #emo-card { transform: scale(1); }
+  #emo-body { position: relative; flex: 1; min-height: 0; margin-top: 10px; overflow-y: auto; overscroll-behavior: contain; }
+  #emo-body::-webkit-scrollbar { width: 0; }
+  .emo-head { position: sticky; top: 0; z-index: 1; padding: 10px 4px 6px; background: var(--surface);
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); }
+  .emo-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; }
+  .emo-grid button { display: grid; place-items: center; aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; background: transparent;
+    font-size: 25px; line-height: 1; cursor: pointer; }
+  @media (hover: hover) { .emo-grid button:hover { background: rgba(var(--tint), 0.1); } }
+  .emo-grid button:focus:not(:focus-visible) { outline: none; }
+  .emo-none { display: grid; place-items: center; height: 100%; padding: 24px; color: var(--faint); font-size: 13.5px; text-align: center; }
+  #emo-tabs { flex: none; display: flex; gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  #emo-tabs[hidden] { display: none; }
+  #emo-tabs button { flex: 1; display: grid; place-items: center; height: 36px; padding: 0; border: 0; border-radius: 10px; background: transparent;
+    color: var(--dim); font-size: 18px; cursor: pointer; filter: grayscale(1); opacity: 0.7; transition: background .15s, opacity .15s, filter .15s; }
+  #emo-tabs button.on { background: rgba(var(--tint), 0.1); filter: none; opacity: 1; }
+  @media (hover: hover) { #emo-tabs button:hover { filter: none; opacity: 1; } }
+  #emo-tabs svg { width: 17px; height: 17px; }
+  body.phone #emo-veil { padding: calc(var(--safe-top) + 12px) 12px calc(var(--safe-bottom) + 12px); }
+  body.phone #emo-card { width: calc(100vw - 24px); height: min(560px, calc(100vh - var(--safe-top) - var(--safe-bottom) - 24px)); }
+  body.phone .emo-grid button { font-size: 28px; }
+  /* The quick reactions end with a button for every other emoji. */
+  .cm-picker .emo-more { display: grid; place-items: center; color: var(--dim); }
+  .cm-picker .emo-more svg { width: 18px; height: 18px; }
   /* A picture, large, over the app. */
   #pic-veil { position: fixed; inset: 0; z-index: 62; display: grid; place-items: center; padding: 32px;
     background: rgba(0, 0, 0, 0.85); opacity: 0; transition: opacity 0.2s ease; cursor: zoom-out; }
@@ -5959,7 +5992,11 @@
   <div id="gif-grid"></div>
   <div class="gif-by" id="gif-by">Powered by KLIPY</div>
 </div></div>
-<div id="pic-veil" hidden><img id="pic-big" alt=""></div>
+<div id="emo-veil" hidden><div id="emo-card" role="dialog" aria-modal="true" aria-label="Choose a reaction">
+  <div class="gif-top"><div class="box plain gif-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="emo-q" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Find an emoji"></div><button class="gif-x" id="emo-close" aria-label="Close" title="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+  <div id="emo-body"></div>
+  <div id="emo-tabs"></div>
+</div></div>
 <!-- Notifications: a panel that drops from the bell, as on the website. -->
 <div class="nt-panel" id="nt-panel" role="dialog" aria-label="Notifications" hidden>
   <div class="nt-head">Notifications</div>
@@ -15466,7 +15503,7 @@
       if (sub) sub.focus();
       return;
     }
-    const t = e.target.closest("[data-react], [data-open], [data-pick], [data-del], [data-emoji-pick]");
+    const t = e.target.closest("[data-react], [data-open], [data-pick], [data-del], [data-emoji-pick], [data-emoji-more]");
     if (!t) return;
     if (t.dataset.open) {
       const id = Number(t.dataset.open);
@@ -15484,8 +15521,22 @@
       if (box) box.focus();
       return;
     }
-    if ((t.dataset.react || t.dataset.pick || t.dataset.emojiPick) && !(cm.you && cm.you.verified)) {
+    if ((t.dataset.react || t.dataset.pick || t.dataset.emojiPick || t.dataset.emojiMore) && !(cm.you && cm.you.verified)) {
       problem(cmWhere(t), cm.you ? "Link one of your wallets to react." : "Sign in to Orien Network to react.");
+      return;
+    }
+    // Every other emoji: the full picker, then the reaction as from the
+    // quick ones (the React button they opened from says where a problem shows).
+    if (t.dataset.emojiMore) {
+      const was = t.closest(".cm-picker").was, id = Number(t.dataset.emojiMore), parent = t.dataset.parent;
+      cmClosePickers();
+      emoOpen(async (emoji) => {
+        try { await cmCall("POST", `/posts/${id}/react`, { emoji }); } catch (err) { problem(cmWhere(was), err); return; }
+        if (!$("cm-thread").hidden && cm.thread) return cmOpenThread(cm.thread.id);
+        if (parent) await cmLoadReplies(Number(parent));
+        cmLoad(false);
+        if (!$("seller").hidden) slLoadFeed(false);
+      });
       return;
     }
     if (t.dataset.pick) {
@@ -15496,7 +15547,8 @@
       cmClosePickers();
       const picker = document.createElement("span");
       picker.className = "cm-picker";
-      picker.innerHTML = cm.reactions.map((r) => `<button data-emoji-pick="${t.dataset.pick}"${t.dataset.parent ? ` data-parent="${t.dataset.parent}"` : ""} data-emoji="${esc(r)}">${esc(r)}</button>`).join("");
+      picker.innerHTML = cm.reactions.map((r) => `<button data-emoji-pick="${t.dataset.pick}"${t.dataset.parent ? ` data-parent="${t.dataset.parent}"` : ""} data-emoji="${esc(r)}">${esc(r)}</button>`).join("")
+        + `<button class="emo-more" data-emoji-more="${t.dataset.pick}"${t.dataset.parent ? ` data-parent="${t.dataset.parent}"` : ""} aria-label="More reactions" title="More reactions">${EMO_MORE_ICON}</button>`;
       picker.was = t;
       const foot = t.parentElement;
       foot.appendChild(picker);
@@ -15803,9 +15855,100 @@
   }
   function picClose() { const veil = $("pic-veil"); veil.classList.remove("on"); setTimeout(() => { veil.hidden = true; $("pic-big").src = ""; }, 200); }
   $("pic-veil").onclick = picClose;
+  // Every emoji, for reactions (as Koven's picker): a search, the ones
+  // you use most, then each category with its tab at the foot. The list
+  // loads the first time it opens.
+  const EMO_SECTIONS = {
+    people: ["Smileys & People", "😀"], nature: ["Animals & Nature", "🐻"], foods: ["Food & Drink", "🍔"],
+    activity: ["Activity", "⚽"], places: ["Travel & Places", "✈️"], objects: ["Objects", "💡"],
+    symbols: ["Symbols", "❤️"], flags: ["Flags", "🏳️"],
+  };
+  const EMO_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>';
+  const EMO_MORE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11v1a10 10 0 1 1-9-10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/><path d="M16 5h6"/><path d="M19 2v6"/></svg>';
+  const EMO_USED = "orien.emoji.used";
+  const emo = { list: null, loading: null, pick: null, sections: [] };
+  function emoLoad() {
+    if (!emo.loading) emo.loading = new Promise((done, failed) => {
+      const tag = document.createElement("script");
+      tag.src = "vendor/emoji.js";
+      tag.onload = () => { emo.list = window.ORIEN_EMOJI || []; done(); };
+      tag.onerror = () => { emo.loading = null; failed(new Error("The emoji didn't load.")); };
+      document.head.appendChild(tag);
+    });
+    return emo.loading;
+  }
+  const emoUsed = () => { try { return JSON.parse(localStorage.getItem(EMO_USED) || "{}") || {}; } catch { return {}; } };
+  const emoCells = (list) => `<div class="emo-grid" data-no-i18n>${list.map(([e, name]) => `<button data-emo="${esc(e)}" title="${esc(name)}" aria-label="${esc(name)}">${esc(e)}</button>`).join("")}</div>`;
+  function emoPaint() {
+    const q = $("emo-q").value.trim().toLowerCase();
+    const body = $("emo-body"), tabs = $("emo-tabs");
+    if (q) {
+      const words = q.split(/\s+/);
+      const found = emo.list.flatMap(([, list]) => list).filter(([, , find]) => words.every((w) => find.includes(w)));
+      body.innerHTML = found.length ? emoCells(found) : `<div class="emo-none">No emoji found</div>`;
+      tabs.hidden = true;
+      body.scrollTop = 0;
+      return;
+    }
+    const used = emoUsed(), byEmoji = new Map(emo.list.flatMap(([, list]) => list).map((x) => [x[0], x]));
+    const often = Object.keys(used).sort((a, b) => used[b] - used[a]).map((e) => byEmoji.get(e)).filter(Boolean).slice(0, 24);
+    emo.sections = (often.length ? [["often", "Frequently used", often]] : [])
+      .concat(emo.list.filter(([id]) => EMO_SECTIONS[id]).map(([id, list]) => [id, EMO_SECTIONS[id][0], list]));
+    body.innerHTML = emo.sections.map(([id, label, list]) => `<div data-emo-section="${id}"><div class="emo-head">${esc(label)}</div>${emoCells(list)}</div>`).join("");
+    tabs.innerHTML = emo.sections.map(([id, label], i) => `<button data-emo-tab="${id}" class="${i ? "" : "on"}" aria-label="${esc(label)}" title="${esc(label)}">${id === "often" ? EMO_CLOCK : esc(EMO_SECTIONS[id][1])}</button>`).join("");
+    tabs.hidden = false;
+    body.scrollTop = 0;
+  }
+  // `pick` is told the emoji chosen.
+  async function emoOpen(pick) {
+    emo.pick = pick;
+    $("emo-q").value = "";
+    $("emo-body").innerHTML = '<div class="emo-none">Loading…</div>';
+    $("emo-tabs").hidden = true;
+    const veil = $("emo-veil");
+    if (veil.hidden) { veil.hidden = false; requestAnimationFrame(() => veil.classList.add("on")); }
+    try { await emoLoad(); } catch (err) { $("emo-body").innerHTML = `<div class="emo-none">${esc(err.message)}</div>`; return; }
+    emoPaint();
+    if (!phone) setTimeout(() => $("emo-q").focus(), 50);
+  }
+  function emoClose() {
+    const veil = $("emo-veil"); veil.classList.remove("on");
+    emo.pick = null;
+    setTimeout(() => { veil.hidden = true; }, 200);
+  }
+  $("emo-close").onclick = emoClose;
+  $("emo-veil").addEventListener("click", (e) => { if (e.target.id === "emo-veil") emoClose(); });
+  $("emo-q").addEventListener("input", () => { if (emo.list) emoPaint(); });
+  $("emo-body").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-emo]");
+    if (!b || !emo.pick) return;
+    const used = emoUsed();
+    used[b.dataset.emo] = (used[b.dataset.emo] || 0) + 1;
+    try { localStorage.setItem(EMO_USED, JSON.stringify(used)); } catch {}
+    const pick = emo.pick;
+    emoClose();
+    feel("selection");
+    pick(b.dataset.emo);
+  });
+  // The tab of the section in view lights up as you scroll.
+  $("emo-body").addEventListener("scroll", () => {
+    const body = $("emo-body");
+    if ($("emo-tabs").hidden) return;
+    let current = emo.sections[0] && emo.sections[0][0];
+    for (const node of body.querySelectorAll("[data-emo-section]")) if (node.offsetTop - 4 <= body.scrollTop) current = node.dataset.emoSection;
+    for (const tab of $("emo-tabs").children) tab.classList.toggle("on", tab.dataset.emoTab === current);
+  }, { passive: true });
+  $("emo-tabs").addEventListener("click", (e) => {
+    const tab = e.target.closest("[data-emo-tab]");
+    const node = tab && $("emo-body").querySelector(`[data-emo-section="${tab.dataset.emoTab}"]`);
+    if (!node) return;
+    $("emo-body").scrollTo({ top: node.offsetTop });
+    for (const t of $("emo-tabs").children) t.classList.toggle("on", t === tab);
+    feel("selection");
+  });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    if (!$("pic-veil").hidden) picClose(); else if (!$("gif-veil").hidden) gifClose();
+    if (!$("pic-veil").hidden) picClose(); else if (!$("emo-veil").hidden) emoClose(); else if (!$("gif-veil").hidden) gifClose();
   });
   // Voting, and opening a picture: from any post, wherever it shows.
   document.addEventListener("click", async (e) => {
@@ -16382,6 +16525,7 @@
       case "react": return `reacted ${(l.emojis || []).map(esc).join(" ")} to ${theirs}`;
       case "message": return l.listing ? `wrote to you about ${esc(l.listing)}` : "wrote to you";
       case "room_reply": return "replied to you in the Orien group chat";
+      case "room_react": return `reacted ${(l.emojis || []).map(esc).join(" ")} to your message in the Orien group chat`;
       default: return "";
     }
   }
@@ -16426,7 +16570,7 @@
     }
     $("nt-list").scrollTop = 0;
     if (!nt.lines.length) $("nt-list").innerHTML = '<div class="empty">Loading…</div>';
-    try { nt.lines = (await mk("GET", "/notices?room=1")).notices || []; $("nt-problem").hidden = true; }
+    try { nt.lines = (await mk("GET", "/notices?room=1&reacts=1")).notices || []; $("nt-problem").hidden = true; }
     catch (e) { problem("nt-problem", mkProblem(e)); }
     paintNotices();
     // Seen: the dot goes, here and on the website.
@@ -16465,7 +16609,7 @@
     // Big windows: in Messages, beside the other conversations.
     const into = !handset && wide.matches ? "inbox" : "notices";
     // A chat opened from a notification: Back goes Home.
-    if (l.kind === "message" || l.kind === "room_reply") {
+    if (l.kind === "message" || l.kind === "room_reply" || l.kind === "room_react") {
       closeNotices();
       if (into === "inbox") { msgPendingExit = "home"; if (!$("inbox").hidden || !$("chat").hidden) msgExit = "home"; }
       const opening = l.kind === "message" ? openChat(l.conversation, into) : openRoom(into);
@@ -16494,7 +16638,7 @@
     const account = board.me.id;
     const refresh = ++nt.refresh;
     let lines;
-    try { lines = (await mk("GET", "/notices?room=1")).notices || []; } catch { return; }
+    try { lines = (await mk("GET", "/notices?room=1&reacts=1")).notices || []; } catch { return; }
     if (board.me?.id !== account || refresh !== nt.refresh) return;
     nt.account = account;
     nt.unread = lines.some((l) => l.unseen && l.kind !== "message");
@@ -16507,12 +16651,12 @@
     for (const l of lines) {
       if (!l.unseen || l.kind === "message") continue;
       // Each tip is its own line: told on its own.
-      const key = l.kind === "tip" ? `tip:${l.post}:${l.time}:${l.name}` : l.kind === "room_reply" ? `room:${l.message}` : `${l.kind}:${l.post}`;
+      const key = l.kind === "tip" ? `tip:${l.post}:${l.time}:${l.name}` : l.kind === "room_reply" ? `room:${l.message}` : l.kind === "room_react" ? `room-react:${l.message}` : `${l.kind}:${l.post}`;
       if ((heard[key] || 0) >= l.time) continue;
       heard[key] = l.time;
       if (first || !$("nt-panel").hidden || !$("notices").hidden) continue;
       const text = ntLine(l).replace(/<[^>]+>/g, "");
-      await tell(l.text && l.kind !== "react" ? `${text}: ${l.text}` : text, "community");
+      await tell(l.text && l.kind !== "react" && l.kind !== "room_react" ? `${text}: ${l.text}` : text, "community");
     }
     localStorage.setItem("notices-heard", JSON.stringify(heard));
   }
@@ -17380,7 +17524,7 @@
     return false;
   }
   async function roomClick(e) {
-    const t = e.target.closest("[data-rm-orig],[data-rm-who],[data-rm-jump],[data-rm-pick],[data-rm-emoji],[data-rm-react],[data-rm-reply],[data-rm-del],[data-rm-report],[data-rm-report-send],[data-rm-ban],[data-rm-unban]");
+    const t = e.target.closest("[data-rm-orig],[data-rm-who],[data-rm-jump],[data-rm-pick],[data-rm-emoji],[data-rm-more],[data-rm-react],[data-rm-reply],[data-rm-del],[data-rm-report],[data-rm-report-send],[data-rm-ban],[data-rm-unban]");
     if (!t) {
       // Phones: a tap on a message shows what can be done with it.
       const row = phone && e.target.closest(".rm-msg");
@@ -17437,13 +17581,22 @@
       return;
     }
     if (!roomCan(t)) return;
-    const id = Number(t.dataset.rmPick || t.dataset.rmEmoji || t.dataset.rmReact || t.dataset.rmReply || t.dataset.rmDel);
+    const id = Number(t.dataset.rmPick || t.dataset.rmEmoji || t.dataset.rmMore || t.dataset.rmReact || t.dataset.rmReply || t.dataset.rmDel);
+    if (t.dataset.rmMore) {
+      cmClosePickers();
+      emoOpen(async (emoji) => {
+        try { await mk("POST", `/room/messages/${id}/react`, { emoji }); } catch (err) { problem("ch-problem", mkProblem(err)); }
+        roomPoll();
+      });
+      return;
+    }
     if (t.dataset.rmPick) {
       if (Date.now() - (t.closedAt || 0) < 400) return;
       cmClosePickers();
       const row = t.closest(".rm-msg"), picker = document.createElement("span");
       picker.className = "cm-picker";
-      picker.innerHTML = (room.reactions || cm.reactions).map((r) => `<button data-rm-emoji="${id}" data-emoji="${esc(r)}">${esc(r)}</button>`).join("");
+      picker.innerHTML = (room.reactions || cm.reactions).map((r) => `<button data-rm-emoji="${id}" data-emoji="${esc(r)}">${esc(r)}</button>`).join("")
+        + `<button class="emo-more" data-rm-more="${id}" aria-label="More reactions" title="More reactions">${EMO_MORE_ICON}</button>`;
       picker.was = t;
       row.appendChild(picker);
       row.classList.add("picking");
