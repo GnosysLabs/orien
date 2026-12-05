@@ -46,32 +46,11 @@ pub fn locks(wallet: &Path) -> bool {
 pub fn password(wallet: &Path) -> Option<Result<String, String>> {
     #[cfg(target_os = "macos")]
     {
-        use robius_authentication::{AndroidText, BiometricStrength, Context, PolicyBuilder, Text, WindowsText};
         let name = names(wallet)
             .into_iter()
             .find(|name| security_framework::passwords::get_generic_password(SERVICE, name).is_ok())?;
         let asked = (|| {
-            let text = Text {
-                android: AndroidText { title: "orien", subtitle: None, description: None },
-                apple: "unlock your Orien wallet",
-                windows: WindowsText::new("orien", "Unlock your wallet").ok_or("prompt text too long")?,
-            };
-            let policy = PolicyBuilder::new()
-                .biometrics(Some(BiometricStrength::Strong))
-                .password(true)
-                .companion(true)
-                .build()
-                .ok_or("Touch ID isn't available on this Mac")?;
-            let (tx, rx) = std::sync::mpsc::channel();
-            Context::new(())
-                .authenticate(text, &policy, move |result| {
-                    let _ = tx.send(result);
-                })
-                .map_err(|error| format!("could not ask for Touch ID: {error:?}"))?;
-            match rx.recv() {
-                Ok(Ok(_)) => {}
-                _ => return Err("not unlocked".to_string()),
-            }
+            confirm("unlock your Orien wallet", "Unlock your wallet")?;
             let password = security_framework::passwords::get_generic_password(SERVICE, &name)
                 .map_err(|_| "this wallet's password is no longer in the Keychain".to_string())?;
             String::from_utf8(password).map_err(|_| "the Keychain holds something damaged".to_string())
@@ -82,5 +61,33 @@ pub fn password(wallet: &Path) -> Option<Result<String, String>> {
     {
         let _ = wallet;
         None
+    }
+}
+
+/// Asks for Touch ID (or the Mac's password); Ok once it is given. `apple`
+/// finishes the Mac's sentence "orien is trying to …".
+#[cfg(target_os = "macos")]
+pub fn confirm(apple: &str, windows: &str) -> Result<(), String> {
+    use robius_authentication::{AndroidText, BiometricStrength, Context, PolicyBuilder, Text, WindowsText};
+    let text = Text {
+        android: AndroidText { title: "orien", subtitle: None, description: None },
+        apple,
+        windows: WindowsText::new("orien", windows).ok_or("prompt text too long")?,
+    };
+    let policy = PolicyBuilder::new()
+        .biometrics(Some(BiometricStrength::Strong))
+        .password(true)
+        .companion(true)
+        .build()
+        .ok_or("Touch ID isn't available on this Mac")?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    Context::new(())
+        .authenticate(text, &policy, move |result| {
+            let _ = tx.send(result);
+        })
+        .map_err(|error| format!("could not ask for Touch ID: {error:?}"))?;
+    match rx.recv() {
+        Ok(Ok(_)) => Ok(()),
+        _ => Err("not unlocked".to_string()),
     }
 }

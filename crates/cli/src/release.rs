@@ -10,7 +10,7 @@
 use anyhow::{Context, Result, anyhow, bail};
 use orien_crypto::keytree::{self, KeyTree, TreeSignature};
 use orien_crypto::{Hash32, Tag, hash};
-use orien_net::keys::random_seed;
+use orien_net::keys::{OpenError, Sealed, random_seed, seal_bytes, unseal_bytes};
 use orien_net::store::write_replacing;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -26,12 +26,149 @@ const RELEASE_HEIGHT: u8 = 10;
 const DOWNLOADS: &str = "https://orien.network/downloads";
 
 /// The release key's secret, and how many of its one-time keys are used.
+/// Once sealed, the seed is kept only inside `sealed`, opened with the
+/// release key's password; the counter stays readable, so signing moves it
+/// on without sealing again.
 #[derive(Serialize, Deserialize)]
 struct ReleaseKeyFile {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     seed: String,
     height: u8,
     /// The next one-time key to sign with. Never goes back.
     next: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sealed: Option<Sealed>,
+}
+
+/// What a sealed release key's seal is bound to.
+const SEAL_BOUND: &[u8] = b"orien release key";
+
+/// Where the release key's password is kept on the Mac that signs: a
+/// Keychain item that `security` reads, asked for only after Touch ID.
+const KEYCHAIN_SERVICE: &str = "network.orien.release";
+const KEYCHAIN_ACCOUNT: &str = "release key";
+
+fn read_key(path: &Path) -> Result<ReleaseKeyFile> {
+    let text = fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
+    serde_json::from_str(&text).with_context(|| format!("{} is not a release key", path.display()))
+}
+
+fn write_key(path: &Path, file: &ReleaseKeyFile) -> Result<()> {
+    write_replacing(path, (serde_json::to_string_pretty(file)? + "\n").as_bytes(), true)?;
+    Ok(())
+}
+
+/// The release key's seed, opening its seal if it has one.
+fn seed_of(file: &ReleaseKeyFile) -> Result<[u8; 32]> {
+    let Some(sealed) = &file.sealed else { return parse_seed(&file.seed) };
+    let password = password()?;
+    let plain = unseal_bytes(sealed, &password, SEAL_BOUND).map_err(|error| match error.downcast_ref::<OpenError>() {
+        Some(OpenError::WrongPassword) => anyhow!("that is not the release key's password"),
+        _ => error,
+    })?;
+    plain.try_into().map_err(|_| anyhow!("the release key's seal holds something damaged"))
+}
+
+/// The release key's password: $ORIEN_RELEASE_PASSWORD, else the Keychain
+/// after Touch ID, else typed.
+fn password() -> Result<String> {
+    if let Ok(password) = std::env::var("ORIEN_RELEASE_PASSWORD")
+        && !password.is_empty()
+    {
+        return Ok(password);
+    }
+    #[cfg(target_os = "macos")]
+    if keychain_has() {
+        crate::touchid::confirm("sign an Orien release", "Sign an Orien release").map_err(|why| anyhow!("Touch ID: {why}"))?;
+        let out = Command::new("/usr/bin/security")
+            .args(["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT, "-w"])
+            .output()?;
+        if !out.status.success() {
+            bail!("could not read the release key's password from the Keychain");
+        }
+        let password = String::from_utf8(out.stdout).map_err(|_| anyhow!("the Keychain holds something damaged"))?;
+        return Ok(password.trim_end_matches('\n').to_string());
+    }
+    Ok(rpassword::prompt_password("release key password: ")?)
+}
+
+#[cfg(target_os = "macos")]
+fn keychain_has() -> bool {
+    Command::new("/usr/bin/security")
+        .args(["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+/// Keeps the release key's password in the Mac's Keychain, read from
+/// standard input, never from the command line.
+pub fn remember_password() -> Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        use std::io::{Read, Write};
+        let mut password = String::new();
+        std::io::stdin().read_to_string(&mut password)?;
+        let password = password.trim_end_matches(['\r', '\n']);
+        if password.chars().count() < 16 {
+            bail!("a release key password should be at least 16 characters");
+        }
+        // Given in hex to `security`'s own command reader, so no character
+        // needs quoting and the password never shows in a process list.
+        let line = format!(
+            "add-generic-password -U -s \"{KEYCHAIN_SERVICE}\" -a \"{KEYCHAIN_ACCOUNT}\" -l \"Orien release key\" -X {}\n",
+            hex::encode(password.as_bytes())
+        );
+        let mut child = Command::new("/usr/bin/security")
+            .arg("-i")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .spawn()?;
+        child.stdin.take().expect("piped").write_all(line.as_bytes())?;
+        if !child.wait()?.success() || !keychain_has() {
+            bail!("could not keep the password in the Keychain");
+        }
+        println!("kept the release key's password in the Keychain ({KEYCHAIN_SERVICE})");
+        Ok(())
+    }
+    #[cfg(not(target_os = "macos"))]
+    bail!("the Keychain is on Macs only; set ORIEN_RELEASE_PASSWORD or type the password instead")
+}
+
+/// Seals a plain release key with its password (from the Keychain if kept
+/// there), checking that it opens again to the very same key first.
+pub fn seal(key_path: &Path) -> Result<()> {
+    let mut file = read_key(key_path)?;
+    if file.sealed.is_some() {
+        bail!("{} is already sealed", key_path.display());
+    }
+    let seed = parse_seed(&file.seed)?;
+    let root = KeyTree::generate(seed, file.height).root();
+    let password = password()?;
+    if password.chars().count() < 16 {
+        bail!("a release key password should be at least 16 characters");
+    }
+    let sealed = seal_bytes(&seed, &password, SEAL_BOUND)?;
+    let again: [u8; 32] = unseal_bytes(&sealed, &password, SEAL_BOUND)?.try_into().map_err(|_| anyhow!("seal check failed"))?;
+    if KeyTree::generate(again, file.height).root() != root {
+        bail!("seal check failed; the key was not changed");
+    }
+    file.seed = String::new();
+    file.sealed = Some(sealed);
+    write_key(key_path, &file)?;
+    // Read back from disk, the way signing will.
+    let back = read_key(key_path)?;
+    let opened: Option<[u8; 32]> = back
+        .sealed
+        .as_ref()
+        .and_then(|sealed| unseal_bytes(sealed, &password, SEAL_BOUND).ok())
+        .and_then(|plain| plain.try_into().ok());
+    if opened.map(|seed| KeyTree::generate(seed, back.height).root()) != Some(root) || back.next != file.next {
+        bail!("{} does not read back as the same key", key_path.display());
+    }
+    println!("sealed {} (release key {}, next one-time key {})", key_path.display(), root.short(), file.next);
+    Ok(())
 }
 
 /// What a release signature covers: the release's checksums.
@@ -44,7 +181,7 @@ pub fn keygen(path: &Path) -> Result<()> {
     if path.exists() {
         bail!("{} already exists; refusing to overwrite a key", path.display());
     }
-    let file = ReleaseKeyFile { seed: hex::encode(random_seed()), height: RELEASE_HEIGHT, next: 0 };
+    let file = ReleaseKeyFile { seed: hex::encode(random_seed()), height: RELEASE_HEIGHT, next: 0, sealed: None };
     let seed = parse_seed(&file.seed)?;
     let root = KeyTree::generate(seed, file.height).root();
     write_replacing(path, (serde_json::to_string_pretty(&file)? + "\n").as_bytes(), true)?;
@@ -58,16 +195,14 @@ pub fn keygen(path: &Path) -> Result<()> {
 /// beside it. The key's counter moves on and is saved before the signature
 /// exists, so no one-time key ever signs twice, even after a crash.
 pub fn sign(key_path: &Path, sums_path: &Path) -> Result<()> {
-    let text = fs::read_to_string(key_path).with_context(|| format!("cannot read {}", key_path.display()))?;
-    let mut file: ReleaseKeyFile =
-        serde_json::from_str(&text).with_context(|| format!("{} is not a release key", key_path.display()))?;
-    let tree = KeyTree::generate(parse_seed(&file.seed)?, file.height);
+    let mut file = read_key(key_path)?;
+    let tree = KeyTree::generate(seed_of(&file)?, file.height);
     if file.next >= tree.capacity() {
         bail!("this release key has signed all {} releases it can", tree.capacity());
     }
     let leaf = file.next;
     file.next += 1;
-    write_replacing(key_path, (serde_json::to_string_pretty(&file)? + "\n").as_bytes(), true)?;
+    write_key(key_path, &file)?;
 
     let sums = fs::read(sums_path).with_context(|| format!("cannot read {}", sums_path.display()))?;
     let signature = tree.sign_with_leaf(leaf, message(&sums).as_bytes());

@@ -363,6 +363,14 @@ enum ReleaseCommand {
         key: PathBuf,
         sums: PathBuf,
     },
+    /// Seal a release key with a password (kept in the Keychain on a Mac)
+    Seal {
+        #[arg(long)]
+        key: PathBuf,
+    },
+    /// Keep the release key's password, read from standard input, in this
+    /// Mac's Keychain, where signing finds it after Touch ID
+    RememberPassword,
 }
 
 #[derive(Subcommand)]
@@ -666,6 +674,8 @@ fn run(cli: Cli) -> Result<()> {
         Command::Update => release::update(),
         Command::Release(ReleaseCommand::Keygen { out }) => release::keygen(&out),
         Command::Release(ReleaseCommand::Sign { key, sums }) => release::sign(&key, &sums),
+        Command::Release(ReleaseCommand::Seal { key }) => release::seal(&key),
+        Command::Release(ReleaseCommand::RememberPassword) => release::remember_password(),
         Command::Genesis(GenesisCommand::New { out, name, validators, bitcoin, start, epoch_seconds }) => {
             genesis_new(&out, &name, &validators, bitcoin, start, epoch_seconds)
         }

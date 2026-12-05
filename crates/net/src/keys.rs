@@ -152,7 +152,7 @@ fn is_zero(n: &u32) -> bool {
 /// This protects the file on the owner's computer only; nothing on the
 /// network depends on it.
 #[derive(Clone, Serialize, Deserialize)]
-struct Sealed {
+pub struct Sealed {
     /// Argon2id's memory, in KiB, and passes.
     memory: u32,
     passes: u32,
@@ -203,17 +203,26 @@ fn stretch(password: &str, salt: &[u8], memory: u32, passes: u32) -> Result<[u8;
 }
 
 fn seal(secret: &Secret, password: &str, address: &AccountId) -> Result<Sealed> {
+    // The address is bound in, so a sealed secret cannot be moved to
+    // another wallet file unnoticed.
+    seal_bytes(&serde_json::to_vec(secret)?, password, address.as_bytes())
+}
+
+fn unseal(sealed: &Sealed, password: &str, address: &AccountId) -> Result<Secret> {
+    Ok(serde_json::from_slice(&unseal_bytes(sealed, password, address.as_bytes())?)?)
+}
+
+/// Seals `plain` with a password, as wallets are sealed. `bound` is not
+/// kept secret but must be given again to open it.
+pub fn seal_bytes(plain: &[u8], password: &str, bound: &[u8]) -> Result<Sealed> {
     use chacha20poly1305::aead::{Aead, KeyInit, Payload};
     use chacha20poly1305::{XChaCha20Poly1305, XNonce};
     let salt = random_seed();
     let nonce: [u8; 24] = random_seed()[..24].try_into().expect("24 of 32 bytes");
     let key = stretch(password, &salt, ARGON_MEMORY, ARGON_PASSES)?;
-    let plain = serde_json::to_vec(secret)?;
-    // The address is bound in, so a sealed secret cannot be moved to
-    // another wallet file unnoticed.
     let sealed = XChaCha20Poly1305::new(&key.into())
-        .encrypt(XNonce::from_slice(&nonce), Payload { msg: &plain, aad: address.as_bytes() })
-        .map_err(|_| anyhow!("could not seal the wallet"))?;
+        .encrypt(XNonce::from_slice(&nonce), Payload { msg: plain, aad: bound })
+        .map_err(|_| anyhow!("could not seal"))?;
     Ok(Sealed {
         memory: ARGON_MEMORY,
         passes: ARGON_PASSES,
@@ -223,20 +232,21 @@ fn seal(secret: &Secret, password: &str, address: &AccountId) -> Result<Sealed> 
     })
 }
 
-fn unseal(sealed: &Sealed, password: &str, address: &AccountId) -> Result<Secret> {
+/// Opens what `seal_bytes` sealed; `OpenError::WrongPassword` if the
+/// password (or `bound`) is not the one it was sealed with.
+pub fn unseal_bytes(sealed: &Sealed, password: &str, bound: &[u8]) -> Result<Vec<u8>> {
     use chacha20poly1305::aead::{Aead, KeyInit, Payload};
     use chacha20poly1305::{XChaCha20Poly1305, XNonce};
-    let salt = hex::decode(&sealed.salt).context("damaged wallet")?;
-    let nonce = hex::decode(&sealed.nonce).context("damaged wallet")?;
-    let secret = hex::decode(&sealed.secret).context("damaged wallet")?;
+    let salt = hex::decode(&sealed.salt).context("damaged seal")?;
+    let nonce = hex::decode(&sealed.nonce).context("damaged seal")?;
+    let secret = hex::decode(&sealed.secret).context("damaged seal")?;
     if nonce.len() != 24 {
-        bail!("damaged wallet");
+        bail!("damaged seal");
     }
     let key = stretch(password, &salt, sealed.memory, sealed.passes)?;
-    let plain = XChaCha20Poly1305::new(&key.into())
-        .decrypt(XNonce::from_slice(&nonce), Payload { msg: &secret, aad: address.as_bytes() })
-        .map_err(|_| OpenError::WrongPassword)?;
-    Ok(serde_json::from_slice(&plain)?)
+    Ok(XChaCha20Poly1305::new(&key.into())
+        .decrypt(XNonce::from_slice(&nonce), Payload { msg: &secret, aad: bound })
+        .map_err(|_| OpenError::WrongPassword)?)
 }
 
 fn wallet_key(seed: &[u8; 32], index: u64) -> ots::SecretKey {
@@ -722,6 +732,25 @@ impl Wallet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sealed_wallet_and_sealed_bytes_open_only_with_their_password() {
+        let dir = std::env::temp_dir().join(format!("orien-seal-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("wallet");
+        let mut wallet = Wallet::create(&path).unwrap();
+        let address = wallet.address();
+        wallet.set_password(Some("correct horse battery")).unwrap();
+        assert!(matches!(Wallet::load(&path).err().unwrap().downcast_ref::<OpenError>(), Some(OpenError::NeedsPassword)));
+        assert!(Wallet::open(&path, Some("wrong")).is_err());
+        assert_eq!(Wallet::open(&path, Some("correct horse battery")).unwrap().address(), address);
+        fs::remove_dir_all(&dir).unwrap();
+
+        let sealed = seal_bytes(b"secret", "pass word", b"bound").unwrap();
+        assert_eq!(unseal_bytes(&sealed, "pass word", b"bound").unwrap(), b"secret");
+        assert!(unseal_bytes(&sealed, "other", b"bound").is_err());
+        assert!(unseal_bytes(&sealed, "pass word", b"other").is_err());
+    }
 
     #[test]
     fn a_wallet_signs_in_and_its_binding_spare_never_pays() {
