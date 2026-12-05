@@ -31,9 +31,9 @@ export const CHANGELOG: Entry[] = [
     version: '1.12.8',
     title: 'Orien Exchange closes, and autocorrect on phones',
     changes: [
+      'Orien Exchange has closed and is gone from the app. Exchange now lists the outside exchanges you can trade ORN on.',
       'Any SOL left at a buy order\'s one-time address that never became an order goes back to your SOL wallet by itself.',
       'Autocorrect and word suggestions now work in messages, posts, replies and descriptions on iPhone and Android. Addresses and codes still keep them off.',
-      'Orien Exchange has closed and is gone from the app. Exchange now lists the outside exchanges you can trade ORN on.',
     ],
   },
   {
