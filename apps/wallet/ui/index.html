@@ -18427,18 +18427,25 @@
 
   $("go-get").onclick = () => show("get");
   const openOrienExchange = async () => { show("swaps"); await loadSwaps(); await loadWallets(); loadBoard(); stepSwaps(); };
-  // Exchange: Orien Exchange straight away, unless Orien's signed list
-  // offers outside exchanges too; then a chooser, Orien Exchange first.
+  // Exchange: Orien Exchange is closed to new trades, so the chooser lists
+  // the outside exchanges from Orien's signed list. Orien Exchange shows
+  // only to someone with something there to finish or cancel, or a sell
+  // offer of their own still up.
   $("go-swap").onclick = async () => {
     const go = $("go-swap");
     if (go.getAttribute("aria-busy") === "true") return;
     go.setAttribute("aria-busy", "true");
     let outside = [];
     try { outside = await invoke("exchanges_list"); } catch { outside = []; }
-    finally { go.removeAttribute("aria-busy"); }
-    if (!Array.isArray(outside) || !outside.length) return openOrienExchange();
+    try { await loadSwaps(); } catch {}
+    go.removeAttribute("aria-busy");
+    if (!Array.isArray(outside)) outside = [];
+    const unfinished = swapList.some((s) => !["done", "cancelled"].includes(s.stage)) || board.waiting.length > 0
+      || (board.offers || []).some((o) => board.me && o.seller === board.me.id);
+    if (!outside.length && unfinished) return openOrienExchange();
     const card = (logo, name, pairs, about, note, button) => `<div class="exc-card">${logo}<div class="exc-txt"><div class="exc-name"><b>${esc(name)}</b>${pairs.map((p) => `<span class="exc-pair">${esc(p)}</span>`).join("")}</div><span class="exc-about">${esc(about)}</span>${note ? `<span class="exc-note">${esc(note)}</span>` : ""}</div>${button}</div>`;
-    $("exc-list").innerHTML = card('<div class="exc-logo own"><span class="mark brand"></span></div>', "Orien Exchange", ["ORN/SOL"], "Trade ORN for SOL, wallet to wallet.", "", '<button type="button" class="pill pearl exc-go" data-exc-orien>Open</button>')
+    $("exc-list").innerHTML = (unfinished ? card('<div class="exc-logo own"><span class="mark brand"></span></div>', "Your Orien Exchange orders", [], "Orien Exchange is closed to new trades. Finish or cancel yours here.", "", '<button type="button" class="pill pearl exc-go" data-exc-orien>Open</button>') : "")
+      + (outside.length ? "" : '<p class="exc-about">No exchanges to show right now.</p>')
       + outside.map((x) => card(`<img class="exc-logo" alt="" src="${esc(x.logo)}">`, x.name, x.pairs.map((p) => p.pair), x.about, "Independent exchange, not run by Orien.",
         `<button type="button" class="pill pearl exc-go" data-exc="${esc(x.id)}">Open</button>`)).join("");
     $("exc-problem").hidden = true;
