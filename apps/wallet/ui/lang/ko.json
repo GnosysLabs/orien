@@ -2930,5 +2930,5 @@
   "Show translation": "번역 보기",
   "Translating…": "번역 중…",
   "Translate messages": "메시지 번역",
-  "Messages in other languages show in yours, with the original a tap away. Off: nothing you send or receive is sent to be translated": "다른 언어의 메시지를 내 언어로 보여 주며, 탭하면 원문을 볼 수 있습니다. 끄면: 보내거나 받은 내용이 번역을 위해 전송되지 않습니다"
+  "Messages in other languages show in yours, with the original a tap away. Off: you see messages as written, and your direct messages are never sent to be translated. The group chat is public, so others may still read your posts there in their language": "다른 언어의 메시지를 내 언어로 보여 주며, 탭하면 원문을 볼 수 있습니다. 끄면: 메시지가 쓰인 그대로 보이고, 내 개인 메시지는 번역을 위해 전송되지 않습니다. 그룹 채팅은 공개되어 있어 다른 사람은 여전히 내 글을 자신의 언어로 읽을 수 있습니다"
 }

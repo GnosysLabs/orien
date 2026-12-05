@@ -2930,5 +2930,5 @@
   "Show translation": "翻訳を表示",
   "Translating…": "翻訳中…",
   "Translate messages": "メッセージを翻訳",
-  "Messages in other languages show in yours, with the original a tap away. Off: nothing you send or receive is sent to be translated": "他の言語のメッセージをあなたの言語で表示し、タップで原文も見られます。オフ：送受信した内容は翻訳に送られません"
+  "Messages in other languages show in yours, with the original a tap away. Off: you see messages as written, and your direct messages are never sent to be translated. The group chat is public, so others may still read your posts there in their language": "他の言語のメッセージをあなたの言語で表示し、タップで原文も見られます。オフ：メッセージは書かれたまま表示され、あなたのダイレクトメッセージは翻訳に送られません。グループチャットは公開のため、他の人があなたの投稿を自分の言語で読むことはあります"
 }
