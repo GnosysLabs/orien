@@ -18402,7 +18402,10 @@
     finally { go.removeAttribute("aria-busy"); }
     if (!Array.isArray(outside)) outside = [];
     const card = (logo, name, pairs, about, note, button) => `<div class="exc-card">${logo}<div class="exc-txt"><div class="exc-name"><b>${esc(name)}</b>${pairs.map((p) => `<span class="exc-pair">${esc(p)}</span>`).join("")}</div><span class="exc-about">${esc(about)}</span>${note ? `<span class="exc-note">${esc(note)}</span>` : ""}</div>${button}</div>`;
-    $("exc-list").innerHTML = (outside.length ? "" : '<p class="exc-about">No exchanges to show right now.</p>')
+    // None listed yet: a card saying so, and how to help.
+    $("exc-list").innerHTML = (outside.length ? "" : card('<div class="exc-logo own"><span class="mark brand"></span></div>', "No exchanges yet", [],
+      "ORN isn't listed on any exchange yet. Exchanges will appear here as soon as they list it, so check back soon.",
+      "To help get ORN listed, ask the exchanges you trade on to add it.", ""))
       + outside.map((x) => card(`<img class="exc-logo" alt="" src="${esc(x.logo)}">`, x.name, x.pairs.map((p) => p.pair), x.about, "Independent exchange, not run by Orien.",
         `<button type="button" class="pill pearl exc-go" data-exc="${esc(x.id)}">Open</button>`)).join("");
     $("exc-problem").hidden = true;

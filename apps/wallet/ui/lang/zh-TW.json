@@ -2930,5 +2930,10 @@
   "Show translation": "查看譯文",
   "Translating…": "正在翻譯…",
   "Translate messages": "翻譯訊息",
-  "Messages in other languages show in yours, with the original a tap away. Off: you see messages as written, and your direct messages are never sent to be translated. The group chat is public, so others may still read your posts there in their language": "其他語言的訊息會以你的語言顯示，點一下即可查看原文。關閉後：你看到的是原文，你的私訊也永遠不會被送去翻譯。群組聊天是公開的，所以其他人仍可能以他們的語言閱讀你在群組中的訊息"
+  "Messages in other languages show in yours, with the original a tap away. Off: you see messages as written, and your direct messages are never sent to be translated. The group chat is public, so others may still read your posts there in their language": "其他語言的訊息會以你的語言顯示，點一下即可查看原文。關閉後：你看到的是原文，你的私訊也永遠不會被送去翻譯。群組聊天是公開的，所以其他人仍可能以他們的語言閱讀你在群組中的訊息",
+  "Choose an exchange": "選擇交易所",
+  "Independent exchange, not run by Orien.": "獨立交易所，並非由 Orien 經營。",
+  "No exchanges yet": "尚無交易所",
+  "ORN isn't listed on any exchange yet. Exchanges will appear here as soon as they list it, so check back soon.": "ORN 目前尚未在任何交易所上架。交易所一旦上架 ORN，就會顯示在這裡，請稍後再來查看。",
+  "To help get ORN listed, ask the exchanges you trade on to add it.": "想幫助 ORN 上架？請聯絡你常用的交易所，請他們新增 ORN。"
 }

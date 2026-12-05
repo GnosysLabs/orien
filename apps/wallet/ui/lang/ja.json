@@ -2930,5 +2930,10 @@
   "Show translation": "翻訳を表示",
   "Translating…": "翻訳中…",
   "Translate messages": "メッセージを翻訳",
-  "Messages in other languages show in yours, with the original a tap away. Off: you see messages as written, and your direct messages are never sent to be translated. The group chat is public, so others may still read your posts there in their language": "他の言語のメッセージをあなたの言語で表示し、タップで原文も見られます。オフ：メッセージは書かれたまま表示され、あなたのダイレクトメッセージは翻訳に送られません。グループチャットは公開のため、他の人があなたの投稿を自分の言語で読むことはあります"
+  "Messages in other languages show in yours, with the original a tap away. Off: you see messages as written, and your direct messages are never sent to be translated. The group chat is public, so others may still read your posts there in their language": "他の言語のメッセージをあなたの言語で表示し、タップで原文も見られます。オフ：メッセージは書かれたまま表示され、あなたのダイレクトメッセージは翻訳に送られません。グループチャットは公開のため、他の人があなたの投稿を自分の言語で読むことはあります",
+  "Choose an exchange": "取引所を選ぶ",
+  "Independent exchange, not run by Orien.": "Orien が運営していない独立した取引所です。",
+  "No exchanges yet": "まだ取引所はありません",
+  "ORN isn't listed on any exchange yet. Exchanges will appear here as soon as they list it, so check back soon.": "ORN はまだどの取引所にも上場していません。取引所が ORN を上場するとすぐにここに表示されるので、また確認してください。",
+  "To help get ORN listed, ask the exchanges you trade on to add it.": "ORN の上場を後押しするには、お使いの取引所に ORN の追加を依頼してください。"
 }

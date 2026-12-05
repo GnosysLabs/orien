@@ -227,6 +227,10 @@ fn fetch(dir: &Path) -> Vec<Exchange> {
 /// no good list, and the wallet then opens Orien Exchange straight away.
 #[tauri::command]
 pub async fn exchanges_list(app: AppHandle) -> Result<Vec<Exchange>, String> {
+    // Test copies only: show the list as empty, to see what that looks like.
+    if cfg!(debug_assertions) && std::env::var_os("ORIEN_NO_EXCHANGES").is_some() {
+        return Ok(Vec::new());
+    }
     if let Some((at, kept)) = KEPT.lock().map_err(|e| e.to_string())?.as_ref() {
         if at.elapsed() < if kept.is_empty() { FRESH_EMPTY } else { FRESH } {
             return Ok(kept.clone());

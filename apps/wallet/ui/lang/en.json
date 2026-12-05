@@ -1601,5 +1601,10 @@
   "No articles yet.": "No articles yet.",
   "New": "New",
   "Also on X": "Also on X",
-  "Articles can't be loaded right now. Check your internet connection.": "Articles can't be loaded right now. Check your internet connection."
+  "Articles can't be loaded right now. Check your internet connection.": "Articles can't be loaded right now. Check your internet connection.",
+  "Choose an exchange": "Choose an exchange",
+  "Independent exchange, not run by Orien.": "Independent exchange, not run by Orien.",
+  "No exchanges yet": "No exchanges yet",
+  "ORN isn't listed on any exchange yet. Exchanges will appear here as soon as they list it, so check back soon.": "ORN isn't listed on any exchange yet. Exchanges will appear here as soon as they list it, so check back soon.",
+  "To help get ORN listed, ask the exchanges you trade on to add it.": "To help get ORN listed, ask the exchanges you trade on to add it."
 }

@@ -2930,5 +2930,10 @@
   "Show translation": "Показать перевод",
   "Translating…": "Перевод…",
   "Translate messages": "Переводить сообщения",
-  "Messages in other languages show in yours, with the original a tap away. Off: you see messages as written, and your direct messages are never sent to be translated. The group chat is public, so others may still read your posts there in their language": "Сообщения на других языках показываются на вашем, оригинал — в одно касание. Выключено: вы видите сообщения такими, как они написаны, а ваши личные сообщения никогда не отправляются на перевод. Групповой чат публичный, поэтому другие всё равно могут читать там ваши сообщения на своём языке"
+  "Messages in other languages show in yours, with the original a tap away. Off: you see messages as written, and your direct messages are never sent to be translated. The group chat is public, so others may still read your posts there in their language": "Сообщения на других языках показываются на вашем, оригинал — в одно касание. Выключено: вы видите сообщения такими, как они написаны, а ваши личные сообщения никогда не отправляются на перевод. Групповой чат публичный, поэтому другие всё равно могут читать там ваши сообщения на своём языке",
+  "Choose an exchange": "Выберите биржу",
+  "Independent exchange, not run by Orien.": "Независимая биржа, не управляется Orien.",
+  "No exchanges yet": "Бирж пока нет",
+  "ORN isn't listed on any exchange yet. Exchanges will appear here as soon as they list it, so check back soon.": "ORN пока не торгуется ни на одной бирже. Биржи появятся здесь, как только добавят его, так что загляните позже.",
+  "To help get ORN listed, ask the exchanges you trade on to add it.": "Чтобы помочь ORN попасть на биржи, попросите биржи, которыми вы пользуетесь, добавить его."
 }

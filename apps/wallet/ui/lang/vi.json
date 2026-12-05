@@ -2930,5 +2930,10 @@
   "Show translation": "Xem bản dịch",
   "Translating…": "Đang dịch…",
   "Translate messages": "Dịch tin nhắn",
-  "Messages in other languages show in yours, with the original a tap away. Off: you see messages as written, and your direct messages are never sent to be translated. The group chat is public, so others may still read your posts there in their language": "Tin nhắn bằng ngôn ngữ khác hiển thị bằng ngôn ngữ của bạn, bản gốc chỉ cách một chạm. Tắt: bạn thấy tin nhắn như được viết, và tin nhắn riêng của bạn không bao giờ được gửi đi để dịch. Trò chuyện nhóm là công khai, nên người khác vẫn có thể đọc bài của bạn ở đó bằng ngôn ngữ của họ"
+  "Messages in other languages show in yours, with the original a tap away. Off: you see messages as written, and your direct messages are never sent to be translated. The group chat is public, so others may still read your posts there in their language": "Tin nhắn bằng ngôn ngữ khác hiển thị bằng ngôn ngữ của bạn, bản gốc chỉ cách một chạm. Tắt: bạn thấy tin nhắn như được viết, và tin nhắn riêng của bạn không bao giờ được gửi đi để dịch. Trò chuyện nhóm là công khai, nên người khác vẫn có thể đọc bài của bạn ở đó bằng ngôn ngữ của họ",
+  "Choose an exchange": "Chọn sàn giao dịch",
+  "Independent exchange, not run by Orien.": "Sàn giao dịch độc lập, không do Orien vận hành.",
+  "No exchanges yet": "Chưa có sàn giao dịch nào",
+  "ORN isn't listed on any exchange yet. Exchanges will appear here as soon as they list it, so check back soon.": "ORN hiện chưa được niêm yết trên sàn giao dịch nào. Các sàn sẽ xuất hiện ở đây ngay khi niêm yết ORN, vì vậy hãy quay lại sớm.",
+  "To help get ORN listed, ask the exchanges you trade on to add it.": "Để giúp ORN được niêm yết, hãy đề nghị các sàn bạn đang giao dịch thêm ORN."
 }
