@@ -28,6 +28,17 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-05',
     products: ['wallet'],
+    version: '1.12.4',
+    title: 'Your rigs, tidier; Back always at hand on phones',
+    changes: [
+      'An Android phone mining with its screen locked stays online in Your rigs.',
+      'Your rigs shows each machine’s whole name and details, wrapping onto a second line rather than cutting them short, with shares counted per hour as shares/hr. Machines that are mining no longer say “just now”; offline ones still say how long ago they were last seen.',
+      'On phones, Back and the screen’s name stay at the top in a pill as you scroll down, as they do on computers.',
+    ],
+  },
+  {
+    date: '2026-12-05',
+    products: ['wallet'],
     version: '1.12.3',
     title: 'Mining on Android phones',
     changes: [
