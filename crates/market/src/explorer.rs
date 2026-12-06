@@ -950,11 +950,9 @@ pub async fn stats(State(app): State<Arc<App>>) -> Answer {
     .map_err(unavailable)?;
     // As for the overview: the miners' figures catch up on a later ask.
     tokio::task::spawn_blocking(move || gather_rewards(&gatherer));
-    Ok((
-        [(header::CACHE_CONTROL, "public, max-age=60"), (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")],
-        Json(found),
-    )
-        .into_response())
+    // Any website may read it: nginx says so, as for the explorer's other
+    // figures (saying it here too would send the header twice).
+    Ok(([(header::CACHE_CONTROL, "public, max-age=60")], Json(found)).into_response())
 }
 
 #[cfg(test)]
