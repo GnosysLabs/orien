@@ -1,8 +1,41 @@
-// Real answers from the explorer's API on 2026-11-20, shortened: long lists
+// Real answers from the explorer's API on 2026-11-20 (stats on 2026-12-06), shortened: long lists
 // keep only their first items. Shown on the API page.
 
 export const EXAMPLES = {
-  stats: `STATS_EXAMPLE`,
+  stats: `{
+  "coin": "ORN",
+  "algorithm": "RandomX",
+  "hashrate": 1359069.0,
+  "hashrate_hours": 6,
+  "miners": 104,
+  "miners_day": 132,
+  "difficulty": 92809.0,
+  "epoch": 517,
+  "epoch_started": 1796552436,
+  "epoch_seconds": 3600,
+  "latest": {
+    "epoch": 516,
+    "released": 1957.262291846,
+    "time": 1796552436
+  },
+  "epochs": [
+    {
+      "epoch": 516,
+      "released": 1957.262291846,
+      "time": 1796552436
+    },
+    {
+      "epoch": 515,
+      "released": 1957.844543362,
+      "time": 1796548835
+    }
+  ],
+  "supply": {
+    "max": 100000000.0,
+    "per_epoch": 1956.649924843,
+    "total": 1017114.184091715
+  }
+}`,
   overview: `{
   "epoch": 137,
   "epoch_started": 1795184035,
