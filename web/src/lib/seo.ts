@@ -13,6 +13,7 @@ export function pageMeta({
   path,
   type = 'website',
   published,
+  image = SHARE_IMAGE,
 }: {
   title: string
   description: string
@@ -20,6 +21,8 @@ export function pageMeta({
   type?: 'website' | 'article'
   /** For articles: when it was published, as 2026-11-15. */
   published?: string
+  /** Its own share picture, 1200x630, instead of the site's. */
+  image?: { url: string; width: number; height: number; alt: string }
 }): Metadata {
   const shared = `${title} · ${SITE_NAME}`
   return {
@@ -32,10 +35,10 @@ export function pageMeta({
       title: shared,
       description,
       url: `${SITE_URL}${path}`,
-      images: [SHARE_IMAGE],
+      images: [image],
       ...(published ? { publishedTime: published } : {}),
     },
-    twitter: { card: 'summary_large_image', site: '@OrienNetwork', title: shared, description, images: [SHARE_IMAGE.url] },
+    twitter: { card: 'summary_large_image', site: '@OrienNetwork', title: shared, description, images: [image.url] },
   }
 }
 

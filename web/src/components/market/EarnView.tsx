@@ -1,0 +1,262 @@
+'use client'
+
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import Link from 'next/link'
+import { Check } from 'lucide-react'
+import { ask, MarketError } from '@/lib/market'
+import { useMe } from '@/lib/useMe'
+import { openSignIn } from './SignInDialog'
+
+type Claimed = { post: string; x: string; wallet: string; status: 'paying' | 'paid' }
+type Status = {
+  claimed: number
+  of: number
+  reward: number
+  open: boolean
+  signed_in: boolean
+  wallet: string | null
+  code: string | null
+  link: string | null
+  claim: Claimed | null
+}
+
+/** The posts to choose from. Each ends in the page's address, which becomes
+ * the person's own link with their code. */
+const POSTS = [
+  'I just earned 10 free ORN from @OrienNetwork, a new quantum-proof cryptocurrency you can mine on your own computer. Get yours: orien.network/earn',
+  'Just claimed 10 free ORN 🪐 @OrienNetwork is built to stay safe even against quantum computers, and anyone can mine it. Claim yours: orien.network/earn',
+  'Got 10 free ORN from @OrienNetwork today. A quantum-proof cryptocurrency anyone can mine from their own computer. Your turn: orien.network/earn',
+]
+
+const primary = 'pearl-fill inline-flex h-11 items-center justify-center rounded-xl px-6 text-sm font-bold text-bg transition hover:brightness-105 disabled:opacity-60'
+const secondary =
+  'inline-flex h-11 items-center justify-center rounded-xl border border-line bg-bg px-6 text-sm font-semibold text-ink transition hover:border-pearl disabled:opacity-60'
+
+const short = (address: string) => `${address.slice(0, 8)}…${address.slice(-6)}`
+
+function Step({ number, title, done, children }: { number: number; title: string; done: boolean; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+      <div className="flex items-center gap-3">
+        <span
+          className={`grid h-8 w-8 flex-none place-items-center rounded-full text-sm font-bold ${done ? 'bg-go text-bg' : 'border border-line text-ink'}`}
+          aria-hidden
+        >
+          {done ? <Check size={16} strokeWidth={3} /> : number}
+        </span>
+        <h2 className="text-lg font-bold tracking-tight text-ink">{title}</h2>
+      </div>
+      <div className="grid gap-4 text-sm leading-relaxed text-muted">{children}</div>
+    </section>
+  )
+}
+
+/** orien.network/earn: post about Orien on X, get 10 ORN. */
+export function EarnView() {
+  const { account } = useMe()
+  const [status, setStatus] = useState<Status | null>(null)
+  const [failed, setFailed] = useState('')
+  const [chosen, setChosen] = useState(0)
+  const [followed, setFollowed] = useState(false)
+  const [posted, setPosted] = useState(false)
+  const [post, setPost] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+
+  const load = useCallback(async () => {
+    try {
+      setStatus(await ask<Status>('/earn'))
+      setFailed('')
+    } catch (error) {
+      setFailed((error as Error).message)
+    }
+  }, [])
+
+  // Again whenever someone signs in or out.
+  useEffect(() => {
+    void load()
+  }, [load, account?.id])
+
+  // While the reward is on its way, until it is paid.
+  useEffect(() => {
+    if (status?.claim?.status !== 'paying') return
+    const timer = setInterval(() => void load(), 15_000)
+    return () => clearInterval(timer)
+  }, [status?.claim?.status, load])
+
+  const text = (index: number) => (status?.link ? POSTS[index].replace('orien.network/earn', status.link.replace(/^https?:\/\//, '')) : POSTS[index])
+
+  async function claim(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true)
+    setProblem('')
+    try {
+      setStatus(await ask<Status>('/earn', 'POST', { post: post.trim() }))
+    } catch (error) {
+      setProblem(error instanceof MarketError ? error.message : 'Orien Network is not answering right now. Try again in a moment.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const signedIn = !!status?.signed_in
+  const verified = signedIn && !!status?.wallet
+  const share = Math.min(100, status ? (status.claimed / status.of) * 100 : 0)
+
+  return (
+    <div className="grid gap-6">
+      <header className="grid gap-6 pt-5 sm:pt-7">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/earn-10.jpg"
+          alt="Earn 10 free ORN"
+          width={1600}
+          height={900}
+          className="aspect-video w-full rounded-2xl border border-line object-cover shadow-2xl shadow-black/40"
+        />
+        <div>
+          <h1 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight text-ink sm:text-5xl">Earn 10 free ORN</h1>
+          <p className="mt-4 text-lg leading-relaxed text-muted">
+            Post about Orien on X and get 10 ORN in your verified wallet. One reward per person, for the first {status?.of ?? 100}{' '}
+            people.
+          </p>
+        </div>
+        {status && (
+          <div className="grid gap-2">
+            <div className="flex items-center justify-between text-sm">
+              <span className="font-semibold text-ink">{`${status.claimed} of ${status.of} claimed`}</span>
+              {!status.open && <span className="text-muted">All claimed</span>}
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-raised" aria-hidden>
+              <div className="pearl-fill h-full rounded-full" style={{ width: `${share}%` }} />
+            </div>
+          </div>
+        )}
+      </header>
+
+      {failed && <p role="alert" className="rounded-xl border border-stop/40 p-4 text-sm text-stop">{failed}</p>}
+
+      {status?.claim ? (
+        <section className="grid gap-3 rounded-2xl border border-go/40 bg-surface p-5 sm:p-6">
+          <h2 className="text-xl font-bold tracking-tight text-ink">
+            {status.claim.status === 'paid' ? 'Your 10 ORN have arrived' : 'Your 10 ORN are on their way'}
+          </h2>
+          <p className="text-sm leading-relaxed text-muted">
+            {status.claim.status === 'paid'
+              ? `They are in your wallet ${short(status.claim.wallet)}. Thanks for spreading the word.`
+              : `Your post checked out. The 10 ORN go to your wallet ${short(status.claim.wallet)} within a few minutes.`}
+          </p>
+          <a href={status.claim.post} target="_blank" rel="noreferrer" className="break-all text-sm text-pearl underline underline-offset-4">
+            {status.claim.post}
+          </a>
+        </section>
+      ) : status && !status.open ? (
+        <section className="grid gap-3 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <h2 className="text-xl font-bold tracking-tight text-ink">All 100 rewards have been claimed</h2>
+          <p className="text-sm leading-relaxed text-muted">
+            You can still earn ORN by mining it on your own computer with Orien Wallet.
+          </p>
+          <Link href="/try/" className={`${primary} justify-self-start`}>Get started</Link>
+        </section>
+      ) : (
+        <>
+          <Step number={1} title="Sign in and verify a wallet" done={verified}>
+            {!signedIn ? (
+              <>
+                <p>Sign in to Orien Network, then verify the wallet the 10 ORN should go to.</p>
+                <button type="button" className={`${primary} justify-self-start`} onClick={() => openSignIn()}>
+                  Sign in
+                </button>
+              </>
+            ) : !verified ? (
+              <>
+                <p>
+                  Verify a wallet under Your account › Verified wallets. It takes one tiny payment from that wallet, less than
+                  0.001 ORN. A wallet can be rewarded only once.
+                </p>
+                <Link href="/account/" className={`${primary} justify-self-start`}>Verify a wallet</Link>
+              </>
+            ) : (
+              <p>
+                The 10 ORN go to your verified wallet <span className="num text-ink">{short(status!.wallet!)}</span>.
+              </p>
+            )}
+          </Step>
+
+          <Step number={2} title="Follow @OrienNetwork on X" done={followed}>
+            <p>Follow Orien on X for news about the network.</p>
+            <a
+              href="https://x.com/intent/follow?screen_name=OrienNetwork"
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => setFollowed(true)}
+              className={`${secondary} justify-self-start`}
+            >
+              Follow on X
+            </a>
+          </Step>
+
+          <Step number={3} title="Post on X" done={posted}>
+            {verified ? (
+              <>
+                <p>Choose a post. You can change the words, but keep &quot;10 free ORN&quot;, @OrienNetwork and your own link.</p>
+                <div className="grid gap-3" role="radiogroup" aria-label="Posts">
+                  {POSTS.map((_, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      role="radio"
+                      aria-checked={chosen === index}
+                      onClick={() => setChosen(index)}
+                      className={`rounded-xl border bg-bg p-4 text-left text-sm leading-relaxed text-ink transition ${
+                        chosen === index ? 'border-pearl' : 'border-line hover:border-muted'
+                      }`}
+                    >
+                      {text(index)}
+                    </button>
+                  ))}
+                </div>
+                <a
+                  href={`https://x.com/intent/post?text=${encodeURIComponent(text(chosen))}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setPosted(true)}
+                  className={`${primary} justify-self-start`}
+                >
+                  Post on X
+                </a>
+              </>
+            ) : (
+              <p>Once your wallet is verified, choose one of our posts here. Each carries your own link.</p>
+            )}
+          </Step>
+
+          <Step number={4} title="Paste your post’s link" done={false}>
+            <p>
+              On X, open your post, press Share, then Copy link. Your X account needs to be at least 30 days old, and each X
+              account is rewarded once.
+            </p>
+            <form onSubmit={claim} className="grid gap-3">
+              <label htmlFor="earn-post" className="sr-only">Your post’s link</label>
+              <input
+                id="earn-post"
+                value={post}
+                onChange={(event) => setPost(event.target.value)}
+                placeholder="https://x.com/yourname/status/…"
+                className="min-w-0 rounded-xl border border-line bg-bg px-4 py-3 text-sm text-ink placeholder:text-muted/70"
+                autoComplete="off"
+                spellCheck={false}
+                inputMode="url"
+                disabled={!verified}
+              />
+              {problem && <p role="alert" className="text-sm text-stop">{problem}</p>}
+              <button type="submit" disabled={!verified || busy || !post.trim()} className={`${primary} justify-self-start`}>
+                {busy ? 'Checking your post…' : 'Claim 10 ORN'}
+              </button>
+            </form>
+          </Step>
+        </>
+      )}
+    </div>
+  )
+}
