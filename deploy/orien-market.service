@@ -46,6 +46,9 @@ ExecStart=/usr/local/bin/orien-market \
     --admin-site /var/www/orien.network/current \
     --order-program 2HnMh1nAs5cShirEhk726KjBiQr4sxxMNv2qapjdYKN9 \
     --solana-relayer-key /etc/orien-market/solana-relayer.json \
+    --earn-wallet /var/lib/orien-market/earn-wallet \
+    --orien /usr/local/lib/orien-market/orien \
+    --orien-home /var/lib/orien-market/orien-home \
     --sign-in-open
 Restart=always
 RestartSec=5
