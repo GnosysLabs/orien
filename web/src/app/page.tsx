@@ -78,7 +78,7 @@ export default function HomePage() {
 
         {/* The introduction video: nothing loads until it is played. */}
         <div className="mx-auto mt-10 max-w-3xl">
-          <SiteVideo name="orien-introduction" label="Introduction to Orien, two minutes" />
+          <SiteVideo name="orien-intro" label="Introduction to Orien, under two minutes" />
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/try/"
