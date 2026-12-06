@@ -1,9 +1,9 @@
-//! Earn 10 free ORN: a campaign at orien.network/earn. Someone signed in
+//! Earn 10 free ORN: a campaign at orien.network/xpromo. Someone signed in
 //! to Orien Network with a verified wallet posts on X about Orien, with a
 //! link carrying their own code, and pastes the post's link. The server
 //! reads the post from X's public embed feed and checks it: written by the
 //! X account they named, at least 30 days old, saying "10 free ORN",
-//! naming @OrienNetwork and linking to orien.network/earn with their code.
+//! naming @OrienNetwork and linking to orien.network/xpromo with their code.
 //! The code proves the post is theirs, so nobody can claim with someone
 //! else's post.
 //!
@@ -32,7 +32,7 @@ const X_AGE: u64 = 30 * 24 * 3600;
 /// The account the posts must name.
 const HANDLE: &str = "oriennetwork";
 const PHRASE: &str = "10 free orn";
-const PAGE: &str = "orien.network/earn";
+const PAGE: &str = "orien.network/xpromo";
 
 /// Who wrote an X post, as the post check found.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -109,7 +109,7 @@ pub fn check_post(post: &serde_json::Value, handle: &str, code: &str, at: u64) -
         l.contains(PAGE) && l.split(|c: char| !c.is_ascii_alphanumeric()).any(|word| word == code)
     });
     if !yours {
-        ensure!(links.iter().chain(std::iter::once(&text)).any(|l| l.contains(PAGE)), "your post needs the link to orien.network/earn");
+        ensure!(links.iter().chain(std::iter::once(&text)).any(|l| l.contains(PAGE)), "your post needs the link to orien.network/xpromo");
         bail!("your post needs your own link from this page, with your code {}", code.to_uppercase());
     }
     Ok(Author { id: id.to_string(), handle: name.to_ascii_lowercase() })
@@ -252,7 +252,7 @@ impl Store {
         status.wallet = self.earn_wallet(&handle)?;
         if status.claim.is_none() && open {
             let code = self.earn_code(&handle)?;
-            status.link = Some(format!("{origin}/earn/?c={code}"));
+            status.link = Some(format!("{origin}/xpromo/?c={code}"));
             status.code = Some(code);
         }
         Ok(status)
@@ -571,17 +571,17 @@ mod tests {
 
     #[test]
     fn a_post_needs_the_words_the_mention_and_its_own_link() {
-        let good = post("I just earned 10 free ORN from @OrienNetwork https://t.co/x", "https://orien.network/earn/?c=A1B2C3");
+        let good = post("I just earned 10 free ORN from @OrienNetwork https://t.co/x", "https://orien.network/xpromo/?c=A1B2C3");
         assert_eq!(check_post(&good, "someone", "A1B2C3", NOW).unwrap().id, "12");
         assert!(check_post(&good, "other", "A1B2C3", NOW).unwrap_err().to_string().contains("@Someone"));
         assert!(check_post(&good, "someone", "FFFFFF", NOW).unwrap_err().to_string().contains("your own link"));
-        let no_words = post("Free ORN from @OrienNetwork", "https://orien.network/earn/?c=A1B2C3");
+        let no_words = post("Free ORN from @OrienNetwork", "https://orien.network/xpromo/?c=A1B2C3");
         assert!(check_post(&no_words, "someone", "A1B2C3", NOW).is_err());
-        let mut no_mention = post("10 free ORN", "https://orien.network/earn/?c=A1B2C3");
+        let mut no_mention = post("10 free ORN", "https://orien.network/xpromo/?c=A1B2C3");
         no_mention["entities"]["user_mentions"] = json!([]);
         assert!(check_post(&no_mention, "someone", "A1B2C3", NOW).unwrap_err().to_string().contains("@OrienNetwork"));
         let no_link = post("10 free ORN @OrienNetwork", "https://example.com");
-        assert!(check_post(&no_link, "someone", "A1B2C3", NOW).unwrap_err().to_string().contains("orien.network/earn"));
+        assert!(check_post(&no_link, "someone", "A1B2C3", NOW).unwrap_err().to_string().contains("orien.network/xpromo"));
         assert!(check_post(&json!({}), "someone", "A1B2C3", NOW).is_err());
     }
 
@@ -589,7 +589,7 @@ mod tests {
     fn new_x_accounts_wait_thirty_days() {
         // A number made from a time: (ms since X's epoch) << 22.
         let made = |seconds: u64| ((seconds * 1000 - 1_288_834_974_657) << 22).to_string();
-        let mut young = post("10 free ORN @OrienNetwork", "https://orien.network/earn/?c=A1B2C3");
+        let mut young = post("10 free ORN @OrienNetwork", "https://orien.network/xpromo/?c=A1B2C3");
         young["user"]["id_str"] = json!(made(NOW - 29 * 24 * 3600));
         assert!(check_post(&young, "someone", "A1B2C3", NOW).unwrap_err().to_string().contains("30 days"));
         young["user"]["id_str"] = json!(made(NOW - 31 * 24 * 3600));

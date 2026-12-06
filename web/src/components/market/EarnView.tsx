@@ -23,9 +23,9 @@ type Status = {
 /** The posts to choose from. Each ends in the page's address, which becomes
  * the person's own link with their code. */
 const POSTS = [
-  'I just earned 10 free ORN from @OrienNetwork, a new quantum-proof cryptocurrency you can mine on your own computer. Get yours: orien.network/earn',
-  'Just claimed 10 free ORN 🪐 @OrienNetwork is built to stay safe even against quantum computers, and anyone can mine it. Claim yours: orien.network/earn',
-  'Got 10 free ORN from @OrienNetwork today. A quantum-proof cryptocurrency anyone can mine from their own computer. Your turn: orien.network/earn',
+  'I just earned 10 free ORN from @OrienNetwork, a new quantum-proof cryptocurrency you can mine on your own computer. Get yours: orien.network/xpromo',
+  'Just claimed 10 free ORN 🪐 @OrienNetwork is built to stay safe even against quantum computers, and anyone can mine it. Claim yours: orien.network/xpromo',
+  'Got 10 free ORN from @OrienNetwork today. A quantum-proof cryptocurrency anyone can mine from their own computer. Your turn: orien.network/xpromo',
 ]
 
 const primary = 'pearl-fill inline-flex h-11 items-center justify-center rounded-xl px-6 text-sm font-bold text-bg transition hover:brightness-105 disabled:opacity-60'
@@ -51,7 +51,7 @@ function Step({ number, title, done, children }: { number: number; title: string
   )
 }
 
-/** orien.network/earn: post about Orien on X, get 10 ORN. */
+/** orien.network/xpromo: post about Orien on X, get 10 ORN. */
 export function EarnView() {
   const { account } = useMe()
   const [status, setStatus] = useState<Status | null>(null)
@@ -84,7 +84,7 @@ export function EarnView() {
     return () => clearInterval(timer)
   }, [status?.claim?.status, load])
 
-  const text = (index: number) => (status?.link ? POSTS[index].replace('orien.network/earn', status.link.replace(/^https?:\/\//, '')) : POSTS[index])
+  const text = (index: number) => (status?.link ? POSTS[index].replace('orien.network/xpromo', status.link.replace(/^https?:\/\//, '')) : POSTS[index])
 
   async function claim(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
