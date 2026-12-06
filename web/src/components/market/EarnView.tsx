@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { Check } from 'lucide-react'
+import { Check, Copy } from 'lucide-react'
 import { ask, MarketError } from '@/lib/market'
 import { useMe } from '@/lib/useMe'
 import { openSignIn } from './SignInDialog'
@@ -57,6 +57,7 @@ export function EarnView() {
   const [status, setStatus] = useState<Status | null>(null)
   const [failed, setFailed] = useState('')
   const [chosen, setChosen] = useState(0)
+  const [copied, setCopied] = useState<number | null>(null)
   const [followed, setFollowed] = useState(false)
   const [posted, setPosted] = useState(false)
   const [post, setPost] = useState('')
@@ -85,6 +86,18 @@ export function EarnView() {
   }, [status?.claim?.status, load])
 
   const text = (index: number) => (status?.link ? POSTS[index].replace('orien.network/xpromo', status.link.replace(/^https?:\/\//, '')) : POSTS[index])
+
+  // Picking a post also copies it, and says so on the card for a moment.
+  async function pick(index: number) {
+    setChosen(index)
+    try {
+      await navigator.clipboard.writeText(text(index))
+      setCopied(index)
+      setTimeout(() => setCopied((now) => (now === index ? null : now)), 2000)
+    } catch {
+      setCopied(null)
+    }
+  }
 
   async function claim(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -214,7 +227,7 @@ export function EarnView() {
           <Step number={3} title="Post on X" done={posted}>
             {verified ? (
               <>
-                <p>Choose a post. You can change the words, but keep &quot;10 free ORN&quot;, @OrienNetwork and your own link.</p>
+                <p>Choose a post. Clicking one copies it. You can change the words, but keep &quot;10 free ORN&quot;, @OrienNetwork and your own link.</p>
                 <div className="grid gap-3" role="radiogroup" aria-label="Posts">
                   {POSTS.map((_, index) => (
                     <button
@@ -222,12 +235,21 @@ export function EarnView() {
                       type="button"
                       role="radio"
                       aria-checked={chosen === index}
-                      onClick={() => setChosen(index)}
-                      className={`rounded-xl border bg-bg p-4 text-left text-sm leading-relaxed text-ink transition ${
+                      onClick={() => void pick(index)}
+                      className={`grid gap-3 rounded-xl border bg-bg p-4 text-left text-sm leading-relaxed text-ink transition ${
                         chosen === index ? 'border-pearl' : 'border-line hover:border-muted'
                       }`}
                     >
-                      {text(index)}
+                      <span>{text(index)}</span>
+                      <span
+                        aria-live="polite"
+                        className={`inline-flex items-center gap-1.5 justify-self-end text-xs font-medium ${
+                          copied === index ? 'text-go' : 'text-muted'
+                        }`}
+                      >
+                        {copied === index ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+                        {copied === index ? 'Copied' : 'Click to copy'}
+                      </span>
                     </button>
                   ))}
                 </div>
