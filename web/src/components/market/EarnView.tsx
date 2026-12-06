@@ -161,25 +161,40 @@ export function EarnView() {
       ) : (
         <>
           <Step number={1} title="Sign in and verify a wallet" done={verified}>
-            {!signedIn ? (
-              <>
-                <p>Sign in to Orien Network, then verify the wallet the 10 ORN should go to.</p>
-                <button type="button" className={`${primary} justify-self-start`} onClick={() => openSignIn()}>
-                  Sign in
-                </button>
-              </>
-            ) : !verified ? (
-              <>
-                <p>
-                  Verify a wallet under Your account › Verified wallets. It takes one tiny payment from that wallet, less than
-                  0.001 ORN. A wallet can be rewarded only once.
-                </p>
-                <Link href="/account/" className={`${primary} justify-self-start`}>Verify a wallet</Link>
-              </>
-            ) : (
+            {verified ? (
               <p>
                 The 10 ORN go to your verified wallet <span className="num text-ink">{short(status!.wallet!)}</span>.
               </p>
+            ) : (
+              <>
+                <p>
+                  The 10 ORN go to a wallet you have verified on Orien Network. Verifying needs a tiny amount of ORN in that
+                  wallet, less than 0.001 ORN, and about an hour of mining earns it:
+                </p>
+                <ol className="grid list-decimal gap-2 pl-5">
+                  <li>Download Orien Wallet for your computer, open it and choose Create a wallet.</li>
+                  <li>
+                    Press <strong className="text-ink">Mine</strong>, then <strong className="text-ink">Start mining</strong>.
+                    Each hour the network shares out new ORN among everyone who mined, so within about an hour your wallet
+                    holds some.
+                  </li>
+                  <li>
+                    {signedIn ? 'Then' : 'Then sign in to Orien Network, and'} under Your account › Verified wallets, add that
+                    wallet and press <strong className="text-ink">Verify</strong> in Orien Wallet. It sends less than 0.001
+                    ORN from the wallet, fee included, to prove it&apos;s yours.
+                  </li>
+                </ol>
+                <div className="flex flex-wrap gap-3">
+                  <Link href="/try/" className={secondary}>Download Orien Wallet</Link>
+                  {signedIn ? (
+                    <Link href="/account/" className={primary}>Verify a wallet</Link>
+                  ) : (
+                    <button type="button" className={primary} onClick={() => openSignIn()}>
+                      Sign in
+                    </button>
+                  )}
+                </div>
+              </>
             )}
           </Step>
 
