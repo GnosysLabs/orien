@@ -900,6 +900,7 @@ fn orn(units: u128) -> serde_json::Value {
 /// latest checkpoints with the ORN each released, and supply. Amounts are
 /// whole ORN. Nothing about any one wallet.
 pub async fn stats(State(app): State<Arc<App>>) -> Answer {
+    let gatherer = app.clone();
     let found = tokio::task::spawn_blocking(move || -> anyhow::Result<serde_json::Value> {
         let explorer = app.explorer();
         let overview = explorer.overview(app.payments().as_ref())?;
@@ -947,6 +948,8 @@ pub async fn stats(State(app): State<Arc<App>>) -> Answer {
     .await
     .map_err(|e| Failure::Broken(e.into()))?
     .map_err(unavailable)?;
+    // As for the overview: the miners' figures catch up on a later ask.
+    tokio::task::spawn_blocking(move || gather_rewards(&gatherer));
     Ok((
         [(header::CACHE_CONTROL, "public, max-age=60"), (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")],
         Json(found),
