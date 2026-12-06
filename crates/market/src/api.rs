@@ -594,6 +594,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/explorer/address/{address}", get(crate::explorer::address))
         .route("/api/explorer/top", get(crate::explorer::top))
         .route("/api/explorer/supply/{which}", get(crate::explorer::supply))
+        .route("/api/explorer/stats", get(crate::explorer::stats))
         .with_state(app)
 }
 

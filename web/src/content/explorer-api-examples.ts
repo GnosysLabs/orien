@@ -2,6 +2,7 @@
 // keep only their first items. Shown on the API page.
 
 export const EXAMPLES = {
+  stats: `STATS_EXAMPLE`,
   overview: `{
   "epoch": 137,
   "epoch_started": 1795184035,

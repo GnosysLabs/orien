@@ -886,6 +886,74 @@ pub async fn supply(State(app): State<Arc<App>>, Path(which): Path<String>) -> A
         .into_response())
 }
 
+/// Checkpoints in the stats answer, newest first.
+const STATS_EPOCHS: usize = 24;
+
+/// Whole ORN from units, as a JSON number, for listings that want plain
+/// figures.
+fn orn(units: u128) -> serde_json::Value {
+    whole_orn(units).parse::<f64>().map(serde_json::Value::from).unwrap_or(serde_json::Value::Null)
+}
+
+/// The network's public mining figures in one small answer, for mining
+/// sites and pool lists to poll: speed, miners, share difficulty, the
+/// latest checkpoints with the ORN each released, and supply. Amounts are
+/// whole ORN. Nothing about any one wallet.
+pub async fn stats(State(app): State<Arc<App>>) -> Answer {
+    let found = tokio::task::spawn_blocking(move || -> anyhow::Result<serde_json::Value> {
+        let explorer = app.explorer();
+        let overview = explorer.overview(app.payments().as_ref())?;
+        let kept = explorer.checkpoints.lock().unwrap();
+        // The latest checkpoint sets this hour's target: a share takes
+        // 2^64 / target tries on average.
+        let difficulty = kept.values().next_back().filter(|c| c.target > 0).map(|c| (u64::MAX as f64 / c.target as f64).round());
+        let epochs: Vec<serde_json::Value> = kept
+            .values()
+            .rev()
+            .take(STATS_EPOCHS)
+            .map(|c| {
+                serde_json::json!({
+                    "epoch": c.epoch,
+                    "time": c.time,
+                    "released": orn(c.released.parse::<u128>().unwrap_or(0)),
+                })
+            })
+            .collect();
+        drop(kept);
+        let supply = overview.supply.as_ref().map(|s| {
+            let units = |v: &str| v.parse::<u128>().unwrap_or(0);
+            serde_json::json!({
+                "total": orn(units(&s.released).saturating_sub(units(&s.burned))),
+                "max": orn(units(&s.cap)),
+                "per_epoch": orn(units(&s.per_hour)),
+            })
+        });
+        Ok(serde_json::json!({
+            "coin": "ORN",
+            "algorithm": overview.mining,
+            "hashrate": overview.hashrate.as_ref().map(|h| h.per_second.round()),
+            "hashrate_hours": overview.hashrate.as_ref().map(|h| h.hours),
+            "miners": overview.miners.as_ref().map(|m| m.last_hour),
+            "miners_day": overview.miners.as_ref().map(|m| m.last_day),
+            "difficulty": difficulty,
+            "epoch": overview.epoch,
+            "epoch_started": overview.epoch_started,
+            "epoch_seconds": overview.epoch_seconds,
+            "latest": epochs.first(),
+            "epochs": epochs,
+            "supply": supply,
+        }))
+    })
+    .await
+    .map_err(|e| Failure::Broken(e.into()))?
+    .map_err(unavailable)?;
+    Ok((
+        [(header::CACHE_CONTROL, "public, max-age=60"), (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")],
+        Json(found),
+    )
+        .into_response())
+}
+
 #[cfg(test)]
 mod supply_tests {
     #[test]

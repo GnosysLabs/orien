@@ -45,6 +45,26 @@ const ENDPOINTS: Endpoint[] = [
     shortened: 'Shortened: one validator and one checkpoint shown.',
   },
   {
+    id: 'stats',
+    title: 'Mining figures',
+    path: '/stats',
+    about:
+      'The network’s mining figures in one small answer, for mining sites and pool lists. Also at https://explorer.orien.network/api/stats. Unlike the rest of this API, amounts here are plain numbers in whole ORN. New figures every minute; asking once a minute is plenty.',
+    fields: [
+      ['coin, algorithm', 'Always "ORN", and the mining math this hour, such as "RandomX".'],
+      ['hashrate', 'The network’s estimated mining speed in tries (hashes) a second, averaged over hashrate_hours hours.'],
+      ['miners', 'Wallets paid for mining at the latest checkpoint, so mining in the last hour.'],
+      ['miners_day', 'Wallets paid for mining at least once in the last 24 checkpoints.'],
+      ['difficulty', 'Share difficulty this hour: the tries a share takes on average (2^64 divided by the target).'],
+      ['epoch, epoch_started, epoch_seconds', 'The hour under way, when it began, and how long an hour is: 3600 seconds. Each hour ends in a checkpoint, Orien’s block.'],
+      ['latest', 'The newest checkpoint: its number (epoch), when it was made (time), and the ORN it released to miners (released).'],
+      ['epochs', 'The latest 24 checkpoints, newest first, each like latest.'],
+      ['supply.total, max', 'ORN that exist now, and the most there will ever be.'],
+      ['supply.per_epoch', 'New ORN released with each checkpoint now.'],
+    ],
+    shortened: 'Shortened: two of 24 checkpoints shown.',
+  },
+  {
     id: 'checkpoints',
     title: 'Every checkpoint',
     path: '/checkpoints?before=NUMBER',
