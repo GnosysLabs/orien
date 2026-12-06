@@ -121,7 +121,7 @@ const OFFICIAL: Record<string, { name: string; official_note: string }> = {
     name: 'Orien Referrals',
     official_note: 'Referral rewards are paid from this address.',
   },
-  ba3fae1cf412288929f49018874c6c9559bf8eeaac8c1223acfc5cc8d026b8ad: {
+  'ba3fae1cf412288929f49018874c6c9559bf8eeaac8c1223acfc5cc8d026b8ad': {
     name: 'Orien X Promo',
     official_note: 'Earn 10 free ORN rewards are paid from this address.',
   },
