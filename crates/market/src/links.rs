@@ -142,6 +142,14 @@ pub fn fetch_html(link: &str, most: usize) -> Result<String> {
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
+/// Fetches JSON, up to `most` bytes (an X post, for the Earn campaign).
+pub fn fetch_json(link: &str, most: usize) -> Result<serde_json::Value> {
+    let mut response = agent().get(link).header("Accept", "application/json").call().context("it didn't answer")?;
+    let mut bytes = Vec::new();
+    response.body_mut().as_reader().take(most as u64).read_to_end(&mut bytes)?;
+    Ok(serde_json::from_slice(&bytes)?)
+}
+
 /// Fetches a picture, up to `most` bytes.
 pub fn fetch_picture(link: &str, most: usize) -> Result<Vec<u8>> {
     let mut response = agent().get(link).header("Accept", "image/*").call().context("the picture didn't answer")?;

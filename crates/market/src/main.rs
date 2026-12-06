@@ -119,6 +119,16 @@ struct Args {
     /// `reopen` / `expire` on funded buy orders.
     #[arg(long)]
     solana_relayer_key: Option<PathBuf>,
+    /// The Earn campaign's own wallet file, which pays its rewards. Needs
+    /// --orien.
+    #[arg(long)]
+    earn_wallet: Option<PathBuf>,
+    /// The `orien` program that pays from it, and the folder it keeps its
+    /// files in.
+    #[arg(long)]
+    orien: Option<PathBuf>,
+    #[arg(long)]
+    orien_home: Option<PathBuf>,
     /// Per-order SOL cap for funded buy orders (default 10 SOL).
     #[arg(long, default_value_t = 10.0)]
     max_order_sol: f64,
@@ -432,6 +442,13 @@ async fn main() -> Result<()> {
     orien_market::orders::watch(app.clone());
     orien_market::books::watch(app.clone());
     orien_market::badges::watch(app.clone());
+    if let Some(wallet) = &args.earn_wallet {
+        let Some(program) = &args.orien else { anyhow::bail!("--earn-wallet needs --orien: it pays with it") };
+        let home = args.orien_home.clone().unwrap_or_else(|| wallet.with_file_name("orien-home"));
+        std::fs::create_dir_all(&home)?;
+        let payer = orien_market::earn::Payer { program: program.clone(), wallet: wallet.clone(), genesis: args.genesis.clone(), home };
+        orien_market::earn::watch(app.clone(), payer);
+    }
     let openrouter = match &args.openrouter_key {
         Some(path) => Some(std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?.trim().to_string()),
         None => None,
