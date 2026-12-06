@@ -7,7 +7,7 @@ export const metadata: Metadata = pageMeta({
   description:
     'Post about Orien on X and get 10 ORN, the quantum-proof cryptocurrency you can mine on your own computer, in your verified wallet.',
   path: '/xpromo/',
-  image: { url: '/og-earn.jpg', width: 1200, height: 630, alt: 'Earn 10 free ORN' },
+  image: { url: '/og-earn-coins.jpg', width: 1200, height: 630, alt: 'Earn 10 free ORN' },
 })
 
 export default function EarnPage() {
