@@ -26,6 +26,18 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-07',
+    products: ['wallet'],
+    version: '1.12.10',
+    title: 'Red envelopes',
+    changes: [
+      'Send ORN in a red envelope in the group chat or a message: tap 🧧 beside the GIF button, choose an amount and how many people can open it. Each person gets a random share, and the luckiest is crowned.',
+      'A red strip at the top of the group chat shows the envelopes you can still open, so you never have to scroll back for one.',
+      'Anything not opened within 24 hours comes back to you. Opening one needs a wallet linked to Orien Network, and the ORN goes to the wallet you have open when it is linked.',
+      'Orien X Promo and Orien Red Envelope show as official wallets.',
+    ],
+  },
+  {
     date: '2026-12-05',
     products: ['wallet'],
     version: '1.12.9',
