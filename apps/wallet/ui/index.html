@@ -3265,6 +3265,25 @@
   #env-buttons { display: grid; gap: 10px; margin-top: 20px; }
   /* Opening one. */
   #eo-card { padding-top: 34px; }
+  /* In a wide window both lie on their side, like the app: the words on
+     the left, what to choose on the right; the envelope beside its list. */
+  @media (min-width: 720px) {
+    body:not(.phone) #env-card { width: min(660px, 100%); display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 32px; align-items: center; padding: 32px; text-align: left; }
+    body:not(.phone) #env-card .env-side { display: grid; justify-items: start; }
+    body:not(.phone) #env-card #env-icon { margin: 0 0 16px; }
+    body:not(.phone) #env-card #env-text, body:not(.phone) #env-card #env-fee { margin-left: 0; max-width: none; }
+    body:not(.phone) #env-card #env-amounts { margin-top: 0; }
+    body:not(.phone) #env-card #env-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    body:not(.phone) #env-card #env-buttons button { width: 100%; min-width: 0; max-width: none; margin: 0; padding: 0 12px; }
+    body:not(.phone) #env-card #env-no { order: -1; }
+    body:not(.phone) #eo-card { width: min(640px, 100%); display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 32px; padding: 32px; text-align: left; }
+    body:not(.phone) #eo-card .eo-env { margin: 0; text-align: center; }
+    body:not(.phone) #eo-card .eo-side { display: flex; flex-direction: column; height: 300px; min-width: 0; }
+    body:not(.phone) #eo-card .eo-note { margin-top: 0; text-align: left; }
+    body:not(.phone) #eo-card .eo-list { flex: 1; min-height: 0; overflow-y: auto; margin-top: 14px; }
+    body:not(.phone) #eo-card .eo-note:empty + .problem[hidden] + .eo-list { margin-top: 0; }
+    body:not(.phone) #eo-card #eo-close { margin-top: 16px; flex: none; }
+  }
   .eo-env { position: relative; width: 210px; height: 300px; margin: 0 auto; border-radius: 20px; perspective: 700px;
     background: linear-gradient(170deg, #ec4651, #b3121d 70%); box-shadow: 0 16px 36px rgba(179, 18, 29, 0.35); }
   .eo-flap { position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 118px; border-radius: 20px 20px 50% 50% / 20px 20px 46px 46px;
@@ -6177,16 +6196,20 @@
   <div id="tip-buttons"><button class="primary pearl" id="tip-yes">Tip</button><button class="secondary" id="tip-no">Cancel</button></div>
 </div></div>
 <div id="env-veil" hidden><div id="env-card" role="dialog" aria-modal="true" aria-labelledby="env-title">
+  <div class="env-side">
   <div id="env-icon"><span class="env-face"></span></div>
   <div id="env-title">Send a red envelope</div>
-  <div id="env-amounts"><button class="pill" data-env-amount="5">5 ORN</button><button class="pill" data-env-amount="10">10 ORN</button><button class="pill" data-env-amount="50">50 ORN</button></div>
-  <div class="field env-field"><label for="env-own">ORN in all</label><div class="box plain"><input id="env-own" type="text" inputmode="decimal" autocomplete="off" placeholder="Another amount"></div></div>
-  <div class="field env-field" id="env-shares-box"><label for="env-shares">How many people can open it</label><div class="box plain"><input id="env-shares" type="text" inputmode="numeric" autocomplete="off"></div></div>
   <p id="env-text"></p>
   <p id="env-fee" hidden>A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.</p>
+  </div>
+  <div class="env-main">
+  <div id="env-amounts"><button class="pill" data-env-amount="5">5 ORN</button><button class="pill" data-env-amount="10">10 ORN</button><button class="pill" data-env-amount="50">50 ORN</button></div>
+  <div class="field env-field"><label for="env-own">ORN in all</label><div class="box plain"><input id="env-own" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></div></div>
+  <div class="field env-field" id="env-shares-box"><label for="env-shares">How many people can open it</label><div class="box plain"><input id="env-shares" type="text" inputmode="numeric" autocomplete="off"></div></div>
   <div class="field" id="env-pw-box" hidden><div class="box plain"><input id="env-pw" type="password" autocomplete="current-password" placeholder="Wallet password"></div></div>
   <div class="problem" id="env-problem" hidden></div>
   <div id="env-buttons"><button class="primary pearl" id="env-yes">Send</button><button class="secondary" id="env-no">Cancel</button></div>
+  </div>
 </div></div>
 <div id="eo-veil" hidden><div id="eo-card" role="dialog" aria-modal="true" aria-label="Red envelope">
   <div class="eo-env" id="eo-env">
@@ -6197,10 +6220,12 @@
     <div class="eo-got"><b id="eo-amt"></b><span id="eo-amt-sub"></span></div>
     <div class="eo-bits" id="eo-bits"></div>
   </div>
+  <div class="eo-side">
   <div class="eo-note" id="eo-note"></div>
   <div class="problem" id="eo-problem" hidden></div>
   <div class="eo-list" id="eo-list"></div>
   <button class="secondary" id="eo-close">Close</button>
+  </div>
 </div></div>
 <div id="vw-veil" hidden><div id="vw-sheet" role="dialog" aria-modal="true" aria-labelledby="vw-title">
   <div id="vw-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></div>
@@ -17901,7 +17926,7 @@
   // ---- Sending one ----
   function envAmount() {
     const own = $("env-own").value.trim();
-    return own ? Number(own.replace(/,/g, "")) : env.amount;
+    return own ? Number(own.replace(/,/g, "")) : NaN;
   }
   function envShares() {
     if (!env.room) return 1;
@@ -17911,7 +17936,7 @@
   function envPaint() {
     const amount = envAmount(), shares = envShares(), c = env.config || {};
     const least = (c.min_orn || 1e9) / 1e9, share = (c.min_share || 1e8) / 1e9, most = c.max_shares || 100;
-    for (const b of document.querySelectorAll("[data-env-amount]")) b.classList.toggle("on", !$("env-own").value.trim() && Number(b.dataset.envAmount) === env.amount);
+    for (const b of document.querySelectorAll("[data-env-amount]")) b.classList.toggle("on", Number(b.dataset.envAmount) === envAmount());
     let why = "";
     if (!(amount > 0) || !Number.isFinite(amount)) why = "Choose how much ORN to put in.";
     else if (amount < least) why = `A red envelope holds at least ${least} ORN.`;
@@ -17932,7 +17957,7 @@
   async function envOpenSend() {
     if (chat.room && !roomCan()) return;
     env.room = !!chat.room; env.amount = 10; env.busy = false;
-    $("env-own").value = ""; $("env-pw").value = "";
+    $("env-own").value = "10"; $("env-pw").value = "";
     $("env-shares").value = env.room ? "5" : "1";
     $("env-shares-box").hidden = !env.room;
     $("env-problem").hidden = true;
@@ -17951,7 +17976,7 @@
   $("env-amounts").onclick = (e) => {
     const b = e.target.closest("[data-env-amount]");
     if (!b) return;
-    env.amount = Number(b.dataset.envAmount); $("env-own").value = ""; envPaint(); feel("selection");
+    $("env-own").value = b.dataset.envAmount; envPaint(); feel("selection");
   };
   for (const id of ["env-own", "env-shares", "env-pw"]) $(id).oninput = envPaint;
   $("env-no").onclick = envCloseSend;
@@ -18024,7 +18049,8 @@
     $("eo-seal").disabled = !canOpen;
     $("eo-bits").innerHTML = "";
     let note = "";
-    if (e.state === "settling") note = "This envelope is on its way. It can be opened as soon as the network settles the payment.";
+    if (canOpen) note = "Tap the gold seal to open it.";
+    else if (e.state === "settling") note = "This envelope is on its way. It can be opened as soon as the network settles the payment.";
     else if (e.state === "failed") note = "This envelope didn't arrive, so there's nothing in it to open.";
     else if (e.mine == null && !canOpen) note = mineSent && e.state === "open" ? (chat.room ? "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you." : `Waiting for ${chat.conv ? chat.conv.with_name : "them"} to open it.`) : e.state === "expired" ? "This envelope has expired." : "Too late. Every share has been taken.";
     if (e.mine != null) {
