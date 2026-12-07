@@ -336,17 +336,19 @@ impl Store {
 
     /// `account` opens an envelope: their share, or none if all are taken
     /// or it has expired. Opening again gives the same share.
-    pub(crate) fn envelope_open(&self, id: i64, account: i64, epoch: u64, at: u64, roll: u64) -> Result<Option<u64>> {
-        if let Some(found) = self
+    /// `wallet`, if it is one of the account's verified wallets, is where the
+    /// share goes; otherwise its payout wallet. Gives the share and where it went.
+    pub(crate) fn envelope_open(&self, id: i64, account: i64, wallet: Option<&str>, epoch: u64, at: u64, roll: u64) -> Result<Option<(u64, String)>> {
+        if let Some((found, to)) = self
             .db
             .query_row(
-                "SELECT amount FROM envelope_payouts WHERE envelope = ?1 AND account = ?2 AND kind = 'grab'",
+                "SELECT amount, wallet FROM envelope_payouts WHERE envelope = ?1 AND account = ?2 AND kind = 'grab'",
                 params![id, account],
-                |r| r.get::<_, i64>(0),
+                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
             )
             .optional()?
         {
-            return Ok(Some(found as u64));
+            return Ok(Some((found as u64, to)));
         }
         let envelope = self.envelope(id)?.context("There is no such red envelope")?;
         ensure!(envelope.sender != account, "You can't open your own red envelope");
@@ -360,7 +362,14 @@ impl Store {
             "settling" => bail!("This red envelope is still arriving; try again in a moment"),
             _ => bail!("This red envelope didn't arrive"),
         }
-        let wallet = self.envelope_wallet_of(account)?.context("Link one of your wallets to open red envelopes")?;
+        let chosen = wallet
+            .map(str::trim)
+            .map(str::to_lowercase)
+            .filter(|w| self.verified_wallets(account).is_ok_and(|all| all.iter().any(|v| v.address == *w)));
+        let wallet = match chosen {
+            Some(wallet) => wallet,
+            None => self.envelope_wallet_of(account)?.context("Link one of your wallets to open red envelopes")?,
+        };
         self.db.execute("BEGIN IMMEDIATE", [])?;
         let done = (|| -> Result<u64> {
             let (count, taken): (i64, i64) = self.db.query_row(
@@ -386,7 +395,7 @@ impl Store {
         match done {
             Ok(amount) => {
                 self.db.execute("COMMIT", [])?;
-                Ok((amount > 0).then_some(amount))
+                Ok((amount > 0).then_some((amount, wallet)))
             }
             Err(error) => {
                 self.db.execute("ROLLBACK", [])?;
@@ -684,15 +693,22 @@ async fn room_open(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     Ok(private(json!({ "envelopes": envelopes })))
 }
 
-async fn open(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+#[derive(Deserialize, Default)]
+struct Opening {
+    wallet: Option<String>,
+}
+
+async fn open(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, body: Option<Json<Opening>>) -> Answer {
+    let opening = body.map(|Json(o)| o).unwrap_or_default();
     let account = app.signed_in(&headers)?;
     let epoch = crate::api::network(&app, |p| p.epoch()).await?;
     let roll = roll().map_err(Failure::Broken)?;
     let store = app.store();
     let envelope = store.envelope(id)?.filter(|e| store.may_see_envelope(e, account)).ok_or(Failure::NotFound)?;
-    let got = store.envelope_open(envelope.id, account, epoch, now(), roll).map_err(refused)?;
+    let got = store.envelope_open(envelope.id, account, opening.wallet.as_deref(), epoch, now(), roll).map_err(refused)?;
     let card = store.envelope_card(id, account)?.ok_or(Failure::NotFound)?;
-    Ok(private(json!({ "got": got, "envelope": card })))
+    let (got, wallet) = got.map_or((None, None), |(amount, wallet)| (Some(amount), Some(wallet)));
+    Ok(private(json!({ "got": got, "wallet": wallet, "envelope": card })))
 }
 
 async fn read(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
@@ -945,16 +961,20 @@ mod tests {
         assert!(row["body"].as_str().unwrap().contains("Update Orien Wallet"));
         assert!(store.room_envelopes_open(b, t + 10).unwrap().is_empty());
         // Settling: nobody opens it yet.
-        assert!(store.envelope_open(id, b, 10, t + 10, 5).is_err());
+        assert!(store.envelope_open(id, b, None, 10, t + 10, 5).is_err());
         assert!(store.envelope_settled(id, to_pay(3 * UNIT), 11, t + 20).unwrap());
         // The sender can't open their own; Ben opens once.
-        assert!(store.envelope_open(id, a, 11, t + 30, 5).is_err());
+        assert!(store.envelope_open(id, a, None, 11, t + 30, 5).is_err());
         assert_eq!(store.room_envelopes_open(b, t + 25).unwrap().len(), 1);
         assert!(store.room_envelopes_open(a, t + 25).unwrap().is_empty());
-        let first = store.envelope_open(id, b, 11, t + 30, 5).unwrap().unwrap();
+        let (first, to) = store.envelope_open(id, b, None, 11, t + 30, 5).unwrap().unwrap();
+        assert_eq!(to, "b".repeat(64));
         assert!(store.room_envelopes_open(b, t + 31).unwrap().is_empty());
-        assert_eq!(store.envelope_open(id, b, 11, t + 31, 9).unwrap(), Some(first));
-        let second = store.envelope_open(id, c, 11, t + 40, 9).unwrap().unwrap();
+        assert_eq!(store.envelope_open(id, b, None, 11, t + 31, 9).unwrap().unwrap().0, first);
+        // Cyd names a second verified wallet of theirs: paid there. Someone else's wouldn't count.
+        store.db.execute("INSERT INTO verified_wallets (account, address, amount, epoch, created, proven) VALUES (?1, ?2, 1, 1, 1, 2)", params![c, "9".repeat(64)]).unwrap();
+        let (second, to) = store.envelope_open(id, c, Some(&"9".repeat(64)), 11, t + 40, 9).unwrap().unwrap();
+        assert_eq!(to, "9".repeat(64));
         assert!(first + second < 3 * UNIT);
         let card = store.envelope_card(id, b).unwrap().unwrap();
         assert_eq!(card["mine"], first);
@@ -964,7 +984,7 @@ mod tests {
         let later = t + 0 + HOURS * 3600;
         store.envelope_tidy(40, later).unwrap();
         assert_eq!(store.envelope(id).unwrap().unwrap().status, "expired");
-        assert_eq!(store.envelope_open(id, account(&store, "Dee", &"e".repeat(64)), 40, later, 1).unwrap(), None);
+        assert_eq!(store.envelope_open(id, account(&store, "Dee", &"e".repeat(64)), None, 40, later, 1).unwrap(), None);
         let card = store.envelope_card(id, a).unwrap().unwrap();
         assert_eq!(card["claims"].as_array().unwrap().iter().filter(|c| c["luckiest"] == true).count(), 1);
         let payouts = store.envelope_unpaid().unwrap();
