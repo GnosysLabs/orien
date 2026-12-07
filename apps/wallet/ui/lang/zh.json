@@ -2275,12 +2275,8 @@
       "已领 {0}/{1} 个 · {2} ORN 已退还给 {3}"
     ],
     [
-      "^([0-9]+) of ([0-9]+) opened$",
-      "已领取 {0}/{1}"
-    ],
-    [
-      "^Your ORN left this wallet, but the envelope wasn't told about it \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
-      "你的 ORN 已离开这个钱包，但红包没有收到通知（{0}）。大约两小时内会退回这个钱包。"
+      "^Your ORN left this wallet, but the envelope couldn't be posted \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
+      "你的 ORN 已离开这个钱包，但红包没能发出（{0}）。大约两小时内会退回这个钱包。"
     ]
   ],
   "_guides": {
@@ -3031,11 +3027,6 @@
   "Luckiest": "手气最佳",
   "Sent a red envelope": "发了一个红包",
   "sent you a red envelope": "给你发了一个红包",
-  "Best wishes": "恭喜发财，大吉大利",
-  "Sealing": "正在封装",
-  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "在被领完或满一天之前，其他人都可以领取。届时剩下的会退还给你。",
-  "Sealing your envelope. It shows in the chat as soon as the network settles the payment, usually in under a minute.": "正在封装你的红包。网络确认付款后就会出现在聊天中，通常不到一分钟。",
-  "The payment didn't match the envelope, so it's on its way back to this wallet.": "付款与红包不符，正在退回到这个钱包。",
-  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "这个钱包之前的一笔付款需要先完成，所以红包还没发出。请再点一次发送。",
-  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "额外的 0.1% 用于支付派发时的网络费用；没用完的也会退还。"
+  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "额外的 0.1% 用于支付派发时的网络费用；没用完的也会退还。",
+  "Red envelopes aren't available right now.": "红包暂时无法使用。"
 }

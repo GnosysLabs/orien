@@ -2275,12 +2275,8 @@
       "{0} de {1} abiertos · {2} ORN volvieron a {3}"
     ],
     [
-      "^([0-9]+) of ([0-9]+) opened$",
-      "{0} de {1} abiertos"
-    ],
-    [
-      "^Your ORN left this wallet, but the envelope wasn't told about it \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
-      "Tus ORN salieron de esta billetera, pero no se avisó al sobre ({0}). Volverán a esta billetera en unas dos horas."
+      "^Your ORN left this wallet, but the envelope couldn't be posted \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
+      "Tus ORN salieron de esta billetera, pero el sobre no se pudo publicar ({0}). Volverán a esta billetera en unas dos horas."
     ]
   ],
   "_guides": {
@@ -3031,11 +3027,6 @@
   "Luckiest": "El más afortunado",
   "Sent a red envelope": "Envió un sobre rojo",
   "sent you a red envelope": "te envió un sobre rojo",
-  "Best wishes": "Mis mejores deseos",
-  "Sealing": "Sellando",
-  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Otros pueden abrirlo hasta que se acabe o pase un día. Lo que quede vuelve a ti.",
-  "Sealing your envelope. It shows in the chat as soon as the network settles the payment, usually in under a minute.": "Sellando tu sobre. Aparecerá en el chat en cuanto la red confirme el pago, normalmente en menos de un minuto.",
-  "The payment didn't match the envelope, so it's on its way back to this wallet.": "El pago no coincidía con el sobre, así que está volviendo a esta billetera.",
-  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "Primero tenía que terminar un pago anterior de esta billetera, así que este sobre aún no se ha enviado. Toca Enviar otra vez.",
-  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Un pequeño extra del 0,1 % cubre las comisiones de la red al repartirlo; lo que no se use también vuelve."
+  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Un pequeño extra del 0,1 % cubre las comisiones de la red al repartirlo; lo que no se use también vuelve.",
+  "Red envelopes aren't available right now.": "Los sobres rojos no están disponibles ahora mismo."
 }

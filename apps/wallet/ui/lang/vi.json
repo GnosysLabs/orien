@@ -2275,12 +2275,8 @@
       "{0}/{1} đã mở · {2} ORN đã trả lại cho {3}"
     ],
     [
-      "^([0-9]+) of ([0-9]+) opened$",
-      "Đã mở {0}/{1}"
-    ],
-    [
-      "^Your ORN left this wallet, but the envelope wasn't told about it \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
-      "ORN của bạn đã rời ví này, nhưng bao lì xì chưa được báo ({0}). Chúng sẽ trở lại ví này trong khoảng hai giờ."
+      "^Your ORN left this wallet, but the envelope couldn't be posted \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
+      "ORN của bạn đã rời ví này, nhưng không đăng được bao lì xì ({0}). Chúng sẽ trở lại ví này trong khoảng hai giờ."
     ]
   ],
   "_guides": {
@@ -3031,11 +3027,6 @@
   "Luckiest": "May mắn nhất",
   "Sent a red envelope": "Đã gửi lì xì",
   "sent you a red envelope": "đã gửi bạn một bao lì xì",
-  "Best wishes": "Chúc mọi điều tốt lành",
-  "Sealing": "Đang niêm phong",
-  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Người khác có thể mở cho đến khi hết hoặc qua một ngày. Phần còn lại khi đó sẽ trả về cho bạn.",
-  "Sealing your envelope. It shows in the chat as soon as the network settles the payment, usually in under a minute.": "Đang niêm phong bao lì xì của bạn. Nó hiện trong trò chuyện ngay khi mạng xác nhận thanh toán, thường chưa đến một phút.",
-  "The payment didn't match the envelope, so it's on its way back to this wallet.": "Khoản thanh toán không khớp với bao lì xì, nên đang được trả về ví này.",
-  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "Một khoản thanh toán trước đó từ ví này phải hoàn tất trước, nên bao lì xì này chưa được gửi. Hãy chạm Gửi lần nữa.",
-  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Một khoản nhỏ thêm 0,1% trả phí mạng khi chia ra; phần không dùng đến cũng được trả lại."
+  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Một khoản nhỏ thêm 0,1% trả phí mạng khi chia ra; phần không dùng đến cũng được trả lại.",
+  "Red envelopes aren't available right now.": "Bao lì xì hiện không khả dụng."
 }

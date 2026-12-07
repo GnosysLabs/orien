@@ -2275,12 +2275,8 @@
       "Открыто {0} из {1} · {2} ORN вернулись к {3}"
     ],
     [
-      "^([0-9]+) of ([0-9]+) opened$",
-      "Открыто {0} из {1}"
-    ],
-    [
-      "^Your ORN left this wallet, but the envelope wasn't told about it \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
-      "Ваши ORN ушли с этого кошелька, но конверт об этом не узнал ({0}). Они вернутся на этот кошелёк примерно в течение двух часов."
+      "^Your ORN left this wallet, but the envelope couldn't be posted \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
+      "Ваши ORN ушли с этого кошелька, но конверт не удалось опубликовать ({0}). Они вернутся на этот кошелёк примерно в течение двух часов."
     ]
   ],
   "_guides": {
@@ -3031,11 +3027,6 @@
   "Luckiest": "Самый везучий",
   "Sent a red envelope": "Отправил красный конверт",
   "sent you a red envelope": "отправил вам красный конверт",
-  "Best wishes": "С наилучшими пожеланиями",
-  "Sealing": "Запечатываем",
-  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Другие могут открывать его, пока всё не разберут или не пройдёт сутки. Остаток вернётся к вам.",
-  "Sealing your envelope. It shows in the chat as soon as the network settles the payment, usually in under a minute.": "Запечатываем ваш конверт. Он появится в чате, как только сеть подтвердит платёж, обычно меньше чем за минуту.",
-  "The payment didn't match the envelope, so it's on its way back to this wallet.": "Платёж не совпал с конвертом, поэтому он возвращается на этот кошелёк.",
-  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "Сначала должен был завершиться предыдущий платёж с этого кошелька, поэтому конверт ещё не отправлен. Нажмите «Отправить» ещё раз.",
-  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Небольшая надбавка 0,1% покрывает комиссии сети за раздачу; неиспользованное тоже вернётся."
+  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Небольшая надбавка 0,1% покрывает комиссии сети за раздачу; неиспользованное тоже вернётся.",
+  "Red envelopes aren't available right now.": "Красные конверты сейчас недоступны."
 }
