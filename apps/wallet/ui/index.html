@@ -17708,7 +17708,7 @@
         <button data-rm-pick="${m.id}" title="React" aria-label="React">${SMILE_ICON}</button>
         <button data-rm-reply="${m.id}" title="Reply" aria-label="Reply">${REPLY_ARROW}</button>
         ${mine ? "" : `<button data-rm-report="${m.id}" title="Report" aria-label="Report">${FLAG_ICON}</button>`}
-        ${mine || mod ? `<button class="bad" data-rm-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
+        ${(mine || mod) && !m.envelope ? `<button class="bad" data-rm-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
         ${mod && !mine && a.id && !a.moderator ? (a.banned
           ? `<button data-rm-unban="${a.id}" title="Let ${esc(a.name || "them")} send again" aria-label="Unban">${UNBAN_ICON}</button>`
           : `<button class="bad" data-rm-ban="${a.id}" title="${room.banArmed === a.id ? `Tap again to ban ${esc(a.name || "them")} from the chat` : `Ban ${esc(a.name || "them")} from the chat`}" aria-label="Ban">${room.banArmed === a.id ? "✓" : BAN_ICON}</button>`) : ""}
