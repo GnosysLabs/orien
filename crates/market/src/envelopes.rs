@@ -911,6 +911,8 @@ mod tests {
         assert!(store.envelope_post(b, To::Room, &pay, 4, 3 * UNIT, 3, 10, t + 5).is_err());
         let message = store.envelope(id).unwrap().unwrap().room_message.unwrap();
         let row = store.room_rows(Some(b), false, "m.id = ?1", "ASC", message, 1).unwrap().remove(0);
+        // It stays up: not by its sender, nor by a moderator.
+        assert!(store.room_remove_own(a, message).is_err());
         assert_eq!(row["envelope"]["state"], "settling");
         assert!(row["body"].as_str().unwrap().contains("Update Orien Wallet"));
         // Settling: nobody opens it yet.

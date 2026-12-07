@@ -14,7 +14,7 @@
 use crate::api::{App, Failure, refused, screened};
 use crate::community::{Gif, MAX_PICTURES, REACTION_KINDS, REACTIONS, is_reaction};
 use crate::store::{Store, now};
-use anyhow::{Result, bail};
+use anyhow::{Result, bail, ensure};
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
@@ -430,8 +430,16 @@ impl Store {
         }
     }
 
+    /// Red envelopes stay up: people are opening them.
+    fn not_an_envelope(&self, id: i64) -> Result<()> {
+        let envelope: bool = self.db.query_row("SELECT EXISTS (SELECT 1 FROM envelopes WHERE room_message = ?1)", [id], |r| r.get(0))?;
+        ensure!(!envelope, "A red envelope can't be deleted");
+        Ok(())
+    }
+
     /// Takes down `author`'s own message.
     pub fn room_remove_own(&self, author: i64, id: i64) -> Result<bool> {
+        self.not_an_envelope(id)?;
         let taken = self.db.execute("UPDATE room_messages SET removed = 1 WHERE id = ?1 AND author = ?2 AND removed = 0", params![id, author])?;
         if taken == 1 {
             self.bump_room_message(id)?;
@@ -445,6 +453,9 @@ impl Store {
             && !self.room_moderator(moderator)?
         {
             return Ok(false);
+        }
+        if moderator.is_some() {
+            self.not_an_envelope(id)?;
         }
         let taken = self.db.execute("UPDATE room_messages SET removed = 1 WHERE id = ?1 AND removed = 0", [id])?;
         if taken == 1 {
@@ -886,7 +897,7 @@ async fn remove(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<
     let author = app.signed_in(&headers)?;
     let store = app.store();
     // Your own, or anyone's for a moderator.
-    if !store.room_remove_own(author, id)? && !store.room_remove(Some(author), id)? {
+    if !store.room_remove_own(author, id).map_err(crate::api::refused)? && !store.room_remove(Some(author), id).map_err(crate::api::refused)? {
         return Err(Failure::NotFound);
     }
     Ok(Json(json!({ "removed": true })).into_response())
