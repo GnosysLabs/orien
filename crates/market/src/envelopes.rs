@@ -349,6 +349,7 @@ impl Store {
             return Ok(Some(found as u64));
         }
         let envelope = self.envelope(id)?.context("There is no such red envelope")?;
+        ensure!(envelope.sender != account, "You can't open your own red envelope");
         if let Some(recipient) = envelope.recipient {
             ensure!(recipient == account, "This red envelope is for someone else");
         }
@@ -915,10 +916,11 @@ mod tests {
         // Settling: nobody opens it yet.
         assert!(store.envelope_open(id, b, 10, t + 10, 5).is_err());
         assert!(store.envelope_settled(id, to_pay(3 * UNIT), 11, t + 20).unwrap());
-        // The sender may open their own in the group chat; Ben opens once.
+        // The sender can't open their own; Ben opens once.
+        assert!(store.envelope_open(id, a, 11, t + 30, 5).is_err());
         let first = store.envelope_open(id, b, 11, t + 30, 5).unwrap().unwrap();
         assert_eq!(store.envelope_open(id, b, 11, t + 31, 9).unwrap(), Some(first));
-        let second = store.envelope_open(id, a, 11, t + 40, 9).unwrap().unwrap();
+        let second = store.envelope_open(id, c, 11, t + 40, 9).unwrap().unwrap();
         assert!(first + second < 3 * UNIT);
         let card = store.envelope_card(id, b).unwrap().unwrap();
         assert_eq!(card["mine"], first);
@@ -928,7 +930,7 @@ mod tests {
         let later = t + 0 + HOURS * 3600;
         store.envelope_tidy(40, later).unwrap();
         assert_eq!(store.envelope(id).unwrap().unwrap().status, "expired");
-        assert_eq!(store.envelope_open(id, c, 40, later, 1).unwrap(), None);
+        assert_eq!(store.envelope_open(id, account(&store, "Dee", &"e".repeat(64)), 40, later, 1).unwrap(), None);
         let card = store.envelope_card(id, a).unwrap().unwrap();
         assert_eq!(card["claims"].as_array().unwrap().iter().filter(|c| c["luckiest"] == true).count(), 1);
         let payouts = store.envelope_unpaid().unwrap();
