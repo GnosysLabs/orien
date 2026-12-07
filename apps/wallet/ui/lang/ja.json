@@ -3020,5 +3020,7 @@
   "Sign in to Orien Network to open red envelopes.": "Orien Network にサインインすると、お年玉袋を開けられます。",
   "Choose how much ORN to put in.": "入れる ORN の額を選んでください。",
   "Say how many people can open it.": "開けられる人数を入力してください。",
-  "Luckiest": "一番ラッキー"
+  "Luckiest": "一番ラッキー",
+  "Sent a red envelope": "お年玉袋を送りました",
+  "sent you a red envelope": "があなたにお年玉袋を送りました"
 }

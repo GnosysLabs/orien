@@ -16910,7 +16910,7 @@
   function paintInbox() {
     const signedIn = !!board.me;
     $("ib-list").innerHTML = `<div class="list">${roomRow()}${aiRow()}${inbox.items.map((c) => {
-          const last = c.last ? (c.last.kind === "request" ? "Payment request" : c.last.kind === "paid" ? "Marked as paid" : dmBody(c.last)) : "";
+          const last = c.last ? (c.last.kind === "request" ? "Payment request" : c.last.kind === "paid" ? "Marked as paid" : c.last.kind === "envelope" ? "Sent a red envelope" : dmBody(c.last)) : "";
           return `<button class="ib-row${c.unread ? " unread" : ""}${c.id === chat.id ? " on" : ""}" data-chat="${c.id}">
             ${mkAvatar(c.with_name, c.with_picture)}
             <div class="mw0"><div class="nm"><b>${esc(c.with_name)}</b><span class="when">${esc(ago(c.updated))}</span></div>
@@ -16931,7 +16931,7 @@
     const lang = roomLang(), now = Date.now();
     const kept = chat.tr[lang] || (chat.tr[lang] = {}), tried = chat.trTried[lang] || (chat.trTried[lang] = {});
     const rKept = room.tr[lang] || (room.tr[lang] = {}), rTried = room.trTried[lang] || (room.trTried[lang] = {});
-    const m = room.last, roomAsk = m && m.body && !(m.id in rKept) && !(now - (rTried[m.id] || 0) < 60000) ? m.id : null;
+    const m = room.last, roomAsk = m && m.body && !m.envelope && !(m.id in rKept) && !(now - (rTried[m.id] || 0) < 60000) ? m.id : null;
     const asks = board.me ? inbox.items.slice(0, 20).filter((c) => c.last && c.last.kind === "text" && c.last.body && !chat.trOff.has(c.id)
       && !(c.last.id in kept) && !(now - (tried[c.last.id] || 0) < 60000)) : [];
     if (!roomAsk && !asks.length) return;
@@ -17512,7 +17512,7 @@
     // Newest first, so what's on screen comes back first; quoted messages
     // too, even ones not loaded here.
     const want = [];
-    for (const m of room.msgs) { if (m.reply_to && m.reply_to.body) want.push(m.reply_to.id); if (m.body) want.push(m.id); }
+    for (const m of room.msgs) { if (m.reply_to && m.reply_to.body) want.push(m.reply_to.id); if (m.body && !m.envelope) want.push(m.id); }
     const ids = [...new Set(want.reverse())].filter((id) => !(id in kept) && !(Date.now() - (tried[id] || 0) < 60000)).slice(0, 25);
     if (!ids.length) return;
     room.trBusy = true;
@@ -17526,7 +17526,7 @@
     } catch {} finally { room.trBusy = false; for (const id of ids) room.trPending.delete(id); }
     roomPaint(false);
   }
-  const roomText = (m) => roomBody(m) || ((m.pictures || []).length ? "Sent a picture" : m.gif ? "Sent a GIF" : "");
+  const roomText = (m) => m.envelope ? "Sent a red envelope" : roomBody(m) || ((m.pictures || []).length ? "Sent a picture" : m.gif ? "Sent a GIF" : "");
   function roomRow() {
     const m = room.last, muted = roomMuted(), unread = !muted && m && m.id > roomRead() && !(chat.room && !$("chat").hidden);
     return `<button class="ib-row${unread ? " unread" : ""}${chat.room ? " on" : ""}" data-room>
@@ -17694,9 +17694,9 @@
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head"><button class="rm-name" data-rm-who="${a.id || ""}">${esc(a.name || "Someone")}</button>${badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
-        ${m.body ? `<div class="rm-body">${cmLinked(roomBody(m))}</div>` : ""}
-        ${m.body ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
-        ${cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: m.link })}
+        ${m.body && !m.envelope ? `<div class="rm-body">${cmLinked(roomBody(m))}</div>` : ""}
+        ${m.body && !m.envelope ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
+        ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: m.link })}
         ${envCard(m.envelope)}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
@@ -18298,7 +18298,7 @@
       // The first look stays quiet only about what came before the app opened.
       if (first && last.created < marketSince) continue;
       if (!$("chat").hidden && chat.id === c.id && document.hasFocus()) continue;
-      const what = last.kind === "request" ? `asks you to pay ${orn(last.amount)} ORN` : last.kind === "paid" ? `says they paid ${orn(last.amount)} ORN` : last.body;
+      const what = last.kind === "request" ? `asks you to pay ${orn(last.amount)} ORN` : last.kind === "paid" ? `says they paid ${orn(last.amount)} ORN` : last.kind === "envelope" ? "sent you a red envelope" : last.body;
       await tell(`${c.with_name}: ${what.length > 120 ? what.slice(0, 117) + "…" : what}`, "market");
     }
     localStorage.setItem("market-heard", JSON.stringify(heard));

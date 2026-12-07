@@ -3020,5 +3020,7 @@
   "Sign in to Orien Network to open red envelopes.": "Melde dich bei Orien Network an, um rote Umschläge zu öffnen.",
   "Choose how much ORN to put in.": "Wähle, wie viel ORN hinein soll.",
   "Say how many people can open it.": "Gib an, wie viele Personen ihn öffnen können.",
-  "Luckiest": "Glückspilz"
+  "Luckiest": "Glückspilz",
+  "Sent a red envelope": "Hat einen roten Umschlag gesendet",
+  "sent you a red envelope": "hat dir einen roten Umschlag gesendet"
 }
