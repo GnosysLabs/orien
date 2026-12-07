@@ -121,7 +121,7 @@ export function EarnView() {
       <header className="grid gap-6 pt-5 sm:pt-7">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/earn-10.jpg"
+          src="/earn-coins.jpg"
           alt="Earn 10 free ORN"
           width={1600}
           height={900}
