@@ -551,6 +551,26 @@ impl Store {
         }
     }
 
+    /// Group chat envelopes `viewer` can open now, newest first.
+    pub(crate) fn room_envelopes_open(&self, viewer: i64, at: u64) -> Result<Vec<Value>> {
+        let mut statement = self.db.prepare(
+            "SELECT e.id FROM envelopes e JOIN room_messages m ON m.id = e.room_message
+             WHERE e.status = 'open' AND e.expires > ?2 AND e.sender != ?1 AND m.removed = 0
+               AND NOT EXISTS (SELECT 1 FROM envelope_payouts p WHERE p.envelope = e.id AND p.kind = 'grab' AND p.account = ?1)
+             ORDER BY e.id DESC LIMIT 20",
+        )?;
+        let ids: Vec<i64> = statement.query_map(params![viewer, at as i64], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let mut cards = Vec::new();
+        for id in ids {
+            if let Some(card) = self.envelope_card(id, viewer)?
+                && card["left"].as_u64().unwrap_or(0) > 0
+            {
+                cards.push(card);
+            }
+        }
+        Ok(cards)
+    }
+
     /// Whether `viewer` may see an envelope.
     fn may_see_envelope(&self, envelope: &Envelope, viewer: i64) -> bool {
         envelope.conversation.is_none() || viewer == envelope.sender || Some(viewer) == envelope.recipient
@@ -656,6 +676,14 @@ async fn post_direct(State(app): State<Arc<App>>, headers: HeaderMap, Path(conve
     Ok(private(json!({ "conversation": conversation, "message": message })))
 }
 
+async fn room_open(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
+    let envelopes = match app.signed_in(&headers) {
+        Ok(viewer) => app.store().room_envelopes_open(viewer, now())?,
+        Err(_) => Vec::new(),
+    };
+    Ok(private(json!({ "envelopes": envelopes })))
+}
+
 async fn open(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
     let account = app.signed_in(&headers)?;
     let epoch = crate::api::network(&app, |p| p.epoch()).await?;
@@ -678,7 +706,7 @@ async fn read(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i6
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/market/envelopes/config", get(config))
-        .route("/api/market/room/envelopes", post(post_room))
+        .route("/api/market/room/envelopes", get(room_open).post(post_room))
         .route("/api/market/conversations/{id}/envelopes", post(post_direct))
         .route("/api/market/envelopes/{id}", get(read))
         .route("/api/market/envelopes/{id}/open", post(open))
@@ -915,12 +943,16 @@ mod tests {
         assert!(store.room_remove_own(a, message).is_err());
         assert_eq!(row["envelope"]["state"], "settling");
         assert!(row["body"].as_str().unwrap().contains("Update Orien Wallet"));
+        assert!(store.room_envelopes_open(b, t + 10).unwrap().is_empty());
         // Settling: nobody opens it yet.
         assert!(store.envelope_open(id, b, 10, t + 10, 5).is_err());
         assert!(store.envelope_settled(id, to_pay(3 * UNIT), 11, t + 20).unwrap());
         // The sender can't open their own; Ben opens once.
         assert!(store.envelope_open(id, a, 11, t + 30, 5).is_err());
+        assert_eq!(store.room_envelopes_open(b, t + 25).unwrap().len(), 1);
+        assert!(store.room_envelopes_open(a, t + 25).unwrap().is_empty());
         let first = store.envelope_open(id, b, 11, t + 30, 5).unwrap().unwrap();
+        assert!(store.room_envelopes_open(b, t + 31).unwrap().is_empty());
         assert_eq!(store.envelope_open(id, b, 11, t + 31, 9).unwrap(), Some(first));
         let second = store.envelope_open(id, c, 11, t + 40, 9).unwrap().unwrap();
         assert!(first + second < 3 * UNIT);
