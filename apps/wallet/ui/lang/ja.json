@@ -2273,6 +2273,14 @@
     [
       "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
       "{1} 人中 {0} 人が開封 · {2} ORN が {3} に戻りました"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "{1} 人中 {0} 人が開封"
+    ],
+    [
+      "^Your ORN left this wallet, but the envelope wasn't told about it \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
+      "ORNはこのウォレットから出ましたが、お年玉袋に伝わりませんでした（{0}）。約2時間以内にこのウォレットに戻ります。"
     ]
   ],
   "_guides": {
@@ -3022,5 +3030,12 @@
   "Say how many people can open it.": "開けられる人数を入力してください。",
   "Luckiest": "一番ラッキー",
   "Sent a red envelope": "お年玉袋を送りました",
-  "sent you a red envelope": "があなたにお年玉袋を送りました"
+  "sent you a red envelope": "があなたにお年玉袋を送りました",
+  "Best wishes": "おめでとう",
+  "Sealing": "封をしています",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "なくなるか1日たつまで、ほかの人が開けられます。残った分はあなたに戻ります。",
+  "Sealing your envelope. It shows in the chat as soon as the network settles the payment, usually in under a minute.": "お年玉袋に封をしています。ネットワークが支払いを確定するとチャットに表示されます。通常は1分以内です。",
+  "The payment didn't match the envelope, so it's on its way back to this wallet.": "支払いがお年玉袋と合わなかったため、このウォレットに返金されます。",
+  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "このウォレットからの前の支払いが先に完了する必要があったため、このお年玉袋はまだ送られていません。もう一度「送る」をタップしてください。",
+  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "配るときのネットワーク手数料として0.1%を少し上乗せします。使われなかった分も戻ります。"
 }

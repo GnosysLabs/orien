@@ -2273,6 +2273,14 @@
     [
       "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
       "已領 {0}/{1} 個 · {2} ORN 已退還給 {3}"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "已領取 {0}/{1}"
+    ],
+    [
+      "^Your ORN left this wallet, but the envelope wasn't told about it \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
+      "你的 ORN 已離開這個錢包，但紅包沒有收到通知（{0}）。大約兩小時內會退回這個錢包。"
     ]
   ],
   "_guides": {
@@ -3022,5 +3030,12 @@
   "Say how many people can open it.": "填寫幾個人可以領。",
   "Luckiest": "手氣最佳",
   "Sent a red envelope": "發了一個紅包",
-  "sent you a red envelope": "給你發了一個紅包"
+  "sent you a red envelope": "給你發了一個紅包",
+  "Best wishes": "恭喜發財，大吉大利",
+  "Sealing": "正在封裝",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "在被領完或滿一天之前，其他人都可以領取。屆時剩下的會退還給你。",
+  "Sealing your envelope. It shows in the chat as soon as the network settles the payment, usually in under a minute.": "正在封裝你的紅包。網路確認付款後就會出現在聊天中，通常不到一分鐘。",
+  "The payment didn't match the envelope, so it's on its way back to this wallet.": "付款與紅包不符，正在退回到這個錢包。",
+  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "這個錢包之前的一筆付款需要先完成，所以紅包還沒發出。請再點一次傳送。",
+  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "額外的 0.1% 用於支付派發時的網路費用；沒用完的也會退還。"
 }

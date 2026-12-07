@@ -2273,6 +2273,14 @@
     [
       "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
       "{0} sur {1} ouvertes · {2} ORN rendus à {3}"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "{0} sur {1} ouvertes"
+    ],
+    [
+      "^Your ORN left this wallet, but the envelope wasn't told about it \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
+      "Tes ORN ont quitté ce portefeuille, mais l'enveloppe n'en a pas été informée ({0}). Ils reviendront dans ce portefeuille d'ici deux heures environ."
     ]
   ],
   "_guides": {
@@ -3022,5 +3030,12 @@
   "Say how many people can open it.": "Indiquez combien de personnes peuvent l'ouvrir.",
   "Luckiest": "Le plus chanceux",
   "Sent a red envelope": "A envoyé une enveloppe rouge",
-  "sent you a red envelope": "vous a envoyé une enveloppe rouge"
+  "sent you a red envelope": "vous a envoyé une enveloppe rouge",
+  "Best wishes": "Meilleurs vœux",
+  "Sealing": "Scellage",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "D'autres peuvent l'ouvrir jusqu'à ce qu'il soit vide ou qu'une journée soit passée. Ce qui reste te revient alors.",
+  "Sealing your envelope. It shows in the chat as soon as the network settles the payment, usually in under a minute.": "Ton enveloppe est en cours de scellage. Elle apparaîtra dans le chat dès que le réseau aura validé le paiement, en général en moins d'une minute.",
+  "The payment didn't match the envelope, so it's on its way back to this wallet.": "Le paiement ne correspondait pas à l'enveloppe, il revient donc vers ce portefeuille.",
+  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "Un paiement précédent de ce portefeuille devait d'abord se terminer, donc cette enveloppe n'a pas encore été envoyée. Touche Envoyer à nouveau.",
+  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Un petit supplément de 0,1 % couvre les frais du réseau pour la distribution ; ce qui n'est pas utilisé revient aussi."
 }

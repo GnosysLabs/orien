@@ -3245,8 +3245,10 @@
   #env-amounts .pill.on { border-color: var(--select); color: var(--ink); background: var(--surface-hover); }
   .env-field { margin-top: 12px; text-align: left; }
   .env-field label { display: block; margin: 0 0 6px 4px; color: var(--dim); font-size: 12.5px; font-weight: 600; }
-  .env-field[hidden] { display: none; }
+  .env-field[hidden], #env-amounts[hidden], #env-yes[hidden] { display: none; }
   #env-pw-box { margin-top: 12px; text-align: left; }
+  #env-fee { margin: 8px auto 0; max-width: 300px; color: var(--dim); font-size: 12px; line-height: 1.45; opacity: 0.8; }
+  #env-fee[hidden] { display: none; }
   #env-text { margin: 14px auto 0; max-width: 300px; color: var(--dim); font-size: 13px; line-height: 1.45; }
   #env-card .problem, #eo-card .problem { margin-top: 12px; text-align: left; }
   #env-buttons { display: grid; gap: 10px; margin-top: 20px; }
@@ -6166,9 +6168,11 @@
   <div id="env-icon"><span class="env-face"></span></div>
   <div id="env-title">Send a red envelope</div>
   <div id="env-amounts"><button class="pill" data-env-amount="5">5 ORN</button><button class="pill" data-env-amount="10">10 ORN</button><button class="pill" data-env-amount="50">50 ORN</button></div>
-  <div class="field env-field"><label for="env-own">ORN in all</label><div class="box plain"><input id="env-own" type="text" inputmode="decimal" autocomplete="off" placeholder="Another amount"></div></div>
+  <div class="field env-field" id="env-own-box"><label for="env-own">ORN in all</label><div class="box plain"><input id="env-own" type="text" inputmode="decimal" autocomplete="off" placeholder="Another amount"></div></div>
+  <div class="field env-field" id="env-say-box"><label for="env-say">Message</label><div class="box plain"><input id="env-say" type="text" maxlength="60" autocomplete="off" placeholder="Best wishes"></div></div>
   <div class="field env-field" id="env-shares-box"><label for="env-shares">How many people can open it</label><div class="box plain"><input id="env-shares" type="text" inputmode="numeric" autocomplete="off"></div></div>
   <p id="env-text"></p>
+  <p id="env-fee" hidden>A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.</p>
   <div class="field" id="env-pw-box" hidden><div class="box plain"><input id="env-pw" type="password" autocomplete="current-password" placeholder="Wallet password"></div></div>
   <div class="problem" id="env-problem" hidden></div>
   <div id="env-buttons"><button class="primary pearl" id="env-yes">Send</button><button class="secondary" id="env-no">Cancel</button></div>
@@ -17176,7 +17180,7 @@
         } else action = `<button class="pill pearl" data-pay="${m.id}">Pay ${orn(m.amount)} ORN</button>`;
         html += `<div class="paycard"><div class="lbl">Payment request</div><div class="amt">${orn(m.amount)} ORN</div>${action}</div>`;
       } else if (m.kind === "envelope") {
-        html += `<div class="env-row${mine ? " mine" : ""}">${envCard(m.envelope)}<time>${esc(at)}</time></div>`;
+        html += `<div class="env-row${mine ? " mine" : ""}">${envCard(m.envelope || { id: m.envelope_id, total: m.amount, status: "open" }, mine)}<time>${esc(at)}</time></div>`;
       } else if (m.kind === "paid") {
         html += `<div class="paycard paid-note"><div class="sub">${mine ? `You paid ${orn(m.amount)} ORN.` : `${other} says they paid ${orn(m.amount)} ORN. Check your wallet to be sure it arrived.`}</div></div>`;
       } else {
@@ -17697,7 +17701,7 @@
         ${m.body && !m.envelope ? `<div class="rm-body">${cmLinked(roomBody(m))}</div>` : ""}
         ${m.body && !m.envelope ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: m.link })}
-        ${envCard(m.envelope)}
+        ${envCard(m.envelope, mine)}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
       <div class="rm-tools">
@@ -17843,38 +17847,43 @@
     for (const r of document.querySelectorAll(".rm-msg.picking")) if (r !== open && !r.querySelector(".cm-picker")) r.classList.remove("picking");
   }, 0), true);
   // ---- Red envelopes (红包): ORN in a red envelope, in the group chat or a
-  // message. The sender pays the Red Envelope wallet from this wallet; the
-  // Market server shares it out to whoever opens it (one grab each, a
-  // random share, the biggest crowned) and returns what's left after a day.
+  // message. The Market server makes the envelope first (checking it all,
+  // moving nothing), this wallet pays it, and the server shares it out to
+  // whoever opens it (one grab each, a random share, the biggest crowned),
+  // returning what's left after a day. Amounts are units, as strings.
   const envs = new Map();
-  const env = { amount: 10, busy: false, config: null, room: false };
+  const env = { amount: 10, busy: false, settings: null, room: false, made: null, sealing: null };
   const envOrn = (u) => Number((Number(u || 0) / 1e9).toFixed(4)).toLocaleString(undefined, { maximumFractionDigits: 4 });
-  const envMe = () => chat.room ? (room.you && room.you.id) : chat.me;
-  // What the card in the chat says under "Red envelope".
+  // Units to the plain decimal ORN that send_payment takes.
+  const envPlain = (u) => { const b = BigInt(u || 0), w = b / 1000000000n, f = (b % 1000000000n).toString().padStart(9, "0").replace(/0+$/, ""); return w.toString() + (f ? "." + f : ""); };
+  const envWith = () => (chat.conv && chat.conv.with_name) || "them";
+  const envCan = (e) => e.status === "open" && e.mine == null && !e.yours && (e.grabbed || 0) < (e.shares || 1);
+  // What the card in the chat says under its message.
   function envLine(e) {
-    const me = envMe(), mineSent = e.sender && e.sender.id === me;
-    if (e.state === "settling") return "On its way…";
-    if (e.state === "failed") return "This envelope didn't arrive";
+    if (e.status === "unpaid" || e.status === "paying") return "On its way…";
+    if (e.status === "refunded") return "This envelope didn't arrive";
     if (e.mine != null) return `You got ${envOrn(e.mine)} ORN`;
-    if (e.state === "expired") return "Expired";
-    if (e.state === "done" || !e.left) return "All opened";
-    if (!chat.room && mineSent) return `Waiting for ${chat.conv ? chat.conv.with_name : "them"} to open it`;
+    if (e.status === "expired") return "Expired";
+    if (e.status === "done" || (e.grabbed || 0) >= (e.shares || 1)) return "All opened";
+    if (e.yours) return chat.room ? `${e.grabbed || 0} of ${e.shares} opened` : `Waiting for ${envWith()} to open it`;
     return "Tap to open";
   }
-  // The envelope in the chat. One that's still there to open wobbles as it
-  // arrives; opened, gone or expired, it fades.
-  function envCard(e) {
-    if (!e) return "";
-    envs.set(e.id, e);
-    const me = envMe(), mineSent = e.sender && e.sender.id === me;
-    const live = e.state === "open" && e.mine == null && e.left > 0 && !(!chat.room && mineSent);
-    return `<button class="env-msg${live ? " wobble" : " seen"}" data-env="${e.id}">
-      <span class="env-face"></span><span class="env-words"><b>Red envelope</b><small>${esc(envLine(e))}</small></span></button>`;
+  // The envelope in the chat (from a message's summary). One that's still
+  // there to open wobbles as it arrives; opened, gone or expired, it fades.
+  // `yours` says whether this message is the viewer's own.
+  function envCard(s, yours) {
+    if (!s) return "";
+    const e = typeof s === "object" ? { ...s } : { id: s, status: "open" };
+    if (e.yours == null) e.yours = !!yours;
+    const was = envs.get(e.id);
+    envs.set(e.id, Object.assign(was || {}, e));
+    return `<button class="env-msg${envCan(e) ? " wobble" : " seen"}" data-env="${e.id}">
+      <span class="env-face"></span><span class="env-words"><b data-no-i18n>${esc(e.message || "Best wishes")}</b><small>${esc(envLine(e))}</small></span></button>`;
   }
-  const envKey = (e) => e ? [e.state, e.left, e.mine, (e.claims || []).length] : null;
-  async function envConfig() {
-    if (!env.config) env.config = await mk("GET", "/envelopes/config");
-    return env.config;
+  const envKey = (e) => e && typeof e === "object" ? [e.status, e.grabbed, e.mine, e.message] : e || null;
+  async function envSettings() {
+    if (!env.settings) env.settings = await mk("GET", "/envelopes/settings");
+    return env.settings;
   }
   // ---- Sending one ----
   function envAmount() {
@@ -17887,8 +17896,8 @@
     return Number.isInteger(n) ? n : NaN;
   }
   function envPaint() {
-    const amount = envAmount(), shares = envShares(), c = env.config || {};
-    const least = (c.min_orn || 1e9) / 1e9, share = (c.min_share || 1e8) / 1e9, most = c.max_shares || 100;
+    const amount = envAmount(), shares = envShares(), c = env.settings || {};
+    const least = Number(c.min_total || 1e9) / 1e9, share = Number(c.min_share || 1e8) / 1e9, most = c.most_shares || 100;
     for (const b of document.querySelectorAll("[data-env-amount]")) b.classList.toggle("on", !$("env-own").value.trim() && Number(b.dataset.envAmount) === env.amount);
     let why = "";
     if (!(amount > 0) || !Number.isFinite(amount)) why = "Choose how much ORN to put in.";
@@ -17898,29 +17907,33 @@
     else if (amount / shares < share) why = `Every share needs at least ${share} ORN, so ${amount.toLocaleString(undefined, { maximumFractionDigits: 9 })} ORN is enough for ${Math.floor(amount / share)} people.`;
     const ok = !why;
     const typed = !!(view && view.locked && !view.biometric);
-    $("env-pw-box").hidden = !typed;
+    $("env-pw-box").hidden = !typed || !!env.sealing;
     const sum = ok ? `${amount.toLocaleString(undefined, { maximumFractionDigits: 9 })} ORN` : "ORN";
-    $("env-text").textContent = why || (env.room
+    if (env.sealing) $("env-text").textContent = "Sealing your envelope. It shows in the chat as soon as the network settles the payment, usually in under a minute.";
+    else $("env-text").textContent = why || (env.room
       ? (shares === 1 ? `Sends ${sum} from this wallet. The first person to open it gets it all. If it isn't opened in 24 hours, it comes back to you.` : `Sends ${sum} from this wallet. The first ${shares} people to open it get a random share each. Whatever isn't opened in 24 hours comes back to you.`)
-      : `Sends ${sum} from this wallet in a red envelope for ${chat.conv ? chat.conv.with_name : "them"}. If it isn't opened in 24 hours, it comes back to you.`);
+      : `Sends ${sum} from this wallet in a red envelope for ${envWith()}. If it isn't opened in 24 hours, it comes back to you.`);
+    $("env-fee").hidden = !ok || !!env.sealing;
     $("env-yes").disabled = !ok || env.busy || (typed && !$("env-pw").value);
     if (!env.busy) $("env-yes").textContent = ok ? (view && view.biometric && !typed ? `Send with ${bio}` : `Send ${sum}`) : "Send";
   }
   async function envOpenSend() {
     if (chat.room && !roomCan()) return;
-    env.room = !!chat.room; env.amount = 10; env.busy = false;
-    $("env-own").value = ""; $("env-pw").value = "";
+    env.room = !!chat.room; env.amount = 10; env.busy = false; env.made = null; env.sealing = null;
+    $("env-own").value = ""; $("env-pw").value = ""; $("env-say").value = "";
     $("env-shares").value = env.room ? "5" : "1";
     $("env-shares-box").hidden = !env.room;
+    for (const id of ["env-amounts", "env-own-box", "env-say-box"]) $(id).hidden = false;
     $("env-problem").hidden = true;
-    $("env-no").disabled = false;
+    $("env-no").disabled = false; $("env-no").textContent = "Cancel";
     envPaint();
     const veil = $("env-veil");
     if (veil.hidden) { veil.hidden = false; requestAnimationFrame(() => veil.classList.add("on")); }
-    try { await envConfig(); envPaint(); } catch (err) { problem("env-problem", mkProblem(err)); }
+    try { const c = await envSettings(); if (c.most_message) $("env-say").maxLength = c.most_message; envPaint(); } catch (err) { problem("env-problem", mkProblem(err)); }
   }
   function envCloseSend() {
     if (env.busy) return;
+    env.sealing = null;
     const veil = $("env-veil"); veil.classList.remove("on");
     setTimeout(() => { veil.hidden = true; }, 200);
   }
@@ -17934,6 +17947,8 @@
   $("env-no").onclick = envCloseSend;
   $("env-veil").addEventListener("click", (e) => { if (e.target.id === "env-veil") envCloseSend(); });
   $("env-pw").addEventListener("keydown", (e) => { if (e.key === "Enter" && !$("env-yes").disabled) $("env-yes").click(); });
+  // Made, then paid, then the payment told to the server (asked again if
+  // the network drops: it's safe to repeat), then sealed once it settles.
   $("env-yes").onclick = async () => {
     const amount = envAmount(), shares = envShares(), where = env.room ? "room" : chat.id;
     if (!(amount > 0) || env.busy || !where) return;
@@ -17941,84 +17956,113 @@
     $("env-yes").disabled = true; $("env-no").disabled = true;
     $("env-yes").innerHTML = '<span class="spinner"></span>Sending';
     $("env-problem").hidden = true;
-    let sent = null;
+    let paid = false;
     try {
-      const c = await envConfig();
+      await envSettings();
+      const made = env.made && env.made.total === String(Math.round(amount * 1e9)) && env.made.shares === shares ? env.made
+        : env.made = await mk("POST", "/envelopes", { to: where === "room" ? "room" : { conversation: where }, total: String(Math.round(amount * 1e9)), shares, message: $("env-say").value.trim() });
       const password = $("env-pw-box").hidden ? null : $("env-pw").value;
       if (!password && view && view.biometric) await invoke("biometric_unlock");
-      sent = await invoke("send_payment", { to: c.address, amount: String(amount), password });
-      if (sent && sent.earlier) { sent = null; throw "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again."; }
-      // Posted to the chat once paid; asked again if the network drops,
-      // which answers with the same message.
-      const body = { from: view.address, seq: sent.seq, orn: Math.round(amount * 1e9) };
-      if (where === "room") body.shares = shares;
-      const path = where === "room" ? "/room/envelopes" : `/conversations/${where}/envelopes`;
+      const sent = await invoke("send_payment", { to: made.address, amount: envPlain(made.pay), password });
+      if (sent && sent.earlier) throw "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.";
+      paid = true;
+      env.made = null;
       let last;
       for (let i = 0; i < 4; i++) {
-        try { await mk("POST", path, body); last = null; break; }
-        catch (err) { last = err; if (/refused|already|least|most/i.test(String(err))) break; await new Promise((r) => setTimeout(r, 2500)); }
+        try { await mk("POST", `/envelopes/${made.id}/payment`, { from: view.address, seq: sent.seq }); last = null; break; }
+        catch (err) { last = err; await new Promise((r) => setTimeout(r, 2500)); }
       }
       if (last) throw last;
-      env.busy = false;
-      envCloseSend();
-      feel("success");
       refresh();
+      feel("success");
+      // Waits here, sealing, until it's in the chat (a minute or two at most).
+      env.busy = false;
+      env.sealing = made.id;
+      for (const id of ["env-amounts", "env-own-box", "env-shares-box", "env-say-box"]) $(id).hidden = true;
+      $("env-yes").innerHTML = '<span class="spinner"></span>Sealing';
+      $("env-yes").disabled = true;
+      $("env-no").disabled = false; $("env-no").textContent = "Close";
+      envPaint();
+      $("env-yes").innerHTML = '<span class="spinner"></span>Sealing';
+      for (let i = 0; i < 40 && env.sealing === made.id; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        let now = null;
+        try { now = await mk("GET", `/envelopes/${made.id}`); } catch {}
+        if (!now || env.sealing !== made.id) continue;
+        if (now.status === "refunded") { env.sealing = null; problem("env-problem", "The payment didn't match the envelope, so it's on its way back to this wallet."); $("env-yes").hidden = true; return; }
+        if (now.status !== "unpaid" && now.status !== "paying") break;
+      }
+      if (env.sealing === made.id) envCloseSend();
       if (chat.room) await roomPoll(); else await refreshChat(true);
       $("ch-log").scrollTop = $("ch-log").scrollHeight;
     } catch (error) {
       env.busy = false;
       $("env-no").disabled = false;
-      const said = String(error).replace(/^Error: /, "");
-      problem("env-problem", sent ? `Your ORN left this wallet, but the envelope couldn't be posted (${mkProblem(said)}). It comes back to this wallet within about an hour.` : mkProblem(said));
+      const said = mkProblem(String(error).replace(/^Error: /, ""));
+      problem("env-problem", paid ? `Your ORN left this wallet, but the envelope wasn't told about it (${said}). It comes back to this wallet within about two hours.` : said);
       envPaint();
     }
   };
   // ---- Opening one ----
-  const eo = { id: null, busy: false, counting: 0 };
+  const eo = { id: null, busy: false, counting: 0, full: null };
   function eoList(e) {
-    const claims = e.claims || [];
-    const head = e.state === "expired"
-      ? `${claims.length} of ${e.shares} opened · ${envOrn(e.left_orn)} ORN went back to ${esc((e.sender && e.sender.name) || "the sender")}`
-      : e.left > 0 && e.state !== "done" ? `${claims.length} of ${e.shares} opened · ${envOrn(e.orn - (e.left_orn || 0))} of ${envOrn(e.orn)} ORN`
-      : `All ${e.shares} opened · ${envOrn(e.orn)} ORN`;
-    return `<div class="eo-sum">${head}</div>` + claims.map((c) => `<div class="eo-who${c.luckiest ? " luckiest" : ""}">${mkAvatar(c.name, c.picture)}
-      <div class="mw0"><b>${esc(c.name || "Someone")}${c.luckiest ? '<span class="eo-crown" title="Luckiest" data-no-i18n>👑</span>' : ""}</b>
+    const grabs = e.grabs || [], total = BigInt(e.total || 0), left = BigInt(e.left || 0), n = grabs.length;
+    const back = e.refund && e.refund.amount != null ? e.refund.amount : e.left;
+    const head = e.status === "expired"
+      ? `${n} of ${e.shares} opened · ${envOrn(back)} ORN went back to ${(e.sender && e.sender.name) || "the sender"}`
+      : e.status === "done" || n >= e.shares ? `All ${e.shares} opened · ${envOrn(e.total)} ORN`
+      : `${n} of ${e.shares} opened · ${envOrn(String(total - left))} of ${envOrn(e.total)} ORN`;
+    return `<div class="eo-sum">${esc(head)}</div>` + grabs.map((c) => `<div class="eo-who${c.luckiest ? " luckiest" : ""}">${mkAvatar(c.name, c.picture)}
+      <div class="mw0"><b><span data-no-i18n>${esc(c.name || "Someone")}</span>${c.luckiest ? '<span class="eo-crown" title="Luckiest" data-no-i18n>👑</span>' : ""}</b>
       <small>${esc(new Date((c.at || 0) * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }))}</small></div>
-      <span class="amt">${envOrn(c.orn)} ORN</span></div>`).join("");
+      <span class="amt">${envOrn(c.amount)} ORN</span></div>`).join("");
   }
   // The envelope as it stands: shut with its seal to tap, or already open.
-  function eoPaint(e, still) {
-    const box = $("eo-env"), me = envMe(), mineSent = e.sender && e.sender.id === me;
-    const canOpen = e.state === "open" && e.mine == null && e.left > 0 && !(!chat.room && mineSent);
+  function eoPaint(e) {
+    const box = $("eo-env"), can = envCan(e);
     box.className = "eo-env";
-    const from = (e.sender && e.sender.name) || "Someone";
-    $("eo-from").innerHTML = `${mkAvatar(e.sender && e.sender.name, e.sender && e.sender.picture)}<b>From ${esc(from)}</b><span>${e.shares > 1 ? `${e.shares} shares · ${envOrn(e.orn)} ORN` : `${envOrn(e.orn)} ORN`}</span>`;
-    $("eo-seal").disabled = !canOpen;
+    const name = e.sender && e.sender.name;
+    $("eo-from").innerHTML = `${name ? mkAvatar(name, e.sender.picture) : ""}<b data-no-i18n>${esc(e.message || "Best wishes")}</b><span>${name ? `From ${esc(name)}` : ""}</span>`;
+    $("eo-seal").disabled = !can;
     $("eo-bits").innerHTML = "";
     let note = "";
-    if (e.state === "settling") note = "This envelope is on its way. It can be opened as soon as the network settles the payment.";
-    else if (e.state === "failed") note = "This envelope didn't arrive, so there's nothing in it to open.";
-    else if (e.mine == null && !canOpen) note = !chat.room && mineSent && e.state === "open" ? `Waiting for ${chat.conv ? chat.conv.with_name : "them"} to open it.` : e.state === "expired" ? "This envelope has expired." : "Too late. Every share has been taken.";
+    if (e.status === "unpaid" || e.status === "paying") note = "This envelope is on its way. It can be opened as soon as the network settles the payment.";
+    else if (e.status === "refunded") note = "This envelope didn't arrive, so there's nothing in it to open.";
+    else if (e.mine == null && !can) note = e.yours && e.status === "open" ? (chat.room ? "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you." : `Waiting for ${envWith()} to open it.`)
+      : e.status === "expired" ? "This envelope has expired." : "Too late. Every share has been taken.";
     if (e.mine != null) {
-      $("eo-amt").textContent = envOrn(e.mine);
+      $("eo-amt").textContent = envOrn(typeof e.mine === "object" ? e.mine.amount : e.mine);
       $("eo-amt-sub").textContent = "ORN for you";
       box.classList.add("opened", "still");
-    } else if (!canOpen && e.state !== "settling") {
-      $("eo-amt").textContent = e.state === "expired" ? "Expired" : e.state === "failed" ? "Not sent" : "All gone";
+    } else if (!can && e.status !== "unpaid" && e.status !== "paying" && !(e.yours && e.status === "open")) {
+      $("eo-amt").textContent = e.status === "expired" ? "Expired" : e.status === "refunded" ? "Not sent" : "All gone";
       $("eo-amt-sub").textContent = "";
       box.classList.add("opened", "still", "missed");
     }
     $("eo-note").textContent = note;
-    $("eo-list").innerHTML = (e.claims || []).length || e.state === "expired" ? eoList(e) : "";
+    $("eo-list").innerHTML = (e.grabs || []).length || e.status === "expired" ? eoList(e) : "";
+  }
+  // The whole envelope (who sent it, who got what), fetched as it opens.
+  async function eoFetch(id) {
+    try {
+      const full = await mk("GET", `/envelopes/${id}`);
+      const was = envs.get(id) || {};
+      const e = Object.assign(was, full, { mine: full.mine == null ? null : (typeof full.mine === "object" ? full.mine.amount : full.mine), grabbed: full.grabbed != null ? full.grabbed : (full.grabs || []).length });
+      envs.set(id, e);
+      if (eo.id === id && !eo.busy && !$("eo-env").classList.contains("opened") || eo.id === id && $("eo-env").classList.contains("still")) eoPaint(e);
+    } catch (err) { if (eo.id === id) problem("eo-problem", mkProblem(err)); }
   }
   function eoShow(id) {
-    const e = envs.get(Number(id));
+    id = Number(id);
+    const e = envs.get(id);
     if (!e) return;
-    eo.id = e.id; eo.busy = false;
+    eo.id = id; eo.busy = false;
+    cancelAnimationFrame(eo.counting);
     $("eo-problem").hidden = true;
-    eoPaint(e, true);
+    eoPaint(e);
     const veil = $("eo-veil");
     if (veil.hidden) { veil.hidden = false; requestAnimationFrame(() => veil.classList.add("on")); }
+    eoFetch(id);
   }
   function eoClose() {
     if (eo.busy) return;
@@ -18055,7 +18099,7 @@
     }
   }
   $("eo-seal").onclick = async () => {
-    const e = envs.get(eo.id);
+    const id = eo.id, e = envs.get(id);
     if (!e || eo.busy) return;
     if (chat.room && !(room.you && room.you.verified)) { problem("eo-problem", board.me ? "Link one of your wallets to open red envelopes." : "Sign in to Orien Network to open red envelopes."); return; }
     eo.busy = true;
@@ -18063,23 +18107,21 @@
     $("eo-env").classList.add("busy");
     feel("light");
     let answer;
-    try { answer = await mk("POST", `/envelopes/${e.id}/open`, {}); }
-    catch (err) { eo.busy = false; $("eo-env").classList.remove("busy"); problem("eo-problem", mkProblem(err)); return; }
+    try { answer = await mk("POST", `/envelopes/${id}/grab`, {}); }
+    catch (err) { eo.busy = false; $("eo-env").classList.remove("busy"); problem("eo-problem", mkProblem(err)); eoFetch(id); return; }
     eo.busy = false;
-    const now = answer.envelope || e;
-    if (answer.got != null) now.mine = answer.got;
-    envs.set(now.id, now);
-    if (eo.id !== now.id) return;
+    const full = answer.envelope || {};
+    const now = Object.assign(e, full, { mine: answer.amount, grabbed: full.grabbed != null ? full.grabbed : (full.grabs || e.grabs || []).length });
+    envs.set(id, now);
+    if (eo.id !== id) return;
     const box = $("eo-env");
     box.classList.remove("busy");
-    if (now.mine != null) {
-      $("eo-amt-sub").textContent = "ORN for you";
-      eoConfetti();
-      eoCount(now.mine);
-      box.classList.add("opened");
-      setTimeout(() => feel("success"), 1000);
-      setTimeout(() => { if (eo.id === now.id) $("eo-list").innerHTML = eoList(now); }, 1500);
-    } else eoPaint(now, true);
+    $("eo-amt-sub").textContent = "ORN for you";
+    eoConfetti();
+    eoCount(Number(answer.amount));
+    box.classList.add("opened");
+    setTimeout(() => feel("success"), 1000);
+    setTimeout(() => { if (eo.id === id) $("eo-list").innerHTML = (now.grabs || []).length ? eoList(now) : ""; }, 1500);
     if (chat.room) roomPoll(); else refreshChat(false);
     refresh();
   };

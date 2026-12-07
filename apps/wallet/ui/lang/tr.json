@@ -2273,6 +2273,14 @@
     [
       "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
       "{1} kişiden {0} kişi açtı · {2} ORN {3} kişisine geri döndü"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "{1} zarftan {0} tanesi açıldı"
+    ],
+    [
+      "^Your ORN left this wallet, but the envelope wasn't told about it \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
+      "ORN'lerin bu cüzdandan çıktı ama zarfa haber verilemedi ({0}). Yaklaşık iki saat içinde bu cüzdana geri döner."
     ]
   ],
   "_guides": {
@@ -3022,5 +3030,12 @@
   "Say how many people can open it.": "Kaç kişinin açabileceğini yaz.",
   "Luckiest": "En şanslı",
   "Sent a red envelope": "Kırmızı zarf gönderdi",
-  "sent you a red envelope": "sana kırmızı zarf gönderdi"
+  "sent you a red envelope": "sana kırmızı zarf gönderdi",
+  "Best wishes": "En iyi dileklerle",
+  "Sealing": "Mühürleniyor",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Hepsi bitene ya da bir gün geçene kadar başkaları açabilir. O zaman kalan sana geri döner.",
+  "Sealing your envelope. It shows in the chat as soon as the network settles the payment, usually in under a minute.": "Zarfın mühürleniyor. Ağ ödemeyi onaylar onaylamaz sohbette görünür, genellikle bir dakikadan kısa sürer.",
+  "The payment didn't match the envelope, so it's on its way back to this wallet.": "Ödeme zarfla eşleşmedi, bu yüzden bu cüzdana geri dönüyor.",
+  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "Önce bu cüzdandan yapılan önceki bir ödemenin bitmesi gerekiyordu, bu yüzden bu zarf henüz gönderilmedi. Tekrar Gönder'e dokun.",
+  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "%0,1'lik küçük bir ek, dağıtırken ağ ücretlerini karşılar; kullanılmayan da geri döner."
 }

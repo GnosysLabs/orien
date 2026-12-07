@@ -2273,6 +2273,14 @@
     [
       "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
       "{0} van {1} geopend · {2} ORN terug naar {3}"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "{0} van {1} geopend"
+    ],
+    [
+      "^Your ORN left this wallet, but the envelope wasn't told about it \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
+      "Je ORN heeft deze wallet verlaten, maar de envelop is er niet over ingelicht ({0}). Het komt binnen ongeveer twee uur terug in deze wallet."
     ]
   ],
   "_guides": {
@@ -3022,5 +3030,12 @@
   "Say how many people can open it.": "Geef aan hoeveel mensen hem kunnen openen.",
   "Luckiest": "Grootste geluksvogel",
   "Sent a red envelope": "Stuurde een rode envelop",
-  "sent you a red envelope": "stuurde je een rode envelop"
+  "sent you a red envelope": "stuurde je een rode envelop",
+  "Best wishes": "Beste wensen",
+  "Sealing": "Verzegelen",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Anderen kunnen hem openen tot alles op is of er een dag voorbij is. Wat er dan over is, komt terug naar jou.",
+  "Sealing your envelope. It shows in the chat as soon as the network settles the payment, usually in under a minute.": "Je envelop wordt verzegeld. Hij verschijnt in de chat zodra het netwerk de betaling bevestigt, meestal binnen een minuut.",
+  "The payment didn't match the envelope, so it's on its way back to this wallet.": "De betaling paste niet bij de envelop, dus die gaat terug naar deze wallet.",
+  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "Een eerdere betaling uit deze wallet moest eerst klaar zijn, dus deze envelop is nog niet verstuurd. Tik nogmaals op Versturen.",
+  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Een klein beetje extra, 0,1%, dekt de netwerkkosten voor het uitbetalen; wat niet gebruikt wordt, komt ook terug."
 }

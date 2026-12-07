@@ -2273,6 +2273,14 @@
     [
       "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
       "{1}명 중 {0}명 열림 · {2} ORN이 {3}님에게 돌아감"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "{1}개 중 {0}개 열림"
+    ],
+    [
+      "^Your ORN left this wallet, but the envelope wasn't told about it \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
+      "ORN이 이 지갑에서 나갔지만 봉투에 전달되지 않았어요 ({0}). 약 두 시간 안에 이 지갑으로 돌아와요."
     ]
   ],
   "_guides": {
@@ -3022,5 +3030,12 @@
   "Say how many people can open it.": "열 수 있는 인원을 적어 주세요.",
   "Luckiest": "최고 행운",
   "Sent a red envelope": "세뱃돈 봉투를 보냈어요",
-  "sent you a red envelope": "님이 세뱃돈 봉투를 보냈어요"
+  "sent you a red envelope": "님이 세뱃돈 봉투를 보냈어요",
+  "Best wishes": "행운을 빌어요",
+  "Sealing": "봉하는 중",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "모두 받거나 하루가 지날 때까지 다른 사람들이 열 수 있어요. 그때 남은 금액은 돌려받아요.",
+  "Sealing your envelope. It shows in the chat as soon as the network settles the payment, usually in under a minute.": "봉투를 봉하는 중이에요. 네트워크가 결제를 확정하면 채팅에 나타나요. 보통 1분이 안 걸려요.",
+  "The payment didn't match the envelope, so it's on its way back to this wallet.": "결제 금액이 봉투와 맞지 않아 이 지갑으로 돌려보내는 중이에요.",
+  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "이 지갑의 이전 결제가 먼저 끝나야 해서 이 봉투는 아직 보내지 않았어요. 보내기를 다시 누르세요.",
+  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "나눠 줄 때 드는 네트워크 수수료로 0.1%를 조금 더 내요. 쓰이지 않은 금액도 돌려받아요."
 }

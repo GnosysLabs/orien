@@ -2273,6 +2273,14 @@
     [
       "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
       "{0} dari {1} dibuka · {2} ORN kembali ke {3}"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "{0} dari {1} dibuka"
+    ],
+    [
+      "^Your ORN left this wallet, but the envelope wasn't told about it \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
+      "ORN-mu sudah keluar dari dompet ini, tetapi amplop tidak diberi tahu ({0}). ORN akan kembali ke dompet ini dalam sekitar dua jam."
     ]
   ],
   "_guides": {
@@ -3022,5 +3030,12 @@
   "Say how many people can open it.": "Isi berapa orang yang bisa membukanya.",
   "Luckiest": "Paling beruntung",
   "Sent a red envelope": "Mengirim angpao",
-  "sent you a red envelope": "mengirimimu angpao"
+  "sent you a red envelope": "mengirimimu angpao",
+  "Best wishes": "Salam hangat",
+  "Sealing": "Menyegel",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Orang lain bisa membukanya sampai habis atau sampai satu hari berlalu. Sisanya akan kembali kepadamu.",
+  "Sealing your envelope. It shows in the chat as soon as the network settles the payment, usually in under a minute.": "Amplopmu sedang disegel. Amplop muncul di obrolan begitu jaringan menyelesaikan pembayaran, biasanya kurang dari semenit.",
+  "The payment didn't match the envelope, so it's on its way back to this wallet.": "Pembayaran tidak cocok dengan amplop, jadi sedang dikembalikan ke dompet ini.",
+  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "Pembayaran sebelumnya dari dompet ini harus selesai dulu, jadi amplop ini belum terkirim. Ketuk Kirim lagi.",
+  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Tambahan kecil 0,1% menutup biaya jaringan untuk membagikannya; yang tidak terpakai juga kembali."
 }

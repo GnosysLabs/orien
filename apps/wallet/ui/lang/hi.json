@@ -2273,6 +2273,14 @@
     [
       "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
       "{1} में से {0} खुले · {2} ORN {3} को लौटाए गए"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "{1} में से {0} खुले"
+    ],
+    [
+      "^Your ORN left this wallet, but the envelope wasn't told about it \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
+      "आपके ORN इस वॉलेट से निकल गए, लेकिन लिफ़ाफ़े को इसकी खबर नहीं मिली ({0})। ये लगभग दो घंटे में इस वॉलेट में वापस आ जाएँगे।"
     ]
   ],
   "_guides": {
@@ -3022,5 +3030,12 @@
   "Say how many people can open it.": "बताएँ कि कितने लोग इसे खोल सकते हैं।",
   "Luckiest": "सबसे भाग्यशाली",
   "Sent a red envelope": "लाल लिफ़ाफ़ा भेजा",
-  "sent you a red envelope": "ने आपको लाल लिफ़ाफ़ा भेजा"
+  "sent you a red envelope": "ने आपको लाल लिफ़ाफ़ा भेजा",
+  "Best wishes": "शुभकामनाएँ",
+  "Sealing": "सील हो रहा है",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "जब तक सब खत्म न हो जाए या एक दिन न बीत जाए, दूसरे इसे खोल सकते हैं। तब जो बचेगा वह आपको वापस मिलेगा।",
+  "Sealing your envelope. It shows in the chat as soon as the network settles the payment, usually in under a minute.": "आपका लिफ़ाफ़ा सील हो रहा है। नेटवर्क भुगतान पक्का करते ही यह चैट में दिखेगा, आमतौर पर एक मिनट से कम में।",
+  "The payment didn't match the envelope, so it's on its way back to this wallet.": "भुगतान लिफ़ाफ़े से मेल नहीं खाया, इसलिए यह इस वॉलेट में वापस आ रहा है।",
+  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "इस वॉलेट से पिछला भुगतान पहले पूरा होना था, इसलिए यह लिफ़ाफ़ा अभी नहीं भेजा गया। फिर से भेजें दबाएँ।",
+  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "0.1% का थोड़ा अतिरिक्त हिस्सा इसे बाँटने की नेटवर्क फ़ीस चुकाता है; जो इस्तेमाल न हो वह भी वापस आता है।"
 }

@@ -1429,6 +1429,14 @@
     [
       "^(\\d+) shares this hour$",
       "{0} shares this hour"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "{0} of {1} opened"
+    ],
+    [
+      "^Your ORN left this wallet, but the envelope wasn't told about it \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
+      "Your ORN left this wallet, but the envelope wasn't told about it ({0}). It comes back to this wallet within about two hours."
     ]
   ],
   "Enter the 12-character invite code.": "Enter the 12-character invite code.",
@@ -1641,5 +1649,12 @@
   "Say how many people can open it.": "Say how many people can open it.",
   "Luckiest": "Luckiest",
   "Sent a red envelope": "Sent a red envelope",
-  "sent you a red envelope": "sent you a red envelope"
+  "sent you a red envelope": "sent you a red envelope",
+  "Best wishes": "Best wishes",
+  "Sealing": "Sealing",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.",
+  "Sealing your envelope. It shows in the chat as soon as the network settles the payment, usually in under a minute.": "Sealing your envelope. It shows in the chat as soon as the network settles the payment, usually in under a minute.",
+  "The payment didn't match the envelope, so it's on its way back to this wallet.": "The payment didn't match the envelope, so it's on its way back to this wallet.",
+  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.",
+  "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too."
 }
