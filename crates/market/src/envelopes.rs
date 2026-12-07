@@ -72,6 +72,20 @@ pub fn draw(left: u64, count: u64, roll: u64) -> u64 {
     MIN_SHARE + (roll % (steps + 1)) * STEP
 }
 
+/// A group chat share needs a wallet verified this long before the envelope.
+const VERIFIED_BEFORE: u64 = 3 * 24 * 3600;
+/// What the hidden rules say when they refuse, so nobody learns which one.
+const CANT: &str = "This red envelope can't be opened";
+
+/// What the server learned about an opening outside the database.
+#[derive(Debug, Default, Clone)]
+pub(crate) struct Guard {
+    /// The salted hash of the connection it came from.
+    pub connection: Option<String>,
+    /// Whether ORN moved between the opener's wallets and an earlier opener's.
+    pub linked: bool,
+}
+
 /// The line older wallets show in place of the card.
 fn fallback(sender: &str) -> String {
     format!("🧧 {sender} sent a red envelope! Update Orien Wallet to open it.")
@@ -183,8 +197,26 @@ impl Store {
                  UNIQUE (envelope, account),
                  UNIQUE (stray_from, stray_seq)
              );
-             CREATE UNIQUE INDEX IF NOT EXISTS envelope_refund_once ON envelope_payouts(envelope) WHERE kind = 'refund';",
+             CREATE UNIQUE INDEX IF NOT EXISTS envelope_refund_once ON envelope_payouts(envelope) WHERE kind = 'refund';
+             -- The salt for connection hashes; raw addresses are never kept.
+             CREATE TABLE IF NOT EXISTS envelope_salt (salt TEXT NOT NULL);",
         )?;
+        let has: bool = self.db.query_row(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('envelope_payouts') WHERE name = 'connection'",
+            [],
+            |r| r.get(0),
+        )?;
+        if !has {
+            // A salted hash of the connection a share was opened from.
+            self.db.execute_batch(
+                "ALTER TABLE envelope_payouts ADD COLUMN connection TEXT;
+                 CREATE INDEX IF NOT EXISTS envelope_payouts_by_connection ON envelope_payouts(envelope, connection);",
+            )?;
+        }
+        let salted: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM envelope_salt", [], |r| r.get(0))?;
+        if !salted {
+            self.db.execute("INSERT INTO envelope_salt (salt) VALUES (?1)", [hex::encode(random::<16>()?)])?;
+        }
         Ok(())
     }
 
@@ -195,21 +227,6 @@ impl Store {
     fn envelopes_in(&self, status: &str) -> Result<Vec<Envelope>> {
         let mut statement = self.db.prepare(&format!("SELECT {COLUMNS} FROM envelopes WHERE status = ?1 ORDER BY id"))?;
         Ok(statement.query_map([status], envelope_row)?.collect::<rusqlite::Result<_>>()?)
-    }
-
-    /// The wallet an account is paid at: its payout wallet if verified,
-    /// else its first verified wallet.
-    fn envelope_wallet_of(&self, account: i64) -> Result<Option<String>> {
-        Ok(self
-            .db
-            .query_row(
-                "SELECT v.address FROM verified_wallets v JOIN accounts a ON a.id = v.account
-                 WHERE v.account = ?1 AND v.proven IS NOT NULL
-                 ORDER BY v.address IS NOT a.payout, v.proven LIMIT 1",
-                [account],
-                |row| row.get(0),
-            )
-            .optional()?)
     }
 
     /// Posts an envelope paid by `from`'s payment `seq`: its card goes in
@@ -338,7 +355,24 @@ impl Store {
     /// or it has expired. Opening again gives the same share.
     /// `wallet`, if it is one of the account's verified wallets, is where the
     /// share goes; otherwise its payout wallet. Gives the share and where it went.
-    pub(crate) fn envelope_open(&self, id: i64, account: i64, wallet: Option<&str>, epoch: u64, at: u64, roll: u64) -> Result<Option<(u64, String)>> {
+    ///
+    /// In the group chat a share also needs: a wallet verified at least 3
+    /// days before the envelope was sent; a message sent in the chat before
+    /// it (not said to the person); no other share of it from the same
+    /// connection; and no ORN between this account's wallets and a wallet
+    /// that already took a share (`guard.linked`, read from the network).
+    /// The last three refuse with the same plain words.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn envelope_open(
+        &self,
+        id: i64,
+        account: i64,
+        wallet: Option<&str>,
+        guard: &Guard,
+        epoch: u64,
+        at: u64,
+        roll: u64,
+    ) -> Result<Option<(u64, String)>> {
         if let Some((found, to)) = self
             .db
             .query_row(
@@ -362,14 +396,40 @@ impl Store {
             "settling" => bail!("This red envelope is still arriving; try again in a moment"),
             _ => bail!("This red envelope didn't arrive"),
         }
-        let chosen = wallet
-            .map(str::trim)
-            .map(str::to_lowercase)
-            .filter(|w| self.verified_wallets(account).is_ok_and(|all| all.iter().any(|v| v.address == *w)));
-        let wallet = match chosen {
-            Some(wallet) => wallet,
-            None => self.envelope_wallet_of(account)?.context("Link one of your wallets to open red envelopes")?,
+        // The wallets it may be paid to: any verified one in a direct
+        // message; in the group chat, only those verified 3 days before it.
+        let before = if envelope.conversation.is_none() { envelope.created.saturating_sub(VERIFIED_BEFORE) } else { u64::MAX };
+        let eligible: Vec<String> = {
+            let mut s = self.db.prepare(
+                "SELECT v.address FROM verified_wallets v JOIN accounts a ON a.id = v.account
+                 WHERE v.account = ?1 AND v.proven IS NOT NULL AND v.proven <= ?2
+                 ORDER BY v.address IS NOT a.payout, v.proven",
+            )?;
+            s.query_map(params![account, before.min(i64::MAX as u64) as i64], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
         };
+        if eligible.is_empty() {
+            ensure!(!self.verified_wallets(account)?.is_empty(), "Link one of your wallets to open red envelopes");
+            bail!("Only wallets verified at least 3 days before this red envelope was sent can open it");
+        }
+        let chosen = wallet.map(|w| w.trim().to_lowercase()).filter(|w| eligible.contains(w));
+        let wallet = chosen.unwrap_or_else(|| eligible[0].clone());
+        if envelope.conversation.is_none() {
+            let talked: bool = self.db.query_row(
+                "SELECT EXISTS (SELECT 1 FROM room_messages m WHERE m.author = ?1 AND m.created < ?2
+                     AND NOT EXISTS (SELECT 1 FROM envelopes e WHERE e.room_message = m.id))",
+                params![account, envelope.created as i64],
+                |r| r.get(0),
+            )?;
+            let shared = match &guard.connection {
+                Some(connection) => self.db.query_row(
+                    "SELECT EXISTS (SELECT 1 FROM envelope_payouts WHERE envelope = ?1 AND kind = 'grab' AND connection = ?2)",
+                    params![id, connection],
+                    |r| r.get(0),
+                )?,
+                None => false,
+            };
+            ensure!(talked && !shared && !guard.linked, CANT);
+        }
         self.db.execute("BEGIN IMMEDIATE", [])?;
         let done = (|| -> Result<u64> {
             let (count, taken): (i64, i64) = self.db.query_row(
@@ -383,8 +443,8 @@ impl Store {
             }
             let amount = draw(envelope.total - taken, envelope.shares - count, roll);
             self.db.execute(
-                "INSERT INTO envelope_payouts (envelope, kind, account, wallet, amount, at, epoch) VALUES (?1, 'grab', ?2, ?3, ?4, ?5, ?6)",
-                params![id, account, wallet, amount as i64, at as i64, epoch as i64],
+                "INSERT INTO envelope_payouts (envelope, kind, account, wallet, amount, at, epoch, connection) VALUES (?1, 'grab', ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![id, account, wallet, amount as i64, at as i64, epoch as i64, guard.connection],
             )?;
             if count + 1 == envelope.shares {
                 self.db.execute("UPDATE envelopes SET status = 'done' WHERE id = ?1", [id])?;
@@ -565,6 +625,9 @@ impl Store {
         let mut statement = self.db.prepare(
             "SELECT e.id FROM envelopes e JOIN room_messages m ON m.id = e.room_message
              WHERE e.status = 'open' AND e.expires > ?2 AND e.sender != ?1 AND m.removed = 0
+               AND EXISTS (SELECT 1 FROM verified_wallets v WHERE v.account = ?1 AND v.proven IS NOT NULL AND v.proven <= e.created - 259200)
+               AND EXISTS (SELECT 1 FROM room_messages t WHERE t.author = ?1 AND t.created < e.created
+                           AND NOT EXISTS (SELECT 1 FROM envelopes x WHERE x.room_message = t.id))
                AND NOT EXISTS (SELECT 1 FROM envelope_payouts p WHERE p.envelope = e.id AND p.kind = 'grab' AND p.account = ?1)
              ORDER BY e.id DESC LIMIT 20",
         )?;
@@ -578,6 +641,31 @@ impl Store {
             }
         }
         Ok(cards)
+    }
+
+    /// A connection's address, salted and hashed.
+    pub(crate) fn envelope_connection(&self, address: &str) -> Result<String> {
+        let salt: String = self.db.query_row("SELECT salt FROM envelope_salt LIMIT 1", [], |r| r.get(0))?;
+        Ok(blake3::hash(format!("{salt}:{address}").as_bytes()).to_hex().to_string())
+    }
+
+    /// For the linked-wallet rule: the opener's verified wallets, and the
+    /// wallets earlier shares of this group chat envelope went to. Empty
+    /// when there is nothing to check.
+    pub(crate) fn envelope_link_check(&self, id: i64, account: i64) -> Result<(Vec<String>, Vec<String>)> {
+        let room: bool = self.db.query_row("SELECT conversation IS NULL FROM envelopes WHERE id = ?1", [id], |r| r.get(0)).optional()?.unwrap_or(false);
+        let opened: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM envelope_payouts WHERE envelope = ?1 AND account = ?2 AND kind = 'grab')",
+            params![id, account],
+            |r| r.get(0),
+        )?;
+        if !room || opened {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        let mine = self.verified_wallets(account)?.into_iter().map(|w| w.address).collect();
+        let mut s = self.db.prepare("SELECT DISTINCT wallet FROM envelope_payouts WHERE envelope = ?1 AND kind = 'grab'")?;
+        let earlier = s.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok((mine, earlier))
     }
 
     /// Whether `viewer` may see an envelope.
@@ -701,11 +789,29 @@ struct Opening {
 async fn open(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, body: Option<Json<Opening>>) -> Answer {
     let opening = body.map(|Json(o)| o).unwrap_or_default();
     let account = app.signed_in(&headers)?;
+    let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("").trim().to_string();
+    let address = [header("cf-connecting-ip"), header("x-forwarded-for").split(',').next().unwrap_or("").trim().to_string()]
+        .into_iter()
+        .find(|a| !a.is_empty());
+    let (connection, (mine, earlier)) = {
+        let store = app.store();
+        let connection = match address {
+            Some(address) => Some(store.envelope_connection(&address)?),
+            None => None,
+        };
+        (connection, store.envelope_link_check(id, account)?)
+    };
+    let linked = if mine.is_empty() || earlier.is_empty() {
+        false
+    } else {
+        crate::api::network(&app, move |p| Ok(linked(p, &mine, &earlier))).await?
+    };
+    let guard = Guard { connection, linked };
     let epoch = crate::api::network(&app, |p| p.epoch()).await?;
     let roll = roll().map_err(Failure::Broken)?;
     let store = app.store();
     let envelope = store.envelope(id)?.filter(|e| store.may_see_envelope(e, account)).ok_or(Failure::NotFound)?;
-    let got = store.envelope_open(envelope.id, account, opening.wallet.as_deref(), epoch, now(), roll).map_err(refused)?;
+    let got = store.envelope_open(envelope.id, account, opening.wallet.as_deref(), &guard, epoch, now(), roll).map_err(refused)?;
     let card = store.envelope_card(id, account)?.ok_or(Failure::NotFound)?;
     let (got, wallet) = got.map_or((None, None), |(amount, wallet)| (Some(amount), Some(wallet)));
     Ok(private(json!({ "got": got, "wallet": wallet, "envelope": card })))
@@ -770,6 +876,17 @@ fn paid(network: &dyn crate::wallets::Payments, from: &orien_ledger::AccountId, 
         start = next;
     }
     found
+}
+
+/// Whether ORN moved between any of `mine` and any of `earlier`, either way,
+/// in the last 120 days.
+fn linked(network: &dyn crate::wallets::Payments, mine: &[String], earlier: &[String]) -> bool {
+    let since = network.epoch().unwrap_or(0).saturating_sub(24 * 120);
+    let paid_by = |to: &str, from: &[String]| -> bool {
+        let Ok(id) = crate::referrals::address_id(to) else { return false };
+        incoming(network, &id, since).iter().any(|p| from.contains(&p.from))
+    };
+    mine.iter().any(|w| paid_by(w, earlier)) || earlier.iter().any(|w| paid_by(w, mine))
 }
 
 /// Opens settling envelopes whose payment the network now shows.
@@ -944,6 +1061,11 @@ mod tests {
         let (a, b, c) = (account(&store, "Ana", &"a".repeat(64)), account(&store, "Ben", &"b".repeat(64)), account(&store, "Cyd", &"c".repeat(64)));
         let pay = "f".repeat(64);
         let t = now();
+        let talk = |who: i64| {
+            store.db.execute("INSERT INTO room_messages (author, body, created) VALUES (?1, 'hi', ?2)", params![who, (t - 100) as i64]).unwrap();
+        };
+        talk(b);
+        talk(c);
         // Rules first.
         assert!(store.envelope_post(a, To::Room, &pay, 1, UNIT / 2, 1, 10, t + 0).is_err());
         assert!(store.envelope_post(a, To::Room, &pay, 1, UNIT, 11, 10, t + 0).is_err());
@@ -961,19 +1083,32 @@ mod tests {
         assert!(row["body"].as_str().unwrap().contains("Update Orien Wallet"));
         assert!(store.room_envelopes_open(b, t + 10).unwrap().is_empty());
         // Settling: nobody opens it yet.
-        assert!(store.envelope_open(id, b, None, 10, t + 10, 5).is_err());
+        assert!(store.envelope_open(id, b, None, &Guard::default(), 10, t + 10, 5).is_err());
         assert!(store.envelope_settled(id, to_pay(3 * UNIT), 11, t + 20).unwrap());
         // The sender can't open their own; Ben opens once.
-        assert!(store.envelope_open(id, a, None, 11, t + 30, 5).is_err());
+        assert!(store.envelope_open(id, a, None, &Guard::default(), 11, t + 30, 5).is_err());
         assert_eq!(store.room_envelopes_open(b, t + 25).unwrap().len(), 1);
         assert!(store.room_envelopes_open(a, t + 25).unwrap().is_empty());
-        let (first, to) = store.envelope_open(id, b, None, 11, t + 30, 5).unwrap().unwrap();
+        let (first, to) = store.envelope_open(id, b, None, &Guard::default(), 11, t + 30, 5).unwrap().unwrap();
         assert_eq!(to, "b".repeat(64));
         assert!(store.room_envelopes_open(b, t + 31).unwrap().is_empty());
-        assert_eq!(store.envelope_open(id, b, None, 11, t + 31, 9).unwrap().unwrap().0, first);
+        assert_eq!(store.envelope_open(id, b, None, &Guard::default(), 11, t + 31, 9).unwrap().unwrap().0, first);
         // Cyd names a second verified wallet of theirs: paid there. Someone else's wouldn't count.
         store.db.execute("INSERT INTO verified_wallets (account, address, amount, epoch, created, proven) VALUES (?1, ?2, 1, 1, 1, 2)", params![c, "9".repeat(64)]).unwrap();
-        let (second, to) = store.envelope_open(id, c, Some(&"9".repeat(64)), 11, t + 40, 9).unwrap().unwrap();
+        // The same connection can't take a second share.
+        let same = Guard { connection: Some("x".into()), linked: false };
+        store.db.execute("UPDATE envelope_payouts SET connection = 'x' WHERE account = ?1", [b]).unwrap();
+        assert!(store.envelope_open(id, c, None, &same, 11, t + 35, 9).is_err());
+        // Nor a wallet linked to an earlier opener's.
+        assert!(store.envelope_open(id, c, None, &Guard { connection: None, linked: true }, 11, t + 35, 9).is_err());
+        // Nor someone who never talked in the chat, or verified too late.
+        let quiet = account(&store, "Quiet", &"7".repeat(64));
+        assert_eq!(store.envelope_open(id, quiet, None, &Guard::default(), 11, t + 35, 9).unwrap_err().to_string(), CANT);
+        let fresh = account(&store, "Fresh", &"6".repeat(64));
+        talk(fresh);
+        store.db.execute("UPDATE verified_wallets SET proven = ?2 WHERE account = ?1", params![fresh, t as i64]).unwrap();
+        assert!(store.envelope_open(id, fresh, None, &Guard::default(), 11, t + 35, 9).unwrap_err().to_string().contains("3 days"));
+        let (second, to) = store.envelope_open(id, c, Some(&"9".repeat(64)), &Guard::default(), 11, t + 40, 9).unwrap().unwrap();
         assert_eq!(to, "9".repeat(64));
         assert!(first + second < 3 * UNIT);
         let card = store.envelope_card(id, b).unwrap().unwrap();
@@ -984,7 +1119,7 @@ mod tests {
         let later = t + 0 + HOURS * 3600;
         store.envelope_tidy(40, later).unwrap();
         assert_eq!(store.envelope(id).unwrap().unwrap().status, "expired");
-        assert_eq!(store.envelope_open(id, account(&store, "Dee", &"e".repeat(64)), None, 40, later, 1).unwrap(), None);
+        assert_eq!(store.envelope_open(id, account(&store, "Dee", &"e".repeat(64)), None, &Guard::default(), 40, later, 1).unwrap(), None);
         let card = store.envelope_card(id, a).unwrap().unwrap();
         assert_eq!(card["claims"].as_array().unwrap().iter().filter(|c| c["luckiest"] == true).count(), 1);
         let payouts = store.envelope_unpaid().unwrap();
