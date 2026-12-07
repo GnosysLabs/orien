@@ -2289,6 +2289,10 @@
     [
       "^([0-9]+) red envelopes to open$",
       "{0} sobres rojos por abrir"
+    ],
+    [
+      "^Paid to your wallet (.+), as this one isn't linked to Orien Network\\.$",
+      "Pagado a tu billetera {0}, porque esta no está vinculada a Orien Network."
     ]
   ],
   "_guides": {
@@ -3042,5 +3046,6 @@
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Un pequeño extra del 0,1 % cubre las comisiones de la red al repartirlo; lo que no se use también vuelve.",
   "Red envelopes aren't available right now.": "Los sobres rojos no están disponibles ahora mismo.",
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Otros pueden abrirlo hasta que se acabe o pase un día. Lo que quede vuelve a ti.",
-  "A red envelope to open": "Un sobre rojo por abrir"
+  "A red envelope to open": "Un sobre rojo por abrir",
+  "Paid to your wallet linked to Orien Network, as this one isn't linked.": "Pagado a tu billetera vinculada a Orien Network, porque esta no está vinculada."
 }

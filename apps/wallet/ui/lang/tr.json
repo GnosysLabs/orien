@@ -2289,6 +2289,10 @@
     [
       "^([0-9]+) red envelopes to open$",
       "Açılacak {0} kırmızı zarf"
+    ],
+    [
+      "^Paid to your wallet (.+), as this one isn't linked to Orien Network\\.$",
+      "Bu cüzdan Orien Network'e bağlı olmadığı için {0} cüzdanına ödendi."
     ]
   ],
   "_guides": {
@@ -3042,5 +3046,6 @@
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "%0,1'lik küçük bir ek, dağıtırken ağ ücretlerini karşılar; kullanılmayan da geri döner.",
   "Red envelopes aren't available right now.": "Kırmızı zarflar şu anda kullanılamıyor.",
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Hepsi bitene ya da bir gün geçene kadar başkaları açabilir. O zaman kalan sana geri döner.",
-  "A red envelope to open": "Açılacak bir kırmızı zarf"
+  "A red envelope to open": "Açılacak bir kırmızı zarf",
+  "Paid to your wallet linked to Orien Network, as this one isn't linked.": "Bu cüzdan bağlı olmadığı için Orien Network'e bağlı cüzdanına ödendi."
 }

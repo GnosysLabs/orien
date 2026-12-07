@@ -2289,6 +2289,10 @@
     [
       "^([0-9]+) red envelopes to open$",
       "{0} 个红包可以领"
+    ],
+    [
+      "^Paid to your wallet (.+), as this one isn't linked to Orien Network\\.$",
+      "这个钱包没有关联 Orien Network，所以已付到你的钱包 {0}。"
     ]
   ],
   "_guides": {
@@ -3042,5 +3046,6 @@
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "额外的 0.1% 用于支付派发时的网络费用；没用完的也会退还。",
   "Red envelopes aren't available right now.": "红包暂时无法使用。",
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "在被领完或满一天之前，其他人都可以领取。届时剩下的会退还给你。",
-  "A red envelope to open": "有一个红包可以领"
+  "A red envelope to open": "有一个红包可以领",
+  "Paid to your wallet linked to Orien Network, as this one isn't linked.": "这个钱包没有关联，所以已付到你关联 Orien Network 的钱包。"
 }

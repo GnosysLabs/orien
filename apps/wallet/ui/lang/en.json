@@ -1445,6 +1445,10 @@
     [
       "^([0-9]+) red envelopes to open$",
       "{0} red envelopes to open"
+    ],
+    [
+      "^Paid to your wallet (.+), as this one isn't linked to Orien Network\\.$",
+      "Paid to your wallet {0}, as this one isn't linked to Orien Network."
     ]
   ],
   "Enter the 12-character invite code.": "Enter the 12-character invite code.",
@@ -1661,5 +1665,6 @@
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.",
   "Red envelopes aren't available right now.": "Red envelopes aren't available right now.",
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.",
-  "A red envelope to open": "A red envelope to open"
+  "A red envelope to open": "A red envelope to open",
+  "Paid to your wallet linked to Orien Network, as this one isn't linked.": "Paid to your wallet linked to Orien Network, as this one isn't linked."
 }

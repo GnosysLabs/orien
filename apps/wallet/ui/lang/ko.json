@@ -2289,6 +2289,10 @@
     [
       "^([0-9]+) red envelopes to open$",
       "열 수 있는 빨간 봉투 {0}개"
+    ],
+    [
+      "^Paid to your wallet (.+), as this one isn't linked to Orien Network\\.$",
+      "이 지갑은 Orien Network에 연결되어 있지 않아 {0} 지갑으로 지급했어요."
     ]
   ],
   "_guides": {
@@ -3042,5 +3046,6 @@
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "나눠 줄 때 드는 네트워크 수수료로 0.1%를 조금 더 내요. 쓰이지 않은 금액도 돌려받아요.",
   "Red envelopes aren't available right now.": "지금은 빨간 봉투를 쓸 수 없어요.",
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "모두 받거나 하루가 지날 때까지 다른 사람들이 열 수 있어요. 그때 남은 금액은 돌려받아요.",
-  "A red envelope to open": "열 수 있는 빨간 봉투"
+  "A red envelope to open": "열 수 있는 빨간 봉투",
+  "Paid to your wallet linked to Orien Network, as this one isn't linked.": "이 지갑은 연결되어 있지 않아 Orien Network에 연결된 지갑으로 지급했어요."
 }

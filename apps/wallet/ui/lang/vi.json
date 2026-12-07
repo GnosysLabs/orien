@@ -2289,6 +2289,10 @@
     [
       "^([0-9]+) red envelopes to open$",
       "{0} bao lì xì để mở"
+    ],
+    [
+      "^Paid to your wallet (.+), as this one isn't linked to Orien Network\\.$",
+      "Đã trả vào ví {0} của bạn, vì ví này chưa liên kết với Orien Network."
     ]
   ],
   "_guides": {
@@ -3042,5 +3046,6 @@
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Một khoản nhỏ thêm 0,1% trả phí mạng khi chia ra; phần không dùng đến cũng được trả lại.",
   "Red envelopes aren't available right now.": "Bao lì xì hiện không khả dụng.",
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Người khác có thể mở cho đến khi hết hoặc qua một ngày. Phần còn lại khi đó sẽ trả về cho bạn.",
-  "A red envelope to open": "Có một bao lì xì để mở"
+  "A red envelope to open": "Có một bao lì xì để mở",
+  "Paid to your wallet linked to Orien Network, as this one isn't linked.": "Đã trả vào ví của bạn liên kết với Orien Network, vì ví này chưa được liên kết."
 }

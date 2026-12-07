@@ -18091,7 +18091,8 @@
     $("eo-env").classList.add("busy");
     feel("light");
     let answer;
-    try { answer = await mk("POST", `/envelopes/${e.id}/open`, {}); }
+    // Paid to the wallet open here when it's linked to the account.
+    try { answer = await mk("POST", `/envelopes/${e.id}/open`, view && view.address ? { wallet: view.address } : {}); }
     catch (err) { eo.busy = false; $("eo-env").classList.remove("busy"); problem("eo-problem", mkProblem(err)); envOpenFetch(true); return; }
     eo.busy = false;
     const now = answer.envelope || e;
@@ -18104,6 +18105,11 @@
     box.classList.remove("busy");
     if (now.mine != null) {
       $("eo-amt-sub").textContent = "ORN for you";
+      // Somewhere other than the open wallet (this one isn't linked): say where.
+      if (answer.wallet && view && answer.wallet !== view.address) {
+        const w = walletList.find((x) => x.address === answer.wallet);
+        $("eo-note").textContent = w ? `Paid to your wallet ${w.name}, as this one isn't linked to Orien Network.` : "Paid to your wallet linked to Orien Network, as this one isn't linked.";
+      }
       eoConfetti();
       eoCount(now.mine);
       box.classList.add("opened");

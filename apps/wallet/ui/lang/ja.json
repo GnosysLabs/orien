@@ -2289,6 +2289,10 @@
     [
       "^([0-9]+) red envelopes to open$",
       "開けられるお年玉袋が {0} 個"
+    ],
+    [
+      "^Paid to your wallet (.+), as this one isn't linked to Orien Network\\.$",
+      "このウォレットは Orien Network にリンクされていないため、ウォレット {0} に支払われました。"
     ]
   ],
   "_guides": {
@@ -3042,5 +3046,6 @@
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "配るときのネットワーク手数料として0.1%を少し上乗せします。使われなかった分も戻ります。",
   "Red envelopes aren't available right now.": "お年玉袋は現在ご利用いただけません。",
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "なくなるか1日たつまで、ほかの人が開けられます。残った分はあなたに戻ります。",
-  "A red envelope to open": "開けられるお年玉袋があります"
+  "A red envelope to open": "開けられるお年玉袋があります",
+  "Paid to your wallet linked to Orien Network, as this one isn't linked.": "このウォレットはリンクされていないため、Orien Network にリンクされたウォレットに支払われました。"
 }

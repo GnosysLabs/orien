@@ -2289,6 +2289,10 @@
     [
       "^([0-9]+) red envelopes to open$",
       "{0} amplop merah untuk dibuka"
+    ],
+    [
+      "^Paid to your wallet (.+), as this one isn't linked to Orien Network\\.$",
+      "Dibayarkan ke dompetmu {0}, karena dompet ini tidak tertaut ke Orien Network."
     ]
   ],
   "_guides": {
@@ -3042,5 +3046,6 @@
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Tambahan kecil 0,1% menutup biaya jaringan untuk membagikannya; yang tidak terpakai juga kembali.",
   "Red envelopes aren't available right now.": "Amplop merah sedang tidak tersedia.",
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Orang lain bisa membukanya sampai habis atau sampai satu hari berlalu. Sisanya akan kembali kepadamu.",
-  "A red envelope to open": "Satu amplop merah untuk dibuka"
+  "A red envelope to open": "Satu amplop merah untuk dibuka",
+  "Paid to your wallet linked to Orien Network, as this one isn't linked.": "Dibayarkan ke dompetmu yang tertaut ke Orien Network, karena dompet ini tidak tertaut."
 }

@@ -2289,6 +2289,10 @@
     [
       "^([0-9]+) red envelopes to open$",
       "Красных конвертов ждут: {0}"
+    ],
+    [
+      "^Paid to your wallet (.+), as this one isn't linked to Orien Network\\.$",
+      "Выплачено на ваш кошелёк {0}, так как этот не привязан к Orien Network."
     ]
   ],
   "_guides": {
@@ -3042,5 +3046,6 @@
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Небольшая надбавка 0,1% покрывает комиссии сети за раздачу; неиспользованное тоже вернётся.",
   "Red envelopes aren't available right now.": "Красные конверты сейчас недоступны.",
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Другие могут открывать его, пока всё не разберут или не пройдёт сутки. Остаток вернётся к вам.",
-  "A red envelope to open": "Красный конверт ждёт"
+  "A red envelope to open": "Красный конверт ждёт",
+  "Paid to your wallet linked to Orien Network, as this one isn't linked.": "Выплачено на ваш кошелёк, привязанный к Orien Network, так как этот не привязан."
 }
