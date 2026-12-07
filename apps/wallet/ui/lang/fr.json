@@ -2281,6 +2281,14 @@
     [
       "^([0-9]+) of ([0-9]+) opened$",
       "{0} sur {1} ouvertes"
+    ],
+    [
+      "^Red envelope from (.+)$",
+      "Enveloppe rouge de {0}"
+    ],
+    [
+      "^([0-9]+) red envelopes to open$",
+      "{0} enveloppes rouges à ouvrir"
     ]
   ],
   "_guides": {
@@ -3033,5 +3041,6 @@
   "sent you a red envelope": "vous a envoyé une enveloppe rouge",
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Un petit supplément de 0,1 % couvre les frais du réseau pour la distribution ; ce qui n'est pas utilisé revient aussi.",
   "Red envelopes aren't available right now.": "Les enveloppes rouges ne sont pas disponibles pour le moment.",
-  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "D'autres peuvent l'ouvrir jusqu'à ce qu'il soit vide ou qu'une journée soit passée. Ce qui reste te revient alors."
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "D'autres peuvent l'ouvrir jusqu'à ce qu'il soit vide ou qu'une journée soit passée. Ce qui reste te revient alors.",
+  "A red envelope to open": "Une enveloppe rouge à ouvrir"
 }

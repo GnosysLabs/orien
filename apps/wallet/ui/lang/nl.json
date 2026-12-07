@@ -2281,6 +2281,14 @@
     [
       "^([0-9]+) of ([0-9]+) opened$",
       "{0} van {1} geopend"
+    ],
+    [
+      "^Red envelope from (.+)$",
+      "Rode envelop van {0}"
+    ],
+    [
+      "^([0-9]+) red envelopes to open$",
+      "{0} rode enveloppen om te openen"
     ]
   ],
   "_guides": {
@@ -3033,5 +3041,6 @@
   "sent you a red envelope": "stuurde je een rode envelop",
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Een klein beetje extra, 0,1%, dekt de netwerkkosten voor het uitbetalen; wat niet gebruikt wordt, komt ook terug.",
   "Red envelopes aren't available right now.": "Rode enveloppen zijn nu niet beschikbaar.",
-  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Anderen kunnen hem openen tot alles op is of er een dag voorbij is. Wat er dan over is, komt terug naar jou."
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Anderen kunnen hem openen tot alles op is of er een dag voorbij is. Wat er dan over is, komt terug naar jou.",
+  "A red envelope to open": "Een rode envelop om te openen"
 }

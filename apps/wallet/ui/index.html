@@ -1511,6 +1511,7 @@
     html body.split #chat .ch-about b { color: var(--ink); }
     html body.split #chat .ch-about span, html body.split #chat .ch-about span * { color: var(--ink) !important; }
     @media (hover: hover) { html body.split #chat .ch-about:hover { background: rgba(var(--tint), 0.03); filter: none; } }
+    html body.split #chat .env-bar { margin: 0; border-radius: 0; box-shadow: none; padding: 10px 16px; }
     /* The messages, then the box to write in, under a line. */
     html body.split #ch-log { margin: 0; padding: 20px 16px; border-radius: 0; border-bottom: 1px solid var(--line); }
     body.split #chat .ch-askbox, body.split #chat .problem { margin: 12px 12px 0; }
@@ -1520,6 +1521,16 @@
     /* Their messages a shade lighter than the box, as on the website. */
     body.split #chat .bubble:not(.mine) { background: var(--surface-hover); }
   }
+  /* Red envelopes in the group chat still there to open, over the messages. */
+  .env-bar { display: flex; align-items: center; gap: 12px; width: 100%; flex-shrink: 0; padding: 10px 14px; border: 0; border-radius: 14px; cursor: pointer;
+    font: inherit; font-size: 13px; text-align: left; color: #fff3dc; background: linear-gradient(135deg, #d8434b, #a8242c); box-shadow: 0 6px 18px rgba(168, 36, 44, 0.28); }
+  .env-bar[hidden] { display: none; }
+  .env-bar .env-face { width: 26px; height: 32px; flex: none; }
+  .env-bar b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .env-bar .env-go { flex: none; padding: 5px 12px; border-radius: 999px; background: linear-gradient(180deg, #ffe39a, #f0b83c); color: #7a1a1f; font-size: 12px; font-weight: 700; }
+  @media (hover: hover) { .env-bar:hover { filter: brightness(1.06); } }
+  .env-bar.arrive { animation: env-nudge 0.7s ease-in-out; }
+  @keyframes env-nudge { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
   .ch-about { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px;
     background: var(--surface); color: var(--dim); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; flex-shrink: 0; }
   /* The listing a chat is about: pearl, so it stands out from the messages. */
@@ -5149,6 +5160,7 @@
         <button class="menu-row bad" id="ch-delete"><span>Delete conversation</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
       </div>
       <button class="ch-about" id="ch-about"></button>
+      <button class="env-bar" id="env-bar" hidden></button>
       <div class="rm-bans" id="rm-bans" hidden></div>
       <div class="scroll ch-log" id="ch-log"></div>
       <div class="ch-askbox" id="ch-askbox" hidden>
@@ -17566,7 +17578,7 @@
     if (!chat.room) return;
     chat.room = false;
     $("chat").classList.remove("room");
-    for (const id of ["rm-reply", "rm-attach", "rm-photo", "rm-gif", "ch-env", "rm-bans-go", "rm-bans", "rm-mute"]) $(id).hidden = true;
+    for (const id of ["rm-reply", "rm-attach", "rm-photo", "rm-gif", "ch-env", "env-bar", "rm-bans-go", "rm-bans", "rm-mute"]) $(id).hidden = true;
   }
   // Who you are here: signed in, and whether a wallet of yours is verified.
   async function roomWho() {
@@ -17597,13 +17609,14 @@
     $("ch-who").innerHTML = `<span class="avatar rm-icon">${ROOM_ICON}</span><div class="mw0"><b>Orien Group Chat</b><small>Everyone on Orien Network</small></div>`;
     $("ch-text").placeholder = "Message everyone";
     room.key = "";
-    if (room.msgs.length) { roomPaint(true); show("chat"); $("ch-log").scrollTop = $("ch-log").scrollHeight; roomGate(); roomWho().then(roomGate); roomPoll(); return; }
+    if (room.msgs.length) { roomPaint(true); show("chat"); $("ch-log").scrollTop = $("ch-log").scrollHeight; roomGate(); roomWho().then(roomGate); roomPoll(); envOpenFetch(true); return; }
     $("chat").classList.add("loading");
     show("chat");
     await Promise.all([roomLoad(), roomWho()]);
     $("chat").classList.remove("loading");
     roomGate();
     roomPaint(true);
+    envOpenFetch(true);
   }
   // Sending needs a sign-in and a verified wallet; reading never does.
   function roomGate() {
@@ -17657,6 +17670,7 @@
       if (fresh.length) { room.msgs = room.msgs.concat(fresh); room.newest = fresh[fresh.length - 1].id; }
       room.last = room.msgs[room.msgs.length - 1] || null;
       roomPaint(false);
+      envOpenFetch();
     } catch {} finally { roomPolling = false; }
   }
   async function roomOlder() {
@@ -17719,6 +17733,7 @@
     if (!chat.room) return;
     const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.link && m.link.url, envKey(m.envelope)]), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
     roomTranslate();
+    envBar();
     if (key === room.key && !toBottom) return;
     room.key = key;
     const log = $("ch-log");
@@ -18077,11 +18092,13 @@
     feel("light");
     let answer;
     try { answer = await mk("POST", `/envelopes/${e.id}/open`, {}); }
-    catch (err) { eo.busy = false; $("eo-env").classList.remove("busy"); problem("eo-problem", mkProblem(err)); return; }
+    catch (err) { eo.busy = false; $("eo-env").classList.remove("busy"); problem("eo-problem", mkProblem(err)); envOpenFetch(true); return; }
     eo.busy = false;
     const now = answer.envelope || e;
     if (answer.got != null) now.mine = answer.got;
     envs.set(now.id, now);
+    if (envOpen.list) envOpen.list = envOpen.list.filter((x) => x.id !== now.id);
+    envBar();
     if (eo.id !== now.id) return;
     const box = $("eo-env");
     box.classList.remove("busy");
@@ -18106,6 +18123,40 @@
     const t = e.target.closest("[data-env]");
     if (t) { e.stopPropagation(); eoShow(t.dataset.env); }
   }, true);
+  // ---- The strip over the group chat ----
+  // Envelopes still there for this person to open, newest first: those the
+  // server lists (older ones scrolled far up too) and those in the messages
+  // loaded here. Tapping it opens the newest; the next one shows after.
+  var envOpen = { list: null, at: 0, version: null, busy: false, shown: 0 };
+  const envCanGrab = (e) => !!e && e.state === "open" && e.mine == null && e.left > 0 && !envMine(e);
+  function envBar() {
+    const bar = $("env-bar");
+    if (!chat.room) { bar.hidden = true; return; }
+    const open = new Map();
+    for (const c of envOpen.list || []) { if (!envs.has(c.id)) envs.set(c.id, c); const e = envs.get(c.id); if (envCanGrab(e)) open.set(e.id, e); }
+    for (const m of room.msgs) { const e = m.envelope && (envs.get(m.envelope.id) || m.envelope); if (envCanGrab(e)) open.set(e.id, e); }
+    const list = [...open.values()].sort((a, b) => b.id - a.id);
+    bar.hidden = !list.length;
+    if (!list.length) { envOpen.shown = 0; return; }
+    const top = list[0], who = top.sender && top.sender.name;
+    bar.dataset.env = top.id;
+    bar.innerHTML = `<span class="env-face"></span><b>${list.length === 1 ? (who ? `Red envelope from ${esc(who)}` : "A red envelope to open") : `${list.length} red envelopes to open`}</b><span class="env-go">Open</span>`;
+    // A new one arriving gives the strip a little shake.
+    if (top.id > envOpen.shown) { bar.classList.remove("arrive"); void bar.offsetWidth; bar.classList.add("arrive"); }
+    envOpen.shown = top.id;
+  }
+  // Asked again when the room changes, or every half minute at most.
+  async function envOpenFetch(now) {
+    if (!chat.room || envOpen.busy || !board.me) return;
+    if (!now && envOpen.version === room.version && Date.now() - envOpen.at < 30000) return;
+    envOpen.busy = true;
+    try {
+      const a = await mk("GET", "/room/envelopes");
+      envOpen.list = a.envelopes || [];
+      for (const c of envOpen.list) envs.set(c.id, Object.assign(envs.get(c.id) || {}, c));
+    } catch {} finally { envOpen.busy = false; envOpen.at = Date.now(); envOpen.version = room.version; }
+    envBar();
+  }
   // Moderators: who can't send in the chat, each with Unban.
   async function roomBans() {
     const box = $("rm-bans");

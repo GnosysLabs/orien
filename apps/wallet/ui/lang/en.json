@@ -1437,6 +1437,14 @@
     [
       "^([0-9]+) of ([0-9]+) opened$",
       "{0} of {1} opened"
+    ],
+    [
+      "^Red envelope from (.+)$",
+      "Red envelope from {0}"
+    ],
+    [
+      "^([0-9]+) red envelopes to open$",
+      "{0} red envelopes to open"
     ]
   ],
   "Enter the 12-character invite code.": "Enter the 12-character invite code.",
@@ -1652,5 +1660,6 @@
   "sent you a red envelope": "sent you a red envelope",
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.",
   "Red envelopes aren't available right now.": "Red envelopes aren't available right now.",
-  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you."
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.",
+  "A red envelope to open": "A red envelope to open"
 }
