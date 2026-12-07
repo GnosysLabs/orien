@@ -180,44 +180,20 @@ export function EarnView() {
               </p>
             ) : (
               <>
-                <p>
-                  The 10 ORN go to a wallet you have verified on Orien Network. Verifying needs a tiny amount of ORN in that
-                  wallet, less than 0.001 ORN, and about an hour of mining earns it:
-                </p>
                 <ol className="grid list-decimal gap-2 pl-5">
-                  <li>Download Orien Wallet for your computer, open it and choose Create a wallet.</li>
+                  <li>Download Orien Wallet and create a wallet.</li>
+                  <li>Sign up or sign in to Orien Network in the app.</li>
+                  <li>Mine for about an hour.</li>
                   <li>
-                    Press <strong className="text-ink">Mine</strong>, then <strong className="text-ink">Start mining</strong>.
-                    Each hour the network shares out new ORN among everyone who mined, so within about an hour your wallet
-                    holds some.
+                    Verify your wallet: in <strong className="text-ink">Profile</strong>, press{' '}
+                    <strong className="text-ink">Link wallet</strong>.
                   </li>
                 </ol>
-                <p>Then verify the wallet, whichever way suits you. Both send less than 0.001 ORN from it, fee included, to prove it&apos;s yours.</p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="grid content-start gap-2 rounded-xl border border-line bg-bg p-4">
-                    <h3 className="text-sm font-semibold text-ink">In Orien Wallet</h3>
-                    <ol className="grid list-decimal gap-1.5 pl-5">
-                      <li>Open <strong className="text-ink">Profile</strong> and sign in to Orien Network with the same account you use here.</li>
-                      <li>Under Your wallets, press <strong className="text-ink">Link wallet</strong>.</li>
-                      <li>Press <strong className="text-ink">Send … ORN and link</strong>. It&apos;s done within a minute.</li>
-                    </ol>
-                  </div>
-                  <div className="grid content-start gap-2 rounded-xl border border-line bg-bg p-4">
-                    <h3 className="text-sm font-semibold text-ink">On this website</h3>
-                    <ol className="grid list-decimal gap-1.5 pl-5">
-                      <li>{signedIn ? 'Open' : 'Sign in, then open'} <strong className="text-ink">Your account</strong> and press <strong className="text-ink">Add a wallet</strong>.</li>
-                      <li>Choose your wallet or paste its address, then press <strong className="text-ink">Verify this wallet</strong>.</li>
-                      <li>From that wallet, send the exact amount shown to Orien Network&apos;s address shown. It turns Verified within seconds.</li>
-                    </ol>
-                  </div>
-                </div>
                 <div className="flex flex-wrap gap-3">
-                  <Link href="/try/" className={secondary}>Download Orien Wallet</Link>
-                  {signedIn ? (
-                    <Link href="/account/" className={primary}>Verify a wallet</Link>
-                  ) : (
-                    <button type="button" className={primary} onClick={() => openSignIn()}>
-                      Sign in
+                  <Link href="/try/" className={primary}>Download Orien Wallet</Link>
+                  {!signedIn && (
+                    <button type="button" className={secondary} onClick={() => openSignIn()}>
+                      Sign in here too
                     </button>
                   )}
                 </div>
