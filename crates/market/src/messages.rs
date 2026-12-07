@@ -25,6 +25,9 @@ pub struct Message {
     pub kind: String,
     pub amount: Option<u64>,
     pub created: u64,
+    /// A red envelope's card (kind "envelope"), as the reader sees it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub envelope: Option<serde_json::Value>,
 }
 
 /// What kind of message, with its amount.
@@ -33,6 +36,8 @@ pub enum Kind {
     Text,
     Request(u64),
     Paid(u64),
+    /// A red envelope holding `amount`.
+    Envelope(u64),
 }
 
 impl Kind {
@@ -41,6 +46,7 @@ impl Kind {
             Kind::Text => ("text", None),
             Kind::Request(amount) => ("request", Some(amount)),
             Kind::Paid(amount) => ("paid", Some(amount)),
+            Kind::Envelope(amount) => ("envelope", Some(amount)),
         }
     }
 }
@@ -365,6 +371,11 @@ impl Store {
         self.post_message(conversation, buyer, &body, Kind::Paid(amount as u64))
     }
 
+    /// A red envelope's message in a direct conversation; gives its id.
+    pub(crate) fn post_envelope_message(&self, conversation: i64, sender: i64, body: &str, total: u64) -> Result<i64> {
+        Ok(self.post_message(conversation, sender, body, Kind::Envelope(total))?.0.id)
+    }
+
     fn post_message(&self, conversation: i64, sender: i64, body: &str, kind: Kind) -> Result<(Message, Option<Notice>)> {
         self.may_send(conversation, sender)?;
         let (buyer, _) = self.sides(conversation, sender)?;
@@ -411,7 +422,7 @@ impl Store {
             }
             _ => None,
         };
-        let message = Message { id, sender, body: body.to_string(), kind: kind_name.into(), amount, created: at };
+        let message = Message { id, sender, body: body.to_string(), kind: kind_name.into(), amount, created: at, envelope: None };
         Ok((message, notice))
     }
 
@@ -431,7 +442,9 @@ impl Store {
         let cleared = self.cleared(conversation, account == buyer)?;
         let mut statement = self
             .db
-            .prepare("SELECT id, sender, body, kind, amount, created FROM messages WHERE conversation = ?1 AND id > ?2 ORDER BY id")?;
+            .prepare(
+                "SELECT id, sender, body, kind, amount, created FROM messages WHERE conversation = ?1 AND id > ?2 ORDER BY id",
+            )?;
         let messages: Vec<Message> = statement
             .query_map(params![conversation, cleared], |row| {
                 Ok(Message {
@@ -441,9 +454,14 @@ impl Store {
                     kind: row.get(3)?,
                     amount: row.get::<_, Option<i64>>(4)?.map(|a| a as u64),
                     created: row.get(5)?,
+                    envelope: None,
                 })
             })?
             .collect::<rusqlite::Result<_>>()?;
+        let mut messages = messages;
+        for message in messages.iter_mut().filter(|m| m.kind == "envelope") {
+            message.envelope = self.dm_envelope(message.id, account)?;
+        }
         let last = messages.last().map_or(0, |m| m.id);
         if mark {
             let (read, told) = if account == buyer { ("buyer_read", "buyer_told") } else { ("seller_read", "seller_told") };
@@ -507,6 +525,7 @@ impl Store {
                     kind: row.get(18)?,
                     amount: row.get::<_, Option<i64>>(19)?.map(|a| a as u64),
                     created: row.get(13)?,
+                    envelope: None,
                 }),
                 None => None,
             };

@@ -155,7 +155,7 @@ impl Store {
         Ok(())
     }
 
-    fn bump_room_message(&self, id: i64) -> Result<()> {
+    pub(crate) fn bump_room_message(&self, id: i64) -> Result<()> {
         self.db.execute(
             "UPDATE room_messages SET version = (SELECT COALESCE(MAX(version), 0) + 1 FROM room_messages) WHERE id = ?1",
             [id],
@@ -299,7 +299,7 @@ impl Store {
     }
 
     /// Whether `account` may send, react or reply right now.
-    fn may_talk(&self, account: i64) -> Result<()> {
+    pub(crate) fn may_talk(&self, account: i64) -> Result<()> {
         if self.is_suspended(account)? {
             bail!("this account is suspended");
         }
@@ -557,7 +557,7 @@ impl Store {
     }
 
     /// Messages matching `filter` (?1 is `key`, ?2 the viewer), up to `limit`.
-    fn room_rows(&self, viewer: Option<i64>, moderator: bool, filter: &str, order: &str, key: i64, limit: usize) -> Result<Vec<Value>> {
+    pub(crate) fn room_rows(&self, viewer: Option<i64>, moderator: bool, filter: &str, order: &str, key: i64, limit: usize) -> Result<Vec<Value>> {
         let viewer = viewer.unwrap_or(-1);
         let mut statement = self.db.prepare(&format!(
             "SELECT m.id, m.author, a.name, a.picture, m.body, m.reply_to, m.created,
@@ -614,6 +614,7 @@ impl Store {
                 "reactions": reactions,
                 "created": created,
                 "mine": author == viewer,
+                "envelope": self.room_envelope(id, viewer)?,
             }));
         }
         Ok(messages)

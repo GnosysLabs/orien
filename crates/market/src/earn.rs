@@ -427,7 +427,7 @@ pub(crate) async fn dashboard(app: &App) -> Result<serde_json::Value, Failure> {
 }
 
 impl Payer {
-    fn run(&self, args: &[&str]) -> Result<String> {
+    pub(crate) fn run(&self, args: &[&str]) -> Result<String> {
         let output = std::process::Command::new(&self.program)
             .args(args)
             .arg("--wallet")

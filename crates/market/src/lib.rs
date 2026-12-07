@@ -38,6 +38,7 @@ pub mod solana_relay;
 pub mod push;
 mod referrals;
 pub mod earn;
+pub mod envelopes;
 pub mod room;
 pub mod screen;
 pub mod translate;

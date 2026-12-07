@@ -329,6 +329,7 @@ impl Store {
         store.create_community_tables()?;
         store.create_notice_tables()?;
         store.create_room_tables()?;
+        store.create_envelope_tables()?;
         store.create_translation_tables()?;
         store.create_app_report_table()?;
         store.create_articles_table()?;

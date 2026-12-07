@@ -285,6 +285,7 @@ pub fn message_text(sender: &str, kind: &str, body: &str, amount: Option<u64>) -
     match (kind, amount) {
         ("request", Some(amount)) => format!("{sender} asks you to pay {} ORN", grouped(amount)),
         ("paid", Some(amount)) => format!("{sender} says they paid {} ORN", grouped(amount)),
+        ("envelope", Some(_)) => format!("{sender} sent you a red envelope 🧧"),
         _ => {
             let text: String = body.split_whitespace().collect::<Vec<_>>().join(" ");
             let cut: String = text.chars().take(120).collect();

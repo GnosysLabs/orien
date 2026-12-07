@@ -123,6 +123,13 @@ struct Args {
     /// --orien.
     #[arg(long)]
     earn_wallet: Option<PathBuf>,
+    /// The Orien Red Envelope wallet file, which holds envelopes and pays
+    /// out their shares and refunds. Needs --orien.
+    #[arg(long)]
+    envelope_wallet: Option<PathBuf>,
+    /// Where `orien` keeps the envelope wallet's files (default: beside it).
+    #[arg(long)]
+    envelope_home: Option<PathBuf>,
     /// The `orien` program that pays from it, and the folder it keeps its
     /// files in.
     #[arg(long)]
@@ -448,6 +455,13 @@ async fn main() -> Result<()> {
         std::fs::create_dir_all(&home)?;
         let payer = orien_market::earn::Payer { program: program.clone(), wallet: wallet.clone(), genesis: args.genesis.clone(), home };
         orien_market::earn::watch(app.clone(), payer);
+    }
+    if let Some(wallet) = &args.envelope_wallet {
+        let Some(program) = &args.orien else { anyhow::bail!("--envelope-wallet needs --orien: it pays with it") };
+        let home = args.envelope_home.clone().unwrap_or_else(|| wallet.with_file_name("orien-envelope-home"));
+        std::fs::create_dir_all(&home)?;
+        let payer = orien_market::earn::Payer { program: program.clone(), wallet: wallet.clone(), genesis: args.genesis.clone(), home };
+        orien_market::envelopes::watch(app.clone(), payer);
     }
     let openrouter = match &args.openrouter_key {
         Some(path) => Some(std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?.trim().to_string()),
