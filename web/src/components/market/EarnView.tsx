@@ -188,12 +188,13 @@ export function EarnView() {
                     Verify your wallet: in <strong className="text-ink">Profile</strong>, press{' '}
                     <strong className="text-ink">Link wallet</strong>.
                   </li>
+                  <li>Sign in on this website with your verified account.</li>
                 </ol>
                 <div className="flex flex-wrap gap-3">
                   <Link href="/try/" className={primary}>Download Orien Wallet</Link>
                   {!signedIn && (
                     <button type="button" className={secondary} onClick={() => openSignIn()}>
-                      Sign in here too
+                      Sign in
                     </button>
                   )}
                 </div>
