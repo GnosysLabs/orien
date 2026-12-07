@@ -28,6 +28,16 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-07',
     products: ['wallet'],
+    version: '1.12.11',
+    title: 'Easier red envelopes',
+    changes: [
+      'Tapping 5, 10 or 50 ORN now fills in the amount box, so you always see what you are sending.',
+      'Red envelope pop-ups lie wide on a desktop window, matching the app, instead of running tall.',
+    ],
+  },
+  {
+    date: '2026-12-07',
+    products: ['wallet'],
     version: '1.12.10',
     title: 'Red envelopes',
     changes: [
