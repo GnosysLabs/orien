@@ -125,6 +125,10 @@ const OFFICIAL: Record<string, { name: string; official_note: string }> = {
     name: 'Orien X Promo',
     official_note: 'Earn 10 free ORN rewards are paid from this address.',
   },
+  'c5020fd3c69c5c275bf47fccc5201518adeadee94697ed0f4f3ab9f60aa1343b': {
+    name: 'Orien Red Envelope',
+    official_note: 'Red envelopes in the group chat and messages are paid into and out of this address.',
+  },
 }
 
 /** Orien's own name for an address, if it's one of its wallets. */
