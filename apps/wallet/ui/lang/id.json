@@ -2221,6 +2221,58 @@
     [
       "^minWallet asks for Orien Wallet ([\\d.]+), newer than this one \\(([\\d.]+)\\): people on older wallets are asked to update first\\.$",
       "minWallet meminta Orien Wallet {0}, lebih baru dari ini ({1}): pengguna dompet lama diminta memperbarui dulu."
+    ],
+    [
+      "^You got ([0-9.,]+) ORN$",
+      "Kamu dapat {0} ORN"
+    ],
+    [
+      "^Waiting for (.+) to open it\\.?$",
+      "Menunggu {0} membukanya"
+    ],
+    [
+      "^([0-9]+) shares · ([0-9.,]+) ORN$",
+      "{0} bagian · {1} ORN"
+    ],
+    [
+      "^Send ([0-9.,]+) ORN$",
+      "Kirim {0} ORN"
+    ],
+    [
+      "^A red envelope holds at least ([0-9.,]+) ORN\\.$",
+      "Angpao berisi minimal {0} ORN."
+    ],
+    [
+      "^At most ([0-9]+) people can open one envelope\\.$",
+      "Paling banyak {0} orang bisa membuka satu angpao."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first ([0-9]+) people to open it get a random share each\\. Whatever isn't opened in 24 hours comes back to you\\.$",
+      "Mengirim {0} ORN dari dompet ini. {1} orang pertama yang membukanya masing-masing dapat bagian acak. Yang tidak dibuka dalam 24 jam kembali kepadamu."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first person to open it gets it all\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Mengirim {0} ORN dari dompet ini. Orang pertama yang membukanya dapat semuanya. Jika tidak dibuka dalam 24 jam, kembali kepadamu."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet in a red envelope for (.+)\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Mengirim {0} ORN dari dompet ini dalam angpao untuk {1}. Jika tidak dibuka dalam 24 jam, kembali kepadamu."
+    ],
+    [
+      "^Every share needs at least ([0-9.,]+) ORN, so ([0-9.,]+) ORN is enough for ([0-9]+) people\\.$",
+      "Setiap bagian minimal {0} ORN, jadi {1} ORN cukup untuk {2} orang."
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) of ([0-9.,]+) ORN$",
+      "{0} dari {1} dibuka · {2} dari {3} ORN"
+    ],
+    [
+      "^All ([0-9]+) opened · ([0-9.,]+) ORN$",
+      "Semua {0} dibuka · {1} ORN"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
+      "{0} dari {1} dibuka · {2} ORN kembali ke {3}"
     ]
   ],
   "_guides": {
@@ -2948,5 +3000,25 @@
   "Objects": "Benda",
   "Symbols": "Simbol",
   "Flags": "Bendera",
-  "The emoji didn't load.": "Emoji tidak dapat dimuat."
+  "The emoji didn't load.": "Emoji tidak dapat dimuat.",
+  "Send a red envelope": "Kirim angpao",
+  "ORN in all": "Total ORN",
+  "How many people can open it": "Berapa orang yang bisa membukanya",
+  "Red envelope": "Angpao",
+  "Tap to open": "Ketuk untuk membuka",
+  "On its way…": "Sedang dikirim…",
+  "This envelope didn't arrive": "Angpao ini tidak sampai",
+  "All opened": "Semua sudah dibuka",
+  "ORN for you": "ORN untukmu",
+  "All gone": "Sudah habis",
+  "Not sent": "Tidak terkirim",
+  "This envelope has expired.": "Angpao ini sudah kedaluwarsa.",
+  "Too late. Every share has been taken.": "Terlambat. Semua bagian sudah diambil.",
+  "This envelope is on its way. It can be opened as soon as the network settles the payment.": "Angpao ini sedang dikirim. Bisa dibuka begitu jaringan menyelesaikan pembayarannya.",
+  "This envelope didn't arrive, so there's nothing in it to open.": "Angpao ini tidak sampai, jadi tidak ada isinya untuk dibuka.",
+  "Link one of your wallets to open red envelopes.": "Tautkan salah satu dompetmu untuk membuka angpao.",
+  "Sign in to Orien Network to open red envelopes.": "Masuk ke Orien Network untuk membuka angpao.",
+  "Choose how much ORN to put in.": "Pilih berapa ORN yang dimasukkan.",
+  "Say how many people can open it.": "Isi berapa orang yang bisa membukanya.",
+  "Luckiest": "Paling beruntung"
 }

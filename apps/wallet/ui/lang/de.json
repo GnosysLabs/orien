@@ -2221,6 +2221,58 @@
     [
       "^minWallet asks for Orien Wallet ([\\d.]+), newer than this one \\(([\\d.]+)\\): people on older wallets are asked to update first\\.$",
       "minWallet verlangt Orien Wallet {0}, neuer als diese ({1}): Wer eine ältere Wallet hat, wird zuerst um ein Update gebeten."
+    ],
+    [
+      "^You got ([0-9.,]+) ORN$",
+      "Du hast {0} ORN bekommen"
+    ],
+    [
+      "^Waiting for (.+) to open it\\.?$",
+      "Warten, bis {0} ihn öffnet"
+    ],
+    [
+      "^([0-9]+) shares · ([0-9.,]+) ORN$",
+      "{0} Anteile · {1} ORN"
+    ],
+    [
+      "^Send ([0-9.,]+) ORN$",
+      "{0} ORN senden"
+    ],
+    [
+      "^A red envelope holds at least ([0-9.,]+) ORN\\.$",
+      "Ein roter Umschlag enthält mindestens {0} ORN."
+    ],
+    [
+      "^At most ([0-9]+) people can open one envelope\\.$",
+      "Höchstens {0} Personen können einen Umschlag öffnen."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first ([0-9]+) people to open it get a random share each\\. Whatever isn't opened in 24 hours comes back to you\\.$",
+      "Sendet {0} ORN aus dieser Wallet. Die ersten {1} Personen, die ihn öffnen, bekommen je einen zufälligen Anteil. Was in 24 Stunden nicht geöffnet wird, kommt zu dir zurück."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first person to open it gets it all\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Sendet {0} ORN aus dieser Wallet. Wer ihn zuerst öffnet, bekommt alles. Wird er nicht in 24 Stunden geöffnet, kommt er zu dir zurück."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet in a red envelope for (.+)\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Sendet {0} ORN aus dieser Wallet in einem roten Umschlag an {1}. Wird er nicht in 24 Stunden geöffnet, kommt er zu dir zurück."
+    ],
+    [
+      "^Every share needs at least ([0-9.,]+) ORN, so ([0-9.,]+) ORN is enough for ([0-9]+) people\\.$",
+      "Jeder Anteil braucht mindestens {0} ORN, also reichen {1} ORN für {2} Personen."
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) of ([0-9.,]+) ORN$",
+      "{0} von {1} geöffnet · {2} von {3} ORN"
+    ],
+    [
+      "^All ([0-9]+) opened · ([0-9.,]+) ORN$",
+      "Alle {0} geöffnet · {1} ORN"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
+      "{0} von {1} geöffnet · {2} ORN gingen zurück an {3}"
     ]
   ],
   "_guides": {
@@ -2948,5 +3000,25 @@
   "Objects": "Objekte",
   "Symbols": "Symbole",
   "Flags": "Flaggen",
-  "The emoji didn't load.": "Die Emojis wurden nicht geladen."
+  "The emoji didn't load.": "Die Emojis wurden nicht geladen.",
+  "Send a red envelope": "Roten Umschlag senden",
+  "ORN in all": "ORN insgesamt",
+  "How many people can open it": "Wie viele Personen ihn öffnen können",
+  "Red envelope": "Roter Umschlag",
+  "Tap to open": "Zum Öffnen tippen",
+  "On its way…": "Unterwegs…",
+  "This envelope didn't arrive": "Dieser Umschlag ist nicht angekommen",
+  "All opened": "Alle geöffnet",
+  "ORN for you": "ORN für dich",
+  "All gone": "Alles weg",
+  "Not sent": "Nicht gesendet",
+  "This envelope has expired.": "Dieser Umschlag ist abgelaufen.",
+  "Too late. Every share has been taken.": "Zu spät. Alle Anteile sind vergeben.",
+  "This envelope is on its way. It can be opened as soon as the network settles the payment.": "Dieser Umschlag ist unterwegs. Er kann geöffnet werden, sobald das Netzwerk die Zahlung bestätigt hat.",
+  "This envelope didn't arrive, so there's nothing in it to open.": "Dieser Umschlag ist nicht angekommen, also gibt es darin nichts zu öffnen.",
+  "Link one of your wallets to open red envelopes.": "Verknüpfe eine deiner Wallets, um rote Umschläge zu öffnen.",
+  "Sign in to Orien Network to open red envelopes.": "Melde dich bei Orien Network an, um rote Umschläge zu öffnen.",
+  "Choose how much ORN to put in.": "Wähle, wie viel ORN hinein soll.",
+  "Say how many people can open it.": "Gib an, wie viele Personen ihn öffnen können.",
+  "Luckiest": "Glückspilz"
 }

@@ -2221,6 +2221,58 @@
     [
       "^minWallet asks for Orien Wallet ([\\d.]+), newer than this one \\(([\\d.]+)\\): people on older wallets are asked to update first\\.$",
       "minWallet pede o Orien Wallet {0}, mais recente que este ({1}): quem tem uma versão mais antiga é convidado a atualizar primeiro."
+    ],
+    [
+      "^You got ([0-9.,]+) ORN$",
+      "Você ganhou {0} ORN"
+    ],
+    [
+      "^Waiting for (.+) to open it\\.?$",
+      "Esperando {0} abrir"
+    ],
+    [
+      "^([0-9]+) shares · ([0-9.,]+) ORN$",
+      "{0} partes · {1} ORN"
+    ],
+    [
+      "^Send ([0-9.,]+) ORN$",
+      "Enviar {0} ORN"
+    ],
+    [
+      "^A red envelope holds at least ([0-9.,]+) ORN\\.$",
+      "Um envelope vermelho leva pelo menos {0} ORN."
+    ],
+    [
+      "^At most ([0-9]+) people can open one envelope\\.$",
+      "No máximo {0} pessoas podem abrir um envelope."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first ([0-9]+) people to open it get a random share each\\. Whatever isn't opened in 24 hours comes back to you\\.$",
+      "Envia {0} ORN desta carteira. As primeiras {1} pessoas que abrirem recebem uma parte aleatória cada. O que não for aberto em 24 horas volta para você."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first person to open it gets it all\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Envia {0} ORN desta carteira. A primeira pessoa que abrir leva tudo. Se não for aberto em 24 horas, volta para você."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet in a red envelope for (.+)\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Envia {0} ORN desta carteira em um envelope vermelho para {1}. Se não for aberto em 24 horas, volta para você."
+    ],
+    [
+      "^Every share needs at least ([0-9.,]+) ORN, so ([0-9.,]+) ORN is enough for ([0-9]+) people\\.$",
+      "Cada parte precisa de pelo menos {0} ORN, então {1} ORN dá para {2} pessoas."
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) of ([0-9.,]+) ORN$",
+      "{0} de {1} abertos · {2} de {3} ORN"
+    ],
+    [
+      "^All ([0-9]+) opened · ([0-9.,]+) ORN$",
+      "Todos os {0} abertos · {1} ORN"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
+      "{0} de {1} abertos · {2} ORN voltaram para {3}"
     ]
   ],
   "_guides": {
@@ -2948,5 +3000,25 @@
   "Objects": "Objetos",
   "Symbols": "Símbolos",
   "Flags": "Bandeiras",
-  "The emoji didn't load.": "Os emojis não carregaram."
+  "The emoji didn't load.": "Os emojis não carregaram.",
+  "Send a red envelope": "Enviar um envelope vermelho",
+  "ORN in all": "ORN no total",
+  "How many people can open it": "Quantas pessoas podem abrir",
+  "Red envelope": "Envelope vermelho",
+  "Tap to open": "Toque para abrir",
+  "On its way…": "A caminho…",
+  "This envelope didn't arrive": "Este envelope não chegou",
+  "All opened": "Todos abertos",
+  "ORN for you": "ORN para você",
+  "All gone": "Acabou",
+  "Not sent": "Não enviado",
+  "This envelope has expired.": "Este envelope expirou.",
+  "Too late. Every share has been taken.": "Tarde demais. Todas as partes já foram pegas.",
+  "This envelope is on its way. It can be opened as soon as the network settles the payment.": "Este envelope está a caminho. Ele pode ser aberto assim que a rede confirmar o pagamento.",
+  "This envelope didn't arrive, so there's nothing in it to open.": "Este envelope não chegou, então não há nada nele para abrir.",
+  "Link one of your wallets to open red envelopes.": "Vincule uma das suas carteiras para abrir envelopes vermelhos.",
+  "Sign in to Orien Network to open red envelopes.": "Entre na Orien Network para abrir envelopes vermelhos.",
+  "Choose how much ORN to put in.": "Escolha quanto ORN colocar.",
+  "Say how many people can open it.": "Diga quantas pessoas podem abrir.",
+  "Luckiest": "O mais sortudo"
 }

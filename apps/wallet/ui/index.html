@@ -3200,6 +3200,121 @@
   #tip-text { margin: 12px auto 0; max-width: 300px; color: var(--dim); font-size: 13px; line-height: 1.45; }
   #tip-card .problem { margin-top: 12px; text-align: left; }
   #tip-buttons { display: grid; gap: 10px; margin-top: 20px; }
+
+  /* Red envelopes: a 🧧 in the chat box sends one; in the chat it's a
+     small red envelope that wobbles when it arrives; opening it shows the
+     big one over the app, whose gold seal pops, flap opens and coin
+     spins out with the amount. */
+  .rm-env { font-size: 18px; filter: saturate(1.1); }
+  .env-msg { display: flex; align-items: center; gap: 12px; width: min(260px, 100%); margin: 6px 0 2px; padding: 12px 16px 12px 12px; border: 0; border-radius: 16px;
+    background: linear-gradient(135deg, #e8404a, #b8141f); color: #fff3d6; text-align: left; cursor: pointer; font: inherit;
+    box-shadow: 0 6px 18px rgba(184, 20, 31, 0.28); transform-origin: 50% 90%; }
+  .env-msg.wobble { animation: env-wobble 0.9s ease 0.15s 2; }
+  .env-msg.seen { background: linear-gradient(135deg, #c9666b, #9a3e44); box-shadow: none; color: #f6dcc4; }
+  @media (hover: hover) { .env-msg:hover { filter: brightness(1.06); } }
+  .env-msg:focus:not(:focus-visible) { outline: none; }
+  .env-face { flex: none; position: relative; width: 38px; height: 46px; border-radius: 7px; background: linear-gradient(#f0525a, #c51d28);
+    box-shadow: inset 0 0 0 1px rgba(255, 220, 150, 0.35); }
+  .env-face::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18px; border-radius: 7px 7px 50% 50% / 7px 7px 9px 9px; background: #a90f1a; }
+  .env-face::after { content: ""; position: absolute; left: 50%; top: 11px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%;
+    background: linear-gradient(135deg, #ffe28f, #e0a23a); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+  .env-msg.seen .env-face { filter: saturate(0.55); }
+  .env-words { display: grid; gap: 2px; min-width: 0; }
+  .env-words b { font-size: 14px; font-weight: 650; color: #fff; }
+  .env-msg.seen .env-words b { color: #fbe9dc; }
+  .env-words small { font-size: 12px; opacity: 0.85; overflow-wrap: anywhere; }
+  .env-row { display: flex; flex-direction: column; align-items: flex-start; margin: 4px 0; }
+  .env-row.mine { align-items: flex-end; }
+  .env-row time { margin-top: 2px; font-size: 11px; color: var(--faint); }
+  @keyframes env-wobble { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-6deg) scale(1.03); } 30% { transform: rotate(5deg) scale(1.03); }
+    45% { transform: rotate(-4deg); } 60% { transform: rotate(3deg); } 75% { transform: rotate(-1.5deg); } }
+  /* Sending one: the tip card's look. */
+  #env-veil, #eo-veil { position: fixed; inset: 0; z-index: 61; display: grid; place-items: center; padding: 24px;
+    background: var(--veil); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    opacity: 0; transition: opacity 0.2s ease; }
+  #env-veil.on, #eo-veil.on { opacity: 1; }
+  #env-card, #eo-card { width: min(360px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; padding: 28px 24px 22px; border-radius: 24px; text-align: center;
+    background: var(--surface); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    transform: scale(0.96); transition: transform 0.2s ease; }
+  #env-card::-webkit-scrollbar, #eo-card::-webkit-scrollbar { width: 0; }
+  #env-veil.on #env-card, #eo-veil.on #eo-card { transform: scale(1); }
+  #env-icon { width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; background: rgba(232, 64, 74, 0.16); }
+  #env-title { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  #env-amounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 18px; }
+  #env-amounts .pill { height: 40px; justify-content: center; }
+  #env-amounts .pill.on { border-color: var(--select); color: var(--ink); background: var(--surface-hover); }
+  .env-field { margin-top: 12px; text-align: left; }
+  .env-field label { display: block; margin: 0 0 6px 4px; color: var(--dim); font-size: 12.5px; font-weight: 600; }
+  .env-field[hidden] { display: none; }
+  #env-pw-box { margin-top: 12px; text-align: left; }
+  #env-text { margin: 14px auto 0; max-width: 300px; color: var(--dim); font-size: 13px; line-height: 1.45; }
+  #env-card .problem, #eo-card .problem { margin-top: 12px; text-align: left; }
+  #env-buttons { display: grid; gap: 10px; margin-top: 20px; }
+  /* Opening one. */
+  #eo-card { padding-top: 34px; }
+  .eo-env { position: relative; width: 210px; height: 300px; margin: 0 auto; border-radius: 20px; perspective: 700px;
+    background: linear-gradient(170deg, #ec4651, #b3121d 70%); box-shadow: 0 16px 36px rgba(179, 18, 29, 0.35); }
+  .eo-flap { position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 118px; border-radius: 20px 20px 50% 50% / 20px 20px 46px 46px;
+    background: linear-gradient(#c9202c, #a30e19); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18); transform-origin: 50% 0; backface-visibility: hidden; }
+  .eo-seal { position: absolute; z-index: 4; left: 50%; top: 82px; width: 72px; height: 72px; margin-left: -36px; padding: 0; border: 3px solid #ffe7a6; border-radius: 50%;
+    display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #fff0b8, #f3c457 45%, #d1952c); cursor: pointer;
+    box-shadow: 0 6px 16px rgba(80, 0, 0, 0.35); animation: eo-breathe 1.8s ease-in-out infinite; }
+  .eo-seal:disabled { cursor: default; animation: none; opacity: 0.85; }
+  .eo-seal:focus:not(:focus-visible) { outline: none; }
+  .eo-mark { display: block; width: 34px; height: 34px; background: #9c2a12; -webkit-mask: url("mark.svg") center / contain no-repeat; mask: url("mark.svg") center / contain no-repeat; }
+  .eo-from { position: absolute; left: 14px; right: 14px; bottom: 26px; display: grid; justify-items: center; gap: 8px; color: #ffe9bd; }
+  .eo-from .avatar, .eo-who .avatar { position: relative; overflow: hidden; flex: none; border-radius: 50%; display: grid; place-items: center;
+    background: var(--surface-hover); color: var(--ink); font-size: 13px; font-weight: 600; }
+  .eo-from .avatar img, .eo-who .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .eo-from .avatar { width: 34px; height: 34px; box-shadow: 0 0 0 2px rgba(255, 231, 166, 0.6); }
+  .eo-from b { font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+  .eo-from span { font-size: 12px; opacity: 0.85; }
+  .eo-coin { position: absolute; z-index: 2; left: 50%; top: 96px; width: 84px; height: 84px; margin-left: -42px; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle at 35% 30%, #fff4c4, #f5c654 45%, #c88a22); box-shadow: inset 0 0 0 4px rgba(255, 240, 190, 0.7), 0 8px 18px rgba(0, 0, 0, 0.3); opacity: 0; }
+  .eo-coin .eo-mark { width: 40px; height: 40px; background: #8a5a10; }
+  .eo-got { position: absolute; left: 0; right: 0; bottom: 30px; display: grid; gap: 2px; color: #ffe39a; opacity: 0; }
+  .eo-got b { font-size: 30px; font-weight: 750; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .eo-got span { font-size: 12.5px; color: #ffe9bd; opacity: 0.9; }
+  .eo-bits { position: absolute; z-index: 5; left: 50%; top: 70px; width: 0; height: 0; }
+  .eo-bit { position: absolute; width: 8px; height: 12px; border-radius: 2px; background: var(--c); opacity: 0; }
+  /* Waiting on the network: the seal spins. */
+  .eo-env.busy .eo-seal { animation: eo-turn 0.7s linear infinite; }
+  /* Opened: the seal pops, the flap swings up, the coin spins out and up,
+     the amount shows (it counts up from 0), and confetti flies. */
+  .eo-env.opened .eo-seal { animation: eo-pop 0.35s ease forwards; pointer-events: none; }
+  .eo-env.opened .eo-flap { animation: eo-flap 0.5s ease 0.2s forwards; }
+  .eo-env.opened .eo-from { animation: eo-fade 0.25s ease 0.2s forwards; }
+  .eo-env.opened .eo-coin { animation: eo-coin 1s cubic-bezier(.2, .8, .3, 1) 0.45s forwards; }
+  .eo-env.opened .eo-got { animation: eo-show 0.3s ease 0.9s forwards; }
+  .eo-env.opened .eo-bit { animation: eo-burst 1s cubic-bezier(.15, .7, .4, 1) 1s forwards; }
+  .eo-env.missed .eo-coin { display: none; }
+  .eo-env.missed .eo-got b { font-size: 20px; }
+  .eo-env.still * { animation-duration: 0s !important; animation-delay: 0s !important; }
+  .eo-env.still .eo-bit { display: none; }
+  @keyframes eo-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+  @keyframes eo-turn { to { transform: rotateY(360deg); } }
+  @keyframes eo-pop { 0% { transform: scale(1); } 45% { transform: scale(1.3); opacity: 1; } 100% { transform: scale(0.2); opacity: 0; } }
+  @keyframes eo-flap { to { transform: rotateX(180deg); opacity: 0.35; } }
+  @keyframes eo-fade { to { opacity: 0; transform: translateY(8px); } }
+  @keyframes eo-coin { 0% { opacity: 1; transform: translateY(40px) scale(0.4) rotateY(0); } 100% { opacity: 1; transform: translateY(-34px) scale(1) rotateY(720deg); } }
+  @keyframes eo-show { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes eo-burst { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); } }
+  .eo-note { margin-top: 18px; color: var(--dim); font-size: 13.5px; line-height: 1.45; }
+  .eo-note:empty { display: none; }
+  .eo-list { display: grid; gap: 2px; margin-top: 16px; text-align: left; }
+  .eo-list:empty { display: none; }
+  .eo-sum { padding: 0 4px 8px; color: var(--faint); font-size: 12.5px; }
+  .eo-who { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 12px; }
+  .eo-who .avatar { width: 30px; height: 30px; flex: none; }
+  .eo-who .mw0 { flex: 1; display: grid; gap: 1px; }
+  .eo-who b { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+  .eo-who small { color: var(--faint); font-size: 11.5px; }
+  .eo-who .amt { flex: none; font-size: 13.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .eo-who.luckiest { background: linear-gradient(90deg, rgba(245, 198, 84, 0.16), rgba(245, 198, 84, 0.04)); }
+  .eo-crown { position: relative; display: inline-block; margin-left: 4px; }
+  .eo-crown::after { content: "✨"; position: absolute; top: -9px; right: -12px; font-size: 11px; animation: eo-twinkle 1.6s ease-in-out infinite; }
+  @keyframes eo-twinkle { 0%, 100% { opacity: 0.2; transform: scale(0.7) rotate(0); } 50% { opacity: 1; transform: scale(1.1) rotate(20deg); } }
+  #eo-close { width: 100%; margin-top: 20px; }
   /* Verifying a wallet from Home: a slim card, then a confirm over the app. */
   .vw-card { display: flex; align-items: center; gap: 12px; margin: 18px 0 4px; padding: 12px 12px 12px 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   .vw-badge { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--pearl-ink);
@@ -5045,6 +5160,7 @@
       <div class="ch-compose" id="ch-compose">
         <button class="rm-tool" id="rm-photo" type="button" title="Add pictures" aria-label="Add pictures" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
         <button class="rm-tool rm-gif" id="rm-gif" type="button" title="Add a GIF" aria-label="Add a GIF" hidden>GIF</button>
+        <button class="rm-tool rm-env" id="ch-env" type="button" title="Send a red envelope" aria-label="Send a red envelope" data-no-i18n hidden>🧧</button>
         <textarea id="ch-text" rows="1" maxlength="2000" autocorrect="on" spellcheck="true" autocapitalize="sentences"></textarea>
         <button class="ch-send pearl" id="ch-send" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></button>
       </div>
@@ -6045,6 +6161,31 @@
   <div class="field" id="tip-pw-box" hidden><div class="box plain"><input id="tip-pw" type="password" autocomplete="current-password" placeholder="Wallet password"></div></div>
   <div class="problem" id="tip-problem" hidden></div>
   <div id="tip-buttons"><button class="primary pearl" id="tip-yes">Tip</button><button class="secondary" id="tip-no">Cancel</button></div>
+</div></div>
+<div id="env-veil" hidden><div id="env-card" role="dialog" aria-modal="true" aria-labelledby="env-title">
+  <div id="env-icon"><span class="env-face"></span></div>
+  <div id="env-title">Send a red envelope</div>
+  <div id="env-amounts"><button class="pill" data-env-amount="5">5 ORN</button><button class="pill" data-env-amount="10">10 ORN</button><button class="pill" data-env-amount="50">50 ORN</button></div>
+  <div class="field env-field"><label for="env-own">ORN in all</label><div class="box plain"><input id="env-own" type="text" inputmode="decimal" autocomplete="off" placeholder="Another amount"></div></div>
+  <div class="field env-field" id="env-shares-box"><label for="env-shares">How many people can open it</label><div class="box plain"><input id="env-shares" type="text" inputmode="numeric" autocomplete="off"></div></div>
+  <p id="env-text"></p>
+  <div class="field" id="env-pw-box" hidden><div class="box plain"><input id="env-pw" type="password" autocomplete="current-password" placeholder="Wallet password"></div></div>
+  <div class="problem" id="env-problem" hidden></div>
+  <div id="env-buttons"><button class="primary pearl" id="env-yes">Send</button><button class="secondary" id="env-no">Cancel</button></div>
+</div></div>
+<div id="eo-veil" hidden><div id="eo-card" role="dialog" aria-modal="true" aria-label="Red envelope">
+  <div class="eo-env" id="eo-env">
+    <div class="eo-flap"></div>
+    <div class="eo-coin"><span class="eo-mark"></span></div>
+    <button class="eo-seal" id="eo-seal" aria-label="Open"><span class="eo-mark"></span></button>
+    <div class="eo-from" id="eo-from"></div>
+    <div class="eo-got"><b id="eo-amt"></b><span id="eo-amt-sub"></span></div>
+    <div class="eo-bits" id="eo-bits"></div>
+  </div>
+  <div class="eo-note" id="eo-note"></div>
+  <div class="problem" id="eo-problem" hidden></div>
+  <div class="eo-list" id="eo-list"></div>
+  <button class="secondary" id="eo-close">Close</button>
 </div></div>
 <div id="vw-veil" hidden><div id="vw-sheet" role="dialog" aria-modal="true" aria-labelledby="vw-title">
   <div id="vw-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></div>
@@ -16943,7 +17084,7 @@
   // messaging apps do) while anything new comes in behind it. Recent ones
   // are loaded ahead, quietly, when the inbox is.
   const chatCache = new Map();
-  const chatKey = (a) => JSON.stringify([a.conversation, (a.messages || []).map((m) => [m.id, m.link && m.link.url])]);
+  const chatKey = (a) => JSON.stringify([a.conversation, (a.messages || []).map((m) => [m.id, m.link && m.link.url, envKey(m.envelope)])]);
   // Loading ahead peeks: the conversation stays unread until it's opened.
   async function fetchChat(id, peek) {
     const answer = await mk("GET", `/conversations/${id}${peek ? "?peek=1" : ""}`);
@@ -17011,6 +17152,7 @@
     $("ch-blocked").hidden = !c.blocked;
     $("ch-blocked").textContent = `You have blocked ${c.with_name}. Unblock them to write.`;
     $("ch-compose").hidden = !!c.blocked;
+    $("ch-env").hidden = !!c.blocked || !chat.id;
     $("ch-text").placeholder = `Write to ${c.with_name}`;
     const paidAmounts = chat.messages.filter((m) => m.kind === "paid");
     let day = "";
@@ -17033,6 +17175,8 @@
             <div class="ls-ask-row center"><button class="pill" data-paycancel>Cancel</button><button class="pill pearl" data-paynow="${m.id}">${view && view.biometric && !typed ? `Pay with ${bio}` : "Pay now"}</button></div>`;
         } else action = `<button class="pill pearl" data-pay="${m.id}">Pay ${orn(m.amount)} ORN</button>`;
         html += `<div class="paycard"><div class="lbl">Payment request</div><div class="amt">${orn(m.amount)} ORN</div>${action}</div>`;
+      } else if (m.kind === "envelope") {
+        html += `<div class="env-row${mine ? " mine" : ""}">${envCard(m.envelope)}<time>${esc(at)}</time></div>`;
       } else if (m.kind === "paid") {
         html += `<div class="paycard paid-note"><div class="sub">${mine ? `You paid ${orn(m.amount)} ORN.` : `${other} says they paid ${orn(m.amount)} ORN. Check your wallet to be sure it arrived.`}</div></div>`;
       } else {
@@ -17418,7 +17562,7 @@
     if (!chat.room) return;
     chat.room = false;
     $("chat").classList.remove("room");
-    for (const id of ["rm-reply", "rm-attach", "rm-photo", "rm-gif", "rm-bans-go", "rm-bans", "rm-mute"]) $(id).hidden = true;
+    for (const id of ["rm-reply", "rm-attach", "rm-photo", "rm-gif", "ch-env", "rm-bans-go", "rm-bans", "rm-mute"]) $(id).hidden = true;
   }
   // Who you are here: signed in, and whether a wallet of yours is verified.
   async function roomWho() {
@@ -17463,7 +17607,7 @@
     const you = room.you, ok = !!(you && you.verified && !you.banned);
     $("rm-bans-go").hidden = !(you && you.moderator);
     $("ch-compose").hidden = !ok;
-    $("rm-photo").hidden = !ok; $("rm-gif").hidden = !ok;
+    $("rm-photo").hidden = !ok; $("rm-gif").hidden = !ok; $("ch-env").hidden = !ok;
     $("ch-blocked").hidden = ok;
     $("ch-blocked").innerHTML = !board.me
       ? 'Sign in to Orien Network to chat.<br><button class="pill pearl" id="rm-signin">Sign in</button>'
@@ -17553,6 +17697,7 @@
         ${m.body ? `<div class="rm-body">${cmLinked(roomBody(m))}</div>` : ""}
         ${m.body ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: m.link })}
+        ${envCard(m.envelope)}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
       <div class="rm-tools">
@@ -17568,7 +17713,7 @@
   }
   function roomPaint(toBottom, keepPlace) {
     if (!chat.room) return;
-    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.link && m.link.url]), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
+    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.link && m.link.url, envKey(m.envelope)]), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
     roomTranslate();
     if (key === room.key && !toBottom) return;
     room.key = key;
@@ -17697,6 +17842,257 @@
     const open = emo.was && emo.was.closest(".rm-msg");
     for (const r of document.querySelectorAll(".rm-msg.picking")) if (r !== open && !r.querySelector(".cm-picker")) r.classList.remove("picking");
   }, 0), true);
+  // ---- Red envelopes (红包): ORN in a red envelope, in the group chat or a
+  // message. The sender pays the Red Envelope wallet from this wallet; the
+  // Market server shares it out to whoever opens it (one grab each, a
+  // random share, the biggest crowned) and returns what's left after a day.
+  const envs = new Map();
+  const env = { amount: 10, busy: false, config: null, room: false };
+  const envOrn = (u) => Number((Number(u || 0) / 1e9).toFixed(4)).toLocaleString(undefined, { maximumFractionDigits: 4 });
+  const envMe = () => chat.room ? (room.you && room.you.id) : chat.me;
+  // What the card in the chat says under "Red envelope".
+  function envLine(e) {
+    const me = envMe(), mineSent = e.sender && e.sender.id === me;
+    if (e.state === "settling") return "On its way…";
+    if (e.state === "failed") return "This envelope didn't arrive";
+    if (e.mine != null) return `You got ${envOrn(e.mine)} ORN`;
+    if (e.state === "expired") return "Expired";
+    if (e.state === "done" || !e.left) return "All opened";
+    if (!chat.room && mineSent) return `Waiting for ${chat.conv ? chat.conv.with_name : "them"} to open it`;
+    return "Tap to open";
+  }
+  // The envelope in the chat. One that's still there to open wobbles as it
+  // arrives; opened, gone or expired, it fades.
+  function envCard(e) {
+    if (!e) return "";
+    envs.set(e.id, e);
+    const me = envMe(), mineSent = e.sender && e.sender.id === me;
+    const live = e.state === "open" && e.mine == null && e.left > 0 && !(!chat.room && mineSent);
+    return `<button class="env-msg${live ? " wobble" : " seen"}" data-env="${e.id}">
+      <span class="env-face"></span><span class="env-words"><b>Red envelope</b><small>${esc(envLine(e))}</small></span></button>`;
+  }
+  const envKey = (e) => e ? [e.state, e.left, e.mine, (e.claims || []).length] : null;
+  async function envConfig() {
+    if (!env.config) env.config = await mk("GET", "/envelopes/config");
+    return env.config;
+  }
+  // ---- Sending one ----
+  function envAmount() {
+    const own = $("env-own").value.trim();
+    return own ? Number(own.replace(/,/g, "")) : env.amount;
+  }
+  function envShares() {
+    if (!env.room) return 1;
+    const n = Number($("env-shares").value.trim());
+    return Number.isInteger(n) ? n : NaN;
+  }
+  function envPaint() {
+    const amount = envAmount(), shares = envShares(), c = env.config || {};
+    const least = (c.min_orn || 1e9) / 1e9, share = (c.min_share || 1e8) / 1e9, most = c.max_shares || 100;
+    for (const b of document.querySelectorAll("[data-env-amount]")) b.classList.toggle("on", !$("env-own").value.trim() && Number(b.dataset.envAmount) === env.amount);
+    let why = "";
+    if (!(amount > 0) || !Number.isFinite(amount)) why = "Choose how much ORN to put in.";
+    else if (amount < least) why = `A red envelope holds at least ${least} ORN.`;
+    else if (!(shares >= 1)) why = "Say how many people can open it.";
+    else if (shares > most) why = `At most ${most} people can open one envelope.`;
+    else if (amount / shares < share) why = `Every share needs at least ${share} ORN, so ${amount.toLocaleString(undefined, { maximumFractionDigits: 9 })} ORN is enough for ${Math.floor(amount / share)} people.`;
+    const ok = !why;
+    const typed = !!(view && view.locked && !view.biometric);
+    $("env-pw-box").hidden = !typed;
+    const sum = ok ? `${amount.toLocaleString(undefined, { maximumFractionDigits: 9 })} ORN` : "ORN";
+    $("env-text").textContent = why || (env.room
+      ? (shares === 1 ? `Sends ${sum} from this wallet. The first person to open it gets it all. If it isn't opened in 24 hours, it comes back to you.` : `Sends ${sum} from this wallet. The first ${shares} people to open it get a random share each. Whatever isn't opened in 24 hours comes back to you.`)
+      : `Sends ${sum} from this wallet in a red envelope for ${chat.conv ? chat.conv.with_name : "them"}. If it isn't opened in 24 hours, it comes back to you.`);
+    $("env-yes").disabled = !ok || env.busy || (typed && !$("env-pw").value);
+    if (!env.busy) $("env-yes").textContent = ok ? (view && view.biometric && !typed ? `Send with ${bio}` : `Send ${sum}`) : "Send";
+  }
+  async function envOpenSend() {
+    if (chat.room && !roomCan()) return;
+    env.room = !!chat.room; env.amount = 10; env.busy = false;
+    $("env-own").value = ""; $("env-pw").value = "";
+    $("env-shares").value = env.room ? "5" : "1";
+    $("env-shares-box").hidden = !env.room;
+    $("env-problem").hidden = true;
+    $("env-no").disabled = false;
+    envPaint();
+    const veil = $("env-veil");
+    if (veil.hidden) { veil.hidden = false; requestAnimationFrame(() => veil.classList.add("on")); }
+    try { await envConfig(); envPaint(); } catch (err) { problem("env-problem", mkProblem(err)); }
+  }
+  function envCloseSend() {
+    if (env.busy) return;
+    const veil = $("env-veil"); veil.classList.remove("on");
+    setTimeout(() => { veil.hidden = true; }, 200);
+  }
+  $("ch-env").onclick = envOpenSend;
+  $("env-amounts").onclick = (e) => {
+    const b = e.target.closest("[data-env-amount]");
+    if (!b) return;
+    env.amount = Number(b.dataset.envAmount); $("env-own").value = ""; envPaint(); feel("selection");
+  };
+  for (const id of ["env-own", "env-shares", "env-pw"]) $(id).oninput = envPaint;
+  $("env-no").onclick = envCloseSend;
+  $("env-veil").addEventListener("click", (e) => { if (e.target.id === "env-veil") envCloseSend(); });
+  $("env-pw").addEventListener("keydown", (e) => { if (e.key === "Enter" && !$("env-yes").disabled) $("env-yes").click(); });
+  $("env-yes").onclick = async () => {
+    const amount = envAmount(), shares = envShares(), where = env.room ? "room" : chat.id;
+    if (!(amount > 0) || env.busy || !where) return;
+    env.busy = true;
+    $("env-yes").disabled = true; $("env-no").disabled = true;
+    $("env-yes").innerHTML = '<span class="spinner"></span>Sending';
+    $("env-problem").hidden = true;
+    let sent = null;
+    try {
+      const c = await envConfig();
+      const password = $("env-pw-box").hidden ? null : $("env-pw").value;
+      if (!password && view && view.biometric) await invoke("biometric_unlock");
+      sent = await invoke("send_payment", { to: c.address, amount: String(amount), password });
+      if (sent && sent.earlier) { sent = null; throw "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again."; }
+      // Posted to the chat once paid; asked again if the network drops,
+      // which answers with the same message.
+      const body = { from: view.address, seq: sent.seq, orn: Math.round(amount * 1e9) };
+      if (where === "room") body.shares = shares;
+      const path = where === "room" ? "/room/envelopes" : `/conversations/${where}/envelopes`;
+      let last;
+      for (let i = 0; i < 4; i++) {
+        try { await mk("POST", path, body); last = null; break; }
+        catch (err) { last = err; if (/refused|already|least|most/i.test(String(err))) break; await new Promise((r) => setTimeout(r, 2500)); }
+      }
+      if (last) throw last;
+      env.busy = false;
+      envCloseSend();
+      feel("success");
+      refresh();
+      if (chat.room) await roomPoll(); else await refreshChat(true);
+      $("ch-log").scrollTop = $("ch-log").scrollHeight;
+    } catch (error) {
+      env.busy = false;
+      $("env-no").disabled = false;
+      const said = String(error).replace(/^Error: /, "");
+      problem("env-problem", sent ? `Your ORN left this wallet, but the envelope couldn't be posted (${mkProblem(said)}). It comes back to this wallet within about an hour.` : mkProblem(said));
+      envPaint();
+    }
+  };
+  // ---- Opening one ----
+  const eo = { id: null, busy: false, counting: 0 };
+  function eoList(e) {
+    const claims = e.claims || [];
+    const head = e.state === "expired"
+      ? `${claims.length} of ${e.shares} opened · ${envOrn(e.left_orn)} ORN went back to ${esc((e.sender && e.sender.name) || "the sender")}`
+      : e.left > 0 && e.state !== "done" ? `${claims.length} of ${e.shares} opened · ${envOrn(e.orn - (e.left_orn || 0))} of ${envOrn(e.orn)} ORN`
+      : `All ${e.shares} opened · ${envOrn(e.orn)} ORN`;
+    return `<div class="eo-sum">${head}</div>` + claims.map((c) => `<div class="eo-who${c.luckiest ? " luckiest" : ""}">${mkAvatar(c.name, c.picture)}
+      <div class="mw0"><b>${esc(c.name || "Someone")}${c.luckiest ? '<span class="eo-crown" title="Luckiest" data-no-i18n>👑</span>' : ""}</b>
+      <small>${esc(new Date((c.at || 0) * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }))}</small></div>
+      <span class="amt">${envOrn(c.orn)} ORN</span></div>`).join("");
+  }
+  // The envelope as it stands: shut with its seal to tap, or already open.
+  function eoPaint(e, still) {
+    const box = $("eo-env"), me = envMe(), mineSent = e.sender && e.sender.id === me;
+    const canOpen = e.state === "open" && e.mine == null && e.left > 0 && !(!chat.room && mineSent);
+    box.className = "eo-env";
+    const from = (e.sender && e.sender.name) || "Someone";
+    $("eo-from").innerHTML = `${mkAvatar(e.sender && e.sender.name, e.sender && e.sender.picture)}<b>From ${esc(from)}</b><span>${e.shares > 1 ? `${e.shares} shares · ${envOrn(e.orn)} ORN` : `${envOrn(e.orn)} ORN`}</span>`;
+    $("eo-seal").disabled = !canOpen;
+    $("eo-bits").innerHTML = "";
+    let note = "";
+    if (e.state === "settling") note = "This envelope is on its way. It can be opened as soon as the network settles the payment.";
+    else if (e.state === "failed") note = "This envelope didn't arrive, so there's nothing in it to open.";
+    else if (e.mine == null && !canOpen) note = !chat.room && mineSent && e.state === "open" ? `Waiting for ${chat.conv ? chat.conv.with_name : "them"} to open it.` : e.state === "expired" ? "This envelope has expired." : "Too late. Every share has been taken.";
+    if (e.mine != null) {
+      $("eo-amt").textContent = envOrn(e.mine);
+      $("eo-amt-sub").textContent = "ORN for you";
+      box.classList.add("opened", "still");
+    } else if (!canOpen && e.state !== "settling") {
+      $("eo-amt").textContent = e.state === "expired" ? "Expired" : e.state === "failed" ? "Not sent" : "All gone";
+      $("eo-amt-sub").textContent = "";
+      box.classList.add("opened", "still", "missed");
+    }
+    $("eo-note").textContent = note;
+    $("eo-list").innerHTML = (e.claims || []).length || e.state === "expired" ? eoList(e) : "";
+  }
+  function eoShow(id) {
+    const e = envs.get(Number(id));
+    if (!e) return;
+    eo.id = e.id; eo.busy = false;
+    $("eo-problem").hidden = true;
+    eoPaint(e, true);
+    const veil = $("eo-veil");
+    if (veil.hidden) { veil.hidden = false; requestAnimationFrame(() => veil.classList.add("on")); }
+  }
+  function eoClose() {
+    if (eo.busy) return;
+    eo.id = null;
+    cancelAnimationFrame(eo.counting);
+    const veil = $("eo-veil"); veil.classList.remove("on");
+    setTimeout(() => { if (!eo.id) veil.hidden = true; }, 200);
+  }
+  // The amount counts up from 0 as the coin comes out.
+  function eoCount(to) {
+    const start = performance.now() + 900, span = 900;
+    const step = (now) => {
+      const t = Math.max(0, Math.min(1, (now - start) / span)), ease = 1 - Math.pow(1 - t, 3);
+      $("eo-amt").textContent = envOrn(Math.round(to * ease));
+      if (t < 1) eo.counting = requestAnimationFrame(step);
+    };
+    $("eo-amt").textContent = "0";
+    eo.counting = requestAnimationFrame(step);
+  }
+  // A burst of gold, red and pearl from where the coin comes out.
+  function eoConfetti() {
+    const colours = ["#ffd66b", "#f5b93a", "#ff5a63", "#ffffff", "#ffb4c0", "#9fe3ff"];
+    const bits = $("eo-bits");
+    bits.innerHTML = "";
+    for (let i = 0; i < 26; i++) {
+      const b = document.createElement("span");
+      b.className = "eo-bit";
+      const angle = (Math.PI * 2 * i) / 26 + Math.random() * 0.4, far = 80 + Math.random() * 70;
+      b.style.setProperty("--x", `${Math.round(Math.cos(angle) * far)}px`);
+      b.style.setProperty("--y", `${Math.round(Math.sin(angle) * far - 30)}px`);
+      b.style.setProperty("--r", `${Math.round(Math.random() * 720 - 360)}deg`);
+      b.style.setProperty("--c", colours[i % colours.length]);
+      bits.appendChild(b);
+    }
+  }
+  $("eo-seal").onclick = async () => {
+    const e = envs.get(eo.id);
+    if (!e || eo.busy) return;
+    if (chat.room && !(room.you && room.you.verified)) { problem("eo-problem", board.me ? "Link one of your wallets to open red envelopes." : "Sign in to Orien Network to open red envelopes."); return; }
+    eo.busy = true;
+    $("eo-problem").hidden = true;
+    $("eo-env").classList.add("busy");
+    feel("light");
+    let answer;
+    try { answer = await mk("POST", `/envelopes/${e.id}/open`, {}); }
+    catch (err) { eo.busy = false; $("eo-env").classList.remove("busy"); problem("eo-problem", mkProblem(err)); return; }
+    eo.busy = false;
+    const now = answer.envelope || e;
+    if (answer.got != null) now.mine = answer.got;
+    envs.set(now.id, now);
+    if (eo.id !== now.id) return;
+    const box = $("eo-env");
+    box.classList.remove("busy");
+    if (now.mine != null) {
+      $("eo-amt-sub").textContent = "ORN for you";
+      eoConfetti();
+      eoCount(now.mine);
+      box.classList.add("opened");
+      setTimeout(() => feel("success"), 1000);
+      setTimeout(() => { if (eo.id === now.id) $("eo-list").innerHTML = eoList(now); }, 1500);
+    } else eoPaint(now, true);
+    if (chat.room) roomPoll(); else refreshChat(false);
+    refresh();
+  };
+  $("eo-close").onclick = eoClose;
+  $("eo-veil").addEventListener("click", (e) => { if (e.target.id === "eo-veil") eoClose(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!$("eo-veil").hidden) eoClose(); else if (!$("env-veil").hidden) envCloseSend();
+  });
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-env]");
+    if (t) { e.stopPropagation(); eoShow(t.dataset.env); }
+  }, true);
   // Moderators: who can't send in the chat, each with Unban.
   async function roomBans() {
     const box = $("rm-bans");
@@ -17786,7 +18182,7 @@
     if (!chat.ai) return;
     const ok = !!board.me;
     $("ch-compose").hidden = !ok;
-    $("rm-photo").hidden = true; $("rm-gif").hidden = true;
+    $("rm-photo").hidden = true; $("rm-gif").hidden = true; $("ch-env").hidden = true;
     $("ch-blocked").hidden = ok;
     if (!ok) $("ch-blocked").innerHTML = 'Sign in to Orien Network to ask a question. Linking a wallet isn’t needed.<br><button class="pill pearl" id="rm-signin">Sign in</button>';
   }
@@ -17825,7 +18221,7 @@
     $("chat").classList.add("ai");
     $("ch-askbox").hidden = true; $("ch-menu").hidden = true; $("ch-problem").hidden = true;
     $("ch-about").hidden = true; $("ch-ask").hidden = true; $("ch-more").hidden = true;
-    for (const id of ["rm-reply", "rm-attach", "rm-photo", "rm-gif", "rm-bans-go", "rm-bans", "rm-mute"]) $(id).hidden = true;
+    for (const id of ["rm-reply", "rm-attach", "rm-photo", "rm-gif", "ch-env", "rm-bans-go", "rm-bans", "rm-mute"]) $(id).hidden = true;
     $("ch-who").innerHTML = `<span class="avatar rm-icon ai-icon">${AI_ICON}</span><div class="mw0"><b>Orien AI Support</b><small>AI answers can be wrong</small></div>`;
     $("ch-text").placeholder = "Ask a question";
     aiGate();

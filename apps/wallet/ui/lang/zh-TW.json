@@ -2221,6 +2221,58 @@
     [
       "^minWallet asks for Orien Wallet ([\\d.]+), newer than this one \\(([\\d.]+)\\): people on older wallets are asked to update first\\.$",
       "minWallet 要求 Orien Wallet {0}，比這個版本（{1}）新：使用舊版錢包的人會先被要求更新。"
+    ],
+    [
+      "^You got ([0-9.,]+) ORN$",
+      "你領到 {0} ORN"
+    ],
+    [
+      "^Waiting for (.+) to open it\\.?$",
+      "等待 {0} 打開"
+    ],
+    [
+      "^([0-9]+) shares · ([0-9.,]+) ORN$",
+      "{0} 份 · {1} ORN"
+    ],
+    [
+      "^Send ([0-9.,]+) ORN$",
+      "發送 {0} ORN"
+    ],
+    [
+      "^A red envelope holds at least ([0-9.,]+) ORN\\.$",
+      "一個紅包至少 {0} ORN。"
+    ],
+    [
+      "^At most ([0-9]+) people can open one envelope\\.$",
+      "一個紅包最多 {0} 人可領。"
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first ([0-9]+) people to open it get a random share each\\. Whatever isn't opened in 24 hours comes back to you\\.$",
+      "從這個錢包發出 {0} ORN。前 {1} 個打開的人各得隨機一份。24 小時內沒被領的會退還給你。"
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first person to open it gets it all\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "從這個錢包發出 {0} ORN。第一個打開的人全部拿走。24 小時內沒被領會退還給你。"
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet in a red envelope for (.+)\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "從這個錢包發出 {0} ORN，裝進給 {1} 的紅包。24 小時內沒被領會退還給你。"
+    ],
+    [
+      "^Every share needs at least ([0-9.,]+) ORN, so ([0-9.,]+) ORN is enough for ([0-9]+) people\\.$",
+      "每份至少 {0} ORN，所以 {1} ORN 最多分給 {2} 人。"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) of ([0-9.,]+) ORN$",
+      "已領 {0}/{1} 個 · {2}/{3} ORN"
+    ],
+    [
+      "^All ([0-9]+) opened · ([0-9.,]+) ORN$",
+      "{0} 個已全部領完 · {1} ORN"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
+      "已領 {0}/{1} 個 · {2} ORN 已退還給 {3}"
     ]
   ],
   "_guides": {
@@ -2948,5 +3000,25 @@
   "Objects": "物品",
   "Symbols": "符號",
   "Flags": "旗幟",
-  "The emoji didn't load.": "表情符號未能載入。"
+  "The emoji didn't load.": "表情符號未能載入。",
+  "Send a red envelope": "發紅包",
+  "ORN in all": "ORN 總額",
+  "How many people can open it": "幾個人可以領",
+  "Red envelope": "紅包",
+  "Tap to open": "點擊打開",
+  "On its way…": "正在路上…",
+  "This envelope didn't arrive": "這個紅包沒有送達",
+  "All opened": "已全部領完",
+  "ORN for you": "ORN 歸你",
+  "All gone": "已領完",
+  "Not sent": "未發出",
+  "This envelope has expired.": "這個紅包已過期。",
+  "Too late. Every share has been taken.": "來晚了，紅包已被領完。",
+  "This envelope is on its way. It can be opened as soon as the network settles the payment.": "這個紅包正在路上。網路確認付款後就能打開。",
+  "This envelope didn't arrive, so there's nothing in it to open.": "這個紅包沒有送達，裡面沒有可領的。",
+  "Link one of your wallets to open red envelopes.": "連結你的一個錢包即可領取紅包。",
+  "Sign in to Orien Network to open red envelopes.": "登入 Orien Network 即可領取紅包。",
+  "Choose how much ORN to put in.": "選擇要放入多少 ORN。",
+  "Say how many people can open it.": "填寫幾個人可以領。",
+  "Luckiest": "手氣最佳"
 }

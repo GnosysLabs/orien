@@ -2221,6 +2221,58 @@
     [
       "^minWallet asks for Orien Wallet ([\\d.]+), newer than this one \\(([\\d.]+)\\): people on older wallets are asked to update first\\.$",
       "minWallet Orien Wallet {0} मांगता है, जो इस ({1}) से नया है: पुराने वॉलेट वालों से पहले अपडेट करने को कहा जाता है।"
+    ],
+    [
+      "^You got ([0-9.,]+) ORN$",
+      "आपको {0} ORN मिले"
+    ],
+    [
+      "^Waiting for (.+) to open it\\.?$",
+      "{0} के खोलने का इंतज़ार"
+    ],
+    [
+      "^([0-9]+) shares · ([0-9.,]+) ORN$",
+      "{0} हिस्से · {1} ORN"
+    ],
+    [
+      "^Send ([0-9.,]+) ORN$",
+      "{0} ORN भेजें"
+    ],
+    [
+      "^A red envelope holds at least ([0-9.,]+) ORN\\.$",
+      "एक लाल लिफ़ाफ़े में कम से कम {0} ORN होते हैं।"
+    ],
+    [
+      "^At most ([0-9]+) people can open one envelope\\.$",
+      "एक लिफ़ाफ़ा ज़्यादा से ज़्यादा {0} लोग खोल सकते हैं।"
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first ([0-9]+) people to open it get a random share each\\. Whatever isn't opened in 24 hours comes back to you\\.$",
+      "इस वॉलेट से {0} ORN भेजता है। इसे सबसे पहले खोलने वाले {1} लोगों को एक-एक अनियमित हिस्सा मिलता है। 24 घंटे में जो नहीं खुलता, वह आपके पास लौट आता है।"
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first person to open it gets it all\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "इस वॉलेट से {0} ORN भेजता है। इसे सबसे पहले खोलने वाले को पूरा मिलता है। अगर 24 घंटे में नहीं खुलता, तो यह आपके पास लौट आता है।"
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet in a red envelope for (.+)\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "इस वॉलेट से {1} के लिए लाल लिफ़ाफ़े में {0} ORN भेजता है। अगर 24 घंटे में नहीं खुलता, तो यह आपके पास लौट आता है।"
+    ],
+    [
+      "^Every share needs at least ([0-9.,]+) ORN, so ([0-9.,]+) ORN is enough for ([0-9]+) people\\.$",
+      "हर हिस्से में कम से कम {0} ORN चाहिए, इसलिए {1} ORN {2} लोगों के लिए काफ़ी हैं।"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) of ([0-9.,]+) ORN$",
+      "{1} में से {0} खुले · {3} में से {2} ORN"
+    ],
+    [
+      "^All ([0-9]+) opened · ([0-9.,]+) ORN$",
+      "सभी {0} खुले · {1} ORN"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
+      "{1} में से {0} खुले · {2} ORN {3} को लौटाए गए"
     ]
   ],
   "_guides": {
@@ -2948,5 +3000,25 @@
   "Objects": "वस्तुएँ",
   "Symbols": "प्रतीक",
   "Flags": "झंडे",
-  "The emoji didn't load.": "इमोजी लोड नहीं हुए।"
+  "The emoji didn't load.": "इमोजी लोड नहीं हुए।",
+  "Send a red envelope": "लाल लिफ़ाफ़ा भेजें",
+  "ORN in all": "कुल ORN",
+  "How many people can open it": "कितने लोग इसे खोल सकते हैं",
+  "Red envelope": "लाल लिफ़ाफ़ा",
+  "Tap to open": "खोलने के लिए टैप करें",
+  "On its way…": "रास्ते में…",
+  "This envelope didn't arrive": "यह लिफ़ाफ़ा नहीं पहुँचा",
+  "All opened": "सब खुल गए",
+  "ORN for you": "आपके लिए ORN",
+  "All gone": "सब ख़त्म",
+  "Not sent": "नहीं भेजा गया",
+  "This envelope has expired.": "यह लिफ़ाफ़ा समाप्त हो गया है।",
+  "Too late. Every share has been taken.": "बहुत देर हो गई। सारे हिस्से ले लिए गए।",
+  "This envelope is on its way. It can be opened as soon as the network settles the payment.": "यह लिफ़ाफ़ा रास्ते में है। नेटवर्क के भुगतान पक्का करते ही इसे खोला जा सकता है।",
+  "This envelope didn't arrive, so there's nothing in it to open.": "यह लिफ़ाफ़ा नहीं पहुँचा, इसलिए इसमें खोलने के लिए कुछ नहीं है।",
+  "Link one of your wallets to open red envelopes.": "लाल लिफ़ाफ़े खोलने के लिए अपना एक वॉलेट जोड़ें।",
+  "Sign in to Orien Network to open red envelopes.": "लाल लिफ़ाफ़े खोलने के लिए Orien Network में साइन इन करें।",
+  "Choose how much ORN to put in.": "चुनें कि इसमें कितने ORN डालने हैं।",
+  "Say how many people can open it.": "बताएँ कि कितने लोग इसे खोल सकते हैं।",
+  "Luckiest": "सबसे भाग्यशाली"
 }

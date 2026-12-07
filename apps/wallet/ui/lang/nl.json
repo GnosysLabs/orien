@@ -2221,6 +2221,58 @@
     [
       "^minWallet asks for Orien Wallet ([\\d.]+), newer than this one \\(([\\d.]+)\\): people on older wallets are asked to update first\\.$",
       "minWallet vraagt om Orien Wallet {0}, nieuwer dan deze ({1}): wie een oudere wallet heeft, wordt eerst gevraagd bij te werken."
+    ],
+    [
+      "^You got ([0-9.,]+) ORN$",
+      "Je kreeg {0} ORN"
+    ],
+    [
+      "^Waiting for (.+) to open it\\.?$",
+      "Wachten tot {0} hem opent"
+    ],
+    [
+      "^([0-9]+) shares · ([0-9.,]+) ORN$",
+      "{0} delen · {1} ORN"
+    ],
+    [
+      "^Send ([0-9.,]+) ORN$",
+      "{0} ORN sturen"
+    ],
+    [
+      "^A red envelope holds at least ([0-9.,]+) ORN\\.$",
+      "Een rode envelop bevat minstens {0} ORN."
+    ],
+    [
+      "^At most ([0-9]+) people can open one envelope\\.$",
+      "Hoogstens {0} mensen kunnen één envelop openen."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first ([0-9]+) people to open it get a random share each\\. Whatever isn't opened in 24 hours comes back to you\\.$",
+      "Stuurt {0} ORN uit deze wallet. De eerste {1} mensen die hem openen krijgen elk een willekeurig deel. Wat niet binnen 24 uur geopend is, komt terug naar jou."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first person to open it gets it all\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Stuurt {0} ORN uit deze wallet. Wie hem als eerste opent, krijgt alles. Wordt hij niet binnen 24 uur geopend, dan komt hij terug naar jou."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet in a red envelope for (.+)\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Stuurt {0} ORN uit deze wallet in een rode envelop voor {1}. Wordt hij niet binnen 24 uur geopend, dan komt hij terug naar jou."
+    ],
+    [
+      "^Every share needs at least ([0-9.,]+) ORN, so ([0-9.,]+) ORN is enough for ([0-9]+) people\\.$",
+      "Elk deel moet minstens {0} ORN zijn, dus {1} ORN is genoeg voor {2} mensen."
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) of ([0-9.,]+) ORN$",
+      "{0} van {1} geopend · {2} van {3} ORN"
+    ],
+    [
+      "^All ([0-9]+) opened · ([0-9.,]+) ORN$",
+      "Alle {0} geopend · {1} ORN"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
+      "{0} van {1} geopend · {2} ORN terug naar {3}"
     ]
   ],
   "_guides": {
@@ -2948,5 +3000,25 @@
   "Objects": "Voorwerpen",
   "Symbols": "Symbolen",
   "Flags": "Vlaggen",
-  "The emoji didn't load.": "De emoji zijn niet geladen."
+  "The emoji didn't load.": "De emoji zijn niet geladen.",
+  "Send a red envelope": "Een rode envelop sturen",
+  "ORN in all": "ORN in totaal",
+  "How many people can open it": "Hoeveel mensen hem kunnen openen",
+  "Red envelope": "Rode envelop",
+  "Tap to open": "Tik om te openen",
+  "On its way…": "Onderweg…",
+  "This envelope didn't arrive": "Deze envelop is niet aangekomen",
+  "All opened": "Allemaal geopend",
+  "ORN for you": "ORN voor jou",
+  "All gone": "Alles op",
+  "Not sent": "Niet verstuurd",
+  "This envelope has expired.": "Deze envelop is verlopen.",
+  "Too late. Every share has been taken.": "Te laat. Alle delen zijn al genomen.",
+  "This envelope is on its way. It can be opened as soon as the network settles the payment.": "Deze envelop is onderweg. Hij kan open zodra het netwerk de betaling heeft verwerkt.",
+  "This envelope didn't arrive, so there's nothing in it to open.": "Deze envelop is niet aangekomen, dus er zit niets in om te openen.",
+  "Link one of your wallets to open red envelopes.": "Koppel een van je wallets om rode enveloppen te openen.",
+  "Sign in to Orien Network to open red envelopes.": "Log in bij Orien Network om rode enveloppen te openen.",
+  "Choose how much ORN to put in.": "Kies hoeveel ORN erin moet.",
+  "Say how many people can open it.": "Geef aan hoeveel mensen hem kunnen openen.",
+  "Luckiest": "Grootste geluksvogel"
 }

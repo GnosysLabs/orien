@@ -2221,6 +2221,58 @@
     [
       "^minWallet asks for Orien Wallet ([\\d.]+), newer than this one \\(([\\d.]+)\\): people on older wallets are asked to update first\\.$",
       "minWallet требует Orien Wallet {0}, новее этой ({1}): пользователей старых версий сначала попросят обновиться."
+    ],
+    [
+      "^You got ([0-9.,]+) ORN$",
+      "Вы получили {0} ORN"
+    ],
+    [
+      "^Waiting for (.+) to open it\\.?$",
+      "Ждём, когда {0} откроет"
+    ],
+    [
+      "^([0-9]+) shares · ([0-9.,]+) ORN$",
+      "Долей: {0} · {1} ORN"
+    ],
+    [
+      "^Send ([0-9.,]+) ORN$",
+      "Отправить {0} ORN"
+    ],
+    [
+      "^A red envelope holds at least ([0-9.,]+) ORN\\.$",
+      "В красном конверте должно быть не меньше {0} ORN."
+    ],
+    [
+      "^At most ([0-9]+) people can open one envelope\\.$",
+      "Один конверт могут открыть не больше {0} человек."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first ([0-9]+) people to open it get a random share each\\. Whatever isn't opened in 24 hours comes back to you\\.$",
+      "Отправляет {0} ORN с этого кошелька. Первые {1} человек, открывшие его, получат по случайной доле. Всё, что не откроют за 24 часа, вернётся вам."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first person to open it gets it all\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Отправляет {0} ORN с этого кошелька. Первый, кто откроет, получит всё. Если его не откроют за 24 часа, он вернётся вам."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet in a red envelope for (.+)\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Отправляет {0} ORN с этого кошелька в красном конверте для {1}. Если его не откроют за 24 часа, он вернётся вам."
+    ],
+    [
+      "^Every share needs at least ([0-9.,]+) ORN, so ([0-9.,]+) ORN is enough for ([0-9]+) people\\.$",
+      "Каждой доле нужно не меньше {0} ORN, поэтому {1} ORN хватит на {2} человек."
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) of ([0-9.,]+) ORN$",
+      "Открыто {0} из {1} · {2} из {3} ORN"
+    ],
+    [
+      "^All ([0-9]+) opened · ([0-9.,]+) ORN$",
+      "Открыты все {0} · {1} ORN"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
+      "Открыто {0} из {1} · {2} ORN вернулись к {3}"
     ]
   ],
   "_guides": {
@@ -2948,5 +3000,25 @@
   "Objects": "Предметы",
   "Symbols": "Символы",
   "Flags": "Флаги",
-  "The emoji didn't load.": "Не удалось загрузить эмодзи."
+  "The emoji didn't load.": "Не удалось загрузить эмодзи.",
+  "Send a red envelope": "Отправить красный конверт",
+  "ORN in all": "Всего ORN",
+  "How many people can open it": "Сколько человек могут открыть",
+  "Red envelope": "Красный конверт",
+  "Tap to open": "Нажмите, чтобы открыть",
+  "On its way…": "В пути…",
+  "This envelope didn't arrive": "Этот конверт не дошёл",
+  "All opened": "Все открыты",
+  "ORN for you": "ORN для вас",
+  "All gone": "Всё разобрали",
+  "Not sent": "Не отправлен",
+  "This envelope has expired.": "Срок этого конверта истёк.",
+  "Too late. Every share has been taken.": "Слишком поздно. Все доли уже разобрали.",
+  "This envelope is on its way. It can be opened as soon as the network settles the payment.": "Этот конверт в пути. Его можно будет открыть, как только сеть подтвердит платёж.",
+  "This envelope didn't arrive, so there's nothing in it to open.": "Этот конверт не дошёл, поэтому открывать нечего.",
+  "Link one of your wallets to open red envelopes.": "Привяжите один из своих кошельков, чтобы открывать красные конверты.",
+  "Sign in to Orien Network to open red envelopes.": "Войдите в Orien Network, чтобы открывать красные конверты.",
+  "Choose how much ORN to put in.": "Выберите, сколько ORN положить.",
+  "Say how many people can open it.": "Укажите, сколько человек могут открыть.",
+  "Luckiest": "Самый везучий"
 }

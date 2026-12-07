@@ -2221,6 +2221,58 @@
     [
       "^minWallet asks for Orien Wallet ([\\d.]+), newer than this one \\(([\\d.]+)\\): people on older wallets are asked to update first\\.$",
       "minWallet, bundan ({1}) daha yeni olan Orien Wallet {0} istiyor: eski cüzdan kullananlardan önce güncellemeleri istenir."
+    ],
+    [
+      "^You got ([0-9.,]+) ORN$",
+      "{0} ORN kazandın"
+    ],
+    [
+      "^Waiting for (.+) to open it\\.?$",
+      "{0} kişisinin açması bekleniyor"
+    ],
+    [
+      "^([0-9]+) shares · ([0-9.,]+) ORN$",
+      "{0} pay · {1} ORN"
+    ],
+    [
+      "^Send ([0-9.,]+) ORN$",
+      "{0} ORN gönder"
+    ],
+    [
+      "^A red envelope holds at least ([0-9.,]+) ORN\\.$",
+      "Bir kırmızı zarfta en az {0} ORN olur."
+    ],
+    [
+      "^At most ([0-9]+) people can open one envelope\\.$",
+      "Bir zarfı en fazla {0} kişi açabilir."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first ([0-9]+) people to open it get a random share each\\. Whatever isn't opened in 24 hours comes back to you\\.$",
+      "Bu cüzdandan {0} ORN gönderir. Açan ilk {1} kişi rastgele birer pay alır. 24 saat içinde açılmayanlar sana geri döner."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first person to open it gets it all\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Bu cüzdandan {0} ORN gönderir. İlk açan kişi hepsini alır. 24 saat içinde açılmazsa sana geri döner."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet in a red envelope for (.+)\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Bu cüzdandan {1} için kırmızı zarf içinde {0} ORN gönderir. 24 saat içinde açılmazsa sana geri döner."
+    ],
+    [
+      "^Every share needs at least ([0-9.,]+) ORN, so ([0-9.,]+) ORN is enough for ([0-9]+) people\\.$",
+      "Her pay en az {0} ORN olmalı, yani {1} ORN en fazla {2} kişiye yeter."
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) of ([0-9.,]+) ORN$",
+      "{1} kişiden {0} kişi açtı · {3} ORN'dan {2} ORN"
+    ],
+    [
+      "^All ([0-9]+) opened · ([0-9.,]+) ORN$",
+      "{0} kişinin hepsi açtı · {1} ORN"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
+      "{1} kişiden {0} kişi açtı · {2} ORN {3} kişisine geri döndü"
     ]
   ],
   "_guides": {
@@ -2948,5 +3000,25 @@
   "Objects": "Nesneler",
   "Symbols": "Semboller",
   "Flags": "Bayraklar",
-  "The emoji didn't load.": "Emojiler yüklenemedi."
+  "The emoji didn't load.": "Emojiler yüklenemedi.",
+  "Send a red envelope": "Kırmızı zarf gönder",
+  "ORN in all": "Toplam ORN",
+  "How many people can open it": "Kaç kişi açabilir",
+  "Red envelope": "Kırmızı zarf",
+  "Tap to open": "Açmak için dokun",
+  "On its way…": "Yolda…",
+  "This envelope didn't arrive": "Bu zarf ulaşmadı",
+  "All opened": "Hepsi açıldı",
+  "ORN for you": "Senin ORN'n",
+  "All gone": "Hepsi bitti",
+  "Not sent": "Gönderilmedi",
+  "This envelope has expired.": "Bu zarfın süresi doldu.",
+  "Too late. Every share has been taken.": "Çok geç. Tüm paylar alındı.",
+  "This envelope is on its way. It can be opened as soon as the network settles the payment.": "Bu zarf yolda. Ağ ödemeyi onaylar onaylamaz açılabilir.",
+  "This envelope didn't arrive, so there's nothing in it to open.": "Bu zarf ulaşmadı, yani içinde açılacak bir şey yok.",
+  "Link one of your wallets to open red envelopes.": "Kırmızı zarfları açmak için cüzdanlarından birini bağla.",
+  "Sign in to Orien Network to open red envelopes.": "Kırmızı zarfları açmak için Orien Network'e giriş yap.",
+  "Choose how much ORN to put in.": "İçine ne kadar ORN koyacağını seç.",
+  "Say how many people can open it.": "Kaç kişinin açabileceğini yaz.",
+  "Luckiest": "En şanslı"
 }

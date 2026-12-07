@@ -2221,6 +2221,58 @@
     [
       "^minWallet asks for Orien Wallet ([\\d.]+), newer than this one \\(([\\d.]+)\\): people on older wallets are asked to update first\\.$",
       "minWallet이 이 버전({1})보다 새로운 Orien Wallet {0}을 요구합니다. 이전 지갑 사용자는 먼저 업데이트하라는 안내를 받습니다."
+    ],
+    [
+      "^You got ([0-9.,]+) ORN$",
+      "{0} ORN을 받았어요"
+    ],
+    [
+      "^Waiting for (.+) to open it\\.?$",
+      "{0}님이 열기를 기다리는 중"
+    ],
+    [
+      "^([0-9]+) shares · ([0-9.,]+) ORN$",
+      "{0}명 · {1} ORN"
+    ],
+    [
+      "^Send ([0-9.,]+) ORN$",
+      "{0} ORN 보내기"
+    ],
+    [
+      "^A red envelope holds at least ([0-9.,]+) ORN\\.$",
+      "세뱃돈 봉투에는 최소 {0} ORN이 들어가야 해요."
+    ],
+    [
+      "^At most ([0-9]+) people can open one envelope\\.$",
+      "봉투 하나는 최대 {0}명이 열 수 있어요."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first ([0-9]+) people to open it get a random share each\\. Whatever isn't opened in 24 hours comes back to you\\.$",
+      "이 지갑에서 {0} ORN을 보내요. 먼저 연 {1}명이 각자 무작위 금액을 받아요. 24시간 안에 열리지 않은 금액은 돌아와요."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first person to open it gets it all\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "이 지갑에서 {0} ORN을 보내요. 가장 먼저 연 사람이 전부 받아요. 24시간 안에 열리지 않으면 돌아와요."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet in a red envelope for (.+)\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "이 지갑에서 {0} ORN을 {1}님에게 세뱃돈 봉투로 보내요. 24시간 안에 열리지 않으면 돌아와요."
+    ],
+    [
+      "^Every share needs at least ([0-9.,]+) ORN, so ([0-9.,]+) ORN is enough for ([0-9]+) people\\.$",
+      "한 몫은 최소 {0} ORN이어야 해서 {1} ORN이면 {2}명까지예요."
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) of ([0-9.,]+) ORN$",
+      "{1}명 중 {0}명 열림 · {3} ORN 중 {2} ORN"
+    ],
+    [
+      "^All ([0-9]+) opened · ([0-9.,]+) ORN$",
+      "{0}명 모두 열림 · {1} ORN"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
+      "{1}명 중 {0}명 열림 · {2} ORN이 {3}님에게 돌아감"
     ]
   ],
   "_guides": {
@@ -2948,5 +3000,25 @@
   "Objects": "사물",
   "Symbols": "기호",
   "Flags": "깃발",
-  "The emoji didn't load.": "이모지를 불러오지 못했습니다."
+  "The emoji didn't load.": "이모지를 불러오지 못했습니다.",
+  "Send a red envelope": "세뱃돈 봉투 보내기",
+  "ORN in all": "총 ORN",
+  "How many people can open it": "열 수 있는 인원",
+  "Red envelope": "세뱃돈 봉투",
+  "Tap to open": "눌러서 열기",
+  "On its way…": "보내는 중…",
+  "This envelope didn't arrive": "이 봉투는 도착하지 않았어요",
+  "All opened": "모두 열림",
+  "ORN for you": "내가 받은 ORN",
+  "All gone": "다 가져갔어요",
+  "Not sent": "보내지 않음",
+  "This envelope has expired.": "이 봉투는 만료되었어요.",
+  "Too late. Every share has been taken.": "너무 늦었어요. 모든 몫이 다 나갔어요.",
+  "This envelope is on its way. It can be opened as soon as the network settles the payment.": "이 봉투는 보내는 중이에요. 네트워크가 결제를 확정하면 바로 열 수 있어요.",
+  "This envelope didn't arrive, so there's nothing in it to open.": "이 봉투는 도착하지 않아서 열 수 있는 게 없어요.",
+  "Link one of your wallets to open red envelopes.": "지갑 하나를 연결하면 세뱃돈 봉투를 열 수 있어요.",
+  "Sign in to Orien Network to open red envelopes.": "Orien Network에 로그인하면 세뱃돈 봉투를 열 수 있어요.",
+  "Choose how much ORN to put in.": "넣을 ORN 금액을 고르세요.",
+  "Say how many people can open it.": "열 수 있는 인원을 적어 주세요.",
+  "Luckiest": "최고 행운"
 }

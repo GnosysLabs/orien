@@ -2221,6 +2221,58 @@
     [
       "^minWallet asks for Orien Wallet ([\\d.]+), newer than this one \\(([\\d.]+)\\): people on older wallets are asked to update first\\.$",
       "minWallet は Orien Wallet {0} を求めています。これ（{1}）より新しいため、古いウォレットの人にはまず更新が求められます。"
+    ],
+    [
+      "^You got ([0-9.,]+) ORN$",
+      "{0} ORN をゲット"
+    ],
+    [
+      "^Waiting for (.+) to open it\\.?$",
+      "{0} が開けるのを待っています"
+    ],
+    [
+      "^([0-9]+) shares · ([0-9.,]+) ORN$",
+      "{0} 人分 · {1} ORN"
+    ],
+    [
+      "^Send ([0-9.,]+) ORN$",
+      "{0} ORN を送る"
+    ],
+    [
+      "^A red envelope holds at least ([0-9.,]+) ORN\\.$",
+      "お年玉袋には最低 {0} ORN が必要です。"
+    ],
+    [
+      "^At most ([0-9]+) people can open one envelope\\.$",
+      "1 つの袋を開けられるのは最大 {0} 人です。"
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first ([0-9]+) people to open it get a random share each\\. Whatever isn't opened in 24 hours comes back to you\\.$",
+      "このウォレットから {0} ORN を送ります。最初に開けた {1} 人がそれぞれランダムな額を受け取ります。24 時間以内に開けられなかった分はあなたに戻ります。"
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first person to open it gets it all\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "このウォレットから {0} ORN を送ります。最初に開けた人が全額を受け取ります。24 時間以内に開けられなければ、あなたに戻ります。"
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet in a red envelope for (.+)\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "このウォレットから {0} ORN を {1} 宛てのお年玉袋で送ります。24 時間以内に開けられなければ、あなたに戻ります。"
+    ],
+    [
+      "^Every share needs at least ([0-9.,]+) ORN, so ([0-9.,]+) ORN is enough for ([0-9]+) people\\.$",
+      "1 人分は最低 {0} ORN 必要なので、{1} ORN で {2} 人分までです。"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) of ([0-9.,]+) ORN$",
+      "{1} 人中 {0} 人が開封 · {3} ORN 中 {2} ORN"
+    ],
+    [
+      "^All ([0-9]+) opened · ([0-9.,]+) ORN$",
+      "{0} 人全員が開封 · {1} ORN"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
+      "{1} 人中 {0} 人が開封 · {2} ORN が {3} に戻りました"
     ]
   ],
   "_guides": {
@@ -2948,5 +3000,25 @@
   "Objects": "物",
   "Symbols": "記号",
   "Flags": "旗",
-  "The emoji didn't load.": "絵文字を読み込めませんでした。"
+  "The emoji didn't load.": "絵文字を読み込めませんでした。",
+  "Send a red envelope": "お年玉袋を送る",
+  "ORN in all": "ORN の合計",
+  "How many people can open it": "開けられる人数",
+  "Red envelope": "お年玉袋",
+  "Tap to open": "タップして開ける",
+  "On its way…": "送信中…",
+  "This envelope didn't arrive": "この袋は届きませんでした",
+  "All opened": "すべて開封済み",
+  "ORN for you": "ORN をゲット",
+  "All gone": "なくなりました",
+  "Not sent": "未送信",
+  "This envelope has expired.": "この袋は期限切れです。",
+  "Too late. Every share has been taken.": "遅かった！すべての分け前が取られました。",
+  "This envelope is on its way. It can be opened as soon as the network settles the payment.": "この袋は送信中です。ネットワークが支払いを確定するとすぐに開けられます。",
+  "This envelope didn't arrive, so there's nothing in it to open.": "この袋は届かなかったため、中身はありません。",
+  "Link one of your wallets to open red envelopes.": "ウォレットを一つ連携すると、お年玉袋を開けられます。",
+  "Sign in to Orien Network to open red envelopes.": "Orien Network にサインインすると、お年玉袋を開けられます。",
+  "Choose how much ORN to put in.": "入れる ORN の額を選んでください。",
+  "Say how many people can open it.": "開けられる人数を入力してください。",
+  "Luckiest": "一番ラッキー"
 }

@@ -2221,6 +2221,58 @@
     [
       "^minWallet asks for Orien Wallet ([\\d.]+), newer than this one \\(([\\d.]+)\\): people on older wallets are asked to update first\\.$",
       "minWallet yêu cầu Orien Wallet {0}, mới hơn bản này ({1}): người dùng ví cũ sẽ được yêu cầu cập nhật trước."
+    ],
+    [
+      "^You got ([0-9.,]+) ORN$",
+      "Bạn nhận được {0} ORN"
+    ],
+    [
+      "^Waiting for (.+) to open it\\.?$",
+      "Đang chờ {0} mở"
+    ],
+    [
+      "^([0-9]+) shares · ([0-9.,]+) ORN$",
+      "{0} phần · {1} ORN"
+    ],
+    [
+      "^Send ([0-9.,]+) ORN$",
+      "Gửi {0} ORN"
+    ],
+    [
+      "^A red envelope holds at least ([0-9.,]+) ORN\\.$",
+      "Một bao lì xì có ít nhất {0} ORN."
+    ],
+    [
+      "^At most ([0-9]+) people can open one envelope\\.$",
+      "Tối đa {0} người có thể mở một bao lì xì."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first ([0-9]+) people to open it get a random share each\\. Whatever isn't opened in 24 hours comes back to you\\.$",
+      "Gửi {0} ORN từ ví này. {1} người mở đầu tiên mỗi người nhận một phần ngẫu nhiên. Phần không được mở trong 24 giờ sẽ trả lại cho bạn."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first person to open it gets it all\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Gửi {0} ORN từ ví này. Người mở đầu tiên nhận tất cả. Nếu không được mở trong 24 giờ, sẽ trả lại cho bạn."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet in a red envelope for (.+)\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Gửi {0} ORN từ ví này trong bao lì xì cho {1}. Nếu không được mở trong 24 giờ, sẽ trả lại cho bạn."
+    ],
+    [
+      "^Every share needs at least ([0-9.,]+) ORN, so ([0-9.,]+) ORN is enough for ([0-9]+) people\\.$",
+      "Mỗi phần cần ít nhất {0} ORN, nên {1} ORN đủ cho {2} người."
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) of ([0-9.,]+) ORN$",
+      "{0}/{1} đã mở · {2}/{3} ORN"
+    ],
+    [
+      "^All ([0-9]+) opened · ([0-9.,]+) ORN$",
+      "Đã mở cả {0} · {1} ORN"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
+      "{0}/{1} đã mở · {2} ORN đã trả lại cho {3}"
     ]
   ],
   "_guides": {
@@ -2948,5 +3000,25 @@
   "Objects": "Đồ vật",
   "Symbols": "Ký hiệu",
   "Flags": "Cờ",
-  "The emoji didn't load.": "Không tải được biểu tượng cảm xúc."
+  "The emoji didn't load.": "Không tải được biểu tượng cảm xúc.",
+  "Send a red envelope": "Gửi lì xì",
+  "ORN in all": "Tổng ORN",
+  "How many people can open it": "Bao nhiêu người có thể mở",
+  "Red envelope": "Bao lì xì",
+  "Tap to open": "Chạm để mở",
+  "On its way…": "Đang gửi…",
+  "This envelope didn't arrive": "Bao lì xì này đã không đến",
+  "All opened": "Đã mở hết",
+  "ORN for you": "ORN dành cho bạn",
+  "All gone": "Hết rồi",
+  "Not sent": "Chưa gửi",
+  "This envelope has expired.": "Bao lì xì này đã hết hạn.",
+  "Too late. Every share has been taken.": "Muộn rồi. Tất cả phần đã được nhận.",
+  "This envelope is on its way. It can be opened as soon as the network settles the payment.": "Bao lì xì này đang được gửi. Có thể mở ngay khi mạng xác nhận thanh toán.",
+  "This envelope didn't arrive, so there's nothing in it to open.": "Bao lì xì này đã không đến nên không có gì để mở.",
+  "Link one of your wallets to open red envelopes.": "Liên kết một ví của bạn để mở lì xì.",
+  "Sign in to Orien Network to open red envelopes.": "Đăng nhập Orien Network để mở lì xì.",
+  "Choose how much ORN to put in.": "Chọn số ORN muốn bỏ vào.",
+  "Say how many people can open it.": "Cho biết bao nhiêu người có thể mở.",
+  "Luckiest": "May mắn nhất"
 }

@@ -2221,6 +2221,58 @@
     [
       "^minWallet asks for Orien Wallet ([\\d.]+), newer than this one \\(([\\d.]+)\\): people on older wallets are asked to update first\\.$",
       "minWallet demande Orien Wallet {0}, plus récent que celui-ci ({1}) : les personnes sur une version plus ancienne devront d'abord mettre à jour."
+    ],
+    [
+      "^You got ([0-9.,]+) ORN$",
+      "Vous avez reçu {0} ORN"
+    ],
+    [
+      "^Waiting for (.+) to open it\\.?$",
+      "En attente que {0} l'ouvre"
+    ],
+    [
+      "^([0-9]+) shares · ([0-9.,]+) ORN$",
+      "{0} parts · {1} ORN"
+    ],
+    [
+      "^Send ([0-9.,]+) ORN$",
+      "Envoyer {0} ORN"
+    ],
+    [
+      "^A red envelope holds at least ([0-9.,]+) ORN\\.$",
+      "Une enveloppe rouge contient au moins {0} ORN."
+    ],
+    [
+      "^At most ([0-9]+) people can open one envelope\\.$",
+      "Au plus {0} personnes peuvent ouvrir une enveloppe."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first ([0-9]+) people to open it get a random share each\\. Whatever isn't opened in 24 hours comes back to you\\.$",
+      "Envoie {0} ORN depuis ce portefeuille. Les {1} premières personnes qui l'ouvrent reçoivent chacune une part au hasard. Ce qui n'est pas ouvert en 24 heures vous revient."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet\\. The first person to open it gets it all\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Envoie {0} ORN depuis ce portefeuille. La première personne qui l'ouvre prend tout. Si elle n'est pas ouverte en 24 heures, elle vous revient."
+    ],
+    [
+      "^Sends ([0-9.,]+) ORN from this wallet in a red envelope for (.+)\\. If it isn't opened in 24 hours, it comes back to you\\.$",
+      "Envoie {0} ORN depuis ce portefeuille dans une enveloppe rouge pour {1}. Si elle n'est pas ouverte en 24 heures, elle vous revient."
+    ],
+    [
+      "^Every share needs at least ([0-9.,]+) ORN, so ([0-9.,]+) ORN is enough for ([0-9]+) people\\.$",
+      "Chaque part doit faire au moins {0} ORN, donc {1} ORN suffisent pour {2} personnes."
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) of ([0-9.,]+) ORN$",
+      "{0} sur {1} ouvertes · {2} sur {3} ORN"
+    ],
+    [
+      "^All ([0-9]+) opened · ([0-9.,]+) ORN$",
+      "Les {0} ouvertes · {1} ORN"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened · ([0-9.,]+) ORN went back to (.+)$",
+      "{0} sur {1} ouvertes · {2} ORN rendus à {3}"
     ]
   ],
   "_guides": {
@@ -2948,5 +3000,25 @@
   "Objects": "Objets",
   "Symbols": "Symboles",
   "Flags": "Drapeaux",
-  "The emoji didn't load.": "Les emojis n'ont pas pu être chargés."
+  "The emoji didn't load.": "Les emojis n'ont pas pu être chargés.",
+  "Send a red envelope": "Envoyer une enveloppe rouge",
+  "ORN in all": "ORN au total",
+  "How many people can open it": "Combien de personnes peuvent l'ouvrir",
+  "Red envelope": "Enveloppe rouge",
+  "Tap to open": "Touchez pour ouvrir",
+  "On its way…": "En route…",
+  "This envelope didn't arrive": "Cette enveloppe n'est pas arrivée",
+  "All opened": "Toutes ouvertes",
+  "ORN for you": "ORN pour vous",
+  "All gone": "Plus rien",
+  "Not sent": "Pas envoyée",
+  "This envelope has expired.": "Cette enveloppe a expiré.",
+  "Too late. Every share has been taken.": "Trop tard. Toutes les parts ont été prises.",
+  "This envelope is on its way. It can be opened as soon as the network settles the payment.": "Cette enveloppe est en route. Elle pourra être ouverte dès que le réseau aura confirmé le paiement.",
+  "This envelope didn't arrive, so there's nothing in it to open.": "Cette enveloppe n'est pas arrivée, il n'y a donc rien à ouvrir.",
+  "Link one of your wallets to open red envelopes.": "Liez un de vos portefeuilles pour ouvrir les enveloppes rouges.",
+  "Sign in to Orien Network to open red envelopes.": "Connectez-vous à Orien Network pour ouvrir les enveloppes rouges.",
+  "Choose how much ORN to put in.": "Choisissez combien d'ORN y mettre.",
+  "Say how many people can open it.": "Indiquez combien de personnes peuvent l'ouvrir.",
+  "Luckiest": "Le plus chanceux"
 }
