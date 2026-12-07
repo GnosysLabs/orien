@@ -2277,6 +2277,10 @@
     [
       "^Your ORN left this wallet, but the envelope couldn't be posted \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
       "ORN이 이 지갑에서 나갔지만 봉투를 올리지 못했어요 ({0}). 약 두 시간 안에 이 지갑으로 돌아와요."
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "{1}개 중 {0}개 열림"
     ]
   ],
   "_guides": {
@@ -3028,5 +3032,6 @@
   "Sent a red envelope": "세뱃돈 봉투를 보냈어요",
   "sent you a red envelope": "님이 세뱃돈 봉투를 보냈어요",
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "나눠 줄 때 드는 네트워크 수수료로 0.1%를 조금 더 내요. 쓰이지 않은 금액도 돌려받아요.",
-  "Red envelopes aren't available right now.": "지금은 빨간 봉투를 쓸 수 없어요."
+  "Red envelopes aren't available right now.": "지금은 빨간 봉투를 쓸 수 없어요.",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "모두 받거나 하루가 지날 때까지 다른 사람들이 열 수 있어요. 그때 남은 금액은 돌려받아요."
 }

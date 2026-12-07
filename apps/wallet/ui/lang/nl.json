@@ -2277,6 +2277,10 @@
     [
       "^Your ORN left this wallet, but the envelope couldn't be posted \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
       "Je ORN heeft deze wallet verlaten, maar de envelop kon niet geplaatst worden ({0}). Het komt binnen ongeveer twee uur terug in deze wallet."
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "{0} van {1} geopend"
     ]
   ],
   "_guides": {
@@ -3028,5 +3032,6 @@
   "Sent a red envelope": "Stuurde een rode envelop",
   "sent you a red envelope": "stuurde je een rode envelop",
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Een klein beetje extra, 0,1%, dekt de netwerkkosten voor het uitbetalen; wat niet gebruikt wordt, komt ook terug.",
-  "Red envelopes aren't available right now.": "Rode enveloppen zijn nu niet beschikbaar."
+  "Red envelopes aren't available right now.": "Rode enveloppen zijn nu niet beschikbaar.",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Anderen kunnen hem openen tot alles op is of er een dag voorbij is. Wat er dan over is, komt terug naar jou."
 }

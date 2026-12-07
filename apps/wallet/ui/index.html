@@ -17865,7 +17865,7 @@
     if (e.mine != null) return `You got ${envOrn(e.mine)} ORN`;
     if (e.state === "expired") return "Expired";
     if (e.state === "done" || !e.left) return "All opened";
-    if (!chat.room && mineSent) return `Waiting for ${chat.conv ? chat.conv.with_name : "them"} to open it`;
+    if (mineSent) return chat.room ? `${(e.claims || []).length} of ${e.shares} opened` : `Waiting for ${chat.conv ? chat.conv.with_name : "them"} to open it`;
     return "Tap to open";
   }
   // The envelope in the chat. One that's still there to open wobbles as it
@@ -17874,7 +17874,7 @@
     if (!e) return "";
     envs.set(e.id, e);
     const mineSent = envMine(e);
-    const live = e.state === "open" && e.mine == null && e.left > 0 && !(!chat.room && mineSent);
+    const live = e.state === "open" && e.mine == null && e.left > 0 && !mineSent;
     return `<button class="env-msg${live ? " wobble" : " seen"}" data-env="${e.id}">
       <span class="env-face"></span><span class="env-words"><b>Red envelope</b><small>${esc(envLine(e))}</small></span></button>`;
   }
@@ -18002,7 +18002,7 @@
   // The envelope as it stands: shut with its seal to tap, or already open.
   function eoPaint(e, still) {
     const box = $("eo-env"), mineSent = envMine(e);
-    const canOpen = e.state === "open" && e.mine == null && e.left > 0 && !(!chat.room && mineSent);
+    const canOpen = e.state === "open" && e.mine == null && e.left > 0 && !mineSent;
     box.className = "eo-env";
     const from = (e.sender && e.sender.name) || "Someone";
     $("eo-from").innerHTML = `${mkAvatar(e.sender && e.sender.name, e.sender && e.sender.picture)}<b>From ${esc(from)}</b><span>${e.shares > 1 ? `${e.shares} shares · ${envOrn(e.orn)} ORN` : `${envOrn(e.orn)} ORN`}</span>`;
@@ -18011,18 +18011,18 @@
     let note = "";
     if (e.state === "settling") note = "This envelope is on its way. It can be opened as soon as the network settles the payment.";
     else if (e.state === "failed") note = "This envelope didn't arrive, so there's nothing in it to open.";
-    else if (e.mine == null && !canOpen) note = !chat.room && mineSent && e.state === "open" ? `Waiting for ${chat.conv ? chat.conv.with_name : "them"} to open it.` : e.state === "expired" ? "This envelope has expired." : "Too late. Every share has been taken.";
+    else if (e.mine == null && !canOpen) note = mineSent && e.state === "open" ? (chat.room ? "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you." : `Waiting for ${chat.conv ? chat.conv.with_name : "them"} to open it.`) : e.state === "expired" ? "This envelope has expired." : "Too late. Every share has been taken.";
     if (e.mine != null) {
       $("eo-amt").textContent = envOrn(e.mine);
       $("eo-amt-sub").textContent = "ORN for you";
       box.classList.add("opened", "still");
-    } else if (!canOpen && e.state !== "settling") {
+    } else if (!canOpen && e.state !== "settling" && !(mineSent && e.state === "open")) {
       $("eo-amt").textContent = e.state === "expired" ? "Expired" : e.state === "failed" ? "Not sent" : "All gone";
       $("eo-amt-sub").textContent = "";
       box.classList.add("opened", "still", "missed");
     }
     $("eo-note").textContent = note;
-    $("eo-list").innerHTML = (e.claims || []).length || e.state === "expired" ? eoList(e) : "";
+    $("eo-list").innerHTML = (e.claims || []).length || e.state === "expired" || mineSent ? eoList(e) : "";
   }
   function eoShow(id) {
     const e = envs.get(Number(id));

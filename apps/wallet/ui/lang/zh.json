@@ -2277,6 +2277,10 @@
     [
       "^Your ORN left this wallet, but the envelope couldn't be posted \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
       "你的 ORN 已离开这个钱包，但红包没能发出（{0}）。大约两小时内会退回这个钱包。"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "已领取 {0}/{1}"
     ]
   ],
   "_guides": {
@@ -3028,5 +3032,6 @@
   "Sent a red envelope": "发了一个红包",
   "sent you a red envelope": "给你发了一个红包",
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "额外的 0.1% 用于支付派发时的网络费用；没用完的也会退还。",
-  "Red envelopes aren't available right now.": "红包暂时无法使用。"
+  "Red envelopes aren't available right now.": "红包暂时无法使用。",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "在被领完或满一天之前，其他人都可以领取。届时剩下的会退还给你。"
 }

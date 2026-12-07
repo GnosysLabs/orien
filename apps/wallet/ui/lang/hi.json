@@ -2277,6 +2277,10 @@
     [
       "^Your ORN left this wallet, but the envelope couldn't be posted \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
       "आपके ORN इस वॉलेट से निकल गए, लेकिन लिफ़ाफ़ा पोस्ट नहीं हो सका ({0})। ये लगभग दो घंटे में इस वॉलेट में वापस आ जाएँगे।"
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "{1} में से {0} खुले"
     ]
   ],
   "_guides": {
@@ -3028,5 +3032,6 @@
   "Sent a red envelope": "लाल लिफ़ाफ़ा भेजा",
   "sent you a red envelope": "ने आपको लाल लिफ़ाफ़ा भेजा",
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "0.1% का थोड़ा अतिरिक्त हिस्सा इसे बाँटने की नेटवर्क फ़ीस चुकाता है; जो इस्तेमाल न हो वह भी वापस आता है।",
-  "Red envelopes aren't available right now.": "लाल लिफ़ाफ़े अभी उपलब्ध नहीं हैं।"
+  "Red envelopes aren't available right now.": "लाल लिफ़ाफ़े अभी उपलब्ध नहीं हैं।",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "जब तक सब खत्म न हो जाए या एक दिन न बीत जाए, दूसरे इसे खोल सकते हैं। तब जो बचेगा वह आपको वापस मिलेगा।"
 }

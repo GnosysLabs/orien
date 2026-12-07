@@ -2277,6 +2277,10 @@
     [
       "^Your ORN left this wallet, but the envelope couldn't be posted \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
       "ORN của bạn đã rời ví này, nhưng không đăng được bao lì xì ({0}). Chúng sẽ trở lại ví này trong khoảng hai giờ."
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "Đã mở {0}/{1}"
     ]
   ],
   "_guides": {
@@ -3028,5 +3032,6 @@
   "Sent a red envelope": "Đã gửi lì xì",
   "sent you a red envelope": "đã gửi bạn một bao lì xì",
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Một khoản nhỏ thêm 0,1% trả phí mạng khi chia ra; phần không dùng đến cũng được trả lại.",
-  "Red envelopes aren't available right now.": "Bao lì xì hiện không khả dụng."
+  "Red envelopes aren't available right now.": "Bao lì xì hiện không khả dụng.",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Người khác có thể mở cho đến khi hết hoặc qua một ngày. Phần còn lại khi đó sẽ trả về cho bạn."
 }

@@ -2277,6 +2277,10 @@
     [
       "^Your ORN left this wallet, but the envelope couldn't be posted \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
       "Dein ORN hat diese Wallet verlassen, aber der Umschlag konnte nicht gepostet werden ({0}). Es kommt innerhalb von etwa zwei Stunden in diese Wallet zurück."
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "{0} von {1} geöffnet"
     ]
   ],
   "_guides": {
@@ -3028,5 +3032,6 @@
   "Sent a red envelope": "Hat einen roten Umschlag gesendet",
   "sent you a red envelope": "hat dir einen roten Umschlag gesendet",
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Ein kleiner Aufschlag von 0,1 % deckt die Netzwerkgebühren für die Auszahlung; was nicht gebraucht wird, kommt auch zurück.",
-  "Red envelopes aren't available right now.": "Rote Umschläge sind gerade nicht verfügbar."
+  "Red envelopes aren't available right now.": "Rote Umschläge sind gerade nicht verfügbar.",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Andere können ihn öffnen, bis alles weg ist oder ein Tag vergangen ist. Was dann übrig ist, kommt zu dir zurück."
 }

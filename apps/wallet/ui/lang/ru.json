@@ -2277,6 +2277,10 @@
     [
       "^Your ORN left this wallet, but the envelope couldn't be posted \\((.+)\\)\\. It comes back to this wallet within about two hours\\.$",
       "Ваши ORN ушли с этого кошелька, но конверт не удалось опубликовать ({0}). Они вернутся на этот кошелёк примерно в течение двух часов."
+    ],
+    [
+      "^([0-9]+) of ([0-9]+) opened$",
+      "Открыто {0} из {1}"
     ]
   ],
   "_guides": {
@@ -3028,5 +3032,6 @@
   "Sent a red envelope": "Отправил красный конверт",
   "sent you a red envelope": "отправил вам красный конверт",
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Небольшая надбавка 0,1% покрывает комиссии сети за раздачу; неиспользованное тоже вернётся.",
-  "Red envelopes aren't available right now.": "Красные конверты сейчас недоступны."
+  "Red envelopes aren't available right now.": "Красные конверты сейчас недоступны.",
+  "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Другие могут открывать его, пока всё не разберут или не пройдёт сутки. Остаток вернётся к вам."
 }
