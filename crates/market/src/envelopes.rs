@@ -82,8 +82,6 @@ const CANT: &str = "This red envelope can't be opened";
 pub(crate) struct Guard {
     /// The salted hash of the connection it came from.
     pub connection: Option<String>,
-    /// Whether ORN moved between the opener's wallets and an earlier opener's.
-    pub linked: bool,
 }
 
 /// The line older wallets show in place of the card.
@@ -358,10 +356,8 @@ impl Store {
     ///
     /// In the group chat a share also needs: a wallet verified at least 3
     /// days before the envelope was sent; a message sent in the chat before
-    /// it (not said to the person); no other share of it from the same
-    /// connection; and no ORN between this account's wallets and a wallet
-    /// that already took a share (`guard.linked`, read from the network).
-    /// The last three refuse with the same plain words.
+    /// it (not said to the person); and no other share of it from the same
+    /// connection. The last two refuse with the same plain words.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn envelope_open(
         &self,
@@ -428,7 +424,7 @@ impl Store {
                 )?,
                 None => false,
             };
-            ensure!(talked && !shared && !guard.linked, CANT);
+            ensure!(talked && !shared, CANT);
         }
         self.db.execute("BEGIN IMMEDIATE", [])?;
         let done = (|| -> Result<u64> {
@@ -649,25 +645,6 @@ impl Store {
         Ok(blake3::hash(format!("{salt}:{address}").as_bytes()).to_hex().to_string())
     }
 
-    /// For the linked-wallet rule: the opener's verified wallets, and the
-    /// wallets earlier shares of this group chat envelope went to. Empty
-    /// when there is nothing to check.
-    pub(crate) fn envelope_link_check(&self, id: i64, account: i64) -> Result<(Vec<String>, Vec<String>)> {
-        let room: bool = self.db.query_row("SELECT conversation IS NULL FROM envelopes WHERE id = ?1", [id], |r| r.get(0)).optional()?.unwrap_or(false);
-        let opened: bool = self.db.query_row(
-            "SELECT EXISTS (SELECT 1 FROM envelope_payouts WHERE envelope = ?1 AND account = ?2 AND kind = 'grab')",
-            params![id, account],
-            |r| r.get(0),
-        )?;
-        if !room || opened {
-            return Ok((Vec::new(), Vec::new()));
-        }
-        let mine = self.verified_wallets(account)?.into_iter().map(|w| w.address).collect();
-        let mut s = self.db.prepare("SELECT DISTINCT wallet FROM envelope_payouts WHERE envelope = ?1 AND kind = 'grab'")?;
-        let earlier = s.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
-        Ok((mine, earlier))
-    }
-
     /// Whether `viewer` may see an envelope.
     fn may_see_envelope(&self, envelope: &Envelope, viewer: i64) -> bool {
         envelope.conversation.is_none() || viewer == envelope.sender || Some(viewer) == envelope.recipient
@@ -793,20 +770,11 @@ async fn open(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i6
     let address = [header("cf-connecting-ip"), header("x-forwarded-for").split(',').next().unwrap_or("").trim().to_string()]
         .into_iter()
         .find(|a| !a.is_empty());
-    let (connection, (mine, earlier)) = {
-        let store = app.store();
-        let connection = match address {
-            Some(address) => Some(store.envelope_connection(&address)?),
-            None => None,
-        };
-        (connection, store.envelope_link_check(id, account)?)
+    let connection = match address {
+        Some(address) => Some(app.store().envelope_connection(&address)?),
+        None => None,
     };
-    let linked = if mine.is_empty() || earlier.is_empty() {
-        false
-    } else {
-        crate::api::network(&app, move |p| Ok(linked(p, &mine, &earlier))).await?
-    };
-    let guard = Guard { connection, linked };
+    let guard = Guard { connection };
     let epoch = crate::api::network(&app, |p| p.epoch()).await?;
     let roll = roll().map_err(Failure::Broken)?;
     let store = app.store();
@@ -876,17 +844,6 @@ fn paid(network: &dyn crate::wallets::Payments, from: &orien_ledger::AccountId, 
         start = next;
     }
     found
-}
-
-/// Whether ORN moved between any of `mine` and any of `earlier`, either way,
-/// in the last 120 days.
-fn linked(network: &dyn crate::wallets::Payments, mine: &[String], earlier: &[String]) -> bool {
-    let since = network.epoch().unwrap_or(0).saturating_sub(24 * 120);
-    let paid_by = |to: &str, from: &[String]| -> bool {
-        let Ok(id) = crate::referrals::address_id(to) else { return false };
-        incoming(network, &id, since).iter().any(|p| from.contains(&p.from))
-    };
-    mine.iter().any(|w| paid_by(w, earlier)) || earlier.iter().any(|w| paid_by(w, mine))
 }
 
 /// Opens settling envelopes whose payment the network now shows.
@@ -1096,11 +1053,9 @@ mod tests {
         // Cyd names a second verified wallet of theirs: paid there. Someone else's wouldn't count.
         store.db.execute("INSERT INTO verified_wallets (account, address, amount, epoch, created, proven) VALUES (?1, ?2, 1, 1, 1, 2)", params![c, "9".repeat(64)]).unwrap();
         // The same connection can't take a second share.
-        let same = Guard { connection: Some("x".into()), linked: false };
+        let same = Guard { connection: Some("x".into()) };
         store.db.execute("UPDATE envelope_payouts SET connection = 'x' WHERE account = ?1", [b]).unwrap();
         assert!(store.envelope_open(id, c, None, &same, 11, t + 35, 9).is_err());
-        // Nor a wallet linked to an earlier opener's.
-        assert!(store.envelope_open(id, c, None, &Guard { connection: None, linked: true }, 11, t + 35, 9).is_err());
         // Nor someone who never talked in the chat, or verified too late.
         let quiet = account(&store, "Quiet", &"7".repeat(64));
         assert_eq!(store.envelope_open(id, quiet, None, &Guard::default(), 11, t + 35, 9).unwrap_err().to_string(), CANT);
