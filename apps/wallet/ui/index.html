@@ -1604,6 +1604,17 @@
     background: none; color: var(--dim); font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; cursor: pointer; }
   @media (hover: hover) { .rm-tool:hover { color: var(--ink); background: rgba(var(--tint), 0.06); } }
   .rm-tool:disabled { opacity: .35; cursor: default; }
+  /* Phones: the chat box's photo, GIF and red envelope live under one +,
+     so the message has the room. A dot shows on + until it's first opened. */
+  .rm-plus { position: relative; color: var(--ink); background: rgba(var(--tint), 0.08); transition: transform 0.2s cubic-bezier(.2, .9, .3, 1.2); }
+  .rm-plus.open { transform: rotate(45deg); }
+  body.phone .ch-compose:has(> #rm-plus:not([hidden])) { padding-left: 6px; }
+  .rm-plus.new::after { content: ""; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #e8404a; box-shadow: 0 0 0 2px var(--field); }
+  body.phone #ch-compose > :is(#rm-photo, #rm-gif, #ch-env) { display: none !important; }
+  .rm-plus-menu { width: 210px; transform-origin: bottom left; }
+  .rm-plus-menu .menu-row:disabled { opacity: .35; cursor: default; }
+  .rm-plus-menu .menu-row b { flex: none; width: 18px; text-align: center; font-size: 10px; font-weight: 800; letter-spacing: 0.02em; color: inherit; }
+  .rm-plus-menu .menu-row b.rm-plus-env { font-size: 17px; }
   .rm-reply { flex-shrink: 0; display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px 12px 8px 14px; border-radius: 14px;
     background: var(--surface); font-size: 12.5px; color: var(--dim); }
   .rm-reply-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -5191,7 +5202,13 @@
       <div class="problem" id="ch-problem" hidden></div>
       <div class="rm-reply" id="rm-reply" hidden><span class="rm-reply-text" id="rm-reply-text"></span><button class="ch-ask-x" id="rm-reply-x" aria-label="Stop replying"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <div class="rm-attach" id="rm-attach" hidden></div>
+      <div class="ch-menu rm-plus-menu" id="rm-plus-menu" role="menu" hidden>
+        <button class="menu-row" id="rm-plus-photo" role="menuitem"><span>Photo</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
+        <button class="menu-row" id="rm-plus-gif" role="menuitem"><span>GIF</span><b class="rm-plus-gif">GIF</b></button>
+        <button class="menu-row" id="rm-plus-env" role="menuitem"><span>Red envelope</span><b class="rm-plus-env" data-no-i18n>🧧</b></button>
+      </div>
       <div class="ch-compose" id="ch-compose">
+        <button class="rm-tool rm-plus" id="rm-plus" type="button" title="Add" aria-label="Add a photo, GIF or red envelope" aria-haspopup="menu" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
         <button class="rm-tool" id="rm-photo" type="button" title="Add pictures" aria-label="Add pictures" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
         <button class="rm-tool rm-gif" id="rm-gif" type="button" title="Add a GIF" aria-label="Add a GIF" hidden>GIF</button>
         <button class="rm-tool rm-env" id="ch-env" type="button" title="Send a red envelope" aria-label="Send a red envelope" data-no-i18n hidden>🧧</button>
@@ -16514,7 +16531,7 @@
   }
   document.addEventListener("pointerdown", (e) => {
     for (const m of document.querySelectorAll(".ch-menu:not([hidden])")) {
-      if (!m.contains(e.target) && !e.target.closest("#ch-more, #sl-more, #ls-more, [data-post-menu], #board-who, #ex-cur, #bal-cur, #go-help")) m.hidden = true;
+      if (!m.contains(e.target) && !e.target.closest("#ch-more, #rm-plus, #sl-more, #ls-more, [data-post-menu], #board-who, #ex-cur, #bal-cur, #go-help")) m.hidden = true;
     }
   }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") for (const m of document.querySelectorAll(".ch-menu")) m.hidden = true; });
@@ -17995,6 +18012,45 @@
     setTimeout(() => { veil.hidden = true; }, 200);
   }
   $("ch-env").onclick = envOpenSend;
+  // Phones: + holds the photo, GIF and red envelope buttons, which stay the
+  // source of truth; + shows when any of them would, and each row follows
+  // its button's hidden and disabled state.
+  if (phone) {
+    const tools = [["rm-photo", "rm-plus-photo"], ["rm-gif", "rm-plus-gif"], ["ch-env", "rm-plus-env"]];
+    const PLUS_SEEN = "rm-plus-seen";
+    const plusSync = () => {
+      $("rm-plus").hidden = tools.every(([b]) => $(b).hidden);
+      for (const [b, row] of tools) { $(row).hidden = $(b).hidden; $(row).disabled = $(b).disabled; }
+      if ($("rm-plus").hidden) plusClose();
+    };
+    const plusClose = () => { $("rm-plus-menu").hidden = true; $("rm-plus").classList.remove("open"); };
+    $("rm-plus").classList.toggle("new", !localStorage.getItem(PLUS_SEEN));
+    const watch = new MutationObserver(plusSync);
+    for (const [b] of tools) watch.observe($(b), { attributes: true, attributeFilter: ["hidden", "disabled"] });
+    plusSync();
+    // Tapping + or a row keeps the keyboard where it is.
+    for (const id of ["rm-plus", "rm-plus-menu"]) $(id).addEventListener("pointerdown", (e) => e.preventDefault());
+    $("rm-plus").onclick = () => {
+      const m = $("rm-plus-menu");
+      if (!m.hidden) { plusClose(); return; }
+      for (const other of document.querySelectorAll(".ch-menu")) other.hidden = true;
+      if (m.parentElement !== document.body) document.body.appendChild(m);
+      plusSync();
+      const b = $("rm-plus").getBoundingClientRect();
+      m.style.top = ""; m.style.right = "";
+      m.style.bottom = `${Math.round(window.innerHeight - b.top + 10)}px`;
+      m.style.left = `${Math.round(Math.max(8, b.left - 4))}px`;
+      m.hidden = false;
+      $("rm-plus").classList.add("open");
+      $("rm-plus").classList.remove("new");
+      try { localStorage.setItem(PLUS_SEEN, "1"); } catch {}
+      feel("light");
+    };
+    // Any other way the menu closes (a tap elsewhere, Escape, a scroll) turns the + back.
+    new MutationObserver(() => { if ($("rm-plus-menu").hidden) $("rm-plus").classList.remove("open"); })
+      .observe($("rm-plus-menu"), { attributes: true, attributeFilter: ["hidden"] });
+    for (const [b, row] of tools) $(row).onclick = () => { plusClose(); $(b).click(); };
+  }
   $("env-amounts").onclick = (e) => {
     const b = e.target.closest("[data-env-amount]");
     if (!b) return;
