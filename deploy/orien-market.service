@@ -55,7 +55,6 @@ ExecStart=/usr/local/bin/orien-market \
     --orien-home /var/lib/orien-market/orien-home \
     --referral-wallet /var/lib/orien-market/referral-wallet \
     --referral-home /var/lib/orien-market/orien-referral-home \
-    --referral-dry-run \
     --envelope-wallet /var/lib/orien-market/envelope-wallet \
     --envelope-home /var/lib/orien-market/orien-envelope-home \
     --sign-in-open
