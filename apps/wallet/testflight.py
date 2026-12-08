@@ -159,6 +159,9 @@ def find_build(api, app_id, number):
     params = {"filter[app]": app_id, "sort": "-uploadedDate", "limit": "1",
               "filter[preReleaseVersion.version]": TESTFLIGHT_VERSION}
     if number:
+        # Tauri numbers builds "1.8.11.23", so a bare "23" means that one.
+        if "." not in number:
+            number = "%s.%s" % (TESTFLIGHT_VERSION, number)
         params["filter[version]"] = number
     builds = api.call("GET", "/builds", params)["data"]
     if not builds:
