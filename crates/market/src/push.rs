@@ -1,7 +1,8 @@
-//! Notifications on iPhone when a wallet receives ORN.
+//! Notifications on iPhone and Android when a wallet receives ORN.
 //!
-//! Orien Wallet sends its Apple push token with the addresses of the wallets
-//! in the app (POST /api/market/push/register). Nothing is signed: what an
+//! Orien Wallet sends its push token (Apple's on iPhone, Firebase's on
+//! Android) with the addresses of the wallets in the app (POST
+//! /api/market/push/register). Nothing is signed: what an
 //! address receives is public on the network anyway. A watcher asks the
 //! network every few seconds what each registered address has received,
 //! and for each new payment, or locked payment claimed for it, tells
@@ -13,6 +14,11 @@
 //! requires, signed with a short-lived token made from the founder's Apple
 //! key (a .p8 file). The token goes to curl on its standard input, never on
 //! its command line, where other programs on the server could read it.
+//!
+//! Android phones are reached through Firebase Cloud Messaging, with the
+//! Firebase project's service account key (a .json file). Their tokens are
+//! kept with "fcm:" in front, so one table holds both kinds and the rest of
+//! the Market never needs to know which phone is which.
 
 use crate::api::{App, Failure};
 use crate::store::{Store, now, orien_address, orn};
@@ -44,8 +50,19 @@ pub const TOPIC: &str = "network.orien.wallet";
 
 type Answer = Result<Response, Failure>;
 
-/// A device token tidied, or why it is not one.
-fn device_token(text: &str) -> Result<String> {
+/// What Android tokens are kept under, to tell them from Apple's.
+const FCM: &str = "fcm:";
+
+/// A device token tidied, or why it is not one. Android's come from
+/// Firebase: letters, digits and `-_:`, case kept.
+fn device_token(text: &str, android: bool) -> Result<String> {
+    if android {
+        let token = text.trim();
+        if !(32..=4096).contains(&token.len()) || !token.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_:".contains(&b)) {
+            bail!("not a Firebase push token");
+        }
+        return Ok(format!("{FCM}{token}"));
+    }
     let token = text.trim().to_lowercase();
     if !(64..=400).contains(&token.len()) || !token.len().is_multiple_of(2) || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
         bail!("a push token is 32 to 200 bytes in hexadecimal");
@@ -104,8 +121,12 @@ impl Store {
     /// registering again signed out stops its messages reaching the phone.
     /// `mute` lists the kinds of notification turned off: "received",
     /// "mining", "market" or "swaps"; anything else is ignored.
+    /// `token` is as `device_token` keeps it ("fcm:" in front for Android).
     pub fn register_push(&self, token: &str, sandbox: bool, addresses: &[String], account: Option<i64>, mute: &[String]) -> Result<usize> {
-        let token = device_token(token)?;
+        let token = match token.strip_prefix(FCM) {
+            Some(android) => device_token(android, true)?,
+            None => device_token(token, false)?,
+        };
         let mut muted: Vec<&str> = MUTABLE.iter().copied().filter(|kind| mute.iter().any(|m| m.trim() == *kind)).collect();
         muted.dedup();
         let muted = muted.join(",");
@@ -140,7 +161,7 @@ impl Store {
     }
 
     pub fn unregister_push(&self, token: &str) -> Result<()> {
-        let token = token.trim().to_lowercase();
+        let token = if token.starts_with(FCM) { token.trim().to_string() } else { token.trim().to_lowercase() };
         self.db.execute("DELETE FROM push_addresses WHERE token = ?1", [&token])?;
         self.db.execute("DELETE FROM push_tokens WHERE token = ?1", [&token])?;
         self.forget_unwatched()
@@ -459,6 +480,174 @@ impl Notify for Apns {
     }
 }
 
+/// Firebase Cloud Messaging, for Android phones.
+pub struct Fcm {
+    account: Option<ServiceAccount>,
+    /// Google's access token, and when it runs out.
+    access: Mutex<Option<(String, u64)>>,
+}
+
+/// The parts of a Firebase service account key that are used.
+#[derive(Deserialize)]
+struct ServiceAccount {
+    project_id: String,
+    client_email: String,
+    private_key: String,
+    #[serde(default = "google_token_uri")]
+    token_uri: String,
+}
+
+fn google_token_uri() -> String {
+    "https://oauth2.googleapis.com/token".into()
+}
+
+impl Fcm {
+    /// With the service account key Firebase gives (Project settings,
+    /// Service accounts, Generate new private key).
+    pub fn load(json: &Path) -> Result<Fcm> {
+        let text = std::fs::read(json).with_context(|| format!("cannot read the Firebase key {}", json.display()))?;
+        let account: ServiceAccount = serde_json::from_slice(&text).context("the Firebase key is not a service account key")?;
+        openssl::pkey::PKey::private_key_from_pem(account.private_key.as_bytes()).context("the Firebase key's private key does not read")?;
+        Ok(Fcm { account: Some(account), access: Mutex::new(None) })
+    }
+
+    /// No key yet: Android notifications are written to the log instead.
+    pub fn off() -> Fcm {
+        Fcm { account: None, access: Mutex::new(None) }
+    }
+
+    /// The assertion Google trades for an access token (RS256), good for an hour.
+    fn assertion(account: &ServiceAccount, at: u64) -> Result<String> {
+        let head = base64url(json!({ "alg": "RS256", "typ": "JWT" }).to_string().as_bytes());
+        let claims = base64url(
+            json!({
+                "iss": account.client_email,
+                "scope": "https://www.googleapis.com/auth/firebase.messaging",
+                "aud": account.token_uri,
+                "iat": at,
+                "exp": at + 3600,
+            })
+            .to_string()
+            .as_bytes(),
+        );
+        let message = format!("{head}.{claims}");
+        let key = openssl::pkey::PKey::private_key_from_pem(account.private_key.as_bytes())?;
+        let mut signer = openssl::sign::Signer::new(openssl::hash::MessageDigest::sha256(), &key)?;
+        signer.update(message.as_bytes())?;
+        Ok(format!("{message}.{}", base64url(&signer.sign_to_vec()?)))
+    }
+
+    /// An access token for Firebase, asked of Google again shortly before it runs out.
+    fn access(&self, account: &ServiceAccount) -> Result<String> {
+        let mut access = self.access.lock().unwrap();
+        if let Some((token, until)) = &*access
+            && now() + 300 < *until
+        {
+            return Ok(token.clone());
+        }
+        let assertion = Self::assertion(account, now())?;
+        let mut response = ureq::post(&account.token_uri)
+            .config()
+            .http_status_as_error(false)
+            .timeout_global(Some(Duration::from_secs(15)))
+            .build()
+            .send_form([("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"), ("assertion", assertion.as_str())])
+            .context("cannot reach Google for a Firebase token")?;
+        let status = response.status();
+        let text = response.body_mut().read_to_string().unwrap_or_default();
+        if !status.is_success() {
+            bail!("Google refused the Firebase key ({status}): {text}");
+        }
+        let answer: serde_json::Value = serde_json::from_str(&text)?;
+        let token = answer["access_token"].as_str().context("Google gave no access token")?.to_string();
+        let until = now() + answer["expires_in"].as_u64().unwrap_or(3600);
+        *access = Some((token.clone(), until));
+        Ok(token)
+    }
+}
+
+/// Apple's payload, as Firebase takes it: the alert as the notification,
+/// everything else (address, kind, what to open) as data, in words.
+pub fn fcm_message(token: &str, payload: &str) -> serde_json::Value {
+    let apple: serde_json::Value = serde_json::from_str(payload).unwrap_or_default();
+    let alert = &apple["aps"]["alert"];
+    let title = alert["title"].as_str().unwrap_or("Orien Wallet");
+    let body = alert["body"].as_str().unwrap_or("");
+    let mut data = serde_json::Map::new();
+    if let Some(fields) = apple.as_object() {
+        for (key, value) in fields.iter().filter(|(key, _)| *key != "aps") {
+            data.insert(key.clone(), json!(value.as_str().map_or_else(|| value.to_string(), str::to_string)));
+        }
+    }
+    json!({
+        "message": {
+            "token": token,
+            "notification": { "title": title, "body": body },
+            "data": data,
+            "android": {
+                "priority": "high",
+                "notification": { "channel_id": "orien", "sound": "default", "icon": "ic_notification" },
+            },
+        }
+    })
+}
+
+impl Notify for Fcm {
+    fn notify(&self, phone: &str, _sandbox: bool, payload: &str) -> Sent {
+        let Some(account) = &self.account else {
+            println!("would notify Android {}…: {payload}", &phone[..phone.len().min(8)]);
+            return Sent::Delivered;
+        };
+        let access = match self.access(account) {
+            Ok(access) => access,
+            Err(error) => return Sent::Failed(format!("{error:#}")),
+        };
+        let url = format!("https://fcm.googleapis.com/v1/projects/{}/messages:send", account.project_id);
+        let sent = ureq::post(&url)
+            .header("Authorization", &format!("Bearer {access}"))
+            .config()
+            .http_status_as_error(false)
+            .timeout_global(Some(Duration::from_secs(15)))
+            .build()
+            .send_json(fcm_message(phone, payload));
+        let mut response = match sent {
+            Ok(response) => response,
+            Err(error) => return Sent::Failed(format!("cannot reach Firebase: {error}")),
+        };
+        let status = response.status().as_u16();
+        let body = response.body_mut().read_to_string().unwrap_or_default();
+        match status {
+            200 => Sent::Delivered,
+            // The app was removed, or the token replaced.
+            404 => Sent::Gone,
+            _ if body.contains("UNREGISTERED") => Sent::Gone,
+            400 if body.contains("registration token") => Sent::Gone,
+            401 | 403 => {
+                // A stale access token: ask Google again next time.
+                *self.access.lock().unwrap() = None;
+                Sent::Failed(format!("Firebase answered {status}: {body}"))
+            }
+            _ => Sent::Failed(format!("Firebase answered {status}: {body}")),
+        }
+    }
+}
+
+/// Every phone: Android tokens (kept with "fcm:" in front) to Firebase,
+/// the rest to Apple.
+pub struct Phones {
+    pub apple: Apns,
+    pub android: Fcm,
+}
+
+impl Notify for Phones {
+    fn notify(&self, phone: &str, sandbox: bool, payload: &str) -> Sent {
+        match phone.strip_prefix(FCM) {
+            Some(android) => self.android.notify(android, sandbox, payload),
+            None => self.apple.notify(phone, sandbox, payload),
+        }
+    }
+}
+
 /// One look at the network: notifies each phone of what its addresses
 /// received since the last look.
 pub fn check_once(app: &App, notify: &dyn Notify) -> Result<usize> {
@@ -516,7 +705,7 @@ pub fn check_once(app: &App, notify: &dyn Notify) -> Result<usize> {
 }
 
 /// Watches the network for as long as the server runs.
-pub fn watch(app: Arc<App>, notify: Apns) {
+pub fn watch(app: Arc<App>, notify: impl Notify + 'static) {
     std::thread::spawn(move || {
         loop {
             if let Err(error) = check_once(&app, &notify) {
@@ -560,10 +749,13 @@ pub struct Register {
     /// Kinds of notification turned off: "received", "mining", "market", "swaps".
     #[serde(default)]
     mute: Vec<String>,
+    /// "android" for a Firebase token; Apple's otherwise.
+    #[serde(default)]
+    platform: String,
 }
 
 pub async fn register(State(app): State<Arc<App>>, headers: HeaderMap, Json(body): Json<Register>) -> Answer {
-    let token = device_token(&body.token).map_err(|e| Failure::Refused(e.to_string()))?;
+    let token = device_token(&body.token, body.platform == "android").map_err(|e| Failure::Refused(e.to_string()))?;
     if !allowed(&[format!("token {token}"), format!("from {}", sender(&headers))]) {
         return Err(Failure::Refused("too many registrations for now; try again in a few minutes".into()));
     }
@@ -577,10 +769,13 @@ pub async fn register(State(app): State<Arc<App>>, headers: HeaderMap, Json(body
 #[derive(Deserialize)]
 pub struct Unregister {
     token: String,
+    #[serde(default)]
+    platform: String,
 }
 
 pub async fn unregister(State(app): State<Arc<App>>, Json(body): Json<Unregister>) -> Answer {
-    app.store().unregister_push(&body.token)?;
+    let token = if body.platform == "android" { format!("{FCM}{}", body.token.trim()) } else { body.token };
+    app.store().unregister_push(&token)?;
     Ok(Json(json!({ "ok": true })).into_response())
 }
 
@@ -650,6 +845,51 @@ mod tests {
         let answer = apns.notify(&"ab".repeat(32), true, &payload("You received 0.000000001 ORN", &"cd".repeat(32)));
         println!("{answer:?}");
         assert!(matches!(&answer, Sent::Gone) || matches!(&answer, Sent::Failed(why) if why.contains("Apple answered 403")), "{answer:?}");
+    }
+
+    #[test]
+    fn android_tokens_are_kept_apart_from_apples() {
+        let fcm = "dXk3:APA91bH-abc_DEF".repeat(4);
+        assert_eq!(device_token(&fcm, true).unwrap(), format!("fcm:{fcm}"), "case kept");
+        assert!(device_token("has spaces in it and is long enough to pass", true).is_err());
+        assert!(device_token(&fcm, false).is_err(), "not Apple's");
+        let store = crate::store::Store::in_memory().unwrap();
+        let wallet = "cd".repeat(32);
+        store.register_push(&format!("fcm:{fcm}"), false, std::slice::from_ref(&wallet), None, &[]).unwrap();
+        assert_eq!(store.phones_for(&wallet, "received").unwrap(), vec![(format!("fcm:{fcm}"), false)]);
+        store.unregister_push(&format!("fcm:{fcm}")).unwrap();
+        assert!(store.phones_for(&wallet, "received").unwrap().is_empty());
+    }
+
+    #[test]
+    fn firebase_gets_the_alert_and_the_rest_as_words() {
+        let event = Event { account: 1, address: Some("ab".repeat(32)), body: "Maya sent you a red envelope 🧧".into(), kind: "message", open: json!({ "conversation": 7 }) };
+        let message = fcm_message("t0ken", &event.payload());
+        assert_eq!(message["message"]["token"], "t0ken");
+        assert_eq!(message["message"]["notification"]["title"], "Orien Wallet");
+        assert_eq!(message["message"]["notification"]["body"], "Maya sent you a red envelope 🧧");
+        assert_eq!(message["message"]["data"]["conversation"], "7", "Firebase data is words only");
+        assert_eq!(message["message"]["data"]["kind"], "message");
+        assert!(message["message"]["data"].get("aps").is_none());
+        assert_eq!(message["message"]["android"]["notification"]["channel_id"], "orien");
+    }
+
+    #[test]
+    fn the_assertion_for_google_is_signed_with_the_service_account() {
+        let rsa = openssl::rsa::Rsa::generate(2048).unwrap();
+        let pem = String::from_utf8(rsa.private_key_to_pem().unwrap()).unwrap();
+        let account = ServiceAccount { project_id: "orien".into(), client_email: "push@orien.iam.gserviceaccount.com".into(), private_key: pem, token_uri: google_token_uri() };
+        let assertion = Fcm::assertion(&account, 1_000).unwrap();
+        let parts: Vec<&str> = assertion.split('.').collect();
+        use base64::Engine;
+        let decode = |part: &str| base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(part).unwrap();
+        let claims: serde_json::Value = serde_json::from_slice(&decode(parts[1])).unwrap();
+        assert_eq!(claims["iss"], "push@orien.iam.gserviceaccount.com");
+        assert_eq!(claims["exp"], 4_600);
+        let public = openssl::pkey::PKey::from_rsa(openssl::rsa::Rsa::from_public_components(rsa.n().to_owned().unwrap(), rsa.e().to_owned().unwrap()).unwrap()).unwrap();
+        let mut verifier = openssl::sign::Verifier::new(openssl::hash::MessageDigest::sha256(), &public).unwrap();
+        verifier.update(format!("{}.{}", parts[0], parts[1]).as_bytes()).unwrap();
+        assert!(verifier.verify(&decode(parts[2])).unwrap());
     }
 
     #[test]

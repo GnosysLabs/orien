@@ -35,6 +35,9 @@ mod pair;
 mod profile_link;
 #[cfg(target_os = "ios")]
 mod push;
+#[cfg(target_os = "android")]
+#[path = "push_android.rs"]
+mod push;
 #[cfg(desktop)]
 mod extension;
 #[cfg(desktop)]
@@ -1850,7 +1853,7 @@ fn set_notification(app: AppHandle, kind: String, on: bool) -> Result<(), String
     }
     off.sort();
     fs::write(dir.join("notifications-off.json"), serde_json::to_vec(&off).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
-    #[cfg(target_os = "ios")]
+    #[cfg(mobile)]
     std::thread::spawn(push::sync);
     Ok(())
 }
@@ -3269,10 +3272,11 @@ async fn board_withdraw(app: AppHandle, offer: i64) -> Result<(), String> {
 /// which macOS would drop while asking. Elsewhere there is nothing to ask.
 #[tauri::command]
 fn notifications_ask(app: AppHandle) {
-    // iPhones also sign up with Apple, to be told of payments while closed.
-    #[cfg(target_os = "ios")]
+    // Phones also sign up with Apple or Firebase, to be told of payments
+    // while closed.
+    #[cfg(mobile)]
     push::start(&app);
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(not(mobile))]
     let _ = app;
     #[cfg(target_os = "macos")]
     {
@@ -3298,11 +3302,11 @@ async fn board_wallets_sync(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || board::report_wallets(&dir, false)).await.map_err(|error| error.to_string())?
 }
 
-/// Tells the Market server which wallets this iPhone wants to hear about,
-/// when that changed. Nothing to do elsewhere.
+/// Tells the Market server which wallets this phone wants to hear about,
+/// when that changed. Nothing to do on computers.
 #[tauri::command]
 async fn push_sync() {
-    #[cfg(target_os = "ios")]
+    #[cfg(mobile)]
     let _ = tauri::async_runtime::spawn_blocking(push::sync).await;
 }
 

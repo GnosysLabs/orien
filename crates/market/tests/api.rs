@@ -857,6 +857,33 @@ impl orien_market::push::Notify for Notebook {
 }
 
 #[tokio::test]
+async fn android_phones_register_with_firebase_tokens() {
+    use orien_market::push::check_once;
+    use orien_market::wallets::Incoming;
+    let payments = Arc::new(Fake::default());
+    *payments.epoch.lock().unwrap() = 30;
+    let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), payments.clone(), MARKET);
+    let market = Market { app: Arc::new(app.unwrap().with_prices(Prices::fixed_for_tests(65_000.0))) };
+    let phone = "eXaMpLe:APA91bF-Token_".repeat(6);
+    let wallet = "cd".repeat(32);
+    let (status, body) = market.ask("POST", "/api/market/push/register", None, Some(json!({ "token": phone, "platform": "android", "addresses": [wallet] }))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (status, _) = market.ask("POST", "/api/market/push/register", None, Some(json!({ "token": phone, "addresses": [wallet] }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "not an Apple token");
+    let notebook = Notebook::default();
+    assert_eq!(check_once(&market.app, &notebook).unwrap(), 0);
+    let id = orien_crypto::Hash32(hex::decode(&wallet).unwrap().try_into().unwrap());
+    let from = orien_crypto::Hash32([7; 32]);
+    payments.payments.lock().unwrap().push((id, Incoming { from, amount: 25_000_000_000, epoch: 30 }));
+    assert_eq!(check_once(&market.app, &notebook).unwrap(), 1);
+    assert_eq!(notebook.0.lock().unwrap()[0].0, format!("fcm:{phone}"), "case kept, marked as Android's");
+    let (status, _) = market.ask("POST", "/api/market/push/unregister", None, Some(json!({ "token": phone, "platform": "android" }))).await;
+    assert_eq!(status, StatusCode::OK);
+    payments.payments.lock().unwrap().push((id, Incoming { from, amount: 1_000_000_000, epoch: 30 }));
+    assert_eq!(check_once(&market.app, &notebook).unwrap(), 0, "forgotten");
+}
+
+#[tokio::test]
 async fn phones_hear_about_payments_to_their_wallets_once() {
     use orien_market::push::check_once;
     use orien_market::wallets::Incoming;
