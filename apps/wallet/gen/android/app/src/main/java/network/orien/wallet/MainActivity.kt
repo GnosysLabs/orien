@@ -1,5 +1,8 @@
 package network.orien.wallet
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.os.Bundle
 import android.view.View
 import android.webkit.JavascriptInterface
@@ -46,6 +49,17 @@ class MainActivity : TauriActivity() {
     web = webView
     webView.addJavascriptInterface(object {
       @JavascriptInterface fun insets(): String = safe
+      // Android's web view refuses the page's own clipboard, so Copy and
+      // Paste go through the app's.
+      @JavascriptInterface fun copy(text: String): Boolean = try {
+        val clip = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clip.setPrimaryClip(ClipData.newPlainText("Orien", text))
+        true
+      } catch (e: Exception) { false }
+      @JavascriptInterface fun paste(): String = try {
+        val clip = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clip.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString() ?: ""
+      } catch (e: Exception) { "" }
     }, "OrienAndroid")
   }
 

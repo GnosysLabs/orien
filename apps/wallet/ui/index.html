@@ -3755,6 +3755,7 @@
     background: var(--surface-hover); color: var(--ink); font-size: 12.5px; line-height: 1.35; box-shadow: 0 10px 28px #00000066; pointer-events: none; animation: picker-in .12s ease-out; }
   .react-who[hidden] { display: none; }
   body.phone [data-who] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .copy-scratch { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
   .cm-video { position: relative; margin-top: 12px; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: #000; }
   .cm-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   .cm-inline { margin-top: 6px; }
@@ -6396,6 +6397,27 @@
     }
   }
   const $ = (id) => document.getElementById(id);
+  // Copy and paste. Android's web view refuses the page's clipboard, so
+  // there they go through the app; elsewhere the page's, with the old
+  // select-and-copy as a last try.
+  async function copyText(text) {
+    text = String(text ?? "");
+    if (window.OrienAndroid && window.OrienAndroid.copy && window.OrienAndroid.copy(text)) return;
+    try { await navigator.clipboard.writeText(text); }
+    catch (err) {
+      const scratch = document.createElement("textarea");
+      scratch.value = text; scratch.readOnly = true; scratch.className = "copy-scratch";
+      document.body.append(scratch); scratch.select();
+      let done = false;
+      try { done = document.execCommand("copy"); } catch {}
+      scratch.remove();
+      if (!done) throw err;
+    }
+  }
+  async function pasteText() {
+    if (window.OrienAndroid && window.OrienAndroid.paste) return String(window.OrienAndroid.paste() || "");
+    return navigator.clipboard.readText();
+  }
 
   // A touch you can feel on iPhones, as iPhone apps do: a light tap for
   // every button and row, a click for switches and tabs, and a distinct
@@ -9018,7 +9040,7 @@
   };
   $("rg-copy").onclick = async () => {
     try {
-      await navigator.clipboard.writeText($("rg-cmd").textContent);
+      await copyText($("rg-cmd").textContent);
       $("rg-copy").textContent = "Copied"; feel("success");
       setTimeout(() => { $("rg-copy").textContent = "Copy"; }, 1400);
     } catch { problem("rg-problem", "Couldn’t copy. Try again."); }
@@ -11363,7 +11385,7 @@
     const state = devnetSend;
     try {
       const clear = !scan && solAddressPattern.test($("sol-send-to").value.trim());
-      const value = clear ? "" : scan ? await scanQr("Point the camera at their Receive QR code") : await navigator.clipboard.readText();
+      const value = clear ? "" : scan ? await scanQr("Point the camera at their Receive QR code") : await pasteText();
       if (!devnetSendActive(state) || state.busy || value == null) return;
       $("sol-send-to").value = value.trim().replace(/^solana:/i, "");
       updateSolQuote();
@@ -11707,7 +11729,7 @@
   window.addEventListener("resize", fitAmount);
   $("paste").onclick = async () => {
     if (!$("to-chosen").hidden) { $("to").value = ""; validate(); $("to").focus(); return; }
-    try { $("to").value = (await navigator.clipboard.readText()).trim(); validate(); } catch { $("to").focus(); }
+    try { $("to").value = (await pasteText()).trim(); validate(); } catch { $("to").focus(); }
   };
 
   // Scan someone's Receive QR: it holds just their address (an "orien:"
@@ -11835,7 +11857,7 @@
   $("copy").onclick = async () => {
     const target = receiveTarget;
     if (!target || target.wallet !== view?.address) return;
-    try { await navigator.clipboard.writeText(target.address); }
+    try { await copyText(target.address); }
     catch { problem("receive-problem", "Could not copy the address."); return; }
     if (receiveTarget !== target) return;
     $("receive-problem").hidden = true;
@@ -12210,14 +12232,14 @@
   let contactSol = null;
   $("ct-sol-copy").onclick = async () => {
     if (!contactSol) return;
-    await navigator.clipboard.writeText(contactSol);
+    await copyText(contactSol);
     $("ct-sol-copy").classList.add("copied");
     $("ct-sol-addr").textContent = "Copied";
     feel("success");
     setTimeout(() => { $("ct-sol-copy").classList.remove("copied"); if (contactSol) $("ct-sol-addr").textContent = short(contactSol); }, 1400);
   };
   $("ct-copy").onclick = async () => {
-    await navigator.clipboard.writeText(editing);
+    await copyText(editing);
     $("ct-copy").classList.add("copied");
     $("ct-addr").textContent = "Copied";
     feel("success");
@@ -16509,7 +16531,7 @@
     chip.blur();
     // Discord has no page for a username: the chip copies it instead.
     if (chip.dataset.kind === "discord") {
-      navigator.clipboard.writeText(chip.dataset.value).then(() => {
+      copyText(chip.dataset.value).then(() => {
         const label = chip.querySelector("span"), was = label.textContent;
         label.textContent = "Copied"; feel("success");
         setTimeout(() => { label.textContent = was; }, 1400);
@@ -16716,7 +16738,7 @@
       const text = referral.value?.[field];
       if (!text) return;
       try {
-        await navigator.clipboard.writeText(text);
+        await copyText(text);
         clearTimeout(restore);
         button.dataset.copied = "";
         label.textContent = field === "code" ? "Code copied" : "Link copied";
@@ -19162,7 +19184,7 @@
   }
   // Copy, and say so on the button for a moment.
   async function copyFrom(button, text) {
-    await navigator.clipboard.writeText(text);
+    await copyText(text);
     const was = button.textContent;
     button.textContent = "Copied";
     feel("success");
@@ -19170,7 +19192,7 @@
   }
   $("sd-copy-pay").onclick = () => copyFrom($("sd-copy-pay"), $("sd-pay-to").textContent);
   $("sd-copy-amount").onclick = () => copyFrom($("sd-copy-amount"), $("sd-pay-amount").textContent);
-  $("sd-copy-code").onclick = async () => { await navigator.clipboard.writeText($("sd-code-text").textContent); };
+  $("sd-copy-code").onclick = async () => { await copyText($("sd-code-text").textContent); };
 
   $("sd-accept").onclick = async () => {
     try {
@@ -19432,7 +19454,7 @@
     const go = e.target.closest("[data-ex-cp],[data-ex-addr],[data-ex-top],[data-ex-copy],[data-ex-send],[data-ex-profile]");
     if (!go) return;
     if (go.dataset.exCopy !== undefined) {
-      navigator.clipboard.writeText(go.dataset.exCopy).then(() => { go.classList.add("copied"); setTimeout(() => go.classList.remove("copied"), 1200); }).catch(() => {});
+      copyText(go.dataset.exCopy).then(() => { go.classList.add("copied"); setTimeout(() => go.classList.remove("copied"), 1200); }).catch(() => {});
     } else if (go.dataset.exProfile !== undefined) {
       market.sellerFrom = "explorer"; openSeller(Number(go.dataset.exProfile));
     } else if (go.dataset.exSend !== undefined) {
