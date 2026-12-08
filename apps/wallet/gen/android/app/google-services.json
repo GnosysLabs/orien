@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "830474206971",
+    "project_id": "orien-5980d",
+    "storage_bucket": "orien-5980d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:830474206971:android:c8454cf66e5d69a9ab3a5e",
+        "android_client_info": {
+          "package_name": "network.orien.wallet"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBpIOdML0mnRjRVrppO1uvtYPpoOeFx7nA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

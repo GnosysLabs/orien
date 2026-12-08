@@ -19,3 +19,11 @@ keystore.properties
 
 /.tauri
 /tauri.settings.gradle
+# Firebase setup leftovers: secrets, never in git (kept in ~/.firebase).
+*private-key*.json
+*service-account*.json
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.backup
+main.tf
