@@ -26,6 +26,18 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-08',
+    products: ['wallet'],
+    version: '1.12.12',
+    title: 'Phones catch up',
+    changes: [
+      'Copy and Paste work on Android phones, where every Copy button used to fail.',
+      'On phones, the chat box keeps Photo, GIF and Red envelope under one + button.',
+      'Android can show payment alerts, as iPhones already do.',
+      'Red envelopes come to iPhone.',
+    ],
+  },
+  {
     date: '2026-12-07',
     products: ['wallet'],
     version: '1.12.11',
