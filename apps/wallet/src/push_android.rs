@@ -42,9 +42,30 @@ fn token() -> Option<String> {
 
 /// Tells the server which wallets this phone wants to hear about, if they
 /// (or the token) changed since it was last told. Runs off the main thread.
+/// A refused or failed sign-up (no network, or a server not ready for it)
+/// is tried again in a minute, then five, then fifteen, rather than waiting
+/// for the app to be opened again.
 pub fn sync() {
-    let Some(token) = token() else { return };
-    let Some(dir) = APP.get().and_then(|app| crate::folder(app).ok()) else { return };
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static RETRYING: AtomicBool = AtomicBool::new(false);
+    if tell() || RETRYING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| {
+        for minutes in [1, 5, 15] {
+            std::thread::sleep(Duration::from_secs(minutes * 60));
+            if tell() {
+                break;
+            }
+        }
+        RETRYING.store(false, Ordering::SeqCst);
+    });
+}
+
+/// One sign-up with the server; false if it was needed and failed.
+fn tell() -> bool {
+    let Some(token) = token() else { return true };
+    let Some(dir) = APP.get().and_then(|app| crate::folder(app).ok()) else { return true };
     let mut addresses: Vec<String> = crate::known_wallets(&dir)
         .into_iter()
         .filter_map(|w| orien_net::keys::Wallet::peek(&w.path).ok().map(|(address, _)| address.to_string()))
@@ -58,7 +79,7 @@ pub fn sync() {
     let mute = crate::muted(&dir);
     let now = Some((token.clone(), addresses.clone(), session.is_some(), mute.clone()));
     if *TOLD.lock().unwrap() == now {
-        return;
+        return true;
     }
     let url = format!("{}/api/market/push/register", crate::board::base());
     let body = serde_json::json!({ "token": token, "platform": "android", "addresses": addresses, "mute": mute });
@@ -67,7 +88,9 @@ pub fn sync() {
     if let Some(cookie) = &session {
         request = request.set("Cookie", &format!("orien_market={cookie}"));
     }
-    if request.send_json(body).is_ok() {
-        *TOLD.lock().unwrap() = now;
+    if request.send_json(body).is_err() {
+        return false;
     }
+    *TOLD.lock().unwrap() = now;
+    true
 }
