@@ -33,6 +33,7 @@ export const CHANGELOG: Entry[] = [
     changes: [
       'Copy and Paste work on Android phones, where every Copy button used to fail.',
       'On phones, the chat box keeps Photo, GIF and Red envelope under one + button.',
+      'Android shows payment alerts, as iPhones already do.',
       'Red envelopes come to iPhone.',
     ],
   },
