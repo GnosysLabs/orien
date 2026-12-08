@@ -36,7 +36,9 @@ ExecStart=/usr/local/bin/orien-market \
     --openrouter-key /etc/orien-market/openrouter.key \
     --didit-key /etc/orien-market/didit.key \
     --didit-workflow bfe2f281-b751-441e-8d33-2799c2d0d1b4 \
+    --klipy-key /etc/orien-market/klipy.key \
     --helius-key /etc/orien-market/helius.key \
+    --alerts http://127.0.0.1:7301/alert \
     --apns-key /etc/orien-market/apns.p8 \
     --apns-key-id YP4WHL3F3R \
     --fcm-key /etc/orien-market/fcm.json \
@@ -46,6 +48,7 @@ ExecStart=/usr/local/bin/orien-market \
     --admin-listen 127.0.0.1:7201 \
     --admin-site /var/www/orien.network/current \
     --order-program 2HnMh1nAs5cShirEhk726KjBiQr4sxxMNv2qapjdYKN9 \
+    --book-program 91kXkHE87VAvHr52oKrXcMyycSc1jkyYrSgWLMAuMCdD \
     --solana-relayer-key /etc/orien-market/solana-relayer.json \
     --earn-wallet /var/lib/orien-market/earn-wallet \
     --orien /usr/local/lib/orien-market/orien \
