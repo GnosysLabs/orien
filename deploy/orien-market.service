@@ -39,6 +39,7 @@ ExecStart=/usr/local/bin/orien-market \
     --helius-key /etc/orien-market/helius.key \
     --apns-key /etc/orien-market/apns.p8 \
     --apns-key-id YP4WHL3F3R \
+    --fcm-key /etc/orien-market/fcm.json \
     --min-swap-version 2 \
     --review-email appreview@orien.network \
     --review-code-file /etc/orien-market/review.code \
