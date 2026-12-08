@@ -65,6 +65,10 @@ struct Args {
     /// The Apple developer team the key belongs to
     #[arg(long, default_value = "4PDUNTF69S")]
     apns_team: String,
+    /// The Firebase service account key (.json) for Android notifications;
+    /// without it, they are written to the log
+    #[arg(long)]
+    fcm_key: Option<PathBuf>,
     /// Turn away takes from wallets on swap rules older than this (2 for
     /// Orien Wallet 1.8.0's shorter locks); 0 lets any wallet take
     #[arg(long, default_value_t = 0)]
@@ -443,7 +447,14 @@ async fn main() -> Result<()> {
             orien_market::push::Apns::off()
         }
     };
-    orien_market::push::watch(app.clone(), apns);
+    let fcm = match &args.fcm_key {
+        Some(key) => orien_market::push::Fcm::load(key)?,
+        None => {
+            println!("no --fcm-key: Android notifications go to this log instead");
+            orien_market::push::Fcm::off()
+        }
+    };
+    orien_market::push::watch(app.clone(), orien_market::push::Phones { apple: apns, android: fcm });
     orien_market::community::watch(app.clone());
     orien_market::proofs::watch(app.clone());
     orien_market::orders::watch(app.clone());

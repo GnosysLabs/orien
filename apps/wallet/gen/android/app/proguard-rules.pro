@@ -25,6 +25,7 @@
 -keep class network.orien.wallet.Updates { *; }
 -keep class network.orien.wallet.Power { *; }
 -keep class network.orien.wallet.Mine { *; }
+-keep class network.orien.wallet.Push { *; }
 # The page calls window.OrienAndroid (MainActivity's insets).
 -keepclassmembers class * {
   @android.webkit.JavascriptInterface <methods>;
