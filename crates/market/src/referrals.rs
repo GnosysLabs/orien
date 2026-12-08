@@ -1,5 +1,8 @@
 //! An invite qualifies after the new account's verified wallet earns mining
-//! rewards in ten distinct checkpoints. The server never holds the payout key.
+//! rewards in ten distinct checkpoints. Given the campaign wallet's file
+//! (--referral-wallet), the server pays both sides itself as soon as an
+//! invite qualifies; without it, the rewards are paid by hand and confirmed
+//! from the dashboard.
 
 use crate::api::{App, Failure, refused};
 use crate::explorer::Mined;
@@ -141,6 +144,15 @@ impl Store {
                 claim INTEGER NOT NULL REFERENCES referral_claims(id),
                 recipient TEXT NOT NULL CHECK (recipient IN ('inviter', 'invitee')),
                 sequence INTEGER NOT NULL UNIQUE,
+                PRIMARY KEY (claim, recipient)
+             );
+             -- The payer's last try at each reward, and how it ended: 'sent'
+             -- or 'failed'.
+             CREATE TABLE IF NOT EXISTS referral_tries (
+                claim INTEGER NOT NULL REFERENCES referral_claims(id),
+                recipient TEXT NOT NULL,
+                tried INTEGER NOT NULL,
+                outcome TEXT NOT NULL,
                 PRIMARY KEY (claim, recipient)
              );",
         )?;
@@ -502,6 +514,157 @@ impl Store {
     }
 }
 
+impl Store {
+    /// Rewards due and not yet paid, leaving out suspended accounts.
+    pub(crate) fn referral_unpaid(&self) -> Result<Vec<Unpaid>> {
+        let mut query = self.db.prepare(
+            "WITH rewards AS (
+                SELECT id, 'inviter' AS recipient, inviter AS account, inviter_wallet AS address, earned_epoch FROM referral_claims
+                UNION ALL
+                SELECT id, 'invitee', invitee, invitee_wallet, earned_epoch FROM referral_claims
+             )
+             SELECT r.id, r.recipient, a.name, r.address, r.earned_epoch, t.tried, t.outcome
+             FROM rewards r
+             LEFT JOIN accounts a ON a.handle = r.account
+             LEFT JOIN referral_payments p ON p.claim = r.id AND p.recipient = r.recipient
+             LEFT JOIN referral_tries t ON t.claim = r.id AND t.recipient = r.recipient
+             WHERE r.earned_epoch IS NOT NULL AND r.address IS NOT NULL AND p.sequence IS NULL
+               AND NOT EXISTS (SELECT 1 FROM suspended s WHERE s.account = a.id)
+             ORDER BY r.id, r.recipient",
+        )?;
+        let rows = query.query_map([], |r| {
+            Ok(Unpaid {
+                id: r.get(0)?,
+                recipient: r.get(1)?,
+                name: r.get(2)?,
+                address: r.get(3)?,
+                epoch: r.get(4)?,
+                tried: r.get(5)?,
+                outcome: r.get(6)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    fn referral_tried(&self, id: i64, recipient: &str, outcome: &str) -> Result<()> {
+        self.db.execute(
+            "INSERT INTO referral_tries (claim, recipient, tried, outcome) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (claim, recipient) DO UPDATE SET tried = ?3, outcome = ?4",
+            params![id, recipient, now(), outcome],
+        )?;
+        Ok(())
+    }
+
+    fn referral_sequences(&self) -> Result<std::collections::HashSet<u64>> {
+        let mut query = self.db.prepare("SELECT sequence FROM referral_payments")?;
+        let rows = query.query_map([], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+}
+
+/// A reward the payer still has to pay.
+pub(crate) struct Unpaid {
+    pub id: i64,
+    pub recipient: String,
+    pub name: Option<String>,
+    pub address: String,
+    pub epoch: u64,
+    pub tried: Option<u64>,
+    pub outcome: Option<String>,
+}
+
+/// Pays referral rewards from the campaign wallet, the way the X promo
+/// payer does (see `earn::Payer`): each round a reward is first looked for
+/// on the network, a 7 ORN payment from the campaign wallet to its address
+/// since it qualified, and recorded if found. Only when none is there is
+/// one sent. A "sent" one is never sent again; after a "failed" one the
+/// wallet first finishes what was left waiting (`orien resume`), and a new
+/// one goes only if the network still shows nothing 15 minutes on.
+/// In a dry run it only says what it would pay.
+pub struct Payer {
+    pub payer: crate::earn::Payer,
+    pub dry_run: bool,
+}
+
+const RETRY_AFTER: u64 = 15 * 60;
+
+fn pay_round(app: &App, payer: &Payer, from: &AccountId) -> Result<()> {
+    let unpaid = app.store().referral_unpaid()?;
+    if unpaid.is_empty() {
+        return Ok(());
+    }
+    let network = app.payments();
+    let mut used = app.store().referral_sequences()?;
+    let mut resumed = false;
+    for reward in unpaid {
+        let to = address_id(&reward.address)?;
+        if let Some(sequence) = paid_sequences(network.as_ref(), *from, to, reward.epoch)?.into_iter().find(|s| !used.contains(s)) {
+            app.store().record_referral_payment(reward.id, &reward.recipient, &[sequence])?;
+            used.insert(sequence);
+            println!("referrals: referral {} {} paid with payment {sequence}", reward.id, reward.recipient);
+            continue;
+        }
+        let who = reward.name.as_deref().unwrap_or("closed account");
+        if payer.dry_run {
+            println!("referrals: dry run: would pay {} ORN to {who} ({} of referral {}) at {}", REWARD / UNIT, reward.recipient, reward.id, reward.address);
+            continue;
+        }
+        match reward.outcome.as_deref() {
+            Some("sent") => continue,
+            Some(_) if now().saturating_sub(reward.tried.unwrap_or(0)) < RETRY_AFTER => continue,
+            Some(_) if !resumed => {
+                payer.payer.run(&["resume"])?;
+                resumed = true;
+                continue;
+            }
+            _ => {}
+        }
+        let spendable = network.spendable(from)?;
+        ensure!(spendable >= REWARD + network.payment_fee(REWARD), "the referral wallet is out of ORN");
+        // Marked before running, so a crash part-way counts as failed and
+        // goes through `resume`, never straight to a second payment.
+        app.store().referral_tried(reward.id, &reward.recipient, "failed")?;
+        let amount = (REWARD / UNIT).to_string();
+        match payer.payer.run(&["send", "--to", &reward.address, "--amount", &amount]) {
+            Ok(_) => {
+                app.store().referral_tried(reward.id, &reward.recipient, "sent")?;
+                println!("referrals: sent {amount} ORN to {who} ({} of referral {})", reward.recipient, reward.id);
+            }
+            Err(error) => {
+                eprintln!("referrals: paying referral {} {} failed: {error:#}", reward.id, reward.recipient);
+                return Ok(());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Pays referral rewards as they qualify, every 30 seconds, but only if the
+/// wallet given is the campaign's own.
+pub fn watch(app: Arc<App>, payer: Payer) {
+    std::thread::spawn(move || {
+        let from = loop {
+            let wallet = app.store().referral_campaign().ok().flatten().map(|c| c.wallet);
+            match payer.payer.address() {
+                Ok(address) if wallet.as_deref() == Some(address.as_str()) => match address_id(&address) {
+                    Ok(from) => break from,
+                    Err(error) => eprintln!("referrals: {error:#}"),
+                },
+                Ok(address) => eprintln!("referrals: the payer wallet {address} is not the campaign wallet {wallet:?}; not paying"),
+                Err(error) => eprintln!("referrals: {error:#}"),
+            }
+            std::thread::sleep(std::time::Duration::from_secs(60));
+        };
+        println!("referrals: paying rewards from {}{}", hex::encode(from.as_bytes()), if payer.dry_run { " (dry run)" } else { "" });
+        loop {
+            if let Err(error) = pay_round(&app, &payer, &from) {
+                eprintln!("referrals: {error:#}");
+            }
+            std::thread::sleep(std::time::Duration::from_secs(30));
+        }
+    });
+}
+
 pub(crate) fn address_id(address: &str) -> Result<AccountId> {
     Ok(orien_crypto::Hash32(
         hex::decode(orien_address(address)?)?
@@ -676,7 +839,13 @@ mod tests {
             (INVITEE_WALLET, INVITER_WALLET)
         );
         let id = payouts[0].id;
+        assert_eq!(store.referral_unpaid().unwrap().len(), 2);
+        store.referral_tried(id, "invitee", "failed").unwrap();
+        store.referral_tried(id, "invitee", "sent").unwrap();
+        assert_eq!(store.referral_unpaid().unwrap()[0].outcome.as_deref(), Some("sent"));
         store.record_referral_payment(id, "invitee", &[15]).unwrap();
+        assert_eq!(store.referral_unpaid().unwrap().len(), 1);
+        assert_eq!(store.referral_sequences().unwrap(), [15].into());
         assert!(store.record_referral_payment(id, "inviter", &[15]).is_err());
         store
             .record_referral_payment(id, "inviter", &[15, 16])

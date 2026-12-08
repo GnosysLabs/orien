@@ -36,7 +36,7 @@ mod sol_profile;
 mod rigs;
 pub mod solana_relay;
 pub mod push;
-mod referrals;
+pub mod referrals;
 pub mod earn;
 pub mod envelopes;
 pub mod room;
