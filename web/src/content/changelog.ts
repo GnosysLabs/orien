@@ -35,8 +35,9 @@ export const CHANGELOG: Entry[] = [
       'To spin, mine with your linked wallet for 3 hours in a day. One spin per account and per wallet each day.',
       'Every win shows in the group chat. Tap it to spin yours.',
       'On computers too, the chat box keeps Photo, GIF, Red envelope and the Lucky wheel under one + button.',
+      'Restore no longer closes itself and drops back to the loading screen.',
+      'The Trader badge is gone, along with the Exchange it came from.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-08',
