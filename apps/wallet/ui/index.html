@@ -6733,8 +6733,11 @@
     await loadBook();
     await loadIcons();
     loadPrefs();
-    loadWallets();
-    if (!$("wallets").hidden) showWallets();
+    const fresh = await loadWallets().catch(() => null);
+    // The wallet list, if it's showing, takes the new names and icons where
+    // it is: never covered and reopened, which would close whatever is open
+    // over it (adding or restoring a wallet, a wallet's settings).
+    repaintWallets(walletPage, fresh);
     if (!$("contacts").hidden) renderContacts();
   }
 
@@ -7857,12 +7860,7 @@
     const kept = walletPage;
     if (quiet && kept && kept.wallets.length) {
       show("wallets");
-      const fresh = await loadWallets().catch(() => null);
-      if (kept !== walletPage || $("wallets").hidden || !fresh) return;
-      kept.wallets = fresh;
-      renderWallets(kept);
-      paintWalletBalances(kept);
-      paintSyncCard("sync-wallets");
+      repaintWallets(kept, await loadWallets().catch(() => null));
       return;
     }
     const page = walletPage = { wallets: [], orn: {}, sol: new Map() };
@@ -7895,6 +7893,15 @@
         screen.setAttribute("aria-busy", "false");
       }
     }
+  }
+  // The wallet list already shown, with its names and icons fresh and the
+  // balances it already had: nothing covered or reloaded.
+  function repaintWallets(page, fresh) {
+    if (!page || page !== walletPage || !page.wallets.length || $("wallets").hidden || !fresh) return;
+    page.wallets = fresh;
+    renderWallets(page);
+    paintWalletBalances(page);
+    paintSyncCard("sync-wallets");
   }
   // Each wallet's icon: an emoji the person picks, kept on this device by
   // address; without one, the wallet's first letter.
