@@ -1016,7 +1016,7 @@ pub fn listings(dir: &Path, category: &str, text: &str, offset: u32) -> Result<V
 /// A signed-in Market call for the Market screens: listings, messages and
 /// reports only, so the page can't reach anything else with the cookie.
 pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
-    if (path == "/me/referrals" && matches!(method, "GET" | "POST")) || (path == "/me/wallet/sol-devnet" && method == "DELETE") {
+    if ((path == "/me/referrals" || path == "/me/wheel") && matches!(method, "GET" | "POST")) || (path == "/me/wallet/sol-devnet" && method == "DELETE") {
         if load(dir).cookie.is_none() {
             return Err(Failed::SignIn.into());
         }
