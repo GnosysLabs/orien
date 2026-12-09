@@ -832,7 +832,7 @@ fn incoming(network: &dyn crate::wallets::Payments, to: &orien_ledger::AccountId
 }
 
 /// Payment numbers of payments of exactly `amount` from `from` to `to` since `epoch`.
-fn paid(network: &dyn crate::wallets::Payments, from: &orien_ledger::AccountId, to: &orien_ledger::AccountId, amount: u64, epoch: u64) -> Vec<u64> {
+pub(crate) fn paid(network: &dyn crate::wallets::Payments, from: &orien_ledger::AccountId, to: &orien_ledger::AccountId, amount: u64, epoch: u64) -> Vec<u64> {
     let mut start = epoch;
     let mut found = Vec::new();
     while let Some(history) = network.earnings(to, start) {

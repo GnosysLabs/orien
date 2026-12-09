@@ -506,6 +506,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/me/wallet/verify", post(verify_wallet))
         .route("/api/market/me/referrals", get(crate::referrals::status).post(crate::referrals::claim))
         .route("/api/market/earn", get(crate::earn::status).post(crate::earn::claim))
+        .route("/api/market/me/wheel", get(crate::wheel::status).post(crate::wheel::spin))
         .route("/api/market/me/wallet/remove", post(remove_verified_wallet))
         .route("/api/market/wallets/lookup", post(lookup_wallets).options(open_preflight))
         .route("/api/market/wallets/{address}", get(wallet_profile).options(open_preflight))

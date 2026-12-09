@@ -325,6 +325,7 @@ impl Store {
         store.create_sol_links()?;
         store.create_referral_tables()?;
         store.create_earn_tables()?;
+        store.create_wheel_tables()?;
         store.create_oidc_tables()?;
         store.create_community_tables()?;
         store.create_notice_tables()?;

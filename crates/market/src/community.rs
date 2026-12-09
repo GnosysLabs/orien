@@ -1346,6 +1346,9 @@ impl Community {
         if let Err(error) = store.track_referral_mining(&mined) {
             eprintln!("referrals: could not record mining progress: {error:#}");
         }
+        if let Err(error) = store.track_wheel_mining(&mined, crate::store::now()) {
+            eprintln!("wheel: could not record mining hours: {error:#}");
+        }
         let (Ok(owners), Ok(names)) = (store.wallet_owners(), store.names()) else { return };
         if let Err(error) = store.tell(&mined, &owners) {
             eprintln!("community: could not post the network's news: {error:#}");

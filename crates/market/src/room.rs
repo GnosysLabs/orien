@@ -626,6 +626,7 @@ impl Store {
                 "created": created,
                 "mine": author == viewer,
                 "envelope": self.room_envelope(id, viewer)?,
+                "wheel": self.room_wheel(id)?,
             }));
         }
         Ok(messages)

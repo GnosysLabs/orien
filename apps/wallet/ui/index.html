@@ -1604,17 +1604,19 @@
     background: none; color: var(--dim); font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; cursor: pointer; }
   @media (hover: hover) { .rm-tool:hover { color: var(--ink); background: rgba(var(--tint), 0.06); } }
   .rm-tool:disabled { opacity: .35; cursor: default; }
-  /* Phones: the chat box's photo, GIF and red envelope live under one +,
-     so the message has the room. A dot shows on + until it's first opened. */
+  /* The chat box's photo, GIF, red envelope and lucky wheel live under one +,
+     so the message has the room. A dot shows on + until it's first opened,
+     and while today's spin is waiting. */
   .rm-plus { position: relative; color: var(--ink); background: rgba(var(--tint), 0.08); transition: transform 0.2s cubic-bezier(.2, .9, .3, 1.2); }
   .rm-plus.open { transform: rotate(45deg); }
-  body.phone .ch-compose:has(> #rm-plus:not([hidden])) { padding-left: 6px; }
+  .ch-compose:has(> #rm-plus:not([hidden])) { padding-left: 6px; }
   .rm-plus.new::after { content: ""; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #e8404a; box-shadow: 0 0 0 2px var(--field); }
-  body.phone #ch-compose > :is(#rm-photo, #rm-gif, #ch-env) { display: none !important; }
+  #ch-compose > :is(#rm-photo, #rm-gif, #ch-env, #ch-wheel) { display: none !important; }
   .rm-plus-menu { width: 210px; transform-origin: bottom left; }
   .rm-plus-menu .menu-row:disabled { opacity: .35; cursor: default; }
   .rm-plus-menu .menu-row b { flex: none; width: 18px; text-align: center; font-size: 10px; font-weight: 800; letter-spacing: 0.02em; color: inherit; }
   .rm-plus-menu .menu-row b.rm-plus-env { font-size: 17px; }
+  .rm-plus-menu .menu-row.due::after { content: ""; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #e8404a; }
   .rm-reply { flex-shrink: 0; display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px 12px 8px 14px; border-radius: 14px;
     background: var(--surface); font-size: 12.5px; color: var(--dim); }
   .rm-reply-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3251,15 +3253,15 @@
   @keyframes env-wobble { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-6deg) scale(1.03); } 30% { transform: rotate(5deg) scale(1.03); }
     45% { transform: rotate(-4deg); } 60% { transform: rotate(3deg); } 75% { transform: rotate(-1.5deg); } }
   /* Sending one: the tip card's look. */
-  #env-veil, #eo-veil { position: fixed; inset: 0; z-index: 61; display: grid; place-items: center; padding: 24px;
+  #env-veil, #eo-veil, #wh-veil { position: fixed; inset: 0; z-index: 61; display: grid; place-items: center; padding: 24px;
     background: var(--veil); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
     opacity: 0; transition: opacity 0.2s ease; }
-  #env-veil.on, #eo-veil.on { opacity: 1; }
-  #env-card, #eo-card { width: min(360px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; padding: 28px 24px 22px; border-radius: 24px; text-align: center;
+  #env-veil.on, #eo-veil.on, #wh-veil.on { opacity: 1; }
+  #env-card, #eo-card, #wh-card { width: min(360px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; padding: 28px 24px 22px; border-radius: 24px; text-align: center;
     background: var(--surface); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
     transform: scale(0.96); transition: transform 0.2s ease; }
-  #env-card::-webkit-scrollbar, #eo-card::-webkit-scrollbar { width: 0; }
-  #env-veil.on #env-card, #eo-veil.on #eo-card { transform: scale(1); }
+  #env-card::-webkit-scrollbar, #eo-card::-webkit-scrollbar, #wh-card::-webkit-scrollbar { width: 0; }
+  #env-veil.on #env-card, #eo-veil.on #eo-card, #wh-veil.on #wh-card { transform: scale(1); }
   #env-icon { width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; background: rgba(232, 64, 74, 0.16); }
   #env-title { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
   #env-amounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 18px; }
@@ -3273,7 +3275,65 @@
   #env-fee[hidden] { display: none; }
   #env-text { margin: 14px auto 0; max-width: 300px; color: var(--dim); font-size: 13px; line-height: 1.45; }
   #env-card .problem, #eo-card .problem { margin-top: 12px; text-align: left; }
-  #env-buttons { display: grid; gap: 10px; margin-top: 20px; }
+  #env-buttons, #wh-buttons { display: grid; gap: 10px; margin-top: 20px; }
+  /* The lucky wheel: six prizes, the pointer on top; the server picks where
+     it stops and the wheel turns there. */
+  #wh-card { position: relative; overflow: hidden;
+    background: radial-gradient(120% 70% at 50% 28%, rgba(255, 196, 64, 0.16), transparent 62%), radial-gradient(90% 60% at 50% 100%, rgba(166, 107, 255, 0.14), transparent 70%), var(--surface); }
+  #wh-title { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; text-transform: uppercase;
+    background: linear-gradient(180deg, #fff3c4, #f2c94c 45%, #c98a1e); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 8px rgba(242, 201, 76, 0.35)); }
+  #wh-wheel { position: relative; width: min(290px, 74vw); aspect-ratio: 1; margin: 18px auto 0; }
+  /* A slow golden halo behind it, brighter while it spins. */
+  #wh-wheel::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; z-index: 0; opacity: .55; filter: blur(18px);
+    background: conic-gradient(#f2c94c, #e8404a, #a66bff, #4f8cff, #3fbf7f, #f2c94c); animation: wh-halo 8s linear infinite; transition: opacity .4s; }
+  #wh-wheel.spinning::before { opacity: .95; animation-duration: 1.4s; }
+  @keyframes wh-halo { to { transform: rotate(360deg); } }
+  #wh-wheel svg { position: relative; z-index: 1; width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 10px 22px rgba(0, 0, 0, .5)); }
+  #wh-disc { transform-box: view-box; transform-origin: 0 0; transition: transform 5.2s cubic-bezier(.1, .75, .08, 1); }
+  .wh-bulb { fill: #fff6d0; animation: wh-blink 1.2s steps(1) infinite; }
+  .wh-bulb.odd { animation-delay: .6s; }
+  #wh-wheel.spinning .wh-bulb { animation-duration: .22s; }
+  #wh-wheel.spinning .wh-bulb.odd { animation-delay: .11s; }
+  #wh-wheel.won .wh-bulb { animation-duration: .35s; }
+  @keyframes wh-blink { 0% { fill: #fff6d0; filter: drop-shadow(0 0 3px #ffd75e); } 50% { fill: #7a5a12; filter: none; } }
+  .wh-slice.win { animation: wh-win 0.5s ease-in-out 4 alternate; }
+  @keyframes wh-win { to { filter: brightness(1.45) saturate(1.2); } }
+  #wh-wheel .wh-pin { position: absolute; z-index: 2; top: -14px; left: 50%; width: 38px; height: 50px; margin-left: -19px; transform-origin: 50% 8px;
+    background: #fff; clip-path: polygon(0 0, 100% 0, 100% 30%, 50% 100%, 0 30%); }
+  #wh-wheel .wh-pin::after { content: ""; position: absolute; inset: 3px 3.5px 5px; clip-path: polygon(0 0, 100% 0, 100% 30%, 50% 100%, 0 30%);
+    background: linear-gradient(180deg, #ffb066, #ff7a1a 50%, #e0520a); }
+  #wh-wheel .wh-pin.tick { animation: wh-tick .12s ease-out; }
+  @keyframes wh-tick { 40% { transform: rotate(-22deg); } }
+  .wh-bit { position: absolute; z-index: 3; left: 50%; top: 50%; width: 8px; height: 14px; border-radius: 2px; pointer-events: none;
+    animation: wh-burst 1.5s cubic-bezier(.15, .7, .3, 1) forwards; }
+  @keyframes wh-burst { 0% { transform: translate(-50%, -50%) rotate(0) scale(.4); opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(1); opacity: 0; } }
+  #wh-won { animation: wh-pop .6s cubic-bezier(.2, 1.6, .4, 1); background: linear-gradient(180deg, #fff3c4, #f2c94c 50%, #d4932a);
+    -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 12px rgba(242, 201, 76, .45)); }
+  @keyframes wh-pop { 0% { transform: scale(.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  #wh-spin { background: linear-gradient(180deg, #ffe27a, #f2c94c 45%, #d4932a); color: #3a2604; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+    border: 0; box-shadow: 0 6px 18px rgba(242, 201, 76, .3), inset 0 1px 0 rgba(255, 255, 255, .6); }
+  #wh-spin:not([hidden]):not(:disabled) { animation: wh-breathe 1.8s ease-in-out infinite; }
+  @keyframes wh-breathe { 50% { transform: scale(1.04); box-shadow: 0 0 24px rgba(242, 201, 76, .45); } }
+  @media (prefers-reduced-motion: reduce) {
+    #wh-wheel::before, .wh-bulb, #wh-spin, .wh-slice.win, #wh-won { animation: none !important; }
+    .wh-bit { display: none; }
+  }
+  #wh-text { margin: 16px auto 0; max-width: 300px; color: var(--dim); font-size: 13px; line-height: 1.45; }
+  #wh-text b { color: var(--ink); }
+  #wh-won { margin-top: 14px; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; }
+  #wh-won[hidden], #wh-meter[hidden] { display: none; }
+  #wh-meter { width: 200px; margin: 10px auto 0; display: block; }
+  #wh-odds { margin: 12px auto 0; color: var(--faint); font-size: 11.5px; line-height: 1.5; }
+  #wh-card .problem { margin-top: 12px; text-align: left; }
+  .wh-msg { display: flex; align-items: center; gap: 12px; width: min(260px, 100%); margin: 6px 0 2px; padding: 12px 16px 12px 12px; border: 0; border-radius: 16px;
+    background: linear-gradient(135deg, #f2c94c, #d4932a); color: #3a2604; font: inherit; text-align: left; cursor: pointer; }
+  .wh-msg > span:first-child { font-size: 26px; line-height: 1; }
+  .wh-msg b { display: block; font-size: 14px; }
+  .wh-msg small { display: block; margin-top: 2px; font-size: 12px; opacity: .8; }
+  @media (hover: hover) { .wh-msg:hover { filter: brightness(1.06); } }
+  .wh-msg.jackpot { background: linear-gradient(135deg, #2a1d06, #0d0904); color: #ffd75e; box-shadow: inset 0 0 0 1.5px #f2c94c, 0 0 18px rgba(242, 201, 76, .3); }
   /* Opening one. */
   #eo-card { padding-top: 34px; }
   /* In a wide window both lie on their side, like the app: the words on
@@ -5206,12 +5266,14 @@
         <button class="menu-row" id="rm-plus-photo" role="menuitem"><span>Photo</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
         <button class="menu-row" id="rm-plus-gif" role="menuitem"><span>GIF</span><b class="rm-plus-gif">GIF</b></button>
         <button class="menu-row" id="rm-plus-env" role="menuitem"><span>Red envelope</span><b class="rm-plus-env" data-no-i18n>🧧</b></button>
+        <button class="menu-row" id="rm-plus-wheel" role="menuitem"><span>Lucky wheel</span><b class="rm-plus-env" data-no-i18n>🎡</b></button>
       </div>
       <div class="ch-compose" id="ch-compose">
-        <button class="rm-tool rm-plus" id="rm-plus" type="button" title="Add" aria-label="Add a photo, GIF or red envelope" aria-haspopup="menu" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
+        <button class="rm-tool rm-plus" id="rm-plus" type="button" title="Add" aria-label="Add a photo, GIF, red envelope or spin the lucky wheel" aria-haspopup="menu" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
         <button class="rm-tool" id="rm-photo" type="button" title="Add pictures" aria-label="Add pictures" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
         <button class="rm-tool rm-gif" id="rm-gif" type="button" title="Add a GIF" aria-label="Add a GIF" hidden>GIF</button>
         <button class="rm-tool rm-env" id="ch-env" type="button" title="Send a red envelope" aria-label="Send a red envelope" data-no-i18n hidden>🧧</button>
+        <button class="rm-tool" id="ch-wheel" type="button" title="Lucky wheel" aria-label="Lucky wheel" data-no-i18n hidden>🎡</button>
         <textarea id="ch-text" rows="1" maxlength="2000" autocorrect="on" spellcheck="true" autocapitalize="sentences"></textarea>
         <button class="ch-send pearl" id="ch-send" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></button>
       </div>
@@ -6228,6 +6290,16 @@
   <div class="problem" id="env-problem" hidden></div>
   <div id="env-buttons"><button class="primary pearl" id="env-yes">Send</button><button class="secondary" id="env-no">Cancel</button></div>
   </div>
+</div></div>
+<div id="wh-veil" hidden><div id="wh-card" role="dialog" aria-modal="true" aria-labelledby="wh-title">
+  <div id="wh-title">Lucky wheel</div>
+  <div id="wh-wheel"><svg viewBox="-120 -120 240 240" aria-hidden="true"><g id="wh-disc"></g><g id="wh-frame"></g></svg><span class="wh-pin"></span></div>
+  <div id="wh-won" hidden></div>
+  <p id="wh-text"></p>
+  <progress id="wh-meter" max="3" value="0" hidden></progress>
+  <div class="problem" id="wh-problem" hidden></div>
+  <div id="wh-buttons"><button class="primary pearl" id="wh-spin">Spin</button><button class="secondary" id="wh-close">Close</button></div>
+  <p id="wh-odds"></p>
 </div></div>
 <div id="eo-veil" hidden><div id="eo-card" role="dialog" aria-modal="true" aria-label="Red envelope">
   <div class="eo-env" id="eo-env">
@@ -17642,7 +17714,7 @@
     if (!chat.room) return;
     chat.room = false;
     $("chat").classList.remove("room");
-    for (const id of ["rm-reply", "rm-attach", "rm-photo", "rm-gif", "ch-env", "env-bar", "rm-bans-go", "rm-bans", "rm-mute"]) $(id).hidden = true;
+    for (const id of ["rm-reply", "rm-attach", "rm-photo", "rm-gif", "ch-env", "ch-wheel", "env-bar", "rm-bans-go", "rm-bans", "rm-mute"]) $(id).hidden = true;
   }
   // Who you are here: signed in, and whether a wallet of yours is verified.
   async function roomWho() {
@@ -17688,7 +17760,8 @@
     const you = room.you, ok = !!(you && you.verified && !you.banned);
     $("rm-bans-go").hidden = !(you && you.moderator);
     $("ch-compose").hidden = !ok;
-    $("rm-photo").hidden = !ok; $("rm-gif").hidden = !ok; $("ch-env").hidden = !ok;
+    $("rm-photo").hidden = !ok; $("rm-gif").hidden = !ok; $("ch-env").hidden = !ok; $("ch-wheel").hidden = !ok;
+    if (ok) whCheck();
     $("ch-blocked").hidden = ok;
     $("ch-blocked").innerHTML = !board.me
       ? 'Sign in to Orien Network to chat.<br><button class="pill pearl" id="rm-signin">Sign in</button>'
@@ -17776,17 +17849,17 @@
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head"><button class="rm-name" data-rm-who="${a.id || ""}">${esc(a.name || "Someone")}</button>${badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
-        ${m.body && !m.envelope ? `<div class="rm-body">${cmLinked(roomBody(m))}</div>` : ""}
-        ${m.body && !m.envelope ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
+        ${m.body && !m.envelope && !m.wheel ? `<div class="rm-body">${cmLinked(roomBody(m))}</div>` : ""}
+        ${m.body && !m.envelope && !m.wheel ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: m.link })}
-        ${envCard(m.envelope)}
+        ${envCard(m.envelope)}${whCard(m.wheel)}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
       <div class="rm-tools">
         <button data-rm-pick="${m.id}" title="React" aria-label="React">${SMILE_ICON}</button>
         <button data-rm-reply="${m.id}" title="Reply" aria-label="Reply">${REPLY_ARROW}</button>
         ${mine ? "" : `<button data-rm-report="${m.id}" title="Report" aria-label="Report">${FLAG_ICON}</button>`}
-        ${(mine || mod) && !m.envelope ? `<button class="bad" data-rm-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
+        ${(mine || mod) && !m.envelope && !m.wheel ? `<button class="bad" data-rm-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
         ${mod && !mine && a.id && !a.moderator ? (a.banned
           ? `<button data-rm-unban="${a.id}" title="Let ${esc(a.name || "them")} send again" aria-label="Unban">${UNBAN_ICON}</button>`
           : `<button class="bad" data-rm-ban="${a.id}" title="${room.banArmed === a.id ? `Tap again to ban ${esc(a.name || "them")} from the chat` : `Ban ${esc(a.name || "them")} from the chat`}" aria-label="Ban">${room.banArmed === a.id ? "✓" : BAN_ICON}</button>`) : ""}
@@ -18012,11 +18085,168 @@
     setTimeout(() => { veil.hidden = true; }, 200);
   }
   $("ch-env").onclick = envOpenSend;
-  // Phones: + holds the photo, GIF and red envelope buttons, which stay the
-  // source of truth; + shows when any of them would, and each row follows
-  // its button's hidden and disabled state.
-  if (phone) {
-    const tools = [["rm-photo", "rm-plus-photo"], ["rm-gif", "rm-plus-gif"], ["ch-env", "rm-plus-env"]];
+  // ---- The lucky wheel: one free spin a day for whoever mines ----
+  // The server picks the prize; the wheel only turns to it. Every spin is
+  // told in the group chat.
+  var wh = { status: null, busy: false, turn: 0, due: false };
+  // Each slice: a light and a deep shade; the top prize is black and gold.
+  const WH_COLORS = [["#ffe27a", "#e0a325"], ["#ff6b74", "#b81f2c"], ["#7fb0ff", "#2b5fd9"], ["#6fe0a6", "#1f9a5c"], ["#c79bff", "#7a3fe0"], ["#3a2a12", "#0d0904"]];
+  const WH_INK = ["#3a2604", "#fff", "#fff", "#08341d", "#fff", "#ffd75e"];
+  function whDraw(prizes) {
+    const n = prizes.length, step = 360 / n, r = 100;
+    const at = (deg, rad) => [Math.sin(deg * Math.PI / 180) * rad, -Math.cos(deg * Math.PI / 180) * rad];
+    const f = (v) => v.toFixed(2);
+    const defs = WH_COLORS.map(([a, b], i) => `<radialGradient id="wh-g${i}" cx="0" cy="0" r="${r}" gradientUnits="userSpaceOnUse"><stop offset="0.15" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`).join("");
+    $("wh-disc").innerHTML = `<defs>${defs}</defs>` + prizes.map((p, i) => {
+      const [x1, y1] = at(i * step, r), [x2, y2] = at((i + 1) * step, r), mid = (i + 0.5) * step;
+      const [tx, ty] = at(mid, r * 0.66), [ux, uy] = at(mid, r * 0.44), c = i % WH_COLORS.length;
+      return `<path class="wh-slice" data-slot="${i}" d="M0 0L${f(x1)} ${f(y1)}A${r} ${r} 0 0 1 ${f(x2)} ${f(y2)}Z" fill="url(#wh-g${c})" stroke="#f7d774" stroke-width="1.6"/>
+        <g transform="rotate(${mid})"><text x="0" y="${f(-r * 0.68)}" text-anchor="middle" dominant-baseline="middle" font-size="${p.orn.length > 2 ? 19 : 23}" font-weight="900" fill="${WH_INK[c]}" stroke="rgba(0,0,0,.18)" stroke-width=".6">${esc(p.orn)}</text>
+        <text x="0" y="${f(-r * 0.47)}" text-anchor="middle" dominant-baseline="middle" font-size="8.5" font-weight="800" letter-spacing="1" fill="${WH_INK[c]}" opacity=".8">${i === n - 1 ? "JACKPOT" : "ORN"}</text></g>`;
+    }).join("") + `<circle r="${r * 0.995}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="10" transform="scale(.96)"/>`;
+    // The gold rim with its lights, and the hub; these stay still.
+    const bulbs = Array.from({ length: 24 }, (_, i) => { const [x, y] = at(i * 15, 110); return `<circle class="wh-bulb${i % 2 ? " odd" : ""}" cx="${f(x)}" cy="${f(y)}" r="3.6"/>`; }).join("");
+    $("wh-frame").innerHTML = `<defs><linearGradient id="wh-gold" x1="0" y1="-1" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#f2c94c"/><stop offset="1" stop-color="#9c6512"/></linearGradient>
+      <radialGradient id="wh-hub" cx="-.3" cy="-.3" r="1.2"><stop offset="0" stop-color="#fff6d0"/><stop offset=".5" stop-color="#f2c94c"/><stop offset="1" stop-color="#9c6512"/></radialGradient></defs>
+      <circle r="110" fill="none" stroke="#2a1d06" stroke-width="18"/><circle r="110" fill="none" stroke="url(#wh-gold)" stroke-width="14"/>
+      <circle r="102.6" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/>${bulbs}
+      <circle r="20" fill="url(#wh-hub)" stroke="#7a4f0e" stroke-width="2"/><circle r="12" fill="#1b1407"/>
+      <text y="1" text-anchor="middle" dominant-baseline="middle" font-size="8" font-weight="900" fill="#f2c94c" letter-spacing=".5">ORN</text>`;
+  }
+  // Turns the wheel so `slot` stops under the pointer, after whole turns,
+  // ticking the pointer at each slice it passes.
+  function whTurn(slot, n, spins) {
+    const step = 360 / n, disc = $("wh-disc");
+    const target = 360 - (slot + 0.5) * step + (Math.random() - 0.5) * step * 0.6;
+    const now = wh.turn;
+    let next = now - (now % 360) + target;
+    if (spins) next += 360 * 7;
+    else disc.style.transition = "none";
+    wh.turn = next;
+    disc.style.transform = `rotate(${next}deg)`;
+    if (!spins) requestAnimationFrame(() => { disc.style.transition = ""; });
+  }
+  function whTicks() {
+    const disc = $("wh-disc"), pin = document.querySelector("#wh-wheel .wh-pin"), step = 360 / (wh.status?.prizes.length || 6);
+    let last = null;
+    const frame = () => {
+      if (!$("wh-wheel").classList.contains("spinning")) return;
+      const m = new DOMMatrix(getComputedStyle(disc).transform);
+      const angle = ((Math.atan2(m.b, m.a) * 180 / Math.PI) + 360) % 360;
+      const at = Math.floor(angle / step);
+      if (last !== null && at !== last) {
+        pin.classList.remove("tick"); void pin.offsetWidth; pin.classList.add("tick");
+        feel("selection");
+      }
+      last = at;
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+  function whBurst(big) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const box = $("wh-wheel"), colors = ["#f2c94c", "#ffe27a", "#e8404a", "#7fb0ff", "#6fe0a6", "#c79bff", "#fff"];
+    for (let i = 0; i < (big ? 120 : 60); i++) {
+      const bit = document.createElement("span"), a = Math.random() * Math.PI * 2, d = 90 + Math.random() * (big ? 190 : 130);
+      bit.className = "wh-bit";
+      bit.style.background = colors[i % colors.length];
+      bit.style.setProperty("--x", `${Math.cos(a) * d}px`);
+      bit.style.setProperty("--y", `${Math.sin(a) * d}px`);
+      bit.style.setProperty("--r", `${Math.random() * 720 - 360}deg`);
+      bit.style.animationDelay = `${Math.random() * 0.15}s`;
+      box.appendChild(bit);
+      setTimeout(() => bit.remove(), 1800);
+    }
+  }
+  const whUntil = (t) => {
+    const all = Math.ceil(Math.max(0, t - Date.now() / 1000) / 60), h = Math.floor(all / 60), m = all % 60;
+    return h ? `${h}h ${m}m` : `${m}m`;
+  };
+  function whPaint() {
+    const s = wh.status;
+    if (!s) { $("wh-text").textContent = "Loading…"; $("wh-spin").hidden = true; return; }
+    if (!$("wh-disc").childElementCount) whDraw(s.prizes);
+    const today = s.today;
+    $("wh-won").hidden = !today || wh.busy;
+    $("wh-won").textContent = today ? `+${today.orn} ORN` : "";
+    $("wh-spin").hidden = !s.can_spin && !wh.busy;
+    $("wh-spin").disabled = wh.busy;
+    $("wh-spin").textContent = wh.busy ? "Spinning…" : "Spin";
+    $("wh-meter").hidden = !!today || s.can_spin || !s.wallet || s.hours >= s.hours_required;
+    $("wh-meter").max = s.hours_required; $("wh-meter").value = s.hours;
+    const reason = s.reason ? s.reason.charAt(0).toUpperCase() + s.reason.slice(1) + "." : "";
+    $("wh-text").innerHTML = wh.busy ? "Good luck!"
+      : today ? `You won <b>${esc(today.orn)} ORN</b> today. ${today.status === "paid" ? "It’s in your wallet" : "It’s on its way to your wallet"} ${esc(short(today.wallet))}. Next spin in ${esc(whUntil(s.next))}.`
+      : !s.signed_in ? "Sign in to Orien Network to spin."
+      : s.can_spin ? "One free spin a day. Every spin wins, and the group chat sees what you won."
+      : esc(reason);
+    $("wh-odds").textContent = `Prizes ${s.prizes[0].orn} to ${s.prizes[s.prizes.length - 1].orn} ORN, paid to your linked wallet. ${s.remaining} of today’s ${s.daily_budget} ORN left.`;
+  }
+  async function whCheck() {
+    try { wh.status = await mk("GET", "/me/wheel"); } catch { return; }
+    wh.due = !!wh.status.can_spin;
+    $("rm-plus-wheel").classList.toggle("due", wh.due);
+    if (wh.due) $("rm-plus").classList.add("new");
+    if (!$("wh-veil").hidden && !wh.busy) whPaint();
+  }
+  async function whOpen() {
+    const veil = $("wh-veil");
+    $("wh-problem").hidden = true;
+    if (veil.hidden) { veil.hidden = false; requestAnimationFrame(() => veil.classList.add("on")); }
+    whPaint();
+    await whCheck();
+    if (wh.status) { whPaint(); if (wh.status.today) whTurn(wh.status.today.slot, wh.status.prizes.length, false); }
+  }
+  function whClose() {
+    if (wh.busy) return;
+    const veil = $("wh-veil"); veil.classList.remove("on");
+    setTimeout(() => { veil.hidden = true; }, 200);
+  }
+  $("wh-spin").onclick = async () => {
+    if (wh.busy || !wh.status?.can_spin) return;
+    wh.busy = true; $("wh-problem").hidden = true; whPaint(); feel("light");
+    // The wheel starts turning at once, and slows onto the prize once known.
+    const disc = $("wh-disc"), box = $("wh-wheel");
+    box.classList.remove("won");
+    for (const el of document.querySelectorAll(".wh-slice.win")) el.classList.remove("win");
+    box.classList.add("spinning"); whTicks();
+    disc.style.transition = "transform 1.2s cubic-bezier(.5, 0, 1, 1)"; wh.turn += 900; disc.style.transform = `rotate(${wh.turn}deg)`;
+    try {
+      const s = await mk("POST", "/me/wheel");
+      await new Promise((done) => setTimeout(done, 900));
+      disc.style.transition = "";
+      whTurn(s.today.slot, s.prizes.length, true);
+      await new Promise((done) => setTimeout(done, 5300));
+      box.classList.remove("spinning"); box.classList.add("won");
+      document.querySelector(`.wh-slice[data-slot="${s.today.slot}"]`)?.classList.add("win");
+      whBurst(s.today.slot >= s.prizes.length - 2);
+      wh.status = s; wh.due = false;
+      $("rm-plus-wheel").classList.remove("due");
+      feel("success");
+      if (chat.room) roomPoll();
+    } catch (err) {
+      disc.style.transition = ""; box.classList.remove("spinning");
+      problem("wh-problem", mkProblem(err));
+      wh.busy = false; await whCheck();
+    } finally { wh.busy = false; whPaint(); }
+  };
+  $("wh-close").onclick = whClose;
+  $("wh-veil").addEventListener("click", (e) => { if (e.target.id === "wh-veil") whClose(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("wh-veil").hidden) whClose(); });
+  $("ch-wheel").onclick = whOpen;
+  function whCard(w) {
+    if (!w) return "";
+    const jackpot = w.slot === 5;
+    return `<button class="wh-msg${jackpot ? " jackpot" : ""}" data-wh-open><span data-no-i18n>${jackpot ? "🏆" : "🎡"}</span><span><b>${jackpot ? "JACKPOT! " : ""}Won ${esc(w.orn)} ORN</b><small>on the lucky wheel. Spin yours</small></span></button>`;
+  }
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-wh-open]")) { e.stopPropagation(); whOpen(); }
+  }, true);
+  // + holds the photo, GIF, red envelope and lucky wheel buttons, which stay
+  // the source of truth; + shows when any of them would, and each row
+  // follows its button's hidden and disabled state.
+  {
+    const tools = [["rm-photo", "rm-plus-photo"], ["rm-gif", "rm-plus-gif"], ["ch-env", "rm-plus-env"], ["ch-wheel", "rm-plus-wheel"]];
     const PLUS_SEEN = "rm-plus-seen";
     const plusSync = () => {
       $("rm-plus").hidden = tools.every(([b]) => $(b).hidden);
@@ -18024,7 +18254,7 @@
       if ($("rm-plus").hidden) plusClose();
     };
     const plusClose = () => { $("rm-plus-menu").hidden = true; $("rm-plus").classList.remove("open"); };
-    $("rm-plus").classList.toggle("new", !localStorage.getItem(PLUS_SEEN));
+    $("rm-plus").classList.toggle("new", !localStorage.getItem(PLUS_SEEN) || wh.due);
     const watch = new MutationObserver(plusSync);
     for (const [b] of tools) watch.observe($(b), { attributes: true, attributeFilter: ["hidden", "disabled"] });
     plusSync();
@@ -18042,7 +18272,7 @@
       m.style.left = `${Math.round(Math.max(8, b.left - 4))}px`;
       m.hidden = false;
       $("rm-plus").classList.add("open");
-      $("rm-plus").classList.remove("new");
+      $("rm-plus").classList.toggle("new", wh.due);
       try { localStorage.setItem(PLUS_SEEN, "1"); } catch {}
       feel("light");
     };
@@ -18356,7 +18586,7 @@
     if (!chat.ai) return;
     const ok = !!board.me;
     $("ch-compose").hidden = !ok;
-    $("rm-photo").hidden = true; $("rm-gif").hidden = true; $("ch-env").hidden = true;
+    $("rm-photo").hidden = true; $("rm-gif").hidden = true; $("ch-env").hidden = true; $("ch-wheel").hidden = true;
     $("ch-blocked").hidden = ok;
     if (!ok) $("ch-blocked").innerHTML = 'Sign in to Orien Network to ask a question. Linking a wallet isn’t needed.<br><button class="pill pearl" id="rm-signin">Sign in</button>';
   }
@@ -18395,7 +18625,7 @@
     $("chat").classList.add("ai");
     $("ch-askbox").hidden = true; $("ch-menu").hidden = true; $("ch-problem").hidden = true;
     $("ch-about").hidden = true; $("ch-ask").hidden = true; $("ch-more").hidden = true;
-    for (const id of ["rm-reply", "rm-attach", "rm-photo", "rm-gif", "ch-env", "rm-bans-go", "rm-bans", "rm-mute"]) $(id).hidden = true;
+    for (const id of ["rm-reply", "rm-attach", "rm-photo", "rm-gif", "ch-env", "ch-wheel", "rm-bans-go", "rm-bans", "rm-mute"]) $(id).hidden = true;
     $("ch-who").innerHTML = `<span class="avatar rm-icon ai-icon">${AI_ICON}</span><div class="mw0"><b>Orien AI Support</b><small>AI answers can be wrong</small></div>`;
     $("ch-text").placeholder = "Ask a question";
     aiGate();
