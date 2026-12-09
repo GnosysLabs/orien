@@ -2222,7 +2222,10 @@ async fn wallet_profile(State(app): State<Arc<App>>, headers: HeaderMap, Path(ad
     let viewer = app.signed_in(&headers).ok();
     let found = app.store.lock().unwrap().wallet_profiles(&[address], viewer);
     let (_, profile) = found?.into_iter().next().ok_or(Failure::NotFound)?;
-    let profile = public_wallet_profile(app.origin(), profile);
+    // The badges too, as in the lookup of many wallets.
+    let badges = app.store.lock().unwrap().badges(profile.id).unwrap_or_default();
+    let mut profile = public_wallet_profile(app.origin(), profile);
+    profile["badges"] = json!(badges);
     Ok(([(header::CACHE_CONTROL, cache_for(viewer, 60)), (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*".to_string())], Json(profile)).into_response())
 }
 

@@ -82,16 +82,6 @@ const BADGES: Record<string, Def> = {
     scale: 0.58,
     cy: 12,
   },
-  trader: {
-    title: "Trader",
-    text: "Finished a trade on the Exchange.",
-    colors: ["#2fb8a6", "#218174", "#2daf9e", "#1b6b60", "#2fb8a6", "#1e766a", "#279b8b", "#2fb8a6"],
-    ink: '#000000',
-    shape: <><rect x="1.2" y="3.6" width="21.6" height="16.8" rx="8.4" /></>,
-    glyph: <><path d="M8 3 4 7l4 4" /><path d="M4 7h16" /><path d="m16 21 4-4-4-4" /><path d="M20 17H4" /></>,
-    scale: 0.56,
-    cy: 12,
-  },
   bughunter: {
     title: "Bug hunter",
     text: "Reported a problem in Orien Wallet that got fixed.",
@@ -136,10 +126,6 @@ const ART: Record<string, { grad: string; mask: string }> = {
   "referrer": {
     "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10.6'/%3E%3C/g%3E%3C/svg%3E\")",
     "grad": "linear-gradient(115deg, #d9a436 0%, #987326 14%, #ce9c33 29%, #7e5f1f 43%, #d9a436 57%, #8b6923 71%, #b68a2d 86%, #d9a436 100%)"
-  },
-  "trader": {
-    "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Crect x='1.2' y='3.6' width='21.6' height='16.8' rx='8.4'/%3E%3C/g%3E%3C/svg%3E\")",
-    "grad": "linear-gradient(115deg, #2fb8a6 0%, #218174 14%, #2daf9e 29%, #1b6b60 43%, #2fb8a6 57%, #1e766a 71%, #279b8b 86%, #2fb8a6 100%)"
   },
   "bughunter": {
     "mask": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpolygon points='12,1.7 22.3,9.2 18.4,21.3 5.6,21.3 1.7,9.2'/%3E%3C/g%3E%3C/svg%3E\")",

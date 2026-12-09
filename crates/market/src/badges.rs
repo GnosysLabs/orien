@@ -13,7 +13,7 @@ use rusqlite::params;
 use crate::store::{Store, now};
 
 /// Every kind, in the order they're shown: Verified first, then the rarer.
-pub const KINDS: [&str; 9] = ["verified", "team", "validator", "early", "trader", "streak", "holder", "referrer", "bughunter"];
+pub const KINDS: [&str; 8] = ["verified", "team", "validator", "early", "streak", "holder", "referrer", "bughunter"];
 
 /// Linked a wallet before this time (14 December 2026, UTC): Orien's
 /// first month, the network having opened on 14 November.
@@ -22,8 +22,6 @@ pub const EARLY_UNTIL: u64 = 1_797_206_400;
 pub const STREAK_HOURS: u64 = 168;
 /// ORN held across linked wallets for Holder, in the smallest units.
 pub const HOLDER_ORN: u64 = 10_000 * 1_000_000_000;
-/// Finished trades on the Exchange for Trader.
-pub const TRADES: i64 = 1;
 
 impl Store {
     pub(crate) fn create_badge_table(&self) -> Result<()> {
@@ -35,7 +33,9 @@ impl Store {
                  source TEXT NOT NULL,
                  since INTEGER NOT NULL,
                  PRIMARY KEY (account, kind, source)
-             );",
+             );
+             -- Trader went with the Exchange: no one has it any more.
+             DELETE FROM account_badges WHERE kind = 'trader';",
         )?;
         Ok(())
     }
@@ -103,18 +103,6 @@ impl Store {
             "referrer",
             "SELECT DISTINCT a.id FROM referral_claims c JOIN accounts a ON a.handle = c.inviter WHERE c.earned_epoch IS NOT NULL",
             None,
-        )?;
-        each(
-            "trader",
-            "SELECT account FROM (
-                 SELECT seller AS account FROM swap_offers WHERE state = 'done'
-                 UNION ALL SELECT taker FROM swap_offers WHERE state = 'done' AND taker IS NOT NULL
-                 UNION ALL SELECT seller FROM book_parts WHERE state = 'done'
-                 UNION ALL SELECT o.buyer FROM book_parts p JOIN book_orders o ON o.id = p.order_id WHERE p.state = 'done'
-                 UNION ALL SELECT buyer FROM funded_orders WHERE state = 'done'
-                 UNION ALL SELECT seller FROM funded_orders WHERE state = 'done' AND seller IS NOT NULL
-             ) GROUP BY account HAVING COUNT(*) >= ?1",
-            Some(TRADES),
         )?;
         each("bughunter", "SELECT DISTINCT account FROM app_reports WHERE done IS NOT NULL AND account IS NOT NULL", None)?;
         Ok(found)
@@ -260,18 +248,19 @@ mod tests {
         store.give_badge(maya, "team", true).unwrap();
         assert!(store.give_badge(maya, "verified", true).is_err(), "Verified is only ever earned");
         assert!(store.give_badge(maya, "wizard", true).is_err());
-        store.set_auto_badges(&[(maya, "trader"), (maya, "early")].into_iter().collect()).unwrap();
+        store.set_auto_badges(&[(maya, "holder"), (maya, "early")].into_iter().collect()).unwrap();
         let mut got = store.badges(maya).unwrap();
         assert_eq!(got[0], "team", "Orien team comes first");
         assert_eq!(got, store.badges(maya).unwrap(), "the same order every time");
         got[1..].sort();
-        assert_eq!(got, ["team", "early", "trader", "validator"]);
-        // Worked out again without Trader: it goes, the given ones stay.
+        assert_eq!(got, ["team", "early", "holder", "validator"]);
+        // Worked out again without Holder: it goes, the given ones stay.
         store.set_auto_badges(&[(maya, "early")].into_iter().collect()).unwrap();
         assert_eq!(store.badges(maya).unwrap().len(), 3);
         store.give_badge(maya, "team", false).unwrap();
         let mut left = store.badges(maya).unwrap();
         left.sort();
         assert_eq!(left, ["early", "validator"]);
+        assert!(store.give_badge(maya, "trader", true).is_err(), "Trader went with the Exchange");
     }
 }
