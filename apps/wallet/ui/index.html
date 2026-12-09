@@ -3278,15 +3278,50 @@
   #env-buttons, #wh-buttons { display: grid; gap: 10px; margin-top: 20px; }
   /* The lucky wheel: six prizes, the pointer on top; the server picks where
      it stops and the wheel turns there. */
-  #wh-title { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
-  #wh-wheel { position: relative; width: min(260px, 70vw); aspect-ratio: 1; margin: 18px auto 0; }
-  #wh-wheel svg { width: 100%; height: 100%; display: block; }
-  #wh-disc { transform-box: view-box; transform-origin: 0 0; transition: transform 4.6s cubic-bezier(.12, .7, .12, 1); }
-  #wh-wheel .wh-pin { position: absolute; top: -6px; left: 50%; width: 22px; height: 26px; transform: translateX(-50%);
-    background: var(--ink); clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .4)); }
+  #wh-card { position: relative; overflow: hidden;
+    background: radial-gradient(120% 70% at 50% 28%, rgba(255, 196, 64, 0.16), transparent 62%), radial-gradient(90% 60% at 50% 100%, rgba(166, 107, 255, 0.14), transparent 70%), var(--surface); }
+  #wh-title { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; text-transform: uppercase;
+    background: linear-gradient(180deg, #fff3c4, #f2c94c 45%, #c98a1e); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 8px rgba(242, 201, 76, 0.35)); }
+  #wh-wheel { position: relative; width: min(290px, 74vw); aspect-ratio: 1; margin: 18px auto 0; }
+  /* A slow golden halo behind it, brighter while it spins. */
+  #wh-wheel::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; z-index: 0; opacity: .55; filter: blur(18px);
+    background: conic-gradient(#f2c94c, #e8404a, #a66bff, #4f8cff, #3fbf7f, #f2c94c); animation: wh-halo 8s linear infinite; transition: opacity .4s; }
+  #wh-wheel.spinning::before { opacity: .95; animation-duration: 1.4s; }
+  @keyframes wh-halo { to { transform: rotate(360deg); } }
+  #wh-wheel svg { position: relative; z-index: 1; width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 10px 22px rgba(0, 0, 0, .5)); }
+  #wh-disc { transform-box: view-box; transform-origin: 0 0; transition: transform 5.2s cubic-bezier(.1, .75, .08, 1); }
+  .wh-bulb { fill: #fff6d0; animation: wh-blink 1.2s steps(1) infinite; }
+  .wh-bulb.odd { animation-delay: .6s; }
+  #wh-wheel.spinning .wh-bulb { animation-duration: .22s; }
+  #wh-wheel.spinning .wh-bulb.odd { animation-delay: .11s; }
+  #wh-wheel.won .wh-bulb { animation-duration: .35s; }
+  @keyframes wh-blink { 0% { fill: #fff6d0; filter: drop-shadow(0 0 3px #ffd75e); } 50% { fill: #7a5a12; filter: none; } }
+  .wh-slice.win { animation: wh-win 0.5s ease-in-out 4 alternate; }
+  @keyframes wh-win { to { filter: brightness(1.45) saturate(1.2); } }
+  #wh-wheel .wh-pin { position: absolute; z-index: 2; top: -10px; left: 50%; width: 30px; height: 40px; margin-left: -15px; transform-origin: 50% 8px;
+    background: linear-gradient(180deg, #fff3c4, #f2c94c 50%, #b7791f); clip-path: polygon(0 0, 100% 0, 100% 30%, 50% 100%, 0 30%);
+    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .55)); }
+  #wh-wheel .wh-pin.tick { animation: wh-tick .12s ease-out; }
+  @keyframes wh-tick { 40% { transform: rotate(-22deg); } }
+  .wh-bit { position: absolute; z-index: 3; left: 50%; top: 50%; width: 8px; height: 14px; border-radius: 2px; pointer-events: none;
+    animation: wh-burst 1.5s cubic-bezier(.15, .7, .3, 1) forwards; }
+  @keyframes wh-burst { 0% { transform: translate(-50%, -50%) rotate(0) scale(.4); opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(1); opacity: 0; } }
+  #wh-won { animation: wh-pop .6s cubic-bezier(.2, 1.6, .4, 1); background: linear-gradient(180deg, #fff3c4, #f2c94c 50%, #d4932a);
+    -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 12px rgba(242, 201, 76, .45)); }
+  @keyframes wh-pop { 0% { transform: scale(.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  #wh-spin { background: linear-gradient(180deg, #ffe27a, #f2c94c 45%, #d4932a); color: #3a2604; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+    border: 0; box-shadow: 0 6px 18px rgba(242, 201, 76, .3), inset 0 1px 0 rgba(255, 255, 255, .6); }
+  #wh-spin:not([hidden]):not(:disabled) { animation: wh-breathe 1.8s ease-in-out infinite; }
+  @keyframes wh-breathe { 50% { transform: scale(1.04); box-shadow: 0 0 24px rgba(242, 201, 76, .45); } }
+  @media (prefers-reduced-motion: reduce) {
+    #wh-wheel::before, .wh-bulb, #wh-spin, .wh-slice.win, #wh-won { animation: none !important; }
+    .wh-bit { display: none; }
+  }
   #wh-text { margin: 16px auto 0; max-width: 300px; color: var(--dim); font-size: 13px; line-height: 1.45; }
   #wh-text b { color: var(--ink); }
-  #wh-won { margin-top: 12px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  #wh-won { margin-top: 14px; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; }
   #wh-won[hidden], #wh-meter[hidden] { display: none; }
   #wh-meter { width: 200px; margin: 10px auto 0; display: block; }
   #wh-odds { margin: 12px auto 0; color: var(--faint); font-size: 11.5px; line-height: 1.5; }
@@ -6256,7 +6291,7 @@
 </div></div>
 <div id="wh-veil" hidden><div id="wh-card" role="dialog" aria-modal="true" aria-labelledby="wh-title">
   <div id="wh-title">Lucky wheel</div>
-  <div id="wh-wheel"><svg viewBox="-100 -100 200 200" aria-hidden="true"><g id="wh-disc"></g><circle r="11" fill="var(--surface)" stroke="rgba(0,0,0,.25)"/></svg><span class="wh-pin"></span></div>
+  <div id="wh-wheel"><svg viewBox="-120 -120 240 240" aria-hidden="true"><g id="wh-disc"></g><g id="wh-frame"></g></svg><span class="wh-pin"></span></div>
   <div id="wh-won" hidden></div>
   <p id="wh-text"></p>
   <progress id="wh-meter" max="3" value="0" hidden></progress>
@@ -18052,27 +18087,74 @@
   // The server picks the prize; the wheel only turns to it. Every spin is
   // told in the group chat.
   var wh = { status: null, busy: false, turn: 0, due: false };
-  const WH_COLORS = ["#f2c94c", "#e8404a", "#4f8cff", "#3fbf7f", "#a66bff", "#ff9a3c"];
+  // Each slice: a light and a deep shade; the top prize is black and gold.
+  const WH_COLORS = [["#ffe27a", "#e0a325"], ["#ff6b74", "#b81f2c"], ["#7fb0ff", "#2b5fd9"], ["#6fe0a6", "#1f9a5c"], ["#c79bff", "#7a3fe0"], ["#3a2a12", "#0d0904"]];
+  const WH_INK = ["#3a2604", "#fff", "#fff", "#08341d", "#fff", "#ffd75e"];
   function whDraw(prizes) {
-    const n = prizes.length, step = 360 / n, r = 96;
+    const n = prizes.length, step = 360 / n, r = 100;
     const at = (deg, rad) => [Math.sin(deg * Math.PI / 180) * rad, -Math.cos(deg * Math.PI / 180) * rad];
-    $("wh-disc").innerHTML = prizes.map((p, i) => {
-      const [x1, y1] = at(i * step, r), [x2, y2] = at((i + 1) * step, r), [tx, ty] = at((i + 0.5) * step, r * 0.64);
-      return `<path d="M0 0L${x1.toFixed(2)} ${y1.toFixed(2)}A${r} ${r} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}Z" fill="${WH_COLORS[i % WH_COLORS.length]}" stroke="rgba(0,0,0,.18)"/>
-        <text x="${tx.toFixed(2)}" y="${ty.toFixed(2)}" transform="rotate(${(i + 0.5) * step} ${tx.toFixed(2)} ${ty.toFixed(2)})" text-anchor="middle" dominant-baseline="middle" font-size="17" font-weight="800" fill="#1b1b1f">${esc(p.orn)}</text>`;
-    }).join("") + `<circle r="${r}" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="2"/>`;
+    const f = (v) => v.toFixed(2);
+    const defs = WH_COLORS.map(([a, b], i) => `<radialGradient id="wh-g${i}" cx="0" cy="0" r="${r}" gradientUnits="userSpaceOnUse"><stop offset="0.15" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`).join("");
+    $("wh-disc").innerHTML = `<defs>${defs}</defs>` + prizes.map((p, i) => {
+      const [x1, y1] = at(i * step, r), [x2, y2] = at((i + 1) * step, r), mid = (i + 0.5) * step;
+      const [tx, ty] = at(mid, r * 0.66), [ux, uy] = at(mid, r * 0.44), c = i % WH_COLORS.length;
+      return `<path class="wh-slice" data-slot="${i}" d="M0 0L${f(x1)} ${f(y1)}A${r} ${r} 0 0 1 ${f(x2)} ${f(y2)}Z" fill="url(#wh-g${c})" stroke="#f7d774" stroke-width="1.6"/>
+        <g transform="rotate(${mid})"><text x="0" y="${f(-r * 0.68)}" text-anchor="middle" dominant-baseline="middle" font-size="${p.orn.length > 2 ? 19 : 23}" font-weight="900" fill="${WH_INK[c]}" stroke="rgba(0,0,0,.18)" stroke-width=".6">${esc(p.orn)}</text>
+        <text x="0" y="${f(-r * 0.47)}" text-anchor="middle" dominant-baseline="middle" font-size="8.5" font-weight="800" letter-spacing="1" fill="${WH_INK[c]}" opacity=".8">${i === n - 1 ? "JACKPOT" : "ORN"}</text></g>`;
+    }).join("") + `<circle r="${r * 0.995}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="10" transform="scale(.96)"/>`;
+    // The gold rim with its lights, and the hub; these stay still.
+    const bulbs = Array.from({ length: 24 }, (_, i) => { const [x, y] = at(i * 15, 110); return `<circle class="wh-bulb${i % 2 ? " odd" : ""}" cx="${f(x)}" cy="${f(y)}" r="3.6"/>`; }).join("");
+    $("wh-frame").innerHTML = `<defs><linearGradient id="wh-gold" x1="0" y1="-1" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#f2c94c"/><stop offset="1" stop-color="#9c6512"/></linearGradient>
+      <radialGradient id="wh-hub" cx="-.3" cy="-.3" r="1.2"><stop offset="0" stop-color="#fff6d0"/><stop offset=".5" stop-color="#f2c94c"/><stop offset="1" stop-color="#9c6512"/></radialGradient></defs>
+      <circle r="110" fill="none" stroke="#2a1d06" stroke-width="18"/><circle r="110" fill="none" stroke="url(#wh-gold)" stroke-width="14"/>
+      <circle r="102.6" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/>${bulbs}
+      <circle r="20" fill="url(#wh-hub)" stroke="#7a4f0e" stroke-width="2"/><circle r="12" fill="#1b1407"/>
+      <text y="1" text-anchor="middle" dominant-baseline="middle" font-size="8" font-weight="900" fill="#f2c94c" letter-spacing=".5">ORN</text>`;
   }
-  // Turns the wheel so `slot` stops under the pointer, after whole turns.
+  // Turns the wheel so `slot` stops under the pointer, after whole turns,
+  // ticking the pointer at each slice it passes.
   function whTurn(slot, n, spins) {
     const step = 360 / n, disc = $("wh-disc");
     const target = 360 - (slot + 0.5) * step + (Math.random() - 0.5) * step * 0.6;
     const now = wh.turn;
     let next = now - (now % 360) + target;
-    if (spins) next += 360 * 6;
+    if (spins) next += 360 * 7;
     else disc.style.transition = "none";
     wh.turn = next;
     disc.style.transform = `rotate(${next}deg)`;
     if (!spins) requestAnimationFrame(() => { disc.style.transition = ""; });
+  }
+  function whTicks() {
+    const disc = $("wh-disc"), pin = document.querySelector("#wh-wheel .wh-pin"), step = 360 / (wh.status?.prizes.length || 6);
+    let last = null;
+    const frame = () => {
+      if (!$("wh-wheel").classList.contains("spinning")) return;
+      const m = new DOMMatrix(getComputedStyle(disc).transform);
+      const angle = ((Math.atan2(m.b, m.a) * 180 / Math.PI) + 360) % 360;
+      const at = Math.floor(angle / step);
+      if (last !== null && at !== last) {
+        pin.classList.remove("tick"); void pin.offsetWidth; pin.classList.add("tick");
+        feel("selection");
+      }
+      last = at;
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+  function whBurst(big) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const box = $("wh-wheel"), colors = ["#f2c94c", "#ffe27a", "#e8404a", "#7fb0ff", "#6fe0a6", "#c79bff", "#fff"];
+    for (let i = 0; i < (big ? 120 : 60); i++) {
+      const bit = document.createElement("span"), a = Math.random() * Math.PI * 2, d = 90 + Math.random() * (big ? 190 : 130);
+      bit.className = "wh-bit";
+      bit.style.background = colors[i % colors.length];
+      bit.style.setProperty("--x", `${Math.cos(a) * d}px`);
+      bit.style.setProperty("--y", `${Math.sin(a) * d}px`);
+      bit.style.setProperty("--r", `${Math.random() * 720 - 360}deg`);
+      bit.style.animationDelay = `${Math.random() * 0.15}s`;
+      box.appendChild(bit);
+      setTimeout(() => bit.remove(), 1800);
+    }
   }
   const whUntil = (t) => {
     const all = Math.ceil(Math.max(0, t - Date.now() / 1000) / 60), h = Math.floor(all / 60), m = all % 60;
@@ -18122,19 +18204,26 @@
     if (wh.busy || !wh.status?.can_spin) return;
     wh.busy = true; $("wh-problem").hidden = true; whPaint(); feel("light");
     // The wheel starts turning at once, and slows onto the prize once known.
-    const disc = $("wh-disc");
-    disc.style.transition = "transform 1.2s linear"; wh.turn += 720; disc.style.transform = `rotate(${wh.turn}deg)`;
+    const disc = $("wh-disc"), box = $("wh-wheel");
+    box.classList.remove("won");
+    for (const el of document.querySelectorAll(".wh-slice.win")) el.classList.remove("win");
+    box.classList.add("spinning"); whTicks();
+    disc.style.transition = "transform 1.2s cubic-bezier(.5, 0, 1, 1)"; wh.turn += 900; disc.style.transform = `rotate(${wh.turn}deg)`;
     try {
       const s = await mk("POST", "/me/wheel");
+      await new Promise((done) => setTimeout(done, 900));
       disc.style.transition = "";
       whTurn(s.today.slot, s.prizes.length, true);
-      await new Promise((done) => setTimeout(done, 4700));
+      await new Promise((done) => setTimeout(done, 5300));
+      box.classList.remove("spinning"); box.classList.add("won");
+      document.querySelector(`.wh-slice[data-slot="${s.today.slot}"]`)?.classList.add("win");
+      whBurst(s.today.slot >= s.prizes.length - 2);
       wh.status = s; wh.due = false;
       $("rm-plus-wheel").classList.remove("due");
       feel("success");
       if (chat.room) roomPoll();
     } catch (err) {
-      disc.style.transition = "";
+      disc.style.transition = ""; box.classList.remove("spinning");
       problem("wh-problem", mkProblem(err));
       wh.busy = false; await whCheck();
     } finally { wh.busy = false; whPaint(); }
