@@ -44,7 +44,7 @@ export function MineLive() {
             <span className="text-lg font-semibold text-muted">ORN</span>
           </p>
           <p className="mt-2 text-sm text-muted">
-            Of {perHour === null ? '—' : Math.round(perHour).toLocaleString('en')} ORN this hour, shared among all miners
+            {`Of ${perHour === null ? '—' : Math.round(perHour).toLocaleString('en')} ORN this hour, shared among all miners`}
           </p>
         </div>
         <div className="flex flex-col justify-center bg-surface p-6 sm:p-8">

@@ -2293,6 +2293,218 @@
     [
       "^Paid to your wallet (.+), as this one isn't linked to Orien Network\\.$",
       "이 지갑은 Orien Network에 연결되어 있지 않아 {0} 지갑으로 지급했어요."
+    ],
+    [
+      "^You won ([0-9.,]+) ORN today\\. It's in your wallet (.+)\\. Next spin in (.+)\\.$",
+      "오늘 {0} ORN에 당첨됐어요. 지갑 {1}에 들어갔어요. 다음 돌리기까지 {2}."
+    ],
+    [
+      "^You won ([0-9.,]+) ORN today\\. It's on its way to your wallet (.+)\\. Next spin in (.+)\\.$",
+      "오늘 {0} ORN에 당첨됐어요. 지갑 {1}(으)로 가는 중이에요. 다음 돌리기까지 {2}."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) ORN, paid to your linked wallet\\. ([0-9.,]+) of today's ([0-9.,]+) ORN left\\.$",
+      "상품은 {0}~{1} ORN이며 연결된 지갑으로 지급돼요. 오늘 {3} ORN 중 {2} 남았어요."
+    ],
+    [
+      "^Mine with your verified wallet for (\\d+) hours in a day to unlock the wheel \\((\\d+) of (\\d+) so far\\)\\.$",
+      "룰렛을 열려면 인증된 지갑으로 하루에 {0}시간 채굴하세요 (지금까지 {1}/{2})."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) ORN$",
+      "잭팟! {0} ORN 당첨"
+    ],
+    [
+      "^Won ([0-9.,]+) ORN$",
+      "{0} ORN 당첨"
+    ],
+    [
+      "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
+      "이 Orien Wallet은 네트워크 규칙에 비해 너무 오래됐어요. 계속 쓰려면 {0}(으)로 업데이트하세요. 지갑은 그대로 남아요."
+    ],
+    [
+      "^Android asks whether to install Orien Wallet (.+)\\. Tap Install: your wallets stay, and the new version opens from your home screen\\.$",
+      "Android가 Orien Wallet {0}을(를) 설치할지 물어요. 설치를 탭하세요. 지갑은 그대로 남고, 새 버전은 홈 화면에서 열려요."
+    ],
+    [
+      "^Balance available for (\\d+) of (\\d+) wallets$",
+      "지갑 {1}개 중 {0}개의 잔액 표시"
+    ],
+    [
+      "^Wallet settings · (.+)$",
+      "지갑 설정 · {0}"
+    ],
+    [
+      "^(.+) \\((.+)\\) comes off this app's list\\.$",
+      "{0} ({1})이(가) 이 앱 목록에서 빠져요."
+    ],
+    [
+      "^Your (\\d+) wallets are on their way$",
+      "지갑 {0}개를 보내는 중이에요"
+    ],
+    [
+      "^Choose Solana asset, (.+) selected$",
+      "Solana 자산 선택, {0} 선택됨"
+    ],
+    [
+      "^Receive on (.+)$",
+      "{0}에서 받기"
+    ],
+    [
+      "^Could not check the previous swap\\. (.+)$",
+      "이전 스왑을 확인하지 못했어요. {0}"
+    ],
+    [
+      "^⚠ This looks like (.+)'s address but is not the same\\. Check where you copied it from\\.$",
+      "⚠ {0}의 주소처럼 보이지만 같은 주소가 아니에요. 어디서 복사했는지 확인하세요."
+    ],
+    [
+      "^An earlier payment of ([0-9.,]+) ORN to (.+) was still waiting and is now final\\. Check this one and send it again\\.$",
+      "{1}에게 보낸 {0} ORN의 이전 결제가 대기 중이었고 이제 확정됐어요. 이 결제를 확인하고 다시 보내세요."
+    ],
+    [
+      "^Linking sends less than 0\\.001 ORN from (.+), and it doesn't hold that yet\\. Mine for an hour in Orien Wallet on a computer\\.$",
+      "연결하면 {0}에서 0.001 ORN 미만이 전송되는데, 아직 그만큼이 없어요. 컴퓨터의 Orien Wallet에서 한 시간 채굴하세요."
+    ],
+    [
+      "^Linking sends less than 0\\.001 ORN from (.+), and it doesn't hold that yet\\. Mine for an hour from the Mine screen\\.$",
+      "연결하면 {0}에서 0.001 ORN 미만이 전송되는데, 아직 그만큼이 없어요. 채굴 화면에서 한 시간 채굴하세요."
+    ],
+    [
+      "^Share “(.+)” in the Theme Store\\?$",
+      "“{0}”을(를) 테마 스토어에 공유할까요?"
+    ],
+    [
+      "^That picture is (\\d+) × (\\d+)\\. It needs to be at least 1920 × 1080\\.$",
+      "그 사진은 {0} × {1}이에요. 최소 1920 × 1080이어야 해요."
+    ],
+    [
+      "^(\\d+) more badges$",
+      "배지 {0}개 더"
+    ],
+    [
+      "^([0-9,]+) hours in a row 🔥$",
+      "{0}시간 연속 🔥"
+    ],
+    [
+      "^has been paid at every checkpoint for ([0-9,]+) hours\\.$",
+      "님이 {0}시간 동안 모든 체크포인트에서 보상을 받았어요."
+    ],
+    [
+      "^mined the most of Orien Network's members on (.+)$",
+      "님이 {0}에 Orien Network 회원 중 가장 많이 채굴했어요"
+    ],
+    [
+      "^Of ([0-9.,]+) ORN paid to ([0-9,]+) miners that day\\.$",
+      "그날 채굴자 {1}명에게 지급된 {0} ORN 중."
+    ],
+    [
+      "^([0-9.,]+)% of all the ORN there will ever be\\.$",
+      "앞으로 존재할 모든 ORN의 {0}%."
+    ],
+    [
+      "^The network has (\\d+) validators now, keeping its checkpoints together\\.$",
+      "이제 네트워크에 검증인이 {0}명 있어 체크포인트를 함께 지켜요."
+    ],
+    [
+      "^Rate in ORN, per hour$",
+      "ORN 요금, 시간당"
+    ],
+    [
+      "^Rate in ORN, per day$",
+      "ORN 요금, 일당"
+    ],
+    [
+      "^Rate in ORN, per week$",
+      "ORN 요금, 주당"
+    ],
+    [
+      "^Rate in ORN, per month$",
+      "ORN 요금, 월당"
+    ],
+    [
+      "^Rate in ORN, per item$",
+      "ORN 요금, 개당"
+    ],
+    [
+      "^Buyers pay you straight to your wallet, (.+)\\.$",
+      "구매자는 내 지갑 {0}(으)로 바로 결제해요."
+    ],
+    [
+      "^Your listing is posted, but: (.+)$",
+      "판매글이 게시됐지만 문제가 있어요: {0}"
+    ],
+    [
+      "^Agree the details in messages first\\. When you're ready, (.+) sends a payment request there, and you pay straight from this wallet to theirs\\.$",
+      "먼저 메시지로 세부 사항을 정하세요. 준비되면 {0}님이 거기서 결제 요청을 보내고, 이 지갑에서 상대 지갑으로 바로 결제해요."
+    ],
+    [
+      "^@(.+) on Telegram$",
+      "Telegram의 @{0}"
+    ],
+    [
+      "^(.+) on Discord$",
+      "Discord의 {0}"
+    ],
+    [
+      "^What is wrong with (.+)\\? A scam, pretending to be someone…$",
+      "{0}의 문제는 무엇인가요? 사기, 다른 사람 사칭…"
+    ],
+    [
+      "^You have blocked (.+)\\. Unblock them to write\\.$",
+      "{0}님을 차단했어요. 메시지를 쓰려면 차단을 해제하세요."
+    ],
+    [
+      "^Sends exactly ([0-9.,]+) ORN from this wallet to (.+)'s wallet, (.+)\\. It can't be undone\\.$",
+      "이 지갑에서 {1}님의 지갑 {2}(으)로 정확히 {0} ORN을 보내요. 취소할 수 없어요."
+    ],
+    [
+      "^(.+) isn't taking messages from you, so this wasn't sent\\.$",
+      "{0}님이 내 메시지를 받지 않아서 보내지 않았어요."
+    ],
+    [
+      "^reacted (.+) to your message in the Orien group chat$",
+      "님이 Orien 그룹 채팅의 내 메시지에 {0}(으)로 반응했어요"
+    ],
+    [
+      "^tipped you ([0-9.,]+) ORN for your post$",
+      "님이 내 게시물에 {0} ORN 팁을 보냈어요"
+    ],
+    [
+      "^This permanently deletes your Orien Network account and its data\\. Your wallets and ORN stay yours\\. Type (.+) to confirm\\.$",
+      "Orien Network 계정과 데이터가 영구 삭제돼요. 지갑과 ORN은 그대로 내 것이에요. 확인하려면 {0}을(를) 입력하세요."
+    ],
+    [
+      "^Type (.+) exactly, to confirm\\.$",
+      "확인하려면 {0}을(를) 정확히 입력하세요."
+    ],
+    [
+      "^Who mined this hour isn't known: the validators' records start at checkpoint (\\d+)\\.$",
+      "이번 시간에 누가 채굴했는지 알 수 없어요: 검증인 기록은 체크포인트 {0}부터 시작해요."
+    ],
+    [
+      "^You received ([0-9.,]+) ORN from (.+)$",
+      "{1}님에게서 {0} ORN을 받았어요"
+    ],
+    [
+      "^(.+) tipped you ([0-9.,]+) ORN for your post$",
+      "{0}님이 내 게시물에 {1} ORN 팁을 보냈어요"
+    ],
+    [
+      "^(.+) replied to your post$",
+      "{0}님이 내 게시물에 답글을 달았어요"
+    ],
+    [
+      "^(.+) replied to your reply$",
+      "{0}님이 내 답글에 답글을 달았어요"
+    ],
+    [
+      "^(.+) also replied to a post you replied to$",
+      "{0}님도 내가 답글을 단 게시물에 답글을 달았어요"
+    ],
+    [
+      "^(.+) replied to you in the Orien group chat$",
+      "{0}님이 Orien 그룹 채팅에서 나에게 답장했어요"
     ]
   ],
   "_guides": {
@@ -3048,5 +3260,106 @@
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "모두 받거나 하루가 지날 때까지 다른 사람들이 열 수 있어요. 그때 남은 금액은 돌려받아요.",
   "A red envelope to open": "열 수 있는 빨간 봉투",
   "Paid to your wallet linked to Orien Network, as this one isn't linked.": "이 지갑은 연결되어 있지 않아 Orien Network에 연결된 지갑으로 지급했어요.",
-  "Tap the gold seal to open it.": "금색 봉인을 눌러 열어 보세요."
+  "Tap the gold seal to open it.": "금색 봉인을 눌러 열어 보세요.",
+  "Lucky wheel": "행운의 룰렛",
+  "Photo": "사진",
+  "Add a photo, GIF, red envelope or spin the lucky wheel": "사진, GIF, 세뱃돈 봉투를 추가하거나 행운의 룰렛을 돌려요",
+  "Spin": "돌리기",
+  "Spinning…": "돌아가는 중…",
+  "Good luck!": "행운을 빌어요!",
+  "Sign in to Orien Network to spin.": "룰렛을 돌리려면 Orien Network에 로그인하세요.",
+  "One free spin a day. Every spin wins, and the group chat sees what you won.": "하루 한 번 무료로 돌릴 수 있어요. 매번 당첨되고, 그룹 채팅에 당첨 내용이 표시돼요.",
+  "on the lucky wheel. Spin yours": "행운의 룰렛에서 당첨. 나도 돌려 보기",
+  "The lucky wheel isn't open yet.": "행운의 룰렛이 아직 열리지 않았어요.",
+  "You've spun today. Come back tomorrow.": "오늘은 이미 돌렸어요. 내일 다시 오세요.",
+  "Verify a wallet first, under Your account › Verified wallets.": "먼저 지갑을 인증하세요. 내 계정 › 인증된 지갑에서 할 수 있어요.",
+  "This wallet has already spun today. Come back tomorrow.": "이 지갑은 오늘 이미 돌렸어요. 내일 다시 오세요.",
+  "Someone on this connection has already spun today. Come back tomorrow.": "이 연결에서 오늘 이미 누군가 돌렸어요. 내일 다시 오세요.",
+  "Today's prizes have all been won. Come back tomorrow.": "오늘의 상품이 모두 당첨됐어요. 내일 다시 오세요.",
+  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "이 지갑의 이전 결제가 먼저 끝나야 해서 이 봉투는 아직 보내지 않았어요. 보내기를 다시 탭하세요.",
+  "A password protects the wallet on this phone. Without it, anyone who gets into this phone's files can spend from it. You will type it each time you send.": "비밀번호가 이 휴대폰의 지갑을 보호해요. 비밀번호가 없으면 이 휴대폰의 파일에 접근한 누구나 지갑에서 돈을 쓸 수 있어요. 보낼 때마다 입력해요.",
+  "Its file stays on this phone,": "파일은 이 휴대폰에 남고,",
+  "This phone": "이 휴대폰",
+  "Earn a share of each hour's new ORN. Mining carries on with the screen off, and pauses while the phone is hot.": "매시간 새로 나오는 ORN의 일부를 받아요. 화면이 꺼져도 채굴은 계속되고, 휴대폰이 뜨거워지면 잠시 멈춰요.",
+  "Light mode: not enough free memory for full speed, so it mines more slowly.": "라이트 모드: 최고 속도에 필요한 여유 메모리가 부족해 더 느리게 채굴해요.",
+  "Only while charging": "충전 중에만",
+  "Mining pauses off the charger, so it never runs the battery down": "충전기를 빼면 채굴이 멈춰서 배터리를 다 쓰지 않아요",
+  "Needs about 2 GB of memory.": "약 2GB의 메모리가 필요해요.",
+  "Rewards depend on how much everyone else mines.": "보상은 다른 모든 사람이 얼마나 채굴하는지에 따라 달라져요.",
+  "Tap for the shorter balance": "탭하면 짧은 잔액",
+  "Tap to see every decimal": "탭하면 모든 소수 자릿수 보기",
+  "It downloads in a moment, then Android asks you to tap Install. Your wallets stay.": "금방 다운로드되고, 그다음 Android가 설치를 탭하라고 해요. 지갑은 그대로 남아요.",
+  "Downloading": "다운로드 중",
+  "The update didn't download": "업데이트를 다운로드하지 못했어요",
+  "Tap Install": "설치를 탭하세요",
+  "Open the installer again": "설치 프로그램 다시 열기",
+  "Loading wallet balances": "지갑 잔액 불러오는 중",
+  "Across all wallets": "모든 지갑 합계",
+  "No wallets to show": "표시할 지갑이 없어요",
+  "Partial": "일부",
+  "Wallet networks": "지갑 네트워크",
+  "Loading balances…": "잔액 불러오는 중…",
+  "At least 8 characters.": "8자 이상.",
+  "The two do not match.": "두 비밀번호가 일치하지 않아요.",
+  "They match.": "일치해요.",
+  "Awaiting confirmation": "확인 대기 중",
+  "Transfer failed": "전송 실패",
+  "Transfer expired": "전송 만료",
+  "Enter a recipient": "받는 사람을 입력하세요",
+  "This transfer can no longer land. You can start a new transfer.": "이 전송은 더 이상 도착할 수 없어요. 새 전송을 시작할 수 있어요.",
+  "Enter your wallet password to send.": "보내려면 지갑 비밀번호를 입력하세요.",
+  "The fee quote expired. Check the updated total and press Send again.": "수수료 견적이 만료됐어요. 업데이트된 합계를 확인하고 보내기를 다시 누르세요.",
+  "Set the sending wallet to Devnet before transferring.": "전송하기 전에 보내는 지갑을 Devnet으로 바꾸세요.",
+  "Could not copy the address.": "주소를 복사하지 못했어요.",
+  "Just started": "방금 시작됨",
+  "Adding": "추가 중",
+  "Delete": "삭제",
+  "Pearl": "펄",
+  "Daylight": "데이라이트",
+  "Obsidian": "옵시디언",
+  "Midnight": "미드나잇",
+  "Aurora": "오로라",
+  "Amethyst": "자수정",
+  "Rosé": "로제",
+  "Ruby": "루비",
+  "Ember": "엠버",
+  "Take it out of the Theme Store (your copy stays)": "테마 스토어에서 내리기 (내 사본은 남아요)",
+  "You haven't shared a theme yet. Build one in Appearance, then share it from its card.": "아직 공유한 테마가 없어요. 화면에서 테마를 만든 다음 카드에서 공유하세요.",
+  "Go to Appearance": "화면으로 이동",
+  "No themes here yet. Build one in Appearance and be the first to share it.": "아직 테마가 없어요. 화면에서 테마를 만들어 처음으로 공유해 보세요.",
+  "Name your theme and choose a picture to save it.": "저장하려면 테마 이름을 정하고 사진을 고르세요.",
+  "Choose a picture to save it.": "저장하려면 사진을 고르세요.",
+  "Name your theme to save it.": "저장하려면 테마 이름을 정하세요.",
+  "At least 1920 × 1080": "1920 × 1080 이상",
+  "Never your recovery words, keys, addresses or balances.": "복구 단어, 키, 주소, 잔액은 절대 보내지 않아요.",
+  "Nothing here yet.": "아직 아무것도 없어요.",
+  "miners paid this hour, the most ever": "명의 채굴자가 이번 시간에 보상을 받았어요, 역대 최다",
+  "Every ORN comes from mining, released hour by hour, a little less each hour.": "모든 ORN은 채굴에서 나오며, 시간마다 조금씩 줄어들며 풀려요.",
+  "A new validator took a seat": "새 검증인이 자리에 앉았어요",
+  "See the network": "네트워크 보기",
+  "YouTube video": "YouTube 동영상",
+  "Everything": "전체",
+  "Design": "디자인",
+  "Software": "소프트웨어",
+  "Teaching": "교육",
+  "Goods": "상품",
+  "Fixed price": "고정 가격",
+  "Per hour": "시간당",
+  "Per day": "일당",
+  "Per week": "주당",
+  "Per month": "월당",
+  "Per item": "개당",
+  "Link a wallet to sell": "판매하려면 지갑을 연결하세요",
+  "Buyers pay you straight from their wallet, so your profile needs a linked wallet to be paid at. Linking sends a tiny amount, less than 0.001 ORN, from that wallet.": "구매자는 자신의 지갑에서 바로 결제하므로, 프로필에 결제받을 연결된 지갑이 필요해요. 연결하면 그 지갑에서 아주 적은 금액(0.001 ORN 미만)이 전송돼요.",
+  "Don't have any ORN yet? Mine for an hour in Orien Wallet on a computer.": "아직 ORN이 없나요? 컴퓨터의 Orien Wallet에서 한 시간 채굴하세요.",
+  "Don't have any ORN yet? Mine for an hour from the Mine screen.": "아직 ORN이 없나요? 채굴 화면에서 한 시간 채굴하세요.",
+  "No messages of your own yet. To write to someone, open their profile and tap Message.": "아직 내 메시지가 없어요. 누군가에게 쓰려면 프로필을 열고 메시지를 탭하세요.",
+  "What is wrong with this message?": "이 메시지의 문제는 무엇인가요?",
+  "Replying to": "답장 대상",
+  "Writing an answer": "답변 작성 중",
+  "Ask anything about Orien": "Orien에 대해 무엇이든 물어보세요",
+  "and fingerprints": "및 지문",
+  "Nobody mined this hour.": "이번 시간에는 아무도 채굴하지 않았어요.",
+  "No checkpoints yet.": "아직 체크포인트가 없어요.",
+  "That isn't on the network yet.": "아직 네트워크에 없어요."
 }

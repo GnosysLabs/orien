@@ -12044,13 +12044,16 @@
     const fresh = incoming.filter((e) => !seen.has(paymentKey(e)) && now - e.time < 600);
     if (!fresh.length) return;
     for (const e of fresh) {
-      if (e.kind === "mining") { await tell(`You mined ${e.amount} ORN`, "mining"); continue; }
+      if (e.kind === "mining") { await tell(tr(`You mined ${e.amount} ORN`), "mining"); continue; }
       const who = e.counterparty && nameOf(e.counterparty);
-      await tell(`You received ${e.amount} ORN` + (who ? ` from ${who}` : ""), "received");
+      await tell(tr(`You received ${e.amount} ORN` + (who ? ` from ${who}` : "")), "received");
     }
   }
   // A notification from the app, on computers. The Dock or taskbar icon
   // also asks for attention, which shows even where notifications are off.
+  // A line in the app's language, for what the page's own translation can't
+  // reach: notifications go to the system, not the page.
+  const tr = (text) => (window.t ? window.t(text) : text);
   async function tell(body, kind) {
     // Orien Exchange is gone from the app: nothing about it is told.
     if (phone || kind === "swaps" || (kind && mutedKinds.includes(kind))) return;
@@ -17019,7 +17022,7 @@
       if ((heard[key] || 0) >= l.time) continue;
       heard[key] = l.time;
       if (first || !$("nt-panel").hidden || !$("notices").hidden) continue;
-      const text = ntLine(l).replace(/<[^>]+>/g, "");
+      const text = tr(ntLine(l).replace(/<[^>]+>/g, ""));
       await tell(l.text && l.kind !== "react" && l.kind !== "room_react" ? `${text}: ${l.text}` : text, "community");
     }
     localStorage.setItem("notices-heard", JSON.stringify(heard));
@@ -18181,11 +18184,12 @@
     $("wh-meter").hidden = !!today || s.can_spin || !s.wallet || s.hours >= s.hours_required;
     $("wh-meter").max = s.hours_required; $("wh-meter").value = s.hours;
     const reason = s.reason ? s.reason.charAt(0).toUpperCase() + s.reason.slice(1) + "." : "";
-    $("wh-text").innerHTML = wh.busy ? "Good luck!"
-      : today ? `You won <b>${esc(today.orn)} ORN</b> today. ${today.status === "paid" ? "It’s in your wallet" : "It’s on its way to your wallet"} ${esc(short(today.wallet))}. Next spin in ${esc(whUntil(s.next))}.`
+    // One sentence, one piece of text: the language packs translate it whole.
+    $("wh-text").textContent = wh.busy ? "Good luck!"
+      : today ? `You won ${today.orn} ORN today. ${today.status === "paid" ? "It’s in your wallet" : "It’s on its way to your wallet"} ${short(today.wallet)}. Next spin in ${whUntil(s.next)}.`
       : !s.signed_in ? "Sign in to Orien Network to spin."
       : s.can_spin ? "One free spin a day. Every spin wins, and the group chat sees what you won."
-      : esc(reason);
+      : reason;
     $("wh-odds").textContent = `Prizes ${s.prizes[0].orn} to ${s.prizes[s.prizes.length - 1].orn} ORN, paid to your linked wallet. ${s.remaining} of today’s ${s.daily_budget} ORN left.`;
   }
   async function whCheck() {
@@ -18708,7 +18712,7 @@
       // The first look stays quiet only about what came before the app opened.
       if (first && last.created < marketSince) continue;
       if (!$("chat").hidden && chat.id === c.id && document.hasFocus()) continue;
-      const what = last.kind === "request" ? `asks you to pay ${orn(last.amount)} ORN` : last.kind === "paid" ? `says they paid ${orn(last.amount)} ORN` : last.kind === "envelope" ? "sent you a red envelope" : last.body;
+      const what = last.kind === "request" ? tr(`asks you to pay ${orn(last.amount)} ORN`) : last.kind === "paid" ? tr(`says they paid ${orn(last.amount)} ORN`) : last.kind === "envelope" ? tr("sent you a red envelope") : last.body;
       await tell(`${c.with_name}: ${what.length > 120 ? what.slice(0, 117) + "…" : what}`, "market");
     }
     localStorage.setItem("market-heard", JSON.stringify(heard));
