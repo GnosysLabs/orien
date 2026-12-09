@@ -3333,6 +3333,7 @@
   .wh-msg b { display: block; font-size: 14px; }
   .wh-msg small { display: block; margin-top: 2px; font-size: 12px; opacity: .8; }
   @media (hover: hover) { .wh-msg:hover { filter: brightness(1.06); } }
+  .wh-msg.jackpot { background: linear-gradient(135deg, #2a1d06, #0d0904); color: #ffd75e; box-shadow: inset 0 0 0 1.5px #f2c94c, 0 0 18px rgba(242, 201, 76, .3); }
   /* Opening one. */
   #eo-card { padding-top: 34px; }
   /* In a wide window both lie on their side, like the app: the words on
@@ -18235,7 +18236,8 @@
   $("ch-wheel").onclick = whOpen;
   function whCard(w) {
     if (!w) return "";
-    return `<button class="wh-msg" data-wh-open><span data-no-i18n>🎡</span><span><b>Won ${esc(w.orn)} ORN</b><small>on the lucky wheel. Spin yours</small></span></button>`;
+    const jackpot = w.slot === 5;
+    return `<button class="wh-msg${jackpot ? " jackpot" : ""}" data-wh-open><span data-no-i18n>${jackpot ? "🏆" : "🎡"}</span><span><b>${jackpot ? "JACKPOT! " : ""}Won ${esc(w.orn)} ORN</b><small>on the lucky wheel. Spin yours</small></span></button>`;
   }
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-wh-open]")) { e.stopPropagation(); whOpen(); }
