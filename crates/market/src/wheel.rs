@@ -135,6 +135,9 @@ impl Store {
                 outcome TEXT,
                 -- The group chat line telling the win.
                 room_message INTEGER,
+                -- A salted hash of the connection it was spun from (as
+                -- for red envelopes); raw addresses are never kept.
+                connection TEXT,
                 UNIQUE (account, day),
                 UNIQUE (wallet, day)
              );
@@ -143,7 +146,8 @@ impl Store {
                 epoch INTEGER NOT NULL,
                 time INTEGER NOT NULL,
                 PRIMARY KEY (address, epoch)
-             );",
+             );
+             CREATE INDEX IF NOT EXISTS wheel_spins_by_connection ON wheel_spins(connection, day);",
         )?;
         Ok(())
     }
@@ -208,7 +212,7 @@ impl Store {
     }
 
     /// Why this account can't spin now, if it can't, and its wallet.
-    fn wheel_ready(&self, handle: &str, active: bool, at: u64) -> Result<String> {
+    fn wheel_ready(&self, handle: &str, connection: Option<&str>, active: bool, at: u64) -> Result<String> {
         let day = at / DAY;
         ensure!(active, "the lucky wheel isn't open yet");
         ensure!(
@@ -227,6 +231,14 @@ impl Store {
             !used,
             "this wallet has already spun today. Come back tomorrow"
         );
+        if let Some(connection) = connection {
+            let shared: bool = self.db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM wheel_spins WHERE connection = ?1 AND day = ?2)",
+                params![connection, day],
+                |r| r.get(0),
+            )?;
+            ensure!(!shared, "someone on this connection has already spun today. Come back tomorrow");
+        }
         let hours = self.wheel_hours(&wallet, at)?;
         ensure!(
             hours >= HOURS,
@@ -239,7 +251,7 @@ impl Store {
         Ok(wallet)
     }
 
-    pub(crate) fn wheel_status(&self, id: Option<i64>, active: bool, at: u64) -> Result<Status> {
+    pub(crate) fn wheel_status(&self, id: Option<i64>, connection: Option<&str>, active: bool, at: u64) -> Result<Status> {
         let day = at / DAY;
         let remaining = DAILY_BUDGET.saturating_sub(self.wheel_won(day)?);
         let mut status = Status {
@@ -270,7 +282,7 @@ impl Store {
         }
         status.today = self.wheel_today(&handle, day)?;
         if status.today.is_none() {
-            match self.wheel_ready(&handle, active, at) {
+            match self.wheel_ready(&handle, connection, active, at) {
                 Ok(_) => status.can_spin = true,
                 Err(error) => status.reason = Some(error.to_string()),
             }
@@ -282,6 +294,7 @@ impl Store {
     pub(crate) fn wheel_spin(
         &self,
         id: i64,
+        connection: Option<&str>,
         active: bool,
         roll: u32,
         epoch: u64,
@@ -289,14 +302,14 @@ impl Store {
     ) -> Result<()> {
         let tx = self.db.unchecked_transaction()?;
         let handle = self.earn_handle(id)?;
-        let wallet = self.wheel_ready(&handle, active, at)?;
+        let wallet = self.wheel_ready(&handle, connection, active, at)?;
         let day = at / DAY;
         let Some(prize) = prize_for(roll, DAILY_BUDGET.saturating_sub(self.wheel_won(day)?)) else {
             bail!("today's prizes have all been won. Come back tomorrow");
         };
         tx.execute(
-            "INSERT INTO wheel_spins (account, wallet, day, prize, spun, epoch) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![handle, wallet, day, prize, at, epoch],
+            "INSERT INTO wheel_spins (account, wallet, day, prize, spun, epoch, connection) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![handle, wallet, day, prize, at, epoch, connection],
         )?;
         let banned: bool = tx.query_row(
             "SELECT EXISTS(SELECT 1 FROM room_bans WHERE account = ?1)",
@@ -406,22 +419,36 @@ fn active() -> bool {
 
 type Answer = Result<Response, Failure>;
 
+/// The connection a request came from, salted and hashed as for red envelopes.
+fn connection(app: &App, headers: &HeaderMap) -> Result<Option<String>, Failure> {
+    let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("").trim().to_string();
+    let address = [header("cf-connecting-ip"), header("x-forwarded-for").split(',').next().unwrap_or("").trim().to_string()]
+        .into_iter()
+        .find(|a| !a.is_empty());
+    Ok(match address {
+        Some(address) => Some(app.store().envelope_connection(&address)?),
+        None => None,
+    })
+}
+
 pub(crate) async fn status(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let id = app.signed_in(&headers).ok();
-    let status = app.store().wheel_status(id, active(), now())?;
+    let connection = connection(&app, &headers)?;
+    let status = app.store().wheel_status(id, connection.as_deref(), active(), now())?;
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(status)).into_response())
 }
 
 pub(crate) async fn spin(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let id = app.signed_in(&headers)?;
+    let connection = connection(&app, &headers)?;
     let epoch = crate::api::network(&app, |p| p.epoch()).await?;
     let roll = u32::from_le_bytes(random::<4>().map_err(Failure::Broken)?);
     let at = now();
     let store = app.store();
     store
-        .wheel_spin(id, active(), roll, epoch, at)
+        .wheel_spin(id, connection.as_deref(), active(), roll, epoch, at)
         .map_err(refused)?;
-    let status = store.wheel_status(Some(id), active(), at)?;
+    let status = store.wheel_status(Some(id), connection.as_deref(), active(), at)?;
     drop(store);
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(status)).into_response())
 }
@@ -587,15 +614,15 @@ mod tests {
         let wallet = "a".repeat(64);
         let id = signed_up(&store, "first", &wallet);
         store.track_wheel_mining(&mined(&wallet, 2), NOW).unwrap();
-        let status = store.wheel_status(Some(id), true, NOW).unwrap();
+        let status = store.wheel_status(Some(id), None, true, NOW).unwrap();
         assert!(!status.can_spin && status.hours == 2);
-        assert!(store.wheel_spin(id, true, 0, 1, NOW).is_err());
+        assert!(store.wheel_spin(id, None, true, 0, 1, NOW).is_err());
         store.track_wheel_mining(&mined(&wallet, 3), NOW).unwrap();
-        assert!(store.wheel_status(Some(id), true, NOW).unwrap().can_spin);
+        assert!(store.wheel_status(Some(id), None, true, NOW).unwrap().can_spin);
         // A day later those hours no longer count.
         assert!(
             !store
-                .wheel_status(Some(id), true, NOW + DAY + 3600)
+                .wheel_status(Some(id), None, true, NOW + DAY + 3600)
                 .unwrap()
                 .can_spin
         );
@@ -607,25 +634,25 @@ mod tests {
         let wallet = "b".repeat(64);
         let id = signed_up(&store, "first", &wallet);
         store.track_wheel_mining(&mined(&wallet, 5), NOW).unwrap();
-        assert!(store.wheel_spin(id, false, 0, 1, NOW).is_err());
-        store.wheel_spin(id, true, 600, 1, NOW).unwrap();
-        let status = store.wheel_status(Some(id), true, NOW).unwrap();
+        assert!(store.wheel_spin(id, None, false, 0, 1, NOW).is_err());
+        store.wheel_spin(id, None, true, 600, 1, NOW).unwrap();
+        let status = store.wheel_status(Some(id), None, true, NOW).unwrap();
         let today = status.today.unwrap();
         assert_eq!(
             (today.orn.as_str(), today.slot, today.status),
             ("1", 1, "paying")
         );
-        assert!(store.wheel_spin(id, true, 0, 1, NOW).is_err());
+        assert!(store.wheel_spin(id, None, true, 0, 1, NOW).is_err());
         // The wallet passed to a second account doesn't spin again.
         let second = signed_up(&store, "second", &wallet);
         assert!(
             store
-                .wheel_status(Some(second), true, NOW)
+                .wheel_status(Some(second), None, true, NOW)
                 .unwrap()
                 .wallet
                 .is_none()
         );
-        assert!(store.wheel_spin(second, true, 0, 1, NOW).is_err());
+        assert!(store.wheel_spin(second, None, true, 0, 1, NOW).is_err());
         // Paid, and the next day it spins again.
         let unpaid = store.wheel_unpaid().unwrap();
         assert_eq!((unpaid.len(), unpaid[0].prize), (1, UNIT));
@@ -656,7 +683,7 @@ mod tests {
                 tomorrow,
             )
             .unwrap();
-        store.wheel_spin(id, true, 0, 2, tomorrow).unwrap();
+        store.wheel_spin(id, None, true, 0, 2, tomorrow).unwrap();
     }
 
     #[test]
@@ -667,7 +694,7 @@ mod tests {
             let wallet = format!("{n}").repeat(64);
             let id = signed_up(&store, &format!("player{n}"), &wallet);
             store.track_wheel_mining(&mined(&wallet, 3), NOW).unwrap();
-            last = Some(store.wheel_spin(id, true, 999, 1, NOW));
+            last = Some(store.wheel_spin(id, None, true, 999, 1, NOW));
         }
         // Five 50s use up the 250, then nothing is left.
         assert!(
@@ -690,5 +717,26 @@ mod tests {
             })
             .unwrap();
         assert_eq!(store.room_wheel(message).unwrap().unwrap()["orn"], "50");
+    }
+
+    #[test]
+    fn one_spin_per_connection_each_day() {
+        let store = Store::in_memory().unwrap();
+        let (a, b) = ("d".repeat(64), "e".repeat(64));
+        let first = signed_up(&store, "first", &a);
+        let second = signed_up(&store, "second", &b);
+        store.track_wheel_mining(&mined(&a, 3), NOW).unwrap();
+        let mut both = mined(&b, 3);
+        for paid in both.by_epoch.values_mut() {
+            paid.push((a.clone(), 5));
+        }
+        store.track_wheel_mining(&both, NOW).unwrap();
+        let home = store.envelope_connection("203.0.113.7").unwrap();
+        store.wheel_spin(first, Some(&home), true, 0, 1, NOW).unwrap();
+        let status = store.wheel_status(Some(second), Some(&home), true, NOW).unwrap();
+        assert!(!status.can_spin && status.reason.unwrap().contains("connection"));
+        assert!(store.wheel_spin(second, Some(&home), true, 0, 1, NOW).is_err());
+        let other = store.envelope_connection("198.51.100.9").unwrap();
+        store.wheel_spin(second, Some(&other), true, 0, 1, NOW).unwrap();
     }
 }
