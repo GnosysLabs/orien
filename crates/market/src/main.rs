@@ -137,6 +137,13 @@ struct Args {
     /// Only say which referral rewards would be paid, without paying.
     #[arg(long)]
     referral_dry_run: bool,
+    /// The lucky wheel's own wallet file, which pays its prizes. Needs
+    /// --orien.
+    #[arg(long)]
+    wheel_wallet: Option<PathBuf>,
+    /// Where `orien` keeps the wheel wallet's files (default: beside it).
+    #[arg(long)]
+    wheel_home: Option<PathBuf>,
     /// The Orien Red Envelope wallet file, which holds envelopes and pays
     /// out their shares and refunds. Needs --orien.
     #[arg(long)]
@@ -483,6 +490,13 @@ async fn main() -> Result<()> {
         std::fs::create_dir_all(&home)?;
         let payer = orien_market::earn::Payer { program: program.clone(), wallet: wallet.clone(), genesis: args.genesis.clone(), home };
         orien_market::referrals::watch(app.clone(), orien_market::referrals::Payer { payer, dry_run: args.referral_dry_run });
+    }
+    if let Some(wallet) = &args.wheel_wallet {
+        let Some(program) = &args.orien else { anyhow::bail!("--wheel-wallet needs --orien: it pays with it") };
+        let home = args.wheel_home.clone().unwrap_or_else(|| wallet.with_file_name("orien-wheel-home"));
+        std::fs::create_dir_all(&home)?;
+        let payer = orien_market::earn::Payer { program: program.clone(), wallet: wallet.clone(), genesis: args.genesis.clone(), home };
+        orien_market::wheel::watch(app.clone(), payer);
     }
     if let Some(wallet) = &args.envelope_wallet {
         let Some(program) = &args.orien else { anyhow::bail!("--envelope-wallet needs --orien: it pays with it") };

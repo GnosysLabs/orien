@@ -197,13 +197,13 @@ impl Store {
         Ok(())
     }
 
-    fn earn_handle(&self, id: i64) -> Result<String> {
+    pub(crate) fn earn_handle(&self, id: i64) -> Result<String> {
         Ok(self.db.query_row("SELECT handle FROM accounts WHERE id = ?1", [id], |r| r.get(0))?)
     }
 
     /// The verified wallet a reward goes to: one this account was the first
     /// to verify, the one it is paid at first.
-    fn earn_wallet(&self, handle: &str) -> Result<Option<String>> {
+    pub(crate) fn earn_wallet(&self, handle: &str) -> Result<Option<String>> {
         Ok(self
             .db
             .query_row(
