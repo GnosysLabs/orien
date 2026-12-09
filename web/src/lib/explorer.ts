@@ -129,6 +129,10 @@ const OFFICIAL: Record<string, { name: string; official_note: string }> = {
     name: 'Orien Red Envelope',
     official_note: 'Red envelopes in the group chat and messages are paid into and out of this address.',
   },
+  '88669a21c16750bfc457e38c4b0adbe45ab7b0d75c7e71613ad44832e09263d6': {
+    name: 'Orien Lucky Wheel',
+    official_note: 'Lucky wheel prizes in the group chat are paid from this address.',
+  },
 }
 
 /** Orien's own name for an address, if it's one of its wallets. */

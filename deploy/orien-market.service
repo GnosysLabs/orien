@@ -57,6 +57,8 @@ ExecStart=/usr/local/bin/orien-market \
     --referral-home /var/lib/orien-market/orien-referral-home \
     --envelope-wallet /var/lib/orien-market/envelope-wallet \
     --envelope-home /var/lib/orien-market/orien-envelope-home \
+    --wheel-wallet /var/lib/orien-market/wheel-wallet \
+    --wheel-home /var/lib/orien-market/orien-wheel-home \
     --sign-in-open
 Restart=always
 RestartSec=5
