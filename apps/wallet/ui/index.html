@@ -16253,13 +16253,16 @@
     emoPaint();
     if (!phone) setTimeout(() => $("emo-q").focus({ preventScroll: true }), 30);
   }
+  // Fits the part of the screen you can see: on a phone the keyboard
+  // takes the bottom of it while you search.
   function emoPlace() {
     const card = $("emo-card"), r = emo.was.getBoundingClientRect(), edge = 12;
-    const w = Math.min(352, innerWidth - edge * 2), h = Math.min(420, innerHeight - edge * 2);
+    const vv = window.visualViewport, tall = vv ? Math.min(window.innerHeight, vv.height + vv.offsetTop) : window.innerHeight;
+    const w = Math.min(352, innerWidth - edge * 2), h = Math.min(420, tall - edge * 2);
     card.style.width = w + "px";
     card.style.height = h + "px";
     let top = r.top - h - 6;
-    if (top < edge) top = r.bottom + 6 + h <= innerHeight - edge ? r.bottom + 6 : Math.max(edge, innerHeight - edge - h);
+    if (top < edge) top = r.bottom + 6 + h <= tall - edge ? r.bottom + 6 : Math.max(edge, tall - edge - h);
     card.style.top = top + "px";
     card.style.left = Math.max(edge, Math.min(r.right - w, innerWidth - edge - w)) + "px";
   }
@@ -16279,9 +16282,19 @@
     if (e.target.closest("#emo-card") || (emo.was && emo.was.contains(e.target))) return;
     emoClose();
   }, true);
-  addEventListener("resize", () => emoClose());
+  // On a phone, tapping the search opens the keyboard, which resizes the
+  // window (Android) and scrolls the whole page to show the box (iPhone),
+  // and the same again when it goes away: neither is a reason to close, so
+  // there it moves to fit what's left of the screen instead.
+  const emoRefit = () => { if (!$("emo-card").hidden && emo.was) emoPlace(); };
+  addEventListener("resize", () => { if (phone) emoRefit(); else emoClose(); });
+  if (phone && window.visualViewport) visualViewport.addEventListener("resize", emoRefit);
   // The page scrolling under it closes it too (its own list scrolls freely).
-  document.addEventListener("scroll", (e) => { if (!$("emo-card").hidden && !(e.target.closest && e.target.closest("#emo-card"))) emoClose(); }, true);
+  document.addEventListener("scroll", (e) => {
+    if ($("emo-card").hidden || (e.target.closest && e.target.closest("#emo-card"))) return;
+    if (phone && (document.activeElement === $("emo-q") || e.target === document || e.target === document.documentElement || e.target === document.body)) { emoRefit(); return; }
+    emoClose();
+  }, true);
   $("emo-q").addEventListener("input", () => { if (emo.list) emoPaint(); });
   $("emo-body").addEventListener("click", (e) => {
     const b = e.target.closest("[data-emo]");
