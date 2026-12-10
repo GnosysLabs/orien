@@ -10,6 +10,7 @@ import { SignInGate } from '@/components/market/SignInDialog'
 import { MessagesGate } from '@/components/market/MessagesDialog'
 import { Main, SiteColumn, SiteOnly } from '@/components/SiteOnly'
 import { SIDEBAR } from '@/lib/nav'
+import { SynthriseBadge } from '@/components/SynthriseBadge'
 import { COMMUNITY_LIVE } from '@/lib/brand'
 import { Wordmark } from '@/components/Wordmark'
 import { DISCORD, MARKETPLACE_LIVE, OPERATOR, OPERATOR_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL, SOURCE_CODE, TAGLINE, X_ACCOUNT, YOUTUBE } from '@/lib/brand'
@@ -199,6 +200,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 Gnosys Labs
               </a>
             </nav>
+            <SynthriseBadge className="mt-4" />
             <p className="mt-3">© 2026 {OPERATOR}</p>
           </footer>
           </SiteOnly>
