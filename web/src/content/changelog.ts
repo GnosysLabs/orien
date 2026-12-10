@@ -36,7 +36,6 @@ export const CHANGELOG: Entry[] = [
       'The lucky wheel and about 150 other texts are translated into all 14 languages.',
       'Pop-up alerts on computers (ORN received, replies, tips) follow the app language.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-09',
