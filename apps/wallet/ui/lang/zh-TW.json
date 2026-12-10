@@ -2293,6 +2293,218 @@
     [
       "^Paid to your wallet (.+), as this one isn't linked to Orien Network\\.$",
       "這個錢包沒有連結 Orien Network，所以已付到你的錢包 {0}。"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN today\\. It's in your wallet (.+)\\. Next spin in (.+)\\.$",
+      "你今天贏得了 {0} ORN。已到你的錢包 {1}。下次可轉時間：{2} 後。"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN today\\. It's on its way to your wallet (.+)\\. Next spin in (.+)\\.$",
+      "你今天贏得了 {0} ORN。正在送往你的錢包 {1}。下次可轉時間：{2} 後。"
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) ORN, paid to your linked wallet\\. ([0-9.,]+) of today's ([0-9.,]+) ORN left\\.$",
+      "獎品 {0} 到 {1} ORN，發放到你連結的錢包。今天的 {3} ORN 還剩 {2}。"
+    ],
+    [
+      "^Mine with your verified wallet for (\\d+) hours in a day to unlock the wheel \\((\\d+) of (\\d+) so far\\)\\.$",
+      "用你已驗證的錢包一天內挖礦 {0} 小時即可解鎖轉盤（目前 {1}/{2}）。"
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) ORN$",
+      "大獎！贏得 {0} ORN"
+    ],
+    [
+      "^Won ([0-9.,]+) ORN$",
+      "贏得 {0} ORN"
+    ],
+    [
+      "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
+      "這個 Orien Wallet 太舊，不符合網路規則。請更新到 {0} 以繼續使用。你的錢包都會保留。"
+    ],
+    [
+      "^Android asks whether to install Orien Wallet (.+)\\. Tap Install: your wallets stay, and the new version opens from your home screen\\.$",
+      "Android 會詢問是否安裝 Orien Wallet {0}。點「安裝」：你的錢包都會保留，新版本可從主畫面開啟。"
+    ],
+    [
+      "^Balance available for (\\d+) of (\\d+) wallets$",
+      "{1} 個錢包中有 {0} 個可顯示餘額"
+    ],
+    [
+      "^Wallet settings · (.+)$",
+      "錢包設定 · {0}"
+    ],
+    [
+      "^(.+) \\((.+)\\) comes off this app's list\\.$",
+      "{0}（{1}）將從此應用程式的清單中移除。"
+    ],
+    [
+      "^Your (\\d+) wallets are on their way$",
+      "你的 {0} 個錢包正在路上"
+    ],
+    [
+      "^Choose Solana asset, (.+) selected$",
+      "選擇 Solana 資產，已選 {0}"
+    ],
+    [
+      "^Receive on (.+)$",
+      "在 {0} 上收款"
+    ],
+    [
+      "^Could not check the previous swap\\. (.+)$",
+      "無法檢查上一次兌換。{0}"
+    ],
+    [
+      "^⚠ This looks like (.+)'s address but is not the same\\. Check where you copied it from\\.$",
+      "⚠ 這看起來像 {0} 的地址，但並不相同。請檢查你是從哪裡複製的。"
+    ],
+    [
+      "^An earlier payment of ([0-9.,]+) ORN to (.+) was still waiting and is now final\\. Check this one and send it again\\.$",
+      "先前一筆付給 {1} 的 {0} ORN 還在等待，現在已經最終確認。請核對這筆，然後重新傳送。"
+    ],
+    [
+      "^Linking sends less than 0\\.001 ORN from (.+), and it doesn't hold that yet\\. Mine for an hour in Orien Wallet on a computer\\.$",
+      "連結會從 {0} 傳送不到 0.001 ORN，而它目前還沒有這麼多。在電腦上的 Orien Wallet 裡挖一個小時。"
+    ],
+    [
+      "^Linking sends less than 0\\.001 ORN from (.+), and it doesn't hold that yet\\. Mine for an hour from the Mine screen\\.$",
+      "連結會從 {0} 傳送不到 0.001 ORN，而它目前還沒有這麼多。在挖礦頁面挖一個小時。"
+    ],
+    [
+      "^Share “(.+)” in the Theme Store\\?$",
+      "要在主題商店分享「{0}」嗎？"
+    ],
+    [
+      "^That picture is (\\d+) × (\\d+)\\. It needs to be at least 1920 × 1080\\.$",
+      "這張圖片是 {0} × {1}。至少需要 1920 × 1080。"
+    ],
+    [
+      "^(\\d+) more badges$",
+      "還有 {0} 個徽章"
+    ],
+    [
+      "^([0-9,]+) hours in a row 🔥$",
+      "連續 {0} 小時 🔥"
+    ],
+    [
+      "^has been paid at every checkpoint for ([0-9,]+) hours\\.$",
+      "已連續 {0} 小時在每個檢查點獲得報酬。"
+    ],
+    [
+      "^mined the most of Orien Network's members on (.+)$",
+      "在 {0} 是 Orien Network 成員中挖礦最多的"
+    ],
+    [
+      "^Of ([0-9.,]+) ORN paid to ([0-9,]+) miners that day\\.$",
+      "當天共向 {1} 名礦工支付 {0} ORN。"
+    ],
+    [
+      "^([0-9.,]+)% of all the ORN there will ever be\\.$",
+      "佔將來全部 ORN 的 {0}%。"
+    ],
+    [
+      "^The network has (\\d+) validators now, keeping its checkpoints together\\.$",
+      "網路現在有 {0} 個驗證節點，共同維護檢查點。"
+    ],
+    [
+      "^Rate in ORN, per hour$",
+      "ORN 計價，按小時"
+    ],
+    [
+      "^Rate in ORN, per day$",
+      "ORN 計價，按天"
+    ],
+    [
+      "^Rate in ORN, per week$",
+      "ORN 計價，按週"
+    ],
+    [
+      "^Rate in ORN, per month$",
+      "ORN 計價，按月"
+    ],
+    [
+      "^Rate in ORN, per item$",
+      "ORN 計價，按件"
+    ],
+    [
+      "^Buyers pay you straight to your wallet, (.+)\\.$",
+      "買家直接付款到你的錢包 {0}。"
+    ],
+    [
+      "^Your listing is posted, but: (.+)$",
+      "你的商品已刊登，但是：{0}"
+    ],
+    [
+      "^Agree the details in messages first\\. When you're ready, (.+) sends a payment request there, and you pay straight from this wallet to theirs\\.$",
+      "請先在訊息中談好細節。準備好後，{0} 會在那裡發出付款請求，你直接從這個錢包付到對方的錢包。"
+    ],
+    [
+      "^@(.+) on Telegram$",
+      "Telegram 上的 @{0}"
+    ],
+    [
+      "^(.+) on Discord$",
+      "Discord 上的 {0}"
+    ],
+    [
+      "^What is wrong with (.+)\\? A scam, pretending to be someone…$",
+      "{0} 有什麼問題？詐騙、冒充他人…"
+    ],
+    [
+      "^You have blocked (.+)\\. Unblock them to write\\.$",
+      "你已封鎖 {0}。解除封鎖後才能傳訊息。"
+    ],
+    [
+      "^Sends exactly ([0-9.,]+) ORN from this wallet to (.+)'s wallet, (.+)\\. It can't be undone\\.$",
+      "從這個錢包向 {1} 的錢包 {2} 傳送剛好 {0} ORN。無法復原。"
+    ],
+    [
+      "^(.+) isn't taking messages from you, so this wasn't sent\\.$",
+      "{0} 不接收你的訊息，所以這則沒有送出。"
+    ],
+    [
+      "^reacted (.+) to your message in the Orien group chat$",
+      "在 Orien 群組聊天中對你的訊息回應了 {0}"
+    ],
+    [
+      "^tipped you ([0-9.,]+) ORN for your post$",
+      "為你的貼文打賞了 {0} ORN"
+    ],
+    [
+      "^This permanently deletes your Orien Network account and its data\\. Your wallets and ORN stay yours\\. Type (.+) to confirm\\.$",
+      "這將永久刪除你的 Orien Network 帳戶及其資料。你的錢包和 ORN 仍歸你所有。輸入 {0} 以確認。"
+    ],
+    [
+      "^Type (.+) exactly, to confirm\\.$",
+      "請準確輸入 {0} 以確認。"
+    ],
+    [
+      "^Who mined this hour isn't known: the validators' records start at checkpoint (\\d+)\\.$",
+      "不知道這一小時是誰挖的礦：驗證節點的紀錄從檢查點 {0} 開始。"
+    ],
+    [
+      "^You received ([0-9.,]+) ORN from (.+)$",
+      "你收到了來自 {1} 的 {0} ORN"
+    ],
+    [
+      "^(.+) tipped you ([0-9.,]+) ORN for your post$",
+      "{0} 為你的貼文打賞了 {1} ORN"
+    ],
+    [
+      "^(.+) replied to your post$",
+      "{0} 回覆了你的貼文"
+    ],
+    [
+      "^(.+) replied to your reply$",
+      "{0} 回覆了你的回覆"
+    ],
+    [
+      "^(.+) also replied to a post you replied to$",
+      "{0} 也回覆了你回覆過的貼文"
+    ],
+    [
+      "^(.+) replied to you in the Orien group chat$",
+      "{0} 在 Orien 群組聊天中回覆了你"
     ]
   ],
   "_guides": {
@@ -3048,5 +3260,106 @@
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "在被領完或滿一天之前，其他人都可以領取。屆時剩下的會退還給你。",
   "A red envelope to open": "有一個紅包可以領",
   "Paid to your wallet linked to Orien Network, as this one isn't linked.": "這個錢包沒有連結，所以已付到你連結 Orien Network 的錢包。",
-  "Tap the gold seal to open it.": "點一下金色封印打開紅包。"
+  "Tap the gold seal to open it.": "點一下金色封印打開紅包。",
+  "Lucky wheel": "幸運轉盤",
+  "Photo": "照片",
+  "Add a photo, GIF, red envelope or spin the lucky wheel": "加入照片、GIF、紅包，或轉動幸運轉盤",
+  "Spin": "轉一下",
+  "Spinning…": "轉動中…",
+  "Good luck!": "祝你好運！",
+  "Sign in to Orien Network to spin.": "登入 Orien Network 即可轉動。",
+  "One free spin a day. Every spin wins, and the group chat sees what you won.": "每天免費轉一次。每次都有獎，群組聊天會看到你贏了什麼。",
+  "on the lucky wheel. Spin yours": "來自幸運轉盤。你也來轉",
+  "The lucky wheel isn't open yet.": "幸運轉盤尚未開放。",
+  "You've spun today. Come back tomorrow.": "你今天已經轉過了。明天再來吧。",
+  "Verify a wallet first, under Your account › Verified wallets.": "請先驗證一個錢包，在 你的帳戶 › 已驗證錢包 中操作。",
+  "This wallet has already spun today. Come back tomorrow.": "這個錢包今天已經轉過了。明天再來吧。",
+  "Someone on this connection has already spun today. Come back tomorrow.": "這個網路連線上今天已經有人轉過了。明天再來吧。",
+  "Today's prizes have all been won. Come back tomorrow.": "今天的獎品已全部發完。明天再來吧。",
+  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "這個錢包先前的一筆付款需要先完成，所以這個紅包還沒送出。請再點一次傳送。",
+  "A password protects the wallet on this phone. Without it, anyone who gets into this phone's files can spend from it. You will type it each time you send.": "密碼保護著這支手機上的錢包。沒有密碼，任何能接觸到這支手機檔案的人都能動用它。每次傳送時你都要輸入密碼。",
+  "Its file stays on this phone,": "它的檔案保留在這支手機上，",
+  "This phone": "這支手機",
+  "Earn a share of each hour's new ORN. Mining carries on with the screen off, and pauses while the phone is hot.": "每小時分得一份新產出的 ORN。關閉螢幕時挖礦會繼續，手機發熱時會暫停。",
+  "Light mode: not enough free memory for full speed, so it mines more slowly.": "輕量模式：可用記憶體不足以全速執行，所以挖得慢一些。",
+  "Only while charging": "僅在充電時",
+  "Mining pauses off the charger, so it never runs the battery down": "沒有充電時挖礦會暫停，絕不會耗盡電池",
+  "Needs about 2 GB of memory.": "需要約 2 GB 記憶體。",
+  "Rewards depend on how much everyone else mines.": "獎勵取決於其他所有人挖了多少。",
+  "Tap for the shorter balance": "點一下顯示簡短餘額",
+  "Tap to see every decimal": "點一下查看所有小數位",
+  "It downloads in a moment, then Android asks you to tap Install. Your wallets stay.": "很快就會下載完成，接著 Android 會請你點「安裝」。你的錢包都會保留。",
+  "Downloading": "下載中",
+  "The update didn't download": "更新沒有下載成功",
+  "Tap Install": "點「安裝」",
+  "Open the installer again": "再次開啟安裝程式",
+  "Loading wallet balances": "正在載入錢包餘額",
+  "Across all wallets": "所有錢包合計",
+  "No wallets to show": "沒有可顯示的錢包",
+  "Partial": "部分",
+  "Wallet networks": "錢包網路",
+  "Loading balances…": "正在載入餘額…",
+  "At least 8 characters.": "至少 8 個字元。",
+  "The two do not match.": "兩次輸入不一致。",
+  "They match.": "兩次輸入一致。",
+  "Awaiting confirmation": "等待確認",
+  "Transfer failed": "轉帳失敗",
+  "Transfer expired": "轉帳已過期",
+  "Enter a recipient": "請輸入收款人",
+  "This transfer can no longer land. You can start a new transfer.": "這筆轉帳已無法到帳。你可以發起一筆新的轉帳。",
+  "Enter your wallet password to send.": "請輸入錢包密碼以傳送。",
+  "The fee quote expired. Check the updated total and press Send again.": "手續費報價已過期。請核對更新後的總額，然後再按一次傳送。",
+  "Set the sending wallet to Devnet before transferring.": "轉帳前請把傳送錢包切換到 Devnet。",
+  "Could not copy the address.": "無法複製地址。",
+  "Just started": "剛剛開始",
+  "Adding": "正在加入",
+  "Delete": "刪除",
+  "Pearl": "珍珠",
+  "Daylight": "日光",
+  "Obsidian": "黑曜石",
+  "Midnight": "午夜",
+  "Aurora": "極光",
+  "Amethyst": "紫水晶",
+  "Rosé": "桃紅",
+  "Ruby": "紅寶石",
+  "Ember": "餘燼",
+  "Take it out of the Theme Store (your copy stays)": "從主題商店下架（你的副本會保留）",
+  "You haven't shared a theme yet. Build one in Appearance, then share it from its card.": "你還沒有分享過主題。先在「外觀」中製作一個，再從它的卡片分享。",
+  "Go to Appearance": "前往外觀",
+  "No themes here yet. Build one in Appearance and be the first to share it.": "這裡還沒有主題。在「外觀」中製作一個，成為第一個分享的人。",
+  "Name your theme and choose a picture to save it.": "為主題取個名字並選一張圖片才能儲存。",
+  "Choose a picture to save it.": "選一張圖片才能儲存。",
+  "Name your theme to save it.": "為主題取個名字才能儲存。",
+  "At least 1920 × 1080": "至少 1920 × 1080",
+  "Never your recovery words, keys, addresses or balances.": "絕不包括你的復原詞、金鑰、地址或餘額。",
+  "Nothing here yet.": "這裡還什麼都沒有。",
+  "miners paid this hour, the most ever": "名礦工在這一小時獲得報酬，創歷史新高",
+  "Every ORN comes from mining, released hour by hour, a little less each hour.": "每一枚 ORN 都來自挖礦，按小時釋出，每小時都少一點。",
+  "A new validator took a seat": "一位新的驗證節點就位了",
+  "See the network": "查看網路",
+  "YouTube video": "YouTube 影片",
+  "Everything": "全部",
+  "Design": "設計",
+  "Software": "軟體",
+  "Teaching": "教學",
+  "Goods": "商品",
+  "Fixed price": "固定價格",
+  "Per hour": "按小時",
+  "Per day": "按天",
+  "Per week": "按週",
+  "Per month": "按月",
+  "Per item": "按件",
+  "Link a wallet to sell": "連結錢包才能出售",
+  "Buyers pay you straight from their wallet, so your profile needs a linked wallet to be paid at. Linking sends a tiny amount, less than 0.001 ORN, from that wallet.": "買家會直接從他們的錢包付款，所以你的個人資料需要一個連結的錢包來收款。連結時會從該錢包傳送一筆極小的金額，不到 0.001 ORN。",
+  "Don't have any ORN yet? Mine for an hour in Orien Wallet on a computer.": "還沒有 ORN？在電腦上的 Orien Wallet 裡挖一個小時。",
+  "Don't have any ORN yet? Mine for an hour from the Mine screen.": "還沒有 ORN？在挖礦頁面挖一個小時。",
+  "No messages of your own yet. To write to someone, open their profile and tap Message.": "你還沒有自己的訊息。要寫信給別人，請開啟對方的個人資料並點「傳訊息」。",
+  "What is wrong with this message?": "這則訊息有什麼問題？",
+  "Replying to": "回覆",
+  "Writing an answer": "正在撰寫回答",
+  "Ask anything about Orien": "關於 Orien 的任何問題都可以問",
+  "and fingerprints": "和指紋",
+  "Nobody mined this hour.": "這一小時沒有人挖礦。",
+  "No checkpoints yet.": "還沒有檢查點。",
+  "That isn't on the network yet.": "這還不在網路上。"
 }

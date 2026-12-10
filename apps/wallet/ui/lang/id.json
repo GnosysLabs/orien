@@ -2293,6 +2293,218 @@
     [
       "^Paid to your wallet (.+), as this one isn't linked to Orien Network\\.$",
       "Dibayarkan ke dompetmu {0}, karena dompet ini tidak tertaut ke Orien Network."
+    ],
+    [
+      "^You won ([0-9.,]+) ORN today\\. It's in your wallet (.+)\\. Next spin in (.+)\\.$",
+      "Anda memenangkan {0} ORN hari ini. Sudah ada di dompet Anda {1}. Putaran berikutnya dalam {2}."
+    ],
+    [
+      "^You won ([0-9.,]+) ORN today\\. It's on its way to your wallet (.+)\\. Next spin in (.+)\\.$",
+      "Anda memenangkan {0} ORN hari ini. Sedang dikirim ke dompet Anda {1}. Putaran berikutnya dalam {2}."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) ORN, paid to your linked wallet\\. ([0-9.,]+) of today's ([0-9.,]+) ORN left\\.$",
+      "Hadiah {0} sampai {1} ORN, dibayar ke dompet tertaut Anda. Tersisa {2} dari {3} ORN hari ini."
+    ],
+    [
+      "^Mine with your verified wallet for (\\d+) hours in a day to unlock the wheel \\((\\d+) of (\\d+) so far\\)\\.$",
+      "Tambang dengan dompet terverifikasi Anda selama {0} jam dalam sehari untuk membuka roda ({1} dari {2} sejauh ini)."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) ORN$",
+      "JACKPOT! Menang {0} ORN"
+    ],
+    [
+      "^Won ([0-9.,]+) ORN$",
+      "Menang {0} ORN"
+    ],
+    [
+      "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
+      "Orien Wallet ini terlalu lama untuk aturan jaringan. Perbarui ke {0} agar tetap bisa digunakan. Dompet Anda tetap ada."
+    ],
+    [
+      "^Android asks whether to install Orien Wallet (.+)\\. Tap Install: your wallets stay, and the new version opens from your home screen\\.$",
+      "Android menanyakan apakah akan menginstal Orien Wallet {0}. Ketuk Instal: dompet Anda tetap ada, dan versi baru terbuka dari layar utama Anda."
+    ],
+    [
+      "^Balance available for (\\d+) of (\\d+) wallets$",
+      "Saldo tersedia untuk {0} dari {1} dompet"
+    ],
+    [
+      "^Wallet settings · (.+)$",
+      "Pengaturan dompet · {0}"
+    ],
+    [
+      "^(.+) \\((.+)\\) comes off this app's list\\.$",
+      "{0} ({1}) dihapus dari daftar aplikasi ini."
+    ],
+    [
+      "^Your (\\d+) wallets are on their way$",
+      "{0} dompet Anda sedang dalam perjalanan"
+    ],
+    [
+      "^Choose Solana asset, (.+) selected$",
+      "Pilih aset Solana, {0} dipilih"
+    ],
+    [
+      "^Receive on (.+)$",
+      "Terima di {0}"
+    ],
+    [
+      "^Could not check the previous swap\\. (.+)$",
+      "Tidak dapat memeriksa swap sebelumnya. {0}"
+    ],
+    [
+      "^⚠ This looks like (.+)'s address but is not the same\\. Check where you copied it from\\.$",
+      "⚠ Ini terlihat seperti alamat {0} tetapi tidak sama. Periksa dari mana Anda menyalinnya."
+    ],
+    [
+      "^An earlier payment of ([0-9.,]+) ORN to (.+) was still waiting and is now final\\. Check this one and send it again\\.$",
+      "Pembayaran sebelumnya sebesar {0} ORN ke {1} masih menunggu dan kini sudah final. Periksa yang ini dan kirim lagi."
+    ],
+    [
+      "^Linking sends less than 0\\.001 ORN from (.+), and it doesn't hold that yet\\. Mine for an hour in Orien Wallet on a computer\\.$",
+      "Menautkan mengirim kurang dari 0.001 ORN dari {0}, dan dompet itu belum memilikinya. Tambang selama satu jam di Orien Wallet di komputer."
+    ],
+    [
+      "^Linking sends less than 0\\.001 ORN from (.+), and it doesn't hold that yet\\. Mine for an hour from the Mine screen\\.$",
+      "Menautkan mengirim kurang dari 0.001 ORN dari {0}, dan dompet itu belum memilikinya. Tambang selama satu jam dari layar Tambang."
+    ],
+    [
+      "^Share “(.+)” in the Theme Store\\?$",
+      "Bagikan “{0}” di Toko Tema?"
+    ],
+    [
+      "^That picture is (\\d+) × (\\d+)\\. It needs to be at least 1920 × 1080\\.$",
+      "Gambar itu berukuran {0} × {1}. Minimal harus 1920 × 1080."
+    ],
+    [
+      "^(\\d+) more badges$",
+      "{0} lencana lagi"
+    ],
+    [
+      "^([0-9,]+) hours in a row 🔥$",
+      "{0} jam berturut-turut 🔥"
+    ],
+    [
+      "^has been paid at every checkpoint for ([0-9,]+) hours\\.$",
+      "telah dibayar di setiap checkpoint selama {0} jam."
+    ],
+    [
+      "^mined the most of Orien Network's members on (.+)$",
+      "menambang paling banyak di antara anggota Orien Network pada {0}"
+    ],
+    [
+      "^Of ([0-9.,]+) ORN paid to ([0-9,]+) miners that day\\.$",
+      "Dari {0} ORN yang dibayarkan ke {1} penambang hari itu."
+    ],
+    [
+      "^([0-9.,]+)% of all the ORN there will ever be\\.$",
+      "{0}% dari seluruh ORN yang akan pernah ada."
+    ],
+    [
+      "^The network has (\\d+) validators now, keeping its checkpoints together\\.$",
+      "Jaringan kini memiliki {0} validator, menjaga checkpoint-nya tetap sejalan."
+    ],
+    [
+      "^Rate in ORN, per hour$",
+      "Tarif dalam ORN, per jam"
+    ],
+    [
+      "^Rate in ORN, per day$",
+      "Tarif dalam ORN, per hari"
+    ],
+    [
+      "^Rate in ORN, per week$",
+      "Tarif dalam ORN, per minggu"
+    ],
+    [
+      "^Rate in ORN, per month$",
+      "Tarif dalam ORN, per bulan"
+    ],
+    [
+      "^Rate in ORN, per item$",
+      "Tarif dalam ORN, per barang"
+    ],
+    [
+      "^Buyers pay you straight to your wallet, (.+)\\.$",
+      "Pembeli membayar langsung ke dompet Anda, {0}."
+    ],
+    [
+      "^Your listing is posted, but: (.+)$",
+      "Listing Anda sudah dipasang, tetapi: {0}"
+    ],
+    [
+      "^Agree the details in messages first\\. When you're ready, (.+) sends a payment request there, and you pay straight from this wallet to theirs\\.$",
+      "Sepakati detailnya lewat pesan dulu. Saat siap, {0} mengirim permintaan pembayaran di sana, dan Anda membayar langsung dari dompet ini ke dompet mereka."
+    ],
+    [
+      "^@(.+) on Telegram$",
+      "@{0} di Telegram"
+    ],
+    [
+      "^(.+) on Discord$",
+      "{0} di Discord"
+    ],
+    [
+      "^What is wrong with (.+)\\? A scam, pretending to be someone…$",
+      "Apa yang salah dengan {0}? Penipuan, menyamar sebagai orang lain…"
+    ],
+    [
+      "^You have blocked (.+)\\. Unblock them to write\\.$",
+      "Anda memblokir {0}. Buka blokirnya untuk menulis."
+    ],
+    [
+      "^Sends exactly ([0-9.,]+) ORN from this wallet to (.+)'s wallet, (.+)\\. It can't be undone\\.$",
+      "Mengirim tepat {0} ORN dari dompet ini ke dompet {1}, {2}. Tidak dapat dibatalkan."
+    ],
+    [
+      "^(.+) isn't taking messages from you, so this wasn't sent\\.$",
+      "{0} tidak menerima pesan dari Anda, jadi pesan ini tidak terkirim."
+    ],
+    [
+      "^reacted (.+) to your message in the Orien group chat$",
+      "bereaksi {0} pada pesan Anda di obrolan grup Orien"
+    ],
+    [
+      "^tipped you ([0-9.,]+) ORN for your post$",
+      "memberi Anda tip {0} ORN untuk postingan Anda"
+    ],
+    [
+      "^This permanently deletes your Orien Network account and its data\\. Your wallets and ORN stay yours\\. Type (.+) to confirm\\.$",
+      "Ini menghapus akun Orien Network Anda beserta datanya secara permanen. Dompet dan ORN Anda tetap milik Anda. Ketik {0} untuk mengonfirmasi."
+    ],
+    [
+      "^Type (.+) exactly, to confirm\\.$",
+      "Ketik {0} persis, untuk mengonfirmasi."
+    ],
+    [
+      "^Who mined this hour isn't known: the validators' records start at checkpoint (\\d+)\\.$",
+      "Siapa yang menambang jam ini tidak diketahui: catatan validator dimulai dari checkpoint {0}."
+    ],
+    [
+      "^You received ([0-9.,]+) ORN from (.+)$",
+      "Anda menerima {0} ORN dari {1}"
+    ],
+    [
+      "^(.+) tipped you ([0-9.,]+) ORN for your post$",
+      "{0} memberi Anda tip {1} ORN untuk postingan Anda"
+    ],
+    [
+      "^(.+) replied to your post$",
+      "{0} membalas postingan Anda"
+    ],
+    [
+      "^(.+) replied to your reply$",
+      "{0} membalas balasan Anda"
+    ],
+    [
+      "^(.+) also replied to a post you replied to$",
+      "{0} juga membalas postingan yang Anda balas"
+    ],
+    [
+      "^(.+) replied to you in the Orien group chat$",
+      "{0} membalas Anda di obrolan grup Orien"
     ]
   ],
   "_guides": {
@@ -3048,5 +3260,106 @@
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Orang lain bisa membukanya sampai habis atau sampai satu hari berlalu. Sisanya akan kembali kepadamu.",
   "A red envelope to open": "Satu amplop merah untuk dibuka",
   "Paid to your wallet linked to Orien Network, as this one isn't linked.": "Dibayarkan ke dompetmu yang tertaut ke Orien Network, karena dompet ini tidak tertaut.",
-  "Tap the gold seal to open it.": "Ketuk segel emas untuk membukanya."
+  "Tap the gold seal to open it.": "Ketuk segel emas untuk membukanya.",
+  "Lucky wheel": "Roda keberuntungan",
+  "Photo": "Foto",
+  "Add a photo, GIF, red envelope or spin the lucky wheel": "Tambahkan foto, GIF, angpao, atau putar roda keberuntungan",
+  "Spin": "Putar",
+  "Spinning…": "Berputar…",
+  "Good luck!": "Semoga beruntung!",
+  "Sign in to Orien Network to spin.": "Masuk ke Orien Network untuk memutar.",
+  "One free spin a day. Every spin wins, and the group chat sees what you won.": "Satu putaran gratis sehari. Setiap putaran pasti menang, dan obrolan grup melihat apa yang Anda menangkan.",
+  "on the lucky wheel. Spin yours": "di roda keberuntungan. Putar punya Anda",
+  "The lucky wheel isn't open yet.": "Roda keberuntungan belum dibuka.",
+  "You've spun today. Come back tomorrow.": "Anda sudah memutar hari ini. Kembali lagi besok.",
+  "Verify a wallet first, under Your account › Verified wallets.": "Verifikasi dompet dulu, di Akun Anda › Dompet terverifikasi.",
+  "This wallet has already spun today. Come back tomorrow.": "Dompet ini sudah memutar hari ini. Kembali lagi besok.",
+  "Someone on this connection has already spun today. Come back tomorrow.": "Seseorang di koneksi ini sudah memutar hari ini. Kembali lagi besok.",
+  "Today's prizes have all been won. Come back tomorrow.": "Semua hadiah hari ini sudah dimenangkan. Kembali lagi besok.",
+  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "Pembayaran sebelumnya dari dompet ini harus selesai dulu, jadi angpao ini belum dikirim. Ketuk Kirim lagi.",
+  "A password protects the wallet on this phone. Without it, anyone who gets into this phone's files can spend from it. You will type it each time you send.": "Kata sandi melindungi dompet di ponsel ini. Tanpanya, siapa pun yang bisa membuka file ponsel ini dapat membelanjakan isinya. Anda mengetiknya setiap kali mengirim.",
+  "Its file stays on this phone,": "Filenya tetap di ponsel ini,",
+  "This phone": "Ponsel ini",
+  "Earn a share of each hour's new ORN. Mining carries on with the screen off, and pauses while the phone is hot.": "Dapatkan bagian dari ORN baru setiap jam. Penambangan tetap berjalan saat layar mati, dan berhenti sejenak saat ponsel panas.",
+  "Light mode: not enough free memory for full speed, so it mines more slowly.": "Mode ringan: memori kosong tidak cukup untuk kecepatan penuh, jadi menambang lebih lambat.",
+  "Only while charging": "Hanya saat mengisi daya",
+  "Mining pauses off the charger, so it never runs the battery down": "Penambangan berhenti saat tidak dicas, jadi baterai tidak pernah habis",
+  "Needs about 2 GB of memory.": "Butuh sekitar 2 GB memori.",
+  "Rewards depend on how much everyone else mines.": "Hadiah bergantung pada seberapa banyak orang lain menambang.",
+  "Tap for the shorter balance": "Ketuk untuk saldo singkat",
+  "Tap to see every decimal": "Ketuk untuk melihat semua desimal",
+  "It downloads in a moment, then Android asks you to tap Install. Your wallets stay.": "Unduhannya sebentar, lalu Android meminta Anda mengetuk Instal. Dompet Anda tetap ada.",
+  "Downloading": "Mengunduh",
+  "The update didn't download": "Pembaruan tidak terunduh",
+  "Tap Install": "Ketuk Instal",
+  "Open the installer again": "Buka penginstal lagi",
+  "Loading wallet balances": "Memuat saldo dompet",
+  "Across all wallets": "Di semua dompet",
+  "No wallets to show": "Tidak ada dompet untuk ditampilkan",
+  "Partial": "Sebagian",
+  "Wallet networks": "Jaringan dompet",
+  "Loading balances…": "Memuat saldo…",
+  "At least 8 characters.": "Minimal 8 karakter.",
+  "The two do not match.": "Keduanya tidak cocok.",
+  "They match.": "Keduanya cocok.",
+  "Awaiting confirmation": "Menunggu konfirmasi",
+  "Transfer failed": "Transfer gagal",
+  "Transfer expired": "Transfer kedaluwarsa",
+  "Enter a recipient": "Masukkan penerima",
+  "This transfer can no longer land. You can start a new transfer.": "Transfer ini tidak bisa sampai lagi. Anda bisa memulai transfer baru.",
+  "Enter your wallet password to send.": "Masukkan kata sandi dompet Anda untuk mengirim.",
+  "The fee quote expired. Check the updated total and press Send again.": "Penawaran biaya kedaluwarsa. Periksa total terbaru lalu tekan Kirim lagi.",
+  "Set the sending wallet to Devnet before transferring.": "Ubah dompet pengirim ke Devnet sebelum mentransfer.",
+  "Could not copy the address.": "Tidak dapat menyalin alamat.",
+  "Just started": "Baru dimulai",
+  "Adding": "Menambahkan",
+  "Delete": "Hapus",
+  "Pearl": "Mutiara",
+  "Daylight": "Siang",
+  "Obsidian": "Obsidian",
+  "Midnight": "Tengah malam",
+  "Aurora": "Aurora",
+  "Amethyst": "Kecubung",
+  "Rosé": "Rosé",
+  "Ruby": "Rubi",
+  "Ember": "Bara",
+  "Take it out of the Theme Store (your copy stays)": "Keluarkan dari Toko Tema (salinan Anda tetap ada)",
+  "You haven't shared a theme yet. Build one in Appearance, then share it from its card.": "Anda belum membagikan tema. Buat di Tampilan, lalu bagikan dari kartunya.",
+  "Go to Appearance": "Ke Tampilan",
+  "No themes here yet. Build one in Appearance and be the first to share it.": "Belum ada tema di sini. Buat di Tampilan dan jadilah yang pertama membagikannya.",
+  "Name your theme and choose a picture to save it.": "Beri nama tema Anda dan pilih gambar untuk menyimpannya.",
+  "Choose a picture to save it.": "Pilih gambar untuk menyimpannya.",
+  "Name your theme to save it.": "Beri nama tema Anda untuk menyimpannya.",
+  "At least 1920 × 1080": "Minimal 1920 × 1080",
+  "Never your recovery words, keys, addresses or balances.": "Tidak pernah kata pemulihan, kunci, alamat, atau saldo Anda.",
+  "Nothing here yet.": "Belum ada apa-apa di sini.",
+  "miners paid this hour, the most ever": "penambang dibayar jam ini, terbanyak sepanjang masa",
+  "Every ORN comes from mining, released hour by hour, a little less each hour.": "Setiap ORN berasal dari penambangan, dirilis jam demi jam, sedikit berkurang setiap jam.",
+  "A new validator took a seat": "Validator baru mengambil kursi",
+  "See the network": "Lihat jaringan",
+  "YouTube video": "Video YouTube",
+  "Everything": "Semua",
+  "Design": "Desain",
+  "Software": "Perangkat lunak",
+  "Teaching": "Mengajar",
+  "Goods": "Barang",
+  "Fixed price": "Harga tetap",
+  "Per hour": "Per jam",
+  "Per day": "Per hari",
+  "Per week": "Per minggu",
+  "Per month": "Per bulan",
+  "Per item": "Per barang",
+  "Link a wallet to sell": "Tautkan dompet untuk berjualan",
+  "Buyers pay you straight from their wallet, so your profile needs a linked wallet to be paid at. Linking sends a tiny amount, less than 0.001 ORN, from that wallet.": "Pembeli membayar langsung dari dompet mereka, jadi profil Anda perlu dompet tertaut untuk menerima pembayaran. Menautkan mengirim jumlah yang sangat kecil, kurang dari 0.001 ORN, dari dompet itu.",
+  "Don't have any ORN yet? Mine for an hour in Orien Wallet on a computer.": "Belum punya ORN? Tambang selama satu jam di Orien Wallet di komputer.",
+  "Don't have any ORN yet? Mine for an hour from the Mine screen.": "Belum punya ORN? Tambang selama satu jam dari layar Tambang.",
+  "No messages of your own yet. To write to someone, open their profile and tap Message.": "Belum ada pesan Anda. Untuk menulis ke seseorang, buka profilnya lalu ketuk Pesan.",
+  "What is wrong with this message?": "Apa yang salah dengan pesan ini?",
+  "Replying to": "Membalas",
+  "Writing an answer": "Menulis jawaban",
+  "Ask anything about Orien": "Tanyakan apa saja tentang Orien",
+  "and fingerprints": "dan sidik jari",
+  "Nobody mined this hour.": "Tidak ada yang menambang jam ini.",
+  "No checkpoints yet.": "Belum ada checkpoint.",
+  "That isn't on the network yet.": "Itu belum ada di jaringan."
 }

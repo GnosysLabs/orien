@@ -2293,6 +2293,218 @@
     [
       "^Paid to your wallet (.+), as this one isn't linked to Orien Network\\.$",
       "Versé sur ton portefeuille {0}, car celui-ci n'est pas lié à Orien Network."
+    ],
+    [
+      "^You won ([0-9.,]+) ORN today\\. It's in your wallet (.+)\\. Next spin in (.+)\\.$",
+      "Vous avez gagné {0} ORN aujourd'hui. Ils sont dans votre portefeuille {1}. Prochain tour dans {2}."
+    ],
+    [
+      "^You won ([0-9.,]+) ORN today\\. It's on its way to your wallet (.+)\\. Next spin in (.+)\\.$",
+      "Vous avez gagné {0} ORN aujourd'hui. Ils sont en route vers votre portefeuille {1}. Prochain tour dans {2}."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) ORN, paid to your linked wallet\\. ([0-9.,]+) of today's ([0-9.,]+) ORN left\\.$",
+      "Prix de {0} à {1} ORN, versés sur votre portefeuille lié. Il reste {2} des {3} ORN du jour."
+    ],
+    [
+      "^Mine with your verified wallet for (\\d+) hours in a day to unlock the wheel \\((\\d+) of (\\d+) so far\\)\\.$",
+      "Minez avec votre portefeuille vérifié pendant {0} heures dans la journée pour débloquer la roue ({1} sur {2} pour l'instant)."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) ORN$",
+      "JACKPOT ! A gagné {0} ORN"
+    ],
+    [
+      "^Won ([0-9.,]+) ORN$",
+      "A gagné {0} ORN"
+    ],
+    [
+      "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
+      "Cet Orien Wallet est trop ancien pour les règles du réseau. Passez à {0} pour continuer à l'utiliser. Vos portefeuilles restent."
+    ],
+    [
+      "^Android asks whether to install Orien Wallet (.+)\\. Tap Install: your wallets stay, and the new version opens from your home screen\\.$",
+      "Android demande s'il faut installer Orien Wallet {0}. Touchez Installer : vos portefeuilles restent, et la nouvelle version s'ouvre depuis votre écran d'accueil."
+    ],
+    [
+      "^Balance available for (\\d+) of (\\d+) wallets$",
+      "Solde disponible pour {0} portefeuilles sur {1}"
+    ],
+    [
+      "^Wallet settings · (.+)$",
+      "Réglages du portefeuille · {0}"
+    ],
+    [
+      "^(.+) \\((.+)\\) comes off this app's list\\.$",
+      "{0} ({1}) disparaît de la liste de cette appli."
+    ],
+    [
+      "^Your (\\d+) wallets are on their way$",
+      "Vos {0} portefeuilles sont en route"
+    ],
+    [
+      "^Choose Solana asset, (.+) selected$",
+      "Choisir l'actif Solana, {0} sélectionné"
+    ],
+    [
+      "^Receive on (.+)$",
+      "Recevoir sur {0}"
+    ],
+    [
+      "^Could not check the previous swap\\. (.+)$",
+      "Impossible de vérifier l'échange précédent. {0}"
+    ],
+    [
+      "^⚠ This looks like (.+)'s address but is not the same\\. Check where you copied it from\\.$",
+      "⚠ Cela ressemble à l'adresse de {0}, mais ce n'est pas la même. Vérifiez d'où vous l'avez copiée."
+    ],
+    [
+      "^An earlier payment of ([0-9.,]+) ORN to (.+) was still waiting and is now final\\. Check this one and send it again\\.$",
+      "Un paiement précédent de {0} ORN à {1} était encore en attente et est maintenant définitif. Vérifiez celui-ci et renvoyez-le."
+    ],
+    [
+      "^Linking sends less than 0\\.001 ORN from (.+), and it doesn't hold that yet\\. Mine for an hour in Orien Wallet on a computer\\.$",
+      "La liaison envoie moins de 0.001 ORN depuis {0}, qui ne les a pas encore. Minez pendant une heure dans Orien Wallet sur un ordinateur."
+    ],
+    [
+      "^Linking sends less than 0\\.001 ORN from (.+), and it doesn't hold that yet\\. Mine for an hour from the Mine screen\\.$",
+      "La liaison envoie moins de 0.001 ORN depuis {0}, qui ne les a pas encore. Minez pendant une heure depuis l'écran Miner."
+    ],
+    [
+      "^Share “(.+)” in the Theme Store\\?$",
+      "Partager « {0} » dans la Boutique de thèmes ?"
+    ],
+    [
+      "^That picture is (\\d+) × (\\d+)\\. It needs to be at least 1920 × 1080\\.$",
+      "Cette image fait {0} × {1}. Elle doit faire au moins 1920 × 1080."
+    ],
+    [
+      "^(\\d+) more badges$",
+      "{0} badges de plus"
+    ],
+    [
+      "^([0-9,]+) hours in a row 🔥$",
+      "{0} heures d'affilée 🔥"
+    ],
+    [
+      "^has been paid at every checkpoint for ([0-9,]+) hours\\.$",
+      "a été payé à chaque point de contrôle pendant {0} heures."
+    ],
+    [
+      "^mined the most of Orien Network's members on (.+)$",
+      "a le plus miné parmi les membres d'Orien Network le {0}"
+    ],
+    [
+      "^Of ([0-9.,]+) ORN paid to ([0-9,]+) miners that day\\.$",
+      "Sur {0} ORN versés à {1} mineurs ce jour-là."
+    ],
+    [
+      "^([0-9.,]+)% of all the ORN there will ever be\\.$",
+      "{0} % de tous les ORN qui existeront jamais."
+    ],
+    [
+      "^The network has (\\d+) validators now, keeping its checkpoints together\\.$",
+      "Le réseau compte désormais {0} validateurs, qui maintiennent ses points de contrôle ensemble."
+    ],
+    [
+      "^Rate in ORN, per hour$",
+      "Tarif en ORN, par heure"
+    ],
+    [
+      "^Rate in ORN, per day$",
+      "Tarif en ORN, par jour"
+    ],
+    [
+      "^Rate in ORN, per week$",
+      "Tarif en ORN, par semaine"
+    ],
+    [
+      "^Rate in ORN, per month$",
+      "Tarif en ORN, par mois"
+    ],
+    [
+      "^Rate in ORN, per item$",
+      "Tarif en ORN, par article"
+    ],
+    [
+      "^Buyers pay you straight to your wallet, (.+)\\.$",
+      "Les acheteurs vous paient directement sur votre portefeuille, {0}."
+    ],
+    [
+      "^Your listing is posted, but: (.+)$",
+      "Votre annonce est publiée, mais : {0}"
+    ],
+    [
+      "^Agree the details in messages first\\. When you're ready, (.+) sends a payment request there, and you pay straight from this wallet to theirs\\.$",
+      "Convenez d'abord des détails par messages. Quand vous êtes prêts, {0} y envoie une demande de paiement, et vous payez directement de ce portefeuille au sien."
+    ],
+    [
+      "^@(.+) on Telegram$",
+      "@{0} sur Telegram"
+    ],
+    [
+      "^(.+) on Discord$",
+      "{0} sur Discord"
+    ],
+    [
+      "^What is wrong with (.+)\\? A scam, pretending to be someone…$",
+      "Quel est le problème avec {0} ? Une arnaque, une usurpation d'identité…"
+    ],
+    [
+      "^You have blocked (.+)\\. Unblock them to write\\.$",
+      "Vous avez bloqué {0}. Débloquez cette personne pour écrire."
+    ],
+    [
+      "^Sends exactly ([0-9.,]+) ORN from this wallet to (.+)'s wallet, (.+)\\. It can't be undone\\.$",
+      "Envoie exactement {0} ORN de ce portefeuille au portefeuille de {1}, {2}. C'est irréversible."
+    ],
+    [
+      "^(.+) isn't taking messages from you, so this wasn't sent\\.$",
+      "{0} n'accepte pas vos messages, celui-ci n'a donc pas été envoyé."
+    ],
+    [
+      "^reacted (.+) to your message in the Orien group chat$",
+      "a réagi {0} à votre message dans le chat de groupe Orien"
+    ],
+    [
+      "^tipped you ([0-9.,]+) ORN for your post$",
+      "vous a donné un pourboire de {0} ORN pour votre publication"
+    ],
+    [
+      "^This permanently deletes your Orien Network account and its data\\. Your wallets and ORN stay yours\\. Type (.+) to confirm\\.$",
+      "Cela supprime définitivement votre compte Orien Network et ses données. Vos portefeuilles et vos ORN restent à vous. Saisissez {0} pour confirmer."
+    ],
+    [
+      "^Type (.+) exactly, to confirm\\.$",
+      "Saisissez {0} exactement, pour confirmer."
+    ],
+    [
+      "^Who mined this hour isn't known: the validators' records start at checkpoint (\\d+)\\.$",
+      "On ne sait pas qui a miné cette heure : les registres des validateurs commencent au point de contrôle {0}."
+    ],
+    [
+      "^You received ([0-9.,]+) ORN from (.+)$",
+      "Vous avez reçu {0} ORN de {1}"
+    ],
+    [
+      "^(.+) tipped you ([0-9.,]+) ORN for your post$",
+      "{0} vous a donné un pourboire de {1} ORN pour votre publication"
+    ],
+    [
+      "^(.+) replied to your post$",
+      "{0} a répondu à votre publication"
+    ],
+    [
+      "^(.+) replied to your reply$",
+      "{0} a répondu à votre réponse"
+    ],
+    [
+      "^(.+) also replied to a post you replied to$",
+      "{0} a aussi répondu à une publication à laquelle vous avez répondu"
+    ],
+    [
+      "^(.+) replied to you in the Orien group chat$",
+      "{0} vous a répondu dans le chat de groupe Orien"
     ]
   ],
   "_guides": {
@@ -3048,5 +3260,106 @@
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "D'autres peuvent l'ouvrir jusqu'à ce qu'il soit vide ou qu'une journée soit passée. Ce qui reste te revient alors.",
   "A red envelope to open": "Une enveloppe rouge à ouvrir",
   "Paid to your wallet linked to Orien Network, as this one isn't linked.": "Versé sur ton portefeuille lié à Orien Network, car celui-ci n'est pas lié.",
-  "Tap the gold seal to open it.": "Touche le sceau doré pour l'ouvrir."
+  "Tap the gold seal to open it.": "Touche le sceau doré pour l'ouvrir.",
+  "Lucky wheel": "Roue de la chance",
+  "Photo": "Photo",
+  "Add a photo, GIF, red envelope or spin the lucky wheel": "Ajouter une photo, un GIF, une enveloppe rouge ou faire tourner la roue de la chance",
+  "Spin": "Tourner",
+  "Spinning…": "Ça tourne…",
+  "Good luck!": "Bonne chance !",
+  "Sign in to Orien Network to spin.": "Connectez-vous à Orien Network pour tourner.",
+  "One free spin a day. Every spin wins, and the group chat sees what you won.": "Un tour gratuit par jour. Chaque tour gagne, et le chat de groupe voit ce que vous avez gagné.",
+  "on the lucky wheel. Spin yours": "à la roue de la chance. Tentez votre tour",
+  "The lucky wheel isn't open yet.": "La roue de la chance n'est pas encore ouverte.",
+  "You've spun today. Come back tomorrow.": "Vous avez déjà tourné aujourd'hui. Revenez demain.",
+  "Verify a wallet first, under Your account › Verified wallets.": "Vérifiez d'abord un portefeuille, dans Votre compte › Portefeuilles vérifiés.",
+  "This wallet has already spun today. Come back tomorrow.": "Ce portefeuille a déjà tourné aujourd'hui. Revenez demain.",
+  "Someone on this connection has already spun today. Come back tomorrow.": "Quelqu'un sur cette connexion a déjà tourné aujourd'hui. Revenez demain.",
+  "Today's prizes have all been won. Come back tomorrow.": "Tous les prix du jour ont été gagnés. Revenez demain.",
+  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "Un paiement précédent depuis ce portefeuille devait d'abord se terminer, cette enveloppe n'a donc pas encore été envoyée. Touchez à nouveau Envoyer.",
+  "A password protects the wallet on this phone. Without it, anyone who gets into this phone's files can spend from it. You will type it each time you send.": "Un mot de passe protège le portefeuille sur ce téléphone. Sans lui, quiconque accède aux fichiers de ce téléphone peut dépenser depuis ce portefeuille. Vous le saisirez à chaque envoi.",
+  "Its file stays on this phone,": "Son fichier reste sur ce téléphone,",
+  "This phone": "Ce téléphone",
+  "Earn a share of each hour's new ORN. Mining carries on with the screen off, and pauses while the phone is hot.": "Gagnez une part des nouveaux ORN de chaque heure. Le minage continue écran éteint et se met en pause quand le téléphone chauffe.",
+  "Light mode: not enough free memory for full speed, so it mines more slowly.": "Mode léger : pas assez de mémoire libre pour la pleine vitesse, il mine donc plus lentement.",
+  "Only while charging": "Seulement en charge",
+  "Mining pauses off the charger, so it never runs the battery down": "Le minage se met en pause hors du chargeur, pour ne jamais vider la batterie",
+  "Needs about 2 GB of memory.": "Nécessite environ 2 Go de mémoire.",
+  "Rewards depend on how much everyone else mines.": "Les récompenses dépendent de ce que minent tous les autres.",
+  "Tap for the shorter balance": "Touchez pour le solde abrégé",
+  "Tap to see every decimal": "Touchez pour voir toutes les décimales",
+  "It downloads in a moment, then Android asks you to tap Install. Your wallets stay.": "Le téléchargement prend un instant, puis Android vous demande de toucher Installer. Vos portefeuilles restent.",
+  "Downloading": "Téléchargement",
+  "The update didn't download": "La mise à jour ne s'est pas téléchargée",
+  "Tap Install": "Touchez Installer",
+  "Open the installer again": "Rouvrir le programme d'installation",
+  "Loading wallet balances": "Chargement des soldes des portefeuilles",
+  "Across all wallets": "Sur tous les portefeuilles",
+  "No wallets to show": "Aucun portefeuille à afficher",
+  "Partial": "Partiel",
+  "Wallet networks": "Réseaux du portefeuille",
+  "Loading balances…": "Chargement des soldes…",
+  "At least 8 characters.": "Au moins 8 caractères.",
+  "The two do not match.": "Les deux ne correspondent pas.",
+  "They match.": "Ils correspondent.",
+  "Awaiting confirmation": "En attente de confirmation",
+  "Transfer failed": "Échec du transfert",
+  "Transfer expired": "Transfert expiré",
+  "Enter a recipient": "Saisissez un destinataire",
+  "This transfer can no longer land. You can start a new transfer.": "Ce transfert ne peut plus aboutir. Vous pouvez en lancer un nouveau.",
+  "Enter your wallet password to send.": "Saisissez le mot de passe de votre portefeuille pour envoyer.",
+  "The fee quote expired. Check the updated total and press Send again.": "Le devis des frais a expiré. Vérifiez le total mis à jour et appuyez à nouveau sur Envoyer.",
+  "Set the sending wallet to Devnet before transferring.": "Passez le portefeuille d'envoi sur Devnet avant de transférer.",
+  "Could not copy the address.": "Impossible de copier l'adresse.",
+  "Just started": "Tout juste lancé",
+  "Adding": "Ajout",
+  "Delete": "Supprimer",
+  "Pearl": "Perle",
+  "Daylight": "Plein jour",
+  "Obsidian": "Obsidienne",
+  "Midnight": "Minuit",
+  "Aurora": "Aurore",
+  "Amethyst": "Améthyste",
+  "Rosé": "Rosé",
+  "Ruby": "Rubis",
+  "Ember": "Braise",
+  "Take it out of the Theme Store (your copy stays)": "Le retirer de la Boutique de thèmes (votre copie reste)",
+  "You haven't shared a theme yet. Build one in Appearance, then share it from its card.": "Vous n'avez pas encore partagé de thème. Créez-en un dans Apparence, puis partagez-le depuis sa carte.",
+  "Go to Appearance": "Aller à Apparence",
+  "No themes here yet. Build one in Appearance and be the first to share it.": "Pas encore de thèmes ici. Créez-en un dans Apparence et soyez le premier à le partager.",
+  "Name your theme and choose a picture to save it.": "Nommez votre thème et choisissez une image pour l'enregistrer.",
+  "Choose a picture to save it.": "Choisissez une image pour l'enregistrer.",
+  "Name your theme to save it.": "Nommez votre thème pour l'enregistrer.",
+  "At least 1920 × 1080": "Au moins 1920 × 1080",
+  "Never your recovery words, keys, addresses or balances.": "Jamais vos mots de récupération, clés, adresses ou soldes.",
+  "Nothing here yet.": "Rien ici pour l'instant.",
+  "miners paid this hour, the most ever": "mineurs payés cette heure, un record",
+  "Every ORN comes from mining, released hour by hour, a little less each hour.": "Chaque ORN vient du minage, libéré heure par heure, un peu moins chaque heure.",
+  "A new validator took a seat": "Un nouveau validateur a pris place",
+  "See the network": "Voir le réseau",
+  "YouTube video": "Vidéo YouTube",
+  "Everything": "Tout",
+  "Design": "Design",
+  "Software": "Logiciel",
+  "Teaching": "Enseignement",
+  "Goods": "Biens",
+  "Fixed price": "Prix fixe",
+  "Per hour": "Par heure",
+  "Per day": "Par jour",
+  "Per week": "Par semaine",
+  "Per month": "Par mois",
+  "Per item": "Par article",
+  "Link a wallet to sell": "Liez un portefeuille pour vendre",
+  "Buyers pay you straight from their wallet, so your profile needs a linked wallet to be paid at. Linking sends a tiny amount, less than 0.001 ORN, from that wallet.": "Les acheteurs vous paient directement depuis leur portefeuille, votre profil a donc besoin d'un portefeuille lié où être payé. Le lier envoie un tout petit montant, moins de 0.001 ORN, depuis ce portefeuille.",
+  "Don't have any ORN yet? Mine for an hour in Orien Wallet on a computer.": "Pas encore d'ORN ? Minez pendant une heure dans Orien Wallet sur un ordinateur.",
+  "Don't have any ORN yet? Mine for an hour from the Mine screen.": "Pas encore d'ORN ? Minez pendant une heure depuis l'écran Miner.",
+  "No messages of your own yet. To write to someone, open their profile and tap Message.": "Pas encore de messages à vous. Pour écrire à quelqu'un, ouvrez son profil et touchez Message.",
+  "What is wrong with this message?": "Quel est le problème avec ce message ?",
+  "Replying to": "En réponse à",
+  "Writing an answer": "Rédaction d'une réponse",
+  "Ask anything about Orien": "Posez n'importe quelle question sur Orien",
+  "and fingerprints": "et empreintes",
+  "Nobody mined this hour.": "Personne n'a miné cette heure.",
+  "No checkpoints yet.": "Pas encore de points de contrôle.",
+  "That isn't on the network yet.": "Ce n'est pas encore sur le réseau."
 }

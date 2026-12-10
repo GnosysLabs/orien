@@ -2293,6 +2293,218 @@
     [
       "^Paid to your wallet (.+), as this one isn't linked to Orien Network\\.$",
       "Bu cüzdan Orien Network'e bağlı olmadığı için {0} cüzdanına ödendi."
+    ],
+    [
+      "^You won ([0-9.,]+) ORN today\\. It's in your wallet (.+)\\. Next spin in (.+)\\.$",
+      "Bugün {0} ORN kazandın. Cüzdanında: {1}. Sonraki çevirme {2} sonra."
+    ],
+    [
+      "^You won ([0-9.,]+) ORN today\\. It's on its way to your wallet (.+)\\. Next spin in (.+)\\.$",
+      "Bugün {0} ORN kazandın. Cüzdanına yolda: {1}. Sonraki çevirme {2} sonra."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) ORN, paid to your linked wallet\\. ([0-9.,]+) of today's ([0-9.,]+) ORN left\\.$",
+      "{0} ile {1} ORN arası ödüller, bağlı cüzdanına ödenir. Bugünün {3} ORN'sinden {2} kaldı."
+    ],
+    [
+      "^Mine with your verified wallet for (\\d+) hours in a day to unlock the wheel \\((\\d+) of (\\d+) so far\\)\\.$",
+      "Çarkın kilidini açmak için doğrulanmış cüzdanınla günde {0} saat kaz (şimdiye kadar {1}/{2})."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) ORN$",
+      "BÜYÜK İKRAMİYE! {0} ORN kazandı"
+    ],
+    [
+      "^Won ([0-9.,]+) ORN$",
+      "{0} ORN kazandı"
+    ],
+    [
+      "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
+      "Bu Orien Wallet ağın kuralları için çok eski. Kullanmaya devam etmek için {0} sürümüne güncelle. Cüzdanların kalır."
+    ],
+    [
+      "^Android asks whether to install Orien Wallet (.+)\\. Tap Install: your wallets stay, and the new version opens from your home screen\\.$",
+      "Android, Orien Wallet {0} yüklensin mi diye sorar. Yükle'ye dokun: cüzdanların kalır ve yeni sürüm ana ekranından açılır."
+    ],
+    [
+      "^Balance available for (\\d+) of (\\d+) wallets$",
+      "{1} cüzdandan {0} tanesi için bakiye mevcut"
+    ],
+    [
+      "^Wallet settings · (.+)$",
+      "Cüzdan ayarları · {0}"
+    ],
+    [
+      "^(.+) \\((.+)\\) comes off this app's list\\.$",
+      "{0} ({1}) bu uygulamanın listesinden çıkar."
+    ],
+    [
+      "^Your (\\d+) wallets are on their way$",
+      "{0} cüzdanın yolda"
+    ],
+    [
+      "^Choose Solana asset, (.+) selected$",
+      "Solana varlığı seç, {0} seçili"
+    ],
+    [
+      "^Receive on (.+)$",
+      "{0} üzerinde al"
+    ],
+    [
+      "^Could not check the previous swap\\. (.+)$",
+      "Önceki takas kontrol edilemedi. {0}"
+    ],
+    [
+      "^⚠ This looks like (.+)'s address but is not the same\\. Check where you copied it from\\.$",
+      "⚠ Bu, {0} adlı kişinin adresine benziyor ama aynı değil. Nereden kopyaladığını kontrol et."
+    ],
+    [
+      "^An earlier payment of ([0-9.,]+) ORN to (.+) was still waiting and is now final\\. Check this one and send it again\\.$",
+      "{1} adresine önceki {0} ORN ödemesi hâlâ bekliyordu ve artık kesinleşti. Bunu kontrol et ve tekrar gönder."
+    ],
+    [
+      "^Linking sends less than 0\\.001 ORN from (.+), and it doesn't hold that yet\\. Mine for an hour in Orien Wallet on a computer\\.$",
+      "Bağlamak {0} cüzdanından 0.001 ORN'den az gönderir ve cüzdanda henüz bu kadar yok. Bir bilgisayarda Orien Wallet ile bir saat kaz."
+    ],
+    [
+      "^Linking sends less than 0\\.001 ORN from (.+), and it doesn't hold that yet\\. Mine for an hour from the Mine screen\\.$",
+      "Bağlamak {0} cüzdanından 0.001 ORN'den az gönderir ve cüzdanda henüz bu kadar yok. Kaz ekranından bir saat kaz."
+    ],
+    [
+      "^Share “(.+)” in the Theme Store\\?$",
+      "“{0}” Tema Mağazası'nda paylaşılsın mı?"
+    ],
+    [
+      "^That picture is (\\d+) × (\\d+)\\. It needs to be at least 1920 × 1080\\.$",
+      "Bu resim {0} × {1}. En az 1920 × 1080 olması gerekiyor."
+    ],
+    [
+      "^(\\d+) more badges$",
+      "{0} rozet daha"
+    ],
+    [
+      "^([0-9,]+) hours in a row 🔥$",
+      "Arka arkaya {0} saat 🔥"
+    ],
+    [
+      "^has been paid at every checkpoint for ([0-9,]+) hours\\.$",
+      "{0} saat boyunca her kontrol noktasında ödeme aldı."
+    ],
+    [
+      "^mined the most of Orien Network's members on (.+)$",
+      "{0} tarihinde Orien Network üyeleri arasında en çok kazan oldu"
+    ],
+    [
+      "^Of ([0-9.,]+) ORN paid to ([0-9,]+) miners that day\\.$",
+      "O gün {1} madenciye ödenen {0} ORN içinden."
+    ],
+    [
+      "^([0-9.,]+)% of all the ORN there will ever be\\.$",
+      "Var olacak tüm ORN'nin %{0}'ı."
+    ],
+    [
+      "^The network has (\\d+) validators now, keeping its checkpoints together\\.$",
+      "Ağda artık {0} doğrulayıcı var, kontrol noktalarını bir arada tutuyorlar."
+    ],
+    [
+      "^Rate in ORN, per hour$",
+      "ORN cinsinden ücret, saatlik"
+    ],
+    [
+      "^Rate in ORN, per day$",
+      "ORN cinsinden ücret, günlük"
+    ],
+    [
+      "^Rate in ORN, per week$",
+      "ORN cinsinden ücret, haftalık"
+    ],
+    [
+      "^Rate in ORN, per month$",
+      "ORN cinsinden ücret, aylık"
+    ],
+    [
+      "^Rate in ORN, per item$",
+      "ORN cinsinden ücret, adet başı"
+    ],
+    [
+      "^Buyers pay you straight to your wallet, (.+)\\.$",
+      "Alıcılar doğrudan cüzdanına öder: {0}."
+    ],
+    [
+      "^Your listing is posted, but: (.+)$",
+      "İlanın yayınlandı ama: {0}"
+    ],
+    [
+      "^Agree the details in messages first\\. When you're ready, (.+) sends a payment request there, and you pay straight from this wallet to theirs\\.$",
+      "Önce ayrıntıları mesajlarda kararlaştırın. Hazır olduğunuzda {0} oradan bir ödeme isteği gönderir ve sen bu cüzdandan doğrudan onlarınkine ödersin."
+    ],
+    [
+      "^@(.+) on Telegram$",
+      "Telegram'da @{0}"
+    ],
+    [
+      "^(.+) on Discord$",
+      "Discord'da {0}"
+    ],
+    [
+      "^What is wrong with (.+)\\? A scam, pretending to be someone…$",
+      "{0} ile ilgili sorun ne? Dolandırıcılık, başkası gibi davranmak…"
+    ],
+    [
+      "^You have blocked (.+)\\. Unblock them to write\\.$",
+      "{0} kişisini engelledin. Yazmak için engeli kaldır."
+    ],
+    [
+      "^Sends exactly ([0-9.,]+) ORN from this wallet to (.+)'s wallet, (.+)\\. It can't be undone\\.$",
+      "Bu cüzdandan {1} kişisinin cüzdanına ({2}) tam {0} ORN gönderir. Geri alınamaz."
+    ],
+    [
+      "^(.+) isn't taking messages from you, so this wasn't sent\\.$",
+      "{0} senden mesaj kabul etmiyor, bu yüzden bu gönderilmedi."
+    ],
+    [
+      "^reacted (.+) to your message in the Orien group chat$",
+      "Orien grup sohbetindeki mesajına {0} tepkisi verdi"
+    ],
+    [
+      "^tipped you ([0-9.,]+) ORN for your post$",
+      "gönderin için sana {0} ORN bahşiş verdi"
+    ],
+    [
+      "^This permanently deletes your Orien Network account and its data\\. Your wallets and ORN stay yours\\. Type (.+) to confirm\\.$",
+      "Bu, Orien Network hesabını ve verilerini kalıcı olarak siler. Cüzdanların ve ORN'lerin senin kalır. Onaylamak için {0} yaz."
+    ],
+    [
+      "^Type (.+) exactly, to confirm\\.$",
+      "Onaylamak için tam olarak {0} yaz."
+    ],
+    [
+      "^Who mined this hour isn't known: the validators' records start at checkpoint (\\d+)\\.$",
+      "Bu saat kimin kazdığı bilinmiyor: doğrulayıcıların kayıtları {0} numaralı kontrol noktasından başlıyor."
+    ],
+    [
+      "^You received ([0-9.,]+) ORN from (.+)$",
+      "{1} kişisinden {0} ORN aldın"
+    ],
+    [
+      "^(.+) tipped you ([0-9.,]+) ORN for your post$",
+      "{0} gönderin için sana {1} ORN bahşiş verdi"
+    ],
+    [
+      "^(.+) replied to your post$",
+      "{0} gönderine yanıt verdi"
+    ],
+    [
+      "^(.+) replied to your reply$",
+      "{0} yanıtına yanıt verdi"
+    ],
+    [
+      "^(.+) also replied to a post you replied to$",
+      "{0} senin de yanıtladığın bir gönderiye yanıt verdi"
+    ],
+    [
+      "^(.+) replied to you in the Orien group chat$",
+      "{0} Orien grup sohbetinde sana yanıt verdi"
     ]
   ],
   "_guides": {
@@ -3048,5 +3260,106 @@
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Hepsi bitene ya da bir gün geçene kadar başkaları açabilir. O zaman kalan sana geri döner.",
   "A red envelope to open": "Açılacak bir kırmızı zarf",
   "Paid to your wallet linked to Orien Network, as this one isn't linked.": "Bu cüzdan bağlı olmadığı için Orien Network'e bağlı cüzdanına ödendi.",
-  "Tap the gold seal to open it.": "Açmak için altın mühre dokun."
+  "Tap the gold seal to open it.": "Açmak için altın mühre dokun.",
+  "Lucky wheel": "Şans çarkı",
+  "Photo": "Fotoğraf",
+  "Add a photo, GIF, red envelope or spin the lucky wheel": "Fotoğraf, GIF, kırmızı zarf ekle ya da şans çarkını çevir",
+  "Spin": "Çevir",
+  "Spinning…": "Dönüyor…",
+  "Good luck!": "Bol şans!",
+  "Sign in to Orien Network to spin.": "Çevirmek için Orien Network'e giriş yap.",
+  "One free spin a day. Every spin wins, and the group chat sees what you won.": "Günde bir ücretsiz çevirme. Her çevirme kazanır ve grup sohbeti ne kazandığını görür.",
+  "on the lucky wheel. Spin yours": "şans çarkında. Sen de çevir",
+  "The lucky wheel isn't open yet.": "Şans çarkı henüz açık değil.",
+  "You've spun today. Come back tomorrow.": "Bugün zaten çevirdin. Yarın tekrar gel.",
+  "Verify a wallet first, under Your account › Verified wallets.": "Önce bir cüzdanı doğrula: Hesabın › Doğrulanmış cüzdanlar.",
+  "This wallet has already spun today. Come back tomorrow.": "Bu cüzdan bugün zaten çevirdi. Yarın tekrar gel.",
+  "Someone on this connection has already spun today. Come back tomorrow.": "Bu bağlantıdaki biri bugün zaten çevirdi. Yarın tekrar gel.",
+  "Today's prizes have all been won. Come back tomorrow.": "Bugünün tüm ödülleri kazanıldı. Yarın tekrar gel.",
+  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "Bu cüzdandan önceki bir ödemenin önce tamamlanması gerekiyordu, bu yüzden bu zarf henüz gönderilmedi. Tekrar Gönder'e dokun.",
+  "A password protects the wallet on this phone. Without it, anyone who gets into this phone's files can spend from it. You will type it each time you send.": "Bu telefondaki cüzdanı bir şifre korur. Şifre olmadan, bu telefonun dosyalarına erişen herkes ondan harcama yapabilir. Her gönderişte şifreyi yazacaksın.",
+  "Its file stays on this phone,": "Dosyası bu telefonda kalır,",
+  "This phone": "Bu telefon",
+  "Earn a share of each hour's new ORN. Mining carries on with the screen off, and pauses while the phone is hot.": "Her saatin yeni ORN'sinden pay kazan. Kazım ekran kapalıyken de sürer ve telefon ısınınca duraklar.",
+  "Light mode: not enough free memory for full speed, so it mines more slowly.": "Hafif mod: tam hız için yeterli boş bellek yok, bu yüzden daha yavaş kazıyor.",
+  "Only while charging": "Yalnızca şarj olurken",
+  "Mining pauses off the charger, so it never runs the battery down": "Kazım şarj aletinden çıkınca duraklar, böylece pili asla bitirmez",
+  "Needs about 2 GB of memory.": "Yaklaşık 2 GB bellek gerekir.",
+  "Rewards depend on how much everyone else mines.": "Ödüller herkesin ne kadar kazdığına bağlıdır.",
+  "Tap for the shorter balance": "Kısa bakiye için dokun",
+  "Tap to see every decimal": "Tüm ondalıkları görmek için dokun",
+  "It downloads in a moment, then Android asks you to tap Install. Your wallets stay.": "Bir anda iner, ardından Android senden Yükle'ye dokunmanı ister. Cüzdanların kalır.",
+  "Downloading": "İndiriliyor",
+  "The update didn't download": "Güncelleme inmedi",
+  "Tap Install": "Yükle'ye dokun",
+  "Open the installer again": "Yükleyiciyi tekrar aç",
+  "Loading wallet balances": "Cüzdan bakiyeleri yükleniyor",
+  "Across all wallets": "Tüm cüzdanlarda",
+  "No wallets to show": "Gösterilecek cüzdan yok",
+  "Partial": "Kısmi",
+  "Wallet networks": "Cüzdan ağları",
+  "Loading balances…": "Bakiyeler yükleniyor…",
+  "At least 8 characters.": "En az 8 karakter.",
+  "The two do not match.": "İkisi eşleşmiyor.",
+  "They match.": "Eşleşiyorlar.",
+  "Awaiting confirmation": "Onay bekleniyor",
+  "Transfer failed": "Transfer başarısız",
+  "Transfer expired": "Transferin süresi doldu",
+  "Enter a recipient": "Bir alıcı gir",
+  "This transfer can no longer land. You can start a new transfer.": "Bu transfer artık ulaşamaz. Yeni bir transfer başlatabilirsin.",
+  "Enter your wallet password to send.": "Göndermek için cüzdan şifreni gir.",
+  "The fee quote expired. Check the updated total and press Send again.": "Ücret teklifinin süresi doldu. Güncel toplamı kontrol et ve tekrar Gönder'e bas.",
+  "Set the sending wallet to Devnet before transferring.": "Transferden önce gönderen cüzdanı Devnet'e al.",
+  "Could not copy the address.": "Adres kopyalanamadı.",
+  "Just started": "Yeni başladı",
+  "Adding": "Ekleniyor",
+  "Delete": "Sil",
+  "Pearl": "İnci",
+  "Daylight": "Gün ışığı",
+  "Obsidian": "Obsidyen",
+  "Midnight": "Gece yarısı",
+  "Aurora": "Kutup ışığı",
+  "Amethyst": "Ametist",
+  "Rosé": "Rosé",
+  "Ruby": "Yakut",
+  "Ember": "Kor",
+  "Take it out of the Theme Store (your copy stays)": "Tema Mağazası'ndan kaldır (kopyan kalır)",
+  "You haven't shared a theme yet. Build one in Appearance, then share it from its card.": "Henüz bir tema paylaşmadın. Görünüm'de bir tane oluştur, sonra kartından paylaş.",
+  "Go to Appearance": "Görünüm'e git",
+  "No themes here yet. Build one in Appearance and be the first to share it.": "Burada henüz tema yok. Görünüm'de bir tane oluştur ve ilk paylaşan sen ol.",
+  "Name your theme and choose a picture to save it.": "Kaydetmek için temana bir ad ver ve bir resim seç.",
+  "Choose a picture to save it.": "Kaydetmek için bir resim seç.",
+  "Name your theme to save it.": "Kaydetmek için temana bir ad ver.",
+  "At least 1920 × 1080": "En az 1920 × 1080",
+  "Never your recovery words, keys, addresses or balances.": "Kurtarma kelimelerin, anahtarların, adreslerin veya bakiyelerin asla gönderilmez.",
+  "Nothing here yet.": "Burada henüz bir şey yok.",
+  "miners paid this hour, the most ever": "madenci bu saat ödeme aldı, şimdiye kadarki en fazla",
+  "Every ORN comes from mining, released hour by hour, a little less each hour.": "Her ORN kazımdan gelir, saat saat serbest bırakılır, her saat biraz daha az.",
+  "A new validator took a seat": "Yeni bir doğrulayıcı yerini aldı",
+  "See the network": "Ağı gör",
+  "YouTube video": "YouTube videosu",
+  "Everything": "Her şey",
+  "Design": "Tasarım",
+  "Software": "Yazılım",
+  "Teaching": "Eğitim",
+  "Goods": "Ürünler",
+  "Fixed price": "Sabit fiyat",
+  "Per hour": "Saatlik",
+  "Per day": "Günlük",
+  "Per week": "Haftalık",
+  "Per month": "Aylık",
+  "Per item": "Adet başı",
+  "Link a wallet to sell": "Satmak için bir cüzdan bağla",
+  "Buyers pay you straight from their wallet, so your profile needs a linked wallet to be paid at. Linking sends a tiny amount, less than 0.001 ORN, from that wallet.": "Alıcılar sana doğrudan kendi cüzdanlarından öder, bu yüzden profilinin ödeme alacağı bağlı bir cüzdana ihtiyacı var. Bağlamak o cüzdandan 0.001 ORN'den az, çok küçük bir tutar gönderir.",
+  "Don't have any ORN yet? Mine for an hour in Orien Wallet on a computer.": "Henüz ORN'n yok mu? Bir bilgisayarda Orien Wallet ile bir saat kaz.",
+  "Don't have any ORN yet? Mine for an hour from the Mine screen.": "Henüz ORN'n yok mu? Kaz ekranından bir saat kaz.",
+  "No messages of your own yet. To write to someone, open their profile and tap Message.": "Henüz kendi mesajın yok. Birine yazmak için profilini aç ve Mesaj'a dokun.",
+  "What is wrong with this message?": "Bu mesajda sorun ne?",
+  "Replying to": "Yanıtlanan:",
+  "Writing an answer": "Yanıt yazılıyor",
+  "Ask anything about Orien": "Orien hakkında her şeyi sor",
+  "and fingerprints": "ve parmak izleri",
+  "Nobody mined this hour.": "Bu saat kimse kazmadı.",
+  "No checkpoints yet.": "Henüz kontrol noktası yok.",
+  "That isn't on the network yet.": "Bu henüz ağda yok."
 }

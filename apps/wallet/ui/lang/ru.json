@@ -2293,6 +2293,218 @@
     [
       "^Paid to your wallet (.+), as this one isn't linked to Orien Network\\.$",
       "Выплачено на ваш кошелёк {0}, так как этот не привязан к Orien Network."
+    ],
+    [
+      "^You won ([0-9.,]+) ORN today\\. It's in your wallet (.+)\\. Next spin in (.+)\\.$",
+      "Сегодня вы выиграли {0} ORN. Они уже в вашем кошельке {1}. Следующее вращение через {2}."
+    ],
+    [
+      "^You won ([0-9.,]+) ORN today\\. It's on its way to your wallet (.+)\\. Next spin in (.+)\\.$",
+      "Сегодня вы выиграли {0} ORN. Они на пути в ваш кошелёк {1}. Следующее вращение через {2}."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) ORN, paid to your linked wallet\\. ([0-9.,]+) of today's ([0-9.,]+) ORN left\\.$",
+      "Призы от {0} до {1} ORN, выплачиваются на ваш привязанный кошелёк. Осталось {2} из {3} ORN на сегодня."
+    ],
+    [
+      "^Mine with your verified wallet for (\\d+) hours in a day to unlock the wheel \\((\\d+) of (\\d+) so far\\)\\.$",
+      "Майните с подтверждённого кошелька {0} ч в день, чтобы открыть колесо (пока {1} из {2})."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) ORN$",
+      "ДЖЕКПОТ! Выиграл {0} ORN"
+    ],
+    [
+      "^Won ([0-9.,]+) ORN$",
+      "Выиграл {0} ORN"
+    ],
+    [
+      "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
+      "Этот Orien Wallet слишком старый для правил сети. Обновитесь до {0}, чтобы продолжить пользоваться. Ваши кошельки останутся."
+    ],
+    [
+      "^Android asks whether to install Orien Wallet (.+)\\. Tap Install: your wallets stay, and the new version opens from your home screen\\.$",
+      "Android спросит, установить ли Orien Wallet {0}. Нажмите «Установить»: ваши кошельки останутся, а новая версия откроется с главного экрана."
+    ],
+    [
+      "^Balance available for (\\d+) of (\\d+) wallets$",
+      "Баланс доступен для {0} из {1} кошельков"
+    ],
+    [
+      "^Wallet settings · (.+)$",
+      "Настройки кошелька · {0}"
+    ],
+    [
+      "^(.+) \\((.+)\\) comes off this app's list\\.$",
+      "{0} ({1}) исчезнет из списка этого приложения."
+    ],
+    [
+      "^Your (\\d+) wallets are on their way$",
+      "Ваши кошельки ({0}) уже в пути"
+    ],
+    [
+      "^Choose Solana asset, (.+) selected$",
+      "Выбор актива Solana, выбрано: {0}"
+    ],
+    [
+      "^Receive on (.+)$",
+      "Получить в {0}"
+    ],
+    [
+      "^Could not check the previous swap\\. (.+)$",
+      "Не удалось проверить предыдущий обмен. {0}"
+    ],
+    [
+      "^⚠ This looks like (.+)'s address but is not the same\\. Check where you copied it from\\.$",
+      "⚠ Это похоже на адрес {0}, но это не он. Проверьте, откуда вы его скопировали."
+    ],
+    [
+      "^An earlier payment of ([0-9.,]+) ORN to (.+) was still waiting and is now final\\. Check this one and send it again\\.$",
+      "Предыдущий платёж на {0} ORN для {1} ещё ожидал и теперь завершён. Проверьте этот платёж и отправьте его снова."
+    ],
+    [
+      "^Linking sends less than 0\\.001 ORN from (.+), and it doesn't hold that yet\\. Mine for an hour in Orien Wallet on a computer\\.$",
+      "Привязка отправляет меньше 0.001 ORN с кошелька {0}, а на нём столько пока нет. Помайните час в Orien Wallet на компьютере."
+    ],
+    [
+      "^Linking sends less than 0\\.001 ORN from (.+), and it doesn't hold that yet\\. Mine for an hour from the Mine screen\\.$",
+      "Привязка отправляет меньше 0.001 ORN с кошелька {0}, а на нём столько пока нет. Помайните час на экране «Майнинг»."
+    ],
+    [
+      "^Share “(.+)” in the Theme Store\\?$",
+      "Поделиться «{0}» в Магазине тем?"
+    ],
+    [
+      "^That picture is (\\d+) × (\\d+)\\. It needs to be at least 1920 × 1080\\.$",
+      "Размер этой картинки {0} × {1}. Нужно не меньше 1920 × 1080."
+    ],
+    [
+      "^(\\d+) more badges$",
+      "Ещё значков: {0}"
+    ],
+    [
+      "^([0-9,]+) hours in a row 🔥$",
+      "{0} ч подряд 🔥"
+    ],
+    [
+      "^has been paid at every checkpoint for ([0-9,]+) hours\\.$",
+      "получал выплату на каждой контрольной точке {0} ч подряд."
+    ],
+    [
+      "^mined the most of Orien Network's members on (.+)$",
+      "намайнил больше всех участников Orien Network {0}"
+    ],
+    [
+      "^Of ([0-9.,]+) ORN paid to ([0-9,]+) miners that day\\.$",
+      "Из {0} ORN, выплаченных {1} майнерам в тот день."
+    ],
+    [
+      "^([0-9.,]+)% of all the ORN there will ever be\\.$",
+      "{0}% всех ORN, которые когда-либо будут."
+    ],
+    [
+      "^The network has (\\d+) validators now, keeping its checkpoints together\\.$",
+      "Теперь в сети {0} валидаторов, они держат её контрольные точки вместе."
+    ],
+    [
+      "^Rate in ORN, per hour$",
+      "Ставка в ORN, в час"
+    ],
+    [
+      "^Rate in ORN, per day$",
+      "Ставка в ORN, в день"
+    ],
+    [
+      "^Rate in ORN, per week$",
+      "Ставка в ORN, в неделю"
+    ],
+    [
+      "^Rate in ORN, per month$",
+      "Ставка в ORN, в месяц"
+    ],
+    [
+      "^Rate in ORN, per item$",
+      "Ставка в ORN, за штуку"
+    ],
+    [
+      "^Buyers pay you straight to your wallet, (.+)\\.$",
+      "Покупатели платят вам напрямую на кошелёк {0}."
+    ],
+    [
+      "^Your listing is posted, but: (.+)$",
+      "Ваше объявление опубликовано, но: {0}"
+    ],
+    [
+      "^Agree the details in messages first\\. When you're ready, (.+) sends a payment request there, and you pay straight from this wallet to theirs\\.$",
+      "Сначала обсудите детали в сообщениях. Когда будете готовы, {0} отправит там запрос на оплату, и вы заплатите напрямую с этого кошелька на его кошелёк."
+    ],
+    [
+      "^@(.+) on Telegram$",
+      "@{0} в Telegram"
+    ],
+    [
+      "^(.+) on Discord$",
+      "{0} в Discord"
+    ],
+    [
+      "^What is wrong with (.+)\\? A scam, pretending to be someone…$",
+      "Что не так с {0}? Мошенничество, выдаёт себя за другого…"
+    ],
+    [
+      "^You have blocked (.+)\\. Unblock them to write\\.$",
+      "Вы заблокировали {0}. Разблокируйте, чтобы писать."
+    ],
+    [
+      "^Sends exactly ([0-9.,]+) ORN from this wallet to (.+)'s wallet, (.+)\\. It can't be undone\\.$",
+      "Отправляет ровно {0} ORN с этого кошелька на кошелёк {1}, {2}. Отменить нельзя."
+    ],
+    [
+      "^(.+) isn't taking messages from you, so this wasn't sent\\.$",
+      "{0} не принимает от вас сообщения, поэтому это не отправлено."
+    ],
+    [
+      "^reacted (.+) to your message in the Orien group chat$",
+      "отреагировал(а) {0} на ваше сообщение в групповом чате Orien"
+    ],
+    [
+      "^tipped you ([0-9.,]+) ORN for your post$",
+      "отправил(а) вам чаевые {0} ORN за вашу публикацию"
+    ],
+    [
+      "^This permanently deletes your Orien Network account and its data\\. Your wallets and ORN stay yours\\. Type (.+) to confirm\\.$",
+      "Это навсегда удалит ваш аккаунт Orien Network и его данные. Ваши кошельки и ORN останутся вашими. Введите {0} для подтверждения."
+    ],
+    [
+      "^Type (.+) exactly, to confirm\\.$",
+      "Введите {0} точно, для подтверждения."
+    ],
+    [
+      "^Who mined this hour isn't known: the validators' records start at checkpoint (\\d+)\\.$",
+      "Неизвестно, кто майнил в этот час: записи валидаторов начинаются с контрольной точки {0}."
+    ],
+    [
+      "^You received ([0-9.,]+) ORN from (.+)$",
+      "Вы получили {0} ORN от {1}"
+    ],
+    [
+      "^(.+) tipped you ([0-9.,]+) ORN for your post$",
+      "{0} отправил(а) вам чаевые {1} ORN за вашу публикацию"
+    ],
+    [
+      "^(.+) replied to your post$",
+      "{0} ответил(а) на вашу публикацию"
+    ],
+    [
+      "^(.+) replied to your reply$",
+      "{0} ответил(а) на ваш ответ"
+    ],
+    [
+      "^(.+) also replied to a post you replied to$",
+      "{0} тоже ответил(а) на публикацию, на которую ответили вы"
+    ],
+    [
+      "^(.+) replied to you in the Orien group chat$",
+      "{0} ответил(а) вам в групповом чате Orien"
     ]
   ],
   "_guides": {
@@ -3048,5 +3260,106 @@
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Другие могут открывать его, пока всё не разберут или не пройдёт сутки. Остаток вернётся к вам.",
   "A red envelope to open": "Красный конверт ждёт",
   "Paid to your wallet linked to Orien Network, as this one isn't linked.": "Выплачено на ваш кошелёк, привязанный к Orien Network, так как этот не привязан.",
-  "Tap the gold seal to open it.": "Нажмите на золотую печать, чтобы открыть."
+  "Tap the gold seal to open it.": "Нажмите на золотую печать, чтобы открыть.",
+  "Lucky wheel": "Колесо удачи",
+  "Photo": "Фото",
+  "Add a photo, GIF, red envelope or spin the lucky wheel": "Добавить фото, GIF, красный конверт или крутить колесо удачи",
+  "Spin": "Крутить",
+  "Spinning…": "Крутится…",
+  "Good luck!": "Удачи!",
+  "Sign in to Orien Network to spin.": "Войдите в Orien Network, чтобы крутить.",
+  "One free spin a day. Every spin wins, and the group chat sees what you won.": "Одно бесплатное вращение в день. Каждое вращение выигрывает, и групповой чат видит, что вы выиграли.",
+  "on the lucky wheel. Spin yours": "на колесе удачи. Крутите своё",
+  "The lucky wheel isn't open yet.": "Колесо удачи ещё не открыто.",
+  "You've spun today. Come back tomorrow.": "Сегодня вы уже крутили. Возвращайтесь завтра.",
+  "Verify a wallet first, under Your account › Verified wallets.": "Сначала подтвердите кошелёк в разделе Ваш аккаунт › Подтверждённые кошельки.",
+  "This wallet has already spun today. Come back tomorrow.": "С этого кошелька сегодня уже крутили. Возвращайтесь завтра.",
+  "Someone on this connection has already spun today. Come back tomorrow.": "Кто-то с этого подключения сегодня уже крутил. Возвращайтесь завтра.",
+  "Today's prizes have all been won. Come back tomorrow.": "Все призы на сегодня уже разыграны. Возвращайтесь завтра.",
+  "An earlier payment from this wallet had to finish first, so this envelope wasn't sent yet. Tap Send again.": "Сначала должен был завершиться предыдущий платёж с этого кошелька, поэтому конверт ещё не отправлен. Нажмите «Отправить» ещё раз.",
+  "A password protects the wallet on this phone. Without it, anyone who gets into this phone's files can spend from it. You will type it each time you send.": "Пароль защищает кошелёк на этом телефоне. Без него любой, кто доберётся до файлов этого телефона, сможет тратить с него. Вы будете вводить его при каждой отправке.",
+  "Its file stays on this phone,": "Его файл остаётся на этом телефоне,",
+  "This phone": "Этот телефон",
+  "Earn a share of each hour's new ORN. Mining carries on with the screen off, and pauses while the phone is hot.": "Получайте долю новых ORN каждого часа. Майнинг продолжается при выключенном экране и приостанавливается, когда телефон нагревается.",
+  "Light mode: not enough free memory for full speed, so it mines more slowly.": "Лёгкий режим: недостаточно свободной памяти для полной скорости, поэтому майнинг идёт медленнее.",
+  "Only while charging": "Только при зарядке",
+  "Mining pauses off the charger, so it never runs the battery down": "Без зарядки майнинг приостанавливается, чтобы никогда не разряжать батарею",
+  "Needs about 2 GB of memory.": "Нужно около 2 ГБ памяти.",
+  "Rewards depend on how much everyone else mines.": "Награды зависят от того, сколько майнят все остальные.",
+  "Tap for the shorter balance": "Нажмите для краткого баланса",
+  "Tap to see every decimal": "Нажмите, чтобы увидеть все знаки после запятой",
+  "It downloads in a moment, then Android asks you to tap Install. Your wallets stay.": "Загрузка займёт мгновение, затем Android попросит нажать «Установить». Ваши кошельки останутся.",
+  "Downloading": "Загрузка",
+  "The update didn't download": "Обновление не загрузилось",
+  "Tap Install": "Нажмите «Установить»",
+  "Open the installer again": "Снова открыть установщик",
+  "Loading wallet balances": "Загрузка балансов кошельков",
+  "Across all wallets": "По всем кошелькам",
+  "No wallets to show": "Нет кошельков для показа",
+  "Partial": "Частично",
+  "Wallet networks": "Сети кошелька",
+  "Loading balances…": "Загрузка балансов…",
+  "At least 8 characters.": "Не менее 8 символов.",
+  "The two do not match.": "Пароли не совпадают.",
+  "They match.": "Пароли совпадают.",
+  "Awaiting confirmation": "Ожидает подтверждения",
+  "Transfer failed": "Перевод не выполнен",
+  "Transfer expired": "Срок перевода истёк",
+  "Enter a recipient": "Укажите получателя",
+  "This transfer can no longer land. You can start a new transfer.": "Этот перевод уже не может дойти. Вы можете начать новый перевод.",
+  "Enter your wallet password to send.": "Введите пароль кошелька, чтобы отправить.",
+  "The fee quote expired. Check the updated total and press Send again.": "Расчёт комиссии устарел. Проверьте обновлённую сумму и снова нажмите «Отправить».",
+  "Set the sending wallet to Devnet before transferring.": "Перед переводом переключите отправляющий кошелёк на Devnet.",
+  "Could not copy the address.": "Не удалось скопировать адрес.",
+  "Just started": "Только начали",
+  "Adding": "Добавление",
+  "Delete": "Удалить",
+  "Pearl": "Жемчуг",
+  "Daylight": "Дневной свет",
+  "Obsidian": "Обсидиан",
+  "Midnight": "Полночь",
+  "Aurora": "Аврора",
+  "Amethyst": "Аметист",
+  "Rosé": "Розе",
+  "Ruby": "Рубин",
+  "Ember": "Угли",
+  "Take it out of the Theme Store (your copy stays)": "Убрать из Магазина тем (ваша копия останется)",
+  "You haven't shared a theme yet. Build one in Appearance, then share it from its card.": "Вы ещё не делились темой. Создайте её в разделе «Оформление», затем поделитесь с её карточки.",
+  "Go to Appearance": "Перейти в «Оформление»",
+  "No themes here yet. Build one in Appearance and be the first to share it.": "Здесь пока нет тем. Создайте тему в разделе «Оформление» и поделитесь ею первым.",
+  "Name your theme and choose a picture to save it.": "Назовите тему и выберите картинку, чтобы сохранить её.",
+  "Choose a picture to save it.": "Выберите картинку, чтобы сохранить тему.",
+  "Name your theme to save it.": "Назовите тему, чтобы сохранить её.",
+  "At least 1920 × 1080": "Не менее 1920 × 1080",
+  "Never your recovery words, keys, addresses or balances.": "Никогда — ваши слова восстановления, ключи, адреса или балансы.",
+  "Nothing here yet.": "Здесь пока ничего нет.",
+  "miners paid this hour, the most ever": "майнеров получили выплату в этот час — больше, чем когда-либо",
+  "Every ORN comes from mining, released hour by hour, a little less each hour.": "Каждый ORN появляется из майнинга, выпускается час за часом, каждый час чуть меньше.",
+  "A new validator took a seat": "Новый валидатор занял место",
+  "See the network": "Посмотреть сеть",
+  "YouTube video": "Видео YouTube",
+  "Everything": "Всё",
+  "Design": "Дизайн",
+  "Software": "Программы",
+  "Teaching": "Обучение",
+  "Goods": "Товары",
+  "Fixed price": "Фиксированная цена",
+  "Per hour": "В час",
+  "Per day": "В день",
+  "Per week": "В неделю",
+  "Per month": "В месяц",
+  "Per item": "За штуку",
+  "Link a wallet to sell": "Привяжите кошелёк, чтобы продавать",
+  "Buyers pay you straight from their wallet, so your profile needs a linked wallet to be paid at. Linking sends a tiny amount, less than 0.001 ORN, from that wallet.": "Покупатели платят вам напрямую со своего кошелька, поэтому вашему профилю нужен привязанный кошелёк для получения оплаты. Привязка отправляет с этого кошелька крошечную сумму, меньше 0.001 ORN.",
+  "Don't have any ORN yet? Mine for an hour in Orien Wallet on a computer.": "Ещё нет ORN? Помайните час в Orien Wallet на компьютере.",
+  "Don't have any ORN yet? Mine for an hour from the Mine screen.": "Ещё нет ORN? Помайните час на экране «Майнинг».",
+  "No messages of your own yet. To write to someone, open their profile and tap Message.": "У вас пока нет своих сообщений. Чтобы написать кому-то, откройте его профиль и нажмите «Сообщение».",
+  "What is wrong with this message?": "Что не так с этим сообщением?",
+  "Replying to": "Ответ для",
+  "Writing an answer": "Пишет ответ",
+  "Ask anything about Orien": "Спросите что угодно об Orien",
+  "and fingerprints": "и отпечатки",
+  "Nobody mined this hour.": "В этот час никто не майнил.",
+  "No checkpoints yet.": "Контрольных точек пока нет.",
+  "That isn't on the network yet.": "Этого ещё нет в сети."
 }
