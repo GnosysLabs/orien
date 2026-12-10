@@ -26,6 +26,19 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-10',
+    products: ['wallet'],
+    version: '1.12.14',
+    title: 'Smoother chat on phones',
+    changes: [
+      'On phones, tapping the send arrow in a chat sends your message, instead of sometimes doing nothing.',
+      'Searching for a reaction emoji on a phone no longer closes the emoji picker.',
+      'The lucky wheel and about 150 other texts are translated into all 14 languages.',
+      'Pop-up alerts on computers (ORN received, replies, tips) follow the app language.',
+    ],
+    unreleased: true,
+  },
+  {
     date: '2026-12-09',
     products: ['wallet', 'marketplace'],
     version: '1.12.13',
