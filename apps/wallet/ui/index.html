@@ -17479,6 +17479,11 @@
   }
   $("ch-text").oninput = growText;
   $("ch-text").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("ch-send").click(); } };
+  // Tapping Send keeps the keyboard up, as + does. Otherwise the finger
+  // going down takes the focus from the box, the keyboard drops, the box
+  // slides to the bottom of the screen, and the finger lifts where Send
+  // no longer is, so on phones the tap sent nothing.
+  for (const kind of ["pointerdown", "mousedown"]) $("ch-send").addEventListener(kind, (e) => e.preventDefault());
   $("ch-send").onclick = async () => {
     if (chat.ai) return aiSend();
     if (chat.room) return roomSend();
