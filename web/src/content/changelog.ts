@@ -34,7 +34,6 @@ export const CHANGELOG: Entry[] = [
       'Lucky wheel wins in a row share one small card in the group chat, instead of a big card each.',
       'The lucky wheel shows as our own wheel everywhere, instead of an emoji.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-10',
