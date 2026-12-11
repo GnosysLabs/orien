@@ -26,6 +26,17 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-11',
+    products: ['wallet'],
+    version: '1.12.15',
+    title: 'A tidier group chat',
+    changes: [
+      'Lucky wheel wins in a row share one small card in the group chat, instead of a big card each.',
+      'The lucky wheel shows as our own wheel everywhere, instead of an emoji.',
+    ],
+    unreleased: true,
+  },
+  {
     date: '2026-12-10',
     products: ['wallet'],
     version: '1.12.14',
