@@ -3332,6 +3332,27 @@
   .wh-msg b { display: block; font-size: 14px; }
   .wh-msg small { display: block; margin-top: 2px; font-size: 12px; opacity: .8; }
   @media (hover: hover) { .wh-msg:hover { filter: brightness(1.06); } }
+  /* Wheel wins in a row, with no chat between, share one card. */
+  .wh-group { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; padding: 8px 10px; margin-top: 8px; }
+  .wh-group > .wh-ico { width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer; }
+  .wh-group > .wh-ico .wh-mini { width: 40px; height: 40px; filter: drop-shadow(0 2px 6px rgba(242, 201, 76, .35)); }
+  .wh-mini { display: block; }
+  .wh-msg > span:first-child .wh-mini { width: 30px; height: 30px; }
+  .rm-plus-menu .menu-row b.rm-plus-wheel { width: 20px; } .rm-plus-wheel .wh-mini { width: 20px; height: 20px; }
+  #ch-wheel .wh-mini { width: 20px; height: 20px; }
+  .wh-group-head { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
+  .wh-group-head b { color: var(--ink); }
+  .wh-group-head time, .wh-group-head span { color: var(--faint); font-size: 12px; }
+  .wh-wins { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .wh-win { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 3px; border: 0; border-radius: 14px; cursor: pointer;
+    background: rgba(242, 201, 76, .14); color: var(--ink); font: inherit; font-size: 12.5px; }
+  .wh-win .avatar { position: relative; overflow: hidden; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--surface-hover); font-size: 10px; font-weight: 600; }
+  .wh-win .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .wh-win b { color: #f2c94c; font-weight: 700; }
+  .wh-win.jackpot { background: #1b1407; box-shadow: inset 0 0 0 1px #f2c94c; }
+  .wh-win.jackpot b { color: #ffd75e; }
+  .wh-more { height: 28px; padding: 0 10px; border: 0; border-radius: 14px; background: rgba(var(--tint), .06); color: var(--dim); font: inherit; font-size: 12.5px; cursor: pointer; }
   .wh-msg.jackpot { background: linear-gradient(135deg, #2a1d06, #0d0904); color: #ffd75e; box-shadow: inset 0 0 0 1.5px #f2c94c, 0 0 18px rgba(242, 201, 76, .3); }
   /* Opening one. */
   #eo-card { padding-top: 34px; }
@@ -5265,14 +5286,14 @@
         <button class="menu-row" id="rm-plus-photo" role="menuitem"><span>Photo</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
         <button class="menu-row" id="rm-plus-gif" role="menuitem"><span>GIF</span><b class="rm-plus-gif">GIF</b></button>
         <button class="menu-row" id="rm-plus-env" role="menuitem"><span>Red envelope</span><b class="rm-plus-env" data-no-i18n>🧧</b></button>
-        <button class="menu-row" id="rm-plus-wheel" role="menuitem"><span>Lucky wheel</span><b class="rm-plus-env" data-no-i18n>🎡</b></button>
+        <button class="menu-row" id="rm-plus-wheel" role="menuitem"><span>Lucky wheel</span><b class="rm-plus-wheel"><svg class="wh-mini" viewBox="-52 -52 104 104" aria-hidden="true"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0.0 -40.0A40 40 0 0 1 34.64 -20.0Z" fill="#f2c94c"/><path d="M0 0L34.64 -20.0A40 40 0 0 1 34.64 20.0Z" fill="#e8404a"/><path d="M0 0L34.64 20.0A40 40 0 0 1 0.0 40.0Z" fill="#4f8cff"/><path d="M0 0L0.0 40.0A40 40 0 0 1 -34.64 20.0Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20.0A40 40 0 0 1 -34.64 -20.0Z" fill="#a66bff"/><path d="M0 0L-34.64 -20.0A40 40 0 0 1 -0.0 -40.0Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle cx="0.0" cy="-45.5" r="2.6" fill="#fff6d0"/><circle cx="32.17" cy="-32.17" r="2.6" fill="#fff6d0"/><circle cx="45.5" cy="-0.0" r="2.6" fill="#fff6d0"/><circle cx="32.17" cy="32.17" r="2.6" fill="#fff6d0"/><circle cx="0.0" cy="45.5" r="2.6" fill="#fff6d0"/><circle cx="-32.17" cy="32.17" r="2.6" fill="#fff6d0"/><circle cx="-45.5" cy="0.0" r="2.6" fill="#fff6d0"/><circle cx="-32.17" cy="-32.17" r="2.6" fill="#fff6d0"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="2"/><circle r="4" fill="#1b1407"/><path d="M-7 -53h14l-7 14z" fill="#ff7a1a" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></b></button>
       </div>
       <div class="ch-compose" id="ch-compose">
         <button class="rm-tool rm-plus" id="rm-plus" type="button" title="Add" aria-label="Add a photo, GIF, red envelope or spin the lucky wheel" aria-haspopup="menu" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
         <button class="rm-tool" id="rm-photo" type="button" title="Add pictures" aria-label="Add pictures" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
         <button class="rm-tool rm-gif" id="rm-gif" type="button" title="Add a GIF" aria-label="Add a GIF" hidden>GIF</button>
         <button class="rm-tool rm-env" id="ch-env" type="button" title="Send a red envelope" aria-label="Send a red envelope" data-no-i18n hidden>🧧</button>
-        <button class="rm-tool" id="ch-wheel" type="button" title="Lucky wheel" aria-label="Lucky wheel" data-no-i18n hidden>🎡</button>
+        <button class="rm-tool" id="ch-wheel" type="button" title="Lucky wheel" aria-label="Lucky wheel" hidden><svg class="wh-mini" viewBox="-52 -52 104 104" aria-hidden="true"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0.0 -40.0A40 40 0 0 1 34.64 -20.0Z" fill="#f2c94c"/><path d="M0 0L34.64 -20.0A40 40 0 0 1 34.64 20.0Z" fill="#e8404a"/><path d="M0 0L34.64 20.0A40 40 0 0 1 0.0 40.0Z" fill="#4f8cff"/><path d="M0 0L0.0 40.0A40 40 0 0 1 -34.64 20.0Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20.0A40 40 0 0 1 -34.64 -20.0Z" fill="#a66bff"/><path d="M0 0L-34.64 -20.0A40 40 0 0 1 -0.0 -40.0Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle cx="0.0" cy="-45.5" r="2.6" fill="#fff6d0"/><circle cx="32.17" cy="-32.17" r="2.6" fill="#fff6d0"/><circle cx="45.5" cy="-0.0" r="2.6" fill="#fff6d0"/><circle cx="32.17" cy="32.17" r="2.6" fill="#fff6d0"/><circle cx="0.0" cy="45.5" r="2.6" fill="#fff6d0"/><circle cx="-32.17" cy="32.17" r="2.6" fill="#fff6d0"/><circle cx="-45.5" cy="0.0" r="2.6" fill="#fff6d0"/><circle cx="-32.17" cy="-32.17" r="2.6" fill="#fff6d0"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="2"/><circle r="4" fill="#1b1407"/><path d="M-7 -53h14l-7 14z" fill="#ff7a1a" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></button>
         <textarea id="ch-text" rows="1" maxlength="2000" autocorrect="on" spellcheck="true" autocapitalize="sentences"></textarea>
         <button class="ch-send pearl" id="ch-send" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></button>
       </div>
@@ -17520,7 +17541,7 @@
   // draws both rows.
   const AI_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>';
   const ai = { msgs: [], left: null, busy: false, loaded: false, resetArmed: false };
-  const room = { banArmed: null, msgs: [], newest: 0, version: null, more: false, loadingOlder: false, last: null, you: null, reply: null, photos: [], gif: null, key: "", armed: null, reactions: null,
+  const room = { wheelOpen: new Set(), banArmed: null, msgs: [], newest: 0, version: null, more: false, loadingOlder: false, last: null, you: null, reply: null, photos: [], gif: null, key: "", armed: null, reactions: null,
     // Messages in the reader's language, by language and message id: the
     // text, or null when it is already in that language. `orig`: messages
     // the reader turned back to how they were written.
@@ -17903,13 +17924,22 @@
     const log = $("ch-log");
     const atBottom = toBottom || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     const blocks = room.more ? [] : [["start", '<div class="rm-start">This is the start of the Orien group chat. Be kind; everything here is public.</div>']];
-    let day = "", prev = null;
+    let day = "", prev = null, run = [];
+    // Wheel wins in a row share one small card, so they don't crowd the chat.
+    const flush = () => {
+      if (run.length) blocks.push([`w:${run[0].id}:${run.length}:${room.wheelOpen.has(run[0].id) ? 1 : 0}`, whGroup(run)]);
+      if (run.length) prev = run[run.length - 1];
+      run = [];
+    };
     for (const m of room.msgs) {
       const d = new Date(m.created * 1000).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
-      if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; prev = null; }
+      if (d !== day) { flush(); blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; prev = null; }
+      if (m.wheel) { run.push(m); continue; }
+      flush();
       blocks.push([`r:${m.id}`, roomMsg(m, prev)]);
       prev = m;
     }
+    flush();
     if (!blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello to everyone.</div>']);
     const open = document.querySelector("#ch-log .report-box");
     paintLog(log, blocks);
@@ -18262,10 +18292,32 @@
   $("wh-veil").addEventListener("click", (e) => { if (e.target.id === "wh-veil") whClose(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("wh-veil").hidden) whClose(); });
   $("ch-wheel").onclick = whOpen;
+  const WH_MINI = `<svg class="wh-mini" viewBox="-52 -52 104 104" aria-hidden="true"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0.0 -40.0A40 40 0 0 1 34.64 -20.0Z" fill="#f2c94c"/><path d="M0 0L34.64 -20.0A40 40 0 0 1 34.64 20.0Z" fill="#e8404a"/><path d="M0 0L34.64 20.0A40 40 0 0 1 0.0 40.0Z" fill="#4f8cff"/><path d="M0 0L0.0 40.0A40 40 0 0 1 -34.64 20.0Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20.0A40 40 0 0 1 -34.64 -20.0Z" fill="#a66bff"/><path d="M0 0L-34.64 -20.0A40 40 0 0 1 -0.0 -40.0Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle cx="0.0" cy="-45.5" r="2.6" fill="#fff6d0"/><circle cx="32.17" cy="-32.17" r="2.6" fill="#fff6d0"/><circle cx="45.5" cy="-0.0" r="2.6" fill="#fff6d0"/><circle cx="32.17" cy="32.17" r="2.6" fill="#fff6d0"/><circle cx="0.0" cy="45.5" r="2.6" fill="#fff6d0"/><circle cx="-32.17" cy="32.17" r="2.6" fill="#fff6d0"/><circle cx="-45.5" cy="0.0" r="2.6" fill="#fff6d0"/><circle cx="-32.17" cy="-32.17" r="2.6" fill="#fff6d0"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="2"/><circle r="4" fill="#1b1407"/><path d="M-7 -53h14l-7 14z" fill="#ff7a1a" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  const WH_SHOWN = 8;
+  function whGroup(run) {
+    const first = run[0], last = run[run.length - 1];
+    const at = (m) => new Date(m.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const total = run.reduce((n, m) => n + Number(m.wheel.orn || 0), 0);
+    const open = room.wheelOpen.has(first.id);
+    const shown = open ? run : run.slice(-WH_SHOWN);
+    const chips = shown.map((m) => {
+      const a = m.author || {}, jackpot = m.wheel.slot === 5;
+      return `<button class="wh-win${jackpot ? " jackpot" : ""}" data-rm-who="${a.id || ""}" title="${esc(a.name || "Someone")} won ${esc(m.wheel.orn)} ORN at ${esc(at(m))}">${mkAvatar(a.name, a.picture)}<span>${esc(a.name || "Someone")}</span><b>${jackpot ? "🏆 " : ""}${esc(m.wheel.orn)}</b></button>`;
+    }).join("");
+    const hidden = run.length - shown.length;
+    return `<div class="wh-group" data-rm="${last.id}"><span class="wh-ico" data-wh-open>${WH_MINI}</span><div>
+      <div class="wh-group-head"><b>Lucky wheel</b><span>${run.length === 1 ? "1 win" : `${run.length} wins · ${esc(String(Math.round(total * 10) / 10))} ORN`}</span><time>${esc(run.length === 1 ? at(first) : `${at(first)}–${at(last)}`)}</time></div>
+      <div class="wh-wins">${hidden > 0 ? `<button class="wh-more" data-wh-more="${first.id}">+${hidden} more</button>` : ""}${chips}<button class="wh-more" data-wh-open>Spin yours</button></div>
+    </div></div>`;
+  }
+  document.addEventListener("click", (e) => {
+    const more = e.target.closest("[data-wh-more]");
+    if (more) { e.stopPropagation(); room.wheelOpen.add(Number(more.dataset.whMore)); room.key = null; roomPaint(false, true); }
+  }, true);
   function whCard(w) {
     if (!w) return "";
     const jackpot = w.slot === 5;
-    return `<button class="wh-msg${jackpot ? " jackpot" : ""}" data-wh-open><span data-no-i18n>${jackpot ? "🏆" : "🎡"}</span><span><b>${jackpot ? "JACKPOT! " : ""}Won ${esc(w.orn)} ORN</b><small>on the lucky wheel. Spin yours</small></span></button>`;
+    return `<button class="wh-msg${jackpot ? " jackpot" : ""}" data-wh-open><span data-no-i18n>${jackpot ? "🏆" : WH_MINI}</span><span><b>${jackpot ? "JACKPOT! " : ""}Won ${esc(w.orn)} ORN</b><small>on the lucky wheel. Spin yours</small></span></button>`;
   }
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-wh-open]")) { e.stopPropagation(); whOpen(); }
