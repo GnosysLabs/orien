@@ -38,7 +38,12 @@
 #      live network. Intel Macs are not supported.
 #   3. Signs the update with the Orien update key, which never leaves this
 #      Mac: ~/.orien-release/wallet-update.key, or $ORIEN_UPDATE_KEY. It asks
-#      for the key's password.
+#      for the key's password once, only after every other check has passed
+#      (files, tools, disk space, Apple's notary login, the build machines,
+#      the upload server), and reuses it for every signature in the run. If
+#      the login keychain holds an "orien-update-key" item, it is read from
+#      there instead and nothing is asked:
+#        security add-generic-password -a "$USER" -s orien-update-key -w
 #   4. If Apple signing is set up (see below), signs the app as Orien's and
 #      has Apple check it, so Macs open it without a warning.
 #   5. Signs the Windows installer and the Linux AppImage given, if any, with
@@ -63,9 +68,13 @@
 # the notarized app too.
 
 set -euo pipefail
+# Files named on the command line are relative to where it was run from,
+# not to this folder.
+CALLER=$(pwd)
 cd "$(dirname "$0")"
 APP=$(pwd)
 ROOT=$(cd ../.. && pwd)
+absolute() { case $1 in /*) echo "$1" ;; *) echo "$CALLER/$1" ;; esac; }
 
 VERSION=${1:?"say which version, such as: bash apps/wallet/release.sh 0.2.0"}
 shift
@@ -79,29 +88,116 @@ while [ $# -gt 0 ]; do
         --minimum) MINIMUM=${2:?"--minimum needs a version"}; shift 2 ;;
         --no-publish) PUBLISH=0; shift ;;
         --no-android) ANDROID=0; shift ;;
-        --windows) WINDOWS=$(cd "$(dirname "${2:?--windows needs a file}")" && pwd)/$(basename "$2"); shift 2 ;;
-        --linux) LINUX=$(cd "$(dirname "${2:?--linux needs a file}")" && pwd)/$(basename "$2"); shift 2 ;;
+        --windows) WINDOWS=$(absolute "${2:?--windows needs a file}"); shift 2 ;;
+        --linux) LINUX=$(absolute "${2:?--linux needs a file}"); shift 2 ;;
         *) echo "unknown option: $1" >&2; exit 1 ;;
     esac
 done
-for file in "$WINDOWS" "$LINUX"; do
-    [ -z "$file" ] || [ -f "$file" ] || { echo "no file at $file" >&2; exit 1; }
-    [ -z "$file" ] || [[ $(basename "$file") == *"$VERSION"* ]] || { echo "$file is not version $VERSION" >&2; exit 1; }
-done
-[[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "a version looks like 0.2.0" >&2; exit 1; }
 
 HOST=root@cyphers-vps
 WEB_ROOT=/var/www/orien.network
 BASE_URL=https://orien.network/wallet
 SSH="ssh -o BatchMode=yes -o ConnectTimeout=10"
 TARGET=aarch64-apple-darwin
-
 KEY=${ORIEN_UPDATE_KEY:-$HOME/.orien-release/wallet-update.key}
-[ -f "$KEY" ] || { echo "no update key at $KEY" >&2; exit 1; }
+# Optional: the update key's password kept in the login keychain, so a release
+# never asks for it. Nothing stores it there but you:
+#   security add-generic-password -a "$USER" -s orien-update-key -w
+KEYCHAIN_ITEM=${ORIEN_UPDATE_KEY_KEYCHAIN:-orien-update-key}
+
+# Every check that can fail runs here, before the password is asked for, so
+# the password is never typed for a run that then stops.
+echo "Checking everything before the build"
+PROBLEMS=()
+problem() { PROBLEMS+=("$1"); }
+[[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || problem "a version looks like 0.2.0, not $VERSION"
+[ -z "$MINIMUM" ] || [[ $MINIMUM =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || problem "--minimum looks like 0.2.0, not $MINIMUM"
+for file in "$WINDOWS" "$LINUX"; do
+    [ -z "$file" ] && continue
+    [ -f "$file" ] || { problem "no file at $file"; continue; }
+    [[ $(basename "$file") == *"$VERSION"* ]] || problem "$file is not version $VERSION"
+done
+[ -f "$KEY" ] || problem "no update key at $KEY"
 if [ $PUBLISH = 1 ] && [ -n "$(git -C "$ROOT" status --porcelain -- apps/wallet)" ]; then
-    echo "apps/wallet has uncommitted changes; commit them first, so every release is in git" >&2
+    problem "apps/wallet has uncommitted changes; commit them first, so every release is in git"
+fi
+for tool in cargo rustup python3 xcodegen xcodebuild shasum rsync ssh; do
+    command -v "$tool" >/dev/null || problem "$tool is not installed or not on PATH"
+done
+cargo tauri --version >/dev/null 2>&1 || problem "the Tauri CLI is missing (cargo install tauri-cli)"
+FREE_GB=$(df -g "$APP" | awk 'NR == 2 { print $4 }')
+[ "${FREE_GB:-0}" -ge 15 ] || problem "only ${FREE_GB:-0} GB free on this Mac; a release needs at least 15 GB"
+if [ $ANDROID = 1 ]; then
+    export JAVA_HOME=${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}
+    export ANDROID_HOME=${ANDROID_HOME:-$HOME/Library/Android/sdk}
+    [ -x "$JAVA_HOME/bin/java" ] || problem "no Java at $JAVA_HOME (Android Studio)"
+    [ -d "$ANDROID_HOME" ] || problem "no Android SDK at $ANDROID_HOME"
+    if [ -z "${NDK_HOME:-}" ]; then
+        NDK_HOME=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1 || true)
+    fi
+    export NDK_HOME
+    [ -n "$NDK_HOME" ] && [ -d "$NDK_HOME" ] || problem "no Android NDK in $ANDROID_HOME/ndk"
+    ls -d "$ANDROID_HOME"/build-tools/* >/dev/null 2>&1 || problem "no Android build-tools in $ANDROID_HOME"
+    [ -f "$HOME/.config/orien/android-release.p12" ] || problem "no Android release key at ~/.config/orien/android-release.p12"
+fi
+if [ -z "${APPLE_SIGNING_IDENTITY:-}" ]; then
+    # The company's certificate first (Gnosys Labs LLC, since 2026-11-17),
+    # then any other Developer ID one.
+    APPLE_SIGNING_IDENTITY=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | awk '/Gnosys Labs/ { print; found = 1; exit } { rest[NR] = $0 } END { if (!found && NR) print rest[1] }')
+fi
+NOTARY=${APPLE_KEYCHAIN_PROFILE:-AC_NOTARY}
+if [ -n "$APPLE_SIGNING_IDENTITY" ]; then
+    xcrun notarytool history --keychain-profile "$NOTARY" >/dev/null 2>&1 \
+        || problem "Apple's notary service refused the '$NOTARY' login. Check the agreements at developer.apple.com/account."
+fi
+BUILD_OTHERS=0
+if [ -z "$WINDOWS$LINUX" ] && [ -f "$ROOT/private/wallet-builds.sh" ]; then
+    BUILD_OTHERS=1
+    # The build machines must answer now, not twenty minutes into the build.
+    if grep -q -- '--check' "$ROOT/private/wallet-builds.sh"; then
+        CHECK=$(bash "$ROOT/private/wallet-builds.sh" --check 2>&1) || problem "a Windows or Linux build machine isn't ready: $CHECK"
+    fi
+fi
+if [ $PUBLISH = 1 ]; then
+    $SSH "$HOST" true 2>/dev/null || problem "can't reach $HOST to upload (is the SSH agent, such as Secretive, unlocked?)"
+fi
+if [ ${#PROBLEMS[@]} -gt 0 ]; then
+    echo "Nothing was built, and no password was asked for, because:" >&2
+    printf '  - %s\n' "${PROBLEMS[@]}" >&2
     exit 1
 fi
+if [ -n "$APPLE_SIGNING_IDENTITY" ]; then
+    echo "Signing as: $APPLE_SIGNING_IDENTITY"
+    export APPLE_SIGNING_IDENTITY
+else
+    echo "Note: no Developer ID certificate on this Mac, so Macs will warn before opening the downloaded app."
+fi
+
+# The password, once per run: from the environment, else the keychain item
+# above if you made one, else asked here. Checked straight away by signing a
+# scratch file, so a mistyped password stops the run now, before any build,
+# and every signing step below reuses it.
+PASSWORD_FROM=environment
+if [ -z "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}" ]; then
+    if TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$(security find-generic-password -s "$KEYCHAIN_ITEM" -w 2>/dev/null); then
+        PASSWORD_FROM=keychain
+    else
+        read -r -s -p "Password for the update key: " TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+        echo
+        PASSWORD_FROM=typed
+    fi
+fi
+export TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+PROBE=$(mktemp -d)
+echo probe >"$PROBE/probe"
+if ! env -u TAURI_SIGNING_PRIVATE_KEY cargo tauri signer sign -f "$KEY" "$PROBE/probe" >/dev/null 2>&1; then
+    rm -rf "$PROBE"
+    echo "That password doesn't open the update key ($PASSWORD_FROM). Nothing was built." >&2
+    exit 1
+fi
+rm -rf "$PROBE"
+export TAURI_SIGNING_PRIVATE_KEY=$KEY
+echo "Update key unlocked; it won't be asked for again in this run."
 
 echo "Setting the version to $VERSION"
 python3 - "$VERSION" <<'PY'
@@ -117,34 +213,11 @@ cargo = re.sub(r'(?m)^version = "[^"]*"', f'version = "{version}"', cargo, count
 open("Cargo.toml", "w").write(cargo)
 PY
 
-if [ -z "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}" ]; then
-    read -r -s -p "Password for the update key: " TAURI_SIGNING_PRIVATE_KEY_PASSWORD
-    echo
-fi
-export TAURI_SIGNING_PRIVATE_KEY=$KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
-if [ -z "${APPLE_SIGNING_IDENTITY:-}" ]; then
-    # The company's certificate first (Gnosys Labs LLC, since 2026-11-17),
-    # then any other Developer ID one.
-    APPLE_SIGNING_IDENTITY=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | awk '/Gnosys Labs/ { print; found = 1; exit } { rest[NR] = $0 } END { if (!found && NR) print rest[1] }')
-fi
-NOTARY=${APPLE_KEYCHAIN_PROFILE:-AC_NOTARY}
-if [ -n "$APPLE_SIGNING_IDENTITY" ]; then
-    echo "Signing as: $APPLE_SIGNING_IDENTITY"
-    export APPLE_SIGNING_IDENTITY
-    # Fails early, before the build, if Apple's notary service would refuse.
-    xcrun notarytool history --keychain-profile "$NOTARY" >/dev/null || {
-        echo "Apple's notary service refused the '$NOTARY' login. Check the agreements at developer.apple.com/account." >&2
-        exit 1
-    }
-else
-    echo "Note: no Developer ID certificate on this Mac, so Macs will warn before opening the downloaded app."
-fi
-
 # Windows and Linux, built on their own machines at the same time as the Mac
 # copy, from exactly this source (the version just set included).
 OTHERS_PID=""
 OTHERS=$APP/target/others-$VERSION
-if [ -z "$WINDOWS$LINUX" ] && [ -f "$ROOT/private/wallet-builds.sh" ]; then
+if [ $BUILD_OTHERS = 1 ]; then
     rm -rf "$OTHERS" && mkdir -p "$OTHERS"
     (cd "$ROOT" && git archive -o "$OTHERS/source.tar" "$(git stash create 2>/dev/null || true)" 2>/dev/null \
         || git archive -o "$OTHERS/source.tar" HEAD)
@@ -196,9 +269,6 @@ ANDROID_CERT=29720767638d11f583ccaf7ce1651622d8ce7f84a9aae17864ac3fe9dcbd5f7d
 ANDROID_SIGNATURE=""
 if [ $ANDROID = 1 ]; then
     echo "Building Orien $VERSION for Android"
-    export JAVA_HOME=${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}
-    export ANDROID_HOME=${ANDROID_HOME:-$HOME/Library/Android/sdk}
-    export NDK_HOME=${NDK_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)}
     export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
     rustup target add aarch64-linux-android >/dev/null
     env -u ORIEN_GENESIS -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
