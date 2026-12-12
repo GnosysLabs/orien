@@ -191,7 +191,9 @@ down.
 ## In Orien Wallet
 
 Home has a **Staking** button once the network takes these orders, and a
-line under the balance for what is staked, which the balance leaves out.
+line under the balance for what is staked, which the balance leaves out. In a
+small window on a computer, Articles moves to the top row, left of
+Contacts, so the row of round buttons has room for Staking.
 The wallet learns that staking is open from the validators' own answer
 (`Operators`), and failing that from the genesis file it was built with.
 
@@ -220,8 +222,9 @@ In the wallet's activity, a stake, an unstake and a commission order are
 named as such (the app notes which it sent), earnings from behind a
 validator read "Staking reward", and returned coins "Unstaked". A wallet
 from before this release shows the same history as payments, fees and
-unstaked coins, and does not show what is staked: after a stake the app
-asks people to update it on their other devices.
+unstaked coins, and does not show what is staked. The changelog asks
+people to update the app on all their devices; the app itself says
+nothing about it.
 
 The explorer's supply figures and address pages count coins behind
 validators as staked, and coins released from behind them as on their way

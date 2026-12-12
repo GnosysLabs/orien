@@ -3481,7 +3481,6 @@
   "Health checks": "健康檢查",
   "Check again": "重新檢查",
   "People can stake behind your validator only while it passes every check.": "只有在你的驗證節點通過全部檢查時，其他人才能質押在它後面。",
-  "Older versions of Orien Wallet don't show staked ORN. Update the app on your other devices.": "舊版 Orien Wallet 不會顯示已質押的 ORN。請在你的其他裝置上更新應用程式。",
   "Stake": "質押",
   "ORN staked": "ORN 已質押",
   "Wallets can't reach it.": "錢包無法連線到它。",

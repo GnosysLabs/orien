@@ -3481,7 +3481,6 @@
   "Health checks": "ヘルスチェック",
   "Check again": "再チェック",
   "People can stake behind your validator only while it passes every check.": "すべてのチェックに合格している間だけ、あなたのバリデータにステークできます。",
-  "Older versions of Orien Wallet don't show staked ORN. Update the app on your other devices.": "古いバージョンの Orien Wallet ではステーク中の ORN が表示されません。ほかの端末のアプリも更新してください。",
   "Stake": "ステーク",
   "ORN staked": "ORN をステーク中",
   "Wallets can't reach it.": "ウォレットから接続できません。",

@@ -3481,7 +3481,6 @@
   "Health checks": "Kiểm tra sức khỏe",
   "Check again": "Kiểm tra lại",
   "People can stake behind your validator only while it passes every check.": "Mọi người chỉ có thể stake phía sau trình xác thực của bạn khi nó vượt qua mọi kiểm tra.",
-  "Older versions of Orien Wallet don't show staked ORN. Update the app on your other devices.": "Các phiên bản Orien Wallet cũ không hiển thị ORN đã stake. Hãy cập nhật ứng dụng trên các thiết bị khác của bạn.",
   "Stake": "Stake",
   "ORN staked": "ORN đã stake",
   "Wallets can't reach it.": "Các ví không kết nối được với nó.",

@@ -3481,7 +3481,6 @@
   "Health checks": "상태 점검",
   "Check again": "다시 점검",
   "People can stake behind your validator only while it passes every check.": "내 검증인이 모든 점검을 통과하는 동안에만 사람들이 그 뒤에 스테이킹할 수 있습니다.",
-  "Older versions of Orien Wallet don't show staked ORN. Update the app on your other devices.": "이전 버전의 Orien Wallet은 스테이킹한 ORN을 표시하지 않습니다. 다른 기기의 앱도 업데이트하세요.",
   "Stake": "스테이킹",
   "ORN staked": "ORN 스테이킹됨",
   "Wallets can't reach it.": "지갑이 연결할 수 없습니다.",

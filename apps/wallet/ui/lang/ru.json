@@ -3481,7 +3481,6 @@
   "Health checks": "Проверки состояния",
   "Check again": "Проверить снова",
   "People can stake behind your validator only while it passes every check.": "Ставить ORN за ваш валидатор можно, только пока он проходит все проверки.",
-  "Older versions of Orien Wallet don't show staked ORN. Update the app on your other devices.": "Старые версии Orien Wallet не показывают ORN в стейкинге. Обновите приложение на других своих устройствах.",
   "Stake": "Поставить",
   "ORN staked": "ORN в стейкинге",
   "Wallets can't reach it.": "Кошельки не могут до него достучаться.",

@@ -3481,7 +3481,6 @@
   "Health checks": "Comprobaciones de estado",
   "Check again": "Comprobar de nuevo",
   "People can stake behind your validator only while it passes every check.": "Solo se puede hacer staking detrás de tu validador mientras supere todas las comprobaciones.",
-  "Older versions of Orien Wallet don't show staked ORN. Update the app on your other devices.": "Las versiones anteriores de Orien Wallet no muestran los ORN en staking. Actualiza la app en tus otros dispositivos.",
   "Stake": "Hacer staking",
   "ORN staked": "ORN en staking",
   "Wallets can't reach it.": "Las billeteras no pueden conectarse a él.",
