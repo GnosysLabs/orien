@@ -1,4 +1,7 @@
 {
+  "Here now": "지금 여기 있음",
+  "You, here now": "나, 지금 여기 있음",
+  "Click to see their profile": "클릭해 프로필 보기",
   "_meta": {
     "code": "ko",
     "native": "한국어",
@@ -2691,6 +2694,10 @@
     [
       "^(.+) replied to you in the Orien group chat$",
       "{0}님이 Orien 그룹 채팅에서 나에게 답장했어요"
+    ],
+    [
+      "^(\\d+) here$",
+      "{0}명이 여기 있음"
     ]
   ],
   "_guides": {

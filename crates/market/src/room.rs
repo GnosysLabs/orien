@@ -37,6 +37,11 @@ const QUOTE: usize = 120;
 /// People one message may name with @, and the picker's longest list.
 pub const MAX_MENTIONS: usize = 10;
 const PEOPLE: usize = 8;
+/// Someone whose app asked with `here` this many seconds ago is still
+/// reading the chat (the app asks every few seconds while it's open and in
+/// front), and the most of them an answer names; the rest are counted.
+const HERE_FOR: u64 = 15;
+const HERE_SHOWN: usize = 24;
 
 /// What a message just sent named.
 pub struct Sent {
@@ -201,7 +206,13 @@ impl Store {
                  account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
                  PRIMARY KEY (message, account)
              );
-             CREATE INDEX IF NOT EXISTS room_mentions_of ON room_mentions(account);",
+             CREATE INDEX IF NOT EXISTS room_mentions_of ON room_mentions(account);
+             -- When each signed-in reader last had the chat open and in
+             -- front, for who's here. Only the latest look is kept.
+             CREATE TABLE IF NOT EXISTS room_presence (
+                 account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                 seen INTEGER NOT NULL
+             );",
         )?;
         self.create_room_bot_tables()?;
         Ok(())
@@ -589,6 +600,48 @@ impl Store {
         }
         people.truncate(PEOPLE);
         Ok(people)
+    }
+
+    /// `account` has the chat open and in front right now.
+    pub fn room_here_mark(&self, account: i64) -> Result<()> {
+        self.db.execute(
+            "INSERT INTO room_presence (account, seen) VALUES (?1, ?2) ON CONFLICT(account) DO UPDATE SET seen = excluded.seen",
+            params![account, now() as i64],
+        )?;
+        Ok(())
+    }
+
+    /// Who's reading the chat now, as `viewer` may see them: signed-in
+    /// people only, never anyone hidden from them (blocks either way,
+    /// suspended accounts). Others by name, the viewer last. `count` is
+    /// everyone, `people` the first `HERE_SHOWN`.
+    pub fn room_here(&self, viewer: Option<i64>) -> Result<Value> {
+        let since = now().saturating_sub(HERE_FOR) as i64;
+        let mut statement = self.db.prepare(&format!(
+            "SELECT a.id, a.name, a.picture,
+                    EXISTS (SELECT 1 FROM verified_wallets v WHERE v.account = a.id AND v.proven IS NOT NULL),
+                    EXISTS (SELECT 1 FROM room_moderators d WHERE d.account = a.id)
+             FROM room_presence p JOIN accounts a ON a.id = p.account
+             WHERE p.seen >= ?1 AND NOT {}
+             ORDER BY a.id = ?2, lower(a.name), a.id",
+            hidden("a.id")
+        ))?;
+        let rows: Vec<(i64, String, Option<String>, bool, bool)> = statement
+            .query_map(params![since, viewer.unwrap_or(-1)], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let count = rows.len();
+        let mut people = Vec::new();
+        for (id, name, picture, verified, moderator) in rows.into_iter().take(HERE_SHOWN) {
+            let mut who = json!({ "id": id, "name": name, "picture": picture, "verified": verified, "badges": self.badges(id).unwrap_or_default() });
+            if moderator {
+                who["moderator"] = json!(true);
+            }
+            if Some(id) == viewer {
+                who["me"] = json!(true);
+            }
+            people.push(who);
+        }
+        Ok(json!({ "people": people, "count": count }))
     }
 
     /// Red envelopes stay up: people are opening them.
@@ -1015,12 +1068,21 @@ pub struct RoomAsk {
     /// The `version` of the app's last look: what changed since comes back
     /// in `changed` (only with `after`).
     changes: Option<i64>,
+    /// The chat is open and in front: count the reader as here.
+    #[serde(default)]
+    here: bool,
 }
 
 async fn page(State(app): State<Arc<App>>, headers: HeaderMap, Query(ask): Query<RoomAsk>) -> Result<Response, Failure> {
     let viewer = app.signed_in(&headers).ok();
     let store = app.store();
+    if ask.here
+        && let Some(viewer) = viewer
+    {
+        store.room_here_mark(viewer)?;
+    }
     let mut answer = store.room_page(viewer, &ask)?;
+    answer["here"] = store.room_here(viewer)?;
     answer["reactions"] = json!(REACTIONS);
     answer["max"] = json!(MAX_MESSAGE);
     answer["max_pictures"] = json!(MAX_PICTURES);
@@ -1193,7 +1255,7 @@ mod tests {
     }
 
     fn ask(after: Option<i64>, before: Option<i64>, limit: Option<usize>, changes: Option<i64>) -> RoomAsk {
-        RoomAsk { after, before, limit, changes }
+        RoomAsk { after, before, limit, changes, here: false }
     }
 
     #[test]
@@ -1476,5 +1538,28 @@ mod tests {
         let some = store.room_people(Some(maya), "@sa").unwrap();
         assert_eq!(some.len(), 1);
         assert_eq!(some[0]["name"], "Sam");
+    }
+
+    #[test]
+    fn whos_here_is_who_had_the_chat_open_lately_and_blocks_hide_them() {
+        let (store, maya, sam, ana) = people();
+        assert_eq!(store.room_here(None).unwrap()["count"], 0);
+        store.room_here_mark(sam).unwrap();
+        store.room_here_mark(maya).unwrap();
+        store.room_here_mark(ana).unwrap();
+        let here = store.room_here(Some(maya)).unwrap();
+        assert_eq!(here["count"], 3);
+        let names: Vec<&str> = here["people"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["Ana", "Sam", "Maya"], "by name, the reader last");
+        assert_eq!(here["people"][2]["me"], true);
+        assert_eq!(here["people"][1]["verified"], true);
+        // Someone who stepped away a while ago isn't here any more.
+        store.db.execute("UPDATE room_presence SET seen = seen - 60 WHERE account = ?1", [ana]).unwrap();
+        assert_eq!(store.room_here(None).unwrap()["count"], 2);
+        // Blocks hide people both ways.
+        store.db.execute("INSERT INTO blocks (blocker, blocked) VALUES (?1, ?2)", rusqlite::params![sam, maya]).unwrap();
+        let here = store.room_here(Some(maya)).unwrap();
+        assert_eq!(here["count"], 1);
+        assert_eq!(store.room_here(Some(sam)).unwrap()["count"], 1);
     }
 }

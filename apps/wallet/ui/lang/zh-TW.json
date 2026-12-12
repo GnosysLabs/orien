@@ -1,4 +1,7 @@
 {
+  "Here now": "正在這裡",
+  "You, here now": "你，正在這裡",
+  "Click to see their profile": "點擊查看個人檔案",
   "_meta": {
     "code": "zh-TW",
     "native": "繁體中文",
@@ -2691,6 +2694,10 @@
     [
       "^(.+) replied to you in the Orien group chat$",
       "{0} 在 Orien 群組聊天中回覆了你"
+    ],
+    [
+      "^(\\d+) here$",
+      "{0} 人在這裡"
     ]
   ],
   "_guides": {

@@ -1,4 +1,7 @@
 {
+  "Here now": "Đang ở đây",
+  "You, here now": "Bạn, đang ở đây",
+  "Click to see their profile": "Bấm để xem hồ sơ",
   "_meta": {
     "code": "vi",
     "native": "Tiếng Việt",
@@ -2691,6 +2694,10 @@
     [
       "^(.+) replied to you in the Orien group chat$",
       "{0} đã trả lời bạn trong nhóm chat Orien"
+    ],
+    [
+      "^(\\d+) here$",
+      "{0} người đang ở đây"
     ]
   ],
   "_guides": {
