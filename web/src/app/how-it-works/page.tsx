@@ -210,7 +210,7 @@ export default function HowItWorksPage() {
           of each hour’s fees and of 7% of the hour’s new coins, less the commission the operator keeps. Getting them
           back takes a week. If the validator cheats, part of everything staked on it is burned, its operator’s coins
           and yours at the same rate: at least a tenth, and everything when a third of the vote cheats together. It
-          opens on 12 December 2026 at 13:11 UTC.
+          opens on 12 December 2026 at about 13:25 UTC.
         </p>
         <Facts
           rows={[
