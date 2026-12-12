@@ -28,6 +28,21 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-12',
     products: ['wallet'],
+    version: '1.12.22',
+    title: 'Community gets social',
+    changes: [
+      'Community: People, Following and Network tabs (All is gone), with follower counts and a Follow button.',
+      'Repost or quote a post, share it to the group chat, or copy a link.',
+      '@mentions, #tags, and one search for people, posts and tags.',
+      'A new side column, or an Explore tab on phones, and a “new posts” pill.',
+      'Red error notices clear themselves after a few seconds, or as soon as you edit.',
+      'Staking: Your staking shows the validator picture as big as the Validators tab.',
+      'Messages: no stray line above the first row of the + menu.',
+    ],
+  },
+  {
+    date: '2026-12-12',
+    products: ['wallet'],
     version: '1.12.21',
     title: 'GIFs in messages, and who’s here',
     changes: [
