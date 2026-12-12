@@ -18271,7 +18271,9 @@
     // Wheel wins in a row share one small card, so they don't crowd the chat.
     const flush = () => {
       if (run.length) blocks.push([`w:${run[0].id}:${run.length}:${room.wheelOpen.has(run[0].id) ? 1 : 0}`, whGroup(run)]);
-      if (run.length) prev = run[run.length - 1];
+      // A message after the wheel card starts afresh with its own name and
+      // picture, even from someone who just spun: it isn't the wheel's.
+      if (run.length) prev = null;
       run = [];
     };
     for (const m of room.msgs) {
