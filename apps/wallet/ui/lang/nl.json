@@ -3655,5 +3655,6 @@
   "This account had no validator of its own at the last checkpoint.": "Dit account had bij het laatste checkpoint geen eigen validator.",
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network kan de validators nu niet tonen. Probeer het zo nog eens.",
   "That picture is too big. Pick one under 10 MB.": "Die afbeelding is te groot. Kies er een onder 10 MB.",
-  "Manage": "Beheren"
+  "Manage": "Beheren",
+  "Validator reward": "Validatorbeloning"
 }

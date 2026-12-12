@@ -3655,5 +3655,6 @@
   "This account had no validator of its own at the last checkpoint.": "このアカウントは、直近のチェックポイントで自分のバリデータを持っていませんでした。",
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network は現在バリデータを一覧できません。しばらくしてからもう一度お試しください。",
   "That picture is too big. Pick one under 10 MB.": "画像が大きすぎます。10 MB 未満のものを選んでください。",
-  "Manage": "管理"
+  "Manage": "管理",
+  "Validator reward": "バリデーター報酬"
 }

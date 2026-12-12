@@ -3655,5 +3655,6 @@
   "This account had no validator of its own at the last checkpoint.": "이 계정은 마지막 체크포인트에서 자체 검증인이 없었습니다.",
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network가 지금은 검증인 목록을 불러올 수 없습니다. 잠시 후 다시 시도하세요.",
   "That picture is too big. Pick one under 10 MB.": "사진이 너무 큽니다. 10 MB 미만인 것을 선택하세요.",
-  "Manage": "관리"
+  "Manage": "관리",
+  "Validator reward": "검증자 보상"
 }

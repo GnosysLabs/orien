@@ -3655,5 +3655,6 @@
   "This account had no validator of its own at the last checkpoint.": "Tài khoản này không có trình xác thực riêng ở điểm kiểm tra gần nhất.",
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network hiện không thể liệt kê các trình xác thực. Hãy thử lại sau giây lát.",
   "That picture is too big. Pick one under 10 MB.": "Hình ảnh đó quá lớn. Hãy chọn hình dưới 10 MB.",
-  "Manage": "Quản lý"
+  "Manage": "Quản lý",
+  "Validator reward": "Phần thưởng validator"
 }

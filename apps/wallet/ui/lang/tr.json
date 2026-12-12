@@ -3655,5 +3655,6 @@
   "This account had no validator of its own at the last checkpoint.": "Bu hesabın son kontrol noktasında kendi doğrulayıcısı yoktu.",
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network şu anda doğrulayıcıları listeleyemiyor. Birazdan yeniden deneyin.",
   "That picture is too big. Pick one under 10 MB.": "Bu resim çok büyük. 10 MB'tan küçük bir resim seçin.",
-  "Manage": "Yönet"
+  "Manage": "Yönet",
+  "Validator reward": "Doğrulayıcı ödülü"
 }

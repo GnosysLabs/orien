@@ -3655,5 +3655,6 @@
   "This account had no validator of its own at the last checkpoint.": "Dieses Konto hatte beim letzten Checkpoint keinen eigenen Validator.",
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network kann die Validatoren gerade nicht auflisten. Versuche es gleich noch einmal.",
   "That picture is too big. Pick one under 10 MB.": "Dieses Bild ist zu groß. Wähle eines unter 10 MB.",
-  "Manage": "Verwalten"
+  "Manage": "Verwalten",
+  "Validator reward": "Validator-Belohnung"
 }
