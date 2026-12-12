@@ -596,7 +596,14 @@ fn pay_round(app: &App, payer: &Payer, from: &AccountId) -> Result<()> {
     let network = app.payments();
     let mut used = app.store().referral_sequences()?;
     let mut resumed = false;
+    // Wallets paid in this round: a payment just sent shows at once, and a
+    // second reward to the same wallet would take it as its own (see the
+    // wheel's payer). They wait for the next round.
+    let mut sent_to = std::collections::HashSet::new();
     for reward in unpaid {
+        if sent_to.contains(&reward.address) {
+            continue;
+        }
         let to = address_id(&reward.address)?;
         if let Some(sequence) = paid_sequences(network.as_ref(), *from, to, reward.epoch)?.into_iter().find(|s| !used.contains(s)) {
             app.store().record_referral_payment(reward.id, &reward.recipient, &[sequence])?;
@@ -629,6 +636,7 @@ fn pay_round(app: &App, payer: &Payer, from: &AccountId) -> Result<()> {
             Ok(_) => {
                 app.store().referral_tried(reward.id, &reward.recipient, "sent")?;
                 println!("referrals: sent {amount} ORN to {who} ({} of referral {})", reward.recipient, reward.id);
+                sent_to.insert(reward.address.clone());
             }
             Err(error) => {
                 eprintln!("referrals: paying referral {} {} failed: {error:#}", reward.id, reward.recipient);

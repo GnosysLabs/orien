@@ -563,7 +563,16 @@ fn pay_round(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::Account
     let network = app.payments();
     let mut used = app.store().wheel_sequences()?;
     let mut resumed = false;
+    // Wallets paid in this round. The payment just sent shows on the network
+    // at once, so a second spin of the same prize for the same wallet would
+    // find it and take it as its own, leaving the first spin "sent" with no
+    // payment and never paid again. They wait for the next round, where the
+    // older spin claims that payment first.
+    let mut sent_to = std::collections::HashSet::new();
     for spin in unpaid {
+        if sent_to.contains(&spin.wallet) {
+            continue;
+        }
         let to = crate::referrals::address_id(&spin.wallet)?;
         if let Some(sequence) =
             crate::envelopes::paid(network.as_ref(), from, &to, spin.prize, spin.epoch)
@@ -597,6 +606,7 @@ fn pay_round(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::Account
             Ok(_) => {
                 app.store().wheel_tried(spin.id, "sent")?;
                 println!("wheel: sent {amount} ORN for spin {}", spin.id);
+                sent_to.insert(spin.wallet.clone());
             }
             Err(error) => {
                 eprintln!("wheel: paying spin {} failed: {error:#}", spin.id);
