@@ -48,7 +48,7 @@ export const CHANGELOG: Entry[] = [
     version: '1.11.0',
     title: 'Staking behind validators',
     changes: [
-      'Anyone can stake ORN behind a validator someone else runs. The coins stay yours, add to that validator’s weight in the vote, and earn. It opens with epoch 664, which begins on 12 December 2026 at 13:11 UTC; until then nothing changes.',
+      'Anyone can stake ORN behind a validator someone else runs. The coins stay yours, add to that validator’s weight in the vote, and earn. It opens with epoch 664, which begins on 12 December 2026 at about 13:25 UTC; until then nothing changes.',
       'From that checkpoint, 7% of each hour’s new ORN is shared with the hour’s fees among everything staked. Launch seats take no share. The other 93% goes to miners.',
       'No work, no pay: a validator that did not sign an hour’s checkpoint earns nothing for that hour, and neither do the coins behind it. The same goes for a validator the others could not reach for fifteen minutes at the address it staked with, the one wallets and miners use. Its share goes to the validators that were there, and nothing is burned.',
       'A validator’s weight is its operator’s own stake plus what others have behind it, counted up to 20 times the operator’s own stake.',

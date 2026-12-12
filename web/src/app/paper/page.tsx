@@ -443,7 +443,7 @@ Vote { validator: u16, batch_path: Path, signature: TreeSignature }`}</Formula>
         <Sub title="5.5 Staking behind a validator">
           <p>
             A release can name an epoch from which accounts may stake behind a validator someone else runs. On the live
-            network that epoch is 664, which begins on 12 December 2026 at 13:11 UTC. Until it begins the
+            network that epoch is 664, which begins on 12 December 2026 at about 13:25 UTC. Until it begins the
             orders below are refused and sections 5.1 to 5.4, 7 and 8 apply as written. From that epoch on:
           </p>
           <Formula>{`kind:  … | Delegate | Undelegate | Commission { rate }

@@ -9,7 +9,7 @@ validators with their health checks and their names
 screens in Orien Wallet (`apps/wallet/src/staking.rs` and the Staking part
 of `apps/wallet/ui/index.html`).
 
-**Opens on the live network with epoch 664** (2026-12-12 13:11 UTC):
+**Opens on the live network with epoch 664** (2026-12-12, about 13:25 UTC; an epoch begins when the one before it closes):
 `LIVE_DELEGATION_FROM` in `crates/ledger/src/work.rs`, named by release
 1.11.0. Until that epoch a validator on this release and one on the
 release before it agree on every byte of every checkpoint (see "Rolling it

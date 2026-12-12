@@ -100,7 +100,7 @@ pub const LIVE_MOST_SHARES: u64 = 50_000;
 
 /// The first epoch on the live network in which coins may be staked behind
 /// someone else's validator (see `delegation`): epoch 664, which begins at
-/// 2026-12-12 13:11 UTC. Release 1.11.0, which names it, must reach the
+/// about 2026-12-12 13:25 UTC. Release 1.11.0, which names it, must reach the
 /// launch seats, and the servers that read state snapshots, before it
 /// begins: a validator still on an older release then stops agreeing with
 /// the rest at the checkpoint that closes 664, the first to pay stakers.
