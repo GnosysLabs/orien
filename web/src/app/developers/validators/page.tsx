@@ -175,6 +175,10 @@ export default function ValidatorsPage() {
             <p>
               A validator that turns wallets away still signs checkpoints, but every wallet counts it as unreachable.
             </p>
+            <p>
+              Once staking behind validators opens, the other validators check that port too, and a validator they
+              cannot reach there is paid nothing for the hour (see “What a validator earns” below).
+            </p>
           </Step>
 
           <Step n={4} title="Start the validator">
@@ -281,8 +285,8 @@ export default function ValidatorsPage() {
       <section id="behind" className="scroll-mt-24">
         <Section title="People staking behind you">
           <p className="rounded-xl border border-line bg-bg/60 px-4 py-3 text-sm">
-            <strong>From epoch 662.</strong> Staking behind validators opens with epoch 662, which begins on 12
-            December 2026 at 11:11 UTC, and needs orien 1.11.0 or newer. Before that epoch the network refuses these
+            <strong>From epoch 664.</strong> Staking behind validators opens with epoch 664, which begins on 12
+            December 2026 at 13:11 UTC, and needs orien 1.11.0 or newer. Before that epoch the network refuses these
             orders, and everything above applies as written.
           </p>
           <p>
@@ -295,6 +299,14 @@ export default function ValidatorsPage() {
               <strong>What a validator earns.</strong> At every checkpoint the hour’s fees and 7% of the hour’s new
               ORN are shared among the validators in proportion to weight. You keep everything your own stake earns,
               and your commission on what the coins behind you earn. The rest goes straight to their owners.
+            </li>
+            <li>
+              <strong>No work, no pay.</strong> An hour pays only the validators that were there for it. A validator
+              that did not sign the hour’s checkpoint earns nothing for that hour, and neither do the coins behind it.
+              The same goes for one the other validators could not reach at the address it staked with, the one
+              wallets and miners use: after fifteen minutes without an answer its signature is left out of the
+              checkpoint, and it earns nothing until it answers again. What it would have earned goes to the
+              validators that were there. Nothing is burned, and its stake and the coins behind it are untouched.
             </li>
             <li>
               <strong>Commission.</strong> Anything between 0 and 50%. Until you set one it counts as 50% and Orien
@@ -391,7 +403,8 @@ export default function ValidatorsPage() {
           </li>
           <li>
             <strong>Know when it stops.</strong> Run it as a service (above), and have something tell you when
-            this stops answering: <Code>orien ping HOST:7100</Code>
+            this stops answering: <Code>orien ping HOST:7100</Code> Run that check from another network than the
+            server’s own: an hour in which the other validators cannot reach it pays nothing.
           </li>
           <li>
             <strong>Lock the door.</strong> Open only the validator’s port and the one you sign in on, sign in with

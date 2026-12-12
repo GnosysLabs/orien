@@ -492,13 +492,27 @@ pub fn next_validators(committee: &Committee, statements: &[&Statement], end: &S
 /// so a cut made during it already holds; a raise never arrives that way.
 /// A validator caught cheating earns nothing, and neither do those behind
 /// it. Launch seats earn nothing.
-fn earners(committee: &Committee, start: &State, now: &State, caught: &BTreeSet<u16>) -> Vec<Earner> {
+///
+/// Nor does a validator whose statement the checkpoint was not built from:
+/// it was not there when the epoch closed, or the validator that put the
+/// checkpoint forward could not reach it where its stake says it is, and
+/// left its statement out (see `Closer::propose`). An hour's pay is for an
+/// hour's work, and wallets and miners need a validator they can reach.
+/// Its share stays in the pot for the validators that were there.
+fn earners(
+    committee: &Committee,
+    start: &State,
+    now: &State,
+    caught: &BTreeSet<u16>,
+    statements: &[&Statement],
+) -> Vec<Earner> {
     let mut backers = start.backers();
     committee
         .members()
         .iter()
         .enumerate()
         .filter(|(place, _)| !caught.contains(&(*place as u16)))
+        .filter(|(place, _)| statements.iter().any(|statement| statement.validator == *place as u16))
         .filter_map(|(_, member)| {
             let operator = member.account?;
             let own = start.account(&operator).map_or(0, |account| account.staked);
@@ -653,7 +667,7 @@ fn outcome_of(
         // last checkpoint, go to the validators with real stake behind them
         // and to those whose coins are behind them. With no staked
         // validator to pay, every released coin goes to work.
-        let earners = earners(committee, start, &state, &caught);
+        let earners = earners(committee, start, &state, &caught, statements);
         let released = state.release_up_to(release::released(since_start).min(work.cap));
         if earners.iter().any(|earner| earner.weight > 0) {
             state.share_release(released);

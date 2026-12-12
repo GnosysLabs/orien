@@ -57,6 +57,9 @@ struct Options {
     delegation_from: Option<u64>,
     /// How many epochs released stake waits.
     unstake_epochs: u64,
+    /// How long a staked validator may fail to answer at its address
+    /// before the others count it as out of reach.
+    patience: Duration,
 }
 
 impl Default for Options {
@@ -82,6 +85,7 @@ impl Default for Options {
             shares: 1_000,
             delegation_from: None,
             unstake_epochs: 168,
+            patience: Duration::from_secs(15 * 60),
         }
     }
 }
@@ -240,6 +244,7 @@ impl TestNet {
         config.close_pace = self.options.pace;
         config.key_reserve = self.options.key_reserve;
         config.limits = self.options.limits;
+        config.reach_patience = self.options.patience;
         config
     }
 
@@ -2909,6 +2914,101 @@ fn coins_staked_behind_a_validator_count_earn_and_come_back() {
     // Not a coin was made or lost on the way, beyond what was released.
     let released = client.proven(&orien_ledger::MINT).map_or(0, |mint| -mint.balance);
     assert!(released > 0);
+}
+
+#[test]
+fn a_validator_that_cannot_be_reached_or_was_not_there_earns_nothing() {
+    // Two-second epochs that release about a coin each, with nobody
+    // mining. A validator out of reach for a second is counted as gone.
+    let options = Options {
+        crowd: 1,
+        epoch: 2,
+        min_stake: 10,
+        cap: orien_ledger::release::CAP,
+        delegation_from: Some(0),
+        patience: Duration::from_secs(1),
+        ..Options::default()
+    };
+    let mut net = TestNet::start_with("reach", options);
+    let (alice, bob, w0) = (net.address("alice"), net.address("bob"), net.address("w0"));
+    // v3's stake names a door that leads to it, as a server's public
+    // address leads to the validator behind its firewall.
+    let door = Proxy::start(net.direct[2].clone());
+    // v1 alone weighs enough to close an epoch, so it can go on without
+    // either of the others.
+    net.stake("alice", 0, 600);
+    net.stake("bob", 1, 150);
+    net.stake_for("w0", &net.keys[2], door.address.clone(), 100);
+    let client = net.client();
+    let staked = |client: &Client| -> Vec<AccountId> {
+        client.follow();
+        client.committee().members().iter().filter_map(|member| member.account).collect()
+    };
+    wait_until("the three staked validators are the list", || staked(&client) == [alice, bob, w0]);
+    net.stop(3);
+
+    // What each of the three holds, read between two checkpoints.
+    let holdings = |net: &TestNet, client: &Client| {
+        net.wait_until_level();
+        [alice, bob, w0].map(|id| proven_holdings(client, &id))
+    };
+    // Waits until alice has been paid for `checkpoints` more of them, and
+    // says what each of the three earned meanwhile.
+    let earned_over = |net: &TestNet, client: &Client, checkpoints: u64| {
+        let before = holdings(net, client);
+        let from = client.epoch();
+        wait_until("a few more checkpoints go by", || {
+            client.follow();
+            client.epoch() >= from + checkpoints
+        });
+        let after = holdings(net, client);
+        [0, 1, 2].map(|who| after[who] - before[who])
+    };
+
+    // All three can be reached and all three are there: all three earn.
+    wait_until("each of the three is paid", || earned_over(&net, &client, 2).iter().all(|earned| *earned > 0));
+
+    // The door closes. v3 runs on, hears the others and signs every
+    // checkpoint, but nobody can reach it where its stake says it is: not
+    // the other validators, and so not a wallet or a miner either. From
+    // then on it is paid nothing, and what it would have had goes to the
+    // two that can be reached.
+    door.stop();
+    wait_until("v3 is paid nothing, out of reach", || {
+        let [to_alice, to_bob, to_w0] = earned_over(&net, &client, 2);
+        to_alice > 0 && to_bob > 0 && to_w0 == 0
+    });
+    let [to_alice, to_bob, to_w0] = earned_over(&net, &client, 4);
+    assert_eq!(to_w0, 0, "v3 was paid, out of reach");
+    assert!(to_alice > 0 && to_bob > 0);
+    // It is still a validator, and its coins are still its own.
+    assert_eq!(staked(&client), [alice, bob, w0]);
+    assert!(net.info(2).validator.is_some());
+
+    // v2 stops altogether. A checkpoint needs no statement from it, and one
+    // without its statement pays it nothing.
+    net.stop(1);
+    wait_until("v2 is paid nothing while it is away", || {
+        let before = [alice, bob].map(|id| proven_holdings(&client, &id));
+        let from = client.epoch();
+        thread::sleep(Duration::from_millis(200));
+        let after = [alice, bob].map(|id| proven_holdings(&client, &id));
+        client.epoch() > from && after[0] > before[0] && after[1] == before[1]
+    });
+    let before = [alice, bob, w0].map(|id| proven_holdings(&client, &id));
+    let from = client.epoch();
+    wait_until("three more checkpoints go by", || {
+        client.follow();
+        client.epoch() >= from + 3
+    });
+    let after = [alice, bob, w0].map(|id| proven_holdings(&client, &id));
+    assert!(after[0] > before[0], "alice's validator was there");
+    assert_eq!(after[1], before[1], "v2 was paid while it was away");
+    assert_eq!(after[2], before[2], "v3 was paid, out of reach");
+
+    // Back again, it earns again.
+    net.restart(1);
+    wait_until("v2 is paid again", || proven_holdings(&client, &bob) > after[1]);
 }
 
 #[test]

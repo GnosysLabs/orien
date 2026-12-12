@@ -443,7 +443,7 @@ Vote { validator: u16, batch_path: Path, signature: TreeSignature }`}</Formula>
         <Sub title="5.5 Staking behind a validator">
           <p>
             A release can name an epoch from which accounts may stake behind a validator someone else runs. On the live
-            network that epoch is 662, which begins on 12 December 2026 at 11:11 UTC. Until it begins the
+            network that epoch is 664, which begins on 12 December 2026 at 13:11 UTC. Until it begins the
             orders below are refused and sections 5.1 to 5.4, 7 and 8 apply as written. From that epoch on:
           </p>
           <Formula>{`kind:  … | Delegate | Undelegate | Commission { rate }
@@ -485,6 +485,22 @@ paid(a behind v) = ⌊(delegated(v) − ⌊delegated(v) · rate(v) / 1,000,000�
             payments are fee entries naming the operator, and returned coins are unstake entries naming the operator.
           </p>
           <p>
+            <strong>Present and reachable.</strong> A validator earns for an epoch only if its statement is among
+            those the epoch’s checkpoint merges (section 6); total_weight above counts only those validators. One
+            whose statement is not merged earns nothing for that epoch, nor do the coins behind it, and its share goes
+            to the validators that were there. A validator must also be reachable where its stake says it is, the
+            address wallets and miners use. Each validator notes whether every staked validator answers at that
+            address. When it proposes a checkpoint it leaves out the statement of one that has not answered for
+            fifteen minutes, provided the rest still hold more than two thirds of the stake. In the first four rounds
+            of a close it also gives no vote to a newly proposed checkpoint that merges such a statement where it
+            could have been left out, in the way it gives none to a checkpoint whose time is too far from its own
+            clock. So a validator that more than a third of the vote cannot reach is in no checkpoint and earns
+            nothing, even in an epoch it proposes itself; one that fewer cannot reach earns in the epochs whose
+            proposer reaches it. Launch seats, which earn nothing, are never left out on these grounds, and a close is
+            never held up for them: a payment only the left-out validator had recorded is carried to the next epoch,
+            as for any validator absent from a close. Nothing is burned.
+          </p>
+          <p>
             <strong>Commission</strong> is a rate in millionths, from 0 to 500,000 (50%). An operator that has never
             set one takes the most, so the first rate it sets is always a cut. A cut, or the same rate again, counts
             from the checkpoint that closes the epoch of the order. A raise takes effect 168 epochs after the order,
@@ -500,8 +516,8 @@ paid(a behind v) = ⌊(delegated(v) − ⌊delegated(v) · rate(v) / 1,000,000�
             share is taken from the operator’s stake and from every amount behind the validator, including amounts
             already on their way back from it, and moved to the forfeited account. What is left of each is released at
             once and returns after the usual 168 epochs. One rate for both means an operator gains nothing by holding
-            its stake in other accounts. Being away is not penalised: a validator that is not chosen earns nothing,
-            and that is all.
+            its stake in other accounts. Being away or out of reach is not penalised: such a validator earns nothing
+            for those epochs, and that is all.
           </p>
           <p>
             <strong>Where it is kept.</strong> What an account has behind validators, and the commission its own
@@ -1117,7 +1133,7 @@ Refund [lock, buyer]            at or after the deadline: buyer += everything`}<
             ['Minimum stake', '10,000 ORN'],
             ['Unstaking', '168 epochs (about a week)'],
             ['Launch seats', '3,000,000 ORN of weight, shared equally, fading as stake arrives'],
-            ['Staking behind validators', 'from epoch 662 (section 5.5)'],
+            ['Staking behind validators', 'from epoch 664 (section 5.5)'],
             ['Coins counted behind a validator', 'at most 20 times its operator’s own stake'],
             ['New coins shared among stake', '7% of each epoch’s release, with the fees'],
             ['Commission', '0 to 50%; a raise takes effect after 168 epochs'],

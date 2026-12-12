@@ -121,10 +121,27 @@ fn all(state: &mut State, orders: &[Order]) {
 /// start, with what the first seat reported. Returns the next epoch's
 /// validators and the state it begins in.
 fn close_with(committee: &Committee, begun: &State, time: u64, reported: Statement, orders: &[Order]) -> (Committee, State) {
+    let everyone: Vec<u16> = (1..committee.members().len() as u16).collect();
+    close_among(committee, begun, time, reported, &everyone, orders)
+}
+
+/// `close_with`, when only the first seat and the validators in `others`
+/// (by their place in the list) have a statement in the checkpoint.
+fn close_among(
+    committee: &Committee,
+    begun: &State,
+    time: u64,
+    reported: Statement,
+    others: &[u16],
+    orders: &[Order],
+) -> (Committee, State) {
     let orders: Vec<&Order> = orders.iter().collect();
     let moment = close::Moment { previous: *committee.network(), time };
-    let end = close::outcome_checked(committee, begun, moment, &orders, &[&reported]).unwrap();
-    let members = close::next_validators(committee, &[&reported], &end);
+    let mut made = vec![reported];
+    made.extend(others.iter().map(|place| Statement { validator: *place, ..quiet(committee) }));
+    let statements: Vec<&Statement> = made.iter().collect();
+    let end = close::outcome_checked(committee, begun, moment, &orders, &statements).unwrap();
+    let members = close::next_validators(committee, &statements, &end);
     let mut end = end;
     end.set_delegation_from(begun.delegation_from());
     (committee.following(members), end)
@@ -516,6 +533,51 @@ fn stake_earns_a_share_of_the_released_coins_and_those_behind_it_earn_with_it() 
     assert_eq!(weights(&committee)[2..], [(1, 10_000 + 80_000), (2, 40_000)]);
 }
 
+/// An hour's pay is for an hour's work: a validator whose statement is not
+/// among those the checkpoint was built from earns nothing for the epoch,
+/// and neither do the coins behind it. Its share goes to those that were
+/// there, and to work when none was.
+#[test]
+fn a_validator_with_no_statement_in_the_checkpoint_earns_nothing() {
+    let genesis = paying(&[(1, 100_000), (2, 100_000), (3, 500_000)]);
+    let network = genesis.id();
+    let (committee, state) = start(&genesis);
+    // Accounts 1 and 2 each run a validator; account 3 has coins behind 1.
+    let orders = [
+        stake(&network, 1, 0, 10_000),
+        commission(1, 1, 0),
+        stake(&network, 2, 0, 10_000),
+        delegate(3, 0, 1, 10_000),
+    ];
+    let (committee, state) = epoch(&committee, &state, 0, &orders);
+    let place = |n: u8| committee.members().iter().position(|member| member.account == Some(id(n))).unwrap() as u16;
+    let held = |state: &State, n: u8| {
+        balance(state, n) + state.account(&id(n)).map_or(0, |account| account.staked as i128) + record(state, n).holdings() as i128
+    };
+    let before = [1, 2, 3].map(|n| held(&state, n));
+    let gained = |state: &State| [1, 2, 3].map(|n| held(state, n)).iter().zip(before).map(|(now, then)| now - then).collect::<Vec<_>>();
+
+    // Everyone there: 1's validator carries twice the weight of 2's.
+    let (_, all) = close_with(&committee, &state, 3_600, quiet(&committee), &[]);
+    let paid = gained(&all);
+    assert!(paid[0] > 0 && paid[1] > 0 && paid[2] > 0, "{paid:?}");
+    assert_eq!(paid[0], paid[2], "the operator and the coins behind it, at no commission");
+    let pot: i128 = paid.iter().sum();
+
+    // Validator 1 missing: it and the coins behind it earn nothing, and
+    // validator 2 takes the whole pot.
+    let (_, without) = close_among(&committee, &state, 3_600, quiet(&committee), &[place(2)], &[]);
+    // (Divided three ways, a unit or two of the pot is left to wait.)
+    let paid = gained(&without);
+    assert_eq!((paid[0], paid[2]), (0, 0));
+    assert!(paid[1] >= pot && paid[1] - pot <= 2, "{paid:?} of {pot}");
+
+    // Nobody staked there: the pot waits, and the coins go to work.
+    let (_, none) = close_among(&committee, &state, 3_600, quiet(&committee), &[], &[]);
+    assert_eq!(gained(&none), [0, 0, 0]);
+    assert!(none.released() == all.released(), "the same coins are released either way");
+}
+
 #[test]
 fn earnings_show_in_history_with_the_validator_they_came_from() {
     let genesis = paying(&[(1, 100_000), (3, 500_000)]);
@@ -524,7 +586,11 @@ fn earnings_show_in_history_with_the_validator_they_came_from() {
     let orders = [stake(&network, 1, 0, 10_000), commission(1, 1, 0), delegate(3, 0, 1, 10_000)];
     let (committee, state) = epoch(&committee, &state, 0, &orders);
     let moment = close::Moment { previous: *committee.network(), time: 3_600 };
-    let mut end = close::outcome_checked(&committee, &state, moment, &[], &[&quiet(&committee)]).unwrap();
+    // Every validator's statement is in the checkpoint: account 1's is third.
+    let made: Vec<Statement> =
+        (0..committee.members().len() as u16).map(|place| Statement { validator: place, ..quiet(&committee) }).collect();
+    let statements: Vec<&Statement> = made.iter().collect();
+    let mut end = close::outcome_checked(&committee, &state, moment, &[], &statements).unwrap();
     let credits = end.take_credits().unwrap();
     let of = |n: u8| credits.iter().find(|credit| credit.account == id(n)).unwrap();
     // The operator's earnings name nobody, as before. Cy's name Ana.

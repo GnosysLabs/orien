@@ -9,7 +9,7 @@ validators with their health checks and their names
 screens in Orien Wallet (`apps/wallet/src/staking.rs` and the Staking part
 of `apps/wallet/ui/index.html`).
 
-**Opens on the live network with epoch 662** (2026-12-12 11:11 UTC):
+**Opens on the live network with epoch 664** (2026-12-12 13:11 UTC):
 `LIVE_DELEGATION_FROM` in `crates/ledger/src/work.rs`, named by release
 1.11.0. Until that epoch a validator on this release and one on the
 release before it agree on every byte of every checkpoint (see "Rolling it
@@ -77,6 +77,7 @@ At each checkpoint, once delegation is open:
 2. That pot is shared among the epoch's staked validators in proportion to
    weight, as the weights stood when the epoch began. Launch seats take no
    share.
+   Only those that were there earn: see "No work, no pay" below.
 3. Of a validator's share, the part its own stake earned goes to the
    operator. Of the part delegated weight earned, the operator keeps its
    commission and the rest goes to those behind it, in proportion to their
@@ -86,6 +87,52 @@ Every division rounds down and what is left stays in the pot for the next
 checkpoint. In a wallet's history a delegator's earnings are `Fees` entries
 naming the operator, and returned coins are `Unstaked` entries naming the
 operator, so wallets from before this release still read their history.
+
+### No work, no pay
+
+Two rules decide which staked validators an epoch pays. Both hold only once
+delegation is open, and neither burns anything.
+
+**It signed.** A validator earns for an epoch only if its statement is
+among those the checkpoint was built from (`Checkpoint::merged`, checked in
+`close::earners`). One that made no statement, or made it too late to be
+merged, earns nothing for that epoch, and neither do the coins behind it.
+Its share goes to the validators that were there. This is part of what
+every validator must agree on.
+
+**It can be reached.** The address in a validator's stake is the one
+wallets and miners are given, so a validator that cannot be reached there
+is no use to them, however well it votes. Validators already ask each
+other for news about every second (`sync_with_peer` in
+`crates/net/src/node.rs`); each now notes since when a staked validator has
+not answered at its staked address. After `reach_patience` (15 minutes) of
+no answers it counts that validator as out of reach, until it answers
+again. Then, in `crates/net/src/closer.rs`:
+
+- When it **proposes** a checkpoint, it leaves out the statements of the
+  validators it counts as out of reach, as long as the rest still hold more
+  than two thirds of the stake. With the first rule, that validator earns
+  nothing for the epoch.
+- When it **votes**, in the first four rounds of a close (`REACH_ROUNDS`),
+  it gives no vote to a newly proposed checkpoint that merges such a
+  statement where it could have been left out. It is asked the way the
+  checkpoint's time is: only of a checkpoint proposed for the first time,
+  since validators may see it differently.
+
+So a validator that more than a third of the vote cannot reach is in no
+checkpoint and earns nothing, not even in an epoch it proposes itself. One
+that fewer cannot reach earns in the epochs whose proposer reaches it.
+Launch seats are never left out on these grounds (they earn nothing), and
+the close always comes first: nobody is left out if that would leave too
+few statements, and after four rounds the votes no longer ask. A payment
+only the left-out validator had recorded is carried to the next epoch, as
+for any validator absent from a close.
+
+Nothing about this is written into statements or checkpoints: their layout
+is unchanged, and what a checkpoint was built from already says who was
+left out. The Market server's own reachability check still only decides
+what Orien Wallet offers; it has no say in who is paid, since no single
+server should.
 
 **Commission** is from 0 to 50% (`MAX_COMMISSION`). An operator that has
 never set one takes the most, so the first one it sets is always a cut. A
@@ -114,8 +161,8 @@ One rate for both means an operator gains nothing by holding its stake in
 other accounts and "delegating" to itself. What is left of the stake and of
 each delegation is released at once and returns after the usual wait.
 
-Being offline is not penalised: a validator that is away earns nothing
-while it is out of the list, and that is all.
+Being offline or out of reach is not penalised: such a validator earns
+nothing for those epochs (see "No work, no pay"), and that is all.
 
 ## Where it is kept
 
@@ -257,7 +304,7 @@ release before it opens.
    replays a history against values recorded from that release). Validators
    can update one at a time, and can go back.
 2. **Choose the epoch**, set `LIVE_DELEGATION_FROM` and release again.
-   The live network's is 662, in release 1.11.0, published about three
+   The live network's is 664, in release 1.11.0, published about three
    hours ahead: the launch seats update themselves within about an hour. Every validator must be on that
    release before the epoch begins: one that is not will stop agreeing with
    the rest at the first checkpoint that pays stakers. The Market server
