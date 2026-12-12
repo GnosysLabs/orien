@@ -28,6 +28,16 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-12',
     products: ['wallet'],
+    version: '1.12.19',
+    title: 'New stake shows right away',
+    changes: [
+      'Staking: ORN you stake or unstake show on Home and under Your staking right away, instead of after the next hourly checkpoint. New stake is marked as starting to earn next hour.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-12',
+    products: ['wallet'],
     version: '1.12.18',
     title: 'Your own validator in Your staking, validator names, and wallets on profiles',
     changes: [

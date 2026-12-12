@@ -855,8 +855,12 @@ fn overview(wallet_file: &Path, genesis_file: &Path) -> Result<(Overview, Client
             + account.unstaking as u128
             + account.releases.iter().map(|(_, amount)| *amount as u128).sum::<u128>()
     });
+    // Stake ordered since the checkpoint counts at once: the proofs above
+    // are of the checkpoint, and only orders made since need reading back.
+    let since = status.proven.as_ref().map_or(0, |account| account.seq);
+    let fresh = if status.seq > since { staking::fresh(&client, &address, since, Some(status.seq)).added() } else { 0 };
     let staked = if staking {
-        Some(staking::held(&client, &address).unwrap_or(0) + own_stake).filter(|held| *held > 0)
+        Some(staking::held(&client, &address).unwrap_or(0) + own_stake + fresh).filter(|held| *held > 0)
     } else {
         None
     };

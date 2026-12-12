@@ -20993,6 +20993,8 @@
 
   // A raise on its way, as one sentence, so it reads whole in any language.
   const skRaise = (raise) => esc(`Its commission rises to ${raise.percent}% ${skWhen(raise.hours)}`);
+  // Stake made this hour counts at once, and earns from the next checkpoint.
+  const skFresh = (b) => b.fresh ? `<ul class="sk-why"><li class="ok">${SK_CLOCK}<div>${esc(skBrief(b.fresh))} ORN of this starts earning next hour.</div></li></ul>` : "";
   function skPaintMine() {
     const n = sk.now;
     $("sk-total").textContent = n ? skBrief(n.staked) : "—";
@@ -21006,6 +21008,7 @@
     const mine = n.own_stake ? `<div class="sk-card">
         <div class="sk-who">${skFace(n.own_stake.validator)}<div class="sk-name"><b data-no-i18n>${esc(skWho(n.own_stake.validator).name)}</b><small>Your validator</small></div>
           <div class="sk-amt"><b data-no-i18n>${esc(skBrief(n.own_stake.amount))}</b><small>ORN</small></div></div>
+        ${skFresh(n.own_stake)}
         ${n.own ? `<div class="sk-acts"><button class="pill" data-sk-own>Manage</button></div>` : ""}
       </div>` : "";
     $("sk-cards").innerHTML = mine + n.behind.map((b) => {
@@ -21020,6 +21023,7 @@
         <div class="sk-who">${skFace(b.validator)}<div class="sk-name"><b data-no-i18n>${esc(who.name)}</b><small>${net ? `<span>Commission</span> <span data-no-i18n>${esc(net.commission)}%</span>` : ""}</small></div>
           <div class="sk-amt"><b data-no-i18n>${esc(skBrief(b.amount))}</b><small>ORN</small></div></div>
         ${earned > 0n ? `<div class="sk-nums"><span><span>Earned</span><b data-no-i18n>${esc(skBrief(skShow(earned)))}</b></span></div>` : ""}
+        ${skFresh(b)}
         ${notes.length ? `<ul class="sk-why">${notes.map((note) => `<li>${SK_BAD}${note}</li>`).join("")}</ul>` : ""}
         <div class="sk-acts">${listed && listed.stakeable ? `<button class="pill pearl" data-sk-stake="${b.validator}">Stake more</button>` : ""}<button class="pill" data-sk-unstake="${b.validator}">Unstake</button></div>
       </div>`;
