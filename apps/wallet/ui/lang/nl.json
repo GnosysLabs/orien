@@ -1,4 +1,7 @@
 {
+  "Here now": "Nu hier",
+  "You, here now": "Jij, nu hier",
+  "Click to see their profile": "Klik om het profiel te zien",
   "_meta": {
     "code": "nl",
     "native": "Nederlands",
@@ -2691,6 +2694,10 @@
     [
       "^(.+) replied to you in the Orien group chat$",
       "{0} antwoordde je in de Orien-groepschat"
+    ],
+    [
+      "^(\\d+) here$",
+      "{0} hier"
     ]
   ],
   "_guides": {

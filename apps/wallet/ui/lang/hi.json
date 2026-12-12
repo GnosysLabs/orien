@@ -1,4 +1,7 @@
 {
+  "Here now": "अभी यहाँ",
+  "You, here now": "आप, अभी यहाँ",
+  "Click to see their profile": "प्रोफ़ाइल देखने के लिए क्लिक करें",
   "_meta": {
     "code": "hi",
     "native": "हिन्दी",
@@ -2691,6 +2694,10 @@
     [
       "^(.+) replied to you in the Orien group chat$",
       "{0} ने Orien ग्रुप चैट में आपको जवाब दिया"
+    ],
+    [
+      "^(\\d+) here$",
+      "{0} यहाँ"
     ]
   ],
   "_guides": {

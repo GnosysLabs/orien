@@ -1,4 +1,7 @@
 {
+  "Here now": "Sedang di sini",
+  "You, here now": "Kamu, sedang di sini",
+  "Click to see their profile": "Klik untuk melihat profilnya",
   "_meta": {
     "code": "id",
     "native": "Bahasa Indonesia",
@@ -2691,6 +2694,10 @@
     [
       "^(.+) replied to you in the Orien group chat$",
       "{0} membalas Anda di obrolan grup Orien"
+    ],
+    [
+      "^(\\d+) here$",
+      "{0} di sini"
     ]
   ],
   "_guides": {

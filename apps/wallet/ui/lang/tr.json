@@ -1,4 +1,7 @@
 {
+  "Here now": "Şu an burada",
+  "You, here now": "Sen, şu an burada",
+  "Click to see their profile": "Profilini görmek için tıkla",
   "_meta": {
     "code": "tr",
     "native": "Türkçe",
@@ -2691,6 +2694,10 @@
     [
       "^(.+) replied to you in the Orien group chat$",
       "{0} Orien grup sohbetinde sana yanıt verdi"
+    ],
+    [
+      "^(\\d+) here$",
+      "{0} kişi burada"
     ]
   ],
   "_guides": {
