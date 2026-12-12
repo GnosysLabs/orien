@@ -35,7 +35,6 @@ export const CHANGELOG: Entry[] = [
       'Group chat: see who’s here, with faces of everyone reading it right now.',
       'Activity: a validator’s own earnings show as Validator reward, with the validator’s name and picture, and open Your validator.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-12',
