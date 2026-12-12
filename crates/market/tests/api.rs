@@ -397,6 +397,40 @@ async fn buyers_message_sellers_and_bad_messages_are_kept_out() {
 }
 
 #[tokio::test]
+async fn a_direct_message_can_be_a_klipy_gif() {
+    let market = Market::screened("stolen");
+    let maya = sign_in_for_tests(&market.app, "Maya");
+    let sam = sign_in_for_tests(&market.app, "Sam");
+    let gif = |url: &str| json!({ "id": 8041071659142944u64, "url": url, "preview": "https://static1.klipy.com/ii/a/b/c.webp", "width": 498, "height": 300 });
+    let path = "/api/market/users/maya/messages";
+
+    let (status, _) = market.ask("POST", path, Some(&sam), Some(json!({ "gif": gif("https://evil.example/a.gif") }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "only KLIPY's own addresses");
+    let (_, list) = market.ask("GET", "/api/market/conversations", Some(&sam), None).await;
+    assert!(list["conversations"].as_array().unwrap().is_empty(), "a refused GIF starts no conversation");
+
+    // The first message may be a GIF, with no words.
+    let (status, body) = market.ask("POST", path, Some(&sam), Some(json!({ "gif": gif("https://static.klipy.com/ii/a/b/c.webp") }))).await;
+    assert_eq!(status, StatusCode::OK);
+    let conversation = body["conversation"].as_i64().unwrap();
+    assert_eq!((body["message"]["kind"].as_str(), body["message"]["body"].as_str()), (Some("gif"), Some("GIF")));
+    let shown = json!({ "id": "8041071659142944", "url": "https://static.klipy.com/ii/a/b/c.webp", "preview": "https://static1.klipy.com/ii/a/b/c.webp", "width": 498, "height": 300 });
+    assert_eq!(body["message"]["gif"], shown);
+
+    let thread = format!("/api/market/conversations/{conversation}");
+    let (status, _) = market.ask("POST", &format!("{thread}/messages"), Some(&maya), Some(json!({ "gif": gif("https://static2.klipy.com/ii/d/e/f.gif") }))).await;
+    assert_eq!(status, StatusCode::OK);
+    market.ask("POST", &format!("{thread}/messages"), Some(&maya), Some(json!({ "body": "Ha" }))).await;
+    let (_, read) = market.ask("GET", &thread, Some(&sam), None).await;
+    let messages = read["messages"].as_array().unwrap();
+    assert_eq!(messages.len(), 3);
+    assert_eq!(messages[0]["gif"], shown);
+    assert_eq!(messages[1]["gif"]["url"], "https://static2.klipy.com/ii/d/e/f.gif");
+    assert!(messages[2].get("gif").is_none(), "words carry no GIF");
+    assert_eq!(market.ask("POST", &format!("{thread}/messages"), Some(&maya), Some(json!({}))).await.0, StatusCode::BAD_REQUEST, "nothing to send");
+}
+
+#[tokio::test]
 async fn anyone_messages_anyone_by_name() {
     let market = Market::screened("stolen");
     let maya = sign_in_for_tests(&market.app, "Maya");
