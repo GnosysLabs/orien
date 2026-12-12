@@ -32,8 +32,9 @@ export const CHANGELOG: Entry[] = [
     title: 'Commission shows right away',
     changes: [
       'Staking: a validator’s commission shows correctly as soon as its operator sets it, on the Stake sheet and under Your staking, instead of an hour later.',
+      'Staking: Your staking shows the same validator card as the Validators tab, with Stake more and Unstake.',
+      'Activity names the validator you staked behind, with its picture.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-12',
