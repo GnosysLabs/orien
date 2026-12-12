@@ -1109,6 +1109,9 @@
   .sk-nums { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12.5px; color: var(--dim); }
   .sk-nums > span { display: inline-flex; gap: 5px; white-space: nowrap; }
   .sk-nums b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sk-nums > span:has(.sk-web) { min-width: 0; max-width: 100%; }
+  .sk-web { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  @media (hover: hover) { .sk-web:hover { text-decoration-color: currentColor; } }
   .sk-why { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.45; color: var(--dim); }
   .sk-why li { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
   .sk-why li > svg { flex: none; width: 15px; height: 15px; margin-top: 1px; color: #f2c57c; }
@@ -5831,7 +5834,8 @@
             <div class="sk-pic"><span id="sk-page-face"></span><button class="pill" id="sk-page-pic">Change picture</button><button class="pill" id="sk-page-pic-x" hidden>Remove</button></div>
             <div>
               <div class="field"><label for="sk-page-name">Name</label><div class="box plain"><input id="sk-page-name" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Such as Aurora Node"></div></div>
-              <div class="field"><label for="sk-page-bio">About</label><textarea id="sk-page-bio" maxlength="300" placeholder="Where it runs, who looks after it, why people can rely on it"></textarea></div>
+              <div class="field"><label for="sk-page-bio">About your validator</label><textarea id="sk-page-bio" maxlength="300" placeholder="Where it runs, who looks after it, why people can rely on it"></textarea></div>
+              <div class="field"><label for="sk-page-web">Website</label><div class="box plain"><input id="sk-page-web" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" placeholder="https://" data-no-i18n></div></div>
               <div class="sk-page-foot"><span id="sk-page-say"></span><button class="pill pearl" id="sk-page-save">Save</button></div>
             </div>
           </div>
@@ -20645,14 +20649,20 @@
   // else its address.
   function skWho(account) {
     const listed = skListed(account), p = (listed && listed.profile) || profileOf(account);
+    // A website only from the validator's own page, and only a web address.
+    const website = listed && listed.own_page && p && /^https:\/\/[^\s"'<>]+$/.test(p.website || "") ? p.website : null;
     return { name: (p && p.name) || short(account), named: !!(p && p.name), bio: (p && p.bio) || "", picture: (p && p.picture) || null,
-      operator: listed && listed.own_page && listed.operator ? listed.operator.name : null };
+      operator: listed && listed.own_page && listed.operator ? listed.operator.name : null, website };
   }
   function skFace(account) {
     const who = skWho(account);
     if (!who.named) return identiconFace(account);
     return `<span class="face">${esc(who.name.slice(0, 1).toUpperCase())}${who.picture ? picImg(who.picture) : robot(who.name)}</span>`;
   }
+  // A validator's website as a card shows it: the site's name, which opens
+  // the whole address in the browser.
+  const skSite = (url) => url.replace(/^https:\/\/(www\.)?/, "").replace(/[/?#].*$/, "");
+  const skWeb = (who) => who.website ? `<span><span>Website</span><a class="sk-web" href="#" data-post-url="${esc(who.website)}" title="${esc(who.website)}" data-no-i18n>${esc(skSite(who.website))}</a></span>` : "";
   const skFailing = (listed) => (listed.checks || []).filter((c) => !c.ok);
   // What this wallet's staking earned: its shares of fees and new ORN that
   // came from behind `account`, or from behind every validator.
@@ -20775,7 +20785,7 @@
       if (!failing.length && !sk.dir.open) why.push(`<li>${SK_BAD}<div>Staking hasn't opened yet.</div></li>`);
       return `<div class="sk-card${v.stakeable ? "" : " off"}">
         <div class="sk-who">${skFace(v.account)}<div class="sk-name"><b data-no-i18n>${esc(who.name)}</b><small data-no-i18n>${esc(who.bio || (who.named ? short(v.account) : ""))}</small></div>${yours ? '<span class="sk-tag">Yours</span>' : ""}</div>
-        <div class="sk-nums"><span><span>Commission</span><b data-no-i18n>${esc(v.commission_percent)}%</b></span><span><span>Staked</span><b data-no-i18n>${esc(skBrief(skShow(size(v))))}</b></span><span><span>Backers</span><b data-no-i18n>${Number(v.backers) || 0}</b></span>${behind ? `<span><span>You</span><b data-no-i18n>${esc(skBrief(behind.amount))}</b></span>` : ""}${who.operator ? `<span><span>Run by</span><b data-no-i18n>${esc(who.operator)}</b></span>` : ""}</div>
+        <div class="sk-nums"><span><span>Commission</span><b data-no-i18n>${esc(v.commission_percent)}%</b></span><span><span>Staked</span><b data-no-i18n>${esc(skBrief(skShow(size(v))))}</b></span><span><span>Backers</span><b data-no-i18n>${Number(v.backers) || 0}</b></span>${behind ? `<span><span>You</span><b data-no-i18n>${esc(skBrief(behind.amount))}</b></span>` : ""}${who.operator ? `<span><span>Run by</span><b data-no-i18n>${esc(who.operator)}</b></span>` : ""}${skWeb(who)}</div>
         ${v.stakeable
           ? `<div class="sk-good">${SK_OK}<span>Passes every check</span></div>${yours ? "" : `<div class="sk-acts"><button class="pill pearl" data-sk-stake="${v.account}">${behind ? "Stake more" : "Stake"}</button></div>`}`
           : `<ul class="sk-why">${why.join("")}</ul>`}
@@ -20814,7 +20824,7 @@
     for (const id of ["sk-page-out", "sk-page-link", "sk-page"]) $(id).hidden = true;
     $("sk-page-why").hidden = true;
     if (!board.me) {
-      $("sk-page-why").textContent = "Sign in to Orien Network to give your validator a name, a few words and a picture.";
+      $("sk-page-why").textContent = "Sign in to Orien Network to give your validator a name, a few words, a website and a picture.";
       $("sk-page-why").hidden = false; $("sk-page-out").hidden = false;
       return;
     }
@@ -20830,11 +20840,12 @@
   }
   function skShowPage(page) {
     const fresh = !sk.page;
-    sk.page = page || { name: "", bio: "", picture: null };
+    sk.page = page || { name: "", bio: "", website: "", picture: null };
     $("sk-page").hidden = false;
     // Never over what is being typed.
     if (fresh || document.activeElement !== $("sk-page-name")) $("sk-page-name").value = sk.page.name || "";
     if (fresh || document.activeElement !== $("sk-page-bio")) $("sk-page-bio").value = sk.page.bio || "";
+    if (fresh || document.activeElement !== $("sk-page-web")) $("sk-page-web").value = sk.page.website || "";
     const name = sk.page.name || "";
     $("sk-page-face").innerHTML = `<span class="face">${esc((name || "?").slice(0, 1).toUpperCase())}${sk.page.picture ? picImg(sk.page.picture) : robot(name)}</span>`;
     $("sk-page-pic-x").hidden = !sk.page.picture;
@@ -20845,12 +20856,12 @@
   $("sk-page-save").onclick = async () => {
     const own = sk.now && sk.now.own;
     if (!own) return;
-    const name = $("sk-page-name").value.trim(), bio = $("sk-page-bio").value.trim();
+    const name = $("sk-page-name").value.trim(), bio = $("sk-page-bio").value.trim(), website = $("sk-page-web").value.trim();
     if (name.length < 3) { skPageSay("A name is 3 to 32 letters, numbers and spaces.", "bad"); $("sk-page-name").focus(); return; }
     $("sk-page-save").disabled = true;
     skPageSay("Saving…");
     try {
-      const saved = await invoke("market_call", { method: "PUT", path: `/me/validators/${own.account}`, body: { name, bio } });
+      const saved = await invoke("market_call", { method: "PUT", path: `/me/validators/${own.account}`, body: { name, bio, website } });
       sk.page = null; skShowPage(saved.page);
       skPageSay("Saved", "ok"); feel("success");
       skLoad();

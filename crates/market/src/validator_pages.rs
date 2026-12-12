@@ -1,5 +1,5 @@
-//! A validator's own name, a few words about it and a picture, apart from
-//! the profile of the person who runs it.
+//! A validator's own name, a few words about it, a website and a picture,
+//! apart from the profile of the person who runs it.
 //!
 //! Someone staking chooses between validators, not between people: an
 //! operator may run several, or want theirs known by a name that is not
@@ -10,8 +10,9 @@
 //! theirs the way any wallet is proven: by verifying, on their Orien
 //! Network account, the wallet whose stake backs it, which takes a payment
 //! only that wallet can sign. The page shows for as long as that wallet
-//! stays verified on the account that wrote it. Its words and its picture
-//! pass the same checks as a profile's before they are saved.
+//! stays verified on the account that wrote it. Its words, its website's
+//! address and its picture pass the same checks as a profile's before they
+//! are saved.
 
 use crate::api::{Answer, App, Failure, refused, screened};
 use crate::images;
@@ -31,12 +32,16 @@ use std::sync::Arc;
 pub const MIN_NAME: usize = 3;
 pub const MAX_NAME: usize = 32;
 pub const MAX_ABOUT: usize = 300;
+/// A validator's website is an address at most this long.
+pub const MAX_WEBSITE: usize = 100;
 
 /// What an operator says about their validator.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Page {
     pub name: String,
     pub bio: String,
+    /// Its official website, as an https address; empty when it has none.
+    pub website: String,
     /// The picture's file, as the images folder names it.
     pub picture: Option<String>,
 }
@@ -67,6 +72,62 @@ pub fn page_text(name: &str, bio: &str) -> Result<(String, String)> {
     Ok((name, bio))
 }
 
+/// A validator's website as it is kept, or why it cannot be used. Empty
+/// stays empty: a validator need not have one.
+///
+/// It is shown to people choosing where to stake, who may open it, so it
+/// is a plain https address of a named site: "aurora.example" becomes
+/// "https://aurora.example". No sign-in names, ports or bare numbers,
+/// which are how a link is made to look like somewhere it is not, and not
+/// Orien's own site, which no validator speaks for.
+pub fn page_website(text: &str) -> Result<String> {
+    let typed = clean_text(text);
+    if typed.is_empty() {
+        return Ok(String::new());
+    }
+    let wrong = || anyhow::anyhow!("a website is an address like https://example.com, at most {MAX_WEBSITE} characters");
+    if typed.chars().any(|c| c.is_whitespace() || c.is_control() || !c.is_ascii() || "<>\"'`\\^{}|".contains(c)) {
+        return Err(wrong());
+    }
+    let lower = typed.to_ascii_lowercase();
+    let rest = if lower.starts_with("https://") {
+        &typed[8..]
+    } else if lower.starts_with("http://") {
+        bail!("a website's address starts with https://");
+    } else if lower.contains("://") {
+        return Err(wrong());
+    } else {
+        typed.as_str()
+    };
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let (host, path) = (rest[..end].to_ascii_lowercase(), &rest[end..]);
+    let label = |label: &str| {
+        !label.is_empty()
+            && label.len() <= 63
+            && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            && !label.starts_with('-')
+            && !label.ends_with('-')
+    };
+    let labels: Vec<&str> = host.split('.').collect();
+    // A name with an ending, such as aurora.example: not a bare word, not
+    // numbers alone, no "name@" and no ":port".
+    let named = labels.len() >= 2
+        && labels.iter().all(|part| label(part))
+        && labels.last().is_some_and(|ending| ending.len() >= 2 && ending.chars().all(|c| c.is_ascii_alphabetic() || c == '-'));
+    if !named {
+        return Err(wrong());
+    }
+    if host == "orien.network" || host.ends_with(".orien.network") {
+        bail!("that is Orien's own website: give your validator's");
+    }
+    let path = if path == "/" { "" } else { path };
+    let website = format!("https://{host}{path}");
+    if website.len() > MAX_WEBSITE {
+        return Err(wrong());
+    }
+    Ok(website)
+}
+
 /// An Orien address as it is kept: 64 letters and digits, lower case.
 fn address_of(text: &str) -> Result<String> {
     let address = text.trim().to_ascii_lowercase();
@@ -84,10 +145,20 @@ impl Store {
                  account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
                  name TEXT NOT NULL DEFAULT '',
                  bio TEXT NOT NULL DEFAULT '',
+                 website TEXT NOT NULL DEFAULT '',
                  picture TEXT,
                  changed INTEGER NOT NULL
              );",
         )?;
+        // Tables made before a validator could name its website.
+        let has_website: bool = self.db.query_row(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('validator_pages') WHERE name = 'website'",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_website {
+            self.db.execute("ALTER TABLE validator_pages ADD COLUMN website TEXT NOT NULL DEFAULT ''", [])?;
+        }
         Ok(())
     }
 
@@ -96,8 +167,8 @@ impl Store {
     pub fn validator_page(&self, address: &str) -> Result<Option<Page>> {
         Ok(self
             .db
-            .query_row("SELECT name, bio, picture FROM validator_pages WHERE address = ?1", [address], |row| {
-                Ok(Page { name: row.get(0)?, bio: row.get(1)?, picture: row.get(2)? })
+            .query_row("SELECT name, bio, website, picture FROM validator_pages WHERE address = ?1", [address], |row| {
+                Ok(Page { name: row.get(0)?, bio: row.get(1)?, website: row.get(2)?, picture: row.get(3)? })
             })
             .optional()?)
     }
@@ -107,7 +178,7 @@ impl Store {
     /// is not suspended.
     pub fn validator_pages(&self, addresses: &[String]) -> Result<Vec<(String, Page)>> {
         let mut query = self.db.prepare(
-            "SELECT p.name, p.bio, p.picture FROM validator_pages p
+            "SELECT p.name, p.bio, p.website, p.picture FROM validator_pages p
              WHERE p.address = ?1 AND p.name != ''
                AND EXISTS (SELECT 1 FROM verified_wallets v
                            WHERE v.account = p.account AND v.address = p.address AND v.proven IS NOT NULL)
@@ -116,7 +187,9 @@ impl Store {
         let mut found = Vec::new();
         for address in addresses {
             let page = query
-                .query_row([address], |row| Ok(Page { name: row.get(0)?, bio: row.get(1)?, picture: row.get(2)? }))
+                .query_row([address], |row| {
+                    Ok(Page { name: row.get(0)?, bio: row.get(1)?, website: row.get(2)?, picture: row.get(3)? })
+                })
                 .optional()?;
             if let Some(page) = page {
                 found.push((address.clone(), page));
@@ -125,9 +198,9 @@ impl Store {
         Ok(found)
     }
 
-    /// Writes the name and the words of `address`'s validator, for the
-    /// account that has its wallet verified. Its picture stays.
-    pub fn set_validator_page(&self, account: i64, address: &str, name: &str, bio: &str) -> Result<Page> {
+    /// Writes the name, the words and the website of `address`'s validator,
+    /// for the account that has its wallet verified. Its picture stays.
+    pub fn set_validator_page(&self, account: i64, address: &str, name: &str, bio: &str, website: &str) -> Result<Page> {
         anyhow::ensure!(self.is_verified_wallet(account, address)?, "verify this validator's wallet on your account first");
         let taken: bool = self.db.query_row(
             "SELECT COUNT(*) > 0 FROM validator_pages WHERE address != ?1 AND name = ?2 COLLATE NOCASE",
@@ -136,9 +209,9 @@ impl Store {
         )?;
         anyhow::ensure!(!taken, "another validator already goes by that name");
         self.db.execute(
-            "INSERT INTO validator_pages (address, account, name, bio, changed) VALUES (?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT(address) DO UPDATE SET account = ?2, name = ?3, bio = ?4, changed = ?5",
-            params![address, account, name, bio, now() as i64],
+            "INSERT INTO validator_pages (address, account, name, bio, website, changed) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(address) DO UPDATE SET account = ?2, name = ?3, bio = ?4, website = ?5, changed = ?6",
+            params![address, account, name, bio, website, now() as i64],
         )?;
         Ok(self.validator_page(address)?.unwrap_or_default())
     }
@@ -172,6 +245,7 @@ pub(crate) fn public(origin: &str, page: &Page) -> serde_json::Value {
     json!({
         "name": page.name,
         "bio": page.bio,
+        "website": page.website,
         "picture": page.picture,
         "picture_url": page.picture.as_ref().map(|name| format!("{origin}/api/market/images/{name}")),
     })
@@ -185,7 +259,7 @@ fn answer(app: &App, account: i64, address: &str) -> Answer {
         "address": address,
         "verified": verified,
         "page": page.as_ref().map(|page| public(app.origin(), page)),
-        "limits": { "name_min": MIN_NAME, "name_max": MAX_NAME, "bio_max": MAX_ABOUT },
+        "limits": { "name_min": MIN_NAME, "name_max": MAX_NAME, "bio_max": MAX_ABOUT, "website_max": MAX_WEBSITE },
     }))
     .into_response())
 }
@@ -203,10 +277,12 @@ pub struct PageText {
     name: String,
     #[serde(default)]
     bio: String,
+    #[serde(default)]
+    website: String,
 }
 
-/// `PUT /api/market/me/validators/{address}`: the validator's name and the
-/// words about it, checked like a profile's.
+/// `PUT /api/market/me/validators/{address}`: the validator's name, the
+/// words about it and its website, checked like a profile's.
 pub async fn edit(
     State(app): State<Arc<App>>,
     headers: HeaderMap,
@@ -216,12 +292,15 @@ pub async fn edit(
     let account = app.signed_in(&headers)?;
     let address = address_of(&address).map_err(refused)?;
     let (name, bio) = page_text(&request.name, &request.bio).map_err(refused)?;
+    let website = page_website(&request.website).map_err(refused)?;
     if !app.store().is_verified_wallet(account, &address).map_err(refused)? {
         return Err(Failure::Refused("verify this validator's wallet on your account first".into()));
     }
-    let (n, b) = (name.clone(), bio.clone());
-    screened(&app, "validator name or description", move |s| s.profile(&n, &b)).await?;
-    app.store().set_validator_page(account, &address, &name, &bio).map_err(refused)?;
+    // The website's address is read with the words: a name can be as
+    // unwelcome in an address as anywhere else.
+    let (n, b) = (name.clone(), if website.is_empty() { bio.clone() } else { format!("{bio}\n{website}").trim().to_string() });
+    screened(&app, "validator name, description or website", move |s| s.profile(&n, &b)).await?;
+    app.store().set_validator_page(account, &address, &name, &bio, &website).map_err(refused)?;
     app.validators().forget();
     answer(&app, account, &address)
 }
@@ -290,27 +369,65 @@ mod tests {
     }
 
     #[test]
+    fn a_website_is_a_plain_https_address_of_a_named_site() {
+        assert_eq!(page_website("").unwrap(), "");
+        assert_eq!(page_website("  ").unwrap(), "");
+        assert_eq!(page_website("aurora.example").unwrap(), "https://aurora.example");
+        assert_eq!(page_website(" HTTPS://Aurora.Example/ ").unwrap(), "https://aurora.example");
+        assert_eq!(page_website("https://nodes.aurora.example/Validator?x=1").unwrap(), "https://nodes.aurora.example/Validator?x=1");
+        assert_eq!(page_website("xn--80ak6aa92e.com").unwrap(), "https://xn--80ak6aa92e.com", "names in other alphabets, as kept");
+        for wrong in [
+            "http://aurora.example",
+            "ftp://aurora.example",
+            "javascript:alert(1)",
+            "aurora",
+            "localhost",
+            "203.0.113.5",
+            "https://203.0.113.5/",
+            "aurora.example:8443",
+            "https://orien.network@aurora.example",
+            "https://aurora.example/<script>",
+            "aurora .example",
+            "аврора.example",
+            "-aurora.example",
+            "aurora..example",
+        ] {
+            assert!(page_website(wrong).is_err(), "{wrong:?}");
+        }
+        for ours in ["orien.network", "https://explorer.orien.network/x", "ORIEN.NETWORK"] {
+            assert!(page_website(ours).is_err(), "{ours}");
+        }
+        assert!(page_website("orien.network.aurora.example").is_ok(), "only Orien's own site is Orien's");
+        assert!(page_website(&format!("https://aurora.example/{}", "a".repeat(MAX_WEBSITE))).is_err());
+    }
+
+    #[test]
     fn only_the_account_that_verified_the_wallet_writes_its_page() {
         let store = Store::in_memory().unwrap();
         let maya = store.create_account("Maya", "maya").unwrap().id;
         let ravi = store.create_account("Ravi", "ravi").unwrap().id;
         let (hers, other) = ("ab".repeat(32), "cd".repeat(32));
-        assert!(store.set_validator_page(maya, &hers, "Aurora", "").is_err(), "not verified yet");
+        assert!(store.set_validator_page(maya, &hers, "Aurora", "", "").is_err(), "not verified yet");
         store.verified_wallet_for_tests(maya, &hers).unwrap();
-        assert!(store.set_validator_page(ravi, &hers, "Mine now", "").is_err(), "not his wallet");
-        let page = store.set_validator_page(maya, &hers, "Aurora", "Fast and steady.").unwrap();
-        assert_eq!(page, Page { name: "Aurora".into(), bio: "Fast and steady.".into(), picture: None });
+        assert!(store.set_validator_page(ravi, &hers, "Mine now", "", "").is_err(), "not his wallet");
+        let page = store.set_validator_page(maya, &hers, "Aurora", "Fast and steady.", "https://aurora.example").unwrap();
+        assert_eq!(
+            page,
+            Page { name: "Aurora".into(), bio: "Fast and steady.".into(), website: "https://aurora.example".into(), picture: None }
+        );
 
         // A picture is kept across edits, and the one it replaces is handed back.
         assert_eq!(store.set_validator_picture(maya, &hers, Some("one.jpg")).unwrap(), None);
         assert_eq!(store.set_validator_picture(maya, &hers, Some("two.jpg")).unwrap().as_deref(), Some("one.jpg"));
-        store.set_validator_page(maya, &hers, "Aurora Node", "").unwrap();
-        assert_eq!(store.validator_page(&hers).unwrap().unwrap().picture.as_deref(), Some("two.jpg"));
+        store.set_validator_page(maya, &hers, "Aurora Node", "", "").unwrap();
+        let kept = store.validator_page(&hers).unwrap().unwrap();
+        assert_eq!(kept.picture.as_deref(), Some("two.jpg"));
+        assert_eq!(kept.website, "", "a website is taken away by saving none");
 
         // No two validators go by one name, whatever the capitals.
         store.verified_wallet_for_tests(ravi, &other).unwrap();
-        assert!(store.set_validator_page(ravi, &other, "aurora node", "").is_err());
-        store.set_validator_page(ravi, &other, "Borealis", "").unwrap();
+        assert!(store.set_validator_page(ravi, &other, "aurora node", "", "").is_err());
+        store.set_validator_page(ravi, &other, "Borealis", "", "").unwrap();
 
         let both = [hers.clone(), other.clone(), "ef".repeat(32)];
         let shown: Vec<String> = store.validator_pages(&both).unwrap().into_iter().map(|(_, page)| page.name).collect();
