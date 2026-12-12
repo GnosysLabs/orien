@@ -3414,6 +3414,8 @@
   .env-row { display: flex; flex-direction: column; align-items: flex-start; margin: 4px 0; }
   .env-row.mine { align-items: flex-end; }
   .env-row time { margin-top: 2px; font-size: 11px; color: var(--faint); }
+  /* A GIF in a direct message: on its own, like a red envelope, no bubble. */
+  .dm-gif .cm-media { width: min(240px, 70%); margin-top: 0; }
   @keyframes env-wobble { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-6deg) scale(1.03); } 30% { transform: rotate(5deg) scale(1.03); }
     45% { transform: rotate(-4deg); } 60% { transform: rotate(3deg); } 75% { transform: rotate(-1.5deg); } }
   /* Sending one: the tip card's look. */
@@ -16532,6 +16534,7 @@
     let g;
     try { g = JSON.parse(b.dataset.gif); } catch { return; }
     if (gifs.target === "room") { room.gif = g; room.photos = []; gifClose(); roomAttachPaint(); feel("selection"); return; }
+    if (gifs.target === "dm") { chat.gif = g; gifClose(); dmAttachPaint(); feel("selection"); if (!phone) $("ch-text").focus(); return; }
     if (gifs.target) { rdraftOf(gifs.target).gif = g; gifClose(); rdraftPaint(gifs.target); feel("selection"); return; }
     draft.gif = g;
     gifClose(); paintDraft(); feel("selection");
@@ -17456,7 +17459,7 @@
   function paintInbox() {
     const signedIn = !!board.me;
     $("ib-list").innerHTML = `<div class="list">${roomRow()}${aiRow()}${inbox.items.map((c) => {
-          const last = c.last ? (c.last.kind === "request" ? "Payment request" : c.last.kind === "paid" ? "Marked as paid" : c.last.kind === "envelope" ? "Sent a red envelope" : dmBody(c.last)) : "";
+          const last = c.last ? (c.last.kind === "request" ? "Payment request" : c.last.kind === "paid" ? "Marked as paid" : c.last.kind === "envelope" ? "Sent a red envelope" : c.last.kind === "gif" ? "Sent a GIF" : dmBody(c.last)) : "";
           return `<button class="ib-row${c.unread ? " unread" : ""}${c.id === chat.id ? " on" : ""}" data-chat="${c.id}">
             ${mkAvatar(c.with_name, c.with_picture)}
             <div class="mw0"><div class="nm"><b>${esc(c.with_name)}</b><span class="when">${esc(ago(c.updated))}</span></div>
@@ -17621,6 +17624,7 @@
       if (typed.trim()) drafts.set(draftKey, typed); else drafts.delete(draftKey);
     }
     draftKey = next;
+    chat.gif = null; $("rm-attach").hidden = true;
     $("ch-text").value = drafts.get(next) || "";
     $("ch-problem").hidden = true;
     growText();
@@ -17699,6 +17703,8 @@
     $("ch-blocked").textContent = `You have blocked ${c.with_name}. Unblock them to write.`;
     $("ch-compose").hidden = !!c.blocked;
     $("ch-env").hidden = !!c.blocked || !chat.id;
+    $("rm-gif").hidden = !!c.blocked;
+    dmAttachPaint();
     $("ch-text").placeholder = `Write to ${c.with_name}`;
     const paidAmounts = chat.messages.filter((m) => m.kind === "paid");
     let day = "";
@@ -17723,6 +17729,8 @@
         html += `<div class="paycard"><div class="lbl">Payment request</div><div class="amt">${orn(m.amount)} ORN</div>${action}</div>`;
       } else if (m.kind === "envelope") {
         html += `<div class="env-row${mine ? " mine" : ""}">${envCard(m.envelope)}<time>${esc(at)}</time></div>`;
+      } else if (m.kind === "gif" && m.gif && fromKlipy(m.gif.url)) {
+        html += `<div class="env-row dm-gif${mine ? " mine" : ""}">${cmMedia({ gif: m.gif })}<time>${esc(at)}</time></div>`;
       } else if (m.kind === "paid") {
         html += `<div class="paycard paid-note"><div class="sub">${mine ? `You paid ${orn(m.amount)} ORN.` : `${other} says they paid ${orn(m.amount)} ORN. Check your wallet to be sure it arrived.`}</div></div>`;
       } else {
@@ -17865,20 +17873,28 @@
   $("ch-send").onclick = async () => {
     if (chat.ai) return aiSend();
     if (chat.room) return roomSend();
-    const body = $("ch-text").value.trim();
-    if (!body || !(chat.id || chat.draft || chat.direct)) return;
+    const body = $("ch-text").value.trim(), gif = chat.gif;
+    if ((!body && !gif) || !(chat.id || chat.draft || chat.direct)) return;
     $("ch-send").disabled = true;
-    try {
+    const post = async (msg) => {
       if (chat.draft) {
         // The first message starts the conversation.
-        const sent = await mk("POST", `/listings/${chat.draft}/messages`, { body });
+        const sent = await mk("POST", `/listings/${chat.draft}/messages`, msg);
         chat.draft = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`;
       } else if (chat.direct) {
         // The first message to someone directly, by name.
-        const sent = await mk("POST", `/users/${encodeURIComponent(chat.direct)}/messages`, { body });
+        const sent = await mk("POST", `/users/${encodeURIComponent(chat.direct)}/messages`, msg);
         chat.direct = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`;
-      } else await mk("POST", `/conversations/${chat.id}/messages`, { body });
-      $("ch-text").value = ""; growText();
+      } else await mk("POST", `/conversations/${chat.id}/messages`, msg);
+    };
+    try {
+      // Words and a GIF go as two messages, the words first, as the
+      // group chat shows them.
+      if (body) { await post({ body }); $("ch-text").value = ""; growText(); }
+      if (gif) {
+        await post({ gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } });
+        chat.gif = null; dmAttachPaint();
+      }
       await refreshChat(true);
     } catch (e) {
       // Said plainly, with their name: the message wasn't sent, and why.
@@ -19048,16 +19064,26 @@
   $("rm-attach").onclick = (e) => {
     const b = e.target.closest("[data-rm-unattach]");
     if (!b) return;
+    if (!chat.room) { chat.gif = null; dmAttachPaint(); return; }
     if (b.dataset.rmUnattach === "gif") room.gif = null; else room.photos.splice(Number(b.dataset.rmUnattach), 1);
     roomAttachPaint();
   };
+  // A direct message's GIF, before it's sent: shown above the box, as in
+  // the group chat.
+  function dmAttachPaint() {
+    if (chat.room || chat.ai) return;
+    const box = $("rm-attach"), g = chat.gif;
+    box.innerHTML = g ? `<div><img src="${esc(g.preview || g.url)}" alt="GIF"><button data-rm-unattach="gif" aria-label="Remove">✕</button></div>` : "";
+    box.hidden = !g;
+    $("rm-gif").disabled = false;
+  }
   $("rm-photo").onclick = async () => {
     try {
       const picked = await invoke("market_pick_pictures", { room: 4 - room.photos.length });
       if (picked && picked.length) { room.photos.push(...picked.map((p) => ({ path: p.path, url: p.url, name: null }))); room.gif = null; roomAttachPaint(); }
     } catch (err) { problem("ch-problem", err); }
   };
-  $("rm-gif").onclick = () => gifOpen("room");
+  $("rm-gif").onclick = () => gifOpen(chat.room ? "room" : "dm");
   async function roomSend() {
     const body = $("ch-text").value.trim();
     if (!body && !room.photos.length && !room.gif) return;
@@ -19281,7 +19307,7 @@
       // The first look stays quiet only about what came before the app opened.
       if (first && last.created < marketSince) continue;
       if (!$("chat").hidden && chat.id === c.id && document.hasFocus()) continue;
-      const what = last.kind === "request" ? tr(`asks you to pay ${orn(last.amount)} ORN`) : last.kind === "paid" ? tr(`says they paid ${orn(last.amount)} ORN`) : last.kind === "envelope" ? tr("sent you a red envelope") : last.body;
+      const what = last.kind === "request" ? tr(`asks you to pay ${orn(last.amount)} ORN`) : last.kind === "paid" ? tr(`says they paid ${orn(last.amount)} ORN`) : last.kind === "envelope" ? tr("sent you a red envelope") : last.kind === "gif" ? tr("sent you a GIF") : last.body;
       await tell(`${c.with_name}: ${what.length > 120 ? what.slice(0, 117) + "…" : what}`, "market");
     }
     localStorage.setItem("market-heard", JSON.stringify(heard));

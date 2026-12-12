@@ -12,6 +12,8 @@ pub const MAX_MESSAGE: usize = 2000;
 pub const NEW_CONVERSATIONS_A_DAY: i64 = 10;
 /// Messages one account may send in a day.
 pub const MESSAGES_A_DAY: i64 = 300;
+/// A GIF message's text, for previews, alerts and apps that don't show GIFs yet.
+pub const GIF_BODY: &str = "GIF";
 
 const DAY: u64 = 24 * 3600;
 
@@ -28,6 +30,10 @@ pub struct Message {
     /// A red envelope's card (kind "envelope"), as the reader sees it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub envelope: Option<serde_json::Value>,
+    /// A GIF from KLIPY (kind "gif"): its id, url, preview and size. The
+    /// body says "GIF", so older apps and previews still read sensibly.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gif: Option<serde_json::Value>,
 }
 
 /// What kind of message, with its amount.
@@ -38,6 +44,8 @@ pub enum Kind {
     Paid(u64),
     /// A red envelope holding `amount`.
     Envelope(u64),
+    /// A GIF from KLIPY, kept beside the message.
+    Gif,
 }
 
 impl Kind {
@@ -47,6 +55,7 @@ impl Kind {
             Kind::Request(amount) => ("request", Some(amount)),
             Kind::Paid(amount) => ("paid", Some(amount)),
             Kind::Envelope(amount) => ("envelope", Some(amount)),
+            Kind::Gif => ("gif", None),
         }
     }
 }
@@ -333,6 +342,33 @@ impl Store {
         self.post_message(conversation, sender, &Store::message_text(body)?, Kind::Text)
     }
 
+    /// Adds a GIF picked in KLIPY's search, on its own, as a message.
+    pub fn send_gif(&self, conversation: i64, sender: i64, gif: &crate::community::Gif) -> Result<(Message, Option<Notice>)> {
+        gif.checked()?;
+        let (mut message, notice) = self.post_message(conversation, sender, GIF_BODY, Kind::Gif)?;
+        self.db.execute(
+            "INSERT INTO message_gifs (message, gif, url, preview, width, height) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![message.id, gif.id_text(), gif.url, gif.preview, gif.width, gif.height],
+        )?;
+        message.gif = self.message_gif(message.id)?;
+        Ok((message, notice))
+    }
+
+    fn message_gif(&self, message: i64) -> Result<Option<serde_json::Value>> {
+        Ok(self
+            .db
+            .query_row("SELECT gif, url, preview, width, height FROM message_gifs WHERE message = ?1", [message], |row| {
+                Ok(serde_json::json!({
+                    "id": row.get::<_, String>(0)?,
+                    "url": row.get::<_, String>(1)?,
+                    "preview": row.get::<_, String>(2)?,
+                    "width": row.get::<_, i64>(3)?,
+                    "height": row.get::<_, i64>(4)?,
+                }))
+            })
+            .optional()?)
+    }
+
     /// The seller asks the buyer to pay `amount`.
     pub fn request_payment(&self, conversation: i64, seller: i64, amount: u64) -> Result<(Message, Option<Notice>)> {
         let (_, s) = self.sides(conversation, seller)?;
@@ -422,7 +458,7 @@ impl Store {
             }
             _ => None,
         };
-        let message = Message { id, sender, body: body.to_string(), kind: kind_name.into(), amount, created: at, envelope: None };
+        let message = Message { id, sender, body: body.to_string(), kind: kind_name.into(), amount, created: at, envelope: None, gif: None };
         Ok((message, notice))
     }
 
@@ -455,12 +491,16 @@ impl Store {
                     amount: row.get::<_, Option<i64>>(4)?.map(|a| a as u64),
                     created: row.get(5)?,
                     envelope: None,
+                    gif: None,
                 })
             })?
             .collect::<rusqlite::Result<_>>()?;
         let mut messages = messages;
         for message in messages.iter_mut().filter(|m| m.kind == "envelope") {
             message.envelope = self.dm_envelope(message.id, account)?;
+        }
+        for message in messages.iter_mut().filter(|m| m.kind == "gif") {
+            message.gif = self.message_gif(message.id)?;
         }
         let last = messages.last().map_or(0, |m| m.id);
         if mark {
@@ -526,6 +566,7 @@ impl Store {
                     amount: row.get::<_, Option<i64>>(19)?.map(|a| a as u64),
                     created: row.get(13)?,
                     envelope: None,
+                    gif: None,
                 }),
                 None => None,
             };
