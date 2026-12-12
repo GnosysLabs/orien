@@ -1789,6 +1789,10 @@
   #ch-compose > :is(#rm-photo, #rm-gif, #ch-env, #ch-wheel) { display: none !important; }
   .rm-plus-menu { width: 210px; transform-origin: bottom left; }
   .rm-plus-menu .menu-row:disabled { opacity: .35; cursor: default; }
+  /* A line only between rows that show: in DMs the first rows (Photo) are
+     hidden, and the first row shown has none above it. */
+  .rm-plus-menu .menu-row::before { display: none; }
+  .rm-plus-menu .menu-row:not([hidden]) ~ .menu-row::before { display: block; }
   .rm-plus-menu .menu-row b { flex: none; width: 18px; text-align: center; font-size: 10px; font-weight: 800; letter-spacing: 0.02em; color: inherit; }
   .rm-plus-menu .menu-row b.rm-plus-env { font-size: 17px; }
   .rm-plus-menu .menu-row.due::after { content: ""; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #e8404a; }
