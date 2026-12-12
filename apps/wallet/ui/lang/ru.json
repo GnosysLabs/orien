@@ -1135,6 +1135,86 @@
   "This app needs a newer Orien Wallet": "Этому приложению нужна более новая Orien Wallet",
   "_patterns": [
     [
+      "^(\\d+) of 24 hours mined$",
+      "Намайнено {0} из 24 ч"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "Вы открыли все {0} вращений на сегодня."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "Майните ещё {0} ч, чтобы открыть первое вращение."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "Майните ещё {0} ч, чтобы открыть вращение {1}."
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "Крутить ещё (осталось {0})"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "Крутить (осталось {0})"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "Вы выиграли {0} ORN."
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "Сегодня у вас ещё {0} вращения."
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "Уже в вашем кошельке {0}."
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "Отправляется на ваш кошелёк {0}."
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "Новые вращения через {0}."
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "Вы использовали сегодняшнее вращение. Майните ещё {0} ч для следующего."
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "Вы использовали {0} вращения на сегодня. Майните ещё {1} ч для следующего."
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "Вы использовали все {0} вращения на сегодня. Возвращайтесь завтра."
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{0} за {1} вращ."
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0} вращ. · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{0} вращ. от {1} чел. · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "Вращение {0}, использовано"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "Вращение {0}, готово"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "Вращение {0}, откроется на {1} ч"
+    ],
+    [
       "^in about (\\d+) days?$",
       "примерно через {0} дн."
     ],
@@ -3454,6 +3534,10 @@
   "Nobody mined this hour.": "В этот час никто не майнил.",
   "No checkpoints yet.": "Контрольных точек пока нет.",
   "That isn't on the network yet.": "Этого ещё нет в сети.",
+  "Mine more, spin more": "Больше майнинга, больше вращений",
+  "Spin again": "Крутить ещё",
+  "Every spin wins, and the group chat sees what you won.": "Каждое вращение выигрывает, а групповой чат видит ваш выигрыш.",
+  "You have 1 more spin today.": "Сегодня у вас ещё 1 вращение.",
   "Staking": "Стейкинг",
   "Your staking": "Ваш стейкинг",
   "Your validator": "Ваш валидатор",

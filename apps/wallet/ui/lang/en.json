@@ -1408,6 +1408,86 @@
   "Orien Network can't be reached. Check your internet connection.": "Orien Network can't be reached. Check your internet connection.",
   "_patterns": [
     [
+      "^(\\d+) of 24 hours mined$",
+      "{0} of 24 hours mined"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "You've unlocked all {0} spins today."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "Mine {0} more hours to unlock your first spin."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "Mine {0} more hours to unlock spin {1}."
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "Spin again ({0} left)"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "Spin ({0} left)"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "You won {0} ORN."
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "You have {0} more spins today."
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "It's in your wallet {0}."
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "It's on its way to your wallet {0}."
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "More spins in {0}."
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "You've used today's spin. Mine {0} more hours for another."
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "You've used today's {0} spins. Mine {1} more hours for another."
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "You've used all {0} of today's spins. Come back tomorrow."
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{0} in {1} spins"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0} spins · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{0} spins by {1} people · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "Spin {0}, spun"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "Spin {0}, ready"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "Spin {0}, unlocks at {1} hours"
+    ],
+    [
       "^in about (\\d+) days?$",
       "in about {0} days"
     ],
@@ -2083,6 +2163,10 @@
   "Nobody mined this hour.": "Nobody mined this hour.",
   "No checkpoints yet.": "No checkpoints yet.",
   "That isn't on the network yet.": "That isn't on the network yet.",
+  "Mine more, spin more": "Mine more, spin more",
+  "Spin again": "Spin again",
+  "Every spin wins, and the group chat sees what you won.": "Every spin wins, and the group chat sees what you won.",
+  "You have 1 more spin today.": "You have 1 more spin today.",
   "Staking": "Staking",
   "Your staking": "Your staking",
   "Your validator": "Your validator",

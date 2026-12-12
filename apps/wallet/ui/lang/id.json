@@ -1135,6 +1135,86 @@
   "This app needs a newer Orien Wallet": "Aplikasi ini memerlukan Orien Wallet yang lebih baru",
   "_patterns": [
     [
+      "^(\\d+) of 24 hours mined$",
+      "{0} dari 24 jam ditambang"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "Anda sudah membuka semua {0} putaran hari ini."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "Tambang {0} jam lagi untuk membuka putaran pertama Anda."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "Tambang {0} jam lagi untuk membuka putaran {1}."
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "Putar lagi (sisa {0})"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "Putar (sisa {0})"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "Anda menang {0} ORN."
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "Anda punya {0} putaran lagi hari ini."
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "Sudah ada di dompet Anda {0}."
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "Sedang dikirim ke dompet Anda {0}."
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "Putaran lagi dalam {0}."
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "Anda sudah memakai putaran hari ini. Tambang {0} jam lagi untuk satu lagi."
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "Anda sudah memakai {0} putaran hari ini. Tambang {1} jam lagi untuk satu lagi."
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "Anda sudah memakai semua {0} putaran hari ini. Kembali besok."
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{0} dalam {1} putaran"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0} putaran · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{0} putaran oleh {1} orang · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "Putaran {0}, sudah diputar"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "Putaran {0}, siap"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "Putaran {0}, terbuka di {1} jam"
+    ],
+    [
       "^in about (\\d+) days?$",
       "sekitar {0} hari lagi"
     ],
@@ -3454,6 +3534,10 @@
   "Nobody mined this hour.": "Tidak ada yang menambang jam ini.",
   "No checkpoints yet.": "Belum ada checkpoint.",
   "That isn't on the network yet.": "Itu belum ada di jaringan.",
+  "Mine more, spin more": "Tambang lebih lama, putar lebih sering",
+  "Spin again": "Putar lagi",
+  "Every spin wins, and the group chat sees what you won.": "Setiap putaran menang, dan obrolan grup melihat apa yang Anda menangkan.",
+  "You have 1 more spin today.": "Anda punya 1 putaran lagi hari ini.",
   "Staking": "Staking",
   "Your staking": "Staking Anda",
   "Your validator": "Validator Anda",
