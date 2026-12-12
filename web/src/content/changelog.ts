@@ -27,6 +27,16 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-12',
+    products: ['wallet'],
+    title: 'Staking button from the start, and the lucky wheel’s track fixed',
+    unreleased: true,
+    changes: [
+      'The Staking button is on Home now, before staking opens. Until then validators show greyed out, since none can set a commission yet.',
+      'The lucky wheel’s “Mine more, spin more” track fills as you mine, with each spin’s marker in its place, and the Spin again button stays on one line.',
+    ],
+  },
+  {
+    date: '2026-12-12',
     products: ['wallet', 'marketplace'],
     version: '1.12.16',
     title: 'Staking in Orien Wallet',
