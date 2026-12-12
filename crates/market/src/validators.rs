@@ -43,7 +43,7 @@ const SERVED_ENOUGH: usize = 3;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Check {
     /// A fixed word for the check, for apps: reachable, agreeing, current,
-    /// chosen, room, named, steady.
+    /// chosen, room, named, priced, steady.
     pub id: &'static str,
     pub ok: bool,
     /// What was found, in plain words. For a failing check, what to fix.
@@ -71,6 +71,9 @@ pub struct Listed {
     /// How many more units behind it would still count.
     pub room: String,
     pub commission_percent: String,
+    /// Whether its operator has ever set that commission. Until they do it
+    /// is the most allowed, and a wallet shows it as not set.
+    pub commission_set: bool,
     pub raise: Option<Raise>,
     /// Its weight in this epoch's vote and its share of it, from 0 to 1.
     /// None when it is not one of this epoch's validators.
@@ -163,6 +166,9 @@ pub struct Seen<'a> {
     pub settled: bool,
     /// The name its operator goes by, if they have put one to it.
     pub named: Option<&'a str>,
+    /// Whether its operator has ever set its commission; None when no
+    /// validator could say.
+    pub priced: Option<bool>,
 }
 
 /// The checks, in the order a wallet shows them.
@@ -260,6 +266,20 @@ pub fn checks(seen: &Seen) -> Vec<Check> {
         ),
     }
 
+    match seen.priced {
+        Some(true) => check("priced", true, format!("Its commission is {}%.", percent(operator.commission))),
+        Some(false) => check(
+            "priced",
+            false,
+            format!(
+                "Its operator has not set a commission, so it would take the most allowed, {}%. Set one in Orien \
+                 Wallet, under Staking, or with `orien commission`. It shows here after the next checkpoint.",
+                percent(operator.commission)
+            ),
+        ),
+        None => check("priced", false, "Whether its operator has set a commission could not be read just now.".into()),
+    }
+
     match operator.raise {
         None => check("steady", true, "No commission raise on the way.".into()),
         Some((from, rate)) => check(
@@ -327,6 +347,15 @@ impl Validators {
                 (None, _) => false,
             }
         };
+        // Whether each has set its commission, which the list cannot say.
+        let priced: Vec<Option<bool>> = std::thread::scope(|scope| {
+            let asks: Vec<_> = listed
+                .operators
+                .iter()
+                .map(|operator| scope.spawn(|| payments.commission_set(&operator.account)))
+                .collect();
+            asks.into_iter().map(|ask| ask.join().ok().flatten()).collect()
+        });
         let addresses: Vec<String> = listed.operators.iter().map(|operator| operator.account.to_string()).collect();
         let profiles: HashMap<String, crate::proofs::WalletProfile> =
             app.wallet_profiles(&addresses).unwrap_or_default().into_iter().collect();
@@ -337,7 +366,8 @@ impl Validators {
             .operators
             .iter()
             .zip(&probes)
-            .map(|(operator, probe)| {
+            .zip(&priced)
+            .map(|((operator, probe), priced)| {
                 let account: AccountId = operator.account;
                 let member = members.iter().find(|member| member.account == Some(account));
                 let (served, agreed) = agreement.get(&account).copied().unwrap_or((0, 0));
@@ -355,6 +385,7 @@ impl Validators {
                     newest,
                     settled,
                     named: page.map(|page| page.name.as_str()).or(profile.map(|profile| profile.name.as_str())),
+                    priced: *priced,
                 });
                 Listed {
                     account: account.to_string(),
@@ -364,6 +395,7 @@ impl Validators {
                     backers: operator.backers,
                     room: operator.room().to_string(),
                     commission_percent: percent(operator.commission),
+                    commission_set: *priced == Some(true),
                     raise: operator.raise.map(|(from_epoch, rate)| Raise { from_epoch, percent: percent(rate) }),
                     weight: member.map(|member| member.stake.to_string()),
                     vote_share: member.map(|member| if total == 0 { 0.0 } else { member.stake as f64 / total as f64 }),
@@ -456,11 +488,12 @@ mod tests {
             newest: Some("1.11.0"),
             settled: true,
             named: Some("Aurora"),
+            priced: Some(true),
         };
         let found = checks(&seen);
         assert_eq!(failing(&found), Vec::<&str>::new(), "{found:?}");
         let ids: Vec<&str> = found.iter().map(|check| check.id).collect();
-        assert_eq!(ids, ["reachable", "agreeing", "current", "chosen", "room", "named", "steady"]);
+        assert_eq!(ids, ["reachable", "agreeing", "current", "chosen", "room", "named", "priced", "steady"]);
         assert_eq!(found[4].says, "150000 ORN more behind it would still count.");
     }
 
@@ -478,6 +511,7 @@ mod tests {
             newest: Some("1.11.0"),
             settled: true,
             named: None,
+            priced: Some(true),
         };
         // Unreachable, unnamed and outside the list: everything that can
         // be told without an answer fails, and says why.
@@ -508,7 +542,13 @@ mod tests {
         let raising: &'static Operator = Box::leak(Box::new(Operator { raise: Some((900, 200_000)), ..healthy.clone() }));
         let found = checks(&Seen { member: Some(&member), probe: Some(&probe), named: Some("Aurora"), ..seen(raising) });
         assert_eq!(failing(&found), ["steady"]);
-        assert!(found[6].says.contains("from 5% to 20% with epoch 900"), "{}", found[6].says);
+        assert!(found[7].says.contains("from 5% to 20% with epoch 900"), "{}", found[7].says);
+        // Never set: it would take the most there is, so it is not offered.
+        let unset: &'static Operator = Box::leak(Box::new(Operator { commission: 500_000, ..healthy.clone() }));
+        let found = checks(&Seen { member: Some(&member), probe: Some(&probe), named: Some("Aurora"), priced: Some(false), ..seen(unset) });
+        assert_eq!(failing(&found), ["priced"]);
+        assert!(found[6].says.contains("the most allowed, 50%"), "{}", found[6].says);
+        assert_eq!(with(&|seen| seen.priced = None), ["priced"], "nobody could say");
         let small: &'static Operator = Box::leak(Box::new(Operator { own: 9_000 * COIN, ..healthy }));
         let found = checks(&Seen { probe: Some(&probe), named: Some("Aurora"), ..seen(small) });
         assert!(found[3].says.contains("9000 ORN, under the 10000 ORN"), "{}", found[3].says);

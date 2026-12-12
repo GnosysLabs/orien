@@ -513,6 +513,28 @@ impl Client {
         })
     }
 
+    /// Whether `operator` has ever set its commission. Until it does its
+    /// validator takes the most allowed, which the list of operators cannot
+    /// tell from that rate chosen on purpose. `None` when no validator
+    /// answers.
+    pub fn commission_set(&self, operator: &AccountId) -> Option<bool> {
+        let root = self.head().state;
+        let mut said = None;
+        for answer in self.ask_all(&Request::Delegations(*operator)) {
+            match answer {
+                Ok(Response::Delegations { record: Some((record, path)), .. }) => {
+                    if root.is_some() && delegations_root(operator, &record, &path) == root {
+                        return Some(record.commission.is_some());
+                    }
+                }
+                // No record at all: nothing was ever set.
+                Ok(Response::Delegations { record: None, .. }) => said = Some(false),
+                _ => {}
+            }
+        }
+        said
+    }
+
     /// The validators people can stake behind, with what stands behind each
     /// and the commission it takes, as the validators report them. `None`
     /// when no validator answers, which those on a release from before

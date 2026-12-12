@@ -2864,6 +2864,9 @@ fn coins_staked_behind_a_validator_count_earn_and_come_back() {
     let of = |account: AccountId| listed.operators.iter().find(|operator| operator.account == account).unwrap().clone();
     assert_eq!((of(alice).own, of(alice).delegated, of(alice).backers, of(alice).commission), (100, 300, 1, 100_000));
     assert_eq!((of(bob).own, of(bob).delegated, of(bob).commission), (200, 0, 500_000), "never set: the most");
+    // The list cannot tell that from a rate chosen on purpose; asking can.
+    assert_eq!(client.commission_set(&alice), Some(true));
+    assert_eq!(client.commission_set(&bob), Some(false), "bob never set one");
     assert_eq!(client.proven_delegations(&w0).unwrap().behind, [(alice, 300)]);
     assert_eq!(client.proven(&w0).unwrap().balance, 700);
 

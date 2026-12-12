@@ -63,6 +63,11 @@ const CHECKS: [string, React.ReactNode, React.ReactNode][] = [
     <>Sign in to Orien Network in Orien Wallet with the wallet that staked, and link it to your profile.</>,
   ],
   [
+    'Its commission is set',
+    <>You have set your commission at least once.</>,
+    <>Set your commission, in Orien Wallet or with the orien command. It passes after the next checkpoint.</>,
+  ],
+  [
     'No commission raise is on the way',
     <>No raise of your commission is waiting to take effect.</>,
     <>It passes again once the raise has taken effect, or after the next checkpoint if you set the current rate again.</>,
@@ -291,8 +296,8 @@ export default function ValidatorsPage() {
               and your commission on what the coins behind you earn. The rest goes straight to their owners.
             </li>
             <li>
-              <strong>Commission.</strong> Anything between 0 and 50%. Until you set one it is 50%, so set it before
-              you invite anyone:
+              <strong>Commission.</strong> Anything between 0 and 50%. Until you set one it counts as 50% and Orien
+              Wallet does not offer your validator, so set it first:
               <div className="my-2">
                 <CopyText text="orien commission --percent 5" />
               </div>
