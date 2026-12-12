@@ -3895,6 +3895,37 @@
   .cm-fresh .faces { display: flex; }
   .cm-fresh .faces .face { width: 22px; height: 22px; font-size: 10px; margin-left: -6px; border: 2px solid var(--surface); }
   .cm-fresh .faces .face:first-child { margin-left: 0; }
+  /* The side column of a profile: About first, then what they're part of. */
+  .sl-about { padding-bottom: 14px; }
+  .sl-about > :not(h3) { padding: 0 14px; }
+  .sl-side .sl-bio { margin: 6px 0 0; text-align: left; font-size: 13.5px; color: var(--ink); }
+  .sl-side .sl-since { margin-top: 8px; text-align: left; font-size: 12.5px; }
+  .sl-side .sl-counts { justify-content: flex-start; align-items: center; margin-top: 10px; padding-left: 14px; padding-right: 14px; gap: 6px 14px; font-size: 13px; }
+  .sl-badge-row .badge { margin-top: 2px; }
+  .sl-side .sl-contact { justify-content: flex-start; margin-top: 12px; gap: 6px; }
+  .sl-side .sl-chip { height: 32px; padding: 0 10px; border-radius: 10px; font-size: 12.5px; }
+  .sl-side .sl-chip svg { width: 14px; height: 14px; }
+  .sl-known-line { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 14px 14px; border: 0; background: none; color: var(--dim);
+    font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer; }
+  .sl-known-line b { color: var(--ink); font-weight: 600; }
+  .sl-faces { display: flex; flex: none; }
+  .sl-faces .face { width: 28px; height: 28px; font-size: 11px; box-shadow: 0 0 0 2px var(--surface); }
+  .sl-faces .face + .face { margin-left: -8px; }
+  .sl-badge-row { display: flex; gap: 12px; padding: 8px 14px; }
+  .sl-badge-row:last-child { padding-bottom: 14px; }
+  .sl-badge-row .badge { flex: none; font-size: 26px; }
+  .sl-badge-row > div > b { display: block; font-size: 13.5px; }
+  .sl-badge-row > div > span { display: block; margin-top: 2px; color: var(--dim); font-size: 12px; line-height: 1.45; }
+  .sl-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px 14px 14px; }
+  .sl-gallery > div { aspect-ratio: 1; overflow: hidden; border-radius: 10px; background: var(--surface-hover); }
+  .sl-gallery img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+  .sl-gallery > div:first-child { border-top-left-radius: 14px; }
+  .sl-val { padding: 4px 14px 14px; }
+  .sl-val .sl-stats { margin: 6px 0 12px; border: 1px solid var(--line); border-radius: 12px; }
+  .sl-val .pill { width: 100%; height: 38px; }
+  .sl-val .cm-note { padding: 0; border: 0; }
+  #sl-similar .cm-row .cm-follow { margin-left: auto; }
+  #sl-similar { padding-bottom: 6px; }
   .sl-counts { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; font-size: 13.5px; color: var(--dim); }
   .sl-counts button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
   .sl-counts b { color: var(--ink); margin-right: 4px; }
@@ -5690,20 +5721,27 @@
         <span class="face sl-face" id="sl-face"></span>
         <div class="sl-info">
           <div class="sl-name" id="sl-name"></div>
-          <div class="sl-since" id="sl-since"></div>
-          <div class="sl-counts" id="sl-counts" hidden></div>
-          <div class="sl-bio" id="sl-bio"></div>
-          <div class="sl-contact" id="sl-contact"></div>
-          <div class="sl-contact" id="sl-sol-wallets" hidden></div>
         </div>
       </div>
       <div class="sl-layout">
-        <aside class="sl-side">
+        <aside class="sl-side" id="sl-side">
+          <div class="cm-box cm-board sl-about" id="sl-about"><h3>About</h3>
+            <div class="sl-bio" id="sl-bio"></div>
+            <div class="sl-since" id="sl-since"></div>
+            <div class="sl-counts" id="sl-counts" hidden></div>
+            <div class="sl-contact" id="sl-contact"></div>
+            <div class="sl-contact" id="sl-sol-wallets" hidden></div>
+          </div>
+          <div class="cm-box cm-board" id="sl-known" hidden></div>
+          <div class="cm-box cm-board" id="sl-validator" hidden></div>
           <div class="cm-box cm-board" id="sl-mining" hidden></div>
+          <div class="cm-box cm-board" id="sl-badges" hidden></div>
+          <div class="cm-box cm-board" id="sl-photos" hidden></div>
           <div class="cm-box cm-board" id="sl-wallets" hidden></div>
+          <div class="cm-box cm-board" id="sl-similar" hidden></div>
         </aside>
         <div class="sl-main">
-          <div class="cm-filter" id="sl-filter" role="tablist"><button class="on" data-sl-only="">All</button><button data-sl-only="people" id="sl-only-name"></button><button data-sl-only="network">Network</button></div>
+          <div class="cm-filter" id="sl-filter" role="tablist"><button class="on" data-sl-only="people" id="sl-only-name"></button><button data-sl-only="network">Network</button></div>
           <div class="cm-feed" id="sl-feed"></div>
           <button class="pill mk-more" id="sl-feed-more" hidden>Show more</button>
         </div>
@@ -17231,6 +17269,7 @@
   async function slLoadSocial(id) {
     const counts = $("sl-counts"), follow = $("sl-follow");
     counts.hidden = true; follow.hidden = true;
+    for (const box of ["sl-known", "sl-photos", "sl-similar"]) $(box).hidden = true;
     if (!id) return;
     let s;
     try { s = await cmCall("GET", `/people/${id}`); } catch { return; }
@@ -17241,7 +17280,53 @@
     follow.hidden = !!me;
     follow.classList.toggle("on", !!s.you_follow);
     follow.textContent = s.you_follow ? "Following" : "Follow";
+    slPaintSocialSide(s);
   }
+  // The side column's people and pictures: who you know that follows them,
+  // a few of their photos, and people like them.
+  function slPaintSocialSide(s) {
+    const known = s.known || { people: [], count: 0 }, kp = known.people || [];
+    $("sl-known").hidden = !kp.length;
+    if (kp.length) {
+      const names = kp.map((p) => `<b>${esc(p.name)}</b>`), others = Math.max(0, (known.count || kp.length) - kp.length);
+      const list = others ? `${names.join(", ")} and ${others} ${others === 1 ? "other" : "others"}` : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+      $("sl-known").innerHTML = `<h3>Followed by people you know</h3><button class="sl-known-line" data-fl="followers"><span class="sl-faces">${kp.map((p) => cmPerson(p.name, p.picture)).join("")}</span><span>Followed by ${list} you follow</span></button>`;
+    }
+    const photos = (s.photos || []).slice(0, 6);
+    $("sl-photos").hidden = !photos.length;
+    $("sl-photos").innerHTML = photos.length ? `<h3>Photos</h3><div class="sl-gallery">${photos.map((p) => `<div>${picImg(p.name).replace("<img ", `<img data-big="${esc(p.name)}" `)}</div>`).join("")}</div>` : "";
+    const similar = s.similar || [];
+    $("sl-similar").hidden = !similar.length;
+    $("sl-similar").innerHTML = similar.length ? "<h3>Similar people to follow</h3>" + similar.map((p) => `<div class="cm-row"><span data-user="${esc(p.name)}">${cmPerson(p.name, p.picture)}</span><span class="cm-rname"><span class="cm-rline"><span class="cm-rtext" data-user="${esc(p.name)}">${esc(p.name)}</span>${badgeRow(p.badges, false, false, 1)}</span>${p.bio ? `<span class="cm-rsub">${esc(cmShort(p.bio, 48))}</span>` : ""}</span>${p.you ? "" : `<button class="pill pearl cm-follow${p.you_follow ? " on" : ""}" data-follow="${p.id}">${p.you_follow ? "Following" : "Follow"}</button>`}</div>`).join("") : "";
+  }
+  // Their badges, each with what it means, as in the card a badge opens.
+  function slPaintBadges(a, verified) {
+    const all = (Array.isArray(a.badges) ? a.badges : verified ? ["verified"] : []).filter((k) => BADGES[k]);
+    $("sl-badges").hidden = !all.length;
+    $("sl-badges").innerHTML = all.length ? "<h3>Badges</h3>" + all.map((k) => `<div class="sl-badge-row">${badgeMark(k)}<div><b>${esc(BADGES[k].title)}</b><span>${esc(BADGES[k].text)}</span></div></div>`).join("") : "";
+  }
+  // Running a validator from one of the wallets they proved: its numbers,
+  // and a Stake button straight to staking behind it.
+  async function slPaintValidator(id, addresses) {
+    $("sl-validator").hidden = true;
+    if (!addresses.length) return;
+    let dir = sk.dir;
+    if (!dir) try { dir = await invoke("staking_validators"); sk.dir = sk.dir || dir; } catch { return; }
+    if (sl.id !== id) return;
+    const v = (dir.validators || []).find((x) => addresses.includes(String(x.account).toLowerCase()));
+    if (!v) return;
+    const size = BigInt(v.own_stake || "0") + BigInt(v.staked_behind || "0");
+    const canStake = v.stakeable && document.body.classList.contains("staking-open") && !(board.me && board.me.id === id);
+    $("sl-validator").innerHTML = `<h3>Validator</h3><div class="sl-val"><div class="sl-stats"><div><b data-no-i18n>${v.commission_set === false ? "—" : esc(String(v.commission_percent)) + "%"}</b><span>commission</span></div><div><b data-no-i18n>${esc(skBrief(skShow(size)))}</b><span>ORN staked</span></div><div><b data-no-i18n>${Number(v.backers) || 0}</b><span>backers</span></div></div>`
+      + (canStake ? `<button class="pill pearl" data-sl-stake="${esc(v.account)}">Stake with ${esc(sl.name)}</button>` : `<p class="cm-note">${v.stakeable ? "Runs a validator for Orien Network." : "Not taking new stake right now."}</p>`) + "</div>";
+    $("sl-validator").hidden = false;
+  }
+  $("sl-side").addEventListener("click", async (e) => {
+    const stake = e.target.closest("[data-sl-stake]");
+    if (stake) { const account = stake.dataset.slStake; await openStaking("all"); skOpen("stake", account); return; }
+    const who = e.target.closest("[data-user]");
+    if (who) openPerson(who.dataset.user);
+  });
   $("sl-follow").onclick = () => { if (sl.id) cmFollow(sl.id, $("sl-follow").classList.contains("on"), $("sl-follow")); };
   // Who follows someone, or whom they follow: a card over the app.
   async function flOpen(id, which, name) {
@@ -17492,6 +17577,8 @@
       return `<button class="cm-row" data-sl-wallet="${address}">${identiconFace(address)}<span class="cm-rname">${w.name ? `<span data-no-i18n>${esc(w.name)}</span>` : "Wallet"}<span class="cm-rsub" data-no-i18n>${esc(short(address))}</span></span>${CHEV_SVG}</button>`;
     }).join("") + '<div class="sl-wallets-end"></div>' : "";
     paintSellerTools(answer);
+    slPaintBadges(a, a.wallet_verified || linked.length);
+    slPaintValidator(a.id, linked.map((w) => w.address.toLowerCase()));
     slLoadSocial(a.id);
     // Their part of the community: their posts, and the network's about them.
     sl.posts = []; sl.more = false;
@@ -17505,7 +17592,7 @@
   }
   // Report or block someone right from their page, as Apple asks of apps
   // where people meet. Blocking asks twice; it stops their messages.
-  const sl = { id: null, name: "", picture: null, blocked: false, armed: false, posts: [], more: false, only: "" };
+  const sl = { id: null, name: "", picture: null, blocked: false, armed: false, posts: [], more: false, only: "people" };
   async function slLoadFeed(more) {
     const name = sl.name;
     if (!name) return;
@@ -17582,8 +17669,8 @@
   };
   function paintSellerTools(answer) {
     const a = answer.account || {};
-    // Another person's page starts on All.
-    if (a.id !== sl.id) { sl.only = ""; slPaintFilter(); }
+    // Another person's page starts on their own posts.
+    if (a.id !== sl.id) { sl.only = "people"; slPaintFilter(); }
     $("sl-only-name").textContent = a.name || "Posts";
     sl.id = a.id; sl.name = a.name || ""; sl.blocked = !!answer.blocked; sl.armed = false;
     $("sl-tools").hidden = !board.me || board.me.id === a.id;

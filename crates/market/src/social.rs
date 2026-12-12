@@ -259,7 +259,72 @@ impl Store {
             }
             _ => (false, false),
         };
-        Ok(json!({ "followers": followers, "following": following, "posts": posts, "you_follow": you_follow, "follows_you": follows_you }))
+        Ok(json!({
+            "followers": followers, "following": following, "posts": posts, "you_follow": you_follow, "follows_you": follows_you,
+            "known": self.known_followers(viewer, account)?,
+            "photos": self.recent_photos(account)?,
+            "similar": self.similar_people(viewer, account)?,
+        }))
+    }
+
+    /// People the viewer follows who follow `account` too: up to three
+    /// faces, and how many in all.
+    fn known_followers(&self, viewer: Option<i64>, account: i64) -> Result<Value> {
+        let Some(viewer) = viewer.filter(|v| *v != account) else { return Ok(json!({ "people": [], "count": 0 })) };
+        let pick = "FROM follows mine JOIN follows theirs ON theirs.follower = mine.followed AND theirs.followed = ?2
+                    JOIN accounts a ON a.id = mine.followed
+                    WHERE mine.follower = ?1 AND a.id <> ?2 AND a.id NOT IN (SELECT account FROM suspended)";
+        let count: i64 = self.db.query_row(&format!("SELECT COUNT(*) {pick}"), params![viewer, account], |row| row.get(0))?;
+        let mut query = self.db.prepare(&format!("SELECT a.id, a.name, a.picture {pick} ORDER BY theirs.at DESC LIMIT 3"))?;
+        let people: Vec<Value> = query
+            .query_map(params![viewer, account], |row| {
+                Ok(json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)?, "picture": row.get::<_, Option<String>>(2)? }))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(json!({ "people": people, "count": count }))
+    }
+
+    /// The photos on `account`'s newest posts and replies, for a small
+    /// gallery on their page.
+    fn recent_photos(&self, account: i64) -> Result<Vec<Value>> {
+        let mut query = self.db.prepare(
+            "SELECT pp.name, pp.width, pp.height, p.id, COALESCE(p.parent, p.id) FROM post_pictures pp JOIN posts p ON p.id = pp.post
+             WHERE pp.account = ?1 AND p.author = ?1 AND p.removed = 0
+             ORDER BY p.created DESC, pp.position LIMIT 6",
+        )?;
+        let rows = query.query_map([account], |row| {
+            Ok(json!({ "name": row.get::<_, String>(0)?, "width": row.get::<_, i64>(1)?, "height": row.get::<_, i64>(2)?,
+                       "post": row.get::<_, i64>(3)?, "top": row.get::<_, i64>(4)? }))
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// People like `account`: those their followers also follow, then those
+    /// they follow, that the viewer doesn't follow yet.
+    fn similar_people(&self, viewer: Option<i64>, account: i64) -> Result<Vec<Value>> {
+        let mut query = self.db.prepare(
+            "SELECT a.id, a.name, a.picture, a.bio,
+                    (SELECT COUNT(*) FROM follows o JOIN follows f ON f.follower = o.follower
+                      WHERE o.followed = ?1 AND f.followed = a.id) AS shared,
+                    EXISTS (SELECT 1 FROM follows WHERE follower = ?1 AND followed = a.id) AS theirs,
+                    (SELECT COUNT(*) FROM follows WHERE followed = a.id) AS fans
+             FROM accounts a
+             WHERE a.id <> ?1 AND a.id <> ?2 AND a.id NOT IN (SELECT account FROM suspended)
+               AND a.id NOT IN (SELECT followed FROM follows WHERE follower = ?2)
+               AND a.id NOT IN (SELECT blocker FROM blocks WHERE blocked = ?2 UNION SELECT blocked FROM blocks WHERE blocker = ?2)
+               AND EXISTS (SELECT 1 FROM verified_wallets v WHERE v.account = a.id AND v.proven IS NOT NULL)
+               AND (a.id IN (SELECT followed FROM follows WHERE follower = ?1)
+                    OR a.id IN (SELECT f.followed FROM follows o JOIN follows f ON f.follower = o.follower WHERE o.followed = ?1))
+             ORDER BY shared + theirs * 2 DESC, fans DESC, a.id DESC LIMIT 3",
+        )?;
+        let rows: Vec<(i64, String, Option<String>, String)> = query
+            .query_map(params![account, viewer.unwrap_or(-1)], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut people = Vec::new();
+        for (id, name, picture, bio) in rows {
+            people.push(json!({ "id": id, "name": name, "picture": picture, "bio": bio, "badges": self.badges(id)?, "you_follow": false, "you": Some(id) == viewer }));
+        }
+        Ok(people)
     }
 
     /// Who follows `account` (or whom it follows), most recent first.
@@ -497,6 +562,29 @@ mod tests {
             ids.push(id);
         }
         (store, ids[0], ids[1], ids[2])
+    }
+
+    #[test]
+    fn a_profile_shows_who_you_know_their_photos_and_similar_people() {
+        let (store, maya, sam, ana) = people();
+        let lee = store.create_account_with_email("Lee", "lee@example.com").unwrap().id;
+        store.verified_wallet_for_tests(lee, &"9".repeat(64)).unwrap();
+        // Ana follows Sam; Sam follows Maya: Sam is someone Ana knows who follows Maya.
+        store.follow(ana, sam, true).unwrap();
+        store.follow(sam, maya, true).unwrap();
+        // Maya's followers also follow Lee: Lee is like Maya.
+        store.follow(sam, lee, true).unwrap();
+        let card = store.social_of(Some(ana), maya).unwrap();
+        assert_eq!(card["known"]["count"], 1);
+        assert_eq!(card["known"]["people"][0]["name"], "Sam");
+        let similar: Vec<&str> = card["similar"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
+        assert_eq!(similar, vec!["Lee"], "Sam is already followed by Ana; Maya and Ana are left out");
+        // Photos on Maya's posts, newest first; none from removed posts.
+        store.add_post_picture(maya, "pic-a", 800, 600).unwrap();
+        let shown = store.add_post_with(maya, "look", None, None, &["pic-a".to_string()], None, None).unwrap();
+        assert_eq!(store.social_of(None, maya).unwrap()["photos"][0]["post"], shown);
+        store.remove_post(shown).unwrap();
+        assert!(store.social_of(None, maya).unwrap()["photos"].as_array().unwrap().is_empty());
     }
 
     #[test]
