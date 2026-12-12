@@ -33,7 +33,6 @@ export const CHANGELOG: Entry[] = [
     changes: [
       'Staking: ORN you stake or unstake show on Home and under Your staking right away, instead of after the next hourly checkpoint. New stake is marked as starting to earn next hour.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-12',
