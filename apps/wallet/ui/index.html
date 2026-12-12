@@ -3813,6 +3813,9 @@
   .cm-filter { display: flex; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
   .cm-filter button { position: relative; flex: 1; height: 40px; border: 0; background: transparent; color: var(--dim); font-weight: 600; font-size: 13.5px; cursor: pointer; }
   .cm-filter button.on { color: var(--ink); }
+  body:not(.phone) #sl-filter { position: sticky; top: 3px; z-index: 5; }
+  body:not(.phone) #sl-filter.under-pill { padding-left: var(--sl-pill, 140px); background: var(--glass);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35); }
   #sl-filter button { min-width: 0; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cm-filter button.on::after { content: ""; position: absolute; left: 36%; right: 36%; bottom: 0; height: 3px; border-radius: 3px;
     background: var(--pearl); background-size: 300% 100%; }
@@ -7515,6 +7518,13 @@
     if (!(screen instanceof Element) || !screen.classList.contains("screen")) return;
     const top = screen.querySelector(":scope > .topline") || (phone && screen.querySelector(":scope > .st-side > .topline"));
     if (top) top.classList.toggle("stuck", screen.scrollTop > 4);
+    // A profile's tabs stay at the top beside that pill, as one bar, so the
+    // posts pass under both and nothing peeks out from behind the pill.
+    if (screen.id === "seller" && top && !phone) {
+      const f = $("sl-filter"), at = f.getBoundingClientRect(), under = screen.scrollTop > 4 && at.top < top.getBoundingClientRect().bottom;
+      if (under) f.style.setProperty("--sl-pill", `${Math.max(0, top.getBoundingClientRect().right - at.left + 10)}px`);
+      f.classList.toggle("under-pill", under);
+    }
   }, { capture: true, passive: true });
   function problem(id, text) { $(id).textContent = String(text); $(id).hidden = false; problemArm($(id)); feel("error"); if (id !== "bug-problem") bugError(text); }
   // Red notices clear themselves: a few seconds after they show, or as
