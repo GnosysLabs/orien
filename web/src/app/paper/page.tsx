@@ -437,7 +437,7 @@ Vote { validator: u16, batch_path: Path, signature: TreeSignature }`}</Formula>
             keeps a list of barred keys, and the state root covers it, so the list survives every checkpoint and every
             validator that catches up by jumping.
           </p>
-          <p>From the epoch staking behind validators opens, section 5.5 sets what a convicted validator loses.</p>
+          <p>Once staking behind validators opens, section 5.5 sets what a convicted validator loses.</p>
         </Sub>
 
         <Sub title="5.5 Staking behind a validator">
@@ -591,8 +591,8 @@ fee(stake) = fee(unstake) = min`}</Formula>
           remainder waits for the next checkpoint.
         </p>
         <p>
-          From the epoch staking behind validators opens, the pot also holds 7% of the epoch’s new coins and is shared
-          by weight, as section 5.5 describes.
+          Once staking behind validators opens, the pot also holds 7% of the epoch’s new coins and is shared by
+          weight, as section 5.5 describes.
         </p>
       </PaperSection>
 
@@ -641,8 +641,8 @@ a share counts when work < target           seed = digest of the previous checkp
             each account receives ⌊pot · its_shares / all_shares⌋, and the remainder waits.
           </p>
           <p>
-            From the epoch staking behind validators opens, 7% of each epoch’s release goes to stake instead (section
-            5.5), and work shares the other 93%.
+            Once staking behind validators opens, 7% of each epoch’s release goes to stake instead (section 5.5),
+            and work shares the other 93%.
           </p>
           <p>
             Every counted share is listed in the statements that close the epoch. A statement writes each account once,

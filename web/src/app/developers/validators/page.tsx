@@ -280,7 +280,7 @@ export default function ValidatorsPage() {
             week ahead. Until then the network refuses these orders, and everything above applies as written.
           </p>
           <p>
-            From that checkpoint, anyone can stake ORN behind your validator, from Orien Wallet or with{' '}
+            Once it opens, anyone can stake ORN behind your validator, from Orien Wallet or with{' '}
             <Code>orien delegate</Code>. Their coins stay theirs: you can never spend them. They add to your
             validator’s weight in the vote, up to <strong>20 times your own stake</strong>, so 10,000 ORN of your own
             makes room for 200,000 more.
@@ -292,8 +292,8 @@ export default function ValidatorsPage() {
               and your commission on what the coins behind you earn. The rest goes straight to their owners.
             </li>
             <li>
-              <strong>Commission.</strong> From 0 to 50%. Until you set one it is 50%, so set it before you invite
-              anyone:
+              <strong>Commission.</strong> Anything between 0 and 50%. Until you set one it is 50%, so set it before
+              you invite anyone:
               <div className="my-2">
                 <CopyText text="orien commission --percent 5" />
               </div>
