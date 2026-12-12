@@ -294,9 +294,9 @@ export default function ValidatorsPage() {
             <li>
               <strong>Commission.</strong> From 0 to 50%. Until you set one it is 50%, so set it before you invite
               anyone:
-              <span className="mt-2 block">
+              <div className="my-2">
                 <CopyText text="orien commission --percent 5" />
-              </span>
+              </div>
               A cut counts from the next checkpoint. A raise takes effect a week later, everyone can see it coming,
               and Orien Wallet stops offering your validator until it has, so people behind you can leave first.
             </li>
