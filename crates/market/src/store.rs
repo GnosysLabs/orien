@@ -305,6 +305,15 @@ impl Store {
              );
              CREATE INDEX IF NOT EXISTS messages_by_conversation ON messages(conversation, id);
              CREATE INDEX IF NOT EXISTS messages_by_sender ON messages(sender, created);
+             -- A GIF message's GIF, as KLIPY gave it.
+             CREATE TABLE IF NOT EXISTS message_gifs (
+                 message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+                 gif TEXT NOT NULL,
+                 url TEXT NOT NULL,
+                 preview TEXT NOT NULL,
+                 width INTEGER NOT NULL,
+                 height INTEGER NOT NULL
+             );
              CREATE TABLE IF NOT EXISTS blocks (
                  blocker INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
                  blocked INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
