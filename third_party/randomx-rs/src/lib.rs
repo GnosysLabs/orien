@@ -194,8 +194,6 @@ impl RandomXCache {
 struct RandomXDatasetInner {
     dataset_ptr: *mut randomx_dataset,
     dataset_count: u32,
-    #[allow(dead_code)]
-    cache: RandomXCache,
 }
 
 impl Drop for RandomXDatasetInner {
@@ -251,7 +249,6 @@ impl RandomXDataset {
             let inner = RandomXDatasetInner {
                 dataset_ptr: test,
                 dataset_count: item_count,
-                cache,
             };
             let result = RandomXDataset { inner: Arc::new(inner) };
 
@@ -288,7 +285,7 @@ impl RandomXDataset {
                 unsafe {
                     randomx_init_dataset(
                         result.inner.dataset_ptr,
-                        result.inner.cache.inner.cache_ptr,
+                        cache.inner.cache_ptr,
                         c_ulong::from(start),
                         c_ulong::from(remaining),
                     );
@@ -466,6 +463,23 @@ impl RandomXVM {
         }
     }
 
+    /// Hash a run of fixed-width inputs in order, without per-hash allocations.
+    pub fn calculate_hash_batch<const N: usize, const WIDTH: usize>(
+        &mut self,
+        inputs: &[[u8; WIDTH]; N],
+    ) -> [[u8; RANDOMX_HASH_SIZE as usize]; N] {
+        let mut outputs = [[0u8; RANDOMX_HASH_SIZE as usize]; N];
+        assert!(WIDTH > 0, "RandomX inputs must not be empty");
+        if N > 0 {
+            // SAFETY: both arrays are contiguous and live for the whole call.
+            // Each output is exactly RANDOMX_HASH_SIZE bytes. The VM is exclusive.
+            unsafe {
+                bindings::orien_randomx_batch(self.vm, inputs.as_ptr().cast(), WIDTH, N, outputs.as_mut_ptr().cast());
+            }
+        }
+        outputs
+    }
+
     /// Calculates a RandomX hash value and returns it, error on failure.
     ///
     /// `input` is a sequence of u8 to be hashed.
@@ -475,8 +489,8 @@ impl RandomXVM {
         } else {
             let size_input = input.len();
             let input_ptr = input.as_ptr() as *mut c_void;
-            let arr = [0; RANDOMX_HASH_SIZE as usize];
-            let output_ptr = arr.as_ptr() as *mut c_void;
+            let mut arr = [0; RANDOMX_HASH_SIZE as usize];
+            let output_ptr = arr.as_mut_ptr() as *mut c_void;
             unsafe {
                 randomx_calculate_hash(self.vm, input_ptr, size_input, output_ptr);
             }

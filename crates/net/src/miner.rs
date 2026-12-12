@@ -7,11 +7,13 @@ use crate::client::Client;
 use orien_crypto::Hash32;
 use orien_ledger::AccountId;
 use orien_ledger::close::Share;
-use orien_ledger::work::{Math, Prepared};
+use orien_ledger::work::{Hasher, Math, Prepared, RANDOMX_BATCH};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
+
+mod affinity;
 
 /// How long one round of searching lasts before the epoch is checked again.
 const ROUND: Duration = Duration::from_secs(5);
@@ -39,12 +41,20 @@ pub fn threads_for(percent: u8) -> usize {
     ((cores * percent as usize + 50) / 100).clamp(1, cores)
 }
 
-/// The thread counts a benchmark tries: about six, evenly spread, ending at
-/// every thread the computer has.
+/// Always measure the full machine. Also measure one worker per physical
+/// core and the count that fits a 2 MiB scratchpad per worker in L3.
 pub fn bench_counts(cores: usize) -> Vec<usize> {
+    let layout = affinity::detect();
+    benchmark_steps(cores, layout.physical, layout.cache_threads)
+}
+
+fn benchmark_steps(cores: usize, physical: usize, cache_threads: usize) -> Vec<usize> {
     let step = cores.div_ceil(6).max(1);
     let mut counts: Vec<usize> = (1..).map(|i| i * step).take_while(|&n| n < cores).collect();
+    counts.extend([physical, cache_threads].into_iter().filter(|&n| n > 0 && n < cores));
     counts.push(cores);
+    counts.sort_unstable();
+    counts.dedup();
     counts
 }
 
@@ -69,14 +79,64 @@ pub enum Event {
     /// the full dataset and mines several times slower; `large_pages` when
     /// the dataset sits in large pages, which mines faster.
     Prepared { epoch: u64, light: bool, large_pages: bool },
-    /// A round of searching ended.
-    Round { tries_per_second: f64, sent: u64, taken: u64 },
+    /// A round of searching ended. The thread count belongs to this round,
+    /// even if the slider moved meanwhile. Large scratchpads are counted
+    /// independently of dataset placement, anew for each set of workers.
+    Round { tries_per_second: f64, sent: u64, taken: u64, threads: usize, large_threads: usize },
 }
 
 /// Mines for `account` on `threads` threads until `stop` is set, telling
 /// `report` as it goes. Stops within about a fifth of a second.
 pub fn run(client: &Client, account: AccountId, threads: usize, stop: &AtomicBool, report: impl FnMut(&Client, Event)) {
     run_adjustable(client, account, &AtomicUsize::new(threads), stop, report)
+}
+
+/// Pipelining is faster on some CPUs and slower on others. Compare equal
+/// amounts of productive work per worker without repeating a nonce. Warm
+/// up both paths, then alternate which runs first in each pair.
+#[derive(Default)]
+struct Pipeline {
+    groups: usize,
+    previous: Duration,
+    wins: usize,
+}
+
+impl Pipeline {
+    const PAIRS: usize = 8;
+    const GROUPS: usize = 2 + 2 * Self::PAIRS;
+
+    fn enabled(&self) -> bool {
+        if self.groups < Self::GROUPS {
+            matches!(self.groups % 4, 1 | 2)
+        } else {
+            self.wins > Self::PAIRS / 2
+        }
+    }
+
+    fn record(&mut self, elapsed: Duration) {
+        if self.groups >= 2 && self.groups % 2 == 1 {
+            let (batch, single) = if self.enabled() { (elapsed, self.previous) } else { (self.previous, elapsed) };
+            // One long scheduling pause can affect at most one vote.
+            if batch < single - single / 100 {
+                self.wins += 1;
+            }
+        }
+        self.previous = elapsed;
+        self.groups += 1;
+    }
+
+    fn hash(&mut self, hasher: &mut Hasher, shares: &[Share; RANDOMX_BATCH]) -> [u64; RANDOMX_BATCH] {
+        let started = (self.groups < Self::GROUPS).then(Instant::now);
+        let values = if self.enabled() {
+            hasher.numbers(shares)
+        } else {
+            shares.each_ref().map(|share| hasher.number(share))
+        };
+        if let Some(started) = started {
+            self.record(started.elapsed());
+        }
+        values
+    }
 }
 
 /// The threads searching now, for one epoch's work at one target.
@@ -86,7 +146,8 @@ struct Workers {
     threads: usize,
     halt: Arc<AtomicBool>,
     tries: Arc<AtomicU64>,
-    handles: Vec<thread::JoinHandle<()>>,
+    large_threads: Arc<AtomicUsize>,
+    handles: Vec<thread::JoinHandle<u64>>,
     shares: std::sync::mpsc::Receiver<Share>,
 }
 
@@ -97,39 +158,65 @@ impl Workers {
         let batch = ready.batch();
         let halt = Arc::new(AtomicBool::new(false));
         let tries = Arc::new(AtomicU64::new(0));
+        let large_threads = Arc::new(AtomicUsize::new(0));
+        let randomx = ready.math() == Math::RandomX;
+        let placement = if randomx { affinity::placement(threads) } else { Vec::new() };
         let (found, shares) = std::sync::mpsc::channel();
         let handles = (0..threads as u64)
             .map(|offset| {
                 let (halt, tries, found, ready) = (halt.clone(), tries.clone(), found.clone(), ready.clone());
                 let start = next.wrapping_add(offset);
+                let cpu = placement.get(offset as usize).copied();
+                let large_threads = large_threads.clone();
                 thread::spawn(move || {
-                    let hasher = ready.hasher();
+                    if let Some(cpu) = cpu {
+                        affinity::pin(cpu);
+                    }
+                    let mut hasher = ready.hasher();
+                    let mut pipeline = Pipeline::default();
+                    if hasher.scratchpad_large() {
+                        large_threads.fetch_add(1, Ordering::Relaxed);
+                    }
                     let mut nonce = start;
+                    let mut next_share = || {
+                        let share = Share { account, nonce };
+                        nonce = nonce.wrapping_add(threads as u64);
+                        share
+                    };
                     while !halt.load(Ordering::Relaxed) {
-                        for _ in 0..batch {
-                            let share = Share { account, nonce };
-                            if hasher.number(&share) < target && found.send(share).is_err() {
-                                return;
+                        if randomx {
+                            let shares: [_; RANDOMX_BATCH] = std::array::from_fn(|_| next_share());
+                            for (value, share) in pipeline.hash(&mut hasher, &shares).into_iter().zip(shares) {
+                                if value < target && found.send(share).is_err() {
+                                    return 0;
+                                }
                             }
-                            nonce = nonce.wrapping_add(threads as u64);
+                        } else {
+                            for _ in 0..batch {
+                                let share = next_share();
+                                if hasher.number(&share) < target && found.send(share).is_err() {
+                                    return 0;
+                                }
+                            }
                         }
                         tries.fetch_add(batch, Ordering::Relaxed);
                     }
+                    nonce.wrapping_sub(start)
                 })
             })
             .collect();
-        Workers { seed, target, threads, halt, tries, handles, shares }
+        Workers { seed, target, threads, halt, tries, large_threads, handles, shares }
     }
 
     /// Stops the threads, and gives the nonce to carry on from and any
     /// shares they found last.
-    fn stop(self, next: u64, batch: u64) -> (u64, Vec<Share>) {
+    fn stop(self, next: u64) -> (u64, Vec<Share>) {
         self.halt.store(true, Ordering::Relaxed);
-        for handle in self.handles {
-            let _ = handle.join();
-        }
+        // Workers on different cores can run at different speeds. Resume
+        // past the fastest one's range when changing the nonce stride.
+        let advance = self.handles.into_iter().filter_map(|h| h.join().ok()).max().unwrap_or(0);
         let left = self.shares.try_iter().collect();
-        (next.wrapping_add(self.tries.load(Ordering::Relaxed) + self.threads as u64 * batch), left)
+        (next.wrapping_add(advance), left)
     }
 }
 
@@ -171,8 +258,7 @@ pub fn run_adjustable(
         let fresh = prepared.as_ref().is_none_or(|(key, ready)| *key != seed || ready.math() != math);
         // Other work, or another number of threads: the old threads stop.
         if workers.as_ref().is_some_and(|w| fresh || w.seed != seed || w.target != target || w.threads != want) {
-            let batch = prepared.as_ref().map_or(1, |(_, ready)| ready.batch());
-            let (carry_on, left) = workers.take().expect("checked above").stop(next, batch);
+            let (carry_on, left) = workers.take().expect("checked above").stop(next);
             next = carry_on;
             for share in left {
                 submit(share, &mut sent, &mut taken);
@@ -204,11 +290,11 @@ pub fn run_adjustable(
         }
         let tries = running.tries.load(Ordering::Relaxed) - before;
         let tries_per_second = tries as f64 / started.elapsed().as_secs_f64().max(0.001);
-        report(client, Event::Round { tries_per_second, sent, taken });
+        let large_threads = running.large_threads.load(Ordering::Relaxed);
+        report(client, Event::Round { tries_per_second, sent, taken, threads: running.threads, large_threads });
     }
     if let Some(running) = workers.take() {
-        let batch = prepared.as_ref().map_or(1, |(_, ready)| ready.batch());
-        for share in running.stop(next, batch).1 {
+        for share in running.stop(next).1 {
             let _ = client.submit_share(share);
         }
     }
@@ -219,10 +305,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn pipeline_requires_a_repeatable_speedup() {
+        for (batch_ms, expected) in [(90, true), (99, false), (100, false), (115, false)] {
+            let mut choice = Pipeline::default();
+            let mut batched = 0;
+            for group in 0..Pipeline::GROUPS {
+                let batch = choice.enabled();
+                batched += usize::from(batch);
+                let elapsed = if group == 6 { 2000 } else if batch { batch_ms } else { 100 };
+                choice.record(Duration::from_millis(elapsed));
+            }
+            assert_eq!(batched, Pipeline::GROUPS / 2);
+            assert_eq!(choice.enabled(), expected);
+        }
+    }
+
+    #[test]
     fn counts_end_at_every_thread() {
-        assert_eq!(bench_counts(10), vec![2, 4, 6, 8, 10]);
-        assert_eq!(bench_counts(28), vec![5, 10, 15, 20, 25, 28]);
-        assert_eq!(bench_counts(4), vec![1, 2, 3, 4]);
+        assert_eq!(benchmark_steps(10, 0, 0), vec![2, 4, 6, 8, 10]);
+        assert_eq!(benchmark_steps(28, 14, 16), vec![5, 10, 14, 15, 16, 20, 25, 28]);
+        assert_eq!(benchmark_steps(24, 12, 24), vec![4, 8, 12, 16, 20, 24]);
+        assert_eq!(benchmark_steps(4, 2, 12), vec![1, 2, 3, 4]);
         assert_eq!(bench_counts(1), vec![1]);
     }
 

@@ -149,7 +149,7 @@ fn report_rig(mut dir: PathBuf) -> ! {
         let report = serde_json::json!({
             "mining": mining,
             "tries_per_second": if mining { s.tries_per_second } else { 0.0 },
-            "threads": s.threads,
+            "threads": s.active_threads,
             "epoch": s.epoch.unwrap_or(0),
             "shares": s.taken,
             "address": s.address,

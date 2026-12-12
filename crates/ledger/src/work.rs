@@ -292,8 +292,8 @@ pub struct Prepared {
     /// Large pages claimed for the mining threads before the dataset took
     /// its 2 GB, each handed over as a thread starts (Windows).
     spare: std::sync::Mutex<Vec<spare::Block>>,
-    /// Set when a thread's 2 MB still had to go in plain memory.
-    plain_threads: std::sync::atomic::AtomicBool,
+    /// Try large pages for each scratchpad even if the dataset didn't fit.
+    try_large: bool,
 }
 
 /// On Windows, memory that has been in use for hours is scattered, and few
@@ -418,21 +418,28 @@ impl Prepared {
         #[cfg(feature = "randomx")]
         if math == Math::RandomX {
             let cache_in = |large| RandomXCache::new(mining_flags(large), seed.as_bytes()).ok();
-            let made = try_large
-                .then(|| cache_in(true))
-                .flatten()
-                .or_else(|| cache_in(false))
-                .expect("RandomX cannot allocate its 256 MB cache");
+            // The 256 MiB cache is temporary. Leave Linux's reserved pages
+            // for the dataset and scratchpads. On Windows the large cache
+            // also enables the lock-pages privilege for spare::claim.
+            let big_cache = (try_large && cfg!(windows)).then(|| cache_in(true)).flatten();
+            let used_large_cache = big_cache.is_some();
+            let plain_cache = || cache_in(false).expect("RandomX cannot allocate its 256 MB cache");
+            let mut made = big_cache.unwrap_or_else(plain_cache);
             if try_large {
                 spare = spare::claim(std::thread::available_parallelism().map_or(8, |n| n.get()));
             }
-            let in_large = || RandomXDataset::new(mining_flags(true) | RandomXFlag::FLAG_FULL_MEM, made.clone(), 0).ok();
-            let mut full_large = if try_large { in_large() } else { None };
+            let in_large = |cache: &RandomXCache| RandomXDataset::new(mining_flags(true) | RandomXFlag::FLAG_FULL_MEM, cache.clone(), 0).ok();
+            let mut full_large = if try_large { in_large(&made) } else { None };
             // The blocks set aside may be what the dataset lacked: it comes
             // first, so give them back and try again.
             if try_large && full_large.is_none() && !spare.is_empty() {
                 spare.clear();
-                full_large = in_large();
+                full_large = in_large(&made);
+            }
+            if full_large.is_none() && used_large_cache {
+                drop(made);
+                made = plain_cache();
+                full_large = in_large(&made);
             }
             if let Some(full) = full_large {
                 dataset = Some(Shared(full));
@@ -449,7 +456,7 @@ impl Prepared {
         if !large {
             spare.clear();
         }
-        Prepared { math, seed: *seed, dataset, cache, large, spare: std::sync::Mutex::new(spare), plain_threads: Default::default() }
+        Prepared { math, seed: *seed, dataset, cache, large, spare: std::sync::Mutex::new(spare), try_large }
     }
 
     /// Makes ready to mine in light mode only: no 2 GB dataset, a quick
@@ -459,7 +466,7 @@ impl Prepared {
         let cache = (math == Math::RandomX).then(|| Shared(light_cache(seed)));
         #[cfg(not(feature = "randomx"))]
         let cache = if math == Math::RandomX { no_randomx() } else { None };
-        Prepared { math, seed: *seed, dataset: None, cache, large: false, spare: Default::default(), plain_threads: Default::default() }
+        Prepared { math, seed: *seed, dataset: None, cache, large: false, spare: Default::default(), try_large: false }
     }
 
     pub fn math(&self) -> Math {
@@ -476,21 +483,18 @@ impl Prepared {
         self.large
     }
 
-    /// Whether every mining thread so far also has its 2 MB in large pages.
-    pub fn threads_in_large_pages(&self) -> bool {
-        self.large && !self.plain_threads.load(std::sync::atomic::Ordering::Relaxed)
-    }
-
     /// How many tries to make between looks at whether to stop.
     pub fn batch(&self) -> u64 {
         match self.math {
             Math::Blake3 => 4096,
-            Math::RandomX => 8,
+            Math::RandomX => RANDOMX_BATCH as u64,
         }
     }
 
     /// A hasher for one thread.
     pub fn hasher(&self) -> Hasher {
+        #[allow(unused_mut)]
+        let mut scratchpad_large = false;
         #[cfg(not(feature = "randomx"))]
         let vm: Option<Machine> = match (&self.dataset, &self.cache) {
             (Some(never), _) => match *never {},
@@ -501,38 +505,52 @@ impl Prepared {
         let flags = RandomXFlag::get_recommended_flags();
         #[cfg(feature = "randomx")]
         let vm = match (&self.dataset, &self.cache) {
-            // Each machine's 2 MB scratchpad goes in a large page too when the
-            // dataset does (much faster), and in plain memory when no large
-            // page is left: RandomX then can't make the machine, which our
-            // randomx-rs reports instead of crashing on the first hash.
+            // A single 2 MiB page may still fit after the 2 GiB request failed.
             (Some(dataset), _) => {
                 let full = flags | RandomXFlag::FLAG_FULL_MEM;
-                let large = if self.large {
+                let large = if self.try_large {
                     // The block claimed for this thread, freed for its machine.
                     drop(self.spare.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).pop());
                     RandomXVM::new(full | RandomXFlag::FLAG_LARGE_PAGES, None, Some(dataset.0.clone())).ok()
                 } else {
                     None
                 };
-                if self.large && large.is_none() {
-                    self.plain_threads.store(true, std::sync::atomic::Ordering::Relaxed);
-                }
+                scratchpad_large = large.is_some();
                 Some(large.unwrap_or_else(|| RandomXVM::new(full, None, Some(dataset.0.clone())).expect("RandomX cannot make a machine")))
             }
             (None, Some(cache)) => Some(RandomXVM::new(flags, Some(cache.0.clone()), None).expect("RandomX cannot make a machine")),
             (None, None) => None,
         };
-        Hasher { seed: self.seed, vm }
+        Hasher { seed: self.seed, vm, scratchpad_large }
     }
 }
+
+/// One stop-check interval, with the last hash flushed before returning.
+pub const RANDOMX_BATCH: usize = 8;
 
 /// One mining thread's hasher.
 pub struct Hasher {
     seed: Hash32,
     vm: Option<Machine>,
+    scratchpad_large: bool,
 }
 
 impl Hasher {
+    pub fn scratchpad_large(&self) -> bool {
+        self.scratchpad_large
+    }
+
+    /// Same numbers as independent calls, in input order. Only miners
+    /// pipeline work. A validator still checks a single share at a time.
+    pub fn numbers(&mut self, shares: &[Share; RANDOMX_BATCH]) -> [u64; RANDOMX_BATCH] {
+        #[cfg(feature = "randomx")]
+        if let Some(vm) = &mut self.vm {
+            let inputs = shares.each_ref().map(|share| input(&self.seed, share));
+            return vm.calculate_hash_batch(&inputs).map(|digest| number(&digest));
+        }
+        shares.each_ref().map(|share| self.number(share))
+    }
+
     /// The share's number: below the target, it counts.
     pub fn number(&self, share: &Share) -> u64 {
         match &self.vm {
@@ -553,8 +571,14 @@ mod tests {
     fn miners_and_validators_agree_on_every_share() {
         let seed = Hash32([5; 32]);
         let shares: Vec<Share> = (0..4).map(|nonce| Share { account: Hash32([9; 32]), nonce }).collect();
-        let light = Prepared { math: Math::RandomX, seed, dataset: None, cache: Some(Shared(light_cache(&seed))), large: false, spare: Default::default(), plain_threads: Default::default() };
-        let hasher = light.hasher();
+        let light = Prepared::light_only(Math::RandomX, &seed);
+        let mut hasher = light.hasher();
+        // Two consecutive strided batches across nonce wrap. Verify every
+        // result, including the first and the flushed last one.
+        for start in [u64::MAX - 50, 141] {
+            let batch = std::array::from_fn(|i| Share { account: Hash32([9; 32]), nonce: start.wrapping_add(24 * i as u64) });
+            assert_eq!(hasher.numbers(&batch), batch.each_ref().map(|share| judge(Math::RandomX, &seed, share)));
+        }
         for share in &shares {
             let judged = judge(Math::RandomX, &seed, share);
             assert_eq!(judged, hasher.number(share), "the miner's number is the validator's");
@@ -583,11 +607,12 @@ mod tests {
                     .map(|t| {
                         let ready = ready.clone();
                         scope.spawn(move || {
-                            let hasher = ready.hasher();
+                            let mut hasher = ready.hasher();
                             let mut n = 0;
                             while started.elapsed().as_secs() < 15 {
-                                hasher.number(&Share { account: Hash32([1; 32]), nonce: t << 40 | n });
-                                n += 1;
+                                let batch = std::array::from_fn(|i| Share { account: Hash32([1; 32]), nonce: (t << 40) | (n + i as u64) });
+                                std::hint::black_box(hasher.numbers(&batch));
+                                n += RANDOMX_BATCH as u64;
                             }
                             n
                         })

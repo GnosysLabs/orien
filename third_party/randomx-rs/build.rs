@@ -26,7 +26,10 @@ use cmake::Config;
 
 #[allow(clippy::too_many_lines)]
 fn main() {
-    let mut config = Config::new(env::var("RANDOMX_DIR").unwrap_or_else(|_| "RandomX".to_string()));
+    let source = env::var("RANDOMX_DIR").unwrap_or_else(|_| "RandomX".to_string());
+    println!("cargo:rerun-if-changed={source}");
+    let mut config = Config::new(source);
+    let mut batch = cc::Build::new();
     config.define("DARCH", "native");
     // Android: CMake builds with the NDK's own toolchain file.
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
@@ -34,18 +37,34 @@ fn main() {
             .iter()
             .find_map(|name| env::var(name).ok())
             .expect("set NDK_HOME to the Android NDK");
-        let abi = match env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
-            Ok("aarch64") => "arm64-v8a",
-            Ok("arm") => "armeabi-v7a",
-            Ok("x86") => "x86",
-            _ => "x86_64",
+        let (abi, target) = match env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
+            Ok("aarch64") => ("arm64-v8a", "aarch64-linux-android"),
+            Ok("arm") => ("armeabi-v7a", "armv7a-linux-androideabi"),
+            Ok("x86") => ("x86", "i686-linux-android"),
+            _ => ("x86_64", "x86_64-linux-android"),
         };
+        // Use the same NDK for the C shim even when only NDK_HOME is set.
+        for host in ["darwin-x86_64", "linux-x86_64", "windows-x86_64"] {
+            let bin = std::path::PathBuf::from(format!("{ndk}/toolchains/llvm/prebuilt/{host}/bin"));
+            if bin.is_dir() {
+                let suffix = if cfg!(windows) { ".cmd" } else { "" };
+                batch.compiler(bin.join(format!("{target}24-clang{suffix}"))).archiver(bin.join("llvm-ar"));
+                break;
+            }
+        }
         config
             .define("CMAKE_TOOLCHAIN_FILE", format!("{ndk}/build/cmake/android.toolchain.cmake"))
             .define("ANDROID_ABI", abi)
             .define("ANDROID_PLATFORM", "android-24");
     }
     let randomx_path = config.build();
+
+    println!("cargo:rerun-if-changed=src/batch.c");
+    println!("cargo:rerun-if-env-changed=RANDOMX_DIR");
+    batch
+        .include(randomx_path.join("include"))
+        .file("src/batch.c")
+        .compile("randomx_batch");
 
     println!("cargo:rustc-link-search=native={}/lib64", randomx_path.display());
     println!("cargo:rustc-link-search=native={}/lib", randomx_path.display());

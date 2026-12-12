@@ -116,6 +116,6 @@ minisign-verify = "0.2"
 # A pretend Bitcoin network, for testing whole swaps.
 orien-swap = { path = "../../crates/swap", features = ["testing"] }
 
-# randomx-rs with one fix: it reports when RandomX could not make a machine.
+# Vendored for fallible VM creation and allocation-free mining batches.
 [patch.crates-io]
 randomx-rs = { path = "../../third_party/randomx-rs" }

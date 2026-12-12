@@ -1868,13 +1868,13 @@ fn benchmark(account: &str, genesis_file: &Path) -> Result<()> {
         Event::Prepared { light, large_pages, .. } => {
             println!(
                 "  ready{}",
-                if light { ", in light mode (short of memory, so slower)" } else if large_pages { ", in large pages" } else { "" }
+                if light { ", in light mode (short of memory, so slower)" } else if large_pages { ", dataset in large pages" } else { ", dataset in ordinary memory" }
             );
             // A new epoch midway: this setting starts over.
             skip = true;
             speeds.clear();
         }
-        Event::Round { tries_per_second, .. } => {
+        Event::Round { tries_per_second, large_threads, threads: active, .. } => {
             // The first round on a new setting may have begun on the old
             // one, or with the machines warming up: two after it count.
             if std::mem::take(&mut skip) {
@@ -1885,7 +1885,7 @@ fn benchmark(account: &str, genesis_file: &Path) -> Result<()> {
                 return;
             }
             let speed = speeds.iter().sum::<f64>() / speeds.len() as f64;
-            println!("  {:>3} cores: {} tries a second", counts[step], speed.round() as u64);
+            println!("  {active:>3} threads: {} tries a second, {large_threads}/{active} scratchpads in large pages", speed.round() as u64);
             results.push((counts[step], speed));
             speeds.clear();
             skip = true;
@@ -1930,6 +1930,7 @@ fn mine(account: &str, threads: usize, genesis_file: &Path, paired: Option<rig::
     let mut said = std::time::Instant::now();
     let mut reporter = paired.map(|p| rig::Reporter::new(p, account.to_string(), threads));
     let never = std::sync::atomic::AtomicBool::new(false);
+    let mut show_pages = false;
     miner::run(&client, account, threads, &never, |client, event| match event {
         Event::Epoch { epoch, target } => {
             if let Some(reporter) = reporter.as_mut() {
@@ -1946,15 +1947,19 @@ fn mine(account: &str, threads: usize, genesis_file: &Path, paired: Option<rig::
             println!("epoch {epoch}: getting RandomX ready (up to a minute, with 2 GB of memory)...");
         }
         Event::Prepared { light, large_pages, .. } => {
+            show_pages = !light && cfg!(any(windows, target_os = "linux"));
             if light {
                 println!("  ready, in light mode: this computer lacks the memory for the full 2 GB, so it mines several times slower");
             } else if large_pages {
-                println!("  ready, in large pages");
+                println!("  ready, dataset in large pages");
             } else {
-                println!("  ready");
+                println!("  ready, dataset in ordinary memory");
             }
         }
-        Event::Round { tries_per_second, sent, taken } => {
+        Event::Round { tries_per_second, sent, taken, threads, large_threads } => {
+            if std::mem::take(&mut show_pages) {
+                println!("  {large_threads}/{threads} thread scratchpads in large pages");
+            }
             let rate = if tries_per_second >= 1e6 {
                 format!("{:.1} million", tries_per_second / 1e6)
             } else {

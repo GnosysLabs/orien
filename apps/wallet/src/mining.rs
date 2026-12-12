@@ -35,6 +35,10 @@ pub struct Status {
     pub light: bool,
     /// RandomX's dataset sits in large pages this epoch, which mines faster.
     pub large_pages: bool,
+    /// Counts for the last measured worker group. The slider can already
+    /// show the next requested count while the current round finishes.
+    pub active_threads: usize,
+    pub large_threads: usize,
     /// Rounds of mining reported so far, so the benchmark knows when a
     /// new thread count has had a whole round to itself.
     pub rounds: u64,
@@ -176,13 +180,22 @@ pub fn start(account: AccountId, threads: usize, connect: impl FnOnce() -> Resul
                 s.found = 0;
                 s.taken = 0;
             }),
-            Event::Preparing { .. } => set(|s| s.preparing = true),
+            Event::Preparing { .. } => set(|s| {
+                s.preparing = true;
+                s.tries_per_second = 0.0;
+                s.active_threads = 0;
+                s.large_threads = 0;
+                s.large_pages = false;
+                s.light = false;
+            }),
             Event::Prepared { light, large_pages, .. } => set(|s| {
                 s.preparing = false;
                 s.light = light;
                 s.large_pages = large_pages;
             }),
-            Event::Round { tries_per_second, sent, taken } => set(|s| {
+            Event::Round { tries_per_second, sent, taken, threads, large_threads } => set(|s| {
+                s.active_threads = threads;
+                s.large_threads = large_threads;
                 s.tries_per_second = tries_per_second;
                 s.rounds += 1;
                 s.found += sent;
@@ -223,38 +236,33 @@ static BENCH_STOP: AtomicBool = AtomicBool::new(false);
 /// None if mining stopped or the benchmark was cancelled. Real mining, so
 /// shares found still count.
 fn measure(threads: usize) -> Option<f64> {
+    // Phones warm up more slowly, so take more samples there.
+    let samples = if cfg!(target_os = "android") { 5 } else { 2 };
     'again: loop {
         if !set_threads(threads) { return None; }
-        let wait = |after: u64| -> Option<Option<f64>> {
-            loop {
-                if BENCH_STOP.load(Ordering::Relaxed) { return None; }
-                let s = status();
-                if !s.running { return None; }
-                if s.preparing { return Some(None); }
-                if s.rounds > after { return Some(Some(s.tries_per_second)); }
-                std::thread::sleep(std::time::Duration::from_millis(250));
-            }
-        };
-        // The round under way began on the old count: let it finish first.
-        // Phones measure longer: they slow down as they warm up, and the
-        // speed that lasts is the one that counts.
-        let rounds = if cfg!(target_os = "android") { 6 } else { 3 };
-        let start = status().rounds;
-        let mut speeds = Vec::new();
-        for after in start..start + rounds {
-            match wait(after)? {
-                None => {
-                    // A new epoch: wait until RandomX is ready, then again.
-                    while status().preparing {
-                        if BENCH_STOP.load(Ordering::Relaxed) || !status().running { return None; }
-                        std::thread::sleep(std::time::Duration::from_millis(500));
-                    }
-                    continue 'again;
+        // Discard the round already under way. Count each subsequent
+        // measurement just once, even if the UI slept through a round.
+        let mut last = status().rounds;
+        let mut settling = true;
+        let mut speeds = Vec::with_capacity(samples);
+        while speeds.len() < samples {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            let s = status();
+            if BENCH_STOP.load(Ordering::Relaxed) || !s.running { return None; }
+            if s.preparing {
+                while status().preparing {
+                    if BENCH_STOP.load(Ordering::Relaxed) || !status().running { return None; }
+                    std::thread::sleep(std::time::Duration::from_millis(500));
                 }
-                Some(speed) => speeds.push(speed),
+                continue 'again;
             }
+            if s.rounds <= last { continue; }
+            last = s.rounds;
+            if std::mem::take(&mut settling) { continue; }
+            if s.active_threads != threads { return None; }
+            speeds.push(s.tries_per_second);
         }
-        return Some(speeds[1..].iter().sum::<f64>() / (speeds.len() - 1) as f64);
+        return Some(speeds.iter().sum::<f64>() / samples as f64);
     }
 }
 
@@ -280,7 +288,6 @@ pub fn benchmark(back: usize, done: impl FnOnce(Sweet) + Send + 'static) -> bool
                 None => break,
             }
         }
-        set(|s| s.bench = None);
         match miner::sweet_of(&results).filter(|_| results.len() == counts.len()) {
             Some((threads, tries_per_second)) => {
                 set_threads(threads);
@@ -288,6 +295,8 @@ pub fn benchmark(back: usize, done: impl FnOnce(Sweet) + Send + 'static) -> bool
             }
             None => { set_threads(back); }
         }
+        // A poll that sees the benchmark finish can now read its saved result.
+        set(|s| s.bench = None);
     });
     true
 }

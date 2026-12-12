@@ -42,6 +42,7 @@ pub struct randomx_vm {
 }
 
 extern "C" {
+    pub fn orien_randomx_batch(vm: *mut randomx_vm, input: *const u8, stride: usize, count: usize, output: *mut u8);
     pub fn randomx_alloc_cache(flags: c_uint) -> *mut randomx_cache;
     pub fn randomx_init_cache(cache: *mut randomx_cache, key: *const c_void, keySize: usize);
     pub fn randomx_release_cache(cache: *mut randomx_cache);
