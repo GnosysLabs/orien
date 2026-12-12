@@ -5,9 +5,9 @@ import { SupplyCurve } from '@/components/SupplyCurve'
 import { NetworkGlobe } from '@/components/NetworkGlobe'
 import { IPhoneApp } from '@/components/IPhoneApp'
 import { AndroidApp } from '@/components/AndroidApp'
-import { SiteVideo } from '@/components/SiteVideo'
+import { SiteYouTube } from '@/components/SiteYouTube'
 import { DiscordIcon, YouTubeIcon } from '@/components/Header'
-import { DISCORD, INTRODUCTION_VIDEO } from '@/lib/brand'
+import { DISCORD, INTRODUCTION_VIDEO, INTRODUCTION_VIDEO_ID } from '@/lib/brand'
 
 export const metadata: Metadata = {
   title: { absolute: 'Orien: the quantum-proof cryptocurrency, final in a blink' },
@@ -76,9 +76,9 @@ export default function HomePage() {
         <IPhoneApp />
         <AndroidApp />
 
-        {/* The introduction video: nothing loads until it is played. */}
+        {/* The introduction video, from YouTube: its player loads only when played. */}
         <div className="mx-auto mt-10 max-w-3xl">
-          <SiteVideo name="orien-intro" label="Introduction to Orien, under two minutes" />
+          <SiteYouTube id={INTRODUCTION_VIDEO_ID} label="A quantum-proof cryptocurrency you mine on your own computer" />
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/try/"
