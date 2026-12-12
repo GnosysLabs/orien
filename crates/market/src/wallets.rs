@@ -106,6 +106,17 @@ pub trait Payments: Send + Sync {
         None
     }
 
+    /// The orders of the hour under way, final already, which the lists of
+    /// the last checkpoint leave out.
+    fn epoch_orders(&self) -> Vec<orien_ledger::Order> {
+        Vec::new()
+    }
+
+    /// What `account` had behind `operator` at the last checkpoint.
+    fn behind(&self, _account: &AccountId, _operator: &AccountId) -> u64 {
+        0
+    }
+
     /// This epoch's validators, in the order the last checkpoint named
     /// them.
     fn members(&self) -> Vec<orien_ledger::Member> {
@@ -328,6 +339,14 @@ impl Payments for Network {
 
     fn fresh_commission(&self, operator: &AccountId) -> Option<u32> {
         self.client.fresh_commission(operator)
+    }
+
+    fn epoch_orders(&self) -> Vec<orien_ledger::Order> {
+        self.client.epoch_orders().unwrap_or_default()
+    }
+
+    fn behind(&self, account: &AccountId, operator: &AccountId) -> u64 {
+        self.client.proven_delegations(account).map_or(0, |record| record.behind(operator))
     }
 
     fn members(&self) -> Vec<orien_ledger::Member> {

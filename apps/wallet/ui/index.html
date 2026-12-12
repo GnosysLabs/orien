@@ -20902,6 +20902,14 @@
   const skLong = (hours) => hours < 48 ? (hours <= 1 ? "About 1 hour" : `About ${hours} hours`) : `About ${Math.round(hours / 24)} days`;
   const skListed = (account) => (sk.dir && (sk.dir.validators || []).find((v) => v.account === account)) || null;
   const skNet = (account) => (sk.now && sk.now.validators.find((v) => v.account === account)) || null;
+  // The commission in force. Orien Network's list counts one set since the
+  // last checkpoint, as the network does; the network's own list, read from
+  // that checkpoint, catches up an hour later.
+  const skRate = (account) => {
+    const listed = skListed(account), net = skNet(account);
+    if (listed && listed.commission_set && listed.commission_percent != null) return String(listed.commission_percent);
+    return net ? net.commission : null;
+  };
   const skBehind = (account) => (sk.now && sk.now.behind.find((b) => b.validator === account)) || null;
   // What a validator goes by: its own page, else its operator's profile,
   // else its address.
@@ -21020,7 +21028,7 @@
       if (net && net.raise) notes.push(`<div>${skRaise(net.raise)}</div>`);
       const earned = skEarned(b.validator);
       return `<div class="sk-card">
-        <div class="sk-who">${skFace(b.validator)}<div class="sk-name"><b data-no-i18n>${esc(who.name)}</b><small>${net ? `<span>Commission</span> <span data-no-i18n>${esc(net.commission)}%</span>` : ""}</small></div>
+        <div class="sk-who">${skFace(b.validator)}<div class="sk-name"><b data-no-i18n>${esc(who.name)}</b><small>${net ? `<span>Commission</span> <span data-no-i18n>${esc(skRate(b.validator))}%</span>` : ""}</small></div>
           <div class="sk-amt"><b data-no-i18n>${esc(skBrief(b.amount))}</b><small>ORN</small></div></div>
         ${earned > 0n ? `<div class="sk-nums"><span><span>Earned</span><b data-no-i18n>${esc(skBrief(skShow(earned)))}</b></span></div>` : ""}
         ${skFresh(b)}
@@ -21082,7 +21090,7 @@
     // Never set, the network counts the most there is; that is no rate
     // anyone chose, so it is not shown as one.
     const rated = sk.now.rate_set !== false;
-    $("sk-own-rate").textContent = rated ? own.commission + "%" : "Not set";
+    $("sk-own-rate").textContent = rated ? skRate(own.account) + "%" : "Not set";
     if (rated) $("sk-own-rate").setAttribute("data-no-i18n", ""); else $("sk-own-rate").removeAttribute("data-no-i18n");
     $("sk-rate-go").textContent = rated ? "Change" : "Set commission";
     $("sk-own-raise").hidden = !own.raise;
@@ -21222,9 +21230,9 @@
       $("sk-available").textContent = "";
       $("sk-unit").textContent = "%"; $("sk-max").hidden = true;
       const rated = n.rate_set !== false;
-      $("sk-amount").placeholder = n.own && rated ? n.own.commission : "0";
+      $("sk-amount").placeholder = n.own && rated ? skRate(n.own.account) : "0";
       $("sk-terms").innerHTML = rated
-        ? skRow("Current rate", `<span data-no-i18n>${esc(n.own ? n.own.commission : "")}%</span>`) + skRow("A cut starts", "From the next hour") + skRow("A raise starts", skWhen(n.raise_hours)) + skRow("Fee", fee)
+        ? skRow("Current rate", `<span data-no-i18n>${esc(n.own ? skRate(n.own.account) : "")}%</span>`) + skRow("A cut starts", "From the next hour") + skRow("A raise starts", skWhen(n.raise_hours)) + skRow("Fee", fee)
         : skRow("Current rate", "Not set") + skRow("Your first rate starts", "From the next hour") + skRow("Fee", fee);
       $("sk-terms-note").textContent = "A raise waits, so people staked behind you can leave first.";
     } else {
@@ -21237,7 +21245,7 @@
       if (action === "stake") {
         $("sk-sheet-title").textContent = "Stake ORN";
         $("sk-available").textContent = view && view.balance != null ? `${view.balance} ORN available` : "";
-        $("sk-terms").innerHTML = (net ? skRow("Commission", `<span data-no-i18n>${esc(net.commission)}%</span>`) : "")
+        $("sk-terms").innerHTML = (net ? skRow("Commission", `<span data-no-i18n>${esc(skRate(validator))}%</span>`) : "")
           + (net && net.raise ? skRow(esc(`Rises to ${net.raise.percent}% ${skWhen(net.raise.hours)}`), "") : "")
           + skRow("Unstaking takes", wait) + skRow("If it cheats", "You lose at least 10%") + skRow("Fee", fee);
         $("sk-terms-note").textContent = "Staked ORN leave your balance and earn from the next hour.";
@@ -21354,7 +21362,7 @@
       title.textContent = `${shown} ORN on their way back`;
       say.textContent = `They return to your balance ${skWhen(n ? n.wait_hours : 168)}`;
     } else {
-      const raise = n && n.own && Number(shown) > Number(n.own.commission);
+      const raise = n && n.own && Number(shown) > Number(skRate(n.own.account));
       title.textContent = `Commission set to ${shown}%`;
       say.textContent = raise ? `The new rate starts ${skWhen(n.raise_hours)}` : "The new rate applies from the next hour.";
     }
