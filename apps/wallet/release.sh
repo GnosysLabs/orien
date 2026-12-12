@@ -67,6 +67,13 @@ cd "$(dirname "$0")"
 APP=$(pwd)
 ROOT=$(cd ../.. && pwd)
 
+# A release never shows the Staking screens ahead of the network: that
+# switch is for test copies only (see build.rs).
+if [ -n "${ORIEN_STAKING_PREVIEW+set}" ]; then
+    echo "ORIEN_STAKING_PREVIEW is set: unset it before making a release" >&2
+    exit 1
+fi
+
 VERSION=${1:?"say which version, such as: bash apps/wallet/release.sh 0.2.0"}
 shift
 MINIMUM=""

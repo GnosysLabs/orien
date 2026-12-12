@@ -167,7 +167,8 @@ or check the firewall."
 
 **What it goes by.** A validator can have a page of its own: a name (3 to
 32 letters, numbers and spaces, and no two validators with the same one),
-up to 300 characters about it, and a picture. Its operator writes it in
+up to 300 characters about it, an official website and a picture. Its
+operator writes it in
 Orien Wallet, on the Your validator tab, and it shows in the list in place
 of their own profile. A validator with no page goes by its operator's Orien
 Network profile. Either way the list names the operator's profile beside
@@ -177,15 +178,21 @@ The operator proves the validator is theirs the way any wallet is proven in
 Orien Wallet: by verifying the wallet whose stake backs it, which takes a
 small payment only that wallet can sign. Only that account can write the
 page, and the page shows only while the wallet stays verified on it. Nobody
-can put a name on someone else's validator. The name, the words and the
-picture are screened like every profile's before they are saved, a name
-that could pass for Orien's own is refused, and a moderator can take a page
-down.
+can put a name on someone else's validator. The name, the words, the
+website's address and the picture are screened like every profile's before
+they are saved, a name that could pass for Orien's own is refused, and a
+moderator can take a page down.
+
+The website is a plain https address of a named site, at most 100
+characters: no `http://`, no bare numbers, no port and no sign-in name in
+front, which are how a link is made to look like somewhere it is not, and
+not orien.network, which no validator speaks for. The list shows the site's
+name; the whole address shows on hover and opens in the browser.
 
 | Request | Does |
 | --- | --- |
 | `GET /api/market/me/validators/{address}` | The page kept for the validator this wallet backs, and whether the signed-in account may write it. |
-| `PUT /api/market/me/validators/{address}` | Sets its `name` and `bio`. |
+| `PUT /api/market/me/validators/{address}` | Sets its `name`, `bio` and `website` (empty for none). |
 | `POST /api/market/me/validators/{address}/picture` | Sets its picture, sent as the body. `DELETE` takes it away. |
 
 ## In Orien Wallet

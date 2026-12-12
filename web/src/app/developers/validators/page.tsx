@@ -45,7 +45,7 @@ const CHECKS: [string, React.ReactNode, React.ReactNode][] = [
   [
     'It runs a current release',
     <>It runs the newest release among the validators, or that release came out less than a day ago.</>,
-    <>Leave automatic updates on, or run <Code>orien update</Code>.</>,
+    <>Leave automatic updates on, or update by hand: <Code>orien update</Code></>,
   ],
   [
     'It is one of this hour’s validators',
@@ -280,10 +280,9 @@ export default function ValidatorsPage() {
             week ahead. Until then the network refuses these orders, and everything above applies as written.
           </p>
           <p>
-            Once it opens, anyone can stake ORN behind your validator, from Orien Wallet or with{' '}
-            <Code>orien delegate</Code>. Their coins stay theirs: you can never spend them. They add to your
-            validator’s weight in the vote, up to <strong>20 times your own stake</strong>, so 10,000 ORN of your own
-            makes room for 200,000 more.
+            Once it opens, anyone can stake ORN behind your validator, from Orien Wallet or with the orien command.
+            Their coins stay theirs: you can never spend them. They add to your validator’s weight in the vote, up to
+            20 times your own stake, so 10,000 ORN of your own makes room for 200,000 more.
           </p>
           <ul className="list-disc space-y-2 pl-5">
             <li>
@@ -307,15 +306,15 @@ export default function ValidatorsPage() {
             </li>
             <li>
               <strong>The penalty is shared.</strong> A validator caught signing twice is barred for good, and a
-              share of everything staked on it is burned: <strong>your stake and the coins behind you, at the same
-              rate</strong>. The rate is three times the share of the vote caught cheating at the same checkpoint, at
+              share of everything staked on it is burned: your stake and the coins behind you, at the same rate. The
+              rate is three times the share of the vote caught cheating at the same checkpoint, at
               least 10% and at most everything. A validator with a twentieth of the vote slipping alone loses 15%;
               a third of the vote cheating together loses it all. What is left comes back after the usual week. Being offline costs
               nothing but the earnings you miss.
             </li>
           </ul>
           <p>
-            <Code>orien validators</Code> lists every validator with its stake, what is behind it and its commission.{' '}
+            <Code>orien delegate</Code> stakes behind a validator. <Code>orien validators</Code> lists every validator with its stake, what is behind it and its commission.{' '}
             <Code>orien staked</Code> shows what a wallet has staked and what is on its way back.
           </p>
         </Section>
@@ -324,9 +323,9 @@ export default function ValidatorsPage() {
       <Section title="The checks Orien Wallet runs">
         <p>
           The network takes a stake behind any validator. Orien Wallet is stricter: it offers a validator only while
-          it passes <strong>every</strong> check below. One that fails is shown greyed out with the reason, and nobody
-          can stake behind it from the app. In Orien Wallet, <strong>Staking</strong> then{' '}
-          <strong>Your validator</strong> shows how yours stands, with what the server found.
+          it passes every check below. One that fails is shown greyed out with the reason, and nobody can stake behind
+          it from the app. In Orien Wallet, the “Your validator” tab under Staking shows how yours stands, with what
+          the server found.
         </p>
         <div className="divide-y divide-line rounded-xl border border-line">
           {CHECKS.map(([name, passes, fix]) => (
@@ -343,12 +342,12 @@ export default function ValidatorsPage() {
 
       <Section title="Give it a name">
         <p>
-          A validator can have a name, a few words about it and a picture of its own, apart from your profile. People
+          A validator can have a name, a few words about it, a website and a picture of its own, apart from your profile. People
           see them when they choose a validator, so say where it runs, who looks after it and why they can rely on it.
         </p>
         <ol className="list-decimal space-y-2 pl-5">
           <li>
-            Open <strong>the wallet that staked</strong> in Orien Wallet (restore it from its 24-word recovery phrase
+            Open the wallet that staked in Orien Wallet (restore it from its 24-word recovery phrase
             if you staked with the orien command), and sign in to Orien Network.
           </li>
           <li>
@@ -356,8 +355,7 @@ export default function ValidatorsPage() {
             validator is yours.
           </li>
           <li>
-            Open <strong>Staking</strong>, then <strong>Your validator</strong>, and fill in the name (3 to 32 letters,
-            numbers and spaces), up to 300 characters about it, and a picture.
+            Open Staking, then “Your validator”, and fill in the name (3 to 32 letters, numbers and spaces), its website if it has one (an https address), up to 300 characters about it, and a picture.
           </li>
         </ol>
         <p>
@@ -386,8 +384,8 @@ export default function ValidatorsPage() {
             the network (NTP), and watch that the disk does not fill up.
           </li>
           <li>
-            <strong>Know when it stops.</strong> Run it as a service (above) and have something tell you when{' '}
-            <Code>orien ping HOST:7100</Code> stops answering.
+            <strong>Know when it stops.</strong> Run it as a service (above), and have something tell you when
+            this stops answering: <Code>orien ping HOST:7100</Code>
           </li>
           <li>
             <strong>Lock the door.</strong> Open only the validator’s port and the one you sign in on, sign in with
