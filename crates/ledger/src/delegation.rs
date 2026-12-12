@@ -18,6 +18,7 @@
 
 use crate::types::AccountId;
 use borsh::{BorshDeserialize, BorshSerialize};
+use orien_crypto::Hash32;
 
 /// The most an operator may keep of what coins behind its validator earn,
 /// in millionths: a half. An operator that has never set a commission
@@ -260,6 +261,41 @@ fn take(list: &mut Vec<(AccountId, u64)>, operator: &AccountId, amount: u64) -> 
         list.remove(place);
     }
     moved
+}
+
+/// A validator as someone choosing one to stake behind sees it.
+#[derive(Clone, Debug, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
+pub struct Operator {
+    /// The account of the person who runs it: what a `Delegate` order names.
+    pub account: AccountId,
+    /// Where its validator is reached.
+    pub address: String,
+    /// The root of its validator's signing key.
+    pub key: Hash32,
+    /// Its own stake.
+    pub own: u64,
+    /// Everything others have behind it, whether or not all of it counts.
+    pub delegated: u64,
+    /// How many accounts that is from.
+    pub backers: u32,
+    /// The share it keeps of what the coins of others earn, in millionths.
+    pub commission: u32,
+    /// A raise it has ordered: the first epoch that pays at the new rate,
+    /// and the rate.
+    pub raise: Option<(u64, u32)>,
+}
+
+impl Operator {
+    /// Its weight in the vote, if it is chosen: nothing while its own stake
+    /// is under `min_stake`.
+    pub fn weight(&self, min_stake: u64) -> u64 {
+        if self.own >= min_stake.max(1) { weight(self.own, self.delegated) } else { 0 }
+    }
+
+    /// How many more coins behind it would still count.
+    pub fn room(&self) -> u64 {
+        self.own.saturating_mul(WEIGHT_CAP).saturating_sub(self.delegated)
+    }
 }
 
 /// One validator's part in an epoch's payout.

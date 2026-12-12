@@ -658,6 +658,8 @@ struct Core {
     start: State,
     /// Proofs of accounts against that state, built on first use.
     proofs: Option<Proofs>,
+    /// The staked validators in that state, worked out on first use.
+    operators: Option<Vec<orien_ledger::Operator>>,
     state: State,
     certs: CertLog,
     /// The payments applied in this epoch, in order: each order, its
@@ -1133,9 +1135,10 @@ impl Core {
         promises.extend(left_out);
         self.conflicts.retain(|_, second| open(second));
         let state = State::from_snapshot(&snapshot, self.state.fees()).expect("a snapshot just written reads back");
-        self.state = ready(state, checkpoint.epoch + 1, &network);
+        self.state = ready(state, checkpoint.epoch + 1, &network, self.committee.delegation_from());
         self.start = self.state.clone();
         self.proofs = None;
+        self.operators = None;
         for signed in promises {
             let order = &signed.order;
             self.state.restore_lock(order.from, order.seq, order.digest(&network));
@@ -1247,7 +1250,11 @@ impl Core {
             // key this validator has already voted under is still kept, as
             // evidence for the checkpoint after this one.
             let order = &signed.order;
-            let conflicting = self.state.seq(&order.from) == order.seq
+            // An order of a kind the network does not take yet is evidence
+            // of nothing: validators still on the release before it could
+            // not read a checkpoint statement that carried it.
+            let conflicting = self.state.opens(&order.kind).is_ok()
+                && self.state.seq(&order.from) == order.seq
                 && self.state.lock(&order.from, order.seq).is_some_and(|voted| *voted != digest)
                 && self.state.authorizes(order, &signed_by);
             if conflicting {
@@ -1773,6 +1780,16 @@ impl Core {
                 let account = self.start.account(&id).cloned().zip(proofs.path(&id));
                 Response::Proof { epoch: self.committee.epoch(), account }
             }
+            Request::Delegations(id) => {
+                let proofs = self.proofs.get_or_insert_with(|| self.start.proofs());
+                let record = self.start.delegations(&id).cloned().zip(proofs.delegations(&id));
+                Response::Delegations { epoch: self.committee.epoch(), record }
+            }
+            Request::Operators => Response::Operators {
+                epoch: self.committee.epoch(),
+                from: self.committee.delegation_from(),
+                operators: self.operators.get_or_insert_with(|| self.start.operators()).clone(),
+            },
             Request::Pending(id) => Response::Pending(self.unfinished.get(&id).cloned()),
             Request::Root => Response::Root(*self.root.get_or_insert_with(|| self.state.root())),
             Request::Evidence(id) => Response::Evidence(
@@ -2148,11 +2165,13 @@ pub fn locks_from(network: &Hash32) -> u64 {
 }
 
 /// A state as the node works with it: set to the epoch it is in, and to the
-/// epoch its network opens locked payments at.
-fn ready(mut state: State, epoch: u64, network: &Hash32) -> State {
+/// epochs its network opens locked payments and staking behind validators
+/// at.
+fn ready(mut state: State, epoch: u64, network: &Hash32, delegation_from: u64) -> State {
     state.set_epoch(epoch);
     state.set_locks_from(locks_from(network));
     state.set_open_claims_from(open_claims_from(network));
+    state.set_delegation_from(delegation_from);
     state
 }
 
@@ -2280,7 +2299,7 @@ impl Node {
             }
             None => State::from_genesis(&config.genesis),
         };
-        let mut state = ready(state, epoch, &config.genesis.id());
+        let mut state = ready(state, epoch, &config.genesis.id(), config.genesis.delegation_from());
         let start = state.clone();
         let (mut applied, mut digests, mut held) = (Vec::new(), Vec::new(), HashMap::new());
         let mut pin = Pin::start(epoch);
@@ -2389,6 +2408,7 @@ impl Node {
             previous_time,
             start,
             proofs: None,
+            operators: None,
             state,
             certs,
             applied,

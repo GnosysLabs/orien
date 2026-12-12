@@ -1,7 +1,7 @@
 //! One validator's view of the ledger, and the two rules it enforces:
 //! when to vote for an order, and how a certified order changes balances.
 
-use crate::delegation::{self, Delegations, Earner, MAX_BACKED, MAX_COMMISSION, MAX_WAITING, STAKERS_SHARE};
+use crate::delegation::{self, Delegations, Earner, MAX_BACKED, MAX_COMMISSION, MAX_WAITING, Operator, STAKERS_SHARE};
 use crate::genesis::{Fees, Genesis};
 use crate::types::{AccountId, Kind, LOCK_EPOCHS, Order, SPARE_HEIGHT, SignedBy, Validator, address, lock_hash};
 use borsh::{BorshDeserialize, BorshSerialize};
@@ -749,6 +749,31 @@ impl State {
             }
         }
         delegated
+    }
+
+    /// Every account with coins staked behind a validator of its own whose
+    /// key is not banned, with what others have behind it and the terms it
+    /// offers them, in address order.
+    pub fn operators(&self) -> Vec<Operator> {
+        let backers = self.backers();
+        self.accounts
+            .iter()
+            .filter(|(_, account)| account.staked > 0)
+            .filter_map(|(id, account)| {
+                let validator = account.validator.as_ref().filter(|validator| !self.banned.contains(&validator.root))?;
+                let behind = backers.get(id).map(Vec::as_slice).unwrap_or_default();
+                Some(Operator {
+                    account: *id,
+                    address: validator.address.clone(),
+                    key: validator.root,
+                    own: account.staked,
+                    delegated: behind.iter().fold(0u64, |sum, (_, amount)| sum.saturating_add(*amount)),
+                    backers: behind.len() as u32,
+                    commission: self.commission(id),
+                    raise: self.delegations.get(id).and_then(|record| record.raise),
+                })
+            })
+            .collect()
     }
 
     /// The commission `operator`'s validator takes now, in millionths.

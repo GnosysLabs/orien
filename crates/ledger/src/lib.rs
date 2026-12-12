@@ -16,7 +16,7 @@ pub mod state;
 pub mod types;
 pub mod work;
 
-pub use delegation::Delegations;
+pub use delegation::{Delegations, Operator};
 pub use genesis::{Allocation, BitcoinBlock, Committee, Fees, Genesis, RandomXFrom, SeatAddresses, Work, Member, ValidatorInfo, VerifyError};
 pub use state::{
     Accepted, Account, Applied, CancelError, Checked, Credit, Escrow, Escrows, FEES, FORFEITED, Income, LocksProof, MINT, REWARDS, Proofs, Reject, Revealed, Signer,

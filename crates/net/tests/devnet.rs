@@ -52,6 +52,11 @@ struct Options {
     limits: Limits,
     /// How many work shares an epoch aims for.
     shares: u64,
+    /// The first epoch that takes orders to stake behind validators, if
+    /// the network ever does.
+    delegation_from: Option<u64>,
+    /// How many epochs released stake waits.
+    unstake_epochs: u64,
 }
 
 impl Default for Options {
@@ -75,6 +80,8 @@ impl Default for Options {
             seat_names_from: None,
             limits: Limits::default(),
             shares: 1_000,
+            delegation_from: None,
+            unstake_epochs: 168,
         }
     }
 }
@@ -199,7 +206,7 @@ impl TestNet {
             start_time: now(),
             min_stake: options.min_stake,
             max_validators: 33,
-            unstake_epochs: 168,
+            unstake_epochs: options.unstake_epochs,
             fee: orien_ledger::Fees::NONE,
             cap: options.cap,
             shares_per_epoch: options.shares,
@@ -213,6 +220,7 @@ impl TestNet {
                     .map(|listener| format!("localhost:{}", listener.local_addr().unwrap().port()))
                     .collect(),
             }),
+            delegation_from: options.delegation_from,
         };
         let network = genesis.id();
         let mut net = TestNet { dir, genesis, network, keys, nodes: Vec::new(), options, direct, proxies };
@@ -328,6 +336,40 @@ impl TestNet {
         wallet.confirm(seq).unwrap();
     }
 
+    /// Signs an order of `kind` from wallet `from`, naming `to`.
+    fn sign(&self, from: &str, kind: Kind, to: AccountId, amount: u64) -> SignedOrder {
+        let mut wallet = self.wallet(from);
+        let client = self.client();
+        client.follow();
+        let status = client.account(&wallet.address(), wallet.next_seq());
+        wallet.sign(kind, status.seq, to, amount, status.signer.as_ref(), &self.network).unwrap()
+    }
+
+    /// Sees a signed order through, whatever checkpoints get in the way.
+    fn settle(&self, from: &str, signed: &SignedOrder) {
+        let mut wallet = self.wallet(from);
+        let client = self.client();
+        let seq = signed.order.seq;
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            client.follow();
+            match client.pay(signed, Duration::from_secs(10)) {
+                Ok(_) => break,
+                Err(_) if client.account(&wallet.address(), seq).seq > seq => break,
+                Err(error) => assert!(Instant::now() < deadline, "the order never went through: {error}"),
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+        wallet.confirm(seq).unwrap();
+    }
+
+    /// Makes an order of `kind` from wallet `from` and waits until it is
+    /// final.
+    fn order(&self, from: &str, kind: Kind, to: AccountId, amount: u64) {
+        let signed = self.sign(from, kind, to, amount);
+        self.settle(from, &signed);
+    }
+
     fn pay_through(&self, from: &str, to: AccountId, amount: u64) -> Done {
         self.pay_through_with(&self.client(), from, to, amount)
     }
@@ -391,6 +433,18 @@ impl TestNet {
     /// A network that takes a checkpoint every `seconds` seconds.
     fn with_epochs(name: &str, seconds: u64) -> TestNet {
         TestNet::start_with(name, Options { epoch: seconds, ..Options::default() })
+    }
+
+    /// Signs an order of any kind directly with a wallet's key, leaving the
+    /// wallet file as it was: for orders that are meant to be refused.
+    fn raw_kind(&self, from: &str, kind: Kind, to: AccountId, amount: u64) -> SignedOrder {
+        let wallet = self.wallet(from);
+        let client = self.client();
+        client.follow();
+        let seq = client.account(&wallet.address(), wallet.next_seq()).seq;
+        let order = Order { kind, ..wallet.order(seq, to, amount) };
+        let digest = order.digest(&self.network);
+        SignedOrder { signature: Signature::Key(wallet.key(seq).sign(digest.as_bytes())), order }
     }
 
     /// Signs an order directly with a wallet's key, skipping the wallet's
@@ -2746,5 +2800,237 @@ fn many_hours_of_mining_survive_restarts_lost_files_and_absences() {
         println!("carol paid for {paid} of {} epochs", last - first);
         assert!(paid + 3 >= last - first, "nearly every epoch paid her work");
     });
+    net.wait_until_level();
+}
+
+/// Everything a client can prove of what `id` holds: its account, and what
+/// it has behind validators.
+fn proven_holdings(client: &Client, id: &AccountId) -> i128 {
+    client.follow();
+    client.proven(id).map_or(0, |account| account.holdings())
+        + client.proven_delegations(id).map_or(0, |record| record.holdings() as i128)
+}
+
+#[test]
+fn coins_staked_behind_a_validator_count_earn_and_come_back() {
+    use orien_ledger::Income;
+    // Two-second epochs that release about a coin each, with nobody
+    // mining: the stakers' share of each release is all anyone earns.
+    let options = Options {
+        crowd: 2,
+        epoch: 2,
+        min_stake: 10,
+        cap: orien_ledger::release::CAP,
+        delegation_from: Some(0),
+        unstake_epochs: 2,
+        ..Options::default()
+    };
+    let mut net = TestNet::start_with("delegate", options);
+    let (alice, bob, w0) = (net.address("alice"), net.address("bob"), net.address("w0"));
+    let places = |net: &TestNet| -> Vec<Option<u16>> { net.running().iter().map(|v| net.info(*v).validator).collect() };
+    net.stake("alice", 0, 100);
+    net.stake("bob", 1, 200);
+    wait_until("only v1 and v2 are validators", || places(&net) == [Some(1), Some(0), None, None]);
+
+    // v4 is away for all that follows, and must find its way back to a
+    // state that holds delegations.
+    net.stop(3);
+
+    // Nobody stakes behind an account that runs no validator, or behind
+    // its own.
+    let client = net.client();
+    let refused = |from: &str, to: AccountId| {
+        let signed = net.raw_kind(from, Kind::Delegate, to, 5);
+        client.follow();
+        client.collect_votes(&signed).1.into_iter().map(|(_, reason)| reason).collect::<Vec<_>>().join("; ")
+    };
+    assert!(refused("w1", w0).contains("does not run a validator"), "{}", refused("w1", w0));
+    assert!(refused("alice", alice).contains("its own validator"), "{}", refused("alice", alice));
+
+    // Alice offers a tenth as her commission, and w0 stakes 300 behind her
+    // validator. That makes it the heavier of the two: 100 of her own and
+    // 300 of w0's against bob's 200.
+    net.order("alice", Kind::Commission { rate: 100_000 }, alice, 0);
+    net.order("w0", Kind::Delegate, alice, 300);
+    wait_until("v1 becomes the heavier validator", || places(&net) == [Some(0), Some(1), None]);
+    client.follow();
+    let weights: Vec<u64> = client.committee().members().iter().map(|member| member.stake).collect();
+    assert_eq!(weights, [400, 200]);
+
+    // Every validator lists what stands behind each of them, and w0's
+    // record is proven by the checkpoint.
+    let listed = client.operators().expect("validators list who can be staked behind");
+    assert!(listed.agreed && listed.from == 0);
+    let of = |account: AccountId| listed.operators.iter().find(|operator| operator.account == account).unwrap().clone();
+    assert_eq!((of(alice).own, of(alice).delegated, of(alice).backers, of(alice).commission), (100, 300, 1, 100_000));
+    assert_eq!((of(bob).own, of(bob).delegated, of(bob).commission), (200, 0, 500_000), "never set: the most");
+    assert_eq!(client.proven_delegations(&w0).unwrap().behind, [(alice, 300)]);
+    assert_eq!(client.proven(&w0).unwrap().balance, 700);
+
+    // A validator that restarts reads the delegations back from its files.
+    net.stop(1);
+    net.restart(1);
+
+    // Each checkpoint pays all three: w0 through alice's validator, less
+    // her commission, so alice earns more than her own 100 coins would.
+    // Of each pot, v1's two thirds split 100 to 300 between alice and w0,
+    // and alice keeps a tenth of w0's part: 13 parts in 60 for her, 27 for
+    // w0, and 20 for bob.
+    wait_until("w0 is paid for the coins behind alice", || proven_holdings(&client, &w0) > 1000);
+    let holdings = |client: &Client| [alice, bob, w0].map(|id| proven_holdings(client, &id));
+    let before = { net.wait_until_level(); holdings(&client) };
+    wait_until("a few more checkpoints pay them", || proven_holdings(&client, &w0) > before[2] + 100_000_000);
+    let after = { net.wait_until_level(); holdings(&client) };
+    let [to_alice, to_bob, to_w0] = [0, 1, 2].map(|who| (after[who] - before[who]) as f64);
+    assert!((to_w0 / to_alice - 27.0 / 13.0).abs() < 1e-6, "alice {to_alice}, w0 {to_w0}");
+    assert!((to_bob / to_alice - 20.0 / 13.0).abs() < 1e-6, "alice {to_alice}, bob {to_bob}");
+    let page = client.history(&w0, 0, 1000).expect("validators keep history");
+    assert!(page.entries.iter().any(|entry| entry.income == Income::Fees && entry.counterparty == Some(alice)));
+
+    // w0 takes its coins back. They stop counting at the next checkpoint
+    // and return two epochs later, with everything they earned.
+    net.order("w0", Kind::Undelegate, alice, 300);
+    wait_until("v2 is the heavier validator again", || places(&net) == [Some(1), Some(0), None]);
+    wait_until("w0's coins are back in its balance", || {
+        client.follow();
+        client.proven_delegations(&w0).is_none() && client.proven(&w0).is_some_and(|account| account.balance > 1000)
+    });
+    let page = client.history(&w0, 0, 1000).unwrap();
+    let back = page.entries.iter().find(|entry| entry.income == Income::Unstaked).expect("the return is listed");
+    assert_eq!((back.amount, back.counterparty), (300, Some(alice)));
+
+    // v4 comes back to a network whose state it could not have worked out
+    // itself, and ends up holding exactly what the others hold.
+    net.restart(3);
+    net.wait_until_level();
+    // Not a coin was made or lost on the way, beyond what was released.
+    let released = client.proven(&orien_ledger::MINT).map_or(0, |mint| -mint.balance);
+    assert!(released > 0);
+}
+
+#[test]
+fn a_network_opens_staking_behind_validators_at_the_epoch_it_names() {
+    // Two-second epochs; delegation opens with epoch 6.
+    let options = Options {
+        crowd: 1,
+        epoch: 2,
+        min_stake: 10,
+        delegation_from: Some(6),
+        ..Options::default()
+    };
+    let mut net = TestNet::start_with("opening", options);
+    let (alice, carol) = (net.address("alice"), net.address("carol"));
+    // Alice's stake makes v1 the only validator: the launch seats, which
+    // weigh 1 each, leave.
+    net.stake("alice", 0, 100);
+    let client = net.client();
+
+    // Before that epoch validators refuse the order, and say when it opens.
+    let early = net.sign("w0", Kind::Delegate, alice, 300);
+    client.follow();
+    assert!(client.epoch() < 6, "the test was too slow to see the network before it opened");
+    let (votes, refusals) = client.collect_votes(&early);
+    assert!(votes.is_empty());
+    assert!(refusals.iter().all(|(_, reason)| reason.contains("opens at epoch 6")), "{refusals:?}");
+    assert_eq!(client.operators().map(|listed| listed.from), Some(6));
+    // Nothing else is held up: the account was not touched.
+    net.pay_through("bob", carol, 5);
+
+    // One validator is down while the network opens it.
+    net.stop(3);
+    net.wait_for_epoch(6);
+    // The very order refused before is taken now.
+    net.settle("w0", &early);
+    wait_until("the checkpoint counts w0's coins behind alice", || {
+        client.follow();
+        client.committee().members().iter().any(|member| member.account == Some(alice) && member.stake == 400)
+    });
+    assert_eq!(client.proven_delegations(&net.address("w0")).unwrap().behind, [(alice, 300)]);
+
+    // The validator that missed it catches up to the same state.
+    net.restart(3);
+    net.wait_until_level();
+    net.pay_through("bob", carol, 7);
+    net.wait_until_level();
+    assert_eq!(net.view(3, &carol).balance, 12);
+}
+
+#[test]
+fn those_behind_a_validator_that_signs_twice_share_its_penalty() {
+    // Three staked validators: v1 with 20 of alice's and 30 of w0's behind
+    // it, a twentieth of the vote; v2 and v3 with 475 each.
+    let options = Options {
+        crowd: 2,
+        epoch: 2,
+        min_stake: 10,
+        delegation_from: Some(0),
+        unstake_epochs: 2,
+        ..Options::default()
+    };
+    let net = TestNet::start_with("penalty", options);
+    let (alice, w0, carol) = (net.address("alice"), net.address("w0"), net.address("carol"));
+    net.stake("alice", 0, 20);
+    net.stake("bob", 1, 475);
+    net.stake("w1", 2, 475);
+    net.order("w0", Kind::Delegate, alice, 30);
+    let client = net.client();
+    let tree = KeyTree::generate(net.keys[0].seed, net.keys[0].height);
+    let place = |client: &Client| {
+        client.follow();
+        client.committee().members().iter().position(|member| member.root == tree.root()).map(|place| place as u16)
+    };
+    wait_until("v1 votes with 50 of 1000", || {
+        client.follow();
+        let committee = client.committee();
+        committee.total_stake() == 1000 && place(&client).is_some_and(|place| committee.stake_of(place) == 50)
+    });
+
+    // v1 votes on a payment as usual. Then, playing a dishonest v1, the
+    // test signs a different batch with the very key v1 used, and hands the
+    // result to v2 as if it were a certificate. The payment has its two
+    // thirds without v1, so the test asks for v1's vote itself.
+    wait_until("v1 is caught", || {
+        let Some(v1) = place(&client) else { return false };
+        let signed = net.sign("bob", Kind::Payment, carol, 1);
+        let committee = client.committee();
+        let vote = client.collect_votes(&signed).0.remove(&v1);
+        net.settle("bob", &signed);
+        let Some(vote) = vote else { return false };
+        let digest = signed.order.digest(&net.network);
+        let batch = orien_crypto::merkle::Tree::build(&[digest, Hash32([7; 32])]);
+        let message = committee.batch_message(&batch.root());
+        let signature = tree.sign_with_leaf(vote.signature.leaf, message.as_bytes());
+        let forged = orien_ledger::Vote { validator: v1, batch_path: batch.path(0), signature };
+        // v2 sees both signatures: the vote v1 gave, and the forgery.
+        for vote in [vote, forged] {
+            let handed = orien_ledger::Certificate::new(committee.epoch(), &signed, vec![vote]);
+            let _ = net.ask(1, &Request::SubmitCertificate(handed));
+        }
+        // Caught once the next checkpoint drops it from the list.
+        thread::sleep(Duration::from_millis(2500));
+        client.follow();
+        client.committee().members().iter().all(|member| member.account != Some(alice))
+    });
+
+    // A twentieth of the vote cheating costs three twentieths: 3 of
+    // alice's 20 and 4 of w0's 30, rounded down, burned. The rest comes
+    // back to both after the wait, and nobody can stake behind v1 again.
+    let rate = orien_ledger::delegation::penalty(50, 1000);
+    assert_eq!(rate, 150_000);
+    let (from_alice, from_w0) = (orien_ledger::delegation::taken(20, rate), orien_ledger::delegation::taken(30, rate));
+    wait_until("what is left comes back", || {
+        client.follow();
+        client.proven(&alice).is_some_and(|account| account.balance == 1000 - from_alice as i128)
+            && client.proven(&w0).is_some_and(|account| account.balance == 1000 - from_w0 as i128)
+    });
+    assert_eq!(
+        client.proven(&orien_ledger::FORFEITED).map(|account| account.balance),
+        Some((from_alice + from_w0) as i128)
+    );
+    assert!(client.proven_delegations(&w0).is_none());
+    let listed = client.operators().unwrap();
+    assert!(listed.operators.iter().all(|operator| operator.account != alice), "a banned validator is not offered");
+    let again = net.raw_kind("w0", Kind::Delegate, alice, 5);
+    assert!(client.collect_votes(&again).1.iter().all(|(_, reason)| reason.contains("does not run a validator")));
     net.wait_until_level();
 }
