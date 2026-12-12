@@ -29,9 +29,10 @@ export const CHANGELOG: Entry[] = [
     date: '2026-12-12',
     products: ['wallet'],
     version: '1.12.20',
-    title: 'Commission shows right away',
+    title: 'Commission and your stake show right away',
     changes: [
       'Staking: a validator’s commission shows correctly as soon as its operator sets it, on the Stake sheet and under Your staking, instead of an hour later.',
+      'Staking: what you stake behind a validator shows in its Staked total and Backers count right away.',
     ],
     unreleased: true,
   },
