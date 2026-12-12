@@ -1104,9 +1104,9 @@
     font-size: 12px; line-height: 1.4; color: var(--dim); overflow-wrap: anywhere; }
   .sk-name.open small { display: block; }
   .sk-more { display: block; margin: 3px 0 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-  #sk-list .sk-who { align-items: flex-start; gap: 14px; }
-  #sk-list .sk-who .face { width: 74px; height: 74px; font-size: 26px; }
-  #sk-list .sk-name { padding-top: 2px; }
+  #sk-list .sk-who, .sk-who.big { align-items: flex-start; gap: 14px; }
+  #sk-list .sk-who .face, .sk-who.big .face { width: 74px; height: 74px; font-size: 26px; }
+  #sk-list .sk-name, .sk-who.big .sk-name { padding-top: 2px; }
   .sk-tag { flex: none; padding: 2px 9px; border-radius: 999px; background: rgba(var(--tint), 0.08); color: var(--dim); font-size: 11.5px; font-weight: 600; }
   .sk-amt { flex: none; text-align: right; }
   .sk-amt b { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -21264,7 +21264,7 @@
     for (const note of o.notes || []) why.push(`<li>${SK_BAD}<div>${note}</div></li>`);
     const earned = o.amount ? skEarned(v.account) : 0n;
     return `<div class="sk-card${v.stakeable ? "" : " off"}">
-        <div class="sk-who">${skFace(v.account)}<div class="sk-name${sk.more.has(v.account) ? " open" : ""}"><b data-no-i18n>${esc(who.name)}</b><small data-no-i18n>${esc(who.bio || (who.named ? short(v.account) : ""))}</small>${who.bio ? `<button class="sk-more" type="button" data-sk-more="${v.account}" hidden>${sk.more.has(v.account) ? "Show less" : "Show more"}</button>` : ""}</div>${o.yours ? '<span class="sk-tag">Yours</span>' : ""}</div>
+        <div class="sk-who big">${skFace(v.account)}<div class="sk-name${sk.more.has(v.account) ? " open" : ""}"><b data-no-i18n>${esc(who.name)}</b><small data-no-i18n>${esc(who.bio || (who.named ? short(v.account) : ""))}</small>${who.bio ? `<button class="sk-more" type="button" data-sk-more="${v.account}" hidden>${sk.more.has(v.account) ? "Show less" : "Show more"}</button>` : ""}</div>${o.yours ? '<span class="sk-tag">Yours</span>' : ""}</div>
         <div class="sk-nums"><span><span>Commission</span>${v.commission_set === false ? "<b>Not set</b>" : `<b data-no-i18n>${esc(v.commission_percent)}%</b>`}</span><span><span>Staked</span><b data-no-i18n>${esc(skBrief(skShow(size)))}</b></span><span><span>Backers</span><b data-no-i18n>${Number(v.backers) || 0}</b></span>${o.amount ? `<span><span>You</span><b data-no-i18n>${esc(skBrief(o.amount))}</b></span>` : ""}${earned > 0n ? `<span><span>Earned</span><b data-no-i18n>${esc(skBrief(skShow(earned)))}</b></span>` : ""}${who.operator ? `<span><span>Run by</span><b data-no-i18n>${esc(who.operator)}</b></span>` : ""}${skWeb(who)}</div>
         ${o.fresh || ""}
         ${why.length ? `<ul class="sk-why">${why.join("")}</ul>` : `<div class="sk-good">${SK_OK}<span>Passes every check</span></div>`}
