@@ -16,6 +16,7 @@ mod bot;
 mod checkpoints;
 mod expert;
 mod holders;
+mod live;
 mod news;
 mod safety;
 mod study;

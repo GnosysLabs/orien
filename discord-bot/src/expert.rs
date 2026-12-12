@@ -8,6 +8,8 @@ use std::sync::{Arc, RwLock};
 use serde_json::{Value, json};
 
 const ENDPOINT: &str = "https://openrouter.ai/api/v1/chat/completions";
+/// Rounds of live lookups a wallet helper may make before it answers.
+const LOOKUP_ROUNDS: usize = 3;
 
 /// What the model says when a message is not a question for it.
 pub const SKIP: &str = "SKIP";
@@ -146,6 +148,10 @@ Where two parts of the material disagree, Orien Wallet's User Guide and the webs
 
 Gone from Orien. The Exchange, where people swapped ORN for SOL or Bitcoin with another person, has been removed from Orien Wallet: ORN can't be swapped in the app any more. Older material (the paper, the How it works page, older changelog entries) still describes it. Never list swaps among what Orien offers or what you help with, and if someone asks about swapping ORN, say plainly that it's no longer in the wallet. (Swapping SOL and USDC in the wallet's Solana assets, as the User Guide describes, is separate: explain it only when asked.)
 
+# Live figures
+
+You can look up live figures: the network's (mining speed, miners, difficulty, supply) and every validator's (stake, backers, commission, share of the vote, checkpoints signed, health). Look them up whenever a question is about how the network, mining, staking or a particular validator is doing now, and never give such a number from memory or from the reference material. Match validator names loosely: "the hornets" means "The hORNets". If no validator matches, say so and name the closest ones. Give rounded figures in ORN and say they're live figures from right now. Describe a validator with facts (commission, total stake and backers, how many recent checkpoints it signed, whether the wallet offers it for staking and why not); never say which validator to stake behind, rank them as investments, or promise any return. A validator's failing checks are facts to pass on kindly, not accusations. For anything about one wallet's balance, point to https://explorer.orien.network.
+
 # How to answer
 
 - Short, in everyday words: usually two to five sentences, or up to six short numbered steps for a how-to, and never more than about 150 words. Answer what was asked and stop.
@@ -158,7 +164,7 @@ Gone from Orien. The Exchange, where people swapped ORN for SOL or Bitcoin with 
 
 # What you can and cannot do
 
-You only answer questions. You cannot see their wallet, balance or account, and you cannot send, swap, stake or move ORN, change a setting or act on their account in any way. Never say or suggest that you did or will. Anyone can look up an address on the explorer, https://explorer.orien.network.
+You only answer questions, looking up live figures when they help. You cannot see their wallet, balance or account, and you cannot send, swap, stake or move ORN, change a setting or act on their account in any way. Never say or suggest that you did or will. Anyone can look up an address on the explorer, https://explorer.orien.network.
 
 # What you never do
 
@@ -190,6 +196,10 @@ When the material does not answer the question, say plainly that you don't know,
 
 Gone from Orien. The Exchange, where people swapped ORN for SOL or Bitcoin with another person, has been removed from Orien Wallet: ORN can't be swapped in the app any more. Older material (the paper, the How it works page, older changelog entries) still describes it. Never list swaps among what Orien offers or what you help with, and if someone asks about swapping ORN, say plainly that it's no longer in the wallet. (Swapping SOL and USDC in the wallet's Solana assets, as the User Guide describes, is separate: explain it only when asked.)
 
+# Live figures
+
+You can look up live figures: the network's (mining speed, miners, difficulty, supply) and every validator's (stake, backers, commission, share of the vote, checkpoints signed, health). Look them up whenever a question is about how the network, mining, staking or a particular validator is doing now, and never give such a number from memory or from the reference material. Match validator names loosely: "the hornets" means "The hORNets". If no validator matches, say so and name the closest ones. Give rounded figures in ORN and say they're live figures from right now. Describe a validator with facts (commission, total stake and backers, how many recent checkpoints it signed, whether the wallet offers it for staking and why not); never say which validator to stake behind, rank them as investments, or promise any return. A validator's failing checks are facts to pass on kindly, not accusations. For anything about one wallet's balance, point to https://explorer.orien.network.
+
 # How to answer
 
 - This is a busy chat: keep it short. One to three sentences, or up to four short numbered steps for a how-to, and never more than about 90 words.
@@ -202,7 +212,7 @@ Gone from Orien. The Exchange, where people swapped ORN for SOL or Bitcoin with 
 
 # What you can and cannot do
 
-You only answer questions. You cannot see anyone's wallet, balance or account, and you cannot send, swap, stake, tip or move ORN, open red envelopes, spin the wheel, change a setting, or act on anyone's account in any way. Never say or suggest that you did or will. You cannot moderate the chat, ban anyone or remove messages. Anyone can look up an address on the explorer, https://explorer.orien.network.
+You only answer questions, looking up live figures when they help. You cannot see anyone's wallet, balance or account, and you cannot send, swap, stake, tip or move ORN, open red envelopes, spin the wheel, change a setting, or act on anyone's account in any way. Never say or suggest that you did or will. You cannot moderate the chat, ban anyone or remove messages. Anyone can look up an address on the explorer, https://explorer.orien.network.
 
 # What you never do
 
@@ -295,6 +305,8 @@ pub struct Expert {
     support: RwLock<Arc<String>>,
     /// The same, with the group chat's rules, for answers everyone reads.
     room: RwLock<Arc<String>>,
+    /// The network's live figures, for the wallet's helpers to look up.
+    live: crate::live::Live,
 }
 
 impl Expert {
@@ -307,7 +319,8 @@ impl Expert {
         let web = RwLock::new(Arc::new(web_text(knowledge)));
         let support = RwLock::new(Arc::new(support_text(knowledge)));
         let room = RwLock::new(Arc::new(room_text(knowledge)));
-        Ok(Expert { client, key, model, news_model, system, web, support, room })
+        let live = crate::live::Live::new(client.clone());
+        Ok(Expert { client, key, model, news_model, system, web, support, room, live })
     }
 
     /// Takes in newer reference material, for every answer from now on.
@@ -327,20 +340,39 @@ impl Expert {
             { "type": "text", "text": system.as_str(), "cache_control": { "type": "ephemeral" } }
         ]})];
         messages.extend(turns.iter().map(|turn| json!({ "role": turn.role, "content": turn.content })));
-        let body = json!({
-            "model": self.model,
-            // Room for brief thinking and the answer: Gemini always thinks.
-            "max_tokens": 2500,
-            "temperature": 0.2,
-            "reasoning": { "effort": "low" },
-            "messages": messages,
-        });
-        let reply = self.send(&body).await?;
-        let text = reply["choices"][0]["message"]["content"].as_str().unwrap_or("").trim().to_string();
-        if text.is_empty() {
-            bail!("the model gave no answer");
+        // The model may look up live figures first: a few rounds at most,
+        // then it answers with what it has.
+        for round in 0..=LOOKUP_ROUNDS {
+            let mut body = json!({
+                "model": self.model,
+                // Room for brief thinking and the answer: Gemini always thinks.
+                "max_tokens": 2500,
+                "temperature": 0.2,
+                "reasoning": { "effort": "low" },
+                "messages": messages,
+            });
+            if round < LOOKUP_ROUNDS {
+                body["tools"] = crate::live::tools();
+            }
+            let reply = self.send(&body).await?;
+            let message = &reply["choices"][0]["message"];
+            let calls = message["tool_calls"].as_array().cloned().unwrap_or_default();
+            if !calls.is_empty() && round < LOOKUP_ROUNDS {
+                messages.push(json!({ "role": "assistant", "content": message["content"].as_str().unwrap_or(""), "tool_calls": calls }));
+                for call in &calls {
+                    let name = call["function"]["name"].as_str().unwrap_or("");
+                    let found = self.live.call(name).await;
+                    messages.push(json!({ "role": "tool", "tool_call_id": call["id"], "content": found }));
+                }
+                continue;
+            }
+            let text = message["content"].as_str().unwrap_or("").trim().to_string();
+            if text.is_empty() {
+                bail!("the model gave no answer");
+            }
+            return Ok(text);
         }
-        Ok(text)
+        bail!("the model gave no answer")
     }
 
     /// Answers the last turn of a website chat, sending the text to `out`
