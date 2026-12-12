@@ -1068,6 +1068,12 @@
   "rank": "peringkat",
   "replied to the network's post about you": "membalas postingan jaringan tentang Anda",
   "replied to you in the Orien group chat": "membalas Anda di obrolan grup Orien",
+  "mentioned you in the Orien group chat": "menyebut Anda di obrolan grup Orien",
+  "Ask @OrienBot anything about Orien.": "Tanyakan apa saja tentang Orien kepada @OrienBot.",
+  "OrienBot is writing": "OrienBot sedang menulis",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot baru saja sering menjawab Anda. Coba lagi beberapa menit lagi, atau tanyakan kepada Dukungan AI Orien di Pesan.",
+  "Ask about Orien": "Tanya tentang Orien",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "Ini adalah awal obrolan grup Orien. Bersikaplah ramah; semua hal di sini bersifat publik.",
   "replied to your post": "membalas postingan Anda",
   "replied to your reply": "membalas balasan Anda",
   "scan or type": "pindai atau ketik",
@@ -1134,6 +1140,10 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet harus berupa versi Orien Wallet, seperti 1.11.0.",
   "This app needs a newer Orien Wallet": "Aplikasi ini memerlukan Orien Wallet yang lebih baru",
   "_patterns": [
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} menyebut Anda di obrolan grup Orien"
+    ],
     [
       "^(\\d+) of 24 hours mined$",
       "{0} dari 24 jam ditambang"

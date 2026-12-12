@@ -1066,6 +1066,12 @@
   "per ORN": "每 ORN",
   "rank": "排名",
   "replied to you in the Orien group chat": "在 Orien 群組聊天中回覆了你",
+  "mentioned you in the Orien group chat": "在 Orien 群組聊天中提到了你",
+  "Ask @OrienBot anything about Orien.": "關於 Orien 的任何問題，都可以問 @OrienBot。",
+  "OrienBot is writing": "OrienBot 正在輸入",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot 剛才已回答你很多次。請幾分鐘後再試，或在「訊息」中詢問 Orien AI 客服。",
+  "Ask about Orien": "詢問 Orien 相關問題",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "這裡是 Orien 群組聊天的開始。請友善交流；這裡的所有內容都是公開的。",
   "scan or type": "掃描或輸入",
   "shares an hour": "每小時份額",
   "shows mining rewards and validator fees.": "顯示挖礦獎勵和驗證節點手續費。",
@@ -1134,6 +1140,10 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet 必須是 Orien Wallet 版本，例如 1.11.0。",
   "This app needs a newer Orien Wallet": "此應用程式需要較新的 Orien Wallet",
   "_patterns": [
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} 在 Orien 群組聊天中提到了你"
+    ],
     [
       "^(\\d+) of 24 hours mined$",
       "24 小時中已挖 {0} 小時"

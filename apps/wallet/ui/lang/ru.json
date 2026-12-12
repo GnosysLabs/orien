@@ -1068,6 +1068,12 @@
   "rank": "место",
   "replied to the network's post about you": "ответил на публикацию сети о вас",
   "replied to you in the Orien group chat": "ответил вам в общем чате Orien",
+  "mentioned you in the Orien group chat": "упомянул(а) вас в общем чате Orien",
+  "Ask @OrienBot anything about Orien.": "Спросите @OrienBot о чём угодно про Orien.",
+  "OrienBot is writing": "OrienBot пишет",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot только что много раз вам отвечал. Попробуйте ещё раз через несколько минут или спросите ИИ-поддержку Orien в разделе «Сообщения».",
+  "Ask about Orien": "Вопросы об Orien",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "Это начало общего чата Orien. Будьте вежливы: всё здесь видят все.",
   "replied to your post": "ответил на вашу публикацию",
   "replied to your reply": "ответил на ваш комментарий",
   "scan or type": "отсканируйте или введите",
@@ -1134,6 +1140,10 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet должен быть версией Orien Wallet, например 1.11.0.",
   "This app needs a newer Orien Wallet": "Этому приложению нужна более новая Orien Wallet",
   "_patterns": [
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} упомянул(а) вас в групповом чате Orien"
+    ],
     [
       "^(\\d+) of 24 hours mined$",
       "Намайнено {0} из 24 ч"

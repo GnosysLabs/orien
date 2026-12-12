@@ -1068,6 +1068,12 @@
   "rank": "sıra",
   "replied to the network's post about you": "ağın hakkınızdaki gönderisine yanıt verdi",
   "replied to you in the Orien group chat": "Orien grup sohbetinde size yanıt verdi",
+  "mentioned you in the Orien group chat": "Orien grup sohbetinde sizden bahsetti",
+  "Ask @OrienBot anything about Orien.": "Orien hakkında her şeyi @OrienBot’a sorun.",
+  "OrienBot is writing": "OrienBot yazıyor",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot size az önce çok fazla yanıt verdi. Birkaç dakika sonra tekrar deneyin veya Mesajlar’da Orien Yapay Zeka Desteği’ne sorun.",
+  "Ask about Orien": "Orien hakkında sorun",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "Burası Orien grup sohbetinin başlangıcı. Nazik olun; buradaki her şey herkese açıktır.",
   "replied to your post": "gönderinize yanıt verdi",
   "replied to your reply": "yanıtınıza yanıt verdi",
   "scan or type": "tarayın veya yazın",
@@ -1134,6 +1140,10 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet, 1.11.0 gibi bir Orien Wallet sürümü olmalı.",
   "This app needs a newer Orien Wallet": "Bu uygulama daha yeni bir Orien Wallet gerektiriyor",
   "_patterns": [
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} Orien grup sohbetinde senden bahsetti"
+    ],
     [
       "^(\\d+) of 24 hours mined$",
       "24 saatin {0} saati kazıldı"

@@ -1068,6 +1068,12 @@
   "rank": "rang",
   "replied to the network's post about you": "reageerde op het bericht van het netwerk over jou",
   "replied to you in the Orien group chat": "reageerde op jou in de Orien-groepschat",
+  "mentioned you in the Orien group chat": "noemde je in de Orien-groepschat",
+  "Ask @OrienBot anything about Orien.": "Vraag @OrienBot alles over Orien.",
+  "OrienBot is writing": "OrienBot is aan het typen",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot heeft je net heel vaak geantwoord. Probeer het over een paar minuten opnieuw, of vraag het aan Orien AI-ondersteuning in Berichten.",
+  "Ask about Orien": "Vraag over Orien",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "Dit is het begin van de Orien-groepschat. Wees aardig; alles hier is openbaar.",
   "replied to your post": "reageerde op je bericht",
   "replied to your reply": "reageerde op je antwoord",
   "scan or type": "scan of typ",
@@ -1134,6 +1140,10 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet moet een Orien Wallet-versie zijn, zoals 1.11.0.",
   "This app needs a newer Orien Wallet": "Deze app heeft een nieuwere Orien Wallet nodig",
   "_patterns": [
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} noemde je in de Orien-groepschat"
+    ],
     [
       "^(\\d+) of 24 hours mined$",
       "{0} van 24 uur gemined"

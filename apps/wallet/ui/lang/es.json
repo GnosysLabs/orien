@@ -1066,6 +1066,12 @@
   "per ORN": "por ORN",
   "rank": "puesto",
   "replied to you in the Orien group chat": "te respondió en el chat grupal de Orien",
+  "mentioned you in the Orien group chat": "te mencionó en el chat grupal de Orien",
+  "Ask @OrienBot anything about Orien.": "Pregúntale a @OrienBot lo que quieras sobre Orien.",
+  "OrienBot is writing": "OrienBot está escribiendo",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot te ha respondido muchas veces hace poco. Inténtalo de nuevo en unos minutos o pregunta al Soporte IA de Orien en Mensajes.",
+  "Ask about Orien": "Pregunta sobre Orien",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "Este es el inicio del chat grupal de Orien. Sé amable; todo aquí es público.",
   "scan or type": "escanea o escribe",
   "shares an hour": "acciones por hora",
   "shows mining rewards and validator fees.": "muestra recompensas de minería y comisiones de validadores.",
@@ -1134,6 +1140,10 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet debe ser una versión de Orien Wallet, como 1.11.0.",
   "This app needs a newer Orien Wallet": "Esta app necesita un Orien Wallet más reciente",
   "_patterns": [
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} te mencionó en el chat grupal de Orien"
+    ],
     [
       "^(\\d+) of 24 hours mined$",
       "{0} de 24 horas minadas"

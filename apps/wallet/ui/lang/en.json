@@ -1075,6 +1075,12 @@
   "payments sent": "payments sent",
   "rank": "rank",
   "replied to you in the Orien group chat": "replied to you in the Orien group chat",
+  "mentioned you in the Orien group chat": "mentioned you in the Orien group chat",
+  "Ask @OrienBot anything about Orien.": "Ask @OrienBot anything about Orien.",
+  "OrienBot is writing": "OrienBot is writing",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.",
+  "Ask about Orien": "Ask about Orien",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "This is the start of the Orien group chat. Be kind; everything here is public.",
   "scan or type": "scan or type",
   "shares an hour": "shares an hour",
   "shows mining rewards and validator fees.": "shows mining rewards and validator fees.",
@@ -1407,6 +1413,10 @@
   "The swap board sent an answer this app can't read.": "The swap board sent an answer this app can't read.",
   "Orien Network can't be reached. Check your internet connection.": "Orien Network can't be reached. Check your internet connection.",
   "_patterns": [
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} mentioned you in the Orien group chat"
+    ],
     [
       "^(\\d+) of 24 hours mined$",
       "{0} of 24 hours mined"

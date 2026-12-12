@@ -1078,6 +1078,12 @@
   "payments sent": "전송된 결제",
   "rank": "순위",
   "replied to you in the Orien group chat": "님이 Orien 그룹 채팅에서 회원님에게 답장했습니다",
+  "mentioned you in the Orien group chat": "님이 Orien 그룹 채팅에서 회원님을 언급했습니다",
+  "Ask @OrienBot anything about Orien.": "Orien에 대해 궁금한 것은 @OrienBot에게 물어보세요.",
+  "OrienBot is writing": "OrienBot이 입력 중",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot이 방금 회원님에게 많이 답변했습니다. 몇 분 후에 다시 시도하거나 메시지에서 Orien AI 지원에 문의하세요.",
+  "Ask about Orien": "Orien에 대해 질문하기",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "여기가 Orien 그룹 채팅의 시작입니다. 서로 배려해 주세요. 이곳의 모든 내용은 공개됩니다.",
   "scan or type": "스캔하거나 입력",
   "shares an hour": "시간당 셰어",
   "shows mining rewards and validator fees.": "에서 채굴 보상과 검증인 수수료를 확인할 수 있습니다.",
@@ -1134,6 +1140,10 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet은 1.11.0 같은 Orien Wallet 버전이어야 합니다.",
   "This app needs a newer Orien Wallet": "이 앱은 최신 Orien Wallet이 필요합니다",
   "_patterns": [
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0}님이 Orien 그룹 채팅에서 나를 언급했어요"
+    ],
     [
       "^(\\d+) of 24 hours mined$",
       "24시간 중 {0}시간 채굴"

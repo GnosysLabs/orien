@@ -1078,6 +1078,12 @@
   "payments sent": "件の送金を送信",
   "rank": "順位",
   "replied to you in the Orien group chat": "が Orien グループチャットであなたに返信しました",
+  "mentioned you in the Orien group chat": "が Orien グループチャットであなたをメンションしました",
+  "Ask @OrienBot anything about Orien.": "Orien のことは何でも @OrienBot に聞いてみましょう。",
+  "OrienBot is writing": "OrienBot が入力中",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot は今あなたにたくさん回答しました。数分後にもう一度お試しいただくか、メッセージの Orien AI サポートにお尋ねください。",
+  "Ask about Orien": "Orien について質問",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "ここが Orien グループチャットの始まりです。思いやりを持って会話しましょう。ここでの内容はすべて公開されます。",
   "scan or type": "スキャンまたは入力：",
   "shares an hour": "シェア / 時間",
   "shows mining rewards and validator fees.": "にマイニング報酬とバリデータ手数料が表示されます。",
@@ -1134,6 +1140,10 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet は 1.11.0 のような Orien Wallet のバージョンにしてください。",
   "This app needs a newer Orien Wallet": "このアプリには新しい Orien Wallet が必要です",
   "_patterns": [
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} が Orien グループチャットであなたをメンションしました"
+    ],
     [
       "^(\\d+) of 24 hours mined$",
       "24時間中 {0} 時間マイニング"
