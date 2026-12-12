@@ -210,10 +210,23 @@ pub struct Directory {
 /// What the directory remembers between looks.
 #[derive(Default)]
 pub struct Validators {
-    known: Mutex<Option<(Instant, Directory)>>,
+    known: Mutex<Option<Known>>,
     /// The newest release seen, and when it was first seen.
     newest: Mutex<Option<(String, Instant)>>,
 }
+
+/// The last look, with each operator as the checkpoint and this hour's
+/// commission left it, before this hour's stakes: those are read again
+/// every few seconds, so a stake shows on the card almost at once.
+struct Known {
+    at: Instant,
+    found: Directory,
+    base: Vec<Operator>,
+    hour_at: Instant,
+}
+
+/// How long one read of this hour's stakes is good for.
+const HOUR_FRESH: Duration = Duration::from_secs(2);
 
 /// Millionths as a percentage, without needless decimals: 75,000 is "7.5".
 pub fn percent(rate: u32) -> String {
@@ -390,20 +403,41 @@ impl Validators {
         *self.known.lock().unwrap() = None;
     }
 
-    /// The list, looked up afresh at most once a minute.
+    /// The list, looked up afresh at most once a minute; this hour's stakes
+    /// on it every few seconds.
     pub(crate) fn directory(&self, app: &App) -> anyhow::Result<Directory> {
-        if let Some((at, known)) = self.known.lock().unwrap().as_ref()
-            && at.elapsed() < FRESH
-        {
-            return Ok(known.clone());
-        }
         let payments = app.payments();
-        let found = self.look(app, payments.as_ref())?;
-        *self.known.lock().unwrap() = Some((Instant::now(), found.clone()));
+        let base = match self.known.lock().unwrap().as_ref() {
+            Some(known) if known.at.elapsed() < FRESH => {
+                if known.hour_at.elapsed() < HOUR_FRESH {
+                    return Ok(known.found.clone());
+                }
+                Some((known.found.clone(), known.base.clone()))
+            }
+            _ => None,
+        };
+        if let Some((mut found, base)) = base {
+            let hour = Hour::read(payments.as_ref(), &payments.epoch_orders());
+            for (listed, operator) in found.validators.iter_mut().zip(&base) {
+                let now = hour.apply(operator);
+                listed.own_stake = now.own.to_string();
+                listed.staked_behind = now.delegated.to_string();
+                listed.backers = now.backers;
+                listed.room = now.room().to_string();
+            }
+            if let Some(known) = self.known.lock().unwrap().as_mut() {
+                known.found = found.clone();
+                known.hour_at = Instant::now();
+            }
+            return Ok(found);
+        }
+        let (found, base) = self.look(app, payments.as_ref())?;
+        let now = Instant::now();
+        *self.known.lock().unwrap() = Some(Known { at: now, found: found.clone(), base, hour_at: now });
         Ok(found)
     }
 
-    fn look(&self, app: &App, payments: &dyn Payments) -> anyhow::Result<Directory> {
+    fn look(&self, app: &App, payments: &dyn Payments) -> anyhow::Result<(Directory, Vec<Operator>)> {
         let Some(listed) = payments.operators() else {
             anyhow::bail!("no validator could list them");
         };
@@ -461,15 +495,9 @@ impl Validators {
             asked.iter().map(|(set, fresh)| if fresh.is_some() { Some(true) } else { *set }).collect();
         // Stakes made since the checkpoint count at once too, everyone's.
         let hour = Hour::read(payments, &payments.epoch_orders());
-        let listed = orien_net::client::Operators {
-            operators: listed
-                .operators
-                .iter()
-                .zip(&asked)
-                .map(|(operator, (_, fresh))| hour.apply(&with_fresh(operator, *fresh)))
-                .collect(),
-            ..listed
-        };
+        let base: Vec<Operator> =
+            listed.operators.iter().zip(&asked).map(|(operator, (_, fresh))| with_fresh(operator, *fresh)).collect();
+        let listed = orien_net::client::Operators { operators: base.iter().map(|operator| hour.apply(operator)).collect(), ..listed };
         let addresses: Vec<String> = listed.operators.iter().map(|operator| operator.account.to_string()).collect();
         let profiles: HashMap<String, crate::proofs::WalletProfile> =
             app.wallet_profiles(&addresses).unwrap_or_default().into_iter().collect();
@@ -527,7 +555,7 @@ impl Validators {
                 }
             })
             .collect();
-        Ok(Directory {
+        let found = Directory {
             epoch: listed.epoch,
             open,
             opens_at: (listed.from != u64::MAX).then_some(listed.from),
@@ -535,7 +563,8 @@ impl Validators {
             weight_cap: WEIGHT_CAP,
             newest_release: newest.map(str::to_string),
             validators,
-        })
+        };
+        Ok((found, base))
     }
 }
 
@@ -547,7 +576,7 @@ pub async fn list(State(app): State<Arc<App>>) -> Result<axum::response::Respons
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(|error| Failure::Unavailable(format!("the network did not answer: {error:#}")))?;
     Ok((
-        [(header::CACHE_CONTROL, "public, max-age=30"), (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")],
+        [(header::CACHE_CONTROL, "public, max-age=2"), (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")],
         Json(found),
     )
         .into_response())
