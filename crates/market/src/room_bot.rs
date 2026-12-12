@@ -114,6 +114,24 @@ impl Store {
         Ok(self.db.query_row("SELECT author = ?2 FROM room_messages WHERE id = ?1", params![id, bot], |r| r.get(0)).optional()?.unwrap_or(false))
     }
 
+    /// What the bot answers for message `id`: the message it answers, when
+    /// `id` says nothing but @OrienBot and answers someone else's message
+    /// (not the bot's own); otherwise `id` itself.
+    pub(crate) fn room_bot_target(&self, id: i64) -> Result<i64> {
+        let found: Option<(String, Option<i64>)> = self
+            .db
+            .query_row("SELECT body, reply_to FROM room_messages WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        let Some((body, Some(to))) = found else { return Ok(id) };
+        let pictures: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM room_pictures WHERE message = ?1) OR EXISTS (SELECT 1 FROM room_gifs WHERE message = ?1)",
+            [id],
+            |r| r.get(0),
+        )?;
+        let open: bool = self.db.query_row("SELECT removed = 0 FROM room_messages WHERE id = ?1", [to], |r| r.get(0)).optional()?.unwrap_or(false);
+        if without_bot(&body).is_empty() && !pictures && open && !self.room_by_bot(to)? { Ok(to) } else { Ok(id) }
+    }
+
     /// The thread the bot answers: message `id` and what it answers, and so
     /// on up, oldest first, as turns for the expert. Others' messages carry
     /// their names, since many people talk here.
@@ -220,7 +238,10 @@ pub(crate) fn asked(app: &Arc<App>, author: i64, id: i64, named: &[i64], reply_t
     if WRITING.load(Ordering::SeqCst) >= AT_ONCE || !store.room_bot_take(author).unwrap_or(false) {
         return Some("busy");
     }
-    let turns = store.room_bot_turns(id).ok()?;
+    // A bare "@OrienBot" in answer to someone's message asks the bot to
+    // answer that message: it reads and answers the question itself.
+    let to = store.room_bot_target(id).unwrap_or(id);
+    let turns = store.room_bot_turns(to).ok()?;
     drop(store);
     WRITING.fetch_add(1, Ordering::SeqCst);
     let app = app.clone();
@@ -229,7 +250,7 @@ pub(crate) fn asked(app: &Arc<App>, author: i64, id: i64, named: &[i64], reply_t
             eprintln!("room bot: no answer: {error:#}");
             SORRY.to_string()
         });
-        if let Err(error) = app.store().room_bot_post(id, &answer) {
+        if let Err(error) = app.store().room_bot_post(to, &answer) {
             eprintln!("room bot: couldn't post: {error:#}");
         }
         WRITING.fetch_sub(1, Ordering::SeqCst);
@@ -279,6 +300,27 @@ mod tests {
         let page = store.room_page(None, &Default::default()).unwrap();
         let bot_message = page["messages"].as_array().unwrap().iter().find(|m| m["id"] == answer).unwrap().clone();
         assert_eq!(bot_message["author"]["bot"], true);
+    }
+
+    #[test]
+    fn a_bare_mention_in_answer_sends_the_bot_to_the_question() {
+        let (store, maya, sam) = people();
+        let question = store.room_send(maya, "how do I stake behind a validator?", &[], None, None).unwrap();
+        let summon = store.room_send(sam, "@OrienBot", &[], None, Some(question)).unwrap();
+        assert_eq!(store.room_bot_target(summon).unwrap(), question);
+        let turns = store.room_bot_turns(question).unwrap();
+        assert_eq!(turns.len(), 1);
+        assert_eq!(turns[0]["content"], "Maya: how do I stake behind a validator?");
+        // The answer goes to Maya's question, and rings her bell.
+        let answer = store.room_bot_post(question, "Open Staking.").unwrap().unwrap();
+        assert_eq!(store.room_notices(maya, 0, 0, false).unwrap()[0]["message"], answer);
+        // Words of their own, or a bare mention answering the bot, ask as usual.
+        let asked = store.room_send(sam, "@OrienBot what about this?", &[], None, Some(question)).unwrap();
+        assert_eq!(store.room_bot_target(asked).unwrap(), asked);
+        let again = store.room_send(sam, "@OrienBot", &[], None, Some(answer)).unwrap();
+        assert_eq!(store.room_bot_target(again).unwrap(), again);
+        let alone = store.room_send(sam, "@OrienBot", &[], None, None).unwrap();
+        assert_eq!(store.room_bot_target(alone).unwrap(), alone);
     }
 
     #[test]
