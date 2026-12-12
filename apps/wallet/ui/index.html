@@ -1407,8 +1407,16 @@
   .sl-info { min-width: 0; width: 100%; }
   .sl-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
   .sl-name .badges { font-size: 26px; }
+  /* The name as the wordmark: spaced capitals in Jost with the pearl sheen
+     drifting, a soft shadow keeping it clear of any banner. */
+  .sl-hero .sl-name span { font: 500 34px/1.1 "Jost", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; overflow-wrap: anywhere;
+    background: var(--pearl); background-size: 300% 100%; animation: drift 24s linear infinite;
+    -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none !important;
+    filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.55)); }
+  :is([data-theme="daylight"], [data-base="light"]) .sl-hero .sl-name span { background-image: var(--brand); filter: none; }
   @media (min-width: 720px) {
-    .sl-hero { flex-direction: row; align-items: flex-start; gap: 24px; padding: 28px; text-align: left; }
+    .sl-hero { flex-direction: row; align-items: center; gap: 28px; padding: 28px; text-align: left; }
+    .sl-hero .sl-name span { font-size: 50px; }
     .sl-hero.banner { padding-top: 28px; min-height: 224px; }
     .sl-art { inset: 0 0 0 auto; width: 75%; height: auto; }
     .sl-art img { -webkit-mask-image: linear-gradient(to left, black 30%, transparent); mask-image: linear-gradient(to left, black 30%, transparent); }
