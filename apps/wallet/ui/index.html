@@ -9653,7 +9653,7 @@
         <div class="tc-list"><i></i><i></i><i></i></div>
       </div>
       <div class="tc-stage${own ? " built" : ""}"${own ? "" : ` data-theme="${id}"`}>${TS_MINI}</div>
-      <div class="tc-name"><span class="tc-label">${esc(name)}</span>${own && !shared ? `<span class="tc-del tc-share" data-share="${id}" role="button" aria-label="Share ${esc(name)} in the Theme Store" title="Share in the Theme Store">${SHARE_ICON}</span>` : ""}${own ? `<span class="tc-del tc-edit" data-edit="${id}" role="button" aria-label="Edit ${esc(name)}" title="Edit">${COG}</span><span class="tc-del" data-del="${id}" role="button" aria-label="Delete ${esc(name)}" title="Delete">${TRASH}</span>` : ""}<span class="tc-check"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></div>
+      <div class="tc-name"><span class="tc-label">${esc(name)}</span>${own && !shared ? `<span class="tc-del tc-share" data-theme-share="${id}" role="button" aria-label="Share ${esc(name)} in the Theme Store" title="Share in the Theme Store">${SHARE_ICON}</span>` : ""}${own ? `<span class="tc-del tc-edit" data-edit="${id}" role="button" aria-label="Edit ${esc(name)}" title="Edit">${COG}</span><span class="tc-del" data-del="${id}" role="button" aria-label="Delete ${esc(name)}" title="Delete">${TRASH}</span>` : ""}<span class="tc-check"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></div>
     </button>`).join("");
     for (const t of customThemes()) {
       const mini = $("theme-grid").querySelector(`[data-pick="${t.id}"] .tc-mini`);
@@ -9668,8 +9668,10 @@
   $("theme-grid").onclick = async (e) => {
     const edit = e.target.closest("[data-edit]");
     if (edit) { openThemeBuilder(edit.dataset.edit); return; }
-    const share = e.target.closest("[data-share]");
-    if (share) { tsShareOpen(share.dataset.share); return; }
+    // data-theme-share, not data-share: Community catches every [data-share]
+    // click first (capture) for its posts, which swallowed this one.
+    const share = e.target.closest("[data-theme-share]");
+    if (share) { tsShareOpen(share.dataset.themeShare); return; }
     const del = e.target.closest("[data-del]");
     if (del) {
       // A first press arms the bin; a second deletes.
