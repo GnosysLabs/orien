@@ -3895,6 +3895,17 @@
   .cm-fresh .faces { display: flex; }
   .cm-fresh .faces .face { width: 22px; height: 22px; font-size: 10px; margin-left: -6px; border: 2px solid var(--surface); }
   .cm-fresh .faces .face:first-child { margin-left: 0; }
+  /* Small windows: the profile's cards are their own tab, About, beside
+     the posts, so the posts aren't below a long column of cards. */
+  .sl-about-tab { display: none; }
+  @media (max-width: 859px) {
+    #sl-filter .sl-about-tab { display: block; }
+    .sl-main { order: 1; }
+    .sl-side { order: 2; }
+    #seller:not(.about) .sl-side { display: none; }
+    #seller.about :is(#sl-feed, #sl-feed-more) { display: none !important; }
+    #seller.about .sl-main { padding-bottom: 0; }
+  }
   /* The side column of a profile: About first, then what they're part of. */
   .sl-about { padding-bottom: 14px; }
   .sl-about > :not(h3) { padding: 0 14px; }
@@ -3958,6 +3969,8 @@
   .rm-post-eyebrow { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
   .rm-post-eyebrow svg { width: 13px; height: 13px; color: var(--dim); }
   .rm-post .cm-quote-head .face { width: 26px; height: 26px; font-size: 11px; }
+  .rm-post :is(.cm-video, .cm-media, .cm-link) { margin-top: 10px; }
+  .rm-post .cm-media { max-width: 100%; }
   .rm-post-foot { display: flex; gap: 14px; margin-top: 10px; font-size: 12.5px; color: var(--dim); }
   .rm-post-foot span { display: inline-flex; align-items: center; gap: 5px; }
   .rm-post-foot svg { width: 14px; height: 14px; }
@@ -5741,7 +5754,7 @@
           <div class="cm-box cm-board" id="sl-similar" hidden></div>
         </aside>
         <div class="sl-main">
-          <div class="cm-filter" id="sl-filter" role="tablist"><button class="on" data-sl-only="people" id="sl-only-name"></button><button data-sl-only="network">Network</button></div>
+          <div class="cm-filter" id="sl-filter" role="tablist"><button class="on" data-sl-only="people" id="sl-only-name"></button><button data-sl-only="network">Network</button><button class="sl-about-tab" id="sl-about-tab">About</button></div>
           <div class="cm-feed" id="sl-feed"></div>
           <button class="pill mk-more" id="sl-feed-more" hidden>Show more</button>
         </div>
@@ -17238,14 +17251,18 @@
     const name = network ? "Orien Network" : (q.author && q.author.name) || "";
     const face = network ? cmFace(null) : cmPerson(name, q.author && q.author.picture);
     const text = network ? (EYEBROWS[q.kind] || "Orien Network") : q.body || "";
-    const pic = q.pictures && q.pictures[0] ? picImg(q.pictures[0].name).replace("<img ", '<img class="cm-quote-pic" ') : q.gif ? `<img class="cm-quote-pic" src="${esc(q.gif.preview || q.gif.url)}" alt="">` : "";
+    // What the post carries shows as it does in the feed: its video, photos,
+    // GIF or link preview (a poll is voted on in the Community).
+    const rich = network ? "" : cmYouTube(q.body) + (q.poll ? "" : cmMedia(q));
     const likes = (q.reactions || []).reduce((n, r) => n + (r.count || 0), 0);
     const foot = `<div class="rm-post-foot"><span>${REPLY_ICON}${q.replies || 0}</span><span>${CM_REPOST_ICON}${q.reposts || 0}</span><span>${SMILE_ICON}${likes}</span></div>`;
-    return `<button class="rm-post" data-rm-post="${q.id}">${cmArtOf(q)}<span class="rm-post-in"><div class="rm-post-eyebrow"><span class="pearl-text">Community post</span></div><div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${text ? `<div class="cm-quote-text">${esc(text)}</div>` : ""}${pic}${foot}</span></button>`;
+    return `<div class="rm-post" role="button" tabindex="0" data-rm-post="${q.id}">${cmArtOf(q)}<div class="rm-post-in"><div class="rm-post-eyebrow"><span class="pearl-text">Community post</span></div><div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${text ? `<div class="cm-quote-text">${esc(text)}</div>` : ""}${rich}${foot}</div></div>`;
   }
   document.addEventListener("click", (e) => {
     const card = e.target.closest("[data-rm-post]");
     if (!card) return;
+    // Its photos open big and its link opens, as in the feed.
+    if (e.target.closest("[data-post-url], img[data-big], .cm-video")) return;
     e.preventDefault(); e.stopPropagation();
     cmOpenPost(Number(card.dataset.rmPost));
   }, true);
@@ -17608,8 +17625,14 @@
   }
   // Their page's feed: everything, only what they posted, or only what the
   // network said about them.
-  function slPaintFilter() { for (const b of document.querySelectorAll("[data-sl-only]")) b.classList.toggle("on", b.dataset.slOnly === sl.only); }
+  function slPaintFilter() {
+    const about = $("seller").classList.contains("about");
+    for (const b of document.querySelectorAll("[data-sl-only]")) b.classList.toggle("on", !about && b.dataset.slOnly === sl.only);
+    $("sl-about-tab").classList.toggle("on", about);
+  }
+  $("sl-about-tab").onclick = () => { $("seller").classList.add("about"); slPaintFilter(); slFitEdges(); };
   for (const b of document.querySelectorAll("[data-sl-only]")) b.onclick = () => {
+    if ($("seller").classList.contains("about")) { $("seller").classList.remove("about"); if (sl.only === b.dataset.slOnly) { slPaintFilter(); slFitEdges(); return; } }
     if (sl.only === b.dataset.slOnly) return;
     sl.only = b.dataset.slOnly; slPaintFilter();
     sl.posts = []; sl.more = false;
@@ -17670,7 +17693,7 @@
   function paintSellerTools(answer) {
     const a = answer.account || {};
     // Another person's page starts on their own posts.
-    if (a.id !== sl.id) { sl.only = "people"; slPaintFilter(); }
+    if (a.id !== sl.id) { sl.only = "people"; $("seller").classList.remove("about"); slPaintFilter(); }
     $("sl-only-name").textContent = a.name || "Posts";
     sl.id = a.id; sl.name = a.name || ""; sl.blocked = !!answer.blocked; sl.armed = false;
     $("sl-tools").hidden = !board.me || board.me.id === a.id;
