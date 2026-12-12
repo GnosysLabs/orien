@@ -3,10 +3,11 @@
 Built so far: the ledger rules (`crates/ledger/src/delegation.rs`, and the
 parts of `state.rs` and `close.rs` that use them), the network side
 (`crates/net`), `orien delegate`, `orien undelegate`, `orien commission`,
-`orien validators` and `orien staked`, and the Market server's list of
-validators with their health checks and their operators' profiles
-(`crates/market/src/validators.rs`). Still to come: the Staking screens in
-Orien Wallet.
+`orien validators` and `orien staked`, the Market server's list of
+validators with their health checks and their names
+(`crates/market/src/validators.rs`, `validator_pages.rs`), and the Staking
+screens in Orien Wallet (`apps/wallet/src/staking.rs` and the Staking part
+of `apps/wallet/ui/index.html`).
 
 **Not open on the live network.** `LIVE_DELEGATION_FROM` in
 `crates/ledger/src/work.rs` is "never" until an epoch is chosen and
@@ -186,6 +187,41 @@ down.
 | `GET /api/market/me/validators/{address}` | The page kept for the validator this wallet backs, and whether the signed-in account may write it. |
 | `PUT /api/market/me/validators/{address}` | Sets its `name` and `bio`. |
 | `POST /api/market/me/validators/{address}/picture` | Sets its picture, sent as the body. `DELETE` takes it away. |
+
+## In Orien Wallet
+
+Home has a **Staking** button once the network takes these orders, and a
+line under the balance for what is staked, which the balance leaves out.
+The wallet learns that staking is open from the validators' own answer
+(`Operators`), and failing that from the genesis file it was built with.
+
+- **Your staking**: what is behind each validator, what it earned (summed
+  from the wallet's own history), and what is on its way back and when.
+- **Validators**: the Market server's list. A validator that fails a check
+  is greyed out with the reason and has no Stake button. If the list can't
+  be loaded, nothing new can be staked from the app; unstaking still works,
+  since it needs only the network.
+- **Your validator**, for a wallet whose stake backs one: its figures, its
+  commission, the editor for its name, words and picture, and each check
+  with what the server found.
+
+Every order is asked of the network before it is signed
+(`staking::check`, which calls `Client::before_delegating`): an order the
+validators refuse would use up the account's one-time key and hold the
+wallet up. Where the answer is a caution and not a refusal (the validator
+is nearly full, or not among this epoch's validators), the app shows it and
+the button, pressed again, goes ahead.
+
+The app asks for at least 10 ORN a stake. That floor is the app's own, to
+keep people from staking amounts whose earnings round to nothing; the
+network has none.
+
+In the wallet's activity, a stake, an unstake and a commission order are
+named as such (the app notes which it sent), earnings from behind a
+validator read "Staking reward", and returned coins "Unstaked". A wallet
+from before this release shows the same history as payments, fees and
+unstaked coins, and does not show what is staked: after a stake the app
+asks people to update it on their other devices.
 
 The explorer's supply figures and address pages count coins behind
 validators as staked, and coins released from behind them as on their way

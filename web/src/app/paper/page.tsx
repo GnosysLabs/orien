@@ -437,6 +437,81 @@ Vote { validator: u16, batch_path: Path, signature: TreeSignature }`}</Formula>
             keeps a list of barred keys, and the state root covers it, so the list survives every checkpoint and every
             validator that catches up by jumping.
           </p>
+          <p>From the epoch staking behind validators opens, section 5.5 sets what a convicted validator loses.</p>
+        </Sub>
+
+        <Sub title="5.5 Staking behind a validator">
+          <p>
+            A release can name an epoch from which accounts may stake behind a validator someone else runs. On the live
+            network that epoch is not set yet: it will be announced at least a week ahead, and until it begins the
+            orders below are refused and sections 5.1 to 5.4, 7 and 8 apply as written. From that epoch on:
+          </p>
+          <Formula>{`kind:  … | Delegate | Undelegate | Commission { rate }
+to:    the operator’s account, the one whose stake order backs the validator (the account itself for Commission)
+fee(Delegate) = fee(Undelegate) = fee(Commission) = min`}</Formula>
+          <p>
+            <strong>Delegate</strong> locks the amount behind that operator’s validator. The coins stay the sender’s:
+            the operator can never spend them. <strong>Undelegate</strong> starts releasing an amount. It earns at the
+            checkpoint that closes the epoch of the order, and after that neither counts nor earns; it returns to the
+            spendable balance 168 epochs later. An account may have coins behind at most 8 validators, and at most 64
+            amounts on their way back at once. Validators refuse a Delegate naming an account with no validator of its
+            own, a barred one, or the sender itself.
+          </p>
+          <p>
+            <strong>Weight.</strong> A validator votes with its operator’s own stake plus what others have behind it,
+            the latter counted only up to 20 times the operator’s own stake:
+          </p>
+          <Formula>{`weight = own + min( behind, 20 · own )`}</Formula>
+          <p>
+            The operator’s own stake alone must reach the minimum, and validators are chosen by weight. Coins behind
+            a validator that is not chosen for an epoch count for nothing and earn nothing in it; so do coins behind an
+            account whose stake backs a launch seat.
+          </p>
+          <p>
+            <strong>Earnings.</strong> At each checkpoint 7% of the coins the checkpoint releases are set beside the
+            epoch’s fees, and the other 93% go to work as in section 8. When no staked validator is there to earn them,
+            all of it goes to work. That pot is shared among the epoch’s staked validators in proportion to weight, as
+            the weights stood when the epoch began; launch seats take no share. Of a validator’s share, the part its
+            own stake earned goes to the operator. Of the part the coins behind it earned, the operator keeps its
+            commission and the rest goes to their owners, in proportion to their coins:
+          </p>
+          <Formula>{`pot            = fees + ⌊7 · released / 100⌋
+share(v)       = ⌊pot · weight(v) / total_weight⌋
+delegated(v)   = ⌊share(v) · counted_behind(v) / weight(v)⌋
+operator(v)    = share(v) − delegated(v) + ⌊delegated(v) · rate(v) / 1,000,000⌋
+paid(a behind v) = ⌊(delegated(v) − ⌊delegated(v) · rate(v) / 1,000,000⌋) · behind(a, v) / behind(v)⌋`}</Formula>
+          <p>
+            Every division rounds down, and what is left waits for the next checkpoint. In an account’s history these
+            payments are fee entries naming the operator, and returned coins are unstake entries naming the operator.
+          </p>
+          <p>
+            <strong>Commission</strong> is a rate in millionths, from 0 to 500,000 (50%). An operator that has never
+            set one takes the most, so the first rate it sets is always a cut. A cut, or the same rate again, counts
+            from the checkpoint that closes the epoch of the order. A raise takes effect 168 epochs after the order,
+            is visible to everyone meanwhile, and is replaced by any later order.
+          </p>
+          <p>
+            <strong>Penalties.</strong> A convicted validator is barred as before. What is taken depends on how much
+            of the vote is convicted at the same checkpoint, launch seats included:
+          </p>
+          <Formula>{`burned share = clamp( 3 · convicted_weight / total_weight,  10%,  100% )`}</Formula>
+          <p>
+            One validator with a twentieth of the vote loses 15%; a tenth, 30%; a third or more, everything. The same
+            share is taken from the operator’s stake and from every amount behind the validator, including amounts
+            already on their way back from it, and moved to the forfeited account. What is left of each is released at
+            once and returns after the usual 168 epochs. One rate for both means an operator gains nothing by holding
+            its stake in other accounts. Being away is not penalised: a validator that is not chosen earns nothing,
+            and that is all.
+          </p>
+          <p>
+            <strong>Where it is kept.</strong> What an account has behind validators, and the commission its own
+            validator takes, is a record beside the account, not inside it. Each record is one more leaf of the state
+            tree, after every leaf that was there before, so an account, its proof and a checkpoint read exactly as
+            they did, and a state with no records has the root it always had. Wallets ask validators for an account’s
+            record with a Merkle path to the last checkpoint’s state root. A wallet from before this release still
+            follows its coins and payments; it does not show coins staked behind validators, which leave its balance
+            when delegated and come back when returned.
+          </p>
         </Sub>
       </PaperSection>
 
@@ -515,6 +590,10 @@ fee(stake) = fee(unstake) = min`}</Formula>
           validators that were not caught cheating, in proportion to stake: each receives ⌊pot · stake / total⌋, and the
           remainder waits for the next checkpoint.
         </p>
+        <p>
+          From the epoch staking behind validators opens, the pot also holds 7% of the epoch’s new coins and is shared
+          by weight, as section 5.5 describes.
+        </p>
       </PaperSection>
 
       <PaperSection id="coins" number={8} title="New coins">
@@ -560,6 +639,10 @@ a share counts when work < target           seed = digest of the previous checkp
             send shares to validators, which list them in their statements. At the checkpoint, the shares from the merged
             statements are deduplicated and counted per account, and the rewards account is shared out in proportion:
             each account receives ⌊pot · its_shares / all_shares⌋, and the remainder waits.
+          </p>
+          <p>
+            From the epoch staking behind validators opens, 7% of each epoch’s release goes to stake instead (section
+            5.5), and work shares the other 93%.
           </p>
           <p>
             Every counted share is listed in the statements that close the epoch. A statement writes each account once,
@@ -1034,7 +1117,14 @@ Refund [lock, buyer]            at or after the deadline: buyer += everything`}<
             ['Minimum stake', '10,000 ORN'],
             ['Unstaking', '168 epochs (about a week)'],
             ['Launch seats', '3,000,000 ORN of weight, shared equally, fading as stake arrives'],
+            ['Staking behind validators', 'opens at an epoch still to be announced (section 5.5)'],
+            ['Coins counted behind a validator', 'at most 20 times its operator’s own stake'],
+            ['New coins shared among stake', '7% of each epoch’s release, with the fees'],
+            ['Commission', '0 to 50%; a raise takes effect after 168 epochs'],
+            ['Penalty for a convicted validator', '3 times the share of the vote convicted together, at least 10%, at most 100%'],
+            ['Validators one account can stake behind', '8, with at most 64 amounts on their way back'],
             ['Fee', '0.1% of the amount, at least 0.000001 ORN, at most 1 ORN; stake and unstake 0.000001 ORN'],
+            ['Fee for the orders of section 5.5', '0.000001 ORN'],
             ['Shares wanted per epoch', `50,000 (10,000 before epoch ${MOST_SHARES_FROM.toLocaleString('en')}, 1,000 before epoch ${MORE_SHARES_FROM.toLocaleString('en')})`],
             ['Proof-of-work', `RandomX, keyed with each epoch’s seed (BLAKE3 before epoch ${RANDOMX_FROM.toLocaleString('en')})`],
             ['First target', `2⁴⁰ − 1; for RandomX, from epoch ${RANDOMX_FROM.toLocaleString('en')}, ⌊(2⁶⁴ − 1) / 400,000⌋`],
@@ -1070,7 +1160,7 @@ Refund [lock, buyer]            at or after the deadline: buyer += everything`}<
             ['0x45', 'stake proof', '0x47', 'software release'],
             ['0x46', 'proof-of-work share', '0x48, 0x49', 'recovery phrase check, account seed'],
             ['0x4B', 'locked payments', '0x4A', 'barred validator keys'],
-            ['0x4C', 'revealed secrets', '', ''],
+            ['0x4C', 'revealed secrets', '0x4D', 'coins behind validators'],
           ]}
         />
       </PaperSection>

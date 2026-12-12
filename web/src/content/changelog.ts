@@ -26,6 +26,35 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-12',
+    products: ['wallet', 'marketplace'],
+    title: 'Staking in Orien Wallet',
+    unreleased: true,
+    changes: [
+      'A new Staking button on Home: put ORN behind a validator and earn a share of each hour’s fees and new ORN, less the validator’s commission. It appears once staking behind validators opens on the network.',
+      'Browse the validators with their commission, what is staked behind them and who runs them. Orien checks each one first: a validator that fails a check is greyed out with the reason, and can’t be staked behind from the app.',
+      'Unstake whenever you like. Your ORN come back to your balance about a week later.',
+      'Staked ORN show under your balance, and stakes, unstakes and staking rewards show in your activity.',
+      'If you run a validator: set your commission, give your validator its own name, a few words and a picture, and see how it stands on every check.',
+      'Update Orien Wallet on all your devices. Older versions keep working, but they don’t show ORN you have staked behind validators.',
+    ],
+  },
+  {
+    date: '2026-12-12',
+    products: ['network', 'orien', 'validators'],
+    title: 'Staking behind validators',
+    unreleased: true,
+    changes: [
+      'Anyone will be able to stake ORN behind a validator someone else runs. The coins stay yours, add to that validator’s weight in the vote, and earn. It opens at a checkpoint we will announce at least a week ahead; until then nothing changes.',
+      'From that checkpoint, 7% of each hour’s new ORN is shared with the hour’s fees among everything staked. Launch seats take no share. The other 93% goes to miners.',
+      'A validator’s weight is its operator’s own stake plus what others have behind it, counted up to 20 times the operator’s own stake.',
+      'Operators set a commission from 0 to 50% with orien commission. A cut counts from the next checkpoint; a raise takes effect a week later, so people can leave first.',
+      'The penalty for a validator caught signing twice changes: three times the share of the vote caught together, at least 10% and at most everything, taken from the operator’s stake and from the coins behind it at the same rate.',
+      'New commands: orien delegate, orien undelegate, orien commission, orien validators and orien staked.',
+      'Validators: update before the announced checkpoint. A validator on an older release will stop agreeing with the rest once staking behind validators opens.',
+    ],
+  },
+  {
     date: '2026-12-11',
     products: ['wallet'],
     version: '1.12.15',
