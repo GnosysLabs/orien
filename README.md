@@ -119,6 +119,15 @@ orien send --to ADDRESS --amount 5
   `orien claim` by revealing a secret, and that come back on their own
   after the deadline; `orien escrow-status` shows one. The design is in
   `docs/locked-payments.md`.
+- **Staking behind validators.** Built, and not yet open on the live
+  network: it opens at an epoch announced in advance. Anyone will be able to
+  lock coins behind a validator someone else runs with `orien delegate
+  --validator ACCOUNT --amount 500`, earn a share of each hour's fees and
+  of 7% of its newly released coins, less the operator's commission
+  (`orien commission --percent 5`), and take them back with `orien
+  undelegate` after a week's wait. `orien validators` lists who can be
+  staked behind and `orien staked` shows what an account has staked. The
+  design is in `docs/delegation.md`.
 - **Updates.** `orien update` installs a newer version only if the Orien
   release key signed it.
 - **Orien Wallet.** `apps/wallet` is the app (Tauri) for the same wallet, on

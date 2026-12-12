@@ -214,8 +214,9 @@ fn answer(wallet: &mut Wallet, limits: Limits, spent: &mut u64, request: Request
                 order.seq == seq && order.kind == kind && order.to == to && order.amount == amount
             });
             let moved = match kind {
-                // Releasing stake and claiming a locked payment bring coins in.
-                Kind::Unstake | Kind::Claim { .. } => 0,
+                // Releasing stake and claiming a locked payment bring coins
+                // in, and setting a commission moves none.
+                Kind::Unstake | Kind::Claim { .. } | Kind::Undelegate | Kind::Commission { .. } => 0,
                 _ => amount,
             };
             let cost = if again { 0 } else { moved.saturating_add(fees.on(&kind, amount)) };

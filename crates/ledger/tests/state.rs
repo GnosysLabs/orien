@@ -40,6 +40,7 @@ fn genesis(balances: &[(u8, u64)]) -> Genesis {
         bitcoin: None,
         randomx: None,
         seat_addresses: None,
+        delegation_from: None,
     }
 }
 

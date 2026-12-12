@@ -8,8 +8,8 @@ use borsh::{BorshDeserialize, BorshSerialize};
 use orien_crypto::Hash32;
 use orien_ledger::close::{self, Decided, Share};
 use orien_ledger::{
-    Account, AccountId, Certificate, Committee, Confirmation, Escrow, Genesis, Kind, Member, Receipt, Reject,
-    SignedOrder, Signer, State, Vote, account_root, authorized, lock_hash,
+    Account, AccountId, Certificate, Committee, Confirmation, Delegations, Escrow, Genesis, Kind, Member, Operator,
+    Receipt, Reject, SignedOrder, Signer, State, Vote, account_root, authorized, delegations_root, lock_hash,
 };
 
 /// A locked payment as validators' signatures prove it, resting on no one's
@@ -24,6 +24,22 @@ pub struct ProvenLock {
     pub made: Option<Escrow>,
     /// The secret it was claimed with, proven.
     pub secret: Option<[u8; 32]>,
+}
+
+/// The validators people can stake behind, as the validators report them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Operators {
+    /// The epoch the answer is for: the list is as the checkpoint before it
+    /// left things.
+    pub epoch: u64,
+    /// The first epoch in which the network takes orders to stake behind a
+    /// validator: `u64::MAX` while none is set.
+    pub from: u64,
+    pub operators: Vec<Operator>,
+    /// Whether validators holding more than two thirds of the stake gave
+    /// this one answer. When not, it is the answer with the most stake
+    /// behind it, to show but not to rely on.
+    pub agreed: bool,
 }
 
 /// A locked payment as the validators report it.
@@ -479,6 +495,128 @@ impl Client {
             }
             _ => None,
         })
+    }
+
+    /// What `id` has staked behind validators, and the terms its own
+    /// validator offers, as the latest checkpoint left them, with proof.
+    /// `None` when it has nothing of the kind, or no validator showed it:
+    /// a record can be left out but not made up. Call `follow` first.
+    pub fn proven_delegations(&self, id: &AccountId) -> Option<Delegations> {
+        let root = self.head().state?;
+        self.ask_all(&Request::Delegations(*id)).into_iter().find_map(|answer| match answer {
+            Ok(Response::Delegations { record: Some((record, path)), .. })
+                if delegations_root(id, &record, &path) == Some(root) =>
+            {
+                Some(record)
+            }
+            _ => None,
+        })
+    }
+
+    /// The validators people can stake behind, with what stands behind each
+    /// and the commission it takes, as the validators report them. `None`
+    /// when no validator answers, which those on a release from before
+    /// staking behind validators do not.
+    pub fn operators(&self) -> Option<Operators> {
+        let committee = self.committee();
+        type Said = (u64, u64, Vec<Operator>);
+        let mut groups: Vec<(Said, u64)> = Vec::new();
+        for (index, answer) in self.ask_all(&Request::Operators).into_iter().enumerate() {
+            let Ok(Response::Operators { epoch, from, operators }) = answer else { continue };
+            let stake = committee.members().get(index).map_or(0, |member| member.stake);
+            let said = (epoch, from, operators);
+            match groups.iter_mut().find(|(other, _)| *other == said) {
+                Some((_, total)) => *total += stake,
+                None => groups.push((said, stake)),
+            }
+        }
+        // The answer with the most stake behind it; of equals, the latest.
+        groups.sort_by(|(one, a), (other, b)| b.cmp(a).then(other.0.cmp(&one.0)));
+        let ((epoch, from, operators), stake) = groups.into_iter().next()?;
+        Some(Operators { epoch, from, operators, agreed: committee.has_quorum(stake) })
+    }
+
+    /// Why validators would refuse an order to stake behind a validator,
+    /// to release coins from behind one, or to set a commission, as far as
+    /// the last checkpoint shows. A wallet asks before it signs: an order's
+    /// one-time key cannot sign another in its place, so an order that is
+    /// refused holds the account up. `Ok` carries a caution worth showing
+    /// the owner, when there is one.
+    pub fn before_delegating(
+        &self,
+        from: &AccountId,
+        kind: &Kind,
+        to: &AccountId,
+        amount: u64,
+    ) -> Result<Option<String>, String> {
+        use orien_ledger::delegation::{MAX_BACKED, MAX_COMMISSION, MAX_WAITING};
+        self.follow();
+        let listed = self.operators();
+        // What two thirds of the vote say; failing that, what this release
+        // knows of the network.
+        let opens = listed.as_ref().filter(|listed| listed.agreed).map_or(self.origin.delegation_from(), |l| l.from);
+        let epoch = self.epoch();
+        if epoch < opens {
+            return Err(match opens {
+                u64::MAX => "this network does not take orders to stake behind validators yet".into(),
+                from => format!(
+                    "the network takes orders to stake behind validators from epoch {from}; this is epoch {epoch}"
+                ),
+            });
+        }
+        let record = self.proven_delegations(from).unwrap_or_default();
+        let coins = |amount: u64| orien_ledger::coins(amount as i128);
+        match kind {
+            Kind::Delegate => {
+                if to == from {
+                    return Err("an account stakes behind its own validator with a stake order".into());
+                }
+                let operator = listed.and_then(|listed| listed.operators.into_iter().find(|o| o.account == *to));
+                let Some(operator) = operator else {
+                    return Err("that account ran no validator at the last checkpoint".into());
+                };
+                if record.behind(to) == 0 && record.behind.len() >= MAX_BACKED {
+                    return Err(format!("an account can have coins behind at most {MAX_BACKED} validators at a time"));
+                }
+                if !self.committee().members().iter().any(|member| member.account == Some(*to)) {
+                    return Ok(Some(
+                        "that validator is not among this epoch's validators: coins behind it earn nothing \
+                         until it is"
+                            .into(),
+                    ));
+                }
+                if operator.room() < amount {
+                    return Ok(Some(format!(
+                        "only {} more behind that validator would still count. The rest would be locked \
+                         without adding to what you earn.",
+                        coins(operator.room())
+                    )));
+                }
+            }
+            Kind::Undelegate => {
+                let behind = record.behind(to);
+                if behind < amount {
+                    return Err(format!(
+                        "the last checkpoint shows {} behind that validator. Coins staked since then can \
+                         be released after the next one.",
+                        coins(behind)
+                    ));
+                }
+                if record.waiting() >= MAX_WAITING && !record.leaving.iter().any(|(operator, _)| operator == to) {
+                    return Err(format!("an account can have at most {MAX_WAITING} amounts on their way back at a time"));
+                }
+            }
+            Kind::Commission { rate } => {
+                if *rate > MAX_COMMISSION {
+                    return Err(format!("a commission is at most {}%", MAX_COMMISSION / 10_000));
+                }
+                if !self.proven(from).is_some_and(|account| account.validator.is_some()) {
+                    return Err("this account had no validator of its own at the last checkpoint".into());
+                }
+            }
+            _ => {}
+        }
+        Ok(None)
     }
 
     /// The current epoch as far as this client has followed the network,

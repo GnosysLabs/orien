@@ -6,7 +6,10 @@ use orien_crypto::Hash32;
 use orien_crypto::merkle;
 use orien_ledger::close::{Decided, Message, Share};
 use crate::history::HistoryPage;
-use orien_ledger::{Account, AccountId, Certificate, Confirmation, Escrow, LocksProof, Reject, SignedOrder, Signer, Vote};
+use orien_ledger::{
+    Account, AccountId, Certificate, Confirmation, Delegations, Escrow, LocksProof, Operator, Reject, SignedOrder, Signer,
+    Vote,
+};
 use std::io::{self, Read, Write};
 
 pub const MAX_FRAME: usize = 16 << 20;
@@ -74,6 +77,15 @@ pub enum Request {
     /// order, from just after `after`: for a validator that started partway
     /// through the epoch to catch up on the shares it missed.
     Shares { epoch: u64, after: Option<Share>, max: u32 },
+    /// What an account has staked behind validators, and the terms its own
+    /// validator offers, as the latest checkpoint left them, with a proof
+    /// against that checkpoint's state root. Validators answer this from
+    /// the release that brought staking behind validators on.
+    Delegations(AccountId),
+    /// Every staked validator as the latest checkpoint left it, with what
+    /// others have behind it and the commission it takes: what someone
+    /// choosing a validator to stake behind looks through.
+    Operators,
 }
 
 #[derive(Clone, Debug, BorshSerialize, BorshDeserialize)]
@@ -160,6 +172,14 @@ pub enum Response {
     /// Shares held for `epoch`, the answering validator's current one. Empty
     /// when the asker named another epoch, or there are no more.
     Shares { epoch: u64, shares: Vec<Share> },
+    /// An account's delegation record as the checkpoint before `epoch` left
+    /// it, with its proof. `None` when it has none, or the validator leaves
+    /// it out: that alone proves nothing.
+    Delegations { epoch: u64, record: Option<(Delegations, merkle::Path)> },
+    /// The staked validators as the checkpoint before `epoch` left them,
+    /// and the first epoch in which this network takes orders to stake
+    /// behind them. Nothing proves the list: compare several validators'.
+    Operators { epoch: u64, from: u64, operators: Vec<Operator> },
 }
 
 pub fn write_frame<W: Write>(writer: &mut W, payload: &[u8]) -> io::Result<()> {

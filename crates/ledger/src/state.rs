@@ -1,6 +1,7 @@
 //! One validator's view of the ledger, and the two rules it enforces:
 //! when to vote for an order, and how a certified order changes balances.
 
+use crate::delegation::{self, Delegations, Earner, MAX_BACKED, MAX_COMMISSION, MAX_WAITING, Operator, STAKERS_SHARE};
 use crate::genesis::{Fees, Genesis};
 use crate::types::{AccountId, Kind, LOCK_EPOCHS, Order, SPARE_HEIGHT, SignedBy, Validator, address, lock_hash};
 use borsh::{BorshDeserialize, BorshSerialize};
@@ -167,6 +168,24 @@ pub enum Reject {
     WrongSecret,
     /// A claim made after the locked payment's deadline.
     LockExpired { until: u64 },
+    /// Staking behind someone else's validator is not open yet on this
+    /// network.
+    DelegationNotYet { from: u64 },
+    /// The account named does not run a validator: no stake order of its
+    /// own names one, or the one it names was barred for cheating.
+    NotAValidator,
+    /// A delegate order naming the sender's own account. An account backs
+    /// its own validator with a stake order.
+    OwnValidator,
+    /// The account already has coins behind as many validators as one
+    /// account may.
+    TooManyValidators { most: u32 },
+    /// The account already has as many amounts on their way back as one
+    /// account may.
+    TooManyWaiting { most: u32 },
+    /// A commission above the most allowed, or a commission order that
+    /// names an amount.
+    BadCommission { most: u32 },
 }
 
 impl fmt::Display for Reject {
@@ -212,6 +231,22 @@ impl fmt::Display for Reject {
             Reject::NoSuchLock => f.write_str("no locked payment of that amount is waiting for this account"),
             Reject::WrongSecret => f.write_str("that secret does not open the lock"),
             Reject::LockExpired { until } => write!(f, "the locked payment's time ran out at epoch {until}"),
+            Reject::DelegationNotYet { from } => write!(f, "staking behind validators opens at epoch {from}"),
+            Reject::NotAValidator => f.write_str("that account does not run a validator"),
+            Reject::OwnValidator => {
+                f.write_str("an account stakes behind its own validator with a stake order, not a delegation")
+            }
+            Reject::TooManyValidators { most } => {
+                write!(f, "an account can have coins behind at most {most} validators at a time")
+            }
+            Reject::TooManyWaiting { most } => {
+                write!(f, "an account can have at most {most} amounts on their way back at a time; wait for one to arrive")
+            }
+            Reject::BadCommission { most } => write!(
+                f,
+                "a commission is at most {}%, and its order names no amount",
+                most / 10_000
+            ),
         }
     }
 }
@@ -255,10 +290,27 @@ pub fn account_root(id: &AccountId, account: &Account, proof: &merkle::Path) -> 
     merkle::root_from_path_in(merkle::Kind::State, &leaf(id, account), proof)
 }
 
+/// What one account's delegation record contributes to the state root.
+fn delegations_leaf(id: &AccountId, record: &Delegations) -> Hash32 {
+    let bytes = borsh::to_vec(record).expect("writing to memory cannot fail");
+    hash(Tag::Delegations, &[id.as_bytes(), &bytes])
+}
+
+/// The state root under which `record` is what `id` has behind other
+/// validators and offers behind its own, if `proof` is to be believed.
+/// Compare the result with a root you already trust. An account with no
+/// record has no leaf, so a record left out proves nothing: use its absence
+/// only to learn nothing.
+pub fn delegations_root(id: &AccountId, record: &Delegations, proof: &merkle::Path) -> Option<Hash32> {
+    merkle::root_from_path_in(merkle::Kind::State, &delegations_leaf(id, record), proof)
+}
+
 /// Proofs of any account against one state root. Building this once costs
 /// as much as computing the root; each proof after that is cheap.
 pub struct Proofs {
     places: HashMap<AccountId, usize>,
+    /// Where each delegation record sits, after everything else.
+    records: HashMap<AccountId, usize>,
     tree: merkle::Tree,
     locks: LocksProof,
 }
@@ -271,6 +323,11 @@ impl Proofs {
     /// Every locked payment and revealed secret, with proof.
     pub fn locks(&self) -> &LocksProof {
         &self.locks
+    }
+
+    /// The path of `id`'s delegation record, if it has one.
+    pub fn delegations(&self, id: &AccountId) -> Option<merkle::Path> {
+        self.records.get(id).map(|place| self.tree.path(*place))
     }
 }
 
@@ -392,6 +449,13 @@ pub struct State {
     /// The first epoch in which anyone may claim a locked payment for its
     /// payee, not only the payee itself.
     open_claims_from: u64,
+    /// What accounts have behind other validators, and the terms their own
+    /// offer, for the accounts that have any. Part of `root()` once there
+    /// is any.
+    delegations: BTreeMap<AccountId, Delegations>,
+    /// The first epoch in which coins may be staked behind someone else's
+    /// validator. Never, until it is set.
+    delegation_from: u64,
     /// Every credit to an account since `record_credits`, when it was
     /// called. Never part of the root or of snapshots, and never read by
     /// the rules.
@@ -418,6 +482,8 @@ impl State {
             epoch: 0,
             locks_from: 0,
             open_claims_from: 0,
+            delegations: BTreeMap::new(),
+            delegation_from: u64::MAX,
             credits: None,
         }
     }
@@ -480,6 +546,9 @@ impl State {
             let bytes = borsh::to_vec(&self.revealed).expect("writing to memory cannot fail");
             leaves.push(hash(Tag::Revealed, &[&bytes]));
         }
+        // And last the delegation records, one leaf each in address order,
+        // so that an account's own is proved without the rest.
+        leaves.extend(self.delegations.iter().map(|(id, record)| delegations_leaf(id, record)));
         merkle::Tree::of(merkle::Kind::State, &leaves)
     }
 
@@ -505,8 +574,10 @@ impl State {
         }
         if !self.revealed.is_empty() {
             locks.revealed = Some((borsh::to_vec(&self.revealed).expect("writing to memory cannot fail"), tree.path(place)));
+            place += 1;
         }
-        Proofs { places, tree, locks }
+        let records = self.delegations.keys().enumerate().map(|(nth, id)| (*id, place + nth)).collect();
+        Proofs { places, records, tree, locks }
     }
 
     /// An account's state, with a proof of it against `root()`.
@@ -516,8 +587,16 @@ impl State {
     }
 
     /// Every account, in a form `from_snapshot` reads back.
+    ///
+    /// A state with no delegation records is written exactly as it was
+    /// before they existed, so that while a network is being upgraded a
+    /// validator still on the version before can read it.
     pub fn snapshot(&self) -> Vec<u8> {
-        borsh::to_vec(&(&self.accounts, &self.banned, &self.escrows, &self.revealed))
+        if self.delegations.is_empty() {
+            return borsh::to_vec(&(&self.accounts, &self.banned, &self.escrows, &self.revealed))
+                .expect("writing to memory cannot fail");
+        }
+        borsh::to_vec(&(&self.accounts, &self.banned, &self.escrows, &self.revealed, &self.delegations))
             .expect("writing to memory cannot fail")
     }
 
@@ -527,15 +606,45 @@ impl State {
         // A snapshot from before locked payments holds only the accounts and
         // the barred keys; it reads as a state with no locked payments.
         type Before = (BTreeMap<AccountId, Account>, BTreeSet<Hash32>);
-        type Now = (BTreeMap<AccountId, Account>, BTreeSet<Hash32>, BTreeMap<(AccountId, u64), Escrow>, BTreeMap<(AccountId, u64), ([u8; 32], u64)>);
-        let (accounts, banned, escrows, revealed) = match borsh::from_slice::<Now>(bytes) {
+        type Locks = (BTreeMap<AccountId, Account>, BTreeSet<Hash32>, BTreeMap<(AccountId, u64), Escrow>, BTreeMap<(AccountId, u64), ([u8; 32], u64)>);
+        // And one from before delegation holds no delegation records. A
+        // snapshot that has them lists them last.
+        type Now = (
+            BTreeMap<AccountId, Account>,
+            BTreeSet<Hash32>,
+            BTreeMap<(AccountId, u64), Escrow>,
+            BTreeMap<(AccountId, u64), ([u8; 32], u64)>,
+            BTreeMap<AccountId, Delegations>,
+        );
+        let (accounts, banned, escrows, revealed, delegations) = match borsh::from_slice::<Now>(bytes) {
             Ok(now) => now,
-            Err(_) => {
-                let (accounts, banned): Before = borsh::from_slice(bytes)?;
-                (accounts, banned, BTreeMap::new(), BTreeMap::new())
-            }
+            Err(_) => match borsh::from_slice::<Locks>(bytes) {
+                Ok((accounts, banned, escrows, revealed)) => (accounts, banned, escrows, revealed, BTreeMap::new()),
+                Err(_) => {
+                    let (accounts, banned): Before = borsh::from_slice(bytes)?;
+                    (accounts, banned, BTreeMap::new(), BTreeMap::new(), BTreeMap::new())
+                }
+            },
         };
-        Ok(State { accounts, locks: HashMap::new(), fees, banned, escrows, revealed, epoch: 0, locks_from: 0, open_claims_from: 0, credits: None })
+        // The state keeps no empty record and writes each in one form, so
+        // that equal holdings always make an equal root.
+        if delegations.values().any(|record| record.is_empty() || !record.is_canonical()) {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "a delegation record is empty or out of order"));
+        }
+        Ok(State {
+            accounts,
+            locks: HashMap::new(),
+            fees,
+            banned,
+            escrows,
+            revealed,
+            epoch: 0,
+            locks_from: 0,
+            open_claims_from: 0,
+            delegations,
+            delegation_from: u64::MAX,
+            credits: None,
+        })
     }
 
     /// Sets the epoch this state is in. Every validator sets it alike.
@@ -575,6 +684,108 @@ impl State {
 
     pub fn set_locks_from(&mut self, epoch: u64) {
         self.locks_from = epoch;
+    }
+
+    /// Sets the first epoch in which coins may be staked behind someone
+    /// else's validator. Every validator sets it alike, from its network.
+    pub fn set_delegation_from(&mut self, epoch: u64) {
+        self.delegation_from = epoch;
+    }
+
+    pub fn delegation_from(&self) -> u64 {
+        self.delegation_from
+    }
+
+    /// Refuses an order of a kind this network has not opened yet.
+    ///
+    /// A validator asks this before anything else about an order, and
+    /// before keeping it as evidence that its owner signed twice. Until the
+    /// epoch that opens a kind, a validator on the version before cannot
+    /// even read such an order, so none may reach a closing statement.
+    pub fn opens(&self, kind: &Kind) -> Result<(), Reject> {
+        if kind.is_delegation() && self.epoch < self.delegation_from {
+            return Err(Reject::DelegationNotYet { from: self.delegation_from });
+        }
+        Ok(())
+    }
+
+    /// What `id` has behind other validators and offers behind its own, if
+    /// anything.
+    pub fn delegations(&self, id: &AccountId) -> Option<&Delegations> {
+        self.delegations.get(id)
+    }
+
+    /// Every delegation record, in address order.
+    pub fn each_delegations(&self) -> impl Iterator<Item = (&AccountId, &Delegations)> {
+        self.delegations.iter()
+    }
+
+    /// An account's delegation record, with a proof of it against `root()`.
+    pub fn prove_delegations(&self, id: &AccountId) -> Option<(Delegations, merkle::Path)> {
+        let record = self.delegations.get(id)?.clone();
+        Some((record, self.proofs().delegations(id)?))
+    }
+
+    /// Who has coins behind each validator, by its operator's account, and
+    /// how many: those that count now, not those on their way back.
+    pub fn backers(&self) -> BTreeMap<AccountId, Vec<(AccountId, u64)>> {
+        let mut backers: BTreeMap<AccountId, Vec<(AccountId, u64)>> = BTreeMap::new();
+        for (id, record) in &self.delegations {
+            for (operator, amount) in &record.behind {
+                backers.entry(*operator).or_default().push((*id, *amount));
+            }
+        }
+        backers
+    }
+
+    /// The coins others have behind each validator, by its operator's
+    /// account.
+    pub fn delegated(&self) -> BTreeMap<AccountId, u64> {
+        let mut delegated = BTreeMap::new();
+        for record in self.delegations.values() {
+            for (operator, amount) in &record.behind {
+                let sum: &mut u64 = delegated.entry(*operator).or_insert(0);
+                *sum = sum.saturating_add(*amount);
+            }
+        }
+        delegated
+    }
+
+    /// Every account with coins staked behind a validator of its own whose
+    /// key is not banned, with what others have behind it and the terms it
+    /// offers them, in address order.
+    pub fn operators(&self) -> Vec<Operator> {
+        let backers = self.backers();
+        self.accounts
+            .iter()
+            .filter(|(_, account)| account.staked > 0)
+            .filter_map(|(id, account)| {
+                let validator = account.validator.as_ref().filter(|validator| !self.banned.contains(&validator.root))?;
+                let behind = backers.get(id).map(Vec::as_slice).unwrap_or_default();
+                Some(Operator {
+                    account: *id,
+                    address: validator.address.clone(),
+                    key: validator.root,
+                    own: account.staked,
+                    delegated: behind.iter().fold(0u64, |sum, (_, amount)| sum.saturating_add(*amount)),
+                    backers: behind.len() as u32,
+                    commission: self.commission(id),
+                    raise: self.delegations.get(id).and_then(|record| record.raise),
+                })
+            })
+            .collect()
+    }
+
+    /// The commission `operator`'s validator takes now, in millionths.
+    pub fn commission(&self, operator: &AccountId) -> u32 {
+        self.delegations.get(operator).map_or(MAX_COMMISSION, Delegations::rate)
+    }
+
+    /// Every coin `id` holds: spendable, staked behind its own validator or
+    /// others', or waiting to be released.
+    pub fn holdings(&self, id: &AccountId) -> i128 {
+        self.accounts.get(id).map_or(0, Account::holdings)
+            + self.delegations.get(id).map_or(0, |record| record.holdings() as i128)
     }
 
     /// The locked payment that `from` made as order `seq`, if it is still
@@ -632,6 +843,7 @@ impl State {
     pub fn total(&self) -> i128 {
         self.accounts.values().map(Account::holdings).sum::<i128>()
             + self.escrows.values().map(|e| e.amount as i128).sum::<i128>()
+            + self.delegations.values().map(|record| record.holdings() as i128).sum::<i128>()
     }
 
     /// Every account that has named a validator and has at least
@@ -697,6 +909,76 @@ impl State {
         }
     }
 
+    /// Moves the stakers' share of the coins just released from the
+    /// rewards pot to the fees pot, to be paid out with the fees. Returns
+    /// how much moved.
+    pub fn share_release(&mut self, released: u64) -> u64 {
+        let share = (released as u128 * STAKERS_SHARE as u128 / 100) as u64;
+        if share > 0 {
+            self.accounts.entry(REWARDS).or_insert_with(|| Account::holding(0)).balance -= share as i128;
+            self.accounts.entry(FEES).or_insert_with(|| Account::holding(0)).balance += share as i128;
+        }
+        share
+    }
+
+    /// Shares out the fees pot among an epoch's staked validators and those
+    /// with coins behind them (see `delegation::split`). What does not
+    /// divide evenly, and everything when there is nobody to pay, stays in
+    /// the pot for the next checkpoint.
+    pub fn pay_staked(&mut self, earners: &[Earner]) {
+        let pot = self.accounts.get(&FEES).map_or(0, |pot| pot.balance.max(0) as u128);
+        let mut paid = 0i128;
+        for earned in delegation::split(pot, earners) {
+            self.accounts.entry(earned.account).or_insert_with(|| Account::holding(0)).balance += earned.amount as i128;
+            paid += earned.amount as i128;
+            // Coins earned behind someone else's validator name its
+            // operator, which is how a wallet tells them from the earnings
+            // of its own.
+            self.credit(Credit {
+                account: earned.account,
+                income: Income::Fees,
+                amount: earned.amount,
+                counterparty: earned.behind,
+                order: None,
+            });
+        }
+        if let Some(pot) = self.accounts.get_mut(&FEES) {
+            pot.balance -= paid;
+        }
+    }
+
+    /// The validator `operator` runs was caught cheating. `rate` millionths
+    /// of everything at stake behind it are burned: of its operator's own
+    /// stake, of the coins others have behind it, and of coins from either
+    /// still waiting to be released. What is left of the stake and of the
+    /// coins behind it starts its way back, since the validator's key is
+    /// barred for good; coins already waiting keep their dates.
+    pub fn penalise(&mut self, operator: &AccountId, rate: u64) {
+        let mut burned = 0i128;
+        if let Some(account) = self.accounts.get_mut(operator) {
+            let lost = delegation::taken(account.staked, rate);
+            let left = account.staked - lost;
+            account.staked = 0;
+            burned += lost as i128;
+            let lost = delegation::taken(account.unstaking, rate);
+            account.unstaking = (account.unstaking - lost).saturating_add(left);
+            burned += lost as i128;
+            for (_, amount) in account.releases.iter_mut() {
+                let lost = delegation::taken(*amount, rate);
+                *amount -= lost;
+                burned += lost as i128;
+            }
+            account.releases.retain(|(_, amount)| *amount > 0);
+        }
+        for record in self.delegations.values_mut() {
+            burned += record.penalise(operator, rate) as i128;
+        }
+        self.delegations.retain(|_, record| !record.is_empty());
+        if burned > 0 {
+            self.accounts.entry(FORFEITED).or_insert_with(|| Account::holding(0)).balance += burned;
+        }
+    }
+
     /// Takes everything `id` has staked, including coins still waiting to
     /// be released, and burns it.
     pub fn forfeit(&mut self, id: &AccountId) {
@@ -745,6 +1027,17 @@ impl State {
                 account.unstaking = 0;
             }
         }
+        // The same for coins behind other validators, and a commission
+        // raise whose wait is over becomes the rate.
+        for (id, record) in self.delegations.iter_mut() {
+            for (operator, amount) in record.settle(epoch, unstake_epochs) {
+                self.accounts.entry(*id).or_insert_with(|| Account::holding(0)).balance += amount as i128;
+                let (income, counterparty) = (Income::Unstaked, Some(operator));
+                credits.push(Credit { account: *id, income, amount, counterparty, order: None });
+            }
+            record.settle_commission(epoch);
+        }
+        self.delegations.retain(|_, record| !record.is_empty());
         for credit in credits {
             self.credit(credit);
         }
@@ -769,7 +1062,10 @@ impl State {
         digest: Hash32,
         signed_by: &SignedBy,
     ) -> Result<Accepted, Reject> {
-        if order.amount == 0 {
+        self.opens(&order.kind)?;
+        // A commission order moves no coins, and is the one kind that names
+        // no amount.
+        if order.amount == 0 && !matches!(order.kind, Kind::Commission { .. }) {
             return Err(Reject::ZeroAmount);
         }
         // A payee claiming a locked payment may hold nothing yet.
@@ -804,7 +1100,8 @@ impl State {
         // the secret may make it: the seller who just took a swap's Bitcoin,
         // for a buyer whose wallet is closed.
         let open_claim = matches!(order.kind, Kind::Claim { .. }) && self.epoch >= self.open_claims_from;
-        if !matches!(order.kind, Kind::Payment | Kind::Lock { .. }) && order.to != order.from && !open_claim {
+        let names_another = matches!(order.kind, Kind::Payment | Kind::Lock { .. } | Kind::Delegate | Kind::Undelegate);
+        if !names_another && order.to != order.from && !open_claim {
             return Err(Reject::NotOwnAccount);
         }
         match &order.kind {
@@ -835,6 +1132,42 @@ impl State {
                     return Err(Reject::WrongSecret);
                 }
             }
+            Kind::Delegate => {
+                if order.to == order.from {
+                    return Err(Reject::OwnValidator);
+                }
+                // Coins behind an account that runs no validator would be
+                // locked for a week for nothing, most likely by a mistyped
+                // address.
+                let runs = self.accounts.get(&order.to).and_then(|operator| operator.validator.as_ref());
+                if !runs.is_some_and(|validator| !self.banned.contains(&validator.root)) {
+                    return Err(Reject::NotAValidator);
+                }
+                let record = self.delegations.get(&order.from);
+                let (backed, already) = record.map_or((0, false), |r| (r.behind.len(), r.behind(&order.to) > 0));
+                if !already && backed >= MAX_BACKED {
+                    return Err(Reject::TooManyValidators { most: MAX_BACKED as u32 });
+                }
+            }
+            Kind::Undelegate => {
+                let record = self.delegations.get(&order.from);
+                let behind = record.map_or(0, |r| r.behind(&order.to));
+                if behind < order.amount {
+                    return Err(Reject::InsufficientStake { staked: behind, needed: order.amount });
+                }
+                let leaving_already = record.is_some_and(|r| r.leaving.iter().any(|(operator, _)| *operator == order.to));
+                if !leaving_already && record.is_some_and(|r| r.waiting() >= MAX_WAITING) {
+                    return Err(Reject::TooManyWaiting { most: MAX_WAITING as u32 });
+                }
+            }
+            Kind::Commission { rate } => {
+                if *rate > MAX_COMMISSION || order.amount != 0 {
+                    return Err(Reject::BadCommission { most: MAX_COMMISSION });
+                }
+                if account.validator.is_none() {
+                    return Err(Reject::NotAValidator);
+                }
+            }
             _ => {}
         }
         if let Kind::Stake { validator, .. } = &order.kind
@@ -859,6 +1192,9 @@ impl State {
             }
             // A claim's fee comes out of the locked amount.
             Kind::Claim { .. } => 0,
+            // Neither takes coins from the balance: one releases coins
+            // already locked, the other moves none.
+            Kind::Undelegate | Kind::Commission { .. } => fee,
             _ => order.amount.saturating_add(fee),
         };
         if account.balance < spends as i128 {
@@ -950,6 +1286,19 @@ impl State {
                     let escrow = Escrow { to: order.to, amount: order.amount, hash: *hash, until: *until };
                     self.escrows.insert(key, escrow);
                 }
+            }
+            Kind::Delegate => {
+                sender.balance -= order.amount as i128;
+                self.delegations.entry(order.from).or_default().delegate(&order.to, order.amount);
+            }
+            Kind::Undelegate => {
+                // No more than is there, as for an unstake.
+                if let Some(record) = self.delegations.get_mut(&order.from) {
+                    record.undelegate(&order.to, order.amount);
+                }
+            }
+            Kind::Commission { rate } => {
+                self.delegations.entry(order.from).or_default().set_commission(*rate, self.epoch);
             }
             Kind::Claim { .. } if claimed_already => {}
             Kind::Claim { from, seq, secret } => {

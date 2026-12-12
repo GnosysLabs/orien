@@ -83,6 +83,33 @@ pub enum Kind {
     /// `State::set_open_claims_from`), anyone may, and the payee is paid all
     /// the same, so a swap's seller can finish the buyer's side.
     Claim { from: AccountId, seq: u64, secret: [u8; 32] },
+    /// Locks `amount` of the account's coins behind the validator that
+    /// account `to` runs: they add to its weight in the vote, and earn a
+    /// share of what it earns. `to` is the account whose stake order named
+    /// the validator, never the sender's own; an account backs its own
+    /// validator with a stake order. It takes no signature from the
+    /// validator, since coins behind it can take nothing from it. See
+    /// `delegation`.
+    Delegate,
+    /// Starts the release of `amount` of the coins the account has behind
+    /// the validator that account `to` runs. They stop counting and earning
+    /// at the next checkpoint, stay locked, and can still be taken if that
+    /// validator is caught cheating, until the wait set in the genesis file
+    /// is over.
+    Undelegate,
+    /// Sets the share the account's validator keeps of what the coins of
+    /// others earn behind it, in millionths. `to` must be the account
+    /// itself and `amount` zero: it moves no coins. A cut holds at once; a
+    /// raise holds a week of epochs later.
+    Commission { rate: u32 },
+}
+
+impl Kind {
+    /// Whether this is one of the kinds of order delegation brought, which
+    /// a network takes only from the epoch it opens delegation at.
+    pub fn is_delegation(&self) -> bool {
+        matches!(self, Kind::Delegate | Kind::Undelegate | Kind::Commission { .. })
+    }
 }
 
 /// How many epochs a locked payment may last: at least 2, so that it is
