@@ -40,6 +40,7 @@ pub mod referrals;
 pub mod earn;
 pub mod envelopes;
 pub mod room;
+pub mod room_bot;
 pub mod screen;
 pub mod translate;
 pub mod store;

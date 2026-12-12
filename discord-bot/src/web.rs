@@ -64,6 +64,9 @@ struct Web {
 #[derive(Deserialize)]
 struct Ask {
     messages: Vec<Turn>,
+    /// "room" when the question was asked in Orien Wallet's group chat.
+    #[serde(default)]
+    place: Option<String>,
 }
 
 fn refuse(status: StatusCode, error: &str) -> Response {
@@ -77,7 +80,7 @@ fn visitor(headers: &HeaderMap) -> String {
 }
 
 async fn ask(State(web): State<Arc<Web>>, headers: HeaderMap, body: axum::body::Bytes) -> Response {
-    let Ok(Ask { messages }) = serde_json::from_slice::<Ask>(&body) else {
+    let Ok(Ask { messages, .. }) = serde_json::from_slice::<Ask>(&body) else {
         return refuse(StatusCode::BAD_REQUEST, "Bad request.");
     };
     let turns: Vec<Turn> = messages
@@ -120,9 +123,10 @@ async fn ask(State(web): State<Arc<Web>>, headers: HeaderMap, body: axum::body::
 /// and the Market server keeps the limits and the conversation. Nothing of
 /// the chat is written to the log.
 async fn support(State(web): State<Arc<Web>>, body: axum::body::Bytes) -> Response {
-    let Ok(Ask { messages }) = serde_json::from_slice::<Ask>(&body) else {
+    let Ok(Ask { messages, place }) = serde_json::from_slice::<Ask>(&body) else {
         return refuse(StatusCode::BAD_REQUEST, "Bad request.");
     };
+    let room = place.as_deref() == Some("room");
     let turns: Vec<Turn> = messages
         .into_iter()
         .filter(|turn| turn.role == "user" || turn.role == "assistant")
@@ -133,9 +137,9 @@ async fn support(State(web): State<Arc<Web>>, body: axum::body::Bytes) -> Respon
         return refuse(StatusCode::BAD_REQUEST, "Ask a question to get started.");
     }
     let started = Instant::now();
-    match web.expert.support_answer(&turns).await {
+    match web.expert.support_answer(&turns, room).await {
         Ok(answer) => {
-            eprintln!("support: answered in {:.1}s", started.elapsed().as_secs_f32());
+            eprintln!("{}: answered in {:.1}s", if room { "group chat" } else { "support" }, started.elapsed().as_secs_f32());
             Json(serde_json::json!({ "answer": answer })).into_response()
         }
         Err(error) => {
