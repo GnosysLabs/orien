@@ -149,7 +149,7 @@ export function ExplorerHome() {
                         className={`h-2.5 w-2.5 shrink-0 rounded-full ${validator.up ? 'bg-go' : 'bg-stop'}`}
                         aria-hidden
                       />
-                      <span className="font-semibold text-ink">{validator.known_as ? <span data-no-i18n>{validator.known_as}</span> : <>Validator {validator.seat + 1}</>}</span>
+                      <span className="font-semibold text-ink">{validator.known_as || validator.account ? <span data-no-i18n>{validator.known_as || short(validator.account ?? '')}</span> : <>Validator {validator.seat + 1}</>}</span>
                     </span>
                     <span className={`text-right text-sm font-semibold md:hidden ${validator.up ? 'text-go' : 'text-stop'}`}>
                       {validator.up ? 'Running' : 'Not answering'}

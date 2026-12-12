@@ -32,7 +32,7 @@ export const CHANGELOG: Entry[] = [
     title: 'Your own validator in Your staking, validator names, and wallets on profiles',
     changes: [
       'Staking: if you run a validator, its stake shows under Your staking and counts in the total, so it matches the staked line on Home.',
-      'Explorer: validators show the name their operator chose instead of a number.',
+      'Explorer: validators show the name their operator chose, or their address when they have none, instead of a number that could change.',
       'Profiles: a Wallets card under Mining lists the wallets someone has linked. Click one to open it in the explorer.',
     ],
     unreleased: true,

@@ -109,7 +109,7 @@ export function CheckpointView() {
                 {info.validators.map((validator) => (
                   <li key={validator.seat} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 sm:px-6">
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold text-ink">{validator.known_as ? <span data-no-i18n>{validator.known_as}</span> : <>Validator {validator.seat + 1}</>}</span>
+                      <span className="block font-semibold text-ink">{validator.known_as || validator.account ? <span data-no-i18n>{validator.known_as || short(validator.account ?? '')}</span> : <>Validator {validator.seat + 1}</>}</span>
                       <span className="block text-sm text-muted">
                         {validator.account ? (
                           <>
