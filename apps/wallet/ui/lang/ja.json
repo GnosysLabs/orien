@@ -1135,6 +1135,86 @@
   "This app needs a newer Orien Wallet": "このアプリには新しい Orien Wallet が必要です",
   "_patterns": [
     [
+      "^(\\d+) of 24 hours mined$",
+      "24時間中 {0} 時間マイニング"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "今日の {0} 回をすべて解放しました。"
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "あと {0} 時間マイニングすると最初の1回が解放されます。"
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "あと {0} 時間マイニングすると {1} 回目が解放されます。"
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "もう一度回す（残り {0} 回）"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "回す（残り {0} 回）"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "{0} ORN 当たりました。"
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "今日はあと {0} 回回せます。"
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "ウォレット {0} に届いています。"
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "ウォレット {0} に送金中です。"
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "{0} 後にまた回せます。"
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "今日の1回を使いました。あと {0} 時間マイニングするともう1回。"
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "今日の {0} 回を使いました。あと {1} 時間マイニングするともう1回。"
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "今日の {0} 回をすべて使いました。また明日どうぞ。"
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{1} 回で {0}"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0} 回 · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{1} 人で {0} 回 · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "{0} 回目、回し済み"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "{0} 回目、回せます"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "{0} 回目、{1} 時間で解放"
+    ],
+    [
       "^([0-9.,]+) SOL available$",
       "{0} SOL 利用可能"
     ],
@@ -3361,5 +3441,9 @@
   "and fingerprints": "とフィンガープリント",
   "Nobody mined this hour.": "この1時間は誰もマイニングしていません。",
   "No checkpoints yet.": "チェックポイントはまだありません。",
-  "That isn't on the network yet.": "それはまだネットワークにありません。"
+  "That isn't on the network yet.": "それはまだネットワークにありません。",
+  "Mine more, spin more": "たくさん掘って、たくさん回そう",
+  "Spin again": "もう一度回す",
+  "Every spin wins, and the group chat sees what you won.": "毎回必ず当たり、グループチャットに結果が表示されます。",
+  "You have 1 more spin today.": "今日はあと1回回せます。"
 }

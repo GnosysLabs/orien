@@ -1135,6 +1135,86 @@
   "This app needs a newer Orien Wallet": "Este app precisa de um Orien Wallet mais recente",
   "_patterns": [
     [
+      "^(\\d+) of 24 hours mined$",
+      "{0} de 24 horas mineradas"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "Você liberou todos os {0} giros de hoje."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "Minere mais {0} h para liberar seu primeiro giro."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "Minere mais {0} h para liberar o giro {1}."
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "Girar de novo (restam {0})"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "Girar (restam {0})"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "Você ganhou {0} ORN."
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "Você tem mais {0} giros hoje."
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "Já está na sua carteira {0}."
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "Está a caminho da sua carteira {0}."
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "Mais giros em {0}."
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "Você usou o giro de hoje. Minere mais {0} h para outro."
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "Você usou os {0} giros de hoje. Minere mais {1} h para outro."
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "Você usou todos os {0} giros de hoje. Volte amanhã."
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{0} em {1} giros"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0} giros · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{0} giros de {1} pessoas · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "Giro {0}, usado"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "Giro {0}, pronto"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "Giro {0}, libera com {1} horas"
+    ],
+    [
       "^([0-9.,]+) SOL available$",
       "{0} SOL disponíveis"
     ],
@@ -3361,5 +3441,9 @@
   "and fingerprints": "e impressões digitais",
   "Nobody mined this hour.": "Ninguém minerou nesta hora.",
   "No checkpoints yet.": "Ainda não há checkpoints.",
-  "That isn't on the network yet.": "Isso ainda não está na rede."
+  "That isn't on the network yet.": "Isso ainda não está na rede.",
+  "Mine more, spin more": "Minere mais, gire mais",
+  "Spin again": "Girar de novo",
+  "Every spin wins, and the group chat sees what you won.": "Todo giro ganha, e o chat do grupo vê o que você ganhou.",
+  "You have 1 more spin today.": "Você tem mais 1 giro hoje."
 }

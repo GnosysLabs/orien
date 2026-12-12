@@ -1135,6 +1135,86 @@
   "This app needs a newer Orien Wallet": "此應用程式需要較新的 Orien Wallet",
   "_patterns": [
     [
+      "^(\\d+) of 24 hours mined$",
+      "24 小時中已挖 {0} 小時"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "你已解鎖今天全部 {0} 次。"
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "再挖 {0} 小時即可解鎖第一次。"
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "再挖 {0} 小時即可解鎖第 {1} 次。"
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "再轉一次（剩 {0} 次）"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "轉一下（剩 {0} 次）"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "你贏了 {0} ORN。"
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "今天你還能轉 {0} 次。"
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "已到帳錢包 {0}。"
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "正在送到你的錢包 {0}。"
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "{0} 後可以再轉。"
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "你已用完今天的一次。再挖 {0} 小時可再轉一次。"
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "你已用完今天的 {0} 次。再挖 {1} 小時可再轉一次。"
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "你已用完今天全部 {0} 次。明天再來。"
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{1} 次共 {0}"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0} 次 · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{1} 人轉了 {0} 次 · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "第 {0} 次，已轉"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "第 {0} 次，可以轉"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "第 {0} 次，{1} 小時解鎖"
+    ],
+    [
       "^([0-9.,]+) SOL available$",
       "可用 {0} SOL"
     ],
@@ -3361,5 +3441,9 @@
   "and fingerprints": "和指紋",
   "Nobody mined this hour.": "這一小時沒有人挖礦。",
   "No checkpoints yet.": "還沒有檢查點。",
-  "That isn't on the network yet.": "這還不在網路上。"
+  "That isn't on the network yet.": "這還不在網路上。",
+  "Mine more, spin more": "挖得越多，轉得越多",
+  "Spin again": "再轉一次",
+  "Every spin wins, and the group chat sees what you won.": "每次都中獎，群組聊天會看到你贏了什麼。",
+  "You have 1 more spin today.": "今天你還能轉 1 次。"
 }

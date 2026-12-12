@@ -1135,6 +1135,86 @@
   "This app needs a newer Orien Wallet": "इस ऐप को नया Orien Wallet चाहिए",
   "_patterns": [
     [
+      "^(\\d+) of 24 hours mined$",
+      "24 में से {0} घंटे माइन किए"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "आपने आज के सभी {0} स्पिन खोल लिए हैं।"
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "अपना पहला स्पिन खोलने के लिए {0} घंटे और माइन करें।"
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "स्पिन {1} खोलने के लिए {0} घंटे और माइन करें।"
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "फिर से घुमाएँ ({0} बाकी)"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "घुमाएँ ({0} बाकी)"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "आपने {0} ORN जीते।"
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "आज आपके पास {0} और स्पिन हैं।"
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "यह आपके वॉलेट {0} में है।"
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "यह आपके वॉलेट {0} की ओर भेजा जा रहा है।"
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "{0} में और स्पिन।"
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "आपने आज का स्पिन इस्तेमाल कर लिया। एक और के लिए {0} घंटे और माइन करें।"
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "आपने आज के {0} स्पिन इस्तेमाल कर लिए। एक और के लिए {1} घंटे और माइन करें।"
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "आपने आज के सभी {0} स्पिन इस्तेमाल कर लिए। कल फिर आएँ।"
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{1} स्पिन में {0}"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0} स्पिन · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{1} लोगों के {0} स्पिन · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "स्पिन {0}, घुमाया"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "स्पिन {0}, तैयार"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "स्पिन {0}, {1} घंटे पर खुलेगा"
+    ],
+    [
       "^([0-9.,]+) SOL available$",
       "{0} SOL उपलब्ध"
     ],
@@ -3361,5 +3441,9 @@
   "and fingerprints": "और फ़िंगरप्रिंट",
   "Nobody mined this hour.": "इस घंटे किसी ने माइन नहीं किया।",
   "No checkpoints yet.": "अभी कोई चेकपॉइंट नहीं।",
-  "That isn't on the network yet.": "यह अभी नेटवर्क पर नहीं है।"
+  "That isn't on the network yet.": "यह अभी नेटवर्क पर नहीं है।",
+  "Mine more, spin more": "ज़्यादा माइन करें, ज़्यादा घुमाएँ",
+  "Spin again": "फिर से घुमाएँ",
+  "Every spin wins, and the group chat sees what you won.": "हर बार घुमाने पर जीत होती है, और ग्रुप चैट देखता है कि आपने क्या जीता।",
+  "You have 1 more spin today.": "आज आपके पास 1 और स्पिन है।"
 }

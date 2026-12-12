@@ -1135,6 +1135,86 @@
   "This app needs a newer Orien Wallet": "이 앱은 최신 Orien Wallet이 필요합니다",
   "_patterns": [
     [
+      "^(\\d+) of 24 hours mined$",
+      "24시간 중 {0}시간 채굴"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "오늘의 {0}번을 모두 열었습니다."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "{0}시간 더 채굴하면 첫 번째 돌리기가 열립니다."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "{0}시간 더 채굴하면 {1}번째 돌리기가 열립니다."
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "다시 돌리기 ({0}번 남음)"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "돌리기 ({0}번 남음)"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "{0} ORN 당첨!"
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "오늘 {0}번 더 돌릴 수 있습니다."
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "지갑 {0}에 들어왔습니다."
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "지갑 {0}(으)로 보내는 중입니다."
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "{0} 후에 더 돌릴 수 있습니다."
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "오늘의 돌리기를 사용했습니다. {0}시간 더 채굴하면 한 번 더."
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "오늘의 {0}번을 사용했습니다. {1}시간 더 채굴하면 한 번 더."
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "오늘의 {0}번을 모두 사용했습니다. 내일 다시 오세요."
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{1}번에 {0}"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0}번 · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{1}명이 {0}번 · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "{0}번째, 돌림"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "{0}번째, 준비됨"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "{0}번째, {1}시간에 열림"
+    ],
+    [
       "^([0-9.,]+) SOL available$",
       "{0} SOL 사용 가능"
     ],
@@ -3361,5 +3441,9 @@
   "and fingerprints": "및 지문",
   "Nobody mined this hour.": "이번 시간에는 아무도 채굴하지 않았어요.",
   "No checkpoints yet.": "아직 체크포인트가 없어요.",
-  "That isn't on the network yet.": "아직 네트워크에 없어요."
+  "That isn't on the network yet.": "아직 네트워크에 없어요.",
+  "Mine more, spin more": "더 채굴하고, 더 돌리세요",
+  "Spin again": "다시 돌리기",
+  "Every spin wins, and the group chat sees what you won.": "매번 당첨되며, 그룹 채팅에 당첨 내역이 표시됩니다.",
+  "You have 1 more spin today.": "오늘 1번 더 돌릴 수 있습니다."
 }
