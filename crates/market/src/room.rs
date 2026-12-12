@@ -549,9 +549,11 @@ impl Store {
     /// The people a message named, as they're called now.
     fn room_mentions(&self, message: i64) -> Result<Vec<Value>> {
         let mut statement = self.db.prepare_cached(
-            "SELECT a.id, a.name FROM room_mentions r JOIN accounts a ON a.id = r.account WHERE r.message = ?1 ORDER BY a.name",
+            "SELECT a.id, a.name, a.picture FROM room_mentions r JOIN accounts a ON a.id = r.account WHERE r.message = ?1 ORDER BY a.name",
         )?;
-        let rows = statement.query_map([message], |row| Ok(json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)? })))?;
+        let rows = statement.query_map([message], |row| {
+            Ok(json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)?, "picture": row.get::<_, Option<String>>(2)? }))
+        })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
