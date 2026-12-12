@@ -17568,7 +17568,8 @@
     $("sl-banner").innerHTML = a.banner ? picImg(a.banner) : "";
     $("sl-hero").classList.toggle("banner", !!a.banner);
     $("sl-face").innerHTML = esc((a.name || "?").slice(0, 1).toUpperCase()) + (a.picture ? picImg(a.picture) : robot(a.name));
-    $("sl-name").innerHTML = `<span>${esc(a.name || "")}</span>` + badgeRow(a.badges, a.wallet_verified || (answer.wallets || []).length, true);
+    // Their badges have their own card in the side column, explained.
+    $("sl-name").innerHTML = `<span>${esc(a.name || "")}</span>`;
     $("sl-since").textContent = since(a.created);
     $("sl-bio").textContent = a.bio || "";
     $("sl-bio").hidden = !a.bio;
