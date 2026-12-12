@@ -977,12 +977,12 @@
     animation: referral-glow 2.8s ease-in-out infinite;
   }
   @keyframes referral-glow { 0%, 100% { opacity: .58; } 50% { opacity: 1; } }
-  /* Keep the mining indicator and status colours. Stop repainting the
-     decorative gradients, glows and rings. Progress indicators still run. */
+  /* The green ring signals active mining even while another window has
+     focus. Only pause it when hidden. Decorative effects can pause sooner. */
+  body.window-hidden #go-mine.on .icon::after,
+  body.window-hidden #hs-mine.mining .hs-ico::after,
   body:is(.mining-active, .window-idle) :is(.pearl, .pearl-text, .wordmark .brand, .badge-art .b-fill,
     .asset-picker .pill, .switch:checked, .avatar.bot-face, .ch-about, #upd-icon.new, .hs-dot, .status.ok i),
-  body:is(.mining-active, .window-idle) #go-mine.on .icon::after,
-  body:is(.mining-active, .window-idle) #hs-mine.mining .hs-ico::after,
   body:is(.mining-active, .window-idle) #go-referrals::before,
   body.window-idle :is(.more-below svg, .ap-art > *, .ah-beat.ok) {
     animation-play-state: paused !important;
@@ -7353,6 +7353,7 @@
     };
     new MutationObserver(align).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
     const motion = () => {
+      document.body.classList.toggle("window-hidden", document.hidden);
       document.body.classList.toggle("window-idle", document.hidden || !document.hasFocus());
       align();
     };
