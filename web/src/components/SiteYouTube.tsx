@@ -8,7 +8,18 @@ import { send } from './Analytics'
  * a play button until pressed, then YouTube's own player (without its cookies)
  * starts in its place. Nothing from youtube.com loads until then; the press
  * is counted (see Analytics). */
-export function SiteYouTube({ id, label, className = '' }: { id: string; label: string; className?: string }) {
+export function SiteYouTube({
+  id,
+  label,
+  poster,
+  className = '',
+}: {
+  id: string
+  label: string
+  /** Our own picture to show before play; YouTube's thumbnail when left out. */
+  poster?: string
+  className?: string
+}) {
   const [playing, setPlaying] = useState(false)
   return (
     <div
@@ -34,7 +45,7 @@ export function SiteYouTube({ id, label, className = '' }: { id: string; label: 
           className="group absolute inset-0 h-full w-full cursor-pointer"
         >
           <img
-            src={`https://i.ytimg.com/vi/${id}/maxresdefault.jpg`}
+            src={poster ?? `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`}
             alt=""
             loading="lazy"
             className="absolute inset-0 h-full w-full object-cover"
