@@ -154,6 +154,9 @@ pub struct Staking {
     pub validators: Vec<Validator>,
     /// This wallet's own validator, when it runs one.
     pub own: Option<Validator>,
+    /// The wallet's own stake, as a validator, when it has one. Counted in
+    /// `staked`, as Home counts it.
+    pub own_stake: Option<Behind>,
     /// Whether this wallet has ever set its validator's commission. Until
     /// it does the validator takes the most allowed, which the screens show
     /// as not set.
@@ -208,9 +211,19 @@ pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Stakin
     let mut returning: Vec<(u64, AccountId, u64)> = record.releases.clone();
     // Released this hour: dated by the checkpoint that closes it.
     returning.extend(record.leaving.iter().map(|(operator, amount)| (epoch.saturating_add(parsed.unstake_epochs), *operator, *amount)));
+    // The wallet's own stake as a validator lives on its account, beside
+    // what it has behind others, and so does what it has unstaked.
+    let account = client.proven(address);
+    let own_staked = account.as_ref().map_or(0, |account| account.staked);
+    if let Some(account) = &account {
+        returning.extend(account.releases.iter().map(|(until, amount)| (*until, *address, *amount)));
+        if account.unstaking > 0 {
+            returning.push((epoch.saturating_add(parsed.unstake_epochs), *address, account.unstaking));
+        }
+    }
     returning.sort();
     let coming: u128 = returning.iter().map(|(_, _, amount)| *amount as u128).sum();
-    let staked: u128 = record.behind.iter().map(|(_, amount)| *amount as u128).sum();
+    let staked: u128 = record.behind.iter().map(|(_, amount)| *amount as u128).sum::<u128>() + own_staked as u128;
 
     Ok(Staking {
         open: epoch >= from,
@@ -240,6 +253,11 @@ pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Stakin
         coming: money::show(coming.min(i128::MAX as u128) as i128),
         validators: operators.iter().map(|operator| validator(operator, client, epoch, seconds)).collect(),
         own: operators.iter().find(|operator| operator.account == *address).map(|operator| validator(operator, client, epoch, seconds)),
+        own_stake: (own_staked > 0).then(|| Behind {
+            validator: address.to_string(),
+            amount: money::show(own_staked as i128),
+            plain: orien_ledger::coins(own_staked as i128),
+        }),
         rate_set: record.commission.is_some(),
         fee: money::show(fee as i128),
         least: money::show(LEAST as i128),

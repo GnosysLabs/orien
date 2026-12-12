@@ -1425,7 +1425,7 @@
   .sl-stats b { display: block; font-size: 15px; }
   .sl-stats span { font-size: 11px; color: var(--dim); }
   @media (min-width: 860px) {
-    .sl-layout:has(#sl-mining:not([hidden])) { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
+    .sl-layout:has(.sl-side > :not([hidden])) { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
     /* Stays in view beside the posts; taller than the window, it scrolls on its own. */
     .sl-side { order: 2; position: sticky; top: -8px; max-height: var(--side-h, calc(100vh - 150px)); overflow-y: auto;
       overscroll-behavior: contain; scrollbar-width: none; border-radius: 18px; }
@@ -3772,6 +3772,8 @@
   .cm-row .cm-rsub { display: block; font-weight: 400; font-size: 12px; color: var(--dim); }
   .cm-row .cm-rank { width: 24px; flex: none; text-align: center; font-size: 13px; color: var(--dim); }
   .cm-row .cm-amt { flex: none; font-weight: 600; font-size: 13px; }
+  #sl-wallets .cm-row > svg { flex: none; color: var(--dim); }
+  .sl-wallets-end { height: 6px; }
   .cm-you { padding: 16px; }
   .cm-you .cm-me-row { display: flex; align-items: center; gap: 12px; }
   .cm-you .face { width: 44px; height: 44px; font-size: 16px; }
@@ -5548,6 +5550,7 @@
       <div class="sl-layout">
         <aside class="sl-side">
           <div class="cm-box cm-board" id="sl-mining" hidden></div>
+          <div class="cm-box cm-board" id="sl-wallets" hidden></div>
         </aside>
         <div class="sl-main">
           <div class="cm-filter" id="sl-filter" role="tablist"><button class="on" data-sl-only="">All</button><button data-sl-only="people" id="sl-only-name"></button><button data-sl-only="network">Network</button></div>
@@ -16816,6 +16819,13 @@
     if (m) $("sl-mining").innerHTML = '<h3><span class="pearl-text">🏆</span> Mining</h3>'
       + `<div class="sl-stats"><div><b>${m.rank <= 3 ? MEDALS[m.rank - 1] : `#${m.rank}`}</b><span>top miner</span></div><div><b>${cmOrn(m.mined)}</b><span>ORN mined</span></div><div><b>${m.streak}h</b><span>in a row</span></div></div>`
       + '<p class="cm-note">Among members with a linked wallet, by ORN mined.</p>';
+    // The Orien wallets they showed they hold, each opening in the explorer.
+    const linked = (answer.wallets || []).filter((w) => /^[0-9a-f]{64}$/i.test(w.address || ""));
+    $("sl-wallets").hidden = !linked.length;
+    $("sl-wallets").innerHTML = linked.length ? '<h3>Wallets</h3>' + linked.map((w) => {
+      const address = w.address.toLowerCase();
+      return `<button class="cm-row" data-sl-wallet="${address}">${identiconFace(address)}<span class="cm-rname">${w.name ? `<span data-no-i18n>${esc(w.name)}</span>` : "Wallet"}<span class="cm-rsub" data-no-i18n>${esc(short(address))}</span></span>${CHEV_SVG}</button>`;
+    }).join("") + '<div class="sl-wallets-end"></div>' : "";
     paintSellerTools(answer);
     // Their part of the community: their posts, and the network's about them.
     sl.posts = []; sl.more = false;
@@ -16910,6 +16920,10 @@
   }
   $("seller").addEventListener("scroll", () => requestAnimationFrame(slFitEdges), { passive: true });
   window.addEventListener("resize", slFitEdges);
+  $("sl-wallets").onclick = (event) => {
+    const row = event.target.closest("[data-sl-wallet]");
+    if (row) openExplorer({ kind: "address", address: row.dataset.slWallet });
+  };
   $("sl-sol-wallets").onclick = event => {
     const button = event.target.closest("[data-address]");
     if (!button) return;
@@ -20337,7 +20351,7 @@
           <div data-ex-pane="top"><div class="list">${holders.map(exHolderRow).join("") || '<div class="empty">No wallets yet.</div>'}</div>
             <div class="ex-more"><button class="pill" data-ex-top>See the top 100</button></div></div>
           <div data-ex-pane="vals"><div class="ex-pane-note">${up} of ${o.validators.length} running</div><div class="list">${o.validators.map((v) => `<${v.account ? `button class="tx ex-row" data-ex-addr="${v.account}"` : `div class="tx"`}><span class="ex-dot${v.up ? " up" : ""}"></span>
-            <div class="tx-main"><div class="title">Validator ${v.seat + 1}</div><div class="sub">${v.account ? `Staked by ${esc(exWho(v.account).label)} · ${exOrn(v.stake, 0)} ORN` : "Launch validator"} · agreed on ${v.agreed} of the last ${v.of}</div></div>
+            <div class="tx-main"><div class="title">${v.known_as ? `<span data-no-i18n>${esc(v.known_as)}</span>` : `Validator ${v.seat + 1}`}</div><div class="sub">${v.account ? `Staked by ${esc(exWho(v.account).label)} · ${exOrn(v.stake, 0)} ORN` : "Launch validator"} · agreed on ${v.agreed} of the last ${v.of}</div></div>
             <div class="tx-side"><div class="amt">${!v.up ? "Not answering" : v.epoch < o.epoch ? "Catching up" : "Running"}</div><div class="sub">${v.up ? `Checkpoint ${v.epoch}` : ""}</div></div></${v.account ? "button" : "div"}>`).join("")}</div></div>
         </div>
       </div>`;
@@ -20372,7 +20386,7 @@
     if (ex.at.kind !== "checkpoint" || ex.at.epoch !== epoch) return;
     const math = r.math ? (r.math === "Blake3" ? "BLAKE3" : r.math) : "—";
     // A staked validator opens the wallet that staked it.
-    const vals = (d.validators || []).map((v) => `<${v.account ? `button class="tx ex-row" data-ex-addr="${v.account}"` : `div class="tx"`}><span class="ex-dot${v.agreed ? " up" : ""}"></span><div class="tx-main"><div class="title">Validator ${v.seat + 1}</div><div class="sub">${v.account ? `Staked by ${esc(exWho(v.account).label)}` : "Launch validator"}</div></div><div class="tx-side"><div class="amt">${v.agreed ? "Agreed" : "Didn't answer"}</div></div></${v.account ? "button" : "div"}>`).join("");
+    const vals = (d.validators || []).map((v) => `<${v.account ? `button class="tx ex-row" data-ex-addr="${v.account}"` : `div class="tx"`}><span class="ex-dot${v.agreed ? " up" : ""}"></span><div class="tx-main"><div class="title">${v.known_as ? `<span data-no-i18n>${esc(v.known_as)}</span>` : `Validator ${v.seat + 1}`}</div><div class="sub">${v.account ? `Staked by ${esc(exWho(v.account).label)}` : "Launch validator"}</div></div><div class="tx-side"><div class="amt">${v.agreed ? "Agreed" : "Didn't answer"}</div></div></${v.account ? "button" : "div"}>`).join("");
     const prints = `<button class="ex-hash ex-row" data-ex-copy="${c.state}" title="Copy"><div class="l">State after it: every account's balance, as one fingerprint</div><div class="h">${c.state}</div></button>
             <button class="ex-hash ex-row" data-ex-copy="${c.digest}" title="Copy"><div class="l">This checkpoint's fingerprint</div><div class="h">${c.digest}</div></button>
             ${epoch !== 0 && d.previous ? `<button class="ex-hash ex-row" data-ex-copy="${d.previous}" title="Copy"><div class="l">The checkpoint before it</div><div class="h">${d.previous}</div></button>` : ""}`;
@@ -20985,9 +20999,16 @@
     $("sk-coming").textContent = n ? skBrief(n.coming) : "—";
     $("sk-earned").textContent = n ? skBrief(skShow(skEarned())) : "—";
     if (!n) { $("sk-cards").innerHTML = '<div class="empty">Loading…</div>'; $("sk-empty").hidden = true; $("sk-returning-box").hidden = true; return; }
-    $("sk-empty").hidden = n.behind.length > 0 || n.returning.length > 0;
+    $("sk-empty").hidden = n.behind.length > 0 || n.returning.length > 0 || !!n.own_stake;
     $("sk-mine-note").hidden = !$("sk-empty").hidden;
-    $("sk-cards").innerHTML = n.behind.map((b) => {
+    // The wallet's own stake as a validator comes first, so the total above
+    // adds up to what Home shows.
+    const mine = n.own_stake ? `<div class="sk-card">
+        <div class="sk-who">${skFace(n.own_stake.validator)}<div class="sk-name"><b data-no-i18n>${esc(skWho(n.own_stake.validator).name)}</b><small>Your validator</small></div>
+          <div class="sk-amt"><b data-no-i18n>${esc(skBrief(n.own_stake.amount))}</b><small>ORN</small></div></div>
+        ${n.own ? `<div class="sk-acts"><button class="pill" data-sk-own>Manage</button></div>` : ""}
+      </div>` : "";
+    $("sk-cards").innerHTML = mine + n.behind.map((b) => {
       const who = skWho(b.validator), net = skNet(b.validator), listed = skListed(b.validator);
       const notes = [];
       if (!net && n.agreed) notes.push("<div>This validator has stopped. Unstake to get your ORN back.</div>");
@@ -21176,6 +21197,7 @@
     }
     else if (stake) skOpen("stake", stake.dataset.skStake);
     else if (back) skOpen("unstake", back.dataset.skUnstake);
+    else if (e.target.closest("[data-sk-own]")) { skTab("own"); feel("selection"); }
   });
   const skRow = (label, value) => `<div class="row"><span>${label}</span><span>${value}</span></div>`;
   function skOpen(action, validator) {

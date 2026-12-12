@@ -28,6 +28,18 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-12',
     products: ['wallet'],
+    version: '1.12.18',
+    title: 'Your own validator in Your staking, validator names, and wallets on profiles',
+    changes: [
+      'Staking: if you run a validator, its stake shows under Your staking and counts in the total, so it matches the staked line on Home.',
+      'Explorer: validators show the name their operator chose instead of a number.',
+      'Profiles: a Wallets card under Mining lists the wallets someone has linked. Click one to open it in the explorer.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-12',
+    products: ['wallet'],
     version: '1.12.17',
     title: 'Staking button from the start, mention pills, and the lucky wheel’s track fixed',
     changes: [

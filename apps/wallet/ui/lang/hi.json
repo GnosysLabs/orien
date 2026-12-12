@@ -3650,5 +3650,6 @@
   "An account can have at most 64 amounts on their way back at a time.": "एक खाते की एक समय में अधिकतम 64 राशियाँ वापसी में हो सकती हैं।",
   "This account had no validator of its own at the last checkpoint.": "पिछले चेकपॉइंट पर इस खाते का अपना कोई वैलिडेटर नहीं था।",
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network अभी वैलिडेटर्स की सूची नहीं दिखा पा रहा। थोड़ी देर में फिर कोशिश करें।",
-  "That picture is too big. Pick one under 10 MB.": "वह तस्वीर बहुत बड़ी है। 10 MB से छोटी चुनें।"
+  "That picture is too big. Pick one under 10 MB.": "वह तस्वीर बहुत बड़ी है। 10 MB से छोटी चुनें।",
+  "Manage": "प्रबंधित करें"
 }

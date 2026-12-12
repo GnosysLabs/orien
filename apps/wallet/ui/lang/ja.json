@@ -3650,5 +3650,6 @@
   "An account can have at most 64 amounts on their way back at a time.": "1つのアカウントが同時に持てる返還待ちは最大 64 件です。",
   "This account had no validator of its own at the last checkpoint.": "このアカウントは、直近のチェックポイントで自分のバリデータを持っていませんでした。",
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network は現在バリデータを一覧できません。しばらくしてからもう一度お試しください。",
-  "That picture is too big. Pick one under 10 MB.": "画像が大きすぎます。10 MB 未満のものを選んでください。"
+  "That picture is too big. Pick one under 10 MB.": "画像が大きすぎます。10 MB 未満のものを選んでください。",
+  "Manage": "管理"
 }

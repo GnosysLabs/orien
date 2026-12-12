@@ -2279,5 +2279,6 @@
   "An account can have at most 64 amounts on their way back at a time.": "An account can have at most 64 amounts on their way back at a time.",
   "This account had no validator of its own at the last checkpoint.": "This account had no validator of its own at the last checkpoint.",
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network can't list the validators right now. Try again in a moment.",
-  "That picture is too big. Pick one under 10 MB.": "That picture is too big. Pick one under 10 MB."
+  "That picture is too big. Pick one under 10 MB.": "That picture is too big. Pick one under 10 MB.",
+  "Manage": "Manage"
 }

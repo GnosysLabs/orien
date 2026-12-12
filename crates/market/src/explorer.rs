@@ -95,6 +95,9 @@ pub struct Validator {
     pub stake: String,
     /// The account behind its stake; none for the launch seats.
     pub account: Option<String>,
+    /// The name its operator chose for it, as the Staking screen shows it;
+    /// none for the launch seats and validators nobody has named.
+    pub known_as: Option<String>,
     /// Where it listens (host:port), as the network's seat list names it:
     /// public, like the genesis file's addresses.
     pub address: String,
@@ -536,6 +539,7 @@ impl Explorer {
                     of: recent.len(),
                     stake: member.stake.to_string(),
                     account: member.account.map(|id| hex::encode(id.as_bytes())),
+                    known_as: None,
                     address: member.address.clone(),
                 }
             })
@@ -747,10 +751,19 @@ pub(crate) fn name_new_wallets(app: &App) {
 /// The network now: validators, supply and the latest checkpoints.
 pub async fn overview(State(app): State<Arc<App>>) -> Answer {
     let gatherer = app.clone();
-    let found = tokio::task::spawn_blocking(move || app.explorer().overview(app.payments().as_ref()))
-        .await
-        .map_err(|e| Failure::Broken(e.into()))?
-        .map_err(unavailable)?;
+    let found = tokio::task::spawn_blocking(move || -> anyhow::Result<Overview> {
+        let mut found = app.explorer().overview(app.payments().as_ref())?;
+        // Named afresh each time: an operator may have just renamed theirs.
+        let accounts: Vec<String> = found.validators.iter().filter_map(|v| v.account.clone()).collect();
+        let names = crate::validators::names(&app, &accounts);
+        for validator in &mut found.validators {
+            validator.known_as = validator.account.as_ref().and_then(|account| names.get(account).cloned());
+        }
+        Ok(found)
+    })
+    .await
+    .map_err(|e| Failure::Broken(e.into()))?
+    .map_err(unavailable)?;
     // Not waited for: after a start, the miners' figures catch up on a later
     // visit (the hourly step is gathered in `overview` itself).
     tokio::task::spawn_blocking(move || gather_rewards(&gatherer));
@@ -791,14 +804,18 @@ pub async fn checkpoint(State(app): State<Arc<App>>, Path(epoch): Path<u64>) -> 
             Some(before) => kept.get(&before).map(|c| c.next.clone()).unwrap_or_default(),
             None => app.payments().launch_seats(),
         };
+        let accounts: Vec<String> = members.iter().filter_map(|m| m.account.map(|id| hex::encode(id.as_bytes()))).collect();
+        let names = crate::validators::names(&app, &accounts);
         let validators: Vec<serde_json::Value> = members
             .iter()
             .enumerate()
             .map(|(seat, member)| {
+                let account = member.account.map(|id| hex::encode(id.as_bytes()));
                 serde_json::json!({
                     "seat": seat,
                     "stake": member.stake.to_string(),
-                    "account": member.account.map(|id| hex::encode(id.as_bytes())),
+                    "known_as": account.as_ref().and_then(|account| names.get(account)),
+                    "account": account,
                     "agreed": checkpoint.agreed.contains(&(seat as u16)),
                 })
             })
