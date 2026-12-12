@@ -1135,6 +1135,98 @@
   "This app needs a newer Orien Wallet": "이 앱은 최신 Orien Wallet이 필요합니다",
   "_patterns": [
     [
+      "^in about (\\d+) days?$",
+      "약 {0}일 후"
+    ],
+    [
+      "^in about (\\d+) hours?$",
+      "약 {0}시간 후"
+    ],
+    [
+      "^About (\\d+) days?$",
+      "약 {0}일"
+    ],
+    [
+      "^About (\\d+) hours?$",
+      "약 {0}시간"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "커미션이 약 {1}일 후 {0}%로 오릅니다"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "커미션이 약 {1}시간 후 {0}%로 오릅니다"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "약 {1}일 후 {0}%로 오릅니다"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "약 {1}시간 후 {0}%로 오릅니다"
+    ],
+    [
+      "^They return to your balance in about (\\d+) days?$",
+      "약 {0}일 후 잔액으로 돌아옵니다"
+    ],
+    [
+      "^They return to your balance in about (\\d+) hours?$",
+      "약 {0}시간 후 잔액으로 돌아옵니다"
+    ],
+    [
+      "^The new rate starts in about (\\d+) days?$",
+      "새 요율은 약 {0}일 후 시작됩니다"
+    ],
+    [
+      "^The new rate starts in about (\\d+) hours?$",
+      "새 요율은 약 {0}시간 후 시작됩니다"
+    ],
+    [
+      "^([0-9.,]+) ORN staked$",
+      "{0} ORN 스테이킹됨"
+    ],
+    [
+      "^([0-9.,]+) ORN on their way back$",
+      "{0} ORN 반환 대기 중"
+    ],
+    [
+      "^Commission set to ([0-9.,]+)%$",
+      "커미션이 {0}%로 설정됨"
+    ],
+    [
+      "^Behind (.+)$",
+      "{0} 뒤에"
+    ],
+    [
+      "^Run by (.+)$",
+      "운영자: {0}"
+    ],
+    [
+      "^The least you can stake is ([0-9.,]+) ORN\\.$",
+      "스테이킹할 수 있는 최소 수량은 {0} ORN입니다."
+    ],
+    [
+      "^Enter a commission from 0 to (\\d+)\\.$",
+      "0에서 {0} 사이의 커미션을 입력하세요."
+    ],
+    [
+      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
+      "해당 검증인 뒤에서는 {0}만 더 반영됩니다. 나머지는 수익을 늘리지 못한 채 잠깁니다."
+    ],
+    [
+      "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
+      "마지막 체크포인트 기준으로 해당 검증인 뒤에 {0}이(가) 있습니다. 그 이후 스테이킹한 ORN은 다음 체크포인트 후에 해제할 수 있습니다."
+    ],
+    [
+      "^That is more than this wallet holds once the fee of ([0-9.,]+) is added\\. It holds ([0-9.,]+)\\.$",
+      "수수료 {0}을(를) 더하면 이 지갑이 보유한 것보다 많습니다. 보유량은 {1}입니다."
+    ],
+    [
+      "^This wallet needs ([0-9.,]+) ORN for the fee, and holds ([0-9.,]+)\\.$",
+      "이 지갑은 수수료로 {0} ORN이 필요하며, 보유량은 {1}입니다."
+    ],
+    [
       "^([0-9.,]+) SOL available$",
       "{0} SOL 사용 가능"
     ],
@@ -3361,5 +3453,103 @@
   "and fingerprints": "및 지문",
   "Nobody mined this hour.": "이번 시간에는 아무도 채굴하지 않았어요.",
   "No checkpoints yet.": "아직 체크포인트가 없어요.",
-  "That isn't on the network yet.": "아직 네트워크에 없어요."
+  "That isn't on the network yet.": "아직 네트워크에 없어요.",
+  "Staking": "스테이킹",
+  "Your staking": "내 스테이킹",
+  "Your validator": "내 검증인",
+  "Staked": "스테이킹됨",
+  "Coming back": "반환 대기",
+  "Earned": "수익",
+  "Nothing staked yet": "아직 스테이킹한 것이 없습니다",
+  "Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.": "검증인 뒤에 ORN을 맡겨 Orien 보안에 힘을 보태세요. 매시간 수수료와 신규 ORN의 일부를 받습니다.",
+  "Choose a validator": "검증인 선택",
+  "Staked ORN are not part of your balance. Unstaking takes about a week.": "스테이킹한 ORN은 잔액에 포함되지 않습니다. 스테이킹 해제에는 약 1주일이 걸립니다.",
+  "Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.": "검증인 뒤에 ORN을 스테이킹해 Orien 보안에 힘을 보태세요. 매시간 수수료와 신규 ORN의 일부를 검증인 커미션을 뺀 만큼 받습니다.",
+  "Orien checks every validator before the app offers it.": "앱이 검증인을 제안하기 전에 Orien이 모든 검증인을 점검합니다.",
+  "How to run a validator": "검증인 운영 방법",
+  "Your stake": "내 스테이크",
+  "Staked behind you": "내 뒤에 스테이킹됨",
+  "Backers": "후원자",
+  "Room left": "남은 자리",
+  "Commission": "커미션",
+  "The share you keep of what ORN staked behind you earn.": "내 뒤에 스테이킹된 ORN의 수익 중 내가 갖는 몫입니다.",
+  "Change": "변경",
+  "How your validator appears": "내 검증인이 표시되는 모습",
+  "A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.": "프로필과 별개인 검증인만의 이름, 소개 글, 사진입니다. 검증인을 고르는 모든 사람에게 표시됩니다.",
+  "Such as Aurora Node": "예: Aurora Node",
+  "Where it runs, who looks after it, why people can rely on it": "어디서 운영되는지, 누가 관리하는지, 왜 믿을 수 있는지",
+  "Health checks": "상태 점검",
+  "Check again": "다시 점검",
+  "People can stake behind your validator only while it passes every check.": "내 검증인이 모든 점검을 통과하는 동안에만 사람들이 그 뒤에 스테이킹할 수 있습니다.",
+  "Older versions of Orien Wallet don't show staked ORN. Update the app on your other devices.": "이전 버전의 Orien Wallet은 스테이킹한 ORN을 표시하지 않습니다. 다른 기기의 앱도 업데이트하세요.",
+  "Stake": "스테이킹",
+  "ORN staked": "ORN 스테이킹됨",
+  "Wallets can't reach it.": "지갑이 연결할 수 없습니다.",
+  "It is new, or it has missed recent checkpoints.": "새 검증인이거나 최근 체크포인트를 놓쳤습니다.",
+  "It runs an old release.": "오래된 릴리스를 실행 중입니다.",
+  "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "이번 시간의 검증인이 아니어서 그 뒤의 ORN은 아무것도 벌지 못합니다.",
+  "It is full: more ORN behind it would not count or earn.": "가득 찼습니다. ORN을 더 맡겨도 반영되지 않고 수익도 없습니다.",
+  "Nobody has put a name to it.": "아직 이름이 없습니다.",
+  "Its commission is about to rise.": "커미션이 곧 오릅니다.",
+  "Wallets can reach it.": "지갑이 연결할 수 있습니다.",
+  "It keeps up with the checkpoints.": "체크포인트를 잘 따라가고 있습니다.",
+  "It runs a current release.": "최신 릴리스를 실행 중입니다.",
+  "It is one of this hour's validators.": "이번 시간의 검증인 중 하나입니다.",
+  "It has room for more ORN.": "ORN을 더 받을 자리가 있습니다.",
+  "It has a name.": "이름이 있습니다.",
+  "No commission raise is on the way.": "예정된 커미션 인상이 없습니다.",
+  "This validator has stopped. Unstake to get your ORN back.": "이 검증인은 멈췄습니다. 스테이킹을 해제해 ORN을 돌려받으세요.",
+  "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "이번 시간의 검증인이 아니어서 그 뒤에 있는 내 ORN은 지금 아무것도 벌지 못합니다.",
+  "Stake more": "추가 스테이킹",
+  "Unstake": "스테이킹 해제",
+  "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "지금은 검증인을 점검할 수 없어 새로 스테이킹할 수 없습니다. 잠시 후 다시 시도하세요.",
+  "No validators to stake behind yet.": "아직 스테이킹할 검증인이 없습니다.",
+  "Staking hasn't opened yet.": "스테이킹이 아직 열리지 않았습니다.",
+  "Run by": "운영자",
+  "Passes every check": "모든 점검 통과",
+  "The checks can't be loaded right now.": "지금은 점검 결과를 불러올 수 없습니다.",
+  "Sign in to Orien Network to give your validator a name, a few words and a picture.": "검증인에 이름, 소개 글, 사진을 지정하려면 Orien Network에 로그인하세요.",
+  "Link this wallet to your profile first. That shows the validator is yours.": "먼저 이 지갑을 프로필에 연결하세요. 검증인이 내 것임을 보여 줍니다.",
+  "A name is 3 to 32 letters, numbers and spaces.": "이름은 3~32자의 글자, 숫자, 공백입니다.",
+  "Set commission": "커미션 설정",
+  "Current rate": "현재 요율",
+  "A cut starts": "인하 적용 시점",
+  "From the next hour": "다음 시간부터",
+  "A raise starts": "인상 적용 시점",
+  "A raise waits, so people staked behind you can leave first.": "인상은 대기 기간을 둡니다. 내 뒤에 스테이킹한 사람들이 먼저 떠날 수 있도록 하기 위해서입니다.",
+  "Stake ORN": "ORN 스테이킹",
+  "Unstake ORN": "ORN 스테이킹 해제",
+  "Unstaking takes": "해제 소요 시간",
+  "If it cheats": "부정행위 시",
+  "You lose at least 10%": "최소 10%를 잃습니다",
+  "Staked ORN leave your balance and earn from the next hour.": "스테이킹한 ORN은 잔액에서 빠져나가 다음 시간부터 수익을 냅니다.",
+  "Back in your balance": "잔액 복귀 시점",
+  "Earns until": "수익 발생 기한",
+  "The end of this hour": "이번 시간이 끝날 때까지",
+  "Until they are back, these ORN can still be lost if the validator cheats.": "돌아올 때까지는 검증인이 부정행위를 하면 이 ORN을 잃을 수 있습니다.",
+  "Enter an amount, such as 12 or 0.25.": "12 또는 0.25처럼 수량을 입력하세요.",
+  "That is more than this wallet holds once the fee is added.": "수수료를 더하면 이 지갑이 보유한 것보다 많습니다.",
+  "That is more than you have behind this validator.": "이 검증인 뒤에 있는 수량보다 많습니다.",
+  "Stake anyway": "그래도 스테이킹",
+  "Unstake anyway": "그래도 해제",
+  "An earlier payment was still waiting and is now final. Press the button again.": "이전 결제가 아직 대기 중이었고 이제 확정되었습니다. 버튼을 다시 누르세요.",
+  "This wallet has a password. Type it to go on.": "이 지갑에는 비밀번호가 있습니다. 계속하려면 입력하세요.",
+  "They start earning from the next hour.": "다음 시간부터 수익을 내기 시작합니다.",
+  "The new rate applies from the next hour.": "새 요율은 다음 시간부터 적용됩니다.",
+  "Unstaking": "스테이킹 해제 중",
+  "Commission set": "커미션 설정됨",
+  "Behind a validator": "검증인 뒤에",
+  "From a validator": "검증인에서",
+  "Staking reward": "스테이킹 보상",
+  "Enter a commission from 0 to 50, such as 5 or 7.5.": "5 또는 7.5처럼 0에서 50 사이의 커미션을 입력하세요.",
+  "A commission can be 50% at most.": "커미션은 최대 50%입니다.",
+  "That is not a validator's address.": "검증인 주소가 아닙니다.",
+  "This network does not take orders to stake behind validators yet.": "이 네트워크는 아직 검증인 뒤에 스테이킹하는 주문을 받지 않습니다.",
+  "That account ran no validator at the last checkpoint.": "해당 계정은 마지막 체크포인트에서 검증인을 운영하지 않았습니다.",
+  "An account can have coins behind at most 8 validators at a time.": "한 계정은 동시에 최대 8개 검증인 뒤에만 ORN을 둘 수 있습니다.",
+  "That validator is not among this epoch's validators: coins behind it earn nothing until it is.": "해당 검증인은 이번 에포크의 검증인이 아닙니다. 포함될 때까지 그 뒤의 ORN은 아무것도 벌지 못합니다.",
+  "An account can have at most 64 amounts on their way back at a time.": "한 계정은 동시에 최대 64건까지만 반환 대기 상태로 둘 수 있습니다.",
+  "This account had no validator of its own at the last checkpoint.": "이 계정은 마지막 체크포인트에서 자체 검증인이 없었습니다.",
+  "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network가 지금은 검증인 목록을 불러올 수 없습니다. 잠시 후 다시 시도하세요.",
+  "That picture is too big. Pick one under 10 MB.": "사진이 너무 큽니다. 10 MB 미만인 것을 선택하세요."
 }

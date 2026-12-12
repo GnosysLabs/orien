@@ -1135,6 +1135,98 @@
   "This app needs a newer Orien Wallet": "Этому приложению нужна более новая Orien Wallet",
   "_patterns": [
     [
+      "^in about (\\d+) days?$",
+      "примерно через {0} дн."
+    ],
+    [
+      "^in about (\\d+) hours?$",
+      "примерно через {0} ч"
+    ],
+    [
+      "^About (\\d+) days?$",
+      "Около {0} дн."
+    ],
+    [
+      "^About (\\d+) hours?$",
+      "Около {0} ч"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Его комиссия вырастет до {0}% примерно через {1} дн."
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Его комиссия вырастет до {0}% примерно через {1} ч"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Вырастет до {0}% примерно через {1} дн."
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Вырастет до {0}% примерно через {1} ч"
+    ],
+    [
+      "^They return to your balance in about (\\d+) days?$",
+      "Они вернутся на ваш баланс примерно через {0} дн."
+    ],
+    [
+      "^They return to your balance in about (\\d+) hours?$",
+      "Они вернутся на ваш баланс примерно через {0} ч"
+    ],
+    [
+      "^The new rate starts in about (\\d+) days?$",
+      "Новая ставка начнёт действовать примерно через {0} дн."
+    ],
+    [
+      "^The new rate starts in about (\\d+) hours?$",
+      "Новая ставка начнёт действовать примерно через {0} ч"
+    ],
+    [
+      "^([0-9.,]+) ORN staked$",
+      "{0} ORN в стейкинге"
+    ],
+    [
+      "^([0-9.,]+) ORN on their way back$",
+      "{0} ORN возвращаются"
+    ],
+    [
+      "^Commission set to ([0-9.,]+)%$",
+      "Комиссия задана: {0}%"
+    ],
+    [
+      "^Behind (.+)$",
+      "За {0}"
+    ],
+    [
+      "^Run by (.+)$",
+      "Оператор: {0}"
+    ],
+    [
+      "^The least you can stake is ([0-9.,]+) ORN\\.$",
+      "Минимум для стейкинга: {0} ORN."
+    ],
+    [
+      "^Enter a commission from 0 to (\\d+)\\.$",
+      "Введите комиссию от 0 до {0}."
+    ],
+    [
+      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
+      "За этим валидатором будут учитываться ещё только {0}. Остальное будет заблокировано и не увеличит ваш доход."
+    ],
+    [
+      "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
+      "Последняя контрольная точка показывает {0} за этим валидатором. ORN, поставленные после неё, можно будет вывести после следующей."
+    ],
+    [
+      "^That is more than this wallet holds once the fee of ([0-9.,]+) is added\\. It holds ([0-9.,]+)\\.$",
+      "Это больше, чем есть в этом кошельке с учётом комиссии {0}. В нём {1}."
+    ],
+    [
+      "^This wallet needs ([0-9.,]+) ORN for the fee, and holds ([0-9.,]+)\\.$",
+      "Этому кошельку нужно {0} ORN на комиссию, а в нём {1}."
+    ],
+    [
       "^([0-9.,]+) SOL available$",
       "Доступно {0} SOL"
     ],
@@ -3361,5 +3453,103 @@
   "and fingerprints": "и отпечатки",
   "Nobody mined this hour.": "В этот час никто не майнил.",
   "No checkpoints yet.": "Контрольных точек пока нет.",
-  "That isn't on the network yet.": "Этого ещё нет в сети."
+  "That isn't on the network yet.": "Этого ещё нет в сети.",
+  "Staking": "Стейкинг",
+  "Your staking": "Ваш стейкинг",
+  "Your validator": "Ваш валидатор",
+  "Staked": "В стейкинге",
+  "Coming back": "Возвращается",
+  "Earned": "Заработано",
+  "Nothing staked yet": "В стейкинге пока ничего нет",
+  "Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.": "Поставьте ORN за валидатора, чтобы помочь защитить Orien. Вы получаете долю комиссий и новых ORN каждого часа.",
+  "Choose a validator": "Выбрать валидатора",
+  "Staked ORN are not part of your balance. Unstaking takes about a week.": "ORN в стейкинге не входят в ваш баланс. Вывод из стейкинга занимает около недели.",
+  "Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.": "Поставьте ORN за валидатора, чтобы помочь защитить Orien. Вы получаете долю комиссий и новых ORN каждого часа за вычетом комиссии валидатора.",
+  "Orien checks every validator before the app offers it.": "Orien проверяет каждого валидатора, прежде чем приложение его предложит.",
+  "How to run a validator": "Как запустить валидатор",
+  "Your stake": "Ваш стейк",
+  "Staked behind you": "В стейкинге за вами",
+  "Backers": "Участники",
+  "Room left": "Осталось места",
+  "Commission": "Комиссия валидатора",
+  "The share you keep of what ORN staked behind you earn.": "Доля, которую вы оставляете себе из того, что зарабатывают ORN, поставленные за вас.",
+  "Change": "Изменить",
+  "How your validator appears": "Как выглядит ваш валидатор",
+  "A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.": "Собственные имя, несколько слов и картинка, отдельно от вашего профиля. Их видят все, кто выбирает валидатора.",
+  "Such as Aurora Node": "Например, Aurora Node",
+  "Where it runs, who looks after it, why people can rely on it": "Где он работает, кто за ним следит, почему на него можно положиться",
+  "Health checks": "Проверки состояния",
+  "Check again": "Проверить снова",
+  "People can stake behind your validator only while it passes every check.": "Ставить ORN за ваш валидатор можно, только пока он проходит все проверки.",
+  "Older versions of Orien Wallet don't show staked ORN. Update the app on your other devices.": "Старые версии Orien Wallet не показывают ORN в стейкинге. Обновите приложение на других своих устройствах.",
+  "Stake": "Поставить",
+  "ORN staked": "ORN в стейкинге",
+  "Wallets can't reach it.": "Кошельки не могут до него достучаться.",
+  "It is new, or it has missed recent checkpoints.": "Он новый или пропустил недавние контрольные точки.",
+  "It runs an old release.": "Он работает на старой версии.",
+  "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Он не входит в число валидаторов этого часа, поэтому ORN за ним ничего бы не заработали.",
+  "It is full: more ORN behind it would not count or earn.": "Он заполнен: дополнительные ORN за ним не будут учитываться и ничего не заработают.",
+  "Nobody has put a name to it.": "Ему никто не дал имя.",
+  "Its commission is about to rise.": "Его комиссия скоро вырастет.",
+  "Wallets can reach it.": "Кошельки могут до него достучаться.",
+  "It keeps up with the checkpoints.": "Он успевает за контрольными точками.",
+  "It runs a current release.": "Он работает на актуальной версии.",
+  "It is one of this hour's validators.": "Он входит в число валидаторов этого часа.",
+  "It has room for more ORN.": "В нём есть место для новых ORN.",
+  "It has a name.": "У него есть имя.",
+  "No commission raise is on the way.": "Повышение комиссии не ожидается.",
+  "This validator has stopped. Unstake to get your ORN back.": "Этот валидатор остановился. Выведите ORN из стейкинга, чтобы вернуть их.",
+  "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Он не входит в число валидаторов этого часа, поэтому ваши ORN за ним сейчас ничего не зарабатывают.",
+  "Stake more": "Поставить ещё",
+  "Unstake": "Вывести",
+  "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Сейчас валидаторов нельзя проверить, поэтому ничего нового поставить нельзя. Повторите попытку через минуту.",
+  "No validators to stake behind yet.": "Пока нет валидаторов для стейкинга.",
+  "Staking hasn't opened yet.": "Стейкинг ещё не открыт.",
+  "Run by": "Оператор",
+  "Passes every check": "Проходит все проверки",
+  "The checks can't be loaded right now.": "Проверки сейчас не удаётся загрузить.",
+  "Sign in to Orien Network to give your validator a name, a few words and a picture.": "Войдите в Orien Network, чтобы дать валидатору имя, несколько слов и картинку.",
+  "Link this wallet to your profile first. That shows the validator is yours.": "Сначала привяжите этот кошелёк к своему профилю. Это покажет, что валидатор ваш.",
+  "A name is 3 to 32 letters, numbers and spaces.": "Имя: от 3 до 32 букв, цифр и пробелов.",
+  "Set commission": "Задать комиссию",
+  "Current rate": "Текущая ставка",
+  "A cut starts": "Снижение действует",
+  "From the next hour": "Со следующего часа",
+  "A raise starts": "Повышение действует",
+  "A raise waits, so people staked behind you can leave first.": "Повышение ждёт, чтобы те, кто поставил ORN за вас, успели уйти.",
+  "Stake ORN": "Поставить ORN",
+  "Unstake ORN": "Вывести ORN",
+  "Unstaking takes": "Вывод занимает",
+  "If it cheats": "Если он сжульничает",
+  "You lose at least 10%": "Вы теряете не менее 10%",
+  "Staked ORN leave your balance and earn from the next hour.": "ORN в стейкинге уходят с вашего баланса и приносят доход со следующего часа.",
+  "Back in your balance": "Вернутся на баланс",
+  "Earns until": "Приносят доход до",
+  "The end of this hour": "Конца этого часа",
+  "Until they are back, these ORN can still be lost if the validator cheats.": "Пока они не вернулись, эти ORN всё ещё можно потерять, если валидатор сжульничает.",
+  "Enter an amount, such as 12 or 0.25.": "Введите сумму, например 12 или 0.25.",
+  "That is more than this wallet holds once the fee is added.": "Это больше, чем есть в этом кошельке с учётом комиссии.",
+  "That is more than you have behind this validator.": "Это больше, чем у вас стоит за этим валидатором.",
+  "Stake anyway": "Всё равно поставить",
+  "Unstake anyway": "Всё равно вывести",
+  "An earlier payment was still waiting and is now final. Press the button again.": "Предыдущий платёж ещё ожидал и теперь завершён. Нажмите кнопку ещё раз.",
+  "This wallet has a password. Type it to go on.": "У этого кошелька есть пароль. Введите его, чтобы продолжить.",
+  "They start earning from the next hour.": "Они начнут приносить доход со следующего часа.",
+  "The new rate applies from the next hour.": "Новая ставка действует со следующего часа.",
+  "Unstaking": "Вывод из стейкинга",
+  "Commission set": "Комиссия задана",
+  "Behind a validator": "За валидатором",
+  "From a validator": "От валидатора",
+  "Staking reward": "Награда за стейкинг",
+  "Enter a commission from 0 to 50, such as 5 or 7.5.": "Введите комиссию от 0 до 50, например 5 или 7.5.",
+  "A commission can be 50% at most.": "Комиссия может быть не больше 50%.",
+  "That is not a validator's address.": "Это не адрес валидатора.",
+  "This network does not take orders to stake behind validators yet.": "Эта сеть пока не принимает ордера на стейкинг за валидаторами.",
+  "That account ran no validator at the last checkpoint.": "У этого аккаунта не было валидатора на последней контрольной точке.",
+  "An account can have coins behind at most 8 validators at a time.": "У аккаунта могут быть ORN не более чем за 8 валидаторами одновременно.",
+  "That validator is not among this epoch's validators: coins behind it earn nothing until it is.": "Этот валидатор не входит в число валидаторов этой эпохи: ORN за ним ничего не зарабатывают, пока он в него не войдёт.",
+  "An account can have at most 64 amounts on their way back at a time.": "У аккаунта может быть не более 64 возвращающихся сумм одновременно.",
+  "This account had no validator of its own at the last checkpoint.": "У этого аккаунта не было собственного валидатора на последней контрольной точке.",
+  "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network сейчас не может показать список валидаторов. Повторите попытку через минуту.",
+  "That picture is too big. Pick one under 10 MB.": "Эта картинка слишком большая. Выберите файл меньше 10 МБ."
 }

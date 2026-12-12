@@ -1135,6 +1135,98 @@
   "This app needs a newer Orien Wallet": "Bu uygulama daha yeni bir Orien Wallet gerektiriyor",
   "_patterns": [
     [
+      "^in about (\\d+) days?$",
+      "yaklaşık {0} gün içinde"
+    ],
+    [
+      "^in about (\\d+) hours?$",
+      "yaklaşık {0} saat içinde"
+    ],
+    [
+      "^About (\\d+) days?$",
+      "Yaklaşık {0} gün"
+    ],
+    [
+      "^About (\\d+) hours?$",
+      "Yaklaşık {0} saat"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Komisyonu yaklaşık {1} gün içinde %{0} olacak"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Komisyonu yaklaşık {1} saat içinde %{0} olacak"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Yaklaşık {1} gün içinde %{0} olacak"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Yaklaşık {1} saat içinde %{0} olacak"
+    ],
+    [
+      "^They return to your balance in about (\\d+) days?$",
+      "Yaklaşık {0} gün içinde bakiyenize dönerler"
+    ],
+    [
+      "^They return to your balance in about (\\d+) hours?$",
+      "Yaklaşık {0} saat içinde bakiyenize dönerler"
+    ],
+    [
+      "^The new rate starts in about (\\d+) days?$",
+      "Yeni oran yaklaşık {0} gün içinde başlar"
+    ],
+    [
+      "^The new rate starts in about (\\d+) hours?$",
+      "Yeni oran yaklaşık {0} saat içinde başlar"
+    ],
+    [
+      "^([0-9.,]+) ORN staked$",
+      "{0} ORN stake edildi"
+    ],
+    [
+      "^([0-9.,]+) ORN on their way back$",
+      "{0} ORN geri dönüyor"
+    ],
+    [
+      "^Commission set to ([0-9.,]+)%$",
+      "Komisyon %{0} olarak ayarlandı"
+    ],
+    [
+      "^Behind (.+)$",
+      "Arkasında: {0}"
+    ],
+    [
+      "^Run by (.+)$",
+      "Çalıştıran: {0}"
+    ],
+    [
+      "^The least you can stake is ([0-9.,]+) ORN\\.$",
+      "En az {0} ORN stake edebilirsiniz."
+    ],
+    [
+      "^Enter a commission from 0 to (\\d+)\\.$",
+      "0 ile {0} arasında bir komisyon girin."
+    ],
+    [
+      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
+      "O doğrulayıcının arkasında yalnızca {0} daha sayılır. Geri kalanı, kazancınızı artırmadan kilitli kalır."
+    ],
+    [
+      "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
+      "Son kontrol noktası o doğrulayıcının arkasında {0} gösteriyor. O zamandan sonra stake edilen ORN, bir sonrakinden sonra çözülebilir."
+    ],
+    [
+      "^That is more than this wallet holds once the fee of ([0-9.,]+) is added\\. It holds ([0-9.,]+)\\.$",
+      "Bu, {0} tutarındaki ücret eklendiğinde bu cüzdandakinden fazla. Cüzdanda {1} var."
+    ],
+    [
+      "^This wallet needs ([0-9.,]+) ORN for the fee, and holds ([0-9.,]+)\\.$",
+      "Bu cüzdanın ücret için {0} ORN'ye ihtiyacı var ve içinde {1} var."
+    ],
+    [
       "^([0-9.,]+) SOL available$",
       "{0} SOL kullanılabilir"
     ],
@@ -3361,5 +3453,103 @@
   "and fingerprints": "ve parmak izleri",
   "Nobody mined this hour.": "Bu saat kimse kazmadı.",
   "No checkpoints yet.": "Henüz kontrol noktası yok.",
-  "That isn't on the network yet.": "Bu henüz ağda yok."
+  "That isn't on the network yet.": "Bu henüz ağda yok.",
+  "Staking": "Staking",
+  "Your staking": "Staking'iniz",
+  "Your validator": "Doğrulayıcınız",
+  "Staked": "Stake edildi",
+  "Coming back": "Geri dönüyor",
+  "Earned": "Kazanılan",
+  "Nothing staked yet": "Henüz stake edilen bir şey yok",
+  "Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.": "Orien'i korumaya yardımcı olmak için bir doğrulayıcının arkasına ORN koyun. Her saatin ücretlerinden ve yeni ORN'lerinden pay kazanırsınız.",
+  "Choose a validator": "Doğrulayıcı seç",
+  "Staked ORN are not part of your balance. Unstaking takes about a week.": "Stake edilen ORN bakiyenize dahil değildir. Stake'i çözmek yaklaşık bir hafta sürer.",
+  "Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.": "Orien'i korumaya yardımcı olmak için bir doğrulayıcının arkasına ORN stake edin. Her saatin ücretlerinden ve yeni ORN'lerinden, doğrulayıcının komisyonu düşüldükten sonra pay kazanırsınız.",
+  "Orien checks every validator before the app offers it.": "Orien, uygulama sunmadan önce her doğrulayıcıyı kontrol eder.",
+  "How to run a validator": "Doğrulayıcı nasıl çalıştırılır",
+  "Your stake": "Stake'iniz",
+  "Staked behind you": "Arkanızda stake edilen",
+  "Backers": "Destekçiler",
+  "Room left": "Kalan yer",
+  "Commission": "Komisyon",
+  "The share you keep of what ORN staked behind you earn.": "Arkanızda stake edilen ORN'lerin kazancından sizde kalan pay.",
+  "Change": "Değiştir",
+  "How your validator appears": "Doğrulayıcınız nasıl görünür",
+  "A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.": "Profilinizden ayrı, kendine ait bir ad, birkaç söz ve bir resim. Doğrulayıcı seçen herkese gösterilir.",
+  "Such as Aurora Node": "Örneğin Aurora Node",
+  "Where it runs, who looks after it, why people can rely on it": "Nerede çalışıyor, kim ilgileniyor, insanlar ona neden güvenebilir",
+  "Health checks": "Sağlık kontrolleri",
+  "Check again": "Yeniden kontrol et",
+  "People can stake behind your validator only while it passes every check.": "İnsanlar yalnızca doğrulayıcınız tüm kontrolleri geçtiği sürece arkasına stake edebilir.",
+  "Older versions of Orien Wallet don't show staked ORN. Update the app on your other devices.": "Orien Wallet'ın eski sürümleri stake edilen ORN'leri göstermez. Uygulamayı diğer cihazlarınızda güncelleyin.",
+  "Stake": "Stake et",
+  "ORN staked": "ORN stake edildi",
+  "Wallets can't reach it.": "Cüzdanlar ona ulaşamıyor.",
+  "It is new, or it has missed recent checkpoints.": "Yeni ya da son kontrol noktalarını kaçırmış.",
+  "It runs an old release.": "Eski bir sürüm çalıştırıyor.",
+  "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Bu saatin doğrulayıcılarından biri değil, bu yüzden arkasındaki ORN hiçbir şey kazanmaz.",
+  "It is full: more ORN behind it would not count or earn.": "Dolu: arkasına konan daha fazla ORN sayılmaz ve kazanmaz.",
+  "Nobody has put a name to it.": "Kimse ona bir ad vermemiş.",
+  "Its commission is about to rise.": "Komisyonu yükselmek üzere.",
+  "Wallets can reach it.": "Cüzdanlar ona ulaşabiliyor.",
+  "It keeps up with the checkpoints.": "Kontrol noktalarına ayak uyduruyor.",
+  "It runs a current release.": "Güncel bir sürüm çalıştırıyor.",
+  "It is one of this hour's validators.": "Bu saatin doğrulayıcılarından biri.",
+  "It has room for more ORN.": "Daha fazla ORN için yeri var.",
+  "It has a name.": "Bir adı var.",
+  "No commission raise is on the way.": "Yolda bir komisyon artışı yok.",
+  "This validator has stopped. Unstake to get your ORN back.": "Bu doğrulayıcı durdu. ORN'lerinizi geri almak için stake'i çözün.",
+  "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Bu saatin doğrulayıcılarından biri değil, bu yüzden arkasındaki ORN'leriniz şu anda hiçbir şey kazanmıyor.",
+  "Stake more": "Daha fazla stake et",
+  "Unstake": "Stake'i çöz",
+  "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Doğrulayıcılar şu anda kontrol edilemiyor, bu yüzden yeni stake yapılamıyor. Birazdan yeniden deneyin.",
+  "No validators to stake behind yet.": "Henüz arkasına stake edilecek doğrulayıcı yok.",
+  "Staking hasn't opened yet.": "Staking henüz açılmadı.",
+  "Run by": "Çalıştıran",
+  "Passes every check": "Tüm kontrolleri geçiyor",
+  "The checks can't be loaded right now.": "Kontroller şu anda yüklenemiyor.",
+  "Sign in to Orien Network to give your validator a name, a few words and a picture.": "Doğrulayıcınıza bir ad, birkaç söz ve bir resim vermek için Orien Network'e giriş yapın.",
+  "Link this wallet to your profile first. That shows the validator is yours.": "Önce bu cüzdanı profilinize bağlayın. Bu, doğrulayıcının size ait olduğunu gösterir.",
+  "A name is 3 to 32 letters, numbers and spaces.": "Ad, 3 ile 32 arasında harf, rakam ve boşluktan oluşur.",
+  "Set commission": "Komisyonu ayarla",
+  "Current rate": "Geçerli oran",
+  "A cut starts": "İndirim başlar",
+  "From the next hour": "Bir sonraki saatten itibaren",
+  "A raise starts": "Artış başlar",
+  "A raise waits, so people staked behind you can leave first.": "Artış bekler, böylece arkanızda stake edenler önce ayrılabilir.",
+  "Stake ORN": "ORN stake et",
+  "Unstake ORN": "ORN stake'ini çöz",
+  "Unstaking takes": "Stake çözme süresi",
+  "If it cheats": "Hile yaparsa",
+  "You lose at least 10%": "En az %10 kaybedersiniz",
+  "Staked ORN leave your balance and earn from the next hour.": "Stake edilen ORN bakiyenizden çıkar ve bir sonraki saatten itibaren kazanır.",
+  "Back in your balance": "Bakiyenize dönüş",
+  "Earns until": "Kazanç şuna kadar sürer",
+  "The end of this hour": "Bu saatin sonu",
+  "Until they are back, these ORN can still be lost if the validator cheats.": "Geri dönene kadar, doğrulayıcı hile yaparsa bu ORN'ler yine de kaybedilebilir.",
+  "Enter an amount, such as 12 or 0.25.": "Bir tutar girin, örneğin 12 veya 0.25.",
+  "That is more than this wallet holds once the fee is added.": "Bu, ücret eklendiğinde bu cüzdandakinden fazla.",
+  "That is more than you have behind this validator.": "Bu, bu doğrulayıcının arkasındaki tutarınızdan fazla.",
+  "Stake anyway": "Yine de stake et",
+  "Unstake anyway": "Yine de çöz",
+  "An earlier payment was still waiting and is now final. Press the button again.": "Önceki bir ödeme hâlâ bekliyordu ve artık kesinleşti. Düğmeye yeniden basın.",
+  "This wallet has a password. Type it to go on.": "Bu cüzdanın bir parolası var. Devam etmek için yazın.",
+  "They start earning from the next hour.": "Bir sonraki saatten itibaren kazanmaya başlarlar.",
+  "The new rate applies from the next hour.": "Yeni oran bir sonraki saatten itibaren geçerli.",
+  "Unstaking": "Stake çözülüyor",
+  "Commission set": "Komisyon ayarlandı",
+  "Behind a validator": "Bir doğrulayıcının arkasında",
+  "From a validator": "Bir doğrulayıcıdan",
+  "Staking reward": "Staking ödülü",
+  "Enter a commission from 0 to 50, such as 5 or 7.5.": "0 ile 50 arasında bir komisyon girin, örneğin 5 veya 7.5.",
+  "A commission can be 50% at most.": "Komisyon en fazla %50 olabilir.",
+  "That is not a validator's address.": "Bu bir doğrulayıcı adresi değil.",
+  "This network does not take orders to stake behind validators yet.": "Bu ağ henüz doğrulayıcıların arkasına stake emirlerini kabul etmiyor.",
+  "That account ran no validator at the last checkpoint.": "O hesap son kontrol noktasında bir doğrulayıcı çalıştırmıyordu.",
+  "An account can have coins behind at most 8 validators at a time.": "Bir hesabın aynı anda en fazla 8 doğrulayıcının arkasında ORN'si olabilir.",
+  "That validator is not among this epoch's validators: coins behind it earn nothing until it is.": "O doğrulayıcı bu dönemin doğrulayıcıları arasında değil: aralarına girene kadar arkasındaki ORN hiçbir şey kazanmaz.",
+  "An account can have at most 64 amounts on their way back at a time.": "Bir hesabın aynı anda geri dönmekte olan en fazla 64 tutarı olabilir.",
+  "This account had no validator of its own at the last checkpoint.": "Bu hesabın son kontrol noktasında kendi doğrulayıcısı yoktu.",
+  "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network şu anda doğrulayıcıları listeleyemiyor. Birazdan yeniden deneyin.",
+  "That picture is too big. Pick one under 10 MB.": "Bu resim çok büyük. 10 MB'tan küçük bir resim seçin."
 }

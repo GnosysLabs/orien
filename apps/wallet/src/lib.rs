@@ -494,6 +494,7 @@ mod keyboard {
 }
 mod send;
 mod solswaps;
+mod staking;
 mod swaps;
 #[cfg(desktop)]
 mod update;
@@ -577,6 +578,12 @@ struct Overview {
     /// when some validator is down.
     quorum: bool,
     epoch: u64,
+    /// The network takes orders to stake behind validators: the Staking
+    /// button shows.
+    staking: bool,
+    /// What the wallet has behind validators or on its way back, as people
+    /// read it, when it has any. Not part of the balance.
+    staked: Option<String>,
 }
 
 /// Which wallet the app uses, kept in `settings.json`.
@@ -834,6 +841,8 @@ fn overview(wallet_file: &Path, genesis_file: &Path) -> Result<(Overview, Client
     let committee = client.committee();
     let reached: u64 = status.views.iter().enumerate().filter(|(_, view)| view.is_some()).map(|(seat, _)| committee.stake_of(seat as u16)).sum();
     let quorum = committee.has_quorum(reached);
+    let staking = staking::open(&client, GENESIS);
+    let staked = if staking { staking::held(&client, &address) } else { None };
     let view = Overview {
         address: address.to_string(),
         balance: status.spendable.map(money::show),
@@ -848,6 +857,8 @@ fn overview(wallet_file: &Path, genesis_file: &Path) -> Result<(Overview, Client
         validators: client.validators(),
         quorum,
         epoch: client.epoch(),
+        staking,
+        staked: staked.map(|held| money::show(held.min(i128::MAX as u128) as i128)),
     };
     Ok((view, client, address))
 }
@@ -1978,6 +1989,8 @@ struct ActivityView {
     fee: Option<String>,
     counterparty: Option<String>,
     time: u64,
+    /// "staked", "unstake" or "commission" for a staking order.
+    note: Option<String>,
 }
 
 /// The wallet's payments, newest first.
@@ -1994,6 +2007,7 @@ fn activity(app: AppHandle) -> Result<Vec<ActivityView>, String> {
             fee: (entry.fee > 0).then(|| money::show(entry.fee as i128)),
             counterparty: entry.counterparty,
             time: entry.time,
+            note: entry.note,
         })
         .collect())
 }
@@ -2030,7 +2044,109 @@ async fn send_payment(app: AppHandle, to: String, amount: String, password: Opti
         let sent = send::send(&client, &mut wallet, money::fees(GENESIS), to, amount);
         let _ = client.head().save(&head_file(&genesis));
         if let Ok(sent) = &sent {
-            activity::sent(&dir, &wallet.address().to_string(), sent.amount, sent.fee, &sent.to, Some(sent.seq));
+            record_sent(&dir, &wallet.address().to_string(), sent);
+        }
+        sent
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Writes an order that just became final into the wallet's activity: a
+/// payment, or a staking order, of which only coins staked left the balance.
+fn record_sent(dir: &Path, address: &str, sent: &send::Sent) {
+    let left = match sent.note {
+        Some("unstake" | "commission") => 0,
+        _ => sent.amount,
+    };
+    activity::sent_as(dir, address, left, sent.fee, &sent.to, Some(sent.seq), sent.note);
+}
+
+/// What this wallet has behind validators, the validators the network
+/// lists, and whether it takes orders to stake behind them yet.
+#[tauri::command]
+async fn staking_now(app: AppHandle) -> Result<staking::Staking, String> {
+    let dir = folder(&app)?;
+    let wallet = wallet_file(&dir).ok_or("no wallet yet")?;
+    let genesis = genesis_file(&dir)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        if UPDATING.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err("The app is updating.".into());
+        }
+        let _turn = TURNS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (address, _) = peek(&wallet)?;
+        let client = connect(&genesis)?;
+        staking::now(&client, &address, GENESIS)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// The validators as Orien Network lists them: who runs each, and the
+/// checks each must pass before the app offers it.
+#[tauri::command]
+async fn staking_validators() -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(board::validators).await.map_err(|error| error.to_string())?
+}
+
+/// Whether validators would take a staking order, before anything is
+/// signed: the fee, and anything the owner should know first.
+#[tauri::command]
+async fn staking_check(
+    app: AppHandle,
+    action: String,
+    validator: Option<String>,
+    amount: Option<String>,
+    percent: Option<String>,
+) -> Result<staking::Checked, String> {
+    let dir = folder(&app)?;
+    let wallet = wallet_file(&dir).ok_or("no wallet yet")?;
+    let genesis = genesis_file(&dir)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (address, _) = peek(&wallet)?;
+        let asked = staking::asked(&action, &address, validator.as_deref(), amount.as_deref(), percent.as_deref())?;
+        let _turn = TURNS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let client = connect(&genesis)?;
+        let balance = *LAST_BALANCE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        staking::check(&client, &address, &asked, balance, GENESIS)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Stakes behind a validator, asks coins back from behind one, or sets this
+/// wallet's validator's commission, and waits until the order is final.
+/// Checked against the last checkpoint first: an order validators refuse
+/// would hold the account up, as its one-time key cannot sign another.
+#[tauri::command]
+async fn staking_send(
+    app: AppHandle,
+    action: String,
+    validator: Option<String>,
+    amount: Option<String>,
+    percent: Option<String>,
+    password: Option<String>,
+) -> Result<send::Sent, String> {
+    let dir = folder(&app)?;
+    let wallet_file = wallet_file(&dir).ok_or("no wallet yet")?;
+    let genesis = genesis_file(&dir)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (address, _) = peek(&wallet_file)?;
+        let asked = staking::asked(&action, &address, validator.as_deref(), amount.as_deref(), percent.as_deref())?;
+        let _turn = TURNS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        // Approved on its own, like a payment.
+        if password.as_deref().is_none_or(str::is_empty) && biometric::enabled(&wallet_file) && !biometric::take_fresh(&wallet_file) {
+            return Err("password: needed".into());
+        }
+        let mut wallet = open_signing(&wallet_file, password.as_deref())?;
+        let _ = vault::keys(&dir, &wallet_file, password.as_deref());
+        let client = connect(&genesis)?;
+        let balance = *LAST_BALANCE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        staking::check(&client, &address, &asked, balance, GENESIS)?;
+        let sent = send::send_order(&client, &mut wallet, money::fees(GENESIS), asked.kind, asked.to, asked.amount);
+        let _ = client.head().save(&head_file(&genesis));
+        if let Ok(sent) = &sent {
+            record_sent(&dir, &address.to_string(), sent);
         }
         sent
     })
@@ -2569,6 +2685,19 @@ async fn board_picture_pick(app: AppHandle, banner: Option<bool>) -> Result<bool
     let picked = app.dialog().file().add_filter("Pictures", &["jpg", "jpeg", "png", "webp", "gif"]).blocking_pick_file();
     let Some(file) = picked else { return Ok(false) };
     tauri::async_runtime::spawn_blocking(move || board::set_picture(&dir, &read_picture(&app, file, 10)?, banner)).await.map_err(|error| error.to_string())??;
+    Ok(true)
+}
+
+/// Picks a picture and makes it the one for the validator this wallet
+/// backs, apart from the account's own. False if none was picked.
+#[tauri::command]
+async fn validator_picture_pick(app: AppHandle, address: String) -> Result<bool, String> {
+    let dir = folder(&app)?;
+    let picked = app.dialog().file().add_filter("Pictures", &["jpg", "jpeg", "png", "webp", "gif"]).blocking_pick_file();
+    let Some(file) = picked else { return Ok(false) };
+    tauri::async_runtime::spawn_blocking(move || board::set_validator_picture(&dir, &address, &read_picture(&app, file, 10)?))
+        .await
+        .map_err(|error| error.to_string())??;
     Ok(true)
 }
 
@@ -3429,7 +3558,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(guarded(tauri::generate_handler![exchanges::exchanges_list, exchanges::exchange_open, miniapps::apps_installed, miniapps::apps_discover, miniapps::app_add, miniapps::app_remove, miniapps::app_report, miniapps::developer_mode, miniapps::app_load_folder, miniapps::app_widen, miniapps::app_open, miniapps::app_close, miniapps::app_pay_answer, miniapps::app_account_answer, miniapps::app_board, miniapps::app_pop_out, miniapps::app_focus_popped, miniapps::app_freshen, miniapps::apps_sync, miniapps::apps_sync_setting, miniapps::app_order, miniapps::app_data_pull, miniapps::app_preview, miniapps::app_load_demo, share_address, biometry_kind, assets::solana_devnet_address, assets::solana_devnet_balances, assets::solana_devnet_history, assets::solana_devnet_transaction_activity, solana_send::solana_devnet_quote, solana_send::solana_devnet_send, solana_send::solana_devnet_receipt, solana_send::swap::devnet_swap_quote, solana_send::swap::devnet_swap_max, solana_send::swap::devnet_swap_approve, solana_send::swap::devnet_swap_status, has_wallet, create_wallet, save_phrase, restore_wallet, set_password, choose_wallet, overview_now, send_payment, activity, quote, contacts, save_contact, delete_contact, contacts_sync, members, save_member, delete_member, biometric_unlock, biometric_enable, update::check_update, update::install_update, update::download_update, update::away_seconds, mine_start, mine_stop, mine_resume, mine_set, mine_status, mine_on_battery, mine_benchmark, mine_benchmark_cancel, large_pages_state, large_pages_set_up, wallets, wallet_balances, use_wallet, rename_wallet, add_wallet, forget_wallet, swap_list, swap_sell, swap_buy, swap_accept, swap_step, swap_smallest, board_offers, board_me, board_here, board_email_start, board_email_finish, board_sign_out, board_post, board_take, board_withdraw, board_link, notifications_ask, push_sync, open_network_map, board_wallets_sync, board_post_sol, board_take_sol, board_post_buy, board_post_buy_sol, board_take_buy, board_take_buy_sol, order_list, order_create_buy, order_fill_buy, order_fill_book, order_cancel_buy, sol_open, sol_cluster, sol_payout_check, open_site, qr_code, address_qr, wallet_profiles, board_profile_save, board_picture_pick, board_verify, link_devnet_sol, profile_link::profile_link_quote, profile_link::profile_link_confirm, board_wallet_states, articles_list, article_get, rigs_list, rigs_new_code, rig_rename, rig_remove, rig_report, market_image,
+        .invoke_handler(guarded(tauri::generate_handler![exchanges::exchanges_list, exchanges::exchange_open, miniapps::apps_installed, miniapps::apps_discover, miniapps::app_add, miniapps::app_remove, miniapps::app_report, miniapps::developer_mode, miniapps::app_load_folder, miniapps::app_widen, miniapps::app_open, miniapps::app_close, miniapps::app_pay_answer, miniapps::app_account_answer, miniapps::app_board, miniapps::app_pop_out, miniapps::app_focus_popped, miniapps::app_freshen, miniapps::apps_sync, miniapps::apps_sync_setting, miniapps::app_order, miniapps::app_data_pull, miniapps::app_preview, miniapps::app_load_demo, share_address, biometry_kind, assets::solana_devnet_address, assets::solana_devnet_balances, assets::solana_devnet_history, assets::solana_devnet_transaction_activity, solana_send::solana_devnet_quote, solana_send::solana_devnet_send, solana_send::solana_devnet_receipt, solana_send::swap::devnet_swap_quote, solana_send::swap::devnet_swap_max, solana_send::swap::devnet_swap_approve, solana_send::swap::devnet_swap_status, has_wallet, create_wallet, save_phrase, restore_wallet, set_password, choose_wallet, overview_now, send_payment, staking_now, staking_validators, staking_check, staking_send, activity, quote, contacts, save_contact, delete_contact, contacts_sync, members, save_member, delete_member, biometric_unlock, biometric_enable, update::check_update, update::install_update, update::download_update, update::away_seconds, mine_start, mine_stop, mine_resume, mine_set, mine_status, mine_on_battery, mine_benchmark, mine_benchmark_cancel, large_pages_state, large_pages_set_up, wallets, wallet_balances, use_wallet, rename_wallet, add_wallet, forget_wallet, swap_list, swap_sell, swap_buy, swap_accept, swap_step, swap_smallest, board_offers, board_me, board_here, board_email_start, board_email_finish, board_sign_out, board_post, board_take, board_withdraw, board_link, notifications_ask, push_sync, open_network_map, board_wallets_sync, board_post_sol, board_take_sol, board_post_buy, board_post_buy_sol, board_take_buy, board_take_buy_sol, order_list, order_create_buy, order_fill_buy, order_fill_book, order_cancel_buy, sol_open, sol_cluster, sol_payout_check, open_site, qr_code, address_qr, wallet_profiles, board_profile_save, board_picture_pick, validator_picture_pick, board_verify, link_devnet_sol, profile_link::profile_link_quote, profile_link::profile_link_confirm, board_wallet_states, articles_list, article_get, rigs_list, rigs_new_code, rig_rename, rig_remove, rig_report, market_image,
             theme_store_picture, board_banner_remove, market_search, market_listings, market_listing, market_profile, market_call, market_pick_pictures, market_listing_picture, community_picture, klipy_gifs, dock_badge, mac_notify, board_delete_account, wallet_icons, set_wallet_icon, vault_ready, vault_unlock, open_contact, pair_offer, pair_offer_wait, pair_offer_send, pair_join, pair_join_wait, pair_invite, pair_invite_wait, pair_accept, pair_wallets, pair_accept_send, pair_cancel, wallet_phrase, phrase_check, app_theme, set_app_theme, set_backdrop, theme_picture_save, theme_picture_load, theme_picture_delete, explorer, window_wide, window_ready, app_prefs, set_app_pref, app_unlock, computer_settings, set_computer_setting, notifications_muted, set_notification, open_legal, open_post_link, open_extension, haptics::haptic, haptics::haptic_ready, sitesignin::site_signin_answer, board_paid_wallet, board_wallet_remove]))
         .build(tauri::generate_context!())
         .expect("the wallet window could not start")

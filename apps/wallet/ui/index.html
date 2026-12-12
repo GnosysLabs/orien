@@ -1057,6 +1057,111 @@
     .mn-net span { display: block; font-size: 11.5px; color: var(--faint); }
     .mn-net b { display: block; margin-top: 3px; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   }
+  /* Staking: ORN behind validators, the validators to choose from, and
+     for someone who runs one, how theirs stands. */
+  body:not(.staking-open) #go-staking { display: none !important; }
+  /* Phones: six round buttons to the row once Staking joins them. */
+  body.phone.staking-open .actions.five { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  body.phone.staking-open .actions.five .tile .icon { width: 50px; height: 50px; }
+  /* Under the balance: what is staked, which the balance leaves out. */
+  .bal-staked { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 5px 11px 5px 9px; border: 0; border-radius: 999px;
+    background: rgba(0, 0, 0, 0.1); color: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+  .bal-staked svg { flex: none; width: 14px; height: 14px; }
+  .bal-staked b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  @media (hover: hover) { .bal-staked:hover { background: rgba(0, 0, 0, 0.16); } }
+  .sk-tabs { margin: 0 0 18px; }
+  .sk-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .sk-figs.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  body.phone .sk-figs.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sk-figs > div { min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+  .sk-figs span { display: block; font-size: 12px; color: var(--dim); }
+  .sk-figs b { display: block; margin-top: 4px; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  body.phone .sk-figs b { font-size: 15px; }
+  .sk-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 4px 10px; }
+  .sk-head b { font-size: 14px; }
+  .sk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; align-items: start; }
+  .sk-list .empty { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+  .sk-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+  /* A validator the app does not offer: there to see, set back. */
+  .sk-card.off > :is(.sk-who, .sk-nums) { opacity: 0.55; }
+  .sk-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .sk-who .face { width: 42px; height: 42px; font-size: 16px; }
+  .sk-name { flex: 1; min-width: 0; }
+  .sk-name b { display: block; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sk-name small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 2px;
+    font-size: 12px; line-height: 1.4; color: var(--dim); overflow-wrap: anywhere; }
+  .sk-tag { flex: none; padding: 2px 9px; border-radius: 999px; background: rgba(var(--tint), 0.08); color: var(--dim); font-size: 11.5px; font-weight: 600; }
+  .sk-amt { flex: none; text-align: right; }
+  .sk-amt b { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sk-amt small { display: block; font-size: 12px; color: var(--dim); }
+  .sk-nums { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12.5px; color: var(--dim); }
+  .sk-nums > span { display: inline-flex; gap: 5px; white-space: nowrap; }
+  .sk-nums b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sk-why { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.45; color: var(--dim); }
+  .sk-why li { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+  .sk-why li > svg { flex: none; width: 15px; height: 15px; margin-top: 1px; color: #f2c57c; }
+  .sk-why li.ok > svg { color: var(--good); }
+  .sk-why li > div { min-width: 0; }
+  .sk-why li b { color: var(--ink); font-weight: 600; }
+  .sk-why small { display: block; margin-top: 2px; font-size: 12px; color: var(--faint); overflow-wrap: anywhere; }
+  .sk-good { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--dim); }
+  .sk-good svg { flex: none; width: 15px; height: 15px; color: var(--good); }
+  .sk-acts { display: flex; gap: 8px; margin-top: auto; }
+  .sk-acts .pill { flex: 1; height: 36px; }
+  .sk-empty { display: grid; gap: 14px; justify-items: center; padding: 30px 20px; text-align: center; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+  .sk-empty .sk-ico { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--pearl); background-size: 300% 100%; color: var(--pearl-ink); }
+  .sk-empty .sk-ico svg { width: 26px; height: 26px; }
+  .sk-empty b { font-size: 16px; font-weight: 600; }
+  .sk-empty p { margin: 0; max-width: 380px; color: var(--dim); font-size: 13px; line-height: 1.5; }
+  .sk-empty .primary { margin-top: 4px; }
+  #sk-returning .tx-icon svg { width: 14px; height: 14px; }
+  .sk-box { display: grid; gap: 14px; margin-top: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+  .sk-box > b { font-size: 14px; }
+  .sk-box > p { margin: -8px 0 0; color: var(--dim); font-size: 12.5px; line-height: 1.5; }
+  .sk-rate { display: flex; align-items: center; gap: 14px; }
+  .sk-rate .bt { flex: 1; min-width: 0; }
+  .sk-rate .bt b { display: block; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sk-rate .bt span { font-size: 12.5px; color: var(--dim); }
+  .sk-rate .bt span b { display: inline; font-size: inherit; color: var(--ink); }
+  .sk-page { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
+  .sk-pic { display: grid; gap: 8px; justify-items: center; }
+  .sk-pic .face { width: 72px; height: 72px; font-size: 26px; }
+  .sk-pic .pill { height: 28px; padding: 0 10px; font-size: 12px; }
+  .sk-page .field + .field { margin-top: 12px; }
+  .sk-page .field textarea { display: block; width: 100%; height: 84px; padding: 11px 14px; border: 1px solid var(--line); border-radius: var(--radius); resize: none;
+    background: var(--field); color: var(--ink); font: inherit; font-size: 13.5px; line-height: 1.45; letter-spacing: normal; -webkit-user-select: text; user-select: text; }
+  .sk-page .field textarea:focus { outline: none; border-color: var(--focus); }
+  .sk-page-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+  .sk-page-foot span { min-width: 0; font-size: 12.5px; color: var(--dim); }
+  .sk-page-foot span.ok { color: var(--good); }
+  .sk-page-foot span.bad { color: var(--bad); }
+  body.phone .sk-page { grid-template-columns: minmax(0, 1fr); }
+  /* The sheet an order is made on: over whatever is showing, like the one
+     that links a wallet. */
+  #sk-veil { position: fixed; inset: 0; z-index: 61; display: grid; place-items: center; padding: 24px;
+    background: var(--veil); opacity: 0; transition: opacity 0.18s ease; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  #sk-veil.on { opacity: 1; }
+  #sk-sheet { width: min(400px, 100%); max-height: 100%; overflow-y: auto; padding: 24px 22px 20px; border: 1px solid var(--line); border-radius: 24px;
+    background: var(--ground); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); transform: scale(0.96); transition: transform 0.18s ease; }
+  #sk-veil.on #sk-sheet { transform: scale(1); }
+  #sk-sheet-title { margin-bottom: 16px; font: 600 19px/1.2 "Jost", sans-serif; letter-spacing: 0.01em; }
+  #sk-sheet-who { margin-bottom: 18px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+  #sk-sheet .summary { margin-top: 12px; }
+  #sk-sheet .summary .row { padding: 9px 14px; font-size: 13px; }
+  #sk-sheet .fineprint { margin: 12px 2px 0; font-size: 12px; line-height: 1.45; }
+  #sk-sheet .field + .field, #sk-sheet .summary + .field { margin-top: 14px; }
+  #sk-caution { margin-top: 12px; padding: 11px 14px; border: 1px solid #f2c57c44; border-radius: 12px; background: #f2c57c14; color: #f2c57c; font-size: 13px; line-height: 1.45; }
+  #sk-done { display: grid; gap: 12px; justify-items: center; padding: 8px 0 4px; text-align: center; }
+  #sk-done .sk-ico { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--pearl); background-size: 300% 100%; color: var(--pearl-ink); }
+  #sk-done .sk-ico svg { width: 26px; height: 26px; }
+  #sk-done-title { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  #sk-done p { margin: 0; max-width: 320px; color: var(--dim); font-size: 13px; line-height: 1.5; }
+  #sk-buttons { display: grid; gap: 10px; margin-top: 18px; }
+  #sk-buttons :is(.primary, .secondary) { width: 100%; min-width: 0; }
+  body.phone #sk-veil { place-items: end center; padding: 0; }
+  body.phone #sk-sheet { width: 100%; border-radius: 26px 26px 0 0; border-bottom: 0; padding-bottom: calc(20px + var(--safe-bottom)); transform: translateY(24px); }
+  body.phone #sk-veil.on #sk-sheet { transform: none; }
+  #sk-unit:has(+ #sk-max[hidden]) { margin-right: 14px; }
   /* Mining: this computer, or every machine of the account. */
   .mn-tabs { margin: 0 0 18px; }
   #rg-out { display: grid; gap: 16px; justify-items: center; padding: 28px 20px; text-align: center; color: var(--dim);
@@ -4928,6 +5033,8 @@
           <div class="bal-fiat" id="bal-fiat" data-no-i18n></div>
           <button class="bal-cur" id="bal-cur" aria-haspopup="menu" title="Currency"><span id="bal-cur-name">USD</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         </div>
+        <!-- ORN behind validators: not in the balance, so said beside it. -->
+        <button class="bal-staked" id="bal-staked" type="button" title="Staking" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M6.376 18.91a6 6 0 0 1 11.249.003"/><circle cx="12" cy="11" r="4"/></svg><b id="bal-staked-amt" data-no-i18n></b><span>ORN staked</span></button>
         <section class="asset-tokens" id="asset-token-menu" aria-labelledby="asset-token-heading" hidden>
           <div class="asset-token-head">
             <h3 id="asset-token-heading">Solana assets</h3>
@@ -4966,6 +5073,10 @@
         <button class="tile" id="go-swap" aria-label="Exchange" title="Exchange">
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></span>
           Exchange
+        </button>
+        <button class="tile" id="go-staking" aria-label="Staking" title="Staking" hidden>
+          <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M6.376 18.91a6 6 0 0 1 11.249.003"/><circle cx="12" cy="11" r="4"/></svg></span>
+          Staking
         </button>
         <button class="tile desk-tile" id="go-contacts-tile" aria-label="Contacts" title="Contacts">
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg></span>
@@ -5653,6 +5764,67 @@
           <div class="rg-list" id="rg-list"><div class="empty">Loading…</div></div>
           <div class="problem" id="rg-problem" hidden></div>
           <p class="fineprint">Each machine’s rewards go to the address it mines for, at every checkpoint.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Staking: ORN behind validators other people run, the validators to
+         choose from, and for someone who runs one, how theirs stands. -->
+    <section class="screen" id="staking" hidden>
+      <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Staking</h2></div>
+      <div class="tabs sk-tabs" id="sk-tabs" role="tablist" aria-label="Staking">
+        <button class="tab on" role="tab" id="sk-tab-mine" aria-selected="true">Your staking</button>
+        <button class="tab" role="tab" id="sk-tab-all" aria-selected="false">Validators</button>
+        <button class="tab" role="tab" id="sk-tab-own" aria-selected="false" hidden>Your validator</button>
+      </div>
+      <div class="problem" id="sk-problem" hidden></div>
+      <div id="sk-mine">
+        <div class="sk-figs"><div><span>Staked</span><b id="sk-total" data-no-i18n>—</b></div><div><span>Coming back</span><b id="sk-coming" data-no-i18n>—</b></div><div><span>Earned</span><b id="sk-earned" data-no-i18n>—</b></div></div>
+        <div class="sk-empty" id="sk-empty" hidden>
+          <span class="sk-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M6.376 18.91a6 6 0 0 1 11.249.003"/><circle cx="12" cy="11" r="4"/></svg></span>
+          <b>Nothing staked yet</b>
+          <p>Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.</p>
+          <button class="primary pearl" id="sk-choose">Choose a validator</button>
+        </div>
+        <div class="sk-list" id="sk-cards"></div>
+        <div id="sk-returning-box" hidden>
+          <div class="sk-head"><b>Coming back</b></div>
+          <div class="list" id="sk-returning"></div>
+        </div>
+        <p class="fineprint" id="sk-mine-note">Staked ORN are not part of your balance. Unstaking takes about a week.</p>
+      </div>
+      <div id="sk-all" hidden>
+        <p class="lede">Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.</p>
+        <div class="problem" id="sk-dir-problem" hidden></div>
+        <div class="sk-list" id="sk-list"><div class="empty">Loading…</div></div>
+        <p class="fineprint">Orien checks every validator before the app offers it. <a href="#" id="sk-guide">How to run a validator</a></p>
+      </div>
+      <div id="sk-own" hidden>
+        <div class="sk-figs four"><div><span>Your stake</span><b id="sk-own-stake" data-no-i18n>—</b></div><div><span>Staked behind you</span><b id="sk-own-behind" data-no-i18n>—</b></div><div><span>Backers</span><b id="sk-own-backers" data-no-i18n>—</b></div><div><span>Room left</span><b id="sk-own-room" data-no-i18n>—</b></div></div>
+        <div class="sk-box">
+          <b>Commission</b>
+          <p>The share you keep of what ORN staked behind you earn.</p>
+          <div class="sk-rate"><div class="bt"><b id="sk-own-rate" data-no-i18n>—</b><span id="sk-own-raise" hidden></span></div><button class="pill" id="sk-rate-go">Change</button></div>
+        </div>
+        <div class="sk-box">
+          <b>How your validator appears</b>
+          <p>A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.</p>
+          <div id="sk-page-out" hidden><button class="pill pearl" id="sk-page-signin">Sign in</button></div>
+          <div id="sk-page-link" hidden><button class="pill pearl" id="sk-page-verify">Link wallet</button></div>
+          <div class="sk-page" id="sk-page" hidden>
+            <div class="sk-pic"><span id="sk-page-face"></span><button class="pill" id="sk-page-pic">Change picture</button><button class="pill" id="sk-page-pic-x" hidden>Remove</button></div>
+            <div>
+              <div class="field"><label for="sk-page-name">Name</label><div class="box plain"><input id="sk-page-name" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Such as Aurora Node"></div></div>
+              <div class="field"><label for="sk-page-bio">About</label><textarea id="sk-page-bio" maxlength="300" placeholder="Where it runs, who looks after it, why people can rely on it"></textarea></div>
+              <div class="sk-page-foot"><span id="sk-page-say"></span><button class="pill pearl" id="sk-page-save">Save</button></div>
+            </div>
+          </div>
+          <p id="sk-page-why" hidden></p>
+        </div>
+        <div class="sk-box">
+          <div class="sk-head" style="margin:0"><b>Health checks</b><button class="pill" id="sk-recheck">Check again</button></div>
+          <p>People can stake behind your validator only while it passes every check.</p>
+          <ul class="sk-why" id="sk-own-checks"></ul>
         </div>
       </div>
     </section>
@@ -6345,6 +6517,29 @@
   <div class="problem" id="vw-problem" hidden></div>
   <div id="vw-buttons"><button class="primary pearl" id="vw-yes">Link</button><button class="secondary" id="vw-no">Cancel</button></div>
 </div></div>
+<div id="sk-veil" hidden><div id="sk-sheet" role="dialog" aria-modal="true" aria-labelledby="sk-sheet-title">
+  <div id="sk-sheet-title"></div>
+  <div id="sk-form">
+    <div class="sk-who" id="sk-sheet-who"></div>
+    <div class="field">
+      <div class="label-row"><label for="sk-amount" id="sk-amount-label">Amount</label><span class="send-available" id="sk-available"></span></div>
+      <div class="box amount-box"><input id="sk-amount" placeholder="0" inputmode="decimal" autocomplete="off"><span class="amount-unit" id="sk-unit" data-no-i18n>ORN</span><button class="chip" id="sk-max" type="button">Max</button></div>
+      <div class="fee-line" id="sk-hint"></div>
+    </div>
+    <div class="summary" id="sk-terms"></div>
+    <p class="fineprint" id="sk-terms-note"></p>
+    <div id="sk-caution" hidden></div>
+    <div class="field" id="sk-pw-field" hidden><label for="sk-pw">Wallet password</label><div class="box plain"><input id="sk-pw" type="password" autocomplete="current-password"></div></div>
+    <div class="problem" id="sk-sheet-problem" hidden></div>
+  </div>
+  <div id="sk-done" hidden>
+    <span class="sk-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+    <div id="sk-done-title"></div>
+    <p id="sk-done-say"></p>
+    <p id="sk-done-more" hidden>Older versions of Orien Wallet don't show staked ORN. Update the app on your other devices.</p>
+  </div>
+  <div id="sk-buttons"><button class="primary pearl" id="sk-yes">Stake</button><button class="secondary" id="sk-no">Cancel</button></div>
+</div></div>
 <div id="upd-veil" hidden><div id="upd-card" role="dialog" aria-modal="true" aria-labelledby="upd-title">
   <div id="upd-icon"></div>
   <div id="upd-title"></div>
@@ -6356,7 +6551,7 @@
   // leaving the app: the lock doesn't close in while one is up.
   let systemSheet = 0;
   const SHEETS = new Set(["board_picture_pick", "market_pick_pictures", "save_phrase", "plugin:barcode-scanner|scan",
-    "plugin:barcode-scanner|request_permissions", "biometric_unlock", "biometric_enable", "app_unlock", "notifications_ask"]);
+    "plugin:barcode-scanner|request_permissions", "biometric_unlock", "biometric_enable", "app_unlock", "notifications_ask", "validator_picture_pick"]);
   const invoke = (cmd, args) => {
     const call = window.__TAURI__.core.invoke(cmd, args);
     if (!SHEETS.has(cmd)) return call;
@@ -10742,6 +10937,7 @@
     $("asset-sol-balance").textContent = displayBalance(devnetAssets.balances?.sol);
     $("asset-usdc-balance").textContent = displayBalance(devnetAssets.balances?.usdc);
     $("balance").title = prefs.hide ? "" : balancePeek ? "Tap for the shorter balance" : "Tap to see every decimal";
+    skHome();
     fitBalance();
   }
   // A tap shows every decimal; another tap goes back to two.
@@ -12004,13 +12200,19 @@
     const sent = e.direction === "sent";
     const who = e.counterparty && nameOf(e.counterparty);
     const party = e.counterparty && (who ? walletLabel(who) : short(e.counterparty));
+    // An order to stake, to unstake or to set a commission is not a
+    // payment: the last two cost only their fee.
+    const feeOnly = sent && (e.note === "unstake" || e.note === "commission");
     const [title, sub] = sent
-      ? ["Sent", party ? "To " + party + officialTag(e.counterparty) : "Sent from another app"]
+      ? (e.note === "staked" ? ["Staked", party ? "Behind " + party : "Behind a validator"]
+        : e.note === "unstake" ? ["Unstaking", party ? "From " + party : "From a validator"]
+        : e.note === "commission" ? ["Commission set", "Your validator"]
+        : ["Sent", party ? "To " + party + officialTag(e.counterparty) : "Sent from another app"])
       : {
           payment: ["Received", party ? "From " + party + officialTag(e.counterparty) : "Payment"],
           claim: ["Received", party ? "Locked payment from " + party : "Locked payment"],
           refund: ["Refunded", "A locked payment nobody claimed"],
-          fees: ["Validator fees", "Your share of the hour's fees"],
+          fees: party ? ["Staking reward", "From " + party] : ["Validator fees", "Your share of the hour's fees"],
           mining: ["Mining reward", "Your share of the hour's new ORN"],
           unstaked: ["Unstaked", "Back from staking"],
         // Worked out from the balance, with no record in the network's
@@ -12021,7 +12223,7 @@
     return `<div class="tx${opens ? " ex-link" : ""}" title="${e.counterparty || ""}"${opens ? ` data-ex="${opens}"` : ""}>
       ${pic ? face(e.counterparty, who) : `<span class="tx-icon ${e.direction}">${ICON[e.direction]}</span>`}
       <div class="tx-main"><div class="title">${title}</div><div class="sub">${sub}</div></div>
-      <div class="tx-side"><div class="amt ${e.direction}"${balancePeek ? "" : ` title="${esc(e.amount)} ORN"`}>${sent ? "−" : "+"}${shortAmount(e.amount)}</div><div class="sub">${when(e)}</div></div>
+      <div class="tx-side"><div class="amt ${e.direction}"${balancePeek ? "" : ` title="${esc(feeOnly ? e.fee || e.amount : e.amount)} ORN"`}>${sent ? "−" : "+"}${shortAmount(feeOnly ? e.fee || e.amount : e.amount)}</div><div class="sub">${when(e)}</div></div>
     </div>`;
   }
   const relative = (e) => { const d = dayName(e.time); return d === "Today" ? clock(e.time) : d === "Yesterday" ? "Yesterday" : new Date(e.time * 1000).toLocaleDateString([], { month: "short", day: "numeric" }); };
@@ -19475,6 +19677,7 @@
         if (signinReturn === "referrals") { signinReturn = "swaps"; await loadBoard(); openReferrals(); return; }
         if (signinReturn === "home") { signinReturn = "swaps"; await loadBoard(); home(); return; }
         if (signinReturn === "mine") { signinReturn = "swaps"; await loadBoard(); show("mine"); mnTab("rigs"); return; }
+        if (signinReturn === "staking") { signinReturn = "swaps"; await loadBoard(); openStaking("own"); return; }
         if (signinReturn === "community") { signinReturn = "swaps"; await loadBoard(); openCommunity(); return; }
         if (signinReturn === "messages") { signinReturn = "swaps"; await loadBoard(); openInbox(); return; }
         if (signinReturn === "message-person") { signinReturn = "swaps"; await loadBoard(); const m = messageAfterSignin; messageAfterSignin = null; if (m) messagePerson(m.person, m.from); else openInbox(); return; }
@@ -20368,6 +20571,456 @@
     catch { autoInstalling = false; readyVersion = null; }
   }
   setInterval(updateByItself, 60 * 1000);
+
+  // ---- Staking: ORN behind validators other people run ----
+  // Three tabs: what this wallet has staked, the validators to choose
+  // from, and for a wallet that runs a validator, how its own stands.
+  // The network's own list says what is staked where; Orien Network adds
+  // each validator's name and the checks it must pass before the app
+  // offers it. An order is checked against the network before it is
+  // signed, never after: one the validators refuse would hold the wallet up.
+  const sk = { now: null, dir: null, dirError: null, tab: "mine", sheet: null, page: null, timer: 0, loading: false };
+  const SK_SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M6.376 18.91a6 6 0 0 1 11.249.003"/><circle cx="12" cy="11" r="4"/></svg>';
+  const SK_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></svg>';
+  const SK_BAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>';
+  const SK_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>';
+  // Each check in the app's own words, so they read in every language.
+  // The validator's operator also sees what Orien Network found, in full.
+  const SK_FAIL = {
+    reachable: "Wallets can't reach it.",
+    agreeing: "It is new, or it has missed recent checkpoints.",
+    current: "It runs an old release.",
+    chosen: "It isn't one of this hour's validators, so ORN behind it would earn nothing.",
+    room: "It is full: more ORN behind it would not count or earn.",
+    named: "Nobody has put a name to it.",
+    steady: "Its commission is about to rise.",
+  };
+  const SK_PASS = {
+    reachable: "Wallets can reach it.",
+    agreeing: "It keeps up with the checkpoints.",
+    current: "It runs a current release.",
+    chosen: "It is one of this hour's validators.",
+    room: "It has room for more ORN.",
+    named: "It has a name.",
+    steady: "No commission raise is on the way.",
+  };
+  // Amounts are counted in whole units (a billionth of an ORN), never as
+  // fractions a computer can round.
+  const skUnits = (text) => {
+    const m = /^(\d*)(?:\.(\d{0,9}))?$/.exec(String(text ?? "").replace(/[,\s]/g, ""));
+    if (!m || (!m[1] && !m[2])) return null;
+    return BigInt(m[1] || "0") * 1000000000n + BigInt((m[2] || "").padEnd(9, "0"));
+  };
+  const skPlain = (units) => {
+    const whole = units / 1000000000n, frac = String(units % 1000000000n).padStart(9, "0").replace(/0+$/, "");
+    return frac ? `${whole}.${frac}` : String(whole);
+  };
+  const skShow = (units) => {
+    const [whole, frac] = skPlain(units).split(".");
+    return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (frac ? "." + frac : "");
+  };
+  // As Home writes balances: two decimals, or enough to show a small one.
+  const skBrief = (text) => shortBalance(text).replace(/\.00$/, "");
+  const skWhen = (hours) => hours < 48 ? (hours <= 1 ? "in about 1 hour" : `in about ${hours} hours`) : `in about ${Math.round(hours / 24)} days`;
+  const skLong = (hours) => hours < 48 ? (hours <= 1 ? "About 1 hour" : `About ${hours} hours`) : `About ${Math.round(hours / 24)} days`;
+  const skListed = (account) => (sk.dir && (sk.dir.validators || []).find((v) => v.account === account)) || null;
+  const skNet = (account) => (sk.now && sk.now.validators.find((v) => v.account === account)) || null;
+  const skBehind = (account) => (sk.now && sk.now.behind.find((b) => b.validator === account)) || null;
+  // What a validator goes by: its own page, else its operator's profile,
+  // else its address.
+  function skWho(account) {
+    const listed = skListed(account), p = (listed && listed.profile) || profileOf(account);
+    return { name: (p && p.name) || short(account), named: !!(p && p.name), bio: (p && p.bio) || "", picture: (p && p.picture) || null,
+      operator: listed && listed.own_page && listed.operator ? listed.operator.name : null };
+  }
+  function skFace(account) {
+    const who = skWho(account);
+    if (!who.named) return identiconFace(account);
+    return `<span class="face">${esc(who.name.slice(0, 1).toUpperCase())}${who.picture ? picImg(who.picture) : robot(who.name)}</span>`;
+  }
+  const skFailing = (listed) => (listed.checks || []).filter((c) => !c.ok);
+  // What this wallet's staking earned: its shares of fees and new ORN that
+  // came from behind `account`, or from behind every validator.
+  function skEarned(account) {
+    let sum = 0n;
+    for (const e of entries) {
+      if (e.direction !== "received" || e.kind !== "fees" || !e.counterparty) continue;
+      if (account && e.counterparty !== account) continue;
+      sum += skUnits(e.amount) || 0n;
+    }
+    return sum;
+  }
+
+  // Home: the Staking button once the network takes these orders, and
+  // under the balance what is staked, which the balance leaves out.
+  function skHome() {
+    const open = !!(view && view.staking);
+    $("go-staking").hidden = !open;
+    document.body.classList.toggle("staking-open", open);
+    const staked = open && view.staked && walletAsset === "ORN" ? view.staked : null;
+    $("bal-staked").hidden = !staked;
+    if (staked) $("bal-staked-amt").textContent = prefs.hide ? "••••" : skBrief(staked);
+  }
+  $("go-staking").onclick = () => openStaking();
+  $("bal-staked").onclick = () => openStaking("mine");
+
+  function skTab(which) {
+    if (which === "own" && $("sk-tab-own").hidden) which = "mine";
+    sk.tab = which;
+    for (const t of ["mine", "all", "own"]) {
+      $(`sk-tab-${t}`).classList.toggle("on", t === which);
+      $(`sk-tab-${t}`).setAttribute("aria-selected", String(t === which));
+      $(`sk-${t}`).hidden = t !== which;
+    }
+    if (which === "own") skLoadPage();
+  }
+  for (const t of ["mine", "all", "own"]) $(`sk-tab-${t}`).onclick = () => { skTab(t); feel("selection"); };
+  $("sk-choose").onclick = () => skTab("all");
+  $("sk-guide").onclick = (e) => { e.preventDefault(); invoke("open_site", { path: "/developers/validators/" }).catch(() => {}); };
+
+  async function openStaking(tab) {
+    show("staking");
+    skTab(tab || sk.tab);
+    skPaint();
+    clearInterval(sk.timer);
+    sk.timer = setInterval(() => { if ($("staking").hidden) clearInterval(sk.timer); else if (!document.hidden && !sk.sheet) skLoad(); }, 60000);
+    await skLoad();
+  }
+  async function skLoad() {
+    if (sk.loading) return;
+    sk.loading = true;
+    const [now, dir] = await Promise.allSettled([invoke("staking_now"), invoke("staking_validators")]);
+    sk.loading = false;
+    if (now.status === "fulfilled") { sk.now = now.value; $("sk-problem").hidden = true; }
+    else if (!$("staking").hidden && !sk.now) problem("sk-problem", now.reason);
+    if (dir.status === "fulfilled") { sk.dir = dir.value; sk.dirError = null; } else sk.dirError = String(dir.reason);
+    skPaint();
+    // Names for validators Orien Network did not list, where it knows them.
+    const unknown = sk.now ? sk.now.behind.map((b) => b.validator).concat(sk.now.returning.map((r) => r.validator)).filter((a) => !skListed(a)) : [];
+    if (unknown.length && await loadProfiles(unknown)) skPaint();
+  }
+  function skPaint() {
+    const own = !!(sk.now && sk.now.own);
+    $("sk-tab-own").hidden = !own;
+    $("sk-tabs").classList.toggle("three", own);
+    if (!own && sk.tab === "own") skTab("mine");
+    skPaintMine(); skPaintAll(); skPaintOwn();
+  }
+
+  // A raise on its way, as one sentence, so it reads whole in any language.
+  const skRaise = (raise) => esc(`Its commission rises to ${raise.percent}% ${skWhen(raise.hours)}`);
+  function skPaintMine() {
+    const n = sk.now;
+    $("sk-total").textContent = n ? skBrief(n.staked) : "—";
+    $("sk-coming").textContent = n ? skBrief(n.coming) : "—";
+    $("sk-earned").textContent = n ? skBrief(skShow(skEarned())) : "—";
+    if (!n) { $("sk-cards").innerHTML = '<div class="empty">Loading…</div>'; $("sk-empty").hidden = true; $("sk-returning-box").hidden = true; return; }
+    $("sk-empty").hidden = n.behind.length > 0 || n.returning.length > 0;
+    $("sk-mine-note").hidden = !$("sk-empty").hidden;
+    $("sk-cards").innerHTML = n.behind.map((b) => {
+      const who = skWho(b.validator), net = skNet(b.validator), listed = skListed(b.validator);
+      const notes = [];
+      if (!net && n.agreed) notes.push("<div>This validator has stopped. Unstake to get your ORN back.</div>");
+      if (net && !net.chosen) notes.push("<div>It isn't one of this hour's validators, so your ORN behind it earn nothing right now.</div>");
+      if (net && net.full) notes.push(`<div>${SK_FAIL.room}</div>`);
+      if (net && net.raise) notes.push(`<div>${skRaise(net.raise)}</div>`);
+      const earned = skEarned(b.validator);
+      return `<div class="sk-card">
+        <div class="sk-who">${skFace(b.validator)}<div class="sk-name"><b data-no-i18n>${esc(who.name)}</b><small>${net ? `<span>Commission</span> <span data-no-i18n>${esc(net.commission)}%</span>` : ""}</small></div>
+          <div class="sk-amt"><b data-no-i18n>${esc(skBrief(b.amount))}</b><small>ORN</small></div></div>
+        ${earned > 0n ? `<div class="sk-nums"><span><span>Earned</span><b data-no-i18n>${esc(skBrief(skShow(earned)))}</b></span></div>` : ""}
+        ${notes.length ? `<ul class="sk-why">${notes.map((note) => `<li>${SK_BAD}${note}</li>`).join("")}</ul>` : ""}
+        <div class="sk-acts">${listed && listed.stakeable ? `<button class="pill pearl" data-sk-stake="${b.validator}">Stake more</button>` : ""}<button class="pill" data-sk-unstake="${b.validator}">Unstake</button></div>
+      </div>`;
+    }).join("");
+    $("sk-returning-box").hidden = n.returning.length === 0;
+    $("sk-returning").innerHTML = n.returning.map((r) => `<div class="tx"><span class="tx-icon received">${SK_CLOCK}</span>
+      <div class="tx-main"><div class="title"><span data-no-i18n>${esc(skBrief(r.amount))}</span> ORN</div><div class="sub">${esc("From " + skWho(r.validator).name)}</div></div>
+      <div class="tx-side"><div class="sub">${skWhen(r.hours)}</div></div></div>`).join("");
+  }
+
+  function skPaintAll() {
+    const box = $("sk-list");
+    if (sk.dirError && !sk.dir) {
+      $("sk-dir-problem").textContent = "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.";
+      $("sk-dir-problem").hidden = false;
+      box.innerHTML = "";
+      return;
+    }
+    $("sk-dir-problem").hidden = true;
+    if (!sk.dir) { box.innerHTML = '<div class="empty">Loading…</div>'; return; }
+    const mine = view && view.address;
+    const size = (v) => BigInt(v.own_stake || "0") + BigInt(v.staked_behind || "0");
+    const list = [...(sk.dir.validators || [])].sort((a, b) => (b.stakeable - a.stakeable) || (size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0));
+    if (!list.length) { box.innerHTML = '<div class="empty">No validators to stake behind yet.</div>'; return; }
+    box.innerHTML = list.map((v) => {
+      const who = skWho(v.account), yours = v.account === mine, behind = skBehind(v.account);
+      const failing = skFailing(v);
+      const why = failing.map((c) => `<li>${SK_BAD}<div>${SK_FAIL[c.id] || esc(c.says)}</div></li>`);
+      if (!failing.length && !sk.dir.open) why.push(`<li>${SK_BAD}<div>Staking hasn't opened yet.</div></li>`);
+      return `<div class="sk-card${v.stakeable ? "" : " off"}">
+        <div class="sk-who">${skFace(v.account)}<div class="sk-name"><b data-no-i18n>${esc(who.name)}</b><small data-no-i18n>${esc(who.bio || (who.named ? short(v.account) : ""))}</small></div>${yours ? '<span class="sk-tag">Yours</span>' : ""}</div>
+        <div class="sk-nums"><span><span>Commission</span><b data-no-i18n>${esc(v.commission_percent)}%</b></span><span><span>Staked</span><b data-no-i18n>${esc(skBrief(skShow(size(v))))}</b></span><span><span>Backers</span><b data-no-i18n>${Number(v.backers) || 0}</b></span>${behind ? `<span><span>You</span><b data-no-i18n>${esc(skBrief(behind.amount))}</b></span>` : ""}${who.operator ? `<span><span>Run by</span><b data-no-i18n>${esc(who.operator)}</b></span>` : ""}</div>
+        ${v.stakeable
+          ? `<div class="sk-good">${SK_OK}<span>Passes every check</span></div>${yours ? "" : `<div class="sk-acts"><button class="pill pearl" data-sk-stake="${v.account}">${behind ? "Stake more" : "Stake"}</button></div>`}`
+          : `<ul class="sk-why">${why.join("")}</ul>`}
+      </div>`;
+    }).join("");
+  }
+
+  function skPaintOwn() {
+    const own = sk.now && sk.now.own;
+    if (!own) return;
+    $("sk-own-stake").textContent = skBrief(own.own);
+    $("sk-own-behind").textContent = skBrief(own.delegated);
+    $("sk-own-backers").textContent = String(own.backers);
+    $("sk-own-room").textContent = skBrief(own.room);
+    $("sk-own-rate").textContent = own.commission + "%";
+    $("sk-own-raise").hidden = !own.raise;
+    if (own.raise) $("sk-own-raise").textContent = `Rises to ${own.raise.percent}% ${skWhen(own.raise.hours)}`;
+    const listed = skListed(own.account);
+    $("sk-own-checks").innerHTML = listed
+      ? (listed.checks || []).map((c) => `<li class="${c.ok ? "ok" : ""}">${c.ok ? SK_OK : SK_BAD}<div><span>${(c.ok ? SK_PASS : SK_FAIL)[c.id] || ""}</span>${c.ok ? "" : `<small data-no-i18n>${esc(c.says)}</small>`}</div></li>`).join("")
+      : `<li>${SK_BAD}<div>The checks can't be loaded right now.</div></li>`;
+    if (sk.tab === "own" && !sk.page) skLoadPage();
+  }
+  $("sk-recheck").onclick = async () => {
+    $("sk-recheck").disabled = true;
+    await skLoad();
+    $("sk-recheck").disabled = false;
+  };
+  $("sk-rate-go").onclick = () => skOpen("commission");
+
+  // The validator's own name, words and picture, kept by Orien Network for
+  // the account this wallet is linked to.
+  async function skLoadPage() {
+    const own = sk.now && sk.now.own;
+    if (!own) return;
+    for (const id of ["sk-page-out", "sk-page-link", "sk-page"]) $(id).hidden = true;
+    $("sk-page-why").hidden = true;
+    if (!board.me) {
+      $("sk-page-why").textContent = "Sign in to Orien Network to give your validator a name, a few words and a picture.";
+      $("sk-page-why").hidden = false; $("sk-page-out").hidden = false;
+      return;
+    }
+    let found;
+    try { found = await invoke("market_call", { method: "GET", path: `/me/validators/${own.account}` }); }
+    catch (e) { $("sk-page-why").textContent = String(e); $("sk-page-why").hidden = false; return; }
+    if (!found.verified) {
+      $("sk-page-why").textContent = "Link this wallet to your profile first. That shows the validator is yours.";
+      $("sk-page-why").hidden = false; $("sk-page-link").hidden = false;
+      return;
+    }
+    skShowPage(found.page);
+  }
+  function skShowPage(page) {
+    const fresh = !sk.page;
+    sk.page = page || { name: "", bio: "", picture: null };
+    $("sk-page").hidden = false;
+    // Never over what is being typed.
+    if (fresh || document.activeElement !== $("sk-page-name")) $("sk-page-name").value = sk.page.name || "";
+    if (fresh || document.activeElement !== $("sk-page-bio")) $("sk-page-bio").value = sk.page.bio || "";
+    const name = sk.page.name || "";
+    $("sk-page-face").innerHTML = `<span class="face">${esc((name || "?").slice(0, 1).toUpperCase())}${sk.page.picture ? picImg(sk.page.picture) : robot(name)}</span>`;
+    $("sk-page-pic-x").hidden = !sk.page.picture;
+  }
+  function skPageSay(text, kind) { const say = $("sk-page-say"); say.textContent = text; say.className = kind || ""; }
+  $("sk-page-signin").onclick = () => { signinReturn = "staking"; resetSignin(); show("board-signin"); };
+  $("sk-page-verify").onclick = () => quickVerify();
+  $("sk-page-save").onclick = async () => {
+    const own = sk.now && sk.now.own;
+    if (!own) return;
+    const name = $("sk-page-name").value.trim(), bio = $("sk-page-bio").value.trim();
+    if (name.length < 3) { skPageSay("A name is 3 to 32 letters, numbers and spaces.", "bad"); $("sk-page-name").focus(); return; }
+    $("sk-page-save").disabled = true;
+    skPageSay("Saving…");
+    try {
+      const saved = await invoke("market_call", { method: "PUT", path: `/me/validators/${own.account}`, body: { name, bio } });
+      sk.page = null; skShowPage(saved.page);
+      skPageSay("Saved", "ok"); feel("success");
+      skLoad();
+    } catch (e) { skPageSay(String(e), "bad"); feel("error"); }
+    $("sk-page-save").disabled = false;
+  };
+  $("sk-page-pic").onclick = async () => {
+    const own = sk.now && sk.now.own;
+    if (!own) return;
+    try {
+      if (!await invoke("validator_picture_pick", { address: own.account })) return;
+      const found = await invoke("market_call", { method: "GET", path: `/me/validators/${own.account}` });
+      skShowPage(found.page); skPageSay("Saved", "ok"); feel("success");
+      skLoad();
+    } catch (e) { skPageSay(String(e), "bad"); feel("error"); }
+  };
+  $("sk-page-pic-x").onclick = async () => {
+    const own = sk.now && sk.now.own;
+    if (!own) return;
+    try {
+      const saved = await invoke("market_call", { method: "DELETE", path: `/me/validators/${own.account}/picture` });
+      skShowPage(saved.page); skPageSay("");
+      skLoad();
+    } catch (e) { skPageSay(String(e), "bad"); }
+  };
+
+  // ---- Staking: the sheet an order is made on ----
+  $("staking").addEventListener("click", (e) => {
+    const stake = e.target.closest("[data-sk-stake]"), back = e.target.closest("[data-sk-unstake]");
+    if (stake) skOpen("stake", stake.dataset.skStake);
+    else if (back) skOpen("unstake", back.dataset.skUnstake);
+  });
+  const skRow = (label, value) => `<div class="row"><span>${label}</span><span>${value}</span></div>`;
+  function skOpen(action, validator) {
+    const n = sk.now;
+    if (!n) return;
+    sk.sheet = { action, validator: validator || null, checked: null, busy: false, done: false };
+    $("sk-form").hidden = false; $("sk-done").hidden = true;
+    for (const id of ["sk-caution", "sk-sheet-problem", "sk-pw-field"]) $(id).hidden = true;
+    $("sk-amount").value = ""; $("sk-pw").value = "";
+    $("sk-no").textContent = "Cancel";
+    $("sk-yes").hidden = false; $("sk-no").hidden = false;
+    const fee = `<span data-no-i18n>${esc(n.fee)} ORN</span>`;
+    const wait = skLong(n.wait_hours);
+    if (action === "commission") {
+      $("sk-sheet-title").textContent = "Set commission";
+      $("sk-sheet-who").hidden = true;
+      $("sk-amount-label").textContent = "Commission";
+      $("sk-available").textContent = "";
+      $("sk-unit").textContent = "%"; $("sk-max").hidden = true;
+      $("sk-amount").placeholder = n.own ? n.own.commission : "0";
+      $("sk-terms").innerHTML = skRow("Current rate", `<span data-no-i18n>${esc(n.own ? n.own.commission : "")}%</span>`) + skRow("A cut starts", "From the next hour") + skRow("A raise starts", skWhen(n.raise_hours)) + skRow("Fee", fee);
+      $("sk-terms-note").textContent = "A raise waits, so people staked behind you can leave first.";
+    } else {
+      const who = skWho(validator), net = skNet(validator), behind = skBehind(validator);
+      $("sk-sheet-who").hidden = false;
+      $("sk-sheet-who").innerHTML = `${skFace(validator)}<div class="sk-name"><b data-no-i18n>${esc(who.name)}</b>${who.operator ? `<small>${esc("Run by " + who.operator)}</small>` : `<small data-no-i18n>${esc(short(validator))}</small>`}</div>`;
+      $("sk-amount-label").textContent = "Amount";
+      $("sk-unit").textContent = "ORN"; $("sk-max").hidden = false;
+      $("sk-amount").placeholder = "0";
+      if (action === "stake") {
+        $("sk-sheet-title").textContent = "Stake ORN";
+        $("sk-available").textContent = view && view.balance != null ? `${view.balance} ORN available` : "";
+        $("sk-terms").innerHTML = (net ? skRow("Commission", `<span data-no-i18n>${esc(net.commission)}%</span>`) : "")
+          + (net && net.raise ? skRow(esc(`Rises to ${net.raise.percent}% ${skWhen(net.raise.hours)}`), "") : "")
+          + skRow("Unstaking takes", wait) + skRow("If it cheats", "You lose at least 10%") + skRow("Fee", fee);
+        $("sk-terms-note").textContent = "Staked ORN leave your balance and earn from the next hour.";
+      } else {
+        $("sk-sheet-title").textContent = "Unstake ORN";
+        $("sk-available").textContent = behind ? `${behind.amount} ORN staked` : "";
+        $("sk-terms").innerHTML = skRow("Back in your balance", skWhen(n.wait_hours)) + skRow("Earns until", "The end of this hour") + skRow("Fee", fee);
+        $("sk-terms-note").textContent = "Until they are back, these ORN can still be lost if the validator cheats.";
+      }
+    }
+    skValidate();
+    $("sk-veil").hidden = false;
+    requestAnimationFrame(() => { $("sk-veil").classList.add("on"); if (!phone) $("sk-amount").focus(); });
+  }
+  function skClose() {
+    if (sk.sheet && sk.sheet.busy) return;
+    sk.sheet = null;
+    $("sk-veil").classList.remove("on");
+    setTimeout(() => { if (!sk.sheet) $("sk-veil").hidden = true; }, 180);
+  }
+  // The most the box can hold: the balance less the fee, or what is
+  // behind the validator.
+  function skMost() {
+    const s = sk.sheet, n = sk.now;
+    if (!s || !n) return null;
+    if (s.action === "unstake") { const b = skBehind(s.validator); return b ? skUnits(b.plain) : 0n; }
+    const balance = view && view.balance != null ? skUnits(view.balance) : null, fee = skUnits(n.fee) || 0n;
+    return balance === null ? null : (balance > fee ? balance - fee : 0n);
+  }
+  function skValidate() {
+    const s = sk.sheet, n = sk.now;
+    if (!s || !n || s.done) return false;
+    const text = $("sk-amount").value.trim(), hint = $("sk-hint");
+    let wrong = "", ok = false;
+    if (s.action === "commission") {
+      const m = /^(\d{1,2})(?:[.,](\d{1,4}))?%?$/.exec(text), rate = m ? Number(`${m[1]}.${m[2] || 0}`) : NaN;
+      if (text && !(rate >= 0 && rate <= Number(n.most_commission))) wrong = `Enter a commission from 0 to ${n.most_commission}.`;
+      ok = !!text && !wrong;
+      $("sk-yes").textContent = "Set commission";
+    } else {
+      const amount = skUnits(text), most = skMost(), least = skUnits(n.least) || 0n;
+      if (text && (amount === null || amount === 0n)) wrong = "Enter an amount, such as 12 or 0.25.";
+      else if (amount !== null && s.action === "stake" && amount < least) wrong = `The least you can stake is ${n.least} ORN.`;
+      else if (amount !== null && most !== null && amount > most) wrong = s.action === "stake" ? "That is more than this wallet holds once the fee is added." : "That is more than you have behind this validator.";
+      ok = amount !== null && amount > 0n && !wrong;
+      $("sk-yes").textContent = s.checked && s.checked.caution ? (s.action === "stake" ? "Stake anyway" : "Unstake anyway") : s.action === "stake" ? "Stake" : "Unstake";
+    }
+    hint.textContent = wrong; hint.classList.toggle("bad", !!wrong);
+    $("sk-yes").disabled = !ok || s.busy;
+    return ok;
+  }
+  $("sk-amount").oninput = () => { if (sk.sheet) { sk.sheet.checked = null; $("sk-caution").hidden = true; $("sk-sheet-problem").hidden = true; } skValidate(); };
+  $("sk-amount").onkeydown = (e) => { if (e.key === "Enter" && !$("sk-yes").disabled) $("sk-yes").click(); };
+  $("sk-pw").onkeydown = (e) => { if (e.key === "Enter" && !$("sk-yes").disabled) $("sk-yes").click(); };
+  $("sk-max").onclick = () => { const most = skMost(); if (most !== null) { $("sk-amount").value = skPlain(most); $("sk-amount").oninput(); } };
+  $("sk-no").onclick = skClose;
+  $("sk-veil").addEventListener("click", (e) => { if (e.target.id === "sk-veil") skClose(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sk-veil").hidden) skClose(); });
+  $("sk-yes").onclick = async () => {
+    const s = sk.sheet;
+    if (!s || s.busy) return;
+    if (s.done) { skClose(); return; }
+    if (!skValidate()) return;
+    const typed = $("sk-amount").value.trim();
+    const args = { action: s.action, validator: s.validator, amount: s.action === "commission" ? null : typed, percent: s.action === "commission" ? typed.replace("%", "") : null };
+    const button = $("sk-yes"), words = button.textContent;
+    s.busy = true; button.disabled = true;
+    button.innerHTML = '<span class="spinner"></span>';
+    $("sk-sheet-problem").hidden = true;
+    try {
+      // Asked of the network first. Something worth knowing is shown, and
+      // the button pressed again goes ahead.
+      if (!s.checked) {
+        s.checked = await invoke("staking_check", args);
+        if (s.checked.caution) { $("sk-caution").textContent = s.checked.caution; $("sk-caution").hidden = false; feel("selection"); return; }
+      }
+      const password = $("sk-pw-field").hidden ? null : $("sk-pw").value;
+      if (!password && view && view.biometric) await invoke("biometric_unlock");
+      const sent = await invoke("staking_send", { ...args, password });
+      $("sk-pw").value = "";
+      if (sent.earlier) {
+        // A payment signed earlier had to finish first; this order is not made yet.
+        s.checked = null;
+        problem("sk-sheet-problem", "An earlier payment was still waiting and is now final. Press the button again.");
+        refresh();
+        return;
+      }
+      skDone(s, typed);
+      feel("success");
+      refresh(); skLoad();
+    } catch (error) {
+      const text = String(error);
+      if (text === "password: needed") { $("sk-pw-field").hidden = false; $("sk-pw").focus(); problem("sk-sheet-problem", "This wallet has a password. Type it to go on."); }
+      else if (text === "password: wrong") { $("sk-pw").select(); problem("sk-sheet-problem", "That is not this wallet's password."); }
+      else { s.checked = null; problem("sk-sheet-problem", text); }
+    } finally {
+      s.busy = false;
+      if (!s.done) { button.textContent = words; skValidate(); }
+    }
+  };
+  function skDone(s, typed) {
+    const n = sk.now, shown = s.action === "commission" ? typed.replace("%", "").replace(",", ".") : skShow(skUnits(typed) || 0n);
+    s.done = true;
+    $("sk-form").hidden = true; $("sk-done").hidden = false;
+    $("sk-done-more").hidden = s.action !== "stake";
+    const title = $("sk-done-title"), say = $("sk-done-say");
+    if (s.action === "stake") {
+      title.textContent = `${shown} ORN staked`;
+      say.textContent = "They start earning from the next hour.";
+    } else if (s.action === "unstake") {
+      title.textContent = `${shown} ORN on their way back`;
+      say.textContent = `They return to your balance ${skWhen(n ? n.wait_hours : 168)}`;
+    } else {
+      const raise = n && n.own && Number(shown) > Number(n.own.commission);
+      title.textContent = `Commission set to ${shown}%`;
+      say.textContent = raise ? `The new rate starts ${skWhen(n.raise_hours)}` : "The new rate applies from the next hour.";
+    }
+    $("sk-yes").textContent = "Done"; $("sk-yes").disabled = false;
+    $("sk-no").textContent = "Close";
+    $("sk-no").hidden = true;
+  }
 
   // Contacts and wallet icons from this wallet's other devices, every few
   // minutes while the app is open.

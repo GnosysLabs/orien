@@ -1135,6 +1135,98 @@
   "This app needs a newer Orien Wallet": "Aplikasi ini memerlukan Orien Wallet yang lebih baru",
   "_patterns": [
     [
+      "^in about (\\d+) days?$",
+      "sekitar {0} hari lagi"
+    ],
+    [
+      "^in about (\\d+) hours?$",
+      "sekitar {0} jam lagi"
+    ],
+    [
+      "^About (\\d+) days?$",
+      "Sekitar {0} hari"
+    ],
+    [
+      "^About (\\d+) hours?$",
+      "Sekitar {0} jam"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Komisinya naik menjadi {0}% sekitar {1} hari lagi"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Komisinya naik menjadi {0}% sekitar {1} jam lagi"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Naik menjadi {0}% sekitar {1} hari lagi"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Naik menjadi {0}% sekitar {1} jam lagi"
+    ],
+    [
+      "^They return to your balance in about (\\d+) days?$",
+      "ORN ini kembali ke saldo Anda sekitar {0} hari lagi"
+    ],
+    [
+      "^They return to your balance in about (\\d+) hours?$",
+      "ORN ini kembali ke saldo Anda sekitar {0} jam lagi"
+    ],
+    [
+      "^The new rate starts in about (\\d+) days?$",
+      "Tarif baru berlaku sekitar {0} hari lagi"
+    ],
+    [
+      "^The new rate starts in about (\\d+) hours?$",
+      "Tarif baru berlaku sekitar {0} jam lagi"
+    ],
+    [
+      "^([0-9.,]+) ORN staked$",
+      "{0} ORN di-stake"
+    ],
+    [
+      "^([0-9.,]+) ORN on their way back$",
+      "{0} ORN sedang kembali"
+    ],
+    [
+      "^Commission set to ([0-9.,]+)%$",
+      "Komisi diatur menjadi {0}%"
+    ],
+    [
+      "^Behind (.+)$",
+      "Di belakang {0}"
+    ],
+    [
+      "^Run by (.+)$",
+      "Dijalankan oleh {0}"
+    ],
+    [
+      "^The least you can stake is ([0-9.,]+) ORN\\.$",
+      "Stake paling sedikit {0} ORN."
+    ],
+    [
+      "^Enter a commission from 0 to (\\d+)\\.$",
+      "Masukkan komisi dari 0 hingga {0}."
+    ],
+    [
+      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
+      "Hanya {0} lagi di belakang validator itu yang masih dihitung. Sisanya akan terkunci tanpa menambah penghasilan Anda."
+    ],
+    [
+      "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
+      "Checkpoint terakhir menunjukkan {0} di belakang validator itu. ORN yang di-stake setelahnya dapat dilepas setelah checkpoint berikutnya."
+    ],
+    [
+      "^That is more than this wallet holds once the fee of ([0-9.,]+) is added\\. It holds ([0-9.,]+)\\.$",
+      "Itu lebih dari isi dompet ini setelah biaya {0} ditambahkan. Isinya {1}."
+    ],
+    [
+      "^This wallet needs ([0-9.,]+) ORN for the fee, and holds ([0-9.,]+)\\.$",
+      "Dompet ini memerlukan {0} ORN untuk biaya, dan berisi {1}."
+    ],
+    [
       "^([0-9.,]+) SOL available$",
       "{0} SOL tersedia"
     ],
@@ -3361,5 +3453,103 @@
   "and fingerprints": "dan sidik jari",
   "Nobody mined this hour.": "Tidak ada yang menambang jam ini.",
   "No checkpoints yet.": "Belum ada checkpoint.",
-  "That isn't on the network yet.": "Itu belum ada di jaringan."
+  "That isn't on the network yet.": "Itu belum ada di jaringan.",
+  "Staking": "Staking",
+  "Your staking": "Staking Anda",
+  "Your validator": "Validator Anda",
+  "Staked": "Di-stake",
+  "Coming back": "Akan kembali",
+  "Earned": "Diperoleh",
+  "Nothing staked yet": "Belum ada yang di-stake",
+  "Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.": "Taruh ORN di belakang validator untuk membantu mengamankan Orien. Anda mendapat bagian dari biaya dan ORN baru setiap jam.",
+  "Choose a validator": "Pilih validator",
+  "Staked ORN are not part of your balance. Unstaking takes about a week.": "ORN yang di-stake bukan bagian dari saldo Anda. Mencabut stake butuh sekitar seminggu.",
+  "Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.": "Stake ORN di belakang validator untuk membantu mengamankan Orien. Anda mendapat bagian dari biaya dan ORN baru setiap jam, dikurangi komisi validator.",
+  "Orien checks every validator before the app offers it.": "Orien memeriksa setiap validator sebelum aplikasi menawarkannya.",
+  "How to run a validator": "Cara menjalankan validator",
+  "Your stake": "Stake Anda",
+  "Staked behind you": "Di-stake di belakang Anda",
+  "Backers": "Pendukung",
+  "Room left": "Ruang tersisa",
+  "Commission": "Komisi",
+  "The share you keep of what ORN staked behind you earn.": "Bagian yang Anda simpan dari hasil ORN yang di-stake di belakang Anda.",
+  "Change": "Ubah",
+  "How your validator appears": "Tampilan validator Anda",
+  "A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.": "Nama, beberapa kata, dan gambar tersendiri, terpisah dari profil Anda. Ditampilkan kepada semua orang yang memilih validator.",
+  "Such as Aurora Node": "Misalnya Aurora Node",
+  "Where it runs, who looks after it, why people can rely on it": "Di mana dijalankan, siapa yang merawatnya, mengapa orang bisa mengandalkannya",
+  "Health checks": "Pemeriksaan kesehatan",
+  "Check again": "Periksa lagi",
+  "People can stake behind your validator only while it passes every check.": "Orang hanya bisa stake di belakang validator Anda selama ia lolos setiap pemeriksaan.",
+  "Older versions of Orien Wallet don't show staked ORN. Update the app on your other devices.": "Versi lama Orien Wallet tidak menampilkan ORN yang di-stake. Perbarui aplikasi di perangkat Anda yang lain.",
+  "Stake": "Stake",
+  "ORN staked": "ORN di-stake",
+  "Wallets can't reach it.": "Dompet tidak dapat menjangkaunya.",
+  "It is new, or it has missed recent checkpoints.": "Validator ini baru, atau melewatkan checkpoint terakhir.",
+  "It runs an old release.": "Validator ini menjalankan rilis lama.",
+  "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Ini bukan salah satu validator jam ini, jadi ORN di belakangnya tidak akan menghasilkan apa pun.",
+  "It is full: more ORN behind it would not count or earn.": "Sudah penuh: ORN tambahan di belakangnya tidak dihitung dan tidak menghasilkan.",
+  "Nobody has put a name to it.": "Belum ada yang memberinya nama.",
+  "Its commission is about to rise.": "Komisinya akan segera naik.",
+  "Wallets can reach it.": "Dompet dapat menjangkaunya.",
+  "It keeps up with the checkpoints.": "Validator ini mengikuti checkpoint.",
+  "It runs a current release.": "Validator ini menjalankan rilis terkini.",
+  "It is one of this hour's validators.": "Ini salah satu validator jam ini.",
+  "It has room for more ORN.": "Masih ada ruang untuk ORN lagi.",
+  "It has a name.": "Validator ini punya nama.",
+  "No commission raise is on the way.": "Tidak ada kenaikan komisi yang akan datang.",
+  "This validator has stopped. Unstake to get your ORN back.": "Validator ini telah berhenti. Cabut stake untuk mendapatkan kembali ORN Anda.",
+  "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Ini bukan salah satu validator jam ini, jadi ORN Anda di belakangnya tidak menghasilkan apa pun saat ini.",
+  "Stake more": "Tambah stake",
+  "Unstake": "Cabut stake",
+  "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Validator tidak dapat diperiksa saat ini, jadi tidak ada stake baru yang bisa dibuat. Coba lagi sebentar lagi.",
+  "No validators to stake behind yet.": "Belum ada validator untuk di-stake.",
+  "Staking hasn't opened yet.": "Staking belum dibuka.",
+  "Run by": "Dijalankan oleh",
+  "Passes every check": "Lolos setiap pemeriksaan",
+  "The checks can't be loaded right now.": "Pemeriksaan tidak dapat dimuat saat ini.",
+  "Sign in to Orien Network to give your validator a name, a few words and a picture.": "Masuk ke Orien Network untuk memberi validator Anda nama, beberapa kata, dan gambar.",
+  "Link this wallet to your profile first. That shows the validator is yours.": "Tautkan dompet ini ke profil Anda terlebih dahulu. Itu menunjukkan bahwa validator ini milik Anda.",
+  "A name is 3 to 32 letters, numbers and spaces.": "Nama terdiri dari 3 hingga 32 huruf, angka, dan spasi.",
+  "Set commission": "Atur komisi",
+  "Current rate": "Tarif saat ini",
+  "A cut starts": "Penurunan berlaku",
+  "From the next hour": "Mulai jam berikutnya",
+  "A raise starts": "Kenaikan berlaku",
+  "A raise waits, so people staked behind you can leave first.": "Kenaikan menunggu, agar orang yang stake di belakang Anda bisa keluar lebih dulu.",
+  "Stake ORN": "Stake ORN",
+  "Unstake ORN": "Cabut stake ORN",
+  "Unstaking takes": "Mencabut stake butuh",
+  "If it cheats": "Jika ia curang",
+  "You lose at least 10%": "Anda kehilangan setidaknya 10%",
+  "Staked ORN leave your balance and earn from the next hour.": "ORN yang di-stake keluar dari saldo Anda dan menghasilkan mulai jam berikutnya.",
+  "Back in your balance": "Kembali ke saldo Anda",
+  "Earns until": "Menghasilkan sampai",
+  "The end of this hour": "Akhir jam ini",
+  "Until they are back, these ORN can still be lost if the validator cheats.": "Sampai kembali, ORN ini masih bisa hilang jika validator curang.",
+  "Enter an amount, such as 12 or 0.25.": "Masukkan jumlah, misalnya 12 atau 0.25.",
+  "That is more than this wallet holds once the fee is added.": "Itu lebih dari isi dompet ini setelah biaya ditambahkan.",
+  "That is more than you have behind this validator.": "Itu lebih dari yang Anda miliki di belakang validator ini.",
+  "Stake anyway": "Tetap stake",
+  "Unstake anyway": "Tetap cabut stake",
+  "An earlier payment was still waiting and is now final. Press the button again.": "Pembayaran sebelumnya masih menunggu dan sekarang sudah final. Tekan tombolnya lagi.",
+  "This wallet has a password. Type it to go on.": "Dompet ini memiliki kata sandi. Ketik untuk melanjutkan.",
+  "They start earning from the next hour.": "ORN ini mulai menghasilkan dari jam berikutnya.",
+  "The new rate applies from the next hour.": "Tarif baru berlaku mulai jam berikutnya.",
+  "Unstaking": "Mencabut stake",
+  "Commission set": "Komisi diatur",
+  "Behind a validator": "Di belakang validator",
+  "From a validator": "Dari validator",
+  "Staking reward": "Imbalan staking",
+  "Enter a commission from 0 to 50, such as 5 or 7.5.": "Masukkan komisi dari 0 hingga 50, misalnya 5 atau 7.5.",
+  "A commission can be 50% at most.": "Komisi paling tinggi 50%.",
+  "That is not a validator's address.": "Itu bukan alamat validator.",
+  "This network does not take orders to stake behind validators yet.": "Jaringan ini belum menerima perintah stake di belakang validator.",
+  "That account ran no validator at the last checkpoint.": "Akun itu tidak menjalankan validator pada checkpoint terakhir.",
+  "An account can have coins behind at most 8 validators at a time.": "Satu akun dapat memiliki ORN di belakang paling banyak 8 validator sekaligus.",
+  "That validator is not among this epoch's validators: coins behind it earn nothing until it is.": "Validator itu tidak termasuk validator epoch ini: ORN di belakangnya tidak menghasilkan apa pun sampai ia termasuk.",
+  "An account can have at most 64 amounts on their way back at a time.": "Satu akun dapat memiliki paling banyak 64 jumlah yang sedang kembali sekaligus.",
+  "This account had no validator of its own at the last checkpoint.": "Akun ini tidak memiliki validator sendiri pada checkpoint terakhir.",
+  "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network tidak dapat menampilkan daftar validator saat ini. Coba lagi sebentar lagi.",
+  "That picture is too big. Pick one under 10 MB.": "Gambar itu terlalu besar. Pilih yang di bawah 10 MB."
 }

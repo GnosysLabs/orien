@@ -1,0 +1,387 @@
+//! Staking behind validators: what this wallet has behind validators other
+//! people run, the terms on which others stake behind its own, and the
+//! three orders that change them.
+//!
+//! Two rules shape this file. An order validators refuse holds the account
+//! up, because the one-time key that signed it cannot sign another in its
+//! place: so every order is checked against the last checkpoint before it
+//! is signed, never after. And the Staking screens stay out of sight until
+//! the network takes these orders, which a wallet learns from the
+//! validators themselves, so a wallet released before the opening epoch was
+//! chosen still opens on time.
+
+use crate::money;
+use orien_ledger::delegation::{MAX_BACKED, MAX_COMMISSION, WEIGHT_CAP};
+use orien_ledger::{AccountId, Genesis, Kind, Operator};
+use orien_net::client::Client;
+use serde::Serialize;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+/// The least the app stakes behind a validator at a time, in units: 10 ORN.
+/// The network's rules have no least; this keeps a stake worth its fee and
+/// its place among the eight validators an account may be behind.
+pub const LEAST: u64 = 10_000_000_000;
+
+/// How often a wallet asks whether staking behind validators has opened,
+/// while it has not. Once open it stays open.
+const ASK_AGAIN: Duration = Duration::from_secs(300);
+
+/// Whether the network took these orders when last asked, and when that was.
+static OPEN: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+
+/// The epoch this copy of the app knows staking behind validators to open
+/// at, from the network it was built for: `u64::MAX` when none was set.
+fn built_in(genesis: &str) -> u64 {
+    serde_json::from_str::<Genesis>(genesis).map_or(u64::MAX, |genesis| genesis.delegation_from())
+}
+
+/// The epoch the orders are taken from: what validators holding two thirds
+/// of the vote say, or failing that what this copy of the app was built
+/// with.
+fn opens_at(listed: Option<&orien_net::client::Operators>, genesis: &str) -> u64 {
+    listed.filter(|listed| listed.agreed).map_or(built_in(genesis), |listed| listed.from)
+}
+
+/// Whether the network takes orders to stake behind validators. Asked of
+/// the validators at most every few minutes until it does.
+pub fn open(client: &Client, genesis: &str) -> bool {
+    let mut known = OPEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some((asked, open)) = *known
+        && (open || asked.elapsed() < ASK_AGAIN)
+    {
+        return open;
+    }
+    let listed = client.operators();
+    let open = client.epoch() >= opens_at(listed.as_ref(), genesis);
+    *known = Some((Instant::now(), open));
+    open
+}
+
+/// Everything the account has behind validators or on its way back, in
+/// units. None when no validator proved a record, which is also the answer
+/// for an account that has never staked behind one.
+pub fn held(client: &Client, address: &AccountId) -> Option<u128> {
+    client.proven_delegations(address).map(|record| record.holdings()).filter(|held| *held > 0)
+}
+
+/// Millionths as a percentage, without needless decimals: 75,000 is "7.5".
+pub fn percent(rate: u32) -> String {
+    let text = format!("{}.{:04}", rate / 10_000, rate % 10_000);
+    text.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+/// Reads a commission someone typed, such as "7.5" or "7,5%", as millionths.
+pub fn read_percent(text: &str) -> Result<u32, String> {
+    let wrong = || "Enter a commission from 0 to 50, such as 5 or 7.5.".to_string();
+    let clean = text.trim().trim_end_matches('%').trim().replace(',', ".");
+    let (whole, fraction) = clean.split_once('.').unwrap_or((clean.as_str(), ""));
+    let digits = |part: &str| part.chars().all(|c| c.is_ascii_digit());
+    if whole.is_empty() || whole.len() > 3 || fraction.len() > 4 || !digits(whole) || !digits(fraction) {
+        return Err(wrong());
+    }
+    let whole: u32 = whole.parse().map_err(|_| wrong())?;
+    let fraction: u32 = format!("{fraction:0<4}").parse().map_err(|_| wrong())?;
+    let rate = whole * 10_000 + fraction;
+    if rate > MAX_COMMISSION {
+        return Err(format!("A commission can be {}% at most.", percent(MAX_COMMISSION)));
+    }
+    Ok(rate)
+}
+
+/// A commission raise on its way.
+#[derive(Serialize)]
+pub struct Raise {
+    pub percent: String,
+    /// The first epoch that pays at the new rate, and about how many hours
+    /// away it is.
+    pub epoch: u64,
+    pub hours: u64,
+}
+
+/// A validator as the network reports it: enough for the screens to work
+/// when Orien Network, which adds names and health checks, can't be reached.
+#[derive(Serialize)]
+pub struct Validator {
+    pub account: String,
+    pub own: String,
+    pub delegated: String,
+    pub backers: u32,
+    /// How much more behind it would still count, as people read it, and
+    /// whether that is nothing.
+    pub room: String,
+    pub full: bool,
+    pub commission: String,
+    pub raise: Option<Raise>,
+    /// One of this epoch's validators: coins behind it earn.
+    pub chosen: bool,
+}
+
+/// Coins this wallet has behind one validator.
+#[derive(Serialize)]
+pub struct Behind {
+    pub validator: String,
+    pub amount: String,
+    /// The same amount written plainly, for the amount box.
+    pub plain: String,
+}
+
+/// Coins on their way back to the balance.
+#[derive(Serialize)]
+pub struct Returning {
+    pub validator: String,
+    pub amount: String,
+    /// About how many hours until they can be spent.
+    pub hours: u64,
+}
+
+/// What the Staking screens show.
+#[derive(Serialize)]
+pub struct Staking {
+    /// The network takes these orders.
+    pub open: bool,
+    /// The epoch it takes them from, when one is set and still ahead.
+    pub opens_at: Option<u64>,
+    pub epoch: u64,
+    /// Validators holding two thirds of the vote gave this one list.
+    pub agreed: bool,
+    pub address: String,
+    pub behind: Vec<Behind>,
+    pub returning: Vec<Returning>,
+    /// Everything behind validators, and everything on its way back.
+    pub staked: String,
+    pub coming: String,
+    pub validators: Vec<Validator>,
+    /// This wallet's own validator, when it runs one.
+    pub own: Option<Validator>,
+    /// The flat fee each of these orders pays.
+    pub fee: String,
+    /// The least the app stakes at a time, and the most validators one
+    /// account may be behind.
+    pub least: String,
+    pub most_validators: usize,
+    /// How long released coins wait, and a commission raise, in hours.
+    pub wait_hours: u64,
+    pub raise_hours: u64,
+    /// Coins behind a validator count up to this many times its own stake.
+    pub weight_cap: u64,
+    pub most_commission: String,
+}
+
+fn hours(epochs: u64, epoch_seconds: u64) -> u64 {
+    (epochs.saturating_mul(epoch_seconds)).div_ceil(3600).max(1)
+}
+
+fn validator(operator: &Operator, client: &Client, epoch: u64, epoch_seconds: u64) -> Validator {
+    Validator {
+        account: operator.account.to_string(),
+        own: money::show(operator.own as i128),
+        delegated: money::show(operator.delegated as i128),
+        backers: operator.backers,
+        room: money::show(operator.room() as i128),
+        full: operator.room() == 0,
+        commission: percent(operator.commission),
+        raise: operator.raise.map(|(from, rate)| Raise {
+            percent: percent(rate),
+            epoch: from,
+            hours: hours(from.saturating_sub(epoch), epoch_seconds),
+        }),
+        chosen: client.committee().members().iter().any(|member| member.account == Some(operator.account)),
+    }
+}
+
+/// What the wallet at `address` has to do with staking behind validators.
+pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Staking, String> {
+    let parsed: Genesis = serde_json::from_str(genesis).map_err(|error| error.to_string())?;
+    let listed = client.operators();
+    let epoch = client.epoch();
+    let from = opens_at(listed.as_ref(), genesis);
+    let record = client.proven_delegations(address).unwrap_or_default();
+    let seconds = parsed.epoch_seconds.max(1);
+    let operators = listed.as_ref().map(|listed| listed.operators.as_slice()).unwrap_or_default();
+    let fee = money::fees(genesis).on(&Kind::Delegate, 0);
+
+    let mut returning: Vec<(u64, AccountId, u64)> = record.releases.clone();
+    // Released this hour: dated by the checkpoint that closes it.
+    returning.extend(record.leaving.iter().map(|(operator, amount)| (epoch.saturating_add(parsed.unstake_epochs), *operator, *amount)));
+    returning.sort();
+    let coming: u128 = returning.iter().map(|(_, _, amount)| *amount as u128).sum();
+    let staked: u128 = record.behind.iter().map(|(_, amount)| *amount as u128).sum();
+
+    Ok(Staking {
+        open: epoch >= from,
+        opens_at: (from != u64::MAX && epoch < from).then_some(from),
+        epoch,
+        agreed: listed.as_ref().is_some_and(|listed| listed.agreed),
+        address: address.to_string(),
+        behind: record
+            .behind
+            .iter()
+            .map(|(operator, amount)| Behind {
+                validator: operator.to_string(),
+                amount: money::show(*amount as i128),
+                plain: orien_ledger::coins(*amount as i128),
+            })
+            .collect(),
+        returning: returning
+            .iter()
+            .map(|(until, operator, amount)| Returning {
+                validator: operator.to_string(),
+                amount: money::show(*amount as i128),
+                // Back at the checkpoint that closes the epoch named.
+                hours: hours(until.saturating_sub(epoch).saturating_add(1), seconds),
+            })
+            .collect(),
+        staked: money::show(staked.min(i128::MAX as u128) as i128),
+        coming: money::show(coming.min(i128::MAX as u128) as i128),
+        validators: operators.iter().map(|operator| validator(operator, client, epoch, seconds)).collect(),
+        own: operators.iter().find(|operator| operator.account == *address).map(|operator| validator(operator, client, epoch, seconds)),
+        fee: money::show(fee as i128),
+        least: money::show(LEAST as i128),
+        most_validators: MAX_BACKED,
+        wait_hours: hours(parsed.unstake_epochs, seconds),
+        raise_hours: hours(orien_ledger::delegation::RAISE_EPOCHS, seconds),
+        weight_cap: WEIGHT_CAP,
+        most_commission: percent(MAX_COMMISSION),
+    })
+}
+
+/// An order the Staking screens make.
+pub struct Asked {
+    pub kind: Kind,
+    pub to: AccountId,
+    /// What the order names: the coins to stake or to release, nothing for
+    /// a commission.
+    pub amount: u64,
+}
+
+/// Reads what the window asked for: "stake" or "unstake" with a validator
+/// and an amount, or "commission" with a percentage.
+pub fn asked(action: &str, own: &AccountId, validator: Option<&str>, amount: Option<&str>, rate: Option<&str>) -> Result<Asked, String> {
+    let named = || -> Result<AccountId, String> {
+        validator.unwrap_or_default().trim().parse().map_err(|_| "That is not a validator's address.".to_string())
+    };
+    match action {
+        "stake" => {
+            let amount = money::read(amount.unwrap_or_default())?;
+            if amount < LEAST {
+                return Err(format!("The least you can stake is {} ORN.", money::show(LEAST as i128)));
+            }
+            Ok(Asked { kind: Kind::Delegate, to: named()?, amount })
+        }
+        "unstake" => Ok(Asked { kind: Kind::Undelegate, to: named()?, amount: money::read(amount.unwrap_or_default())? }),
+        "commission" => Ok(Asked { kind: Kind::Commission { rate: read_percent(rate.unwrap_or_default())? }, to: *own, amount: 0 }),
+        _ => Err("not a staking order".into()),
+    }
+}
+
+/// The first letter a capital and a full stop at the end: the network's
+/// reasons are written to follow other words.
+fn sentence(text: String) -> String {
+    let mut letters = text.chars();
+    let mut out: String = letters.next().map(|first| first.to_uppercase().collect()).unwrap_or_default();
+    out.extend(letters);
+    if !out.ends_with('.') {
+        out.push('.');
+    }
+    out
+}
+
+/// What the review shows before an order is signed.
+#[derive(Serialize)]
+pub struct Checked {
+    pub fee: String,
+    /// Something the owner should know first, when there is something.
+    pub caution: Option<String>,
+}
+
+/// Whether validators would take the order, as far as the last checkpoint
+/// shows, and whether the balance covers it. Nothing is signed.
+pub fn check(client: &Client, own: &AccountId, asked: &Asked, balance: Option<i128>, genesis: &str) -> Result<Checked, String> {
+    let fee = money::fees(genesis).on(&asked.kind, asked.amount);
+    let spends = if matches!(asked.kind, Kind::Delegate) { asked.amount as i128 + fee as i128 } else { fee as i128 };
+    if let Some(balance) = balance
+        && balance < spends
+    {
+        return Err(match asked.kind {
+            Kind::Delegate => format!(
+                "That is more than this wallet holds once the fee of {} is added. It holds {}.",
+                money::show(fee as i128),
+                money::show(balance)
+            ),
+            _ => format!("This wallet needs {} ORN for the fee, and holds {}.", money::show(fee as i128), money::show(balance)),
+        });
+    }
+    let caution = client.before_delegating(own, &asked.kind, &asked.to, asked.amount).map_err(sentence)?;
+    Ok(Checked { fee: money::show(fee as i128), caution: caution.map(sentence) })
+}
+
+/// What is recorded beside a staking order in the wallet's activity.
+pub fn note(kind: &Kind) -> &'static str {
+    match kind {
+        Kind::Delegate => "staked",
+        Kind::Undelegate => "unstake",
+        _ => "commission",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use orien_ledger::delegation::Delegations;
+
+    fn id(byte: u8) -> AccountId {
+        format!("{byte:02x}").repeat(32).parse().expect("an address")
+    }
+
+    #[test]
+    fn a_commission_is_read_as_millionths_and_shown_as_a_percentage() {
+        assert_eq!(read_percent("5"), Ok(50_000));
+        assert_eq!(read_percent(" 7.5% "), Ok(75_000));
+        assert_eq!(read_percent("7,5"), Ok(75_000));
+        assert_eq!(read_percent("0"), Ok(0));
+        assert_eq!(read_percent("50"), Ok(500_000));
+        assert_eq!(read_percent("0.0001"), Ok(1));
+        for wrong in ["", "abc", "-1", "50.1", "51", "100", "1.00001", "1e1", ".5"] {
+            assert!(read_percent(wrong).is_err(), "{wrong}");
+        }
+        assert_eq!(percent(75_000), "7.5");
+        assert_eq!(percent(500_000), "50");
+        assert_eq!(percent(0), "0");
+        assert_eq!(percent(1), "0.0001");
+    }
+
+    #[test]
+    fn orders_are_read_from_what_the_window_asks() {
+        let own = id(1);
+        let other = id(2).to_string();
+        let stake = asked("stake", &own, Some(&other), Some("25"), None).unwrap();
+        assert!(matches!(stake.kind, Kind::Delegate) && stake.amount == 25_000_000_000 && stake.to.to_string() == other);
+        // Under the app's least, nothing is staked.
+        assert!(asked("stake", &own, Some(&other), Some("9.99"), None).is_err());
+        // Any amount can come back.
+        let back = asked("unstake", &own, Some(&other), Some("0.5"), None).unwrap();
+        assert!(matches!(back.kind, Kind::Undelegate) && back.amount == 500_000_000);
+        // A commission names the wallet's own account and no coins.
+        let rate = asked("commission", &own, None, None, Some("12.5")).unwrap();
+        assert!(matches!(rate.kind, Kind::Commission { rate: 125_000 }) && rate.to == own && rate.amount == 0);
+        assert!(asked("stake", &own, Some("nobody"), Some("25"), None).is_err());
+        assert!(asked("spend", &own, Some(&other), Some("25"), None).is_err());
+        let record = Delegations { behind: vec![(id(2), 40), (id(3), 2)], ..Delegations::default() };
+        assert_eq!(record.holdings(), 42);
+    }
+
+    #[test]
+    fn a_wait_is_told_in_whole_hours() {
+        assert_eq!(hours(168, 3600), 168);
+        assert_eq!(hours(1, 3600), 1);
+        assert_eq!(hours(0, 3600), 1, "never no time at all");
+        assert_eq!(hours(100, 6), 1, "a test network's short epochs");
+    }
+
+    #[test]
+    fn sentences_start_with_a_capital_and_end_with_a_stop() {
+        assert_eq!(sentence("that account ran no validator".into()), "That account ran no validator.");
+        assert_eq!(sentence("Done.".into()), "Done.");
+    }
+}
