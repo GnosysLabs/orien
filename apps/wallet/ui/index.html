@@ -3821,9 +3821,6 @@
   .cm-filter { display: flex; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
   .cm-filter button { position: relative; flex: 1; height: 40px; border: 0; background: transparent; color: var(--dim); font-weight: 600; font-size: 13.5px; cursor: pointer; }
   .cm-filter button.on { color: var(--ink); }
-  body:not(.phone) #sl-filter { position: sticky; top: 3px; z-index: 5; }
-  body:not(.phone) #sl-filter.under-pill { padding-left: var(--sl-pill, 140px); background: var(--glass);
-    -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35); }
   #sl-filter button { min-width: 0; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cm-filter button.on::after { content: ""; position: absolute; left: 36%; right: 36%; bottom: 0; height: 3px; border-radius: 3px;
     background: var(--pearl); background-size: 300% 100%; }
@@ -3979,6 +3976,7 @@
   .rm-post .cm-quote-head .face { width: 26px; height: 26px; font-size: 11px; }
   .rm-post :is(.cm-video, .cm-media, .cm-link) { margin-top: 10px; }
   .rm-post .cm-media { max-width: 100%; }
+  .rm-post .cm-news { margin-top: 10px; }
   .rm-post-foot { display: flex; gap: 14px; margin-top: 10px; font-size: 12.5px; color: var(--dim); }
   .rm-post-foot span { display: inline-flex; align-items: center; gap: 5px; }
   .rm-post-foot svg { width: 14px; height: 14px; }
@@ -7577,13 +7575,6 @@
     if (!(screen instanceof Element) || !screen.classList.contains("screen")) return;
     const top = screen.querySelector(":scope > .topline") || (phone && screen.querySelector(":scope > .st-side > .topline"));
     if (top) top.classList.toggle("stuck", screen.scrollTop > 4);
-    // A profile's tabs stay at the top beside that pill, as one bar, so the
-    // posts pass under both and nothing peeks out from behind the pill.
-    if (screen.id === "seller" && top && !phone) {
-      const f = $("sl-filter"), at = f.getBoundingClientRect(), under = screen.scrollTop > 4 && at.top < top.getBoundingClientRect().bottom;
-      if (under) f.style.setProperty("--sl-pill", `${Math.max(0, top.getBoundingClientRect().right - at.left + 10)}px`);
-      f.classList.toggle("under-pill", under);
-    }
   }, { capture: true, passive: true });
   function problem(id, text) { $(id).textContent = String(text); $(id).hidden = false; problemArm($(id)); feel("error"); if (id !== "bug-problem") bugError(text); }
   // Red notices clear themselves: a few seconds after they show, or as
@@ -17262,9 +17253,12 @@
     // What the post carries shows as it does in the feed: its video, photos,
     // GIF or link preview (a poll is voted on in the Community).
     const rich = network ? "" : cmYouTube(q.body) + (q.poll ? "" : cmMedia(q));
+    // The network's own posts show whole, as in the feed: who, the big
+    // number, and the line under it (the card opens the post for the rest).
+    const news = network ? cmNews(q).replace(/<button class="pill cm-news-go"[\s\S]*?<\/button>/, "") : "";
     const likes = (q.reactions || []).reduce((n, r) => n + (r.count || 0), 0);
     const foot = `<div class="rm-post-foot"><span>${REPLY_ICON}${q.replies || 0}</span><span>${CM_REPOST_ICON}${q.reposts || 0}</span><span>${SMILE_ICON}${likes}</span></div>`;
-    return `<div class="rm-post" role="button" tabindex="0" data-rm-post="${q.id}">${cmArtOf(q)}<div class="rm-post-in"><div class="rm-post-eyebrow"><span class="pearl-text">Community post</span></div><div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${text ? `<div class="cm-quote-text">${esc(text)}</div>` : ""}${rich}${foot}</div></div>`;
+    return `<div class="rm-post" role="button" tabindex="0" data-rm-post="${q.id}">${cmArtOf(q)}<div class="rm-post-in"><div class="rm-post-eyebrow"><span class="pearl-text">${network ? esc(EYEBROWS[q.kind] || "Orien Network") : "Community post"}</span></div><div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${news || (text ? `<div class="cm-quote-text">${esc(text)}</div>` : "")}${rich}${foot}</div></div>`;
   }
   document.addEventListener("click", (e) => {
     const card = e.target.closest("[data-rm-post]");
