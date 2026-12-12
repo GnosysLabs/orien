@@ -159,6 +159,7 @@ Market server runs the checks and serves the result at
 | `chosen` | It is one of this epoch's validators, which takes 10,000 ORN of its operator's own. |
 | `room` | Coins behind it are under 20 times its operator's own stake. |
 | `named` | Its operator has verified the validator's wallet with an Orien Network account. It then goes by the page they wrote for it, or by their profile. |
+| `priced` | Its operator has set its commission at least once. Until then it counts as the most allowed, which the app shows as "Not set" and never as a rate. |
 | `steady` | No commission raise is on its way. |
 
 Each check comes with a sentence in plain words, such as "Wallets can't
@@ -198,7 +199,9 @@ name; the whole address shows on hover and opens in the browser.
 ## In Orien Wallet
 
 Home has a **Staking** button once the network takes these orders, and a
-line under the balance for what is staked, which the balance leaves out. In a
+line under the balance for what is staked, which the balance leaves out:
+coins behind other validators and the wallet's own validator stake, with
+what is on its way back from either. In a
 small window on a computer, Articles moves to the top row, left of
 Contacts, so the row of round buttons has room for Staking.
 The wallet learns that staking is open from the validators' own answer
@@ -207,12 +210,18 @@ The wallet learns that staking is open from the validators' own answer
 - **Your staking**: what is behind each validator, what it earned (summed
   from the wallet's own history), and what is on its way back and when.
 - **Validators**: the Market server's list. A validator that fails a check
-  is greyed out with the reason and has no Stake button. If the list can't
+  is greyed out with the reason and has no Stake button. A description
+  longer than two lines opens in place with "Show more". If the list can't
   be loaded, nothing new can be staked from the app; unstaking still works,
   since it needs only the network.
 - **Your validator**, for a wallet whose stake backs one: its figures, its
-  commission, the editor for its name, words and picture, and each check
-  with what the server found.
+  commission ("Not set" until the first order), the editor for its name,
+  words, website and picture, which saves by itself when a box is left or
+  the typing stops, and each check with what the server found.
+
+A copy that shows these screens before the network takes the orders (a
+test copy) says "Staking hasn't opened yet." on every order sheet and
+keeps its button off.
 
 Every order is asked of the network before it is signed
 (`staking::check`, which calls `Client::before_delegating`): an order the

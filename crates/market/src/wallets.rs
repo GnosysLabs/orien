@@ -94,6 +94,12 @@ pub trait Payments: Send + Sync {
         None
     }
 
+    /// Whether `operator` has ever set its validator's commission. None
+    /// when no validator can say.
+    fn commission_set(&self, _operator: &AccountId) -> Option<bool> {
+        None
+    }
+
     /// This epoch's validators, in the order the last checkpoint named
     /// them.
     fn members(&self) -> Vec<orien_ledger::Member> {
@@ -310,6 +316,10 @@ impl Payments for Network {
         self.client.operators()
     }
 
+    fn commission_set(&self, operator: &AccountId) -> Option<bool> {
+        self.client.commission_set(operator)
+    }
+
     fn members(&self) -> Vec<orien_ledger::Member> {
         self.client.follow();
         self.client.committee().members().to_vec()
@@ -507,6 +517,8 @@ pub struct Fake {
     pub claimed_locks: Mutex<Vec<(AccountId, u64, AccountId, u64, [u8; 32])>>,
     /// The validators people can stake behind, and the epoch that opens.
     pub operators: Mutex<Option<orien_net::client::Operators>>,
+    /// Operators that have never set a commission; any other has.
+    pub unpriced: Mutex<Vec<AccountId>>,
     /// This epoch's validators.
     pub members: Mutex<Vec<orien_ledger::Member>>,
     /// The validators that answer, by address, with the release each runs.
@@ -549,6 +561,10 @@ impl Payments for Fake {
 
     fn operators(&self) -> Option<orien_net::client::Operators> {
         self.operators.lock().unwrap().clone()
+    }
+
+    fn commission_set(&self, operator: &AccountId) -> Option<bool> {
+        Some(!self.unpriced.lock().unwrap().contains(operator))
     }
 
     fn members(&self) -> Vec<orien_ledger::Member> {

@@ -154,6 +154,10 @@ pub struct Staking {
     pub validators: Vec<Validator>,
     /// This wallet's own validator, when it runs one.
     pub own: Option<Validator>,
+    /// Whether this wallet has ever set its validator's commission. Until
+    /// it does the validator takes the most allowed, which the screens show
+    /// as not set.
+    pub rate_set: bool,
     /// The flat fee each of these orders pays.
     pub fee: String,
     /// The least the app stakes at a time, and the most validators one
@@ -236,6 +240,7 @@ pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Stakin
         coming: money::show(coming.min(i128::MAX as u128) as i128),
         validators: operators.iter().map(|operator| validator(operator, client, epoch, seconds)).collect(),
         own: operators.iter().find(|operator| operator.account == *address).map(|operator| validator(operator, client, epoch, seconds)),
+        rate_set: record.commission.is_some(),
         fee: money::show(fee as i128),
         least: money::show(LEAST as i128),
         most_validators: MAX_BACKED,

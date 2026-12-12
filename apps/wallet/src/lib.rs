@@ -589,8 +589,9 @@ struct Overview {
     /// The network takes orders to stake behind validators: the Staking
     /// button shows.
     staking: bool,
-    /// What the wallet has behind validators or on its way back, as people
-    /// read it, when it has any. Not part of the balance.
+    /// What the wallet has staked, on its own validator or behind others,
+    /// or on its way back, as people read it, when it has any. Not part of
+    /// the balance.
     staked: Option<String>,
 }
 
@@ -850,7 +851,18 @@ fn overview(wallet_file: &Path, genesis_file: &Path) -> Result<(Overview, Client
     let reached: u64 = status.views.iter().enumerate().filter(|(_, view)| view.is_some()).map(|(seat, _)| committee.stake_of(seat as u16)).sum();
     let quorum = committee.has_quorum(reached);
     let staking = staking::open(&client, GENESIS) || STAKING_PREVIEW;
-    let staked = if staking { staking::held(&client, &address) } else { None };
+    // What the balance leaves out: coins behind other validators, and the
+    // wallet's own stake when it runs one, with what is on its way back.
+    let own_stake = status.proven.as_ref().map_or(0u128, |account| {
+        account.staked as u128
+            + account.unstaking as u128
+            + account.releases.iter().map(|(_, amount)| *amount as u128).sum::<u128>()
+    });
+    let staked = if staking {
+        Some(staking::held(&client, &address).unwrap_or(0) + own_stake).filter(|held| *held > 0)
+    } else {
+        None
+    };
     let view = Overview {
         address: address.to_string(),
         balance: status.spendable.map(money::show),
