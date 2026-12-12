@@ -3663,5 +3663,6 @@
   "This account had no validator of its own at the last checkpoint.": "Akun ini tidak memiliki validator sendiri pada checkpoint terakhir.",
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network tidak dapat menampilkan daftar validator saat ini. Coba lagi sebentar lagi.",
   "That picture is too big. Pick one under 10 MB.": "Gambar itu terlalu besar. Pilih yang di bawah 10 MB.",
-  "Manage": "Kelola"
+  "Manage": "Kelola",
+  "Validator reward": "Imbalan validator"
 }

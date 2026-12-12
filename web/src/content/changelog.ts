@@ -28,6 +28,18 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-12',
     products: ['wallet'],
+    version: '1.12.21',
+    title: 'GIFs in messages, and who’s here',
+    changes: [
+      'Messages: search for a GIF and send it in a direct message.',
+      'Group chat: see who’s here, with faces of everyone reading it right now.',
+      'Activity: a validator’s own earnings show as Validator reward, with the validator’s name and picture, and open Your validator.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-12',
+    products: ['wallet'],
     version: '1.12.20',
     title: 'Commission shows right away',
     changes: [

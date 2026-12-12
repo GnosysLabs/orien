@@ -12365,6 +12365,10 @@
     // picture), not the operator's profile, and open it in Staking.
     const staking = !!e.counterparty && (sent ? e.note === "staked" || e.note === "unstake" : e.kind === "fees") && skListed(e.counterparty);
     const vWho = staking ? skWho(e.counterparty) : null;
+    // A validator's own earnings (its commission and its own stake's
+    // share) look the same way: its picture and name, opening Your
+    // validator.
+    const mineV = !sent && e.kind === "fees" && !e.counterparty && view && skListed(view.address) ? view.address : null;
     const who = staking ? null : e.counterparty && nameOf(e.counterparty);
     const party = staking ? esc(vWho.name) : e.counterparty && (who ? walletLabel(who) : short(e.counterparty));
     // An order to stake, to unstake or to set a commission is not a
@@ -12379,7 +12383,9 @@
           payment: ["Received", party ? "From " + party + officialTag(e.counterparty) : "Payment"],
           claim: ["Received", party ? "Locked payment from " + party : "Locked payment"],
           refund: ["Refunded", "A locked payment nobody claimed"],
-          fees: party ? ["Staking reward", "From " + party] : ["Validator fees", "Your share of the hour's fees"],
+          fees: party ? ["Staking reward", "From " + party]
+            : mineV ? ["Validator reward", "From " + esc(skWho(mineV).name)]
+            : ["Validator fees", "Your share of the hour's fees"],
           mining: ["Mining reward", "Your share of the hour's new ORN"],
           unstaked: ["Unstaked", "Back from staking"],
         // Worked out from the balance, with no record in the network's
@@ -12387,9 +12393,9 @@
         }[e.kind] || ["Received", party ? "From " + party : "Not in the network's history"];
     const pic = e.counterparty && (official(e.counterparty) || (profileOf(e.counterparty) && profileOf(e.counterparty).picture));
     const opens = e.counterparty || (view && view.address) || "";
-    const link = staking ? ` data-sk-v="${e.counterparty}"` : opens ? ` data-ex="${opens}"` : "";
+    const link = mineV ? ` data-sk-own="1"` : staking ? ` data-sk-v="${e.counterparty}"` : opens ? ` data-ex="${opens}"` : "";
     return `<div class="tx${opens ? " ex-link" : ""}" title="${e.counterparty || ""}"${link}>
-      ${staking ? skFace(e.counterparty) : pic ? face(e.counterparty, who) : `<span class="tx-icon ${e.direction}">${ICON[e.direction]}</span>`}
+      ${mineV ? skFace(mineV) : staking ? skFace(e.counterparty) : pic ? face(e.counterparty, who) : `<span class="tx-icon ${e.direction}">${ICON[e.direction]}</span>`}
       <div class="tx-main"><div class="title">${title}</div><div class="sub">${sub}</div></div>
       <div class="tx-side"><div class="amt ${e.direction}"${balancePeek ? "" : ` title="${esc(feeOnly ? e.fee || e.amount : e.amount)} ORN"`}>${sent ? "−" : "+"}${shortAmount(feeOnly ? e.fee || e.amount : e.amount)}</div><div class="sub">${when(e)}</div></div>
     </div>`;
@@ -12416,7 +12422,7 @@
       if (!$("activity").hidden) renderAll();
     });
     // Validators' own pages, for staking entries, once a minute at most.
-    if (!sk.dir && entries.some((e) => e.note === "staked" || e.note === "unstake" || (e.kind === "fees" && e.counterparty))
+    if (!sk.dir && entries.some((e) => e.note === "staked" || e.note === "unstake" || e.kind === "fees")
         && Date.now() - skDirAsked > 60000) {
       skDirAsked = Date.now();
       invoke("staking_validators").then((dir) => {
@@ -20696,6 +20702,7 @@
   for (const id of ["recent", "all-activity"]) $(id).addEventListener("click", (e) => {
     const r = e.target.closest(".tx[data-ex]");
     if (r) openExplorer({ kind: "address", address: r.dataset.ex });
+    if (e.target.closest(".tx[data-sk-own]")) { openStaking("own"); return; }
     const v = e.target.closest(".tx[data-sk-v]");
     if (v) openStaking(skBehind(v.dataset.skV) || !(sk.now && sk.now.behind.length) ? "mine" : "all");
     const sol = e.target.closest(".tx[data-sol-tx]");

@@ -3663,5 +3663,6 @@
   "This account had no validator of its own at the last checkpoint.": "पिछले चेकपॉइंट पर इस खाते का अपना कोई वैलिडेटर नहीं था।",
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network अभी वैलिडेटर्स की सूची नहीं दिखा पा रहा। थोड़ी देर में फिर कोशिश करें।",
   "That picture is too big. Pick one under 10 MB.": "वह तस्वीर बहुत बड़ी है। 10 MB से छोटी चुनें।",
-  "Manage": "प्रबंधित करें"
+  "Manage": "प्रबंधित करें",
+  "Validator reward": "वैलिडेटर पुरस्कार"
 }
