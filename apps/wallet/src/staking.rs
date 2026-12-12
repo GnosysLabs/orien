@@ -12,7 +12,7 @@
 
 use crate::money;
 use orien_ledger::delegation::{MAX_BACKED, MAX_COMMISSION, WEIGHT_CAP};
-use orien_ledger::{AccountId, Genesis, Kind, Operator};
+use orien_ledger::{Account, AccountId, Delegations, Genesis, Kind, Operator};
 use orien_net::client::Client;
 use serde::Serialize;
 use std::sync::Mutex;
@@ -56,6 +56,96 @@ pub fn open(client: &Client, genesis: &str) -> bool {
     let open = client.epoch() >= opens_at(listed.as_ref(), genesis);
     *known = Some((Instant::now(), open));
     open
+}
+
+/// The most orders of the hour under way read back, to keep a look quick.
+const MOST_FRESH: u64 = 16;
+
+/// What the account's own orders of the hour under way changed. The proofs
+/// the screens start from are of the last checkpoint, which these orders
+/// came after; the checkpoint that closes the hour settles them. Until then
+/// they are counted here, so that a stake shows the moment it is made.
+#[derive(Default)]
+pub struct Fresh {
+    /// Coins newly staked behind each validator, and on the wallet's own.
+    pub behind: Vec<(AccountId, u64)>,
+    pub own: u64,
+    /// Whether a commission was set this hour.
+    pub rate_set: bool,
+    orders: Vec<orien_ledger::Order>,
+}
+
+impl Fresh {
+    /// Coins newly locked: stake, here or behind validators.
+    pub fn added(&self) -> u128 {
+        self.own as u128 + self.behind.iter().map(|(_, amount)| *amount as u128).sum::<u128>()
+    }
+
+    /// The record of coins behind validators with this hour's orders in it.
+    fn apply_to(&self, record: &mut Delegations) {
+        for order in &self.orders {
+            match order.kind {
+                Kind::Delegate => add(&mut record.behind, &order.to, order.amount),
+                Kind::Undelegate => {
+                    let moved = take(&mut record.behind, &order.to, order.amount);
+                    add(&mut record.leaving, &order.to, moved);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// The wallet's own account with this hour's orders in it.
+    fn apply_to_account(&self, account: &mut Account) {
+        for order in &self.orders {
+            match order.kind {
+                Kind::Stake { .. } => account.staked = account.staked.saturating_add(order.amount),
+                Kind::Unstake => {
+                    let amount = order.amount.min(account.staked);
+                    account.staked -= amount;
+                    account.unstaking = account.unstaking.saturating_add(amount);
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+fn add(list: &mut Vec<(AccountId, u64)>, operator: &AccountId, amount: u64) {
+    match list.binary_search_by(|(account, _)| account.cmp(operator)) {
+        Ok(at) => list[at].1 = list[at].1.saturating_add(amount),
+        Err(at) => list.insert(at, (*operator, amount)),
+    }
+}
+
+fn take(list: &mut Vec<(AccountId, u64)>, operator: &AccountId, amount: u64) -> u64 {
+    let Ok(at) = list.binary_search_by(|(account, _)| account.cmp(operator)) else { return 0 };
+    let moved = list[at].1.min(amount);
+    list[at].1 -= moved;
+    if list[at].1 == 0 {
+        list.remove(at);
+    }
+    moved
+}
+
+/// The account's orders since the last checkpoint, from `from` (its payment
+/// number then) up to `until` when known, read back from the validators'
+/// certificates, which they keep for the hour under way.
+pub fn fresh(client: &Client, address: &AccountId, from: u64, until: Option<u64>) -> Fresh {
+    let mut found = Fresh::default();
+    let last = until.unwrap_or(u64::MAX).min(from.saturating_add(MOST_FRESH));
+    for seq in from..last {
+        let Some(certificate) = client.certificate(address, seq) else { break };
+        let order = certificate.order;
+        match order.kind {
+            Kind::Delegate => add(&mut found.behind, &order.to, order.amount),
+            Kind::Stake { .. } => found.own = found.own.saturating_add(order.amount),
+            Kind::Commission { .. } => found.rate_set = true,
+            _ => {}
+        }
+        found.orders.push(order);
+    }
+    found
 }
 
 /// Everything the account has behind validators or on its way back, in
@@ -124,6 +214,9 @@ pub struct Behind {
     pub amount: String,
     /// The same amount written plainly, for the amount box.
     pub plain: String,
+    /// What of it was staked this hour: it counts, and earns, from the
+    /// checkpoint that closes the hour.
+    pub fresh: Option<String>,
 }
 
 /// Coins on their way back to the balance.
@@ -175,6 +268,10 @@ pub struct Staking {
     pub most_commission: String,
 }
 
+fn new_part(fresh: &[(AccountId, u64)], operator: &AccountId) -> Option<String> {
+    fresh.iter().find(|(account, _)| account == operator).map(|(_, amount)| money::show(*amount as i128))
+}
+
 fn hours(epochs: u64, epoch_seconds: u64) -> u64 {
     (epochs.saturating_mul(epoch_seconds)).div_ceil(3600).max(1)
 }
@@ -203,7 +300,16 @@ pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Stakin
     let listed = client.operators();
     let epoch = client.epoch();
     let from = opens_at(listed.as_ref(), genesis);
-    let record = client.proven_delegations(address).unwrap_or_default();
+    let mut record = client.proven_delegations(address).unwrap_or_default();
+    // The wallet's own stake as a validator lives on its account, beside
+    // what it has behind others, and so does what it has unstaked.
+    let mut account = client.proven(address);
+    let fresh = fresh(client, address, account.as_ref().map_or(0, |account| account.seq), None);
+    fresh.apply_to(&mut record);
+    // An account the checkpoint didn't hold yet has no stake of its own.
+    if let Some(account) = account.as_mut() {
+        fresh.apply_to_account(account);
+    }
     let seconds = parsed.epoch_seconds.max(1);
     let operators = listed.as_ref().map(|listed| listed.operators.as_slice()).unwrap_or_default();
     let fee = money::fees(genesis).on(&Kind::Delegate, 0);
@@ -211,9 +317,6 @@ pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Stakin
     let mut returning: Vec<(u64, AccountId, u64)> = record.releases.clone();
     // Released this hour: dated by the checkpoint that closes it.
     returning.extend(record.leaving.iter().map(|(operator, amount)| (epoch.saturating_add(parsed.unstake_epochs), *operator, *amount)));
-    // The wallet's own stake as a validator lives on its account, beside
-    // what it has behind others, and so does what it has unstaked.
-    let account = client.proven(address);
     let own_staked = account.as_ref().map_or(0, |account| account.staked);
     if let Some(account) = &account {
         returning.extend(account.releases.iter().map(|(until, amount)| (*until, *address, *amount)));
@@ -238,6 +341,7 @@ pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Stakin
                 validator: operator.to_string(),
                 amount: money::show(*amount as i128),
                 plain: orien_ledger::coins(*amount as i128),
+                fresh: new_part(&fresh.behind, operator),
             })
             .collect(),
         returning: returning
@@ -257,8 +361,9 @@ pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Stakin
             validator: address.to_string(),
             amount: money::show(own_staked as i128),
             plain: orien_ledger::coins(own_staked as i128),
+            fresh: (fresh.own > 0).then(|| money::show(fresh.own as i128)),
         }),
-        rate_set: record.commission.is_some(),
+        rate_set: record.commission.is_some() || fresh.rate_set,
         fee: money::show(fee as i128),
         least: money::show(LEAST as i128),
         most_validators: MAX_BACKED,
@@ -400,6 +505,32 @@ mod tests {
         assert_eq!(hours(1, 3600), 1);
         assert_eq!(hours(0, 3600), 1, "never no time at all");
         assert_eq!(hours(100, 6), 1, "a test network's short epochs");
+    }
+
+    #[test]
+    fn this_hours_orders_count_at_once() {
+        let order = |kind: Kind, to: u8, amount: u64| orien_ledger::Order {
+            kind,
+            from: id(1),
+            seq: 0,
+            to: id(to),
+            amount,
+            max_fee: 0,
+            next_key: orien_crypto::Hash32([0; 32]),
+            spare: orien_crypto::Hash32([0; 32]),
+        };
+        let fresh = Fresh {
+            behind: vec![(id(2), 500)],
+            own: 0,
+            rate_set: false,
+            orders: vec![order(Kind::Delegate, 2, 500), order(Kind::Undelegate, 3, 300)],
+        };
+        let mut record = Delegations { behind: vec![(id(3), 1_000)], ..Default::default() };
+        fresh.apply_to(&mut record);
+        assert_eq!(record.behind, vec![(id(2), 500), (id(3), 700)]);
+        assert_eq!(record.leaving, vec![(id(3), 300)]);
+        assert_eq!(fresh.added(), 500);
+        assert_eq!(new_part(&fresh.behind, &id(2)).as_deref(), Some("0.0000005"));
     }
 
     #[test]

@@ -1141,6 +1141,10 @@
   "This app needs a newer Orien Wallet": "Ứng dụng này cần Orien Wallet mới hơn",
   "_patterns": [
     [
+      "^(.+) ORN of this starts earning next hour\\.$",
+      "{0} ORN trong số này bắt đầu sinh lời từ giờ tới."
+    ],
+    [
       "^(.+) mentioned you in the Orien group chat$",
       "{0} đã nhắc đến bạn trong nhóm chat Orien"
     ],
