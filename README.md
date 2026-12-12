@@ -104,8 +104,15 @@ orien send --to ADDRESS --amount 5
 - **Mining.** `orien mine` asks how many processor cores to use;
   `--threads 4` answers in advance. `orien benchmark` finds the number that
   earns the most without wasting heat, and `orien mine` suggests it from
-  then on. Each hour's new ORN are shared in
-  proportion to the shares each miner found. The explorer shows, for every
+  then on. In Orien Wallet, open **Mine** and choose **Benchmark** to
+  measure and save the best thread count. Each RandomX worker tries both
+  single hashes and batches of eight as it starts. All shares count.
+  When comparing speeds on Windows or Linux, match the thread count,
+  dataset memory mode and number of workers using large pages. Set
+  `ORIEN_MINING_AFFINITY=0` before starting the miner to let the operating
+  system choose where each worker runs.
+  Each hour's new ORN are shared in proportion to the shares each miner
+  found. The explorer shows, for every
   checkpoint, which wallets were paid and how much.
 - **Swaps.** Orien Wallet swaps ORN for SOL or Bitcoin with anyone, with no
   one in the middle: each side's coins are locked so that either both

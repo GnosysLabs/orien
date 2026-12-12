@@ -226,10 +226,10 @@ mod linux {
         std::fs::read_to_string("/proc/sys/vm/nr_hugepages").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0)
     }
 
-    /// Large pages of 2 MB that mining needs: 1040 for the dataset, 128
-    /// for the cache, and one scratchpad for each thread.
+    /// 1040 for the dataset, one per thread and a few spare. The temporary
+    /// cache uses ordinary memory, so it no longer needs 128 reserved pages.
     pub fn needed() -> u64 {
-        1168 + orien_net::miner::cores() as u64 + 8
+        1040 + orien_net::miner::cores() as u64 + 8
     }
 
     /// Sets the pages aside now and at every start, with the person's

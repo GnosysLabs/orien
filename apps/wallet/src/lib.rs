@@ -1514,15 +1514,21 @@ pub async fn large_pages_set_up() -> Result<(), String> {
 /// How mining is going, with the remembered percent, which wallet it mines
 /// to, and the last mining reward that wallet received.
 #[tauri::command]
-pub fn mine_status(app: AppHandle) -> Result<serde_json::Value, String> {
-    let dir = folder(&app)?;
+pub fn mine_status(app: AppHandle, quick: Option<bool>) -> Result<serde_json::Value, String> {
     let status = mining::status();
     #[cfg(target_os = "android")]
     let paused = crate::mine_guard::paused();
     #[cfg(desktop)]
     let paused: Option<String> = None;
-    let open = wallet_file(&dir).and_then(|w| Wallet::peek(&w).ok()).map(|(a, _)| a.to_string());
-    let address = status.address.clone().or(open);
+    // Rig reporting and chart samples need only in-memory counters.
+    if quick == Some(true) {
+        return Ok(serde_json::json!({ "status": status, "paused": paused }));
+    }
+    let dir = folder(&app)?;
+    let saved = settings(&dir);
+    let address = status.address.clone().or_else(|| {
+        wallet_file(&dir).and_then(|w| Wallet::peek(&w).ok()).map(|(a, _)| a.to_string())
+    });
     let name = address.as_ref().and_then(|address| {
         known_wallets(&dir).into_iter().find(|w| Wallet::peek(&w.path).is_ok_and(|(a, _)| &a.to_string() == address)).map(|w| w.name)
     });
@@ -1533,11 +1539,11 @@ pub fn mine_status(app: AppHandle) -> Result<serde_json::Value, String> {
     });
     Ok(serde_json::json!({
         "status": status,
-        "threads": mine_threads(&settings(&dir)),
-        "sweet": settings(&dir).mining_sweet.filter(|s| s.cores == orien_net::miner::cores()),
+        "threads": mine_threads(&saved),
+        "sweet": saved.mining_sweet.filter(|s| s.cores == status.cores),
         "wallet": name,
         "last_reward": reward,
-        "on_battery": settings(&dir).mining_on_battery,
+        "on_battery": saved.mining_on_battery,
         "paused": paused,
     }))
 }
