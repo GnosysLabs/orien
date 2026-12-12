@@ -1,4 +1,7 @@
 {
+  "Here now": "Here now",
+  "You, here now": "You, here now",
+  "Click to see their profile": "Click to see their profile",
   "_meta": {
     "code": "en",
     "native": "English",
@@ -1852,6 +1855,10 @@
     [
       "^says they paid ([0-9.,]+) ORN$",
       "says they paid {0} ORN"
+    ],
+    [
+      "^(\\d+) here$",
+      "{0} here"
     ]
   ],
   "Enter the 12-character invite code.": "Enter the 12-character invite code.",

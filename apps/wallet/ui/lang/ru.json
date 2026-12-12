@@ -1,4 +1,7 @@
 {
+  "Here now": "Сейчас здесь",
+  "You, here now": "Вы, сейчас здесь",
+  "Click to see their profile": "Нажмите, чтобы открыть профиль",
   "_meta": {
     "code": "ru",
     "native": "Русский",
@@ -2691,6 +2694,10 @@
     [
       "^(.+) replied to you in the Orien group chat$",
       "{0} ответил(а) вам в групповом чате Orien"
+    ],
+    [
+      "^(\\d+) here$",
+      "Здесь: {0}"
     ]
   ],
   "_guides": {

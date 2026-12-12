@@ -1,4 +1,7 @@
 {
+  "Here now": "Gerade hier",
+  "You, here now": "Du, gerade hier",
+  "Click to see their profile": "Klicke, um das Profil zu sehen",
   "_meta": {
     "code": "de",
     "native": "Deutsch",
@@ -2691,6 +2694,10 @@
     [
       "^(.+) replied to you in the Orien group chat$",
       "{0} hat dir im Orien-Gruppenchat geantwortet"
+    ],
+    [
+      "^(\\d+) here$",
+      "{0} hier"
     ]
   ],
   "_guides": {
