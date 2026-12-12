@@ -11,6 +11,9 @@
 //! then nothing from their conversations is ever sent to be translated,
 //! whoever asks.
 //!
+//! Community posts and their replies are public like the group chat, and
+//! are translated and kept the same way, per post and language.
+//!
 //! Translations stop for the day once they have cost `DAILY_DOLLARS`, and
 //! messages simply show as written until the next day.
 
@@ -135,6 +138,14 @@ impl Store {
                  at INTEGER NOT NULL,
                  PRIMARY KEY (message, lang)
              );
+             -- The same for Community posts and replies.
+             CREATE TABLE IF NOT EXISTS post_translations (
+                 message INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+                 lang TEXT NOT NULL,
+                 body TEXT,
+                 at INTEGER NOT NULL,
+                 PRIMARY KEY (message, lang)
+             );
              -- One-time repairs, by name.
              CREATE TABLE IF NOT EXISTS translation_repairs (name TEXT PRIMARY KEY);
              -- People who turned translation off.
@@ -179,6 +190,12 @@ impl Store {
                  FROM room_messages m LEFT JOIN room_translations t ON t.message = m.id AND t.lang = ?2
                  WHERE m.id = ?1 AND m.removed = 0 AND ?3 = 0 AND ?4 = 0"
             }
+            // Posts people wrote (not the network's own), not removed.
+            Place::Post => {
+                "SELECT m.body, t.body, t.message IS NOT NULL
+                 FROM posts m LEFT JOIN post_translations t ON t.message = m.id AND t.lang = ?2
+                 WHERE m.id = ?1 AND m.removed = 0 AND m.kind = 'post' AND m.author IS NOT NULL AND ?3 = 0 AND ?4 = 0"
+            }
             // Text in this conversation since the reader last cleared it,
             // theirs too: someone writing to others in their language reads
             // their own words back in the language they chose.
@@ -189,7 +206,7 @@ impl Store {
             }
         };
         let (conversation, cleared) = match place {
-            Place::Room => (0, 0),
+            Place::Room | Place::Post => (0, 0),
             Place::Conversation { id, cleared } => (id, cleared),
         };
         for &id in ids {
@@ -224,6 +241,7 @@ impl Store {
     fn keep_translation(&self, place: Place, id: i64, lang: &str, body: Option<&str>) -> Result<()> {
         let table = match place {
             Place::Room => "room_translations",
+            Place::Post => "post_translations",
             Place::Conversation { .. } => "message_translations",
         };
         self.db.execute(
@@ -401,6 +419,7 @@ impl Translator {
 #[derive(Clone, Copy)]
 enum Place {
     Room,
+    Post,
     Conversation { id: i64, cleared: i64 },
 }
 
@@ -409,6 +428,11 @@ enum Place {
 /// translated are left out, to be asked for again later.
 pub fn room_translate(app: &App, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64, Option<String>>> {
     translate_in(app, Place::Room, lang, ids)
+}
+
+/// The same for Community posts and replies.
+pub fn post_translate(app: &App, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64, Option<String>>> {
+    translate_in(app, Place::Post, lang, ids)
 }
 
 /// The same for a conversation's messages, asked by one of its people.
@@ -463,6 +487,7 @@ fn translate_in(app: &App, place: Place, lang: &str, ids: &[i64]) -> Result<BTre
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/market/room/translate", post(translate))
+        .route("/api/market/community/translate", post(translate_posts))
         .route("/api/market/conversations/{id}/translate", post(translate_conversation))
         .route("/api/market/translation", get(setting).post(set_setting))
 }
@@ -478,6 +503,17 @@ pub struct Ask {
 async fn translate(State(app): State<Arc<App>>, Json(ask): Json<Ask>) -> Result<Response, Failure> {
     let lang = ask.lang.clone();
     let answer = tokio::task::spawn_blocking(move || room_translate(&app, &ask.lang, &ask.ids))
+        .await
+        .map_err(|e| Failure::Broken(e.into()))?
+        .map_err(crate::api::refused)?;
+    Ok(Json(json!({ "lang": lang, "translations": as_json(answer) })).into_response())
+}
+
+/// Community posts are public too: anyone may ask, and only real,
+/// unremoved posts people wrote are translated, once per language.
+async fn translate_posts(State(app): State<Arc<App>>, Json(ask): Json<Ask>) -> Result<Response, Failure> {
+    let lang = ask.lang.clone();
+    let answer = tokio::task::spawn_blocking(move || post_translate(&app, &ask.lang, &ask.ids))
         .await
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(crate::api::refused)?;

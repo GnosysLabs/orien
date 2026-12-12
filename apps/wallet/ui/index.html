@@ -3866,6 +3866,7 @@
   .cm-suggest .cm-row { cursor: default; }
   .cm-follow { flex: none; height: 30px; min-width: 0; padding: 0 14px; font-size: 12.5px; }
   .cm-follow.on { background: transparent; color: var(--ink); border: 1px solid var(--line); animation: none; }
+  @media (hover: hover) { .pill.pearl.cm-follow.on:hover { background: rgba(var(--tint), 0.06); filter: none; } }
   .cm-board .cm-rows-end { height: 8px; }
   .cm-reposted { display: flex; align-items: center; gap: 6px; margin: -2px 0 10px; font-size: 12.5px; font-weight: 600; color: var(--dim); }
   .cm-reposted svg { width: 14px; height: 14px; }
@@ -3898,6 +3899,11 @@
   @media (hover: hover) { .sl-counts button:hover { text-decoration: underline; text-underline-offset: 2px; } }
   .sl-follow { height: 40px; min-width: 104px; padding: 0 18px; }
   .sl-follow.on { background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--ink); border: 1px solid rgba(var(--tint), 0.14); animation: none; }
+  /* Following stays dark under the pointer, just a little lighter, and fades
+     back with no clear moment: the colour under the pearl is already this
+     dark, so going between the two never passes through transparent. */
+  .pill.pearl.sl-follow { background-color: color-mix(in srgb, var(--surface) 72%, transparent); }
+  @media (hover: hover) { .pill.pearl.sl-follow.on:hover { background: color-mix(in srgb, var(--surface-hover) 86%, transparent); border-color: rgba(var(--tint), 0.24); filter: none; } }
   body.phone .sl-follow { height: 46px; }
   #sh-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: var(--veil); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   #sh-card { width: min(460px, 100%); border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); overflow: hidden; }
@@ -15704,7 +15710,11 @@
     }
     document.addEventListener("scroll", hide, true);
   }
-  const cm = { only: "people", open: new Set(), repliesOf: new Map(), posts: [], more: false, you: null, reactions: ["⛏️", "🔥", "❤️", "👏", "😂"], max: 500, thread: null, replies: [], picking: 0, answering: new Map(), rdraft: new Map() };
+  const cm = { only: "people", open: new Set(), repliesOf: new Map(), posts: [], more: false, you: null, reactions: ["⛏️", "🔥", "❤️", "👏", "😂"], max: 500, thread: null, replies: [], picking: 0, answering: new Map(), rdraft: new Map(),
+    // Posts and replies in the reader's language, as in the group chat (by
+    // language, then post id): made once on the server and kept there for
+    // everyone reading in that language.
+    tr: {}, trTried: {}, trPending: new Set(), orig: new Set(), trBusy: false };
   const cmCall = (method, path, body) => invoke("market_call", { method, path: "/community" + path, body: body === undefined ? null : body });
   const EYEBROWS = { record: "New record", welcome: "Welcome", milestone: "Milestone", streak: "On a streak", top_day: "Top miner of the day", supply: "ORN mined", validator: "New validator" };
   // The network's newer kinds of post: the feed sends them only to apps that ask.
@@ -15865,6 +15875,37 @@
     return t && t.count ? `<span class="cm-tips" title="Tipped ${cmOrn(t.orn)} ORN by ${t.count.toLocaleString()} ${t.count === 1 ? "person" : "people"}"><span class="cm-coin">${COINS_ICON}</span><b class="pearl-text">${cmOrn(t.orn)} ORN</b><span class="cm-tips-n">${t.count.toLocaleString()} ${t.count === 1 ? "tip" : "tips"}</span></span>` : "";
   }
   const SMILE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg>';
+  const cmTr = (id) => { const t = translateOn && (cm.tr[document.documentElement.lang || "en"] || {})[id]; return typeof t === "string" ? t : null; };
+  const cmBody = (p) => (!cm.orig.has(p.id) && cmTr(p.id)) || p.body;
+  const cmTrPill = (p) => p.body ? trPill(p.id, p.body, cm.trPending.has(p.id), !!cmTr(p.id), !cm.orig.has(p.id), "data-cm-orig") : "";
+  // Every post and reply showing, newest first, sent to be translated once
+  // (as the group chat's messages are), then everything is drawn again.
+  async function cmTranslate() {
+    const lang = document.documentElement.lang || "en";
+    if (cm.trBusy || !translateOn) return;
+    const kept = cm.tr[lang] || (cm.tr[lang] = {}), tried = cm.trTried[lang] || (cm.trTried[lang] = {});
+    const want = [];
+    const add = (p) => { if (!p || p.hidden || p.kind !== "post") return; if (p.body) want.push(p.id); if (p.quote && p.quote.body && p.quote.kind === "post") want.push(p.quote.id); };
+    const lists = [cm.pinned ? [cm.pinned] : [], cm.thread && !$("cm-thread").hidden ? [cm.thread] : [], cm.posts];
+    if (!$("seller").hidden) lists.push(sl.posts || []);
+    for (const list of lists) for (const p of list) { add(p); if (cm.open.has(p.id) || (cm.thread && cm.thread.id === p.id)) for (const r of cm.repliesOf.get(p.id) || []) add(r); }
+    const ids = [...new Set(want)].filter((id) => !(id in kept) && !(Date.now() - (tried[id] || 0) < 60000)).slice(0, 40);
+    if (!ids.length) return;
+    cm.trBusy = true;
+    for (const id of ids) { tried[id] = Date.now(); cm.trPending.add(id); }
+    cmRepaintAll();
+    try {
+      const a = await mk("POST", "/community/translate", { lang, ids });
+      for (const [id, text] of Object.entries(a.translations || {})) kept[id] = text;
+    } catch {} finally { cm.trBusy = false; for (const id of ids) cm.trPending.delete(id); }
+    cmRepaintAll();
+  }
+  // Wherever posts are showing: Community (and a profile with it), and a
+  // post opened on its own.
+  function cmRepaintAll() {
+    if (!$("cm-thread").hidden && cm.thread) cmPaintThread();
+    if (!$("community").hidden || !$("seller").hidden) cmPaintFeed();
+  }
   function cmCard(post, inThread) {
     // Orien Exchange is gone from the app: its trades aren't news here.
     if (post.kind === "swap" || post.hidden) return "";
@@ -15879,7 +15920,7 @@
     const top = !inThread && !post.parent;
     return `<article class="cm-card${network ? " network" : ""}" data-post="${post.id}">${art}
       <div class="cm-in">${post.reposted_by ? cmRepostedBy(post) : ""}<div class="cm-head">${head}</div>
-      ${network ? cmNews(post) : `${post.body ? `<div class="cm-text">${cmLinked(post.body, post.mentions || [])}</div>` : ""}${cmYouTube(post.body)}${cmMedia(post)}${post.quote ? cmQuote(post.quote) : ""}`}
+      ${network ? cmNews(post) : `${post.body ? `<div class="cm-text">${cmLinked(cmBody(post), post.mentions || [])}</div>${cmTrPill(post)}` : ""}${cmYouTube(post.body)}${cmMedia(post)}${post.quote ? cmQuote(post.quote) : ""}`}
       <div class="cm-foot">${replies}${top ? cmRepostChip(post) : ""}${chips}<button class="cm-chip" data-pick="${post.id}" aria-label="React" title="React">${SMILE_ICON}</button>${!network && !post.mine && post.author && post.author.tip_to ? `<button class="cm-chip" data-tip="${post.id}" title="Tip ${esc(post.author.name || "")} some ORN">${COINS_ICON}<span>Tip</span></button>` : ""}${network ? "" : cmTips(post)}${top ? cmShareChip(post) : ""}</div>
       ${!post.parent && !inThread && cm.open.has(post.id) ? cmInline(post) : ""}</div></article>`;
   }
@@ -15900,7 +15941,7 @@
       return `<div class="cm-reply-row" data-post="${r.id}">
         <span data-user="${esc(name)}">${cmFace(r.author)}</span>
         <div class="cm-reply-main"><div class="cm-reply-head"><b data-user="${esc(name)}">${esc(name)}</b>${badgeRow(r.author && r.author.badges)}<span class="cm-when">· ${ago(r.created)}</span>${!r.mine ? `<button class="cm-more" data-post-menu="${r.id}" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>` : ""}${r.mine ? `<button class="cm-del" data-del="${r.id}" data-parent="${post.id}" aria-label="Delete" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>` : ""}</div>
-        ${r.body ? `<div class="cm-text">${cmLinked(r.body, r.mentions || [])}</div>` : ""}${cmYouTube(r.body)}${cmMedia(r)}
+        ${r.body ? `<div class="cm-text">${cmLinked(cmBody(r), r.mentions || [])}</div>${cmTrPill(r)}` : ""}${cmYouTube(r.body)}${cmMedia(r)}
         <div class="cm-foot">${(r.reactions || []).map((x) => `<button class="cm-chip${x.me ? " on" : ""}" data-react="${r.id}" data-parent="${post.id}" data-emoji="${esc(x.emoji)}"${reactWho(x)}><span>${esc(x.emoji)}</span><b>${x.count}</b></button>`).join("")}<button class="cm-chip bare" data-pick="${r.id}" data-parent="${post.id}" aria-label="React" title="React">${SMILE_ICON}</button>${r.id === root ? `<button class="cm-chip bare" data-answer="${post.id}:${root}:${esc(name)}" title="Reply to ${esc(name)}">${REPLY_ARROW}<span>Reply</span></button>` : ""}${!r.mine && r.author && r.author.tip_to ? `<button class="cm-chip bare" data-tip="${r.id}" title="Tip ${esc(name)} some ORN">${COINS_ICON}<span>Tip</span></button>` : ""}${cmTips(r)}</div></div></div>`;
     };
     const box = (key, placeholder, small) => you && you.verified
@@ -15996,6 +16037,7 @@
     cmFitRail();
     // A profile's posts open, react and reply the same way.
     if (!$("seller").hidden) slPaintFeed();
+    cmTranslate();
   }
   // Who's here: verified people post; others are told how.
   function cmPaintYou() {
@@ -16198,6 +16240,7 @@
     cm.open.add(p.id);
     $("cm-thread-post").innerHTML = cmCard(p);
     if (!was) cm.open.delete(p.id);
+    cmTranslate();
   }
   async function cmOpenThread(id) {
     const known = cm.posts.find((p) => p.id === id);
@@ -16399,6 +16442,14 @@
   const rvis = (sel) => [...document.querySelectorAll(sel)].find((el) => el.offsetParent !== null) || document.querySelector(sel);
   async function cmClick(e) {
     if (e.target.closest("[data-join]")) return cmJoin();
+    // Translated: the original one tap away, and back.
+    const orig = e.target.closest("[data-cm-orig]");
+    if (orig) {
+      const id = Number(orig.dataset.cmOrig);
+      if (cm.orig.has(id)) cm.orig.delete(id); else cm.orig.add(id);
+      cmRepaintAll();
+      return;
+    }
     if (await cmReplyTools(e)) return;
     // The network's posts point on: swap history, or the network map.
     const go = e.target.closest("[data-news-go]");
@@ -16967,7 +17018,7 @@
     const network = q.kind !== "post";
     const name = network ? "Orien Network" : (q.author && q.author.name) || "";
     const face = network ? cmFace(null) : cmPerson(name, q.author && q.author.picture);
-    const text = network ? (EYEBROWS[q.kind] || "Orien Network") : q.body || "";
+    const text = network ? (EYEBROWS[q.kind] || "Orien Network") : cmBody(q) || "";
     const pic = q.pictures && q.pictures[0] ? picImg(q.pictures[0].name).replace("<img ", '<img class="cm-quote-pic" ') : q.gif ? `<img class="cm-quote-pic" src="${esc(q.gif.preview || q.gif.url)}" alt="">` : "";
     return `<${still ? "div" : "button"} class="cm-quote"${still ? "" : ` data-quote-open="${q.id}"`}>${cmArtOf(q)}<div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${text ? `<div class="cm-quote-text">${esc(text)}</div>` : ""}${pic}</${still ? "div" : "button"}>`;
   }
@@ -17471,6 +17522,7 @@
     const none = sl.only === "people" ? `${esc(sl.name)} hasn’t posted yet.` : sl.only === "network" ? "Nothing from the network about them yet." : "Nothing in the community yet.";
     paintKeeping($("sl-feed"), sl.posts.length ? sl.posts.map((p) => cmCard(p)).join("") : `<div class="cm-empty cm-box">${none}</div>`);
     $("sl-feed-more").hidden = !sl.more;    slFitEdges();
+    cmTranslate();
   }
   $("sl-feed-more").onclick = () => slLoadFeed(true);
   moreOnScroll("seller", () => sl.more, () => slLoadFeed(true));
@@ -18644,6 +18696,7 @@
   function translateRepaint() {
     if (chat.room) { room.key = ""; roomPaint(false); }
     else if (chat.id && chat.conv && !chat.ai) dmRepaint(chat.id);
+    cmRepaintAll();
   }
   const roomBody = (m) => (!room.orig.has(m.id) && roomTr(m.id)) || m.body;
   // Plainly in another writing system than the reader's (Chinese for an

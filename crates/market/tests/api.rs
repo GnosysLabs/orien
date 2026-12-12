@@ -1765,6 +1765,36 @@ async fn the_group_chat_is_translated_once_per_language_and_kept() {
 }
 
 #[tokio::test]
+async fn community_posts_and_replies_are_translated_once_per_language_and_kept() {
+    use orien_market::translate::Translator;
+    let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), Arc::new(Fake::default()), MARKET)
+        .unwrap()
+        .with_translator(Translator::ForTests);
+    let market = Market { app: Arc::new(app) };
+    let (post, reply, gone) = store_for_tests(&market.app, |store| {
+        let maya = store.create_account_with_email("Maya", "maya@example.com").unwrap().id;
+        store.verified_wallet_for_tests(maya, &"1".repeat(64)).unwrap();
+        let post = store.add_post(maya, "good morning miners", None).unwrap();
+        let reply = store.add_post(maya, "same here", Some(post)).unwrap();
+        let gone = store.add_post(maya, "deleted", None).unwrap();
+        store.remove_post(gone).unwrap();
+        (post, reply, gone)
+    });
+    let ask = json!({ "lang": "es", "ids": [post, reply, gone, 999_999] });
+    // Public, like the group chat: no sign-in needed.
+    let (status, answer) = market.ask("POST", "/api/market/community/translate", None, Some(ask.clone())).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let t = &answer["translations"];
+    assert_eq!(t[post.to_string()], "[es] good morning miners");
+    assert!(t[reply.to_string()].is_null() && t.get(reply.to_string()).is_some());
+    assert!(t.get(gone.to_string()).is_none() && t.get("999999").is_none());
+    let spent = store_for_tests(&market.app, |store| store.translation_today().unwrap()).1;
+    let (_, answer) = market.ask("POST", "/api/market/community/translate", None, Some(ask)).await;
+    assert_eq!(answer["translations"][post.to_string()], "[es] good morning miners");
+    assert_eq!(store_for_tests(&market.app, |store| store.translation_today().unwrap()).1, spent, "nothing translated twice");
+}
+
+#[tokio::test]
 async fn direct_messages_are_translated_only_for_their_two_people_and_never_when_off() {
     use orien_market::translate::Translator;
     let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), Arc::new(Fake::default()), MARKET)
