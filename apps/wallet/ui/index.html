@@ -18196,7 +18196,7 @@
   // Who's here: anyone signed in with the group chat open and in front.
   // The app says so with each look while it is; after a few seconds
   // without, they're gone from everyone's list.
-  const roomHereAsk = () => (chat.room && board.me && !$("chat").hidden && !document.hidden) ? "&here=1" : "";
+  const roomHereAsk = () => (chat.room && board.me && !$("chat").hidden && !document.hidden) ? "&here=true" : "";
   const herePop = document.createElement("div");
   herePop.className = "here-pop"; herePop.hidden = true;
   document.body.append(herePop);
