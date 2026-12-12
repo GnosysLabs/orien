@@ -86,6 +86,8 @@ pub enum Request {
     /// others have behind it and the commission it takes: what someone
     /// choosing a validator to stake behind looks through.
     Operators,
+    /// Which release of this software the validator runs.
+    Release,
 }
 
 #[derive(Clone, Debug, BorshSerialize, BorshDeserialize)]
@@ -180,6 +182,8 @@ pub enum Response {
     /// and the first epoch in which this network takes orders to stake
     /// behind them. Nothing proves the list: compare several validators'.
     Operators { epoch: u64, from: u64, operators: Vec<Operator> },
+    /// The validator's release, such as "1.11.0".
+    Release(String),
 }
 
 pub fn write_frame<W: Write>(writer: &mut W, payload: &[u8]) -> io::Result<()> {

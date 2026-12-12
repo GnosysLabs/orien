@@ -29,6 +29,7 @@ pub struct Holder {
     pub address: String,
     /// Everything it holds: spendable, staked and on its way back.
     pub holds: u128,
+    /// Behind its own validator and behind others'.
     pub staked: u64,
     /// How many payments it has sent.
     pub sent: u64,
@@ -55,9 +56,15 @@ pub struct Tokenomics {
     pub burned: u128,
     /// In locked payments (swaps) not yet claimed or refunded.
     pub locked: u128,
+    /// Everything staked: behind wallets' own validators and behind
+    /// validators others run. `delegated` is the second part alone.
     pub staked: u128,
+    pub delegated: u128,
     pub unstaking: u128,
+    /// Wallets with anything staked, and those with coins behind a
+    /// validator someone else runs.
     pub stakers: u64,
+    pub delegators: u64,
     /// Accounts the network knows, ones holding anything, and ones holding
     /// at least one ORN.
     pub accounts: u64,
@@ -79,18 +86,31 @@ pub struct Tokenomics {
 /// seconds since 1970.
 pub fn of(state: &State, epoch: u64, start_time: u64, cap: u64, now: u64) -> Tokenomics {
     let system = [FORFEITED, FEES, MINT, REWARDS];
-    let holds = |id: &AccountId| state.account(id).map_or(0, |a| a.holdings().max(0) as u128);
+    let holds = |id: &AccountId| state.holdings(id).max(0) as u128;
+    // What a wallet has behind validators others run counts as staked.
+    let behind = |id: &AccountId| {
+        state.delegations(id).map_or(0, |record| record.behind.iter().fold(0u64, |sum, (_, amount)| sum.saturating_add(*amount)))
+    };
     let mut wallets: Vec<(AccountId, u128, u64)> = state
         .each_account()
         .filter(|(id, _)| !system.contains(id))
-        .map(|(id, account)| (*id, account.holdings().max(0) as u128, account.staked))
+        .map(|(id, account)| (*id, holds(id), account.staked.saturating_add(behind(id))))
         .collect();
     let in_wallets: u128 = wallets.iter().map(|(_, holds, _)| holds).sum();
     let staked: u128 = wallets.iter().map(|(_, _, staked)| *staked as u128).sum();
+    let delegated: u128 = state.each_delegations().map(|(id, _)| behind(id) as u128).sum();
+    let delegators = state.each_delegations().filter(|(id, _)| behind(id) > 0).count() as u64;
     let unstaking: u128 = state
         .each_account()
         .map(|(_, a)| a.unstaking as u128 + a.releases.iter().map(|(_, amount)| *amount as u128).sum::<u128>())
-        .sum();
+        .sum::<u128>()
+        + state
+            .each_delegations()
+            .map(|(_, record)| {
+                let leaving: u128 = record.leaving.iter().map(|(_, amount)| *amount as u128).sum();
+                leaving + record.releases.iter().map(|(_, _, amount)| *amount as u128).sum::<u128>()
+            })
+            .sum::<u128>();
     wallets.sort_by_key(|b| std::cmp::Reverse(b.1));
     let share = |n: usize| {
         if in_wallets == 0 {
@@ -128,7 +148,9 @@ pub fn of(state: &State, epoch: u64, start_time: u64, cap: u64, now: u64) -> Tok
         burned: holds(&FORFEITED),
         locked: state.escrowed(),
         staked,
+        delegated,
         unstaking,
+        delegators,
         stakers: wallets.iter().filter(|(_, _, staked)| *staked > 0).count() as u64,
         accounts: wallets.len() as u64,
         holding: wallets.iter().filter(|(_, holds, _)| *holds > 0).count() as u64,
@@ -187,6 +209,7 @@ mod tests {
         let bytes = borsh::to_vec(&(&accounts, &BTreeSet::<Hash32>::new())).unwrap();
         let state = State::from_snapshot(&bytes, Default::default()).unwrap();
         let t = of(&state, 9, 0, 100_000_000 * COIN as u64, 3600);
+        assert_eq!((t.delegated, t.delegators), (0, 0));
         assert_eq!(t.released, 1_000 * COIN as u64);
         assert_eq!(t.rewards_pot, 50 * COIN);
         assert_eq!(t.in_wallets, 750 * COIN + 50 * COIN + COIN / 2);
@@ -197,5 +220,31 @@ mod tests {
         let wallets: Vec<u64> = t.buckets.iter().map(|b| b.wallets).collect();
         assert_eq!(wallets, vec![1, 1, 1, 0, 0, 0]);
         assert!(t.per_hour > 0);
+    }
+
+    #[test]
+    fn coins_behind_other_peoples_validators_count_as_held_and_staked() {
+        use orien_ledger::{Delegations, Escrow};
+        let (runs, backs) = (Hash32([7; 32]), Hash32([8; 32]));
+        let mut accounts = BTreeMap::new();
+        accounts.insert(MINT, account(-1_050 * COIN as i128, 0));
+        accounts.insert(runs, account(300 * COIN as i128, 200 * COIN as u64));
+        accounts.insert(backs, account(100 * COIN as i128, 0));
+        let record = Delegations {
+            behind: vec![(runs, 400 * COIN as u64)],
+            leaving: vec![(runs, 50 * COIN as u64)],
+            ..Delegations::default()
+        };
+        let delegations = BTreeMap::from([(backs, record)]);
+        let none = BTreeMap::<(Hash32, u64), Escrow>::new();
+        let revealed = BTreeMap::<(Hash32, u64), ([u8; 32], u64)>::new();
+        let bytes = borsh::to_vec(&(&accounts, &BTreeSet::<Hash32>::new(), &none, &revealed, &delegations)).unwrap();
+        let state = State::from_snapshot(&bytes, Default::default()).unwrap();
+        let t = of(&state, 9, 0, 100_000_000 * COIN as u64, 3600);
+        assert_eq!(t.in_wallets, 1_050 * COIN);
+        assert_eq!((t.staked, t.delegated, t.unstaking), (600 * COIN, 400 * COIN, 50 * COIN));
+        assert_eq!((t.stakers, t.delegators), (2, 1));
+        // The one with coins behind a validator holds the most.
+        assert_eq!((t.top[0].address.clone(), t.top[0].holds, t.top[0].staked), (backs.to_string(), 550 * COIN, 400 * COIN as u64));
     }
 }

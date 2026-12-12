@@ -1773,3 +1773,80 @@ async fn direct_messages_are_translated_only_for_their_two_people_and_never_when
     let (status, _) = market.ask("POST", &path, Some(&maya), Some(json!({ "lang": "ja", "ids": [from_sam] }))).await;
     assert_eq!(status, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn validators_are_listed_with_their_checks_and_their_operators_profile() {
+    use orien_ledger::{Member, Operator};
+    const COIN: u64 = 1_000_000_000;
+    let fake = Arc::new(Fake::default());
+    let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), fake.clone(), MARKET);
+    let market = Market { app: Arc::new(app.unwrap().with_prices(Prices::fixed_for_tests(65_000.0))) };
+
+    // Nothing to show while no validator can list them.
+    let (status, _) = market.ask("GET", "/api/market/validators", None, None).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+
+    // Aurora runs a validator, and has verified the wallet whose stake
+    // backs it. Nobody has put a name to the other one, and it is neither
+    // reachable nor among this hour's validators.
+    let token = sign_in_for_tests(&market.app, "Aurora");
+    let (_, me) = market.ask("GET", "/api/market/me", Some(&token), None).await;
+    let wallet = me["account"]["wallet"].as_str().expect("the account's wallet").to_string();
+    let (aurora, other) = (wallet.parse().unwrap(), orien_crypto::Hash32([9; 32]));
+    let operator = |account, address: &str, delegated, commission| Operator {
+        account,
+        address: address.into(),
+        key: orien_crypto::Hash32([1; 32]),
+        own: 10_000 * COIN,
+        delegated,
+        backers: (delegated > 0) as u32,
+        commission,
+        raise: None,
+    };
+    let member = |account, stake, address: &str| Member {
+        root: orien_crypto::Hash32([1; 32]),
+        height: 16,
+        stake,
+        address: address.into(),
+        account,
+        seat: account.is_none().then_some(0),
+    };
+    *fake.members.lock().unwrap() =
+        vec![member(None, 2_940_000 * COIN, "seat:7101"), member(Some(aurora), 60_000 * COIN, "203.0.113.5:7101")];
+    *fake.answering.lock().unwrap() = vec![("203.0.113.5:7101".into(), Some("1.11.0".into()))];
+    *fake.operators.lock().unwrap() = Some(orien_net::client::Operators {
+        epoch: 700,
+        from: 690,
+        operators: vec![
+            operator(aurora, "203.0.113.5:7101", 50_000 * COIN, 50_000),
+            operator(other, "203.0.113.9:7101", 0, 500_000),
+        ],
+        agreed: true,
+    });
+
+    let (status, body) = market.ask("GET", "/api/market/validators", None, None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!((body["epoch"].clone(), body["open"].clone(), body["opens_at"].clone()), (json!(700), json!(true), json!(690)));
+    assert_eq!(body["newest_release"], "1.11.0");
+    let failing = |listed: &Value| -> Vec<String> {
+        let checks = listed["checks"].as_array().unwrap();
+        checks.iter().filter(|check| check["ok"] == false).map(|check| check["id"].as_str().unwrap().to_string()).collect()
+    };
+    let first = &body["validators"][0];
+    assert_eq!(first["account"], wallet);
+    assert_eq!(first["profile"]["name"], "Aurora");
+    assert_eq!((first["commission_percent"].clone(), first["backers"].clone()), (json!("5"), json!(1)));
+    assert_eq!(first["staked_behind"], (50_000 * COIN).to_string());
+    assert_eq!(first["room"], (150_000 * COIN).to_string());
+    assert!((first["vote_share"].as_f64().unwrap() - 0.02).abs() < 1e-9);
+    // No checkpoints are known in this test, so its record is too short to
+    // go by; everything else about it is in order.
+    assert_eq!(failing(first), ["agreeing"]);
+    assert_eq!(first["stakeable"], false);
+
+    let second = &body["validators"][1];
+    assert_eq!(second["profile"], Value::Null);
+    assert_eq!(failing(second), ["reachable", "agreeing", "current", "chosen", "named"]);
+    assert!(second["checks"][0]["says"].as_str().unwrap().contains("203.0.113.9:7101"));
+    assert_eq!((second["weight"].clone(), second["stakeable"].clone()), (Value::Null, json!(false)));
+}

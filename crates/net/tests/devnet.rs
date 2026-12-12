@@ -2933,6 +2933,9 @@ fn a_network_opens_staking_behind_validators_at_the_epoch_it_names() {
     assert!(votes.is_empty());
     assert!(refusals.iter().all(|(_, reason)| reason.contains("opens at epoch 6")), "{refusals:?}");
     assert_eq!(client.operators().map(|listed| listed.from), Some(6));
+    // A validator says which release it runs, for those who check that
+    // validators keep up to date.
+    assert!(matches!(net.ask(0, &Request::Release), Response::Release(release) if release == env!("CARGO_PKG_VERSION")));
     // Nothing else is held up: the account was not touched.
     net.pay_through("bob", carol, 5);
 

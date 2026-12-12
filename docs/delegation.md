@@ -2,10 +2,11 @@
 
 Built so far: the ledger rules (`crates/ledger/src/delegation.rs`, and the
 parts of `state.rs` and `close.rs` that use them), the network side
-(`crates/net`), and `orien delegate`, `orien undelegate`, `orien commission`,
-`orien validators` and `orien staked`. Still to come: validator health checks
-and signed profiles on the Market server, and the Staking screens in Orien
-Wallet.
+(`crates/net`), `orien delegate`, `orien undelegate`, `orien commission`,
+`orien validators` and `orien staked`, and the Market server's list of
+validators with their health checks and their operators' profiles
+(`crates/market/src/validators.rs`). Still to come: the Staking screens in
+Orien Wallet.
 
 **Not open on the live network.** `LIVE_DELEGATION_FROM` in
 `crates/ledger/src/work.rs` is "never" until an epoch is chosen and
@@ -140,6 +141,39 @@ Wallets ask validators for:
   whether two thirds agreed. What matters before staking can be checked:
   the operator's account and commission by proof, and its weight from the
   checkpoints.
+
+## Which validators a wallet offers
+
+The network takes a stake behind any validator. Orien Wallet is stricter:
+it offers a validator only when it passes every check below, and shows the
+rest greyed out with the reason, so an operator can see what to fix. The
+Market server runs the checks and serves the result at
+`GET /api/market/validators`, looked up afresh at most once a minute.
+
+| Check | Passes when |
+| --- | --- |
+| `reachable` | The address its stake names answers a wallet's request from the Market server, for this network. |
+| `agreeing` | It holds at least 11 in 12 of the latest checkpoints it was a validator for (22 of 24), and has been one for at least 3. |
+| `current` | It runs the newest release any listed validator runs, or that release has been out for less than a day. A validator from before the `Release` request fails. |
+| `chosen` | It is one of this epoch's validators, which takes 10,000 ORN of its operator's own. |
+| `room` | Coins behind it are under 20 times its operator's own stake. |
+| `named` | Its operator has verified the validator's wallet with an Orien Network account, whose profile then shows. |
+| `steady` | No commission raise is on its way. |
+
+Each check comes with a sentence in plain words, such as "Wallets can't
+reach this validator at 203.0.113.5:7101. Open that port to the internet,
+or check the firewall."
+
+**Who runs it.** A validator's name, picture, "about" and contact links are
+its operator's Orien Network profile. The operator proves the validator is
+theirs the way any wallet is proven in Orien Wallet: by verifying the
+wallet whose stake backs it, which takes a small payment only that wallet
+can sign. Nobody can put a name on someone else's validator, and the words
+and picture are screened like every profile's.
+
+The explorer's supply figures and address pages count coins behind
+validators as staked, and coins released from behind them as on their way
+back.
 
 ## Rolling it out
 

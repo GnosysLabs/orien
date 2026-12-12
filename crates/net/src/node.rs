@@ -1790,6 +1790,7 @@ impl Core {
                 from: self.committee.delegation_from(),
                 operators: self.operators.get_or_insert_with(|| self.start.operators()).clone(),
             },
+            Request::Release => Response::Release(env!("CARGO_PKG_VERSION").to_string()),
             Request::Pending(id) => Response::Pending(self.unfinished.get(&id).cloned()),
             Request::Root => Response::Root(*self.root.get_or_insert_with(|| self.state.root())),
             Request::Evidence(id) => Response::Evidence(

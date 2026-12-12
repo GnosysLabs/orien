@@ -61,6 +61,8 @@ pub struct App {
     review: Option<Review>,
     /// What the explorer pages have already asked the network.
     explorer: crate::explorer::Explorer,
+    /// The validators people can stake behind, as last looked up.
+    validators: crate::validators::Validators,
     /// Who may register websites for Sign in with Orien.
     sign_in: crate::oidc::Gate,
     /// The community's leaderboards, kept current by its watcher.
@@ -136,6 +138,7 @@ impl App {
             pairs: crate::pair::Mailboxes::default(),
             review: None,
             explorer: crate::explorer::Explorer::default(),
+            validators: crate::validators::Validators::default(),
             sign_in: crate::oidc::Gate::default(),
             community: crate::community::Community::default(),
             spendable: Mutex::new(HashMap::new()),
@@ -341,6 +344,20 @@ impl App {
 
     pub(crate) fn explorer(&self) -> &crate::explorer::Explorer {
         &self.explorer
+    }
+
+    pub(crate) fn validators(&self) -> &crate::validators::Validators {
+        &self.validators
+    }
+
+    /// Whose each of these verified wallets is, as anyone may see it.
+    pub(crate) fn wallet_profiles(&self, addresses: &[String]) -> anyhow::Result<Vec<(String, crate::proofs::WalletProfile)>> {
+        self.store.lock().unwrap().wallet_profiles(addresses, None)
+    }
+
+    /// A wallet's owner as the apps are told of them.
+    pub(crate) fn public_wallet_profile(&self, profile: crate::proofs::WalletProfile) -> serde_json::Value {
+        public_wallet_profile(&self.origin, profile)
     }
 
     pub(crate) fn payments(&self) -> Arc<dyn Payments> {
@@ -591,6 +608,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::support::routes())
         .merge(crate::exchanges::routes())
         .merge(crate::solana_relay::routes())
+        .route("/api/market/validators", get(crate::validators::list).options(open_preflight))
         .route("/api/explorer/overview", get(crate::explorer::overview))
         .route("/api/explorer/checkpoints", get(crate::explorer::checkpoints))
         .route("/api/explorer/checkpoints/{epoch}", get(crate::explorer::checkpoint))
