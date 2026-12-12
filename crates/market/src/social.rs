@@ -68,6 +68,16 @@ pub fn tag_asked(tag: &str) -> Option<String> {
     ok.then_some(tag)
 }
 
+/// What a message that only shares a post says, for apps that can't show
+/// the post as a card.
+pub fn shared_words(post: &Value) -> String {
+    let name = post["author"]["name"].as_str().unwrap_or("Orien Network");
+    let body: String = post["body"].as_str().unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
+    let short: String = body.chars().take(140).collect();
+    let more = if body.chars().count() > 140 { "…" } else { "" };
+    if short.is_empty() { format!("Shared a post by {name} from the Community") } else { format!("Shared a post by {name}: “{short}{more}”") }
+}
+
 impl Store {
     pub(crate) fn create_social_tables(&self) -> Result<()> {
         self.db.execute_batch(
@@ -90,7 +100,12 @@ impl Store {
                  tag TEXT NOT NULL,
                  PRIMARY KEY (post, tag)
              );
-             CREATE INDEX IF NOT EXISTS post_tags_by_tag ON post_tags(tag, post);",
+             CREATE INDEX IF NOT EXISTS post_tags_by_tag ON post_tags(tag, post);
+             -- Community posts shared in the group chat.
+             CREATE TABLE IF NOT EXISTS room_posts (
+                 message INTEGER PRIMARY KEY REFERENCES room_messages(id) ON DELETE CASCADE,
+                 post INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE
+             );",
         )?;
         let has_repost: bool =
             self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('posts') WHERE name = 'repost'", [], |row| row.get(0))?;
@@ -339,6 +354,30 @@ impl Store {
         Ok(people)
     }
 
+    /// `author` shares `post` in the group chat, with `body` (checked and
+    /// screened already, or empty) above it.
+    pub fn room_share_post(&self, author: i64, body: &str, post: i64) -> Result<i64> {
+        let original = self.repost_target(post)?;
+        self.may_talk(author)?;
+        self.room_limit(author)?;
+        self.db.execute(
+            "INSERT INTO room_messages (author, body, created) VALUES (?1, ?2, ?3)",
+            params![author, body.trim(), now() as i64],
+        )?;
+        let id = self.db.last_insert_rowid();
+        self.db.execute("INSERT INTO room_posts (message, post) VALUES (?1, ?2)", params![id, original])?;
+        self.bump_room_message(id)?;
+        Ok(id)
+    }
+
+    /// The post a group chat message shares, as `viewer` sees it; a post
+    /// that's gone, or hidden from them, says so.
+    pub(crate) fn room_shared_post(&self, message: i64, viewer: Option<i64>) -> Result<Option<Value>> {
+        let post: Option<i64> = self.db.query_row("SELECT post FROM room_posts WHERE message = ?1", [message], |row| row.get(0)).optional()?;
+        let Some(post) = post else { return Ok(None) };
+        Ok(Some(self.one_post(viewer, post)?.unwrap_or_else(|| json!({ "id": post, "gone": true }))))
+    }
+
     fn may_repost(&self, account: i64) -> Result<()> {
         if self.verified_wallets(account)?.is_empty() {
             bail!("verify one of your wallets first: only accounts with a verified wallet can repost");
@@ -517,6 +556,22 @@ mod tests {
         let feed = store.feed(Some(sam), None, None, Some("people"), None, "repost", None).unwrap();
         assert_eq!(feed.len(), 1);
         assert_eq!(feed[0]["quote"]["gone"], true);
+    }
+
+    #[test]
+    fn a_post_shared_in_the_group_chat_shows_as_a_card() {
+        let (store, maya, sam, _) = people();
+        let post = store.add_post(maya, "First block mined", None).unwrap();
+        store.room_share_post(sam, "", post).unwrap();
+        store.room_share_post(sam, "look at this", post).unwrap();
+        let page = store.room_rows(None, false, "m.removed = 0", "ASC", 0, 10).unwrap();
+        assert_eq!(page[0]["post"]["id"], post);
+        assert_eq!(page[0]["post_only"], true);
+        assert_eq!(page[0]["body"], "Shared a post by Maya: “First block mined”");
+        assert_eq!(page[1]["body"], "look at this");
+        store.remove_own_post(maya, post).unwrap();
+        let page = store.room_rows(None, false, "m.removed = 0", "ASC", 0, 10).unwrap();
+        assert_eq!(page[0]["post"]["gone"], true);
     }
 
     #[test]
