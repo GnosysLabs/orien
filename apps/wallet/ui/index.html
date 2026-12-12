@@ -1407,8 +1407,16 @@
   .sl-info { min-width: 0; width: 100%; }
   .sl-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
   .sl-name .badges { font-size: 26px; }
+  /* The name as the wordmark: spaced capitals in Jost with the pearl sheen
+     drifting, a soft shadow keeping it clear of any banner. */
+  .sl-hero .sl-name span { font: 500 34px/1.1 "Jost", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; overflow-wrap: anywhere;
+    background: var(--pearl); background-size: 300% 100%; animation: drift 24s linear infinite;
+    -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none !important;
+    filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.55)); }
+  :is([data-theme="daylight"], [data-base="light"]) .sl-hero .sl-name span { background-image: var(--brand); filter: none; }
   @media (min-width: 720px) {
-    .sl-hero { flex-direction: row; align-items: flex-start; gap: 24px; padding: 28px; text-align: left; }
+    .sl-hero { flex-direction: row; align-items: center; gap: 28px; padding: 28px; text-align: left; }
+    .sl-hero .sl-name span { font-size: 50px; }
     .sl-hero.banner { padding-top: 28px; min-height: 224px; }
     .sl-art { inset: 0 0 0 auto; width: 75%; height: auto; }
     .sl-art img { -webkit-mask-image: linear-gradient(to left, black 30%, transparent); mask-image: linear-gradient(to left, black 30%, transparent); }
@@ -3813,6 +3821,9 @@
   .cm-filter { display: flex; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
   .cm-filter button { position: relative; flex: 1; height: 40px; border: 0; background: transparent; color: var(--dim); font-weight: 600; font-size: 13.5px; cursor: pointer; }
   .cm-filter button.on { color: var(--ink); }
+  body:not(.phone) #sl-filter { position: sticky; top: 3px; z-index: 5; }
+  body:not(.phone) #sl-filter.under-pill { padding-left: var(--sl-pill, 140px); background: var(--glass);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35); }
   #sl-filter button { min-width: 0; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cm-filter button.on::after { content: ""; position: absolute; left: 36%; right: 36%; bottom: 0; height: 3px; border-radius: 3px;
     background: var(--pearl); background-size: 300% 100%; }
@@ -3866,6 +3877,7 @@
   .cm-suggest .cm-row { cursor: default; }
   .cm-follow { flex: none; height: 30px; min-width: 0; padding: 0 14px; font-size: 12.5px; }
   .cm-follow.on { background: transparent; color: var(--ink); border: 1px solid var(--line); animation: none; }
+  @media (hover: hover) { .pill.pearl.cm-follow.on:hover { background: rgba(var(--tint), 0.06); filter: none; } }
   .cm-board .cm-rows-end { height: 8px; }
   .cm-reposted { display: flex; align-items: center; gap: 6px; margin: -2px 0 10px; font-size: 12.5px; font-weight: 600; color: var(--dim); }
   .cm-reposted svg { width: 14px; height: 14px; }
@@ -3891,6 +3903,48 @@
   .cm-fresh .faces { display: flex; }
   .cm-fresh .faces .face { width: 22px; height: 22px; font-size: 10px; margin-left: -6px; border: 2px solid var(--surface); }
   .cm-fresh .faces .face:first-child { margin-left: 0; }
+  /* Small windows: the profile's cards are their own tab, About, beside
+     the posts, so the posts aren't below a long column of cards. */
+  .sl-about-tab { display: none; }
+  @media (max-width: 859px) {
+    #sl-filter .sl-about-tab { display: block; }
+    .sl-main { order: 1; }
+    .sl-side { order: 2; }
+    #seller:not(.about) .sl-side { display: none; }
+    #seller.about :is(#sl-feed, #sl-feed-more) { display: none !important; }
+    #seller.about .sl-main { padding-bottom: 0; }
+  }
+  /* The side column of a profile: About first, then what they're part of. */
+  .sl-about { padding-bottom: 14px; }
+  .sl-about > :not(h3) { padding: 0 14px; }
+  .sl-side .sl-bio { margin: 6px 0 0; text-align: left; font-size: 13.5px; color: var(--ink); }
+  .sl-side .sl-since { margin-top: 8px; text-align: left; font-size: 12.5px; }
+  .sl-side .sl-counts { justify-content: flex-start; align-items: center; margin-top: 10px; padding-left: 14px; padding-right: 14px; gap: 6px 14px; font-size: 13px; }
+  .sl-badge-row .badge { margin-top: 2px; }
+  .sl-side .sl-contact { justify-content: flex-start; margin-top: 12px; gap: 6px; }
+  .sl-side .sl-chip { height: 32px; padding: 0 10px; border-radius: 10px; font-size: 12.5px; }
+  .sl-side .sl-chip svg { width: 14px; height: 14px; }
+  .sl-known-line { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 14px 14px; border: 0; background: none; color: var(--dim);
+    font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer; }
+  .sl-known-line b { color: var(--ink); font-weight: 600; }
+  .sl-faces { display: flex; flex: none; }
+  .sl-faces .face { width: 28px; height: 28px; font-size: 11px; box-shadow: 0 0 0 2px var(--surface); }
+  .sl-faces .face + .face { margin-left: -8px; }
+  .sl-badge-row { display: flex; gap: 12px; padding: 8px 14px; }
+  .sl-badge-row:last-child { padding-bottom: 14px; }
+  .sl-badge-row .badge { flex: none; font-size: 26px; }
+  .sl-badge-row > div > b { display: block; font-size: 13.5px; }
+  .sl-badge-row > div > span { display: block; margin-top: 2px; color: var(--dim); font-size: 12px; line-height: 1.45; }
+  .sl-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px 14px 14px; }
+  .sl-gallery > div { aspect-ratio: 1; overflow: hidden; border-radius: 10px; background: var(--surface-hover); }
+  .sl-gallery img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+  .sl-gallery > div:first-child { border-top-left-radius: 14px; }
+  .sl-val { padding: 4px 14px 14px; }
+  .sl-val .sl-stats { margin: 6px 0 12px; border: 1px solid var(--line); border-radius: 12px; }
+  .sl-val .pill { width: 100%; height: 38px; }
+  .sl-val .cm-note { padding: 0; border: 0; }
+  #sl-similar .cm-row .cm-follow { margin-left: auto; }
+  #sl-similar { padding-bottom: 6px; }
   .sl-counts { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; font-size: 13.5px; color: var(--dim); }
   .sl-counts button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
   .sl-counts b { color: var(--ink); margin-right: 4px; }
@@ -3898,6 +3952,11 @@
   @media (hover: hover) { .sl-counts button:hover { text-decoration: underline; text-underline-offset: 2px; } }
   .sl-follow { height: 40px; min-width: 104px; padding: 0 18px; }
   .sl-follow.on { background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--ink); border: 1px solid rgba(var(--tint), 0.14); animation: none; }
+  /* Following stays dark under the pointer, just a little lighter, and fades
+     back with no clear moment: the colour under the pearl is already this
+     dark, so going between the two never passes through transparent. */
+  .pill.pearl.sl-follow { background-color: color-mix(in srgb, var(--surface) 72%, transparent); }
+  @media (hover: hover) { .pill.pearl.sl-follow.on:hover { background: color-mix(in srgb, var(--surface-hover) 86%, transparent); border-color: rgba(var(--tint), 0.24); filter: none; } }
   body.phone .sl-follow { height: 46px; }
   #sh-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: var(--veil); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   #sh-card { width: min(460px, 100%); border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); overflow: hidden; }
@@ -3918,6 +3977,8 @@
   .rm-post-eyebrow { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
   .rm-post-eyebrow svg { width: 13px; height: 13px; color: var(--dim); }
   .rm-post .cm-quote-head .face { width: 26px; height: 26px; font-size: 11px; }
+  .rm-post :is(.cm-video, .cm-media, .cm-link) { margin-top: 10px; }
+  .rm-post .cm-media { max-width: 100%; }
   .rm-post-foot { display: flex; gap: 14px; margin-top: 10px; font-size: 12.5px; color: var(--dim); }
   .rm-post-foot span { display: inline-flex; align-items: center; gap: 5px; }
   .rm-post-foot svg { width: 14px; height: 14px; }
@@ -5677,24 +5738,31 @@
       </div>
       <div class="sl-hero" id="sl-hero">
         <div class="sl-art" id="sl-banner"></div>
-        <div class="sl-actions" id="sl-actions" hidden><button class="pill pearl sl-follow" id="sl-follow" hidden>Follow</button><button class="sl-act main" id="sl-message" title="Message" aria-label="Message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></button><button class="sl-act main" id="sl-send" title="Send ORN" aria-label="Send ORN" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button><button class="sl-act main" id="sl-add" title="Add to contacts" aria-label="Add to contacts" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg></button></div>
+        <div class="sl-actions" id="sl-actions" hidden><button class="pill pearl sl-follow" id="sl-follow" hidden>Follow</button><button class="sl-act main" id="sl-message" title="Message" aria-label="Message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></button><button class="sl-act main" id="sl-send" title="Send ORN" aria-label="Send ORN" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button></div>
         <span class="face sl-face" id="sl-face"></span>
         <div class="sl-info">
           <div class="sl-name" id="sl-name"></div>
-          <div class="sl-since" id="sl-since"></div>
-          <div class="sl-counts" id="sl-counts" hidden></div>
-          <div class="sl-bio" id="sl-bio"></div>
-          <div class="sl-contact" id="sl-contact"></div>
-          <div class="sl-contact" id="sl-sol-wallets" hidden></div>
         </div>
       </div>
       <div class="sl-layout">
-        <aside class="sl-side">
+        <aside class="sl-side" id="sl-side">
+          <div class="cm-box cm-board sl-about" id="sl-about"><h3>About</h3>
+            <div class="sl-bio" id="sl-bio"></div>
+            <div class="sl-since" id="sl-since"></div>
+            <div class="sl-counts" id="sl-counts" hidden></div>
+            <div class="sl-contact" id="sl-contact"></div>
+            <div class="sl-contact" id="sl-sol-wallets" hidden></div>
+          </div>
+          <div class="cm-box cm-board" id="sl-known" hidden></div>
+          <div class="cm-box cm-board" id="sl-validator" hidden></div>
           <div class="cm-box cm-board" id="sl-mining" hidden></div>
+          <div class="cm-box cm-board" id="sl-badges" hidden></div>
+          <div class="cm-box cm-board" id="sl-photos" hidden></div>
           <div class="cm-box cm-board" id="sl-wallets" hidden></div>
+          <div class="cm-box cm-board" id="sl-similar" hidden></div>
         </aside>
         <div class="sl-main">
-          <div class="cm-filter" id="sl-filter" role="tablist"><button class="on" data-sl-only="">All</button><button data-sl-only="people" id="sl-only-name"></button><button data-sl-only="network">Network</button></div>
+          <div class="cm-filter" id="sl-filter" role="tablist"><button class="on" data-sl-only="people" id="sl-only-name"></button><button data-sl-only="network">Network</button><button class="sl-about-tab" id="sl-about-tab">About</button></div>
           <div class="cm-feed" id="sl-feed"></div>
           <button class="pill mk-more" id="sl-feed-more" hidden>Show more</button>
         </div>
@@ -7509,6 +7577,13 @@
     if (!(screen instanceof Element) || !screen.classList.contains("screen")) return;
     const top = screen.querySelector(":scope > .topline") || (phone && screen.querySelector(":scope > .st-side > .topline"));
     if (top) top.classList.toggle("stuck", screen.scrollTop > 4);
+    // A profile's tabs stay at the top beside that pill, as one bar, so the
+    // posts pass under both and nothing peeks out from behind the pill.
+    if (screen.id === "seller" && top && !phone) {
+      const f = $("sl-filter"), at = f.getBoundingClientRect(), under = screen.scrollTop > 4 && at.top < top.getBoundingClientRect().bottom;
+      if (under) f.style.setProperty("--sl-pill", `${Math.max(0, top.getBoundingClientRect().right - at.left + 10)}px`);
+      f.classList.toggle("under-pill", under);
+    }
   }, { capture: true, passive: true });
   function problem(id, text) { $(id).textContent = String(text); $(id).hidden = false; problemArm($(id)); feel("error"); if (id !== "bug-problem") bugError(text); }
   // Red notices clear themselves: a few seconds after they show, or as
@@ -15704,7 +15779,11 @@
     }
     document.addEventListener("scroll", hide, true);
   }
-  const cm = { only: "people", open: new Set(), repliesOf: new Map(), posts: [], more: false, you: null, reactions: ["⛏️", "🔥", "❤️", "👏", "😂"], max: 500, thread: null, replies: [], picking: 0, answering: new Map(), rdraft: new Map() };
+  const cm = { only: "people", open: new Set(), repliesOf: new Map(), posts: [], more: false, you: null, reactions: ["⛏️", "🔥", "❤️", "👏", "😂"], max: 500, thread: null, replies: [], picking: 0, answering: new Map(), rdraft: new Map(),
+    // Posts and replies in the reader's language, as in the group chat (by
+    // language, then post id): made once on the server and kept there for
+    // everyone reading in that language.
+    tr: {}, trTried: {}, trPending: new Set(), orig: new Set(), trBusy: false };
   const cmCall = (method, path, body) => invoke("market_call", { method, path: "/community" + path, body: body === undefined ? null : body });
   const EYEBROWS = { record: "New record", welcome: "Welcome", milestone: "Milestone", streak: "On a streak", top_day: "Top miner of the day", supply: "ORN mined", validator: "New validator" };
   // The network's newer kinds of post: the feed sends them only to apps that ask.
@@ -15865,6 +15944,37 @@
     return t && t.count ? `<span class="cm-tips" title="Tipped ${cmOrn(t.orn)} ORN by ${t.count.toLocaleString()} ${t.count === 1 ? "person" : "people"}"><span class="cm-coin">${COINS_ICON}</span><b class="pearl-text">${cmOrn(t.orn)} ORN</b><span class="cm-tips-n">${t.count.toLocaleString()} ${t.count === 1 ? "tip" : "tips"}</span></span>` : "";
   }
   const SMILE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg>';
+  const cmTr = (id) => { const t = translateOn && (cm.tr[document.documentElement.lang || "en"] || {})[id]; return typeof t === "string" ? t : null; };
+  const cmBody = (p) => (!cm.orig.has(p.id) && cmTr(p.id)) || p.body;
+  const cmTrPill = (p) => p.body ? trPill(p.id, p.body, cm.trPending.has(p.id), !!cmTr(p.id), !cm.orig.has(p.id), "data-cm-orig") : "";
+  // Every post and reply showing, newest first, sent to be translated once
+  // (as the group chat's messages are), then everything is drawn again.
+  async function cmTranslate() {
+    const lang = document.documentElement.lang || "en";
+    if (cm.trBusy || !translateOn) return;
+    const kept = cm.tr[lang] || (cm.tr[lang] = {}), tried = cm.trTried[lang] || (cm.trTried[lang] = {});
+    const want = [];
+    const add = (p) => { if (!p || p.hidden || p.kind !== "post") return; if (p.body) want.push(p.id); if (p.quote && p.quote.body && p.quote.kind === "post") want.push(p.quote.id); };
+    const lists = [cm.pinned ? [cm.pinned] : [], cm.thread && !$("cm-thread").hidden ? [cm.thread] : [], cm.posts];
+    if (!$("seller").hidden) lists.push(sl.posts || []);
+    for (const list of lists) for (const p of list) { add(p); if (cm.open.has(p.id) || (cm.thread && cm.thread.id === p.id)) for (const r of cm.repliesOf.get(p.id) || []) add(r); }
+    const ids = [...new Set(want)].filter((id) => !(id in kept) && !(Date.now() - (tried[id] || 0) < 60000)).slice(0, 40);
+    if (!ids.length) return;
+    cm.trBusy = true;
+    for (const id of ids) { tried[id] = Date.now(); cm.trPending.add(id); }
+    cmRepaintAll();
+    try {
+      const a = await mk("POST", "/community/translate", { lang, ids });
+      for (const [id, text] of Object.entries(a.translations || {})) kept[id] = text;
+    } catch {} finally { cm.trBusy = false; for (const id of ids) cm.trPending.delete(id); }
+    cmRepaintAll();
+  }
+  // Wherever posts are showing: Community (and a profile with it), and a
+  // post opened on its own.
+  function cmRepaintAll() {
+    if (!$("cm-thread").hidden && cm.thread) cmPaintThread();
+    if (!$("community").hidden || !$("seller").hidden) cmPaintFeed();
+  }
   function cmCard(post, inThread) {
     // Orien Exchange is gone from the app: its trades aren't news here.
     if (post.kind === "swap" || post.hidden) return "";
@@ -15879,7 +15989,7 @@
     const top = !inThread && !post.parent;
     return `<article class="cm-card${network ? " network" : ""}" data-post="${post.id}">${art}
       <div class="cm-in">${post.reposted_by ? cmRepostedBy(post) : ""}<div class="cm-head">${head}</div>
-      ${network ? cmNews(post) : `${post.body ? `<div class="cm-text">${cmLinked(post.body, post.mentions || [])}</div>` : ""}${cmYouTube(post.body)}${cmMedia(post)}${post.quote ? cmQuote(post.quote) : ""}`}
+      ${network ? cmNews(post) : `${post.body ? `<div class="cm-text">${cmLinked(cmBody(post), post.mentions || [])}</div>${cmTrPill(post)}` : ""}${cmYouTube(post.body)}${cmMedia(post)}${post.quote ? cmQuote(post.quote) : ""}`}
       <div class="cm-foot">${replies}${top ? cmRepostChip(post) : ""}${chips}<button class="cm-chip" data-pick="${post.id}" aria-label="React" title="React">${SMILE_ICON}</button>${!network && !post.mine && post.author && post.author.tip_to ? `<button class="cm-chip" data-tip="${post.id}" title="Tip ${esc(post.author.name || "")} some ORN">${COINS_ICON}<span>Tip</span></button>` : ""}${network ? "" : cmTips(post)}${top ? cmShareChip(post) : ""}</div>
       ${!post.parent && !inThread && cm.open.has(post.id) ? cmInline(post) : ""}</div></article>`;
   }
@@ -15900,7 +16010,7 @@
       return `<div class="cm-reply-row" data-post="${r.id}">
         <span data-user="${esc(name)}">${cmFace(r.author)}</span>
         <div class="cm-reply-main"><div class="cm-reply-head"><b data-user="${esc(name)}">${esc(name)}</b>${badgeRow(r.author && r.author.badges)}<span class="cm-when">· ${ago(r.created)}</span>${!r.mine ? `<button class="cm-more" data-post-menu="${r.id}" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>` : ""}${r.mine ? `<button class="cm-del" data-del="${r.id}" data-parent="${post.id}" aria-label="Delete" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>` : ""}</div>
-        ${r.body ? `<div class="cm-text">${cmLinked(r.body, r.mentions || [])}</div>` : ""}${cmYouTube(r.body)}${cmMedia(r)}
+        ${r.body ? `<div class="cm-text">${cmLinked(cmBody(r), r.mentions || [])}</div>${cmTrPill(r)}` : ""}${cmYouTube(r.body)}${cmMedia(r)}
         <div class="cm-foot">${(r.reactions || []).map((x) => `<button class="cm-chip${x.me ? " on" : ""}" data-react="${r.id}" data-parent="${post.id}" data-emoji="${esc(x.emoji)}"${reactWho(x)}><span>${esc(x.emoji)}</span><b>${x.count}</b></button>`).join("")}<button class="cm-chip bare" data-pick="${r.id}" data-parent="${post.id}" aria-label="React" title="React">${SMILE_ICON}</button>${r.id === root ? `<button class="cm-chip bare" data-answer="${post.id}:${root}:${esc(name)}" title="Reply to ${esc(name)}">${REPLY_ARROW}<span>Reply</span></button>` : ""}${!r.mine && r.author && r.author.tip_to ? `<button class="cm-chip bare" data-tip="${r.id}" title="Tip ${esc(name)} some ORN">${COINS_ICON}<span>Tip</span></button>` : ""}${cmTips(r)}</div></div></div>`;
     };
     const box = (key, placeholder, small) => you && you.verified
@@ -15996,6 +16106,7 @@
     cmFitRail();
     // A profile's posts open, react and reply the same way.
     if (!$("seller").hidden) slPaintFeed();
+    cmTranslate();
   }
   // Who's here: verified people post; others are told how.
   function cmPaintYou() {
@@ -16198,6 +16309,7 @@
     cm.open.add(p.id);
     $("cm-thread-post").innerHTML = cmCard(p);
     if (!was) cm.open.delete(p.id);
+    cmTranslate();
   }
   async function cmOpenThread(id) {
     const known = cm.posts.find((p) => p.id === id);
@@ -16399,6 +16511,14 @@
   const rvis = (sel) => [...document.querySelectorAll(sel)].find((el) => el.offsetParent !== null) || document.querySelector(sel);
   async function cmClick(e) {
     if (e.target.closest("[data-join]")) return cmJoin();
+    // Translated: the original one tap away, and back.
+    const orig = e.target.closest("[data-cm-orig]");
+    if (orig) {
+      const id = Number(orig.dataset.cmOrig);
+      if (cm.orig.has(id)) cm.orig.delete(id); else cm.orig.add(id);
+      cmRepaintAll();
+      return;
+    }
     if (await cmReplyTools(e)) return;
     // The network's posts point on: swap history, or the network map.
     const go = e.target.closest("[data-news-go]");
@@ -16967,7 +17087,7 @@
     const network = q.kind !== "post";
     const name = network ? "Orien Network" : (q.author && q.author.name) || "";
     const face = network ? cmFace(null) : cmPerson(name, q.author && q.author.picture);
-    const text = network ? (EYEBROWS[q.kind] || "Orien Network") : q.body || "";
+    const text = network ? (EYEBROWS[q.kind] || "Orien Network") : cmBody(q) || "";
     const pic = q.pictures && q.pictures[0] ? picImg(q.pictures[0].name).replace("<img ", '<img class="cm-quote-pic" ') : q.gif ? `<img class="cm-quote-pic" src="${esc(q.gif.preview || q.gif.url)}" alt="">` : "";
     return `<${still ? "div" : "button"} class="cm-quote"${still ? "" : ` data-quote-open="${q.id}"`}>${cmArtOf(q)}<div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${text ? `<div class="cm-quote-text">${esc(text)}</div>` : ""}${pic}</${still ? "div" : "button"}>`;
   }
@@ -17139,14 +17259,18 @@
     const name = network ? "Orien Network" : (q.author && q.author.name) || "";
     const face = network ? cmFace(null) : cmPerson(name, q.author && q.author.picture);
     const text = network ? (EYEBROWS[q.kind] || "Orien Network") : q.body || "";
-    const pic = q.pictures && q.pictures[0] ? picImg(q.pictures[0].name).replace("<img ", '<img class="cm-quote-pic" ') : q.gif ? `<img class="cm-quote-pic" src="${esc(q.gif.preview || q.gif.url)}" alt="">` : "";
+    // What the post carries shows as it does in the feed: its video, photos,
+    // GIF or link preview (a poll is voted on in the Community).
+    const rich = network ? "" : cmYouTube(q.body) + (q.poll ? "" : cmMedia(q));
     const likes = (q.reactions || []).reduce((n, r) => n + (r.count || 0), 0);
     const foot = `<div class="rm-post-foot"><span>${REPLY_ICON}${q.replies || 0}</span><span>${CM_REPOST_ICON}${q.reposts || 0}</span><span>${SMILE_ICON}${likes}</span></div>`;
-    return `<button class="rm-post" data-rm-post="${q.id}">${cmArtOf(q)}<span class="rm-post-in"><div class="rm-post-eyebrow"><span class="pearl-text">Community post</span></div><div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${text ? `<div class="cm-quote-text">${esc(text)}</div>` : ""}${pic}${foot}</span></button>`;
+    return `<div class="rm-post" role="button" tabindex="0" data-rm-post="${q.id}">${cmArtOf(q)}<div class="rm-post-in"><div class="rm-post-eyebrow"><span class="pearl-text">Community post</span></div><div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${text ? `<div class="cm-quote-text">${esc(text)}</div>` : ""}${rich}${foot}</div></div>`;
   }
   document.addEventListener("click", (e) => {
     const card = e.target.closest("[data-rm-post]");
     if (!card) return;
+    // Its photos open big and its link opens, as in the feed.
+    if (e.target.closest("[data-post-url], img[data-big], .cm-video")) return;
     e.preventDefault(); e.stopPropagation();
     cmOpenPost(Number(card.dataset.rmPost));
   }, true);
@@ -17170,6 +17294,7 @@
   async function slLoadSocial(id) {
     const counts = $("sl-counts"), follow = $("sl-follow");
     counts.hidden = true; follow.hidden = true;
+    for (const box of ["sl-known", "sl-photos", "sl-similar"]) $(box).hidden = true;
     if (!id) return;
     let s;
     try { s = await cmCall("GET", `/people/${id}`); } catch { return; }
@@ -17180,7 +17305,53 @@
     follow.hidden = !!me;
     follow.classList.toggle("on", !!s.you_follow);
     follow.textContent = s.you_follow ? "Following" : "Follow";
+    slPaintSocialSide(s);
   }
+  // The side column's people and pictures: who you know that follows them,
+  // a few of their photos, and people like them.
+  function slPaintSocialSide(s) {
+    const known = s.known || { people: [], count: 0 }, kp = known.people || [];
+    $("sl-known").hidden = !kp.length;
+    if (kp.length) {
+      const names = kp.map((p) => `<b>${esc(p.name)}</b>`), others = Math.max(0, (known.count || kp.length) - kp.length);
+      const list = others ? `${names.join(", ")} and ${others} ${others === 1 ? "other" : "others"}` : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+      $("sl-known").innerHTML = `<h3>Followed by people you know</h3><button class="sl-known-line" data-fl="followers"><span class="sl-faces">${kp.map((p) => cmPerson(p.name, p.picture)).join("")}</span><span>Followed by ${list} you follow</span></button>`;
+    }
+    const photos = (s.photos || []).slice(0, 6);
+    $("sl-photos").hidden = !photos.length;
+    $("sl-photos").innerHTML = photos.length ? `<h3>Photos</h3><div class="sl-gallery">${photos.map((p) => `<div>${picImg(p.name).replace("<img ", `<img data-big="${esc(p.name)}" `)}</div>`).join("")}</div>` : "";
+    const similar = s.similar || [];
+    $("sl-similar").hidden = !similar.length;
+    $("sl-similar").innerHTML = similar.length ? "<h3>Similar people to follow</h3>" + similar.map((p) => `<div class="cm-row"><span data-user="${esc(p.name)}">${cmPerson(p.name, p.picture)}</span><span class="cm-rname"><span class="cm-rline"><span class="cm-rtext" data-user="${esc(p.name)}">${esc(p.name)}</span>${badgeRow(p.badges, false, false, 1)}</span>${p.bio ? `<span class="cm-rsub">${esc(cmShort(p.bio, 48))}</span>` : ""}</span>${p.you ? "" : `<button class="pill pearl cm-follow${p.you_follow ? " on" : ""}" data-follow="${p.id}">${p.you_follow ? "Following" : "Follow"}</button>`}</div>`).join("") : "";
+  }
+  // Their badges, each with what it means, as in the card a badge opens.
+  function slPaintBadges(a, verified) {
+    const all = (Array.isArray(a.badges) ? a.badges : verified ? ["verified"] : []).filter((k) => BADGES[k]);
+    $("sl-badges").hidden = !all.length;
+    $("sl-badges").innerHTML = all.length ? "<h3>Badges</h3>" + all.map((k) => `<div class="sl-badge-row">${badgeMark(k)}<div><b>${esc(BADGES[k].title)}</b><span>${esc(BADGES[k].text)}</span></div></div>`).join("") : "";
+  }
+  // Running a validator from one of the wallets they proved: its numbers,
+  // and a Stake button straight to staking behind it.
+  async function slPaintValidator(id, addresses) {
+    $("sl-validator").hidden = true;
+    if (!addresses.length) return;
+    let dir = sk.dir;
+    if (!dir) try { dir = await invoke("staking_validators"); sk.dir = sk.dir || dir; } catch { return; }
+    if (sl.id !== id) return;
+    const v = (dir.validators || []).find((x) => addresses.includes(String(x.account).toLowerCase()));
+    if (!v) return;
+    const size = BigInt(v.own_stake || "0") + BigInt(v.staked_behind || "0");
+    const canStake = v.stakeable && document.body.classList.contains("staking-open") && !(board.me && board.me.id === id);
+    $("sl-validator").innerHTML = `<h3>Validator</h3><div class="sl-val"><div class="sl-stats"><div><b data-no-i18n>${v.commission_set === false ? "—" : esc(String(v.commission_percent)) + "%"}</b><span>commission</span></div><div><b data-no-i18n>${esc(skBrief(skShow(size)))}</b><span>ORN staked</span></div><div><b data-no-i18n>${Number(v.backers) || 0}</b><span>backers</span></div></div>`
+      + (canStake ? `<button class="pill pearl" data-sl-stake="${esc(v.account)}">Stake with ${esc(sl.name)}</button>` : `<p class="cm-note">${v.stakeable ? "Runs a validator for Orien Network." : "Not taking new stake right now."}</p>`) + "</div>";
+    $("sl-validator").hidden = false;
+  }
+  $("sl-side").addEventListener("click", async (e) => {
+    const stake = e.target.closest("[data-sl-stake]");
+    if (stake) { const account = stake.dataset.slStake; await openStaking("all"); skOpen("stake", account); return; }
+    const who = e.target.closest("[data-user]");
+    if (who) openPerson(who.dataset.user);
+  });
   $("sl-follow").onclick = () => { if (sl.id) cmFollow(sl.id, $("sl-follow").classList.contains("on"), $("sl-follow")); };
   // Who follows someone, or whom they follow: a card over the app.
   async function flOpen(id, which, name) {
@@ -17405,7 +17576,8 @@
     $("sl-banner").innerHTML = a.banner ? picImg(a.banner) : "";
     $("sl-hero").classList.toggle("banner", !!a.banner);
     $("sl-face").innerHTML = esc((a.name || "?").slice(0, 1).toUpperCase()) + (a.picture ? picImg(a.picture) : robot(a.name));
-    $("sl-name").innerHTML = `<span>${esc(a.name || "")}</span>` + badgeRow(a.badges, a.wallet_verified || (answer.wallets || []).length, true);
+    // Their badges have their own card in the side column, explained.
+    $("sl-name").innerHTML = `<span>${esc(a.name || "")}</span>`;
     $("sl-since").textContent = since(a.created);
     $("sl-bio").textContent = a.bio || "";
     $("sl-bio").hidden = !a.bio;
@@ -17431,6 +17603,8 @@
       return `<button class="cm-row" data-sl-wallet="${address}">${identiconFace(address)}<span class="cm-rname">${w.name ? `<span data-no-i18n>${esc(w.name)}</span>` : "Wallet"}<span class="cm-rsub" data-no-i18n>${esc(short(address))}</span></span>${CHEV_SVG}</button>`;
     }).join("") + '<div class="sl-wallets-end"></div>' : "";
     paintSellerTools(answer);
+    slPaintBadges(a, a.wallet_verified || linked.length);
+    slPaintValidator(a.id, linked.map((w) => w.address.toLowerCase()));
     slLoadSocial(a.id);
     // Their part of the community: their posts, and the network's about them.
     sl.posts = []; sl.more = false;
@@ -17444,7 +17618,7 @@
   }
   // Report or block someone right from their page, as Apple asks of apps
   // where people meet. Blocking asks twice; it stops their messages.
-  const sl = { id: null, name: "", picture: null, blocked: false, armed: false, posts: [], more: false, only: "" };
+  const sl = { id: null, name: "", picture: null, blocked: false, armed: false, posts: [], more: false, only: "people" };
   async function slLoadFeed(more) {
     const name = sl.name;
     if (!name) return;
@@ -17460,8 +17634,14 @@
   }
   // Their page's feed: everything, only what they posted, or only what the
   // network said about them.
-  function slPaintFilter() { for (const b of document.querySelectorAll("[data-sl-only]")) b.classList.toggle("on", b.dataset.slOnly === sl.only); }
+  function slPaintFilter() {
+    const about = $("seller").classList.contains("about");
+    for (const b of document.querySelectorAll("[data-sl-only]")) b.classList.toggle("on", !about && b.dataset.slOnly === sl.only);
+    $("sl-about-tab").classList.toggle("on", about);
+  }
+  $("sl-about-tab").onclick = () => { $("seller").classList.add("about"); slPaintFilter(); slFitEdges(); };
   for (const b of document.querySelectorAll("[data-sl-only]")) b.onclick = () => {
+    if ($("seller").classList.contains("about")) { $("seller").classList.remove("about"); if (sl.only === b.dataset.slOnly) { slPaintFilter(); slFitEdges(); return; } }
     if (sl.only === b.dataset.slOnly) return;
     sl.only = b.dataset.slOnly; slPaintFilter();
     sl.posts = []; sl.more = false;
@@ -17471,32 +17651,16 @@
     const none = sl.only === "people" ? `${esc(sl.name)} hasn’t posted yet.` : sl.only === "network" ? "Nothing from the network about them yet." : "Nothing in the community yet.";
     paintKeeping($("sl-feed"), sl.posts.length ? sl.posts.map((p) => cmCard(p)).join("") : `<div class="cm-empty cm-box">${none}</div>`);
     $("sl-feed-more").hidden = !sl.more;    slFitEdges();
+    cmTranslate();
   }
   $("sl-feed-more").onclick = () => slLoadFeed(true);
   moreOnScroll("seller", () => sl.more, () => slLoadFeed(true));
-  // Add to contacts: the person, by account, with every wallet they verify.
-  async function paintSlAdd() {
-    const b = $("sl-add");
-    b.hidden = true;
-    if (!sl.id) return;
-    if (!members.length && !book.length) await Promise.all([loadMembers(), loadBook()]);
-    // Already a contact: nothing to add, so no button.
-    b.hidden = isContact(sl.id);
-  }
+  // No Add to contacts on profiles: Follow is how you keep someone here.
   $("sl-send").onclick = () => {
     if (!sl.sendTo) return;
     const address = sl.sendTo;
     $("go-send").onclick("seller");
     $("to").value = address; validate(); $("amount").focus();
-  };
-  $("sl-add").onclick = async () => {
-    if (isContact(sl.id)) return;
-    try {
-      await invoke("save_member", { id: sl.id, name: sl.name });
-      await loadMembers();
-      feel("success");
-      paintSlAdd();
-    } catch (error) { problem("sl-problem", error); }
   };
   // Big windows: once the card at the top has scrolled away, the posts and
   // the sidebar each round off at both sides where they pass the edges, as
@@ -17537,8 +17701,8 @@
   };
   function paintSellerTools(answer) {
     const a = answer.account || {};
-    // Another person's page starts on All.
-    if (a.id !== sl.id) { sl.only = ""; slPaintFilter(); }
+    // Another person's page starts on their own posts.
+    if (a.id !== sl.id) { sl.only = "people"; $("seller").classList.remove("about"); slPaintFilter(); }
     $("sl-only-name").textContent = a.name || "Posts";
     sl.id = a.id; sl.name = a.name || ""; sl.blocked = !!answer.blocked; sl.armed = false;
     $("sl-tools").hidden = !board.me || board.me.id === a.id;
@@ -17559,7 +17723,6 @@
     for (const w of verified) keepProfile(w.address, { id: a.id, name: a.name, picture: a.picture, wallet_name: w.name, ...(a.banner ? { banner: a.banner } : {}) });
     // No Send on profiles: people are paid from Send, found by name.
     $("sl-send").hidden = true;
-    paintSlAdd();
     $("sl-menu").hidden = true;
     $("sl-report-box").hidden = true;
     $("sl-block").firstChild.textContent = sl.blocked ? `Unblock ${sl.name}` : `Block ${sl.name}`;
@@ -18644,6 +18807,7 @@
   function translateRepaint() {
     if (chat.room) { room.key = ""; roomPaint(false); }
     else if (chat.id && chat.conv && !chat.ai) dmRepaint(chat.id);
+    cmRepaintAll();
   }
   const roomBody = (m) => (!room.orig.has(m.id) && roomTr(m.id)) || m.body;
   // Plainly in another writing system than the reader's (Chinese for an
