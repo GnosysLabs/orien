@@ -1144,6 +1144,38 @@
   "This app needs a newer Orien Wallet": "Deze app heeft een nieuwere Orien Wallet nodig",
   "_patterns": [
     [
+      "^(\\d+\\+?) new posts$",
+      "{0} nieuwe berichten"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "{0} volger"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "{0} volgers"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "{0} bericht"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "{0} berichten"
+    ],
+    [
+      "^(.+) follows$",
+      "{0} volgt"
+    ],
+    [
+      "^Following (.+)$",
+      "Volgers van {0}"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0} deelde"
+    ],
+    [
       "^(.+) ORN of this starts earning next hour\\.$",
       "{0} ORN hiervan begint volgend uur op te leveren."
     ],
@@ -3664,5 +3696,42 @@
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network kan de validators nu niet tonen. Probeer het zo nog eens.",
   "That picture is too big. Pick one under 10 MB.": "Die afbeelding is te groot. Kies er een onder 10 MB.",
   "Manage": "Beheren",
-  "Validator reward": "Validatorbeloning"
+  "Validator reward": "Validatorbeloning",
+  "Following": "Volgend",
+  "Explore": "Ontdekken",
+  "Search people, posts and #tags": "Zoek mensen, berichten en #tags",
+  "Posts with this tag": "Berichten met deze tag",
+  "Back to all posts": "Terug naar alle berichten",
+  "Mention someone": "Iemand noemen",
+  "Repost": "Delen",
+  "Undo repost": "Delen ongedaan maken",
+  "Quote": "Citeren",
+  "Don’t quote": "Niet citeren",
+  "Follow": "Volgen",
+  "Follow people to see their posts here.": "Volg mensen om hun berichten hier te zien.",
+  "Sign in to Orien Network to follow people.": "Log in bij Orien Network om mensen te volgen.",
+  "Link a wallet to post, follow people and see your mining here.": "Koppel een wallet om te posten, mensen te volgen en je mining hier te zien.",
+  "miner ·": "miner ·",
+  "Trending": "Trending",
+  "Who to follow": "Wie volgen",
+  "Tags": "Tags",
+  "Follower": "Volger",
+  "Followers": "Volgers",
+  "Nothing found.": "Niets gevonden.",
+  "Share": "Link kopiëren",
+  "This post is no longer available.": "Dit bericht is niet meer beschikbaar.",
+  "Follows you": "Volgt jou",
+  "No followers yet.": "Nog geen volgers.",
+  "Not following anyone yet.": "Volgt nog niemand.",
+  "You reposted": "Je hebt gedeeld",
+  "mentioned you in a post": "noemde je in een bericht",
+  "mentioned you in a reply": "noemde je in een reactie",
+  "reposted your post": "deelde je bericht",
+  "reposted your reply": "deelde je reactie",
+  "reposted the network’s post about you": "deelde het netwerkbericht over jou",
+  "quoted your post": "citeerde je bericht",
+  "followed you": "volgt je nu",
+  "Link one of your wallets to repost.": "Koppel een van je wallets om te delen.",
+  "Sign in to Orien Network to repost.": "Log in bij Orien Network om te delen.",
+  "1 new post": "1 nieuw bericht"
 }

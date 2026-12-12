@@ -1144,6 +1144,38 @@
   "This app needs a newer Orien Wallet": "Este app precisa de um Orien Wallet mais recente",
   "_patterns": [
     [
+      "^(\\d+\\+?) new posts$",
+      "{0} novas publicações"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "{0} seguidor"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "{0} seguidores"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "{0} publicação"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "{0} publicações"
+    ],
+    [
+      "^(.+) follows$",
+      "{0} segue"
+    ],
+    [
+      "^Following (.+)$",
+      "Seguidores de {0}"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0} republicou"
+    ],
+    [
       "^(.+) ORN of this starts earning next hour\\.$",
       "{0} ORN disso começam a render na próxima hora."
     ],
@@ -3664,5 +3696,42 @@
   "Orien Network can't list the validators right now. Try again in a moment.": "A Orien Network não consegue listar os validadores agora. Tente de novo em instantes.",
   "That picture is too big. Pick one under 10 MB.": "Essa imagem é grande demais. Escolha uma com menos de 10 MB.",
   "Manage": "Gerenciar",
-  "Validator reward": "Recompensa de validador"
+  "Validator reward": "Recompensa de validador",
+  "Following": "Seguindo",
+  "Explore": "Explorar",
+  "Search people, posts and #tags": "Pesquisar pessoas, publicações e #tags",
+  "Posts with this tag": "Publicações com esta tag",
+  "Back to all posts": "Voltar a todas as publicações",
+  "Mention someone": "Mencionar alguém",
+  "Repost": "Republicar",
+  "Undo repost": "Desfazer republicação",
+  "Quote": "Citar",
+  "Don’t quote": "Não citar",
+  "Follow": "Seguir",
+  "Follow people to see their posts here.": "Siga pessoas para ver as publicações delas aqui.",
+  "Sign in to Orien Network to follow people.": "Entre na Orien Network para seguir pessoas.",
+  "Link a wallet to post, follow people and see your mining here.": "Vincule uma carteira para publicar, seguir pessoas e ver sua mineração aqui.",
+  "miner ·": "minerador ·",
+  "Trending": "Em alta",
+  "Who to follow": "Quem seguir",
+  "Tags": "Tags",
+  "Follower": "Seguidor",
+  "Followers": "Seguidores",
+  "Nothing found.": "Nada encontrado.",
+  "Share": "Compartilhar",
+  "This post is no longer available.": "Esta publicação não está mais disponível.",
+  "Follows you": "Segue você",
+  "No followers yet.": "Ainda sem seguidores.",
+  "Not following anyone yet.": "Ainda não segue ninguém.",
+  "You reposted": "Você republicou",
+  "mentioned you in a post": "mencionou você em uma publicação",
+  "mentioned you in a reply": "mencionou você em uma resposta",
+  "reposted your post": "republicou sua publicação",
+  "reposted your reply": "republicou sua resposta",
+  "reposted the network’s post about you": "republicou a publicação da rede sobre você",
+  "quoted your post": "citou sua publicação",
+  "followed you": "começou a seguir você",
+  "Link one of your wallets to repost.": "Vincule uma das suas carteiras para republicar.",
+  "Sign in to Orien Network to repost.": "Entre na Orien Network para republicar.",
+  "1 new post": "1 nova publicação"
 }

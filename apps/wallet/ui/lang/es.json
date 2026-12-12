@@ -1144,6 +1144,38 @@
   "This app needs a newer Orien Wallet": "Esta app necesita un Orien Wallet más reciente",
   "_patterns": [
     [
+      "^(\\d+\\+?) new posts$",
+      "{0} publicaciones nuevas"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "{0} seguidor"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "{0} seguidores"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "{0} publicación"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "{0} publicaciones"
+    ],
+    [
+      "^(.+) follows$",
+      "{0} sigue a"
+    ],
+    [
+      "^Following (.+)$",
+      "Siguen a {0}"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0} republicó"
+    ],
+    [
       "^(.+) ORN of this starts earning next hour\\.$",
       "{0} ORN de esto empiezan a generar ganancias la próxima hora."
     ],
@@ -3664,5 +3696,42 @@
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network no puede listar los validadores ahora. Inténtalo de nuevo en un momento.",
   "That picture is too big. Pick one under 10 MB.": "Esa imagen es demasiado grande. Elige una de menos de 10 MB.",
   "Manage": "Gestionar",
-  "Validator reward": "Recompensa de validador"
+  "Validator reward": "Recompensa de validador",
+  "Following": "Siguiendo",
+  "Explore": "Explorar",
+  "Search people, posts and #tags": "Buscar personas, publicaciones y #etiquetas",
+  "Posts with this tag": "Publicaciones con esta etiqueta",
+  "Back to all posts": "Volver a todas las publicaciones",
+  "Mention someone": "Mencionar a alguien",
+  "Repost": "Republicar",
+  "Undo repost": "Deshacer republicación",
+  "Quote": "Citar",
+  "Don’t quote": "No citar",
+  "Follow": "Seguir",
+  "Follow people to see their posts here.": "Sigue a personas para ver sus publicaciones aquí.",
+  "Sign in to Orien Network to follow people.": "Inicia sesión en Orien Network para seguir a personas.",
+  "Link a wallet to post, follow people and see your mining here.": "Vincula una billetera para publicar, seguir a personas y ver tu minería aquí.",
+  "miner ·": "minero ·",
+  "Trending": "Tendencias",
+  "Who to follow": "A quién seguir",
+  "Tags": "Etiquetas",
+  "Follower": "Seguidor",
+  "Followers": "Seguidores",
+  "Nothing found.": "No se encontró nada.",
+  "Share": "Compartir",
+  "This post is no longer available.": "Esta publicación ya no está disponible.",
+  "Follows you": "Te sigue",
+  "No followers yet.": "Aún no tiene seguidores.",
+  "Not following anyone yet.": "Aún no sigue a nadie.",
+  "You reposted": "Republicaste",
+  "mentioned you in a post": "te mencionó en una publicación",
+  "mentioned you in a reply": "te mencionó en una respuesta",
+  "reposted your post": "republicó tu publicación",
+  "reposted your reply": "republicó tu respuesta",
+  "reposted the network’s post about you": "republicó la publicación de la red sobre ti",
+  "quoted your post": "citó tu publicación",
+  "followed you": "empezó a seguirte",
+  "Link one of your wallets to repost.": "Vincula una de tus billeteras para republicar.",
+  "Sign in to Orien Network to repost.": "Inicia sesión en Orien Network para republicar.",
+  "1 new post": "1 publicación nueva"
 }

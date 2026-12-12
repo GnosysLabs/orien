@@ -1144,6 +1144,38 @@
   "This app needs a newer Orien Wallet": "Этому приложению нужна более новая Orien Wallet",
   "_patterns": [
     [
+      "^(\\d+\\+?) new posts$",
+      "Новых публикаций: {0}"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "Подписчиков: {0}"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "Подписчиков: {0}"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "Публикаций: {0}"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "Публикаций: {0}"
+    ],
+    [
+      "^(.+) follows$",
+      "Подписки {0}"
+    ],
+    [
+      "^Following (.+)$",
+      "Подписчики {0}"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0} сделал репост"
+    ],
+    [
       "^(.+) ORN of this starts earning next hour\\.$",
       "{0} ORN из этой суммы начнут приносить доход со следующего часа."
     ],
@@ -3664,5 +3696,42 @@
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network сейчас не может показать список валидаторов. Повторите попытку через минуту.",
   "That picture is too big. Pick one under 10 MB.": "Эта картинка слишком большая. Выберите файл меньше 10 МБ.",
   "Manage": "Управлять",
-  "Validator reward": "Награда валидатора"
+  "Validator reward": "Награда валидатора",
+  "Following": "Подписки",
+  "Explore": "Обзор",
+  "Search people, posts and #tags": "Поиск людей, публикаций и #тегов",
+  "Posts with this tag": "Публикации с этим тегом",
+  "Back to all posts": "Назад ко всем публикациям",
+  "Mention someone": "Упомянуть",
+  "Repost": "Репост",
+  "Undo repost": "Отменить репост",
+  "Quote": "Цитировать",
+  "Don’t quote": "Не цитировать",
+  "Follow": "Подписаться",
+  "Follow people to see their posts here.": "Подпишитесь на людей, чтобы видеть здесь их публикации.",
+  "Sign in to Orien Network to follow people.": "Войдите в Orien Network, чтобы подписываться на людей.",
+  "Link a wallet to post, follow people and see your mining here.": "Привяжите кошелёк, чтобы публиковать, подписываться и видеть здесь свой майнинг.",
+  "miner ·": "майнер ·",
+  "Trending": "В тренде",
+  "Who to follow": "Кого читать",
+  "Tags": "Теги",
+  "Follower": "Подписчик",
+  "Followers": "Подписчики",
+  "Nothing found.": "Ничего не найдено.",
+  "Share": "Поделиться",
+  "This post is no longer available.": "Эта публикация больше недоступна.",
+  "Follows you": "Подписан на вас",
+  "No followers yet.": "Пока нет подписчиков.",
+  "Not following anyone yet.": "Пока ни на кого не подписан.",
+  "You reposted": "Вы сделали репост",
+  "mentioned you in a post": "упомянул вас в публикации",
+  "mentioned you in a reply": "упомянул вас в ответе",
+  "reposted your post": "сделал репост вашей публикации",
+  "reposted your reply": "сделал репост вашего ответа",
+  "reposted the network’s post about you": "сделал репост публикации сети о вас",
+  "quoted your post": "процитировал вашу публикацию",
+  "followed you": "подписался на вас",
+  "Link one of your wallets to repost.": "Привяжите один из кошельков, чтобы делать репосты.",
+  "Sign in to Orien Network to repost.": "Войдите в Orien Network, чтобы делать репосты.",
+  "1 new post": "1 новая публикация"
 }

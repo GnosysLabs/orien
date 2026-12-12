@@ -1144,6 +1144,38 @@
   "This app needs a newer Orien Wallet": "이 앱은 최신 Orien Wallet이 필요합니다",
   "_patterns": [
     [
+      "^(\\d+\\+?) new posts$",
+      "새 게시물 {0}개"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "팔로워 {0}명"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "팔로워 {0}명"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "게시물 {0}개"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "게시물 {0}개"
+    ],
+    [
+      "^(.+) follows$",
+      "{0}님이 팔로우하는 사람"
+    ],
+    [
+      "^Following (.+)$",
+      "{0}님의 팔로워"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0}님이 리포스트함"
+    ],
+    [
       "^(.+) ORN of this starts earning next hour\\.$",
       "이 중 {0} ORN은 다음 시간부터 보상을 받기 시작합니다."
     ],
@@ -3664,5 +3696,42 @@
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network가 지금은 검증인 목록을 불러올 수 없습니다. 잠시 후 다시 시도하세요.",
   "That picture is too big. Pick one under 10 MB.": "사진이 너무 큽니다. 10 MB 미만인 것을 선택하세요.",
   "Manage": "관리",
-  "Validator reward": "검증자 보상"
+  "Validator reward": "검증자 보상",
+  "Following": "팔로잉",
+  "Explore": "탐색",
+  "Search people, posts and #tags": "사람, 게시물, #태그 검색",
+  "Posts with this tag": "이 태그의 게시물",
+  "Back to all posts": "전체 게시물로 돌아가기",
+  "Mention someone": "언급하기",
+  "Repost": "리포스트",
+  "Undo repost": "리포스트 취소",
+  "Quote": "인용",
+  "Don’t quote": "인용 안 함",
+  "Follow": "팔로우",
+  "Follow people to see their posts here.": "사람들을 팔로우하면 여기에서 게시물을 볼 수 있습니다.",
+  "Sign in to Orien Network to follow people.": "사람들을 팔로우하려면 Orien Network에 로그인하세요.",
+  "Link a wallet to post, follow people and see your mining here.": "게시하고, 팔로우하고, 채굴 현황을 보려면 지갑을 연결하세요.",
+  "miner ·": "위 채굴자 ·",
+  "Trending": "트렌드",
+  "Who to follow": "팔로우 추천",
+  "Tags": "태그",
+  "Follower": "팔로워",
+  "Followers": "팔로워",
+  "Nothing found.": "찾을 수 없습니다.",
+  "Share": "공유",
+  "This post is no longer available.": "이 게시물은 더 이상 볼 수 없습니다.",
+  "Follows you": "나를 팔로우함",
+  "No followers yet.": "아직 팔로워가 없습니다.",
+  "Not following anyone yet.": "아직 팔로우하는 사람이 없습니다.",
+  "You reposted": "내가 리포스트함",
+  "mentioned you in a post": "님이 게시물에서 나를 언급했습니다",
+  "mentioned you in a reply": "님이 답글에서 나를 언급했습니다",
+  "reposted your post": "님이 내 게시물을 리포스트했습니다",
+  "reposted your reply": "님이 내 답글을 리포스트했습니다",
+  "reposted the network’s post about you": "님이 나에 관한 네트워크 게시물을 리포스트했습니다",
+  "quoted your post": "님이 내 게시물을 인용했습니다",
+  "followed you": "님이 나를 팔로우했습니다",
+  "Link one of your wallets to repost.": "리포스트하려면 지갑을 연결하세요.",
+  "Sign in to Orien Network to repost.": "리포스트하려면 Orien Network에 로그인하세요.",
+  "1 new post": "새 게시물 1개"
 }

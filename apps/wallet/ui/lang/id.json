@@ -1144,6 +1144,38 @@
   "This app needs a newer Orien Wallet": "Aplikasi ini memerlukan Orien Wallet yang lebih baru",
   "_patterns": [
     [
+      "^(\\d+\\+?) new posts$",
+      "{0} postingan baru"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "{0} pengikut"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "{0} pengikut"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "{0} postingan"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "{0} postingan"
+    ],
+    [
+      "^(.+) follows$",
+      "Diikuti {0}"
+    ],
+    [
+      "^Following (.+)$",
+      "Pengikut {0}"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0} memposting ulang"
+    ],
+    [
       "^(.+) ORN of this starts earning next hour\\.$",
       "{0} ORN dari jumlah ini mulai menghasilkan pada jam berikutnya."
     ],
@@ -3664,5 +3696,42 @@
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network tidak dapat menampilkan daftar validator saat ini. Coba lagi sebentar lagi.",
   "That picture is too big. Pick one under 10 MB.": "Gambar itu terlalu besar. Pilih yang di bawah 10 MB.",
   "Manage": "Kelola",
-  "Validator reward": "Imbalan validator"
+  "Validator reward": "Imbalan validator",
+  "Following": "Mengikuti",
+  "Explore": "Jelajahi",
+  "Search people, posts and #tags": "Cari orang, postingan, dan #tag",
+  "Posts with this tag": "Postingan dengan tag ini",
+  "Back to all posts": "Kembali ke semua postingan",
+  "Mention someone": "Sebut seseorang",
+  "Repost": "Posting ulang",
+  "Undo repost": "Batalkan posting ulang",
+  "Quote": "Kutip",
+  "Don’t quote": "Jangan kutip",
+  "Follow": "Ikuti",
+  "Follow people to see their posts here.": "Ikuti orang untuk melihat postingan mereka di sini.",
+  "Sign in to Orien Network to follow people.": "Masuk ke Orien Network untuk mengikuti orang.",
+  "Link a wallet to post, follow people and see your mining here.": "Tautkan dompet untuk memposting, mengikuti orang, dan melihat penambanganmu di sini.",
+  "miner ·": "penambang ·",
+  "Trending": "Sedang tren",
+  "Who to follow": "Siapa untuk diikuti",
+  "Tags": "Tag",
+  "Follower": "Pengikut",
+  "Followers": "Pengikut",
+  "Nothing found.": "Tidak ada hasil.",
+  "Share": "Bagikan",
+  "This post is no longer available.": "Postingan ini sudah tidak tersedia.",
+  "Follows you": "Mengikutimu",
+  "No followers yet.": "Belum ada pengikut.",
+  "Not following anyone yet.": "Belum mengikuti siapa pun.",
+  "You reposted": "Kamu memposting ulang",
+  "mentioned you in a post": "menyebutmu dalam postingan",
+  "mentioned you in a reply": "menyebutmu dalam balasan",
+  "reposted your post": "memposting ulang postinganmu",
+  "reposted your reply": "memposting ulang balasanmu",
+  "reposted the network’s post about you": "memposting ulang postingan jaringan tentangmu",
+  "quoted your post": "mengutip postinganmu",
+  "followed you": "mulai mengikutimu",
+  "Link one of your wallets to repost.": "Tautkan salah satu dompetmu untuk memposting ulang.",
+  "Sign in to Orien Network to repost.": "Masuk ke Orien Network untuk memposting ulang.",
+  "1 new post": "1 postingan baru"
 }

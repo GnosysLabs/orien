@@ -1144,6 +1144,38 @@
   "This app needs a newer Orien Wallet": "इस ऐप को नया Orien Wallet चाहिए",
   "_patterns": [
     [
+      "^(\\d+\\+?) new posts$",
+      "{0} नई पोस्ट"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "{0} फ़ॉलोअर"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "{0} फ़ॉलोअर्स"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "{0} पोस्ट"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "{0} पोस्ट"
+    ],
+    [
+      "^(.+) follows$",
+      "{0} इन्हें फ़ॉलो करते हैं"
+    ],
+    [
+      "^Following (.+)$",
+      "{0} के फ़ॉलोअर्स"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0} ने रीपोस्ट किया"
+    ],
+    [
       "^(.+) ORN of this starts earning next hour\\.$",
       "इसमें से {0} ORN अगले घंटे से कमाई शुरू करेंगे।"
     ],
@@ -3664,5 +3696,42 @@
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network अभी वैलिडेटर्स की सूची नहीं दिखा पा रहा। थोड़ी देर में फिर कोशिश करें।",
   "That picture is too big. Pick one under 10 MB.": "वह तस्वीर बहुत बड़ी है। 10 MB से छोटी चुनें।",
   "Manage": "प्रबंधित करें",
-  "Validator reward": "वैलिडेटर पुरस्कार"
+  "Validator reward": "वैलिडेटर पुरस्कार",
+  "Following": "फ़ॉलो कर रहे हैं",
+  "Explore": "एक्सप्लोर",
+  "Search people, posts and #tags": "लोग, पोस्ट और #टैग खोजें",
+  "Posts with this tag": "इस टैग वाली पोस्ट",
+  "Back to all posts": "सभी पोस्ट पर वापस",
+  "Mention someone": "किसी का ज़िक्र करें",
+  "Repost": "रीपोस्ट",
+  "Undo repost": "रीपोस्ट हटाएँ",
+  "Quote": "कोट करें",
+  "Don’t quote": "कोट न करें",
+  "Follow": "फ़ॉलो करें",
+  "Follow people to see their posts here.": "लोगों को फ़ॉलो करें ताकि उनकी पोस्ट यहाँ दिखें।",
+  "Sign in to Orien Network to follow people.": "लोगों को फ़ॉलो करने के लिए Orien Network में साइन इन करें।",
+  "Link a wallet to post, follow people and see your mining here.": "पोस्ट करने, लोगों को फ़ॉलो करने और अपनी माइनिंग यहाँ देखने के लिए वॉलेट लिंक करें।",
+  "miner ·": "माइनर ·",
+  "Trending": "ट्रेंडिंग",
+  "Who to follow": "किसे फ़ॉलो करें",
+  "Tags": "टैग",
+  "Follower": "फ़ॉलोअर",
+  "Followers": "फ़ॉलोअर्स",
+  "Nothing found.": "कुछ नहीं मिला।",
+  "Share": "शेयर करें",
+  "This post is no longer available.": "यह पोस्ट अब उपलब्ध नहीं है।",
+  "Follows you": "आपको फ़ॉलो करते हैं",
+  "No followers yet.": "अभी कोई फ़ॉलोअर नहीं।",
+  "Not following anyone yet.": "अभी किसी को फ़ॉलो नहीं करते।",
+  "You reposted": "आपने रीपोस्ट किया",
+  "mentioned you in a post": "ने एक पोस्ट में आपका ज़िक्र किया",
+  "mentioned you in a reply": "ने एक जवाब में आपका ज़िक्र किया",
+  "reposted your post": "ने आपकी पोस्ट रीपोस्ट की",
+  "reposted your reply": "ने आपका जवाब रीपोस्ट किया",
+  "reposted the network’s post about you": "ने आपके बारे में नेटवर्क की पोस्ट रीपोस्ट की",
+  "quoted your post": "ने आपकी पोस्ट कोट की",
+  "followed you": "ने आपको फ़ॉलो किया",
+  "Link one of your wallets to repost.": "रीपोस्ट करने के लिए अपना कोई वॉलेट लिंक करें।",
+  "Sign in to Orien Network to repost.": "रीपोस्ट करने के लिए Orien Network में साइन इन करें।",
+  "1 new post": "1 नई पोस्ट"
 }
