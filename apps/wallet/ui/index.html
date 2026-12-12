@@ -19150,43 +19150,48 @@
     mpCard.style.left = `${Math.round(Math.max(10, Math.min(W - w - 10, left)))}px`;
     mpCard.style.top = `${Math.round(Math.max(10, Math.min(H - h - 10, top)))}px`;
   }
-  // `who`: an id or a name at least, and whatever is already known of them
-  // (picture, banner, badges) so the card shows at once.
-  // `hover`: opened by the mouse resting on the face, with no veil; it
-  // closes once the mouse leaves both, and a click keeps it open.
-  async function miniOpen(who, anchor, hover = false) {
-    if (!who || (!who.id && !who.name)) return;
-    if (!mpCard.hidden && !mp.closing && mpSame(mp.who, who) && mp.anchor === anchor) {
-      if (hover) return;
-      if (mp.hover) { mp.hover = false; mpVeil.hidden = false; return; }
-      miniClose(); return;
-    }
-    const seq = ++mp.seq;
-    clearTimeout(mp.closing); mp.closing = 0;
-    hereClose();
-    mp.who = { ...who, id: who.id ? Number(who.id) : null };
-    mp.answer = null; mp.social = null; mp.noSocial = false; mp.sendTo = null; mp.failed = null;
-    mp.anchor = anchor || null; mp.from = lastBase;
-    mp.sheet = mpSheet();
-    mp.hover = hover && !mp.sheet;
-    mpCard.classList.toggle("sheet", mp.sheet); mpVeil.classList.toggle("sheet", mp.sheet);
-    mpCard.style.transform = "";
-    mpPaint();
-    mpVeil.hidden = mp.hover; mpCard.hidden = false;
-    mpPlace();
-    requestAnimationFrame(() => { if (seq === mp.seq) { mpCard.classList.add("on"); mpVeil.classList.add("on"); } });
-    let answer;
-    try {
-      answer = mp.who.id ? await invoke("market_profile", { id: mp.who.id })
-        : await invoke("market_call", { method: "GET", path: `/users/${encodeURIComponent(mp.who.name)}`, body: null });
-    } catch (e) {
-      if (seq !== mp.seq) return;
-      mp.failed = String(profileGone(e)).replace(/^Error: /, ""); mp.noSocial = true;
-      mpPaint(); mpPlace(); return;
-    }
-    if (seq !== mp.seq) return;
-    mp.answer = answer;
-    const a = answer.account || {};
+  // What the card shows of someone, fetched once and kept for a minute:
+  // their profile, their counts, and their picture and banner already
+  // decoded, so the card appears whole instead of filling in.
+  const mpCache = new Map();
+  const mpKey = (who) => who.id ? `#${Number(who.id)}` : `@${String(who.name || "").toLowerCase()}`;
+  const mpDecode = (name, ms) => {
+    const url = name && pics.get(name);
+    if (!url) return Promise.resolve();
+    const img = new Image();
+    img.src = url;
+    return Promise.race([img.decode().catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
+  };
+  function mpFetch(who) {
+    const key = mpKey(who), kept = mpCache.get(key);
+    if (kept && Date.now() - kept.at < 60000) return kept.promise;
+    const id = who.id ? Number(who.id) : null;
+    const promise = (async () => {
+      const [answer, early] = await Promise.all([
+        id ? invoke("market_profile", { id }) : invoke("market_call", { method: "GET", path: `/users/${encodeURIComponent(who.name)}`, body: null }),
+        id ? cmCall("GET", `/people/${id}`).catch(() => null) : Promise.resolve(null),
+      ]);
+      const a = answer.account || {};
+      const social = early || (a.id ? await cmCall("GET", `/people/${a.id}`).catch(() => null) : null);
+      await Promise.all([a.picture, a.banner].filter(Boolean).map((n) => picReady(n, 1500)));
+      await Promise.all([a.picture, a.banner].filter(Boolean).map((n) => mpDecode(n, 800)));
+      return { answer, social };
+    })();
+    const entry = { at: Date.now(), promise };
+    mpCache.set(key, entry);
+    promise.then((r) => {
+      const a = r.answer.account || {};
+      if (a.id) mpCache.set(`#${a.id}`, entry);
+      if (a.name) mpCache.set(`@${a.name.toLowerCase()}`, entry);
+    }, () => mpCache.delete(key));
+    return promise;
+  }
+  const mpForget = (id, name) => { mpCache.delete(`#${id}`); if (name) mpCache.delete(`@${String(name).toLowerCase()}`); };
+  // What came back, onto the card.
+  function mpTake(got) {
+    if (got.failed) { mp.failed = got.failed; mp.noSocial = true; return; }
+    const answer = got.answer, a = answer.account || {};
+    mp.answer = answer; mp.social = got.social; mp.noSocial = !got.social;
     if (a.id) mp.who.id = a.id;
     if (a.name) mp.who.name = a.name;
     // Tips and the address go where Send would: their Market wallet when
@@ -19194,20 +19199,77 @@
     const verified = (answer.wallets || []).map((x) => String(x.address || "").toLowerCase()).filter((x) => /^[0-9a-f]{64}$/.test(x));
     const market = String(a.wallet || "").toLowerCase();
     mp.sendTo = verified.includes(market) ? market : verified[0] || null;
-    mpPaint(); mpPlace();
-    mpLoadSocial(seq);
   }
+  // Where the mouse last was (big windows), to tell what it rests on now
+  // even after the list under it was redrawn.
+  const mpMouse = { x: -1, y: -1 };
+  function mpUnderMouse() {
+    if (mpMouse.x < 0) return null;
+    const el = document.elementFromPoint(mpMouse.x, mpMouse.y);
+    if (!el) return null;
+    if (mpCard.contains(el)) return "card";
+    return mpTarget(el);
+  }
+  // `who`: an id or a name at least, and whatever is already known of them.
+  // `hover`: opened by the mouse resting on the face, with no veil; it
+  // closes once the mouse leaves both, and a click keeps it open.
+  let mpWant = 0;
+  async function miniOpen(who, anchor, hover = false) {
+    if (!who || (!who.id && !who.name)) return;
+    if (!mpCard.hidden && !mp.closing && mpSame(mp.who, who)) {
+      if (anchor && anchor !== mp.anchor) { mp.anchor = anchor; mpPlace(); }
+      if (hover) return;
+      if (mp.hover) { mp.hover = false; mpVeil.hidden = false; return; }
+      miniClose(); return;
+    }
+    const want = ++mpWant;
+    const ready = mpFetch(who);
+    let got = null;
+    ready.then((r) => { got = r; }, (e) => { got = { failed: String(profileGone(e)).replace(/^Error: /, "") }; });
+    // Shown once it's all in (almost always at once, or within a moment);
+    // a slow network shows the card sooner and fills it in.
+    await Promise.race([ready.catch(() => {}), new Promise((r) => setTimeout(r, hover ? 1500 : 700))]);
+    await null;
+    if (want !== mpWant) return;
+    if (hover) {
+      // The mouse moved on while it loaded: not theirs to show any more.
+      const under = mpUnderMouse();
+      if (!under || under === "card" || !mpSame(under[0], who)) return;
+      anchor = under[1];
+    }
+    const seq = ++mp.seq;
+    clearTimeout(mp.closing); mp.closing = 0;
+    hereClose();
+    mp.who = { ...who, id: who.id ? Number(who.id) : null };
+    mp.answer = null; mp.social = null; mp.noSocial = false; mp.sendTo = null; mp.failed = null;
+    if (got) mpTake(got);
+    mp.anchor = anchor || null; mp.from = lastBase;
+    mp.sheet = mpSheet();
+    mp.hover = hover && !mp.sheet;
+    mpCard.classList.remove("on");
+    mpCard.classList.toggle("sheet", mp.sheet); mpVeil.classList.toggle("sheet", mp.sheet);
+    mpCard.style.transform = "";
+    mpPaint();
+    mpVeil.hidden = mp.hover; mpCard.hidden = false;
+    mpPlace();
+    requestAnimationFrame(() => { if (seq === mp.seq) { mpCard.classList.add("on"); mpVeil.classList.add("on"); } });
+    if (!got) ready.then(() => {}, () => {}).then(() => { if (seq === mp.seq && got) { mpTake(got); mpPaint(); mpPlace(); } });
+  }
+  // Their counts again, after following or unfollowing them.
   async function mpLoadSocial(seq) {
     const id = mp.who && mp.who.id;
-    if (!id) { mp.noSocial = true; mpPaint(); return; }
+    if (!id) return;
     try {
       const s = await cmCall("GET", `/people/${id}`);
       if (seq !== mp.seq) return;
-      mp.social = s;
-    } catch { if (seq !== mp.seq) return; mp.noSocial = true; }
+      mp.social = s; mp.noSocial = false;
+    } catch { return; }
     mpPaint(); mpPlace();
   }
-  function miniClose() {
+  // `cancel`: also drop a card still loading (Escape, a tap off it), but
+  // not when the mouse just moved from one face on to the next.
+  function miniClose(cancel = true) {
+    if (cancel) mpWant++;
     if (mpCard.hidden || mp.closing) return;
     mp.seq++;
     mpCard.classList.remove("on"); mpVeil.classList.remove("on");
@@ -19249,6 +19311,7 @@
       const seq = mp.seq;
       if (!cm.you) { miniClose(); cmJoin(); return; }
       await cmFollow(id, b.classList.contains("on"), b);
+      mpForget(id, name);
       if (seq === mp.seq) mpLoadSocial(seq);
     } else if (what === "copy" && mp.sendTo) {
       copyText(mp.sendTo).then(() => {
@@ -19307,29 +19370,51 @@
     return null;
   }
   // Big windows: resting the mouse on a face opens the card after a moment,
-  // so it doesn't flash as the mouse passes over faces; it stays while the
-  // mouse is on the face or the card.
+  // so it doesn't flash as the mouse passes over faces; what it shows starts
+  // loading as soon as the mouse arrives. It stays while the mouse is on
+  // the face or the card. What's under the mouse is looked up by where it
+  // is, so a list redrawn under a still mouse (the group chat, the feed)
+  // doesn't lose it.
   if (!phone && matchMedia("(hover: hover)").matches) {
-    let waitT = 0, leaveT = 0, waitFor = null;
-    const overCard = (el) => !!el && (mpCard.contains(el) || (mp.anchor && mp.anchor.contains(el)));
-    document.addEventListener("mouseover", (e) => {
-      if (overCard(e.target)) { clearTimeout(leaveT); return; }
-      const hit = mpTarget(e.target);
-      if (!hit || mpSheet()) return;
-      if (!mpCard.hidden && !mp.closing && !mp.hover) return;
-      if (waitFor === hit[1]) return;
-      clearTimeout(waitT);
-      waitFor = hit[1];
-      waitT = setTimeout(() => { if (waitFor === hit[1] && hit[1].matches(":hover")) miniOpen(hit[0], hit[1], true); waitFor = null; }, mpCard.hidden || mp.closing ? 380 : 140);
-    });
-    document.addEventListener("mouseout", (e) => {
-      if (waitFor && waitFor.contains(e.target) && !waitFor.contains(e.relatedTarget)) { clearTimeout(waitT); waitFor = null; }
-      if (mpCard.hidden || mp.closing || !mp.hover || !overCard(e.target) || overCard(e.relatedTarget)) return;
+    let waitT = 0, leaveT = 0, waitKey = null;
+    const stillOn = () => {
+      const under = mpUnderMouse();
+      if (under === "card") return true;
+      if (under && mpSame(under[0], mp.who)) { if (under[1] !== mp.anchor) mp.anchor = under[1]; return true; }
+      return false;
+    };
+    const leaveCheck = () => {
       clearTimeout(leaveT);
-      leaveT = setTimeout(() => { if (mp.hover && !mpCard.matches(":hover") && !(mp.anchor && mp.anchor.matches(":hover"))) miniClose(); }, 240);
+      leaveT = setTimeout(() => { if (mp.hover && !mpCard.hidden && !mp.closing && !stillOn()) miniClose(false); }, 260);
+    };
+    document.addEventListener("mousemove", (e) => { mpMouse.x = e.clientX; mpMouse.y = e.clientY; }, { passive: true, capture: true });
+    document.addEventListener("mouseover", (e) => {
+      mpMouse.x = e.clientX; mpMouse.y = e.clientY;
+      if (mpCard.contains(e.target)) { clearTimeout(leaveT); return; }
+      const hit = mpTarget(e.target);
+      if (!hit) { if (mp.hover && !mpCard.hidden) leaveCheck(); waitKey = null; clearTimeout(waitT); return; }
+      if (mpSheet()) return;
+      if (!mpCard.hidden && !mp.closing && !mp.hover) return;
+      if (!mpCard.hidden && !mp.closing && mpSame(mp.who, hit[0])) { clearTimeout(leaveT); mp.anchor = hit[1]; return; }
+      const key = mpKey(hit[0]);
+      mpFetch(hit[0]).catch(() => {});
+      if (waitKey === key) return;
+      clearTimeout(waitT);
+      waitKey = key;
+      if (mp.hover && !mpCard.hidden) leaveCheck();
+      waitT = setTimeout(() => {
+        waitKey = null;
+        const under = mpUnderMouse();
+        if (under && under !== "card" && mpSame(under[0], hit[0])) miniOpen(under[0], under[1], true);
+      }, mpCard.hidden || mp.closing ? 350 : 120);
     });
+    document.addEventListener("mouseleave", () => { mpMouse.x = mpMouse.y = -1; waitKey = null; clearTimeout(waitT); if (mp.hover && !mpCard.hidden) miniClose(false); });
     // With no veil under it: a click elsewhere, or a scroll, closes it.
-    document.addEventListener("pointerdown", (e) => { if (mp.hover && !mpCard.hidden && !overCard(e.target)) miniClose(); }, true);
+    document.addEventListener("pointerdown", (e) => {
+      if (!mp.hover || mpCard.hidden || mpCard.contains(e.target)) return;
+      const hit = mpTarget(e.target);
+      if (!hit || !mpSame(hit[0], mp.who)) miniClose();
+    }, true);
     document.addEventListener("scroll", (e) => { if (mp.hover && !mpCard.hidden && !mpCard.contains(e.target)) miniClose(); }, { capture: true, passive: true });
   }
   async function openRoom(from) {
