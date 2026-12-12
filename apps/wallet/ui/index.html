@@ -12313,8 +12313,12 @@
   }
   function row(e, when) {
     const sent = e.direction === "sent";
-    const who = e.counterparty && nameOf(e.counterparty);
-    const party = e.counterparty && (who ? walletLabel(who) : short(e.counterparty));
+    // Staking entries name the validator by its own page (name and
+    // picture), not the operator's profile, and open it in Staking.
+    const staking = !!e.counterparty && (sent ? e.note === "staked" || e.note === "unstake" : e.kind === "fees") && skListed(e.counterparty);
+    const vWho = staking ? skWho(e.counterparty) : null;
+    const who = staking ? null : e.counterparty && nameOf(e.counterparty);
+    const party = staking ? esc(vWho.name) : e.counterparty && (who ? walletLabel(who) : short(e.counterparty));
     // An order to stake, to unstake or to set a commission is not a
     // payment: the last two cost only their fee.
     const feeOnly = sent && (e.note === "unstake" || e.note === "commission");
@@ -12335,8 +12339,9 @@
         }[e.kind] || ["Received", party ? "From " + party : "Not in the network's history"];
     const pic = e.counterparty && (official(e.counterparty) || (profileOf(e.counterparty) && profileOf(e.counterparty).picture));
     const opens = e.counterparty || (view && view.address) || "";
-    return `<div class="tx${opens ? " ex-link" : ""}" title="${e.counterparty || ""}"${opens ? ` data-ex="${opens}"` : ""}>
-      ${pic ? face(e.counterparty, who) : `<span class="tx-icon ${e.direction}">${ICON[e.direction]}</span>`}
+    const link = staking ? ` data-sk-v="${e.counterparty}"` : opens ? ` data-ex="${opens}"` : "";
+    return `<div class="tx${opens ? " ex-link" : ""}" title="${e.counterparty || ""}"${link}>
+      ${staking ? skFace(e.counterparty) : pic ? face(e.counterparty, who) : `<span class="tx-icon ${e.direction}">${ICON[e.direction]}</span>`}
       <div class="tx-main"><div class="title">${title}</div><div class="sub">${sub}</div></div>
       <div class="tx-side"><div class="amt ${e.direction}"${balancePeek ? "" : ` title="${esc(feeOnly ? e.fee || e.amount : e.amount)} ORN"`}>${sent ? "−" : "+"}${shortAmount(feeOnly ? e.fee || e.amount : e.amount)}</div><div class="sub">${when(e)}</div></div>
     </div>`;
@@ -12362,6 +12367,17 @@
       renderRecent();
       if (!$("activity").hidden) renderAll();
     });
+    // Validators' own pages, for staking entries, once a minute at most.
+    if (!sk.dir && entries.some((e) => e.note === "staked" || e.note === "unstake" || (e.kind === "fees" && e.counterparty))
+        && Date.now() - skDirAsked > 60000) {
+      skDirAsked = Date.now();
+      invoke("staking_validators").then((dir) => {
+        if (sk.dir) return;
+        sk.dir = dir;
+        renderRecent();
+        if (!$("activity").hidden) renderAll();
+      }).catch(() => {});
+    }
     $("view-all").hidden = entries.length === 0;
     if (!$("activity").hidden) renderAll();
   }
@@ -20506,6 +20522,8 @@
   for (const id of ["recent", "all-activity"]) $(id).addEventListener("click", (e) => {
     const r = e.target.closest(".tx[data-ex]");
     if (r) openExplorer({ kind: "address", address: r.dataset.ex });
+    const v = e.target.closest(".tx[data-sk-v]");
+    if (v) openStaking(skBehind(v.dataset.skV) || !(sk.now && sk.now.behind.length) ? "mine" : "all");
     const sol = e.target.closest(".tx[data-sol-tx]");
     if (sol) openSolanaExplorer("tx", sol.dataset.solTx);
   });
@@ -20854,6 +20872,7 @@
   // each validator's name and the checks it must pass before the app
   // offers it. An order is checked against the network before it is
   // signed, never after: one the validators refuse would hold the wallet up.
+  let skDirAsked = 0;
   const sk = { now: null, dir: null, dirError: null, tab: "mine", sheet: null, page: null, timer: 0, loading: false, more: new Set() };
   const SK_SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M6.376 18.91a6 6 0 0 1 11.249.003"/><circle cx="12" cy="11" r="4"/></svg>';
   const SK_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></svg>';
