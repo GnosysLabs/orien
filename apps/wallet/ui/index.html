@@ -1618,6 +1618,77 @@
   .here-pop .hp-row .badges { margin-left: auto; display: flex; gap: 3px; font-size: 15px; flex: none; }
   .here-pop .hp-you { color: var(--faint); font-size: 12px; flex: none; }
   .here-pop .hp-more { margin: 8px 6px 2px; color: var(--faint); font-size: 12px; }
+  /* A person's card: their mini profile over the app, from a click on their
+     face almost anywhere, as on Discord. Big windows: a card beside the
+     face. Phones and narrow windows: a sheet from the bottom. */
+  #mp-veil { position: fixed; inset: 0; z-index: 70; background: transparent; }
+  #mp-veil.sheet { background: var(--veil); opacity: 0; transition: opacity 0.22s ease; }
+  #mp-veil.sheet.on { opacity: 1; }
+  .mp { position: fixed; z-index: 71; width: 340px; max-width: calc(100vw - 20px); max-height: calc(100vh - 20px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+    isolation: isolate; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+    opacity: 0; transform: translateY(6px) scale(0.98); transform-origin: top center; transition: opacity 0.14s ease, transform 0.14s ease; scrollbar-width: none; }
+  .mp::-webkit-scrollbar { display: none; }
+  .mp.on { opacity: 1; transform: none; }
+  .mp.sheet { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; max-width: none; max-height: 88vh; border-width: 1px 0 0; border-radius: 24px 24px 0 0;
+    padding-bottom: env(safe-area-inset-bottom); opacity: 1; transform: translateY(100%); transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .mp.sheet.on { transform: none; }
+  .mp.sheet.drag { transition: none; }
+  .mp-grab { display: none; }
+  .mp.sheet .mp-grab { display: block; position: absolute; top: 8px; left: 50%; z-index: 2; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: rgba(var(--tint), 0.28); }
+  /* Their banner across the top, fading down as on their profile; without
+     one, a faint wash of the pearl. */
+  .mp-art { position: absolute; inset: 0 0 auto 0; height: 128px; z-index: -1; overflow: hidden; pointer-events: none; }
+  .mp-art img { width: 100%; height: 100%; object-fit: cover; opacity: 0.9;
+    -webkit-mask-image: linear-gradient(to bottom, black 30%, transparent); mask-image: linear-gradient(to bottom, black 30%, transparent); }
+  .mp-art.plain { background: var(--pearl); background-size: 300% 100%; animation: drift 24s linear infinite; opacity: 0.16;
+    -webkit-mask-image: linear-gradient(to bottom, black 10%, transparent); mask-image: linear-gradient(to bottom, black 10%, transparent); }
+  .mp.sheet .mp-art { height: 150px; }
+  .mp-top { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 44px 20px 0; text-align: center; }
+  .mp.sheet .mp-top { padding-top: 58px; }
+  .mp-top .avatar { position: relative; overflow: hidden; flex: none; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--surface-hover); color: var(--ink); font-size: 32px; font-weight: 600; box-shadow: 0 0 0 4px var(--surface); }
+  .mp-top .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .mp.sheet .mp-top .avatar { width: 96px; height: 96px; font-size: 36px; }
+  /* The name as the wordmark, as on their profile's banner. */
+  .mp-name { max-width: 100%; font: 500 24px/1.15 "Jost", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; overflow-wrap: anywhere;
+    background: var(--pearl); background-size: 300% 100%; animation: drift 24s linear infinite;
+    -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.55)); }
+  :is([data-theme="daylight"], [data-base="light"]) .mp-name { background-image: var(--brand); filter: none; }
+  .mp.sheet .mp-name { font-size: 28px; }
+  .mp-tags { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-height: 0; }
+  .mp-tags .badges { font-size: 20px; gap: 0.3em; }
+  .mp-fy, .mp-mod { padding: 2px 8px; border-radius: 8px; background: var(--surface-hover); color: var(--dim); font-size: 12px; }
+  .mp-bio { margin: 0; max-width: 100%; color: var(--dim); font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .mp-counts { display: flex; justify-content: center; gap: 18px; font-size: 13px; color: var(--dim); }
+  .mp-counts > * { display: flex; align-items: baseline; gap: 5px; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+  .mp-counts button { cursor: pointer; }
+  @media (hover: hover) { .mp-counts button:hover { color: var(--ink); } }
+  .mp-counts b { color: var(--ink); font-size: 14px; font-weight: 700; }
+  .mp-counts.wait { height: 19px; width: 70%; border-radius: 8px; background: var(--surface-hover); opacity: 0.6; }
+  .mp-since { color: var(--faint); font-size: 12px; }
+  .mp-gone { margin: 0; color: var(--dim); font-size: 13px; }
+  .mp-acts { display: flex; gap: 8px; padding: 18px 16px 0; }
+  .mp-acts .pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; font-size: 14px; }
+  .mp-acts .mp-main { flex: 1; min-width: 0; }
+  .mp-acts .pill svg { flex: none; width: 16px; height: 16px; }
+  .mp-acts .mp-follow { min-width: 108px; border: 1px solid rgba(var(--tint), 0.16); background: color-mix(in srgb, var(--surface-hover) 80%, transparent); color: var(--ink); font-weight: 600; }
+  .mp-acts .mp-follow.on { color: var(--dim); font-weight: 500; }
+  @media (hover: hover) { .mp-acts .mp-follow:hover { background: var(--surface-hover); border-color: rgba(var(--tint), 0.26); } }
+  .mp.sheet .mp-acts .pill { height: 46px; font-size: 15px; }
+  .mp-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; padding: 10px 12px 14px; }
+  .mp-tools button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; min-width: 0; padding: 10px 4px 9px; border: 0; border-radius: 12px;
+    background: none; color: var(--dim); font: inherit; font-size: 11.5px; cursor: pointer; transition: background 0.12s ease, color 0.12s ease; }
+  .mp-tools button span { max-width: 100%; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+  .mp-tools svg { width: 19px; height: 19px; color: var(--ink); }
+  @media (hover: hover) { .mp-tools button:hover { background: rgba(var(--tint), 0.06); color: var(--ink); } }
+  .mp-tools button:active { background: rgba(var(--tint), 0.1); }
+  .mp.sheet .mp-tools { padding: 12px 14px 18px; }
+  .mp.sheet .mp-tools button { padding: 12px 4px; font-size: 12.5px; }
+  .mp.sheet .mp-tools svg { width: 22px; height: 22px; }
+  .mp-tools.empty { padding: 0 0 16px; }
+  /* Faces that open a card show they can be clicked. */
+  [data-mp-id], .ib-row .avatar, .ch-who .avatar { cursor: pointer; }
   .ch-who small { display: block; font-size: 11.5px; color: var(--faint); }
   /* ⋯ menus: a frosted-glass menu floating by its button, as on Apple's
      systems; nothing on the screen moves. */
@@ -16251,10 +16322,14 @@
     feel("selection");
     cmLoad(false);
   };
-  // A person's name or face anywhere in the Community opens their profile.
+  // A person's face anywhere in the Community, or their name on a post,
+  // opens their card; a row in a list opens their profile.
+  const mpFace = (e) => !!e.target.closest(".face, .avatar");
   document.addEventListener("click", (e) => {
     const who = e.target.closest("#community [data-user], #cm-thread [data-user], #sl-feed [data-user]");
     if (!who) return;
+    const row = who.closest(".cm-row, .cm-me-row, .cm-reposted");
+    if (mpFace(e) || !row) { miniOpen({ name: who.dataset.user }, who); return; }
     // On someone's profile, their own name goes nowhere new.
     if (who.closest("#sl-feed") && who.dataset.user.toLowerCase() === sl.name.toLowerCase()) return;
     openPerson(who.dataset.user);
@@ -16487,6 +16562,8 @@
       tip.busy = false;
       tipClose();
       feel("success");
+      // A tip from someone's card: to them, on no post.
+      if (p.kind === "person") { refresh(); return; }
       // On the post at once; the network's count follows once it settles.
       const t = p.tips || { count: 0, orn: 0 };
       p.tips = { count: t.count + 1, orn: Number(t.orn || 0) + Math.round(amount * 1e9) };
@@ -17350,7 +17427,7 @@
     const stake = e.target.closest("[data-sl-stake]");
     if (stake) { const account = stake.dataset.slStake; await openStaking("all"); skOpen("stake", account); return; }
     const who = e.target.closest("[data-user]");
-    if (who) openPerson(who.dataset.user);
+    if (who) { if (mpFace(e)) miniOpen({ name: who.dataset.user }, who); else openPerson(who.dataset.user); }
   });
   $("sl-follow").onclick = () => { if (sl.id) cmFollow(sl.id, $("sl-follow").classList.contains("on"), $("sl-follow")); };
   // Who follows someone, or whom they follow: a card over the app.
@@ -17368,6 +17445,7 @@
   $("fl-veil").addEventListener("click", (e) => {
     if (e.target === $("fl-veil")) { flClose(); return; }
     const who = e.target.closest("[data-user]");
+    if (who && mpFace(e)) { miniOpen({ name: who.dataset.user }, who); return; }
     if (who) { flClose(); openPerson(who.dataset.user); }
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("fl-veil").hidden) flClose(); });
@@ -17801,7 +17879,7 @@
     } catch (e) { problem("sl-problem", mkProblem(e)); }
     finally { $("sl-report-send").disabled = false; }
   };
-  $("sl-back").onclick = () => market.sellerFrom === "app-page" ? show("app-page") : market.sellerFrom === "explorer" ? show("explorer") : market.sellerFrom === "swaps" ? show("swaps") : market.sellerFrom === "member" ? (!handset && wide.matches ? home() : show("member")) : market.sellerFrom === "chat" ? show("chat") : market.sellerFrom === "community" || market.sellerFrom === "cm-thread" ? show(market.sellerFrom) : market.sellerFrom === "home" ? home() : market.sellerFrom === "market" ? openMarket() : market.sellerFrom === "profile" ? openProfile() : show("listing");
+  $("sl-back").onclick = () => market.sellerFrom === "app-page" ? show("app-page") : market.sellerFrom === "explorer" ? show("explorer") : market.sellerFrom === "swaps" ? show("swaps") : market.sellerFrom === "member" ? (!handset && wide.matches ? home() : show("member")) : market.sellerFrom === "chat" ? show("chat") : market.sellerFrom === "community" || market.sellerFrom === "cm-thread" ? show(market.sellerFrom) : market.sellerFrom === "home" ? home() : market.sellerFrom === "market" ? openMarket() : market.sellerFrom === "profile" ? openProfile() : String(market.sellerFrom || "").startsWith("@") ? show(market.sellerFrom.slice(1)) : show("listing");
 
   // ---- Market messages ----
   // When: "just now", "5 min ago", "3 h ago", else a short date.
@@ -18315,7 +18393,10 @@
     if (e.target.closest("#ib-signin")) { signinReturn = "messages"; resetSignin(); show("board-signin"); return; }
     if (e.target.closest("[data-room]")) { openRoom("inbox"); return; }
     if (e.target.closest("[data-ai]")) { openAi("inbox"); return; }
-    const r = e.target.closest("[data-chat]"); if (r) openChat(Number(r.dataset.chat), "inbox");
+    const r = e.target.closest("[data-chat]");
+    const face = r && e.target.closest(".avatar"), c = face && inbox.items.find((x) => x.id === Number(r.dataset.chat));
+    if (c && c.with) { miniOpen({ id: c.with, name: c.with_name, picture: c.with_picture }, face); return; }
+    if (r) openChat(Number(r.dataset.chat), "inbox");
   };
 
   // The window crossing the width while in Messages: one at a time, or
@@ -18499,7 +18580,7 @@
   // goes back to never leads back into it (a chat opened from a
   // notification goes back to Messages, whose Back then goes Home).
   $("ch-back").onclick = () => { if (!handset && wide.matches) return leaveMessages(); const at = trailAt("chat"); if (at > 0) trail.length = at; const wasRoom = chat.room || chat.ai; leaveRoom(); if (chat.fromNotice) { chat.fromNotice = false; chat.id = null; chat.direct = null; return home(); } chat.id = null; chat.direct = null; if (wasRoom && chat.from === "inbox") return openInbox(); chat.from === "listing" ? show("listing") : chat.from === "profile" ? show("seller") : chat.from === "contact" ? show("contact") : chat.from === "notices" ? (phone ? openNotices() : home()) : chat.from === "help" ? goBack("chat") : chat.from === "member" ? show("member") : openInbox(); };
-  $("ch-who").onclick = () => { if (chat.conv && chat.conv.with) { market.sellerFrom = "chat"; openSeller(chat.conv.with); } };
+  $("ch-who").onclick = () => { if (chat.conv && chat.conv.with) miniOpen({ id: chat.conv.with, name: chat.conv.with_name, picture: chat.conv.with_picture }, $("ch-who").querySelector(".avatar") || $("ch-who")); };
   $("ch-about").onclick = () => chat.conv && chat.conv.listing && openListing(chat.conv.listing, "chat");
   // Delete conversation: gone from your Messages (theirs stays); asks twice.
   $("ch-delete").onclick = async () => {
@@ -18981,11 +19062,11 @@
     herePlace(anchor);
   }
   function hereClose() { clearTimeout(hereHide); hereFor = null; herePop.hidden = true; }
-  function hereOpen(id) {
+  function hereOpen(id, at) {
     const p = herePerson(id);
     hereClose();
-    if (!p || p.me) return;
-    market.sellerFrom = "chat"; openSeller(Number(id));
+    if (!p) return;
+    miniOpen({ id: p.id, name: p.name, picture: p.picture, badges: hereBadges(p), moderator: p.moderator }, at);
   }
   if (!phone) {
     $("rm-here").addEventListener("mouseover", (e) => { const f = e.target.closest("[data-here]"); if (f && f !== hereFor && hereFor !== "all") hereCard(f); });
@@ -18995,13 +19076,227 @@
   $("ch-who").addEventListener("click", () => { if (phone && chat.room && room.here && (room.here.people || []).length) { if (hereFor === "all") hereClose(); else hereAll(); } });
   $("rm-here").addEventListener("click", (e) => {
     const f = e.target.closest("[data-here]"), all = e.target.closest("[data-here-all]");
-    if (f) hereOpen(f.dataset.here);
+    if (f) hereOpen(f.dataset.here, f);
     else if (all) { if (hereFor === "all") hereClose(); else hereAll(); }
   });
-  herePop.addEventListener("click", (e) => { const r = e.target.closest("[data-here-open]"); if (r) hereOpen(r.dataset.hereOpen); });
+  herePop.addEventListener("click", (e) => { const r = e.target.closest("[data-here-open]"); if (r) hereOpen(r.dataset.hereOpen, phone ? null : $("rm-here")); });
   document.addEventListener("click", (e) => { if (hereFor === "all" && !herePop.contains(e.target) && !$("rm-here").contains(e.target) && !$("ch-who").contains(e.target)) hereClose(); }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !herePop.hidden) hereClose(); });
   window.addEventListener("resize", () => { if (!herePop.hidden) hereClose(); });
+  // ---- A person's card: their mini profile, from a click on their face ----
+  // Almost anywhere a face shows (the group chat, the Community, who's here,
+  // Messages, validators), a click opens this card over the app, as on
+  // Discord: their banner, picture, name as the wordmark, badges, a few
+  // words and their counts, and what can be done with them from here. Big
+  // windows: a card beside the face. Phones: a sheet from the bottom.
+  const mpVeil = document.createElement("div");
+  mpVeil.id = "mp-veil"; mpVeil.hidden = true;
+  const mpCard = document.createElement("div");
+  mpCard.className = "mp"; mpCard.hidden = true;
+  mpCard.setAttribute("role", "dialog"); mpCard.setAttribute("aria-modal", "true");
+  document.body.append(mpVeil, mpCard);
+  const mp = { seq: 0, who: null, answer: null, social: null, noSocial: false, sendTo: null, failed: null, anchor: null, from: null, sheet: false, closing: 0 };
+  const mpSheet = () => handset || window.innerWidth < 560;
+  const mpSvg = (path) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+  const MP_ICON = {
+    message: mpSvg('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>'),
+    edit: mpSvg('<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>'),
+    profile: mpSvg('<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>'),
+    mention: mpSvg('<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>'),
+    copy: mpSvg('<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>'),
+  };
+  // What the group chat already knows of someone, so their card shows at once.
+  function roomPerson(id) {
+    for (let i = room.msgs.length - 1; i >= 0; i--) {
+      const a = room.msgs[i].author;
+      if (a && String(a.id) === String(id)) return { name: a.name, picture: a.picture, badges: Array.isArray(a.badges) ? a.badges : a.verified ? ["verified"] : [], moderator: a.moderator };
+    }
+    const p = herePerson(id);
+    return p ? { name: p.name, picture: p.picture, badges: hereBadges(p), moderator: p.moderator } : {};
+  }
+  const mpSame = (a, b) => !!(a && b && ((a.id && b.id && String(a.id) === String(b.id)) || (!a.id || !b.id) && a.name && b.name && a.name.toLowerCase() === b.name.toLowerCase()));
+  function mpPaint() {
+    const w = mp.who || {}, ans = mp.answer, a = (ans && ans.account) || {}, s = mp.social;
+    const name = a.name || w.name || "";
+    const picture = ans ? a.picture : w.picture;
+    const banner = ans ? a.banner : w.banner;
+    const id = a.id || w.id || null;
+    const me = !!(board.me && (id ? board.me.id === Number(id) : name && board.me.name && name.toLowerCase() === board.me.name.toLowerCase()));
+    const badges = ans ? (Array.isArray(a.badges) ? a.badges : a.wallet_verified || (ans.wallets || []).length ? ["verified"] : []) : w.badges || [];
+    const inRoom = chat.room && !$("chat").hidden;
+    const inDm = !$("chat").hidden && !chat.room && !chat.ai && chat.conv && !chat.conv.listing && id && chat.conv.with === Number(id);
+    const canMessage = !me && !mp.failed && !!name && !inDm && !(ans && ans.takes_messages === false);
+    const tags = [badgeRow(badges, false, true), w.moderator && !badges.includes("moderator") ? '<span class="mp-mod">Moderator</span>' : "", s && s.follows_you && !me ? '<span class="mp-fy">Follows you</span>' : ""].filter(Boolean).join("");
+    const counts = s
+      ? `<div class="mp-counts"><button data-mp-fl="following"><b>${s.following.toLocaleString()}</b><span>Following</span></button><button data-mp-fl="followers"><b>${s.followers.toLocaleString()}</b><span>${s.followers === 1 ? "Follower" : "Followers"}</span></button><span><b>${s.posts.toLocaleString()}</b><span>${s.posts === 1 ? "Post" : "Posts"}</span></span></div>`
+      : mp.failed || mp.noSocial ? "" : '<div class="mp-counts wait"></div>';
+    const main = me ? `<button class="pill pearl mp-main" data-mp="edit">${MP_ICON.edit}<span>Edit profile</span></button>`
+      : canMessage ? `<button class="pill pearl mp-main" data-mp="message">${MP_ICON.message}<span>Message</span></button>` : "";
+    const follow = !me && s ? `<button class="pill mp-follow${s.you_follow ? " on" : ""}${main ? "" : " mp-main"}" data-mp="follow">${s.you_follow ? "Following" : "Follow"}</button>` : "";
+    const tools = mp.failed ? [] : [
+      ["profile", MP_ICON.profile, "View profile"],
+      !me && mp.sendTo && ["tip", COINS_ICON, "Tip"],
+      !me && inRoom && ["mention", MP_ICON.mention, "Mention"],
+      mp.sendTo && ["copy", MP_ICON.copy, "Copy address"],
+    ].filter(Boolean);
+    mpCard.innerHTML = '<div class="mp-grab"></div>'
+      + (banner ? `<div class="mp-art">${picImg(banner)}</div>` : '<div class="mp-art plain"></div>')
+      + `<div class="mp-top">${mkAvatar(name, picture)}<div class="mp-name" data-no-i18n>${esc(name || "Someone")}</div>`
+      + (tags ? `<div class="mp-tags">${tags}</div>` : "")
+      + (mp.failed ? `<p class="mp-gone">${esc(mp.failed)}</p>` : "")
+      + (a.bio ? `<p class="mp-bio" data-no-i18n>${esc(a.bio)}</p>` : "")
+      + counts
+      + (a.created ? `<div class="mp-since">${esc(since(a.created))}</div>` : "")
+      + "</div>"
+      + (main || follow ? `<div class="mp-acts">${main}${follow}</div>` : "")
+      + `<div class="mp-tools${tools.length ? "" : " empty"}">${tools.map(([k, icon, label]) => `<button data-mp="${k}" title="${label}">${icon}<span>${label}</span></button>`).join("")}</div>`;
+    mpCard.setAttribute("aria-label", name || "Profile");
+  }
+  // Beside the face, as on Discord: to its right, else its left, else under
+  // or over it; never off the window.
+  function mpPlace() {
+    if (mp.sheet || mpCard.hidden) return;
+    const W = window.innerWidth, H = window.innerHeight, w = mpCard.offsetWidth, h = mpCard.offsetHeight;
+    const at = mp.anchor && mp.anchor.isConnected && mp.anchor.offsetParent !== null ? mp.anchor.getBoundingClientRect() : null;
+    let left = (W - w) / 2, top = (H - h) / 2;
+    if (at) {
+      if (at.right + 12 + w <= W - 10) { left = at.right + 12; top = at.top - 10; }
+      else if (at.left - 12 - w >= 10) { left = at.left - 12 - w; top = at.top - 10; }
+      else { left = at.left + at.width / 2 - w / 2; top = at.bottom + 10 + h <= H - 10 ? at.bottom + 10 : at.top - 10 - h; }
+    }
+    mpCard.style.left = `${Math.round(Math.max(10, Math.min(W - w - 10, left)))}px`;
+    mpCard.style.top = `${Math.round(Math.max(10, Math.min(H - h - 10, top)))}px`;
+  }
+  // `who`: an id or a name at least, and whatever is already known of them
+  // (picture, banner, badges) so the card shows at once.
+  async function miniOpen(who, anchor) {
+    if (!who || (!who.id && !who.name)) return;
+    if (!mpCard.hidden && !mp.closing && mpSame(mp.who, who) && mp.anchor === anchor) { miniClose(); return; }
+    const seq = ++mp.seq;
+    clearTimeout(mp.closing); mp.closing = 0;
+    hereClose();
+    mp.who = { ...who, id: who.id ? Number(who.id) : null };
+    mp.answer = null; mp.social = null; mp.noSocial = false; mp.sendTo = null; mp.failed = null;
+    mp.anchor = anchor || null; mp.from = lastBase;
+    mp.sheet = mpSheet();
+    mpCard.classList.toggle("sheet", mp.sheet); mpVeil.classList.toggle("sheet", mp.sheet);
+    mpCard.style.transform = "";
+    mpPaint();
+    mpVeil.hidden = false; mpCard.hidden = false;
+    mpPlace();
+    requestAnimationFrame(() => { if (seq === mp.seq) { mpCard.classList.add("on"); mpVeil.classList.add("on"); } });
+    let answer;
+    try {
+      answer = mp.who.id ? await invoke("market_profile", { id: mp.who.id })
+        : await invoke("market_call", { method: "GET", path: `/users/${encodeURIComponent(mp.who.name)}`, body: null });
+    } catch (e) {
+      if (seq !== mp.seq) return;
+      mp.failed = String(profileGone(e)).replace(/^Error: /, ""); mp.noSocial = true;
+      mpPaint(); mpPlace(); return;
+    }
+    if (seq !== mp.seq) return;
+    mp.answer = answer;
+    const a = answer.account || {};
+    if (a.id) mp.who.id = a.id;
+    if (a.name) mp.who.name = a.name;
+    // Tips and the address go where Send would: their Market wallet when
+    // it's verified, else the first wallet they verified.
+    const verified = (answer.wallets || []).map((x) => String(x.address || "").toLowerCase()).filter((x) => /^[0-9a-f]{64}$/.test(x));
+    const market = String(a.wallet || "").toLowerCase();
+    mp.sendTo = verified.includes(market) ? market : verified[0] || null;
+    mpPaint(); mpPlace();
+    mpLoadSocial(seq);
+  }
+  async function mpLoadSocial(seq) {
+    const id = mp.who && mp.who.id;
+    if (!id) { mp.noSocial = true; mpPaint(); return; }
+    try {
+      const s = await cmCall("GET", `/people/${id}`);
+      if (seq !== mp.seq) return;
+      mp.social = s;
+    } catch { if (seq !== mp.seq) return; mp.noSocial = true; }
+    mpPaint(); mpPlace();
+  }
+  function miniClose() {
+    if (mpCard.hidden || mp.closing) return;
+    mp.seq++;
+    mpCard.classList.remove("on"); mpVeil.classList.remove("on");
+    mp.closing = setTimeout(() => { mp.closing = 0; mpCard.hidden = true; mpVeil.hidden = true; mpCard.style.transform = ""; }, mp.sheet ? 280 : 140);
+  }
+  // Their whole profile, with Back to wherever the card was opened.
+  function mpProfile() {
+    const from = mp.from;
+    if (from === "seller" && mp.answer && sl.id === (mp.answer.account || {}).id) return;
+    if (from !== "seller") market.sellerFrom = ["chat", "community", "cm-thread", "member", "home", "explorer", "profile"].includes(from) ? from : `@${from}`;
+    if (mp.answer) showSeller(mp.answer);
+    else if (mp.who.id) openSeller(mp.who.id);
+    else openPerson(mp.who.name, market.sellerFrom);
+  }
+  // "@name " into the group chat's box, where the cursor is.
+  function mpMention(name) {
+    const t = $("ch-text");
+    if (!chat.room || !name) return;
+    const at = t.selectionStart ?? t.value.length, before = t.value.slice(0, at), after = t.value.slice(t.selectionEnd ?? at);
+    const put = `${before && !/\s$/.test(before) ? " " : ""}@${name} `;
+    t.value = before + put + after.replace(/^ /, "");
+    const caret = before.length + put.length;
+    t.focus(); t.setSelectionRange(caret, caret); growText();
+  }
+  mpVeil.addEventListener("click", miniClose);
+  mpCard.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-mp], [data-mp-fl]");
+    if (!b || !mp.who) return;
+    const a = (mp.answer && mp.answer.account) || {}, id = a.id || mp.who.id, name = a.name || mp.who.name;
+    if (b.dataset.mpFl) { if (!id) return; miniClose(); flOpen(id, b.dataset.mpFl, name); return; }
+    const what = b.dataset.mp;
+    if (what === "message") { miniClose(); messagePerson({ id, name, picture: a.picture }, !handset && wide.matches ? "inbox" : mp.from === "seller" ? "profile" : mp.from === "member" ? "member" : "inbox"); }
+    else if (what === "edit") { miniClose(); openProfile(); }
+    else if (what === "profile") { miniClose(); mpProfile(); }
+    else if (what === "mention") { miniClose(); mpMention(name); }
+    else if (what === "tip") { miniClose(); if (mp.sendTo) tipFor({ kind: "person", id, name, author: { name, tip_to: mp.sendTo } }); }
+    else if (what === "follow") {
+      if (!id) return;
+      const seq = mp.seq;
+      if (!cm.you) { miniClose(); cmJoin(); return; }
+      await cmFollow(id, b.classList.contains("on"), b);
+      if (seq === mp.seq) mpLoadSocial(seq);
+    } else if (what === "copy" && mp.sendTo) {
+      copyText(mp.sendTo).then(() => {
+        const label = b.querySelector("span");
+        label.textContent = "Copied"; feel("success");
+        setTimeout(() => { if (label.isConnected) label.textContent = "Copy address"; }, 1400);
+      }).catch(() => {});
+    }
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !mpCard.hidden && $("tip-veil").hidden && $("fl-veil").hidden) miniClose(); });
+  window.addEventListener("resize", () => {
+    if (mpCard.hidden) return;
+    if (mp.sheet !== mpSheet()) { miniClose(); return; }
+    mpPlace();
+  });
+  // Phones: the sheet follows a finger dragging it down, and goes past a point.
+  (() => {
+    let y0 = null, dy = 0;
+    mpCard.addEventListener("touchstart", (e) => { if (!mp.sheet || mpCard.scrollTop > 0) return; y0 = e.touches[0].clientY; dy = 0; mpCard.classList.add("drag"); }, { passive: true });
+    mpCard.addEventListener("touchmove", (e) => {
+      if (y0 === null) return;
+      dy = Math.max(0, e.touches[0].clientY - y0);
+      mpCard.style.transform = dy ? `translateY(${dy}px)` : "";
+    }, { passive: true });
+    mpCard.addEventListener("touchend", () => {
+      if (y0 === null) return;
+      y0 = null; mpCard.classList.remove("drag");
+      if (dy > 90) { mpCard.style.transform = ""; miniClose(); } else mpCard.style.transform = "";
+    });
+  })();
+  // Any face marked with whose it is opens their card: validators' faces,
+  // and others drawn with data-mp-id.
+  document.addEventListener("click", (e) => {
+    const f = e.target.closest("[data-mp-id]");
+    if (!f || mpCard.contains(f)) return;
+    e.preventDefault(); e.stopPropagation();
+    miniOpen({ id: f.dataset.mpId, name: f.dataset.mpName || "" }, f);
+  }, true);
   async function openRoom(from) {
     logPinned = true;
     if (chat.ai) { chat.ai = false; $("chat").classList.remove("ai"); }
@@ -19222,7 +19517,7 @@
       roomPaint(false);
       return;
     }
-    if (t.dataset.rmWho) { market.sellerFrom = "chat"; openSeller(Number(t.dataset.rmWho)); return; }
+    if (t.dataset.rmWho) { miniOpen({ id: t.dataset.rmWho, ...roomPerson(t.dataset.rmWho) }, t); return; }
     if (t.dataset.rmJump) {
       const row = $("ch-log").querySelector(`[data-rm="${t.dataset.rmJump}"]`);
       if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
@@ -21826,7 +22121,9 @@
   function skFace(account) {
     const who = skWho(account);
     if (!who.named) return identiconFace(account);
-    return `<span class="face">${esc(who.name.slice(0, 1).toUpperCase())}${who.picture ? picImg(who.picture) : robot(who.name)}</span>`;
+    // The person who runs it: their card, from a click on its face.
+    const listed = skListed(account), op = listed && listed.operator && listed.operator.id ? listed.operator : null;
+    return `<span class="face"${op ? ` data-mp-id="${Number(op.id)}" data-mp-name="${esc(op.name || "")}"` : ""}>${esc(who.name.slice(0, 1).toUpperCase())}${who.picture ? picImg(who.picture) : robot(who.name)}</span>`;
   }
   // A validator's website as a card shows it: the site's name, which opens
   // the whole address in the browser.
