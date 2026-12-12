@@ -45,7 +45,6 @@ export const CHANGELOG: Entry[] = [
       'Explorer: validators show the name their operator chose, or their address when they have none, instead of a number that could change.',
       'Profiles: a Wallets card under Mining lists the wallets someone has linked. Click one to open it in the explorer.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-12',
