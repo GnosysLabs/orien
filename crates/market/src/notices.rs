@@ -298,6 +298,12 @@ impl Store {
     /// ask for them. With `reacts` as well, reactions to those messages
     /// (kind "room_react"), for apps that know how to show them.
     pub fn notices_with(&self, account: i64, room: bool, reacts: bool) -> Result<Vec<Value>> {
+        self.notices_with_mentions(account, room, reacts, false)
+    }
+
+    /// As `notices_with`, and with `mentions`, the group chat messages that
+    /// name the person with @ (kind "room_mention"), for apps that show them.
+    pub fn notices_with_mentions(&self, account: i64, room: bool, reacts: bool, mentions: bool) -> Result<Vec<Value>> {
         let (upto, at) = self.seen(account)?.unwrap_or((0, 0));
         let mut query = self.db.prepare(
             "SELECT n.id, n.kind, n.post, n.emoji, n.created, a.name, a.picture,
@@ -400,6 +406,9 @@ impl Store {
 
         if room {
             lines.extend(self.room_notices(account, now().saturating_sub(KEEP), at, reacts)?);
+            if mentions {
+                lines.extend(self.room_mention_notices(account, now().saturating_sub(KEEP), at)?);
+            }
         }
         for conversation in self.conversations(account)?.into_iter().filter(|c| c.unread) {
             let Some(last) = conversation.last else { continue };
@@ -452,13 +461,17 @@ struct Ask {
     /// "1" from apps that show reactions to group chat messages.
     #[serde(default)]
     reacts: String,
+    /// "1" from apps that show @ mentions in the group chat.
+    #[serde(default)]
+    mentions: String,
 }
 
 async fn list(State(app): State<Arc<App>>, headers: HeaderMap, axum::extract::Query(ask): axum::extract::Query<Ask>) -> Result<Response, Failure> {
     let account = app.signed_in(&headers)?;
     let room = matches!(ask.room.as_str(), "1" | "true");
     let reacts = room && matches!(ask.reacts.as_str(), "1" | "true");
-    let lines = app.store().notices_with(account, room, reacts)?;
+    let mentions = room && matches!(ask.mentions.as_str(), "1" | "true");
+    let lines = app.store().notices_with_mentions(account, room, reacts, mentions)?;
     Ok(Json(json!({ "notices": lines })).into_response())
 }
 

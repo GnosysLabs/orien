@@ -1066,6 +1066,12 @@
   "per ORN": "每 ORN",
   "rank": "排名",
   "replied to you in the Orien group chat": "在 Orien 群聊中回复了你",
+  "mentioned you in the Orien group chat": "在 Orien 群聊中提到了你",
+  "Ask @OrienBot anything about Orien.": "关于 Orien 的任何问题，都可以问 @OrienBot。",
+  "OrienBot is writing": "OrienBot 正在输入",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot 刚才已回答你很多次。请几分钟后再试，或在“消息”中询问 Orien AI 客服。",
+  "Ask about Orien": "询问 Orien 相关问题",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "这里是 Orien 群聊的开始。请友善交流；这里的所有内容都是公开的。",
   "scan or type": "扫描或输入",
   "shares an hour": "每小时份额",
   "shows mining rewards and validator fees.": "显示挖矿奖励和验证节点手续费。",
@@ -1134,6 +1140,90 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet 必须是 Orien Wallet 版本，例如 1.11.0。",
   "This app needs a newer Orien Wallet": "此应用需要较新的 Orien Wallet",
   "_patterns": [
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} 在 Orien 群聊中提到了你"
+    ],
+    [
+      "^(\\d+) of 24 hours mined$",
+      "24 小时中已挖 {0} 小时"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "你已解锁今天全部 {0} 次。"
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "再挖 {0} 小时即可解锁第一次。"
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "再挖 {0} 小时即可解锁第 {1} 次。"
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "再转一次（剩 {0} 次）"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "转一下（剩 {0} 次）"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "你赢了 {0} ORN。"
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "今天你还能转 {0} 次。"
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "已到账钱包 {0}。"
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "正在发送到你的钱包 {0}。"
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "{0} 后可以再转。"
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "你已用完今天的一次。再挖 {0} 小时可再转一次。"
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "你已用完今天的 {0} 次。再挖 {1} 小时可再转一次。"
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "你已用完今天全部 {0} 次。明天再来。"
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{1} 次共 {0}"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0} 次 · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{1} 人转了 {0} 次 · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "第 {0} 次，已转"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "第 {0} 次，可以转"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "第 {0} 次，{1} 小时解锁"
+    ],
     [
       "^in about (\\d+) days?$",
       "约 {0} 天后"
@@ -3454,6 +3544,10 @@
   "Nobody mined this hour.": "这一小时没有人挖矿。",
   "No checkpoints yet.": "还没有检查点。",
   "That isn't on the network yet.": "这还不在网络上。",
+  "Mine more, spin more": "挖得越多，转得越多",
+  "Spin again": "再转一次",
+  "Every spin wins, and the group chat sees what you won.": "每次都中奖，群聊会看到你赢了什么。",
+  "You have 1 more spin today.": "今天你还能转 1 次。",
   "Staking": "质押",
   "Your staking": "我的质押",
   "Your validator": "我的验证节点",

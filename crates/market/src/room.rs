@@ -34,6 +34,51 @@ const PAGE: usize = 50;
 const MOST: usize = 100;
 /// How much of an answered message is quoted.
 const QUOTE: usize = 120;
+/// People one message may name with @, and the picker's longest list.
+pub const MAX_MENTIONS: usize = 10;
+const PEOPLE: usize = 8;
+
+/// What a message just sent named.
+pub struct Sent {
+    pub id: i64,
+    /// Everyone it named with @, in order.
+    pub named: Vec<i64>,
+    /// Those to tell on their phones: named, and not the author, the bot,
+    /// someone it answers (who hears that) or someone who blocked them.
+    pub tell: Vec<i64>,
+}
+
+/// The names written as @Name in `body`, in order, each once: an @ at the
+/// start or after something other than a letter, number or underscore (so
+/// "me@example.com" names nobody), then 3 to 20 of those.
+pub fn mentioned_names(body: &str) -> Vec<String> {
+    let chars: Vec<char> = body.chars().collect();
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let mut names: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '@' && (i == 0 || !(word(chars[i - 1]) || chars[i - 1] == '@')) {
+            let name: String = chars[i + 1..].iter().take_while(|c| word(**c)).collect();
+            let length = name.chars().count();
+            if (crate::store::MIN_NAME..=crate::store::MAX_NAME).contains(&length)
+                && !names.iter().any(|n| n.eq_ignore_ascii_case(&name))
+            {
+                names.push(name);
+            }
+            i += 1 + length;
+        } else {
+            i += 1;
+        }
+    }
+    names
+}
+
+/// `body` on one line, cut to `most` characters.
+fn short(body: &str, most: usize) -> String {
+    let words: String = body.split_whitespace().collect::<Vec<_>>().join(" ");
+    let cut: String = words.chars().take(most).collect();
+    if cut.chars().count() < words.chars().count() { format!("{cut}…") } else { cut }
+}
 
 /// The people a viewer doesn't see: anyone they blocked or who blocked
 /// them (?2 is the viewer, or -1 for someone not signed in), and suspended
@@ -138,6 +183,27 @@ impl Store {
         if !has_emoji {
             self.db.execute("ALTER TABLE room_notices ADD COLUMN emoji TEXT NOT NULL DEFAULT ''", [])?;
         }
+        // Added for @ mentions: a notice that someone named `account` in
+        // their message (`reply`), rather than answered them.
+        let has_mention: bool = self.db.query_row(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('room_notices') WHERE name = 'mention'",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_mention {
+            self.db.execute("ALTER TABLE room_notices ADD COLUMN mention INTEGER NOT NULL DEFAULT 0", [])?;
+        }
+        self.db.execute_batch(
+            "-- The people each message names with @: found in its words when
+             -- it's sent, so a later change of name doesn't move them.
+             CREATE TABLE IF NOT EXISTS room_mentions (
+                 message INTEGER NOT NULL REFERENCES room_messages(id) ON DELETE CASCADE,
+                 account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                 PRIMARY KEY (message, account)
+             );
+             CREATE INDEX IF NOT EXISTS room_mentions_of ON room_mentions(account);",
+        )?;
+        self.create_room_bot_tables()?;
         Ok(())
     }
 
@@ -342,6 +408,11 @@ impl Store {
         if body.chars().any(|c| c.is_control() && c != '\n') {
             bail!("a message can't hold control characters");
         }
+        // Everyone can read the group chat: recovery words posted here are
+        // as good as gone.
+        if crate::support::looks_like_phrase(&body) {
+            bail!("that looks like recovery words, so it wasn't sent: never share them with anyone. Orien will never ask for them");
+        }
         if !pictures.is_empty() && gif.is_some() {
             bail!("a message has photos or a GIF, not both");
         }
@@ -369,10 +440,17 @@ impl Store {
 
     /// Sends a message, checked by `room_check` and screened already.
     pub fn room_send(&self, author: i64, body: &str, pictures: &[String], gif: Option<&Gif>, reply_to: Option<i64>) -> Result<i64> {
+        Ok(self.room_send_with(author, body, pictures, gif, reply_to)?.id)
+    }
+
+    /// Sends a message, as `room_send`, and says whom it named with @ and
+    /// whom to tell on their phones.
+    pub fn room_send_with(&self, author: i64, body: &str, pictures: &[String], gif: Option<&Gif>, reply_to: Option<i64>) -> Result<Sent> {
         let body = self.room_check(author, body, pictures, gif, reply_to)?;
+        let named = self.room_named(author, &body)?;
         let at = now() as i64;
         self.db.execute("BEGIN IMMEDIATE", [])?;
-        let done = (|| -> Result<i64> {
+        let done = (|| -> Result<Sent> {
             self.db.execute(
                 "INSERT INTO room_messages (author, body, reply_to, created) VALUES (?1, ?2, ?3, ?4)",
                 params![author, body, reply_to, at],
@@ -403,6 +481,7 @@ impl Store {
                     params![id, gif.id_text(), gif.url, gif.preview, gif.width, gif.height],
                 )?;
             }
+            let mut answered = None;
             if let Some(target) = reply_to {
                 let owner: Option<i64> =
                     self.db.query_row("SELECT author FROM room_messages WHERE id = ?1", [target], |row| row.get(0)).optional()?;
@@ -414,20 +493,100 @@ impl Store {
                         "INSERT INTO room_notices (account, reply, actor, created) VALUES (?1, ?2, ?3, ?4)",
                         params![owner, id, author, at],
                     )?;
+                    answered = Some(owner);
                 }
             }
-            Ok(id)
+            // Everyone named hears it in the bell, once: someone answered
+            // already has a notice for this message.
+            let bot = self.room_bot_id()?;
+            let mut tell = Vec::new();
+            for &(account, _) in &named {
+                self.db.execute("INSERT OR IGNORE INTO room_mentions (message, account) VALUES (?1, ?2)", params![id, account])?;
+                if account == author || Some(account) == bot || Some(account) == answered || self.blocked_by(account, author)? {
+                    continue;
+                }
+                self.db.execute(
+                    "INSERT INTO room_notices (account, reply, actor, created, mention) VALUES (?1, ?2, ?3, ?4, 1)",
+                    params![account, id, author, at],
+                )?;
+                tell.push(account);
+            }
+            Ok(Sent { id, tell, named: named.iter().map(|&(account, _)| account).collect() })
         })();
         match done {
-            Ok(id) => {
+            Ok(sent) => {
                 self.db.execute("COMMIT", [])?;
-                Ok(id)
+                Ok(sent)
             }
             Err(error) => {
                 self.db.execute("ROLLBACK", [])?;
                 Err(error)
             }
         }
+    }
+
+    /// The people `body` names with @Name, as they're found in it: names are
+    /// letters, numbers and underscores, and unique whatever the case. At
+    /// most `MAX_MENTIONS`; suspended accounts and the author aren't named.
+    pub(crate) fn room_named(&self, author: i64, body: &str) -> Result<Vec<(i64, String)>> {
+        let mut named: Vec<(i64, String)> = Vec::new();
+        for name in mentioned_names(body) {
+            if named.len() >= MAX_MENTIONS {
+                break;
+            }
+            if name.eq_ignore_ascii_case(crate::room_bot::NAME) {
+                self.room_bot_make()?;
+            }
+            let Some(account) = self.account_by_name(&name)? else { continue };
+            if account == author || named.iter().any(|(a, _)| *a == account) || self.is_suspended(account)? {
+                continue;
+            }
+            named.push((account, name));
+        }
+        Ok(named)
+    }
+
+    /// The people a message named, as they're called now.
+    fn room_mentions(&self, message: i64) -> Result<Vec<Value>> {
+        let mut statement = self.db.prepare_cached(
+            "SELECT a.id, a.name FROM room_mentions r JOIN accounts a ON a.id = r.account WHERE r.message = ?1 ORDER BY a.name",
+        )?;
+        let rows = statement.query_map([message], |row| Ok(json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)? })))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Whom `viewer` can @ in the group chat, for the picker: Orien's bot
+    /// first, then those who wrote there lately, the latest first, whose
+    /// names start with (or else hold) `query`.
+    pub fn room_people(&self, viewer: Option<i64>, query: &str) -> Result<Vec<Value>> {
+        let query: String = query.trim().trim_start_matches('@').chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').take(20).collect();
+        let lower = query.to_ascii_lowercase();
+        let mut people = Vec::new();
+        if let Ok(bot) = self.room_bot_make()
+            && let Some(account) = self.account(bot)?
+            && account.name.to_ascii_lowercase().contains(&lower)
+        {
+            people.push(json!({ "id": bot, "name": account.name, "picture": account.picture, "bot": true }));
+        }
+        let mut statement = self.db.prepare(&format!(
+            "SELECT a.id, a.name, a.picture, MAX(m.id) AS latest,
+                    CASE WHEN lower(a.name) LIKE ?3 || '%' THEN 0 ELSE 1 END AS rank
+             FROM room_messages m JOIN accounts a ON a.id = m.author
+             WHERE m.created > ?1 AND m.removed = 0 AND a.id IS NOT ?4 AND a.id IS NOT ?5
+               AND instr(lower(a.name), ?3) > 0 AND NOT {}
+             GROUP BY a.id ORDER BY rank, latest DESC LIMIT ?6",
+            hidden("a.id")
+        ))?;
+        let since = now().saturating_sub(30 * 24 * 3600) as i64;
+        let rows = statement.query_map(
+            params![since, viewer.unwrap_or(-1), lower, viewer, self.room_bot_id()?, PEOPLE as i64],
+            |row| Ok(json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)?, "picture": row.get::<_, Option<String>>(2)? })),
+        )?;
+        for row in rows {
+            people.push(row?);
+        }
+        people.truncate(PEOPLE);
+        Ok(people)
     }
 
     /// Red envelopes stay up: people are opening them.
@@ -587,6 +746,7 @@ impl Store {
             })?
             .collect::<rusqlite::Result<_>>()?;
         let mut messages = Vec::with_capacity(rows.len());
+        let bot = self.room_bot_id()?;
         for (id, author, name, picture, body, reply_to, created, verified, banned, is_moderator) in rows {
             let reply_to = match reply_to {
                 Some(target) => self.room_quote(target, viewer)?,
@@ -606,6 +766,9 @@ impl Store {
             }
             let badges = self.badges(author).unwrap_or_default();
             let mut who = json!({ "id": author, "name": name, "picture": picture, "verified": verified, "badges": badges });
+            if Some(author) == bot {
+                who["bot"] = json!(true);
+            }
             // Only moderators see who is banned.
             if moderator && banned {
                 who["banned"] = json!(true);
@@ -622,6 +785,7 @@ impl Store {
                 "gif": self.room_gif(id)?,
                 "link": self.room_link(id)?,
                 "reply_to": reply_to,
+                "mentions": self.room_mentions(id)?,
                 "reactions": reactions,
                 "created": created,
                 "mine": author == viewer,
@@ -691,7 +855,7 @@ impl Store {
              FROM room_notices n
              JOIN room_messages r ON r.id = n.reply
              JOIN accounts a ON a.id = n.actor
-             WHERE n.account = ?1 AND n.created > ?3 AND r.removed = 0 AND n.emoji = '' AND NOT {}
+             WHERE n.account = ?1 AND n.created > ?3 AND r.removed = 0 AND n.emoji = '' AND n.mention = 0 AND NOT {}
              ORDER BY n.created DESC, n.id DESC",
             hidden("n.actor")
         ))?;
@@ -739,6 +903,37 @@ impl Store {
             lines.extend(self.room_react_notices(account, from, seen_at)?);
         }
         Ok(lines)
+    }
+
+    /// Messages naming `account` with @ since `from`, a line each.
+    pub(crate) fn room_mention_notices(&self, account: i64, from: u64, seen_at: u64) -> Result<Vec<Value>> {
+        let mut statement = self.db.prepare(&format!(
+            "SELECT n.reply, n.created, a.name, a.picture, r.body
+             FROM room_notices n
+             JOIN room_messages r ON r.id = n.reply
+             JOIN accounts a ON a.id = n.actor
+             WHERE n.account = ?1 AND n.created > ?3 AND r.removed = 0 AND n.mention = 1 AND NOT {}
+             ORDER BY n.created DESC, n.id DESC",
+            hidden("n.actor")
+        ))?;
+        let rows: Vec<(i64, i64, String, Option<String>, String)> = statement
+            .query_map(params![account, account, from as i64], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(rows
+            .into_iter()
+            .map(|(message, created, name, picture, body)| {
+                json!({
+                    "kind": "room_mention",
+                    "message": message,
+                    "text": short(&body, 90),
+                    "time": created,
+                    "unseen": created as u64 > seen_at,
+                    "people": [{ "name": name, "picture": picture }],
+                    "others": 0,
+                    "emojis": [],
+                })
+            })
+            .collect())
     }
 
     /// Reactions to `account`'s messages since `from`, a line per message.
@@ -805,6 +1000,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/market/room/messages/{id}", axum::routing::delete(remove))
         .route("/api/market/room/messages/{id}/react", post(react))
         .route("/api/market/room/read", post(mark_read))
+        .route("/api/market/room/people", get(people))
         .route("/api/market/room/bans", get(bans).post(ban))
         .route("/api/market/room/bans/{account}", axum::routing::delete(lift))
 }
@@ -867,10 +1063,11 @@ async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json
     if !text.is_empty() {
         screened(&app, "message", move |s| s.message(&text)).await?;
     }
-    let id = app
+    let sent = app
         .store()
-        .room_send(author, &given.body, &given.pictures, given.gif.as_ref(), given.reply_to)
+        .room_send_with(author, &given.body, &given.pictures, given.gif.as_ref(), given.reply_to)
         .map_err(refused)?;
+    let id = sent.id;
     // The first link's preview, as for a post: the message redraws once
     // it's fetched.
     if let Some(link) = crate::links::first_link(&given.body)
@@ -879,7 +1076,36 @@ async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json
         let app = app.clone();
         tokio::task::spawn_blocking(move || crate::community::preview(&app, &link));
     }
-    Ok(Json(json!({ "id": id })).into_response())
+    // Everyone named hears it on their phone, as a community notice.
+    if !sent.tell.is_empty() {
+        let name = app.store().account(author)?.map(|a| a.name).unwrap_or_default();
+        let said = short(&given.body, 100);
+        for account in &sent.tell {
+            app.tell(crate::push::Event {
+                account: *account,
+                address: None,
+                body: format!("{name} mentioned you in the Orien group chat: {said}"),
+                kind: "community",
+                open: json!({ "room": id }),
+            });
+        }
+    }
+    // Named Orien's bot, or answered it: it answers in a moment.
+    let bot = crate::room_bot::asked(&app, author, id, &sent.named, given.reply_to);
+    Ok(Json(json!({ "id": id, "bot": bot })).into_response())
+}
+
+#[derive(Deserialize)]
+pub struct PeopleAsk {
+    #[serde(default)]
+    q: String,
+}
+
+/// Whom to offer when someone types @.
+async fn people(State(app): State<Arc<App>>, headers: HeaderMap, Query(ask): Query<PeopleAsk>) -> Result<Response, Failure> {
+    let viewer = app.signed_in(&headers).ok();
+    let people = app.store().room_people(viewer, &ask.q)?;
+    Ok(([(axum::http::header::CACHE_CONTROL, "private, no-store")], Json(json!({ "people": people }))).into_response())
 }
 
 #[derive(Deserialize)]
@@ -1198,5 +1424,55 @@ mod tests {
         assert_eq!(store.account(maya).unwrap().unwrap().picture, None);
         assert_eq!(store.set_banner(maya, None).unwrap().as_deref(), Some("ban.jpg"));
         assert_eq!(store.clear_picture(maya).unwrap(), None);
+    }
+
+    #[test]
+    fn at_names_are_found_in_words_and_not_in_emails() {
+        assert_eq!(super::mentioned_names("@Maya hi @sam_2, @maya again"), vec!["Maya", "sam_2"]);
+        assert!(super::mentioned_names("write to me@example.com or @@x or @ab").is_empty());
+    }
+
+    #[test]
+    fn mentions_ring_the_bell_once_and_show_on_the_message() {
+        let (store, maya, sam, ana) = people();
+        let sent = store.room_send_with(maya, "gm @sam and @Ana and @nobody_here", &[], None, None).unwrap();
+        assert_eq!(sent.named, vec![sam, ana]);
+        assert_eq!(sent.tell, vec![sam, ana]);
+        let lines = store.room_mention_notices(sam, 0, 0).unwrap();
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0]["kind"], "room_mention");
+        assert_eq!(lines[0]["people"][0]["name"], "Maya");
+        assert!(store.room_notices(sam, 0, 0, true).unwrap().is_empty(), "a mention isn't an answer");
+        let page = store.room_page(None, &RoomAsk::default()).unwrap();
+        let names: Vec<&str> = page["messages"][0]["mentions"].as_array().unwrap().iter().map(|m| m["name"].as_str().unwrap()).collect();
+        assert_eq!(names, vec!["Ana", "Sam"]);
+        // Answering and naming the same person tells them once, as an answer.
+        let again = store.room_send_with(sam, "thanks @Maya", &[], None, Some(sent.id)).unwrap();
+        assert!(again.tell.is_empty());
+        assert_eq!(store.room_notices(maya, 0, 0, false).unwrap().len(), 1);
+        assert!(store.room_mention_notices(maya, 0, 0).unwrap().is_empty());
+        // Someone who blocked you isn't told.
+        store.block_account(ana, maya, true).unwrap();
+        assert_eq!(store.room_send_with(maya, "@Ana @Sam", &[], None, None).unwrap().tell, vec![sam]);
+    }
+
+    #[test]
+    fn recovery_words_are_never_posted() {
+        let (store, maya, _sam, _ana) = people();
+        let phrase = "abandon ability able about above absent absorb abstract absurd abuse access accident";
+        assert!(store.room_send(maya, phrase, &[], None, None).unwrap_err().to_string().contains("recovery words"));
+    }
+
+    #[test]
+    fn the_picker_offers_the_bot_then_recent_writers() {
+        let (store, maya, sam, _ana) = people();
+        store.room_send(maya, "hi", &[], None, None).unwrap();
+        store.room_send(sam, "hey", &[], None, None).unwrap();
+        let all = store.room_people(Some(maya), "").unwrap();
+        let names: Vec<&str> = all.iter().map(|p| p["name"].as_str().unwrap()).collect();
+        assert_eq!(names, vec!["OrienBot", "Sam"], "not yourself; the bot first");
+        let some = store.room_people(Some(maya), "@sa").unwrap();
+        assert_eq!(some.len(), 1);
+        assert_eq!(some[0]["name"], "Sam");
     }
 }

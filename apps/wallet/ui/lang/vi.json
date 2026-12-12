@@ -1068,6 +1068,12 @@
   "rank": "hạng",
   "replied to the network's post about you": "đã trả lời bài đăng của mạng lưới về bạn",
   "replied to you in the Orien group chat": "đã trả lời bạn trong nhóm trò chuyện Orien",
+  "mentioned you in the Orien group chat": "đã nhắc đến bạn trong nhóm trò chuyện Orien",
+  "Ask @OrienBot anything about Orien.": "Hãy hỏi @OrienBot bất cứ điều gì về Orien.",
+  "OrienBot is writing": "OrienBot đang viết",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot vừa trả lời bạn rất nhiều lần. Hãy thử lại sau vài phút, hoặc hỏi Hỗ trợ AI Orien trong Tin nhắn.",
+  "Ask about Orien": "Hỏi về Orien",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "Đây là phần mở đầu của nhóm trò chuyện Orien. Hãy cư xử tử tế; mọi thứ ở đây đều công khai.",
   "replied to your post": "đã trả lời bài đăng của bạn",
   "replied to your reply": "đã trả lời phản hồi của bạn",
   "scan or type": "quét hoặc nhập",
@@ -1134,6 +1140,90 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet phải là một phiên bản Orien Wallet, ví dụ 1.11.0.",
   "This app needs a newer Orien Wallet": "Ứng dụng này cần Orien Wallet mới hơn",
   "_patterns": [
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} đã nhắc đến bạn trong nhóm chat Orien"
+    ],
+    [
+      "^(\\d+) of 24 hours mined$",
+      "Đã đào {0}/24 giờ"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "Bạn đã mở cả {0} lượt quay hôm nay."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "Đào thêm {0} giờ để mở lượt quay đầu tiên."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "Đào thêm {0} giờ để mở lượt quay {1}."
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "Quay lại (còn {0})"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "Quay (còn {0})"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "Bạn trúng {0} ORN."
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "Hôm nay bạn còn {0} lượt quay."
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "Đã vào ví {0} của bạn."
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "Đang được gửi đến ví {0} của bạn."
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "Thêm lượt quay sau {0}."
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "Bạn đã dùng lượt quay hôm nay. Đào thêm {0} giờ để có thêm một lượt."
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "Bạn đã dùng {0} lượt quay hôm nay. Đào thêm {1} giờ để có thêm một lượt."
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "Bạn đã dùng hết {0} lượt quay hôm nay. Mai quay lại nhé."
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{0} trong {1} lượt"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0} lượt · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{0} lượt của {1} người · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "Lượt {0}, đã quay"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "Lượt {0}, sẵn sàng"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "Lượt {0}, mở ở {1} giờ"
+    ],
     [
       "^in about (\\d+) days?$",
       "sau khoảng {0} ngày"
@@ -3454,6 +3544,10 @@
   "Nobody mined this hour.": "Không ai đào trong giờ này.",
   "No checkpoints yet.": "Chưa có điểm kiểm tra nào.",
   "That isn't on the network yet.": "Thứ đó chưa có trên mạng.",
+  "Mine more, spin more": "Đào nhiều hơn, quay nhiều hơn",
+  "Spin again": "Quay lại",
+  "Every spin wins, and the group chat sees what you won.": "Lượt quay nào cũng trúng, và nhóm chat sẽ thấy bạn trúng gì.",
+  "You have 1 more spin today.": "Hôm nay bạn còn 1 lượt quay.",
   "Staking": "Staking",
   "Your staking": "Staking của bạn",
   "Your validator": "Trình xác thực của bạn",

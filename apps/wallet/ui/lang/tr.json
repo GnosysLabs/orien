@@ -1068,6 +1068,12 @@
   "rank": "sıra",
   "replied to the network's post about you": "ağın hakkınızdaki gönderisine yanıt verdi",
   "replied to you in the Orien group chat": "Orien grup sohbetinde size yanıt verdi",
+  "mentioned you in the Orien group chat": "Orien grup sohbetinde sizden bahsetti",
+  "Ask @OrienBot anything about Orien.": "Orien hakkında her şeyi @OrienBot’a sorun.",
+  "OrienBot is writing": "OrienBot yazıyor",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot size az önce çok fazla yanıt verdi. Birkaç dakika sonra tekrar deneyin veya Mesajlar’da Orien Yapay Zeka Desteği’ne sorun.",
+  "Ask about Orien": "Orien hakkında sorun",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "Burası Orien grup sohbetinin başlangıcı. Nazik olun; buradaki her şey herkese açıktır.",
   "replied to your post": "gönderinize yanıt verdi",
   "replied to your reply": "yanıtınıza yanıt verdi",
   "scan or type": "tarayın veya yazın",
@@ -1134,6 +1140,90 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet, 1.11.0 gibi bir Orien Wallet sürümü olmalı.",
   "This app needs a newer Orien Wallet": "Bu uygulama daha yeni bir Orien Wallet gerektiriyor",
   "_patterns": [
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} Orien grup sohbetinde senden bahsetti"
+    ],
+    [
+      "^(\\d+) of 24 hours mined$",
+      "24 saatin {0} saati kazıldı"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "Bugünkü {0} çevirmenin hepsini açtın."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "İlk çevirmeni açmak için {0} saat daha kaz."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "{1}. çevirmeyi açmak için {0} saat daha kaz."
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "Tekrar çevir ({0} kaldı)"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "Çevir ({0} kaldı)"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "{0} ORN kazandın."
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "Bugün {0} çevirme hakkın daha var."
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "Cüzdanında {0}."
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "Cüzdanına {0} gönderiliyor."
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "{0} sonra yeni çevirmeler."
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "Bugünkü çevirmeni kullandın. Bir tane daha için {0} saat daha kaz."
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "Bugünkü {0} çevirmeni kullandın. Bir tane daha için {1} saat daha kaz."
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "Bugünkü {0} çevirmenin hepsini kullandın. Yarın tekrar gel."
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{1} çevirmede {0}"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0} çevirme · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{1} kişiden {0} çevirme · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "{0}. çevirme, kullanıldı"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "{0}. çevirme, hazır"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "{0}. çevirme, {1} saatte açılır"
+    ],
     [
       "^in about (\\d+) days?$",
       "yaklaşık {0} gün içinde"
@@ -3454,6 +3544,10 @@
   "Nobody mined this hour.": "Bu saat kimse kazmadı.",
   "No checkpoints yet.": "Henüz kontrol noktası yok.",
   "That isn't on the network yet.": "Bu henüz ağda yok.",
+  "Mine more, spin more": "Daha çok kaz, daha çok çevir",
+  "Spin again": "Tekrar çevir",
+  "Every spin wins, and the group chat sees what you won.": "Her çevirme kazanır ve grup sohbeti ne kazandığını görür.",
+  "You have 1 more spin today.": "Bugün 1 çevirme hakkın daha var.",
   "Staking": "Staking",
   "Your staking": "Staking'iniz",
   "Your validator": "Doğrulayıcınız",

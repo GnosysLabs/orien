@@ -1068,6 +1068,12 @@
   "rank": "rang",
   "replied to the network's post about you": "reageerde op het bericht van het netwerk over jou",
   "replied to you in the Orien group chat": "reageerde op jou in de Orien-groepschat",
+  "mentioned you in the Orien group chat": "noemde je in de Orien-groepschat",
+  "Ask @OrienBot anything about Orien.": "Vraag @OrienBot alles over Orien.",
+  "OrienBot is writing": "OrienBot is aan het typen",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot heeft je net heel vaak geantwoord. Probeer het over een paar minuten opnieuw, of vraag het aan Orien AI-ondersteuning in Berichten.",
+  "Ask about Orien": "Vraag over Orien",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "Dit is het begin van de Orien-groepschat. Wees aardig; alles hier is openbaar.",
   "replied to your post": "reageerde op je bericht",
   "replied to your reply": "reageerde op je antwoord",
   "scan or type": "scan of typ",
@@ -1134,6 +1140,90 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet moet een Orien Wallet-versie zijn, zoals 1.11.0.",
   "This app needs a newer Orien Wallet": "Deze app heeft een nieuwere Orien Wallet nodig",
   "_patterns": [
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} noemde je in de Orien-groepschat"
+    ],
+    [
+      "^(\\d+) of 24 hours mined$",
+      "{0} van 24 uur gemined"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "Je hebt vandaag alle {0} draaien ontgrendeld."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "Mine nog {0} uur om je eerste draai te ontgrendelen."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "Mine nog {0} uur om draai {1} te ontgrendelen."
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "Nog eens draaien ({0} over)"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "Draaien ({0} over)"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "Je hebt {0} ORN gewonnen."
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "Je hebt vandaag nog {0} draaien."
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "Het staat in je wallet {0}."
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "Het is onderweg naar je wallet {0}."
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "Meer draaien over {0}."
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "Je hebt je draai van vandaag gebruikt. Mine nog {0} uur voor nog een."
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "Je hebt je {0} draaien van vandaag gebruikt. Mine nog {1} uur voor nog een."
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "Je hebt alle {0} draaien van vandaag gebruikt. Kom morgen terug."
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{0} in {1} draaien"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0} draaien · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{0} draaien door {1} mensen · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "Draai {0}, gedraaid"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "Draai {0}, klaar"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "Draai {0}, vanaf {1} uur"
+    ],
     [
       "^in about (\\d+) days?$",
       "over ongeveer {0} dagen"
@@ -3454,6 +3544,10 @@
   "Nobody mined this hour.": "Niemand heeft dit uur gemined.",
   "No checkpoints yet.": "Nog geen checkpoints.",
   "That isn't on the network yet.": "Dat staat nog niet op het netwerk.",
+  "Mine more, spin more": "Meer minen, vaker draaien",
+  "Spin again": "Nog eens draaien",
+  "Every spin wins, and the group chat sees what you won.": "Elke draai wint, en de groepschat ziet wat je hebt gewonnen.",
+  "You have 1 more spin today.": "Je hebt vandaag nog 1 draai.",
   "Staking": "Staking",
   "Your staking": "Jouw staking",
   "Your validator": "Jouw validator",
