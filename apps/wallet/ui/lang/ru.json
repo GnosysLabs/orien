@@ -3650,5 +3650,6 @@
   "An account can have at most 64 amounts on their way back at a time.": "У аккаунта может быть не более 64 возвращающихся сумм одновременно.",
   "This account had no validator of its own at the last checkpoint.": "У этого аккаунта не было собственного валидатора на последней контрольной точке.",
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network сейчас не может показать список валидаторов. Повторите попытку через минуту.",
-  "That picture is too big. Pick one under 10 MB.": "Эта картинка слишком большая. Выберите файл меньше 10 МБ."
+  "That picture is too big. Pick one under 10 MB.": "Эта картинка слишком большая. Выберите файл меньше 10 МБ.",
+  "Manage": "Управлять"
 }

@@ -3650,5 +3650,6 @@
   "An account can have at most 64 amounts on their way back at a time.": "一個帳戶同時最多可以有 64 筆正在返還的金額。",
   "This account had no validator of its own at the last checkpoint.": "此帳戶在上一個檢查點沒有自己的驗證節點。",
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network 目前無法列出驗證節點。請稍後再試。",
-  "That picture is too big. Pick one under 10 MB.": "圖片太大。請選擇小於 10 MB 的圖片。"
+  "That picture is too big. Pick one under 10 MB.": "圖片太大。請選擇小於 10 MB 的圖片。",
+  "Manage": "管理"
 }

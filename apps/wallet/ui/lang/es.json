@@ -3650,5 +3650,6 @@
   "An account can have at most 64 amounts on their way back at a time.": "Una cuenta puede tener como máximo 64 cantidades de vuelta a la vez.",
   "This account had no validator of its own at the last checkpoint.": "Esta cuenta no tenía un validador propio en el último punto de control.",
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network no puede listar los validadores ahora. Inténtalo de nuevo en un momento.",
-  "That picture is too big. Pick one under 10 MB.": "Esa imagen es demasiado grande. Elige una de menos de 10 MB."
+  "That picture is too big. Pick one under 10 MB.": "Esa imagen es demasiado grande. Elige una de menos de 10 MB.",
+  "Manage": "Gestionar"
 }

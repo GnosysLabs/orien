@@ -3650,5 +3650,6 @@
   "An account can have at most 64 amounts on their way back at a time.": "Ein Konto kann höchstens 64 Beträge gleichzeitig auf dem Rückweg haben.",
   "This account had no validator of its own at the last checkpoint.": "Dieses Konto hatte beim letzten Checkpoint keinen eigenen Validator.",
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network kann die Validatoren gerade nicht auflisten. Versuche es gleich noch einmal.",
-  "That picture is too big. Pick one under 10 MB.": "Dieses Bild ist zu groß. Wähle eines unter 10 MB."
+  "That picture is too big. Pick one under 10 MB.": "Dieses Bild ist zu groß. Wähle eines unter 10 MB.",
+  "Manage": "Verwalten"
 }
