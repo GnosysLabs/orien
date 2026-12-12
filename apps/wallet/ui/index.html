@@ -3463,7 +3463,7 @@
   #wh-won { animation: wh-pop .6s cubic-bezier(.2, 1.6, .4, 1); background: linear-gradient(180deg, #fff3c4, #f2c94c 50%, #d4932a);
     -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 12px rgba(242, 201, 76, .45)); }
   @keyframes wh-pop { 0% { transform: scale(.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-  #wh-spin { background: linear-gradient(180deg, #ffe27a, #f2c94c 45%, #d4932a); color: #3a2604; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  #wh-spin { background: linear-gradient(180deg, #ffe27a, #f2c94c 45%, #d4932a); color: #3a2604; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     border: 0; box-shadow: 0 6px 18px rgba(242, 201, 76, .3), inset 0 1px 0 rgba(255, 255, 255, .6); }
   #wh-spin:not([hidden]):not(:disabled) { animation: wh-breathe 1.8s ease-in-out infinite; }
   @keyframes wh-breathe { 50% { transform: scale(1.04); box-shadow: 0 0 24px rgba(242, 201, 76, .45); } }
@@ -3532,7 +3532,7 @@
     body:not(.phone) #wh-won { margin-top: 8px; }
     body:not(.phone) #wh-text, body:not(.phone) #wh-odds, body:not(.phone) #wh-tiers { margin-left: 0; margin-right: 0; max-width: none; }
     body:not(.phone) #wh-text { margin-top: 10px; }
-    body:not(.phone) #wh-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 18px; }
+    body:not(.phone) #wh-buttons { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); margin-top: 18px; }
     body:not(.phone) #wh-buttons button { width: 100%; min-width: 0; max-width: none; margin: 0; padding: 0 12px; }
     body:not(.phone) #wh-close { order: -1; }
     body:not(.phone) #wh-buttons:has(#wh-spin[hidden]) { grid-template-columns: minmax(0, 1fr); }
@@ -18558,7 +18558,7 @@
       const state = i < used ? "used" : hours >= t.hours ? "ready" : "locked";
       const face = state === "used" ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : String(t.spins);
       const label = state === "used" ? `Spin ${t.spins}, spun` : state === "ready" ? `Spin ${t.spins}, ready` : `Spin ${t.spins}, unlocks at ${t.hours} hours`;
-      return `<div class="wh-tok ${state}" style="left:${pct(t.hours)}" title="${esc(label)}" aria-label="${esc(label)}"><span class="wh-coin">${face}</span><i class="wh-pip"></i><small>${t.hours}h</small></div>`;
+      return `<div class="wh-tok ${state}" data-at="${pct(t.hours)}" title="${esc(label)}" aria-label="${esc(label)}"><span class="wh-coin">${face}</span><i class="wh-pip"></i><small>${t.hours}h</small></div>`;
     }).join("");
     const next = s.next_tier, max = tiers[tiers.length - 1].spins;
     // One sentence, one text node, so the language packs translate it whole.
@@ -18566,7 +18566,7 @@
       : hours < tiers[0].hours ? `Mine ${next.hours - hours} more ${next.hours - hours === 1 ? "hour" : "hours"} to unlock your first spin.`
       : `Mine ${next.hours - hours} more ${next.hours - hours === 1 ? "hour" : "hours"} to unlock spin ${next.spins}.`;
     return `<div class="wh-tiers-head"><b>Mine more, spin more</b><span>${esc(`${hours} of 24 hours mined`)}</span></div>
-      <div class="wh-track"><div class="wh-rail"><div class="wh-fill" style="width:${pct(hours)}"></div></div>${tokens}</div>
+      <div class="wh-track"><div class="wh-rail"><div class="wh-fill" data-at="${pct(hours)}"></div></div>${tokens}</div>
       <div class="wh-tiers-foot">${esc(foot)}</div>`;
   }
   function whPaint() {
@@ -18582,10 +18582,15 @@
     $("wh-spin").hidden = !s.can_spin && !wh.busy;
     $("wh-spin").disabled = wh.busy;
     const left = s.spins_left ?? (s.can_spin ? 1 : 0);
-    $("wh-spin").textContent = wh.busy ? "Spinning…" : spins.length && left > 1 ? `Spin again (${left} left)` : spins.length ? "Spin again" : left > 1 ? `Spin (${left} left)` : "Spin";
+    // Short enough for one line beside Close: "Spin (3 left)", not "Spin again (3 left)".
+    $("wh-spin").textContent = wh.busy ? "Spinning…" : left > 1 ? `Spin (${left} left)` : spins.length ? "Spin again" : "Spin";
     const tiers = whTiers(s);
     $("wh-tiers").hidden = !tiers;
-    if (tiers) $("wh-tiers").innerHTML = tiers;
+    if (tiers) {
+      $("wh-tiers").innerHTML = tiers;
+      // Placed from script: the app's content policy drops style="" written in HTML.
+      for (const el of $("wh-tiers").querySelectorAll("[data-at]")) el.style[el.classList.contains("wh-fill") ? "width" : "left"] = el.dataset.at;
+    }
     $("wh-meter").hidden = !!tiers || !!today || s.can_spin || !s.wallet || s.hours >= s.hours_required;
     $("wh-meter").max = s.hours_required; $("wh-meter").value = Math.min(s.hours, s.hours_required);
     const reason = s.reason ? s.reason.charAt(0).toUpperCase() + s.reason.slice(1) + "." : "";
