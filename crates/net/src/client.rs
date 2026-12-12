@@ -535,6 +535,24 @@ impl Client {
         said
     }
 
+    /// A commission `operator` set since the last checkpoint, which the
+    /// network applies at once but which proofs, being of the checkpoint,
+    /// show only after the next one. Read back from the certificates the
+    /// validators keep for the hour under way: the latest such order, if any.
+    pub fn fresh_commission(&self, operator: &AccountId) -> Option<u32> {
+        /// The most orders of the hour read back, to keep a look quick.
+        const MOST: u64 = 16;
+        let from = self.proven(operator).map_or(0, |account| account.seq);
+        let mut rate = None;
+        for seq in from..from.saturating_add(MOST) {
+            let Some(certificate) = self.certificate(operator, seq) else { break };
+            if let Kind::Commission { rate: set } = certificate.order.kind {
+                rate = Some(set);
+            }
+        }
+        rate
+    }
+
     /// The validators people can stake behind, with what stands behind each
     /// and the commission it takes, as the validators report them. `None`
     /// when no validator answers, which those on a release from before
