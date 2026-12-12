@@ -52,6 +52,20 @@ pub(crate) fn names(app: &App, accounts: &[String]) -> HashMap<String, String> {
         .collect()
 }
 
+/// A validator with a commission set since the last checkpoint, as the
+/// network now holds it: a cut, or a first setting, holds at once and drops
+/// a raise on its way; a raise waits, as the list already shows it.
+fn with_fresh(operator: &Operator, fresh: Option<u32>) -> Operator {
+    let mut operator = operator.clone();
+    if let Some(rate) = fresh
+        && rate <= operator.commission
+    {
+        operator.commission = rate;
+        operator.raise = None;
+    }
+    operator
+}
+
 /// How long one look at the validators is good for.
 const FRESH: Duration = Duration::from_secs(60);
 /// How long a validator may stay on the release before the newest: a day,
@@ -370,14 +384,38 @@ impl Validators {
             }
         };
         // Whether each has set its commission, which the list cannot say.
-        let priced: Vec<Option<bool>> = std::thread::scope(|scope| {
+        // A commission set since the last checkpoint counts at once, as the
+        // network applies it: so a validator is offered as soon as its
+        // operator has set one, not an hour later.
+        let asked: Vec<(Option<bool>, Option<u32>)> = std::thread::scope(|scope| {
             let asks: Vec<_> = listed
                 .operators
                 .iter()
-                .map(|operator| scope.spawn(|| payments.commission_set(&operator.account)))
+                .map(|operator| {
+                    scope.spawn(|| {
+                        let set = payments.commission_set(&operator.account);
+                        let fresh = if set == Some(true) && operator.raise.is_none() {
+                            None
+                        } else {
+                            payments.fresh_commission(&operator.account)
+                        };
+                        (set, fresh)
+                    })
+                })
                 .collect();
-            asks.into_iter().map(|ask| ask.join().ok().flatten()).collect()
+            asks.into_iter().map(|ask| ask.join().unwrap_or((None, None))).collect()
         });
+        let priced: Vec<Option<bool>> =
+            asked.iter().map(|(set, fresh)| if fresh.is_some() { Some(true) } else { *set }).collect();
+        let listed = orien_net::client::Operators {
+            operators: listed
+                .operators
+                .iter()
+                .zip(&asked)
+                .map(|(operator, (_, fresh))| with_fresh(operator, *fresh))
+                .collect(),
+            ..listed
+        };
         let addresses: Vec<String> = listed.operators.iter().map(|operator| operator.account.to_string()).collect();
         let profiles: HashMap<String, crate::proofs::WalletProfile> =
             app.wallet_profiles(&addresses).unwrap_or_default().into_iter().collect();
@@ -583,5 +621,15 @@ mod tests {
         assert_eq!(newer("1.11.0", "1.11.0"), "1.11.0");
         assert_eq!(newer("nonsense", "1.0.0"), "1.0.0");
         assert_eq!(percent(75_000), "7.5");
+    }
+
+    #[test]
+    fn a_commission_set_this_hour_shows_at_once_unless_it_is_a_raise() {
+        let unset = Operator { commission: 500_000, raise: Some((900, 500_000)), ..operator() };
+        let cut = with_fresh(&unset, Some(50_000));
+        assert_eq!((cut.commission, cut.raise), (50_000, None), "a first setting holds at once");
+        let raise = with_fresh(&operator(), Some(200_000));
+        assert_eq!((raise.commission, raise.raise), (50_000, None), "a raise waits, as the list shows");
+        assert_eq!(with_fresh(&operator(), None), operator());
     }
 }

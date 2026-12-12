@@ -100,6 +100,12 @@ pub trait Payments: Send + Sync {
         None
     }
 
+    /// A commission `operator` set since the last checkpoint: the network
+    /// applies it at once, while the list shows it only after the next.
+    fn fresh_commission(&self, _operator: &AccountId) -> Option<u32> {
+        None
+    }
+
     /// This epoch's validators, in the order the last checkpoint named
     /// them.
     fn members(&self) -> Vec<orien_ledger::Member> {
@@ -318,6 +324,10 @@ impl Payments for Network {
 
     fn commission_set(&self, operator: &AccountId) -> Option<bool> {
         self.client.commission_set(operator)
+    }
+
+    fn fresh_commission(&self, operator: &AccountId) -> Option<u32> {
+        self.client.fresh_commission(operator)
     }
 
     fn members(&self) -> Vec<orien_ledger::Member> {
