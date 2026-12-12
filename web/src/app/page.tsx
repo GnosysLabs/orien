@@ -76,9 +76,13 @@ export default function HomePage() {
         <IPhoneApp />
         <AndroidApp />
 
-        {/* The introduction video, from YouTube: its player loads only when played. */}
+        {/* The introduction video, from YouTube: our own poster until played, then YouTube's player. */}
         <div className="mx-auto mt-10 max-w-3xl">
-          <SiteYouTube id={INTRODUCTION_VIDEO_ID} label="A quantum-proof cryptocurrency you mine on your own computer" />
+          <SiteYouTube
+            id={INTRODUCTION_VIDEO_ID}
+            poster="/intro-video-poster.jpg"
+            label="A quantum-proof cryptocurrency you mine on your own computer"
+          />
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/try/"
