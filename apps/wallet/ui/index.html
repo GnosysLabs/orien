@@ -650,7 +650,9 @@
   .problem {
     margin-top: 14px; padding: 11px 14px; border-radius: 12px;
     background: #f1a9a914; border: 1px solid #f1a9a933; color: var(--bad); font-size: 13px;
+    transition: opacity 0.25s ease;
   }
+  .problem.fading { opacity: 0; }
   .push { flex: 1; }
   .screen > .primary:last-child { margin-top: 20px; }
 
@@ -5877,7 +5879,7 @@
       </div>
       <!-- Big windows: where this computer stands in the whole network. -->
       <div class="mn-net" data-gap="lg"><div><span>Network</span><b id="mn-net-rate">—</b></div><div><span>Your share</span><b id="mn-net-share">—</b></div><div><span>Next checkpoint</span><b id="mn-net-next">—</b></div></div>
-      <div class="problem" id="mine-problem" hidden></div>
+      <div class="problem" id="mine-problem" data-stays hidden></div>
       <button class="primary pearl" id="mn-go" data-gap="lg">Start mining</button>
       </div><div class="mn-col mn-side">
       <div class="field" data-gap="lg">
@@ -7396,7 +7398,31 @@
     const top = screen.querySelector(":scope > .topline") || (phone && screen.querySelector(":scope > .st-side > .topline"));
     if (top) top.classList.toggle("stuck", screen.scrollTop > 4);
   }, { capture: true, passive: true });
-  function problem(id, text) { $(id).textContent = String(text); $(id).hidden = false; feel("error"); if (id !== "bug-problem") bugError(text); }
+  function problem(id, text) { $(id).textContent = String(text); $(id).hidden = false; problemArm($(id)); feel("error"); if (id !== "bug-problem") bugError(text); }
+  // Red notices clear themselves: a few seconds after they show, or as
+  // soon as anything near them is edited. A state that keeps holding,
+  // such as mining that can't start, is marked data-stays and waits.
+  const PROBLEM_SHOWN_MS = 7000;
+  function problemArm(p) {
+    clearTimeout(p._clear);
+    p.classList.remove("fading");
+    if (p.hidden || p.hasAttribute("data-stays")) return;
+    p._clear = setTimeout(() => problemClear(p), PROBLEM_SHOWN_MS);
+  }
+  function problemClear(p) {
+    clearTimeout(p._clear);
+    if (p.hidden || p.classList.contains("fading")) return;
+    p.classList.add("fading");
+    p._clear = setTimeout(() => { p.hidden = true; p.classList.remove("fading"); }, 250);
+  }
+  new MutationObserver((changes) => {
+    for (const c of changes) if (c.target.classList && c.target.classList.contains("problem") && !c.target.hidden) problemArm(c.target);
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  for (const kind of ["input", "change"]) document.addEventListener(kind, (e) => {
+    if (!(e.target instanceof Element)) return;
+    const near = e.target.closest("dialog, .screen, .nt-panel, #chat") || document.body;
+    for (const p of near.querySelectorAll(".problem:not([hidden]):not([data-stays])")) problemClear(p);
+  }, true);
 
   function setStatus(kind, text) {
     $("status").hidden = false;
