@@ -3733,5 +3733,12 @@
   "followed you": "があなたをフォローしました",
   "Link one of your wallets to repost.": "リポストするにはウォレットを連携してください。",
   "Sign in to Orien Network to repost.": "リポストするには Orien Network にサインインしてください。",
-  "1 new post": "新しい投稿 1件"
+  "1 new post": "新しい投稿 1件",
+  "Share to the group chat": "グループチャットで共有",
+  "Copy link": "リンクをコピー",
+  "Add a comment (optional)": "コメントを追加（任意）",
+  "Community post": "コミュニティの投稿",
+  "Shared a post": "投稿を共有しました",
+  "Link one of your wallets to share in the group chat.": "グループチャットで共有するにはウォレットを連携してください。",
+  "Sign in to Orien Network to share in the group chat.": "グループチャットで共有するには Orien Network にサインインしてください。"
 }

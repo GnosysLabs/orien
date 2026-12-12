@@ -3897,6 +3897,24 @@
   .sl-follow { height: 40px; min-width: 104px; padding: 0 18px; }
   .sl-follow.on { background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--ink); border: 1px solid rgba(var(--tint), 0.14); animation: none; }
   body.phone .sl-follow { height: 46px; }
+  #sh-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: var(--veil); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  #sh-card { width: min(460px, 100%); border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); overflow: hidden; }
+  .sh-body { padding: 14px 18px 18px; }
+  #sh-text { display: block; width: 100%; min-height: 48px; padding: 4px 0 8px; resize: none; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: 15px; line-height: 1.45; }
+  #sh-text::placeholder { color: var(--faint); }
+  #sh-post .cm-quote { margin-top: 0; cursor: default; }
+  .sh-buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+  .sh-buttons .pill { min-width: 96px; }
+  /* A Community post shared in the group chat: a card to open it. */
+  .rm-post { display: block; width: min(420px, 100%); margin-top: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+  @media (hover: hover) { .rm-post:hover { background: var(--surface-hover); } }
+  .rm-post.gone { color: var(--dim); font-size: 13.5px; cursor: default; }
+  .rm-post-eyebrow { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .rm-post-eyebrow svg { width: 13px; height: 13px; color: var(--dim); }
+  .rm-post .cm-quote-head .face { width: 26px; height: 26px; font-size: 11px; }
+  .rm-post-foot { display: flex; gap: 14px; margin-top: 10px; font-size: 12.5px; color: var(--dim); }
+  .rm-post-foot span { display: inline-flex; align-items: center; gap: 5px; }
+  .rm-post-foot svg { width: 14px; height: 14px; }
   #fl-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: var(--veil); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   #fl-card { width: min(400px, 100%); max-height: min(560px, 80vh); display: flex; flex-direction: column; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); overflow: hidden; }
   .fl-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 10px 10px 18px; border-bottom: 1px solid var(--line); font-size: 16px; }
@@ -6776,6 +6794,19 @@
   <button class="menu-row" id="cm-rp-go"><span id="cm-rp-label">Repost</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
   <button class="menu-row" id="cm-rp-quote"><span>Quote</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg></button>
 </div>
+<div class="ch-menu" id="cm-sh-menu" role="menu" hidden>
+  <button class="menu-row" id="cm-sh-room"><span>Share to the group chat</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"/></svg></button>
+  <button class="menu-row" id="cm-sh-copy"><span>Copy link</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
+</div>
+<div id="sh-veil" hidden><div id="sh-card" role="dialog" aria-modal="true" aria-labelledby="sh-title">
+  <div class="fl-head"><b id="sh-title">Share to the group chat</b><button class="cm-tool" id="sh-close" aria-label="Close" title="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+  <div class="sh-body">
+    <textarea id="sh-text" rows="2" maxlength="500" placeholder="Add a comment (optional)"></textarea>
+    <div id="sh-post"></div>
+    <div class="problem" id="sh-problem" hidden></div>
+    <div class="sh-buttons"><button class="pill" id="sh-cancel">Cancel</button><button class="pill pearl" id="sh-go">Share</button></div>
+  </div>
+</div></div>
 <div id="fl-veil" hidden><div id="fl-card" role="dialog" aria-modal="true" aria-labelledby="fl-title">
   <div class="fl-head"><b id="fl-title"></b><button class="cm-tool" id="fl-close" aria-label="Close" title="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
   <div class="fl-list" id="fl-list"></div>
@@ -16999,17 +17030,18 @@
     const post = cmPostById(id);
     if (!post) return;
     if (el.dataset.share) {
-      try { await copyText(cmShareText(post)); } catch { return; }
-      feel("success");
-      const was = el.innerHTML;
-      el.innerHTML = `${CM_SHARE_ICON}<span>Copied</span>`;
-      setTimeout(() => { if (el.isConnected) el.innerHTML = was; }, 1600);
+      cmShFor = { post, el };
+      cmMenuBy($("cm-sh-menu"), el);
       return;
     }
     if (!(cm.you && cm.you.verified)) { problem(cmWhere(el), cm.you ? "Link one of your wallets to repost." : "Sign in to Orien Network to repost."); return; }
     cmRpFor = post;
     $("cm-rp-label").textContent = post.reposted ? "Undo repost" : "Repost";
-    const m = $("cm-rp-menu");
+    cmMenuBy($("cm-rp-menu"), el);
+  }, true);
+  // A small menu by the button that opened it, below it or, near the
+  // window's foot, above.
+  function cmMenuBy(m, el) {
     if (m.parentElement !== document.body) document.body.appendChild(m);
     for (const other of document.querySelectorAll(".ch-menu")) if (other !== m) other.hidden = true;
     const b = el.getBoundingClientRect();
@@ -17018,9 +17050,69 @@
     m.style.top = `${Math.round(below ? b.bottom + 8 : b.top - 8 - m.offsetHeight)}px`;
     m.style.right = "auto";
     m.style.left = `${Math.round(Math.max(8, Math.min(b.left, window.innerWidth - m.offsetWidth - 8)))}px`;
-  }, true);
+  }
   document.addEventListener("pointerdown", (e) => {
     if (!$("cm-rp-menu").hidden && !e.target.closest("#cm-rp-menu, [data-repost]")) $("cm-rp-menu").hidden = true;
+    if (!$("cm-sh-menu").hidden && !e.target.closest("#cm-sh-menu, [data-share]")) $("cm-sh-menu").hidden = true;
+  }, true);
+  // Share: into the group chat as a card, or the words and a link copied.
+  let cmShFor = null;
+  $("cm-sh-copy").onclick = async () => {
+    $("cm-sh-menu").hidden = true;
+    const f = cmShFor;
+    if (!f) return;
+    try { await copyText(cmShareText(f.post)); } catch { return; }
+    feel("success");
+    const el = f.el, was = el.innerHTML;
+    el.innerHTML = `${CM_SHARE_ICON}<span>Copied</span>`;
+    setTimeout(() => { if (el.isConnected) el.innerHTML = was; }, 1600);
+  };
+  $("cm-sh-room").onclick = () => {
+    $("cm-sh-menu").hidden = true;
+    const f = cmShFor;
+    if (!f) return;
+    if (!(cm.you && cm.you.verified)) { problem(cmWhere(f.el), cm.you ? "Link one of your wallets to share in the group chat." : "Sign in to Orien Network to share in the group chat."); return; }
+    $("sh-text").value = "";
+    $("sh-post").innerHTML = cmQuote(f.post, true);
+    $("sh-problem").hidden = true;
+    $("sh-go").disabled = false;
+    $("sh-veil").hidden = false;
+    $("sh-text").focus();
+  };
+  const shClose = () => { $("sh-veil").hidden = true; };
+  $("sh-close").onclick = shClose;
+  $("sh-cancel").onclick = shClose;
+  $("sh-veil").addEventListener("click", (e) => { if (e.target === $("sh-veil")) shClose(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sh-veil").hidden) shClose(); });
+  $("sh-go").onclick = async () => {
+    const f = cmShFor;
+    if (!f) return;
+    $("sh-go").disabled = true;
+    try { await mk("POST", "/room/messages", { body: $("sh-text").value.trim(), post: f.post.id }); }
+    catch (err) { problem("sh-problem", mkProblem(err)); $("sh-go").disabled = false; return; }
+    feel("success");
+    shClose();
+    // Into the group chat, to see it there.
+    await openRoom();
+    try { await roomPoll(); $("ch-log").scrollTop = $("ch-log").scrollHeight; } catch {}
+  };
+  // The card a shared post makes in the group chat.
+  function rmPostCard(q) {
+    if (!q || q.gone) return '<div class="rm-post gone">This post is no longer available.</div>';
+    const network = q.kind !== "post";
+    const name = network ? "Orien Network" : (q.author && q.author.name) || "";
+    const face = network ? cmFace(null) : cmPerson(name, q.author && q.author.picture);
+    const text = network ? (EYEBROWS[q.kind] || "Orien Network") : q.body || "";
+    const pic = q.pictures && q.pictures[0] ? picImg(q.pictures[0].name).replace("<img ", '<img class="cm-quote-pic" ') : q.gif ? `<img class="cm-quote-pic" src="${esc(q.gif.preview || q.gif.url)}" alt="">` : "";
+    const likes = (q.reactions || []).reduce((n, r) => n + (r.count || 0), 0);
+    const foot = `<div class="rm-post-foot"><span>${REPLY_ICON}${q.replies || 0}</span><span>${CM_REPOST_ICON}${q.reposts || 0}</span><span>${SMILE_ICON}${likes}</span></div>`;
+    return `<button class="rm-post" data-rm-post="${q.id}"><div class="rm-post-eyebrow"><span class="pearl-text">Community post</span></div><div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${text ? `<div class="cm-quote-text">${esc(text)}</div>` : ""}${pic}${foot}</button>`;
+  }
+  document.addEventListener("click", (e) => {
+    const card = e.target.closest("[data-rm-post]");
+    if (!card) return;
+    e.preventDefault(); e.stopPropagation();
+    cmOpenPost(Number(card.dataset.rmPost));
   }, true);
   // Following someone, from anywhere: their page, a list, the side column.
   async function cmFollow(id, on, button) {
@@ -18553,7 +18645,7 @@
     } catch {} finally { room.trBusy = false; for (const id of ids) room.trPending.delete(id); }
     roomPaint(false);
   }
-  const roomText = (m) => m.envelope ? "Sent a red envelope" : roomBody(m) || ((m.pictures || []).length ? "Sent a picture" : m.gif ? "Sent a GIF" : "");
+  const roomText = (m) => m.envelope ? "Sent a red envelope" : m.post_only ? "Shared a post" : roomBody(m) || ((m.pictures || []).length ? "Sent a picture" : m.gif ? "Sent a GIF" : "");
   function roomRow() {
     const m = room.last, muted = roomMuted(), unread = !muted && m && m.id > roomRead() && !(chat.room && !$("chat").hidden);
     return `<button class="ib-row${unread ? " unread" : ""}${chat.room ? " on" : ""}" data-room>
@@ -18828,10 +18920,10 @@
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot ? `<span class="rm-face">${BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head">${a.bot ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">Bot</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${esc(a.name || "Someone")}</button>`}${a.bot ? "" : badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
-        ${m.body && !m.envelope && !m.wheel ? `<div class="rm-body">${roomRich(roomBody(m), m.mentions)}</div>` : ""}
-        ${m.body && !m.envelope && !m.wheel ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
+        ${m.body && !m.envelope && !m.wheel && !m.post_only ? `<div class="rm-body">${roomRich(roomBody(m), m.mentions)}</div>` : ""}
+        ${m.body && !m.envelope && !m.wheel && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: m.link })}
-        ${envCard(m.envelope)}${whCard(m.wheel)}
+        ${envCard(m.envelope)}${whCard(m.wheel)}${m.post ? rmPostCard(m.post) : ""}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
       <div class="rm-tools">

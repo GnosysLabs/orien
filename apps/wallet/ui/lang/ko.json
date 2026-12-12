@@ -3733,5 +3733,12 @@
   "followed you": "님이 나를 팔로우했습니다",
   "Link one of your wallets to repost.": "리포스트하려면 지갑을 연결하세요.",
   "Sign in to Orien Network to repost.": "리포스트하려면 Orien Network에 로그인하세요.",
-  "1 new post": "새 게시물 1개"
+  "1 new post": "새 게시물 1개",
+  "Share to the group chat": "그룹 채팅에 공유",
+  "Copy link": "링크 복사",
+  "Add a comment (optional)": "댓글 추가 (선택)",
+  "Community post": "커뮤니티 게시물",
+  "Shared a post": "게시물을 공유했습니다",
+  "Link one of your wallets to share in the group chat.": "그룹 채팅에 공유하려면 지갑을 연결하세요.",
+  "Sign in to Orien Network to share in the group chat.": "그룹 채팅에 공유하려면 Orien Network에 로그인하세요."
 }

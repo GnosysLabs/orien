@@ -3733,5 +3733,12 @@
   "followed you": "追蹤了你",
   "Link one of your wallets to repost.": "連結你的一個錢包即可轉發。",
   "Sign in to Orien Network to repost.": "登入 Orien Network 即可轉發。",
-  "1 new post": "1 則新貼文"
+  "1 new post": "1 則新貼文",
+  "Share to the group chat": "分享到群組聊天",
+  "Copy link": "複製連結",
+  "Add a comment (optional)": "新增留言（選填）",
+  "Community post": "社群貼文",
+  "Shared a post": "分享了一則貼文",
+  "Link one of your wallets to share in the group chat.": "連結你的一個錢包即可在群組聊天中分享。",
+  "Sign in to Orien Network to share in the group chat.": "登入 Orien Network 即可在群組聊天中分享。"
 }
