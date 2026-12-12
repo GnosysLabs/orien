@@ -28,6 +28,19 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-12',
     products: ['wallet'],
+    version: '1.12.23',
+    title: 'Translated posts and new profiles',
+    changes: [
+      'Community: posts and replies are translated like the group chat, with Show original.',
+      'Profiles: a new side column with About, Followed by people you know, their Validator with a Stake button, Badges explained, Photos and Similar people. About is its own tab on phones.',
+      'Profiles show the name in the banner, and the All tab and Add to contacts are gone.',
+      'Shared posts in the group chat show their video, photos and link previews.',
+      'The Following button no longer flashes clear after you hover it.',
+    ],
+  },
+  {
+    date: '2026-12-12',
+    products: ['wallet'],
     version: '1.12.22',
     title: 'Community gets social',
     changes: [
