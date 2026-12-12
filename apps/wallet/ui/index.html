@@ -5366,7 +5366,7 @@
       <div class="tabs cm-tabs" role="tablist"><button class="tab on" data-cm-tab="community" role="tab">Feed</button><button class="tab cm-miners-tab" data-cm-tab="miners" role="tab">Top miners</button></div>
       <div class="cm-layout">
         <div class="cm-main">
-          <div class="cm-filter" role="tablist"><button class="on" data-only="">All</button><button data-only="people">People</button><button data-only="network">Network</button></div>
+          <div class="cm-filter" role="tablist"><button class="on" data-only="people">People</button><button data-only="network">Network</button></div>
         <div class="cm-compose" id="cm-compose" hidden>
           <span class="face cm-me" id="cm-me"></span>
           <div class="cm-write"><textarea id="cm-body" rows="1" maxlength="500" placeholder="What’s happening?"></textarea>
@@ -15570,7 +15570,7 @@
     }
     document.addEventListener("scroll", hide, true);
   }
-  const cm = { open: new Set(), repliesOf: new Map(), posts: [], more: false, you: null, reactions: ["⛏️", "🔥", "❤️", "👏", "😂"], max: 500, thread: null, replies: [], picking: 0, answering: new Map(), rdraft: new Map() };
+  const cm = { only: "people", open: new Set(), repliesOf: new Map(), posts: [], more: false, you: null, reactions: ["⛏️", "🔥", "❤️", "👏", "😂"], max: 500, thread: null, replies: [], picking: 0, answering: new Map(), rdraft: new Map() };
   const cmCall = (method, path, body) => invoke("market_call", { method, path: "/community" + path, body: body === undefined ? null : body });
   const EYEBROWS = { record: "New record", welcome: "Welcome", milestone: "Milestone", streak: "On a streak", top_day: "Top miner of the day", supply: "ORN mined", validator: "New validator" };
   // The network's newer kinds of post: the feed sends them only to apps that ask.
@@ -15969,7 +15969,7 @@
   }, true);
   $("cm-find").addEventListener("keydown", (e) => { if (e.key === "Escape") $("cm-found").hidden = true; });
   $("cm-find").addEventListener("focus", () => { if ($("cm-find").value.trim().length >= 2 && $("cm-found").innerHTML) $("cm-found").hidden = false; });
-  // Feed: everything, people, or the network's news.
+  // Feed: people's posts (the default), or the network's news.
   for (const b of document.querySelectorAll("[data-only]")) b.onclick = () => {
     for (const o of document.querySelectorAll("[data-only]")) o.classList.toggle("on", o === b);
     cm.only = b.dataset.only;
