@@ -5683,7 +5683,7 @@
       </div>
       <div class="sl-hero" id="sl-hero">
         <div class="sl-art" id="sl-banner"></div>
-        <div class="sl-actions" id="sl-actions" hidden><button class="pill pearl sl-follow" id="sl-follow" hidden>Follow</button><button class="sl-act main" id="sl-message" title="Message" aria-label="Message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></button><button class="sl-act main" id="sl-send" title="Send ORN" aria-label="Send ORN" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button><button class="sl-act main" id="sl-add" title="Add to contacts" aria-label="Add to contacts" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg></button></div>
+        <div class="sl-actions" id="sl-actions" hidden><button class="pill pearl sl-follow" id="sl-follow" hidden>Follow</button><button class="sl-act main" id="sl-message" title="Message" aria-label="Message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></button><button class="sl-act main" id="sl-send" title="Send ORN" aria-label="Send ORN" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button></div>
         <span class="face sl-face" id="sl-face"></span>
         <div class="sl-info">
           <div class="sl-name" id="sl-name"></div>
@@ -17526,29 +17526,12 @@
   }
   $("sl-feed-more").onclick = () => slLoadFeed(true);
   moreOnScroll("seller", () => sl.more, () => slLoadFeed(true));
-  // Add to contacts: the person, by account, with every wallet they verify.
-  async function paintSlAdd() {
-    const b = $("sl-add");
-    b.hidden = true;
-    if (!sl.id) return;
-    if (!members.length && !book.length) await Promise.all([loadMembers(), loadBook()]);
-    // Already a contact: nothing to add, so no button.
-    b.hidden = isContact(sl.id);
-  }
+  // No Add to contacts on profiles: Follow is how you keep someone here.
   $("sl-send").onclick = () => {
     if (!sl.sendTo) return;
     const address = sl.sendTo;
     $("go-send").onclick("seller");
     $("to").value = address; validate(); $("amount").focus();
-  };
-  $("sl-add").onclick = async () => {
-    if (isContact(sl.id)) return;
-    try {
-      await invoke("save_member", { id: sl.id, name: sl.name });
-      await loadMembers();
-      feel("success");
-      paintSlAdd();
-    } catch (error) { problem("sl-problem", error); }
   };
   // Big windows: once the card at the top has scrolled away, the posts and
   // the sidebar each round off at both sides where they pass the edges, as
@@ -17611,7 +17594,6 @@
     for (const w of verified) keepProfile(w.address, { id: a.id, name: a.name, picture: a.picture, wallet_name: w.name, ...(a.banner ? { banner: a.banner } : {}) });
     // No Send on profiles: people are paid from Send, found by name.
     $("sl-send").hidden = true;
-    paintSlAdd();
     $("sl-menu").hidden = true;
     $("sl-report-box").hidden = true;
     $("sl-block").firstChild.textContent = sl.blocked ? `Unblock ${sl.name}` : `Block ${sl.name}`;
