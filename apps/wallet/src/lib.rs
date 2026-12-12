@@ -547,6 +547,14 @@ pub static UPDATING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 /// The network this copy of the app was built for.
 const GENESIS: &str = include_str!(concat!(env!("OUT_DIR"), "/genesis.json"));
 
+/// A test copy built with `ORIEN_STAKING_PREVIEW=1` shows the Staking
+/// screens before the network takes orders to stake behind validators, so
+/// an operator can see how their validator stands and give it a name ahead
+/// of time. It changes only what is shown: the orders are still checked
+/// against the network before anything is signed, and are refused until
+/// staking opens. Releases are built without it.
+const STAKING_PREVIEW: bool = option_env!("ORIEN_STAKING_PREVIEW").is_some();
+
 /// The balance the validators last agreed on, in units, for fee quotes.
 static LAST_BALANCE: std::sync::Mutex<Option<i128>> = std::sync::Mutex::new(None);
 
@@ -841,7 +849,7 @@ fn overview(wallet_file: &Path, genesis_file: &Path) -> Result<(Overview, Client
     let committee = client.committee();
     let reached: u64 = status.views.iter().enumerate().filter(|(_, view)| view.is_some()).map(|(seat, _)| committee.stake_of(seat as u16)).sum();
     let quorum = committee.has_quorum(reached);
-    let staking = staking::open(&client, GENESIS);
+    let staking = staking::open(&client, GENESIS) || STAKING_PREVIEW;
     let staked = if staking { staking::held(&client, &address) } else { None };
     let view = Overview {
         address: address.to_string(),
