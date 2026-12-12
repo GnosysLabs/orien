@@ -3906,6 +3906,10 @@
   .sh-buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
   .sh-buttons .pill { min-width: 96px; }
   /* A Community post shared in the group chat: a card to open it. */
+  .rm-post, .cm-quote { position: relative; overflow: hidden; isolation: isolate; }
+  .rm-post .cm-art, .cm-quote .cm-art { width: 75%; max-height: 170px; opacity: 0.6; z-index: -1; }
+  .rm-post-in { position: relative; display: block; }
+  .cm-quote > :not(.cm-art) { position: relative; }
   .rm-post { display: block; width: min(420px, 100%); margin-top: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
   @media (hover: hover) { .rm-post:hover { background: var(--surface-hover); } }
   .rm-post.gone { color: var(--dim); font-size: 13.5px; cursor: default; }
@@ -16939,7 +16943,7 @@
     const face = network ? cmFace(null) : cmPerson(name, q.author && q.author.picture);
     const text = network ? (EYEBROWS[q.kind] || "Orien Network") : q.body || "";
     const pic = q.pictures && q.pictures[0] ? picImg(q.pictures[0].name).replace("<img ", '<img class="cm-quote-pic" ') : q.gif ? `<img class="cm-quote-pic" src="${esc(q.gif.preview || q.gif.url)}" alt="">` : "";
-    return `<${still ? "div" : "button"} class="cm-quote"${still ? "" : ` data-quote-open="${q.id}"`}><div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${text ? `<div class="cm-quote-text">${esc(text)}</div>` : ""}${pic}</${still ? "div" : "button"}>`;
+    return `<${still ? "div" : "button"} class="cm-quote"${still ? "" : ` data-quote-open="${q.id}"`}>${cmArtOf(q)}<div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${text ? `<div class="cm-quote-text">${esc(text)}</div>` : ""}${pic}</${still ? "div" : "button"}>`;
   }
   // Any post we have, wherever it shows.
   function cmPostById(id) {
@@ -17096,6 +17100,12 @@
     await openRoom();
     try { await roomPoll(); $("ch-log").scrollTop = $("ch-log").scrollHeight; } catch {}
   };
+  // The author's banner, or the network's picture, fading into a small card
+  // as it does on the post in the feed.
+  function cmArtOf(q) {
+    if (q.kind !== "post") return `<img class="cm-art" src="community/${esc(CM_ART[q.kind] || q.kind)}.jpg" alt="">`;
+    return q.author && q.author.banner ? picImg(q.author.banner).replace("<img ", '<img class="cm-art" ') : "";
+  }
   // The card a shared post makes in the group chat.
   function rmPostCard(q) {
     if (!q || q.gone) return '<div class="rm-post gone">This post is no longer available.</div>';
@@ -17106,7 +17116,7 @@
     const pic = q.pictures && q.pictures[0] ? picImg(q.pictures[0].name).replace("<img ", '<img class="cm-quote-pic" ') : q.gif ? `<img class="cm-quote-pic" src="${esc(q.gif.preview || q.gif.url)}" alt="">` : "";
     const likes = (q.reactions || []).reduce((n, r) => n + (r.count || 0), 0);
     const foot = `<div class="rm-post-foot"><span>${REPLY_ICON}${q.replies || 0}</span><span>${CM_REPOST_ICON}${q.reposts || 0}</span><span>${SMILE_ICON}${likes}</span></div>`;
-    return `<button class="rm-post" data-rm-post="${q.id}"><div class="rm-post-eyebrow"><span class="pearl-text">Community post</span></div><div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${text ? `<div class="cm-quote-text">${esc(text)}</div>` : ""}${pic}${foot}</button>`;
+    return `<button class="rm-post" data-rm-post="${q.id}">${cmArtOf(q)}<span class="rm-post-in"><div class="rm-post-eyebrow"><span class="pearl-text">Community post</span></div><div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${text ? `<div class="cm-quote-text">${esc(text)}</div>` : ""}${pic}${foot}</span></button>`;
   }
   document.addEventListener("click", (e) => {
     const card = e.target.closest("[data-rm-post]");
