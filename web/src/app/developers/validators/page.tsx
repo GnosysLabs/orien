@@ -230,6 +230,16 @@ export default function ValidatorsPage() {
               <Link href="https://explorer.orien.network/">explorer</Link> too.
             </p>
           </Step>
+
+          <Step n={8} title="Set your commission">
+            <p>Orien Wallet offers your validator to people who want to stake only once you have set a commission. From the wallet that staked:</p>
+            <CopyText text="orien commission --percent 5" />
+            <p>Or in Orien Wallet: open Staking, then “Your validator”. Anything from 0 to 50%. The network takes it once staking behind validators opens, and it counts from the next checkpoint.</p>
+          </Step>
+
+          <Step n={9} title="Name your validator">
+            <p>In Orien Wallet, sign in to Orien Network with the wallet that staked and link it to your profile. Then open Staking, then “Your validator”, and add a name, a few words about it, a website and a picture. People see them when they choose a validator.</p>
+          </Step>
         </ol>
       </Section>
 
