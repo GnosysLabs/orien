@@ -208,9 +208,11 @@ fn a_network_is_exactly_as_it_was_until_the_epoch_that_opens_delegation() {
 }
 
 #[test]
-fn the_live_network_has_not_opened_delegation() {
-    // Until a release names the epoch, nothing changes on the live network.
-    assert_eq!(orien_ledger::work::LIVE_DELEGATION_FROM, u64::MAX);
+fn delegation_opens_only_at_the_epoch_a_network_names() {
+    // The live network opens it at the epoch its release names, and not an
+    // epoch sooner. A network of its own opens it only when its genesis
+    // file says.
+    assert_eq!(orien_ledger::work::LIVE_DELEGATION_FROM, 662);
     assert_eq!(genesis().delegation_from(), u64::MAX);
     assert!(!Committee::new(&genesis()).at_epoch(u64::MAX - 1).delegating());
 }

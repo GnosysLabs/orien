@@ -281,8 +281,9 @@ export default function ValidatorsPage() {
       <section id="behind" className="scroll-mt-24">
         <Section title="People staking behind you">
           <p className="rounded-xl border border-line bg-bg/60 px-4 py-3 text-sm">
-            <strong>Not open yet.</strong> Staking behind validators opens at a checkpoint we will announce at least a
-            week ahead. Until then the network refuses these orders, and everything above applies as written.
+            <strong>From epoch 662.</strong> Staking behind validators opens with epoch 662, which begins on 12
+            December 2026 at 11:11 UTC, and needs orien 1.11.0 or newer. Before that epoch the network refuses these
+            orders, and everything above applies as written.
           </p>
           <p>
             Once it opens, anyone can stake ORN behind your validator, from Orien Wallet or with the orien command.
