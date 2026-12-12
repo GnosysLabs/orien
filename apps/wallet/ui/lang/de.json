@@ -1135,6 +1135,98 @@
   "This app needs a newer Orien Wallet": "Diese App braucht eine neuere Orien Wallet",
   "_patterns": [
     [
+      "^in about (\\d+) days?$",
+      "in etwa {0} Tagen"
+    ],
+    [
+      "^in about (\\d+) hours?$",
+      "in etwa {0} Std."
+    ],
+    [
+      "^About (\\d+) days?$",
+      "Etwa {0} Tage"
+    ],
+    [
+      "^About (\\d+) hours?$",
+      "Etwa {0} Std."
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Seine Provision steigt in etwa {1} Tagen auf {0} %"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Seine Provision steigt in etwa {1} Std. auf {0} %"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Steigt in etwa {1} Tagen auf {0} %"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Steigt in etwa {1} Std. auf {0} %"
+    ],
+    [
+      "^They return to your balance in about (\\d+) days?$",
+      "Sie sind in etwa {0} Tagen wieder in deinem Guthaben"
+    ],
+    [
+      "^They return to your balance in about (\\d+) hours?$",
+      "Sie sind in etwa {0} Std. wieder in deinem Guthaben"
+    ],
+    [
+      "^The new rate starts in about (\\d+) days?$",
+      "Der neue Satz gilt in etwa {0} Tagen"
+    ],
+    [
+      "^The new rate starts in about (\\d+) hours?$",
+      "Der neue Satz gilt in etwa {0} Std."
+    ],
+    [
+      "^([0-9.,]+) ORN staked$",
+      "{0} ORN gestaked"
+    ],
+    [
+      "^([0-9.,]+) ORN on their way back$",
+      "{0} ORN auf dem Rückweg"
+    ],
+    [
+      "^Commission set to ([0-9.,]+)%$",
+      "Provision auf {0} % festgelegt"
+    ],
+    [
+      "^Behind (.+)$",
+      "Hinter {0}"
+    ],
+    [
+      "^Run by (.+)$",
+      "Betrieben von {0}"
+    ],
+    [
+      "^The least you can stake is ([0-9.,]+) ORN\\.$",
+      "Du kannst mindestens {0} ORN staken."
+    ],
+    [
+      "^Enter a commission from 0 to (\\d+)\\.$",
+      "Gib eine Provision von 0 bis {0} ein."
+    ],
+    [
+      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
+      "Nur noch {0} hinter diesem Validator würden zählen. Der Rest wäre gesperrt, ohne deinen Ertrag zu erhöhen."
+    ],
+    [
+      "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
+      "Der letzte Checkpoint zeigt {0} hinter diesem Validator. Seitdem gestakte ORN können nach dem nächsten freigegeben werden."
+    ],
+    [
+      "^That is more than this wallet holds once the fee of ([0-9.,]+) is added\\. It holds ([0-9.,]+)\\.$",
+      "Das ist mehr, als diese Wallet einschließlich der Gebühr von {0} hält. Sie hält {1}."
+    ],
+    [
+      "^This wallet needs ([0-9.,]+) ORN for the fee, and holds ([0-9.,]+)\\.$",
+      "Diese Wallet braucht {0} ORN für die Gebühr und hält {1}."
+    ],
+    [
       "^([0-9.,]+) SOL available$",
       "{0} SOL verfügbar"
     ],
@@ -3361,5 +3453,102 @@
   "and fingerprints": "und Fingerabdrücke",
   "Nobody mined this hour.": "In dieser Stunde hat niemand gemint.",
   "No checkpoints yet.": "Noch keine Checkpoints.",
-  "That isn't on the network yet.": "Das ist noch nicht im Netzwerk."
+  "That isn't on the network yet.": "Das ist noch nicht im Netzwerk.",
+  "Staking": "Staking",
+  "Your staking": "Dein Staking",
+  "Your validator": "Dein Validator",
+  "Staked": "Gestaked",
+  "Coming back": "Kommt zurück",
+  "Earned": "Verdient",
+  "Nothing staked yet": "Noch nichts gestaked",
+  "Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.": "Stelle ORN hinter einen Validator und hilf, Orien abzusichern. Du erhältst einen Anteil an den Gebühren und den neuen ORN jeder Stunde.",
+  "Choose a validator": "Validator auswählen",
+  "Staked ORN are not part of your balance. Unstaking takes about a week.": "Gestakte ORN gehören nicht zu deinem Guthaben. Das Entstaken dauert etwa eine Woche.",
+  "Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.": "Stake ORN hinter einem Validator und hilf, Orien abzusichern. Du erhältst einen Anteil an den Gebühren und den neuen ORN jeder Stunde, abzüglich der Provision des Validators.",
+  "Orien checks every validator before the app offers it.": "Orien prüft jeden Validator, bevor die App ihn anbietet.",
+  "How to run a validator": "So betreibst du einen Validator",
+  "Your stake": "Dein Stake",
+  "Staked behind you": "Hinter dir gestaked",
+  "Backers": "Unterstützer",
+  "Room left": "Freier Platz",
+  "Commission": "Provision",
+  "The share you keep of what ORN staked behind you earn.": "Der Anteil, den du von dem behältst, was hinter dir gestakte ORN verdienen.",
+  "Change": "Ändern",
+  "How your validator appears": "So erscheint dein Validator",
+  "A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.": "Ein eigener Name, ein paar Worte und ein eigenes Bild, getrennt von deinem Profil. Wird allen gezeigt, die einen Validator auswählen.",
+  "Such as Aurora Node": "Zum Beispiel Aurora Node",
+  "Where it runs, who looks after it, why people can rely on it": "Wo er läuft, wer sich darum kümmert, warum man sich darauf verlassen kann",
+  "Health checks": "Zustandsprüfungen",
+  "Check again": "Erneut prüfen",
+  "People can stake behind your validator only while it passes every check.": "Andere können nur hinter deinem Validator staken, solange er jede Prüfung besteht.",
+  "Stake": "Staken",
+  "ORN staked": "ORN gestaked",
+  "Wallets can't reach it.": "Wallets können ihn nicht erreichen.",
+  "It is new, or it has missed recent checkpoints.": "Er ist neu oder hat kürzlich Checkpoints verpasst.",
+  "It runs an old release.": "Er läuft mit einer alten Version.",
+  "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Er gehört nicht zu den Validatoren dieser Stunde, daher würden ORN hinter ihm nichts verdienen.",
+  "It is full: more ORN behind it would not count or earn.": "Er ist voll: weitere ORN hinter ihm würden weder zählen noch etwas verdienen.",
+  "Nobody has put a name to it.": "Niemand hat ihm einen Namen gegeben.",
+  "Its commission is about to rise.": "Seine Provision steigt demnächst.",
+  "Wallets can reach it.": "Wallets können ihn erreichen.",
+  "It keeps up with the checkpoints.": "Er hält mit den Checkpoints Schritt.",
+  "It runs a current release.": "Er läuft mit einer aktuellen Version.",
+  "It is one of this hour's validators.": "Er gehört zu den Validatoren dieser Stunde.",
+  "It has room for more ORN.": "Er hat Platz für weitere ORN.",
+  "It has a name.": "Er hat einen Namen.",
+  "No commission raise is on the way.": "Keine Provisionserhöhung steht an.",
+  "This validator has stopped. Unstake to get your ORN back.": "Dieser Validator hat aufgehört. Entstake, um deine ORN zurückzubekommen.",
+  "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Er gehört nicht zu den Validatoren dieser Stunde, daher verdienen deine ORN hinter ihm gerade nichts.",
+  "Stake more": "Mehr staken",
+  "Unstake": "Entstaken",
+  "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Die Validatoren können gerade nicht geprüft werden, daher kann nichts Neues gestaked werden. Versuche es gleich noch einmal.",
+  "No validators to stake behind yet.": "Noch keine Validatoren zum Staken.",
+  "Staking hasn't opened yet.": "Staking ist noch nicht geöffnet.",
+  "Run by": "Betrieben von",
+  "Passes every check": "Besteht jede Prüfung",
+  "The checks can't be loaded right now.": "Die Prüfungen können gerade nicht geladen werden.",
+  "Sign in to Orien Network to give your validator a name, a few words and a picture.": "Melde dich bei Orien Network an, um deinem Validator einen Namen, ein paar Worte und ein Bild zu geben.",
+  "Link this wallet to your profile first. That shows the validator is yours.": "Verknüpfe zuerst diese Wallet mit deinem Profil. Das zeigt, dass der Validator dir gehört.",
+  "A name is 3 to 32 letters, numbers and spaces.": "Ein Name hat 3 bis 32 Buchstaben, Ziffern und Leerzeichen.",
+  "Set commission": "Provision festlegen",
+  "Current rate": "Aktueller Satz",
+  "A cut starts": "Eine Senkung gilt",
+  "From the next hour": "Ab der nächsten Stunde",
+  "A raise starts": "Eine Erhöhung gilt",
+  "A raise waits, so people staked behind you can leave first.": "Eine Erhöhung wartet, damit alle, die hinter dir gestaked haben, vorher gehen können.",
+  "Stake ORN": "ORN staken",
+  "Unstake ORN": "ORN entstaken",
+  "Unstaking takes": "Entstaken dauert",
+  "If it cheats": "Wenn er betrügt",
+  "You lose at least 10%": "Du verlierst mindestens 10 %",
+  "Staked ORN leave your balance and earn from the next hour.": "Gestakte ORN verlassen dein Guthaben und verdienen ab der nächsten Stunde.",
+  "Back in your balance": "Zurück im Guthaben",
+  "Earns until": "Verdient bis",
+  "The end of this hour": "Zum Ende dieser Stunde",
+  "Until they are back, these ORN can still be lost if the validator cheats.": "Bis sie zurück sind, können diese ORN noch verloren gehen, wenn der Validator betrügt.",
+  "Enter an amount, such as 12 or 0.25.": "Gib einen Betrag ein, etwa 12 oder 0.25.",
+  "That is more than this wallet holds once the fee is added.": "Das ist mehr, als diese Wallet einschließlich Gebühr hält.",
+  "That is more than you have behind this validator.": "Das ist mehr, als du hinter diesem Validator hast.",
+  "Stake anyway": "Trotzdem staken",
+  "Unstake anyway": "Trotzdem entstaken",
+  "An earlier payment was still waiting and is now final. Press the button again.": "Eine frühere Zahlung stand noch aus und ist jetzt endgültig. Drücke die Schaltfläche noch einmal.",
+  "This wallet has a password. Type it to go on.": "Diese Wallet hat ein Passwort. Gib es ein, um fortzufahren.",
+  "They start earning from the next hour.": "Sie verdienen ab der nächsten Stunde.",
+  "The new rate applies from the next hour.": "Der neue Satz gilt ab der nächsten Stunde.",
+  "Unstaking": "Entstaken",
+  "Commission set": "Provision festgelegt",
+  "Behind a validator": "Hinter einem Validator",
+  "From a validator": "Von einem Validator",
+  "Staking reward": "Staking-Belohnung",
+  "Enter a commission from 0 to 50, such as 5 or 7.5.": "Gib eine Provision von 0 bis 50 ein, etwa 5 oder 7.5.",
+  "A commission can be 50% at most.": "Eine Provision kann höchstens 50 % betragen.",
+  "That is not a validator's address.": "Das ist keine Validator-Adresse.",
+  "This network does not take orders to stake behind validators yet.": "Dieses Netzwerk nimmt noch keine Aufträge zum Staken hinter Validatoren an.",
+  "That account ran no validator at the last checkpoint.": "Dieses Konto betrieb beim letzten Checkpoint keinen Validator.",
+  "An account can have coins behind at most 8 validators at a time.": "Ein Konto kann ORN hinter höchstens 8 Validatoren gleichzeitig haben.",
+  "That validator is not among this epoch's validators: coins behind it earn nothing until it is.": "Dieser Validator gehört nicht zu den Validatoren dieser Epoche: ORN hinter ihm verdienen nichts, bis er dazugehört.",
+  "An account can have at most 64 amounts on their way back at a time.": "Ein Konto kann höchstens 64 Beträge gleichzeitig auf dem Rückweg haben.",
+  "This account had no validator of its own at the last checkpoint.": "Dieses Konto hatte beim letzten Checkpoint keinen eigenen Validator.",
+  "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network kann die Validatoren gerade nicht auflisten. Versuche es gleich noch einmal.",
+  "That picture is too big. Pick one under 10 MB.": "Dieses Bild ist zu groß. Wähle eines unter 10 MB."
 }

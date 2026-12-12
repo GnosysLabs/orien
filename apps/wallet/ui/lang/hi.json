@@ -1135,6 +1135,98 @@
   "This app needs a newer Orien Wallet": "इस ऐप को नया Orien Wallet चाहिए",
   "_patterns": [
     [
+      "^in about (\\d+) days?$",
+      "लगभग {0} दिन में"
+    ],
+    [
+      "^in about (\\d+) hours?$",
+      "लगभग {0} घंटे में"
+    ],
+    [
+      "^About (\\d+) days?$",
+      "लगभग {0} दिन"
+    ],
+    [
+      "^About (\\d+) hours?$",
+      "लगभग {0} घंटे"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "इसका कमीशन लगभग {1} दिन में बढ़कर {0}% हो जाएगा"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "इसका कमीशन लगभग {1} घंटे में बढ़कर {0}% हो जाएगा"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "लगभग {1} दिन में बढ़कर {0}% हो जाएगा"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "लगभग {1} घंटे में बढ़कर {0}% हो जाएगा"
+    ],
+    [
+      "^They return to your balance in about (\\d+) days?$",
+      "वे लगभग {0} दिन में आपके बैलेंस में लौट आएँगे"
+    ],
+    [
+      "^They return to your balance in about (\\d+) hours?$",
+      "वे लगभग {0} घंटे में आपके बैलेंस में लौट आएँगे"
+    ],
+    [
+      "^The new rate starts in about (\\d+) days?$",
+      "नई दर लगभग {0} दिन में शुरू होगी"
+    ],
+    [
+      "^The new rate starts in about (\\d+) hours?$",
+      "नई दर लगभग {0} घंटे में शुरू होगी"
+    ],
+    [
+      "^([0-9.,]+) ORN staked$",
+      "{0} ORN स्टेक किए गए"
+    ],
+    [
+      "^([0-9.,]+) ORN on their way back$",
+      "{0} ORN वापसी में"
+    ],
+    [
+      "^Commission set to ([0-9.,]+)%$",
+      "कमीशन {0}% पर सेट किया गया"
+    ],
+    [
+      "^Behind (.+)$",
+      "{0} के पीछे"
+    ],
+    [
+      "^Run by (.+)$",
+      "संचालक: {0}"
+    ],
+    [
+      "^The least you can stake is ([0-9.,]+) ORN\\.$",
+      "कम से कम {0} ORN स्टेक किए जा सकते हैं।"
+    ],
+    [
+      "^Enter a commission from 0 to (\\d+)\\.$",
+      "0 से {0} तक का कमीशन दर्ज करें।"
+    ],
+    [
+      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
+      "उस वैलिडेटर के पीछे केवल {0} और गिने जाएँगे। बाकी लॉक रहेंगे और आपकी कमाई नहीं बढ़ाएँगे।"
+    ],
+    [
+      "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
+      "पिछला चेकपॉइंट उस वैलिडेटर के पीछे {0} दिखाता है। उसके बाद स्टेक किए गए ORN अगले चेकपॉइंट के बाद निकाले जा सकते हैं।"
+    ],
+    [
+      "^That is more than this wallet holds once the fee of ([0-9.,]+) is added\\. It holds ([0-9.,]+)\\.$",
+      "{0} का शुल्क जोड़ने पर यह इस वॉलेट में मौजूद राशि से ज़्यादा है। इसमें {1} हैं।"
+    ],
+    [
+      "^This wallet needs ([0-9.,]+) ORN for the fee, and holds ([0-9.,]+)\\.$",
+      "इस वॉलेट को शुल्क के लिए {0} ORN चाहिए, और इसमें {1} हैं।"
+    ],
+    [
       "^([0-9.,]+) SOL available$",
       "{0} SOL उपलब्ध"
     ],
@@ -3361,5 +3453,102 @@
   "and fingerprints": "और फ़िंगरप्रिंट",
   "Nobody mined this hour.": "इस घंटे किसी ने माइन नहीं किया।",
   "No checkpoints yet.": "अभी कोई चेकपॉइंट नहीं।",
-  "That isn't on the network yet.": "यह अभी नेटवर्क पर नहीं है।"
+  "That isn't on the network yet.": "यह अभी नेटवर्क पर नहीं है।",
+  "Staking": "स्टेकिंग",
+  "Your staking": "आपकी स्टेकिंग",
+  "Your validator": "आपका वैलिडेटर",
+  "Staked": "स्टेक किया गया",
+  "Coming back": "वापस आ रहा है",
+  "Earned": "कमाया",
+  "Nothing staked yet": "अभी तक कुछ स्टेक नहीं किया",
+  "Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.": "Orien को सुरक्षित रखने में मदद के लिए किसी वैलिडेटर के पीछे ORN लगाएँ। आपको हर घंटे के शुल्क और नए ORN में हिस्सा मिलता है।",
+  "Choose a validator": "वैलिडेटर चुनें",
+  "Staked ORN are not part of your balance. Unstaking takes about a week.": "स्टेक किए गए ORN आपके बैलेंस का हिस्सा नहीं हैं। अनस्टेक करने में लगभग एक सप्ताह लगता है।",
+  "Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.": "Orien को सुरक्षित रखने में मदद के लिए किसी वैलिडेटर के पीछे ORN स्टेक करें। आपको हर घंटे के शुल्क और नए ORN में हिस्सा मिलता है, वैलिडेटर का कमीशन घटाकर।",
+  "Orien checks every validator before the app offers it.": "ऐप के दिखाने से पहले Orien हर वैलिडेटर की जाँच करता है।",
+  "How to run a validator": "वैलिडेटर कैसे चलाएँ",
+  "Your stake": "आपका स्टेक",
+  "Staked behind you": "आपके पीछे स्टेक",
+  "Backers": "समर्थक",
+  "Room left": "बची जगह",
+  "Commission": "कमीशन",
+  "The share you keep of what ORN staked behind you earn.": "आपके पीछे स्टेक किए गए ORN की कमाई में से जो हिस्सा आप रखते हैं।",
+  "Change": "बदलें",
+  "How your validator appears": "आपका वैलिडेटर कैसा दिखता है",
+  "A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.": "इसका अपना नाम, कुछ शब्द और तस्वीर, आपकी प्रोफ़ाइल से अलग। वैलिडेटर चुनने वाले सभी लोगों को दिखता है।",
+  "Such as Aurora Node": "जैसे Aurora Node",
+  "Where it runs, who looks after it, why people can rely on it": "यह कहाँ चलता है, कौन इसकी देखभाल करता है, लोग इस पर भरोसा क्यों कर सकते हैं",
+  "Health checks": "हेल्थ जाँचें",
+  "Check again": "फिर से जाँचें",
+  "People can stake behind your validator only while it passes every check.": "लोग आपके वैलिडेटर के पीछे तभी स्टेक कर सकते हैं जब तक वह हर जाँच पास करता है।",
+  "Stake": "स्टेक करें",
+  "ORN staked": "ORN स्टेक किए गए",
+  "Wallets can't reach it.": "वॉलेट इस तक नहीं पहुँच पा रहे।",
+  "It is new, or it has missed recent checkpoints.": "यह नया है, या हाल के चेकपॉइंट चूक गया है।",
+  "It runs an old release.": "यह पुराना रिलीज़ चला रहा है।",
+  "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "यह इस घंटे के वैलिडेटर्स में नहीं है, इसलिए इसके पीछे के ORN कुछ नहीं कमाएँगे।",
+  "It is full: more ORN behind it would not count or earn.": "यह भर चुका है: इसके पीछे और ORN न गिने जाएँगे, न कमाएँगे।",
+  "Nobody has put a name to it.": "किसी ने इसे नाम नहीं दिया है।",
+  "Its commission is about to rise.": "इसका कमीशन बढ़ने वाला है।",
+  "Wallets can reach it.": "वॉलेट इस तक पहुँच सकते हैं।",
+  "It keeps up with the checkpoints.": "यह चेकपॉइंट के साथ चल रहा है।",
+  "It runs a current release.": "यह मौजूदा रिलीज़ चला रहा है।",
+  "It is one of this hour's validators.": "यह इस घंटे के वैलिडेटर्स में से एक है।",
+  "It has room for more ORN.": "इसमें और ORN के लिए जगह है।",
+  "It has a name.": "इसका एक नाम है।",
+  "No commission raise is on the way.": "कोई कमीशन बढ़ोतरी आने वाली नहीं है।",
+  "This validator has stopped. Unstake to get your ORN back.": "यह वैलिडेटर रुक गया है। अपने ORN वापस पाने के लिए अनस्टेक करें।",
+  "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "यह इस घंटे के वैलिडेटर्स में नहीं है, इसलिए इसके पीछे आपके ORN अभी कुछ नहीं कमा रहे।",
+  "Stake more": "और स्टेक करें",
+  "Unstake": "अनस्टेक करें",
+  "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "अभी वैलिडेटर्स की जाँच नहीं हो पा रही, इसलिए नया स्टेक नहीं किया जा सकता। थोड़ी देर में फिर कोशिश करें।",
+  "No validators to stake behind yet.": "अभी स्टेक करने के लिए कोई वैलिडेटर नहीं है।",
+  "Staking hasn't opened yet.": "स्टेकिंग अभी शुरू नहीं हुई है।",
+  "Run by": "संचालक",
+  "Passes every check": "हर जाँच पास",
+  "The checks can't be loaded right now.": "जाँचें अभी लोड नहीं हो पा रहीं।",
+  "Sign in to Orien Network to give your validator a name, a few words and a picture.": "अपने वैलिडेटर को नाम, कुछ शब्द और तस्वीर देने के लिए Orien Network में साइन इन करें।",
+  "Link this wallet to your profile first. That shows the validator is yours.": "पहले इस वॉलेट को अपनी प्रोफ़ाइल से लिंक करें। इससे पता चलता है कि वैलिडेटर आपका है।",
+  "A name is 3 to 32 letters, numbers and spaces.": "नाम में 3 से 32 अक्षर, अंक और स्पेस होते हैं।",
+  "Set commission": "कमीशन सेट करें",
+  "Current rate": "मौजूदा दर",
+  "A cut starts": "कटौती लागू",
+  "From the next hour": "अगले घंटे से",
+  "A raise starts": "बढ़ोतरी लागू",
+  "A raise waits, so people staked behind you can leave first.": "बढ़ोतरी इंतज़ार करती है, ताकि आपके पीछे स्टेक करने वाले लोग पहले निकल सकें।",
+  "Stake ORN": "ORN स्टेक करें",
+  "Unstake ORN": "ORN अनस्टेक करें",
+  "Unstaking takes": "अनस्टेक में समय",
+  "If it cheats": "अगर यह धोखा करे",
+  "You lose at least 10%": "आप कम से कम 10% खो देते हैं",
+  "Staked ORN leave your balance and earn from the next hour.": "स्टेक किए गए ORN आपके बैलेंस से निकल जाते हैं और अगले घंटे से कमाते हैं।",
+  "Back in your balance": "बैलेंस में वापसी",
+  "Earns until": "कमाई कब तक",
+  "The end of this hour": "इस घंटे के अंत तक",
+  "Until they are back, these ORN can still be lost if the validator cheats.": "वापस आने तक, अगर वैलिडेटर धोखा करे तो ये ORN अब भी खो सकते हैं।",
+  "Enter an amount, such as 12 or 0.25.": "कोई राशि दर्ज करें, जैसे 12 या 0.25।",
+  "That is more than this wallet holds once the fee is added.": "शुल्क जोड़ने पर यह इस वॉलेट में मौजूद राशि से ज़्यादा है।",
+  "That is more than you have behind this validator.": "यह इस वैलिडेटर के पीछे आपकी राशि से ज़्यादा है।",
+  "Stake anyway": "फिर भी स्टेक करें",
+  "Unstake anyway": "फिर भी अनस्टेक करें",
+  "An earlier payment was still waiting and is now final. Press the button again.": "पहले का एक भुगतान अब भी प्रतीक्षा में था और अब अंतिम हो गया है। बटन फिर से दबाएँ।",
+  "This wallet has a password. Type it to go on.": "इस वॉलेट में पासवर्ड है। आगे बढ़ने के लिए उसे टाइप करें।",
+  "They start earning from the next hour.": "वे अगले घंटे से कमाना शुरू करते हैं।",
+  "The new rate applies from the next hour.": "नई दर अगले घंटे से लागू होती है।",
+  "Unstaking": "अनस्टेक हो रहा है",
+  "Commission set": "कमीशन सेट किया गया",
+  "Behind a validator": "एक वैलिडेटर के पीछे",
+  "From a validator": "एक वैलिडेटर से",
+  "Staking reward": "स्टेकिंग पुरस्कार",
+  "Enter a commission from 0 to 50, such as 5 or 7.5.": "0 से 50 तक का कमीशन दर्ज करें, जैसे 5 या 7.5।",
+  "A commission can be 50% at most.": "कमीशन अधिकतम 50% हो सकता है।",
+  "That is not a validator's address.": "यह किसी वैलिडेटर का पता नहीं है।",
+  "This network does not take orders to stake behind validators yet.": "यह नेटवर्क अभी वैलिडेटर्स के पीछे स्टेक करने के ऑर्डर नहीं लेता।",
+  "That account ran no validator at the last checkpoint.": "उस खाते ने पिछले चेकपॉइंट पर कोई वैलिडेटर नहीं चलाया।",
+  "An account can have coins behind at most 8 validators at a time.": "एक खाता एक समय में अधिकतम 8 वैलिडेटर्स के पीछे ORN रख सकता है।",
+  "That validator is not among this epoch's validators: coins behind it earn nothing until it is.": "वह वैलिडेटर इस एपोक के वैलिडेटर्स में नहीं है: जब तक वह शामिल नहीं होता, उसके पीछे के ORN कुछ नहीं कमाते।",
+  "An account can have at most 64 amounts on their way back at a time.": "एक खाते की एक समय में अधिकतम 64 राशियाँ वापसी में हो सकती हैं।",
+  "This account had no validator of its own at the last checkpoint.": "पिछले चेकपॉइंट पर इस खाते का अपना कोई वैलिडेटर नहीं था।",
+  "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network अभी वैलिडेटर्स की सूची नहीं दिखा पा रहा। थोड़ी देर में फिर कोशिश करें।",
+  "That picture is too big. Pick one under 10 MB.": "वह तस्वीर बहुत बड़ी है। 10 MB से छोटी चुनें।"
 }

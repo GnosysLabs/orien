@@ -48,6 +48,8 @@ pub mod swaps;
 pub mod themes;
 pub mod tokenomics;
 pub mod traffic;
+pub mod validator_pages;
+pub mod validators;
 pub mod vaults;
 pub mod wallets;
 pub mod wheel;

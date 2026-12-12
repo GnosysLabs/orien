@@ -483,6 +483,34 @@ impl Explorer {
         }
     }
 
+    /// For each staked validator, by its operator's account: how many of
+    /// the latest checkpoints (up to 24) it was a validator for, and how
+    /// many of those it holds.
+    pub(crate) fn agreement(&self, payments: &dyn crate::wallets::Payments) -> HashMap<AccountId, (usize, usize)> {
+        // Catches up with the checkpoints; with no network there are none.
+        let _ = self.overview(payments);
+        let kept = self.checkpoints.lock().unwrap();
+        let recent: Vec<&Checkpoint> = kept.values().rev().take(RECENT + 1).collect();
+        let mut found: HashMap<AccountId, (usize, usize)> = HashMap::new();
+        // Newest first: each checkpoint's validators are the ones the
+        // checkpoint before it named.
+        for pair in recent.windows(2) {
+            let (checkpoint, before) = (pair[0], pair[1]);
+            if checkpoint.epoch != before.epoch + 1 {
+                continue;
+            }
+            for (seat, member) in before.next.iter().enumerate() {
+                let Some(account) = member.account else { continue };
+                let (served, agreed) = found.entry(account).or_default();
+                *served += 1;
+                if checkpoint.agreed.contains(&(seat as u16)) {
+                    *agreed += 1;
+                }
+            }
+        }
+        found
+    }
+
     pub(crate) fn overview(&self, payments: &dyn crate::wallets::Payments) -> anyhow::Result<Overview> {
         if let Some((at, known)) = self.overview.lock().unwrap().as_ref()
             && at.elapsed() < FRESH

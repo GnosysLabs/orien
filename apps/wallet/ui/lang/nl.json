@@ -1135,6 +1135,98 @@
   "This app needs a newer Orien Wallet": "Deze app heeft een nieuwere Orien Wallet nodig",
   "_patterns": [
     [
+      "^in about (\\d+) days?$",
+      "over ongeveer {0} dagen"
+    ],
+    [
+      "^in about (\\d+) hours?$",
+      "over ongeveer {0} uur"
+    ],
+    [
+      "^About (\\d+) days?$",
+      "Ongeveer {0} dagen"
+    ],
+    [
+      "^About (\\d+) hours?$",
+      "Ongeveer {0} uur"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Zijn commissie stijgt over ongeveer {1} dagen naar {0}%"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Zijn commissie stijgt over ongeveer {1} uur naar {0}%"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Stijgt over ongeveer {1} dagen naar {0}%"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Stijgt over ongeveer {1} uur naar {0}%"
+    ],
+    [
+      "^They return to your balance in about (\\d+) days?$",
+      "Ze staan over ongeveer {0} dagen weer op je saldo"
+    ],
+    [
+      "^They return to your balance in about (\\d+) hours?$",
+      "Ze staan over ongeveer {0} uur weer op je saldo"
+    ],
+    [
+      "^The new rate starts in about (\\d+) days?$",
+      "Het nieuwe tarief gaat over ongeveer {0} dagen in"
+    ],
+    [
+      "^The new rate starts in about (\\d+) hours?$",
+      "Het nieuwe tarief gaat over ongeveer {0} uur in"
+    ],
+    [
+      "^([0-9.,]+) ORN staked$",
+      "{0} ORN gestaket"
+    ],
+    [
+      "^([0-9.,]+) ORN on their way back$",
+      "{0} ORN onderweg terug"
+    ],
+    [
+      "^Commission set to ([0-9.,]+)%$",
+      "Commissie ingesteld op {0}%"
+    ],
+    [
+      "^Behind (.+)$",
+      "Achter {0}"
+    ],
+    [
+      "^Run by (.+)$",
+      "Beheerd door {0}"
+    ],
+    [
+      "^The least you can stake is ([0-9.,]+) ORN\\.$",
+      "Je kunt minstens {0} ORN staken."
+    ],
+    [
+      "^Enter a commission from 0 to (\\d+)\\.$",
+      "Voer een commissie in van 0 tot {0}."
+    ],
+    [
+      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
+      "Nog maar {0} achter die validator zou meetellen. De rest zou vastzitten zonder dat je er meer mee verdient."
+    ],
+    [
+      "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
+      "Het laatste checkpoint toont {0} achter die validator. ORN die daarna zijn gestaket kunnen na het volgende worden vrijgegeven."
+    ],
+    [
+      "^That is more than this wallet holds once the fee of ([0-9.,]+) is added\\. It holds ([0-9.,]+)\\.$",
+      "Dat is meer dan deze wallet bevat als de kosten van {0} erbij komen. Hij bevat {1}."
+    ],
+    [
+      "^This wallet needs ([0-9.,]+) ORN for the fee, and holds ([0-9.,]+)\\.$",
+      "Deze wallet heeft {0} ORN nodig voor de kosten en bevat {1}."
+    ],
+    [
       "^([0-9.,]+) SOL available$",
       "{0} SOL beschikbaar"
     ],
@@ -3361,5 +3453,102 @@
   "and fingerprints": "en vingerafdrukken",
   "Nobody mined this hour.": "Niemand heeft dit uur gemined.",
   "No checkpoints yet.": "Nog geen checkpoints.",
-  "That isn't on the network yet.": "Dat staat nog niet op het netwerk."
+  "That isn't on the network yet.": "Dat staat nog niet op het netwerk.",
+  "Staking": "Staking",
+  "Your staking": "Jouw staking",
+  "Your validator": "Jouw validator",
+  "Staked": "Gestaket",
+  "Coming back": "Komt terug",
+  "Earned": "Verdiend",
+  "Nothing staked yet": "Nog niets gestaket",
+  "Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.": "Zet ORN achter een validator en help Orien te beveiligen. Je verdient een deel van de kosten en de nieuwe ORN van elk uur.",
+  "Choose a validator": "Kies een validator",
+  "Staked ORN are not part of your balance. Unstaking takes about a week.": "Gestakete ORN horen niet bij je saldo. Unstaken duurt ongeveer een week.",
+  "Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.": "Stake ORN achter een validator en help Orien te beveiligen. Je verdient een deel van de kosten en de nieuwe ORN van elk uur, min de commissie van de validator.",
+  "Orien checks every validator before the app offers it.": "Orien controleert elke validator voordat de app hem aanbiedt.",
+  "How to run a validator": "Zo draai je een validator",
+  "Your stake": "Jouw stake",
+  "Staked behind you": "Achter jou gestaket",
+  "Backers": "Stakers",
+  "Room left": "Ruimte over",
+  "Commission": "Commissie",
+  "The share you keep of what ORN staked behind you earn.": "Het deel dat je houdt van wat de achter jou gestakete ORN verdienen.",
+  "Change": "Wijzigen",
+  "How your validator appears": "Zo ziet je validator eruit",
+  "A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.": "Een eigen naam, een paar woorden en een eigen afbeelding, los van je profiel. Zichtbaar voor iedereen die een validator kiest.",
+  "Such as Aurora Node": "Bijvoorbeeld Aurora Node",
+  "Where it runs, who looks after it, why people can rely on it": "Waar hij draait, wie ervoor zorgt, waarom mensen erop kunnen rekenen",
+  "Health checks": "Gezondheidscontroles",
+  "Check again": "Opnieuw controleren",
+  "People can stake behind your validator only while it passes every check.": "Mensen kunnen alleen achter je validator staken zolang hij elke controle doorstaat.",
+  "Stake": "Staken",
+  "ORN staked": "ORN gestaket",
+  "Wallets can't reach it.": "Wallets kunnen hem niet bereiken.",
+  "It is new, or it has missed recent checkpoints.": "Hij is nieuw, of heeft recente checkpoints gemist.",
+  "It runs an old release.": "Hij draait een oude versie.",
+  "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Hij is geen validator van dit uur, dus ORN erachter zouden niets verdienen.",
+  "It is full: more ORN behind it would not count or earn.": "Hij zit vol: meer ORN erachter tellen niet mee en verdienen niets.",
+  "Nobody has put a name to it.": "Niemand heeft hem een naam gegeven.",
+  "Its commission is about to rise.": "Zijn commissie gaat binnenkort omhoog.",
+  "Wallets can reach it.": "Wallets kunnen hem bereiken.",
+  "It keeps up with the checkpoints.": "Hij houdt de checkpoints bij.",
+  "It runs a current release.": "Hij draait een actuele versie.",
+  "It is one of this hour's validators.": "Hij is een van de validators van dit uur.",
+  "It has room for more ORN.": "Hij heeft ruimte voor meer ORN.",
+  "It has a name.": "Hij heeft een naam.",
+  "No commission raise is on the way.": "Er komt geen commissieverhoging aan.",
+  "This validator has stopped. Unstake to get your ORN back.": "Deze validator is gestopt. Unstake om je ORN terug te krijgen.",
+  "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Hij is geen validator van dit uur, dus je ORN erachter verdienen nu niets.",
+  "Stake more": "Meer staken",
+  "Unstake": "Unstaken",
+  "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Validators kunnen nu niet worden gecontroleerd, dus er kan niets nieuws worden gestaket. Probeer het zo nog eens.",
+  "No validators to stake behind yet.": "Nog geen validators om achter te staken.",
+  "Staking hasn't opened yet.": "Staking is nog niet geopend.",
+  "Run by": "Beheerd door",
+  "Passes every check": "Doorstaat elke controle",
+  "The checks can't be loaded right now.": "De controles kunnen nu niet worden geladen.",
+  "Sign in to Orien Network to give your validator a name, a few words and a picture.": "Log in bij Orien Network om je validator een naam, een paar woorden en een afbeelding te geven.",
+  "Link this wallet to your profile first. That shows the validator is yours.": "Koppel eerst deze wallet aan je profiel. Dat laat zien dat de validator van jou is.",
+  "A name is 3 to 32 letters, numbers and spaces.": "Een naam bestaat uit 3 tot 32 letters, cijfers en spaties.",
+  "Set commission": "Commissie instellen",
+  "Current rate": "Huidig tarief",
+  "A cut starts": "Een verlaging gaat in",
+  "From the next hour": "Vanaf het volgende uur",
+  "A raise starts": "Een verhoging gaat in",
+  "A raise waits, so people staked behind you can leave first.": "Een verhoging wacht, zodat mensen die achter jou staken eerst kunnen vertrekken.",
+  "Stake ORN": "ORN staken",
+  "Unstake ORN": "ORN unstaken",
+  "Unstaking takes": "Unstaken duurt",
+  "If it cheats": "Als hij vals speelt",
+  "You lose at least 10%": "Je verliest minstens 10%",
+  "Staked ORN leave your balance and earn from the next hour.": "Gestakete ORN verlaten je saldo en verdienen vanaf het volgende uur.",
+  "Back in your balance": "Terug in je saldo",
+  "Earns until": "Verdient tot",
+  "The end of this hour": "Het einde van dit uur",
+  "Until they are back, these ORN can still be lost if the validator cheats.": "Tot ze terug zijn, kunnen deze ORN nog verloren gaan als de validator vals speelt.",
+  "Enter an amount, such as 12 or 0.25.": "Voer een bedrag in, zoals 12 of 0.25.",
+  "That is more than this wallet holds once the fee is added.": "Dat is meer dan deze wallet bevat als de kosten erbij komen.",
+  "That is more than you have behind this validator.": "Dat is meer dan je achter deze validator hebt.",
+  "Stake anyway": "Toch staken",
+  "Unstake anyway": "Toch unstaken",
+  "An earlier payment was still waiting and is now final. Press the button again.": "Een eerdere betaling stond nog te wachten en is nu definitief. Druk nog eens op de knop.",
+  "This wallet has a password. Type it to go on.": "Deze wallet heeft een wachtwoord. Typ het om door te gaan.",
+  "They start earning from the next hour.": "Ze verdienen vanaf het volgende uur.",
+  "The new rate applies from the next hour.": "Het nieuwe tarief geldt vanaf het volgende uur.",
+  "Unstaking": "Unstaken",
+  "Commission set": "Commissie ingesteld",
+  "Behind a validator": "Achter een validator",
+  "From a validator": "Van een validator",
+  "Staking reward": "Stakingbeloning",
+  "Enter a commission from 0 to 50, such as 5 or 7.5.": "Voer een commissie in van 0 tot 50, zoals 5 of 7.5.",
+  "A commission can be 50% at most.": "Een commissie kan hoogstens 50% zijn.",
+  "That is not a validator's address.": "Dat is geen adres van een validator.",
+  "This network does not take orders to stake behind validators yet.": "Dit netwerk neemt nog geen opdrachten aan om achter validators te staken.",
+  "That account ran no validator at the last checkpoint.": "Dat account draaide bij het laatste checkpoint geen validator.",
+  "An account can have coins behind at most 8 validators at a time.": "Een account kan ORN achter hoogstens 8 validators tegelijk hebben.",
+  "That validator is not among this epoch's validators: coins behind it earn nothing until it is.": "Die validator hoort niet bij de validators van deze epoch: ORN erachter verdienen niets tot dat wel zo is.",
+  "An account can have at most 64 amounts on their way back at a time.": "Een account kan hoogstens 64 bedragen tegelijk onderweg terug hebben.",
+  "This account had no validator of its own at the last checkpoint.": "Dit account had bij het laatste checkpoint geen eigen validator.",
+  "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network kan de validators nu niet tonen. Probeer het zo nog eens.",
+  "That picture is too big. Pick one under 10 MB.": "Die afbeelding is te groot. Kies er een onder 10 MB."
 }

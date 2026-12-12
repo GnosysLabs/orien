@@ -1135,6 +1135,98 @@
   "This app needs a newer Orien Wallet": "此应用需要较新的 Orien Wallet",
   "_patterns": [
     [
+      "^in about (\\d+) days?$",
+      "约 {0} 天后"
+    ],
+    [
+      "^in about (\\d+) hours?$",
+      "约 {0} 小时后"
+    ],
+    [
+      "^About (\\d+) days?$",
+      "约 {0} 天"
+    ],
+    [
+      "^About (\\d+) hours?$",
+      "约 {0} 小时"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "它的佣金将在约 {1} 天后升至 {0}%"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "它的佣金将在约 {1} 小时后升至 {0}%"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "约 {1} 天后升至 {0}%"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "约 {1} 小时后升至 {0}%"
+    ],
+    [
+      "^They return to your balance in about (\\d+) days?$",
+      "它们将在约 {0} 天后回到你的余额"
+    ],
+    [
+      "^They return to your balance in about (\\d+) hours?$",
+      "它们将在约 {0} 小时后回到你的余额"
+    ],
+    [
+      "^The new rate starts in about (\\d+) days?$",
+      "新费率将在约 {0} 天后开始"
+    ],
+    [
+      "^The new rate starts in about (\\d+) hours?$",
+      "新费率将在约 {0} 小时后开始"
+    ],
+    [
+      "^([0-9.,]+) ORN staked$",
+      "{0} ORN 已质押"
+    ],
+    [
+      "^([0-9.,]+) ORN on their way back$",
+      "{0} ORN 正在返还"
+    ],
+    [
+      "^Commission set to ([0-9.,]+)%$",
+      "佣金已设置为 {0}%"
+    ],
+    [
+      "^Behind (.+)$",
+      "在 {0} 后面"
+    ],
+    [
+      "^Run by (.+)$",
+      "运营者：{0}"
+    ],
+    [
+      "^The least you can stake is ([0-9.,]+) ORN\\.$",
+      "最少可质押 {0} ORN。"
+    ],
+    [
+      "^Enter a commission from 0 to (\\d+)\\.$",
+      "请输入 0 到 {0} 之间的佣金。"
+    ],
+    [
+      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
+      "该验证节点后面只有再多 {0} 仍会被计入。其余部分会被锁定，但不会增加你的收益。"
+    ],
+    [
+      "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
+      "上一个检查点显示该验证节点后面有 {0}。此后质押的 ORN 可在下一个检查点之后释放。"
+    ],
+    [
+      "^That is more than this wallet holds once the fee of ([0-9.,]+) is added\\. It holds ([0-9.,]+)\\.$",
+      "加上 {0} 的手续费后，这超过了此钱包持有的数量。它持有 {1}。"
+    ],
+    [
+      "^This wallet needs ([0-9.,]+) ORN for the fee, and holds ([0-9.,]+)\\.$",
+      "此钱包需要 {0} ORN 支付手续费，目前持有 {1}。"
+    ],
+    [
       "^([0-9.,]+) SOL available$",
       "可用 {0} SOL"
     ],
@@ -3361,5 +3453,102 @@
   "and fingerprints": "和指纹",
   "Nobody mined this hour.": "这一小时没有人挖矿。",
   "No checkpoints yet.": "还没有检查点。",
-  "That isn't on the network yet.": "这还不在网络上。"
+  "That isn't on the network yet.": "这还不在网络上。",
+  "Staking": "质押",
+  "Your staking": "我的质押",
+  "Your validator": "我的验证节点",
+  "Staked": "已质押",
+  "Coming back": "返还中",
+  "Earned": "已赚取",
+  "Nothing staked yet": "还没有质押",
+  "Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.": "把 ORN 质押在验证节点后面，帮助保护 Orien。你可以获得每小时手续费和新增 ORN 的一部分。",
+  "Choose a validator": "选择验证节点",
+  "Staked ORN are not part of your balance. Unstaking takes about a week.": "已质押的 ORN 不计入余额。取消质押大约需要一周。",
+  "Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.": "把 ORN 质押在验证节点后面，帮助保护 Orien。你可以获得每小时手续费和新增 ORN 的一部分，并扣除验证节点的佣金。",
+  "Orien checks every validator before the app offers it.": "在应用推荐之前，Orien 会检查每个验证节点。",
+  "How to run a validator": "如何运行验证节点",
+  "Your stake": "你的质押",
+  "Staked behind you": "质押在你后面",
+  "Backers": "支持者",
+  "Room left": "剩余空间",
+  "Commission": "佣金",
+  "The share you keep of what ORN staked behind you earn.": "质押在你后面的 ORN 所得收益中，你留下的份额。",
+  "Change": "更改",
+  "How your validator appears": "验证节点的展示方式",
+  "A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.": "验证节点自己的名称、简介和图片，与你的个人资料分开。展示给所有选择验证节点的人。",
+  "Such as Aurora Node": "例如 Aurora Node",
+  "Where it runs, who looks after it, why people can rely on it": "它在哪里运行、由谁维护、为什么值得信赖",
+  "Health checks": "健康检查",
+  "Check again": "重新检查",
+  "People can stake behind your validator only while it passes every check.": "只有在你的验证节点通过全部检查时，其他人才能质押在它后面。",
+  "Stake": "质押",
+  "ORN staked": "ORN 已质押",
+  "Wallets can't reach it.": "钱包无法连接到它。",
+  "It is new, or it has missed recent checkpoints.": "它是新节点，或错过了最近的检查点。",
+  "It runs an old release.": "它运行的是旧版本。",
+  "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "它不是本小时的验证节点，所以它后面的 ORN 不会有任何收益。",
+  "It is full: more ORN behind it would not count or earn.": "它已满：再质押更多 ORN 不会被计入，也没有收益。",
+  "Nobody has put a name to it.": "还没有人为它命名。",
+  "Its commission is about to rise.": "它的佣金即将上调。",
+  "Wallets can reach it.": "钱包可以连接到它。",
+  "It keeps up with the checkpoints.": "它能跟上检查点。",
+  "It runs a current release.": "它运行的是当前版本。",
+  "It is one of this hour's validators.": "它是本小时的验证节点之一。",
+  "It has room for more ORN.": "它还有空间容纳更多 ORN。",
+  "It has a name.": "它有名称。",
+  "No commission raise is on the way.": "没有即将生效的佣金上调。",
+  "This validator has stopped. Unstake to get your ORN back.": "这个验证节点已停止。请取消质押以取回你的 ORN。",
+  "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "它不是本小时的验证节点，所以你在它后面的 ORN 目前没有收益。",
+  "Stake more": "追加质押",
+  "Unstake": "取消质押",
+  "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "目前无法检查验证节点，所以暂时不能新增质押。请稍后再试。",
+  "No validators to stake behind yet.": "还没有可以质押的验证节点。",
+  "Staking hasn't opened yet.": "质押尚未开放。",
+  "Run by": "运营者",
+  "Passes every check": "通过全部检查",
+  "The checks can't be loaded right now.": "目前无法加载检查结果。",
+  "Sign in to Orien Network to give your validator a name, a few words and a picture.": "登录 Orien Network，为你的验证节点设置名称、简介和图片。",
+  "Link this wallet to your profile first. That shows the validator is yours.": "请先把这个钱包关联到你的个人资料，以证明验证节点属于你。",
+  "A name is 3 to 32 letters, numbers and spaces.": "名称为 3 到 32 个字母、数字和空格。",
+  "Set commission": "设置佣金",
+  "Current rate": "当前费率",
+  "A cut starts": "下调生效",
+  "From the next hour": "从下一小时起",
+  "A raise starts": "上调生效",
+  "A raise waits, so people staked behind you can leave first.": "上调需要等待，让质押在你后面的人可以先离开。",
+  "Stake ORN": "质押 ORN",
+  "Unstake ORN": "取消质押 ORN",
+  "Unstaking takes": "取消质押需要",
+  "If it cheats": "如果它作弊",
+  "You lose at least 10%": "你至少损失 10%",
+  "Staked ORN leave your balance and earn from the next hour.": "质押的 ORN 会离开你的余额，并从下一小时起产生收益。",
+  "Back in your balance": "回到余额",
+  "Earns until": "收益持续到",
+  "The end of this hour": "本小时结束",
+  "Until they are back, these ORN can still be lost if the validator cheats.": "在返还之前，如果验证节点作弊，这些 ORN 仍可能损失。",
+  "Enter an amount, such as 12 or 0.25.": "请输入数量，例如 12 或 0.25。",
+  "That is more than this wallet holds once the fee is added.": "加上手续费后，这超过了此钱包持有的数量。",
+  "That is more than you have behind this validator.": "这超过了你在这个验证节点后面的数量。",
+  "Stake anyway": "仍然质押",
+  "Unstake anyway": "仍然取消质押",
+  "An earlier payment was still waiting and is now final. Press the button again.": "之前的一笔付款仍在等待，现已最终确认。请再按一次按钮。",
+  "This wallet has a password. Type it to go on.": "此钱包设有密码。请输入密码以继续。",
+  "They start earning from the next hour.": "它们从下一小时起开始产生收益。",
+  "The new rate applies from the next hour.": "新费率从下一小时起生效。",
+  "Unstaking": "正在取消质押",
+  "Commission set": "已设置佣金",
+  "Behind a validator": "在验证节点后面",
+  "From a validator": "来自验证节点",
+  "Staking reward": "质押奖励",
+  "Enter a commission from 0 to 50, such as 5 or 7.5.": "请输入 0 到 50 之间的佣金，例如 5 或 7.5。",
+  "A commission can be 50% at most.": "佣金最高为 50%。",
+  "That is not a validator's address.": "这不是验证节点的地址。",
+  "This network does not take orders to stake behind validators yet.": "此网络尚未接受质押到验证节点后面的指令。",
+  "That account ran no validator at the last checkpoint.": "该账户在上一个检查点没有运行验证节点。",
+  "An account can have coins behind at most 8 validators at a time.": "一个账户同时最多可以在 8 个验证节点后面质押 ORN。",
+  "That validator is not among this epoch's validators: coins behind it earn nothing until it is.": "该验证节点不在本纪元的验证节点之列：在它入选之前，它后面的 ORN 没有收益。",
+  "An account can have at most 64 amounts on their way back at a time.": "一个账户同时最多可以有 64 笔正在返还的金额。",
+  "This account had no validator of its own at the last checkpoint.": "此账户在上一个检查点没有自己的验证节点。",
+  "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network 目前无法列出验证节点。请稍后再试。",
+  "That picture is too big. Pick one under 10 MB.": "图片太大。请选择小于 10 MB 的图片。"
 }

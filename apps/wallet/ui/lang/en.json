@@ -1408,6 +1408,98 @@
   "Orien Network can't be reached. Check your internet connection.": "Orien Network can't be reached. Check your internet connection.",
   "_patterns": [
     [
+      "^in about (\\d+) days?$",
+      "in about {0} days"
+    ],
+    [
+      "^in about (\\d+) hours?$",
+      "in about {0} hours"
+    ],
+    [
+      "^About (\\d+) days?$",
+      "About {0} days"
+    ],
+    [
+      "^About (\\d+) hours?$",
+      "About {0} hours"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Its commission rises to {0}% in about {1} days"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Its commission rises to {0}% in about {1} hours"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Rises to {0}% in about {1} days"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Rises to {0}% in about {1} hours"
+    ],
+    [
+      "^They return to your balance in about (\\d+) days?$",
+      "They return to your balance in about {0} days"
+    ],
+    [
+      "^They return to your balance in about (\\d+) hours?$",
+      "They return to your balance in about {0} hours"
+    ],
+    [
+      "^The new rate starts in about (\\d+) days?$",
+      "The new rate starts in about {0} days"
+    ],
+    [
+      "^The new rate starts in about (\\d+) hours?$",
+      "The new rate starts in about {0} hours"
+    ],
+    [
+      "^([0-9.,]+) ORN staked$",
+      "{0} ORN staked"
+    ],
+    [
+      "^([0-9.,]+) ORN on their way back$",
+      "{0} ORN on their way back"
+    ],
+    [
+      "^Commission set to ([0-9.,]+)%$",
+      "Commission set to {0}%"
+    ],
+    [
+      "^Behind (.+)$",
+      "Behind {0}"
+    ],
+    [
+      "^Run by (.+)$",
+      "Run by {0}"
+    ],
+    [
+      "^The least you can stake is ([0-9.,]+) ORN\\.$",
+      "The least you can stake is {0} ORN."
+    ],
+    [
+      "^Enter a commission from 0 to (\\d+)\\.$",
+      "Enter a commission from 0 to {0}."
+    ],
+    [
+      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
+      "Only {0} more behind that validator would still count. The rest would be locked without adding to what you earn."
+    ],
+    [
+      "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
+      "The last checkpoint shows {0} behind that validator. Coins staked since then can be released after the next one."
+    ],
+    [
+      "^That is more than this wallet holds once the fee of ([0-9.,]+) is added\\. It holds ([0-9.,]+)\\.$",
+      "That is more than this wallet holds once the fee of {0} is added. It holds {1}."
+    ],
+    [
+      "^This wallet needs ([0-9.,]+) ORN for the fee, and holds ([0-9.,]+)\\.$",
+      "This wallet needs {0} ORN for the fee, and holds {1}."
+    ],
+    [
       "^(\\d+) / (\\d+) mining hours$",
       "{0} / {1} mining hours"
     ],
@@ -1990,5 +2082,102 @@
   "and fingerprints": "and fingerprints",
   "Nobody mined this hour.": "Nobody mined this hour.",
   "No checkpoints yet.": "No checkpoints yet.",
-  "That isn't on the network yet.": "That isn't on the network yet."
+  "That isn't on the network yet.": "That isn't on the network yet.",
+  "Staking": "Staking",
+  "Your staking": "Your staking",
+  "Your validator": "Your validator",
+  "Staked": "Staked",
+  "Coming back": "Coming back",
+  "Earned": "Earned",
+  "Nothing staked yet": "Nothing staked yet",
+  "Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.": "Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.",
+  "Choose a validator": "Choose a validator",
+  "Staked ORN are not part of your balance. Unstaking takes about a week.": "Staked ORN are not part of your balance. Unstaking takes about a week.",
+  "Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.": "Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.",
+  "Orien checks every validator before the app offers it.": "Orien checks every validator before the app offers it.",
+  "How to run a validator": "How to run a validator",
+  "Your stake": "Your stake",
+  "Staked behind you": "Staked behind you",
+  "Backers": "Backers",
+  "Room left": "Room left",
+  "Commission": "Commission",
+  "The share you keep of what ORN staked behind you earn.": "The share you keep of what ORN staked behind you earn.",
+  "Change": "Change",
+  "How your validator appears": "How your validator appears",
+  "A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.": "A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.",
+  "Such as Aurora Node": "Such as Aurora Node",
+  "Where it runs, who looks after it, why people can rely on it": "Where it runs, who looks after it, why people can rely on it",
+  "Health checks": "Health checks",
+  "Check again": "Check again",
+  "People can stake behind your validator only while it passes every check.": "People can stake behind your validator only while it passes every check.",
+  "Stake": "Stake",
+  "ORN staked": "ORN staked",
+  "Wallets can't reach it.": "Wallets can't reach it.",
+  "It is new, or it has missed recent checkpoints.": "It is new, or it has missed recent checkpoints.",
+  "It runs an old release.": "It runs an old release.",
+  "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "It isn't one of this hour's validators, so ORN behind it would earn nothing.",
+  "It is full: more ORN behind it would not count or earn.": "It is full: more ORN behind it would not count or earn.",
+  "Nobody has put a name to it.": "Nobody has put a name to it.",
+  "Its commission is about to rise.": "Its commission is about to rise.",
+  "Wallets can reach it.": "Wallets can reach it.",
+  "It keeps up with the checkpoints.": "It keeps up with the checkpoints.",
+  "It runs a current release.": "It runs a current release.",
+  "It is one of this hour's validators.": "It is one of this hour's validators.",
+  "It has room for more ORN.": "It has room for more ORN.",
+  "It has a name.": "It has a name.",
+  "No commission raise is on the way.": "No commission raise is on the way.",
+  "This validator has stopped. Unstake to get your ORN back.": "This validator has stopped. Unstake to get your ORN back.",
+  "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.",
+  "Stake more": "Stake more",
+  "Unstake": "Unstake",
+  "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.",
+  "No validators to stake behind yet.": "No validators to stake behind yet.",
+  "Staking hasn't opened yet.": "Staking hasn't opened yet.",
+  "Run by": "Run by",
+  "Passes every check": "Passes every check",
+  "The checks can't be loaded right now.": "The checks can't be loaded right now.",
+  "Sign in to Orien Network to give your validator a name, a few words and a picture.": "Sign in to Orien Network to give your validator a name, a few words and a picture.",
+  "Link this wallet to your profile first. That shows the validator is yours.": "Link this wallet to your profile first. That shows the validator is yours.",
+  "A name is 3 to 32 letters, numbers and spaces.": "A name is 3 to 32 letters, numbers and spaces.",
+  "Set commission": "Set commission",
+  "Current rate": "Current rate",
+  "A cut starts": "A cut starts",
+  "From the next hour": "From the next hour",
+  "A raise starts": "A raise starts",
+  "A raise waits, so people staked behind you can leave first.": "A raise waits, so people staked behind you can leave first.",
+  "Stake ORN": "Stake ORN",
+  "Unstake ORN": "Unstake ORN",
+  "Unstaking takes": "Unstaking takes",
+  "If it cheats": "If it cheats",
+  "You lose at least 10%": "You lose at least 10%",
+  "Staked ORN leave your balance and earn from the next hour.": "Staked ORN leave your balance and earn from the next hour.",
+  "Back in your balance": "Back in your balance",
+  "Earns until": "Earns until",
+  "The end of this hour": "The end of this hour",
+  "Until they are back, these ORN can still be lost if the validator cheats.": "Until they are back, these ORN can still be lost if the validator cheats.",
+  "Enter an amount, such as 12 or 0.25.": "Enter an amount, such as 12 or 0.25.",
+  "That is more than this wallet holds once the fee is added.": "That is more than this wallet holds once the fee is added.",
+  "That is more than you have behind this validator.": "That is more than you have behind this validator.",
+  "Stake anyway": "Stake anyway",
+  "Unstake anyway": "Unstake anyway",
+  "An earlier payment was still waiting and is now final. Press the button again.": "An earlier payment was still waiting and is now final. Press the button again.",
+  "This wallet has a password. Type it to go on.": "This wallet has a password. Type it to go on.",
+  "They start earning from the next hour.": "They start earning from the next hour.",
+  "The new rate applies from the next hour.": "The new rate applies from the next hour.",
+  "Unstaking": "Unstaking",
+  "Commission set": "Commission set",
+  "Behind a validator": "Behind a validator",
+  "From a validator": "From a validator",
+  "Staking reward": "Staking reward",
+  "Enter a commission from 0 to 50, such as 5 or 7.5.": "Enter a commission from 0 to 50, such as 5 or 7.5.",
+  "A commission can be 50% at most.": "A commission can be 50% at most.",
+  "That is not a validator's address.": "That is not a validator's address.",
+  "This network does not take orders to stake behind validators yet.": "This network does not take orders to stake behind validators yet.",
+  "That account ran no validator at the last checkpoint.": "That account ran no validator at the last checkpoint.",
+  "An account can have coins behind at most 8 validators at a time.": "An account can have coins behind at most 8 validators at a time.",
+  "That validator is not among this epoch's validators: coins behind it earn nothing until it is.": "That validator is not among this epoch's validators: coins behind it earn nothing until it is.",
+  "An account can have at most 64 amounts on their way back at a time.": "An account can have at most 64 amounts on their way back at a time.",
+  "This account had no validator of its own at the last checkpoint.": "This account had no validator of its own at the last checkpoint.",
+  "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network can't list the validators right now. Try again in a moment.",
+  "That picture is too big. Pick one under 10 MB.": "That picture is too big. Pick one under 10 MB."
 }

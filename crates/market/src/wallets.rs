@@ -88,6 +88,29 @@ pub trait Payments: Send + Sync {
         None
     }
     /// A locked payment proven directly on the Orien network by validators.
+    /// The validators people can stake behind, as the validators list
+    /// them. None when no validator can say.
+    fn operators(&self) -> Option<orien_net::client::Operators> {
+        None
+    }
+
+    /// This epoch's validators, in the order the last checkpoint named
+    /// them.
+    fn members(&self) -> Vec<orien_ledger::Member> {
+        Vec::new()
+    }
+
+    /// The least stake of its own a validator needs.
+    fn min_stake(&self) -> u64 {
+        0
+    }
+
+    /// Asks the validator at `address` what a wallet would. None when it
+    /// does not answer for this network.
+    fn probe(&self, _address: &str) -> Option<Probe> {
+        None
+    }
+
     fn proven_lock(&self, _from: &AccountId, _seq: u64) -> Result<Option<orien_net::client::ProvenLock>> {
         Ok(None)
     }
@@ -96,6 +119,13 @@ pub trait Payments: Send + Sync {
     fn claim_lock(&self, _from: &AccountId, _seq: u64, _to: &AccountId, _amount: u64, _secret: [u8; 32]) -> Result<()> {
         anyhow::bail!("claiming Orien locks is not supported here")
     }
+}
+
+/// What a validator said when asked the way a wallet asks.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Probe {
+    /// The release it runs, if it is one that says.
+    pub release: Option<String>,
 }
 
 /// Mining's rules for one epoch, for the explorer.
@@ -147,6 +177,8 @@ pub struct NetworkStatus {
 /// The live network, asked through its validators.
 pub struct Network {
     client: Client,
+    network: orien_crypto::Hash32,
+    min_stake: u64,
     epoch_seconds: u64,
     first_target: u64,
     start_time: u64,
@@ -163,6 +195,8 @@ impl Network {
         let genesis = orien_net::keys::load_genesis(genesis).context("cannot read the genesis file")?;
         Ok(Network {
             client: Client::new(&genesis),
+            network: genesis.id(),
+            min_stake: genesis.min_stake,
             epoch_seconds: genesis.epoch_seconds,
             first_target: genesis.first_target,
             start_time: genesis.start_time,
@@ -271,6 +305,35 @@ impl Payments for Network {
         Ok(())
     }
 
+    fn operators(&self) -> Option<orien_net::client::Operators> {
+        self.client.follow();
+        self.client.operators()
+    }
+
+    fn members(&self) -> Vec<orien_ledger::Member> {
+        self.client.follow();
+        self.client.committee().members().to_vec()
+    }
+
+    fn min_stake(&self) -> u64 {
+        self.min_stake
+    }
+
+    fn probe(&self, address: &str) -> Option<Probe> {
+        use orien_net::wire::{Request, Response};
+        let wait = std::time::Duration::from_secs(5);
+        match orien_net::client::rpc(address, &Request::Info, wait) {
+            Ok(Response::Info(info)) if info.network == self.network => {}
+            _ => return None,
+        }
+        // A validator from before this request existed hangs up instead.
+        let release = match orien_net::client::rpc(address, &Request::Release, wait) {
+            Ok(Response::Release(release)) => Some(release),
+            _ => None,
+        };
+        Some(Probe { release })
+    }
+
     fn tokenomics(&self) -> Result<Tokenomics> {
         let epoch = self.epoch()?;
         if let Some(known) = self.tokenomics.lock().unwrap().as_ref().filter(|t| t.epoch == epoch) {
@@ -331,10 +394,16 @@ impl Payments for Network {
         }
         let proven = status.proven.as_ref();
         let balance = status.spendable.or(proven.map(|account| account.balance)).unwrap_or(0);
-        let staked = proven.map_or(0, |account| account.staked);
-        let returning = proven.map_or(0, |account| {
-            account.unstaking + account.releases.iter().map(|(_, amount)| amount).sum::<u64>()
-        });
+        // Coins behind validators others run are staked too, and those
+        // released from behind them are on their way back.
+        let record = self.client.proven_delegations(id).unwrap_or_default();
+        let sum = |amounts: &mut dyn Iterator<Item = u64>| amounts.fold(0u64, u64::saturating_add);
+        let staked = proven.map_or(0, |account| account.staked)
+            .saturating_add(sum(&mut record.behind.iter().map(|(_, amount)| *amount)));
+        let returning = proven
+            .map_or(0, |account| account.unstaking + account.releases.iter().map(|(_, amount)| amount).sum::<u64>())
+            .saturating_add(sum(&mut record.leaving.iter().map(|(_, amount)| *amount)))
+            .saturating_add(sum(&mut record.releases.iter().map(|(_, _, amount)| *amount)));
         // Everything, oldest first, a page at a time: an hour's activity
         // fits in a page for all but the busiest addresses.
         let mut entries = Vec::new();
@@ -436,6 +505,12 @@ pub struct Fake {
     pub locks: Mutex<Vec<(AccountId, u64, orien_ledger::Escrow)>>,
     /// Claimed ORN locks recorded by `claim_lock`: (from, seq, to, amount, secret).
     pub claimed_locks: Mutex<Vec<(AccountId, u64, AccountId, u64, [u8; 32])>>,
+    /// The validators people can stake behind, and the epoch that opens.
+    pub operators: Mutex<Option<orien_net::client::Operators>>,
+    /// This epoch's validators.
+    pub members: Mutex<Vec<orien_ledger::Member>>,
+    /// The validators that answer, by address, with the release each runs.
+    pub answering: Mutex<Vec<(String, Option<String>)>>,
 }
 
 impl Payments for Fake {
@@ -470,6 +545,23 @@ impl Payments for Fake {
             mined: false,
         }));
         Ok(credits)
+    }
+
+    fn operators(&self) -> Option<orien_net::client::Operators> {
+        self.operators.lock().unwrap().clone()
+    }
+
+    fn members(&self) -> Vec<orien_ledger::Member> {
+        self.members.lock().unwrap().clone()
+    }
+
+    fn min_stake(&self) -> u64 {
+        10_000_000_000_000
+    }
+
+    fn probe(&self, address: &str) -> Option<Probe> {
+        let answering = self.answering.lock().unwrap();
+        answering.iter().find(|(at, _)| at == address).map(|(_, release)| Probe { release: release.clone() })
     }
 
     fn has_held(&self, account: &AccountId) -> Result<bool> {
