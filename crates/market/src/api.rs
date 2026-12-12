@@ -350,6 +350,12 @@ impl App {
         &self.validators
     }
 
+    /// For tests: the next list of validators is looked up afresh.
+    #[doc(hidden)]
+    pub fn validators_forget_for_tests(&self) {
+        self.validators.forget();
+    }
+
     /// Whose each of these verified wallets is, as anyone may see it.
     pub(crate) fn wallet_profiles(&self, addresses: &[String]) -> anyhow::Result<Vec<(String, crate::proofs::WalletProfile)>> {
         self.store.lock().unwrap().wallet_profiles(addresses, None)
@@ -515,6 +521,13 @@ pub fn router(app: Arc<App>) -> Router {
         .route(
             "/api/market/me/banner",
             post(set_banner).delete(remove_banner).layer(axum::extract::DefaultBodyLimit::max(images::MAX_UPLOAD)),
+        )
+        .route("/api/market/me/validators/{address}", get(crate::validator_pages::mine).put(crate::validator_pages::edit))
+        .route(
+            "/api/market/me/validators/{address}/picture",
+            post(crate::validator_pages::set_picture)
+                .delete(crate::validator_pages::remove_picture)
+                .layer(axum::extract::DefaultBodyLimit::max(images::MAX_UPLOAD)),
         )
         .route("/api/market/me/wallet", get(wallet).post(link_wallet))
         .route("/api/market/me/wallet/sol-devnet", axum::routing::delete(crate::sol_profile::unlink))

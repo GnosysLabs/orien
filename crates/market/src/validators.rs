@@ -9,11 +9,13 @@
 //! not in the network because validators could never all agree on, say,
 //! whether a port is open.
 //!
-//! A validator's name, picture and "about" are its operator's Orien Network
-//! profile. The operator proves the validator is theirs the way any wallet
-//! is proven: by verifying the wallet whose stake backs it, which takes a
-//! payment only that wallet can sign. So nobody can put a name on someone
-//! else's validator, and the words are screened like any profile's.
+//! A validator's name, picture and "about" are the page its operator wrote
+//! for it (see `validator_pages`), or failing that the operator's own Orien
+//! Network profile. Either way the operator proves the validator is theirs
+//! the way any wallet is proven: by verifying the wallet whose stake backs
+//! it, which takes a payment only that wallet can sign. So nobody can put a
+//! name on someone else's validator, and the words are screened like any
+//! profile's.
 
 use crate::api::{App, Failure};
 use crate::wallets::{Payments, Probe};
@@ -80,9 +82,16 @@ pub struct Listed {
     pub agreed: usize,
     /// The release it runs, if it says.
     pub release: Option<String>,
-    /// Its operator's Orien Network profile, once they have verified the
-    /// validator's wallet.
+    /// What it goes by: the name, the words about it and the picture its
+    /// operator gave it, or their own Orien Network profile when they gave
+    /// it none. None until they have verified the validator's wallet.
     pub profile: Option<serde_json::Value>,
+    /// Whether that is the validator's own page rather than its operator's
+    /// profile.
+    pub own_page: bool,
+    /// Its operator's Orien Network profile, once they have verified the
+    /// validator's wallet: who stands behind it, whatever it goes by.
+    pub operator: Option<serde_json::Value>,
     pub checks: Vec<Check>,
     /// Every check passes and the network takes these orders: a wallet may
     /// offer it.
@@ -267,6 +276,12 @@ pub fn checks(seen: &Seen) -> Vec<Check> {
 }
 
 impl Validators {
+    /// Forgets the last look, so that the next one shows a page an operator
+    /// just changed.
+    pub(crate) fn forget(&self) {
+        *self.known.lock().unwrap() = None;
+    }
+
     /// The list, looked up afresh at most once a minute.
     pub(crate) fn directory(&self, app: &App) -> anyhow::Result<Directory> {
         if let Some((at, known)) = self.known.lock().unwrap().as_ref()
@@ -315,6 +330,8 @@ impl Validators {
         let addresses: Vec<String> = listed.operators.iter().map(|operator| operator.account.to_string()).collect();
         let profiles: HashMap<String, crate::proofs::WalletProfile> =
             app.wallet_profiles(&addresses).unwrap_or_default().into_iter().collect();
+        let pages: HashMap<String, crate::validator_pages::Page> =
+            app.store().validator_pages(&addresses).unwrap_or_default().into_iter().collect();
         let open = listed.from <= listed.epoch;
         let validators = listed
             .operators
@@ -325,6 +342,8 @@ impl Validators {
                 let member = members.iter().find(|member| member.account == Some(account));
                 let (served, agreed) = agreement.get(&account).copied().unwrap_or((0, 0));
                 let profile = profiles.get(&account.to_string());
+                // Only a page whose writer is still the wallet's owner shows.
+                let page = pages.get(&account.to_string()).filter(|_| profile.is_some());
                 let checks = checks(&Seen {
                     operator,
                     member,
@@ -335,7 +354,7 @@ impl Validators {
                     probe: probe.as_ref(),
                     newest,
                     settled,
-                    named: profile.map(|profile| profile.name.as_str()),
+                    named: page.map(|page| page.name.as_str()).or(profile.map(|profile| profile.name.as_str())),
                 });
                 Listed {
                     account: account.to_string(),
@@ -351,7 +370,12 @@ impl Validators {
                     served,
                     agreed,
                     release: probe.as_ref().and_then(|probe| probe.release.clone()),
-                    profile: profile.map(|profile| app.public_wallet_profile(profile.clone())),
+                    profile: match page {
+                        Some(page) => Some(crate::validator_pages::public(app.origin(), page)),
+                        None => profile.map(|profile| app.public_wallet_profile(profile.clone())),
+                    },
+                    own_page: page.is_some(),
+                    operator: profile.map(|profile| app.public_wallet_profile(profile.clone())),
                     stakeable: open && checks.iter().all(|check| check.ok),
                     checks,
                 }

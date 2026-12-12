@@ -157,19 +157,35 @@ Market server runs the checks and serves the result at
 | `current` | It runs the newest release any listed validator runs, or that release has been out for less than a day. A validator from before the `Release` request fails. |
 | `chosen` | It is one of this epoch's validators, which takes 10,000 ORN of its operator's own. |
 | `room` | Coins behind it are under 20 times its operator's own stake. |
-| `named` | Its operator has verified the validator's wallet with an Orien Network account, whose profile then shows. |
+| `named` | Its operator has verified the validator's wallet with an Orien Network account. It then goes by the page they wrote for it, or by their profile. |
 | `steady` | No commission raise is on its way. |
 
 Each check comes with a sentence in plain words, such as "Wallets can't
 reach this validator at 203.0.113.5:7101. Open that port to the internet,
 or check the firewall."
 
-**Who runs it.** A validator's name, picture, "about" and contact links are
-its operator's Orien Network profile. The operator proves the validator is
-theirs the way any wallet is proven in Orien Wallet: by verifying the
-wallet whose stake backs it, which takes a small payment only that wallet
-can sign. Nobody can put a name on someone else's validator, and the words
-and picture are screened like every profile's.
+**What it goes by.** A validator can have a page of its own: a name (3 to
+32 letters, numbers and spaces, and no two validators with the same one),
+up to 300 characters about it, and a picture. Its operator writes it in
+Orien Wallet, on the Your validator tab, and it shows in the list in place
+of their own profile. A validator with no page goes by its operator's Orien
+Network profile. Either way the list names the operator's profile beside
+it, so there is always an account standing behind a validator.
+
+The operator proves the validator is theirs the way any wallet is proven in
+Orien Wallet: by verifying the wallet whose stake backs it, which takes a
+small payment only that wallet can sign. Only that account can write the
+page, and the page shows only while the wallet stays verified on it. Nobody
+can put a name on someone else's validator. The name, the words and the
+picture are screened like every profile's before they are saved, a name
+that could pass for Orien's own is refused, and a moderator can take a page
+down.
+
+| Request | Does |
+| --- | --- |
+| `GET /api/market/me/validators/{address}` | The page kept for the validator this wallet backs, and whether the signed-in account may write it. |
+| `PUT /api/market/me/validators/{address}` | Sets its `name` and `bio`. |
+| `POST /api/market/me/validators/{address}/picture` | Sets its picture, sent as the body. `DELETE` takes it away. |
 
 The explorer's supply figures and address pages count coins behind
 validators as staked, and coins released from behind them as on their way
