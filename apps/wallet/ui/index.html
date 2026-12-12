@@ -19033,20 +19033,6 @@
     herePop.style.left = `${Math.max(10, Math.min(window.innerWidth - w - 10, r.left + r.width / 2 - w / 2))}px`;
     herePop.style.top = `${r.bottom + 8 + h < window.innerHeight - 10 ? r.bottom + 8 : Math.max(10, r.top - 8 - h)}px`;
   }
-  function hereCard(face) {
-    const p = herePerson(face.dataset.here);
-    if (!p) return;
-    clearTimeout(hereHide);
-    hereFor = face;
-    const tags = hereBadges(p).map((k) => `<div class="hp-tag"><span class="badge">${badgeIcon(k)}</span><span>${esc(BADGES[k].title)}</span></div>`);
-    if (p.moderator && !hereBadges(p).includes("moderator")) tags.push('<div class="hp-tag"><span class="rm-badge mod">Moderator</span></div>');
-    herePop.className = "here-pop peek";
-    herePop.innerHTML = `<div class="hp-who">${mkAvatar(p.name, p.picture)}<div class="mw0"><b>${esc(p.name || "Someone")}</b>`
-      + `<div class="hp-now"><span class="rm-here-dot"></span><span>${p.me ? "You, here now" : "Here now"}</span></div></div></div>`
-      + (tags.length ? `<div class="hp-tags">${tags.join("")}</div>` : "")
-      + (p.me ? "" : `<div class="hp-hint">Click to see their profile</div>`);
-    herePlace(face);
-  }
   function hereAll() {
     const h = room.here || {}, people = h.people || [], count = Math.max(h.count || 0, people.length);
     const anchor = phone ? $("ch-who") : $("rm-here");
@@ -19068,10 +19054,7 @@
     if (!p) return;
     miniOpen({ id: p.id, name: p.name, picture: p.picture, badges: hereBadges(p), moderator: p.moderator }, at);
   }
-  if (!phone) {
-    $("rm-here").addEventListener("mouseover", (e) => { const f = e.target.closest("[data-here]"); if (f && f !== hereFor && hereFor !== "all") hereCard(f); });
-    $("rm-here").addEventListener("mouseout", (e) => { const f = e.target.closest("[data-here]"); if (f && hereFor === f && !f.contains(e.relatedTarget)) hereHide = setTimeout(hereClose, 120); });
-  }
+  // A face's card on hover is the person's card (below), not a peek.
   // Phones: a tap on the chat's name lists everyone here.
   $("ch-who").addEventListener("click", () => { if (phone && chat.room && room.here && (room.here.people || []).length) { if (hereFor === "all") hereClose(); else hereAll(); } });
   $("rm-here").addEventListener("click", (e) => {
@@ -19095,7 +19078,7 @@
   mpCard.className = "mp"; mpCard.hidden = true;
   mpCard.setAttribute("role", "dialog"); mpCard.setAttribute("aria-modal", "true");
   document.body.append(mpVeil, mpCard);
-  const mp = { seq: 0, who: null, answer: null, social: null, noSocial: false, sendTo: null, failed: null, anchor: null, from: null, sheet: false, closing: 0 };
+  const mp = { seq: 0, who: null, answer: null, social: null, noSocial: false, sendTo: null, failed: null, anchor: null, from: null, sheet: false, hover: false, closing: 0 };
   const mpSheet = () => handset || window.innerWidth < 560;
   const mpSvg = (path) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
   const MP_ICON = {
@@ -19169,9 +19152,15 @@
   }
   // `who`: an id or a name at least, and whatever is already known of them
   // (picture, banner, badges) so the card shows at once.
-  async function miniOpen(who, anchor) {
+  // `hover`: opened by the mouse resting on the face, with no veil; it
+  // closes once the mouse leaves both, and a click keeps it open.
+  async function miniOpen(who, anchor, hover = false) {
     if (!who || (!who.id && !who.name)) return;
-    if (!mpCard.hidden && !mp.closing && mpSame(mp.who, who) && mp.anchor === anchor) { miniClose(); return; }
+    if (!mpCard.hidden && !mp.closing && mpSame(mp.who, who) && mp.anchor === anchor) {
+      if (hover) return;
+      if (mp.hover) { mp.hover = false; mpVeil.hidden = false; return; }
+      miniClose(); return;
+    }
     const seq = ++mp.seq;
     clearTimeout(mp.closing); mp.closing = 0;
     hereClose();
@@ -19179,10 +19168,11 @@
     mp.answer = null; mp.social = null; mp.noSocial = false; mp.sendTo = null; mp.failed = null;
     mp.anchor = anchor || null; mp.from = lastBase;
     mp.sheet = mpSheet();
+    mp.hover = hover && !mp.sheet;
     mpCard.classList.toggle("sheet", mp.sheet); mpVeil.classList.toggle("sheet", mp.sheet);
     mpCard.style.transform = "";
     mpPaint();
-    mpVeil.hidden = false; mpCard.hidden = false;
+    mpVeil.hidden = mp.hover; mpCard.hidden = false;
     mpPlace();
     requestAnimationFrame(() => { if (seq === mp.seq) { mpCard.classList.add("on"); mpVeil.classList.add("on"); } });
     let answer;
@@ -19297,6 +19287,51 @@
     e.preventDefault(); e.stopPropagation();
     miniOpen({ id: f.dataset.mpId, name: f.dataset.mpName || "" }, f);
   }, true);
+  // Whose face the mouse is on, and the element the card stands beside.
+  function mpTarget(el) {
+    const face = el && el.closest && el.closest(".face, .avatar");
+    if (!face || mpCard.contains(face)) return null;
+    let t;
+    if ((t = face.closest("[data-mp-id]"))) return [{ id: t.dataset.mpId, name: t.dataset.mpName || "" }, t];
+    if ((t = face.closest("#ch-log [data-rm-who]")) && t.dataset.rmWho) return [{ id: t.dataset.rmWho, ...roomPerson(t.dataset.rmWho) }, t];
+    if ((t = face.closest("#rm-here [data-here]"))) {
+      const p = herePerson(t.dataset.here);
+      return p ? [{ id: p.id, name: p.name, picture: p.picture, badges: hereBadges(p), moderator: p.moderator }, t] : null;
+    }
+    if ((t = face.closest("#community [data-user], #cm-thread [data-user], #sl-feed [data-user], #sl-side [data-user], #fl-veil [data-user]"))) return [{ name: t.dataset.user }, t];
+    if ((t = face.closest("#ib-list [data-chat]"))) {
+      const c = inbox.items.find((x) => x.id === Number(t.dataset.chat));
+      return c && c.with ? [{ id: c.with, name: c.with_name, picture: c.with_picture }, face] : null;
+    }
+    if (face.closest("#ch-who") && !chat.room && !chat.ai && chat.conv && chat.conv.with) return [{ id: chat.conv.with, name: chat.conv.with_name, picture: chat.conv.with_picture }, face];
+    return null;
+  }
+  // Big windows: resting the mouse on a face opens the card after a moment,
+  // so it doesn't flash as the mouse passes over faces; it stays while the
+  // mouse is on the face or the card.
+  if (!phone && matchMedia("(hover: hover)").matches) {
+    let waitT = 0, leaveT = 0, waitFor = null;
+    const overCard = (el) => !!el && (mpCard.contains(el) || (mp.anchor && mp.anchor.contains(el)));
+    document.addEventListener("mouseover", (e) => {
+      if (overCard(e.target)) { clearTimeout(leaveT); return; }
+      const hit = mpTarget(e.target);
+      if (!hit || mpSheet()) return;
+      if (!mpCard.hidden && !mp.closing && !mp.hover) return;
+      if (waitFor === hit[1]) return;
+      clearTimeout(waitT);
+      waitFor = hit[1];
+      waitT = setTimeout(() => { if (waitFor === hit[1] && hit[1].matches(":hover")) miniOpen(hit[0], hit[1], true); waitFor = null; }, mpCard.hidden || mp.closing ? 380 : 140);
+    });
+    document.addEventListener("mouseout", (e) => {
+      if (waitFor && waitFor.contains(e.target) && !waitFor.contains(e.relatedTarget)) { clearTimeout(waitT); waitFor = null; }
+      if (mpCard.hidden || mp.closing || !mp.hover || !overCard(e.target) || overCard(e.relatedTarget)) return;
+      clearTimeout(leaveT);
+      leaveT = setTimeout(() => { if (mp.hover && !mpCard.matches(":hover") && !(mp.anchor && mp.anchor.matches(":hover"))) miniClose(); }, 240);
+    });
+    // With no veil under it: a click elsewhere, or a scroll, closes it.
+    document.addEventListener("pointerdown", (e) => { if (mp.hover && !mpCard.hidden && !overCard(e.target)) miniClose(); }, true);
+    document.addEventListener("scroll", (e) => { if (mp.hover && !mpCard.hidden && !mpCard.contains(e.target)) miniClose(); }, { capture: true, passive: true });
+  }
   async function openRoom(from) {
     logPinned = true;
     if (chat.ai) { chat.ai = false; $("chat").classList.remove("ai"); }
