@@ -1144,6 +1144,38 @@
   "This app needs a newer Orien Wallet": "此应用需要较新的 Orien Wallet",
   "_patterns": [
     [
+      "^(\\d+\\+?) new posts$",
+      "{0} 条新帖子"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "{0} 位粉丝"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "{0} 位粉丝"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "{0} 条帖子"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "{0} 条帖子"
+    ],
+    [
+      "^(.+) follows$",
+      "{0} 关注的人"
+    ],
+    [
+      "^Following (.+)$",
+      "{0} 的粉丝"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0} 转发了"
+    ],
+    [
       "^(.+) ORN of this starts earning next hour\\.$",
       "其中 {0} ORN 从下一个小时开始获得收益。"
     ],
@@ -3664,5 +3696,49 @@
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network 目前无法列出验证节点。请稍后再试。",
   "That picture is too big. Pick one under 10 MB.": "图片太大。请选择小于 10 MB 的图片。",
   "Manage": "管理",
-  "Validator reward": "验证者奖励"
+  "Validator reward": "验证者奖励",
+  "Following": "关注中",
+  "Explore": "发现",
+  "Search people, posts and #tags": "搜索用户、帖子和 #标签",
+  "Posts with this tag": "带有此标签的帖子",
+  "Back to all posts": "返回全部帖子",
+  "Mention someone": "提及某人",
+  "Repost": "转发",
+  "Undo repost": "取消转发",
+  "Quote": "引用",
+  "Don’t quote": "不引用",
+  "Follow": "关注",
+  "Follow people to see their posts here.": "关注他人后，他们的帖子会显示在这里。",
+  "Sign in to Orien Network to follow people.": "登录 Orien Network 即可关注他人。",
+  "Link a wallet to post, follow people and see your mining here.": "关联钱包即可发帖、关注他人并在此查看你的挖矿情况。",
+  "miner ·": "名矿工 ·",
+  "Trending": "热门",
+  "Who to follow": "推荐关注",
+  "Tags": "标签",
+  "Follower": "粉丝",
+  "Followers": "粉丝",
+  "Nothing found.": "没有找到结果。",
+  "Share": "分享",
+  "This post is no longer available.": "此帖子已不可用。",
+  "Follows you": "关注了你",
+  "No followers yet.": "还没有粉丝。",
+  "Not following anyone yet.": "还没有关注任何人。",
+  "You reposted": "你转发了",
+  "mentioned you in a post": "在帖子中提到了你",
+  "mentioned you in a reply": "在回复中提到了你",
+  "reposted your post": "转发了你的帖子",
+  "reposted your reply": "转发了你的回复",
+  "reposted the network’s post about you": "转发了网络关于你的帖子",
+  "quoted your post": "引用了你的帖子",
+  "followed you": "关注了你",
+  "Link one of your wallets to repost.": "关联你的一个钱包即可转发。",
+  "Sign in to Orien Network to repost.": "登录 Orien Network 即可转发。",
+  "1 new post": "1 条新帖子",
+  "Share to the group chat": "分享到群聊",
+  "Copy link": "复制链接",
+  "Add a comment (optional)": "添加评论（可选）",
+  "Community post": "社区帖子",
+  "Shared a post": "分享了一条帖子",
+  "Link one of your wallets to share in the group chat.": "关联你的一个钱包即可在群聊中分享。",
+  "Sign in to Orien Network to share in the group chat.": "登录 Orien Network 即可在群聊中分享。"
 }

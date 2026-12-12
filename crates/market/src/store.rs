@@ -338,6 +338,7 @@ impl Store {
         store.create_wheel_tables()?;
         store.create_oidc_tables()?;
         store.create_community_tables()?;
+        store.create_social_tables()?;
         store.create_notice_tables()?;
         store.create_room_tables()?;
         store.create_envelope_tables()?;

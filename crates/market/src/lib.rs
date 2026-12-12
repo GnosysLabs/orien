@@ -42,6 +42,7 @@ pub mod envelopes;
 pub mod room;
 pub mod room_bot;
 pub mod screen;
+pub mod social;
 pub mod translate;
 pub mod store;
 pub mod support;

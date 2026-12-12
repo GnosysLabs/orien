@@ -562,6 +562,7 @@ impl Store {
         if let Some(parent) = parent {
             self.notice_reply(id, author, parent, reply_to)?;
         }
+        self.after_post(id, author, &body, parent)?;
         Ok(id)
     }
 
@@ -667,12 +668,19 @@ impl Store {
         only: Option<&str>,
         about: Option<i64>,
         kinds: &str,
+        tag: Option<&str>,
     ) -> Result<Vec<Value>> {
-        let who = match only {
-            Some("people") => " AND p.kind = 'post'",
-            Some("network") => " AND p.kind <> 'post'",
-            _ => "",
+        let mut who = match only {
+            Some("people") => " AND p.kind = 'post'".to_string(),
+            Some("network") => " AND p.kind <> 'post'".to_string(),
+            // Posts by the people the viewer follows, and their own.
+            Some("following") => " AND p.kind = 'post' AND (p.author = ?2 OR p.author IN (SELECT followed FROM follows WHERE follower = ?2))".to_string(),
+            _ => String::new(),
         };
+        // Checked to be letters, numbers and underscores only.
+        if let Some(tag) = tag.and_then(crate::social::tag_asked) {
+            who.push_str(&format!(" AND p.id IN (SELECT post FROM post_tags WHERE tag = '{tag}')"));
+        }
         // ?3 is the account, or -1 for everyone.
         let whom = " AND (?3 < 0 OR p.author = ?3 OR p.subject = ?3 OR json_extract(p.data, '$.miner.account') = ?3
                       OR EXISTS (SELECT 1 FROM json_each(p.data, '$.miners') WHERE json_extract(value, '$.account') = ?3))";
@@ -686,12 +694,42 @@ impl Store {
             ),
         };
         let key = replies_to.unwrap_or(before.unwrap_or(i64::MAX));
-        self.posts_where(viewer, &filter, order, key, about, Some(kinds))
+        self.posts_where(viewer, &filter, order, key, about, Some(kinds), true)
+    }
+
+    /// Posts and replies whose words hold `text`, newest first, as `viewer`
+    /// sees them. Replies come as their post, once.
+    pub fn search_posts(&self, viewer: Option<i64>, text: &str) -> Result<Vec<Value>> {
+        let text = text.trim().to_lowercase();
+        if text.chars().count() < 2 {
+            return Ok(Vec::new());
+        }
+        let escaped: String = text.chars().flat_map(|c| if matches!(c, '%' | '_' | '\\') { vec!['\\', c] } else { vec![c] }).collect();
+        let like = format!("%{escaped}%").replace('\'', "''");
+        let filter = format!(
+            "p.parent IS NULL AND ?1 = ?1 AND ?3 < 0 AND p.kind = 'post' AND (lower(p.body) LIKE '{like}' ESCAPE '\\'
+               OR p.id IN (SELECT r.parent FROM posts r WHERE r.removed = 0 AND lower(r.body) LIKE '{like}' ESCAPE '\\'))"
+        );
+        let mut posts = self.posts_where(viewer, &filter, "p.created DESC, p.id DESC", 0, None, Some("repost"), true)?;
+        posts.retain(|p| p["reposted_by"].is_null() && p["hidden"].is_null());
+        posts.truncate(10);
+        Ok(posts)
+    }
+
+    /// Tags that start with `text`, with how many posts carry each.
+    pub fn search_tags(&self, text: &str) -> Result<Vec<Value>> {
+        let Some(tag) = crate::social::tag_asked(text) else { return Ok(Vec::new()) };
+        let mut query = self.db.prepare(
+            "SELECT t.tag, COUNT(*) FROM post_tags t JOIN posts p ON p.id = t.post
+             WHERE p.removed = 0 AND t.tag LIKE ?1 || '%' GROUP BY t.tag ORDER BY t.tag = ?1 DESC, COUNT(*) DESC LIMIT 5",
+        )?;
+        let rows = query.query_map([tag], |row| Ok(json!({ "tag": row.get::<_, String>(0)?, "posts": row.get::<_, i64>(1)? })))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// One post as `viewer` sees it, if it is still up and not a reply.
     pub fn one_post(&self, viewer: Option<i64>, id: i64) -> Result<Option<Value>> {
-        Ok(self.posts_where(viewer, "p.id = ?1 AND p.parent IS NULL AND ?3 < 0", "p.id", id, None, None)?.into_iter().next())
+        Ok(self.posts_where(viewer, "p.id = ?1 AND p.parent IS NULL AND ?3 < 0", "p.id", id, None, None, true)?.into_iter().next())
     }
 
     /// Posts matching `filter`, where ?1 is `key`, ?2 the viewer and ?3
@@ -705,6 +743,7 @@ impl Store {
         key: i64,
         about: Option<i64>,
         kinds: Option<&str>,
+        nest: bool,
     ) -> Result<Vec<Value>> {
         let mut query = self.db.prepare(&format!(
             "SELECT p.id, p.kind, p.body, p.data, p.created, p.parent,
@@ -722,7 +761,9 @@ impl Store {
                             ORDER BY v.proven, v.address LIMIT 1)),
                     (SELECT COUNT(*) FROM post_tips t WHERE t.post = p.id),
                     (SELECT COALESCE(SUM(t.orn), 0) FROM post_tips t WHERE t.post = p.id),
-                    p.author, p.subject
+                    p.author, p.subject, p.repost,
+                    (SELECT COUNT(*) FROM posts r WHERE r.repost = p.id AND r.removed = 0),
+                    EXISTS (SELECT 1 FROM posts r WHERE r.repost = p.id AND r.removed = 0 AND r.body = '' AND r.author = ?2)
              FROM posts p LEFT JOIN accounts a ON a.id = p.author LEFT JOIN accounts s ON s.id = p.subject
              WHERE {filter} AND p.removed = 0
                AND (p.author IS NULL OR p.author NOT IN (SELECT account FROM suspended))
@@ -733,6 +774,10 @@ impl Store {
                AND (?4 IS NULL OR p.kind IN ({KNOWN_KINDS}) OR instr(',' || ?4 || ',', ',' || p.kind || ',') > 0)
                -- Finished swaps are no longer posted: they read as spam.
                AND p.kind <> 'swap'
+               -- Plain reposts: only for apps that show them, and only while
+               -- the post they share is up.
+               AND (p.repost IS NULL OR p.body <> '' OR (instr(',' || COALESCE(?4, '') || ',', ',repost,') > 0
+                    AND EXISTS (SELECT 1 FROM posts o WHERE o.id = p.repost AND o.removed = 0)))
              ORDER BY {order} LIMIT {PAGE}"
         ))?;
         let rows = query.query_map(params![key, viewer.unwrap_or(-1), about.unwrap_or(-1), kinds], |row| {
@@ -758,6 +803,10 @@ impl Store {
                 }),
                 "replies": row.get::<_, i64>(10)?,
                 "mine": row.get::<_, Option<bool>>(11)?.unwrap_or(false),
+                "feed_id": row.get::<_, i64>(0)?,
+                "repost_of": row.get::<_, Option<i64>>(19)?,
+                "reposts": row.get::<_, i64>(20)?,
+                "reposted": row.get::<_, bool>(21)?,
             }))
         })?;
         let mut posts: Vec<Value> = rows.collect::<rusqlite::Result<_>>()?;
@@ -783,6 +832,10 @@ impl Store {
             if let Some(poll) = self.poll(id, viewer, mine)? {
                 post["poll"] = poll;
             }
+            let named = self.post_mentions(id)?;
+            if !named.is_empty() {
+                post["mentions"] = json!(named);
+            }
         }
         for post in &mut posts {
             let id = post["id"].as_i64().unwrap_or(0);
@@ -797,6 +850,32 @@ impl Store {
                     json!({ "emoji": emoji, "count": count, "me": me, "names": names.remove(emoji).unwrap_or_default() })
                 })
                 .collect::<Vec<_>>());
+        }
+        // A repost shows what it shares: a plain one as the original, with
+        // who reposted it; a quote with the original inside it.
+        if nest {
+            for post in &mut posts {
+                let Some(original) = post["repost_of"].as_i64() else { continue };
+                let shared = self
+                    .posts_where(viewer, "p.id = ?1 AND p.parent IS NULL AND ?3 < 0", "p.id", original, None, None, false)?
+                    .into_iter()
+                    .next();
+                let plain = post["body"].as_str().is_some_and(str::is_empty);
+                match (plain, shared) {
+                    (true, Some(mut shared)) => {
+                        shared["reposted_by"] = post["author"].clone();
+                        shared["reposted_mine"] = post["mine"].clone();
+                        shared["feed_id"] = post["id"].clone();
+                        shared["created_repost"] = post["created"].clone();
+                        *post = shared;
+                    }
+                    // Hidden from this viewer (a block): kept only so the
+                    // next page starts in the right place.
+                    (true, None) => *post = json!({ "id": post["id"], "feed_id": post["id"], "hidden": true }),
+                    (false, Some(shared)) => post["quote"] = shared,
+                    (false, None) => post["quote"] = json!({ "gone": true }),
+                }
+            }
         }
         Ok(posts)
     }
@@ -1124,6 +1203,7 @@ impl Store {
         if let Some(parent) = parent {
             self.notice_reply(id, author, parent, reply_to)?;
         }
+        self.after_post(id, author, &body, parent)?;
         Ok(id)
     }
 
@@ -1480,6 +1560,8 @@ pub struct Before {
     kinds: String,
     /// An account's name: only its own posts and the network's posts about it.
     about: Option<String>,
+    /// Only posts with this #tag.
+    tag: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1510,7 +1592,7 @@ async fn feed(State(app): State<Arc<App>>, headers: HeaderMap, Query(page): Quer
         }
         None => None,
     };
-    let posts = store.feed(me, page.before, None, page.only.as_deref(), about, &page.kinds)?;
+    let posts = store.feed(me, page.before, None, page.only.as_deref(), about, &page.kinds, page.tag.as_deref())?;
     let more = posts.len() as i64 == PAGE;
     Ok(Json(json!({ "posts": posts, "more": more, "reactions": REACTIONS, "max": MAX_POST })).into_response())
 }
@@ -1518,7 +1600,7 @@ async fn feed(State(app): State<Arc<App>>, headers: HeaderMap, Query(page): Quer
 async fn replies(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Result<Response, Failure> {
     let me = viewer(&app, &headers);
     let store = app.store();
-    Ok(Json(json!({ "post": store.one_post(me, id)?, "replies": store.feed(me, None, Some(id), None, None, "")? })).into_response())
+    Ok(Json(json!({ "post": store.one_post(me, id)?, "replies": store.feed(me, None, Some(id), None, None, "", None)? })).into_response())
 }
 
 async fn board_answer(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response, Failure> {
@@ -1530,7 +1612,8 @@ async fn board_answer(State(app): State<Arc<App>>, headers: HeaderMap) -> Result
             let name = store.account(account)?.map(|a| (a.name, a.picture));
             let verified = !store.verified_wallets(account)?.is_empty();
             let stats = board.as_ref().and_then(|b| b.accounts.get(&account).cloned());
-            name.map(|(name, picture)| json!({ "name": name, "picture": picture, "verified": verified, "stats": stats }))
+            let social = store.social_of(None, account)?;
+            name.map(|(name, picture)| json!({ "id": account, "name": name, "picture": picture, "verified": verified, "stats": stats, "social": social }))
         }
         None => None,
     };
@@ -1562,6 +1645,8 @@ pub struct NewPost {
     poll: Option<NewPoll>,
     /// A GIF picked in KLIPY's search.
     gif: Option<Gif>,
+    /// The post this one quotes.
+    quote: Option<i64>,
 }
 
 /// A GIF the person picked in KLIPY's search, as KLIPY gave it to their
@@ -1615,6 +1700,13 @@ async fn new_post(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): 
     if kinds > 1 {
         return Err(Failure::Refused("a post has photos, a GIF or a poll: one of them".into()));
     }
+    if given.quote.is_some() && given.parent.is_some() {
+        return Err(Failure::Refused("replies can't quote a post".into()));
+    }
+    let quote = match given.quote {
+        Some(post) => Some(app.store().repost_target(post).map_err(refused)?),
+        None => None,
+    };
     if given.poll.is_some() && given.parent.is_some() {
         return Err(Failure::Refused("polls are for posts, not replies".into()));
     }
@@ -1649,6 +1741,9 @@ async fn new_post(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): 
     } else {
         app.store().add_reply(author, &given.body, given.parent, given.reply_to).map_err(refused)?
     };
+    if let Some(original) = quote {
+        app.store().quote(id, author, original)?;
+    }
     // The first link's preview, fetched in the background: it shows on the
     // next load of the feed.
     if let Some(link) = crate::links::first_link(&given.body)

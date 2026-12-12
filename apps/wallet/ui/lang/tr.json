@@ -1144,6 +1144,38 @@
   "This app needs a newer Orien Wallet": "Bu uygulama daha yeni bir Orien Wallet gerektiriyor",
   "_patterns": [
     [
+      "^(\\d+\\+?) new posts$",
+      "{0} yeni gönderi"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "{0} takipçi"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "{0} takipçi"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "{0} gönderi"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "{0} gönderi"
+    ],
+    [
+      "^(.+) follows$",
+      "{0} takip ediyor"
+    ],
+    [
+      "^Following (.+)$",
+      "{0} takipçileri"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0} yeniden paylaştı"
+    ],
+    [
       "^(.+) ORN of this starts earning next hour\\.$",
       "Bunun {0} ORN kadarı bir sonraki saatte kazanmaya başlar."
     ],
@@ -3664,5 +3696,49 @@
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network şu anda doğrulayıcıları listeleyemiyor. Birazdan yeniden deneyin.",
   "That picture is too big. Pick one under 10 MB.": "Bu resim çok büyük. 10 MB'tan küçük bir resim seçin.",
   "Manage": "Yönet",
-  "Validator reward": "Doğrulayıcı ödülü"
+  "Validator reward": "Doğrulayıcı ödülü",
+  "Following": "Takip edilenler",
+  "Explore": "Keşfet",
+  "Search people, posts and #tags": "Kişi, gönderi ve #etiket ara",
+  "Posts with this tag": "Bu etiketli gönderiler",
+  "Back to all posts": "Tüm gönderilere dön",
+  "Mention someone": "Birinden bahset",
+  "Repost": "Yeniden paylaş",
+  "Undo repost": "Yeniden paylaşımı geri al",
+  "Quote": "Alıntıla",
+  "Don’t quote": "Alıntılama",
+  "Follow": "Takip et",
+  "Follow people to see their posts here.": "Gönderilerini burada görmek için kişileri takip et.",
+  "Sign in to Orien Network to follow people.": "Kişileri takip etmek için Orien Network'e giriş yap.",
+  "Link a wallet to post, follow people and see your mining here.": "Gönderi paylaşmak, kişileri takip etmek ve madenciliğini burada görmek için bir cüzdan bağla.",
+  "miner ·": "madenci ·",
+  "Trending": "Gündem",
+  "Who to follow": "Kimi takip etmeli",
+  "Tags": "Etiketler",
+  "Follower": "Takipçi",
+  "Followers": "Takipçiler",
+  "Nothing found.": "Hiçbir şey bulunamadı.",
+  "Share": "Paylaş",
+  "This post is no longer available.": "Bu gönderi artık mevcut değil.",
+  "Follows you": "Seni takip ediyor",
+  "No followers yet.": "Henüz takipçi yok.",
+  "Not following anyone yet.": "Henüz kimseyi takip etmiyor.",
+  "You reposted": "Yeniden paylaştın",
+  "mentioned you in a post": "bir gönderide senden bahsetti",
+  "mentioned you in a reply": "bir yanıtta senden bahsetti",
+  "reposted your post": "gönderini yeniden paylaştı",
+  "reposted your reply": "yanıtını yeniden paylaştı",
+  "reposted the network’s post about you": "ağın senin hakkındaki gönderisini yeniden paylaştı",
+  "quoted your post": "gönderini alıntıladı",
+  "followed you": "seni takip etmeye başladı",
+  "Link one of your wallets to repost.": "Yeniden paylaşmak için cüzdanlarından birini bağla.",
+  "Sign in to Orien Network to repost.": "Yeniden paylaşmak için Orien Network'e giriş yap.",
+  "1 new post": "1 yeni gönderi",
+  "Share to the group chat": "Grup sohbetinde paylaş",
+  "Copy link": "Bağlantıyı kopyala",
+  "Add a comment (optional)": "Yorum ekle (isteğe bağlı)",
+  "Community post": "Topluluk gönderisi",
+  "Shared a post": "Bir gönderi paylaştı",
+  "Link one of your wallets to share in the group chat.": "Grup sohbetinde paylaşmak için cüzdanlarından birini bağla.",
+  "Sign in to Orien Network to share in the group chat.": "Grup sohbetinde paylaşmak için Orien Network'e giriş yap."
 }

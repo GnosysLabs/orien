@@ -1144,6 +1144,38 @@
   "This app needs a newer Orien Wallet": "Cette app nécessite une version plus récente d'Orien Wallet",
   "_patterns": [
     [
+      "^(\\d+\\+?) new posts$",
+      "{0} nouvelles publications"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "{0} abonné"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "{0} abonnés"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "{0} publication"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "{0} publications"
+    ],
+    [
+      "^(.+) follows$",
+      "Abonnements de {0}"
+    ],
+    [
+      "^Following (.+)$",
+      "Abonnés de {0}"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0} a republié"
+    ],
+    [
       "^(.+) ORN of this starts earning next hour\\.$",
       "{0} ORN de cette somme commencent à rapporter dès l’heure prochaine."
     ],
@@ -3664,5 +3696,49 @@
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network ne peut pas afficher les validateurs pour l'instant. Réessayez dans un instant.",
   "That picture is too big. Pick one under 10 MB.": "Cette image est trop lourde. Choisissez-en une de moins de 10 Mo.",
   "Manage": "Gérer",
-  "Validator reward": "Récompense de validateur"
+  "Validator reward": "Récompense de validateur",
+  "Following": "Abonnements",
+  "Explore": "Explorer",
+  "Search people, posts and #tags": "Rechercher des membres, publications et #tags",
+  "Posts with this tag": "Publications avec ce tag",
+  "Back to all posts": "Retour à toutes les publications",
+  "Mention someone": "Mentionner quelqu’un",
+  "Repost": "Republier",
+  "Undo repost": "Annuler la republication",
+  "Quote": "Citer",
+  "Don’t quote": "Ne pas citer",
+  "Follow": "Suivre",
+  "Follow people to see their posts here.": "Suivez des membres pour voir leurs publications ici.",
+  "Sign in to Orien Network to follow people.": "Connectez-vous à Orien Network pour suivre des membres.",
+  "Link a wallet to post, follow people and see your mining here.": "Associez un portefeuille pour publier, suivre des membres et voir votre minage ici.",
+  "miner ·": "mineur ·",
+  "Trending": "Tendances",
+  "Who to follow": "Suggestions",
+  "Tags": "Tags",
+  "Follower": "Abonné",
+  "Followers": "Abonnés",
+  "Nothing found.": "Aucun résultat.",
+  "Share": "Partager",
+  "This post is no longer available.": "Cette publication n’est plus disponible.",
+  "Follows you": "Vous suit",
+  "No followers yet.": "Pas encore d’abonnés.",
+  "Not following anyone yet.": "Ne suit personne pour l’instant.",
+  "You reposted": "Vous avez republié",
+  "mentioned you in a post": "vous a mentionné dans une publication",
+  "mentioned you in a reply": "vous a mentionné dans une réponse",
+  "reposted your post": "a republié votre publication",
+  "reposted your reply": "a republié votre réponse",
+  "reposted the network’s post about you": "a republié la publication du réseau à votre sujet",
+  "quoted your post": "a cité votre publication",
+  "followed you": "s’est abonné à vous",
+  "Link one of your wallets to repost.": "Associez un de vos portefeuilles pour republier.",
+  "Sign in to Orien Network to repost.": "Connectez-vous à Orien Network pour republier.",
+  "1 new post": "1 nouvelle publication",
+  "Share to the group chat": "Partager dans le chat de groupe",
+  "Copy link": "Copier le lien",
+  "Add a comment (optional)": "Ajouter un commentaire (facultatif)",
+  "Community post": "Publication de la communauté",
+  "Shared a post": "A partagé une publication",
+  "Link one of your wallets to share in the group chat.": "Associez un de vos portefeuilles pour partager dans le chat de groupe.",
+  "Sign in to Orien Network to share in the group chat.": "Connectez-vous à Orien Network pour partager dans le chat de groupe."
 }

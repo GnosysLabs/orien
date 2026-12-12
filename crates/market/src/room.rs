@@ -390,7 +390,7 @@ impl Store {
     }
 
     /// The send limit: `A_MINUTE` a minute, `A_DAY` a day.
-    fn room_limit(&self, account: i64) -> Result<()> {
+    pub(crate) fn room_limit(&self, account: i64) -> Result<()> {
         let since = |seconds: u64| -> Result<i64> {
             Ok(self.db.query_row(
                 "SELECT COUNT(*) FROM room_messages WHERE author = ?1 AND created > ?2",
@@ -847,6 +847,16 @@ impl Store {
                 "envelope": self.room_envelope(id, viewer)?,
                 "wheel": self.room_wheel(id)?,
             }));
+            // A Community post shared here: shown as a card. A message that
+            // is only the post says so in words too, for apps without cards.
+            if let Some(post) = self.room_shared_post(id, (viewer >= 0).then_some(viewer))? {
+                let message = messages.last_mut().expect("just pushed");
+                if message["body"].as_str().is_some_and(str::is_empty) {
+                    message["body"] = json!(crate::social::shared_words(&post));
+                    message["post_only"] = json!(true);
+                }
+                message["post"] = post;
+            }
         }
         Ok(messages)
     }
@@ -1116,10 +1126,22 @@ pub struct NewMessage {
     pictures: Vec<String>,
     gif: Option<Gif>,
     reply_to: Option<i64>,
+    /// A Community post to share, shown as a card.
+    post: Option<i64>,
 }
 
 async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json<NewMessage>) -> Result<Response, Failure> {
     let author = app.signed_in(&headers)?;
+    if let Some(post) = given.post {
+        let text = given.body.trim().to_string();
+        if !text.is_empty() {
+            app.store().room_check(author, &text, &[], None, None).map_err(refused)?;
+            let words = text.clone();
+            screened(&app, "message", move |s| s.message(&words)).await?;
+        }
+        let id = app.store().room_share_post(author, &text, post).map_err(refused)?;
+        return Ok(Json(json!({ "id": id, "bot": false })).into_response());
+    }
     let text = app
         .store()
         .room_check(author, &given.body, &given.pictures, given.gif.as_ref(), given.reply_to)

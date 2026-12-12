@@ -1144,6 +1144,38 @@
   "This app needs a newer Orien Wallet": "このアプリには新しい Orien Wallet が必要です",
   "_patterns": [
     [
+      "^(\\d+\\+?) new posts$",
+      "新しい投稿 {0}件"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "フォロワー {0}人"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "フォロワー {0}人"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "{0}件の投稿"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "{0}件の投稿"
+    ],
+    [
+      "^(.+) follows$",
+      "{0}さんがフォロー中"
+    ],
+    [
+      "^Following (.+)$",
+      "{0}さんのフォロワー"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0}さんがリポスト"
+    ],
+    [
       "^(.+) ORN of this starts earning next hour\\.$",
       "このうち {0} ORN は次の1時間から報酬を受け取り始めます。"
     ],
@@ -3664,5 +3696,49 @@
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network は現在バリデータを一覧できません。しばらくしてからもう一度お試しください。",
   "That picture is too big. Pick one under 10 MB.": "画像が大きすぎます。10 MB 未満のものを選んでください。",
   "Manage": "管理",
-  "Validator reward": "バリデーター報酬"
+  "Validator reward": "バリデーター報酬",
+  "Following": "フォロー中",
+  "Explore": "見つける",
+  "Search people, posts and #tags": "ユーザー、投稿、#タグを検索",
+  "Posts with this tag": "このタグの投稿",
+  "Back to all posts": "すべての投稿に戻る",
+  "Mention someone": "メンションする",
+  "Repost": "リポスト",
+  "Undo repost": "リポストを取り消す",
+  "Quote": "引用",
+  "Don’t quote": "引用しない",
+  "Follow": "フォロー",
+  "Follow people to see their posts here.": "フォローした人の投稿がここに表示されます。",
+  "Sign in to Orien Network to follow people.": "フォローするには Orien Network にサインインしてください。",
+  "Link a wallet to post, follow people and see your mining here.": "投稿、フォロー、マイニング状況の表示にはウォレットを連携してください。",
+  "miner ·": "位のマイナー ·",
+  "Trending": "トレンド",
+  "Who to follow": "おすすめユーザー",
+  "Tags": "タグ",
+  "Follower": "フォロワー",
+  "Followers": "フォロワー",
+  "Nothing found.": "見つかりませんでした。",
+  "Share": "共有",
+  "This post is no longer available.": "この投稿は表示できなくなりました。",
+  "Follows you": "フォローされています",
+  "No followers yet.": "まだフォロワーはいません。",
+  "Not following anyone yet.": "まだ誰もフォローしていません。",
+  "You reposted": "リポストしました",
+  "mentioned you in a post": "があなたを投稿でメンションしました",
+  "mentioned you in a reply": "があなたを返信でメンションしました",
+  "reposted your post": "があなたの投稿をリポストしました",
+  "reposted your reply": "があなたの返信をリポストしました",
+  "reposted the network’s post about you": "があなたに関するネットワークの投稿をリポストしました",
+  "quoted your post": "があなたの投稿を引用しました",
+  "followed you": "があなたをフォローしました",
+  "Link one of your wallets to repost.": "リポストするにはウォレットを連携してください。",
+  "Sign in to Orien Network to repost.": "リポストするには Orien Network にサインインしてください。",
+  "1 new post": "新しい投稿 1件",
+  "Share to the group chat": "グループチャットで共有",
+  "Copy link": "リンクをコピー",
+  "Add a comment (optional)": "コメントを追加（任意）",
+  "Community post": "コミュニティの投稿",
+  "Shared a post": "投稿を共有しました",
+  "Link one of your wallets to share in the group chat.": "グループチャットで共有するにはウォレットを連携してください。",
+  "Sign in to Orien Network to share in the group chat.": "グループチャットで共有するには Orien Network にサインインしてください。"
 }

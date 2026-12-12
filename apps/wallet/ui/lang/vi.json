@@ -1144,6 +1144,38 @@
   "This app needs a newer Orien Wallet": "Ứng dụng này cần Orien Wallet mới hơn",
   "_patterns": [
     [
+      "^(\\d+\\+?) new posts$",
+      "{0} bài đăng mới"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "{0} người theo dõi"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "{0} người theo dõi"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "{0} bài đăng"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "{0} bài đăng"
+    ],
+    [
+      "^(.+) follows$",
+      "{0} theo dõi"
+    ],
+    [
+      "^Following (.+)$",
+      "Người theo dõi {0}"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0} đã đăng lại"
+    ],
+    [
       "^(.+) ORN of this starts earning next hour\\.$",
       "{0} ORN trong số này bắt đầu sinh lời từ giờ tới."
     ],
@@ -3664,5 +3696,49 @@
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network hiện không thể liệt kê các trình xác thực. Hãy thử lại sau giây lát.",
   "That picture is too big. Pick one under 10 MB.": "Hình ảnh đó quá lớn. Hãy chọn hình dưới 10 MB.",
   "Manage": "Quản lý",
-  "Validator reward": "Phần thưởng validator"
+  "Validator reward": "Phần thưởng validator",
+  "Following": "Đang theo dõi",
+  "Explore": "Khám phá",
+  "Search people, posts and #tags": "Tìm người, bài đăng và #thẻ",
+  "Posts with this tag": "Bài đăng có thẻ này",
+  "Back to all posts": "Quay lại tất cả bài đăng",
+  "Mention someone": "Nhắc đến ai đó",
+  "Repost": "Đăng lại",
+  "Undo repost": "Hủy đăng lại",
+  "Quote": "Trích dẫn",
+  "Don’t quote": "Không trích dẫn",
+  "Follow": "Theo dõi",
+  "Follow people to see their posts here.": "Theo dõi mọi người để xem bài đăng của họ tại đây.",
+  "Sign in to Orien Network to follow people.": "Đăng nhập Orien Network để theo dõi mọi người.",
+  "Link a wallet to post, follow people and see your mining here.": "Liên kết ví để đăng bài, theo dõi mọi người và xem việc đào của bạn tại đây.",
+  "miner ·": "thợ đào ·",
+  "Trending": "Xu hướng",
+  "Who to follow": "Gợi ý theo dõi",
+  "Tags": "Thẻ",
+  "Follower": "Người theo dõi",
+  "Followers": "Người theo dõi",
+  "Nothing found.": "Không tìm thấy gì.",
+  "Share": "Chia sẻ",
+  "This post is no longer available.": "Bài đăng này không còn nữa.",
+  "Follows you": "Theo dõi bạn",
+  "No followers yet.": "Chưa có người theo dõi.",
+  "Not following anyone yet.": "Chưa theo dõi ai.",
+  "You reposted": "Bạn đã đăng lại",
+  "mentioned you in a post": "đã nhắc đến bạn trong một bài đăng",
+  "mentioned you in a reply": "đã nhắc đến bạn trong một trả lời",
+  "reposted your post": "đã đăng lại bài đăng của bạn",
+  "reposted your reply": "đã đăng lại trả lời của bạn",
+  "reposted the network’s post about you": "đã đăng lại bài đăng của mạng lưới về bạn",
+  "quoted your post": "đã trích dẫn bài đăng của bạn",
+  "followed you": "đã theo dõi bạn",
+  "Link one of your wallets to repost.": "Liên kết một trong các ví của bạn để đăng lại.",
+  "Sign in to Orien Network to repost.": "Đăng nhập Orien Network để đăng lại.",
+  "1 new post": "1 bài đăng mới",
+  "Share to the group chat": "Chia sẻ vào trò chuyện nhóm",
+  "Copy link": "Sao chép liên kết",
+  "Add a comment (optional)": "Thêm bình luận (không bắt buộc)",
+  "Community post": "Bài đăng cộng đồng",
+  "Shared a post": "Đã chia sẻ một bài đăng",
+  "Link one of your wallets to share in the group chat.": "Liên kết một trong các ví của bạn để chia sẻ trong trò chuyện nhóm.",
+  "Sign in to Orien Network to share in the group chat.": "Đăng nhập Orien Network để chia sẻ trong trò chuyện nhóm."
 }

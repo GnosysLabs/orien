@@ -604,6 +604,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/listings/{id}/open", post(open_listing))
         .merge(crate::oidc::routes())
         .merge(crate::community::routes())
+        .merge(crate::social::routes())
         .merge(crate::notices::routes())
         .merge(crate::room::routes())
         .merge(crate::envelopes::routes())

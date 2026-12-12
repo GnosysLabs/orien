@@ -1144,6 +1144,38 @@
   "This app needs a newer Orien Wallet": "此應用程式需要較新的 Orien Wallet",
   "_patterns": [
     [
+      "^(\\d+\\+?) new posts$",
+      "{0} 則新貼文"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "{0} 位粉絲"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "{0} 位粉絲"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "{0} 則貼文"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "{0} 則貼文"
+    ],
+    [
+      "^(.+) follows$",
+      "{0} 追蹤的人"
+    ],
+    [
+      "^Following (.+)$",
+      "{0} 的粉絲"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0} 轉發了"
+    ],
+    [
       "^(.+) ORN of this starts earning next hour\\.$",
       "其中 {0} ORN 從下一個小時開始獲得收益。"
     ],
@@ -3664,5 +3696,49 @@
   "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network 目前無法列出驗證節點。請稍後再試。",
   "That picture is too big. Pick one under 10 MB.": "圖片太大。請選擇小於 10 MB 的圖片。",
   "Manage": "管理",
-  "Validator reward": "驗證者獎勵"
+  "Validator reward": "驗證者獎勵",
+  "Following": "追蹤中",
+  "Explore": "探索",
+  "Search people, posts and #tags": "搜尋使用者、貼文和 #標籤",
+  "Posts with this tag": "含此標籤的貼文",
+  "Back to all posts": "返回所有貼文",
+  "Mention someone": "提及某人",
+  "Repost": "轉發",
+  "Undo repost": "取消轉發",
+  "Quote": "引用",
+  "Don’t quote": "不引用",
+  "Follow": "追蹤",
+  "Follow people to see their posts here.": "追蹤他人後，他們的貼文會顯示在這裡。",
+  "Sign in to Orien Network to follow people.": "登入 Orien Network 即可追蹤他人。",
+  "Link a wallet to post, follow people and see your mining here.": "連結錢包即可發文、追蹤他人並在此查看你的挖礦情況。",
+  "miner ·": "名礦工 ·",
+  "Trending": "熱門",
+  "Who to follow": "推薦追蹤",
+  "Tags": "標籤",
+  "Follower": "粉絲",
+  "Followers": "粉絲",
+  "Nothing found.": "找不到結果。",
+  "Share": "分享",
+  "This post is no longer available.": "此貼文已無法查看。",
+  "Follows you": "追蹤了你",
+  "No followers yet.": "還沒有粉絲。",
+  "Not following anyone yet.": "還沒有追蹤任何人。",
+  "You reposted": "你轉發了",
+  "mentioned you in a post": "在貼文中提到了你",
+  "mentioned you in a reply": "在回覆中提到了你",
+  "reposted your post": "轉發了你的貼文",
+  "reposted your reply": "轉發了你的回覆",
+  "reposted the network’s post about you": "轉發了網路關於你的貼文",
+  "quoted your post": "引用了你的貼文",
+  "followed you": "追蹤了你",
+  "Link one of your wallets to repost.": "連結你的一個錢包即可轉發。",
+  "Sign in to Orien Network to repost.": "登入 Orien Network 即可轉發。",
+  "1 new post": "1 則新貼文",
+  "Share to the group chat": "分享到群組聊天",
+  "Copy link": "複製連結",
+  "Add a comment (optional)": "新增留言（選填）",
+  "Community post": "社群貼文",
+  "Shared a post": "分享了一則貼文",
+  "Link one of your wallets to share in the group chat.": "連結你的一個錢包即可在群組聊天中分享。",
+  "Sign in to Orien Network to share in the group chat.": "登入 Orien Network 即可在群組聊天中分享。"
 }
