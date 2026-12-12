@@ -34,6 +34,7 @@ export const CHANGELOG: Entry[] = [
       'The Staking button is on Home now, before staking opens. Until then validators show greyed out, since none can set a commission yet.',
       'The lucky wheel’s “Mine more, spin more” track fills as you mine, with each spin’s marker in its place, and the Spin again button stays on one line.',
       'Group chat: an @ mention shows as a small pill with the person’s picture and name, and OrienBot has the Orien sunrise as its picture.',
+      'Group chat: a message right after a lucky wheel card shows who sent it.',
     ],
   },
   {
