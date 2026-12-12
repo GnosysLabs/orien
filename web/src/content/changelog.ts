@@ -28,8 +28,8 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-12',
     products: ['wallet', 'marketplace'],
+    version: '1.12.16',
     title: 'Staking in Orien Wallet',
-    unreleased: true,
     changes: [
       'A new Staking button on Home: put ORN behind a validator and earn a share of each hour’s fees and new ORN, less the validator’s commission. It appears once staking behind validators opens on the network.',
       'Browse the validators with their commission, what is staked behind them and who runs them. Orien checks each one first: a validator that fails a check is greyed out with the reason, and can’t be staked behind from the app.',
