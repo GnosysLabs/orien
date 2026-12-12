@@ -25,6 +25,7 @@
 //! a spare key.
 
 use crate::agree::Value;
+use crate::delegation::{self, Earner};
 use crate::genesis::{Committee, Member, VerifyError};
 use crate::release;
 use crate::state::{Applied, Checked, State};
@@ -275,6 +276,16 @@ impl Statement {
         let bytes = borsh::to_vec(self).expect("writing to memory cannot fail");
         hash(Tag::Statement, &[network.as_bytes(), &bytes])
     }
+
+    /// Whether any order it carries is of a kind delegation brought.
+    pub fn names_delegation(&self) -> bool {
+        let in_evidence = self.evidence.iter().any(|(one, other)| one.order.kind.is_delegation() || other.order.kind.is_delegation());
+        let in_cheats = self.cheats.iter().any(|cheat| match cheat {
+            Cheat::TwoVotes { one, other } => one.0.kind.is_delegation() || other.0.kind.is_delegation(),
+            Cheat::KeyReuse { .. } => false,
+        });
+        in_evidence || in_cheats
+    }
 }
 
 /// What validators agree on to close an epoch.
@@ -372,6 +383,12 @@ fn replacement(committee: &Committee, statements: &[&Statement], validator: u16)
 /// `outcome`). A key tree that a validator placed earlier holds is passed
 /// over, and so is its account.
 ///
+/// Once delegation is open, a validator's stake here is its weight: its
+/// operator's own stake, which alone must reach the minimum, and the coins
+/// others have behind it, up to a limit (see `delegation::weight`). Coins
+/// behind an account that is not chosen count for nothing, and neither do
+/// coins behind an account whose stake backs a launch seat.
+///
 /// The seats fade as real stake arrives. Together they weigh what their
 /// stakes in the genesis file add up to, less the stake of the validators
 /// chosen, shared in the genesis file's proportions. Once the real stake
@@ -404,6 +421,15 @@ pub fn next_validators(committee: &Committee, statements: &[&Statement], end: &S
     }
     let mut stakers = end.stakers(rules.min_stake);
     stakers.retain(|(_, validator, _)| !banned.contains(&validator.root));
+    if committee.delegating() {
+        let delegated = end.delegated();
+        for (account, validator, stake) in stakers.iter_mut() {
+            let backs_a_seat = seats.iter().any(|seat| seat.root == validator.root);
+            if !backs_a_seat {
+                *stake = delegation::weight(*stake, delegated.get(account).copied().unwrap_or(0));
+            }
+        }
+    }
     stakers.sort_by(|a, b| b.2.cmp(&a.2).then(a.0.cmp(&b.0)));
     // Stake behind a seat's own key tree comes from the seat's operator. It
     // takes no place of its own: it adds to the seat's weight, and it counts
@@ -454,6 +480,40 @@ pub fn next_validators(committee: &Committee, statements: &[&Statement], end: &S
         seat.stake = faded.saturating_add(*own);
     }
     members
+}
+
+/// Each staked validator's part in the payout of the epoch `committee`
+/// served, which began in state `start` and is about to end in `now`.
+///
+/// What earns in an epoch is what counted in its vote: the weights its
+/// validators were chosen with, and the coins behind each when it began.
+/// Coins that joined or left during the epoch earn from the next one, or
+/// until this one. The commission is the one in force as the epoch closes,
+/// so a cut made during it already holds; a raise never arrives that way.
+/// A validator caught cheating earns nothing, and neither do those behind
+/// it. Launch seats earn nothing.
+fn earners(committee: &Committee, start: &State, now: &State, caught: &BTreeSet<u16>) -> Vec<Earner> {
+    let mut backers = start.backers();
+    committee
+        .members()
+        .iter()
+        .enumerate()
+        .filter(|(place, _)| !caught.contains(&(*place as u16)))
+        .filter_map(|(_, member)| {
+            let operator = member.account?;
+            let own = start.account(&operator).map_or(0, |account| account.staked);
+            let backers = backers.remove(&operator).unwrap_or_default();
+            let behind = backers.iter().fold(0u64, |sum, (_, amount)| sum.saturating_add(*amount));
+            Some(Earner {
+                operator,
+                weight: member.stake,
+                // The part of its weight that is not its operator's own.
+                delegated: member.stake.saturating_sub(own).min(behind),
+                commission: now.commission(&operator),
+                backers,
+            })
+        })
+        .collect()
 }
 
 /// The payments offered for an epoch.
@@ -570,30 +630,53 @@ fn outcome_of(
     // share of the fees.
     // Its key tree is barred for good, whether it held a seat or stake.
     let caught = cheaters(committee, statements);
+    // Once delegation is open the penalty is a share, the same for the
+    // operator's stake and for the coins others have behind it, and it
+    // grows with how much of the epoch's vote was caught together.
+    let caught_weight = caught.iter().fold(0u64, |sum, cheater| sum.saturating_add(committee.stake_of(*cheater)));
+    let rate = delegation::penalty(caught_weight, committee.total_stake());
     for cheater in &caught {
         let member = &committee.members()[*cheater as usize];
         state.ban(member.root);
         if let Some(account) = member.account {
-            state.forfeit(&account);
+            match committee.delegating() {
+                true => state.penalise(&account, rate),
+                false => state.forfeit(&account),
+            }
         }
     }
-    // The epoch's fees go to the validators with real stake behind them, in
-    // proportion to it. Launch seats earn none.
-    let earners: Vec<(AccountId, u64)> = committee
-        .members()
-        .iter()
-        .enumerate()
-        .filter(|(place, _)| !caught.contains(&(*place as u16)))
-        .filter_map(|(_, member)| member.account.map(|account| (account, member.stake)))
-        .collect();
-    state.pay_fees(&earners);
-    // The coins released since the last checkpoint go to the epoch's work,
-    // share by share. With no shares they wait for the next epoch's.
     let work = committee.work();
     let since_start = moment.time.saturating_sub(work.start_time);
-    state.release_up_to(release::released(since_start).min(work.cap));
     let shares: Vec<(AccountId, u64)> = tally(committee, &moment.previous, statements).into_iter().collect();
-    state.pay_rewards(&shares);
+    if committee.delegating() {
+        // The epoch's fees, and a share of the coins released since the
+        // last checkpoint, go to the validators with real stake behind them
+        // and to those whose coins are behind them. With no staked
+        // validator to pay, every released coin goes to work.
+        let earners = earners(committee, start, &state, &caught);
+        let released = state.release_up_to(release::released(since_start).min(work.cap));
+        if earners.iter().any(|earner| earner.weight > 0) {
+            state.share_release(released);
+        }
+        state.pay_staked(&earners);
+        state.pay_rewards(&shares);
+    } else {
+        // The epoch's fees go to the validators with real stake behind
+        // them, in proportion to it. Launch seats earn none.
+        let earners: Vec<(AccountId, u64)> = committee
+            .members()
+            .iter()
+            .enumerate()
+            .filter(|(place, _)| !caught.contains(&(*place as u16)))
+            .filter_map(|(_, member)| member.account.map(|account| (account, member.stake)))
+            .collect();
+        state.pay_fees(&earners);
+        // The coins released since the last checkpoint go to the epoch's
+        // work, share by share. With no shares they wait for the next
+        // epoch's.
+        state.release_up_to(release::released(since_start).min(work.cap));
+        state.pay_rewards(&shares);
+    }
     // A staked validator that announced a new key tree signs with it from
     // the next epoch. Its stake names its key, so the change goes there.
     for statement in statements {
@@ -973,10 +1056,17 @@ pub enum Message {
 
 /// Whether this statement was signed by the validator it names, in the
 /// committee's epoch.
+///
+/// Before the epoch that opens delegation, a statement that carries one of
+/// its kinds of order, as evidence or as proof of cheating, is refused. A
+/// validator still on the version before cannot read such a statement, and
+/// drops it; while a network is being upgraded both must treat it alike,
+/// or the two versions could stop agreeing on which statements exist.
 pub fn verify_statement(committee: &Committee, signed: &Signed<Statement>) -> bool {
     let statement = &signed.body;
     statement.epoch == committee.epoch()
         && statement.validator == signed.proof.validator
+        && (committee.delegating() || !statement.names_delegation())
         && committee.verify_item(&statement.digest(committee.network()), &signed.proof).is_ok()
 }
 

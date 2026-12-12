@@ -98,6 +98,14 @@ pub const LIVE_MOST_SHARES_FROM: u64 = 123;
 /// does not have to come down as validators join.
 pub const LIVE_MOST_SHARES: u64 = 50_000;
 
+/// The first epoch on the live network in which coins may be staked behind
+/// someone else's validator (see `delegation`). Not chosen yet: until a
+/// release names an epoch here, the live network never opens it, and every
+/// rule that comes with it stays unused. The epoch is to be announced at
+/// least a week ahead, and the release that names it must reach every
+/// validator, and the servers that read state snapshots, before it begins.
+pub const LIVE_DELEGATION_FROM: u64 = u64::MAX;
+
 /// The live network's launch seats' names, in genesis order.
 pub const LIVE_SEAT_NAMES: [&str; 4] =
     ["v1.orien.network:7101", "v2.orien.network:7102", "v3.orien.network:7103", "v4.orien.network:7104"];
