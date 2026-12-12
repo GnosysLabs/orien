@@ -9,9 +9,9 @@ validators with their health checks and their names
 screens in Orien Wallet (`apps/wallet/src/staking.rs` and the Staking part
 of `apps/wallet/ui/index.html`).
 
-**Not open on the live network.** `LIVE_DELEGATION_FROM` in
-`crates/ledger/src/work.rs` is "never" until an epoch is chosen and
-announced. Until that epoch a validator on this release and one on the
+**Opens on the live network with epoch 662** (2026-12-12 11:11 UTC):
+`LIVE_DELEGATION_FROM` in `crates/ledger/src/work.rs`, named by release
+1.11.0. Until that epoch a validator on this release and one on the
 release before it agree on every byte of every checkpoint (see "Rolling it
 out").
 
@@ -256,8 +256,9 @@ release before it opens.
    what the release before produces (`crates/ledger/tests/unchanged.rs`
    replays a history against values recorded from that release). Validators
    can update one at a time, and can go back.
-2. **Choose the epoch and announce it**, at least a week ahead. Set
-   `LIVE_DELEGATION_FROM` and release again. Every validator must be on that
+2. **Choose the epoch**, set `LIVE_DELEGATION_FROM` and release again.
+   The live network's is 662, in release 1.11.0, published about three
+   hours ahead: the launch seats update themselves within about an hour. Every validator must be on that
    release before the epoch begins: one that is not will stop agreeing with
    the rest at the first checkpoint that pays stakers. The Market server
    reads state snapshots and must be on it too.

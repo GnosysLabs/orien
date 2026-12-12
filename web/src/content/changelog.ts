@@ -42,16 +42,16 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-12',
     products: ['network', 'orien', 'validators'],
+    version: '1.11.0',
     title: 'Staking behind validators',
-    unreleased: true,
     changes: [
-      'Anyone will be able to stake ORN behind a validator someone else runs. The coins stay yours, add to that validator’s weight in the vote, and earn. It opens at a checkpoint we will announce at least a week ahead; until then nothing changes.',
+      'Anyone can stake ORN behind a validator someone else runs. The coins stay yours, add to that validator’s weight in the vote, and earn. It opens with epoch 662, which begins on 12 December 2026 at 11:11 UTC; until then nothing changes.',
       'From that checkpoint, 7% of each hour’s new ORN is shared with the hour’s fees among everything staked. Launch seats take no share. The other 93% goes to miners.',
       'A validator’s weight is its operator’s own stake plus what others have behind it, counted up to 20 times the operator’s own stake.',
       'Operators set a commission from 0 to 50% with orien commission. A cut counts from the next checkpoint; a raise takes effect a week later, so people can leave first.',
       'The penalty for a validator caught signing twice changes: three times the share of the vote caught together, at least 10% and at most everything, taken from the operator’s stake and from the coins behind it at the same rate.',
       'New commands: orien delegate, orien undelegate, orien commission, orien validators and orien staked.',
-      'Validators: update before the announced checkpoint. A validator on an older release will stop agreeing with the rest once staking behind validators opens.',
+      'Validators: be on orien 1.11.0 before epoch 662 begins. Validators that update themselves need do nothing. One on an older release stops agreeing with the rest once staking behind validators opens, until it updates.',
     ],
   },
   {
