@@ -1612,7 +1612,8 @@ async fn board_answer(State(app): State<Arc<App>>, headers: HeaderMap) -> Result
             let name = store.account(account)?.map(|a| (a.name, a.picture));
             let verified = !store.verified_wallets(account)?.is_empty();
             let stats = board.as_ref().and_then(|b| b.accounts.get(&account).cloned());
-            name.map(|(name, picture)| json!({ "name": name, "picture": picture, "verified": verified, "stats": stats }))
+            let social = store.social_of(None, account)?;
+            name.map(|(name, picture)| json!({ "id": account, "name": name, "picture": picture, "verified": verified, "stats": stats, "social": social }))
         }
         None => None,
     };
