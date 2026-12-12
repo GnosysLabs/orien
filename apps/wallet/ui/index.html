@@ -1848,6 +1848,17 @@
   .rm-at-name { color: var(--accent, #7aa7ff); font-weight: 600; border-radius: 4px; }
   button.rm-at-name { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
   .rm-at-name.me { padding: 0 3px; background: rgba(122, 167, 255, 0.18); }
+  /* @ mentions in a sent message: a pill with the person's face and name. */
+  .rm-pill { display: inline-flex; align-items: center; gap: 5px; vertical-align: bottom; max-width: 100%; margin: 0 1px; padding: 1px 8px 1px 2px; border: 0; border-radius: 999px;
+    background: rgba(122, 167, 255, 0.16); color: #a9c4ff; font: inherit; font-size: 0.93em; font-weight: 600; line-height: 1.35; cursor: pointer; }
+  span.rm-pill { cursor: default; }
+  @media (hover: hover) { button.rm-pill:hover { background: rgba(122, 167, 255, 0.26); } }
+  .rm-pill.me { background: rgba(122, 167, 255, 0.32); color: #fff; }
+  .rm-pill > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rm-pill .avatar { position: relative; overflow: hidden; flex: none; width: 1.35em; height: 1.35em; border-radius: 50%; display: grid; place-items: center;
+    background: var(--surface-hover); color: var(--ink); font-size: 0.62em; font-weight: 700; }
+  .rm-pill .avatar img, .rm-pill .avatar svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .rm-pill .avatar.bot-face { background: var(--pearl); background-size: 300% 100%; }
   .rm-msg.named { background: rgba(122, 167, 255, 0.07); box-shadow: inset 2px 0 0 rgba(122, 167, 255, 0.7); }
   /* Who to name: the list that opens over the box as you type @. */
   .rm-mention { flex-shrink: 0; display: grid; gap: 2px; margin-bottom: 8px; padding: 5px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); max-height: 260px; overflow-y: auto; }
@@ -18236,9 +18247,12 @@
       if (!p) continue;
       const start = hit.index + hit[1].length;
       const me = !!(room.you && p.id === room.you.id);
-      out += cmLinked(text.slice(at, start)) + (p.bot || String(p.name).toLowerCase() === "orienbot"
-        ? `<span class="rm-at-name${me ? " me" : ""}">@${esc(hit[2])}</span>`
-        : `<button class="rm-at-name${me ? " me" : ""}" data-rm-who="${p.id}">@${esc(hit[2])}</button>`);
+      // A small pill: their face and name, as they're called now.
+      const bot = p.bot || String(p.name).toLowerCase() === "orienbot";
+      const inner = `${bot ? BOT_FACE : mkAvatar(p.name, p.picture)}<span data-no-i18n>${esc(p.name)}</span>`;
+      out += cmLinked(text.slice(at, start)) + (bot
+        ? `<span class="rm-pill${me ? " me" : ""}">${inner}</span>`
+        : `<button class="rm-pill${me ? " me" : ""}" data-rm-who="${p.id}" title="@${esc(p.name)}">${inner}</button>`);
       at = start + 1 + hit[2].length;
     }
     return out + cmLinked(text.slice(at));
@@ -19046,7 +19060,7 @@
   function mentionPaint() {
     const box = $("rm-mention");
     if (!mention.open || !mention.list.length) { box.hidden = true; return; }
-    box.innerHTML = mention.list.map((p, i) => `<button type="button" role="option" class="${i === mention.on ? "on" : ""}" data-mention="${i}">${p.bot ? BOT_FACE : mkAvatar(p.name, p.picture)}<b>${esc(p.name)}</b>${p.bot ? '<small>Ask about Orien</small>' : ""}</button>`).join("");
+    box.innerHTML = mention.list.map((p, i) => `<button type="button" role="option" class="${i === mention.on ? "on" : ""}" data-mention="${i}">${p.bot ? BOT_FACE : mkAvatar(p.name, p.picture)}<b data-no-i18n>${esc(p.name)}</b>${p.bot ? '<small>Ask about Orien</small>' : ""}</button>`).join("");
     box.hidden = false;
   }
   function mentionLook() {
