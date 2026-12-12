@@ -20964,7 +20964,7 @@
       $(`sk-${t}`).hidden = t !== which;
     }
     if (which === "own") skLoadPage();
-    if (which === "all") skMores();
+    if (which === "all" || which === "mine") skMores();
   }
   for (const t of ["mine", "all", "own"]) $(`sk-tab-${t}`).onclick = () => { skTab(t); feel("selection"); };
   $("sk-choose").onclick = () => skTab("all");
@@ -21013,7 +21013,11 @@
     $("sk-mine-note").hidden = !$("sk-empty").hidden;
     // The wallet's own stake as a validator comes first, so the total above
     // adds up to what Home shows.
-    const mine = n.own_stake ? `<div class="sk-card">
+    const ownListed = n.own_stake && sk.dir && skListed(n.own_stake.validator);
+    const mine = ownListed
+      ? skCard(ownListed, { yours: true, amount: n.own_stake.amount, fresh: skFresh(n.own_stake),
+          acts: n.own ? `<button class="pill" data-sk-own>Manage</button>` : "" })
+      : n.own_stake ? `<div class="sk-card">
         <div class="sk-who">${skFace(n.own_stake.validator)}<div class="sk-name"><b data-no-i18n>${esc(skWho(n.own_stake.validator).name)}</b><small>Your validator</small></div>
           <div class="sk-amt"><b data-no-i18n>${esc(skBrief(n.own_stake.amount))}</b><small>ORN</small></div></div>
         ${skFresh(n.own_stake)}
@@ -21026,6 +21030,10 @@
       if (net && !net.chosen) notes.push("<div>It isn't one of this hour's validators, so your ORN behind it earn nothing right now.</div>");
       if (net && net.full) notes.push(`<div>${SK_FAIL.room}</div>`);
       if (net && net.raise) notes.push(`<div>${skRaise(net.raise)}</div>`);
+      if (listed) {
+        return skCard(listed, { amount: b.amount, fresh: skFresh(b), notes: !net && n.agreed ? [notes[0]] : [],
+          acts: `${listed.stakeable ? `<button class="pill pearl" data-sk-stake="${b.validator}">Stake more</button>` : ""}<button class="pill" data-sk-unstake="${b.validator}">Unstake</button>` });
+      }
       const earned = skEarned(b.validator);
       return `<div class="sk-card">
         <div class="sk-who">${skFace(b.validator)}<div class="sk-name"><b data-no-i18n>${esc(who.name)}</b><small>${net ? `<span>Commission</span> <span data-no-i18n>${esc(skRate(b.validator))}%</span>` : ""}</small></div>
@@ -21040,6 +21048,28 @@
     $("sk-returning").innerHTML = n.returning.map((r) => `<div class="tx"><span class="tx-icon received">${SK_CLOCK}</span>
       <div class="tx-main"><div class="title"><span data-no-i18n>${esc(skBrief(r.amount))}</span> ORN</div><div class="sub">${esc("From " + skWho(r.validator).name)}</div></div>
       <div class="tx-side"><div class="sub">${skWhen(r.hours)}</div></div></div>`).join("");
+    skMores();
+  }
+
+  // A validator's card, the same on both tabs: who runs it, its terms, what
+  // stands behind it, what you have there, and whether it passes the checks.
+  // `o.amount` is what you have behind it; `o.notes` are reasons of the
+  // network's own (stopped, not chosen); `o.acts` the buttons under it.
+  function skCard(v, o) {
+    const who = skWho(v.account);
+    const size = BigInt(v.own_stake || "0") + BigInt(v.staked_behind || "0");
+    const failing = skFailing(v);
+    const why = failing.map((c) => `<li>${SK_BAD}<div>${SK_FAIL[c.id] || esc(c.says)}</div></li>`);
+    if (!failing.length && !sk.dir.open) why.push(`<li>${SK_BAD}<div>Staking hasn't opened yet.</div></li>`);
+    for (const note of o.notes || []) why.push(`<li>${SK_BAD}<div>${note}</div></li>`);
+    const earned = o.amount ? skEarned(v.account) : 0n;
+    return `<div class="sk-card${v.stakeable ? "" : " off"}">
+        <div class="sk-who">${skFace(v.account)}<div class="sk-name${sk.more.has(v.account) ? " open" : ""}"><b data-no-i18n>${esc(who.name)}</b><small data-no-i18n>${esc(who.bio || (who.named ? short(v.account) : ""))}</small>${who.bio ? `<button class="sk-more" type="button" data-sk-more="${v.account}" hidden>${sk.more.has(v.account) ? "Show less" : "Show more"}</button>` : ""}</div>${o.yours ? '<span class="sk-tag">Yours</span>' : ""}</div>
+        <div class="sk-nums"><span><span>Commission</span>${v.commission_set === false ? "<b>Not set</b>" : `<b data-no-i18n>${esc(v.commission_percent)}%</b>`}</span><span><span>Staked</span><b data-no-i18n>${esc(skBrief(skShow(size)))}</b></span><span><span>Backers</span><b data-no-i18n>${Number(v.backers) || 0}</b></span>${o.amount ? `<span><span>You</span><b data-no-i18n>${esc(skBrief(o.amount))}</b></span>` : ""}${earned > 0n ? `<span><span>Earned</span><b data-no-i18n>${esc(skBrief(skShow(earned)))}</b></span>` : ""}${who.operator ? `<span><span>Run by</span><b data-no-i18n>${esc(who.operator)}</b></span>` : ""}${skWeb(who)}</div>
+        ${o.fresh || ""}
+        ${why.length ? `<ul class="sk-why">${why.join("")}</ul>` : `<div class="sk-good">${SK_OK}<span>Passes every check</span></div>`}
+        ${o.acts ? `<div class="sk-acts">${o.acts}</div>` : ""}
+      </div>`;
   }
 
   function skPaintAll() {
@@ -21057,23 +21087,15 @@
     const list = [...(sk.dir.validators || [])].sort((a, b) => (b.stakeable - a.stakeable) || (size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0));
     if (!list.length) { box.innerHTML = '<div class="empty">No validators to stake behind yet.</div>'; return; }
     box.innerHTML = list.map((v) => {
-      const who = skWho(v.account), yours = v.account === mine, behind = skBehind(v.account);
-      const failing = skFailing(v);
-      const why = failing.map((c) => `<li>${SK_BAD}<div>${SK_FAIL[c.id] || esc(c.says)}</div></li>`);
-      if (!failing.length && !sk.dir.open) why.push(`<li>${SK_BAD}<div>Staking hasn't opened yet.</div></li>`);
-      return `<div class="sk-card${v.stakeable ? "" : " off"}">
-        <div class="sk-who">${skFace(v.account)}<div class="sk-name${sk.more.has(v.account) ? " open" : ""}"><b data-no-i18n>${esc(who.name)}</b><small data-no-i18n>${esc(who.bio || (who.named ? short(v.account) : ""))}</small>${who.bio ? `<button class="sk-more" type="button" data-sk-more="${v.account}" hidden>${sk.more.has(v.account) ? "Show less" : "Show more"}</button>` : ""}</div>${yours ? '<span class="sk-tag">Yours</span>' : ""}</div>
-        <div class="sk-nums"><span><span>Commission</span>${v.commission_set === false ? "<b>Not set</b>" : `<b data-no-i18n>${esc(v.commission_percent)}%</b>`}</span><span><span>Staked</span><b data-no-i18n>${esc(skBrief(skShow(size(v))))}</b></span><span><span>Backers</span><b data-no-i18n>${Number(v.backers) || 0}</b></span>${behind ? `<span><span>You</span><b data-no-i18n>${esc(skBrief(behind.amount))}</b></span>` : ""}${who.operator ? `<span><span>Run by</span><b data-no-i18n>${esc(who.operator)}</b></span>` : ""}${skWeb(who)}</div>
-        ${v.stakeable
-          ? `<div class="sk-good">${SK_OK}<span>Passes every check</span></div>${yours ? "" : `<div class="sk-acts"><button class="pill pearl" data-sk-stake="${v.account}">${behind ? "Stake more" : "Stake"}</button></div>`}`
-          : `<ul class="sk-why">${why.join("")}</ul>`}
-      </div>`;
+      const yours = v.account === mine, behind = skBehind(v.account);
+      return skCard(v, { yours, amount: behind && behind.amount,
+        acts: v.stakeable && !yours ? `<button class="pill pearl" data-sk-stake="${v.account}">${behind ? "Stake more" : "Stake"}</button>` : "" });
     }).join("");
     skMores();
   }
   // "Show more" only under words that don't fit in two lines.
   function skMores() {
-    for (const more of $("sk-list").querySelectorAll("[data-sk-more]")) {
+    for (const more of document.querySelectorAll("#sk-list [data-sk-more], #sk-cards [data-sk-more]")) {
       const words = more.previousElementSibling;
       more.hidden = !sk.more.has(more.dataset.skMore) && words.scrollHeight <= words.clientHeight + 1;
     }
