@@ -212,7 +212,7 @@ fn delegation_opens_only_at_the_epoch_a_network_names() {
     // The live network opens it at the epoch its release names, and not an
     // epoch sooner. A network of its own opens it only when its genesis
     // file says.
-    assert_eq!(orien_ledger::work::LIVE_DELEGATION_FROM, 662);
+    assert_eq!(orien_ledger::work::LIVE_DELEGATION_FROM, 664);
     assert_eq!(genesis().delegation_from(), u64::MAX);
     assert!(!Committee::new(&genesis()).at_epoch(u64::MAX - 1).delegating());
 }

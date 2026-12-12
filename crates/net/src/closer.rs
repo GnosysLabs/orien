@@ -22,7 +22,7 @@ use orien_crypto::Hash32;
 use orien_ledger::agree::{self, Agreement, Output, Timeout, Verdict};
 use orien_ledger::close::{self, Ballot, Checkpoint, Decided, Invalid, Message, Pin, Proposal, Signed, Statement};
 use orien_ledger::{Committee, Order, State, Vote};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -36,6 +36,10 @@ pub struct Pace {
     /// validator's clock.
     pub clock_tolerance: u64,
 }
+
+/// In how many rounds of a close a validator gives no vote to a checkpoint
+/// built from the statement of a validator it cannot reach.
+const REACH_ROUNDS: u32 = 4;
 
 /// What the closer needs from the validator around it.
 pub struct Env<'a> {
@@ -55,6 +59,9 @@ pub struct Env<'a> {
     pub sign: &'a mut dyn FnMut(&[Hash32]) -> Option<Vec<Vote>>,
     /// The order behind a payment this validator has applied in this epoch.
     pub order: &'a dyn Fn(&Hash32) -> Option<&'a Order>,
+    /// Staked validators this one has not been able to reach for a while at
+    /// the address their stake names, by their place in the list.
+    pub unreached: &'a BTreeSet<u16>,
 }
 
 /// A pinned log this validator still has to fetch.
@@ -692,13 +699,31 @@ impl Closer {
                 },
             };
             let timely = proposal.checkpoint.time.abs_diff(env.unix) <= self.pace.clock_tolerance;
+            // Like the time, who can be reached is something validators
+            // may see differently, so it is asked the same way: only of a
+            // checkpoint proposed for the first time. One built from the
+            // statement of a validator this one cannot reach, where enough
+            // others were at hand to close without it, gets no vote here
+            // (see `propose`). So a validator that more than a third of the
+            // vote cannot reach is in no checkpoint, not even its own.
+            let reached = proposal.checkpoint.merged.iter().map(|(validator, _)| validator);
+            let reached: Vec<&u16> = reached.filter(|validator| !env.unreached.contains(validator)).collect();
+            // Only in a close's first rounds: should the validators ever see
+            // each other so differently that no checkpoint pleases enough
+            // of them, the close still ends.
+            let welcome = !env.committee.delegating()
+                || proposal.round >= REACH_ROUNDS
+                || reached.len() == proposal.checkpoint.merged.len()
+                || !self.quorum(self.weight_of(reached.into_iter()));
             self.note(format!(
-                "round {}: proposal of validator {} checked: {}{}",
+                "round {}: proposal of validator {} checked: {}{}{}",
                 proposal.round,
                 signed.proof.validator + 1,
                 if valid { "valid" } else { "NOT valid" },
                 if timely { "" } else { ", its time too far from this clock" },
+                if welcome { "" } else { ", built from the statement of a validator not reached at its address" },
             ));
+            let timely = timely && welcome;
             self.valid.insert(digest, valid);
             self.record(&Event::Judged { proposal: signed.clone(), valid, timely });
             let outputs = self.agreement.on_proposal(
@@ -736,6 +761,35 @@ impl Closer {
             return;
         }
         self.need_value = None;
+        // Once coins can be staked behind validators, a validator earns for
+        // an epoch only if its statement is among those the checkpoint was
+        // built from (see `close::earners`). One this validator could not
+        // reach where its stake says it is, is no use to wallets and miners
+        // either: its statement is left out, so it earns nothing this time.
+        // Never at the cost of the close: if what is left is not enough to
+        // close with, every statement goes in as before.
+        let reached: Vec<(u16, Hash32)> = merged
+            .iter()
+            .filter(|(validator, _)| *validator == self.me || !env.unreached.contains(validator))
+            .copied()
+            .collect();
+        let merged = if env.committee.delegating()
+            && reached.len() < merged.len()
+            && self.quorum(self.weight_of(reached.iter().map(|(validator, _)| validator)))
+        {
+            let left_out: Vec<String> = merged
+                .iter()
+                .filter(|entry| !reached.contains(entry))
+                .map(|(validator, _)| (validator + 1).to_string())
+                .collect();
+            self.note(format!(
+                "round {round}: left out the statement of validator {}, not reached at its address",
+                left_out.join(", ")
+            ));
+            reached
+        } else {
+            merged
+        };
         let statements: Vec<&Statement> = merged.iter().map(|(_, digest)| &self.statements[digest].body).collect();
         let Ok(orders) = self.union(&merged, env) else { return };
         let time = env.unix.max(env.previous_time);
@@ -996,6 +1050,8 @@ mod tests {
         audit: bool,
         steps: usize,
         random: u64,
+        /// The validators each one has not been able to reach.
+        unreached: Vec<BTreeSet<u16>>,
     }
 
     impl Drop for Sim {
@@ -1043,6 +1099,7 @@ mod tests {
                 audit: false,
                 steps: 0,
                 random: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
+                unreached: vec![BTreeSet::new(); validators],
                 committee,
             };
             // Each account makes one payment, and each validator has heard
@@ -1132,6 +1189,7 @@ mod tests {
                 unix: 1_000,
                 sign: &mut sign,
                 order: &order,
+                unreached: &self.unreached[v],
             };
             let out = step(closer.as_mut().unwrap(), &mut env);
             self.steps += 1;
@@ -1238,6 +1296,15 @@ mod tests {
                 node.read[v] = 0;
             }
             self.nodes[v].read.fill(0);
+        }
+
+        /// Who put forward the checkpoint that was decided.
+        fn proposer_of(&self, checkpoint: &Checkpoint) -> usize {
+            let found = self.said.iter().find_map(|(from, message)| match message {
+                Message::Proposal(signed) if signed.body.checkpoint.digest() == checkpoint.digest() => Some(*from),
+                _ => None,
+            });
+            found.unwrap()
         }
 
         fn decided(&self, v: usize) -> Option<Hash32> {
@@ -1371,6 +1438,102 @@ mod tests {
                 assert_eq!(checkpoint.payments as usize, recorded.len(), "seed {seed}");
             }
             assert!(checkpoint.payments as usize <= recorded.len());
+        }
+    }
+
+    #[test]
+    fn a_validator_the_others_cannot_reach_is_left_out_once_coins_are_staked_behind_validators() {
+        let mut kept_before = 0;
+        for seed in 1..=20 {
+            for delegating in [true, false] {
+                let mut sim = Sim::new("unreached", 4, 8, seed);
+                if delegating {
+                    sim.committee = sim.committee.with_delegation_from(0);
+                }
+                // Nobody has reached validator 3 at its address. It still
+                // takes part, and thinks nothing is wrong.
+                for v in 0..3 {
+                    sim.unreached[v].insert(3);
+                }
+                sim.run(|_| {});
+                sim.assert_consistent();
+                let checkpoint = sim.assert_agreed();
+                let has = checkpoint.merged.iter().any(|(validator, _)| *validator == 3);
+                if delegating {
+                    // Not even when its own turn to propose came.
+                    assert!(!has, "seed {seed}: its statement was merged all the same");
+                    assert_eq!(checkpoint.merged.len(), 3, "seed {seed}");
+                } else if has {
+                    kept_before += 1;
+                }
+            }
+        }
+        assert!(kept_before > 0, "before the upgrade nothing may change");
+    }
+
+    #[test]
+    fn validators_that_differ_on_who_can_be_reached_still_close() {
+        let (mut kept, mut left_out) = (0, 0);
+        for seed in 1..=40 {
+            let mut sim = Sim::new("differ", 4, 8, seed);
+            sim.committee = sim.committee.with_delegation_from(0);
+            // On even seeds half the vote cannot reach validator 3, which
+            // is more than the third that keeps it out of every checkpoint.
+            // On odd seeds only validator 0 cannot: then it is out only of
+            // the checkpoints validator 0 puts forward.
+            let blind = if seed % 2 == 0 { 2 } else { 1 };
+            for v in 0..blind {
+                sim.unreached[v].insert(3);
+            }
+            sim.run(|_| {});
+            sim.assert_consistent();
+            let checkpoint = sim.assert_agreed();
+            let has = checkpoint.merged.iter().any(|(validator, _)| *validator == 3);
+            if blind == 2 {
+                assert!(!has, "seed {seed}: half the vote could not reach it");
+            } else if sim.proposer_of(&checkpoint) == 0 {
+                assert!(!has, "seed {seed}: the proposer could not reach it");
+            }
+            if has { kept += 1 } else { left_out += 1 }
+        }
+        assert!(kept > 0 && left_out > 0, "kept {kept}, left out {left_out}");
+    }
+
+    #[test]
+    fn validators_that_never_agree_on_who_can_be_reached_close_all_the_same() {
+        for seed in 1..=5 {
+            let mut sim = Sim::new("never", 9, 6, seed);
+            sim.committee = sim.committee.with_delegation_from(0);
+            // A third of the vote cannot reach validator 6 and another
+            // third cannot reach validator 7: whatever is put forward, a
+            // third finds a statement in it that it would have left out.
+            for v in 0..3 {
+                sim.unreached[v].insert(6);
+            }
+            for v in 3..6 {
+                sim.unreached[v].insert(7);
+            }
+            sim.run(|_| {});
+            sim.assert_consistent();
+            sim.assert_agreed();
+        }
+    }
+
+    #[test]
+    fn nobody_is_left_out_when_the_close_needs_them() {
+        for seed in 1..=10 {
+            let mut sim = Sim::new("needed", 4, 8, seed);
+            sim.committee = sim.committee.with_delegation_from(0);
+            // Two of four out of reach: the other two are not enough to
+            // close with, so the statements go in as they always did.
+            for v in 0..4 {
+                sim.unreached[v].extend([2u16, 3].into_iter().filter(|other| *other as usize != v));
+            }
+            sim.run(|_| {});
+            sim.assert_consistent();
+            let checkpoint = sim.assert_agreed();
+            assert!(checkpoint.merged.len() >= 3, "seed {seed}");
+            assert!(checkpoint.merged.iter().any(|(validator, _)| *validator >= 2), "seed {seed}");
         }
     }
 
