@@ -24,7 +24,7 @@ use axum::extract::State;
 use axum::http::header;
 use axum::response::IntoResponse;
 use orien_ledger::delegation::WEIGHT_CAP;
-use orien_ledger::{AccountId, Member, Operator, coins};
+use orien_ledger::{AccountId, Kind, Member, Operator, coins};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -64,6 +64,58 @@ fn with_fresh(operator: &Operator, fresh: Option<u32>) -> Operator {
         operator.raise = None;
     }
     operator
+}
+
+/// What the orders of the hour under way changed for each validator: its
+/// own stake, what others have behind it, and how many others that is.
+#[derive(Default)]
+struct Hour {
+    own: HashMap<AccountId, i128>,
+    delegated: HashMap<AccountId, i128>,
+    backers: HashMap<AccountId, i64>,
+}
+
+impl Hour {
+    fn read(payments: &dyn Payments, orders: &[orien_ledger::Order]) -> Hour {
+        let mut hour = Hour::default();
+        // Each staker's coins behind each validator: at the checkpoint, and now.
+        let mut pairs: HashMap<(AccountId, AccountId), (u64, i128)> = HashMap::new();
+        for order in orders {
+            match order.kind {
+                Kind::Stake { .. } => *hour.own.entry(order.from).or_default() += order.amount as i128,
+                Kind::Unstake => *hour.own.entry(order.from).or_default() -= order.amount as i128,
+                Kind::Delegate | Kind::Undelegate => {
+                    let pair = pairs.entry((order.from, order.to)).or_insert_with(|| {
+                        let before = payments.behind(&order.from, &order.to);
+                        (before, before as i128)
+                    });
+                    let change = if matches!(order.kind, Kind::Delegate) {
+                        order.amount as i128
+                    } else {
+                        -(order.amount as i128).min(pair.1)
+                    };
+                    pair.1 += change;
+                    *hour.delegated.entry(order.to).or_default() += change;
+                }
+                _ => {}
+            }
+        }
+        for ((_, operator), (before, now)) in pairs {
+            let change = i64::from(now > 0) - i64::from(before > 0);
+            *hour.backers.entry(operator).or_default() += change;
+        }
+        hour
+    }
+
+    fn apply(&self, operator: &Operator) -> Operator {
+        let mut operator = operator.clone();
+        let moved = |value: u64, change: Option<&i128>| (value as i128 + change.copied().unwrap_or(0)).clamp(0, u64::MAX as i128) as u64;
+        operator.own = moved(operator.own, self.own.get(&operator.account));
+        operator.delegated = moved(operator.delegated, self.delegated.get(&operator.account));
+        let backers = operator.backers as i64 + self.backers.get(&operator.account).copied().unwrap_or(0);
+        operator.backers = backers.clamp(0, u32::MAX as i64) as u32;
+        operator
+    }
 }
 
 /// How long one look at the validators is good for.
@@ -407,12 +459,14 @@ impl Validators {
         });
         let priced: Vec<Option<bool>> =
             asked.iter().map(|(set, fresh)| if fresh.is_some() { Some(true) } else { *set }).collect();
+        // Stakes made since the checkpoint count at once too, everyone's.
+        let hour = Hour::read(payments, &payments.epoch_orders());
         let listed = orien_net::client::Operators {
             operators: listed
                 .operators
                 .iter()
                 .zip(&asked)
-                .map(|(operator, (_, fresh))| with_fresh(operator, *fresh))
+                .map(|(operator, (_, fresh))| hour.apply(&with_fresh(operator, *fresh)))
                 .collect(),
             ..listed
         };
@@ -621,6 +675,53 @@ mod tests {
         assert_eq!(newer("1.11.0", "1.11.0"), "1.11.0");
         assert_eq!(newer("nonsense", "1.0.0"), "1.0.0");
         assert_eq!(percent(75_000), "7.5");
+    }
+
+    /// Stakes as the last checkpoint left them, and nothing else.
+    struct Before(Vec<((AccountId, AccountId), u64)>);
+
+    impl Payments for Before {
+        fn epoch(&self) -> anyhow::Result<u64> { unimplemented!() }
+        fn received(&self, _: &AccountId, _: u64) -> anyhow::Result<Vec<crate::wallets::Incoming>> { unimplemented!() }
+        fn has_held(&self, _: &AccountId) -> anyhow::Result<bool> { unimplemented!() }
+        fn spendable(&self, _: &AccountId) -> anyhow::Result<u64> { unimplemented!() }
+        fn status(&self) -> anyhow::Result<crate::wallets::NetworkStatus> { unimplemented!() }
+        fn tokenomics(&self) -> anyhow::Result<crate::tokenomics::Tokenomics> { unimplemented!() }
+        fn behind(&self, account: &AccountId, operator: &AccountId) -> u64 {
+            self.0.iter().find(|(pair, _)| *pair == (*account, *operator)).map_or(0, |(_, amount)| *amount)
+        }
+    }
+
+    #[test]
+    fn stakes_made_this_hour_show_on_the_validator_at_once() {
+        let op = operator().account;
+        let (ana, ben, cy) = (Hash32([1; 32]), Hash32([2; 32]), Hash32([3; 32]));
+        let order = |kind: Kind, from: AccountId, to: AccountId, amount: u64| orien_ledger::Order {
+            kind,
+            from,
+            seq: 0,
+            to,
+            amount,
+            max_fee: 0,
+            next_key: Hash32([0; 32]),
+            spare: Hash32([0; 32]),
+        };
+        // Ben had 500 behind it at the checkpoint and takes it all out; Ana
+        // joins with 100 then 50; Cy adds to what he had; the operator
+        // unstakes 1,000 of its own.
+        let payments = Before(vec![((ben, op), 500 * COIN), ((cy, op), 200 * COIN)]);
+        let orders = [
+            order(Kind::Delegate, ana, op, 100 * COIN),
+            order(Kind::Delegate, ana, op, 50 * COIN),
+            order(Kind::Undelegate, ben, op, 900 * COIN),
+            order(Kind::Delegate, cy, op, 10 * COIN),
+            order(Kind::Unstake, op, op, 1_000 * COIN),
+        ];
+        let now = Hour::read(&payments, &orders).apply(&operator());
+        assert_eq!(now.own, 9_000 * COIN);
+        assert_eq!(now.delegated, (50_000 + 150 - 500 + 10) * COIN, "an unstake takes no more than was there");
+        assert_eq!(now.backers, 12, "Ana joined, Ben left, Cy stayed");
+        assert_eq!(Hour::read(&payments, &[]).apply(&operator()), operator());
     }
 
     #[test]

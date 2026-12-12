@@ -8,7 +8,7 @@ use borsh::{BorshDeserialize, BorshSerialize};
 use orien_crypto::Hash32;
 use orien_ledger::close::{self, Decided, Share};
 use orien_ledger::{
-    Account, AccountId, Certificate, Committee, Confirmation, Delegations, Escrow, Genesis, Kind, Member, Operator,
+    Account, AccountId, Certificate, Committee, Confirmation, Delegations, Escrow, Genesis, Kind, Member, Operator, Order,
     Receipt, Reject, SignedOrder, Signer, State, Vote, account_root, authorized, delegations_root, lock_hash,
 };
 
@@ -533,6 +533,38 @@ impl Client {
             }
         }
         said
+    }
+
+    /// The orders of the hour under way, final already: this epoch's
+    /// certificates as one validator logged them, each checked against the
+    /// committee. The lists of validators and stakes are of the last
+    /// checkpoint; these say what changed since. `None` when no validator
+    /// answers for this epoch.
+    pub fn epoch_orders(&self) -> Option<Vec<Order>> {
+        const PAGE: u32 = 512;
+        let epoch = self.epoch();
+        let committee = self.committee();
+        (0..self.validators()).find_map(|index| {
+            let mut orders = Vec::new();
+            let mut from = 0u64;
+            loop {
+                let request = Request::Sync { epoch, certs: from, messages: u64::MAX, max: PAGE };
+                let Ok(Response::Sync { epoch: theirs, certs, certs_total, .. }) = self.call(index, &request) else {
+                    return None;
+                };
+                if theirs != epoch {
+                    return None;
+                }
+                let read = certs.len() as u64;
+                orders.extend(
+                    certs.into_iter().filter(|c| committee.verify_certificate(c).is_ok()).map(|c| c.order),
+                );
+                from += read;
+                if read == 0 || from >= certs_total {
+                    return Some(orders);
+                }
+            }
+        })
     }
 
     /// A commission `operator` set since the last checkpoint, which the
