@@ -44,6 +44,7 @@ pub mod room_bot;
 pub mod screen;
 pub mod social;
 pub mod translate;
+pub mod typing;
 pub mod store;
 pub mod support;
 pub mod swaps;

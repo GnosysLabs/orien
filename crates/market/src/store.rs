@@ -431,6 +431,27 @@ impl Store {
             // The message a message answers, quoted above it (as in the group chat).
             self.db.execute("ALTER TABLE messages ADD COLUMN reply_to INTEGER REFERENCES messages(id) ON DELETE SET NULL", [])?;
         }
+        let has_edited: bool = self.db.query_row(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('messages') WHERE name = 'edited'",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_edited {
+            // When the sender last changed its words (0: never).
+            self.db.execute("ALTER TABLE messages ADD COLUMN edited INTEGER NOT NULL DEFAULT 0", [])?;
+        }
+        self.db.execute_batch(
+            "-- Photos on a direct message (kind 'photo'): uploaded through the
+             -- Community's photo upload, then moved here when it's sent.
+             CREATE TABLE IF NOT EXISTS message_pictures (
+                 name TEXT PRIMARY KEY,
+                 message INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+                 position INTEGER NOT NULL,
+                 width INTEGER NOT NULL,
+                 height INTEGER NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS message_pictures_by_message ON message_pictures(message, position);",
+        )?;
         let has_cleared: bool = self.db.query_row(
             "SELECT COUNT(*) > 0 FROM pragma_table_info('conversations') WHERE name = 'buyer_cleared'",
             [],

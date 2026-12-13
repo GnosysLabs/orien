@@ -214,6 +214,15 @@ impl Store {
                  seen INTEGER NOT NULL
              );",
         )?;
+        // Added for editing: when the author last changed its words (0: never).
+        let has_edited: bool = self.db.query_row(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('room_messages') WHERE name = 'edited'",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_edited {
+            self.db.execute("ALTER TABLE room_messages ADD COLUMN edited INTEGER NOT NULL DEFAULT 0", [])?;
+        }
         self.create_room_bot_tables()?;
         Ok(())
     }
@@ -644,6 +653,29 @@ impl Store {
         Ok(json!({ "people": people, "count": count }))
     }
 
+    /// Who of `typing` the viewer may see writing, by name: never anyone
+    /// hidden from them. At most five.
+    pub fn room_typing(&self, viewer: Option<i64>, typing: &[i64]) -> Result<Value> {
+        let mut people = Vec::new();
+        for &account in typing {
+            let found: Option<String> = self
+                .db
+                .query_row(
+                    &format!("SELECT a.name FROM accounts a WHERE a.id = ?1 AND NOT {}", hidden("a.id")),
+                    params![account, viewer.unwrap_or(-1)],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if let Some(name) = found {
+                people.push(json!({ "id": account, "name": name }));
+            }
+            if people.len() >= 5 {
+                break;
+            }
+        }
+        Ok(json!(people))
+    }
+
     /// Red envelopes stay up: people are opening them.
     fn not_an_envelope(&self, id: i64) -> Result<()> {
         let envelope: bool = self.db.query_row("SELECT EXISTS (SELECT 1 FROM envelopes WHERE room_message = ?1)", [id], |r| r.get(0))?;
@@ -659,6 +691,61 @@ impl Store {
             self.bump_room_message(id)?;
         }
         Ok(taken == 1)
+    }
+
+    /// Checks `author` may change their message `id` to `body`, before the
+    /// new words are screened: only their own words, never a red envelope,
+    /// a wheel win or a shared post. Gives the tidied words.
+    pub fn room_check_edit(&self, author: i64, id: i64, body: &str) -> Result<String> {
+        self.may_talk(author)?;
+        let found: Option<(String, bool)> = self
+            .db
+            .query_row(
+                "SELECT body, EXISTS (SELECT 1 FROM room_pictures WHERE message = ?1) OR EXISTS (SELECT 1 FROM room_gifs WHERE message = ?1)
+                 FROM room_messages WHERE id = ?1 AND author = ?2 AND removed = 0",
+                params![id, author],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?;
+        let Some((old, media)) = found else { bail!("that message isn't yours to change") };
+        let special: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM envelopes WHERE room_message = ?1) OR EXISTS (SELECT 1 FROM room_posts WHERE message = ?1)",
+            [id],
+            |row| row.get(0),
+        )?;
+        if special || self.room_wheel(id)?.is_some() || (old.is_empty() && !media) {
+            bail!("only words can be edited");
+        }
+        let body = body.trim().replace("\r\n", "\n");
+        if body.chars().count() > MAX_MESSAGE {
+            bail!("a message is at most {MAX_MESSAGE} characters");
+        }
+        if body.chars().any(|c| c.is_control() && c != '\n') {
+            bail!("a message can't hold control characters");
+        }
+        if crate::support::looks_like_phrase(&body) {
+            bail!("that looks like recovery words, so it wasn't sent: never share them with anyone. Orien will never ask for them");
+        }
+        if body.is_empty() && !media {
+            bail!("write something first, or delete the message");
+        }
+        Ok(body)
+    }
+
+    /// Changes the words of `author`'s message, screened already. Everyone
+    /// sees the new words, marked edited. The people it names are found
+    /// again, but nobody is told twice: only the first words ring the bell.
+    pub fn room_edit(&self, author: i64, id: i64, body: &str) -> Result<()> {
+        let body = self.room_check_edit(author, id, body)?;
+        let named = self.room_named(author, &body)?;
+        self.db.execute("UPDATE room_messages SET body = ?2, edited = ?3 WHERE id = ?1", params![id, body, now() as i64])?;
+        self.db.execute("DELETE FROM room_mentions WHERE message = ?1", [id])?;
+        for (account, _) in named {
+            self.db.execute("INSERT OR IGNORE INTO room_mentions (message, account) VALUES (?1, ?2)", params![id, account])?;
+        }
+        self.db.execute("DELETE FROM room_links WHERE message = ?1", [id])?;
+        self.bump_room_message(id)?;
+        Ok(())
     }
 
     /// Takes a message down: by a moderator, or from the dashboard (None).
@@ -788,21 +875,34 @@ impl Store {
             "SELECT m.id, m.author, a.name, a.picture, m.body, m.reply_to, m.created,
                     EXISTS (SELECT 1 FROM verified_wallets v WHERE v.account = m.author AND v.proven IS NOT NULL),
                     EXISTS (SELECT 1 FROM room_bans b WHERE b.account = m.author),
-                    EXISTS (SELECT 1 FROM room_moderators d WHERE d.account = m.author)
+                    EXISTS (SELECT 1 FROM room_moderators d WHERE d.account = m.author),
+                    m.edited
              FROM room_messages m JOIN accounts a ON a.id = m.author
              WHERE {filter} AND NOT {}
              ORDER BY m.id {order} LIMIT {limit}",
             hidden("m.author")
         ))?;
-        type Row = (i64, i64, String, Option<String>, String, Option<i64>, i64, bool, bool, bool);
+        type Row = (i64, i64, String, Option<String>, String, Option<i64>, i64, bool, bool, bool, i64);
         let rows: Vec<Row> = statement
             .query_map(params![key, viewer], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?, row.get(9)?))
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                    row.get(5)?,
+                    row.get(6)?,
+                    row.get(7)?,
+                    row.get(8)?,
+                    row.get(9)?,
+                    row.get(10)?,
+                ))
             })?
             .collect::<rusqlite::Result<_>>()?;
         let mut messages = Vec::with_capacity(rows.len());
         let bot = self.room_bot_id()?;
-        for (id, author, name, picture, body, reply_to, created, verified, banned, is_moderator) in rows {
+        for (id, author, name, picture, body, reply_to, created, verified, banned, is_moderator, edited) in rows {
             let reply_to = match reply_to {
                 Some(target) => self.room_quote(target, viewer)?,
                 None => None,
@@ -847,6 +947,9 @@ impl Store {
                 "envelope": self.room_envelope(id, viewer)?,
                 "wheel": self.room_wheel(id)?,
             }));
+            if edited > 0 {
+                messages.last_mut().expect("just pushed")["edited"] = json!(edited);
+            }
             // A Community post shared here: shown as a card. A message that
             // is only the post says so in words too, for apps without cards.
             if let Some(post) = self.room_shared_post(id, (viewer >= 0).then_some(viewer))? {
@@ -1062,7 +1165,8 @@ impl Store {
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/market/room/messages", get(page).post(send))
-        .route("/api/market/room/messages/{id}", axum::routing::delete(remove))
+        .route("/api/market/room/messages/{id}", axum::routing::delete(remove).patch(edit))
+        .route("/api/market/room/typing", post(typing))
         .route("/api/market/room/messages/{id}/react", post(react))
         .route("/api/market/room/read", post(mark_read))
         .route("/api/market/room/people", get(people))
@@ -1093,6 +1197,7 @@ async fn page(State(app): State<Arc<App>>, headers: HeaderMap, Query(ask): Query
     }
     let mut answer = store.room_page(viewer, &ask)?;
     answer["here"] = store.room_here(viewer)?;
+    answer["typing"] = store.room_typing(viewer, &app.typing.who(crate::typing::Place::Room, viewer))?;
     answer["reactions"] = json!(REACTIONS);
     answer["max"] = json!(MAX_MESSAGE);
     answer["max_pictures"] = json!(MAX_PICTURES);
@@ -1154,6 +1259,7 @@ async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json
         .room_send_with(author, &given.body, &given.pictures, given.gif.as_ref(), given.reply_to)
         .map_err(refused)?;
     let id = sent.id;
+    app.typing.mark(crate::typing::Place::Room, author, false);
     // The first link's preview, as for a post: the message redraws once
     // it's fetched.
     if let Some(link) = crate::links::first_link(&given.body)
@@ -1179,6 +1285,49 @@ async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json
     // Named Orien's bot, or answered it: it answers in a moment.
     let bot = crate::room_bot::asked(&app, author, id, &sent.named, given.reply_to);
     Ok(Json(json!({ "id": id, "bot": bot })).into_response())
+}
+
+#[derive(Deserialize)]
+pub struct NewWords {
+    body: String,
+}
+
+/// Changes the words of one's own message; the new words are screened as
+/// any message is.
+async fn edit(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(given): Json<NewWords>) -> Result<Response, Failure> {
+    let author = app.signed_in(&headers)?;
+    let text = app.store().room_check_edit(author, id, &given.body).map_err(refused)?;
+    if !text.is_empty() {
+        let words = text.clone();
+        screened(&app, "message", move |s| s.message(&words)).await?;
+    }
+    app.store().room_edit(author, id, &text).map_err(refused)?;
+    if let Some(link) = crate::links::first_link(&text)
+        && app.store().link_room_message(id, &link).unwrap_or(false)
+    {
+        let app = app.clone();
+        tokio::task::spawn_blocking(move || crate::community::preview(&app, &link));
+    }
+    Ok(Json(json!({ "edited": true })).into_response())
+}
+
+#[derive(Deserialize)]
+pub struct TypingNow {
+    /// False when they stopped (cleared the box); sending stops it too.
+    #[serde(default = "yes")]
+    on: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// The signed-in person is writing in the group chat (or stopped).
+async fn typing(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json<TypingNow>) -> Result<Response, Failure> {
+    let account = app.signed_in(&headers)?;
+    app.store().may_talk(account).map_err(refused)?;
+    app.typing.mark(crate::typing::Place::Room, account, given.on);
+    Ok(Json(json!({})).into_response())
 }
 
 #[derive(Deserialize)]
@@ -1510,6 +1659,38 @@ mod tests {
         assert_eq!(store.account(maya).unwrap().unwrap().picture, None);
         assert_eq!(store.set_banner(maya, None).unwrap().as_deref(), Some("ban.jpg"));
         assert_eq!(store.clear_picture(maya).unwrap(), None);
+    }
+
+    #[test]
+    fn authors_edit_their_own_words_and_everyone_sees_them_marked_edited() {
+        let (store, maya, sam, ana) = people();
+        let id = store.room_send(maya, "hello evryone", &[], None, None).unwrap();
+        let version = store.room_version().unwrap();
+        assert!(store.room_edit(sam, id, "mine now").is_err(), "only the author");
+        assert!(store.room_edit(maya, id, "  ").is_err(), "words stay, or it's deleted");
+        store.room_edit(maya, id, "hello everyone @Sam").unwrap();
+        let page = store.room_page(Some(ana), &ask(Some(0), None, None, None)).unwrap();
+        let m = &page["messages"][0];
+        assert_eq!(m["body"], "hello everyone @Sam");
+        assert!(m["edited"].as_i64().unwrap() > 0);
+        assert_eq!(m["mentions"][0]["name"], "Sam");
+        let poll = store.room_page(Some(ana), &ask(Some(id), None, None, Some(version))).unwrap();
+        assert_eq!(poll["changed"][0]["body"], "hello everyone @Sam", "apps polling for changes get it");
+        store.room_remove_own(maya, id).unwrap();
+        assert!(store.room_edit(maya, id, "back").is_err(), "a deleted message stays gone");
+        let plain = store.room_send(sam, "never edited", &[], None, None).unwrap();
+        let page = store.room_page(Some(ana), &ask(Some(plain - 1), None, None, None)).unwrap();
+        assert!(page["messages"][0].get("edited").is_none());
+    }
+
+    #[test]
+    fn typing_names_only_people_the_reader_can_see() {
+        let (store, maya, sam, ana) = people();
+        store.block_account(ana, sam, true).unwrap();
+        let shown = store.room_typing(Some(ana), &[maya, sam]).unwrap();
+        assert_eq!(shown.as_array().unwrap().len(), 1);
+        assert_eq!(shown[0]["name"], "Maya");
+        assert_eq!(store.room_typing(None, &[maya, sam]).unwrap().as_array().unwrap().len(), 2);
     }
 
     #[test]

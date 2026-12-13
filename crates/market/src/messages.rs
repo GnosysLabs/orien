@@ -14,6 +14,13 @@ pub const NEW_CONVERSATIONS_A_DAY: i64 = 10;
 pub const MESSAGES_A_DAY: i64 = 300;
 /// A GIF message's text, for previews, alerts and apps that don't show GIFs yet.
 pub const GIF_BODY: &str = "GIF";
+/// A photo message's text, for previews, alerts and apps that don't show
+/// photos in messages yet.
+pub const PHOTO_BODY: &str = "Photo";
+/// What a message deleted for everyone says, to apps that don't know.
+pub const DELETED_BODY: &str = "This message was deleted";
+/// Photos one message may carry.
+pub const MAX_PICTURES: usize = 4;
 /// How much of an answered message is quoted.
 const QUOTE: usize = 120;
 
@@ -45,6 +52,13 @@ pub struct Message {
     /// the reader left it (`me`), and who did (`names`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub reactions: Vec<serde_json::Value>,
+    /// Photos (kind "photo"), in order: name, width and height. The body
+    /// says "Photo", so older apps and previews still read sensibly.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pictures: Vec<serde_json::Value>,
+    /// When the sender last changed its words, if they did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edited: Option<u64>,
 }
 
 /// What kind of message, with its amount.
@@ -57,6 +71,8 @@ pub enum Kind {
     Envelope(u64),
     /// A GIF from KLIPY, kept beside the message.
     Gif,
+    /// Photos, kept beside the message.
+    Photo,
 }
 
 impl Kind {
@@ -67,6 +83,7 @@ impl Kind {
             Kind::Paid(amount) => ("paid", Some(amount)),
             Kind::Envelope(amount) => ("envelope", Some(amount)),
             Kind::Gif => ("gif", None),
+            Kind::Photo => ("photo", None),
         }
     }
 }
@@ -371,6 +388,149 @@ impl Store {
         Ok((message, notice))
     }
 
+    /// Checks photos uploaded first through the Community's photo upload,
+    /// before they're sent.
+    pub fn check_message_pictures(&self, sender: i64, pictures: &[String]) -> Result<()> {
+        if pictures.is_empty() {
+            bail!("pick a photo first");
+        }
+        if pictures.len() > MAX_PICTURES {
+            bail!("a message has at most {MAX_PICTURES} photos");
+        }
+        for name in pictures {
+            let mine: bool = self.db.query_row(
+                "SELECT COUNT(*) > 0 FROM post_pictures WHERE name = ?1 AND account = ?2 AND post IS NULL",
+                params![name, sender],
+                |row| row.get(0),
+            )?;
+            if !mine {
+                bail!("a photo on this message wasn't uploaded by you, or is used already");
+            }
+        }
+        Ok(())
+    }
+
+    /// Adds photos, uploaded (and screened) already, as one message.
+    pub fn send_photos(&self, conversation: i64, sender: i64, pictures: &[String], reply_to: Option<i64>) -> Result<(Message, Option<Notice>)> {
+        self.check_message_pictures(sender, pictures)?;
+        self.check_reply(conversation, sender, reply_to)?;
+        let (mut message, notice) = self.post_message(conversation, sender, PHOTO_BODY, Kind::Photo)?;
+        self.keep_reply(&mut message, reply_to)?;
+        for (position, name) in pictures.iter().enumerate() {
+            let (width, height): (i64, i64) =
+                self.db.query_row("SELECT width, height FROM post_pictures WHERE name = ?1", [name], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            self.db.execute("DELETE FROM post_pictures WHERE name = ?1", [name])?;
+            self.db.execute(
+                "INSERT INTO message_pictures (name, message, position, width, height) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![name, message.id, position as i64, width, height],
+            )?;
+        }
+        message.pictures = self.message_pictures(message.id)?;
+        Ok((message, notice))
+    }
+
+    fn message_pictures(&self, message: i64) -> Result<Vec<serde_json::Value>> {
+        let mut statement = self.db.prepare_cached("SELECT name, width, height FROM message_pictures WHERE message = ?1 ORDER BY position")?;
+        let rows = statement.query_map([message], |row| {
+            Ok(serde_json::json!({ "name": row.get::<_, String>(0)?, "width": row.get::<_, i64>(1)?, "height": row.get::<_, i64>(2)? }))
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The photo files a message holds, for the server to remove once it's deleted.
+    pub fn message_picture_names(&self, message: i64) -> Result<Vec<String>> {
+        let mut statement = self.db.prepare("SELECT name FROM message_pictures WHERE message = ?1")?;
+        Ok(statement.query_map([message], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// One of `sender`'s own messages they can still see, with its kind.
+    fn own_message(&self, conversation: i64, sender: i64, message: i64) -> Result<String> {
+        let (buyer, _) = self.sides(conversation, sender)?;
+        let cleared = self.cleared(conversation, sender == buyer)?;
+        let kind: Option<String> = self
+            .db
+            .query_row(
+                "SELECT kind FROM messages WHERE id = ?1 AND conversation = ?2 AND sender = ?3 AND id > ?4",
+                params![message, conversation, sender, cleared],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match kind {
+            Some(kind) if kind == "deleted" => bail!("that message is deleted already"),
+            Some(kind) => Ok(kind),
+            None => bail!("that message isn't yours to change"),
+        }
+    }
+
+    /// Checks `sender` may change a message of theirs to `body`, before the
+    /// new words are screened. Only words can be changed. Gives them tidied.
+    pub fn check_edit(&self, conversation: i64, sender: i64, message: i64, body: &str) -> Result<String> {
+        let body = Store::message_text(body)?;
+        if self.own_message(conversation, sender, message)? != "text" {
+            bail!("only words can be edited");
+        }
+        Ok(body)
+    }
+
+    /// Changes the words of `sender`'s own message, screened already. Both
+    /// sides see the new words, marked edited.
+    pub fn edit_message(&self, conversation: i64, sender: i64, message: i64, body: &str) -> Result<Message> {
+        let body = self.check_edit(conversation, sender, message, body)?;
+        self.db.execute("UPDATE messages SET body = ?2, edited = ?3 WHERE id = ?1", params![message, body, now()])?;
+        self.db.execute("DELETE FROM message_links WHERE message = ?1", [message])?;
+        self.message_by_id(message, sender)
+    }
+
+    /// Deletes `sender`'s own message for both sides: its words, photos, GIF
+    /// and reactions go, and it says it was deleted. Payment requests, paid
+    /// notes and red envelopes stay: they're records of money.
+    pub fn delete_message(&self, conversation: i64, sender: i64, message: i64) -> Result<()> {
+        let kind = self.own_message(conversation, sender, message)?;
+        if !["text", "gif", "photo"].contains(&kind.as_str()) {
+            bail!("payments and red envelopes can't be deleted");
+        }
+        self.db.execute("UPDATE messages SET body = ?2, kind = 'deleted', edited = 0 WHERE id = ?1", params![message, DELETED_BODY])?;
+        for table in ["message_gifs", "message_pictures", "message_reactions", "message_links"] {
+            self.db.execute(&format!("DELETE FROM {table} WHERE message = ?1"), [message])?;
+        }
+        Ok(())
+    }
+
+    /// One message whole, as `viewer` sees it.
+    fn message_by_id(&self, message: i64, viewer: i64) -> Result<Message> {
+        let (mut m, target): (Message, Option<i64>) = self.db.query_row(
+            "SELECT id, sender, body, kind, amount, created, reply_to, edited FROM messages WHERE id = ?1",
+            [message],
+            |row| Ok((Store::message_row(row)?, row.get(6)?)),
+        )?;
+        if let Some(target) = target {
+            m.reply_to = self.message_quote(target)?;
+        }
+        m.reactions = self.message_reactions(m.id, viewer)?;
+        m.gif = self.message_gif(m.id)?;
+        m.pictures = self.message_pictures(m.id)?;
+        Ok(m)
+    }
+
+    /// A message from a row of id, sender, body, kind, amount, created, _, edited.
+    fn message_row(row: &rusqlite::Row) -> rusqlite::Result<Message> {
+        let edited: i64 = row.get(7)?;
+        Ok(Message {
+            id: row.get(0)?,
+            sender: row.get(1)?,
+            body: row.get(2)?,
+            kind: row.get(3)?,
+            amount: row.get::<_, Option<i64>>(4)?.map(|a| a as u64),
+            created: row.get(5)?,
+            envelope: None,
+            gif: None,
+            reply_to: None,
+            reactions: Vec::new(),
+            pictures: Vec::new(),
+            edited: (edited > 0).then_some(edited as u64),
+        })
+    }
+
     /// Whether `sender` may answer `reply_to`: a message of this
     /// conversation that they can still see (not from before they deleted it).
     pub fn check_reply(&self, conversation: i64, sender: i64, reply_to: Option<i64>) -> Result<()> {
@@ -378,7 +538,7 @@ impl Store {
         let (buyer, _) = self.sides(conversation, sender)?;
         let cleared = self.cleared(conversation, sender == buyer)?;
         let there: bool = self.db.query_row(
-            "SELECT COUNT(*) > 0 FROM messages WHERE id = ?1 AND conversation = ?2 AND id > ?3",
+            "SELECT COUNT(*) > 0 FROM messages WHERE id = ?1 AND conversation = ?2 AND id > ?3 AND kind != 'deleted'",
             params![target, conversation, cleared],
             |row| row.get(0),
         )?;
@@ -427,7 +587,7 @@ impl Store {
         let sender: Option<i64> = self
             .db
             .query_row(
-                "SELECT sender FROM messages WHERE id = ?1 AND conversation = ?2 AND id > ?3",
+                "SELECT sender FROM messages WHERE id = ?1 AND conversation = ?2 AND id > ?3 AND kind != 'deleted'",
                 params![message, conversation, cleared],
                 |row| row.get(0),
             )
@@ -590,7 +750,20 @@ impl Store {
             }
             _ => None,
         };
-        let message = Message { id, sender, body: body.to_string(), kind: kind_name.into(), amount, created: at, envelope: None, gif: None, reply_to: None, reactions: Vec::new() };
+        let message = Message {
+            id,
+            sender,
+            body: body.to_string(),
+            kind: kind_name.into(),
+            amount,
+            created: at,
+            envelope: None,
+            gif: None,
+            reply_to: None,
+            reactions: Vec::new(),
+            pictures: Vec::new(),
+            edited: None,
+        };
         Ok((message, notice))
     }
 
@@ -611,26 +784,10 @@ impl Store {
         let mut statement = self
             .db
             .prepare(
-                "SELECT id, sender, body, kind, amount, created, reply_to FROM messages WHERE conversation = ?1 AND id > ?2 ORDER BY id",
+                "SELECT id, sender, body, kind, amount, created, reply_to, edited FROM messages WHERE conversation = ?1 AND id > ?2 ORDER BY id",
             )?;
         let rows: Vec<(Message, Option<i64>)> = statement
-            .query_map(params![conversation, cleared], |row| {
-                Ok((
-                    Message {
-                        id: row.get(0)?,
-                        sender: row.get(1)?,
-                        body: row.get(2)?,
-                        kind: row.get(3)?,
-                        amount: row.get::<_, Option<i64>>(4)?.map(|a| a as u64),
-                        created: row.get(5)?,
-                        envelope: None,
-                        gif: None,
-                        reply_to: None,
-                        reactions: Vec::new(),
-                    },
-                    row.get(6)?,
-                ))
-            })?
+            .query_map(params![conversation, cleared], |row| Ok((Store::message_row(row)?, row.get(6)?)))?
             .collect::<rusqlite::Result<_>>()?;
         let mut messages = Vec::with_capacity(rows.len());
         for (mut message, target) in rows {
@@ -648,6 +805,9 @@ impl Store {
         }
         for message in messages.iter_mut().filter(|m| m.kind == "gif") {
             message.gif = self.message_gif(message.id)?;
+        }
+        for message in messages.iter_mut().filter(|m| m.kind == "photo") {
+            message.pictures = self.message_pictures(message.id)?;
         }
         let last = messages.last().map_or(0, |m| m.id);
         if mark {
@@ -716,6 +876,8 @@ impl Store {
                     gif: None,
                     reply_to: None,
                     reactions: Vec::new(),
+                    pictures: Vec::new(),
+                    edited: None,
                 }),
                 None => None,
             };
@@ -918,6 +1080,63 @@ mod tests {
         assert_eq!(seen.last.unwrap().kind, "paid");
         let (_, his) = store.read(c, sam).unwrap();
         assert_eq!(his.len(), 4);
+    }
+
+    #[test]
+    fn senders_edit_and_delete_their_own_messages_for_both_sides() {
+        let (store, maya, sam, _) = store_with_listing();
+        let c = store.direct_conversation(sam, "Maya").unwrap();
+        let (hi, _) = store.send(c, sam, "Helo", None).unwrap();
+        let (answer, _) = store.send(c, maya, "Hi!", Some(hi.id)).unwrap();
+        assert!(store.edit_message(c, maya, hi.id, "mine").is_err(), "only the sender");
+        let edited = store.edit_message(c, sam, hi.id, "Hello").unwrap();
+        assert_eq!((edited.body.as_str(), edited.edited.is_some()), ("Hello", true));
+        let (_, hers) = store.read(c, maya).unwrap();
+        assert_eq!((hers[0].body.as_str(), hers[0].edited.is_some()), ("Hello", true));
+        assert_eq!(hers[1].reply_to.as_ref().unwrap()["body"], "Hello", "the quote shows the new words");
+        assert!(hers[1].edited.is_none());
+
+        store.message_react(c, maya, hi.id, "👍").unwrap();
+        store.delete_message(c, sam, hi.id).unwrap();
+        let (_, hers) = store.read(c, maya).unwrap();
+        assert_eq!((hers[0].kind.as_str(), hers[0].body.as_str()), ("deleted", super::DELETED_BODY));
+        assert!(hers[0].reactions.is_empty());
+        assert_eq!(hers[1].reply_to.as_ref().unwrap()["kind"], "deleted");
+        assert!(store.edit_message(c, sam, hi.id, "back").is_err(), "deleted stays deleted");
+        assert!(store.delete_message(c, sam, hi.id).is_err());
+        assert!(store.message_react(c, maya, hi.id, "👍").is_err());
+        assert!(store.send(c, maya, "re", Some(hi.id)).is_err(), "nothing to answer");
+        store.delete_message(c, maya, answer.id).unwrap();
+
+        // Payments are records of money: they stay.
+        let (store, maya, sam, listing) = store_with_listing();
+        let about = store.conversation_about(sam, listing).unwrap();
+        store.send(about, sam, "Hi", None).unwrap();
+        let (request, _) = store.request_payment(about, maya, 5).unwrap();
+        assert!(store.delete_message(about, maya, request.id).is_err());
+        assert!(store.edit_message(about, maya, request.id, "free").is_err());
+    }
+
+    #[test]
+    fn photos_go_in_a_message_of_their_own() {
+        let (store, maya, sam, _) = store_with_listing();
+        let c = store.direct_conversation(sam, "Maya").unwrap();
+        store.add_post_picture(sam, "a.jpg", 800, 600).unwrap();
+        store.add_post_picture(sam, "b.jpg", 600, 800).unwrap();
+        store.add_post_picture(maya, "hers.jpg", 10, 10).unwrap();
+        assert!(store.send_photos(c, sam, &["hers.jpg".into()], None).is_err(), "only one's own uploads");
+        assert!(store.send_photos(c, sam, &[], None).is_err());
+        let (sent, _) = store.send_photos(c, sam, &["a.jpg".into(), "b.jpg".into()], None).unwrap();
+        assert_eq!((sent.kind.as_str(), sent.body.as_str(), sent.pictures.len()), ("photo", super::PHOTO_BODY, 2));
+        assert!(store.send_photos(c, sam, &["a.jpg".into()], None).is_err(), "used already");
+        let (seen, hers) = store.read(c, maya).unwrap();
+        assert_eq!(hers[0].pictures[1]["name"], "b.jpg");
+        assert_eq!(seen.last.unwrap().body, "Photo", "the list reads sensibly");
+        assert!(store.edit_message(c, sam, sent.id, "words").is_err(), "photos aren't edited");
+        assert_eq!(store.message_picture_names(sent.id).unwrap().len(), 2);
+        store.delete_message(c, sam, sent.id).unwrap();
+        let (_, hers) = store.read(c, maya).unwrap();
+        assert!(hers[0].pictures.is_empty());
     }
 
     #[test]
