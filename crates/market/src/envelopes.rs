@@ -833,10 +833,32 @@ fn incoming(network: &dyn crate::wallets::Payments, to: &orien_ledger::AccountId
 
 /// Payment numbers of payments of exactly `amount` from `from` to `to` since `epoch`.
 pub(crate) fn paid(network: &dyn crate::wallets::Payments, from: &orien_ledger::AccountId, to: &orien_ledger::AccountId, amount: u64, epoch: u64) -> Vec<u64> {
+    payment_history(from, amount, epoch, |start| network.earnings(to, start)).sequences
+}
+
+pub(crate) struct PaymentHistory {
+    pub sequences: Vec<u64>,
+    /// Exclusive end of the unbroken range of closed epochs starting at the requested epoch.
+    pub closed_until: u64,
+}
+
+pub(crate) fn payment_history(
+    from: &orien_ledger::AccountId,
+    amount: u64,
+    epoch: u64,
+    mut page: impl FnMut(u64) -> Option<orien_net::history::HistoryPage>,
+) -> PaymentHistory {
     let mut start = epoch;
-    let mut found = Vec::new();
-    while let Some(history) = network.earnings(to, start) {
-        found.extend(history.entries.into_iter().filter_map(|entry| {
+    let mut found = PaymentHistory { sequences: Vec::new(), closed_until: epoch };
+    while let Some(history) = page(start) {
+        // An entry can prove payment even on a partial page. Only complete,
+        // checkpointed history can establish that a failed send never landed.
+        if found.closed_until == start && history.since <= start {
+            let end = history.next.unwrap_or(history.epoch).min(history.epoch);
+            let gap = history.unknown.iter().copied().min().unwrap_or(end);
+            found.closed_until = end.min(gap).max(start);
+        }
+        found.sequences.extend(history.entries.into_iter().filter_map(|entry| {
             let (sender, sequence) = entry.order?;
             (sender == *from && entry.income == orien_ledger::Income::Payment && entry.amount == amount && entry.epoch >= epoch).then_some(sequence)
         }));

@@ -192,7 +192,7 @@ impl Store {
                  created INTEGER NOT NULL,
                  sequence INTEGER UNIQUE,
                  -- The last time the payer ran a payment for it, and how it
-                 -- ended: 'sent' or 'failed'.
+                 -- ended: 'sent', 'failed' or 'resumed:<epoch>'.
                  tried INTEGER,
                  outcome TEXT
              );
@@ -700,7 +700,11 @@ impl Store {
     }
 
     fn rays_sequences(&self) -> Result<std::collections::HashSet<u64>> {
-        let mut query = self.db.prepare("SELECT sequence FROM rays_payouts WHERE sequence IS NOT NULL")?;
+        // The same wallet also finishes the former X campaign's claims.
+        let mut query = self.db.prepare(
+            "SELECT sequence FROM rays_payouts WHERE sequence IS NOT NULL
+             UNION SELECT sequence FROM earn_claims WHERE sequence IS NOT NULL",
+        )?;
         let rows = query.query_map([], |r| r.get(0))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -796,9 +800,26 @@ pub(crate) async fn dashboard(app: &App) -> Result<Value, Failure> {
 
 const RETRY_AFTER: u64 = 15 * 60;
 
-/// Pays the payouts as the wheel pays prizes: each is first looked for on
-/// the network (a payment of exactly its amount from the Rays wallet since
-/// it was made) and only sent when none is there.
+#[derive(Debug, PartialEq, Eq)]
+enum PayoutAction {
+    Wait,
+    Resume,
+    Send,
+}
+
+// After a failed send, resume once and persist the epoch, including when
+// there was nothing to resume. Wait for its checkpoint before trying again.
+fn payout_action(outcome: Option<&str>, elapsed: u64, closed_until: u64) -> PayoutAction {
+    match outcome {
+        None => PayoutAction::Send,
+        Some("failed") if elapsed >= RETRY_AFTER => PayoutAction::Resume,
+        Some(state) => match state.strip_prefix("resumed:").and_then(|n| n.parse::<u64>().ok()) {
+            Some(epoch) if epoch < closed_until => PayoutAction::Send,
+            _ => PayoutAction::Wait,
+        },
+    }
+}
+
 fn pay_round(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::AccountId) -> Result<()> {
     let unpaid = app.store().rays_unpaid()?;
     if unpaid.is_empty() {
@@ -806,27 +827,37 @@ fn pay_round(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::Account
     }
     let network = app.payments();
     let mut used = app.store().rays_sequences()?;
-    let mut resumed = false;
-    let mut sent_to = std::collections::HashSet::new();
+    let mut resumed_epoch = None;
+    let mut pending = std::collections::HashSet::new();
     for (id, wallet, amount, epoch, tried, outcome) in unpaid {
-        if sent_to.contains(&wallet) {
+        // Reconcile the oldest first so a later payout cannot claim its payment.
+        if pending.contains(&wallet) {
             continue;
         }
         let to = crate::referrals::address_id(&wallet)?;
-        if let Some(sequence) = crate::envelopes::paid(network.as_ref(), from, &to, amount, epoch).into_iter().find(|s| !used.contains(s)) {
+        let history = crate::envelopes::payment_history(from, amount, epoch, |start| network.earnings(&to, start));
+        if let Some(sequence) = history.sequences.into_iter().find(|s| !used.contains(s)) {
             app.store().rays_paid(id, sequence)?;
             used.insert(sequence);
             continue;
         }
-        match outcome.as_deref() {
-            Some("sent") => continue,
-            Some(_) if now().saturating_sub(tried.unwrap_or(0)) < RETRY_AFTER => continue,
-            Some(_) if !resumed => {
-                payer.run(&["resume"])?;
-                resumed = true;
+        pending.insert(wallet.clone());
+        match payout_action(outcome.as_deref(), now().saturating_sub(tried.unwrap_or(0)), history.closed_until) {
+            PayoutAction::Wait => continue,
+            PayoutAction::Resume => {
+                let after = match resumed_epoch {
+                    Some(after) => after,
+                    None => {
+                        payer.run(&["resume"])?;
+                        let after = network.epoch()?;
+                        resumed_epoch = Some(after);
+                        after
+                    }
+                };
+                app.store().rays_tried(id, &format!("resumed:{after}"))?;
                 continue;
             }
-            _ => {}
+            PayoutAction::Send => {}
         }
         let spendable = network.spendable(from)?;
         ensure!(spendable >= amount + network.payment_fee(amount), "the Rays wallet is out of ORN");
@@ -836,7 +867,6 @@ fn pay_round(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::Account
             Ok(_) => {
                 app.store().rays_tried(id, "sent")?;
                 println!("rays: sent {text} ORN for payout {id}");
-                sent_to.insert(wallet);
             }
             Err(error) => {
                 eprintln!("rays: paying payout {id} failed: {error:#}");
@@ -884,6 +914,44 @@ mod tests {
     use super::*;
     use crate::explorer::Mined;
     use std::collections::BTreeMap;
+
+    #[test]
+    fn failed_payout_resumes_once_then_waits_for_complete_history() {
+        use crate::envelopes::payment_history;
+        use orien_net::history::{HistoryPage, Received};
+        use PayoutAction::*;
+
+        let from = orien_crypto::Hash32([1; 32]);
+        let page = HistoryPage { epoch: 12, since: 9, ..Default::default() };
+        let check = |p: Option<HistoryPage>| {
+            let history = payment_history(&from, UNIT, 9, |_| p.clone());
+            payout_action(Some("resumed:11"), RETRY_AFTER, history.closed_until)
+        };
+        assert_eq!(payout_action(None, 0, 0), Send);
+        assert_eq!(payout_action(Some("failed"), RETRY_AFTER - 1, 12), Wait);
+        assert_eq!(payout_action(Some("failed"), RETRY_AFTER, 12), Resume);
+        assert_eq!(payout_action(Some("sent"), RETRY_AFTER, 12), Wait);
+        assert_eq!(check(None), Wait);
+        assert_eq!(check(Some(HistoryPage { epoch: 11, ..page.clone() })), Wait);
+        assert_eq!(check(Some(HistoryPage { since: 10, ..page.clone() })), Wait);
+        assert_eq!(check(Some(HistoryPage { unknown: vec![10], ..page.clone() })), Wait);
+        assert_eq!(check(Some(page.clone())), Send);
+
+        let paid = Received {
+            income: orien_ledger::Income::Payment, epoch: 11, amount: UNIT, time: None,
+            order: Some((from, 42)), counterparty: Some(from),
+        };
+        let first = HistoryPage { next: Some(11), ..page.clone() };
+        let partial = payment_history(&from, UNIT, 9, |start| (start == 9).then(|| first.clone()));
+        assert_eq!(partial.closed_until, 11);
+        let history = payment_history(&from, UNIT, 9, |start| match start {
+            9 => Some(first.clone()),
+            11 => Some(HistoryPage { entries: vec![paid.clone()], ..page.clone() }),
+            _ => unreachable!(),
+        });
+        assert_eq!(history.sequences, vec![42]);
+        assert_eq!(history.closed_until, 12);
+    }
 
     fn signed_up(store: &Store, name: &str) -> (i64, String) {
         let id = store.create_account(name, name).unwrap().id;
