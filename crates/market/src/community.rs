@@ -651,6 +651,9 @@ impl Store {
             self.db.execute("INSERT INTO reactions (post, account, emoji) VALUES (?1, ?2, ?3)", params![post, account, emoji])?;
         }
         self.notice_reaction(post, account, emoji, taken == 0, Some(now()))?;
+        if taken == 0 {
+            crate::rays::quietly("reaction", self.rays_after_reaction(post, account));
+        }
         Ok(taken == 0)
     }
 

@@ -77,6 +77,7 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .route("/api/admin/referrals", get(referrals).post(start_referrals))
         .route("/api/admin/earn", get(earn))
         .route("/api/admin/wheel", get(wheel))
+        .route("/api/admin/rays", get(rays))
         .route("/api/admin/referrals/{id}/{recipient}/confirm", post(confirm_referral_payment))
         .route("/api/admin/themes/{id}/remove", post(remove_theme))
         .route("/api/admin/app-reports", get(app_reports))
@@ -560,6 +561,11 @@ async fn themes(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
 async fn earn(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
     admin.admins.check(&headers)?;
     Ok(Json(crate::earn::dashboard(&admin.app).await?).into_response())
+}
+
+async fn rays(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
+    admin.admins.check(&headers)?;
+    Ok(Json(crate::rays::dashboard(&admin.app).await?).into_response())
 }
 
 async fn wheel(State(admin): State<Admin>, headers: HeaderMap) -> Answer {

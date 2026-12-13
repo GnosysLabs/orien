@@ -223,7 +223,7 @@ impl Store {
         Ok(())
     }
 
-    fn wheel_hours(&self, wallet: &str, at: u64) -> Result<u64> {
+    pub(crate) fn wheel_hours(&self, wallet: &str, at: u64) -> Result<u64> {
         Ok(self.db.query_row(
             "SELECT COUNT(*) FROM wheel_hours WHERE address = ?1 AND time >= ?2",
             params![wallet, at.saturating_sub(DAY)],

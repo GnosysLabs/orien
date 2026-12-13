@@ -27,6 +27,9 @@ const UNIT: u64 = 1_000_000_000;
 pub const REWARD: u64 = 10 * UNIT;
 /// How many rewards the campaign pays: 1,000 ORN.
 pub const CLAIMS: u64 = 100;
+/// The campaign has ended (2026-12): its wallet now pays Rays, which also
+/// pays any reward still owed here.
+pub const ENDED: bool = true;
 /// The youngest X account that counts.
 const X_AGE: u64 = 30 * 24 * 3600;
 /// The account the posts must name.
@@ -234,7 +237,7 @@ impl Store {
 
     pub(crate) fn earn_status(&self, id: Option<i64>, origin: &str) -> Result<Status> {
         let claimed = self.earn_claimed()?;
-        let open = claimed < CLAIMS;
+        let open = !ENDED && claimed < CLAIMS;
         let mut status = Status { claimed, of: CLAIMS, reward: REWARD / UNIT, open, signed_in: id.is_some(), wallet: None, code: None, link: None, claim: None };
         let Some(id) = id else { return Ok(status) };
         let handle = self.earn_handle(id)?;
@@ -263,6 +266,7 @@ impl Store {
     /// X account not used. Gives the account, its wallet and its code.
     fn earn_ready(&self, id: i64, x: &str, post: &str) -> Result<(String, String, String)> {
         let handle = self.earn_handle(id)?;
+        ensure!(!ENDED, "this campaign has ended. Earn ORN with Rays in the Community instead");
         ensure!(self.earn_claimed()? < CLAIMS, "all the rewards have been claimed. The campaign has ended");
         let taken = |sql: &str, value: &str| -> Result<bool> { Ok(self.db.query_row(sql, [value], |r| r.get(0))?) };
         ensure!(!taken("SELECT EXISTS(SELECT 1 FROM earn_claims WHERE account = ?1)", &handle)?, "you have already claimed your 10 ORN");
@@ -477,7 +481,7 @@ fn paid(network: &dyn crate::wallets::Payments, from: &orien_ledger::AccountId, 
     found
 }
 
-fn pay_round(app: &App, payer: &Payer, from: &orien_ledger::AccountId) -> Result<()> {
+pub(crate) fn pay_round(app: &App, payer: &Payer, from: &orien_ledger::AccountId) -> Result<()> {
     let unpaid = app.store().earn_unpaid()?;
     if unpaid.is_empty() {
         return Ok(());
@@ -607,23 +611,26 @@ mod tests {
     }
 
     #[test]
-    fn each_account_wallet_x_account_and_post_is_rewarded_once() {
+    fn the_ended_campaign_takes_no_claims_and_still_pays_old_ones() {
         let store = Store::in_memory().unwrap();
         let first = signed_up(&store, "first", &"a".repeat(64));
         let second = signed_up(&store, "second", &"b".repeat(64));
         let status = store.earn_status(Some(first), "https://orien.network").unwrap();
-        assert!(status.wallet.is_some() && status.link.is_some());
+        // The campaign has ended: no new links and no new claims.
+        assert!(status.wallet.is_some() && status.link.is_none() && !status.open);
+        let ended = store.earn_ready(first, "one", "https://x.com/one/status/1").unwrap_err();
+        assert!(ended.to_string().contains("ended"));
         store.earn_status(Some(second), "https://orien.network").unwrap();
-        let one = Author { id: "1".into(), handle: "one".into() };
-        store.earn_ready(first, "one", "https://x.com/one/status/1").unwrap();
-        store.earn_record(first, &one, "https://x.com/one/status/1", 5).unwrap();
-        assert!(store.earn_ready(first, "two", "https://x.com/two/status/2").is_err());
-        assert!(store.earn_ready(second, "one", "https://x.com/one/status/3").is_err());
-        assert!(store.earn_ready(second, "two", "https://x.com/one/status/1").is_err());
-        let renamed = Author { id: "1".into(), handle: "two".into() };
-        assert!(store.earn_record(second, &renamed, "https://x.com/two/status/2", 5).is_err());
-        let two = Author { id: "2".into(), handle: "two".into() };
-        store.earn_record(second, &two, "https://x.com/two/status/2", 5).unwrap();
+        // Claims made before it ended are still paid, by the Rays payer.
+        for (n, (handle, wallet)) in [("first", "a".repeat(64)), ("second", "b".repeat(64))].into_iter().enumerate() {
+            store
+                .db
+                .execute(
+                    "INSERT INTO earn_claims (account, wallet, x_user, x_handle, post, claimed, epoch) SELECT handle, ?2, ?3, 'x', ?4, 1, 5 FROM accounts WHERE name = ?1",
+                    params![handle, wallet, n.to_string(), format!("https://x.com/x/status/{n}")],
+                )
+                .unwrap();
+        }
         assert_eq!(store.earn_unpaid().unwrap().len(), 2);
         store.earn_paid(store.earn_unpaid().unwrap()[0].id, 7).unwrap();
         assert_eq!(store.earn_unpaid().unwrap().len(), 1);

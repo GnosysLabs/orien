@@ -145,6 +145,7 @@ impl Store {
                 self.tell_one(account, "mention", post, Some(author), "", now())?;
             }
         }
+        crate::rays::quietly("post", self.rays_after_post(post, author, body, parent));
         Ok(())
     }
 
@@ -204,6 +205,7 @@ impl Store {
         if let Some(owner) = self.post_owner(original)? {
             self.tell_one(owner, "repost", original, Some(account), "", at)?;
         }
+        crate::rays::quietly("repost", self.rays_after_repost(original, account));
         Ok(true)
     }
 
@@ -213,6 +215,7 @@ impl Store {
         if let Some(owner) = self.post_owner(original)? {
             self.tell_one(owner, "quote", id, Some(author), "", now())?;
         }
+        crate::rays::quietly("quote", self.rays_after_repost(original, author));
         Ok(())
     }
 
@@ -230,6 +233,7 @@ impl Store {
                 "INSERT OR IGNORE INTO follows (follower, followed, at) VALUES (?1, ?2, ?3)",
                 params![follower, followed, now() as i64],
             )?;
+            crate::rays::quietly("follow", self.rays_after_follow(follower, followed));
         } else {
             self.db.execute("DELETE FROM follows WHERE follower = ?1 AND followed = ?2", params![follower, followed])?;
         }

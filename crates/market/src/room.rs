@@ -527,6 +527,9 @@ impl Store {
         match done {
             Ok(sent) => {
                 self.db.execute("COMMIT", [])?;
+                if let Some(target) = reply_to {
+                    crate::rays::quietly("chat answer", self.rays_after_chat(target, author, true));
+                }
                 Ok(sent)
             }
             Err(error) => {
@@ -713,6 +716,7 @@ impl Store {
                 bail!("that message has as many different reactions as it can take");
             }
             self.db.execute("INSERT INTO room_reactions (message, account, emoji) VALUES (?1, ?2, ?3)", params![id, account, emoji])?;
+            crate::rays::quietly("chat reaction", self.rays_after_chat(id, account, false));
             // Its author hears, as for an answer (unless it's their own, or
             // they blocked whoever reacted).
             if author != account && !self.blocked_by(author, account)? {
@@ -846,6 +850,7 @@ impl Store {
                 "mine": author == viewer,
                 "envelope": self.room_envelope(id, viewer)?,
                 "wheel": self.room_wheel(id)?,
+                "rays": self.room_rays(id)?,
             }));
             // A Community post shared here: shown as a card. A message that
             // is only the post says so in words too, for apps without cards.
