@@ -185,6 +185,12 @@
   }
 </script>
 
+{#snippet timestamp(message: Message)}
+  <time datetime={new Date(message.created * 1000).toISOString()}>
+    {message.edited ? t('Edited') + ' · ' : ''}{clock.format(message.created * 1000)}
+  </time>
+{/snippet}
+
 <section aria-label={active.name}>
   <div class="heading">
     {#if narrow}<button class="icon" aria-label={t('Back')} onclick={back}><Back size={17}/></button>{/if}
@@ -244,6 +250,7 @@
       {@const own = mine(message)}
       {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
       {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
+      {@const showAuthor = !same && !own && (room || group)}
       {#if message.kind === 'system'}
         <p class="system">{message.body}</p>
       {:else}
@@ -257,16 +264,19 @@
             {/if}</div>
           {/if}
           <div class="content">
-            {#if !same && !own && (room || group)}<b>{author(message)}{message.author?.moderator ? ' · ' + t('Moderator') : message.author?.banned ? ' · ' + t('Banned') : message.author?.bot ? ' · Bot' : ''}</b>{/if}
+            {#if showAuthor}
+              <div class="byline">
+                <b>{author(message)}{message.author?.moderator ? ' · ' + t('Moderator') : message.author?.banned ? ' · ' + t('Banned') : message.author?.bot ? ' · Bot' : ''}</b>
+                {@render timestamp(message)}
+              </div>
+            {/if}
             <div class="bubble" class:removed={message.kind === 'deleted'} class:big={big > 0}>
               {#if message.reply_to}
                 {@const quote = message.reply_to}
                 <button class="quote" onclick={() => jump(quote.id)}><strong>{quote.author_name}</strong><span>{quote.body}</span></button>
               {/if}
               <Content {message} {picture} {open} translation={translated(active.chat, message)}/>
-              <time datetime={new Date(message.created * 1000).toISOString()}>
-                {message.edited ? t('Edited') + ' · ' : ''}{clock.format(message.created * 1000)}
-              </time>
+              {#if !showAuthor}{@render timestamp(message)}{/if}
             </div>
             {#if message.reactions?.length || message.earned}
               <div class="reactions">
@@ -331,7 +341,9 @@
   article.same { margin-top: 4px; }
   .face { align-self: start; width: 28px; padding-top: 2px; flex: none; }
   .content { max-width: min(76%, 740px); min-width: 0; }
-  .content b { display: block; font-size: 12px; margin: 0 0 5px 3px; color: var(--quiet); font-weight: 550; }
+  .byline { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin: 0 0 5px 3px; font-size: 12px; }
+  .byline b { color: var(--quiet); font-weight: 550; }
+  .byline + .bubble { width: fit-content; max-width: 100%; }
   .bubble { background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px;
     font-size: 13.5px; line-height: 1.5; color: var(--ink); letter-spacing: -.006em; }
   .own { flex-direction: row-reverse; }
@@ -346,7 +358,8 @@
   .bubble strong { display: block; margin-top: 3px; font-weight: 570; }
   .quote { white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
   .quote { display: block; text-align: left; max-width: 100%; border-left: 2px solid var(--accent); padding: 1px 0 1px 9px; color: var(--quiet); font-size: 12px; margin: 0 0 6px; }
-  time { display: inline-block; font-size: 10.5px; color: var(--dim); white-space: nowrap; margin-left: 9px; }
+  time { display: inline-block; font-size: 10.5px; color: var(--dim); white-space: nowrap; }
+  .bubble time { margin-left: 9px; }
   .own time { color: var(--quiet); }
   .tools { display: flex; opacity: 0; }
   article:hover .tools, .tools:focus-within { opacity: 1; }

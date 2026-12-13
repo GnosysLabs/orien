@@ -28,6 +28,10 @@
   import Guide from './Guide.svelte';
   import ProfileEditor from './ProfileEditor.svelte';
   import UserRound from '@lucide/svelte/icons/user-round';
+  import chrome from '../../../../ui/browsers/chrome.png';
+  import firefox from '../../../../ui/browsers/firefox.png';
+  import edge from '../../../../ui/browsers/edge.png';
+  import brave from '../../../../ui/browsers/brave.png';
   import pkg from '../../../package.json';
 
   let { menu, banner, service, community, section = $bindable(), onProfileSaved }: {
@@ -175,10 +179,10 @@
 
   const STORE = 'https://chromewebstore.google.com/detail/orien-wallet/oogifphigefggbdlcomcohbjfbgomcmn';
   const browsers = [
-    { name: 'Chrome', note: 'Opens the Chrome Web Store: click Add to Chrome', url: STORE, color: '#4285f4' },
-    { name: 'Firefox', note: 'Opens Firefox’s add-on store: click Add to Firefox', url: 'https://addons.mozilla.org/firefox/addon/orien-wallet/', color: '#ff7139' },
-    { name: 'Edge', note: 'Opens the Chrome Web Store: allow other stores, then add it', url: STORE, color: '#0c8ad6' },
-    { name: 'Brave', note: 'Opens the Chrome Web Store: click Add to Brave', url: STORE, color: '#fb542b' },
+    { name: 'Chrome', note: 'Opens the Chrome Web Store: click Add to Chrome', url: STORE, icon: chrome },
+    { name: 'Firefox', note: 'Opens Firefox’s add-on store: click Add to Firefox', url: 'https://addons.mozilla.org/firefox/addon/orien-wallet/', icon: firefox },
+    { name: 'Edge', note: 'Opens the Chrome Web Store: allow other stores, then add it', url: STORE, icon: edge },
+    { name: 'Brave', note: 'Opens the Chrome Web Store: click Add to Brave', url: STORE, icon: brave },
   ];
   const socials = [
     { name: 'Discord', url: 'https://discord.gg/5FFRZAw3u9', color: '#5865f2' },
@@ -329,7 +333,7 @@
           <div class="group">
             {#each browsers as b}
               <button class="row" onclick={() => extension(b.name, b.url)}>
-                <span class="badge" style:background={b.color}>{b.name[0]}</span>
+                <img class="browser" src={b.icon} alt="" width="34" height="34"/>
                 <span class="txt"><b>{b.name}</b><small>{b.note}</small></span><ExternalLink size={14}/>
               </button>
             {/each}
@@ -399,6 +403,7 @@
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .txt b { color: var(--ink); font-weight: 510; font-size: 13.5px; }
   .txt small { font-size: 12px; color: var(--dim); line-height: 1.45; }
+  .browser { flex: none; object-fit: contain; }
   .badge { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: #fff; font-weight: 700; font-size: 13px; }
   .switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 34px; height: 20px; border-radius: 99px; background: var(--stroke); cursor: pointer; transition: background .15s; margin: 0; }
   .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px #0004; }

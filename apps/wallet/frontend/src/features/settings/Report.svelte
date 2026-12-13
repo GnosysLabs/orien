@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { autoGrow } from '../../components/autoGrow.ts';
   import { settingsProblem, type SettingsService } from '../../services/settings.ts';
   import pkg from '../../../package.json';
 
@@ -45,7 +46,7 @@
   </div>
   {#if where === 'other'}<input class="field" maxlength="100" placeholder="Where was it?" bind:value={place}/>{/if}
   <span class="label">What went wrong?</span>
-  <textarea class="field" rows="5" maxlength="2000" placeholder="Tell us what happened" bind:value={what}></textarea>
+  <textarea use:autoGrow={what} class="field" rows="5" maxlength="2000" placeholder="Tell us what happened" bind:value={what}></textarea>
   <span class="label">Your email <small>(optional, for a reply)</small></span>
   <input class="field" type="email" maxlength="200" placeholder="you@example.com" autocomplete="email" spellcheck="false" bind:value={email}/>
   </fieldset>
@@ -63,7 +64,7 @@
   .label small { color: var(--dim); font-weight: 400; }
   .where { display: flex; flex-wrap: wrap; gap: 7px; }
   .where [aria-pressed=true] { border-color: var(--accent); color: var(--ink); }
-  .field { display: block; width: 100%; color: var(--ink); background: var(--background); padding: 8px 10px; border: 1px solid var(--stroke); border-radius: 6px; font: inherit; resize: vertical; }
+  .field { display: block; width: 100%; color: var(--ink); background: var(--background); padding: 8px 10px; border: 1px solid var(--stroke); border-radius: 6px; font: inherit; }
   input.field { margin-top: 8px; }
   .problem { color: var(--danger, #e5675d); }
 </style>

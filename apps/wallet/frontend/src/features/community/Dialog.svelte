@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { autoGrow } from '../../components/autoGrow.ts';
   import { onMount, tick } from 'svelte';
   import X from '@lucide/svelte/icons/x';
   import Tip from './Tip.svelte';
@@ -132,7 +133,7 @@
     {@const person = dialog.person}
     {@const post = dialog.post}
     {#if action === 'report'}
-      <textarea class="field" bind:value={body} rows="4" maxlength="1000" placeholder="What is wrong?"></textarea>
+      <textarea use:autoGrow={body} class="field" bind:value={body} rows="4" maxlength="1000" placeholder="What is wrong?"></textarea>
       <button class="action primary" disabled={pending || !body.trim()} onclick={() => perform(async () => {
         await f.call({kind:'report',target:post ? 'post':'account',id:post?.id ?? person.id,reason:body.trim()});
         f.toast('Report sent for review.');
@@ -158,7 +159,7 @@
   {:else if dialog.kind === 'share'}
     {@const post = dialog.post}
     {#if sharing}
-      <textarea class="field" bind:value={body} rows="3" maxlength="500" placeholder="Add a message (optional)"></textarea>
+      <textarea use:autoGrow={body} class="field" bind:value={body} rows="3" maxlength="500" placeholder="Add a message (optional)"></textarea>
       <Quote {post} picture={f.picture}/>
       <button class="action primary" disabled={pending} onclick={() => perform(() => share(post))}>{t('Share')} · {t('Orien Group Chat')}</button>
     {:else}

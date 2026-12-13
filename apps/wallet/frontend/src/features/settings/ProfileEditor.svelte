@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { autoGrow } from '../../components/autoGrow.ts';
   import SignIn from './SignIn.svelte';
   import { onMount, onDestroy } from 'svelte';
   import Camera from '@lucide/svelte/icons/camera';
@@ -115,7 +116,7 @@
       <small class:bad={!nameOk}>3 to 20 letters, numbers or _</small>
     </label>
     <label>About you
-      <textarea class="field" rows="4" maxlength="1000" bind:value={form.bio}></textarea>
+      <textarea use:autoGrow={form.bio} class="field" rows="4" maxlength="1000" bind:value={form.bio}></textarea>
     </label>
     <h3>Socials</h3>
     <p class="dim">Show your accounts on your profile, if you like. Everyone can see them.</p>
@@ -161,7 +162,7 @@
   label small.bad { color: var(--danger, #e5675d); }
   h3 { margin: 10px 0 -8px; font-size: 14px; font-weight: 580; }
   .socials { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .field { min-width: 0; width: 100%; color: var(--ink); background: var(--background); padding: 8px 10px; border: 1px solid var(--stroke); border-radius: 6px; font: inherit; font-weight: 400; resize: vertical; }
+  .field { min-width: 0; width: 100%; color: var(--ink); background: var(--background); padding: 8px 10px; border: 1px solid var(--stroke); border-radius: 6px; font: inherit; font-weight: 400; }
   .field:focus { outline: none; border-color: var(--accent); }
   select.field { max-width: 280px; }
   .go { display: flex; align-items: center; gap: 12px; }

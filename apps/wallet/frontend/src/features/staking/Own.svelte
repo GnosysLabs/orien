@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { autoGrow } from '../../components/autoGrow.ts';
   import { untrack } from 'svelte';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
@@ -104,7 +105,7 @@
         <div class="fields">
           <label>Name<input bind:value={name} maxlength="32" autocomplete="off" spellcheck="false" placeholder="Such as Aurora Node" oninput={typing} onblur={() => void save(true)}
             onkeydown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/></label>
-          <label>About your validator<textarea bind:value={bio} maxlength="300" rows="3" oninput={typing} onblur={() => void save(true)}
+          <label>About your validator<textarea use:autoGrow={bio} bind:value={bio} maxlength="300" rows="3" oninput={typing} onblur={() => void save(true)}
             placeholder="Where it runs, who looks after it, why people can rely on it"></textarea></label>
           <label>Website<input bind:value={site} maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" placeholder="https://" oninput={typing} onblur={() => void save(true)}
             onkeydown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/></label>
@@ -143,7 +144,7 @@
   .pic { display: grid; gap: 8px; justify-items: start; }
   .fields { display: grid; gap: 12px; }
   label { display: grid; gap: 5px; color: var(--quiet); font-size: 12.5px; }
-  input, textarea { padding: 9px 10px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 8px; color: var(--ink); font: inherit; font-size: 13px; resize: vertical; }
+  input, textarea { padding: 9px 10px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 8px; color: var(--ink); font: inherit; font-size: 13px; }
   input:focus, textarea:focus { outline: none; border-color: var(--accent); }
   ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
   li { display: flex; gap: 10px; align-items: flex-start; font-size: 12.5px; line-height: 1.45; color: var(--quiet); }

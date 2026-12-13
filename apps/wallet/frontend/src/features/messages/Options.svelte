@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { autoGrow } from '../../components/autoGrow.ts';
   import { onMount, tick } from 'svelte';
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
@@ -112,7 +113,7 @@
       <p role="status">Report sent. Thanks for letting us know.</p>
     {:else if reporting}
       <h3>{t('Report')}</h3>
-      <textarea aria-label={t('Report')} rows="4" maxlength="1000" disabled={busy} bind:value={reason} placeholder="What happened?"></textarea>
+      <textarea use:autoGrow={reason} aria-label={t('Report')} rows="4" maxlength="1000" disabled={busy} bind:value={reason} placeholder="What happened?"></textarea>
       <button class="action primary" disabled={busy || !reason.trim()} onclick={() => run(async () => {
         if (panel.kind === 'message') await act({ kind: 'report', target: 'room', id: panel.message.id, reason });
         else await act({ kind: 'report', target: 'account', id: panel.kind === 'profile' ? panel.person.id : direct!.with, reason });

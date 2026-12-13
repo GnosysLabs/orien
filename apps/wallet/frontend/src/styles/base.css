@@ -21,6 +21,7 @@
   background: none; color: inherit; font: inherit; letter-spacing: inherit;
 }
 :where(.orien) :where(button:enabled,select) { cursor: pointer; touch-action: manipulation; }
+:where(.orien) textarea { resize: none; }
 :where(.orien) button:disabled { cursor: not-allowed; opacity: .62; }
 :where(.orien) svg { display: block; flex-shrink: 0; stroke-width: 1.65; }
 :where(.orien) :where(h1,h2,h3,p,dl,dd) { margin: 0; }
