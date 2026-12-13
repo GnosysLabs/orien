@@ -8,6 +8,7 @@
   import { feed } from './feed.svelte.ts';
   import Avatar from '../messages/Avatar.svelte';
   import Quote from './Quote.svelte';
+  import GifImage from './GifImage.svelte';
 
   let { parent, reply, name }: { parent?: number; reply?: number; name?: string } = $props();
   const f = feed();
@@ -120,7 +121,7 @@
           </div>
         {/each}
         {#if draft.gif}
-          <div><img src={draft.gif.preview} alt="GIF"/>
+          <div><GifImage url={draft.gif.preview}/>
             <button class="icon" aria-label="Remove GIF" onclick={() => draft.gif = undefined}><X size={15}/></button>
           </div>
         {/if}
