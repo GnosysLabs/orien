@@ -18,10 +18,8 @@ use orien_crypto::Hash32;
 use orien_crypto::{Tag, hash};
 #[cfg(feature = "randomx")]
 use randomx_rs::{RandomXCache, RandomXDataset, RandomXFlag, RandomXVM};
-#[cfg(feature = "randomx")]
-use std::cell::RefCell;
-use std::collections::HashMap;
-use std::sync::Mutex;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Condvar, Mutex};
 
 // Without the `randomx` feature (the iPhone wallet, which neither mines nor
 // checks shares), RandomX's types stand empty and asking for it stops.
@@ -155,11 +153,34 @@ const JUDGED_KEPT: usize = 1_000_000;
 
 static JUDGED: Mutex<Option<HashMap<(Hash32, Share), u64>>> = Mutex::new(None);
 
-#[cfg(feature = "randomx")]
-thread_local! {
-    /// This thread's light machine, and the key it was made for.
-    static MACHINE: RefCell<Option<(Hash32, RandomXVM)>> = const { RefCell::new(None) };
+/// Shares being judged right now. A share reaches a validator from its
+/// miner and again from every other validator, often all at once; a copy
+/// that arrives while the first is being checked waits for that answer
+/// instead of working it out again. Without this, a validator that had
+/// fallen behind checked the same share several times over, which kept it
+/// behind (orien-3, 13 December 2026).
+static JUDGING: Mutex<Option<HashSet<(Hash32, Share)>>> = Mutex::new(None);
+static JUDGED_NOW: Condvar = Condvar::new();
+
+/// Whether `share` is being judged right now, so that a copy of it costs
+/// nothing more than a short wait.
+pub fn judging(seed: &Hash32, share: &Share) -> bool {
+    JUDGING.lock().unwrap_or_else(|p| p.into_inner()).as_ref().is_some_and(|j| j.contains(&(*seed, *share)))
 }
+
+/// Light machines not in use, each with the key it was made for. Shares are
+/// checked on whatever thread a connection runs on, and connections come and
+/// go many times a second: a machine made for each such thread was set up
+/// and torn down as often, and on a validator with a couple of hundred
+/// threads that bookkeeping made every check several times slower. Now a
+/// thread borrows one and gives it back.
+#[cfg(feature = "randomx")]
+static MACHINES: Mutex<Vec<(Hash32, Shared<RandomXVM>)>> = Mutex::new(Vec::new());
+
+/// How many idle light machines are kept: more than a validator checks
+/// shares on at once.
+#[cfg(feature = "randomx")]
+const MACHINES_KEPT: usize = 16;
 
 #[cfg(feature = "randomx")]
 fn light_flags() -> RandomXFlag {
@@ -189,15 +210,21 @@ fn randomx_light(_: &Hash32, _: &Share) -> u64 {
 /// A share's number by RandomX, in light mode, as validators check it.
 #[cfg(feature = "randomx")]
 fn randomx_light(seed: &Hash32, share: &Share) -> u64 {
-    MACHINE.with(|machine| {
-        let mut machine = machine.borrow_mut();
-        if machine.as_ref().is_none_or(|(key, _)| key != seed) {
-            let vm = RandomXVM::new(light_flags(), Some(light_cache(seed)), None).expect("RandomX cannot make a machine");
-            *machine = Some((*seed, vm));
-        }
-        let (_, vm) = machine.as_ref().expect("made above");
-        number(&vm.calculate_hash(&input(seed, share)).expect("RandomX hashes any input"))
-    })
+    let borrowed = {
+        let mut idle = MACHINES.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        idle.iter().position(|(key, _)| key == seed).map(|place| idle.swap_remove(place).1)
+    };
+    let vm = borrowed.unwrap_or_else(|| {
+        Shared(RandomXVM::new(light_flags(), Some(light_cache(seed)), None).expect("RandomX cannot make a machine"))
+    });
+    let found = number(&vm.0.calculate_hash(&input(seed, share)).expect("RandomX hashes any input"));
+    let mut idle = MACHINES.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    // Machines for an earlier key are of no more use.
+    idle.retain(|(key, _)| key == seed);
+    if idle.len() < MACHINES_KEPT {
+        idle.push((*seed, vm));
+    }
+    found
 }
 
 /// Takes `number` as what RandomX makes of `share` under `seed`, without
@@ -228,17 +255,45 @@ pub fn judge(math: Math, seed: &Hash32, share: &Share) -> u64 {
         Math::Blake3 => blake3(seed, share),
         Math::RandomX => {
             let key = (*seed, *share);
-            if let Some(known) = JUDGED.lock().unwrap_or_else(|p| p.into_inner()).as_ref().and_then(|j| j.get(&key)) {
-                return *known;
+            let known = || JUDGED.lock().unwrap_or_else(|p| p.into_inner()).as_ref().and_then(|j| j.get(&key)).copied();
+            if let Some(known) = known() {
+                return known;
             }
+            // Claim it, or wait for whoever has.
+            {
+                let mut judging = JUDGING.lock().unwrap_or_else(|p| p.into_inner());
+                while judging.get_or_insert_with(HashSet::new).contains(&key) {
+                    judging = JUDGED_NOW.wait(judging).unwrap_or_else(|p| p.into_inner());
+                }
+                // Judged while this one waited.
+                if let Some(known) = known() {
+                    return known;
+                }
+                judging.get_or_insert_with(HashSet::new).insert(key);
+            }
+            // Given up however this ends, so nobody waits on it for ever.
+            struct Claim((Hash32, Share));
+            impl Drop for Claim {
+                fn drop(&mut self) {
+                    if let Some(judging) = JUDGING.lock().unwrap_or_else(|p| p.into_inner()).as_mut() {
+                        judging.remove(&self.0);
+                    }
+                    JUDGED_NOW.notify_all();
+                }
+            }
+            let _claim = Claim(key);
+            #[cfg(test)]
+            tests::HASHED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             let found = randomx_light(seed, share);
-            let mut judged = JUDGED.lock().unwrap_or_else(|p| p.into_inner());
-            let judged = judged.get_or_insert_with(HashMap::new);
+            let mut held = JUDGED.lock().unwrap_or_else(|p| p.into_inner());
+            let judged = held.get_or_insert_with(HashMap::new);
             // Far more than two epochs' worth means an old epoch's are in it.
             if judged.len() >= JUDGED_KEPT {
                 judged.retain(|(other, _), _| other == seed);
             }
             judged.insert(key, found);
+            // Remembered before the claim is given up.
+            drop(held);
             found
         }
     }
@@ -548,6 +603,28 @@ impl Hasher {
 #[cfg(all(test, feature = "randomx"))]
 mod tests {
     use super::*;
+
+    /// How many shares have been worked out by RandomX in this test run.
+    pub(super) static HASHED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+    #[test]
+    fn copies_of_a_share_arriving_at_once_are_worked_out_once() {
+        // Its own seed, so no other test judges these shares.
+        let seed = Hash32([11; 32]);
+        for nonce in 0..5u64 {
+            let share = Share { account: Hash32([12; 32]), nonce };
+            let before = HASHED.load(std::sync::atomic::Ordering::SeqCst);
+            let answers: Vec<u64> = std::thread::scope(|scope| {
+                let copies: Vec<_> = (0..6).map(|_| scope.spawn(|| judge(Math::RandomX, &seed, &share))).collect();
+                copies.into_iter().map(|copy| copy.join().unwrap()).collect()
+            });
+            assert!(answers.iter().all(|answer| *answer == answers[0]), "every copy gets the same number");
+            assert!(!judging(&seed, &share), "nothing is left claimed");
+            // Other tests may hash meanwhile, but not six times this one.
+            let hashed = HASHED.load(std::sync::atomic::Ordering::SeqCst) - before;
+            assert!(hashed < 6, "share {nonce} worked out {hashed} times");
+        }
+    }
 
     #[test]
     fn miners_and_validators_agree_on_every_share() {
