@@ -6,8 +6,8 @@
   import WheelDialog from './Wheel.svelte';
   import { giftTotal, toUnits, type Panel } from './model.ts';
 
-  let { panel, act, active, owner, client, run, busy, close, changed, viewer }: {
-    panel: Panel; act: Act; active: ThreadRow; owner: string; client: Messenger; viewer: number | null;
+  let { names = {}, panel, act, active, owner, client, run, busy, close, changed, viewer }: {
+    names?: Record<string, string>; panel: Panel; act: Act; active: ThreadRow; owner: string; client: Messenger; viewer: number | null;
     run: (fn: () => Promise<void>) => void; busy: boolean; close: () => void; changed: () => Promise<void>;
   } = $props();
   const { t, settings } = display();
@@ -57,7 +57,7 @@
 {#if !viewer}
   <p>Sign in to Orien Network to continue.</p>
 {:else if panel.kind === 'wheel' && wheel}
-  <WheelDialog {wheel} {busy} {close} finished={changed} spin={() => act({ kind: 'spin' })}/>
+  <WheelDialog {names} {wheel} {busy} {close} finished={changed} spin={() => act({ kind: 'spin' })}/>
 {:else if panel.kind === 'envelope' && envelope}
   <h3>🧧 {t('Red envelope')} · {envelope.sender.name}</h3>
   <strong>{orn(envelope.orn)} ORN · {envelope.shares - envelope.left}/{envelope.shares} opened</strong>

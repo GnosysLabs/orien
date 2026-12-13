@@ -11,8 +11,8 @@
   import Picker from './Picker.svelte';
   import Rewards from './Rewards.svelte';
 
-  let { panel, active, page, viewer, owner, client, act, picture, close, open, changed, compose, draft, focus }: {
-    panel: Panel; active?: ThreadRow; page?: Thread; viewer: number | null; owner: string;
+  let { names = {}, panel, active, page, viewer, owner, client, act, picture, close, open, changed, compose, draft, focus }: {
+    names?: Record<string, string>; panel: Panel; active?: ThreadRow; page?: Thread; viewer: number | null; owner: string;
     client: Messenger; act: Act; picture: Messenger['picture']; close: () => void; open: (panel: Panel) => void;
     changed: (remove?: boolean, created?: ThreadRow, changedId?: number) => Promise<void>; compose: (person: Person) => void;
     draft?: Draft; focus: () => void;
@@ -232,7 +232,7 @@
         void tick().then(focus);
       }}/>
     {:else if active && page && ['gift','envelope','wheel'].includes(panel.kind)}
-      <Rewards {panel} {act} {active} {owner} {client} {viewer} {run} {busy} {close} {changed}/>
+      <Rewards {names} {panel} {act} {active} {owner} {client} {viewer} {run} {busy} {close} {changed}/>
     {/if}
   </div>
 </div>

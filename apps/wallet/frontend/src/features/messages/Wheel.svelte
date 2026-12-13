@@ -4,7 +4,8 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Wheel } from '../../services/messages.ts';
 
-  let { wheel, spin, busy, close, finished }: {
+  let { wheel, spin, busy, close, finished, names = {} }: {
+    names?: Record<string, string>;
     wheel: Wheel; spin: () => Promise<Wheel>; busy: boolean; close: () => void; finished: () => Promise<void>;
   } = $props();
   const { t, settings } = display();
@@ -46,6 +47,7 @@
     const all = Math.ceil(Math.max(0, current.next - Date.now() / 1000) / 60), h = Math.floor(all / 60), m = all % 60;
     return h ? h + 'h ' + m + 'm' : m + 'm';
   });
+  const wallet = (address: string) => names[address] || (address.length > 20 ? address.slice(0, 8) + '…' + address.slice(-6) : address);
   const bulbs = $derived(Array.from({ length: 24 }, (_, i) => point(i * 15, 110)));
 
   // Land where the last spin stopped, with no animation.
@@ -153,7 +155,7 @@
   <p class="text">
     {#if spinning || busy}Good luck!
     {:else if last && current.can_spin}You won {last.orn} ORN. You have {left === 1 ? '1 more spin' : left + ' more spins'} today.
-    {:else if last}{last.status === 'paid' ? 'It’s in your wallet' : 'It’s on its way to your wallet'} {last.wallet}.{#if !next} More spins in {until}.{/if}
+    {:else if last}{last.status === 'paid' ? 'It’s in your wallet' : 'It’s on its way to your wallet'} {wallet(last.wallet)}.{#if !next}{' '}More spins in {until}.{/if}
     {:else if current.can_spin}Every spin wins, and the group chat sees what you won.
     {:else if current.reason}{current.reason.charAt(0).toUpperCase() + current.reason.slice(1)}.{/if}
   </p>

@@ -12,7 +12,8 @@
   import Conversation from './Conversation.svelte';
   import Options from './Options.svelte';
 
-  let { menu, banner, client, exit, mailbox, owner, openPost }: {
+  let { menu, banner, client, exit, mailbox, owner, openPost, names = {} }: {
+    names?: Record<string, string>;
     openPost?: (id: number) => void;
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; client?: Messenger; exit: () => void;
     mailbox: Mailbox; owner: string;
@@ -479,7 +480,7 @@
     </main>
     {#if panel}
       {#key panel}
-        <Options {panel} {active} {page} {owner} {viewer} {client} {act} {picture} {changed}
+        <Options {names} {panel} {active} {page} {owner} {viewer} {client} {act} {picture} {changed}
           close={() => panel = undefined} open={value => panel = value}
           compose={person => choose(personRow(items, person))} draft={drafts[key]}
           focus={() => conversation?.focus()}/>
