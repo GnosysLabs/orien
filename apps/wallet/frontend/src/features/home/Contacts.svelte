@@ -19,7 +19,7 @@
   const { t, settings } = display();
   let query = $state('');
   const term = $derived(query.trim());
-  const recent = $derived([...new Set(rows.map(r => r.counterparty).filter((s): s is string => !!s))]);
+  const recent = $derived([...new Set(rows.filter(r => !['mining', 'fees', 'unstaked'].includes(r.kind)).map(r => r.counterparty).filter((s): s is string => !!s))]);
   const saved = $derived(Object.keys(contacts).filter(address => {
     // The native reader validates both address formats. USDC shares the Solana book.
     const orien = address.length === 64 || (import.meta.env.MODE !== 'desktop' && address.startsWith('sample-orn-'));
