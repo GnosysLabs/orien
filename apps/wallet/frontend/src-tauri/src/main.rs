@@ -122,6 +122,7 @@ fn check_session(app: AppHandle, generation: u64) -> Result<()> {
 async fn read<T: Send + 'static>(
     app: AppHandle,
     generation: u64,
+    owner: Option<String>,
     task: impl FnOnce(profile::Profile) -> Result<T> + Send + 'static,
 ) -> Result<T> {
     check_session(app.clone(), generation)?;
@@ -131,10 +132,10 @@ async fn read<T: Send + 'static>(
         .map_err(|_| "profile")?
         .join("network.orien.wallet");
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let profile = profile::Profile::open(&root)?;
+        let profile = profile::Profile::open(&root, owner.as_deref())?;
         let selected = profile.address;
         let result = task(profile)?;
-        if profile::Profile::open(&root)?.address != selected {
+        if profile::Profile::open(&root, owner.as_deref())?.address != selected {
             return Err("changed");
         }
         Ok(result)
@@ -146,13 +147,30 @@ async fn read<T: Send + 'static>(
 }
 
 #[tauri::command]
-async fn read_profile(app: AppHandle, generation: u64, online: bool) -> Result<profile::Snapshot> {
-    read(app, generation, move |profile| profile.snapshot(online)).await
+async fn read_profile(
+    app: AppHandle,
+    generation: u64,
+    owner: Option<String>,
+    online: bool,
+) -> Result<profile::Snapshot> {
+    read(app, generation, owner, move |profile| {
+        profile.snapshot(online)
+    })
+    .await
 }
 
 #[tauri::command]
-async fn read_solana(app: AppHandle, generation: u64) -> Result<solana::Assets> {
-    read(app, generation, solana::read).await
+async fn read_solana(app: AppHandle, generation: u64, owner: String) -> Result<solana::Assets> {
+    read(app, generation, Some(owner), solana::read).await
+}
+
+#[tauri::command]
+async fn wallet_balances(
+    app: AppHandle,
+    generation: u64,
+    owner: String,
+) -> Result<std::collections::BTreeMap<String, String>> {
+    read(app, generation, Some(owner), profile::Profile::balances).await
 }
 
 fn main() {
@@ -179,6 +197,7 @@ fn main() {
             lock,
             check_session,
             read_profile,
+            wallet_balances,
             read_solana
         ])
         .run(tauri::generate_context!())

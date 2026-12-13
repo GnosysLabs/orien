@@ -26,6 +26,9 @@ importers:
       typescript:
         specifier: 6.0.3
         version: 6.0.3
+      uqr:
+        specifier: 0.1.2
+        version: 0.1.2
       vite:
         specifier: 8.4.2
         version: 8.4.2(@types/node@22.20.8)
@@ -390,6 +393,9 @@ packages:
   undici-types@6.21.0:
     resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
 
+  uqr@0.1.2:
+    resolution: {integrity: sha512-MJu7ypHq6QasgF5YRTjqscSzQp/W11zoUk6kvmlH+fmWEs63Y0Eib13hYFwAzagRJcVY8WVnlV+eBDUGMJ5IbA==}
+
   vite@8.4.2:
     resolution: {integrity: sha512-d4dCHvfwICKgIMhjM/z7jeDck0b8i/Wx+gXXKNPeJ/kWiwssd8b0euHVSV1AXPJfnT/WcTIaxsueWBemexUpzw==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -720,6 +726,8 @@ snapshots:
   typescript@6.0.3: {}
 
   undici-types@6.21.0: {}
+
+  uqr@0.1.2: {}
 
   vite@8.4.2(@types/node@22.20.8):
     dependencies:

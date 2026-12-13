@@ -11,6 +11,7 @@ use serde::Serialize;
 #[derive(Serialize)]
 pub struct Assets {
     owner: String,
+    address: String,
     assets: [Asset; 2],
 }
 
@@ -90,6 +91,7 @@ pub fn read(profile: Profile) -> Result<Assets> {
     }
     Ok(Assets {
         owner: profile.address.to_string(),
+        address: raw,
         assets: [sol, usdc],
     })
 }

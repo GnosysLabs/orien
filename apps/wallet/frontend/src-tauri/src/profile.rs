@@ -50,11 +50,26 @@ fn json<T: Default + DeserializeOwned>(file: &Path) -> Result<T> {
     }
 }
 
+#[derive(Deserialize)]
+struct Icon {
+    emoji: String,
+}
+
+#[derive(Clone, Serialize)]
+struct WalletSummary {
+    address: String,
+    name: String,
+    icon: Option<String>,
+    #[serde(skip)]
+    next: u64,
+}
+
 pub struct Profile {
     pub root: PathBuf,
     pub address: AccountId,
     name: String,
     next: u64,
+    wallets: Vec<WalletSummary>,
     genesis: Genesis,
 }
 
@@ -67,7 +82,8 @@ pub struct Snapshot {
     hidden: bool,
     language: Option<String>,
     history_local: bool,
-    has_solana: bool,
+    solana_address: Option<String>,
+    wallets: Vec<WalletSummary>,
 }
 
 #[derive(Serialize)]
@@ -97,15 +113,15 @@ pub struct Row {
 }
 
 impl Profile {
-    pub fn open(root: &Path) -> Result<Self> {
+    pub fn open(root: &Path, owner: Option<&str>) -> Result<Self> {
         let home = std::env::var_os("ORIEN_HOME")
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".orien")))
             .ok_or("profile")?;
-        Self::from_paths(root, &home.join("wallet"))
+        Self::from_paths(root, &home.join("wallet"), owner)
     }
 
-    fn from_paths(root: &Path, shared: &Path) -> Result<Self> {
+    fn from_paths(root: &Path, shared: &Path, owner: Option<&str>) -> Result<Self> {
         let genesis: Genesis = serde_json::from_str(GENESIS).map_err(|_| "network")?;
         genesis.validate().map_err(|_| "network")?;
         let mut settings: Settings = json(&root.join("settings.json"))?;
@@ -137,27 +153,85 @@ impl Profile {
             paths.push(chosen);
         }
         paths.extend(settings.wallets.iter().map(|named| named.path.as_path()));
-        let mut known = paths.into_iter().filter(|p| p.is_file());
-        let path = match settings.current.as_deref() {
-            Some(current) => known.find(|p| *p == current),
-            None => known.next(),
+        let icons: BTreeMap<String, Icon> =
+            json(&root.join("wallet-icons.json")).unwrap_or_default();
+        let mut wallets = Vec::new();
+        let mut current = None;
+        let mut seen = std::collections::HashSet::new();
+        for path in paths {
+            if !path.is_file() || !seen.insert(path) {
+                continue;
+            }
+            // Only the fixed 1.x directory and its registered wallets can be read.
+            // The webview selects by public address and never supplies a path.
+            let Ok((id, next)) = Wallet::peek(path) else {
+                continue;
+            };
+            let address = id.to_string();
+            if settings.current.as_deref() == Some(path)
+                || (settings.current.is_none() && current.is_none())
+            {
+                current = Some(address.clone());
+            }
+            if wallets.iter().any(|w: &WalletSummary| w.address == address) {
+                continue;
+            }
+            let name = settings
+                .wallets
+                .iter()
+                .find(|w| w.path == path)
+                .map(|w| w.name.clone())
+                .unwrap_or_else(|| if path == shared { "Main" } else { "Wallet" }.into());
+            let icon = icons
+                .get(&address)
+                .map(|icon| icon.emoji.clone())
+                .filter(|icon| !icon.is_empty());
+            wallets.push(WalletSummary {
+                address,
+                name,
+                icon,
+                next,
+            });
         }
-        .ok_or("missing")?;
-        // Keep wallet files, paths and keys native. Use the same address lookup as 1.x.
-        let (address, next) = Wallet::peek(path).map_err(|_| "profile")?;
-        let name = settings
-            .wallets
+        // An explicit selection is scoped to the currently unlocked 2.0 view.
+        // Never fall back to a different account if one disappears.
+        let selected = owner.or(current.as_deref()).ok_or("missing")?;
+        let wallet = wallets
             .iter()
-            .find(|w| w.path == path)
-            .map(|w| w.name.clone())
-            .unwrap_or_else(|| if path == shared { "Main" } else { "Wallet" }.into());
+            .find(|w| w.address == selected)
+            .ok_or("missing")?;
         Ok(Self {
-            address,
-            next,
-            name,
+            address: selected.parse().map_err(|_| "profile")?,
+            next: wallet.next,
+            name: wallet.name.clone(),
+            wallets,
             root: root.to_owned(),
             genesis,
         })
+    }
+
+    fn client(&self) -> Client {
+        match Head::load(&self.root.join("genesis.json.head"), &self.genesis) {
+            Some(head) => Client::resume(&self.genesis, head),
+            None => Client::new(&self.genesis),
+        }
+    }
+
+    // Other balances are requested only while opening the switcher.
+    pub fn balances(self) -> Result<BTreeMap<String, String>> {
+        let client = self.client();
+        let mut balances = BTreeMap::new();
+        for wallet in self.wallets {
+            let address = wallet.address.parse().map_err(|_| "profile")?;
+            if address == self.address {
+                continue;
+            }
+            let status = client.account(&address, wallet.next);
+            if let Some(balance) = status.spendable {
+                balances.insert(wallet.address, money::show(balance));
+            }
+        }
+        Ok(balances)
     }
 
     pub fn solana_address(&self) -> Option<String> {
@@ -167,7 +241,7 @@ impl Profile {
             .join(self.address.to_string());
         let raw = fs::read_to_string(path).ok()?;
         let key = orien_swap::solana::address(raw.trim()).ok()?;
-        Some(orien_swap::solana::text(&key))
+        orien_swap::solana::is_wallet_key(&key).then(|| orien_swap::solana::text(&key))
     }
 
     pub fn snapshot(&self, online: bool) -> Result<Snapshot> {
@@ -191,10 +265,7 @@ impl Profile {
         };
         let mut history_local = true;
         if online {
-            let client = match Head::load(&self.root.join("genesis.json.head"), &self.genesis) {
-                Some(head) => Client::resume(&self.genesis, head),
-                None => Client::new(&self.genesis),
-            };
+            let client = self.client();
             let status = client.account(&self.address, self.next);
             let committee = client.committee();
             let reached: u64 = status
@@ -254,7 +325,8 @@ impl Profile {
             wallet_name: self.name.clone(),
             hidden: prefs.get("hide").is_some_and(|p| p.value == "on"),
             language: prefs.get("lang").map(|p| p.value.clone()),
-            has_solana: self.solana_address().is_some(),
+            solana_address: self.solana_address(),
+            wallets: self.wallets.clone(),
         })
     }
 
@@ -317,15 +389,37 @@ mod tests {
                 dir.join("contacts.json"),
                 json!([{"name":"Alice","address":peer}]),
             ),
+            (
+                dir.join("wallet-icons.json"),
+                json!({peer.clone():{"emoji":"🌙","updated":1}}),
+            ),
             (dir.join("prefs.json"), json!({"hide":{"value":"on"}})),
         ];
         for (path, value) in &fixtures {
             fs::write(path, value.to_string()).unwrap();
         }
-        let profile = Profile::from_paths(&dir, &shared).unwrap();
+        let profile = Profile::from_paths(&dir, &shared, None).unwrap();
         let result = profile.snapshot(false).unwrap();
         assert_eq!(result.overview.address, address);
         assert_eq!(result.wallet_name, "Selected");
+        assert_eq!(result.wallets.len(), 2);
+        assert_eq!(result.wallets[0].icon.as_deref(), Some("🌙"));
+        let alternate = Profile::from_paths(&dir, &shared, Some(&peer))
+            .unwrap()
+            .snapshot(false)
+            .unwrap();
+        assert_eq!(alternate.overview.address, peer);
+        assert_eq!(alternate.entries.len(), 1);
+        assert_eq!(alternate.entries[0].amount, "0.000000042");
+        assert_eq!(
+            Profile::from_paths(&dir, &shared, None)
+                .unwrap()
+                .address
+                .to_string(),
+            address
+        );
+        assert!(Profile::from_paths(&dir, &shared, Some("/tmp/not-a-wallet")).is_err());
+        assert!(Profile::from_paths(&dir, &shared, Some(&"ff".repeat(32))).is_err());
         assert!(result.hidden && result.history_local && result.overview.balance.is_none());
         assert_eq!(result.entries.len(), 2);
         assert_eq!(result.entries[0].amount, "0.000000001");
@@ -338,7 +432,10 @@ mod tests {
         }
         assert_eq!(fs::read_dir(&dir).unwrap().count(), fixtures.len());
         fs::remove_file(file).unwrap();
-        assert!(matches!(Profile::from_paths(&dir, &shared), Err("missing")));
+        assert!(matches!(
+            Profile::from_paths(&dir, &shared, None),
+            Err("missing")
+        ));
         fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -62,11 +62,43 @@ export function sampleSnapshot(scenario: Scenario, now = new Date()): Snapshot {
 }
 
 export function sampleSource(scenario: Scenario): WalletSource {
+  // Deliberately invalid destinations, even in a QR code or on the clipboard.
+  const wallets = [
+    { address: 'sample-main-only', name: 'Main wallet' },
+    { address: 'sample-savings-only', name: 'Savings', icon: '🌙' },
+    { address: 'sample-mining-only', name: 'Mining' },
+  ];
+  let active = wallets[0]!;
+  let notify: (() => void) | undefined;
+  const balances = [sampleSnapshot(scenario).overview.balance, '3,250', '41.005'];
   return {
-    async onSwitch() { return () => {}; },
+    controls: {
+      choose(address) {
+        const found = wallets.find(w => w.address === address);
+        if (found) { active = found; notify?.(); }
+      },
+      async balances() {
+        return Object.fromEntries(wallets.map((w, i) => [w.address, balances[i] ?? '—']));
+      },
+    },
+    async onSwitch(callback) {
+      notify = callback;
+      return () => { notify = undefined; };
+    },
     async read() {
       if (scenario === 'Offline') throw new Error('Simulated offline');
-      return sampleSnapshot(scenario);
+      const data = sampleSnapshot(scenario);
+      const index = wallets.indexOf(active);
+      return {
+        ...data, wallets, walletName: active.name,
+        solanaAddress: index === 2 ? null : 'sample-sol-' + active.address,
+        overview: { ...data.overview, address: active.address, balance: balances[index] ?? null,
+          staked: index === 0 ? data.overview.staked : null },
+        entries: index === 0 ? data.entries : index === 1 ? [] : data.entries.filter(row => row.kind === 'mining'),
+        otherAssets: index === 0 ? data.otherAssets : data.otherAssets?.map(asset => ({
+          ...asset, balance: index === 1 ? '0' : null, entries: [],
+        })),
+      };
     },
   };
 }

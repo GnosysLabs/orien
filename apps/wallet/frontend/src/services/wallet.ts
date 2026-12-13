@@ -35,7 +35,20 @@ export interface Asset {
   entries: readonly ActivityEntry[];
 }
 
+export interface WalletSummary {
+  address: string;
+  name: string;
+  icon?: string | null;
+}
+
+export interface WalletControls {
+  choose(address: string): void;
+  balances(): Promise<Record<string, string>>;
+}
+
 export interface Snapshot {
+  wallets?: readonly WalletSummary[];
+  solanaAddress?: string | null;
   walletName?: string;
   otherAssets?: readonly Asset[];
   hashrate?: string;
@@ -48,6 +61,7 @@ export type WalletState =
   | { status: 'ready'; snapshot: Snapshot };
 
 export interface WalletSource {
+  controls?: WalletControls;
   read(): Promise<Snapshot>;
   onSwitch(invalidate: () => void): Promise<() => void>;
 }

@@ -1,5 +1,6 @@
 // Only UI copy is translated. Names, addresses and quantities never enter the dictionary.
 export const labels = [
+  'Your wallets', 'Search wallets', 'Your address', 'Send only SOL or USDC on Solana to this address.',
   'Wallet', 'Contacts', 'Mining', 'Staking', 'Explorer', 'Community',
   'Messages', 'Feed', 'Settings', 'Send', 'Receive', 'Confirmed', 'More', 'Total',
   'Notifications', 'Recents', 'No results', 'Open the explorer', 'Message',

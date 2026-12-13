@@ -5,13 +5,13 @@
   import Mark from '../components/Mark.svelte';
   import Workspace from '../features/home/Workspace.svelte';
   import { Display, setDisplay, type Preferences } from '../preferences.svelte.ts';
-  import type { Asset, Snapshot, Unit } from '../services/wallet.ts';
+  import type { Asset, Snapshot, Unit, WalletControls } from '../services/wallet.ts';
   import '../styles/base.css';
 
   type Profile = Snapshot & {
-    hidden: boolean; language?: string; historyLocal: boolean; hasSolana: boolean;
+    hidden: boolean; language?: string; historyLocal: boolean;
   };
-  type Solana = { owner: string; assets: Asset[] };
+  type Solana = { owner: string; address: string; assets: Asset[] };
   type Bridge = { core: { invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> } };
   const bridge = (window as Window & { __TAURI__?: Bridge }).__TAURI__;
   const displayKey = 'orien-wallet-2-appearance';
@@ -30,6 +30,9 @@
   let loadingTokens = $state(false);
   let issue = $state('');
   let away = 0;
+  let collapsed = $state(false);
+  // Generation protects the unlock session. Revision also retires requests on A → B → A.
+  let revision = 0;
 
   $effect(() => {
     if (!profile) return;
@@ -45,12 +48,13 @@
           : asset.incomplete ? 'Some recent activity is unavailable.' : undefined,
       }));
     }
-    const notice = !profile?.hasSolana ? 'No public Solana address is saved for this wallet yet.'
+    const notice = !profile?.solanaAddress ? 'No public Solana address is saved for this wallet yet.'
       : loadingTokens ? t('Loading…') : t('Not available');
     return (['SOL', 'USDC'] as const).map(unit => ({ unit, balance: null, entries: [], notice }));
   });
 
   function lock() {
+    ++revision;
     generation = 0;
     profile = undefined;
     tokens = undefined;
@@ -80,7 +84,7 @@
     try {
       const id = await bridge.core.invoke<number>('unlock');
       generation = id;
-      const initial = await bridge.core.invoke<Profile>('read_profile', { generation: id, online: false });
+      const initial = await bridge.core.invoke<Profile>('read_profile', { generation: id, owner: null, online: false });
       if (generation !== id) return;
       const saved = preferences();
       const prefs = new Display({ ...saved, language: saved.language || initial.language,
@@ -93,36 +97,71 @@
     } finally { unlocking = false; }
   }
 
+  const controls: WalletControls = {
+    async balances() {
+      if (!bridge || !profile || settings.hidden) return {};
+      const version = revision;
+      try {
+        const balances = await bridge.core.invoke<Record<string, string>>('wallet_balances',
+          { generation, owner: profile.overview.address });
+        return version === revision ? balances : {};
+      } catch (error) {
+        if (version === revision && error === 'locked') lock();
+        return {};
+      }
+    },
+    async choose(owner) {
+      if (!bridge || !profile || owner === profile.overview.address) return;
+      const version = ++revision;
+      // Unmount previous wallet data and its QR before beginning the next read.
+      profile = undefined;
+      tokens = undefined;
+      refreshing = loadingTokens = false;
+      currency = 'ORN';
+      view.expanded = false;
+      try {
+        const next = await bridge.core.invoke<Profile>('read_profile', { generation, owner, online: false });
+        if (version !== revision) return;
+        if (next.overview.address !== owner) return failure('changed');
+        profile = next;
+        void refresh();
+      } catch (error) { if (version === revision) failure(error); }
+    },
+  };
+
   async function refresh() {
     if (!bridge || !profile || refreshing) return;
     const id = generation;
+    const version = revision;
     const owner = profile.overview.address;
     refreshing = true;
     if (currency !== 'ORN') void readTokens();
     try {
-      const result = await bridge.core.invoke<Profile>('read_profile', { generation: id, online: true });
-      if (id !== generation) return;
+      const result = await bridge.core.invoke<Profile>('read_profile', { generation: id, owner, online: true });
+      if (version !== revision) return;
       if (result.overview.address !== owner) return failure('changed');
+      if (result.solanaAddress !== profile.solanaAddress) tokens = undefined;
       profile = result;
-      if (!profile.hasSolana) tokens = undefined;
-    } catch (error) { if (id === generation) failure(error); }
-    finally { if (id === generation) refreshing = false; }
+    } catch (error) { if (version === revision) failure(error); }
+    finally { if (version === revision) refreshing = false; }
   }
 
   async function readTokens() {
-    if (!bridge || !profile?.hasSolana || loadingTokens) return;
+    if (!bridge || !profile?.solanaAddress || loadingTokens) return;
     const id = generation;
+    const version = revision;
     loadingTokens = true;
     try {
-      const result = await bridge.core.invoke<Solana>('read_solana', { generation: id });
-      if (id !== generation) return;
+      const result = await bridge.core.invoke<Solana>('read_solana', { generation: id, owner: profile.overview.address });
+      if (version !== revision) return;
       if (result.owner !== profile?.overview.address) return failure('changed');
+      if (result.address !== profile.solanaAddress) return failure('changed');
       tokens = result;
     } catch (error) {
-      if (id !== generation) return;
+      if (version !== revision) return;
       tokens = undefined;
       if (error === 'locked' || error === 'changed') failure(error);
-    } finally { if (id === generation) loadingTokens = false; }
+    } finally { if (version === revision) loadingTokens = false; }
   }
 
   function selectCurrency(unit: Unit) {
@@ -163,7 +202,7 @@
 <svelte:window onblur={onBlur} onfocus={onFocus} onkeydown={shortcut}/>
 <div class="orien desktop" data-theme={settings.theme} lang={settings.language}>
   {#if profile}
-    <Workspace snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}>
+    <Workspace {controls} bind:collapsed snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}>
       {#snippet banner()}
         <div class="tools">
           <span title="Only Orien Wallet 1.x can make changes">Read-only</span>
@@ -174,6 +213,8 @@
         </div>
       {/snippet}
     </Workspace>
+  {:else if generation}
+    <div class="empty" role="status">{t('Loading…')}</div>
   {:else}
     <div class="drag" data-tauri-drag-region></div>
     <div class="locked">

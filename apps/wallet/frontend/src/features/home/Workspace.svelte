@@ -6,7 +6,7 @@
   import PanelRightClose from '@lucide/svelte/icons/panel-right-close';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
-  import type { Asset, Snapshot, Unit } from '../../services/wallet.ts';
+  import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
   import CurrencyTabs from './CurrencyTabs.svelte';
   import Activity from '../activity/Activity.svelte';
@@ -16,13 +16,13 @@
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
 
-  let { snapshot, banner, onCurrency }: {
+  let { snapshot, banner, onCurrency, controls, collapsed = $bindable(false) }: {
+    controls?: WalletControls; collapsed?: boolean;
     snapshot: Snapshot; banner?: Snippet; onCurrency?: (unit: Unit) => void;
   } = $props();
   const { t, settings } = display();
   const panelId = $props.id();
   let width = $state(window.innerWidth);
-  let collapsed = $state(false);
   let drawer = $state(false);
   const compact = $derived(width < 1100);
   const split = $derived(width >= 940);
@@ -155,7 +155,7 @@
   {#if split || drawer}
     {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
     <div class="rail" class:overlay>
-      <Sidebar {snapshot} {slim} panel={shown} {open} reset={() => reset()}
+      <Sidebar {snapshot} {slim} {controls} panel={shown} {open} reset={() => reset()}
         close={() => { if (compact) drawer = false; else collapsed = true; }}/>
     </div>
   {/if}
@@ -165,7 +165,11 @@
       <button class="icon" aria-label={t('Open') + ' · ' + t('Wallet')} aria-expanded="false"
         title={t('Open') + ' · ' + t('Wallet')} onclick={() => { if (compact) drawer = true; else collapsed = false; }}><PanelLeft size={17}/></button>
     {/if}
-    <CurrencyTabs {choices} active={asset.unit} {panelId} change={reset}/>
+    <CurrencyTabs {choices} active={asset.unit} {panelId} change={next => {
+      const receiving = shown === 'Receive';
+      reset(next);
+      if (receiving) open('Receive');
+    }}/>
     <div class="spacer" data-tauri-drag-region></div>
     {@render banner?.()}
     {#if searching}

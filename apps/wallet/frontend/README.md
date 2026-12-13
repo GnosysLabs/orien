@@ -34,10 +34,12 @@ pnpm dev
 Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools installed. The script creates and verifies `src-tauri/target/release/bundle/macos/Orien Wallet 2.0.app` for the current Mac. Installation and launch are manual. The app has its own bundle ID, `network.orien.wallet2.preview`, and its own window state and display preferences. The first window opens at 1200 × 768, limited to the available desktop. Subsequent launches restore the saved window size and position.
 
 - Click Unlock to authenticate with macOS. Cmd+L locks the app. It also locks after a minute away. The 1.x webview has separate app-lock settings. The Mac app does not request a wallet password or use the wallet Keychain services.
-- After unlock, Rust reads the active 1.x account, its saved activity, contact names and selected display preferences. It uses the existing wallet library's `Wallet::peek` to obtain the address and sequence. For older unsealed wallets this may derive the address locally. No wallet path, key material or raw wallet file goes to the webview. A changed selection invalidates the view on refresh.
+- Each unlock starts at the current 1.x account. Click the wallet name or its icon to choose another saved wallet. The switcher shows the saved names, icons and ORN balances. It requests other balances only when opened. With more than four wallets, search by name or address. Hidden balances conceal the switcher.
+- The 2.0 selection lasts until lock. Rust accepts only a public address present in the local wallet list and uses the same `Wallet::peek` lookup as 1.x. For older unsealed wallets this may derive the address locally. No wallet file, path or signing key goes to the webview. Switching discards the previous view and invalidates pending results. No selection is written to 1.x.
+- Select Receive to see the wallet, network, full address, QR and copy action. The QR is generated locally with `uqr` and contains only the plain address. ORN uses the selected Orien address. SOL and USDC use the selected wallet's cached Solana public address. If the latter is missing or invalid, the app withholds the QR and copy action.
 - Local activity appears first. Cmd+R refreshes from validators. The app also refreshes once per minute while in use. Validator activity is merged in memory. The balance is unavailable when it cannot be retrieved. If the network is offline, the next launch can only show history that 1.x already saved.
 - Opening SOL or USDC queries Solana mainnet using the public address cached by 1.x. Without that address, those tabs show an unavailable state. No private key is derived for Solana.
-- The native command list only covers authentication, session state and reads. Send, Receive, signing, mining, the updater, extensions and background services are outside this build. 1.x can be closed during use. No reader command saves a wallet, activity, settings or contacts to 1.x.
+- The native command list only covers authentication, session state and reads. Send, signing, mining, the updater, extensions and background services are outside this build. 1.x can be closed during use. No reader command saves a wallet, activity, settings or contacts to 1.x.
 
 To check the native reader with temporary data after building desktop assets, run `cargo test --release --locked --features tauri/custom-protocol` in `src-tauri`. The profile test uses a temporary directory and no live wallet.
 
@@ -50,7 +52,7 @@ The activity list fills the available width. The left sidebar folds into a 60 px
 - Choose a theme or language in Settings. Only display preferences persist under `orien-v2-minimal-display`.
 - Use the sample selector to try an incoming payment, an empty account, catch-up and a failed read. Choose ORN, SOL or USDC in the currency tabs to see example balances and activity. When a tab has focus, the left and right arrows switch currencies. Home and End select the first and last tabs. Names, hashrate, confirmation status and totals in the sample are synthetic.
 
-The standalone page blocks network access with its own content security policy. Send, Receive and community actions are disabled. The sidebar offers activity summaries for mining and staking, recent parties under Contacts and network status under Explorer. Those sections still need their full workflows.
+The standalone page blocks network access with its own content security policy. The browser switcher and Receive panel use deliberately invalid sample destinations. Send and community actions are disabled. The sidebar offers activity summaries for mining and staking, recent parties under Contacts and network status under Explorer. Those sections still need their full workflows.
 
 ## Separate host integration prototype
 
@@ -63,7 +65,7 @@ The Mac app above uses `src/desktop` and its own read-only Rust commands. The se
 
 ## Next milestones
 
-1. Extend account selection, validator resolution and stable order identifiers. Check lock and resume behavior with disposable profiles.
+1. Extend validator resolution and add stable order identifiers. Check lock and resume behavior with disposable profiles.
 2. Design the transition to a single writer before enabling signing, profile mutations or background services. Keep those operations isolated from the 1.x wallet until then.
 3. Expand the Solana history, contacts, explorer, mining and staking views. Port social features and mini apps independently. Keep signing, recovery and approvals behind the existing native controls as their screens move over.
 4. Check parity across desktop and mobile, including cold start, long histories, memory use, language changes and offline behavior. Keep shipping 1.x until the native build and rollback path have been validated.

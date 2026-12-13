@@ -6,6 +6,7 @@
   import Appearance from '../../components/Appearance.svelte';
   import Mark from '../../components/Mark.svelte';
   import Network from './Network.svelte';
+  import Receive from './Receive.svelte';
   import PaymentDetails from '../activity/PaymentDetails.svelte';
   import { describe, displayedAmount, shortName, type Row } from '../activity/activity.ts';
   import type { Panel } from './panels.ts';
@@ -30,7 +31,7 @@
 
 <aside aria-label={t(panel)}>
   <header>
-    <h2>{t(panel)}</h2>
+    <h2>{panel === 'Receive' ? t('Receive') + ' ' + unit : t(panel)}</h2>
     <button class="icon" aria-label={t('Close')} onclick={close}><X size={16}/></button>
   </header>
   {#if panel === 'Settings'}
@@ -39,6 +40,10 @@
     <Network overview={snapshot.overview}/>
   {:else if settings.hidden}
     <div class="empty"><button class="action" onclick={() => settings.hidden = false}>{t('Show balance')}</button></div>
+  {:else if panel === 'Receive'}
+    {#key unit === 'ORN' ? snapshot.overview.address : unit + snapshot.solanaAddress}
+      <Receive {unit} {name} address={unit === 'ORN' ? snapshot.overview.address : snapshot.solanaAddress}/>
+    {/key}
   {:else if panel === 'Your wallet'}
     <h3><Mark size={20}/>{name}</h3>
     <p>{t('Address')}</p><code>{snapshot.overview.address}</code>

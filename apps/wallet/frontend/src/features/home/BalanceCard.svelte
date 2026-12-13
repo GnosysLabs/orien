@@ -44,7 +44,7 @@
   </div>
   <div class="actions">
     <button disabled title={t('Not available')} class="action primary"><ArrowUpRight size={16}/>{t('Send')}</button>
-    <button disabled title={t('Not available')} class="action"><ArrowDownLeft size={16}/>{t('Receive')}</button>
+    <button class="action" onclick={() => open('Receive')}><ArrowDownLeft size={16}/>{t('Receive')}</button>
     <button class="action" aria-label={t('More')} onclick={() => open('Your wallet')}><More size={16}/></button>
   </div>
 </section>

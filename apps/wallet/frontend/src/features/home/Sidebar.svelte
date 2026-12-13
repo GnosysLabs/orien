@@ -12,17 +12,26 @@
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import Chevrons from '@lucide/svelte/icons/chevrons-up-down';
   import Mark from '../../components/Mark.svelte';
-  import type { Snapshot } from '../../services/wallet.ts';
+  import WalletMenu from './WalletMenu.svelte';
+  import type { Snapshot, WalletControls } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
   import type { Panel } from './panels.ts';
 
-  let { snapshot, slim, panel, open, close, reset }: {
-    snapshot: Snapshot; slim: boolean; panel: Panel | null; open: (panel: Panel) => void;
+  let { snapshot, slim, panel, open, close, reset, controls }: {
+    snapshot: Snapshot; controls?: WalletControls; slim: boolean; panel: Panel | null; open: (panel: Panel) => void;
     close: () => void; reset: () => void;
   } = $props();
   const { t, settings } = display();
   const status = $derived(snapshot.overview.offline ? 'Offline' : snapshot.overview.quorum ? 'Connected' : snapshot.overview.balance === null ? 'Catching up' : 'Connecting');
   const name = $derived(!settings.hidden && snapshot.walletName || t('Your wallet'));
+  let trigger = $state<HTMLButtonElement>();
+  let expanded = $state(false);
+  const account = $derived(snapshot.wallets?.find(w => w.address === snapshot.overview.address));
+  const canSwitch = $derived(!!controls && !!account && !settings.hidden);
+  function closeMenu(focus: boolean) {
+    expanded = false;
+    if (focus) trigger?.focus({ preventScroll: true });
+  }
   const groups = [
     { title: null, links: [['Wallet', Wallet], ['Contacts', BookUser]] },
     { title: 'Network', links: [['Mining', Pickaxe], ['Staking', Layers], ['Explorer', Compass]] },
@@ -37,10 +46,16 @@
         title={t('Close') + ' · ' + t('Wallet')} onclick={close}><PanelLeft size={17}/></button>
     </div>
   {/if}
-  <button class="wallet" aria-label={slim ? name : undefined} onclick={() => open('Your wallet')}>
-    <Mark size={21}/>
-    {#if !slim}<strong>{name}</strong><Chevrons size={15}/>{/if}
+  <button bind:this={trigger} class="wallet" aria-label={name}
+    aria-haspopup={canSwitch ? 'dialog' : undefined} aria-expanded={canSwitch ? expanded : undefined}
+    onclick={() => { if (canSwitch) expanded = !expanded; else open('Your wallet'); }}>
+    {#if !settings.hidden && account?.icon}<span class="emoji" aria-hidden="true">{account.icon}</span>
+    {:else}<Mark size={21}/>{/if}
+    {#if !slim}<strong>{name}</strong>{#if canSwitch}<Chevrons size={15}/>{/if}{/if}
   </button>
+  {#if expanded && controls && canSwitch && trigger}
+    <WalletMenu {snapshot} {controls} {trigger} {slim} close={closeMenu}/>
+  {/if}
   <div class="sections">
     {#each groups as group}
       {#if group.title}
@@ -72,7 +87,7 @@
 </nav>
 
 <style>
-  nav { background: var(--rail); height: 100%; display: flex; flex-direction: column; border-right: 1px solid var(--stroke); }
+  nav { position: relative; z-index: 1; background: var(--rail); height: 100%; display: flex; flex-direction: column; border-right: 1px solid var(--stroke); }
   .rail-head { height: 50px; display: flex; align-items: center; justify-content: end; padding: 0 13px; flex: none; }
   .sections { flex: 1; overflow-y: auto; min-height: 0; }
   .link, .wallet, .connection { display: flex; align-items: center; text-align: left; gap: 10px; color: var(--dim); flex: none; }
@@ -90,7 +105,8 @@
   .connection { min-height: 49px; margin-top: 10px; padding: 0 24px; border-top: 1px solid var(--stroke); font-size: 12px; }
   i { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
   i.online { background: #38b989; }
-  .slim { position: relative; z-index: 1; }
+  .emoji { flex: none; width: 21px; font-size: 18px; line-height: 21px; text-align: center; }
+  .slim .wallet[aria-expanded="true"]::after { display: none; }
   .slim button { position: relative; justify-content: center; padding: 0; }
   .slim .link, .slim .wallet {
     width: 36px; height: 36px; margin: 4px auto; border-radius: 7px; color: var(--quiet);
