@@ -16846,7 +16846,7 @@
       // Every emoji, in a small card beside the button (as Koven's).
       const id = Number(t.dataset.pick), parent = t.dataset.parent;
       emoOpen(t, async (emoji) => {
-        try { await cmCall("POST", `/posts/${id}/react`, { emoji }); ryGave(t); } catch (err) { problem(cmWhere(t), err); return; }
+        try { await ryGive(t, "got_reaction", id, () => cmCall("POST", `/posts/${id}/react`, { emoji })); } catch (err) { problem(cmWhere(t), err); return; }
         if (!$("cm-thread").hidden && cm.thread) return cmOpenThread(cm.thread.id);
         if (parent) await cmLoadReplies(Number(parent));
         cmLoad(false);
@@ -16861,10 +16861,8 @@
         await cmCall("DELETE", `/posts/${id}`);
         if (cm.thread && cm.thread.id === id) { show("community"); cmFitRail(); }
       } else {
-        const was = t.classList.contains("on");
-        await cmCall("POST", `/posts/${id}/react`, { emoji: t.dataset.emoji });
+        await ryGive(t, "got_reaction", id, () => cmCall("POST", `/posts/${id}/react`, { emoji: t.dataset.emoji }));
         feel("selection");
-        if (!was) ryGave(t);
       }
     } catch (err) { problem(cmWhere(t), err); return; }
     if (!$("cm-thread").hidden && cm.thread) return cmOpenThread(cm.thread.id);
@@ -16967,8 +16965,7 @@
         for (const ph of d.photos) names.push(ph.name || (ph.name = (await invoke("community_picture", { path: ph.path })).name));
         post.pictures = names;
       } else if (d.gif) post.gif = { id: d.gif.id, url: d.gif.url, preview: d.gif.preview, width: d.gif.width, height: d.gif.height };
-      await cmCall("POST", "/posts", post);
-      ryGave(go || box);
+      await ryGive(go || box, "got_reply", id, () => cmCall("POST", "/posts", post));
       cm.rdraft.delete(key);
       feel("success");
       if (replyTo) cm.answering.delete(id);
@@ -17007,8 +17004,7 @@
         else if (draft.poll) post.poll = { options: pollChoices().filter(Boolean), hours: draft.poll.hours };
         if (cm.quoting) post.quote = cm.quoting.id;
       }
-      await cmCall("POST", "/posts", post);
-      ryGave($(go));
+      await ryGive($(go), parent ? "got_reply" : "got_repost", parent || post.quote, () => cmCall("POST", "/posts", post));
       $(box).value = ""; $(box).style.height = "auto";
       if ($("cm-left")) $("cm-left").textContent = "";
       if (main) { draft.photos = []; draft.gif = null; draft.poll = null; paintDraft(); cmUnquote(); }
@@ -17436,8 +17432,8 @@
     $("cm-rp-menu").hidden = true;
     const post = cmRpFor;
     if (!post) return;
-    const rpAt = document.querySelector(`[data-post="${post.id}"] .cm-foot`);
-    try { await cmCall("POST", `/posts/${post.id}/repost`); feel("success"); ryGave(rpAt); }
+    const rpAt = rvis(`[data-repost="${post.id}"]`);
+    try { await ryGive(rpAt, "got_repost", post.id, () => cmCall("POST", `/posts/${post.id}/repost`)); feel("success"); }
     catch (err) { problem("cm-problem", err); return; }
     cmReloadAfter();
   };
@@ -17567,7 +17563,12 @@
   async function cmFollow(id, on, button) {
     if (!cm.you) { cmJoin(); return; }
     if (button) button.disabled = true;
-    try { await cmCall(on ? "DELETE" : "POST", `/people/${id}/follow`); feel("selection"); if (!on) ryGave(button); }
+    try {
+      const path = `/people/${id}/follow`;
+      if (on) await cmCall("DELETE", path);
+      else await ryGive(button, "got_follow", id, () => cmCall("POST", path));
+      feel("selection");
+    }
     catch (err) { problem(button ? cmWhere(button) : "cm-problem", err); if (button) button.disabled = false; return; }
     if (button) { button.disabled = false; button.classList.toggle("on", !on); button.textContent = on ? "Follow" : "Following"; }
     if (sl.id === id && !$("seller").hidden) slLoadSocial(id);
@@ -20056,7 +20057,7 @@
       const row = t.closest(".rm-msg");
       row.classList.add("picking");
       emoOpen(t, async (emoji) => {
-        try { await mk("POST", `/room/messages/${id}/react`, { emoji }); ryGave(t); } catch (err) { problem("ch-problem", mkProblem(err)); }
+        try { await ryGive(t, "chat_reaction", id, () => mk("POST", `/room/messages/${id}/react`, { emoji })); } catch (err) { problem("ch-problem", mkProblem(err)); }
         roomPoll();
       }, room.reactions || cm.reactions, () => row.classList.remove("picking"));
       return;
@@ -20085,10 +20086,8 @@
         feel("success");
       } else {
         cmClosePickers();
-        const was = t.classList.contains("on");
-        await mk("POST", `/room/messages/${id}/react`, { emoji: t.dataset.emoji });
+        await ryGive(t, "chat_reaction", id, () => mk("POST", `/room/messages/${id}/react`, { emoji: t.dataset.emoji }));
         feel("selection");
-        if (!was) ryGave(t);
       }
     } catch (err) { problem("ch-problem", mkProblem(err)); }
     roomPoll();
@@ -20828,9 +20827,9 @@
         for (const ph of room.photos) names.push(ph.name || (ph.name = (await invoke("community_picture", { path: ph.path })).name));
         msg.pictures = names;
       } else if (room.gif) msg.gif = { id: room.gif.id, url: room.gif.url, preview: room.gif.preview, width: room.gif.width, height: room.gif.height };
-      const sent = await mk("POST", "/room/messages", msg);
+      const send = () => mk("POST", "/room/messages", msg);
+      const sent = msg.reply_to ? await ryGive($("ch-send"), "chat_reply", msg.reply_to, send) : await send();
       typingState.where = null;
-      if (msg.reply_to) ryGave($("ch-send"));
       mentionClose();
       if (sent && sent.bot === "thinking") room.botWait = { id: sent.id, at: Date.now() };
       else if (sent && sent.bot === "busy") setTimeout(() => problem("ch-problem", "OrienBot has answered you a lot just now. Try again in a few minutes."), 0);
@@ -23517,7 +23516,7 @@
 
   // ---- Rays: points for what you do in the Community and the group chat,
   // paid in ORN every Sunday. Every Ray given or received is shown: a
-  // burst of sparkles where it happened, sparks flying to your Rays, the
+  // burst of sparkles, sparks flying to their avatar or your counter, the
   // counter rolling, a soft bell. Calm (reduced motion) keeps the numbers
   // and drops the motion.
   const RY_SUN = '<circle r="13" fill="url(#rays-glow)" class="halo"/><g class="rays" fill="#f9dda4">'
@@ -23530,7 +23529,7 @@
     seen: new Set(JSON.parse(localStorage.getItem("rays-seen") || "[]")),
     fresh: !localStorage.getItem("rays-seen"),
     paidSeen: new Set(JSON.parse(localStorage.getItem("rays-paid-seen") || "[]")),
-    byPost: new Map(), origin: null,
+    byPost: new Map(), origin: null, flights: new Set(),
   };
   const ryCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ryChimeOn = () => localStorage.getItem("rays-chime") !== "off";
@@ -23662,10 +23661,11 @@
   function ryAdd(tag, cls) { const e = document.createElement(tag); if (cls) e.className = cls; ryFx.appendChild(e); return e; }
   function ryFloat(p, txt) {
     const f = ryAdd("div", "rays-float rays-shine"); f.textContent = txt;
+    const left = Math.max(10, Math.min(p.x - 20, innerWidth - f.offsetWidth - 10));
     const a = f.animate([
-      { transform: `translate(${p.x - 20}px,${p.y - 12}px)`, opacity: 0 },
-      { transform: `translate(${p.x - 20}px,${p.y - 30}px)`, opacity: 1, offset: 0.25 },
-      { transform: `translate(${p.x - 20}px,${p.y - 58}px)`, opacity: 0 },
+      { transform: `translate(${left}px,${p.y - 12}px)`, opacity: 0 },
+      { transform: `translate(${left}px,${p.y - 30}px)`, opacity: 1, offset: 0.25 },
+      { transform: `translate(${left}px,${p.y - 58}px)`, opacity: 0 },
     ], { duration: ryCalm() ? 900 : 1300, easing: "ease-out", fill: "forwards" });
     a.onfinish = () => f.remove();
   }
@@ -23691,17 +23691,22 @@
     beams.forEach((l, i) => l.animate([{ transform: "translateY(6px) scaleY(.3)", opacity: 0 }, { transform: "translateY(-4px) scaleY(1.2)", opacity: 1, offset: 0.3 }, { transform: "translateY(-22px) scaleY(.4)", opacity: 0 }], { duration: 700, delay: i * 12, easing: "cubic-bezier(.15,.8,.3,1)", fill: "forwards" }));
     setTimeout(() => g.remove(), 900);
   }
-  function ryFly(a, b, delay = 0, dur = 820) {
+  function ryFly(a, b, delay = 0, dur = 820, track = null) {
     return new Promise((done) => {
       if (ryCalm()) { setTimeout(done, delay); return; }
       const s = ryAdd("div", "rays-spark"); s.style.opacity = "0";
-      const cx = (a.x + b.x) / 2 + rnd(-80, 80), cy = Math.min(a.y, b.y) - 60 - Math.random() * 90, hue = ryPick(RY_HUES);
+      // Gifts bank sideways into the face. Keep the usual high arc for the counter.
+      const bend = Math.min(110, Math.hypot(b.x - a.x, b.y - a.y) * 0.38);
+      const cx = (a.x + b.x) / 2 + (track ? (a.x > b.x ? 1 : -1) * bend * rnd(.65, 1.25) : rnd(-80, 80));
+      const cy = track ? (a.y + b.y) / 2 - bend * rnd(.55, 1.1) : Math.min(a.y, b.y) - rnd(60, 150);
+      const hue = ryPick(RY_HUES);
       s.style.background = `radial-gradient(circle,#fff 0,hsl(${hue},95%,78%) 40%,transparent 72%)`;
       s.style.boxShadow = `0 0 16px 6px hsla(${hue},95%,72%,.6)`;
       setTimeout(() => {
         const t0 = performance.now();
         const step = (now) => {
           const t = Math.min(1, (now - t0) / dur), e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+          if (track) b = track(now);
           const x = (1 - e) ** 2 * a.x + 2 * (1 - e) * e * cx + e * e * b.x, y = (1 - e) ** 2 * a.y + 2 * (1 - e) * e * cy + e * e * b.y;
           s.style.opacity = "1"; s.style.transform = `translate(${x}px,${y}px) scale(${1 - 0.45 * e})`;
           ryMagic.trail(x, y, hue + t * 120); if (Math.random() < 0.5) ryMagic.trail(x, y, hue + t * 120);
@@ -23899,19 +23904,73 @@
     ryPulse($("rays-chip").querySelector("svg")); ryBump($("rays-chip")); ryChime(false);
   }
 
-  // ---- Giving: a burst where you gave, "+0.5 for Turk". ----
-  function ryGave(el) {
-    if (!ry.s || !ry.s.active || !el) return;
-    const p = ryPt(el);
+  // A reaction redraws its row. Resolve the same face again after a redraw,
+  // keeping its real viewport coordinates even above or below the window.
+  function ryRecipient(el, kind, target) {
+    if (kind === "got_follow") {
+      if (el.id === "sl-follow") return () => sl.id === target ? $("sl-face") : null;
+      if (mpCard.contains(el)) {
+        const seq = mp.seq;
+        return () => mp.seq === seq ? mpCard.querySelector(".mp-top .avatar") : null;
+      }
+      const list = el.closest("#fl-list, #sl-similar, #cm-suggest");
+      return () => (list?.querySelector(`[data-follow="${target}"]`) || el).closest(".cm-row")?.querySelector(".face");
+    }
+    if (kind.startsWith("chat_")) return () => {
+      let row = $("ch-log").querySelector(`[data-rm="${target}"]`);
+      while (row?.classList.contains("cont")) row = row.previousElementSibling;
+      return row?.querySelector(".rm-face .avatar");
+    };
+    const screen = el.closest(".screen") || document;
+    const post = `[data-post="${target}"]`;
+    return () => screen.querySelector(`${post} > .cm-in > .cm-head .face, .cm-reply-row${post} > [data-user] .face`)
+      || screen.querySelector(`[data-quote-open="${target}"] .cm-quote-head .face`)
+      || (cm.quoting?.id === target ? $("cm-quoting").querySelector(".face") : null);
+  }
+
+  async function ryGiftFlight(p, gift, findFace, end) {
+    ryChime(true);
+    ryFloat(p, `+${ryShort(gift.rays)} for ${gift.to}`);
+    if (ryCalm()) return;
+    ryMagic.burst(p.x, p.y, .45);
+    let face, frame;
+    const track = (now) => {
+      if (frame === now) return end;
+      frame = now;
+      if (!face?.isConnected) face = findFace();
+      if (face && face.getClientRects().length) end = ryPt(face);
+      return end;
+    };
+    const to = track(performance.now());
+    await Promise.all([0, 65, 125].map((delay) => ryFly(p, to, delay, 580, track)));
+    if (!face || !ryOnScreen(face)) return;
+    face.animate([
+      { scale: "1", filter: "brightness(1)" },
+      { scale: "1.16", filter: "brightness(1.45) drop-shadow(0 0 9px #ffd992)", offset: .32 },
+      { scale: "1", filter: "brightness(1)" }
+    ], { duration: 520, easing: "ease-out" });
+    ryMagic.orbit(end.x, end.y, face.getBoundingClientRect().width / 2 + 3, 14);
+  }
+
+  // Snapshot before the request so a background refresh cannot swallow the
+  // award. Match the confirmed event to this action, even on rapid clicks.
+  async function ryGive(el, kind, target, send) {
+    if (!el || !ry.s?.active) return send();
+    const p = ryPt(el), before = new Set((ry.s.gave || []).map((g) => g.id));
+    const findFace = target ? ryRecipient(el, kind, target) : () => null;
+    const face = findFace(), end = face ? ryPt(face) : { x: p.x, y: -90 };
+    const name = face?.closest("[data-user]")?.dataset.user || face?.closest(".mp-top")?.querySelector(".mp-name")?.textContent || sl.name;
+    const result = await send();
     ry.origin = { p, t: Date.now() };
-    const before = new Set((ry.s.gave || []).map((g) => g.id));
     ryLoad().then(() => {
-      const fresh = ((ry.s && ry.s.gave) || []).filter((g) => !before.has(g.id));
-      if (!fresh.length) return;
-      const sum = fresh.reduce((n, g) => n + g.rays, 0);
-      ryBurst(p, `+${ryShort(sum)} for ${fresh[0].to}`);
-      ryChime(true);
-    });
+      const gift = ry.s?.gave?.find((g) => !before.has(g.id) && g.kind === kind &&
+        (kind === "got_follow" ? g.to === name : g.target === Number(target)));
+      if (!gift || ry.flights.has(gift.id)) return;
+      ry.flights.add(gift.id);
+      if (ry.flights.size > 40) ry.flights.delete(ry.flights.values().next().value);
+      return ryGiftFlight(p, gift, findFace, end);
+    }).catch(() => {});
+    return result;
   }
 
   // ---- Sunday: the payout scene, once for each payout. ----
