@@ -10,14 +10,14 @@
   import { display } from '../../preferences.svelte.ts';
   import CurrencyTabs from './CurrencyTabs.svelte';
   import Activity from '../activity/Activity.svelte';
-  import { describe, indexActivity, matches, type Row } from '../activity/activity.ts';
+  import { activitySearch, indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
   import type { Panel } from './panels.ts';
   import Sidebar from './Sidebar.svelte';
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
 
-  let { snapshot, banner, onCurrency, controls, collapsed = $bindable(false) }: {
-    controls?: WalletControls; collapsed?: boolean;
+  let { snapshot, banner, onCurrency, controls }: {
+    controls?: WalletControls;
     snapshot: Snapshot; banner?: Snippet; onCurrency?: (unit: Unit) => void;
   } = $props();
   const { t, settings } = display();
@@ -26,28 +26,51 @@
   let drawer = $state(false);
   const compact = $derived(width < 1100);
   const split = $derived(width >= 940);
-  const slim = $derived(split && (compact ? !drawer : collapsed));
+  const slim = $derived(split && (compact ? !drawer : settings.collapsed));
   const overlay = $derived(compact && drawer);
   $effect(() => { if (!compact) drawer = false; });
   let main: HTMLElement;
   let input = $state<HTMLInputElement>();
   let searching = $state(false);
   let term = $state('');
-  const query = $derived(term.trim().toLowerCase());
+  const query = $derived(term.trim());
+  let party = $state<string>();
+  let period = $state<Period>('All time');
+  let tokenFilter = $state<Filter>('All');
   let unit = $state<Unit>('ORN');
   const choices = $derived<Asset[]>([
     { unit: 'ORN', balance: snapshot.overview.balance, entries: snapshot.entries },
     ...(snapshot.otherAssets ?? []),
   ]);
   const asset = $derived(choices.find(a => a.unit === unit) ?? choices[0]!);
-  const rows = $derived(indexActivity(asset.entries));
-  const filtered = $derived(settings.hidden ? [] : rows.filter(row => {
-    if (asset.unit === 'ORN' && !matches(row, settings.filter)) return false;
-    if (!query) return true;
-    const { title, subtitle } = describe(row);
-    return [row.name, row.counterparty, row.amount, t(title), t(subtitle)]
-      .some(field => field?.toLowerCase().includes(query));
-  }));
+  const rows = $derived(indexActivity(asset.entries, snapshot.contacts));
+  const filter = $derived(asset.unit === 'ORN' ? settings.filter : tokenFilter);
+  const filtered = $derived.by(() => {
+    if (settings.hidden) return [];
+    const start = startOfPeriod(period);
+    const includes = query ? activitySearch(query, asset.unit, t) : null;
+    return rows.filter(row => row.time >= start && matches(row, filter)
+      && (!party || row.counterparty === party) && (!includes || includes(row)));
+  });
+
+  function setFilter(next: Filter) {
+    if (asset.unit === 'ORN') settings.filter = next;
+    else tokenFilter = next;
+  }
+
+  function clearFilters() {
+    setFilter('All');
+    period = 'All time';
+    party = undefined;
+    endSearch();
+  }
+
+  function showParty(address: string) {
+    clearFilters();
+    party = address;
+    panel = null;
+    main.scrollTop = 0;
+  }
 
   // Show an example of the split view only in the stand-alone preview.
   const first = untrack(() => import.meta.env.MODE !== 'desktop' && banner && split ? filtered.find(r => r.direction === 'sent')?.key : undefined);
@@ -78,8 +101,10 @@
     key = undefined;
     lastPanel = 'Payment details';
     panel = null;
-    searching = false;
-    term = '';
+    endSearch();
+    period = 'All time';
+    tokenFilter = 'All';
+    party = undefined;
     main.scrollTop = 0;
   }
 
@@ -97,10 +122,7 @@
   }
 
   function select(row: Row) {
-    if (!filtered.includes(row)) {
-      settings.filter = 'All';
-      term = '';
-    }
+    if (!filtered.includes(row)) clearFilters();
     if (!split && !query) searching = false;
     key = row.key;
     panel = 'Payment details';
@@ -111,15 +133,10 @@
     settings.hidden = !settings.hidden;
   }
 
-  async function search(value?: string) {
+  async function search() {
     if (settings.hidden) return;
     drawer = false;
-    if (value !== undefined || !split) panel = null;
-    if (value !== undefined) {
-      term = value;
-      settings.filter = 'All';
-      main.scrollTop = 0;
-    }
+    if (!split) panel = null;
     searching = true;
     await tick();
     input?.select();
@@ -138,7 +155,8 @@
     } else if (event.key === 'Escape') {
       if (compact && drawer) drawer = false;
       else if (searching) endSearch();
-      else closeInspector();
+      else if (shown) closeInspector();
+      else if (party) party = undefined;
     } else if (split && (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
       event.target instanceof HTMLButtonElement && main.contains(event.target) && event.target.hasAttribute('data-payment')) {
       const buttons = Array.from(main.querySelectorAll<HTMLButtonElement>('[data-payment]'));
@@ -151,24 +169,24 @@
 </script>
 
 <svelte:window bind:innerWidth={width} onkeydown={keyboard}/>
-<div class="workspace" class:wide={!compact && !collapsed} class:details={!!shown && split} class:slim>
+<div class="workspace" class:wide={!compact && !settings.collapsed} class:details={!!shown && split} class:slim>
   {#if split || drawer}
     {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
     <div class="rail" class:overlay>
       <Sidebar {snapshot} {slim} {controls} panel={shown} {open} reset={() => reset()}
-        close={() => { if (compact) drawer = false; else collapsed = true; }}/>
+        close={() => { if (compact) drawer = false; else settings.collapsed = true; }}/>
     </div>
   {/if}
 
   <header data-tauri-drag-region inert={overlay}>
     {#if slim || !split}
       <button class="icon" aria-label={t('Open') + ' · ' + t('Wallet')} aria-expanded="false"
-        title={t('Open') + ' · ' + t('Wallet')} onclick={() => { if (compact) drawer = true; else collapsed = false; }}><PanelLeft size={17}/></button>
+        title={t('Open') + ' · ' + t('Wallet')} onclick={() => { if (compact) drawer = true; else settings.collapsed = false; }}><PanelLeft size={17}/></button>
     {/if}
     <CurrencyTabs {choices} active={asset.unit} {panelId} change={next => {
-      const receiving = shown === 'Receive';
+      const restorePanel = shown;
       reset(next);
-      if (receiving) open('Receive');
+      if (restorePanel === 'Receive' || restorePanel === 'Contacts') open(restorePanel);
     }}/>
     <div class="spacer" data-tauri-drag-region></div>
     {@render banner?.()}
@@ -198,14 +216,15 @@
         <p class="notice" role="status">{asset.notice}</p>
       {/if}
       {#key asset.unit}
-        <Activity unit={asset.unit} entries={filtered} unavailable={!!asset.notice || !!asset.incomplete} {select} searching={!!query}
+        <Activity unit={asset.unit} entries={filtered} unavailable={!!asset.notice || !!asset.incomplete} {select} {query} bind:period {filter} {setFilter} {clearFilters}
+          {party} partyName={party ? snapshot.contacts?.[party] : undefined} clearParty={() => party = undefined}
           selected={shown === 'Payment details' ? selected?.key : undefined}/>
       {/key}
     </main>
     {#if shown}
       <div class="inspector" bind:this={inspector}>
         {#key shown}
-          <Inspector panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {search} close={closeInspector}/>
+          <Inspector panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {showParty} close={closeInspector}/>
         {/key}
       </div>
     {/if}

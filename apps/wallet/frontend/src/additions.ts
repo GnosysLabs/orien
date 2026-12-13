@@ -1,22 +1,22 @@
 // New desktop labels awaiting inclusion in the shared wallet dictionaries.
 const keys = ['Available balance', 'Payment details', 'Search', 'Filter', 'Oldest first',
-  'Newest first', 'Hourly payout', 'Network fee', 'Date', 'Apps'] as const;
+  'Newest first', 'Hourly payout', 'Network fee', 'Date', 'Apps', 'Order ID', 'Signature', 'All time', '30 days'] as const;
 
 const translations: Record<string, string[]> = {
-  de: ['Verfügbares Guthaben','Zahlungsdetails','Suchen','Filter','Älteste zuerst','Neueste zuerst','Stündliche Auszahlung','Netzwerkgebühr','Datum','Apps'],
-  es: ['Saldo disponible','Detalles del pago','Buscar','Filtrar','Más antiguos primero','Más recientes primero','Pago por hora','Comisión de red','Fecha','Apps'],
-  fr: ['Solde disponible','Détails du paiement','Rechercher','Filtrer','Plus anciens en premier','Plus récents en premier','Versement horaire','Frais de réseau','Date','Applications'],
-  hi: ['उपलब्ध शेष','भुगतान का विवरण','खोजें','फ़िल्टर','पुराने पहले','नए पहले','प्रति घंटे भुगतान','नेटवर्क शुल्क','तारीख़','ऐप्स'],
-  id: ['Saldo tersedia','Detail pembayaran','Cari','Filter','Terlama dulu','Terbaru dulu','Pembayaran per jam','Biaya jaringan','Tanggal','Aplikasi'],
-  ja: ['利用可能残高','支払いの詳細','検索','絞り込み','古い順','新しい順','毎時の報酬','ネットワーク手数料','日付','アプリ'],
-  ko: ['사용 가능 잔액','결제 세부 정보','검색','필터','오래된순','최신순','시간당 지급액','네트워크 수수료','날짜','앱'],
-  nl: ['Beschikbaar saldo','Betalingsgegevens','Zoeken','Filter','Oudste eerst','Nieuwste eerst','Uitbetaling per uur','Netwerkkosten','Datum','Apps'],
-  pt: ['Saldo disponível','Detalhes do pagamento','Pesquisar','Filtrar','Mais antigos primeiro','Mais recentes primeiro','Pagamento por hora','Taxa de rede','Data','Apps'],
-  ru: ['Доступный баланс','Детали платежа','Поиск','Фильтр','Сначала старые','Сначала новые','Почасовая выплата','Комиссия сети','Дата','Приложения'],
-  tr: ['Kullanılabilir bakiye','Ödeme ayrıntıları','Ara','Filtre','Önce en eski','Önce en yeni','Saatlik ödeme','Ağ ücreti','Tarih','Uygulamalar'],
-  vi: ['Số dư khả dụng','Chi tiết thanh toán','Tìm kiếm','Lọc','Cũ nhất trước','Mới nhất trước','Thanh toán theo giờ','Phí mạng','Ngày','Ứng dụng'],
-  zh: ['可用余额','付款详情','搜索','筛选','从旧到新','从新到旧','每小时结算','网络费用','日期','应用'],
-  'zh-TW': ['可用餘額','付款詳情','搜尋','篩選','從舊到新','從新到舊','每小時結算','網路費用','日期','應用程式'],
+  de: ['Verfügbares Guthaben','Zahlungsdetails','Suchen','Filter','Älteste zuerst','Neueste zuerst','Stündliche Auszahlung','Netzwerkgebühr','Datum','Apps','Auftrags-ID','Signatur','Gesamter Zeitraum','30 Tage'],
+  es: ['Saldo disponible','Detalles del pago','Buscar','Filtrar','Más antiguos primero','Más recientes primero','Pago por hora','Comisión de red','Fecha','Apps','ID de orden','Firma','Todo el historial','30 días'],
+  fr: ['Solde disponible','Détails du paiement','Rechercher','Filtrer','Plus anciens en premier','Plus récents en premier','Versement horaire','Frais de réseau','Date','Applications','ID de l’ordre','Signature','Tout l’historique','30 jours'],
+  hi: ['उपलब्ध शेष','भुगतान का विवरण','खोजें','फ़िल्टर','पुराने पहले','नए पहले','प्रति घंटे भुगतान','नेटवर्क शुल्क','तारीख़','ऐप्स','ऑर्डर आईडी','हस्ताक्षर','सभी समय','30 दिन'],
+  id: ['Saldo tersedia','Detail pembayaran','Cari','Filter','Terlama dulu','Terbaru dulu','Pembayaran per jam','Biaya jaringan','Tanggal','Aplikasi','ID pesanan','Tanda tangan','Sepanjang waktu','30 hari'],
+  ja: ['利用可能残高','支払いの詳細','検索','絞り込み','古い順','新しい順','毎時の報酬','ネットワーク手数料','日付','アプリ','注文ID','署名','全期間','30日間'],
+  ko: ['사용 가능 잔액','결제 세부 정보','검색','필터','오래된순','최신순','시간당 지급액','네트워크 수수료','날짜','앱','주문 ID','서명','전체 기간','30일'],
+  nl: ['Beschikbaar saldo','Betalingsgegevens','Zoeken','Filter','Oudste eerst','Nieuwste eerst','Uitbetaling per uur','Netwerkkosten','Datum','Apps','Order-ID','Handtekening','Altijd','30 dagen'],
+  pt: ['Saldo disponível','Detalhes do pagamento','Pesquisar','Filtrar','Mais antigos primeiro','Mais recentes primeiro','Pagamento por hora','Taxa de rede','Data','Apps','ID da ordem','Assinatura','Todo o período','30 dias'],
+  ru: ['Доступный баланс','Детали платежа','Поиск','Фильтр','Сначала старые','Сначала новые','Почасовая выплата','Комиссия сети','Дата','Приложения','ID ордера','Подпись','За всё время','30 дней'],
+  tr: ['Kullanılabilir bakiye','Ödeme ayrıntıları','Ara','Filtre','Önce en eski','Önce en yeni','Saatlik ödeme','Ağ ücreti','Tarih','Uygulamalar','Emir kimliği','İmza','Tüm zamanlar','30 gün'],
+  vi: ['Số dư khả dụng','Chi tiết thanh toán','Tìm kiếm','Lọc','Cũ nhất trước','Mới nhất trước','Thanh toán theo giờ','Phí mạng','Ngày','Ứng dụng','Mã lệnh','Chữ ký','Mọi thời điểm','30 ngày'],
+  zh: ['可用余额','付款详情','搜索','筛选','从旧到新','从新到旧','每小时结算','网络费用','日期','应用','订单编号','签名','全部时间','30 天'],
+  'zh-TW': ['可用餘額','付款詳情','搜尋','篩選','從舊到新','從新到舊','每小時結算','網路費用','日期','應用程式','訂單編號','簽章','全部時間','30 天'],
 };
 
 export function additionalLabels(code: string) {

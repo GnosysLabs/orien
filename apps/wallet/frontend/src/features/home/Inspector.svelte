@@ -1,6 +1,6 @@
 <script lang="ts">
   import X from '@lucide/svelte/icons/x';
-  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Contacts from './Contacts.svelte';
   import type { Snapshot, Unit } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
   import Appearance from '../../components/Appearance.svelte';
@@ -8,21 +8,27 @@
   import Network from './Network.svelte';
   import Receive from './Receive.svelte';
   import PaymentDetails from '../activity/PaymentDetails.svelte';
-  import { describe, displayedAmount, shortName, type Row } from '../activity/activity.ts';
+  import { describe, displayedAmount, matches, shortName, type Row } from '../activity/activity.ts';
   import type { Panel } from './panels.ts';
 
-  let { panel, snapshot, unit, rows, selected, select, search, close }: {
+  let { panel, snapshot, unit, rows, selected, select, showParty, close }: {
     panel: Panel; snapshot: Snapshot; unit: Unit; rows: Row[]; selected?: Row;
-    select: (row: Row) => void; search: (term: string) => void; close: () => void;
+    select: (row: Row) => void; showParty: (address: string) => void; close: () => void;
   } = $props();
 
   const { t, settings } = display();
   const name = $derived(snapshot.walletName || t('Your wallet'));
-  const parties = $derived([...new Set(rows.map(r => r.name || r.counterparty).filter((s): s is string => !!s))]);
+  const heading = $derived.by(() => {
+    if (panel === 'Receive') return t('Receive') + ' ' + unit;
+    if (panel === 'Payment details' && selected?.name) {
+      if (selected.kind === 'claim') return t('Locked payment');
+      if (selected.note || selected.kind === 'fees') return t(describe(selected).title);
+    }
+    return t(panel);
+  });
   const subset = $derived(rows.filter(entry => {
     switch (panel) {
-      case 'Staking': return entry.kind === 'fees' || entry.kind === 'unstaked' || entry.note !== null;
-      case 'Mining': return entry.kind === 'mining';
+      case 'Staking': case 'Mining': return matches(entry, panel);
       case 'Notifications': return entry.direction === 'received' && entry.kind === 'payment';
       default: return false;
     }
@@ -31,7 +37,7 @@
 
 <aside aria-label={t(panel)}>
   <header>
-    <h2>{panel === 'Receive' ? t('Receive') + ' ' + unit : t(panel)}</h2>
+    <h2>{heading}</h2>
     <button class="icon" aria-label={t('Close')} onclick={close}><X size={16}/></button>
   </header>
   {#if panel === 'Settings'}
@@ -50,15 +56,12 @@
     <Network overview={snapshot.overview}/>
   {:else if panel === 'Payment details' && selected}
     {#key selected.key}
-      <PaymentDetails entry={selected} {unit} {name} {search}/>
+      <PaymentDetails entry={selected} {unit} {name} {showParty}/>
     {/key}
   {:else if panel === 'Contacts'}
-    <p>{t('Recents')}</p>
-    {#each parties as party}
-      <button class="line" onclick={() => search(party)}>{party}<ChevronRight size={14}/></button>
-    {:else}
-      <p>{t('No results')}</p>
-    {/each}
+    {#key unit}
+      <Contacts contacts={snapshot.contacts} {rows} {unit} {showParty}/>
+    {/key}
   {:else}
     {#if panel === 'Staking' && snapshot.overview.staked}
       <h3>{snapshot.overview.staked} {t('ORN staked')}</h3>

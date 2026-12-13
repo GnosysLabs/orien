@@ -24,7 +24,14 @@ struct Asset {
 }
 
 impl Asset {
-    fn push(&mut self, amount: i128, peer: Option<String>, time: u64, finalized: bool) {
+    fn push(
+        &mut self,
+        amount: i128,
+        peer: Option<String>,
+        time: u64,
+        finalized: bool,
+        signature: &str,
+    ) {
         self.entries.push(Row {
             direction: if amount < 0 {
                 Direction::Sent
@@ -36,9 +43,10 @@ impl Asset {
             kind: Some(Kind::Payment),
             time,
             fee: None,
-            name: None,
+            reference: Some(signature.to_owned()),
+            total: None,
             note: None,
-            confirmed: Some(finalized),
+            finalized: Some(finalized),
         });
     }
 }
@@ -76,14 +84,14 @@ pub fn read(profile: Profile) -> Result<Assets> {
             let Some(time) = item.time else { continue };
             match item.movement {
                 Some(Movement::Sol { units, peer }) => {
-                    sol.push(units, Some(peer), time, item.finalized)
+                    sol.push(units, Some(peer), time, item.finalized, &item.signature)
                 }
                 Some(Movement::Token { units }) => {
-                    usdc.push(units * 1000, None, time, item.finalized)
+                    usdc.push(units * 1000, None, time, item.finalized, &item.signature)
                 }
                 Some(Movement::PoolSwap { sol: units, token }) => {
-                    sol.push(units, None, time, item.finalized);
-                    usdc.push(token * 1000, None, time, item.finalized);
+                    sol.push(units, None, time, item.finalized, &item.signature);
+                    usdc.push(token * 1000, None, time, item.finalized, &item.signature);
                 }
                 None => {}
             }

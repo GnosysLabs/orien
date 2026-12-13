@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { displayedAmount, matches, indexActivity } from '../src/features/activity/activity.ts';
+import { activitySearch, displayedAmount, matches, indexActivity, startOfPeriod } from '../src/features/activity/activity.ts';
 import { formatAmount } from '../src/services/amount.ts';
 import { observeWallet, type Snapshot, type WalletState } from '../src/services/wallet.ts';
 import { tauriSource, type WalletBridge } from '../src/services/tauri.ts';
@@ -25,6 +25,31 @@ test('rewards and fee-only orders match the 1.x ORN activity rules', () => {
   assert.equal(displayedAmount(unstake), '0.000001');
   assert.equal(displayedAmount({ ...unstake, note: 'commission' }), '0.000001');
   assert.equal(displayedAmount({ ...unstake, note: 'staked' }), '40');
+});
+
+test('activity matches the visible amounts, saved names and case-sensitive Solana signatures', () => {
+  const sample = sampleSnapshot('Sample data');
+  const rows = indexActivity(sample.entries, sample.contacts);
+  const search = (term: string) => rows.filter(activitySearch(term, 'ORN', text => text));
+  assert.equal(search('JULES')[0]?.reference, 'sample-main-only/128');
+  assert.equal(search('sample-main-only/128')[0]?.total, '32.5325');
+  assert.equal(search('−2500.00')[0]?.note, 'staked');
+  assert.equal(search('0.000000001')[0]?.kind, 'claim');
+  assert(!search('40').some(r => r.note === 'unstake'));
+  const sol = sample.otherAssets![0]!.entries[0]!;
+  assert(activitySearch('A91kXZ7h', 'SOL', text => text)(sol));
+  assert(!activitySearch('a91kxz7h', 'SOL', text => text)(sol));
+  const sent = search('Jules')[0]!;
+  assert.equal(indexActivity([{ ...sent, time: sent.time + 30 }])[0]?.key, sent.key);
+});
+
+test('date filters include the current calendar day and direction applies across activity types', () => {
+  const now = new Date(2026, 2, 12, 13, 5);
+  assert.equal(startOfPeriod('7 days', now), new Date(2026, 2, 6).getTime() / 1000);
+  assert.equal(startOfPeriod('Today', now), new Date(2026, 2, 12).getTime() / 1000);
+  const { entries } = sampleSnapshot('Sample data', now);
+  assert.equal(entries.filter(e => matches(e, 'Sent') && matches(e, 'Staking')).length, 2);
+  assert.equal(entries.filter(e => matches(e, 'Received') && matches(e, 'Mining')).length, 2);
 });
 
 test('history is read after reconciliation and discarded on account mismatch', async () => {

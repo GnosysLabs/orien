@@ -17,37 +17,45 @@ export function sampleSnapshot(scenario: Scenario, now = new Date()): Snapshot {
     });
   }
   if (!empty) {
-    if (incoming) add(0, '50', { kind: 'payment', counterparty: 'Mira Lin' });
-    add(4, '125', { kind: 'payment', counterparty: 'Alex Morgan' });
+    if (incoming) add(0, '50', { kind: 'payment', counterparty: 'sample-orn-mira-39fa7322' });
+    add(4, '125', { kind: 'payment', counterparty: 'sample-orn-alex-65a31c42' });
     add(19, '0.83421904', { kind: 'mining' });
-    add(48, '32.5', { direction: 'sent', fee: '0.0325', total: '32.5325', name: 'Jules Park', counterparty: '84be2cfe…3bc7a1f0' });
-    add(79, '1.48483', { kind: 'fees', counterparty: 'Northstar' });
+    add(48, '32.5', { direction: 'sent', fee: '0.0325', total: '32.5325', counterparty: 'sample-orn-jules-84be2cfe3bc7a1f', reference: 'sample-main-only/128' });
+    add(79, '1.48483', { kind: 'fees', counterparty: 'sample-orn-northstar-e74a1ba8' });
     add(139, '0.821478', { kind: 'mining' });
-    add(155, '18.25', { kind: 'payment', counterparty: 'River Chen' });
-    add(1470, '12.75', { direction: 'sent', fee: '0.01275', counterparty: 'Mira Lin' });
+    add(155, '18.25', { kind: 'payment', counterparty: 'sample-orn-river-847b34ab' });
+    add(1470, '12.75', { direction: 'sent', fee: '0.01275', total: '12.76275', counterparty: 'sample-orn-mira-39fa7322' });
     add(1530, '0.09786', { kind: 'fees' });
-    add(1650, '2,500', { direction: 'sent', note: 'staked', fee: '0.000001', counterparty: 'Northstar' });
-    add(1700, '0.000000001', { kind: 'claim', counterparty: 'Demo escrow' });
+    add(1650, '2,500', { direction: 'sent', note: 'staked', fee: '0.000001', total: '2,500.000001', counterparty: 'sample-orn-northstar-e74a1ba8' });
+    add(1700, '0.000000001', { kind: 'claim', counterparty: 'sample-orn-escrow-dd1e4ba1' });
     add(1760, '10', { kind: 'refund' });
     add(3010, '40', { kind: 'unstaked' });
-    add(3130, '40', { direction: 'sent', note: 'unstake', fee: '0.000001', counterparty: 'Northstar' });
+    add(3130, '40', { direction: 'sent', note: 'unstake', fee: '0.000001', counterparty: 'sample-orn-northstar-e74a1ba8' });
   }
   return {
     walletName: 'Main wallet',
+    contacts: {
+      'sample-orn-mira-39fa7322': 'Mira Lin',
+      'sample-orn-alex-65a31c42': 'Alex Morgan',
+      'sample-orn-jules-84be2cfe3bc7a1f': 'Jules Park',
+      'sample-orn-northstar-e74a1ba8': 'Northstar',
+      'sample-orn-river-847b34ab': 'River Chen',
+      'sample-sol-alex-3890453a': 'Alex Morgan',
+    },
     hashrate: empty || waiting ? undefined : '8.42 kH/s',
     otherAssets: [
       {
         unit: 'SOL', balance: empty ? '0' : '8.4621',
         entries: empty ? [] : [
           { direction: 'received', time: Math.floor(now.getTime() / 1000) - 4260, kind: 'payment',
-            counterparty: 'Alex Morgan', amount: '0.4621', fee: null, note: null, confirmed: true },
+            counterparty: 'sample-sol-alex-3890453a', reference: 'sample-Sig-A91kXZ7h', amount: '0.4621', fee: null, note: null, confirmed: true },
         ],
       },
       {
         unit: 'USDC', balance: empty ? '0' : '620',
         entries: empty ? [] : [
           { direction: 'received', time: Math.floor(now.getTime() / 1000) - 90000, kind: 'payment',
-            counterparty: 'River Chen', amount: '120', fee: null, note: null, confirmed: true },
+            counterparty: null, reference: 'sample-Sig-Cq8KH21a', amount: '120', fee: null, note: null, finalized: true },
         ],
       },
     ],

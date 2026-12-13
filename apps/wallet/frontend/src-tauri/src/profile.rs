@@ -78,6 +78,7 @@ pub struct Profile {
 pub struct Snapshot {
     overview: Overview,
     entries: Vec<Row>,
+    contacts: BTreeMap<String, String>,
     wallet_name: String,
     hidden: bool,
     language: Option<String>,
@@ -105,11 +106,14 @@ pub struct Row {
     pub amount: String,
     pub fee: Option<String>,
     pub counterparty: Option<String>,
-    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total: Option<String>,
     pub note: Option<String>,
     pub time: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub confirmed: Option<bool>,
+    pub finalized: Option<bool>,
 }
 
 impl Profile {
@@ -248,7 +252,14 @@ impl Profile {
         let address = self.address.to_string();
         let prefs: BTreeMap<String, Pref> = json(&self.root.join("prefs.json"))?;
         let contacts: Vec<Contact> = json(&self.root.join("contacts.json")).unwrap_or_default();
-        let names: BTreeMap<_, _> = contacts.into_iter().map(|c| (c.address, c.name)).collect();
+        let contacts = contacts
+            .into_iter()
+            .filter(|c| {
+                c.address.parse::<AccountId>().is_ok()
+                    || orien_swap::solana::address(&c.address).is_ok()
+            })
+            .map(|c| (c.address, c.name))
+            .collect();
         let mut history: BTreeMap<String, activity::Account> =
             json(&self.root.join("activity.json")).map_err(|_| "history")?;
         let mut account = history.remove(&address).unwrap_or_default();
@@ -300,13 +311,14 @@ impl Profile {
         let entries = activity::newest_first(account)
             .into_iter()
             .map(|entry| {
-                let name = entry
-                    .counterparty
-                    .as_ref()
-                    .and_then(|who| names.get(who))
-                    .cloned();
+                // The amount on a commission or unstake request isn't an extra debit.
+                let total = (entry.direction == activity::Direction::Sent
+                    && entry.fee > 0
+                    && !matches!(entry.note.as_deref(), Some("unstake" | "commission")))
+                .then(|| money::show(i128::from(entry.amount) + i128::from(entry.fee)));
                 Row {
-                    name,
+                    reference: entry.order,
+                    total,
                     time: entry.time,
                     kind: entry.kind,
                     note: entry.note,
@@ -314,13 +326,14 @@ impl Profile {
                     counterparty: entry.counterparty,
                     amount: money::show(entry.amount.into()),
                     fee: (entry.fee > 0).then(|| money::show(entry.fee.into())),
-                    confirmed: None,
+                    finalized: None,
                 }
             })
             .collect();
         Ok(Snapshot {
             overview,
             entries,
+            contacts,
             history_local,
             wallet_name: self.name.clone(),
             hidden: prefs.get("hide").is_some_and(|p| p.value == "on"),
@@ -380,9 +393,9 @@ mod tests {
             (
                 dir.join("activity.json"),
                 json!({
-                    address.clone(): {"entries":[{"direction":"sent","fee":2500000,"amount":2500000000_u64,"time":9,"counterparty":peer}],
+                    address.clone(): {"entries":[{"direction":"sent","fee":2500000,"amount":2500000000_u64,"time":9,"counterparty":peer,"order":format!("{address}/8")}],
                         "open":[{"direction":"received","kind":"mining","amount":1,"time":10}]},
-                    peer.clone(): {"entries":[{"direction":"sent","amount":42,"time":100}]}
+                    peer.clone(): {"entries":[{"direction":"sent","amount":42,"time":100,"note":"unstake","fee":1}]}
                 }),
             ),
             (
@@ -411,6 +424,7 @@ mod tests {
         assert_eq!(alternate.overview.address, peer);
         assert_eq!(alternate.entries.len(), 1);
         assert_eq!(alternate.entries[0].amount, "0.000000042");
+        assert!(alternate.entries[0].total.is_none());
         assert_eq!(
             Profile::from_paths(&dir, &shared, None)
                 .unwrap()
@@ -423,7 +437,12 @@ mod tests {
         assert!(result.hidden && result.history_local && result.overview.balance.is_none());
         assert_eq!(result.entries.len(), 2);
         assert_eq!(result.entries[0].amount, "0.000000001");
-        assert_eq!(result.entries[1].name.as_deref(), Some("Alice"));
+        assert_eq!(result.contacts[&peer], "Alice");
+        assert_eq!(
+            result.entries[1].reference.as_ref().unwrap(),
+            &format!("{address}/8")
+        );
+        assert_eq!(result.entries[1].total.as_deref(), Some("2.5025"));
         assert_eq!(result.entries[1].fee.as_deref(), Some("0.0025"));
         let payload = serde_json::to_string(&result).unwrap();
         assert!(!payload.contains("selected.wallet") && !payload.contains("next_seq"));

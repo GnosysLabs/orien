@@ -16,14 +16,16 @@ export interface Preferences {
   theme: Theme;
   hidden: boolean;
   filter: Filter;
+  collapsed: boolean;
 }
 
 export class Display {
-  settings: Preferences = $state({ language: 'en', theme: 'minimal', hidden: false, filter: 'All' });
+  settings: Preferences = $state({ language: 'en', theme: 'minimal', hidden: false, filter: 'All', collapsed: false });
   expanded = $state(false);
 
   constructor(initial: Partial<Preferences>) {
     this.settings.hidden = initial.hidden === true;
+    this.settings.collapsed = initial.collapsed === true;
     if (initial.language) this.settings.language = initial.language;
     if (initial.theme) this.settings.theme = initial.theme;
     if (initial.filter && filters.includes(initial.filter)) this.settings.filter = initial.filter;

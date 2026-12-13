@@ -6,6 +6,7 @@ export const labels = [
   'Notifications', 'Recents', 'No results', 'Open the explorer', 'Message',
   'Open', 'Close', 'Back', 'Dark', 'Light', 'Sort by', 'Not available', 'Your wallet',
   'Clear', 'Copy', 'Copied', 'Copy address', 'Currency', 'Connected to the network',
+  'Order ID', 'Signature', 'All time', '7 days', '30 days', 'Saved', 'Finalized',
   'Available balance', 'Payment details', 'Search', 'Filter', 'Oldest first', 'Newest first',
   'Hourly payout', 'Network fee', 'Date', 'Apps',
   'Balance', 'Hide balance', 'Show balance', 'Tap to see every decimal',

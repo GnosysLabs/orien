@@ -45,14 +45,16 @@ To check the native reader with temporary data after building desktop assets, ru
 
 ## Minimal desktop preview
 
-The activity list fills the available width. The left sidebar folds into a 60 px icon strip on desktop and starts in that state below 1100 px. Hover or focus an icon for its label. The right pane closes completely and its toolbar button restores the previous pane. Below 940 px the same details pane takes the place of the list until closed. The preview opens a sample payment on wider windows. The native entry starts with the list alone.
+The activity list fills the available width. The left sidebar remembers whether it was folded into a 60 px icon strip on desktop and starts in that state below 1100 px. Hover or focus an icon for its label. The right pane closes completely and its toolbar button restores the previous pane. Below 940 px the same details pane takes the place of the list until closed. The preview opens a sample payment on wider windows. The native entry starts with the list alone.
 
-- Select a payment to inspect the full amount and fee. With a row focused on a wide screen, use the up and down arrows to move the selection. Search with Cmd+K or Ctrl+K. Escape dismisses search or the open pane.
+- Select a payment to inspect and copy the exact amount, address and available ORN order ID or Solana signature. ORN totals include the recorded fee. Unstake requests and commission changes show only the fee. Up and down arrows step through rows when the list has focus in split view.
+- Cmd+K or Ctrl+K searches the selected currency by contact, address, amount, fee, total, type or reference. Solana addresses and signatures are case-sensitive. Choose a direction, ORN category or local calendar range. The date filter applies only to loaded activity. The Solana reader provides recent transactions only.
+- Contacts lists saved addresses on the selected network and other recent addresses. SOL and USDC share the Solana address book. Select a contact to see the exact address’s activity in the current currency. Contact editing and online member profiles are outside this read-only build.
 - Select the ORN balance to change precision. Hiding the balance removes history and the active payment from the DOM and clears the search.
 - Choose a theme or language in Settings. Only display preferences persist under `orien-v2-minimal-display`.
 - Use the sample selector to try an incoming payment, an empty account, catch-up and a failed read. Choose ORN, SOL or USDC in the currency tabs to see example balances and activity. When a tab has focus, the left and right arrows switch currencies. Home and End select the first and last tabs. Names, hashrate, confirmation status and totals in the sample are synthetic.
 
-The standalone page blocks network access with its own content security policy. The browser switcher and Receive panel use deliberately invalid sample destinations. Send and community actions are disabled. The sidebar offers activity summaries for mining and staking, recent parties under Contacts and network status under Explorer. Those sections still need their full workflows.
+The standalone page blocks network access with its own content security policy. The browser switcher and Receive panel use deliberately invalid sample destinations. Send and community actions are disabled. The sidebar offers activity summaries for mining and staking and network status under Explorer. Those sections still need their full workflows.
 
 ## Separate host integration prototype
 

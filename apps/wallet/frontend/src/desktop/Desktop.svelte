@@ -30,14 +30,13 @@
   let loadingTokens = $state(false);
   let issue = $state('');
   let away = 0;
-  let collapsed = $state(false);
   // Generation protects the unlock session. Revision also retires requests on A → B → A.
   let revision = 0;
 
   $effect(() => {
     if (!profile) return;
-    const { theme, language, hidden, filter } = settings;
-    try { localStorage.setItem(displayKey, JSON.stringify({ theme, language, hidden, filter })); }
+    const { theme, language, hidden, filter, collapsed } = settings;
+    try { localStorage.setItem(displayKey, JSON.stringify({ theme, language, hidden, filter, collapsed })); }
     catch { /* Appearance is optional. Wallet data never goes into local storage. */ }
   });
 
@@ -202,7 +201,7 @@
 <svelte:window onblur={onBlur} onfocus={onFocus} onkeydown={shortcut}/>
 <div class="orien desktop" data-theme={settings.theme} lang={settings.language}>
   {#if profile}
-    <Workspace {controls} bind:collapsed snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}>
+    <Workspace {controls} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}>
       {#snippet banner()}
         <div class="tools">
           <span title="Only Orien Wallet 1.x can make changes">Read-only</span>

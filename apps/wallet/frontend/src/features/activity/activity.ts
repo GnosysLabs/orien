@@ -1,12 +1,32 @@
 import type { Label } from '../../labels.ts';
-import type { ActivityEntry } from '../../services/wallet.ts';
+import type { ActivityEntry, Snapshot, Unit } from '../../services/wallet.ts';
+import { formatAmount } from '../../services/amount.ts';
 
-export const filters = ['All', 'Payments', 'Rewards'] as const;
+export const directions = ['All', 'Sent', 'Received'] as const;
+export const filters = [...directions, 'Payments', 'Rewards', 'Mining', 'Staking'] as const;
+export const periods = ['All time', 'Today', '7 days', '30 days'] as const;
 export type Filter = (typeof filters)[number];
+export type Period = (typeof periods)[number];
+
+export function startOfPeriod(period: Period, now = new Date()) {
+  if (period === 'All time') return 0;
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - (period === 'Today' ? 0 : period === '7 days' ? 6 : 29));
+  return start.getTime() / 1000;
+}
 
 export function matches(entry: ActivityEntry, filter: Filter) {
   const reward = entry.direction === 'received' && (entry.kind === 'mining' || entry.kind === 'fees');
-  return filter === 'All' || (filter === 'Rewards') === reward;
+  switch (filter) {
+    case 'All': return true;
+    case 'Payments': return !reward;
+    case 'Rewards': return reward;
+    case 'Sent': return entry.direction === 'sent';
+    case 'Received': return entry.direction === 'received';
+    case 'Mining': return entry.kind === 'mining';
+    case 'Staking': return entry.kind === 'fees' || entry.kind === 'unstaked' || !!entry.note;
+  }
 }
 
 export function displayedAmount(entry: ActivityEntry) {
@@ -25,7 +45,8 @@ export function describe(entry: ActivityEntry): Description {
       case 'staked': return { title: 'Staked', subtitle: 'Behind a validator', party: 'behind' };
       case 'unstake': return { title: 'Unstaking', subtitle: 'From a validator', party: 'from' };
       case 'commission': return { title: 'Commission set', subtitle: 'Your validator' };
-      default: return { title: 'Sent', subtitle: 'Sent from another app', party: 'to' };
+      default: return { title: 'Sent', subtitle: entry.counterparty || entry.kind === 'payment'
+        ? 'Payment' : 'Sent from another app', party: 'to' };
     }
   }
   switch (entry.kind) {
@@ -58,16 +79,18 @@ export function groupDays<T extends ActivityEntry>(entries: readonly T[]) {
   return days;
 }
 
-// ActivityView currently has no order ID. Retain the same selected payment
-// across a refresh by matching immutable fields, including identical siblings.
-export function indexActivity(entries: readonly ActivityEntry[]) {
+// An open order can get a new timestamp when it settles. For older history
+// without a reference, use immutable fields and distinguish identical siblings.
+export function indexActivity(entries: readonly ActivityEntry[], contacts?: Snapshot['contacts']) {
   const seen = new Map<string, number>();
   return entries.map(entry => {
-    const identity = JSON.stringify([entry.direction, entry.time, entry.counterparty,
-      entry.kind, entry.note, entry.amount, entry.fee]);
+    const identity = entry.reference ? JSON.stringify([entry.direction, entry.reference])
+      : JSON.stringify([entry.direction, entry.time, entry.counterparty,
+        entry.kind, entry.note, entry.amount, entry.fee]);
     const occurrence = seen.get(identity) ?? 0;
     seen.set(identity, occurrence + 1);
-    return { ...entry, key: identity + occurrence };
+    const name = (entry.counterparty && contacts?.[entry.counterparty]) || entry.name;
+    return { ...entry, name, key: identity + occurrence };
   });
 }
 
@@ -75,6 +98,35 @@ export type Row = ReturnType<typeof indexActivity>[number];
 
 export function shortName(entry: ActivityEntry) {
   if (entry.name) return entry.name;
-  const who = entry.counterparty;
-  return who && who.length > 24 ? who.slice(0, 8) + '…' + who.slice(-6) : who;
+  return entry.counterparty && compact(entry.counterparty);
+}
+
+export function compact(value: string) {
+  return value.length > 24 ? value.slice(0, 8) + '…' + value.slice(-6) : value;
+}
+
+export function includesAddress(value: string, query: string, unit: Unit) {
+  const contains = (text: string) => unit === 'ORN'
+    ? text.toLowerCase().includes(query.toLowerCase()) : text.includes(query);
+  return contains(value) || contains(compact(value));
+}
+
+export function activitySearch(query: string, unit: Unit, t: (key: Label) => string) {
+  const lower = query.toLowerCase();
+  const number = query.replaceAll(',', '').replace(/^[+−-]/, '');
+  const numeric = /^\d*\.?\d+$/.test(number);
+  return (row: ActivityEntry) => {
+    if (numeric) {
+      if ((/^[−-]/.test(query) && row.direction !== 'sent') ||
+          (query.startsWith('+') && row.direction !== 'received')) return false;
+      if ([displayedAmount(row), row.fee, row.total].some(value =>
+        value && formatAmount(value, true).replaceAll(',', '').includes(number))) return true;
+      // Short numeric amounts shouldn't match the digits in every address.
+      if (query.length < 4 || query !== number || number.includes('.')) return false;
+    }
+    const { title, subtitle } = describe(row);
+    return [row.name, t(title), t(subtitle), row.kind === 'mining' && t('Hourly payout')]
+      .some(text => text && text.toLowerCase().includes(lower)) ||
+      [row.counterparty, row.reference].some(value => value && includesAddress(value, query, unit));
+  };
 }

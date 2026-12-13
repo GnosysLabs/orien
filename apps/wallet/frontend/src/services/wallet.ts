@@ -15,6 +15,8 @@ export interface ActivityEntry {
   // Optional display metadata. Never infer finality or totals from an amount.
   name?: string;
   total?: string;
+  reference?: string;
+  finalized?: boolean;
   confirmed?: boolean;
   direction: 'sent' | 'received';
   kind: 'payment' | 'claim' | 'refund' | 'fees' | 'mining' | 'unstaked' | null;
@@ -47,6 +49,7 @@ export interface WalletControls {
 }
 
 export interface Snapshot {
+  contacts?: Readonly<Record<string, string>>;
   wallets?: readonly WalletSummary[];
   solanaAddress?: string | null;
   walletName?: string;
