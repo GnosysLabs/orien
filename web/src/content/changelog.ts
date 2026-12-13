@@ -40,12 +40,14 @@ export const CHANGELOG: Entry[] = [
     date: '2026-12-13',
     products: ['wallet'],
     version: '1.12.26',
-    title: 'Right numbers for validator owners',
+    title: 'Rays, group chats and photos in messages',
     changes: [
+      'Rays: earn points for Community and chat activity, give them to others, and get paid in ORN every Sunday. Verified wallets can earn Rays without mining.',
+      'Messages: private group chats, photos in DMs, edit or delete your own messages, and typing indicators.',
+      'Orien AI Support chat removed.',
       'Staking: a validator owner’s Earned counts what their validator earns (commission and their own stake’s share), on Your staking, on its card and under Your validator.',
       'Staking: on your own validator the card shows Your stake, and Your validator shows this hour’s stakes and backers at once, plus what it has earned.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-13',
