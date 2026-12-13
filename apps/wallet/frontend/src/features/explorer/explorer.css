@@ -32,7 +32,7 @@
   border-bottom: 1px solid var(--divider);
 }
 .xp .line > :nth-child(n+3) { text-align: right; }
-.xp .line :is(svg, span) { color: var(--dim); }
+.xp .line > :is(svg, span) { color: var(--dim); }
 .xp .line.head { position: sticky; top: 0; z-index: 1; min-height: 33px; font-size: 12px; background: var(--rail); border: none; border-radius: 5px; }
 .xp button.line:disabled { opacity: 1; cursor: default; }
 .xp button.line:enabled:hover { border-radius: 5px; background: var(--surface); }

@@ -4,9 +4,15 @@ declare module '*/ui/vendor/dicebear/index.js' {
     constructor(definition: object);
   }
   export class Avatar {
-    constructor(style: Style, options: { seed: string; textureProbability: number });
+    constructor(style: Style, options: { seed: string; textureProbability?: number });
     toString(): string;
+    toDataUri(): string;
   }
+}
+
+declare module '*/ui/vendor/identicon.js' {
+  const definition: object;
+  export default definition;
 }
 
 declare module '*/ui/vendor/bottts-neutral.js' {

@@ -118,7 +118,7 @@ test('Explorer resolves names in public batches, keeps official labels and retri
     batches.push(query.addresses);
     if (batches.length === 2) throw 'unavailable';
     return {
-      profiles: { [owner]: { name: 'Alex', wallet_name: 'Main' } },
+      profiles: { [owner]: { name: 'Alex', wallet_name: 'Main', picture: 'alex.jpg' } },
       nicknames: { [owner]: 'Old name', [animal]: 'Swift Amber Falcon', [other]: 'Unrequested' },
     };
   });
@@ -128,7 +128,7 @@ test('Explorer resolves names in public batches, keeps official labels and retri
   await setImmediate();
   assert.deepEqual(batches.map(batch => batch.length), [100, 1]);
   assert.deepEqual(names.get(system), { kind: 'official', text: label });
-  assert.deepEqual(names.get(owner), { kind: 'network', text: 'Alex – Main' });
+  assert.deepEqual(names.get(owner), { kind: 'network', text: 'Alex – Main', owner: 'Alex', picture: 'alex.jpg' });
   assert.deepEqual(names.get(animal), { kind: 'nickname', text: 'Swift Amber Falcon' });
   assert.equal(names.get(other), undefined);
   names.lookup(rest);

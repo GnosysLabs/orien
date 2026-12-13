@@ -4,6 +4,7 @@
   import CopyButton from '../../components/CopyButton.svelte';
   import { display } from '../../preferences.svelte.ts';
   import WalletLabel from './WalletLabel.svelte';
+  import WalletFace from './WalletFace.svelte';
   import type { ExplorerNames } from './names.ts';
   import { dateTime, orn, type CheckpointInfo, type AddressInfo, type Target } from '../../services/explorer.ts';
 
@@ -97,6 +98,7 @@
   {/if}
 {:else}
   <div class="title">
+    <WalletFace address={data.address} name={wallets.get(data.address)} size={44}/>
     <div class="account">
       <h2><WalletLabel address={data.address} name={wallets.get(data.address)} heading/></h2>
       <div class="address">

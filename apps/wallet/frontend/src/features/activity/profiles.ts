@@ -58,7 +58,7 @@ export class ActivityProfiles {
     }
   }
 
-  private picture = (file: string) => {
+  readonly picture = (file: string) => {
     const cached = this.pictures.get(file);
     if (cached) return cached;
     const { payments, community, messages } = this.controls ?? {};

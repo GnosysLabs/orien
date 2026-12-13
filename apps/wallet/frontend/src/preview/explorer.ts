@@ -35,8 +35,8 @@ export function sampleExplorer(): ExplorerRead {
       return { address: address(i), holds: units(amount), sent: 681 - i * 5, staked: validators[i - 1]?.stake ?? '0', share: amount / 10545000 };
     }),
   };
-  const people: Record<string, { name: string; wallet_name?: string }> = {
-    [address(0)]: { name: 'Alex Morgan', wallet_name: 'Main' },
+  const people: Record<string, { name: string; wallet_name?: string; picture?: string }> = {
+    [address(0)]: { name: 'Alex Morgan', wallet_name: 'Main', picture: 'sky0' },
     [address(4)]: { name: 'River Chen' },
     [address(7)]: { name: 'Juniper', wallet_name: 'Mining' },
     [address(24)]: { name: 'Jules Park' },

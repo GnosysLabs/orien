@@ -10,17 +10,20 @@
   import { loadPage, shortAddress, searchTarget, type Target, type ExplorerRead,
     type CheckpointInfo, type AddressInfo, type Overview, type Top } from '../../services/explorer.ts';
   import { ExplorerNames } from './names.ts';
+  import WalletFace, { setPictureLoader } from './WalletFace.svelte';
   import Dashboard from './Dashboard.svelte';
   import Details from './Details.svelte';
   import './explorer.css';
 
-  let { menu, banner, read, contacts, exit, sendTo }: {
+  let { menu, banner, read, picture, contacts, exit, sendTo }: {
+    picture: (file: string) => Promise<string>;
     sendTo?: (address: string) => void;
     menu: Snippet; banner?: Snippet<[boolean?]>; read?: ExplorerRead;
     contacts?: Snapshot['contacts']; exit: () => void;
   } = $props();
   const { t } = display();
   const unavailable: ExplorerRead = async () => { throw 'unavailable'; };
+  setPictureLoader(file => picture(file));
   const wallets = new ExplorerNames(query => (read ?? unavailable)(query));
   let overview = $state.raw<Overview>();
   let top = $state.raw<Top>();
@@ -183,6 +186,7 @@
         <div class="results">
           {#each matches as [address, name]}
             <button type="button" onmousedown={e => e.preventDefault()} onclick={() => open({ kind: 'address', address })}>
+              <WalletFace {address} name={wallets.get(address)} size={24}/>
               <strong>{name}</strong><code>{shortAddress(address)}</code>
             </button>
           {:else}<p role="status">{t('No results')}</p>{/each}
@@ -235,6 +239,8 @@
   .results { position: absolute; top: calc(100% + 5px); left: 0; right: 0; background: var(--panel);
     border: 1px solid var(--stroke); border-radius: 8px; padding: 5px; z-index: 2; box-shadow: 0 10px 18px #0002; }
   .results button, .results p { display: flex; width: 100%; justify-content: space-between; padding: 9px; gap: 8px; }
+  .results button { align-items: center; text-align: left; }
+  .results strong { flex: 1; }
   .results button:hover { background: var(--selected); border-radius: 4px; }
   main { display: flex; flex-direction: column; min-height: 0; margin-left: var(--inset, 0px); }
   .sheet { overflow: auto; padding: 0 clamp(22px, 3vw, 54px) 32px; }

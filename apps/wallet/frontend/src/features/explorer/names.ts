@@ -2,7 +2,9 @@ import { SvelteMap } from 'svelte/reactivity';
 import type { ExplorerRead } from '../../services/explorer.ts';
 import { official, type RecipientProfile } from '../../services/payments.ts';
 
-export type WalletName = { text: string; kind: 'official' | 'network' | 'nickname' };
+export type WalletName =
+  | { text: string; kind: 'official' | 'nickname' }
+  | { text: string; kind: 'network'; owner: string; picture?: string | null };
 type Lookup = {
   profiles?: Record<string, RecipientProfile>;
   nicknames?: Record<string, string>;
@@ -52,7 +54,8 @@ export class ExplorerNames {
         if (typeof profile?.name === 'string' && profile.name.trim()) {
           const wallet = typeof profile.wallet_name === 'string' ? profile.wallet_name.trim() : '';
           const text = wallet ? profile.name + ' – ' + wallet : profile.name;
-          this.byAddress.set(address, { kind: 'network', text });
+          // The account name alone seeds its Bottts avatar, even on a named sub-wallet.
+          this.byAddress.set(address, { kind: 'network', text, owner: profile.name, picture: profile.picture });
         } else if (typeof nickname === 'string' && nickname.trim()) {
           this.byAddress.set(address, { kind: 'nickname', text: nickname });
         } else this.byAddress.delete(address);

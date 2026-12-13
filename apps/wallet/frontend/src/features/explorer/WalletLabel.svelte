@@ -3,6 +3,7 @@
   import { display } from '../../preferences.svelte.ts';
   import { shortAddress } from '../../services/explorer.ts';
   import type { WalletName } from './names.ts';
+  import WalletFace from './WalletFace.svelte';
 
   let { address, name, compact = false, heading = false }: {
     address: string; name?: WalletName; compact?: boolean; heading?: boolean;
@@ -11,23 +12,27 @@
 </script>
 
 <span class="identity" class:compact class:heading title={name ? name.text + ' · ' + address : address}>
-  {#if name}
-    <strong class:nickname={name.kind === 'nickname'}>
-      {#if name.kind !== 'nickname'}<Mark size={heading ? 17 : 13}/>{/if}
-      <bdi>{name.text}</bdi>
-      {#if name.kind === 'official'}<small>{t('Official')}</small>{/if}
-    </strong>
-  {:else if heading}
-    <strong>{t('Address')}</strong>
-  {/if}
-  {#if !heading && (!compact || !name)}
-    <code>{shortAddress(address)}</code>
-  {/if}
+  {#if !heading}<WalletFace {address} {name} size={compact ? 22 : 32}/>{/if}
+  <span class="caption">
+    {#if name}
+      <strong class:nickname={name.kind === 'nickname'}>
+        {#if name.kind === 'network'}<Mark size={heading ? 17 : 13}/>{/if}
+        <bdi>{name.text}</bdi>
+        {#if name.kind === 'official'}<small>{t('Official')}</small>{/if}
+      </strong>
+    {:else if heading}
+      <strong>{t('Address')}</strong>
+    {/if}
+    {#if !heading && (!compact || !name)}
+      <code>{shortAddress(address)}</code>
+    {/if}
+  </span>
 </span>
 
 <style>
-  .identity { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 34px; gap: 2px; }
-  .compact, .heading { min-height: 0; }
+  .identity { display: flex; align-items: center; min-width: 0; min-height: 34px; gap: 10px; }
+  .caption { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+  .compact, .heading { min-height: 0; gap: 7px; }
   strong { display: flex; gap: 5px; align-items: center; }
   .identity .nickname { color: var(--quiet); font-weight: 450; }
   .heading .nickname { color: var(--ink); font-weight: 520; }
