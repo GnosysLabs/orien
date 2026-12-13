@@ -5134,30 +5134,31 @@
   .rays-earn { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--rays-ink); margin-top: 6px; }
   .rays-earn .rays-sun { width: 14px; height: 14px; }
   #rays-veil { position: fixed; inset: 0; z-index: 900; background: var(--veil); display: flex; align-items: center; justify-content: center; padding: 20px; }
-  #rays-sheet { background: var(--ground); border: 1px solid var(--line); border-radius: 20px; width: min(460px, 100%); max-height: min(720px, 90vh); display: flex; flex-direction: column; overflow: hidden; }
-  .rays-body { overflow-y: auto; overscroll-behavior: contain; padding: 0 20px 10px; }
+  #rays-sheet { background: var(--ground); border: 1px solid var(--line); border-radius: 17px; width: min(376px, 100%); max-height: min(650px, 90vh); display: flex; flex-direction: column; overflow: hidden; }
+  .rays-body { overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 4px; }
   .rays-how { border-top: 1px solid var(--line); font-size: 13px; }
   .rays-how summary { display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 13px 0; font-weight: 550; cursor: pointer; list-style: none; }
+    padding: 9px 0; font-weight: 550; cursor: pointer; list-style: none; }
   .rays-how summary::-webkit-details-marker { display: none; }
   .rays-how summary::after { content: ""; width: 6px; height: 6px; margin-right: 7px; color: var(--dim);
     border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translate(-1px,-1px); }
   .rays-how[open] summary::after { transform: rotate(225deg) translate(-1px,-1px); }
-  .rays-rates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; padding: 2px 0 18px; }
-  .rays-rates section { min-width: 0; }
+  .rays-rates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 22px; padding: 10px 12px; margin: 0 0 10px; border-radius: 11px; background: var(--surface); }
+  .rays-rates section { min-width: 0; overflow-wrap: anywhere; }
   @media (max-width: 420px) {
-    .rays-rates { column-gap: 16px; }
-    .rays-rates dt { overflow-wrap: anywhere; }
+    .rays-rates { column-gap: 14px; padding-inline: 8px; }
   }
-  .rays-rates h3 { margin: 0 0 5px; color: var(--dim); font-size: 12px; font-weight: 500; }
+  .rays-rates h3 { margin: 0 0 2px; color: var(--ink); font-size: 12px; font-weight: 600; line-height: 1.4; }
+  .rays-rates dl { color: var(--dim); font-size: 12.5px; line-height: 1.55; }
   .rays-how dl { margin: 0; }
   .rays-how dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 2px 0; }
+  .rays-rates dl > div { padding: 0; }
   .rays-how dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   .rays-rates dd { color: var(--rays-ink); font-weight: 600; }
-  .rays-how .rays-terms { padding-bottom: 12px; }
+  .rays-how .rays-terms { padding-bottom: 10px; line-height: 1.25; }
   .rays-terms dt, .rays-how p { color: var(--dim); }
   .rays-terms:first-of-type > div:first-child dt { font-weight: 550; color: var(--ink); }
-  .rays-how p { margin: 0 0 12px; font-size: 12px; }
+  .rays-how p { margin: 0 0 8px; font-size: 12px; line-height: 1.35; }
   .rays-how .rays-terms + p { margin-top: -7px; }
   .rays-list:not(:empty) { border-top: 1px solid var(--line); padding-top: 6px; }
   .rays-list .rays-row { padding-inline: 0; }
@@ -5244,10 +5245,10 @@
   .rays-week small { display: block; color: var(--dim); font-size: 13px; margin-top: 3px; }
   .rays-chip .rays-odo { min-width: 2ch; }
   .rays-card .rays-unit { font-size: 15px; color: var(--dim); }
-  .rays-sheet-top { display: flex; align-items: center; gap: 12px; padding: 20px; }
-  .rays-sheet-top .rays-sun { width: 40px; height: 40px; }
-  .rays-sheet-top b { font: 500 26px/1.1 Jost, sans-serif; }
-  .rays-sheet-top .rays-sub { margin-top: 3px; }
+  .rays-sheet-top { display: flex; align-items: center; gap: 9px; padding: 12px 16px; }
+  .rays-sheet-top .rays-sun { width: 34px; height: 34px; }
+  .rays-sheet-top b { font: 500 23px/1.1 Jost, sans-serif; }
+  .rays-sheet-top .rays-sub { font-size: 12px; line-height: 1.35; }
   .rays-sheet-top .rays-x { margin-left: auto; align-self: flex-start; background: none; border: 0; color: var(--dim); padding: 4px; display: grid; place-items: center; border-radius: 99px; }
   .rays-sheet-top .rays-x:hover { background: var(--surface-hover); color: var(--ink); }
   @media (prefers-reduced-motion: reduce) { .rays-fill { animation: none; } .rays-shine { animation: none; color: #f9dda4; } }
@@ -7231,8 +7232,7 @@
         <div><dt>Daily limits</dt><dd>30 Rays</dd></div>
         <div><dt>Chat</dt><dd>5 Rays</dd></div>
         <div><dt>Per person</dt><dd>3 Rays</dd></div>
-        <div><dt>Posts</dt><dd>3</dd></div>
-        <div><dt>Replies</dt><dd>10</dd></div>
+        <div><dt>Your activity</dt><dd>3 posts · 10 replies</dd></div>
       </dl>
       <p>Each action counts once per person per post.</p>
       <dl class="rays-terms">
@@ -17131,12 +17131,13 @@
         if (cm.quoting) post.quote = cm.quoting.id;
       }
       await cmCall("POST", "/posts", post);
-      ryGave($(go));
       $(box).value = ""; $(box).style.height = "auto";
       if ($("cm-left")) $("cm-left").textContent = "";
       if (main) { draft.photos = []; draft.gif = null; draft.poll = null; paintDraft(); cmUnquote(); }
       feel("success");
-      if (parent) cmOpenThread(parent); else cmLoad(false);
+      const feedReady = main ? cmLoad(false) : null;
+      ryGave($(go), feedReady);
+      if (parent) cmOpenThread(parent);
     } catch (e) { problem(parent ? "cm-thread-problem" : "cm-problem", String(e).replace(/^Error: /, "")); }
     finally {
       if (main) { $(go).textContent = "Post"; composeCheck(); } else $(go).disabled = !$(box).value.trim();
@@ -23904,14 +23905,14 @@
   }
   function ryPostTag(id) {
     const n = ry.byPost.get(Number(id)) || 0;
-    return `<div class="rays-earn" data-ry-post="${id}"${n ? "" : " hidden"}>${rySun()}<span data-no-i18n>+${ryShort(n)}</span> <span>Rays</span></div>`;
+    return `<div class="rays-earn" data-ry-post="${id}"${n ? "" : " hidden"}>${rySun()}<span data-no-i18n>+${ryAmount(n)}</span></div>`;
   }
   function ryPaintTags() {
     for (const tag of document.querySelectorAll("[data-ry-post]")) {
       const n = ry.byPost.get(Number(tag.dataset.ryPost)) || 0;
       tag.hidden = !n;
       const num = tag.querySelector("[data-no-i18n]");
-      if (num && num.textContent !== `+${ryShort(n)}`) { num.textContent = `+${ryShort(n)}`; ryShine(num); }
+      if (num && num.textContent !== `+${ryAmount(n)}`) { num.textContent = `+${ryAmount(n)}`; ryShine(num); }
     }
   }
   const RY_WHEN = (t) => ago(t);
@@ -24077,11 +24078,11 @@
     if (row?.querySelector(`[data-rm-jump="${originalId}"]`)) ryReplyGift(row,gift.rays);
   }
 
-  function ryGave(el) {
+  function ryGave(el, feedReady) {
     if (!ry.s?.active || !el) return;
     const scope = el.closest(".screen") || document;
     const before = new Set((ry.s.gave || []).map(g => g.id));
-    ryLoad().then(() => {
+    ryLoad(feedReady).then(() => {
       const fresh = (ry.s?.gave || []).filter(g => g.kind !== "chat_reply" && !before.has(g.id));
       if (!fresh.length) return;
       for (const g of fresh) {
@@ -24213,11 +24214,13 @@
     ryClose();
     ryPaint();
   }
-  function ryLoad() {
+  function ryLoad(feedReady) {
     const account = board.me?.id;
     ry.busy = ry.busy.then(async () => {
       let s;
       try { s = await mk("GET", "/me/rays"); } catch { s = null; }
+      // Fetch both in parallel, but attach the receipt after the new card exists.
+      if (feedReady && s) await feedReady;
       if (account !== board.me?.id) return;
       if (!s) { ry.s = null; ryPaint(); return; }
       const first = !ry.s;
