@@ -34,7 +34,7 @@ The activity list fills the available width. The sidebar collapses below 1100 px
 - Select a payment to inspect the full amount and fee. With a row focused on a wide screen, use the up and down arrows to move the selection. Search with Cmd+K or Ctrl+K. Escape dismisses search or the open pane.
 - Select the ORN balance to change precision. Hiding the balance removes history and the active payment from the DOM and clears the search.
 - Choose a theme or language in Settings. Only display preferences persist under `orien-v2-minimal-display`.
-- Use the sample selector to try an incoming payment, an empty account, catch-up and a failed read. The asset menu includes example SOL and USDC activity. Names, hashrate, confirmation status and totals in the sample are synthetic.
+- Use the sample selector to try an incoming payment, an empty account, catch-up and a failed read. Choose ORN, SOL or USDC in the currency tabs to see example balances and activity. When a tab has focus, the left and right arrows switch currencies. Home and End select the first and last tabs. Names, hashrate, confirmation status and totals in the sample are synthetic.
 
 The standalone page blocks network access with its own content security policy. Send, Receive, Swap and community actions are disabled. The sidebar offers activity summaries for mining and staking, recent parties under Contacts and network status under Explorer. Those sections still need their full workflows.
 

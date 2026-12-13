@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Wallet from '@lucide/svelte/icons/wallet';
   import Search from '@lucide/svelte/icons/search';
   import Copy from '@lucide/svelte/icons/copy';
   import type { Unit } from '../../services/wallet.ts';
@@ -41,7 +42,7 @@
   </div>
 </div>
 <dl>
-  <div><dt>{t(received ? 'To' : 'From')}</dt><dd><Mark square/>{name}</dd></div>
+  <div><dt>{t(received ? 'To' : 'From')}</dt><dd><Wallet size={15}/>{name}</dd></div>
   <div><dt>{t('Network')}</dt><dd><Mark unit={unit === 'USDC' ? 'SOL' : unit}/>{unit === 'ORN' ? assets.ORN : assets.SOL}</dd></div>
   <div><dt>{t('Date')}</dt><dd>{new Date(entry.time * 1000).toLocaleString(settings.language, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</dd></div>
 </dl>

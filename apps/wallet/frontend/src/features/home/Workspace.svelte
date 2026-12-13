@@ -1,24 +1,23 @@
 <script lang="ts">
   import { tick, untrack, type Snippet } from 'svelte';
   import Bell from '@lucide/svelte/icons/bell';
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
-  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import PanelRight from '@lucide/svelte/icons/panel-right';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
   import type { Asset, Snapshot, Unit } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
-  import Mark from '../../components/Mark.svelte';
+  import CurrencyTabs from './CurrencyTabs.svelte';
   import Activity from '../activity/Activity.svelte';
   import { describe, indexActivity, matches, type Row } from '../activity/activity.ts';
-  import { assets, type Panel } from './panels.ts';
+  import type { Panel } from './panels.ts';
   import Sidebar from './Sidebar.svelte';
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
 
   let { snapshot, banner }: { snapshot: Snapshot; banner?: Snippet } = $props();
   const { t, settings } = display();
+  const panelId = $props.id();
   let width = $state(window.innerWidth);
   let collapsed = $state(false);
   let drawer = $state(false);
@@ -139,21 +138,7 @@
     {#if !rail || compact}
       <button class="icon" aria-label={t('Wallet')} onclick={() => { if (compact) drawer = true; else collapsed = false; }}><PanelLeft size={17}/></button>
     {/if}
-    {#if !searching || width >= 740}
-      <span class="path">{t('Wallet')}<ChevronRight size={13}/></span>
-      {#if choices.length > 1}
-        <label class="select asset">
-          <Mark unit={asset.unit}/>{assets[asset.unit]}<ChevronDown size={13}/>
-          <select aria-label={t('Wallet networks')} value={asset.unit} onchange={e => reset(e.currentTarget.value as Unit)}>
-            {#each choices as option}
-              <option value={option.unit}>{assets[option.unit]} · {option.unit}</option>
-            {/each}
-          </select>
-        </label>
-      {:else}
-        <span class="asset"><Mark/>{assets.ORN}</span>
-      {/if}
-    {/if}
+    <CurrencyTabs {choices} active={asset.unit} {panelId} change={reset}/>
     <div class="spacer" data-tauri-drag-region></div>
     {@render banner?.()}
     {#if searching}
@@ -174,20 +159,22 @@
       onclick={() => { if (shown) panel = null; else select(selected ?? filtered[0]!); }}><PanelRight size={17}/></button>
   </header>
 
-  <main inert={compact && drawer} bind:this={main} class:hidden={!split && !!shown}>
-    <BalanceCard {asset} staked={snapshot.overview.staked} {open} {togglePrivacy}/>
-    {#key asset.unit}
-      <Activity unit={asset.unit} entries={filtered} {select} searching={!!query}
-        selected={shown === 'Payment details' ? selected?.key : undefined}/>
-    {/key}
-  </main>
-  {#if shown}
-    <div class="inspector" inert={compact && drawer}>
-      {#key shown}
-        <Inspector panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {search} close={() => panel = null}/>
+  <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + asset.unit} inert={compact && drawer}>
+    <main bind:this={main} class:hidden={!split && !!shown}>
+      <BalanceCard {asset} staked={snapshot.overview.staked} {open} {togglePrivacy}/>
+      {#key asset.unit}
+        <Activity unit={asset.unit} entries={filtered} {select} searching={!!query}
+          selected={shown === 'Payment details' ? selected?.key : undefined}/>
       {/key}
-    </div>
-  {/if}
+    </main>
+    {#if shown}
+      <div class="inspector">
+        {#key shown}
+          <Inspector panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {search} close={() => panel = null}/>
+        {/key}
+      </div>
+    {/if}
+  </div>
 </div>
 
 <style>
@@ -201,15 +188,17 @@
   .rail { grid-area: 1 / 1 / -1 / 2; min-height: 0; }
   .rail.overlay { position: absolute; width: min(250px, 90vw); height: 100%; z-index: 3; }
   .backdrop { position: absolute; inset: 0; background: #0006; z-index: 2; }
-  main { grid-area: 2 / 2; overflow-y: auto; padding: 0 34px 36px; }
+  [role="tabpanel"] {
+    grid-area: 2 / 2 / 3 / -1; display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(--right);
+  }
+  main { grid-area: 1 / 1; overflow-y: auto; padding: 0 34px 36px; }
   .hidden { display: none; }
-  .inspector { grid-area: 2 / 2; min-height: 0; }
-  .details .inspector { grid-area: 2 / 3; }
-  header, .path, .asset, .field { display: flex; align-items: center; gap: 8px; }
+  .inspector { grid-area: 1 / 1; min-height: 0; }
+  .details .inspector { grid-area: 1 / 2; }
+  header, .field { display: flex; align-items: center; gap: 8px; }
   header { grid-area: 1 / 2 / 2 / -1; border-bottom: 1px solid var(--stroke); padding: 0 20px 0 26px; color: var(--dim); font-size: 13px; }
-  .asset { color: var(--ink); font-size: 13px; font-weight: 530; white-space: nowrap; }
-  .path { gap: 10px; font-weight: 510; }
-  .spacer { flex: 1; height: 100%; }
+  .spacer { flex: 1; align-self: stretch; }
   .find { font-weight: 450; }
   kbd { border: 1px solid var(--stroke); border-radius: 4px; padding: 1px 5px; font: 10px/1.45 system-ui; }
   .field { padding: 0 0 0 8px; border: 1px solid var(--stroke); border-radius: 6px; min-width: 0; }
@@ -221,10 +210,16 @@
     .details { --right: 310px; }
   }
   @media (max-width: 860px) {
-    .find span, kbd, .path { display: none; }
+    .find span, kbd { display: none; }
   }
   @media (max-width: 740px) {
     header { padding-inline: 6px; gap: 1px; }
     main { padding-inline: 18px; }
+  }
+  @media (max-width: 660px) {
+    .workspace { grid-template-rows: 90px minmax(0, 1fr); }
+    header { flex-wrap: wrap; row-gap: 0; }
+    .field { flex: 1 1 0; }
+    .spacer { flex: none; margin-left: auto; }
   }
 </style>

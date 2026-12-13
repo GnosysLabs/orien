@@ -36,7 +36,7 @@
     <button class="icon" aria-label={t('Close')} onclick={close}><PanelLeft size={17}/></button>
   </div>
   <button class="wallet" onclick={() => open('Your wallet')}>
-    <Mark square size={23}/><strong>{name}</strong><Chevrons size={15}/>
+    <Mark size={21}/><strong>{name}</strong><Chevrons size={15}/>
   </button>
   <div class="sections">
     {#each groups as group}

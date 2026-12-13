@@ -4,7 +4,7 @@ export const labels = [
   'Messages', 'Feed', 'Settings', 'Send', 'Receive', 'Confirmed', 'More', 'Total',
   'Notifications', 'Recents', 'No results', 'Open the explorer', 'Message',
   'Close', 'Back', 'Dark', 'Light', 'Sort by', 'Not available', 'Your wallet',
-  'Clear', 'Copy', 'Copied', 'Copy address', 'Wallet networks', 'Connected to the network',
+  'Clear', 'Copy', 'Copied', 'Copy address', 'Currency', 'Connected to the network',
   'Available balance', 'Payment details', 'Search', 'Filter', 'Oldest first', 'Newest first',
   'Hourly payout', 'Network fee', 'Date', 'Apps',
   'Balance', 'Hide balance', 'Show balance', 'Tap to see every decimal',

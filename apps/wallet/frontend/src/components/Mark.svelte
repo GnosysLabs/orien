@@ -1,27 +1,21 @@
 <script lang="ts">
-  import sol from '../../../ui/chains/solana.svg';
-  import usdc from '../../../ui/chains/usdc.png';
   import type { Unit } from '../services/wallet.ts';
 
-  let { unit = 'ORN', size = 16, square = false }: {
-    unit?: Unit; size?: number; square?: boolean;
-  } = $props();
+  let { unit = 'ORN', size = 16 }: { unit?: Unit; size?: number } = $props();
 </script>
 
-<i class:square style:width={size + 'px'} style:height={size + 'px'} aria-hidden="true">
-  {#if unit === 'ORN'}<span></span>
-  {:else}<img alt="" class:sol={unit === 'SOL'} src={unit === 'SOL' ? sol : usdc} />{/if}
-</i>
+<span data-unit={unit} aria-hidden="true" style:width={size + 'px'} style:height={size + 'px'}></span>
 
 <style>
-  i { display: grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; background: #0d0d14; box-shadow: 0 0 0 1px #9995be33; }
-  .square { border-radius: 28%; }
-  img { width: 100%; }
-  img.sol { width: 65%; }
   span {
-    width: 100%; height: 100%;
-    background: linear-gradient(140deg,#f5cec8,#b5aff2 45%,#aadbd9 70%,#ecc796);
-    -webkit-mask: url('../../../ui/mark.svg') center / contain no-repeat;
-    mask: url('../../../ui/mark.svg') center / contain no-repeat;
+    display: inline-block;
+    flex: none;
+    background: currentColor;
+    -webkit-mask: var(--glyph) center / var(--scale) no-repeat;
+    mask: var(--glyph) center / var(--scale) no-repeat;
   }
+  /* Orien's viewBox includes its own margin. Match the other glyphs optically. */
+  [data-unit="ORN"] { --glyph: url('../../../ui/mark.svg'); --scale: 136%; }
+  [data-unit="SOL"] { --glyph: url('../../../ui/chains/solana.svg'); --scale: 89%; }
+  [data-unit="USDC"] { --glyph: url('../../../ui/chains/usdc-glyph.svg'); --scale: 100%; }
 </style>

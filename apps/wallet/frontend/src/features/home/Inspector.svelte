@@ -40,7 +40,7 @@
   {:else if settings.hidden}
     <div class="empty"><button class="action" onclick={() => settings.hidden = false}>{t('Show balance')}</button></div>
   {:else if panel === 'Your wallet'}
-    <h3><Mark square size={21}/>{name}</h3>
+    <h3><Mark size={20}/>{name}</h3>
     <p>{t('Address')}</p><code>{snapshot.overview.address}</code>
     <Network overview={snapshot.overview}/>
   {:else if panel === 'Payment details' && selected}
