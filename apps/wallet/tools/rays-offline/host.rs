@@ -54,6 +54,14 @@ fn market_call(
         .request(json!({"method":method,"path":path,"body":body}))
 }
 
+#[tauri::command]
+fn offline_ready(app: tauri::AppHandle, ready: bool, detail: String) {
+    if std::env::args().nth(1).as_deref() == Some("--check-webview") {
+        eprintln!("Offline WebKit startup: {detail}");
+        app.exit(if ready { 0 } else { 1 });
+    }
+}
+
 pub fn run() {
     let mut market = Market::start().expect("bundled offline Market");
     if std::env::args().nth(1).as_deref() == Some("--check-offline") {
@@ -78,9 +86,34 @@ pub fn run() {
         println!("Offline Market passed eligibility, repost, switch and reset.");
         return;
     }
+    let mut context = tauri::generate_context!();
+    let probe = std::env::args().nth(1).as_deref() == Some("--check-webview");
+    if probe {
+        let window = &mut context.config_mut().app.windows[0];
+        window.visible = false;
+        window.focus = false;
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(15));
+            eprintln!("Offline WebKit startup timed out");
+            std::process::exit(1);
+        });
+    }
     tauri::Builder::default()
+        .setup(move |app| {
+            if probe {
+                app.set_activation_policy(tauri::ActivationPolicy::Prohibited);
+            }
+            Ok(())
+        })
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry>::new("offline")
+                .on_navigation(|_, url| {
+                    url.scheme() == "tauri" && url.host_str() == Some("localhost")
+                })
+                .build(),
+        )
         .manage(Mutex::new(market))
-        .invoke_handler(tauri::generate_handler![market_call])
-        .run(tauri::generate_context!())
+        .invoke_handler(tauri::generate_handler![market_call, offline_ready])
+        .run(context)
         .expect("offline app");
 }

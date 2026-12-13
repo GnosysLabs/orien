@@ -27,8 +27,14 @@
     opening = false;
     await openCommunity();
     await ryLoad();
+    const cards = document.querySelectorAll("#cm-feed article").length;
+    const ready = !$("community").hidden && !$("rays-chip").hidden && ry.s?.eligible && cards > 0;
+    await window.__TAURI__.core.invoke("offline_ready", {
+      ready: !!ready, detail: JSON.stringify({cards, eligible: ry.s?.eligible, ready})
+    });
   }
   offlineStart().catch(e=>{
+    window.__TAURI__.core.invoke("offline_ready", {ready:false, detail:String(e)});
     covered(false);
     $("offline-error").hidden=false;
     $("offline-error").textContent="Offline session could not start. "+String(e);
