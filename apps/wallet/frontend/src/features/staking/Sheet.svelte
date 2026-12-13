@@ -5,7 +5,7 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
   import { brief, grouped, long, plain, toUnits, when, type Checked, type Order } from '../../services/staking.ts';
-  import Avatar from '../messages/Avatar.svelte';
+  import Avatar from './Face.svelte';
   import { message, type StakingSession } from './session.svelte.ts';
 
   export type Ask = { action: 'stake' | 'unstake'; validator: string } | { action: 'commission' };

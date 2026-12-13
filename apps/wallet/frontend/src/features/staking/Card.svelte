@@ -5,7 +5,7 @@
   import Clock from '@lucide/svelte/icons/clock';
   import type { Messenger } from '../../services/messages.ts';
   import { brief, failing, grouped, site, when } from '../../services/staking.ts';
-  import Avatar from '../messages/Avatar.svelte';
+  import Avatar from './Face.svelte';
   import type { StakingSession } from './session.svelte.ts';
 
   let { session, picture, account, amount, fresh, notes = [], yours = false, acts, openLink, own }: {

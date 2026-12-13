@@ -5,7 +5,7 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
   import { brief, failing, grouped, passing, when, type Page } from '../../services/staking.ts';
-  import Avatar from '../messages/Avatar.svelte';
+  import Avatar from './Face.svelte';
   import { message, type StakingSession } from './session.svelte.ts';
 
   let { session, picture, commission }: { session: StakingSession; picture?: Messenger['picture']; commission: () => void } = $props();
