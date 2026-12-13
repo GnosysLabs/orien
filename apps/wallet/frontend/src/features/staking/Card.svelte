@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UserLabel from '../messages/UserLabel.svelte';
   import { display } from '../../preferences.svelte.ts';
   import type { Snippet } from 'svelte';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
@@ -53,23 +54,25 @@
     <div class="face">
       {#if items}
         <button bind:this={trigger} onkeydown={menuKey} class="pic" aria-label={who.name} aria-haspopup="menu" aria-expanded={menu} onclick={() => menu = !menu}>
-          <Avatar name={who.name} file={who.picture} load={picture} size={74}/>
+          <Avatar name={who.name} file={who.picture} load={picture} size={74} personal={who.personal}/>
         </button>
-      {:else}<Avatar name={who.name} file={who.picture} load={picture} size={74}/>{/if}
+      {:else}<Avatar name={who.name} file={who.picture} load={picture} size={74} personal={who.personal}/>{/if}
     </div>
     <div class="name">
       <b>{who.name}</b>
       {#if who.bio}
         <small class="bio" class:open bind:this={words}>{who.bio.replace(/\s+/g, " ").trim()}</small>
         {#if tall || open}<button class="more" onclick={() => open = !open}>{open ? t('Show less') : t('Show more')}</button>{/if}
-      {:else if who.operator}<small>{format('Run by {0}', who.operator)}</small>{/if}
+      {:else if who.operator}
+        <small><UserLabel person={who.operator} load={picture} label={format('Run by {0}', who.operator.name)}/></small>
+      {/if}
     </div>
     {#if amount}<div class="amount"><b>{brief(amount)}</b><small>ORN</small></div>{/if}
   </div>
   {#if menu && trigger}
     <div class="dropdown" role="menu" aria-label={who.name} use:popup={{ trigger, close: () => menu = false }}>
       {#if operator}
-        <div class="op"><Avatar name={operator.name!} file={operator.picture} load={picture} size={30}/><div><small>{t('Run by')}</small><b>{operator.name}</b></div></div>
+        <div class="op"><Avatar personal name={operator.name!} file={operator.picture} load={picture} size={30}/><div><small>{t('Run by')}</small><b>{operator.name}</b></div></div>
         {#if profile}<button role="menuitem" onclick={() => go(() => profile!(operator.name!))}><User size={15}/>{t('View profile')}</button>{/if}
         {#if message && operator.id}<button role="menuitem" onclick={() => go(() => message!({ person: { id: operator.id!, name: operator.name!, picture: operator.picture } }))}><Message size={15}/>{t('Message')}</button>{/if}
       {/if}

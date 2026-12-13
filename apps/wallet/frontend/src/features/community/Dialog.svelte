@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UserLabel from '../messages/UserLabel.svelte';
   import { useWalletSettings } from '../settings/navigation.ts';
   import { autoGrow } from '../../components/autoGrow.ts';
   import { onMount, tick } from 'svelte';
@@ -138,6 +139,7 @@
   {:else if dialog.kind === 'moderate'}
     {@const person = dialog.person}
     {@const post = dialog.post}
+    <strong><UserLabel {person} load={f.picture} size={30}/></strong>
     {#if action === 'report'}
       <textarea use:autoGrow={body} class="field" bind:value={body} rows="4" maxlength="1000" placeholder="What is wrong?"></textarea>
       <button class="action primary" disabled={pending || !body.trim()} onclick={() => perform(async () => {

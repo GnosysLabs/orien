@@ -1,27 +1,37 @@
 <script lang="ts">
+  import AddressText from '../activity/AddressText.svelte';
   import { display } from '../../preferences.svelte.ts';
   import CopyButton from '../../components/CopyButton.svelte';
   import type { Recipient } from '../../services/payments.ts';
+  import { useProfiles } from '../activity/profiles.ts';
+  import RecipientAvatar from './RecipientAvatar.svelte';
 
   let { address, book, selected }: {
     address: string; book: Map<string, Recipient>; selected?: Recipient;
   } = $props();
   const { t } = display();
-  const person = $derived(book.get(address) ?? (selected?.address === address ? selected : undefined));
+  const profiles = useProfiles();
+  const person = $derived(profiles().recipient(address, book, selected));
+  $effect(() => {
+    if (person && !person.source) profiles().lookupPeople([person.address]);
+  });
 </script>
 
 <div class="destination">
-  <div>
-    <span>{t('To')}</span>
-    {#if person && person.name !== address}<strong>{person.name}</strong>{/if}
-    <code dir="ltr">{address}</code>
+  <span>{t('To')}</span>
+  <div class="who">
+    {#if person && person.name !== address}<RecipientAvatar {person} size={36}/>{/if}
+    <div>
+      {#if person && person.name !== address}<strong>{person.name}</strong>{/if}
+      <AddressText {address}/>
+    </div>
+    <CopyButton text={address} label={t('Copy address')}/>
   </div>
-  <CopyButton text={address} label={t('Copy address')}/>
 </div>
 
 <style>
-  .destination { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 8px; }
-  .destination div { min-width: 0; }
-  strong { display: block; color: var(--ink); font-weight: 490; margin-top: 4px; }
-  code { color: var(--quiet); display: block; margin-top: 5px; word-break: break-all; font: 11.5px/1.6 ui-monospace, Menlo, monospace; user-select: text; -webkit-user-select: text; }
+  .destination { margin: 18px 0 8px; }
+  .who { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+  .who div { min-width: 0; flex: 1; }
+  strong { display: block; color: var(--ink); font-size: 14px; font-weight: 550; margin-bottom: 2px; overflow-wrap: anywhere; }
 </style>

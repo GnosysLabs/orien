@@ -7,7 +7,7 @@
   import { display } from '../../preferences.svelte.ts';
   import CurrencyTabs from './CurrencyTabs.svelte';
   import Activity from '../activity/Activity.svelte';
-  import { ActivityProfiles } from '../activity/profiles.ts';
+  import { ActivityProfiles, provideProfiles } from '../activity/profiles.ts';
   import { setupRobots } from '../../services/robots.ts';
   import { indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
   import Apps from '../apps/Apps.svelte';
@@ -125,6 +125,7 @@
   const owner = $derived(snapshot.overview.address);
   const stakingSession = $derived(controls?.staking && new StakingSession(controls.staking, () => snapshot.entries, owner));
   const profiles = $derived(new ActivityProfiles(owner, controls));
+  provideProfiles(() => profiles);
   const rows = $derived(indexActivity(asset.entries, snapshot.contacts));
   const filter = $derived(asset.unit === 'ORN' ? settings.filter : tokenFilter);
   const filtered = $derived.by(() => {
@@ -229,6 +230,7 @@
     drawer = false;
     if (page === 'Explorer' && unit !== 'ORN') reset();
     if (page) void leavePage();
+    if (address) profiles.lookupPeople([address]);
     recipient = address;
     panel = 'Send';
   }

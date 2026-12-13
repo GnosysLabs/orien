@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UserLabel from '../messages/UserLabel.svelte';
   import { onMount, tick } from 'svelte';
   import Check from '@lucide/svelte/icons/check';
   import X from '@lucide/svelte/icons/x';
@@ -122,8 +123,13 @@
       </div>
     {:else}
       {#if validator && who}
-        <div class="who"><Avatar name={who.name} file={who.picture} load={picture} size={40}/>
-          <div><b>{who.name}</b><small>{who.operator ? format('Run by {0}', who.operator) : ''}</small></div></div>
+        <div class="who"><Avatar name={who.name} file={who.picture} load={picture} size={40} personal={who.personal}/>
+          <div><b>{who.name}</b>
+            {#if who.operator}
+              <small><UserLabel person={who.operator} load={picture} label={format('Run by {0}', who.operator.name)}/></small>
+            {/if}
+          </div>
+        </div>
       {/if}
       <label>
         <span class="row"><span>{t(ask.action === 'commission' ? 'Commission' : 'Amount')}</span>

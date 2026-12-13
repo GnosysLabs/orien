@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AddressText from './AddressText.svelte';
   import Wallet from '@lucide/svelte/icons/wallet';
   import Search from '@lucide/svelte/icons/search';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
@@ -35,7 +36,7 @@
   <div>
     <strong>{entry.name || t(row.title)}</strong>
     {#if entry.counterparty}
-      <code dir="ltr">{entry.counterparty}</code>
+      <AddressText address={entry.counterparty}/>
     {:else}
       <p>{t(row.subtitle)}</p>
     {/if}
@@ -86,7 +87,6 @@
   code, p { color: var(--dim); display: block; font-size: 11.5px; margin-top: 3px; }
   code { line-height: 1.55; color: var(--quiet); font-size: 11.5px; letter-spacing: 0; }
   .recipient div, .reference div { min-width: 0; flex: 1; }
-  .recipient code { font-size: 11px; max-width: 32ch; word-break: break-all; }
   .recipient div, code, dd { user-select: text; -webkit-user-select: text; }
   footer { justify-content: space-between; }
   .send { flex: none; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UserLabel from './UserLabel.svelte';
   import { untrack } from 'svelte';
   import { display } from '../../preferences.svelte.ts';
   import type { Act, Messenger, Person, Thread, ThreadRow } from '../../services/messages.ts';
@@ -88,7 +89,7 @@
   {#if title && !valid}<small>Use up to 40 characters.</small>{/if}
   {#if picked.length}
     <div class="chips">{#each picked as p}
-      <button class="action" disabled={busy} onclick={() => picked = picked.filter(m => m !== p)}>{p.name} ×</button>
+      <button class="action" disabled={busy} onclick={() => picked = picked.filter(m => m !== p)}><UserLabel person={p} load={picture} size={20}/> ×</button>
     {/each}</div>
   {/if}
   {#if canAdd}

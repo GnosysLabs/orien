@@ -1,15 +1,16 @@
 <script lang="ts">
+  import AddressText from '../activity/AddressText.svelte';
   import { onDestroy, onMount, tick } from 'svelte';
   import Scan from '@lucide/svelte/icons/scan-qr-code';
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
   import type { Snapshot, Unit } from '../../services/wallet.ts';
-  import { addressProblem, addressText, isRecipient, recents, recipientProfile, sender, suggestions,
-    type Payments, type Recipient, type RecipientProfile } from '../../services/payments.ts';
+  import { addressProblem, addressText, isRecipient, recents, sender, suggestions,
+    type Payments, type Recipient } from '../../services/payments.ts';
   import { compact } from '../activity/activity.ts';
   import { scanImage } from '../home/qr.ts';
-  import Avatar from '../messages/Avatar.svelte';
-  import { setupRobots } from '../../services/robots.ts';
+  import { useProfiles } from '../activity/profiles.ts';
+  import RecipientAvatar from './RecipientAvatar.svelte';
 
   let { snapshot, payments, book, unit, lastRecipient, text = $bindable(), selected = $bindable(), focusAmount }: {
     unit: Unit; lastRecipient?: string; snapshot: Snapshot; payments: Payments; book: Map<string, Recipient>;
@@ -34,31 +35,26 @@
   // user finish typing before replacing their input with the address.
   const chosen = $derived(valid && (orien || !typing || address.length === 44));
   const problem = $derived(addressProblem(address, snapshot, book, unit));
-  const person = $derived(book.get(address) ?? (selected?.address === address ? selected : undefined));
+  const profiles = useProfiles();
+  const person = $derived(profiles().recipient(address, book, selected));
   const recent = $derived(recents(snapshot, book, unit, lastRecipient));
   const shortcuts = $derived(recent.length ? recent : [...book.values()].filter(p => p.source !== 'official').slice(0, 8));
   const local = $derived(!address || chosen ? [] : suggestions(address, book));
   const term = $derived(address.replace(/^@/, '').toLowerCase());
   const canSearch = $derived(!!payments.search && !chosen && /^[a-z0-9_]{2,20}$/.test(term));
   let version = 0;
-  // Profile pictures for contacts and recents, looked up like 1.x.
-  let pictures = $state.raw<Record<string, RecipientProfile | string>>({});
-  const asked = new Set<string>();
   $effect(() => {
-    const want = [...recent, ...local].map(p => p.address).filter(a => !asked.has(a));
-    if (!want.length || !payments.pictures) return;
-    want.forEach(a => asked.add(a));
-    void payments.pictures(want).then(found => { if (Object.keys(found).length) pictures = { ...pictures, ...found }; }).catch(() => {});
+    // Only resolve known contacts and recents, never arbitrary typed addresses.
+    const visible = chosen ? (person ? [person] : []) : address ? local : shortcuts;
+    profiles().lookupPeople(visible.filter(p => !p.source).map(p => p.address));
   });
-  const pictureOf = (place: Recipient) => place.picture || recipientProfile(pictures[place.address])?.picture;
-  const clearAvatars = setupRobots();
   onMount(() => {
     if (!navigator.maxTouchPoints) {
       if (chosen) focusAmount();
       else input?.focus({ preventScroll: true });
     }
   });
-  onDestroy(() => { ++version; clearAvatars(); });
+  onDestroy(() => { ++version; });
 
   // Only search the network after an explicit request. Never send pasted
   // addresses or partial wallet data to a directory as the user types.
@@ -127,11 +123,7 @@
 </script>
 
 {#snippet identity(place: Recipient)}
-  {#if place.source === 'network' || pictureOf(place)}
-    <Avatar name={place.name} file={pictureOf(place)} load={payments.picture} size={24}/>
-  {:else}
-    <span class="avatar">{place.icon || place.name.slice(0, 1).toUpperCase()}</span>
-  {/if}
+  <RecipientAvatar person={place}/>
   <span class="identity">
     <strong>{place.name}</strong>
     <small>
@@ -145,9 +137,10 @@
   {#if chosen}
     <span>{t('To')}</span>
     <div class="selected">
+      {#if person && person.name !== address}<RecipientAvatar {person} size={32}/>{/if}
       <div>
         {#if person && person.name !== address}<strong>{person.name}{person.source === 'official' ? ' · ' + t('Official') : ''}</strong>{/if}
-        <code dir="ltr">{address}</code>
+        <AddressText {address}/>
       </div>
       <button class="icon" onclick={clear} aria-label={t('Clear')} title={t('Clear')}><X size={15}/></button>
     </div>
@@ -206,10 +199,9 @@
     <p>{t(recent.length ? 'Recents' : 'Saved')}</p>
     <div class="recent">
       {#each shortcuts as place (place.address)}
-        {@const label = place.name === place.address ? recipientProfile(pictures[place.address])?.name || compact(place.address) : place.name}
+        {@const label = place.name === place.address ? profiles().recipient(place.address, book)?.name || compact(place.address) : place.name}
         <button onclick={() => choose(place)} aria-label={label + ' · ' + place.address}>
-          {#if pictureOf(place)}<Avatar name={label} file={pictureOf(place)} load={payments.picture} size={24}/>
-          {:else}<span class="avatar">{place.icon || label.slice(0, 1).toUpperCase()}</span>{/if}
+          <RecipientAvatar person={place}/>
           <span>{label}</span>
         </button>
       {/each}
@@ -224,9 +216,9 @@
   .box:focus-within { border-color: var(--accent); }
   input, input:focus-visible { min-width: 0; flex: 1; color: var(--ink); font-size: 13px; outline: none; }
   strong { display: block; color: var(--ink); font-weight: 530; }
-  code { display: block; user-select: text; -webkit-user-select: text; word-break: break-all; margin-top: 3px; color: var(--quiet); font: 11.5px/1.6 ui-monospace, Menlo, monospace; }
-  .selected { padding-block: 10px; justify-content: space-between; }
-  .selected div { min-width: 0; }
+  .selected { padding-block: 10px; gap: 9px; }
+  .selected strong { margin-bottom: 2px; }
+  .selected div { min-width: 0; flex: 1; overflow-wrap: anywhere; }
   .selected button { flex: none; }
   .lookup { color: var(--accent); padding: 8px 0; }
   .result { padding: 9px 8px; text-align: left; gap: 9px; border-bottom: 1px solid var(--divider); width: 100%; border-radius: 6px; }
@@ -239,5 +231,4 @@
   .recent button { flex: none; max-width: 135px; gap: 6px; padding: 4px 8px 4px 3px; border-radius: 16px; color: var(--quiet); font-size: 12px; }
   .recent button:hover, .result:hover { background: var(--surface); }
   .recent span:last-child { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-  .avatar { border-radius: 50%; background: var(--selected); color: var(--quiet); display: grid; place-content: center; width: 24px; height: 24px; flex: none; }
 </style>

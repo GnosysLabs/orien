@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { useProfiles } from '../activity/profiles.ts';
+  import UserLabel from '../messages/UserLabel.svelte';
   import { onMount, tick, type Snippet } from 'svelte';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
@@ -16,6 +18,7 @@
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; client: AppsClient; exit: () => void;
   } = $props();
   const { t } = display();
+  const profiles = useProfiles();
   type Tab = 'My Apps' | 'Discover' | 'In development';
   type App = Installed | Listing;
   let tab = $state<Tab>('My Apps');
@@ -330,7 +333,11 @@
             {@render icon(app)}
             <div class="grow">
               <h2>{app.name}</h2>
-              <p class="meta">{listing?.developer?.name ?? (local?.dev ? t('In development') : t('Apps'))}
+              <p class="meta">
+                {#if listing?.developer}
+                  {@const developer = listing.developer}
+                  <UserLabel person={{ name: developer.name, picture: developer.picture?.replace('/api/market/images/', '') }} load={profiles().picture} size={20}/>
+                {:else}{local?.dev ? t('In development') : t('Apps')}{/if}
                 {#if app.version} · v{app.version}{/if}
                 {#if listing?.category} · <span class="category">{categoryName(listing.category)}</span>{/if}
               </p>

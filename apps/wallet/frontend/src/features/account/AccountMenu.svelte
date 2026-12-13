@@ -35,14 +35,17 @@
 </script>
 
 {#if you}
+  {#snippet avatar(size: number)}
+    {#if you.src}<img src={you.src} width={size} height={size} alt=""/>
+    {:else}<Avatar name={you.name} {size}/>{/if}
+  {/snippet}
   <div class="wrap">
     <button bind:this={trigger} onkeydown={menuKey} class="icon me" aria-label={t('Your profile')} title={you.name} aria-haspopup="menu" aria-expanded={open} onclick={() => { open = !open; if (open) void account.refresh(); }}>
-      {#if you.src}<img src={you.src} width="24" height="24" alt=""/>
-      {:else}<Avatar name={you.name} size={24}/>{/if}
+      {@render avatar(24)}
     </button>
     {#if open && trigger}
       <div class="dropdown" role="menu" aria-label={t('Your profile')} use:popup={{ trigger, close: () => open = false, align: 'end' }}>
-        <div class="who"><b>{you.name}</b></div>
+        <div class="who">{@render avatar(30)}<b>{you.name}</b></div>
         {#if failure}<div class="who bad" role="alert">{t('Couldn’t sign out. Try again.')}</div>{/if}
         <button role="menuitem" onclick={() => { open = false; onView(you!.name); }}><span>{t('View Profile')}</span><User size={15}/></button>
         <button role="menuitem" onclick={() => { open = false; onEdit(); }}><span>{t('Edit Profile')}</span><Pencil size={15}/></button>
@@ -60,8 +63,8 @@
 <style>
   .wrap { display: flex; }
   .me { padding: 0; border-radius: 50%; overflow: hidden; }
-  .me img { border-radius: 50%; object-fit: cover; }
-  .who { padding: 7px 10px 8px; border-bottom: 1px solid var(--stroke); margin-bottom: 4px; color: var(--ink); font-size: 13px; }
+  img { border-radius: 50%; object-fit: cover; }
+  .who { display: flex; align-items: center; gap: 9px; padding: 7px 10px 8px; border-bottom: 1px solid var(--stroke); margin-bottom: 4px; color: var(--ink); font-size: 13px; }
   .dropdown button { justify-content: space-between; }
   .dropdown button :global(svg) { color: var(--dim); }
   .bad, .bad :global(svg) { color: var(--danger, #e5675d) !important; }

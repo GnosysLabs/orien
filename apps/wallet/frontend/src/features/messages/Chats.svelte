@@ -9,6 +9,7 @@
   import { display } from '../../preferences.svelte.ts';
   import { chatKey, messageText, type Chat, type Message, type Draft, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
+  import UserLabel from './UserLabel.svelte';
 
   let { client, items, current, viewer, picture, choose, drafts, unread, translated, muted, profile, create, failure, signIn }: {
     client: Messenger; items: ThreadRow[]; current: string; viewer: number | null;
@@ -130,7 +131,8 @@
             {#if item.listing}<small>{item.listing}</small>{/if}
             <span>
               <small>{#if draft && key !== current}<New size={11}/> {draft}
-                {:else if item.last}{item.last.author && !item.last.mine && item.chat.kind !== 'direct' ? item.last.author.name + ' · ' : ''}{translated(item.chat, item.last) || messageText(item.last, t)}
+                {:else if item.last}
+                  {#if item.last.author && !item.last.mine && item.chat.kind !== 'direct'}<UserLabel person={item.last.author} load={picture} size={15}/> · {/if}{translated(item.chat, item.last) || messageText(item.last, t)}
                 {:else}{t(item.chat.kind === 'room' ? 'Public' : 'Message')}{/if}</small>
               {#if unread(item)}<i aria-label={t('Unread')}></i>{/if}
             </span>

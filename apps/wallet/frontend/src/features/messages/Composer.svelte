@@ -10,8 +10,8 @@
   import Avatar from './Avatar.svelte';
   import Picture from './Picture.svelte';
 
-  let { active, draft = $bindable(), replyText, viewer, client, picture, act, send, open, due }: {
-    replyText?: string;
+  let { active, draft = $bindable(), replyText, replyAuthor, viewer, client, picture, act, send, open, due }: {
+    replyText?: string; replyAuthor?: Person;
     active: ThreadRow; draft: Draft; viewer: number; client: Messenger; picture: Messenger['picture'];
     act: Act; send: () => void; open: (panel: Panel) => void; due: boolean;
   } = $props();
@@ -175,6 +175,9 @@
   {#if draft.issue}<p role="alert">{draft.issue}</p>{/if}
   {#if draft.reply || draft.edit}
     <div class="quote">
+      {#if !draft.edit && replyAuthor}
+        <Avatar name={replyAuthor.name} file={replyAuthor.picture} kind={replyAuthor.bot ? 'room' : 'direct'} load={picture} size={22}/>
+      {/if}
       <span title={replyText}>{#if draft.edit}<b>{t('Editing your message')}</b>{:else}{t('Replying to')} <b>{draft.reply!.author}</b>{/if}</span>
       <button class="icon" disabled={draft.sending} aria-label={t('Cancel')} onclick={() => { if (draft.edit) resetEdit(draft); else draft.reply = undefined; }}><X size={14}/></button>
     </div>

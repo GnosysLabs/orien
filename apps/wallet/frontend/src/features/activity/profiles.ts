@@ -1,5 +1,6 @@
+import { createContext } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import { official, recipientProfile, type RecipientProfile } from '../../services/payments.ts';
+import { official, recipientProfile, type Recipient, type RecipientProfile } from '../../services/payments.ts';
 import type { Page } from '../../services/staking.ts';
 import type { WalletControls } from '../../services/wallet.ts';
 import type { Row } from './activity.ts';
@@ -11,6 +12,8 @@ function validator(entry: Row, owner: string) {
   if (entry.note === 'staked' || entry.note === 'unstake' || entry.kind === 'unstaked') return entry.counterparty;
   return null;
 }
+
+export const [useProfiles, provideProfiles] = createContext<() => ActivityProfiles>();
 
 // Scoped to the open wallet. Load metadata in batches for the displayed page,
 // and only fetch the actual photos when an avatar scrolls into view.
@@ -77,13 +80,23 @@ export class ActivityProfiles {
     return request;
   };
 
-  avatar(address: string, label?: string): NonNullable<Row['avatar']> {
+  recipient(address: string, book: Map<string, Recipient>, selected?: Recipient): Recipient | undefined {
+    const saved = book.get(address);
+    const choice = selected?.address === address ? selected : undefined;
+    if (saved) return choice?.picture && !saved.source ? { ...saved, picture: choice.picture } : saved;
+    if (choice && choice.name !== address) return choice;
+    const profile = this.people.get(address);
+    if (!profile?.name) return choice;
+    return { address, name: profile.wallet_name ? profile.name + ' – ' + profile.wallet_name : profile.name, source: 'network' };
+  }
+
+  avatar(address: string, label?: string, file?: string | null): NonNullable<Row['avatar']> {
     const system = official[address];
     if (system) return { name: system, kind: 'room' };
     const person = this.people.get(address);
     // Saved contacts can include the wallet suffix in their label.
     const name = person?.name || label?.split(/ [–·] /)[0] || address;
-    return { name, file: person?.picture, load: this.picture };
+    return { name, file: file || person?.picture, load: this.picture };
   }
 
   identify(entry: Row): Row {

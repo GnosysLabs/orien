@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { useProfiles } from '../activity/profiles.ts';
+  import Avatar from '../messages/Avatar.svelte';
+  import UserLabel from '../messages/UserLabel.svelte';
   import { display } from '../../preferences.svelte.ts';
   import { onMount, tick } from 'svelte';
   import BadgeCheck from '@lucide/svelte/icons/badge-check';
@@ -18,6 +21,7 @@
     onChanged?: () => void;
   } = $props();
   type Mode = 'edit' | 'forget' | 'unlink' | 'review';
+  const profiles = useProfiles();
   let links = $state.raw<Links>();
   let loading = $state(true);
   let signedOut = $state(false);
@@ -150,7 +154,7 @@
     <p role="status">{t('Checking Orien Network…')}</p>
   {:else if links}
     {@const [before, after] = t('Verified addresses appear on {0}’s Orien Network profile.').split('{0}')}
-    <p>{before}<strong>@{links.name}</strong>{after}</p>
+    <p>{before}<strong><UserLabel person={links} load={profiles().picture} label={'@' + links.name} size={22}/></strong>{after}</p>
   {:else if signedOut && service}
     <SignIn {service} onSignedIn={() => { onChanged?.(); void load(); }}/>
   {:else}
@@ -194,7 +198,10 @@
       </form>
     {:else if active && mode === 'review' && review && links}
       <div class="detail">
-        <strong>{format('Verify {0} for {1}', title, '@' + links.name)}</strong>
+        <strong class="line">
+          <Avatar name={links.name} file={links.picture} load={profiles().picture} size={26}/>
+          {format('Verify {0} for {1}', title, '@' + links.name)}
+        </strong>
         <p>{t('Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.')}</p>
         {#if review.payment}
           {@render addressLine(t('Send to'), review.to)}
@@ -213,8 +220,12 @@
       </div>
     {:else if active && (mode === 'forget' || mode === 'unlink')}
       <div class="detail">
-        <p>{mode === 'forget' ? t('Remove this wallet from the list on this computer? Its file and Network link will stay in place. Make sure you have a backup.')
-          : format('Remove this wallet from {0}’s profile? Your local wallet and funds stay in place. Linking again may require a new payment.', '@' + links?.name)}</p>
+        {#if mode === 'forget'}
+          <p>{t('Remove this wallet from the list on this computer? Its file and Network link will stay in place. Make sure you have a backup.')}</p>
+        {:else if links}
+          {@const [before, after] = t('Remove this wallet from {0}’s profile? Your local wallet and funds stay in place. Linking again may require a new payment.').split('{0}')}
+          <p>{before}<UserLabel person={links} load={profiles().picture} label={'@' + links.name} size={22}/>{after}</p>
+        {/if}
         <div class="line">
           <button class="action danger" disabled={!!busy} onclick={apply}>{mode === 'forget' ? t('Forget wallet') : t('Unlink wallet')}</button>
           <button class="action" disabled={!!busy} onclick={reset}>{t('Cancel')}</button>

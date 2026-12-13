@@ -1,4 +1,6 @@
 <script lang="ts">
+  import AddressText from '../activity/AddressText.svelte';
+  import UserLabel from '../messages/UserLabel.svelte';
   import { untrack } from 'svelte';
   import CopyButton from '../../components/CopyButton.svelte';
   import { display } from '../../preferences.svelte.ts';
@@ -89,9 +91,9 @@
   }
 </script>
 
-<p>{t('Tip')} {name}</p>
+<p>{t('Tip')} <UserLabel person={{ name, picture: post?.author?.picture ?? target.picture }} load={f.picture} size={30}/></p>
 <div class="line muted">
-  <code class="grow" dir="ltr">{to}</code>
+  <div class="grow"><AddressText address={to}/></div>
   <CopyButton text={to} label={t('Copy address')}/>
 </div>
 {#if error}<p role="alert">{error}</p>{/if}
@@ -100,7 +102,7 @@
 {:else if preview || wallet}
   {#if !preview && wallet}
     <p>{t('From')} · {wallet.name || t('Wallet')}</p>
-    <code dir="ltr">{wallet.owner}</code>
+    <AddressText address={wallet.owner}/>
     {#if !settings.hidden && wallet.balance}<p>{t('Available balance')} · {wallet.balance} ORN</p>{/if}
     {#if wallet.state.notice}<p>{wallet.state.notice}</p>{/if}
   {/if}
@@ -142,7 +144,6 @@
 {/if}
 
 <style>
-  code { display: block; font-size: 12px; word-break: break-all; user-select: text; }
   p { margin: 10px 0; line-height: 1.5; }
   .preset { margin: 15px 0 10px; }
   .preset [aria-pressed=true] { background: var(--selected); color: var(--accent); }

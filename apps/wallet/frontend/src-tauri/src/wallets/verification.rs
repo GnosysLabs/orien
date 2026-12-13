@@ -129,7 +129,10 @@ pub(super) fn run(
             );
         }
         still_current(app, generation, &net)?;
-        return Ok(json!({"account":account,"name":name,"wallets":rows}));
+        return Ok(json!({
+            "account": account, "name": name, "picture": me["account"]["picture"].as_str(),
+            "wallets": rows
+        }));
     }
     let (orn, viewer) = match &request {
         Request::Unlink { address, account }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack, type Snippet } from 'svelte';
   import ShieldUser from '@lucide/svelte/icons/shield-user';
+  import Face from './Face.svelte';
   import Clock from '@lucide/svelte/icons/clock';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
@@ -109,8 +110,14 @@
           <h2>{t('Coming back')}</h2>
           <ul class="back">
             {#each now.returning as r}
-              <li><span class="ico small"><Clock size={15}/></span>
-                <div><b>{mask(brief(r.amount))} ORN</b><small>{format('From {0}', session.who(r.validator).name)}</small></div>
+              {@const who = session.who(r.validator)}
+              <li>
+                {#if who.named}
+                  <Face name={who.name} file={who.picture} load={picture} size={32} personal={who.personal}/>
+                {:else}
+                  <span class="ico small"><Clock size={15}/></span>
+                {/if}
+                <div><b>{mask(brief(r.amount))} ORN</b><small>{format('From {0}', who.name)}</small></div>
                 <small>{when(r.hours)}</small></li>
             {/each}
           </ul>

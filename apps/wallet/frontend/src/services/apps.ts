@@ -19,7 +19,7 @@ export interface Listing extends MiniApp {
   about: string;
   screenshots: string[];
   category: string;
-  developer?: { name: string } | null;
+  developer?: { name: string; picture?: string | null } | null;
   size: number;
 }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AddressText from '../activity/AddressText.svelte';
   import { untrack } from 'svelte';
   import { display } from '../../preferences.svelte.ts';
   import { orn } from '../../services/explorer.ts';
@@ -101,8 +102,8 @@
   </p>
 {:else if order}
   <div class="review">
-    <div><span>{t('From')}</span><code>{target.owner}</code></div>
-    <div><span>{t('To')}</span><code>{order.review.to}</code></div>
+    <div><span>{t('From')}</span><AddressText address={target.owner}/></div>
+    <div><span>{t('To')}</span><AddressText address={order.review.to}/></div>
     <div><span>{t('Red envelope')}</span><b>{orn(order.gift.orn)} ORN</b></div>
     {#if order.allowance !== '0'}
       <div><span>{t('Payout allowance')}</span><b>{order.allowance} ORN</b></div>
@@ -153,7 +154,6 @@
   label input { min-height: 38px; font-variant-numeric: tabular-nums; }
   .review { display: grid; gap: 9px; font-variant-numeric: tabular-nums; }
   .review div { display: flex; justify-content: space-between; gap: 12px; color: var(--dim); }
-  .review b, code { color: var(--ink); font-weight: 510; }
+  .review b { color: var(--ink); font-weight: 510; }
   .review .subtotal, .review .total { border-top: 1px solid var(--stroke); padding-top: 11px; color: var(--ink); }
-  code { width: 74%; overflow-wrap: anywhere; font-size: 11px; user-select: text; -webkit-user-select: text; }
 </style>

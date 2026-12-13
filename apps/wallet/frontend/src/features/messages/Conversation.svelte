@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UserLabel from './UserLabel.svelte';
   import Ray from '../../components/Ray.svelte';
   import { useWalletSettings } from '../settings/navigation.ts';
   import { onMount, tick, untrack } from 'svelte';
@@ -13,7 +14,7 @@
   import Down from '@lucide/svelte/icons/arrow-down';
   import { display } from '../../preferences.svelte.ts';
   import { problem, resetEdit, type Panel } from './model.ts';
-  import { messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import Composer from './Composer.svelte';
   import Content from './Content.svelte';
@@ -45,6 +46,18 @@
   const calendar = $derived(new Intl.DateTimeFormat(settings.language, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }));
   let composer = $state<Composer>();
   const originals = $state<Record<number, boolean>>({});
+
+  // Older quotes carry just a username. Reuse people already in this
+  // conversation without a profile request per reply.
+  const authors = $derived.by(() => {
+    const people = new Map<string, Person>();
+    for (const { author } of page.messages) if (author) people.set(author.name, author);
+    for (const person of page.members ?? []) people.set(person.name, person);
+    for (const person of here) people.set(person.name, person);
+    if (active.peer) people.set(active.name, { id: active.peer, name: active.name, picture: active.picture });
+    if (page.you) people.set(page.you.name, page.you);
+    return people;
+  });
 
   function quoteText(quote: { id: number; body: string; kind?: string }) {
     if (quote.kind === 'deleted') return t('message removed');
@@ -306,7 +319,7 @@
   {#if room && available[0]}
     <button class="notice" onclick={() => { const next = available[0]!; available = available.slice(1); open({ kind: 'envelope', id: next.id }); }}>
       <span class="packet" aria-hidden="true"></span>
-      {available.length === 1 ? t('A red envelope to open') : format('{0} red envelopes to open', available.length)} · {available[0].sender.name}
+      {available.length === 1 ? t('A red envelope to open') : format('{0} red envelopes to open', available.length)} · <UserLabel person={available[0].sender} load={picture} size={22}/>
     </button>
   {:else if page.conversation?.listing}
     <div class="notice">
@@ -376,7 +389,10 @@
                 <div class="bubble" class:removed={message.kind === 'deleted'} class:bare={big > 0 || (!!message.envelope && message.kind !== 'deleted')}>
                   {#if message.reply_to}
                     {@const quote = message.reply_to}
-                    <button class="quote" onclick={() => jump(quote.id)}><strong>{quote.author_name}</strong><span dir="auto">{quoteText(quote)}</span></button>
+                    <button class="quote" onclick={() => jump(quote.id)}>
+                      {#if quote.author_name}<strong><UserLabel person={authors.get(quote.author_name) ?? { name: quote.author_name }} load={picture}/></strong>{/if}
+                      <span dir="auto">{quoteText(quote)}</span>
+                    </button>
                   {/if}
                   <Content {message} {picture} {open} youtube={client.youtube}
                     translation={translated(message.id)} bind:original={originals[message.id]}/>
@@ -415,6 +431,7 @@
     {#if allowed && viewer}
       <Composer bind:this={composer} {active} bind:draft {viewer} {client} {picture} {act} {open} {due}
         replyText={draft.reply && quoteText(draft.reply)}
+        replyAuthor={draft.reply && authors.get(draft.reply.author)}
         send={() => { if (!draft.edit) { closeSearch(); bottom(); } send(); }}/>
     {:else if !viewer || (room && !page.you?.banned)}
       <p>{!viewer ? 'Sign in to Orien Network to write here.' : 'Verify a wallet to write here.'}

@@ -2,9 +2,10 @@
   import Mark from '../../components/Mark.svelte';
   import { display } from '../../preferences.svelte.ts';
   import { orn } from '../../services/explorer.ts';
-  import type { Envelope } from '../../services/messages.ts';
+  import Avatar from './Avatar.svelte';
+  import type { Envelope, Messenger } from '../../services/messages.ts';
 
-  let { gift, recipient, detail = false }: { gift?: Envelope; recipient?: string; detail?: boolean } = $props();
+  let { gift, recipient, detail = false, picture }: { gift?: Envelope; picture?: Messenger['picture']; recipient?: string; detail?: boolean } = $props();
   const { t, format } = display();
   const amount = $derived(gift && orn(gift.orn));
   const received = $derived(gift?.mine != null);
@@ -40,7 +41,11 @@
   <span class="seal" aria-hidden="true"><Mark size={21}/></span>
   {#if amount}
     <span class="value" class:long={amount.length > 10}>{amount} <span>ORN</span></span>
-    <span class="caption">{t('Red envelope')}<span class="dot">{' · '}</span>{status}</span>
+    <span class="caption">
+      {t('Red envelope')}<span class="dot">{' · '}</span>{#if detail && gift}<span class="sender">
+        <Avatar name={gift.sender.name} file={gift.sender.picture} load={picture} size={18}/>{status}
+      </span>{:else}{status}{/if}
+    </span>
   {:else}
     <span class="title">{t('Send a red envelope')}</span>
     <span class="caption">{status}</span>
@@ -76,6 +81,7 @@
   .value.long { font-size: 19px; }
   .value span { font-size: .59em; letter-spacing: .015em; font-weight: 540; }
   .title { font-size: 16px; font-weight: 600; }
+  .sender { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
   .caption { font-size: 12px; line-height: 1.42; font-weight: 500; text-wrap: balance; }
   .dot { margin: 0 1px; color: #ffdc93; }
   .spent { filter: saturate(.42); }

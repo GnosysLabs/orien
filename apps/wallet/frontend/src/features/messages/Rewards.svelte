@@ -48,7 +48,7 @@
 {:else if config || envelope}
   <div class="card">
     <div class="intro">
-      <EnvelopeCard gift={envelope} recipient={active.name} detail/>
+      <EnvelopeCard gift={envelope} recipient={active.name} picture={client.picture} detail/>
       {#if config}
         {#if config.hours === 24}<p>{t("Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.")}</p>
         {:else}<p>{config.hours} h</p>{/if}

@@ -12,6 +12,7 @@ export interface LinkedWallet {
 export interface Links {
   account: number;
   name: string;
+  picture?: string | null;
   wallets: LinkedWallet[];
 }
 

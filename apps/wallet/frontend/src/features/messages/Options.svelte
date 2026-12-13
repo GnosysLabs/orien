@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UserLabel from './UserLabel.svelte';
   import { autoGrow } from '../../components/autoGrow.ts';
   import { onMount, tick } from 'svelte';
   import X from '@lucide/svelte/icons/x';
@@ -140,7 +141,7 @@
       <h3>{t(panel.kind === 'create' ? 'New group' : 'Group members')}</h3>
       <Groups {page} {viewer} {client} {act} {picture} {run} {busy} {close} {changed} create={panel.kind === 'create'} profile={showPerson}/>
     {:else if panel.kind === 'details' && direct}
-      <h3>{direct.with_name}</h3>
+      <h3><UserLabel person={{ name: direct.with_name, picture: direct.with_picture }} load={picture} size={32}/></h3>
       {#if direct.listing}
         <strong>{direct.listing_title} · {direct.price ? orn(direct.price) + ' ORN' : ''}</strong>
         {#if listing}
@@ -186,7 +187,7 @@
     {:else if panel.kind === 'bans' && bans}
       <h3>{t('Banned from the group chat')}</h3>
       {#each bans as ban}
-        <div class="line">{ban.name}<button class="action" disabled={busy} onclick={() => update({ kind: 'ban', id: ban.account, on: false })}>{t('Unban')}</button></div>
+        <div class="line"><UserLabel person={ban} load={picture} size={24}/><button class="action" disabled={busy} onclick={() => update({ kind: 'ban', id: ban.account, on: false })}>{t('Unban')}</button></div>
       {:else}<small>{t('Nothing here yet.')}</small>{/each}
     {:else if panel.kind === 'link'}
       {@const url = panel.url}
@@ -194,9 +195,9 @@
       <p dir="ltr">{url}</p>
       <button class="action primary" disabled={busy} onclick={() => update({ kind: 'link', url })}>{t('Open')}</button>
     {:else if panel.kind === 'post' && post}
-      <h3>{t('Community')} · {post.post.author?.name ?? 'Orien Network'}</h3>
+      <h3>{t('Community')} · {#if post.post.author}<UserLabel person={post.post.author} load={picture} size={24}/>{:else}Orien Network{/if}</h3>
       {#each [post.post, ...post.replies] as entry, i}
-        <p>{#if i}<strong>{entry.author?.name}</strong> {/if}{entry.body ?? ''}</p>
+        <p>{#if i && entry.author}<strong><UserLabel person={entry.author} load={picture}/></strong> {/if}{entry.body ?? ''}</p>
         {@const files = entry.gif ? [entry.gif.url] : entry.pictures?.map(p => p.name) ?? []}
         {#if files.length}
           <div class="line">

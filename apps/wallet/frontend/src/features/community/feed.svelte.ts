@@ -12,7 +12,7 @@ import type { Tip } from './tips.ts';
 export type Dialog =
   | { kind: 'photo'; file: string }
   | { kind: 'emoji' | 'share' | 'repost' | 'delete'; post: Post }
-  | { kind: 'tip'; name: string; to: string; post?: Post }
+  | { kind: 'tip'; name: string; picture?: string | null; to: string; post?: Post }
   | { kind: 'gif'; draft: Draft }
   | { kind: 'moderate'; person: Person; post?: Post }
   | { kind: 'list'; person: Person; which: List }

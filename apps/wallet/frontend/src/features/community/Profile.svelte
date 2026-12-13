@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UserLabel from '../messages/UserLabel.svelte';
   import { useWalletSettings } from '../settings/navigation.ts';
   import Badge from '@lucide/svelte/icons/badge-check';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -51,7 +52,7 @@
         {/if}
         {#if recipient}
           <button class="action" onclick={() => {
-            if (recipient && f.verify(false)) f.dialog = { kind:'tip', name:p.name, to:recipient };
+            if (recipient && f.verify(false)) f.dialog = { kind:'tip', name:p.name, picture:p.picture, to:recipient };
           }}>{t('Tip')}</button>
         {/if}
         {#if profile.takes_messages !== false}
@@ -86,8 +87,8 @@
   {/if}
   {#if social?.known?.people.length}
     <section class="group"><h3>Followed by people you know</h3>
-      <button class="row" onclick={() => f.dialog = {kind:'list',person:p,which:'followers'}}>
-        {social.known.people.map(m => m.name).join(', ')}
+      <button class="row mutual" onclick={() => f.dialog = {kind:'list',person:p,which:'followers'}}>
+        {#each social.known.people as person}<UserLabel {person} load={f.picture} size={22}/>{/each}
         {#if social.known.count > social.known.people.length} and {social.known.count - social.known.people.length} others{/if}
       </button>
     </section>
@@ -147,5 +148,6 @@
   .hero h2 { font-size: 19px; }
   p { margin-top: 15px; white-space: pre-wrap; font-size: 13px; }
   .full { margin-top: 14px; }
+  .row.mutual { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: flex-start; }
   .row strong { text-transform: capitalize; }
 </style>

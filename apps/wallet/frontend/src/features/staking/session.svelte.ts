@@ -3,7 +3,8 @@ import { toUnits, website, type Behind, type Directory, type Listed, type NetVal
 import type { ActivityEntry } from '../../services/wallet.ts';
 
 export interface Who {
-  name: string; named: boolean; bio: string; picture: string | null; operator: string | null; website: string | null;
+  name: string; named: boolean; bio: string; picture: string | null; website: string | null;
+  personal: boolean; operator: { name: string; picture?: string | null } | null;
 }
 
 export const refreshInterval = 60_000;
@@ -59,7 +60,9 @@ export class StakingSession {
     const page = listed?.profile;
     return {
       name: page?.name || shortAddress(account), named: !!page?.name, bio: page?.bio || '', picture: page?.picture ?? null,
-      operator: listed?.own_page ? listed.operator?.name ?? null : null, website: website(listed),
+      website: website(listed), personal: !!page?.name && !listed?.own_page,
+      operator: listed?.own_page && listed.operator?.name
+        ? { name: listed.operator.name, picture: listed.operator.picture } : null,
     };
   }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UserLabel from './UserLabel.svelte';
   import Ray from '../../components/Ray.svelte';
   import Envelope from './Envelope.svelte';
   import Globe from '@lucide/svelte/icons/globe';
@@ -49,7 +50,9 @@
   </button>
 {:else if message.rays}
   <strong><Ray size={17}/> {message.rays.people} people earned {message.rays.orn} ORN in Rays this week.</strong>
-  <small>{message.rays.top?.map(p => p.name).join(' · ')}</small>
+  <small class="winners">
+    {#each message.rays.top ?? [] as person}<UserLabel {person} load={picture}/>{/each}
+  </small>
 {:else if message.kind === 'request' || message.kind === 'paid'}
   <span>{messageText(message, t)}{message.amount != null ? ' · ' + orn(message.amount) + ' ORN' : ''}</span>
 {:else}
@@ -68,7 +71,7 @@
     {@const sharedVideo = youtube && !post.gone && post.body && video(post.body)}
     <div class="card post">
       <button disabled={post.gone} onclick={() => open({ kind: 'post', id: post.id })}>
-        <small>{t('Community')} · {post.author?.name ?? 'Orien Network'}</small>
+        <small>{t('Community')} · {#if post.author}<UserLabel person={post.author} load={picture}/>{:else}Orien Network{/if}</small>
         {post.gone ? t('Not available') : post.body || message.body}
       </button>
       {#if sharedVideo && sharedVideo !== videoId}{@render player(sharedVideo)}{/if}
@@ -106,6 +109,7 @@
   .translate :global(svg) { flex: none; }
   .translate .dot { opacity: .6; }
   .translate:hover { opacity: 1; background: color-mix(in srgb, currentColor 8%, transparent); }
+  .winners { display: flex; flex-wrap: wrap; gap: 5px 10px; margin-top: 4px; }
   strong, small { display: block; }
   strong { font-weight: 560; }
   small { color: var(--quiet); font-size: 11px; }
