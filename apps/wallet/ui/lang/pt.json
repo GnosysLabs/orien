@@ -1186,10 +1186,6 @@
       "Para ganhar: vincule uma carteira para ganhar Rays."
     ],
     [
-      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
-      "Para ganhar: minere mais {0} h hoje para ganhar Rays."
-    ],
-    [
       "^To earn: the Orien team doesn't earn Rays\\.$",
       "Para ganhar: a equipe Orien não ganha Rays."
     ],
@@ -3878,7 +3874,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "No chat em grupo, respostas (0,5) e reações (0,25) às suas mensagens rendem até 5 Rays por dia.",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "Ganhe Rays sete dias seguidos para um bônus de 5 Rays.",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "Até 30 Rays por dia. Cada pessoa conta uma vez por publicação e dá no máximo 3 Rays por dia a você.",
-  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Para ganhar ou dar Rays, vincule uma carteira e minere pelo menos 3 das últimas 24 horas.",
   "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Todo domingo às 00:00 UTC, os Rays são pagos na sua carteira vinculada quando você tem 50 ou mais. Rays de algo apagado antes disso não contam.",
   "Your Rays week": "Sua semana de Rays",
   "Share my week": "Compartilhar minha semana",

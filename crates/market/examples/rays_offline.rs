@@ -11,7 +11,7 @@ use orien_market::{
     images::Folder,
     mail::Mailer,
     screen::Screener,
-    store::{Store, now},
+    store::Store,
     wallets::Fake,
 };
 use rusqlite::Connection;
@@ -56,10 +56,6 @@ impl Offline {
             .map(|name| sign_in_for_tests(&app, name))
             .collect();
         let seed = Connection::open(&db)?;
-        for h in 0..12 {
-            seed.execute("INSERT INTO wheel_hours(address,epoch,time) SELECT address,?1,?2 FROM verified_wallets",
-                [h,now()-h*3600])?;
-        }
         let people: Vec<_> = store_for_tests(&app, |s| {
             sessions
                 .iter()

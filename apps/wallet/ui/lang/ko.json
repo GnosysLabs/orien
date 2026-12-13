@@ -1186,10 +1186,6 @@
       "받으려면: 지갑을 연결하면 Rays를 받을 수 있어요."
     ],
     [
-      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
-      "받으려면: 오늘 {0}시간 더 채굴하면 Rays를 받을 수 있어요."
-    ],
-    [
       "^To earn: the Orien team doesn't earn Rays\\.$",
       "받으려면: Orien 팀은 Rays를 받지 않아요."
     ],
@@ -3878,7 +3874,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "그룹 채팅에서는 내 메시지에 달린 답장(0.5)과 반응(0.25)으로 하루 최대 5 Rays를 받아요.",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "7일 연속으로 Rays를 받으면 5 Rays 보너스.",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "하루 최대 30 Rays. 한 사람은 게시물당 한 번만 집계되며 하루에 최대 3 Rays까지 줄 수 있어요.",
-  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Rays를 받거나 주려면 지갑을 연결하고 최근 24시간 중 3시간 이상 채굴하세요.",
   "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. 매주 일요일 00:00 UTC에 50 이상이면 연결된 지갑으로 지급돼요. 그 전에 삭제된 것의 Rays는 집계되지 않아요.",
   "Your Rays week": "나의 Rays 한 주",
   "Share my week": "내 한 주 공유",

@@ -23,7 +23,7 @@ export default function EarnPage() {
           reacting to your posts earn you Rays, and so do new followers. 10 Rays are 1 ORN, paid to your linked wallet every Sunday
           at 00:00 UTC once you have 50 or more.
         </p>
-        <p className="text-muted">To earn or give Rays, link a wallet to your Orien Network account and mine at least 3 of the last 24 hours.</p>
+        <p className="text-muted">Link and verify your wallet to earn and give Rays.</p>
         <Link href="/mine/" className="inline-flex h-11 w-fit items-center rounded-xl bg-pearl px-5 text-sm font-semibold text-bg transition hover:opacity-90">Get Orien Wallet</Link>
       </section>
     </div>

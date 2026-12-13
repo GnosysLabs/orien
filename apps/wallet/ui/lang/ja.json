@@ -1186,10 +1186,6 @@
       "もらうには：ウォレットを連携するとRaysがもらえます。"
     ],
     [
-      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
-      "もらうには：今日あと{0}時間マイニングするとRaysがもらえます。"
-    ],
-    [
       "^To earn: the Orien team doesn't earn Rays\\.$",
       "もらうには：Orienチームは Rays をもらいません。"
     ],
@@ -3878,7 +3874,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "グループチャットでは、あなたのメッセージへの返信（0.5）とリアクション（0.25）で1日最大5 Raysもらえます。",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "7日連続でRaysをもらうと5 Raysのボーナス。",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "1日最大30 Rays。1人は1投稿につき1回だけ数えられ、1日にあなたに贈れるのは最大3 Raysです。",
-  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Raysをもらう・贈るには、ウォレットを連携し、過去24時間のうち3時間以上マイニングしてください。",
   "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN。毎週日曜 00:00 UTC に、50以上たまっていれば連携ウォレットに支払われます。それまでに削除されたものの分は数えられません。",
   "Your Rays week": "あなたのRaysウィーク",
   "Share my week": "今週をシェア",

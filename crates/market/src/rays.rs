@@ -5,12 +5,11 @@
 //! replying yourself, a little from the group chat, and a bonus from
 //! showing up seven days in a row. Ten Rays are one ORN.
 //!
-//! Rays only move between real, active people: both the person earning and
-//! the person giving must have a verified wallet that mined in at least
-//! three of the last 24 hours (the lucky wheel's test), and neither may be
-//! the bot, suspended or banned from the chat. One
-//! person counts once per post, may give another at most 3 Rays a day, and
-//! everyone earns at most 30 Rays a day (the streak bonus on top).
+//! Both people need a verified wallet. OrienBot, suspended accounts and
+//! accounts banned from chat cannot earn or give Rays.
+//! Each action counts once per person per post. Each person may give
+//! another at most 3 Rays a day, and everyone earns at most 30 Rays a day
+//! plus any streak bonus.
 //!
 //! Rays are written down as they happen and stay pending all week. At
 //! 00:00 UTC on Sunday the week is settled: a Ray whose post, reply,
@@ -55,8 +54,6 @@ pub const PAYOUT_MIN: i64 = 50 * RAY;
 pub const WEEKLY_BUDGET: u64 = 1_000 * UNIT;
 /// A post earns from what others do with it for this long.
 pub const WINDOW: u64 = 7 * DAY;
-/// Mining hours in the last 24 that make someone count.
-pub const HOURS: u64 = crate::wheel::HOURS;
 /// A post earns its own Ray with at least this much text, or a photo.
 pub const MIN_TEXT: usize = 10;
 
@@ -212,7 +209,7 @@ impl Store {
     }
 
     /// Why `account` can't earn or give Rays at `at`, if it can't.
-    pub(crate) fn rays_why_not(&self, account: i64, at: u64) -> Result<Option<String>> {
+    pub(crate) fn rays_why_not(&self, account: i64) -> Result<Option<String>> {
         if self.room_bot_id()? == Some(account) {
             return Ok(Some("OrienBot doesn't take part".into()));
         }
@@ -220,13 +217,8 @@ impl Store {
             return Ok(Some("this account can't earn Rays right now".into()));
         }
         let handle = self.earn_handle(account)?;
-        let Some(wallet) = self.earn_wallet(&handle)? else {
+        if self.earn_wallet(&handle)?.is_none() {
             return Ok(Some("verify a wallet to earn Rays".into()));
-        };
-        let hours = self.wheel_hours(&wallet, at)?;
-        if hours < HOURS {
-            let left = HOURS - hours;
-            return Ok(Some(format!("mine {left} more {} today to earn Rays", if left == 1 { "hour" } else { "hours" })));
         }
         Ok(None)
     }
@@ -254,7 +246,7 @@ impl Store {
             params![kind.name(), account, giver, target],
             |r| r.get(0),
         )?;
-        if done || self.rays_why_not(account, at)?.is_some() || (giver != account && self.rays_why_not(giver, at)?.is_some()) {
+        if done || self.rays_why_not(account)?.is_some() || (giver != account && self.rays_why_not(giver)?.is_some()) {
             return Ok(0);
         }
         let day = at / DAY;
@@ -663,7 +655,7 @@ impl Store {
             })?
             .collect::<rusqlite::Result<_>>()?;
         let owed = carry + pending;
-        let reason = self.rays_why_not(account, at)?;
+        let reason = self.rays_why_not(account)?;
         Ok(json!({
             "active": active,
             "eligible": reason.is_none(),
@@ -904,8 +896,6 @@ pub fn watch(app: Arc<App>, payer: crate::earn::Payer) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::explorer::Mined;
-    use std::collections::BTreeMap;
 
     #[test]
     fn failed_payout_resumes_once_then_waits_for_complete_history() {
@@ -945,7 +935,7 @@ mod tests {
         assert_eq!(history.closed_until, 12);
     }
 
-    fn signed_up(store: &Store, name: &str) -> (i64, String) {
+    fn signed_up(store: &Store, name: &str) -> i64 {
         let id = store.create_account(name, name).unwrap().id;
         let wallet = format!("{:0>64}", hex::encode(name));
         store
@@ -956,27 +946,11 @@ mod tests {
             )
             .unwrap();
         store.note_referral_wallet(id, &wallet, 1).unwrap();
-        (id, wallet)
+        id
     }
 
-    /// `wallets` mined in `hours` hourly checkpoints up to `at`.
-    fn mining(store: &Store, wallets: &[&str], hours: u64, at: u64) {
-        let mut by_epoch = BTreeMap::new();
-        let mut times = BTreeMap::new();
-        for hour in 0..hours {
-            let epoch = at / 3600 - hour;
-            times.insert(epoch, at - hour * 3600);
-            by_epoch.insert(epoch, wallets.iter().map(|w| (w.to_string(), 5)).collect());
-        }
-        let mined = Mined { since: 0, upto: 0, by_epoch, times };
-        store.track_wheel_mining(&mined, at).unwrap();
-    }
-
-    fn people(store: &Store, names: &[&str], at: u64) -> Vec<i64> {
-        let made: Vec<(i64, String)> = names.iter().map(|n| signed_up(store, n)).collect();
-        let wallets: Vec<&str> = made.iter().map(|(_, w)| w.as_str()).collect();
-        mining(store, &wallets, 5, at);
-        made.into_iter().map(|(id, _)| id).collect()
+    fn people(store: &Store, names: &[&str]) -> Vec<i64> {
+        names.iter().map(|name| signed_up(store, name)).collect()
     }
 
     fn total(store: &Store, account: i64) -> i64 {
@@ -993,24 +967,29 @@ mod tests {
     }
 
     #[test]
-    fn only_active_people_earn_and_give() {
+    fn verified_wallets_earn_without_mining() {
         let store = Store::in_memory().unwrap();
         let at = now();
-        let [maya, sam] = people(&store, &["maya", "sam"], at)[..] else { panic!() };
-        let (idle, _) = signed_up(&store, "idle");
+        let [maya, sam] = people(&store, &["maya", "sam"])[..] else { panic!() };
+        let idle = signed_up(&store, "idle");
         assert_eq!(store.rays_note(Kind::GotFollow, maya, sam, 0, at).unwrap(), 100);
         assert_eq!(store.rays_note(Kind::GotFollow, maya, sam, 0, at).unwrap(), 0, "once ever");
-        assert_eq!(store.rays_note(Kind::GotFollow, maya, idle, 0, at).unwrap(), 0, "a giver who hasn't mined gives nothing");
-        assert_eq!(store.rays_note(Kind::GotFollow, idle, maya, 0, at).unwrap(), 0);
-        assert!(store.rays_why_not(idle, at).unwrap().unwrap().contains("mine 3 more hours"));
+        assert_eq!(store.rays_note(Kind::GotFollow, maya, idle, 0, at).unwrap(), 100);
+        assert_eq!(store.rays_note(Kind::GotFollow, idle, maya, 0, at).unwrap(), RAY);
+        store.add_post(idle, "A quiet day in the garden", None).unwrap();
+        assert_eq!(total(&store, idle), 2 * RAY);
+        assert_eq!(store.rays_status(idle, at, true).unwrap()["eligible"], true);
+        let unlinked = store.create_account("unlinked", "unlinked").unwrap().id;
+        assert!(store.rays_why_not(unlinked).unwrap().is_some());
+        assert_eq!(store.rays_note(Kind::GotFollow, unlinked, sam, 0, at).unwrap(), 0);
+        assert_eq!(store.rays_note(Kind::GotFollow, sam, unlinked, 0, at).unwrap(), 0);
         assert_eq!(store.rays_note(Kind::GotReply, maya, maya, 5, at).unwrap(), 0, "nothing from yourself");
     }
 
     #[test]
     fn team_badge_does_not_change_reaction_rewards() {
         let store = Store::in_memory().unwrap();
-        let at = now();
-        let [maya, sam] = people(&store, &["maya", "sam"], at)[..] else { panic!() };
+        let [maya, sam] = people(&store, &["maya", "sam"])[..] else { panic!() };
         store.give_badge(sam, "team", true).unwrap();
         let post = store.add_post(maya, "Today's mining update", None).unwrap();
         let before = total(&store, maya);
@@ -1028,16 +1007,16 @@ mod tests {
         let before = total(&store, sam);
         store.react(maya, reply, "🔥").unwrap();
         assert_eq!(total(&store, sam) - before, 50);
-        let (idle, _) = signed_up(&store, "idle");
+        let idle = signed_up(&store, "idle");
         store.give_badge(idle, "team", true).unwrap();
-        assert!(store.rays_why_not(idle, now()).unwrap().unwrap().contains("mine 3 more hours"));
+        assert!(store.rays_why_not(idle).unwrap().is_none());
     }
 
     #[test]
     fn caps_hold_per_pair_per_day_and_for_the_chat() {
         let store = Store::in_memory().unwrap();
         let at = now();
-        let ids = people(&store, &["maya", "sam", "a1xx", "a2xx", "a3xx", "a4xx", "a5xx", "a6xx", "a7xx", "a8xx", "a9xx", "b1xx", "b2xx", "b3xx", "b4xx", "b5xx", "b6xx"], at);
+        let ids = people(&store, &["maya", "sam", "a1xx", "a2xx", "a3xx", "a4xx", "a5xx", "a6xx", "a7xx", "a8xx", "a9xx", "b1xx", "b2xx", "b3xx", "b4xx", "b5xx", "b6xx"]);
         let (maya, sam) = (ids[0], ids[1]);
         // Sam can give Maya at most 3 Rays a day, however many posts.
         let given: i64 = (1..=5).map(|post| store.rays_note(Kind::GotReply, maya, sam, post, at).unwrap()).sum();
@@ -1059,8 +1038,7 @@ mod tests {
     #[test]
     fn own_posts_count_three_a_day_and_need_real_words() {
         let store = Store::in_memory().unwrap();
-        let at = now();
-        let [maya, sam] = people(&store, &["maya", "sam"], at)[..] else { panic!() };
+        let [maya, sam] = people(&store, &["maya", "sam"])[..] else { panic!() };
         store.add_post(maya, "gm", None).unwrap();
         assert_eq!(total(&store, maya), 0, "too short");
         for n in 0..5 {
@@ -1082,10 +1060,7 @@ mod tests {
         let store = Store::in_memory().unwrap();
         let at = week_start(week_of(now())) + 3600 * 12;
         let names = ["maya", "sam", "c1xx", "c2xx", "c3xx", "c4xx", "c5xx", "c6xx", "c7xx", "c8xx", "c9xx", "d1xx", "d2xx"];
-        let made: Vec<(i64, String)> = names.iter().map(|n| signed_up(&store, n)).collect();
-        let wallets: Vec<&str> = made.iter().map(|(_, w)| w.as_str()).collect();
-        mining(&store, &wallets, 5, at.max(now()) + 2 * DAY);
-        let ids: Vec<i64> = made.iter().map(|(id, _)| *id).collect();
+        let ids = people(&store, &names);
         let maya = ids[0];
         // Her own post is real and stays.
         store.add_post(maya, "A post that stays up all week", None).unwrap();
@@ -1116,7 +1091,7 @@ mod tests {
     fn a_big_week_is_paid_and_told_and_fits_the_budget() {
         let store = Store::in_memory().unwrap();
         let at = now();
-        let [maya] = people(&store, &["maya"], at)[..] else { panic!() };
+        let [maya] = people(&store, &["maya"])[..] else { panic!() };
         store.db.execute("INSERT INTO rays_balances (account, carry, total) VALUES (?1, 7350, 7350)", [maya]).unwrap();
         store
             .db
@@ -1148,7 +1123,7 @@ mod tests {
     fn seven_days_in_a_row_earn_the_streak_once() {
         let store = Store::in_memory().unwrap();
         let start = now() - 6 * DAY;
-        let ids = people(&store, &["maya", "g1xx", "g2xx", "g3xx", "g4xx", "g5xx", "g6xx", "g7xx"], now());
+        let ids = people(&store, &["maya", "g1xx", "g2xx", "g3xx", "g4xx", "g5xx", "g6xx", "g7xx"]);
         let maya = ids[0];
         for day in 0..7u64 {
             let at = start + day * DAY;

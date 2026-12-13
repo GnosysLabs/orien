@@ -1186,10 +1186,6 @@
       "Om te verdienen: koppel een wallet om Rays te krijgen."
     ],
     [
-      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
-      "Om te verdienen: mine vandaag nog {0} uur om Rays te krijgen."
-    ],
-    [
       "^To earn: the Orien team doesn't earn Rays\\.$",
       "Om te verdienen: het Orien-team krijgt geen Rays."
     ],
@@ -3878,7 +3874,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "In de groepschat leveren antwoorden (0,5) en reacties (0,25) op je berichten tot 5 Rays per dag op.",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "Verdien zeven dagen op rij Rays voor een bonus van 5 Rays.",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "Tot 30 Rays per dag. Elke persoon telt één keer per bericht en geeft je hooguit 3 Rays per dag.",
-  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Om Rays te krijgen of te geven, koppel je een wallet en mine je minstens 3 van de laatste 24 uur.",
   "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Elke zondag om 00:00 UTC worden Rays uitbetaald aan je gekoppelde wallet zodra je er 50 of meer hebt. Rays voor iets dat voor die tijd is verwijderd, tellen niet.",
   "Your Rays week": "Jouw Rays-week",
   "Share my week": "Mijn week delen",

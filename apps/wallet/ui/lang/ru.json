@@ -1186,10 +1186,6 @@
       "Чтобы получать: привяжите кошелёк, чтобы получать Rays."
     ],
     [
-      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
-      "Чтобы получать: майните сегодня ещё {0} ч, чтобы получать Rays."
-    ],
-    [
       "^To earn: the Orien team doesn't earn Rays\\.$",
       "Чтобы получать: команда Orien не получает Rays."
     ],
@@ -3878,7 +3874,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "В групповом чате ответы (0,5) и реакции (0,25) на ваши сообщения дают до 5 Rays в день.",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "Получайте Rays семь дней подряд и получите бонус 5 Rays.",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "До 30 Rays в день. Каждый человек засчитывается один раз на пост и дарит вам не более 3 Rays в день.",
-  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Чтобы получать или дарить Rays, привяжите кошелёк и майните не менее 3 из последних 24 часов.",
   "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Каждое воскресенье в 00:00 UTC Rays выплачиваются на ваш привязанный кошелёк, когда у вас 50 или больше. Rays за то, что удалено до этого, не засчитываются.",
   "Your Rays week": "Ваша неделя Rays",
   "Share my week": "Поделиться неделей",

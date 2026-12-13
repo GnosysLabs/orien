@@ -1186,10 +1186,6 @@
       "Để nhận: liên kết một ví để nhận Rays."
     ],
     [
-      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
-      "Để nhận: đào thêm {0} giờ hôm nay để nhận Rays."
-    ],
-    [
       "^To earn: the Orien team doesn't earn Rays\\.$",
       "Để nhận: đội ngũ Orien không nhận Rays."
     ],
@@ -3878,7 +3874,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "Trong trò chuyện nhóm, trả lời (0,5) và cảm xúc (0,25) cho tin nhắn của bạn được tối đa 5 Rays mỗi ngày.",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "Nhận Rays bảy ngày liên tiếp để được thưởng 5 Rays.",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "Tối đa 30 Rays mỗi ngày. Mỗi người chỉ được tính một lần cho mỗi bài và tặng bạn tối đa 3 Rays mỗi ngày.",
-  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Để nhận hoặc tặng Rays, hãy liên kết một ví và đào ít nhất 3 trong 24 giờ qua.",
   "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Mỗi Chủ nhật lúc 00:00 UTC, Rays được trả vào ví đã liên kết khi bạn có từ 50 trở lên. Rays cho nội dung bị xóa trước đó không được tính.",
   "Your Rays week": "Tuần Rays của bạn",
   "Share my week": "Chia sẻ tuần của tôi",

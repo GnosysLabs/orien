@@ -1186,10 +1186,6 @@
       "获得方法：绑定钱包即可获得 Rays。"
     ],
     [
-      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
-      "获得方法：今天再挖矿 {0} 小时即可获得 Rays。"
-    ],
-    [
       "^To earn: the Orien team doesn't earn Rays\\.$",
       "获得方法：Orien 团队不获得 Rays。"
     ],
@@ -3878,7 +3874,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "在群聊中，别人对你消息的回复（0.5）和回应（0.25）每天最多带来 5 Rays。",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "连续七天获得 Rays，可得 5 Rays 奖励。",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "每天最多 30 Rays。每人每条帖子只计一次，每天最多给你 3 Rays。",
-  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "要获得或赠送 Rays，请绑定钱包，并在过去 24 小时内至少挖矿 3 小时。",
   "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN。每周日 00:00 UTC，达到 50 或以上即支付到你绑定的钱包。在此之前删除的内容所得 Rays 不计入。",
   "Your Rays week": "你的 Rays 一周",
   "Share my week": "分享我的一周",
