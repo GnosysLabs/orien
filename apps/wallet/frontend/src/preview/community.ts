@@ -122,8 +122,18 @@ export function sampleCommunity(
       case 'seen': notices.forEach(n => n.unseen=false); return {};
       case 'rays': return {
         active:mode==='verified',balance:13,pending:earned,today:earned,daily_cap:30,rate:10,payout_min:50,estimate:'0',
-        streak:[true,true,true,true,false,false,false],payouts:[],
-        events:[{kind:'got_reply',from:people[0],id:1,rays:2,target:98,at:now-120,status:'pending'}],
+        streak:[true,true,true,true,false,false,false],
+        payouts:[{id:1,at:now-14*86400,rays:60,orn:'6',status:'paid'}],
+        events:[
+          {kind:'got_reply',from:people[0],id:8,rays:2,target:98,at:now-120,status:'pending'},
+          {kind:'chat_reaction',from:people[1],id:7,rays:0.25,target:13,at:now-1500,status:'pending'},
+          {kind:'got_reaction',from:people[2],id:6,rays:0.5,target:98,at:now-2700,status:'pending'},
+          {kind:'post',id:5,rays:1,target:98,at:now-3900,status:'pending'},
+          {kind:'chat_reaction',from:people[3],id:4,rays:0.25,target:15,at:now-6600,status:'pending'},
+          {kind:'got_repost',from:people[4],id:3,rays:3,target:98,at:now-86400,status:'settled'},
+          {kind:'reply',id:2,rays:0.5,target:100,at:now-90000,status:'settled'},
+          {kind:'streak',id:1,rays:5,target:0,at:now-95000,status:'settled'},
+        ],
       };
       case 'preference': return {on:translation};
       case 'translate': return {translations:Object.fromEntries(r.ids.map(id => [id,id === 94 && r.lang === 'en' ? 'Good morning to all the miners. #mining' : null]))};

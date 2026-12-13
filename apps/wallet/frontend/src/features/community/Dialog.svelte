@@ -35,7 +35,7 @@
       event.preventDefault(); event.stopPropagation();
       close();
     } else if (event.key === 'Tab') {
-      const items = [...box.querySelectorAll<HTMLElement>('button:enabled, input:enabled, textarea:enabled, summary')];
+      const items = [...box.querySelectorAll<HTMLElement>('button:enabled, input:enabled, textarea:enabled, summary, [tabindex="0"]')];
       const first = items[0], last = items[items.length-1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
@@ -91,12 +91,19 @@
   }
 </script>
 
+{#snippet dismiss()}
+  <button class="icon" aria-label={t('Close')} disabled={pending} onclick={close}><X size={17}/></button>
+{/snippet}
+
 <button class="shade" tabindex="-1" aria-label={t('Close')} onclick={close}></button>
-<div class="modal" class:lightbox={dialog.kind === 'photo'} role="dialog" aria-modal="true" aria-label={title} bind:this={box}>
-  <div class="line heading">
-    <h2 class="grow">{title}</h2>
-    <button class="icon" aria-label={t('Close')} disabled={pending} onclick={close}><X size={17}/></button>
-  </div>
+<div class="modal" class:lightbox={dialog.kind === 'photo'} class:rewards={dialog.kind === 'rays' && !!f.rays}
+  role="dialog" aria-modal="true" aria-label={title} bind:this={box}>
+  {#if dialog.kind !== 'rays' || !f.rays}
+    <div class="line heading">
+      <h2 class="grow">{title}</h2>
+      {@render dismiss()}
+    </div>
+  {/if}
   {#if f.issue}<div class="notice" role="alert">{f.issue}</div>{/if}
   {#if dialog.kind === 'photo'}
     {#await f.picture(dialog.file)}
@@ -108,8 +115,8 @@
     <Emoji post={dialog.post}/>
   {:else if dialog.kind === 'gif'}
     <Gifs draft={dialog.draft}/>
-  {:else if dialog.kind === 'rays'}
-    <Rays/>
+  {:else if dialog.kind === 'rays' && f.rays}
+    <Rays rays={f.rays} {dismiss}/>
   {:else if dialog.kind === 'card'}
     {#await profile(dialog.name)}
       <p class="notice">{t('Loading…')}</p>
@@ -179,6 +186,8 @@
   .modal { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 6; width: min(430px,94vw);
     padding: 16px 20px 20px; overflow-y: auto; max-height: 86vh; border: 1px solid var(--stroke); background: var(--rail);
     border-radius: 12px; box-shadow: 0 14px 50px #0005; overscroll-behavior: contain; }
+  .rewards { display: flex; flex-direction: column; width: min(464px, 94vw); max-height: min(640px, 86vh);
+    padding: 0; border-radius: 18px; overflow: hidden; }
   .heading { margin-bottom: 9px; }
   p { margin: 9px 0; line-height: 1.55; }
   .modal > .action { margin: 11px 5px 0 0; }
