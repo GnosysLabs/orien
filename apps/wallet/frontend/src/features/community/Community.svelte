@@ -41,6 +41,10 @@
 
   export function refresh() { return f.refresh(); }
   export function home() { if (f.board) f.home(); }
+  // Asked for from another page: shown once the feed has its first board.
+  let wanted = $state<string>();
+  export function profile(name: string) { if (f.board) f.profile(name); else wanted = name; }
+  $effect(() => { if (f.board && wanted) { f.profile(wanted); wanted = undefined; } });
   export function keyboard(event: KeyboardEvent) {
     if (f.dialog) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {

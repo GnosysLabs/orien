@@ -6,14 +6,16 @@
   import type { Messenger } from '../../services/messages.ts';
   import { brief, grouped, when, type Stakes } from '../../services/staking.ts';
   import type { Snapshot } from '../../services/wallet.ts';
+  import type { MessageTarget } from '../messages/mailbox.svelte.ts';
   import Card from './Card.svelte';
   import Own from './Own.svelte';
   import Sheet, { type Ask } from './Sheet.svelte';
   import { StakingSession } from './session.svelte.ts';
 
-  let { stakes, snapshot, picture, menu, banner, exit, openLink, tab: start = 'mine', refreshWallet }: {
+  let { stakes, snapshot, picture, menu, banner, exit, openLink, tab: start = 'mine', refreshWallet, message, profile, explore }: {
     stakes: Stakes; snapshot: Snapshot; picture?: Messenger['picture']; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     exit: () => void; openLink?: (url: string) => void; tab?: 'mine' | 'all' | 'own'; refreshWallet?: () => Promise<void> | undefined;
+    message?: (target: MessageTarget) => void; profile?: (name: string) => void; explore?: (address: string) => void;
   } = $props();
   const { t, settings } = display();
   const session = untrack(() => new StakingSession(stakes, () => snapshot.entries, () => snapshot.overview.address));
@@ -77,7 +79,7 @@
         <div class="cards">
           {#if now.own_stake}
             {@const mine = now.own_stake}
-            <Card {session} {picture} account={mine.validator} amount={mine.amount} fresh={mine.fresh} yours {openLink}
+            <Card {session} {picture} {message} {profile} {explore} account={mine.validator} amount={mine.amount} fresh={mine.fresh} yours {openLink}
               own={now.own ? () => tab = 'own' : undefined}/>
           {/if}
           {#each now.behind as b (b.validator)}
@@ -87,7 +89,7 @@
               ...(!net && now.agreed ? ['This validator has stopped. Unstake to get your ORN back.'] : []),
               ...(net && !net.chosen ? ["It isn't one of this hour's validators, so your ORN behind it earn nothing right now."] : []),
             ]}
-            <Card {session} {picture} account={b.validator} amount={b.amount} fresh={b.fresh} {notes} {openLink}>
+            <Card {session} {picture} {message} {profile} {explore} account={b.validator} amount={b.amount} fresh={b.fresh} {notes} {openLink}>
               {#snippet acts()}
                 {#if listed?.stakeable}<button class="action primary" onclick={() => ask = { action: 'stake', validator: b.validator }}>Stake more</button>{/if}
                 <button class="action" onclick={() => ask = { action: 'unstake', validator: b.validator }}>Unstake</button>
@@ -119,7 +121,7 @@
           {#each list as v (v.account)}
             {@const yours = v.account === snapshot.overview.address}
             {@const behind = session.behind(v.account)}
-            <Card {session} {picture} account={v.account} amount={behind?.amount} {openLink} {yours}>
+            <Card {session} {picture} {message} {profile} {explore} account={v.account} amount={behind?.amount} {openLink} {yours}>
               {#snippet acts()}
                 {#if v.stakeable && !yours}
                   <button class="action primary" onclick={() => ask = { action: 'stake', validator: v.account }}>{behind ? 'Stake more' : 'Stake'}</button>

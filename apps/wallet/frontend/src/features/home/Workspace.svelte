@@ -43,6 +43,9 @@
   let page = $state<'Explorer' | 'Messages' | 'Mining' | 'Feed' | 'Staking'>();
   let staking = $state<Staking>();
   let community = $state<Community>();
+  // A profile asked for from another page, shown once the feed is up.
+  let pendingProfile = $state<string>();
+  $effect(() => { if (community && pendingProfile) { community.profile(pendingProfile); pendingProfile = undefined; } });
   const feedMemory = new FeedMemory();
   let sharedPost = $state<number>();
   let mining = $state<Mining>();
@@ -301,7 +304,10 @@
           exit={leavePage} rewards={showMiningRewards}/>
       {:else if page === 'Staking' && controls?.staking}
         <Staking bind:this={staking} {menu} {banner} stakes={controls.staking} {snapshot} picture={controls.community?.picture ?? controls.messages?.picture}
-          exit={leavePage} {refreshWallet}/>
+          exit={leavePage} {refreshWallet} message={controls.messages ? openMessages : undefined}
+          profile={controls.community ? name => { pendingProfile = name; open('Feed'); } : undefined}
+          explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}
+          openLink={controls.community ? url => { void controls.community?.request(null, { kind: 'open', url }); } : undefined}/>
       {:else if page === 'Feed' && controls?.community}
         <Community bind:this={community} {menu} {banner} client={controls.community} memory={feedMemory}
           initialPost={sharedPost} exit={leavePage} tip={() => tipWallet(controls, snapshot)} message={openMessages}
