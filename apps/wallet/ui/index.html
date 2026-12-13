@@ -3629,6 +3629,11 @@
   .wh-win em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--faint); }
   .wh-win.multi b::before { content: "= "; color: var(--faint); font-weight: 600; }
   .wh-more { height: 28px; padding: 0 10px; border: 0; border-radius: 14px; background: rgba(var(--tint), .06); color: var(--dim); font: inherit; font-size: 12.5px; cursor: pointer; }
+  /* Spin yours: the app's pearl, so it reads as the thing to press. */
+  .wh-spin { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 4px; border: 0; border-radius: 14px; cursor: pointer;
+    color: var(--pearl-ink); font: inherit; font-size: 12.5px; font-weight: 600; box-shadow: inset 0 1px 0 #ffffffa0, 0 3px 9px #00000033; }
+  .wh-spin > span { display: grid; } .wh-spin .wh-mini { width: 20px; height: 20px; }
+  @media (hover: hover) { .wh-spin:hover { filter: brightness(1.06); } }
   .wh-msg.jackpot { background: linear-gradient(135deg, #2a1d06, #0d0904); color: #ffd75e; box-shadow: inset 0 0 0 1.5px #f2c94c, 0 0 18px rgba(242, 201, 76, .3); }
   /* Opening one. */
   #eo-card { padding-top: 34px; }
@@ -10197,7 +10202,6 @@
   }
   // The Theme Store's small pictures, needed as soon as the theme cards are drawn.
   const SHARE_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg>';
-  const DOWN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>';
   const TS_FLAG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></svg>';
   // A small copy of Home as big windows show it: balance, the round buttons
   // and Activity on the left; Mining and Network on the right.
@@ -10215,7 +10219,7 @@
         <div class="tc-list"><i></i><i></i><i></i></div>
       </div>
       <div class="tc-stage${own ? " built" : ""}"${own ? "" : ` data-theme="${id}"`}>${TS_MINI}</div>
-      <div class="tc-name"><span class="tc-label">${esc(name)}</span>${own && !shared ? `<span class="tc-del tc-share" data-share="${id}" role="button" aria-label="Share ${esc(name)} in the Theme Store" title="Share in the Theme Store">${SHARE_ICON}</span>` : ""}${own ? `<span class="tc-del tc-edit" data-edit="${id}" role="button" aria-label="Edit ${esc(name)}" title="Edit">${COG}</span><span class="tc-del" data-del="${id}" role="button" aria-label="Delete ${esc(name)}" title="Delete">${TRASH}</span>` : ""}<span class="tc-check"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></div>
+      <div class="tc-name"><span class="tc-label">${esc(name)}</span>${own && !shared ? `<span class="tc-del tc-share" data-theme-share="${id}" role="button" aria-label="Share ${esc(name)} in the Theme Store" title="Share in the Theme Store">${SHARE_ICON}</span>` : ""}${own ? `<span class="tc-del tc-edit" data-edit="${id}" role="button" aria-label="Edit ${esc(name)}" title="Edit">${COG}</span><span class="tc-del" data-del="${id}" role="button" aria-label="Delete ${esc(name)}" title="Delete">${TRASH}</span>` : ""}<span class="tc-check"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></div>
     </button>`).join("");
     for (const t of customThemes()) {
       const mini = $("theme-grid").querySelector(`[data-pick="${t.id}"] .tc-mini`);
@@ -10230,8 +10234,10 @@
   $("theme-grid").onclick = async (e) => {
     const edit = e.target.closest("[data-edit]");
     if (edit) { openThemeBuilder(edit.dataset.edit); return; }
-    const share = e.target.closest("[data-share]");
-    if (share) { tsShareOpen(share.dataset.share); return; }
+    // data-theme-share, not data-share: Community catches every [data-share]
+    // click first (capture) for its posts, which swallowed this one.
+    const share = e.target.closest("[data-theme-share]");
+    if (share) { tsShareOpen(share.dataset.themeShare); return; }
     const del = e.target.closest("[data-del]");
     if (del) {
       // A first press arms the bin; a second deletes.
@@ -10291,7 +10297,7 @@
     return `<div class="ts-card" data-ts="${t.id}">
       <button class="ts-stage${tsBuiltin(t) ? " builtin" : ""}"${tsBuiltin(t) ? ` data-theme="${tsBuiltin(t)}"` : ""} data-ts-try="${t.id}" aria-label="Try ${esc(t.name)}">${TS_MINI}</button>
       <div class="ts-info"><div class="ts-meta"><div class="ts-name">${esc(t.name)}</div><div class="ts-by">by <b>${esc(a.name || "someone")}</b></div></div>
-      <div class="ts-stats"><span title="Downloads">${DOWN_ICON}${Number(t.downloads) || 0}</span>${tips}</div></div>
+      ${tips ? `<div class="ts-stats">${tips}</div>` : ""}</div>
       <div class="ts-acts">${ts.trying && String(ts.trying.id) === String(t.id) ? `<button class="pill ts-undo" data-ts-undo="${t.id}">Undo</button>` : `<button class="pill" data-ts-try="${t.id}">Try</button>`}<button class="pill ${worn ? "ts-on" : "pearl"} ts-get" data-ts-get="${t.id}">${worn ? "In use" : "Use"}</button><span class="ts-side">${side}</span></div>
     </div>`;
   }
@@ -10488,7 +10494,7 @@
       invoke("set_app_theme", { theme: t.builtin }).catch(() => {});
       paintThemeCards();
       feel("success");
-      cmCall("POST", `/themes/${t.id}/download`).then((d) => { if (d && typeof d.downloads === "number") { t.downloads = d.downloads; tsMark(t); } }).catch(() => {});
+      cmCall("POST", `/themes/${t.id}/download`).catch(() => {}); // counted for Popular, never shown
       tsMarkAll();
       return;
     }
@@ -10512,7 +10518,7 @@
       invoke("set_app_theme", { theme: id }).catch(() => {});
       paintThemeCards();
       feel("success");
-      cmCall("POST", `/themes/${t.id}/download`).then((d) => { if (d && typeof d.downloads === "number") { t.downloads = d.downloads; tsMark(t); } }).catch(() => {});
+      cmCall("POST", `/themes/${t.id}/download`).catch(() => {}); // counted for Popular, never shown
     } catch (e) { problem("ts-problem", String(e).replace(/^Error: /, "")); }
     tsMarkAll();
   }
@@ -19524,11 +19530,16 @@
       : say(reason);
     $("wh-odds").textContent = `Prizes ${s.prizes[0].orn} to ${s.prizes[s.prizes.length - 1].orn} ORN, paid to your linked wallet. ${s.remaining} of today’s ${s.daily_budget} ORN left.`;
   }
+  // The red dots on + and on Lucky wheel: on while a spin is waiting (or +
+  // has never been opened), off the moment the last one is used.
+  function whDot() {
+    $("rm-plus-wheel").classList.toggle("due", wh.due);
+    $("rm-plus").classList.toggle("new", wh.due || !localStorage.getItem("rm-plus-seen"));
+  }
   async function whCheck() {
     try { wh.status = await mk("GET", "/me/wheel"); } catch { return; }
     wh.due = !!wh.status.can_spin;
-    $("rm-plus-wheel").classList.toggle("due", wh.due);
-    if (wh.due) $("rm-plus").classList.add("new");
+    whDot();
     if (!$("wh-veil").hidden && !wh.busy) whPaint();
   }
   async function whOpen() {
@@ -19562,8 +19573,8 @@
       box.classList.remove("spinning"); box.classList.add("won");
       document.querySelector(`.wh-slice[data-slot="${s.today.slot}"]`)?.classList.add("win");
       whBurst(s.today.slot >= s.prizes.length - 2);
-      wh.status = s; wh.due = false;
-      $("rm-plus-wheel").classList.remove("due");
+      wh.status = s; wh.due = !!s.can_spin;
+      whDot();
       feel("success");
       if (chat.room) roomPoll();
     } catch (err) {
@@ -19605,7 +19616,7 @@
     const head = run.length === 1 ? "1 win" : people.length === 1 ? `${run.length} spins · ${round(total)} ORN` : people.length === run.length ? `${run.length} wins · ${round(total)} ORN` : `${run.length} spins by ${people.length} people · ${round(total)} ORN`;
     return `<div class="wh-group" data-rm="${last.id}"><span class="wh-ico" data-wh-open>${WH_MINI}</span><div>
       <div class="wh-group-head"><b>Lucky wheel</b><span>${esc(head)}</span><time>${esc(run.length === 1 ? at(first) : `${at(first)}–${at(last)}`)}</time></div>
-      <div class="wh-wins">${hidden > 0 ? `<button class="wh-more" data-wh-more="${first.id}">+${hidden} more</button>` : ""}${chips}<button class="wh-more" data-wh-open>Spin yours</button></div>
+      <div class="wh-wins">${hidden > 0 ? `<button class="wh-more" data-wh-more="${first.id}">+${hidden} more</button>` : ""}${chips}<button class="wh-spin pearl" data-wh-open><span data-no-i18n>${WH_MINI}</span>Spin yours</button></div>
     </div></div>`;
   }
   document.addEventListener("click", (e) => {
