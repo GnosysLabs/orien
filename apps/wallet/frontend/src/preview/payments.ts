@@ -1,4 +1,4 @@
-import { addressProblem, amountProblem, destinations, stillCurrent, type Payments, type PaymentState, type Quote } from '../services/payments.ts';
+import { addressProblem, amountProblem, destinations, isSolanaAddress, stillCurrent, type Payments, type PaymentState, type Quote } from '../services/payments.ts';
 import type { ActivityEntry, Snapshot } from '../services/wallet.ts';
 
 // Only the offline fixture calculates money in JS. Mirror the bundled genesis
@@ -101,7 +101,8 @@ export function samplePayments(accounts: Snapshot[], selected: () => Snapshot, p
     async save(owner, address, name) {
       const account = check(owner);
       name = name.trim();
-      if (!name || name.length > 40 || account.contacts?.[address] || addressProblem(address, account, destinations(account))) throw 'Invalid contact.';
+      const invalid = isSolanaAddress(address, true) ? address === account.solanaAddress : addressProblem(address, account, destinations(account));
+      if (!name || name.length > 40 || account.contacts?.[address] || invalid) throw 'Invalid contact.';
       if (Object.values(account.contacts ?? {}).some(n => n.toLowerCase() === name.toLowerCase())) throw 'That name is already saved.';
       for (const data of accounts) data.contacts = { ...data.contacts, [address]: name };
     },

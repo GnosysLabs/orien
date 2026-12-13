@@ -44,7 +44,7 @@
     {/if}
   </div>
   <div class="actions">
-    <button disabled={!canSend} title={canSend ? t('Send ORN') : t('Not available')} class="action primary"
+    <button disabled={!canSend} title={canSend ? t('Send') + ' ' + asset.unit : t('Not available')} class="action primary"
       onclick={() => open('Send')}><ArrowUpRight size={16}/>{t('Send')}{#if pending && !settings.hidden} · {t('Pending')}{/if}</button>
     <button class="action" onclick={() => open('Receive')}><ArrowDownLeft size={16}/>{t('Receive')}</button>
     <button class="action" aria-label={t('More')} onclick={() => open('Your wallet')}><More size={16}/></button>

@@ -68,7 +68,7 @@
   <footer>
     <button onclick={() => showParty(entry.counterparty!)}><Search size={15}/><span>{t('Activity')} · {party}</span></button>
     {#if sendTo && !entry.note && (!entry.kind || entry.kind === 'payment')}
-      <button class="send" aria-label={t('Send ORN') + ' · ' + party}
+      <button class="send" aria-label={t('Send') + ' ' + unit + ' · ' + party}
         onclick={() => sendTo?.(entry.counterparty!)}><ArrowUpRight size={15}/>{t('Send')}</button>
     {/if}
   </footer>

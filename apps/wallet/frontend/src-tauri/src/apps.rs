@@ -48,6 +48,7 @@ pub enum Request {
     Open { id: String },
     Add { id: String },
     Remove { id: String },
+    Reorder { ids: Vec<String> },
     Folder,
 }
 
@@ -146,6 +147,16 @@ fn run(app: &AppHandle, generation: u64, request: Request) -> Result<Value, Stri
             ensure_closed(app, &id)?;
             fetch(&root, &id)?;
             mark(&root, &id, true);
+        }
+        Request::Reorder { ids } => {
+            let mut seen = std::collections::HashSet::new();
+            if ids.len() > 500 || ids.iter().any(|id| clean_id(id).is_none() || !seen.insert(id)) {
+                return Err("Invalid app order.".into());
+            }
+            let changed = now_ms().max(order(&root).changed.saturating_add(1));
+            let data = serde_json::to_vec(&Order { apps: ids, changed }).map_err(|e| e.to_string())?;
+            orien_net::store::write_replacing(&order_file(&root), &data, true)
+                .map_err(|_| "Could not save the app order.")?;
         }
         Request::Remove { id } => {
             clean_id(&id).ok_or("Invalid app ID.")?;

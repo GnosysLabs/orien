@@ -19,7 +19,7 @@ type Result<T> = std::result::Result<T, String>;
 const CHANGED: &str = "The payment or balance changed. Check Activity and review again.";
 const CONFLICT: &str = "Another order is waiting. Check Activity and refresh before sending.";
 const BUSY: &str = "Another wallet operation is in progress. Wait for it to finish.";
-const BUNDLED: bool = cfg!(all(target_os = "macos", not(feature = "live"))) && !tauri::is_dev();
+const BUNDLED: bool = cfg!(target_os = "macos") && !tauri::is_dev();
 
 #[derive(Serialize)]
 pub struct State {
@@ -68,7 +68,7 @@ impl State {
             Some(header) => {
                 if !BUNDLED {
                     state.approval = "unavailable";
-                } else if header.sealed.is_some() {
+                } else if header.sealed.is_some() && !cfg!(feature = "live") {
                     state.approval = if biometric::enabled(&profile.file) {
                         "touch"
                     } else {
@@ -309,6 +309,50 @@ fn record(profile: &Profile, owner: &str, sent: &send::Sent, reference: &str) ->
     present()
 }
 
+// Live's hot-reloaded webview never handles wallet passwords. Only use this
+// after native authentication for this specific transaction.
+pub(crate) fn open_wallet(
+    app: &AppHandle,
+    generation: u64,
+    profile: &Profile,
+    prompt: &str,
+    password: Option<String>,
+    remember: bool,
+    native: bool,
+) -> Result<(Wallet, Option<String>)> {
+    let typed = password.filter(|p| !native && !p.is_empty());
+    let saved = if typed.is_none() && biometric::enabled(&profile.file) {
+        biometric::kept_password(&profile.file)
+    } else {
+        None
+    };
+    let wallet = match Wallet::open(&profile.file, typed.as_deref().or(saved.as_deref())) {
+        Ok(wallet) => wallet,
+        Err(e) if native && e.downcast_ref::<OpenError>().is_some() => {
+            check_session(app.clone(), generation)?;
+            let entered =
+                crate::device::wallet_password(app, format!("Unlock your wallet to {prompt}."))
+                    .map_err(|_| "Payment approval cancelled.")?;
+            check_session(app.clone(), generation)?;
+            Wallet::open(&profile.file, Some(&entered))
+                .map_err(|_| "Could not unlock this wallet. Check your password.")?
+        }
+        Err(e) => {
+            return Err(match e.downcast_ref::<OpenError>() {
+                Some(OpenError::NeedsPassword) => "password: needed",
+                Some(OpenError::WrongPassword) => "password: wrong",
+                None => "Could not open the selected wallet.",
+            }
+            .into());
+        }
+    };
+    if wallet.address() != profile.address {
+        return Err(CHANGED.into());
+    }
+    let enrollment = typed.filter(|_| remember && wallet.has_password());
+    Ok((wallet, enrollment))
+}
+
 fn submit(
     task: AppHandle,
     generation: u64,
@@ -338,26 +382,15 @@ fn submit(
     };
     let opened = modified()?;
 
-    // Never reuse the app unlock or an earlier payment's authentication.
-    let typed = password.filter(|p| !p.is_empty());
-    let saved = if typed.is_none() && biometric::enabled(&profile.file) {
-        biometric::kept_password(&profile.file)
-    } else {
-        None
-    };
-    let wallet =
-        Wallet::open(&profile.file, typed.as_deref().or(saved.as_deref())).map_err(|e| {
-            match e.downcast_ref::<OpenError>() {
-                Some(OpenError::NeedsPassword) => "password: needed",
-                Some(OpenError::WrongPassword) => "password: wrong",
-                None => "Could not open the selected wallet.",
-            }
-        })?;
-    drop(saved);
-    if wallet.address() != profile.address {
-        return Err(CHANGED.into());
-    }
-    let enrollment = typed.filter(|_| remember && wallet.has_password());
+    let (wallet, enrollment) = open_wallet(
+        &task,
+        generation,
+        &profile,
+        &prompt,
+        password,
+        remember,
+        cfg!(feature = "live"),
+    )?;
     let mut signing = Signing::Here(wallet);
     let client = profile.client();
     let sent = send::send_order_checked(
@@ -441,12 +474,18 @@ pub async fn save_recipient(
     let result = tauri::async_runtime::spawn_blocking(move || {
         let profile = current(&task, generation, &owner)?;
         let _writer = writer(&profile)?;
-        if !contacts::is_orien(&address) || address.eq_ignore_ascii_case(&owner) {
-            return Err("Not an Orien address".into());
+        let address = address.trim();
+        if address.eq_ignore_ascii_case(&owner)
+            || profile.solana_address().as_deref() == Some(address)
+        {
+            return Err("That is this wallet’s own address.".into());
+        }
+        if !contacts::is_orien(address) && orien_swap::solana::address(address).is_err() {
+            return Err("Enter a valid Orien or Solana address.".into());
         }
         verify_file::<Vec<contacts::Contact>>(&profile.root.join("contacts.json"))?;
         check_session(task, generation)?;
-        contacts::save(&profile.root, &name, &address, None)
+        contacts::save(&profile.root, &name, address, None)
     })
     .await
     .map_err(|_| "Could not save contact.")?;

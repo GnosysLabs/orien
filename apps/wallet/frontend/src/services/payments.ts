@@ -58,7 +58,36 @@ export function recipientProfile(value: RecipientProfile | string | undefined) {
   return typeof value === 'string' ? { picture: value } : value;
 }
 
+export type SolanaUnit = 'SOL' | 'USDC';
+export interface TransferQuote {
+  id: number;
+  recipient: string;
+  amount: string;
+  fee: string;
+  total: string;
+  after: string;
+  account_deposit: string | null;
+}
+export interface TransferReceipt {
+  asset?: SolanaUnit;
+  amount: string;
+  recipient: string;
+  signature: string;
+  state: 'pending' | 'confirmed' | 'finalized' | 'failed' | 'expired';
+}
+export interface Transfers {
+  setup(owner: string): Promise<void>;
+  quote(owner: string, asset: SolanaUnit, to: string, amount: string | null): Promise<TransferQuote>;
+  send(owner: string, id: number): Promise<TransferReceipt>;
+  receipt(owner: string): Promise<TransferReceipt | null>;
+}
+
+export function isSolanaAddress(address: string, preview = false) {
+  return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address) || (preview && /^sample-sol-[\w-]+$/.test(address));
+}
+
 export interface Payments {
+  transfers?: Transfers;
   quote(amount: string, balance: string | null): Promise<Quote>;
   submit(owner: string, review: Review, password: string | null, remember: boolean): Promise<Receipt>;
   save(owner: string, address: string, name: string): Promise<void>;

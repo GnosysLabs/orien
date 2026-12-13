@@ -9,6 +9,7 @@
   import Network from './Network.svelte';
   import Receive from './Receive.svelte';
   import Send from '../send/Send.svelte';
+  import TokenSend from '../send/TokenSend.svelte';
   import type { Payments } from '../../services/payments.ts';
   import PaymentDetails from '../activity/PaymentDetails.svelte';
   import { describe, displayedAmount, matches, shortName, type Row } from '../activity/activity.ts';
@@ -16,7 +17,7 @@
 
   let { panel, snapshot, unit, rows, selected, select, showParty, close,
     payments, recipient, sendTo, showReceipt, refreshWallet, sending = $bindable() }: {
-    payments?: Payments; recipient: string; sending: boolean; sendTo: (address: string) => void;
+    payments?: Payments; recipient: string; sending: boolean; sendTo?: (address: string) => void;
     showReceipt: (reference: string, address: string) => void;
     refreshWallet: () => Promise<void> | undefined;
     panel: Panel; snapshot: Snapshot; unit: Unit; rows: Row[]; selected?: Row;
@@ -29,7 +30,7 @@
   const icon = $derived(snapshot.wallets?.find(w => w.address === snapshot.overview.address)?.icon);
   const heading = $derived.by(() => {
     if (panel === 'Receive') return t('Receive') + ' ' + unit;
-    if (panel === 'Send') return t('Send ORN');
+    if (panel === 'Send') return t('Send') + ' ' + unit;
     if (panel === 'Payment details' && selected?.name) {
       if (selected.kind === 'claim') return t('Locked payment');
       if (selected.note || selected.kind === 'fees') return t(describe(selected).title);
@@ -55,8 +56,12 @@
   {:else if settings.hidden}
     <div class="empty"><button class="action" onclick={() => settings.hidden = false}>{t('Show balance')}</button></div>
   {:else if panel === 'Send' && payments && snapshot.payment}
-    {#key snapshot.overview.address}
-      <Send {snapshot} paymentState={snapshot.payment} {payments} {recipient} {showReceipt} {close} {refreshWallet} bind:sending/>
+    {#key snapshot.overview.address + unit}
+      {#if unit === 'ORN'}
+        <Send {snapshot} paymentState={snapshot.payment} {payments} {recipient} {showReceipt} {close} {refreshWallet} bind:sending/>
+      {:else if payments.transfers}
+        <TokenSend {snapshot} {unit} transfers={payments.transfers} {recipient} {close} {refreshWallet} bind:sending/>
+      {/if}
     {/key}
   {:else if panel === 'Receive'}
     {#key unit === 'ORN' ? snapshot.overview.address : unit + snapshot.solanaAddress}
@@ -68,11 +73,11 @@
     <Network overview={snapshot.overview}/>
   {:else if panel === 'Payment details' && selected}
     {#key selected.key}
-      <PaymentDetails entry={selected} {unit} {name} {icon} {showParty} sendTo={payments ? sendTo : undefined}/>
+      <PaymentDetails entry={selected} {unit} {name} {icon} {showParty} {sendTo}/>
     {/key}
   {:else if panel === 'Contacts'}
     {#key unit}
-      <Contacts contacts={snapshot.contacts} {rows} {unit} {showParty} sendTo={payments ? sendTo : undefined}/>
+      <Contacts {snapshot} {payments} {refreshWallet} {unit} {showParty} {sendTo}/>
     {/key}
   {:else}
     {#if panel === 'Staking' && snapshot.overview.staked}

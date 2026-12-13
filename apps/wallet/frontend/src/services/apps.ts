@@ -29,6 +29,7 @@ export interface AppsClient {
   discover(): Promise<Listing[]>;
   artwork(path: string): Promise<string>;
   sync(): Promise<boolean>;
+  reorder(ids: string[]): Promise<void>;
   folder(): Promise<string | null>;
   manage(kind: Action, id: string): Promise<void>;
 }

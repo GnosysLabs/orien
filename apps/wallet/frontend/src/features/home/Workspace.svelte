@@ -106,7 +106,8 @@
     ...(snapshot.otherAssets ?? []),
   ]);
   const asset = $derived(choices.find(a => a.unit === unit) ?? choices[0]!);
-  const canSend = $derived(asset.unit === 'ORN' && !!controls?.payments && !!snapshot.payment);
+  const canSend = $derived(!!controls?.payments && !!snapshot.payment &&
+    (asset.unit === 'ORN' || !!controls.payments.transfers));
   onDestroy(setupRobots());
   const owner = $derived(snapshot.overview.address);
   const profiles = $derived(new ActivityProfiles(owner, controls));
@@ -207,8 +208,8 @@
   function sendTo(address: string) {
     if (sending || !controls?.payments || !snapshot.payment) return;
     drawer = false;
+    if (page === 'Explorer' && unit !== 'ORN') reset();
     if (page) void leavePage();
-    if (unit !== 'ORN') reset();
     recipient = address;
     panel = 'Send';
   }
@@ -329,7 +330,7 @@
   <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + asset.unit} inert={overlay}>
     <main bind:this={main} class:hidden={!split && !!shown} inert={sending}>
       <BalanceCard {asset} staked={snapshot.overview.staked} {open} {togglePrivacy} {canSend}
-        pending={canSend && !!snapshot.payment?.pending}/>
+        pending={asset.unit === 'ORN' && canSend && !!snapshot.payment?.pending}/>
       {#if !settings.hidden && asset.notice}
         <p class="notice" role="status">{asset.notice}</p>
       {/if}
@@ -343,7 +344,7 @@
       <div class="inspector" bind:this={inspector}>
         {#key shown}
           <Inspector panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {showParty} close={closeInspector}
-            payments={canSend ? controls?.payments : undefined} {recipient} {sendTo} {showReceipt} {refreshWallet} bind:sending/>
+            payments={controls?.payments} {recipient} sendTo={canSend ? sendTo : undefined} {showReceipt} {refreshWallet} bind:sending/>
         {/key}
       </div>
     {/if}

@@ -55,6 +55,7 @@ mod send;
 mod settings;
 mod solana;
 mod stake;
+mod transfers;
 #[allow(dead_code)]
 #[path = "../../../src/staking.rs"]
 mod staking;
@@ -302,6 +303,7 @@ fn main() {
             check_session,
             payments::payment_quote,
             payments::submit_payment,
+            transfers::transfer,
             payments::save_recipient,
             payments::find_recipients,
             payments::recipient_pictures,

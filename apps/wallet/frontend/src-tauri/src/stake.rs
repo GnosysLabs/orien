@@ -144,6 +144,9 @@ fn submit(
     password: Option<String>,
 ) -> Result<Staked> {
     let profile = payments::current(&task, generation, &owner)?;
+    if cfg!(feature = "live") {
+        return Err("Open the bundled Mac app to approve staking changes.".into());
+    }
     let _writer = payments::writer(&profile)?;
     let asked = staking::asked(&action, &profile.address, validator.as_deref(), amount.as_deref(), percent.as_deref())?;
     let prompt = format!("{} from {owner}", describe(&action, &validator, &amount, &percent));

@@ -5,7 +5,7 @@
   import Blocks from '@lucide/svelte/icons/blocks';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import Gamepad from '@lucide/svelte/icons/gamepad-2';
-  import Info from '@lucide/svelte/icons/info';
+  import Library from './Library.svelte';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
@@ -31,6 +31,9 @@
   let pending = $state<{ kind: Action | 'folder'; id?: string }>();
   let detail = $state<string>();
   let confirming = $state(false);
+  let editing = $state(false);
+  let removing = $state<Installed>();
+  let ordering = $state(false);
   let query = $state('');
   let category = $state('');
   let search = $state<HTMLInputElement>();
@@ -49,8 +52,9 @@
     const name = 'developer' in a ? a.developer?.name : '';
     return [a.name, a.description, name].join(' ').toLowerCase().includes(query.trim().toLowerCase());
   }));
+  const library = $derived(results.filter((a): a is Installed => 'icon_data' in a));
   const selected = $derived(detail ? (discover ? store.get(detail) : mine.get(detail)) : undefined);
-  const busy = $derived(loading || !!pending || (discover && fetching));
+  const busy = $derived(loading || ordering || !!pending || (discover && fetching));
   const error = $derived(failure || libraryError || (discover ? storeError : ''));
 
   async function readLibrary() {
@@ -59,6 +63,8 @@
       const value = await client.library();
       if (revision !== turn) return;
       installed = value.apps;
+      if (removing && !mine.has(removing.id)) removing = undefined;
+      if (!library.length) editing = false;
       developer = value.developer;
       libraryError = '';
       if (!dev && tab === 'In development') home();
@@ -84,8 +90,31 @@
     try { if (await client.sync()) await readLibrary(); } catch { /* Retry on refresh. */ }
   }
 
+  async function move(from: string, to: string) {
+    if (busy || !editing || removing || from === to) return;
+    const visible = library.slice();
+    const a = visible.findIndex(app => app.id === from);
+    const b = visible.findIndex(app => app.id === to);
+    if (a < 0 || b < 0) return;
+    const previous = installed;
+    const moved = new Set(visible.map(app => app.id));
+    visible.splice(b, 0, ...visible.splice(a, 1));
+    // Search results occupy only their original slots. Hidden apps keep theirs.
+    let index = 0;
+    installed = installed.map(app => moved.has(app.id) ? visible[index++]! : app);
+    failure = '';
+    ordering = true;
+    try {
+      await client.reorder(installed.map(app => app.id));
+      void sync();
+    } catch (error) {
+      installed = previous;
+      failure = issue(error);
+    } finally { ordering = false; }
+  }
+
   export async function refresh() {
-    if (pending) return;
+    if (pending || ordering) return;
     loading = true;
     failure = '';
     if (discover || fetched) void catalog();
@@ -95,6 +124,8 @@
   onMount(() => { void refresh(); });
 
   function switchTo(next: Tab) {
+    editing = false;
+    removing = undefined;
     tab = next;
     query = category = failure = '';
     detail = undefined;
@@ -120,7 +151,9 @@
   }
   export function keyboard(event: KeyboardEvent) {
     if (event.key === 'Escape') {
-      if (confirming) confirming = false;
+      if (removing) removing = undefined;
+      else if (editing) editing = false;
+      else if (confirming) confirming = false;
       else if (selected) void back();
       else if (query) query = '';
       else exit();
@@ -131,7 +164,7 @@
   }
 
   async function act(kind: Action | 'folder', id?: string) {
-    if (pending) return;
+    if (pending || ordering) return;
     pending = { kind, id };
     failure = '';
     try {
@@ -149,7 +182,7 @@
         if (!id.endsWith('_dev')) void sync();
       }
     } catch (e) { failure = issue(e); }
-    finally { pending = undefined; confirming = false; }
+    finally { pending = undefined; confirming = false; removing = undefined; }
   }
 
   // Share the same request between a card and its detail page. Keep the
@@ -157,7 +190,7 @@
   const images = new Map<string, Promise<string>>();
   function loadImage(node: HTMLImageElement, path: string) {
     const source = asset(path);
-    if (!source) return;
+    if (!source) { node.closest('.shot')?.setAttribute('hidden', ''); return; }
     let active = true;
     async function load() {
       if (!source || !active) return;
@@ -175,6 +208,16 @@
         if (images.get(source.path) === pending) images.delete(source.path);
         if (active) node.src = source.url;
       }
+      if (!active) return;
+      try {
+        await node.decode();
+      } catch {
+        if (!node.naturalWidth) {
+          if (active) node.closest('.shot')?.setAttribute('hidden', '');
+          return;
+        }
+      }
+      if (active) node.dataset.ready = 'true';
     }
     const observer = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
@@ -197,8 +240,7 @@
 
 {#snippet artwork(path: string, alt = '')}
   {#key path}
-    <img {alt} use:loadImage={path} referrerpolicy="no-referrer" decoding="async"
-      onerror={e => e.currentTarget.setAttribute('hidden', '')}/>
+    <img class="remote" {alt} use:loadImage={path} referrerpolicy="no-referrer" decoding="async"/>
   {/key}
 {/snippet}
 
@@ -247,7 +289,17 @@
         <button aria-pressed={tab === section} onclick={() => switchTo(section)}>{t(section)}</button>
       {/each}
       <span class="grow"></span>
-      {#if !selected && tab === 'In development' && developer}
+      {#if editing}
+        {#if removing}
+          {@const app = removing}
+          <span class="question">Remove {app.name}? {app.dev ? 'Your folder will stay intact.' : 'Local app data may be lost.'}</span>
+          <button class="action" disabled={busy} onclick={() => removing = undefined}>{t('Cancel')}</button>
+          <button class="action danger" disabled={busy} onclick={() => act('remove', app.id)}>{t('Remove')}</button>
+        {:else}
+          <span class="question">Drag an app to move it.</span>
+          <button class="action primary" onclick={() => editing = false}>{t('Done')}</button>
+        {/if}
+      {:else if !selected && tab === 'In development' && developer}
         <button class="action" disabled={!!pending} onclick={() => act('folder')}><FolderOpen size={15}/>{t('Load a folder')}</button>
       {:else if !selected && (discover || list.length > 6 || query)}
         <label class="search"><Search size={15}/><input bind:this={search} bind:value={query} placeholder={t('Search apps')} aria-label={t('Search apps')}/>
@@ -282,7 +334,9 @@
           {#if listing?.screenshots?.length}
             <div class="shots" aria-label={t('Screenshots')}>
               {#each listing.screenshots as shot, i}
-                {@render artwork(shot, app.name + ' ' + (i + 1))}
+                {#key shot}
+                  <div class="shot">{@render artwork(shot, app.name + ' ' + (i + 1))}</div>
+                {/key}
               {/each}
             </div>
           {/if}
@@ -324,8 +378,11 @@
             {/each}
           </div>
         {/if}
-        {#if results.length}
-          <div class="grid" class:catalog={discover}>
+        {#if library.length}
+          <Library apps={library} bind:editing busy={busy || !!removing} {move} {inspect}
+            launch={id => act('open', id)} remove={app => removing = app}/>
+        {:else if results.length}
+          <div class="grid catalog">
             {#each results as app (app.id)}
               <div class="item">
                 {#if discover && 'screenshots' in app}
@@ -338,13 +395,8 @@
                   {@render icon(app)}
                   <span class="grow">
                     <strong>{app.name}</strong>
-                    {#if discover}
-                      <span class="description">{app.description}</span>
-                    {:else}
-                      <span class="sub">{app.version ? 'v' + app.version : app.id}</span>
-                    {/if}
+                    <span class="description">{app.description}</span>
                   </span>
-                  {#if !discover}<span class="icon"><Info size={15}/></span>{/if}
                 </button>
                 {@render actions(app)}
               </div>
@@ -395,16 +447,21 @@
   .empty { height: 75%; text-align: center; }
   .filters { padding: 18px 0 2px; gap: 20px; flex-wrap: wrap; color: var(--dim); font-size: 12.5px; }
   .filters [aria-pressed=true] { color: var(--ink); font-weight: 550; }
-  .category, .sub { text-transform: capitalize; }
+  .category { text-transform: capitalize; }
+  .question { color: var(--quiet); font-size: 12.5px; overflow-wrap: anywhere; }
+  .danger { background: #c9393d; color: white; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); column-gap: clamp(24px, 3vw, 56px); }
   .item { min-width: 0; min-height: 96px; border-bottom: 1px solid var(--divider); }
   .identity { text-align: left; flex: 1; gap: 14px; min-width: 0; padding: 14px 0; }
   .art { display: grid; place-items: center; width: 54px; height: 54px; flex: none; border-radius: 12px; overflow: hidden; position: relative; background: var(--surface); color: var(--dim); }
-  .cover img:not([src]), .art img:not([src]) { opacity: 0; }
+  /* WKWebView paints a broken-image outline even before lazy images get a src. */
+  .remote { opacity: 0; color: transparent; transition: opacity .2s ease; }
+  .remote:global([data-ready]) { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .remote { transition: none; } }
   .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--panel); }
-  strong, .sub { display: block; }
+  strong { display: block; }
   strong { font-size: 14px; font-weight: 550; }
-  .sub, .meta { font-size: 12px; color: var(--dim); margin-top: 4px; }
+  .meta { font-size: 12px; color: var(--dim); margin-top: 4px; }
   .catalog { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 18px; padding-top: 18px; }
   .catalog .item {
     position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto;
@@ -430,8 +487,11 @@
   h2 { font-size: 22px; font-weight: 590; letter-spacing: -.025em; }
   h3 { font-size: 14px; font-weight: 550; margin: 0 0 10px; }
   .shots { display: flex; overflow-x: auto; gap: 14px; margin-bottom: 26px; scroll-snap-type: x proximity; }
-  .shots img:not([src]) { aspect-ratio: 16 / 9; color: transparent; }
-  .shots img { flex: none; object-fit: contain; max-width: 100%; height: clamp(185px, 29vh, 340px); border-radius: 8px; background: var(--panel); scroll-snap-align: start; }
+  .shot {
+    position: relative; flex: none; width: min(100%, clamp(329px, 51.56vh, 604px)); aspect-ratio: 16 / 9;
+    border-radius: 9px; scroll-snap-align: start; overflow: hidden; background: var(--surface);
+  }
+  .shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--panel); }
   .details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 30%); gap: 7%; padding-top: 24px; border-top: 1px solid var(--stroke); }
   article p { color: var(--quiet); font-size: 13px; line-height: 1.6; }
   .about { white-space: pre-line; max-width: 78ch; }

@@ -51,7 +51,7 @@
           : asset.incomplete ? 'Some recent activity is unavailable.' : undefined,
       }));
     }
-    const notice = !profile?.solanaAddress ? 'No public Solana address is saved for this wallet yet.'
+    const notice = !profile?.solanaAddress ? 'Choose Send to set up this wallet’s Solana address.'
       : loadingTokens ? t('Loading…') : t('Not available');
     return (['SOL', 'USDC'] as const).map(unit => ({ unit, balance: null, entries: [], notice }));
   });
@@ -139,6 +139,7 @@
       discover: () => network('apps_request', { request: { kind: 'discover' } }),
       artwork: path => network('apps_request', { request: { kind: 'artwork', path } }),
       sync: () => network('apps_request', { request: { kind: 'sync' } }),
+      reorder: ids => network('apps_request', { request: { kind: 'reorder', ids } }),
       folder: () => network('apps_request', { request: { kind: 'folder' } }),
       manage: (kind, id) => network('apps_request', { request: { kind, id } }),
     },
@@ -153,6 +154,12 @@
       edit: (viewer, change) => network('rigs', { action: { ...change, viewer } }),
     },
     payments: {
+      transfers: {
+        setup: owner => payment('transfer', { owner, request: { kind: 'setup' } }),
+        quote: (owner, asset, to, amount) => payment('transfer', { owner, request: { kind: 'quote', asset, to, amount } }),
+        send: (owner, id) => payment('transfer', { owner, request: { kind: 'send', id } }),
+        receipt: owner => payment('transfer', { owner, request: { kind: 'receipt' } }),
+      },
       quote: (amount, balance) => payment('payment_quote', { amount, balance }),
       search: term => payment('find_recipients', { term }),
       pictures: addresses => payment('recipient_pictures', { addresses }),
@@ -225,7 +232,7 @@
     },
   };
 
-  async function payment<T>(command: 'find_recipients' | 'recipient_pictures' | 'payment_quote' | 'submit_payment' | 'save_recipient',
+  async function payment<T>(command: 'transfer' | 'find_recipients' | 'recipient_pictures' | 'payment_quote' | 'submit_payment' | 'save_recipient',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile || settings.hidden || (args.owner && args.owner !== profile.overview.address)) throw 'locked';
     const version = revision;
@@ -252,8 +259,10 @@
       const result = await bridge.core.invoke<Profile>('read_profile', { generation: id, owner, online: true });
       if (version !== revision || request !== readId) return;
       if (result.overview.address !== owner) return failure('changed');
-      if (result.solanaAddress !== profile.solanaAddress) tokens = undefined;
+      const newAddress = result.solanaAddress !== profile.solanaAddress;
+      if (newAddress) tokens = undefined;
       profile = result;
+      if (newAddress && currency !== 'ORN') void readTokens();
     } catch (error) { if (version === revision && request === readId) failure(error); }
     finally { if (version === revision && request === readId) refreshing = false; }
   }
@@ -318,10 +327,9 @@
     {@const account = controls.community && new Account(controls.community)}
     <Workspace bind:this={workspace} {controls} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}
       refreshWallet={() => refresh(true)} profileSaved={() => account?.refresh()}>
-      {#snippet banner(pageBusy?: boolean, messages?: boolean)}
+      {#snippet banner(pageBusy?: boolean)}
         {@const busy = pageBusy ?? (refreshing || loadingTokens)}
         <div class="tools">
-          {#if !messages && (currency !== 'ORN' || profile?.payment?.approval === 'unavailable')}<span>Wallet read-only</span>{/if}
           {#if pageBusy === undefined && profile?.historyLocal && !refreshing && currency === 'ORN'}<span>Local history</span>{/if}
           <button class="icon" disabled={busy} aria-label="Refresh"
             title="Refresh (⌘R)" onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>

@@ -58,48 +58,6 @@ pub fn begin(app: &AppHandle, generation: u64, code: String) -> Result<Value> {
     Ok(json!({"emoji":emoji, "wallets":wallets, "token":nonce.to_string()}))
 }
 
-// Passwords never travel through the webview, including in Live builds.
-#[cfg(target_os = "macos")]
-fn password(app: &AppHandle, name: &str, address: &str) -> Result<String> {
-    use objc2::MainThreadOnly;
-    use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSSecureTextField};
-    use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
-
-    let (tx, rx) = std::sync::mpsc::sync_channel(1);
-    let detail = format!("Unlock {name} ({address}) to copy it to your other device.");
-    app.run_on_main_thread(move || {
-        let Some(mtm) = MainThreadMarker::new() else {
-            return;
-        };
-        let prompt = NSAlert::new(mtm);
-        prompt.setMessageText(&NSString::from_str("Wallet password"));
-        prompt.setInformativeText(&NSString::from_str(&detail));
-        let input = NSSecureTextField::initWithFrame(
-            NSSecureTextField::alloc(mtm),
-            NSRect::new(NSPoint::new(0., 0.), NSSize::new(300., 24.)),
-        );
-        prompt.setAccessoryView(Some(&input));
-        prompt.window().setInitialFirstResponder(Some(&input));
-        prompt.addButtonWithTitle(&NSString::from_str("Continue"));
-        prompt.addButtonWithTitle(&NSString::from_str("Cancel"));
-        let answer = (prompt.runModal() == NSAlertFirstButtonReturn)
-            .then(|| input.stringValue().to_string());
-        input.setStringValue(&NSString::from_str(""));
-        let _ = tx.send(answer);
-    })
-    .map_err(|_| "cancelled")?;
-    rx.recv()
-        .ok()
-        .flatten()
-        .filter(|s| !s.is_empty())
-        .ok_or("cancelled")
-}
-
-#[cfg(not(target_os = "macos"))]
-fn password(_: &AppHandle, _: &str, _: &str) -> Result<String> {
-    Err("unavailable")
-}
-
 pub fn send(app: &AppHandle, generation: u64, token: String) -> Result<Value> {
     let mut state = PENDING.try_lock().map_err(|_| "busy")?;
     let task = state.as_ref().ok_or("expired")?;
@@ -134,7 +92,13 @@ pub fn send(app: &AppHandle, generation: u64, token: String) -> Result<Value> {
             Ok(w) => w,
             Err(error) if error.downcast_ref::<OpenError>().is_some() => {
                 valid()?;
-                let entered = password(app, &item.name, &item.address)?;
+                let entered = device::wallet_password(
+                    app,
+                    format!(
+                        "Unlock {} ({}) to copy it to your other device.",
+                        item.name, item.address
+                    ),
+                )?;
                 valid()?;
                 Wallet::open(&item.file, Some(&entered)).map_err(|_| "wrong-password")?
             }

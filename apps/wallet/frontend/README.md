@@ -49,8 +49,9 @@ Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools inst
 - Local activity appears first. Cmd+R refreshes from validators. The app also refreshes once per minute while in use. Validator activity is merged in memory. The balance is unavailable when it cannot be retrieved. If the network is offline, the next launch can only show locally saved history.
 - When Activity is visible, the app looks up the displayed counterparties’ public addresses on Orien Network in batches of up to 100. It uses the validator directory for staking, and profile photos or the same locally generated avatars as Messages for people. The lookup sends no amounts, dates or saved contact names.
 - Explorer fills the space to the right of navigation. It reads public pages from `https://orien.network/api/explorer` on demand. The overview refreshes every minute while active. Opening a specific address sends that address to the public Explorer. Opening the overview sends no wallet address. Name matching uses local ORN contacts when visible and named network validators. The wallet search and Explorer search are separate.
-- Opening SOL or USDC queries Solana mainnet using the public address cached by 1.x. Without that address, those tabs show an unavailable state. No private key is derived for Solana.
-- The bundled Mac app can send ORN and save a recipient. SOL and USDC remain read-only. The separate Live build allows drafting and reviewing ORN payments but keeps password entry, signing and contact writes out of the development webview.
+- Opening SOL or USDC queries Solana mainnet with the public address cached by the wallet. If the address is missing, choose Send and Set up to approve saving the public address on this Mac.
+- In Contacts, choose Add contact to save a name and address. The ORN tab uses Orien addresses. SOL and USDC share the Solana address book and preserve capitalization.
+- Both Mac builds can send real ORN, SOL and USDC. Live requests wallet passwords in a native secure field. Each payment needs its own macOS approval.
 - Mining submits shares to validators. Community, Messages and Your rigs can post to Orien Network. The browser extension still connects through Wallet 1.x.
 
 ### Settings on Mac
@@ -74,15 +75,21 @@ Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools inst
 
 - Select Send, a contact, an address in Explorer or the Send action on a payment. Type an address, choose a recent recipient or another saved wallet, paste, or select a QR image. On supported phones the image picker can open the camera. Scanning is local and ignores payment amounts supplied by QR links. Search Orien Network explicitly to find verified wallets by username. Local contact suggestions work offline.
 - Check the full recipient, exact amount, fee, total and remaining balance on Review. Max leaves room for the fee. Rust uses the selected profile and bundled network rules. Sending requires a fresh macOS prompt for this payment, plus the wallet password for a sealed wallet without Touch ID. Enabling Touch ID after a successful password payment stores the password in the same Keychain service used by 1.x. No password is saved in browser storage.
-- The bundled app **can move real ORN**. Quit 1.x and lock any command-line signing session first. Never run another signer for this wallet during a payment. A directory lock serializes 2.0 writers. The app checks for the running 1.x Mac bundle, an unlock-session marker and a wallet file change before signing. Independent CLI commands, older writers and other devices do not share that lock.
+- Both Mac builds **can move real funds**. Quit 1.x and lock any command-line signing session first. Never run another signer for this wallet during a payment. A directory lock serializes 2.0 writers. The app checks for the running 1.x Mac bundle, an unlock-session marker and a wallet file change before signing. Independent CLI commands, older writers and other devices do not share that lock.
 - If confirmation is interrupted, refresh and check Activity. Review the signed order under Pending. Resume requires its exact digest and order number. A changed, finished or conflicting order cannot authorize a fresh payment. Non-payment orders must be handled by their original app. A final receipt shows the fee, time and order ID and links to the corresponding history row. Save as contact writes the 1.x address book locally. Background vault sync remains in 1.x.
 - Receive uses the same plain address for copy, QR and the system share sheet. When the system accepts files, sharing includes a locally drawn PNG with the address. Copy remains available if the browser lacks sharing or QR generation fails.
 
+### SOL and USDC payments
+
+- Choose Send in the SOL or USDC tab. Paste a Solana wallet address or pick a saved contact. Enter an amount or choose Max and review the recipient, fee in SOL and any USDC account deposit before approving.
+- The wallet records the signature before broadcasting and shares the receipt with 1.x. If a transfer is interrupted, reopen Send to check its status. Both tabs wait for the previous transfer to resolve before sending again.
+
 ### Apps
 
-- In the desktop build, open Apps to see the shared library on this Mac. Choose an app’s icon or name to view its page, including apps you’ve already installed. Choose Open to launch a resizable window. Opening it again brings that window forward. Other apps can stay open alongside it.
+- Choose an icon in My Apps to open a separate, resizable window. Opening the same app again brings it forward. Hover over an icon and choose the info button to see its page.
+- Right-click or hold an icon to arrange apps. Drag icons or use the arrow keys to move them. The red bin asks for confirmation before removal. Choose Done, press Escape or click empty space to finish. The order is shared with 1.x.
 - Discover lists published apps, details, permissions and updates. The native host checks the package hash and approval signature. Close an app before updating or removing it. Removing an app can delete its local data.
-- If account sync is enabled, opening Apps, refreshing, adding or removing reconciles the library with Orien Network. Apps use local storage when offline. A successful pull enables save sync for that window. Development copies stay local.
+- If account sync is enabled, opening Apps, refreshing, adding, rearranging or removing reconciles the library with Orien Network. Apps use local storage when offline. A successful pull enables save sync for that window. Development copies stay local.
 - With Developer Mode enabled, use In development → Load a folder. Select the directory containing `orien-app.json` and `index.html`. Removing a development copy leaves its source folder intact.
 - Mini apps can use declared leaderboards and read a folder the user selects. They cannot invoke wallet commands, request payments or sign wallet proofs in this build.
 

@@ -357,3 +357,44 @@ mod tests {
         assert!(!Prefs::default().skip_launch_lock);
     }
 }
+
+// Passwords never travel through the webview, including in Live builds.
+#[cfg(target_os = "macos")]
+pub fn wallet_password(app: &AppHandle, detail: String) -> Result<String> {
+    use objc2::MainThreadOnly;
+    use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSSecureTextField};
+    use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
+
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    app.run_on_main_thread(move || {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        let prompt = NSAlert::new(mtm);
+        prompt.setMessageText(&NSString::from_str("Wallet password"));
+        prompt.setInformativeText(&NSString::from_str(&detail));
+        let input = NSSecureTextField::initWithFrame(
+            NSSecureTextField::alloc(mtm),
+            NSRect::new(NSPoint::new(0., 0.), NSSize::new(300., 24.)),
+        );
+        prompt.setAccessoryView(Some(&input));
+        prompt.window().setInitialFirstResponder(Some(&input));
+        prompt.addButtonWithTitle(&NSString::from_str("Continue"));
+        prompt.addButtonWithTitle(&NSString::from_str("Cancel"));
+        let answer = (prompt.runModal() == NSAlertFirstButtonReturn)
+            .then(|| input.stringValue().to_string());
+        input.setStringValue(&NSString::from_str(""));
+        let _ = tx.send(answer);
+    })
+    .map_err(|_| "cancelled")?;
+    rx.recv()
+        .ok()
+        .flatten()
+        .filter(|s| !s.is_empty())
+        .ok_or("cancelled")
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn wallet_password(_: &AppHandle, _: String) -> Result<String> {
+    Err("unavailable")
+}

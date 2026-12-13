@@ -50,7 +50,7 @@ export const labels = [
   'State after it: every account\'s balance, as one fingerprint', 'The checkpoint before it',
   'No checkpoints yet.', 'No wallets yet.', 'Nothing here yet.', "That isn't on the network yet.",
   'Your wallets', 'Search wallets', 'Your address', 'Send only SOL or USDC on Solana to this address.',
-  'Wallet', 'Contacts', 'Mining', 'Staking', 'Explorer', 'Community',
+  'Wallet', 'Contacts', 'Add contact', 'Mining', 'Staking', 'Explorer', 'Community',
   'Messages', 'Feed', 'Settings', 'Send', 'Receive', 'Confirmed', 'More', 'Total',
   'Notifications', 'Recents', 'No results', 'Open the explorer', 'Message',
   'Open', 'Close', 'Back', 'Dark', 'Light', 'Sort by', 'Not available', 'Your wallet',
