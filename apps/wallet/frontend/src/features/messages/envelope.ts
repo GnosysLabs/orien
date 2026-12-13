@@ -10,7 +10,7 @@ export type Order = { gift: Gift; review: Review; total: string; allowance: stri
 export function canFund(snapshot: Snapshot, to: string) {
   const state = snapshot.payment;
   return typeof to === 'string' && !!state && !state.blocked && !state.pending && !!snapshot.overview.balance &&
-    (state.approval === 'device' || state.approval === 'touch' || state.approval === 'preview') &&
+    (state.approval === 'device' || state.approval === 'preview') &&
     isRecipient(to, state.approval === 'preview') && !/^(00|01|02|03)\1{31}$/.test(to) &&
     to !== snapshot.overview.address;
 }

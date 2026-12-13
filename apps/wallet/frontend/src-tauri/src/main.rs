@@ -55,6 +55,7 @@ mod mining;
 #[allow(dead_code)]
 #[path = "../../../src/money.rs"]
 mod money;
+mod payment_auth;
 mod payments;
 mod power;
 mod profile;
@@ -88,6 +89,7 @@ const LOCKED: &str = "locked";
 struct Session {
     generation: u64,
     open: bool,
+    payment_owner: Option<String>,
     #[cfg(windows)]
     payment_unlock: windows_unlock::Unlock,
 }
@@ -97,10 +99,19 @@ impl Session {
         linking::invalidate();
         self.generation += 1;
         self.open = false;
+        self.payment_owner = None;
         #[cfg(windows)]
         {
             self.payment_unlock = Default::default();
         }
+    }
+
+    fn check_payment(&self, generation: u64, owner: &str) -> Result<()> {
+        self.check(generation)?;
+        if self.payment_owner.as_deref() != Some(owner) {
+            return Err("The wallet changed. Review again.");
+        }
+        Ok(())
     }
 
     fn check(&self, generation: u64) -> Result<()> {
@@ -246,10 +257,11 @@ async fn read_profile(
     owner: Option<String>,
     online: bool,
 ) -> Result<profile::Snapshot> {
-    #[cfg(windows)]
     if !online {
         let mut state = session(&app);
         state.check(generation)?;
+        state.payment_owner = None;
+        #[cfg(windows)]
         state
             .payment_unlock
             .select(owner.clone().unwrap_or_default());
@@ -258,10 +270,11 @@ async fn read_profile(
         profile.snapshot(online)
     })
     .await?;
-    #[cfg(windows)]
     if !online {
         let mut state = session(&app);
         state.check(generation)?;
+        state.payment_owner = Some(snapshot.owner());
+        #[cfg(windows)]
         state.payment_unlock.select(snapshot.owner());
     }
     alerts::select(snapshot.owner());
@@ -401,9 +414,12 @@ mod tests {
         let mut state = Session {
             generation: 3,
             open: true,
+            payment_owner: Some("alice".into()),
             #[cfg(windows)]
             payment_unlock: Default::default(),
         };
+        assert!(state.check_payment(3, "alice").is_ok());
+        assert!(state.check_payment(3, "bob").is_err());
         assert!(state.check(3).is_ok());
         state.lock();
         assert!(state.check(3).is_err());
@@ -411,5 +427,6 @@ mod tests {
         state.open = true;
         assert!(state.check(3).is_err());
         assert!(state.check(4).is_ok());
+        assert!(state.check_payment(4, "alice").is_err());
     }
 }

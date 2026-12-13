@@ -2,6 +2,7 @@
   import { onMount, type Snippet } from 'svelte';
   import type { Label } from '../../labels.ts';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
+  import { walletProblem } from '../../services/management.ts';
   import Wallets from './Wallets.svelte';
   import Wallet from '@lucide/svelte/icons/wallet';
   import LinkDevice from './LinkDevice.svelte';
@@ -80,11 +81,29 @@
   let deviceError = $state('');
   let changing = $state<DeviceKey>();
   let checking = $state(false);
+  let approving = $state(false);
+  let approvalUpdate = $state<{ owner: string; enabled: boolean }>();
   let chime = $state(chimeOn());
   let translate = $state<boolean | null>(null);
   let viewer = $state<number | null>(null);
   let translateBusy = $state(false);
   let translationError = $state<Label>();
+
+  async function changeApproval(enabled: boolean) {
+    const owner = snapshot.overview.address;
+    if (approving || !controls?.manager?.manageOrnApproval) return;
+    approving = true;
+    approvalUpdate = undefined;
+    problem = '';
+    try {
+      await controls.manager.manageOrnApproval(owner, enabled);
+      if (page === 'privacy') approvalUpdate = { owner, enabled };
+    } catch (error) {
+      if (page === 'privacy' && owner === snapshot.overview.address && error !== 'Cancelled.') {
+        problem = walletProblem(error, t);
+      }
+    } finally { approving = false; }
+  }
 
   function setChime(on: boolean) {
     problem = '';
@@ -157,6 +176,7 @@
   }
 
   function choose(id: Page) {
+    approvalUpdate = undefined;
     page = id; social = false; guideOpen = false; problem = fallback = '';
     if (main) main.scrollTop = 0;
     if (id === 'language') void loadTranslation();
@@ -326,6 +346,19 @@
         {:else if page === 'privacy' && device}
           <div class="group">
             {@render preference('lock', 'Lock on startup', t('Require authentication when you open the app. You can lock the wallet manually at any time.'))}
+            {#if snapshot.payment?.approval === 'device' && controls?.manager?.manageOrnApproval}
+              <div class="row">
+                <span class="txt">
+                  <b>{t('System approval for ORN sends')}</b>
+                  <small>{snapshot.walletName || t('Your wallet')}</small>
+                </span>
+                {#if approvalUpdate?.owner === snapshot.overview.address}
+                  <small role="status">{t(approvalUpdate.enabled ? 'Saved' : 'Removed')}</small>
+                {/if}
+                <button class="action" disabled={approving} onclick={() => changeApproval(false)}>{t('Remove')}</button>
+                <button class="action" disabled={approving} onclick={() => changeApproval(true)}>{t('Set up')}</button>
+              </div>
+            {/if}
             {@render preference('sync', 'Keep apps in your account', t('Sync supported mini-app data with your Orien Network account. Apps loaded from local folders stay on this computer.'))}
           </div>
 

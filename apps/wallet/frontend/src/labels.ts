@@ -105,6 +105,7 @@ export const labels = [
   'Something went wrong.',
   'My Apps', 'Discover', 'In development', 'Load a folder', 'Explore Discover', 'Screenshots',
   'Add', 'Update', 'Permissions', 'Servers', 'Read a folder you choose', 'Search apps',
+  'System approval for ORN sends', 'Removed',
   'Edit Profile', 'Link a new device', 'Privacy and security', 'Referrals', 'Browser Extensions',
   'Developers', 'User Guide', 'Report a Problem', 'Rays chime', 'Lock on startup',
   'Keep apps in your account', 'ORN received', 'Open at login', 'Keep running when closed',

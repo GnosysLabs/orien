@@ -3,7 +3,7 @@ import type { Snapshot, WalletControls } from '../../services/wallet.ts';
 // Narrow subset of Send's contracts. A host can include Community without
 // providing payments. All arithmetic, approval and signing belong to Send.
 interface PaymentState {
-  approval: 'device' | 'touch' | 'password' | 'unavailable' | 'preview';
+  approval: 'device' | 'unavailable' | 'preview';
   sequence: string;
   pending?: unknown;
   blocked?: string | null;
@@ -17,7 +17,7 @@ interface Payments {
   quote(amount: string, balance: string | null): Promise<{
     amount: string | null; fee: string | null; total: string | null; problem: string | null;
   }>;
-  submit(owner: string, review: Review, password: string | null, remember: boolean): Promise<Receipt>;
+  submit(owner: string, review: Review): Promise<Receipt>;
 }
 
 export function tipWallet(controls: (WalletControls & { payments?: Payments }) | undefined,

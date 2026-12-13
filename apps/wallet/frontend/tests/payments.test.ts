@@ -97,8 +97,8 @@ test('a pending order cannot become a new payment after a stale, mismatched or d
   assert(!stillCurrent({ ...review, resume: null }, before));
   assert(!stillCurrent({ ...review, resume: 'another' }, before));
   assert(!stillCurrent({ ...review, to: 'ab'.repeat(32) }, before));
-  const task = payments.submit(address, review, null, false);
-  await assert.rejects(payments.submit(address, review, null, false));
+  const task = payments.submit(address, review);
+  await assert.rejects(payments.submit(address, review));
   const receipt = await task;
   const after = await source.read();
   assert(!stillCurrent(review, after));
@@ -117,13 +117,13 @@ test('preview interruption keeps one immutable pending payment and no history un
   const to = 'ab'.repeat(32);
   const review: Review = { to, amount: '5', fee: '0.005', sequence: before.payment!.sequence, balance, resume: null };
   assert.deepEqual(recents(before, destinations(before)).map(person => person.name), ['Jules Park', 'Mira Lin']);
-  await assert.rejects(payments.submit(address, review, null, false));
+  await assert.rejects(payments.submit(address, review));
   const pending = await source.read();
   assert.equal(pending.overview.balance, balance);
   assert.deepEqual(pending.entries, before.entries);
   assert(!stillCurrent(review, pending));
   const resume = pending.payment!.pending!.digest;
-  await payments.submit(address, { ...review, resume }, null, false);
+  await payments.submit(address, { ...review, resume });
   await payments.save(address, to, 'New contact');
   await assert.rejects(payments.save(address, to, 'Changed'));
   const after = await source.read();

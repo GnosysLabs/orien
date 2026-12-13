@@ -20,9 +20,6 @@
   let amount = $state('5');
   const valid = $derived(/^\d{1,11}(\.\d{1,9})?$/.test(amount.trim()) && Number(amount) > 0);
   let order = $state.raw<TipReview>();
-  let manual = $state(false);
-  let password = $state('');
-  const typed = $derived(manual || wallet?.state.approval === 'password');
   let error = $state('');
   let checkActivity = $state(false);
 
@@ -64,26 +61,18 @@
   function confirm() {
     const payment = order;
     const account = wallet;
-    if (pending || !account || !payment || checkActivity || (typed && !password)
+    if (pending || !account || !payment || checkActivity
       || !current(account, payment, to) || changed) return;
     error = '';
     void f.run('dialog', async () => {
       try {
-        const task = account.payments.submit(payment.owner, payment.review, typed ? password : null, false);
-        password = '';
-        const receipt = await task;
+        const receipt = await account.payments.submit(payment.owner, payment.review);
         const reference = confirmed(payment, receipt);
         if (f.dialog !== target) return;
         f.dialog = undefined;
         f.toast(receipt.warning || 'Tip sent.');
         void attribute(reference);
       } catch (e) {
-        password = '';
-        if (e === 'password: needed' || e === 'password: wrong') {
-          manual = true;
-          error = e === 'password: wrong' ? 'Incorrect wallet password.' : 'Enter your wallet password to continue.';
-          return;
-        }
         checkActivity = true;
         error = typeof e === 'string' ? e : 'Result unknown. Check Activity before sending again.';
       } finally { f.client.refreshAfterTip?.(); }
@@ -115,17 +104,12 @@
       <p>{order.review.amount} ORN + {order.review.fee} ORN fee</p>
       <strong>{t('Total')} · {order.total} ORN</strong>
       <p>Check the full address. This payment can’t be reversed. The author will know who tipped them.</p>
-      {#if typed}
-        <label>Wallet password<input class="field" type="password" disabled={pending} autocomplete="off" bind:value={password}/></label>
-      {:else if wallet.state.approval === 'touch'}
-        <button class="link" disabled={pending} onclick={() => manual = true}>Use wallet password</button>
-      {/if}
       {#if pending}
         <p role="status">Waiting for confirmation. Don’t send this payment again.</p>
       {:else}
         <div class="line preset">
-          <button class="action primary" disabled={typed && !password} onclick={confirm}>{t('Tip')} {order.review.amount} ORN</button>
-          <button class="action" onclick={() => { order = undefined; password = error = ''; }}>{t('Edit')}</button>
+          <button class="action primary" onclick={confirm}>{t('Tip')} {order.review.amount} ORN</button>
+          <button class="action" onclick={() => { order = undefined; error = ''; }}>{t('Edit')}</button>
         </div>
       {/if}
     {/if}

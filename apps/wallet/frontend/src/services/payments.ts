@@ -18,7 +18,7 @@ export interface Payment {
 export interface PaymentState {
   sequence: string;
   most: string | null;
-  approval: 'device' | 'touch' | 'password' | 'preview' | 'unavailable';
+  approval: 'device' | 'preview' | 'unavailable';
   notice?: string | null;
   pending?: (Payment & { digest: string }) | null;
   blocked?: string | null;
@@ -101,7 +101,7 @@ export function isSolanaAddress(address: string, preview = false) {
 export interface Payments {
   transfers?: Transfers;
   quote(amount: string, balance: string | null): Promise<Quote>;
-  submit(owner: string, review: Review, password: string | null, remember: boolean): Promise<Receipt>;
+  submit(owner: string, review: Review): Promise<Receipt>;
   save(owner: string, address: string, name: string): Promise<void>;
   search?(term: string, unit: Unit): Promise<Recipient[]>;
   pictures?(addresses: string[]): Promise<Record<string, RecipientProfile | string>>;

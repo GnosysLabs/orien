@@ -21,10 +21,8 @@
   } = $props();
 
   const { t } = display();
-  const id = $props.id();
   const owner = $derived(snapshot.overview.address);
   const balance = $derived(snapshot.overview.balance);
-  const preview = $derived(paymentState.approval === 'preview');
   const book = $derived(destinations(snapshot));
   let selected = $state.raw<Recipient>();
   let text = $state(untrack(() => recipient));
@@ -39,12 +37,8 @@
   let review = $state.raw<Review & { total: string; after?: string | null }>();
   let receipt = $state.raw<Receipt>();
   let issue = $state('');
-  let password = $state('');
-  let remember = $state(false);
-  let manual = $state(false);
   let saving = $state(false);
   let refreshing = $state(false);
-  const needsPassword = $derived(!preview && (paymentState.approval === 'password' || manual));
   const available = $derived(balance !== null && paymentState.most !== '0' && !!paymentState.most);
   const ready = $derived(available && !addressProblem(address, snapshot, book) && !invalid &&
     !quoting && quote?.amount && quote.fee && !quote.problem && !paymentState.blocked);
@@ -68,8 +62,7 @@
 
   function edit() {
     review = undefined;
-    password = issue = '';
-    remember = manual = false;
+    issue = '';
   }
 
   function begin() {
@@ -93,22 +86,14 @@
 
   async function confirm() {
     if (sending || !review || paymentState.approval === 'unavailable' ||
-        !stillCurrent(review, snapshot) || (needsPassword && !password)) return;
+        !stillCurrent(review, snapshot)) return;
     sending = true;
     issue = '';
     const { total: _total, after: _after, ...request } = review;
     try {
-      const task = payments.submit(owner, request, needsPassword ? password : null, needsPassword && remember);
-      password = '';
-      receipt = await task;
+      receipt = await payments.submit(owner, request);
       edit();
     } catch (error) {
-      password = '';
-      if (error === 'password: needed' || error === 'password: wrong') {
-        manual = true;
-        issue = error === 'password: wrong' ? t("That is not this wallet's password.") : 'Enter your wallet password to continue.';
-        return;
-      }
       // Do not leave a one-click retry behind after a possible broadcast.
       edit();
       issue = typeof error === 'string' ? error : 'Result unknown. Check Activity before sending again.';
@@ -158,21 +143,8 @@
       <button class="action" onclick={edit}>{t('Back')}</button>
     {:else}
       <p>{review.resume ? 'Finish this signed payment only. No new payment will be created.' : 'Check the full address. A final payment can’t be reversed.'}</p>
-      {#if needsPassword}
-        <label for={id + '-password'}>{t('Wallet password')}</label>
-        <div class="field">
-          <input id={id + '-password'} type="password" autocomplete="off" bind:value={password}
-            onkeydown={e => { if (e.key === 'Enter' && !e.isComposing) void confirm(); }}/>
-        </div>
-        {#if paymentState.approval === 'password'}
-          <label class="remember"><input type="checkbox" bind:checked={remember}/>Use Touch ID for future payments</label>
-        {/if}
-      {:else if paymentState.approval === 'touch'}
-        <p>Approve with Touch ID or your Mac password.</p>
-        <button class="link" onclick={() => manual = true}>Use wallet password</button>
-      {/if}
       {#if issue}<p role="alert">{issue}</p>{/if}
-      <button class="action primary" disabled={needsPassword && !password} onclick={confirm}>
+      <button class="action primary" onclick={confirm}>
         <ArrowUpRight size={16}/>{review.resume ? t('Resume payment') : t('Send') + ' ' + review.amount + ' ORN'}
       </button>
       <button class="action" onclick={edit}>{review.resume ? t('Back') : t('Edit')}</button>
@@ -215,7 +187,7 @@
 
 <style>
   .send { color: var(--dim); font-size: 12.5px; padding-bottom: 28px; font-variant-numeric: tabular-nums; }
-  .field, h3, .destination, .progress, .remember { display: flex; align-items: center; gap: 8px; }
+  h3, .destination, .progress { display: flex; align-items: center; gap: 8px; }
   .destination { justify-content: space-between; }
   .reference { border-top: 1px solid var(--stroke); padding-top: 16px; }
   code { user-select: text; -webkit-user-select: text; }
@@ -224,17 +196,11 @@
   .destination { margin: 18px 0 8px; }
   .destination div { min-width: 0; }
   code { color: var(--quiet); display: block; margin-top: 5px; word-break: break-all; font: 11.5px/1.6 ui-monospace, Menlo, monospace; }
-  label { display: block; margin: 17px 0 7px; }
-  .field { border: 1px solid var(--stroke); border-radius: 8px; padding: 4px 5px 4px 11px; min-height: 41px; }
-  .field:focus-within { border-color: var(--accent); }
-  .field input, .field input:focus-visible { min-width: 0; flex: 1; outline: none; color: var(--ink); }
-  .remember input { appearance: auto; -webkit-appearance: checkbox; accent-color: var(--accent); }
   p { margin-top: 9px; line-height: 1.55; }
   p[role="alert"] { color: var(--ink); border-left: 2px solid var(--accent); padding-left: 9px; }
   .progress { color: var(--ink); margin-top: 20px; }
   @media (prefers-reduced-motion: no-preference) { .progress :global(svg) { animation: spin 1s linear infinite; } }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .link { color: var(--accent); margin: 9px 0 0; }
   .action { width: 100%; margin-top: 12px; min-height: 36px; color: var(--ink); }
   .primary { margin-top: 18px; background: var(--ink); color: var(--background); font-weight: 550; }
   .primary:enabled:hover { background: var(--quiet); color: var(--background); }

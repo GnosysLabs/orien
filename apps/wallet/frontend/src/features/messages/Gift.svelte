@@ -63,7 +63,7 @@
       }
       order = undefined;
       try {
-        const receipt = await payments.submit(target.owner, approved.review, null, false);
+        const receipt = await payments.submit(target.owner, approved.review);
         if (!matchesReceipt(approved, receipt)) {
           uncertain = true;
           error = t('Check Activity before sending again.');

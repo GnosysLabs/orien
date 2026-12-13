@@ -1,5 +1,6 @@
 //! Native Windows setup dialogs. Passwords and recovery words never enter
 //! the webview. Resource and control numbers are defined in setup.rc.
+use crate::payment_auth::Remember;
 use std::{cell::RefCell, ptr};
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, WPARAM},
@@ -16,8 +17,11 @@ pub enum Kind {
     Input = 201,
     Backup = 202,
     Payment = 203,
+    Confirm = 204,
 }
-const REMEMBER: i32 = 303;
+const SESSION: i32 = 303;
+const DEVICE: i32 = 304;
+const ALWAYS_ASK: i32 = 305;
 const DETAIL: i32 = 301;
 const FIELD: i32 = 302;
 
@@ -25,7 +29,7 @@ struct Prompt {
     title: &'static str,
     detail: String,
     kind: Kind,
-    answer: Option<(String, bool)>,
+    answer: Option<(String, Remember)>,
 }
 
 // DialogBox runs a nested loop on the owning thread. Keep one prompt there
@@ -34,12 +38,12 @@ thread_local! {
     static ACTIVE: RefCell<Option<Prompt>> = const { RefCell::new(None) };
 }
 
-pub fn show(
+pub(crate) fn show(
     parent: HWND,
     title: &'static str,
     detail: String,
     kind: Kind,
-) -> Option<(String, bool)> {
+) -> Option<(String, Remember)> {
     let resource = kind as usize;
     ACTIVE.with(|cell| {
         let mut active = cell.try_borrow_mut().ok()?;
@@ -93,13 +97,17 @@ unsafe extern "system" fn dialog(hwnd: HWND, message: u32, w: WPARAM, _: LPARAM)
                     let ok = SetWindowTextW(hwnd, wide(prompt.title).as_ptr()) != 0
                         && SetDlgItemTextW(hwnd, DETAIL, detail.as_ptr()) != 0;
                     detail.fill(0);
+                    if prompt.kind == Kind::Payment {
+                        use windows_sys::Win32::UI::Controls::{BST_CHECKED, CheckDlgButton};
+                        CheckDlgButton(hwnd, ALWAYS_ASK, BST_CHECKED);
+                    }
                     if !ok {
                         EndDialog(hwnd, IDCANCEL as isize);
                     }
                 }
                 WM_COMMAND if w as u16 == IDOK as u16 => {
                     if prompt.kind == Kind::Backup {
-                        prompt.answer = Some((String::new(), false));
+                        prompt.answer = Some((String::new(), Remember::Never));
                     } else {
                         let len = GetWindowTextLengthW(GetDlgItem(hwnd, FIELD));
                         if !(1..=32767).contains(&len) {
@@ -108,10 +116,18 @@ unsafe extern "system" fn dialog(hwnd: HWND, message: u32, w: WPARAM, _: LPARAM)
                         let mut buf = vec![0u16; len as usize + 1];
                         let count = GetDlgItemTextW(hwnd, FIELD, buf.as_mut_ptr(), len + 1);
                         if count == len as u32 {
-                            let remember = prompt.kind == Kind::Payment
-                                && windows_sys::Win32::UI::Controls::IsDlgButtonChecked(
-                                    hwnd, REMEMBER,
-                                ) == 1;
+                            use windows_sys::Win32::UI::Controls::IsDlgButtonChecked;
+                            let remember = if matches!(prompt.kind, Kind::Payment | Kind::Confirm)
+                                && IsDlgButtonChecked(hwnd, DEVICE) == 1
+                            {
+                                Remember::Device
+                            } else if prompt.kind == Kind::Payment
+                                && IsDlgButtonChecked(hwnd, SESSION) == 1
+                            {
+                                Remember::Session
+                            } else {
+                                Remember::Never
+                            };
                             prompt.answer = String::from_utf16(&buf[..len as usize])
                                 .ok()
                                 .map(|s| (s, remember));

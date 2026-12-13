@@ -3,7 +3,12 @@
 pub mod setup;
 mod verification;
 
-use crate::{authenticate, biometric, check_session, contacts, device, payments, profile::Profile};
+use crate::{
+    authenticate, biometric, check_session, contacts, device,
+    payment_auth::{self, Remember},
+    payments,
+    profile::Profile,
+};
 use orien_net::{
     keys::{Wallet, random_seed},
     phrase,
@@ -14,6 +19,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::Path};
 use tauri::AppHandle;
+use zeroize::Zeroizing;
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -34,6 +40,9 @@ pub enum Request {
         address: String,
     },
     List,
+    OrnApproval {
+        enabled: bool,
+    },
     Quote {
         address: String,
         account: i64,
@@ -78,6 +87,10 @@ fn run(
         return add(app, generation, owner, valid_name(&name)?, restore);
     }
     let profile = payments::current(app, generation, owner.ok_or("missing")?)?;
+    if let Request::OrnApproval { enabled } = request {
+        payments::manage_approval(app, generation, &profile, enabled)?;
+        return Ok(Value::Null);
+    }
     let address = match &request {
         Request::Rename { address, .. }
         | Request::Icon { address, .. }
@@ -115,6 +128,9 @@ fn run(
                 return Err("The wallet changed.".into());
             }
             payments::available(file)?;
+            if !payment_auth::forget(address, file) {
+                return Err("Could not remove the ORN approval for this wallet. Try again.".into());
+            }
             register(&profile.root, file, None)?;
             biometric::forget(file);
             let key = biometric::name(file);
@@ -240,15 +256,24 @@ fn create(
     } else {
         random_seed()
     };
-    let password = input(
+    let password = Zeroizing::new(input(
         "Set wallet password",
-        "Choose a password for this wallet. You’ll need it to approve transactions.",
-    )?;
-    if password.trim().is_empty()
-        || password != input("Confirm wallet password", "Enter the same password again.")?
-    {
+        "Choose a password to encrypt this wallet. Keep it safe even if you use system approval.",
+    )?);
+    check(None)?;
+    let (confirmation, remember) = if payments::CAN_SEND_ORN {
+        device::confirm_password(app).map_err(|_| "Cancelled.")?
+    } else {
+        (
+            input("Confirm wallet password", "Enter the same password again.")?,
+            Remember::Never,
+        )
+    };
+    let confirmation = Zeroizing::new(confirmation);
+    if password.trim().is_empty() || password != confirmation {
         return Err("The passwords didn’t match. Start again.".into());
     }
+    drop(confirmation);
     check(None)?;
     if !restore {
         show_backup(app, &master)?;
@@ -277,6 +302,12 @@ fn create(
         // Only discard the new, unregistered file created by this invocation.
         let _ = fs::remove_file(&path);
         return Err(error);
+    }
+    // Only save after a matching password and a successful registration.
+    // A vault failure must not undo setup or ask the user to create it again.
+    if remember == Remember::Device && !payment_auth::save(&address, &path, &password) {
+        use tauri_plugin_dialog::DialogExt;
+        app.dialog().message("Wallet created. This computer couldn’t save the ORN approval. You can try again the next time you send.").blocking_show();
     }
     let _ = cache_address(root, &wallet);
     Ok(address)

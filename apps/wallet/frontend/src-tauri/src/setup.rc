@@ -2,15 +2,15 @@
 
 // Only password dialogs contain an edit control. All dialogs are owned by
 // the desktop window. Keep the resource IDs in sync with windows_prompt.rs.
-201 DIALOGEX 0, 0, 288, 107
+201 DIALOGEX 0, 0, 288, 118
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Orien Wallet"
 FONT 10, "Segoe UI"
 BEGIN
-    LTEXT "", 301, 12, 10, 264, 32, SS_NOPREFIX
-    EDITTEXT 302, 12, 46, 264, 17, ES_AUTOHSCROLL | ES_PASSWORD | WS_TABSTOP
-    DEFPUSHBUTTON "Continue", IDOK, 142, 77, 64, 19
-    PUSHBUTTON "Cancel", IDCANCEL, 212, 77, 64, 19
+    LTEXT "", 301, 12, 10, 264, 43, SS_NOPREFIX
+    EDITTEXT 302, 12, 57, 264, 17, ES_AUTOHSCROLL | ES_PASSWORD | WS_TABSTOP
+    DEFPUSHBUTTON "Continue", IDOK, 142, 88, 64, 19
+    PUSHBUTTON "Cancel", IDCANCEL, 212, 88, 64, 19
 END
 
 202 DIALOGEX 0, 0, 306, 188
@@ -23,14 +23,31 @@ BEGIN
     PUSHBUTTON "I saved my words", IDOK, 191, 157, 103, 19
 END
 
-203 DIALOGEX 0, 0, 288, 130
+203 DIALOGEX 0, 0, 320, 205
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Orien Wallet"
 FONT 10, "Segoe UI"
 BEGIN
-    LTEXT "", 301, 12, 10, 264, 32, SS_NOPREFIX
-    EDITTEXT 302, 12, 46, 264, 17, ES_AUTOHSCROLL | ES_PASSWORD | WS_TABSTOP
-    AUTOCHECKBOX "Use Windows approval alone until I lock or switch wallets", 303, 12, 68, 264, 24, WS_TABSTOP
-    DEFPUSHBUTTON "Continue", IDOK, 142, 100, 64, 19
-    PUSHBUTTON "Cancel", IDCANCEL, 212, 100, 64, 19
+    LTEXT "", 301, 12, 10, 296, 29, SS_NOPREFIX
+    EDITTEXT 302, 12, 41, 296, 17, ES_AUTOHSCROLL | ES_PASSWORD | WS_TABSTOP
+    LTEXT "Approve future ORN sends with Windows alone", 306, 12, 68, 296, 13, SS_NOPREFIX
+    AUTORADIOBUTTON "On this PC, including after restarts", 304, 12, 85, 296, 14, WS_GROUP | WS_TABSTOP
+    LTEXT "Save the wallet password in Windows Credential Manager. Other apps running as your Windows user could read it.", 307, 25, 101, 278, 29, SS_NOPREFIX
+    AUTORADIOBUTTON "Until I lock or switch wallets", 303, 12, 134, 296, 14
+    AUTORADIOBUTTON "Keep asking for my wallet password", 305, 12, 153, 296, 14
+    DEFPUSHBUTTON "Continue", IDOK, 174, 175, 64, 19, WS_GROUP
+    PUSHBUTTON "Cancel", IDCANCEL, 244, 175, 64, 19
+END
+
+204 DIALOGEX 0, 0, 320, 153
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Orien Wallet"
+FONT 10, "Segoe UI"
+BEGIN
+    LTEXT "", 301, 12, 10, 296, 29, SS_NOPREFIX
+    EDITTEXT 302, 12, 41, 296, 17, ES_AUTOHSCROLL | ES_PASSWORD | WS_TABSTOP
+    AUTOCHECKBOX "Approve ORN sends with Windows alone on this PC", 304, 12, 68, 296, 14, WS_TABSTOP
+    LTEXT "Save the wallet password in Windows Credential Manager. Other apps running as your Windows user could read it.", 307, 25, 85, 278, 29, SS_NOPREFIX
+    DEFPUSHBUTTON "Continue", IDOK, 174, 123, 64, 19, WS_GROUP
+    PUSHBUTTON "Cancel", IDCANCEL, 244, 123, 64, 19
 END

@@ -176,6 +176,7 @@
     : { action: order.action, validator: order.validator, amount: order.amount };
 
   const manager: WalletManager = {
+    manageOrnApproval: (owner, enabled) => network('wallet_request', { owner, request: { kind: 'orn_approval', enabled } }),
     add: (name, restore) => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'add', name, restore } }),
     list: () => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'list' } }),
     quote: (address, account) => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'quote', address, account } }),
@@ -247,8 +248,7 @@
       search: (term, unit) => payment('find_recipients', { term, solana: unit !== 'ORN' }),
       pictures: addresses => payment('recipient_pictures', { addresses }),
       picture: name => network('chat_picture', { name }),
-      submit: (owner, review, password, remember) =>
-        payment('submit_payment', { owner, review, password, remember }),
+      submit: (owner, review) => payment('submit_payment', { owner, review }),
       save: (owner, address, name) => payment('save_recipient', { owner, address, name }),
     },
     staking: {

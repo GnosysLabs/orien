@@ -33,6 +33,7 @@ type Change = { address: string } & (
 );
 
 export interface WalletManager {
+  manageOrnApproval?(owner: string, enabled: boolean): Promise<void>;
   add(name: string, restore: boolean): Promise<string>;
   list(): Promise<Links>;
   quote(address: string, account: number): Promise<Review>;

@@ -1,5 +1,6 @@
 //! Settings owned by this installation. Only the two mini-app preferences
 //! and the Network login belong to the shared wallet profile.
+use crate::payment_auth::Remember;
 use crate::{Result, alerts, authenticate, check_session, power::Awake};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -371,11 +372,21 @@ pub fn secure_input(app: &AppHandle, title: &'static str, detail: String) -> Res
     mac_input(app, title, detail, false).map(|(password, _)| password)
 }
 
-// Enrollment comes only from the native prompt after per-payment approval.
-// Setup, linking and other password requests never show this choice.
+// Only the native password confirmation and approved ORN payment dialog
+// can opt in. The webview cannot set this choice.
 #[cfg(target_os = "macos")]
-pub fn payment_password(app: &AppHandle, detail: String) -> Result<(String, bool)> {
+pub fn payment_password(app: &AppHandle, detail: String) -> Result<(String, Remember)> {
     mac_input(app, "Wallet password", detail, true)
+}
+
+#[cfg(target_os = "macos")]
+pub fn confirm_password(app: &AppHandle) -> Result<(String, Remember)> {
+    mac_input(
+        app,
+        "Confirm wallet password",
+        "Enter the same password again.".into(),
+        true,
+    )
 }
 
 #[cfg(target_os = "macos")]
@@ -384,7 +395,7 @@ fn mac_input(
     title: &'static str,
     detail: String,
     payment: bool,
-) -> Result<(String, bool)> {
+) -> Result<(String, Remember)> {
     use objc2::MainThreadOnly;
     use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSSecureTextField};
     use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
@@ -409,7 +420,7 @@ fn mac_input(
             prompt.setShowsSuppressionButton(true);
             if let Some(button) = prompt.suppressionButton() {
                 button.setTitle(&NSString::from_str(
-                    "Save in Keychain for future system approvals",
+                    "Save in Keychain for macOS-only ORN approval",
                 ));
                 button.setState(0);
             }
@@ -419,7 +430,14 @@ fn mac_input(
                 && prompt
                     .suppressionButton()
                     .is_some_and(|button| button.state() == 1);
-            (input.stringValue().to_string(), remember)
+            (
+                input.stringValue().to_string(),
+                if remember {
+                    Remember::Device
+                } else {
+                    Remember::Never
+                },
+            )
         });
         input.setStringValue(&NSString::from_str(""));
         let _ = tx.send(answer);
@@ -433,7 +451,7 @@ fn mac_input(
 }
 
 #[cfg(windows)]
-pub fn payment_password(app: &AppHandle, detail: String) -> Result<(String, bool)> {
+pub fn payment_password(app: &AppHandle, detail: String) -> Result<(String, Remember)> {
     windows_input(
         app,
         "Wallet password",
@@ -442,8 +460,23 @@ pub fn payment_password(app: &AppHandle, detail: String) -> Result<(String, bool
     )
 }
 
+#[cfg(windows)]
+pub fn confirm_password(app: &AppHandle) -> Result<(String, Remember)> {
+    windows_input(
+        app,
+        "Confirm wallet password",
+        "Enter the same password again.".into(),
+        crate::windows_prompt::Kind::Confirm,
+    )
+}
+
 #[cfg(not(any(windows, target_os = "macos")))]
-pub fn payment_password(_: &AppHandle, _: String) -> Result<(String, bool)> {
+pub fn confirm_password(_: &AppHandle) -> Result<(String, Remember)> {
+    Err("unavailable")
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+pub fn payment_password(_: &AppHandle, _: String) -> Result<(String, Remember)> {
     Err("unavailable")
 }
 
@@ -475,7 +508,7 @@ fn windows_input(
     title: &'static str,
     detail: String,
     kind: crate::windows_prompt::Kind,
-) -> Result<(String, bool)> {
+) -> Result<(String, Remember)> {
     let window = app.get_webview_window("main").ok_or("unavailable")?;
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
     app.run_on_main_thread(move || {

@@ -21,6 +21,10 @@ impl Unlock {
         }
     }
 
+    pub fn clear(&mut self) {
+        self.saved = None;
+    }
+
     pub fn keep(&mut self, owner: &str, file: &Path, password: &str) -> bool {
         if self.owner != owner || password.is_empty() {
             return false;

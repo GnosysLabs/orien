@@ -2,6 +2,7 @@
 //! Never treat a request to finish a payment as permission to sign a new one.
 use crate::{
     activity, authenticate, biometric, check_session, contacts, messages, money,
+    payment_auth::{self, Remember},
     profile::{GENESIS, Profile},
     send,
 };
@@ -23,7 +24,7 @@ const BUSY: &str = "Another wallet operation is in progress. Wait for it to fini
 const MAC_BUNDLED: bool = cfg!(target_os = "macos") && !tauri::is_dev();
 // Only the packaged Windows ORN flow has native per-payment approval.
 const WINDOWS_ORN: bool = cfg!(all(windows, not(feature = "live"))) && !tauri::is_dev();
-const CAN_SEND_ORN: bool = MAC_BUNDLED || WINDOWS_ORN;
+pub(crate) const CAN_SEND_ORN: bool = MAC_BUNDLED || WINDOWS_ORN;
 
 #[derive(Serialize)]
 pub struct State {
@@ -381,31 +382,43 @@ pub(crate) fn open_wallet(
     unlock(app, generation, profile, prompt, false).map(|(wallet, _)| wallet)
 }
 
+type Enrollment = (Remember, Zeroizing<String>);
+
 fn unlock(
     app: &AppHandle,
     generation: u64,
     profile: &Profile,
     prompt: &str,
     orn_payment: bool,
-) -> Result<(Wallet, Option<Zeroizing<String>>)> {
-    #[cfg(windows)]
-    let saved = {
-        let state = crate::session(app);
-        state.check(generation)?;
-        if orn_payment {
-            state
-                .payment_unlock
-                .password(&profile.address.to_string(), &profile.file)
-        } else {
-            None
-        }
-    };
-    #[cfg(not(windows))]
-    let saved = if biometric::enabled(&profile.file) {
-        biometric::kept_password(&profile.file).map(Zeroizing::new)
+) -> Result<(Wallet, Option<Enrollment>)> {
+    check_session(app.clone(), generation)?;
+    let owner = profile.address.to_string();
+    // Only the reviewed ORN path may use its own enrollment. Other actions
+    // retain the previous password policy, including legacy Mac opt-ins.
+    let saved = if orn_payment {
+        crate::session(app).check_payment(generation, &owner)?;
+        #[cfg(windows)]
+        let session_password = {
+            let state = crate::session(app);
+            state.check(generation)?;
+            state.payment_unlock.password(&owner, &profile.file)
+        };
+        #[cfg(not(windows))]
+        let session_password = None;
+        session_password.or_else(|| payment_auth::after_approval(&owner, &profile.file))
     } else {
         None
     };
+    let saved = saved.or_else(|| {
+        if biometric::enabled(&profile.file) {
+            biometric::kept_password(&profile.file).map(Zeroizing::new)
+        } else {
+            None
+        }
+    });
+    check_session(app.clone(), generation)?;
+    // An empty ORN entry opts out of an existing 1.x Keychain enrollment.
+    let saved = saved.filter(|password| !password.is_empty());
     let mut enrollment = None;
     let wallet = match Wallet::open(&profile.file, saved.as_ref().map(|s| s.as_str())) {
         Ok(wallet) => wallet,
@@ -415,15 +428,15 @@ fn unlock(
             let (entered, remember) = if orn_payment {
                 crate::device::payment_password(app, detail)
             } else {
-                crate::device::wallet_password(app, detail).map(|s| (s, false))
+                crate::device::wallet_password(app, detail).map(|s| (s, Remember::Never))
             }
             .map_err(|_| "Payment approval cancelled.")?;
             let entered = Zeroizing::new(entered);
             check_session(app.clone(), generation)?;
             let opened = Wallet::open(&profile.file, Some(&entered))
                 .map_err(|_| "Could not unlock this wallet. Check your password.")?;
-            if remember && opened.has_password() {
-                enrollment = Some(entered);
+            if remember != Remember::Never && opened.has_password() {
+                enrollment = Some((remember, entered));
             }
             opened
         }
@@ -435,7 +448,63 @@ fn unlock(
     Ok((wallet, enrollment))
 }
 
+// An existing encrypted wallet can enroll without making a test payment.
+// The caller cannot pass a password or authorize a transfer with this command.
+pub(crate) fn manage_approval(
+    app: &AppHandle,
+    generation: u64,
+    profile: &Profile,
+    enabled: bool,
+) -> Result<()> {
+    let owner = profile.address.to_string();
+    let check = || -> Result<()> {
+        crate::session(app).check_payment(generation, &owner)?;
+        if current(app, generation, &owner)?.file != profile.file {
+            return Err(CHANGED.into());
+        }
+        payment_available(&profile.file)
+    };
+    let _writer = lock_profile(&profile.root)?;
+    check()?;
+    let action = if enabled { "set up" } else { "remove" };
+    authenticate(&format!(
+        "{action} system-only ORN approval on this computer for {owner}"
+    ))
+    .map_err(|_| "Cancelled.")?;
+    check()?;
+    if !enabled {
+        #[cfg(windows)]
+        crate::session(app).payment_unlock.clear();
+        return payment_auth::disable(&owner, &profile.file)
+            .then_some(())
+            .ok_or_else(|| "Could not remove the saved ORN approval.".into());
+    }
+    let detail = if cfg!(windows) {
+        "Save in Windows Credential Manager for ORN sends. Other apps running as your Windows user could read this password."
+    } else {
+        "Save this wallet password in Keychain to approve ORN sends with macOS alone."
+    };
+    let password = Zeroizing::new(
+        crate::device::wallet_password(app, detail.into()).map_err(|_| "Cancelled.")?,
+    );
+    check()?;
+    let wallet = Wallet::open(&profile.file, Some(&password))
+        .map_err(|_| "Could not unlock this wallet. Check your password.")?;
+    if wallet.address() != profile.address {
+        return Err(CHANGED.into());
+    }
+    if !wallet.has_password() {
+        return Err("This wallet already uses system approval alone.".into());
+    }
+    drop(wallet);
+    check()?;
+    payment_auth::save(&owner, &profile.file, &password)
+        .then_some(())
+        .ok_or_else(|| "Could not save the ORN approval on this computer.".into())
+}
+
 fn submit(task: AppHandle, generation: u64, owner: String, review: Review) -> Result<Receipt> {
+    crate::session(&task).check_payment(generation, &owner)?;
     let profile = current(&task, generation, &owner)?;
     payment_available(&profile.file)?;
     let _writer = lock_profile(&profile.root)?;
@@ -485,7 +554,7 @@ fn submit(task: AppHandle, generation: u64, owner: String, review: Review) -> Re
                 return Err(CHANGED.into());
             }
             payment_available(&profile.file)?;
-            check_session(task.clone(), generation)?;
+            crate::session(&task).check_payment(generation, &owner)?;
             Ok(())
         },
     )
@@ -504,16 +573,23 @@ fn submit(task: AppHandle, generation: u64, owner: String, review: Review) -> Re
     let reference = format!("{owner}/{}", sent.seq);
     let mut warning = (!record(&profile, &owner, &sent, &reference))
         .then_some("Payment final. Refresh to load the network record.");
-    if let Some(password) = enrollment {
-        #[cfg(windows)]
-        let kept = {
-            let mut state = crate::session(&task);
-            state.check(generation).is_ok()
-                && state.payment_unlock.keep(&owner, &profile.file, &password)
-        };
-        #[cfg(not(windows))]
-        let kept = check_session(task, generation).is_ok()
-            && biometric::remember(&profile.file, &password).is_ok();
+    if let Some((choice, password)) = enrollment {
+        // Enrollment happens only after finality, for the very same file.
+        let still_selected = crate::session(&task)
+            .check_payment(generation, &owner)
+            .is_ok();
+        let kept = still_selected
+            && current(&task, generation, &owner).is_ok_and(|p| p.file == profile.file)
+            && match choice {
+                Remember::Never => false,
+                Remember::Device => payment_auth::save(&owner, &profile.file, &password),
+                #[cfg(windows)]
+                Remember::Session => {
+                    let mut state = crate::session(&task);
+                    state.check(generation).is_ok()
+                        && state.payment_unlock.keep(&owner, &profile.file, &password)
+                }
+            };
         if !kept {
             warning =
                 Some("Payment final. Wallet password could not be saved for future approvals.");
