@@ -1750,12 +1750,11 @@
        headers' lines, as in a mail app: no rounded scroll edges there. */
     html body.split :is(#ib-list, #ch-log) { -webkit-mask: none; mask: none; }
     body.split #ib-list .list { border: 0; border-radius: 0; background: none; box-shadow: none; }
-    body.split .ib-row { padding: 14px 16px; border-top: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
-    /* The open chat, and the one under the pointer: the whole row lit,
-       stopping at its dividing line rather than running over it. */
-    body.split .ib-row { background-clip: padding-box; }
-    @media (hover: hover) { body.split .ib-row:hover { background: rgba(var(--tint), 0.03); background-clip: padding-box; } }
-    body.split .ib-row.on, body.split .ib-row.on:hover { background: var(--surface-hover); background-clip: padding-box; }
+    /* Only inbox conversations run edge to edge. Popovers reuse .ib-row. */
+    body.split #ib-list .ib-row { padding: 14px 16px; border-top: 0; border-bottom: 1px solid var(--line);
+      border-radius: 0; background-clip: padding-box; }
+    @media (hover: hover) { body.split #ib-list .ib-row:hover { background-color: rgba(var(--tint), 0.03); } }
+    body.split #ib-list .ib-row.on { background-color: var(--surface-hover); }
     body.split #ib-list .empty { padding: 20px; text-align: left; }
     body.split #ch-back { display: none; }
     /* The Messages box is the container itself: no frame around it, only
@@ -2061,7 +2060,9 @@
   .gp-chip i { font-style: normal; color: var(--faint); font-size: 11px; }
   .gp-found, .gp-list { display: flex; flex-direction: column; }
   .gp-panel .ib-row { border: 0; border-radius: 14px; grid-template-columns: auto minmax(0, 1fr) auto; padding: 8px 10px; }
-  .gp-found .ib-row { cursor: pointer; }
+  .gp-found .ib-row { cursor: pointer; transition: background-color .12s; }
+  @media (hover: hover) { .gp-found .ib-row:hover { background-color: var(--surface-hover); } }
+  .gp-found .ib-row:focus-visible { background-color: var(--surface-hover); outline: 2px solid var(--focus); outline-offset: -2px; }
   .gp-panel .ib-row .avatar { width: 34px; height: 34px; font-size: 13px; }
   .gp-panel .ib-row .last span + span { margin-left: 0; }
   .gp-add { color: var(--dim); font-size: 18px; line-height: 1; padding: 0 6px; }
