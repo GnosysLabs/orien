@@ -5506,7 +5506,7 @@
           Get ORN
         </button>
         <button class="tile" id="go-market" aria-label="Community" title="Community">
-          <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-1a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v1"/><path d="M19 10h1a2 2 0 0 1 2 2v1"/><path d="M5 10H4a2 2 0 0 0-2 2v1"/><circle cx="12" cy="11" r="3"/><circle cx="18" cy="4" r="2"/><circle cx="6" cy="4" r="2"/></svg></span>
           Community
         </button>
         <button class="tile ex-tile" id="go-explorer-tile" aria-label="Explorer" title="Explorer">
@@ -11075,7 +11075,7 @@
     // Home's buttons are round, with no words: each named by what's on it.
     const round = (name, looks) => `<b>${name}</b>, the round button with ${looks}`;
     const SEND = round("Send", "an arrow pointing up"), RECEIVE = round("Receive", "an arrow pointing down");
-    const COMMUNITY = round("Community", "two people"), MESSAGES = round("Messages", "a speech bubble");
+    const COMMUNITY = round("Community", "a group of people"), MESSAGES = round("Messages", "a speech bubble");
     const EXPLORER = round("Explorer", "a telescope");
     const CONTACTS = phone ? "<b>Contacts</b>, the button with two people at the top" : round("Contacts", "two people");
     const gear = phone ? "the gear at the top left" : "<b>Settings</b>, the round button with a gear on Home";
