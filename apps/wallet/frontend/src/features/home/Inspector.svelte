@@ -60,7 +60,7 @@
     {/key}
   {:else if panel === 'Receive'}
     {#key unit === 'ORN' ? snapshot.overview.address : unit + snapshot.solanaAddress}
-      <Receive {unit} {name} address={unit === 'ORN' ? snapshot.overview.address : snapshot.solanaAddress}/>
+      <Receive {unit} {name} {icon} address={unit === 'ORN' ? snapshot.overview.address : snapshot.solanaAddress}/>
     {/key}
   {:else if panel === 'Your wallet'}
     <h3>{#if icon}<span aria-hidden="true">{icon}</span>{:else}<Mark size={20}/>{/if}{name}</h3>
@@ -68,7 +68,7 @@
     <Network overview={snapshot.overview}/>
   {:else if panel === 'Payment details' && selected}
     {#key selected.key}
-      <PaymentDetails entry={selected} {unit} {name} {showParty} sendTo={payments ? sendTo : undefined}/>
+      <PaymentDetails entry={selected} {unit} {name} {icon} {showParty} sendTo={payments ? sendTo : undefined}/>
     {/key}
   {:else if panel === 'Contacts'}
     {#key unit}

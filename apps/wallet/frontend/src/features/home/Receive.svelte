@@ -11,8 +11,8 @@
   import type { Unit } from '../../services/wallet.ts';
   import { assets } from './panels.ts';
 
-  let { unit, name, address }: {
-    unit: Unit; name: string; address?: string | null;
+  let { unit, name, icon, address }: {
+    unit: Unit; name: string; icon?: string | null; address?: string | null;
   } = $props();
   const { t } = display();
   const network = $derived(unit === 'ORN' ? 'ORN' : 'SOL');
@@ -87,7 +87,7 @@
   }
 </script>
 
-<div class="line"><span>{t('Your wallet')}</span><strong><Wallet size={15}/>{name}</strong></div>
+<div class="line"><span>{t('Your wallet')}</span><strong>{#if icon}<span aria-hidden="true">{icon}</span>{:else}<Wallet size={15}/>{/if}{name}</strong></div>
 <div class="line"><span>{t('Network')}</span><strong><Mark unit={network}/>{assets[network]}</strong></div>
 {#if destination}
   <div class="address">

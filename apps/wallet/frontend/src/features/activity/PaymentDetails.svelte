@@ -10,9 +10,9 @@
   import { assets } from '../home/panels.ts';
   import { describe, displayedAmount, shortName, type Row } from './activity.ts';
 
-  let { entry, name, unit, showParty, sendTo }: {
+  let { entry, name, icon, unit, showParty, sendTo }: {
     sendTo?: (address: string) => void;
-    entry: Row; name: string; unit: Unit; showParty: (address: string) => void;
+    entry: Row; name: string; icon?: string | null; unit: Unit; showParty: (address: string) => void;
   } = $props();
   const { t, settings } = display();
   const received = $derived(entry.direction === 'received');
@@ -43,7 +43,7 @@
   {#if entry.counterparty}<CopyButton text={entry.counterparty} label={t('Copy address')}/>{/if}
 </div>
 <dl>
-  <div><dt>{t(received ? 'To' : 'From')}</dt><dd><Wallet size={15}/>{name}</dd></div>
+  <div><dt>{t(received ? 'To' : 'From')}</dt><dd>{#if icon}<span aria-hidden="true">{icon}</span>{:else}<Wallet size={15}/>{/if}{name}</dd></div>
   <div><dt>{t('Network')}</dt><dd><Mark unit={unit === 'USDC' ? 'SOL' : unit}/>{unit === 'ORN' ? assets.ORN : assets.SOL}</dd></div>
   <div><dt>{t('Date')}</dt><dd>{new Date(entry.time * 1000).toLocaleString(settings.language, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</dd></div>
 </dl>

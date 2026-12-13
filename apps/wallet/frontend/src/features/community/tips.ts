@@ -25,7 +25,7 @@ export function tipWallet(controls: (WalletControls & { payments?: Payments }) |
   if (!controls?.payments || !snapshot.payment) return;
   return {
     payments: controls.payments, state: snapshot.payment, owner: snapshot.overview.address,
-    name: snapshot.walletName, balance: snapshot.overview.balance,
+    name: ((snapshot.wallets?.find(w => w.address === snapshot.overview.address)?.icon ?? "") + " " + (snapshot.walletName ?? "")).trim(), balance: snapshot.overview.balance,
   };
 }
 export type Tip = () => ReturnType<typeof tipWallet>;
