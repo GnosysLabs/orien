@@ -31,7 +31,7 @@ pnpm dev
 
 ## Mac app
 
-Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools installed. The script creates and verifies `src-tauri/target/release/bundle/macos/Orien Wallet 2.0.app` for the current Mac. Installation and launch are manual. The app has its own bundle ID, `network.orien.wallet2.preview`, and its own window state and display preferences. The initial window is 1440 × 900, limited to the available desktop.
+Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools installed. The script creates and verifies `src-tauri/target/release/bundle/macos/Orien Wallet 2.0.app` for the current Mac. Installation and launch are manual. The app has its own bundle ID, `network.orien.wallet2.preview`, and its own window state and display preferences. The first window opens at 1200 × 768, limited to the available desktop. Subsequent launches restore the saved window size and position.
 
 - Click Unlock to authenticate with macOS. Cmd+L locks the app. It also locks after a minute away. The 1.x webview has separate app-lock settings. The Mac app does not request a wallet password or use the wallet Keychain services.
 - After unlock, Rust reads the active 1.x account, its saved activity, contact names and selected display preferences. It uses the existing wallet library's `Wallet::peek` to obtain the address and sequence. For older unsealed wallets this may derive the address locally. No wallet path, key material or raw wallet file goes to the webview. A changed selection invalidates the view on refresh.

@@ -10,8 +10,8 @@
     "windows": [
       {
         "title": "Orien Wallet 2.0",
-        "width": 1440,
-        "height": 900,
+        "width": 1200,
+        "height": 768,
         "minWidth": 950,
         "minHeight": 600,
         "center": true,
