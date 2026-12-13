@@ -27,6 +27,18 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-13',
+    products: ['wallet', 'marketplace'],
+    version: '1.12.27',
+    title: 'Rays on every post',
+    changes: [
+      'Community: every post shows the Rays it has earned its author, for everyone to see. Your weekly total stays private.',
+      'Group chat: each message shows the Rays it has earned, beside its reactions.',
+      'Badges no longer sit next to names. They are on profiles and mini profile cards.',
+      'Cleaner Rays window and group chat menu, without the extra lines.',
+    ],
+  },
+  {
+    date: '2026-12-13',
     products: ['network', 'orien', 'validators'],
     version: '1.11.2',
     title: 'Validators stay quick under heavy mining',
