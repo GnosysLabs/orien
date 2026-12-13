@@ -5129,8 +5129,6 @@
   .rays-dot.lit { background: var(--pearl); background-size: 400% 100%; border-color: transparent; }
   .rays-msg { font-size: 13px; color: #f9dda4; margin-top: 10px; }
   .rays-why { font-size: 13px; color: var(--dim); margin-top: 10px; }
-  .rays-links { display: flex; gap: 14px; margin-top: 12px; font-size: 13px; }
-  .rays-links button { background: none; border: 0; padding: 0; color: var(--accent); }
   .rays-earn { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--rays-ink); margin-top: 6px; }
   .rays-earn .rays-sun { width: 14px; height: 14px; }
   #rays-veil { position: fixed; inset: 0; z-index: 900; background: var(--veil); display: flex; align-items: center; justify-content: center; padding: 20px; }
@@ -23886,8 +23884,7 @@
       card.innerHTML = `<div class="rays-top" data-rays-open>${rySun("rays-card-sun", true)}<div class="mw0"><div class="rays-big"><span class="rays-odo" id="rays-card-num" data-no-i18n></span> <span class="rays-unit">Rays</span></div><div class="rays-sub" id="rays-card-sub"></div></div></div>
         <div class="rays-today"><span>Today</span><div class="rays-track"><div class="rays-fill" id="rays-fill"></div></div><span id="rays-today-n" data-no-i18n></span></div>
         <div class="rays-streak"><span>Streak</span><div class="rays-dots" id="rays-dots"></div></div>
-        <div class="rays-msg" id="rays-msg" hidden></div><div class="rays-why" id="rays-why" hidden></div>
-        <div class="rays-links"><button data-rays-open>Activity</button><button data-rays-how>How Rays work</button></div>`;
+        <div class="rays-msg" id="rays-msg" hidden></div><div class="rays-why" id="rays-why" hidden></div>`;
     }
     ryOdo($("rays-card-num"), ry.shown);
     $("rays-card-sub").textContent = ryAbout(s, ry.shown);
@@ -23941,7 +23938,7 @@
   }
   const ryClose = () => { $("rays-veil").hidden = true; };
   $("rays-chip").onclick = () => ryOpen(false);
-  $("rays-card").addEventListener("click", (e) => { if (e.target.closest("[data-rays-how]")) ryOpen(true); else if (e.target.closest("[data-rays-open]")) ryOpen(false); });
+  $("rays-card").addEventListener("click", (e) => { if (e.target.closest("[data-rays-open]")) ryOpen(false); });
   $("rays-close").onclick = ryClose;
   $("rays-veil").addEventListener("click", (e) => { if (e.target === $("rays-veil")) ryClose(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rays-veil").hidden) ryClose(); });
