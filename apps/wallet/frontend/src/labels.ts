@@ -1,0 +1,23 @@
+// Only UI copy is translated. Names, addresses and quantities never enter the dictionary.
+export const labels = [
+  'Balance', 'Hide balance', 'Show balance', 'Tap to see every decimal',
+  'Tap for the shorter balance', 'ORN staked', 'Network', 'Validators',
+  'Checkpoint', 'Connected', 'Connecting', 'Catching up', 'Offline',
+  'Loading…', 'Try again', 'Activity', 'All', 'Payments', 'Rewards',
+  'Today', 'Yesterday', 'No payments yet', 'No rewards yet', 'Show more',
+  'Sent', 'Received', 'Payment', 'Sent from another app', 'To', 'From',
+  'Mining reward', "Your share of the hour's new ORN", 'Validator fees',
+  "Your share of the hour's fees", 'Staking reward', 'Staked', 'Unstaking',
+  'Behind a validator', 'From a validator', 'Commission set', 'Your validator',
+  'Locked payment', 'Locked payment from', 'Refunded', 'A locked payment nobody claimed',
+  'Unstaked', 'Back from staking', "Not in the network's history",
+  'Time', 'Amount', 'Fee', 'Address', 'Theme', 'Language', 'Appearance',
+  'Pearl', 'Daylight', 'Obsidian', 'Midnight', 'Aurora', 'Amethyst', 'Rosé', 'Ruby', 'Ember',
+] as const;
+
+export type Label = (typeof labels)[number];
+export type Pack = {
+  name: string;
+  labels: Partial<Record<Label, string>>;
+  behind: string;
+};

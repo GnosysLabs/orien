@@ -1,0 +1,46 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { defineConfig } from 'vite';
+import { labels, type Pack } from './src/labels.ts';
+
+const ui = resolve(import.meta.dirname, '../ui');
+
+// Share 1.x's offline dictionaries without shipping unrelated screens, guides
+// or the old DOM mutation observer. Missing labels fall back to English.
+function readPacks(): Record<string, Pack> {
+  const packs: Record<string, Pack> = {};
+  for (const file of readdirSync(resolve(ui, 'lang')).filter(name => name.endsWith('.json'))) {
+    const raw = JSON.parse(readFileSync(resolve(ui, 'lang', file), 'utf8'));
+    const { code, native } = raw._meta;
+    const strings: Pack['labels'] = {};
+    for (const key of labels) {
+      if (typeof raw[key] === 'string') strings[key] = raw[key];
+    }
+    packs[code] = {
+      name: native,
+      labels: strings,
+      behind: raw._patterns?.find(([pattern]: string[]) => pattern === '^Behind (.+)$')?.[1] ?? 'Behind {0}',
+    };
+  }
+  return packs;
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [svelte()],
+  base: './',
+  server: { host: '127.0.0.1', fs: { allow: [import.meta.dirname, ui] } },
+  define: { __ORIEN_PACKS__: JSON.stringify(readPacks()) },
+  build: {
+    // Explicitly target the WebViews we support instead of Vite's newer defaults.
+    target: ['safari15.2', 'ios16', 'chrome96', 'edge96', 'firefox102'],
+    ...(mode === 'host' ? {
+      outDir: 'dist-host',
+      rolldownOptions: {
+        input: 'src/host.ts',
+        preserveEntrySignatures: 'strict',
+        output: { entryFileNames: 'wallet.js', assetFileNames: 'assets/[name][extname]' },
+      },
+    } : {}),
+  },
+}));

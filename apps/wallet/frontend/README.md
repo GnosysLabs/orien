@@ -1,0 +1,46 @@
+# Orien Wallet 2.0 frontend
+
+The first migrated components cover ORN balance, stake, validator status and activity. The released Tauri app still builds from `../ui`. No release script, app identifier, wallet file, native capability or update channel changes here.
+
+## Why Svelte
+
+[Tauri serves static assets](https://v2.tauri.app/start/frontend/). The wallet already has its own navigation, CSS, offline dictionaries and native backend. [Svelte components](https://svelte.dev/docs/svelte/overview) let us keep familiar markup, scope styles to each component and replace manual redraws with [reactive state](https://svelte.dev/docs/svelte/$state). Vite builds the assets. SvelteKit would introduce routing and application conventions the current shell already handles.
+
+[Vue single-file components](https://vuejs.org/guide/introduction.html#single-file-components) also fit. React would be attractive if the wallet and website shared a component library. The deciding factors here are how directly we can port existing screens and how little infrastructure is needed to maintain them. We haven't measured a performance advantage.
+
+The 2.0 target starts at Safari 15.2, the [Svelte baseline](https://svelte.dev/docs/svelte/browser-support). [Vite's defaults](https://vite.dev/guide/build.html#browser-compatibility) target a newer Safari, so the build sets explicit targets. Keep the existing iOS 16 floor. Check the [actual WebView](https://v2.tauri.app/reference/webview-versions/) on the oldest supported machines before switching releases. A transpilation target alone cannot supply missing DOM APIs.
+
+## Development
+
+Use Node 22.13+ on the 22 line or Node 24+ and pnpm 10.30.3 from this directory.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+| Command | Result |
+| --- | --- |
+| `pnpm build:preview` | Self-contained `dist/Orien Wallet 2.0 Preview.html` for offline review |
+| `pnpm build` | Static sample app in `dist/` for serving over HTTP |
+| `pnpm build:host` | ESM entry `dist-host/wallet.js`, stylesheet `dist-host/assets/host.css` and local assets |
+| `pnpm check` | Strict TypeScript and Svelte diagnostics |
+| `pnpm test` | Focused Node tests for amounts, filters and wallet lifecycle |
+
+The preview uses synthetic records. The selector exercises an incoming payment, an empty account, catch-up and a failed read. Tap the balance to change precision, open a row to inspect the amount and fee, or hide the balance to remove amounts and history from the DOM. Only display preferences persist, under `orien-v2-preview-display`. The standalone page blocks network access with its own content security policy.
+
+## Native integration boundary
+
+The host entry exports `mountHome(target, bridge, initial, onPreferences)`. It requires an explicitly provided bridge and the current display preferences. It has no preview fallback. The host must mount after unlock, call `refresh()` on its normal cadence and call `dispose()` when locking or leaving the view. It owns preference storage. The preview entry must stay out of the app bundle.
+
+- `src/services/tauri.ts` maps the existing Rust commands. `overview_now` reconciles local history before `activity` reads it. `wallets` checks that the selected address is still the expected one. Those commands can touch real data, so the preview never loads that module.
+- `src/services/wallet.ts` subscribes before the first read, clears the view on a switch and ignores late results. The existing extension emits `wallet-switched`. The in-app `use_wallet` path must also invalidate the view when ported. For production, prefer a single Rust snapshot that tags both results with the same account. Separate queries cannot detect a rapid switch away and back without an event.
+- `src/services/amount.ts` formats the decimal strings supplied by Rust. Rust owns arithmetic and fees. A missing balance displays a dash. Validator quorum comes from the backend.
+- `src/labels.ts` selects the strings to take from the 15 existing language packs at build time. Translate explicit labels only. The 1.x translation observer must stay outside the Svelte subtree. The nine built-in palettes use the existing local photos, mark and font. See [photo credits](../ui/scenes/SOURCES.md) and [font license](../ui/fonts/Jost-OFL.txt).
+
+## Next milestones
+
+1. Port navigation and lock lifecycle with isolated fixtures. Map the old preference keys, distinguish wallet errors from network failures, add name and validator resolution, and preserve row state on refresh with stable identifiers.
+2. Before running a native development build, separate its bundle ID, storage, shared CLI wallet path, keychain scope, updater and background services from production. Verify account changes, lock, resume and mobile safe areas with disposable data.
+3. Migrate SOL and token activity, contacts, explorer, mining and staking views. Port social features and mini apps independently. Keep signing, recovery and approvals behind the existing native controls as their screens move over.
+4. Check parity across desktop and mobile, including cold start, long histories, memory use, language changes and offline behavior. Keep shipping 1.x until the native build and rollback path have been validated.

@@ -1,0 +1,163 @@
+/* Built-in Orien palettes. Scope them to the mounted wallet. */
+
+.orien[data-theme="pearl"] {
+  color-scheme: dark;
+  --ground: #26272b;
+  --ground-deep: #1b1c1f;
+  --surface: #2e2f34;
+  --surface-hover: #35363c;
+  --ink: #eceef2;
+  --dim: #9a9ca3;
+  --line: #3a3b41;
+  --pearl-ink: #2b2c31;
+  --good: #a6e3c6;
+  --accent: #b8c7ff;
+  --glow: none;
+  --pearl: linear-gradient(115deg, #f4b6d4 0%, #b8c7ff 20%, #d3b6ff 38%, #a6ead6 56%, #f9dda4 74%, #f4b6d4 100%);
+  --brand: linear-gradient(115deg, #f4b6d4 0%, #b8c7ff 20%, #d3b6ff 38%, #a6ead6 56%, #f9dda4 74%, #f4b6d4 100%);
+  --scene: url("../../../ui/scenes/pearl.webp");
+}
+
+.orien[data-theme="daylight"] {
+  color-scheme: light;
+  --ground: #f3f3f7;
+  --ground-deep: #eaebf1;
+  --surface: #ffffff;
+  --surface-hover: #f1f1f6;
+  --ink: #1b1c22;
+  --dim: #5d6070;
+  --line: #dcdde5;
+  --pearl-ink: #26272e;
+  --good: #1f8a5b;
+  --accent: #6a5cf0;
+  --glow: radial-gradient(110% 55% at 50% -12%, rgba(170, 150, 255, 0.18), transparent 62%);
+  --pearl: linear-gradient(115deg, #e4e2ea 0%, #f1d3e1 14%, #d8d3f4 28%, #c9e8ec 42%, #e9eed6 56%, #f0d6e3 70%, #d3daf4 84%, #e4e2ea 100%);
+  --brand: linear-gradient(115deg, #9c6fc9 0%, #7489dc 16%, #b273c0 32%, #5c9fae 48%, #8c7dd8 64%, #c07aa9 80%, #7495d4 92%, #9c6fc9 100%);
+  --scene: url("../../../ui/scenes/daylight.webp");
+}
+
+.orien[data-theme="midnight"] {
+  color-scheme: dark;
+  --ground: #1a2031;
+  --ground-deep: #111626;
+  --surface: #212a3e;
+  --surface-hover: #29334b;
+  --ink: #e9eef8;
+  --dim: #96a1ba;
+  --line: #2e3852;
+  --pearl-ink: #0e1838;
+  --good: #9fe3cb;
+  --accent: #a9c1ff;
+  --glow: radial-gradient(120% 55% at 50% -12%, rgba(86, 118, 214, 0.22), transparent 62%);
+  --pearl: linear-gradient(115deg, #d2deff 0%, #98b0f0 14%, #dde7ff 28%, #8099e4 42%, #e5edff 56%, #93aaea 70%, #c4d3fb 84%, #d2deff 100%);
+  --brand: linear-gradient(115deg, #b8c7ff 0%, #9fd8ff 22%, #c7b8ff 44%, #a9e2ff 66%, #d8dcff 84%, #b8c7ff 100%);
+  --scene: url("../../../ui/scenes/midnight.webp");
+}
+
+.orien[data-theme="aurora"] {
+  color-scheme: dark;
+  --ground: #121b1b;
+  --ground-deep: #0a1212;
+  --surface: #172324;
+  --surface-hover: #1e2d2e;
+  --ink: #e5f3ee;
+  --dim: #8eaaa3;
+  --line: #233637;
+  --pearl-ink: #04281c;
+  --good: #8ff0c4;
+  --accent: #7fe3c4;
+  --glow: radial-gradient(90% 50% at 18% -8%, rgba(70, 230, 175, 0.2), transparent 62%), radial-gradient(80% 45% at 88% -4%, rgba(84, 156, 255, 0.16), transparent 60%);
+  --pearl: linear-gradient(115deg, #b9f6dd 0%, #62dcae 14%, #cbf8e6 28%, #42c996 42%, #d8fbea 56%, #55d2ab 70%, #a2ecd0 84%, #b9f6dd 100%);
+  --brand: linear-gradient(115deg, #7ff0c8 0%, #6fd3ff 24%, #b39dff 46%, #9ff59a 68%, #7ff0c8 100%);
+  --scene: url("../../../ui/scenes/aurora.webp");
+}
+
+.orien[data-theme="rose"] {
+  color-scheme: dark;
+  --ground: #1d191d;
+  --ground-deep: #131014;
+  --surface: #272127;
+  --surface-hover: #312931;
+  --ink: #f8eef3;
+  --dim: #b8a3b0;
+  --line: #392f38;
+  --pearl-ink: #380821;
+  --good: #a9e6c6;
+  --accent: #ff8fbd;
+  --glow: radial-gradient(100% 55% at 50% -12%, rgba(255, 110, 170, 0.26), transparent 62%);
+  --pearl: linear-gradient(115deg, #ffc6dd 0%, #f48aba 14%, #ffd3e5 28%, #e86ca5 42%, #ffdcea 56%, #ee80b3 70%, #fbb2d0 84%, #ffc6dd 100%);
+  --brand: linear-gradient(115deg, #ff8fbd 0%, #ffb8d6 24%, #f27aae 46%, #ffc4dc 68%, #ff8fbd 100%);
+  --scene: url("../../../ui/scenes/rose.webp");
+}
+
+.orien[data-theme="obsidian"] {
+  color-scheme: dark;
+  --ground: #0b0b0c;
+  --ground-deep: #000000;
+  --surface: #151517;
+  --surface-hover: #1d1d20;
+  --ink: #f3f3f5;
+  --dim: #9b9ba2;
+  --line: #262629;
+  --pearl-ink: #141418;
+  --good: #a6e3c6;
+  --accent: #d2d2de;
+  --glow: none;
+  --pearl: linear-gradient(115deg, #ececf1 0%, #b4b6c1 14%, #f5f5f8 28%, #9a9ca9 42%, #efeff3 56%, #a9abb7 70%, #d8d9e0 84%, #ececf1 100%);
+  --brand: linear-gradient(115deg, #f4b6d4 0%, #b8c7ff 20%, #d3b6ff 38%, #a6ead6 56%, #f9dda4 74%, #f4b6d4 100%);
+  --scene: url("../../../ui/scenes/obsidian.webp");
+}
+
+.orien[data-theme="ember"] {
+  color-scheme: dark;
+  --ground: #1c1a19;
+  --ground-deep: #121110;
+  --surface: #262321;
+  --surface-hover: #302c29;
+  --ink: #f7efe9;
+  --dim: #b4a69c;
+  --line: #37312d;
+  --pearl-ink: #3a1e08;
+  --good: #a9e6c6;
+  --accent: #ff9a4d;
+  --glow: radial-gradient(90% 45% at 50% -14%, rgba(255, 130, 50, 0.14), transparent 60%);
+  --pearl: linear-gradient(115deg, #ffd6ae 0%, #ffb57a 14%, #ffcf8e 28%, #ff9f66 42%, #ffe0b0 56%, #ffab72 70%, #ffc690 84%, #ffd6ae 100%);
+  --brand: linear-gradient(115deg, #ff9a4d 0%, #ffc857 24%, #ff7a45 46%, #ffb36b 68%, #ff9a4d 100%);
+  --scene: url("../../../ui/scenes/ember.webp");
+}
+
+.orien[data-theme="amethyst"] {
+  color-scheme: dark;
+  --ground: #1e1829;
+  --ground-deep: #140f1e;
+  --surface: #271f36;
+  --surface-hover: #302741;
+  --ink: #f1ecf8;
+  --dim: #a99cbf;
+  --line: #372c4b;
+  --pearl-ink: #1e0d38;
+  --good: #a6e6c9;
+  --accent: #b99cff;
+  --glow: radial-gradient(110% 55% at 50% -12%, rgba(150, 100, 240, 0.22), transparent 62%);
+  --pearl: linear-gradient(115deg, #dcbcff 0%, #b98aff 14%, #e6c8ff 28%, #9f6ff2 42%, #ecd4ff 56%, #ad7cf0 70%, #d1a8ff 84%, #dcbcff 100%);
+  --brand: linear-gradient(115deg, #c9a8ff 0%, #f0a8e6 24%, #a8b4ff 46%, #d8b8ff 68%, #c9a8ff 100%);
+  --scene: url("../../../ui/scenes/amethyst.webp");
+}
+
+.orien[data-theme="ruby"] {
+  color-scheme: dark;
+  --ground: #1d1819;
+  --ground-deep: #131011;
+  --surface: #272022;
+  --surface-hover: #31282b;
+  --ink: #f8eeef;
+  --dim: #b8a2a5;
+  --line: #3a2e31;
+  --pearl-ink: #2e070c;
+  --good: #a9e6c6;
+  --accent: #ff6b78;
+  --glow: radial-gradient(100% 55% at 50% -12%, rgba(255, 40, 50, 0.24), transparent 62%);
+  --pearl: linear-gradient(115deg, #ff9b98 0%, #ff7378 14%, #ffad9c 28%, #ff5f66 42%, #ffbcae 56%, #f26a72 70%, #ff8f88 84%, #ff9b98 100%);
+  --brand: linear-gradient(115deg, #ff5a5f 0%, #ff8a6a 24%, #ff3b4f 46%, #ff9d84 68%, #ff5a5f 100%);
+  --scene: url("../../../ui/scenes/ruby.webp");
+}

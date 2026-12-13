@@ -1,0 +1,87 @@
+// Subset of Overview and ActivityView in apps/wallet/src/lib.rs. Amounts
+// arrive formatted by Rust, with grouping and up to nine decimal places.
+export interface Overview {
+  address: string;
+  balance: string | null;
+  staked: string | null;
+  answered: number;
+  validators: number;
+  epoch: number;
+  quorum: boolean;
+}
+
+export interface ActivityEntry {
+  direction: 'sent' | 'received';
+  kind: 'payment' | 'claim' | 'refund' | 'fees' | 'mining' | 'unstaked' | null;
+  amount: string;
+  fee: string | null;
+  counterparty: string | null;
+  time: number;
+  note: 'staked' | 'unstake' | 'commission' | null;
+}
+
+export interface Snapshot {
+  overview: Overview;
+  entries: readonly ActivityEntry[];
+}
+
+export type WalletState =
+  | { status: 'loading' | 'unavailable' }
+  | { status: 'ready'; snapshot: Snapshot };
+
+export interface WalletSource {
+  read(): Promise<Snapshot>;
+  onSwitch(invalidate: () => void): Promise<() => void>;
+}
+
+// Subscribe before reading. Forget the old account synchronously on a switch,
+// even if a previous read or the subscription itself is still in flight.
+export function observeWallet(source: WalletSource, publish: (state: WalletState) => void) {
+  let disposed = false;
+  let generation = 0;
+  let unsubscribe: (() => void) | undefined;
+
+  let registering = false;
+
+  async function read(invalidate: boolean) {
+    if (disposed) return;
+    const request = ++generation;
+    if (invalidate) publish({ status: 'loading' });
+    try {
+      const snapshot = await source.read();
+      if (request === generation && !disposed) publish({ status: 'ready', snapshot });
+    } catch {
+      if (request === generation && !disposed) publish({ status: 'unavailable' });
+    }
+  }
+
+  async function refresh() {
+    if (disposed || registering) return;
+    // Leave the current view mounted during routine refreshes. Account
+    // switches, on the other hand, must clear it before starting a new read.
+    if (unsubscribe) return read(false);
+    registering = true;
+    publish({ status: 'loading' });
+    try {
+      const stop = await source.onSwitch(() => void read(true));
+      if (disposed) return stop();
+      unsubscribe = stop;
+    } catch {
+      if (!disposed) publish({ status: 'unavailable' });
+      return;
+    } finally {
+      registering = false;
+    }
+    await read(false);
+  }
+
+  void refresh();
+  return {
+    refresh,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      unsubscribe?.();
+    },
+  };
+}

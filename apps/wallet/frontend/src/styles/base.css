@@ -1,0 +1,65 @@
+@import './themes.css';
+
+@font-face {
+  font-family: 'Orien Jost';
+  src: url('../../../ui/fonts/Jost.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.orien, .orien * { box-sizing: border-box; }
+.orien {
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: var(--ink);
+  background: var(--glow), var(--ground-deep);
+  min-height: 100vh;
+  min-height: 100dvh;
+  isolation: isolate;
+  overflow-wrap: anywhere;
+  padding: max(18px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(28px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+}
+.orien button, .orien select {
+  appearance: none; -webkit-appearance: none;
+  padding: 0; border: none; margin: 0;
+  background: none; color: inherit; font: inherit;
+}
+.orien select, .orien button:enabled { cursor: pointer; touch-action: manipulation; }
+.orien :focus-visible, .orien .select:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
+.orien .pill, .orien .select {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: 50px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  background: var(--ground);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  position: relative;
+}
+.orien .select select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
+.orien .select option { color: var(--ink); background: var(--ground); }
+.orien .pill:hover, .orien .select:hover { background: var(--surface-hover); }
+@media (min-width: 860px) {
+  .orien::before {
+    content: '';
+    position: fixed;
+    pointer-events: none;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(#0006, transparent 180px), var(--scene) center / cover no-repeat;
+    opacity: 0.55;
+  }
+}
+@media (min-width: 860px) {
+  .orien[data-theme="daylight"]::before { background: var(--scene) center / cover no-repeat; }
+}
+@media (max-width: 740px) {
+  .orien { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .orien .pill, .orien .select { min-height: 44px; }
+}
