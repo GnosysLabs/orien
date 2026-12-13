@@ -16,6 +16,7 @@ pub const FOR: Duration = Duration::from_secs(6);
 pub enum Place {
     Room,
     Conversation(i64),
+    Group(i64),
 }
 
 #[derive(Default)]

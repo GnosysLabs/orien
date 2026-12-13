@@ -613,6 +613,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::social::routes())
         .merge(crate::notices::routes())
         .merge(crate::room::routes())
+        .merge(crate::groups::routes())
         .merge(crate::envelopes::routes())
         .merge(crate::translate::routes())
         .merge(crate::app_reports::routes())
@@ -852,7 +853,10 @@ async fn me(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let unread = store.unread(id)?;
     let notices = store.unseen_notices(id)?;
     let room_read = store.room_read(id)?;
-    Ok(Json(json!({ "account": account, "listings": listings, "unread": unread, "notices": notices, "room_read": room_read })).into_response())
+    // Groups apart: apps from before group chats couldn't clear them.
+    let group_unread = store.groups_unread(id)?;
+    Ok(Json(json!({ "account": account, "listings": listings, "unread": unread, "notices": notices, "room_read": room_read, "group_unread": group_unread }))
+        .into_response())
 }
 
 #[derive(Deserialize)]
