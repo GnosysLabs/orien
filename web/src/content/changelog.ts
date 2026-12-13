@@ -28,6 +28,15 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-13',
     products: ['wallet'],
+    version: '1.12.25',
+    title: 'Reposts, tidied',
+    changes: [
+      'Community: each post shows once, with the faces of who reposted it, and a repost brings the post back to the top.',
+    ],
+  },
+  {
+    date: '2026-12-13',
+    products: ['wallet'],
     version: '1.12.24',
     title: 'Reactions in messages',
     changes: [
