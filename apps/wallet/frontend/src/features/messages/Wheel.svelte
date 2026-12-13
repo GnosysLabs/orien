@@ -237,6 +237,16 @@
   .buttons button { flex: 1; height: 38px; min-width: 0; }
   .buttons .spin { flex: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .odds { margin-top: 12px; line-height: 1.5; }
+  @media (min-width: 640px) {
+    .stage { grid-template-columns: 280px minmax(0, 1fr); column-gap: 36px; justify-items: start; text-align: left; align-content: center; }
+    .stage > :global(*) { grid-column: 2; }
+    .stage > .wheel { grid-column: 1; grid-row: 1 / span 9; align-self: center; width: 280px; margin: 8px 0; }
+    h3 { margin-top: 0; }
+    .text { margin-left: 0; margin-right: 0; max-width: none; }
+    .won { margin-top: 10px; }
+    .buttons { order: 0; }
+    .odds { text-align: left; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .bulb, .slice.win, .won, .ready .coin { animation: none !important; }
     .bit { display: none; }

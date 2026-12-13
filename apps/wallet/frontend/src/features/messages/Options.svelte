@@ -102,7 +102,7 @@
 <svelte:window onkeydown={keyboard}/>
 <div class="overlay">
   <button class="veil" tabindex="-1" aria-label={t('Cancel')} disabled={busy} onclick={close}></button>
-  <div role="dialog" aria-modal="true" aria-label={t('Messages')} bind:this={dialog} tabindex="-1" class="dialog" class:large={panel.kind === 'photo'}>
+  <div role="dialog" aria-modal="true" aria-label={t('Messages')} bind:this={dialog} tabindex="-1" class="dialog" class:large={panel.kind === 'photo'} class:wide={panel.kind === 'wheel'}>
     <div class="bar"><small>{t('Messages')}</small>
       <button class="icon" disabled={busy} aria-label={t('Close')} onclick={close}><X size={16}/></button>
     </div>
@@ -243,6 +243,7 @@
   .dialog { position: relative; outline: none; background: var(--panel); padding: 15px 20px 21px; width: min(430px, 94vw); max-height: 86vh;
     border-radius: 15px; border: 1px solid var(--stroke); box-shadow: 0 18px 58px #0004; overflow: auto; display: grid; grid-template-columns: minmax(0,1fr); gap: 11px; font-size: 13px; }
   .large { width: min(86vw, 860px); }
+  .wide { width: min(720px, 94vw); padding: 15px 28px 26px; }
   .media { height: 58vh; --fit: contain; }
   .thumbnail { height: 58px; width: 58px; border-radius: 6px; overflow: hidden; }
   .thumbnail[aria-pressed=true] { outline: 2px solid var(--accent); }
