@@ -444,7 +444,6 @@
     {@render menu()}
     <h1><MessageCircle size={17}/>{t('Messages')}</h1>
     <div class="drag" data-tauri-drag-region></div>
-    {#if inbox?.name}<span>@{inbox.name}</span>{/if}
     {#if inbox}
       <button class="icon" title={t('Translate messages')} aria-label={t('Translate messages')}
         aria-pressed={translating} onclick={toggleTranslation}><Languages size={16}/></button>
@@ -497,13 +496,11 @@
   header { min-height: 50px; padding: 0 20px 0 var(--traffic, 26px); border-bottom: 1px solid var(--stroke); }
   .drag { flex: 1; align-self: stretch; }
   h1 { font-size: 13px; font-weight: 540; }
-  header span, .warning { color: var(--dim); font-size: 12px; }
-  .warning { padding: 10px; justify-content: center; border-bottom: 1px solid var(--stroke); }
+  .warning { color: var(--dim); font-size: 12px; padding: 10px; justify-content: center; border-bottom: 1px solid var(--stroke); }
   .messages > :is(.warning, main, .empty) { margin-left: var(--inset, 0px); }
   main { display: grid; grid-template-columns: clamp(260px, 24vw, 350px) minmax(0, 1fr); flex: 1; min-height: 0; }
   @media (max-width: 700px) {
     main { grid-template-columns: minmax(0, 1fr); }
     header { padding: 0 10px; gap: 5px; }
-    header span { display: none; }
   }
 </style>
