@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Ray from '../../components/Ray.svelte';
   import { useWalletSettings } from '../settings/navigation.ts';
   import { onMount, tick, untrack } from 'svelte';
   import { readingPosition } from './scroll.ts';
@@ -361,7 +362,7 @@
                       aria-pressed={!!(reaction.me || reaction.mine)} disabled={!allowed || updating}
                       onclick={() => change({ kind: 'react', chat: active.chat, id: message.id, emoji: reaction.emoji })}>{reaction.emoji} {reaction.count}</button>
                   {/each}
-                  {#if message.earned}<small>☀ +{message.earned} {message.earned === 1 ? 'Ray' : 'Rays'}</small>{/if}
+                  {#if message.earned}<small><Ray size={14}/> +{message.earned} {message.earned === 1 ? 'Ray' : 'Rays'}</small>{/if}
                 </div>
               {/if}
             </div>

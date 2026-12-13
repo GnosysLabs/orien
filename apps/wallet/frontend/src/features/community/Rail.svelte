@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Sun from '@lucide/svelte/icons/sun';
+  import Ray from '../../components/Ray.svelte';
   import Trophy from '@lucide/svelte/icons/trophy';
   import { display } from '../../preferences.svelte.ts';
   import { units } from '../../services/community.ts';
@@ -38,7 +38,7 @@
   {@const balance = Math.round((rays.balance + rays.pending) * 100) / 100}
   <section class="group">
     <button class="line name" onclick={() => f.dialog = {kind:'rays'}}>
-      <span class="sun"><Sun size={21}/></span><h2>{balance} Rays</h2>
+      <Ray size={22}/><h2>{balance} Rays</h2>
     </button>
     <p>{rays.reason || (balance >= rays.payout_min ? 'About ' + rays.estimate + ' ORN on Sunday' : (rays.payout_min - balance).toLocaleString() + ' Rays to payout')}</p>
     <div class="line muted">{t('Today')}<progress class="grow" max={rays.daily_cap} value={rays.today}></progress>{rays.today} / {rays.daily_cap}</div>

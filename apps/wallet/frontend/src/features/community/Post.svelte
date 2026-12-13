@@ -7,7 +7,7 @@
   import Reply from '@lucide/svelte/icons/reply';
   import Share from '@lucide/svelte/icons/share';
   import Smile from '@lucide/svelte/icons/smile-plus';
-  import Sun from '@lucide/svelte/icons/sun';
+  import Ray from '../../components/Ray.svelte';
   import Trash from '@lucide/svelte/icons/trash-2';
   import { display } from '../../preferences.svelte.ts';
   import { arrange, headlines, units, type Post } from '../../services/community.ts';
@@ -109,7 +109,7 @@
     {/if}
     {#if p.rays}
       <button class="line sun" onclick={() => f.rays?.active ? f.dialog = {kind:'rays'} : f.toast('Rays earned by the author')}>
-        <Sun size={13}/>+{p.rays} Rays
+        <Ray size={14}/>+{p.rays} Rays
       </button>
     {/if}
     {#if !p.parent}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Ray from '../../components/Ray.svelte';
   import { feed } from './feed.svelte.ts';
   import { chime } from './rewards.ts';
   const f = feed();
@@ -13,6 +14,7 @@
 {#if f.rays}
   {@const r = f.rays}
   <div class="line">
+    <Ray size={22}/>
     <h2 class="grow">{(r.balance+r.pending).toLocaleString()} Rays</h2>
     <button class="action tiny" aria-pressed={f.sound} onclick={() => {
       f.sound = !f.sound;

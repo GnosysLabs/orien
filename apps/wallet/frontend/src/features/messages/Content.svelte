@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Ray from '../../components/Ray.svelte';
   import Gift from '@lucide/svelte/icons/gift';
   import Globe from '@lucide/svelte/icons/globe';
   import { display } from '../../preferences.svelte.ts';
@@ -36,7 +37,7 @@
     <span><b>{jackpot ? 'JACKPOT! ' : ''}Won {message.wheel.orn} ORN</b><small>on the lucky wheel. Spin yours</small></span>
   </button>
 {:else if message.rays}
-  <strong>☀ {message.rays.people} people earned {message.rays.orn} ORN in Rays this week.</strong>
+  <strong><Ray size={17}/> {message.rays.people} people earned {message.rays.orn} ORN in Rays this week.</strong>
   <small>{message.rays.top?.map(p => p.name).join(' · ')}</small>
 {:else if message.kind === 'request' || message.kind === 'paid'}
   <span>{messageText(message, t)}{message.amount != null ? ' · ' + orn(message.amount) + ' ORN' : ''}</span>
