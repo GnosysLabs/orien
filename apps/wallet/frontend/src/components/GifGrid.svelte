@@ -1,0 +1,77 @@
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import { SvelteMap } from 'svelte/reactivity';
+  import { display } from '../preferences.svelte.ts';
+  import type { GifCache } from '../services/gifs.ts';
+  import type { Gif } from '../services/messages.ts';
+
+  let { gifs, cache, client, pick, square = false }: {
+    gifs: Gif[]; cache: GifCache; client: { picture?(url: string): Promise<string> };
+    pick: (gif: Gif) => void; square?: boolean;
+  } = $props();
+  const { t } = display();
+
+  // The picker replaces this grid on a new query. Within a query pages
+  // only append, so indices stay stable even when KLIPY repeats an item.
+  const visible = new Set<number>();
+  const pending = new Set<number>();
+  const images = new SvelteMap<number, string>();
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      const i = Number((entry.target as HTMLElement).dataset.index);
+      if (entry.isIntersecting) visible.add(i);
+      else {
+        visible.delete(i);
+        images.delete(i);
+      }
+    }
+    fill();
+  });
+  function observe(node: HTMLButtonElement) {
+    observer.observe(node);
+    return { destroy: () => observer.unobserve(node) };
+  }
+  onDestroy(() => {
+    visible.clear();
+    observer.disconnect();
+    observer.takeRecords();
+  });
+
+  // A fast scroll can pass many rows during one download. Recheck what's
+  // visible each time a slot opens, instead of queuing every passing tile.
+  function fill() {
+    for (const i of visible) {
+      if (pending.size >= 6) break;
+      if (!pending.has(i) && !images.has(i)) void preview(i);
+    }
+  }
+  async function preview(i: number) {
+    pending.add(i);
+    const url = gifs[i]!.preview;
+    let src = '';
+    try {
+      src = await cache.image(url, async () => url.startsWith('data:') ? url : client.picture?.(url) ?? '');
+    } catch { /* Retry if the tile comes back into view. */ }
+    if (visible.has(i)) images.set(i, src);
+    pending.delete(i);
+    fill();
+  }
+</script>
+
+<div class="grid" class:square>
+  {#each gifs as item, i}
+    <button use:observe data-index={i} aria-label="GIF" onclick={() => pick(item)}
+      style:aspect-ratio={square ? '1' : item.width && item.height ? item.width + '/' + item.height : '16/9'}>
+      {#if images.get(i)}<img src={images.get(i)} alt=""/>
+      {:else if images.has(i)}<small>{t('Not available')}</small>{/if}
+    </button>
+  {/each}
+</div>
+
+<style>
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 5px; }
+  button { position: relative; width: 100%; overflow: hidden; border-radius: 5px; background: var(--surface); }
+  .square button { border-radius: 7px; background: var(--selected); }
+  img, small { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  small { display: grid; place-items: center; color: var(--dim); }
+</style>

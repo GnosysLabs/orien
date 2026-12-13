@@ -207,7 +207,7 @@
         {/if}
       {/each}
     {:else if panel.kind === 'gifs' && draft}
-      <Picker {act} {picture} gif={item => {
+      <Picker {act} {client} gif={item => {
         draft!.gif = item;
         draft!.photos = [];
         close();

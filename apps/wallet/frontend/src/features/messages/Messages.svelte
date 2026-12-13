@@ -63,7 +63,7 @@
   const cache = new Map<string, Thread>();
   const attempted = new Map<string, number>();
   function picture(name: string) {
-    const known = pictures.get(name);
+    const known = mailbox.gifs.cachedImage(name) ?? pictures.get(name);
     if (known) return known;
     if (!client?.picture || disposed) return Promise.reject();
     const request = client.picture(name);
@@ -444,6 +444,7 @@
     window.addEventListener('focus', poll);
     return () => {
       disposed = true;
+      mailbox.gifs.leaveView();
       mailbox.target = undefined;
       ++threadVersion; ++inboxVersion;
       pictures.clear();

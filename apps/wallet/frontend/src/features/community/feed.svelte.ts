@@ -1,4 +1,5 @@
 import { createContext, tick } from 'svelte';
+import { GifCache } from '../../services/gifs.ts';
 import { rewards, chime, enabled } from './rewards.ts';
 import {
   append, cursor, freshPosts, problem, ready, visible, video,
@@ -32,10 +33,12 @@ const currentTime = () => Math.floor(Date.now() / 1000);
 // different Network account. Opening an existing thread restores its draft.
 export class FeedMemory {
   viewer?: number | null;
+  gifs = new GifCache();
   filter: Filter = 'people';
   drafts: Record<string, Draft> = $state({});
   reset() {
     this.viewer = undefined;
+    this.gifs = new GifCache();
     this.filter = 'people';
     this.drafts = {};
   }
@@ -121,6 +124,7 @@ export class FeedState {
 
   dispose() {
     this.disposed = true;
+    this.memory.gifs.leaveView();
     ++this.revision;
     ++this.route;
     ++this.rail;
@@ -146,7 +150,7 @@ export class FeedState {
   }
 
   picture = (name: string): Promise<string> => {
-    const old = this.pictures.get(name);
+    const old = this.memory.gifs.cachedImage(name) ?? this.pictures.get(name);
     if (old) return old;
     if (this.disposed) return Promise.reject();
     const data = this.client.picture(name);

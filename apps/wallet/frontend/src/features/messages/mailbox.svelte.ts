@@ -1,4 +1,5 @@
 import { createContext } from 'svelte';
+import { GifCache } from '../../services/gifs.ts';
 import type { Snapshot, WalletControls } from '../../services/wallet.ts';
 import type { Action, Draft, Messenger, Notice, Person, Status } from '../../services/messages.ts';
 
@@ -13,6 +14,7 @@ export const [useMessages, provideMessages] = createContext<{
 // and mute preference persist. Never serialize drafts, pictures or chat text.
 export class Mailbox {
   viewer = $state<number | null>();
+  gifs = new GifCache();
   read = $state(0);
   muted = $state(false);
   unread = $state(false);
@@ -32,6 +34,7 @@ export class Mailbox {
   account(viewer: number | null | undefined) {
     if (viewer === this.viewer) return;
     this.viewer = viewer;
+    this.gifs = new GifCache();
     this.unread = this.muted = false;
     this.read = 0;
     this.drafts = {};

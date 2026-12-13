@@ -1,13 +1,15 @@
 <script lang="ts">
   import { display } from '../../preferences.svelte.ts';
   import type { Act, Gif, Messenger } from '../../services/messages.ts';
-  import Picture from './Picture.svelte';
+  import GifGrid from '../../components/GifGrid.svelte';
+  import { useMessages } from './mailbox.svelte.ts';
   import { problem } from './model.ts';
 
-  let { act, picture, gif }: {
-    act: Act; picture: Messenger['picture']; gif: (item: Gif) => void;
+  let { act, client, gif }: {
+    act: Act; client: Messenger; gif: (item: Gif) => void;
   } = $props();
   const { t } = display();
+  const { mailbox } = useMessages();
   let query = $state('');
   const term = $derived(query.trim().toLowerCase());
   let gifs = $state.raw<Gif[]>([]);
@@ -19,10 +21,10 @@
     loading = true;
     issue = '';
     try {
-      const data = await act({ kind: 'gifs', term: q, page });
+      const data = await mailbox.gifs.page(q, page, () => act({ kind: 'gifs', term: q, page }));
       if (revision !== id) return;
       gifs = page === 1 ? data.gifs : [...gifs, ...data.gifs];
-      next = data.next;
+      next = data.next && data.next > page && data.gifs.length ? data.next : null;
     } catch (error) { if (revision === id) issue = problem(error); }
     finally { if (revision === id) loading = false; }
   }
@@ -32,25 +34,23 @@
     loading = true;
     gifs = [];
     next = null;
-    const timer = setTimeout(() => load(q, 1, id), 320);
+    const timer = setTimeout(() => load(q, 1, id), q ? 320 : 0);
     return () => { ++revision; clearTimeout(timer); };
   });
 </script>
 
 <input placeholder={t('Search')} aria-label={t('Search')} bind:value={query} maxlength="100" autocomplete="off"/>
 <small>GIFs by KLIPY</small>
-<div class="gifs">
-  {#each gifs as item}
-    <button aria-label="GIF" onclick={() => gif(item)}><Picture file={item.preview} load={picture} label="GIF"/></button>
-  {/each}
-</div>
+{#key term}
+  <div class="gifs">
+    <GifGrid {gifs} cache={mailbox.gifs} {client} pick={gif} square/>
+  </div>
+{/key}
 {#if loading}<small>{t('Loading…')}</small>
 {:else if issue}<p role="alert">{issue}</p><button class="action" onclick={() => load(term, next ?? 1, revision)}>{t('Try again')}</button>
 {:else if next}<button class="action" onclick={() => load(term, next!, revision)}>{t('Show more')}</button>
 {:else if !gifs.length}<small>{t('No results')}</small>{/if}
 
 <style>
-  .gifs { display: grid; overflow: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; max-height: 50vh; gap: 5px; }
-  .gifs button { position: relative; display: block; height: 0; padding: 0 0 100%; align-self: start; border-radius: 7px; overflow: hidden; background: var(--selected); }
-  .gifs button :global(span) { position: absolute; inset: 0; }
+  .gifs { overflow: auto; max-height: 50vh; }
 </style>
