@@ -617,23 +617,37 @@ mod tests {
     fn reposts_show_the_original_once_per_person_and_can_be_undone() {
         let (store, maya, sam, ana) = people();
         let post = store.add_post(maya, "First block mined", None).unwrap();
+        let newer = store.add_post(ana, "Hello all", None).unwrap();
         assert!(store.toggle_repost(sam, post).unwrap());
+        // The post shows once, back at the top, with who reposted it.
         let feed = store.feed(Some(ana), None, None, Some("people"), None, "repost", None).unwrap();
         assert_eq!(feed.len(), 2);
-        assert_eq!(feed[0]["id"], post, "a repost shows the original");
+        assert_eq!(feed[0]["id"], post, "a repost brings the original to the top");
         assert_eq!(feed[0]["reposted_by"]["name"], "Sam");
+        assert_eq!(feed[0]["reposters"]["count"], 1);
+        assert_eq!(feed[0]["reposters"]["people"][0]["name"], "Sam");
         assert_ne!(feed[0]["feed_id"], post);
-        assert_eq!(feed[1]["reposts"], 1);
+        assert_eq!(feed[1]["id"], newer);
         assert_eq!(store.notices_social_for_tests(maya).unwrap()[0]["kind"], "repost");
-        // Older apps don't see plain reposts.
-        assert_eq!(store.feed(Some(ana), None, None, Some("people"), None, "", None).unwrap().len(), 1);
-        // Reposting the repost reposts the original, and again takes it back.
+        // Older apps don't see plain reposts, and keep every post.
+        assert_eq!(store.feed(Some(ana), None, None, Some("people"), None, "", None).unwrap().len(), 2);
+        // On Sam's page, his repost shows as his.
+        let page = store.feed(Some(ana), None, None, None, Some(sam), "repost", None).unwrap();
+        assert_eq!(page.len(), 1);
+        assert_eq!(page[0]["reposted_by"]["name"], "Sam");
+        // A second repost: still once, both named, newest first.
         let repost_id = feed[0]["feed_id"].as_i64().unwrap();
         assert!(store.toggle_repost(ana, repost_id).unwrap());
+        let feed = store.feed(Some(maya), None, None, Some("people"), None, "repost", None).unwrap();
+        assert_eq!(feed.iter().filter(|p| p["id"] == post).count(), 1);
+        assert_eq!(feed[0]["reposters"]["count"], 2);
+        assert_eq!(feed[0]["reposters"]["people"][0]["name"], "Ana");
+        // Taken back: the other repost still shows.
         assert!(!store.toggle_repost(sam, post).unwrap());
         let feed = store.feed(Some(sam), None, None, Some("people"), None, "repost", None).unwrap();
         assert_eq!(feed.len(), 2);
-        assert_eq!(feed[1]["reposted"], false);
+        assert_eq!(feed[0]["reposted"], false);
+        assert_eq!(feed[0]["reposters"]["count"], 1);
         // A quote shows the original inside it.
         let quote = store.add_post(ana, "So good", None).unwrap();
         store.quote(quote, ana, post).unwrap();
@@ -642,7 +656,7 @@ mod tests {
         // Once the original is gone, plain reposts go and quotes say so.
         store.remove_own_post(maya, post).unwrap();
         let feed = store.feed(Some(sam), None, None, Some("people"), None, "repost", None).unwrap();
-        assert_eq!(feed.len(), 1);
+        assert_eq!(feed.len(), 2);
         assert_eq!(feed[0]["quote"]["gone"], true);
     }
 
