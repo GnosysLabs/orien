@@ -112,7 +112,7 @@
     if (!workspace?.refreshPage()) void refresh();
   }
 
-  async function network<T>(command: 'apps_request' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
+  async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'apps_request' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
     | 'validator_page_read' | 'validator_page_save' | 'validator_picture_remove' | 'settings_request' | 'wallet_request',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
@@ -162,6 +162,10 @@
     manager,
     settings: {
       request: request => network('settings_request', { request }),
+    },
+    exchanges: {
+      list: () => network('list_exchanges', {}),
+      open: id => network('open_exchange', { id }),
     },
     apps: {
       library: () => network('apps_request', { request: { kind: 'installed' } }),

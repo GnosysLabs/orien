@@ -1,5 +1,6 @@
 <script lang="ts">
   import BookUser from '@lucide/svelte/icons/book-user';
+  import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import Wallet from '@lucide/svelte/icons/wallet';
   import Pickaxe from '@lucide/svelte/icons/pickaxe';
   import Play from '@lucide/svelte/icons/play';
@@ -48,9 +49,9 @@
     if (focus) trigger?.focus({ preventScroll: true });
   }
   const groups = [
-    { title: null, links: [['Wallet', Wallet], ['Contacts', BookUser]] },
+    { title: null, links: [['Wallet', Wallet], ['Contacts', BookUser], ['Exchanges', ArrowLeftRight]] },
     { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Compass]] },
-    { title: 'Community', links: [['Messages', Message], ['Feed', Users], ['Apps', Blocks]] },
+    { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Apps', Blocks]] },
   ] as const;
 </script>
 
@@ -78,12 +79,14 @@
           {#if slim}<hr/>{:else}<h2>{t(group.title)}</h2>{/if}
         {/if}
         {#each group.links as [label, Icon]}
-          {@const future = (label === 'Feed' && !controls?.community) || (label === 'Staking' && !controls?.staking) || (label === 'Apps' && !controls?.apps)}
+          {@const future = (label === 'Community' && !controls?.community) || (label === 'Exchanges' && !controls?.exchanges)
+            || (label === 'Staking' && !controls?.staking) || (label === 'Apps' && !controls?.apps)}
           {@const current = label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}
           {@const unread = label === 'Messages' && messagesUnread}
           <div class:quick={label === 'Mining' && !!quick}>
             <button class="link" class:current class:unread class:mining={label === 'Mining' && !!miner?.active && !settings.hidden} aria-current={current ? 'page' : undefined}
-              aria-label={unread ? t(label) + ' · ' + t('Unread') : slim ? t(label) : undefined} disabled={future} title={future && !slim ? t('Not available') : undefined}
+              aria-label={unread ? t(label) + ' · ' + t('Unread') : slim ? t(label) : undefined} disabled={future} aria-haspopup={label === 'Exchanges' ? 'dialog' : undefined}
+              title={slim ? t(label) : future ? t('Not available') : undefined}
               onclick={() => { if (label === 'Wallet') reset(); else if (!future) open(label); }}>
               <Icon size={slim ? 18 : 16}/>
               {#if !slim}

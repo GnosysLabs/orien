@@ -37,13 +37,32 @@ const paymentActions: Record<string, [string, string, string]> = {
   'zh-TW': ['核對付款', '核對待處理的付款', '繼續付款'],
 };
 
+const exchangeLabels: Record<string, [string, string, string]> = {
+  de: ['Börsen', 'Unabhängige Börse', 'Soziales'],
+  es: ['Casas de cambio', 'Casa de cambio independiente', 'Social'],
+  fr: ['Plateformes d’échange', 'Plateforme indépendante', 'Social'],
+  hi: ['एक्सचेंज', 'स्वतंत्र एक्सचेंज', 'सामाजिक'],
+  id: ['Bursa', 'Bursa independen', 'Sosial'],
+  ja: ['取引所', '独立した取引所', 'ソーシャル'],
+  ko: ['거래소', '독립 거래소', '소셜'],
+  nl: ['Beurzen', 'Onafhankelijke beurs', 'Sociaal'],
+  pt: ['Corretoras', 'Corretora independente', 'Social'],
+  ru: ['Биржи', 'Независимая биржа', 'Общение'],
+  tr: ['Borsalar', 'Bağımsız borsa', 'Sosyal'],
+  vi: ['Sàn giao dịch', 'Sàn giao dịch độc lập', 'Xã hội'],
+  zh: ['交易所', '独立交易所', '社交'],
+  'zh-TW': ['交易所', '獨立交易所', '社交'],
+};
+
 export function additionalLabels(code: string) {
   const words = translations[code];
   if (!words) return {};
   if (words.length !== keys.length) throw new Error('Incomplete desktop labels for ' + code);
+  const [exchanges, independent, social] = exchangeLabels[code]!;
   const [review, pending, resume] = paymentActions[code]!;
   return {
     ...Object.fromEntries(keys.map((key, i) => [key, words[i]!])),
+    Exchanges: exchanges, 'Independent exchange': independent, Social: social,
     'Review payment': review, 'Review pending payment': pending, 'Resume payment': resume,
   };
 }

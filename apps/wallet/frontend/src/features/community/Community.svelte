@@ -104,7 +104,7 @@
     {#if f.board}
       {#if narrow && !v.query.about && !v.id}
         <div class="tabs mobile">
-          <button aria-pressed={!side} onclick={() => f.explore = false}>{t('Feed')}</button>
+          <button aria-pressed={!side} onclick={() => f.explore = false}>{t('Community')}</button>
           <button aria-pressed={side} onclick={() => f.explore = true}>{t('Explore')}</button>
         </div>
       {/if}

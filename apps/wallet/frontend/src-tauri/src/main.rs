@@ -3,6 +3,8 @@
 #[path = "../../../src/activity.rs"]
 mod activity;
 mod apps;
+// The shared exchange verifier uses the app catalog’s trusted signers.
+use apps as miniapps;
 use apps::profile_dir as folder;
 mod alerts;
 #[allow(dead_code)]
@@ -34,6 +36,8 @@ mod board {
 #[allow(dead_code)]
 #[path = "../../../src/contacts.rs"]
 mod contacts;
+#[path = "../../../src/exchanges.rs"]
+mod exchanges;
 mod explorer;
 #[path = "../../../src/large_pages.rs"]
 mod large_pages;
@@ -186,6 +190,22 @@ fn check_session(app: AppHandle, generation: u64) -> Result<()> {
     session(&app).check(generation)
 }
 
+#[tauri::command]
+async fn list_exchanges(app: AppHandle, generation: u64) -> Result<Vec<exchanges::Exchange>> {
+    session(&app).check(generation)?;
+    let list = exchanges::exchanges_list(app.clone())
+        .await
+        .map_err(|_| "unavailable")?;
+    session(&app).check(generation)?;
+    Ok(list)
+}
+
+#[tauri::command]
+fn open_exchange(app: AppHandle, generation: u64, id: String) -> Result<()> {
+    session(&app).check(generation)?;
+    exchanges::exchange_open(app, id).map_err(|_| "unavailable")
+}
+
 // Check before and after I/O. Locking during a refresh invalidates its response.
 async fn read<T: Send + 'static>(
     app: AppHandle,
@@ -253,6 +273,11 @@ fn main() {
     builder
         .manage(Mutex::new(Session::default()))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .register_asynchronous_uri_scheme_protocol(apps::SCHEME, |ctx, request, responder| {
             apps::serve(ctx.app_handle(), ctx.webview_label(), request, responder)
         })
@@ -302,6 +327,8 @@ fn main() {
             auto_unlock,
             lock,
             check_session,
+            list_exchanges,
+            open_exchange,
             payments::payment_quote,
             payments::submit_payment,
             transfers::transfer,

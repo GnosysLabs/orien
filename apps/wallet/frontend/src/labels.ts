@@ -53,7 +53,7 @@ export const labels = [
   'No checkpoints yet.', 'No wallets yet.', 'Nothing here yet.', "That isn't on the network yet.",
   'Your wallets', 'Search wallets', 'Your address', 'Send only SOL or USDC on Solana to this address.',
   'Wallet', 'Contacts', 'Add contact', 'Mining', 'Staking', 'Explorer', 'Community',
-  'Messages', 'Feed', 'Settings', 'Send', 'Receive', 'Confirmed', 'More', 'Total',
+  'Messages', 'Social', 'Exchanges', 'Independent exchange', 'Settings', 'Send', 'Receive', 'Confirmed', 'More', 'Total',
   'Notifications', 'Recents', 'No results', 'Open the explorer', 'Message',
   'Open', 'Close', 'Back', 'Dark', 'Light', 'Sort by', 'Not available', 'Your wallet',
   'Clear', 'Copy', 'Copied', 'Copy address', 'Currency', 'Connected to the network',

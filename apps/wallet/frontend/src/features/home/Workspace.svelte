@@ -22,6 +22,7 @@
   import Settings from '../settings/Settings.svelte';
   import { MiningSession } from '../miner/session.svelte.ts';
   import type { Destination, Panel } from './panels.ts';
+  import Exchanges from './Exchanges.svelte';
   import Sidebar from './Sidebar.svelte';
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
@@ -35,6 +36,7 @@
   const panelId = $props.id();
   let width = $state(window.innerWidth);
   let drawer = $state(false);
+  let showExchanges = $state(false);
   const compact = $derived(width < 1100);
   const split = $derived(width >= 940);
   const slim = $derived(split && (compact ? !drawer : settings.collapsed));
@@ -42,7 +44,7 @@
   $effect(() => { if (!compact) drawer = false; });
   let main = $state<HTMLElement>();
   let apps = $state<Apps>();
-  let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Feed' | 'Staking' | 'Settings'>();
+  let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Staking' | 'Settings'>();
   let staking = $state<Staking>();
   let community = $state<Community>();
   // A profile asked for from another page, shown once the feed is up.
@@ -79,8 +81,8 @@
   let settingsSection = $state<string>();
   export function showProfile(name: string) {
     if (!controls?.community) return;
-    if (community) { if (page !== 'Feed') open('Feed'); community.profile(name); }
-    else { pendingProfile = name; open('Feed'); }
+    if (community) { if (page !== 'Community') open('Community'); community.profile(name); }
+    else { pendingProfile = name; open('Community'); }
   }
   export function manageWallets() { settingsSection = 'wallets'; open('Settings'); }
   provideWalletSettings(manageWallets);
@@ -183,12 +185,16 @@
       return;
     }
     drawer = false;
-    if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Feed' || next === 'Settings' || (next === 'Staking' && controls?.staking)) {
+    if (next === 'Exchanges') {
+      showExchanges = !!controls?.exchanges;
+      return;
+    }
+    if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Settings' || (next === 'Staking' && controls?.staking)) {
       if (next === page) {
         if (next === 'Apps') apps?.home();
         else if (next === 'Explorer') explorer?.home();
         else if (next === 'Messages') messages?.home();
-        else if (next === 'Feed') community?.home();
+        else if (next === 'Community') community?.home();
         return;
       }
       sharedPost = undefined;
@@ -244,7 +250,7 @@
   }
 
   function keyboard(event: KeyboardEvent) {
-    if (sending) return;
+    if (sending || showExchanges) return;
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
     if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
@@ -267,7 +273,10 @@
 </script>
 
 <svelte:window bind:innerWidth={width} onkeydown={keyboard}/>
-<div class="workspace" class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:slim>
+{#if showExchanges && controls?.exchanges}
+  <Exchanges client={controls.exchanges} close={() => showExchanges = false}/>
+{/if}
+<div class="workspace" inert={showExchanges} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:slim>
   {#if mailbox.notice && !sending}
     {@const notice = mailbox.notice}
     <button class="action message-alert" onclick={() => openMessages(notice)}><Bell size={14}/>{t('New message')}</button>
@@ -300,16 +309,16 @@
       {:else if page === 'Staking' && controls?.staking}
         <Staking bind:this={staking} {menu} {banner} stakes={controls.staking} {snapshot} picture={controls.community?.picture ?? controls.messages?.picture}
           exit={leavePage} {refreshWallet} message={controls.messages ? openMessages : undefined}
-          profile={controls.community ? name => { pendingProfile = name; open('Feed'); } : undefined}
+          profile={controls.community ? name => { pendingProfile = name; open('Community'); } : undefined}
           explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}
           openLink={controls.community ? url => { void controls.community?.request(null, { kind: 'open', url }); } : undefined}/>
-      {:else if page === 'Feed' && controls?.community}
+      {:else if page === 'Community' && controls?.community}
         <Community bind:this={community} {menu} {banner} client={controls.community} memory={feedMemory}
           initialPost={sharedPost} exit={leavePage} tip={() => tipWallet(controls, snapshot)} message={openMessages}
           explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}/>
       {:else if page === 'Messages'}
         <Messages bind:this={messages} {mailbox} owner={snapshot.overview.address} names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))} {menu} {banner} client={controls?.messages} exit={leavePage}
-          openPost={controls?.community ? id => { open('Feed'); sharedPost = id; } : undefined}/>
+          openPost={controls?.community ? id => { open('Community'); sharedPost = id; } : undefined}/>
       {:else}
         <Explorer bind:this={explorer} {menu} {banner} read={controls?.explore} picture={profiles.picture}
           contacts={settings.hidden ? undefined : snapshot.contacts} exit={leavePage}

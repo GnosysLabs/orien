@@ -47,8 +47,12 @@
       'Pick a validator and the amount to stake behind it.',
       'Review and confirm. You earn a share of each hour’s fees and new ORN.',
     ] },
-    { group: 'Orien Network', title: 'Post and tip in the Feed', steps: [
-      'Click <b>Feed</b> in the sidebar.',
+    { group: 'Getting ORN', title: 'Find an exchange', steps: [
+      'Click <b>Exchanges</b> in the sidebar.',
+      'Click <b>Open</b> beside an exchange to view its ORN trading pair in your browser.',
+    ] },
+    { group: 'Orien Network', title: 'Post and tip in Community', steps: [
+      'Click <b>Community</b> in the sidebar.',
       'Write in <b>What’s happening?</b>, add photos, a GIF or a poll, and click <b>Post</b>.',
       'Under a post you like, click <b>Tip</b>, pick an amount and confirm.',
     ], note: 'Posting and tipping need a linked wallet. Tips are payments and can’t be undone.' },

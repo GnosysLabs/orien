@@ -112,6 +112,14 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
       miner: sampleMiner(() => active.address, scenario === 'Empty wallet', scenario === 'Catching up' || scenario === 'Validators offline'),
       payments: samplePayments(accounts, selected, scenario === 'Pending payment', scenario === 'Interrupted send'),
       explore: sampleExplorer(),
+      exchanges: {
+        async list() {
+          return scenario === 'Validators offline' ? [] : [{
+            id: 'xendris', name: 'Xendris', logo: '', about: 'A spot exchange.', pairs: [{ pair: 'ORN/USDT' }],
+          }];
+        },
+        async open() { /* The offline preview never opens external sites. */ },
+      },
       messages,
       staking: sampleStakes(),
       community,

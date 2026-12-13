@@ -55,7 +55,19 @@ export interface WalletSummary {
   solanaAddress?: string | null;
 }
 
+export interface Exchange {
+  id: string;
+  name: string;
+  about: string;
+  logo: string;
+  pairs: { pair: string }[];
+}
+
 export interface WalletControls {
+  exchanges?: {
+    list(): Promise<Exchange[]>;
+    open(id: string): Promise<void>;
+  };
   apps?: AppsClient;
   community?: CommunityClient;
   miner?: Miner;
