@@ -26,6 +26,18 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-13',
+    products: ['wallet'],
+    version: '1.12.24',
+    title: 'Reactions in messages',
+    changes: [
+      'Messages: react to a message with an emoji or reply to it, like the group chat. A message that is only an emoji or two shows big.',
+      'Click anyone’s picture to see a mini profile card.',
+      'Profiles: the tabs scroll away with the page, and network posts shared to the group chat show in full.',
+      'Theme Store and lucky wheel fixes.',
+    ],
+  },
+  {
     date: '2026-12-12',
     products: ['wallet'],
     version: '1.12.23',
