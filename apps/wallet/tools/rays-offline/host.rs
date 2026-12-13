@@ -1,3 +1,4 @@
+mod live;
 // Independent host for the wallet's real UI. Only the bundled offline Market
 // is registered. No wallet profile, credentials, updater or network client.
 use serde_json::{Value, json};
@@ -87,6 +88,7 @@ pub fn run() {
         return;
     }
     let mut context = tauri::generate_context!();
+    let source = live::Live::install(&mut context);
     let probe = std::env::args().nth(1).as_deref() == Some("--check-webview");
     if probe {
         let window = &mut context.config_mut().app.windows[0];
@@ -112,8 +114,13 @@ pub fn run() {
                 })
                 .build(),
         )
+        .manage(source)
         .manage(Mutex::new(market))
-        .invoke_handler(tauri::generate_handler![market_call, offline_ready])
+        .invoke_handler(tauri::generate_handler![
+            market_call,
+            offline_ready,
+            live::ui_change
+        ])
         .run(context)
         .expect("offline app");
 }

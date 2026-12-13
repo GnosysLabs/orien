@@ -1,5 +1,6 @@
 """Stage a separate native build. No files in the shipping wallet are modified."""
-import json, shutil
+import json, shutil, sys
+hot = '--hot' in sys.argv
 from pathlib import Path
 here = Path(__file__).resolve().parent
 wallet = here.parents[1]
@@ -13,11 +14,16 @@ for folder in ('ui','icons','capabilities'):
 for name in ('Cargo.lock','build.rs','src/main.rs'):
     shutil.copyfile(wallet/name,stage/name)
 shutil.copyfile(here/'host.rs',stage/'src/lib.rs')
+shutil.copyfile(here/'live.rs',stage/'src/live.rs')
+(stage/'src/ui-root.txt').write_text(str(wallet/'ui') if hot else '')
 manifest = (wallet/'Cargo.toml').read_text().replace('../../crates/',str(wallet.parents[1]/'crates')+'/').replace('../../third_party/',str(wallet.parents[1]/'third_party')+'/')
 (stage/'Cargo.toml').write_text(manifest)
 config=json.loads((wallet/'tauri.conf.json').read_text())
 config['identifier']='network.orien.rays.offline'
 config['productName']='Orien Wallet Rays Offline'
+if hot:
+    config['identifier'] += '.dev'
+    config['productName'] = 'Orien Wallet Rays Hot Reload'
 config['app']['windows'][0].update(title='Orien Wallet · Offline',visible=True)
 policy="default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'none'; form-action 'none'; object-src 'none'"
 config['app']['security'].update(csp=policy,devCsp=policy)
@@ -25,9 +31,11 @@ config['bundle'].update(createUpdaterArtifacts=False,targets=['app'],macOS={'min
 config.pop('plugins',None)
 (stage/'tauri.conf.json').write_text(json.dumps(config,indent=2))
 page=(wallet/'ui/index.html').read_text()
+rules=[]
 def replace(old,new):
     global page
     assert page.count(old)==1,old
+    rules.append((old,new))
     page=page.replace(old,new)
 replace('</header>','''<div id="offline-left"><strong>OFFLINE</strong><select aria-label="Test account" id="offline-account"></select></div>
 <div id="offline-right"><button id="offline-feed">Feed</button><button id="offline-chat">Chat</button><button id="offline-reset" title="Restore sample posts and clear local Rays">Reset</button></div>
@@ -53,5 +61,10 @@ replace('  async function home() {','''  async function home() { leaveRoom(); cm
 replace('  loadBook().then(loadIcons).then(start).then(syncBook).catch((e) => { covered(false); problem("welcome-problem", e); });','')
 replace('  invoke("board_me").then((me) => { board.me = me; if (me) { stepSwaps(); roomDot(); marketNews(); } }).catch(() => {});','')
 replace('  setTimeout(ryLoad, 1500);',(here/'offline.js').read_text())
+if hot:
+    replace('<head>', '<head>\n<script>\n'+(here/'reload.js').read_text()+'\n</script>')
+    replace('<strong>OFFLINE</strong>', '<strong id="hot-status" title="Watching apps/wallet/ui">OFFLINE · HOT</strong>')
+    replace('    const cards = document.querySelectorAll', '    await window.restoreOfflineView();\n    const cards = document.querySelectorAll')
+(stage/'src/rules.json').write_text(json.dumps(rules))
 (stage/'ui/index.html').write_text(page.replace('localStorage', 'sessionStorage'))
 print(stage)
