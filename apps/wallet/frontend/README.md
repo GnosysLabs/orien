@@ -50,7 +50,7 @@ Build the desktop assets with `pnpm build:desktop`, then run `cargo build --rele
 
 The bundled Windows preview can send **real ORN**. Each payment, including resuming a pending payment, requires a new Windows authentication prompt with the amount, fee and both addresses. Encrypted wallets also require a wallet password in a native dialog. Windows SOL and USDC transfers and Linux payments remain disabled.
 
-The Linux Debian bundle includes `network.orien.wallet2.policy` under `/usr/share/polkit-1/actions/`. A per-user install needs this file installed separately by an administrator before unlocking an existing profile. The action requires authentication by the active user each time. The wallet never needs to run as root.
+The Linux Debian bundle installs `network.orien.wallet2.policy` under `/usr/share/polkit-1/actions/`. Standalone builds without that policy show **Set up Linux unlock** on the lock screen. The desktop authentication agent requests administrator approval once. Only the system installer receives elevated privileges, with the packaged policy as its input. Setup leaves the wallet locked. **Unlock** still requires the active user to authenticate. First-wallet creation and restore do not require the system policy.
 
 Before shipping, exercise creation, cancellation, restore and returning-user unlock on both platforms. Verify a signed upgrade from the released 1.x packages, including a rollback, and a follow-up 2.x update. Test an active miner, a stopped miner and a failed update with disposable profiles.
 

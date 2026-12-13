@@ -14,6 +14,8 @@ mod biometric;
 mod community;
 mod device;
 mod linking;
+#[cfg(target_os = "linux")]
+mod linux_auth;
 #[allow(dead_code)]
 #[path = "../../../src/pair.rs"]
 mod pair;
@@ -153,6 +155,8 @@ async fn open_session(app: AppHandle, automatic: bool) -> Result<Option<u64>> {
     let generation = {
         let mut state = session(&app);
         if automatic && (state.generation != 0 || !device::skip_launch_lock(&app)) {
+            #[cfg(target_os = "linux")]
+            linux_auth::ready()?;
             return Ok(None);
         }
         state.lock();
@@ -160,11 +164,7 @@ async fn open_session(app: AppHandle, automatic: bool) -> Result<Option<u64>> {
     };
     if !automatic {
         #[cfg(target_os = "linux")]
-        if !std::path::Path::new("/usr/share/polkit-1/actions/network.orien.wallet2.policy")
-            .is_file()
-        {
-            return Err("linux-auth");
-        }
+        linux_auth::ready()?;
         tauri::async_runtime::spawn_blocking(|| {
             authenticate("access your wallet and messages in Orien Wallet 2.0")
         })
@@ -323,6 +323,8 @@ fn main() {
             apps::apps_request,
             unlock,
             auto_unlock,
+            #[cfg(target_os = "linux")]
+            linux_auth::install_linux_auth,
             wallets::setup::needs_setup,
             wallets::setup::create_first_wallet,
             lock,
