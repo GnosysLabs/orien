@@ -202,7 +202,7 @@
   .selected div { min-width: 0; }
   .selected button { flex: none; }
   .lookup { color: var(--accent); padding: 8px 0; }
-  .result { padding: 9px 4px; text-align: left; gap: 9px; border-bottom: 1px solid var(--divider); width: 100%; }
+  .result { padding: 9px 8px; text-align: left; gap: 9px; border-bottom: 1px solid var(--divider); width: 100%; border-radius: 6px; }
   .identity { min-width: 0; }
   small { display: block; font-size: 11px; margin-top: 2px; }
   p { margin-top: 9px; font-size: 12px; }
