@@ -12,7 +12,7 @@
   } = $props();
 
   const { t } = display();
-  const buttons: HTMLButtonElement[] = [];
+  const buttons = $state<HTMLButtonElement[]>([]);
 
   function navigate(event: KeyboardEvent, index: number) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;

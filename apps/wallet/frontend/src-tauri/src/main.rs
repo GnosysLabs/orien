@@ -3,6 +3,8 @@
 #[path = "../../../src/activity.rs"]
 mod activity;
 mod explorer;
+#[cfg(feature = "live")]
+mod live;
 mod messages;
 #[allow(dead_code)]
 #[path = "../../../src/money.rs"]
@@ -176,7 +178,12 @@ async fn wallet_balances(
 }
 
 fn main() {
-    tauri::Builder::default()
+    let context = tauri::generate_context!();
+    let builder = tauri::Builder::default();
+    #[cfg(feature = "live")]
+    let (builder, context) = live::configure(builder, context);
+
+    builder
         .manage(Mutex::new(Session::default()))
         .plugin(
             tauri_plugin_window_state::Builder::default()
@@ -206,7 +213,7 @@ fn main() {
             wallet_balances,
             read_solana
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Could not start Orien Wallet 2.0");
 }
 

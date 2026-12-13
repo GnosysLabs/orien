@@ -12,6 +12,7 @@
     "build:preview": "node scripts/preview.mjs",
     "build:desktop": "vite build --mode desktop",
     "build:mac": "node scripts/mac.mjs",
+    "build:live": "node scripts/mac.mjs --live",
     "build:host": "vite build --mode host",
     "test": "node --experimental-strip-types --test tests/*.test.ts"
   },

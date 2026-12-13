@@ -7,7 +7,10 @@ import { fileURLToPath } from 'node:url';
 if (process.platform !== 'darwin') throw new Error('Build the Mac app on macOS.');
 const root = fileURLToPath(new URL('../src-tauri/', import.meta.url));
 const target = resolve(root, 'target');
-const bundle = resolve(target, 'release/bundle/macos/Orien Wallet 2.0.app');
+const live = process.argv.includes('--live');
+const productName = live ? 'Orien Wallet 2.0 Live' : 'Orien Wallet 2.0';
+const identifier = live ? 'network.orien.wallet2.live' : 'network.orien.wallet2.preview';
+const bundle = resolve(target, 'release/bundle/macos', productName + '.app');
 const env = { ...process.env, CARGO_TARGET_DIR: target };
 for (const key of Object.keys(env)) {
   if (key.startsWith('APPLE_') || key.startsWith('TAURI_SIGNING_')) delete env[key];
@@ -15,10 +18,16 @@ for (const key of Object.keys(env)) {
 function run(tool, args) {
   execFileSync(tool, args, { cwd: root, stdio: 'inherit', env });
 }
-run('cargo', ['tauri', 'build', '--ci', '--bundles', 'app', '--no-sign', '--', '--locked']);
+const args = ['tauri', 'build', '--ci', '--bundles', 'app', '--no-sign'];
+if (live) {
+  env.ORIEN_LIVE_NODE = execFileSync('which', ['node'], { encoding: 'utf8' }).trim();
+  env.VITE_ORIEN_LIVE = 'true';
+  args.push('--features', 'live', '--config', JSON.stringify({ productName, identifier }));
+}
+run('cargo', [...args, '--', '--locked']);
 const plist = resolve(bundle, 'Contents/Info.plist');
-const identifier = execFileSync('plutil', ['-extract', 'CFBundleIdentifier', 'raw', plist], { encoding: 'utf8' });
-if (identifier.trim() !== 'network.orien.wallet2.preview') throw new Error('Unexpected bundle ID');
+const actual = execFileSync('plutil', ['-extract', 'CFBundleIdentifier', 'raw', plist], { encoding: 'utf8' });
+if (actual.trim() !== identifier) throw new Error('Unexpected bundle ID');
 if (!readFileSync(resolve(bundle, 'Contents/Resources/icon.icns')).equals(readFileSync(resolve(root, '../../icons/icon.icns')))) {
   throw new Error('App icon differs from Orien Wallet');
 }

@@ -21,6 +21,7 @@ pnpm dev
 
 | Command | Result |
 | --- | --- |
+| `pnpm build:live` | Local Mac app with Vite hot updates for the native desktop UI |
 | `pnpm build:mac` | Local macOS app with the 1.x icon and an ad hoc signature |
 | `pnpm build:desktop` | The desktop webview assets in `dist-desktop/` |
 | `pnpm build:preview` | Self-contained `dist/Orien Wallet 2.0 Preview.html` for offline review |
@@ -28,6 +29,14 @@ pnpm dev
 | `pnpm build:host` | ESM entry `dist-host/wallet.js`, stylesheet `dist-host/assets/host.css` and local assets |
 | `pnpm check` | Strict TypeScript and Svelte diagnostics |
 | `pnpm test` | Focused Node tests for amounts, filters, selection keys and wallet lifecycle |
+
+## Live editing on Mac
+
+Run `pnpm build:live` once, then open `src-tauri/target/release/bundle/macos/Orien Wallet 2.0 Live.app`. Leave it open while editing this checkout. The lock screen says “2.0 Live” when connected. This build uses the same native commands and existing wallet profile as the Mac preview, with its own window and display preferences. `pnpm dev` still serves the sample app separately.
+
+The Live bundle starts its own Vite server on `127.0.0.1:14202` in desktop mode. Quitting the app stops the server. If the port is busy or the checkout or Node executable is unavailable, the bundled interface opens with a notice. Keep the checkout and its installed dependencies in place. This app is local to the development Mac.
+
+Saving a Svelte component or CSS updates the open window. Replacing a component can reset its own state. A full page reload returns to the lock screen and clears in-memory drafts. Rebuild Live after changes to Rust, Tauri settings or the launcher. The regular `pnpm build:mac` app always uses embedded assets.
 
 ## Mac app
 

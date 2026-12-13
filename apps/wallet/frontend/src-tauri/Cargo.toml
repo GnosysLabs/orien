@@ -8,6 +8,10 @@ description = "Orien Wallet 2.0 desktop preview"
 # Independent entry point and bundle. Do not initialize the 1.x app or its services.
 [workspace]
 
+[features]
+# Only the local Live app runs a Vite child process.
+live = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
