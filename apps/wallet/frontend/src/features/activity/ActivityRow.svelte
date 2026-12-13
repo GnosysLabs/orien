@@ -16,7 +16,7 @@
   const view = display();
   const { t } = view;
   const row = $derived(describe(entry));
-  const party = $derived(shortName(entry));
+  const party = $derived(entry.kind === 'fees' ? entry.name : shortName(entry));
   const received = $derived(entry.direction === 'received');
   const date = $derived(new Date(entry.time * 1000));
   const label = $derived(party || t(row.title));

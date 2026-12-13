@@ -42,7 +42,7 @@ export class ActivityProfiles {
     const addresses: string[] = [];
     for (const entry of entries) {
       const address = entry.counterparty;
-      if (!address || official[address] || (this.checked.get(address) ?? 0) > now) continue;
+      if (!address || validator(entry, this.owner) || official[address] || (this.checked.get(address) ?? 0) > now) continue;
       this.checked.set(address, now + 300_000);
       addresses.push(address);
     }
@@ -73,8 +73,11 @@ export class ActivityProfiles {
 
   identify(entry: Row): Row {
     const account = validator(entry, this.owner);
-    const page = account && this.validators.get(account);
-    if (page && page.name) {
+    if (account) {
+      // Contacts and payment profiles identify the operator. Only the
+      // validator directory can supply the identity for staking activity.
+      const page = this.validators.get(account);
+      if (!page?.name) return { ...entry, name: undefined, avatar: undefined };
       return { ...entry, name: page.name, avatar: { name: page.name, file: page.picture, load: this.picture } };
     }
     const address = entry.counterparty;

@@ -4,6 +4,7 @@ import { setImmediate } from 'node:timers/promises';
 import { includesAddress, displayedAmount, matches, indexActivity, startOfPeriod } from '../src/features/activity/activity.ts';
 import { ActivityProfiles } from '../src/features/activity/profiles.ts';
 import { sampleStakes } from '../src/preview/staking.ts';
+import { samplePayments } from '../src/preview/payments.ts';
 import { loadPage, orn, searchTarget } from '../src/services/explorer.ts';
 import { formatAmount } from '../src/services/amount.ts';
 import { observeWallet, type Snapshot, type WalletState } from '../src/services/wallet.ts';
@@ -47,10 +48,24 @@ test('staking uses the validator page while payments to its operator keep the pe
   const staking = sampleStakes();
   const dir = await staking.validators();
   dir.validators[0]!.profile!.picture = 'validator.png';
-  const profiles = new ActivityProfiles(reward.counterparty!, {
-    staking, choose() {}, async balances() { return {}; },
+  const address = reward.counterparty!;
+  const payments = samplePayments([sample], () => sample, false, false);
+  payments.pictures = async () => ({ [address]: { name: 'Operator', picture: 'operator.png' } });
+  const profiles = new ActivityProfiles(address, {
+    staking, payments, choose() {}, async balances() { return {}; },
   });
+
+  // A saved contact is already present, and the personal lookup for a
+  // payment to the same address can finish before the validator lookup.
+  assert.equal(profiles.identify(reward).name, undefined);
+  profiles.lookup([payment]);
+  await setImmediate();
+  assert.equal(profiles.identify(payment).avatar?.file, 'operator.png');
   profiles.lookup(rows);
+  const pending = profiles.identify(reward);
+  assert.equal(pending.name, undefined);
+  assert.equal(pending.avatar, undefined);
+  assert.equal(pending.counterparty, address);
   await setImmediate();
   for (const row of [reward, ownFees, ...rows.filter(r => r.note)]) {
     const display = profiles.identify(row);
