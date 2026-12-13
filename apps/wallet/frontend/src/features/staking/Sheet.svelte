@@ -4,7 +4,8 @@
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, grouped, long, plain, toUnits, when, type Checked, type Order } from '../../services/staking.ts';
+  import { brief, grouped, plain, toUnits, type Checked, type Order } from '../../services/staking.ts';
+  import { stakingTime, stakingMessage } from './copy.ts';
   import Avatar from './Face.svelte';
   import { message, type StakingSession } from './session.svelte.ts';
 
@@ -13,7 +14,8 @@
     session: StakingSession; ask: Ask; balance: string | null; picture?: Messenger['picture'];
     close: () => void; done: () => void;
   } = $props();
-  const { t } = display();
+  const { t, format } = display();
+  const { when, long, rise, returned } = stakingTime(t, format);
   const now = $derived(session.now!);
   let text = $state('');
   let password = $state('');
@@ -44,20 +46,21 @@
     if (ask.action === 'commission') {
       const m = /^(\d{1,2})(?:[.,](\d{1,4}))?%?$/.exec(value);
       const rate = m ? Number(m[1] + '.' + (m[2] || 0)) : NaN;
-      return rate >= 0 && rate <= Number(now.most_commission) ? '' : 'Enter a commission from 0 to ' + now.most_commission + '.';
+      return rate >= 0 && rate <= Number(now.most_commission) ? '' : format('Enter a commission from 0 to {0}.', now.most_commission);
     }
     const amount = toUnits(value);
     const least = toUnits(now.least) ?? 0n;
-    if (amount === null || amount === 0n) return 'Enter an amount, such as 12 or 0.25.';
-    if (ask.action === 'stake' && amount < least) return 'The least you can stake is ' + now.least + ' ORN.';
+    if (amount === null || amount === 0n) return t('Enter an amount, such as 12 or 0.25.');
+    if (ask.action === 'stake' && amount < least) return format('The least you can stake is {0} ORN.', now.least);
     if (most !== null && amount > most) return ask.action === 'stake'
-      ? 'That is more than this wallet holds once the fee is added.' : 'That is more than you have behind this validator.';
+      ? t('That is more than this wallet holds once the fee is added.') : t('That is more than you have behind this validator.');
     return '';
   });
   const ready = $derived(!!text.trim() && !wrong && now.open && !busy);
-  const label = $derived(busy ? '' : checked?.caution
+  const title = $derived(t(ask.action === 'stake' ? 'Stake ORN' : ask.action === 'unstake' ? 'Unstake ORN' : 'Set commission'));
+  const label = $derived(t(checked?.caution
     ? (ask.action === 'stake' ? 'Stake anyway' : 'Unstake anyway')
-    : ask.action === 'stake' ? 'Stake' : ask.action === 'unstake' ? 'Unstake' : 'Set commission');
+    : ask.action === 'stake' ? 'Stake' : ask.action === 'unstake' ? 'Unstake' : 'Set commission'));
 
   onMount(() => { void tick().then(() => (field ?? dialog)?.focus()); });
   function edit() { checked = undefined; issue = ''; }
@@ -82,21 +85,21 @@
       if (sent.earlier) {
         // A payment signed earlier had to finish first; this order is not made yet.
         checked = undefined;
-        issue = 'An earlier payment was still waiting and is now final. Press the button again.';
+        issue = t('An earlier payment was still waiting and is now final. Press the button again.');
         return;
       }
       const shown = ask.action === 'commission' ? order().action === 'commission' ? (order() as { percent: string }).percent : '' : grouped(toUnits(text.trim()) ?? 0n);
       finished = ask.action === 'stake'
-        ? { title: shown + ' ORN staked', say: 'They start earning from the next hour.' }
+        ? { title: format('{0} ORN staked', shown), say: t('They start earning from the next hour.') }
         : ask.action === 'unstake'
-          ? { title: shown + ' ORN on their way back', say: 'They return to your balance ' + when(now.wait_hours) }
-          : { title: 'Commission set to ' + shown + '%', say: 'The new rate applies from the next hour.' };
+          ? { title: format('{0} ORN on their way back', shown), say: returned(now.wait_hours) }
+          : { title: format('Commission set to {0}%', shown), say: t('The new rate applies from the next hour.') };
       done();
     } catch (error) {
       const failure = message(error);
-      if (failure === 'password: needed') { asking = true; issue = 'This wallet has a password. Type it to go on.'; }
-      else if (failure === 'password: wrong') issue = "That is not this wallet's password.";
-      else { checked = undefined; issue = failure; }
+      if (failure === 'password: needed') { asking = true; issue = t('This wallet has a password. Type it to go on.'); }
+      else if (failure === 'password: wrong') issue = t("That is not this wallet's password.");
+      else { checked = undefined; issue = stakingMessage(failure, t, format); }
     } finally { busy = false; }
   }
   function keydown(event: KeyboardEvent) {
@@ -107,64 +110,64 @@
 <svelte:window onkeydown={keydown}/>
 <div class="overlay">
   <button class="veil" tabindex="-1" aria-label={t('Cancel')} disabled={busy} onclick={close}></button>
-  <div class="dialog" role="dialog" aria-modal="true" aria-label={ask.action === 'stake' ? 'Stake ORN' : ask.action === 'unstake' ? 'Unstake ORN' : 'Set commission'} tabindex="-1" bind:this={dialog}>
-    <div class="bar"><h3>{ask.action === 'stake' ? 'Stake ORN' : ask.action === 'unstake' ? 'Unstake ORN' : 'Set commission'}</h3>
+  <div class="dialog" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" bind:this={dialog}>
+    <div class="bar"><h3>{title}</h3>
       <button class="icon" disabled={busy} aria-label={t('Close')} onclick={close}><X size={16}/></button></div>
     {#if finished}
       <div class="finished">
         <span class="tick"><Check size={22} strokeWidth={2.6}/></span>
         <strong>{finished.title}</strong>
         <p>{finished.say}</p>
-        <button class="action primary" onclick={close}>Done</button>
+        <button class="action primary" onclick={close}>{t('Done')}</button>
       </div>
     {:else}
       {#if validator && who}
         <div class="who"><Avatar name={who.name} file={who.picture} load={picture} size={40}/>
-          <div><b>{who.name}</b><small>{who.operator ? 'Run by ' + who.operator : ''}</small></div></div>
+          <div><b>{who.name}</b><small>{who.operator ? format('Run by {0}', who.operator) : ''}</small></div></div>
       {/if}
       <label>
-        <span class="row"><span>{ask.action === 'commission' ? 'Commission' : 'Amount'}</span>
-          <small>{#if ask.action === 'stake' && balance}{balance} ORN available{:else if ask.action === 'unstake' && behind}{behind.amount} ORN staked{/if}</small></span>
+        <span class="row"><span>{t(ask.action === 'commission' ? 'Commission' : 'Amount')}</span>
+          <small>{#if ask.action === 'stake' && balance}{format('{0} ORN available', balance)}{:else if ask.action === 'unstake' && behind}{format('{0} ORN staked', behind.amount)}{/if}</small></span>
         <span class="box">
           <input bind:this={field} bind:value={text} oninput={edit} inputmode="decimal" autocomplete="off" disabled={busy}
             placeholder={ask.action === 'commission' && now.own && now.rate_set ? session.rate(now.own.account) ?? '0' : '0'}
             onkeydown={e => { if (e.key === 'Enter') void submit(); }}/>
           <span class="unit">{ask.action === 'commission' ? '%' : 'ORN'}</span>
-          {#if ask.action !== 'commission'}<button class="max" type="button" disabled={busy || most === null} onclick={fill}>Max</button>{/if}
+          {#if ask.action !== 'commission'}<button class="max" type="button" disabled={busy || most === null} onclick={fill}>{t('Max')}</button>{/if}
         </span>
         {#if wrong}<small class="bad">{wrong}</small>{/if}
       </label>
       <dl>
         {#if ask.action === 'stake'}
-          {#if net}<div><dt>Commission</dt><dd>{session.rate(ask.validator)}%</dd></div>{/if}
-          {#if net?.raise}<div><dt>Rises to {net.raise.percent}% {when(net.raise.hours)}</dt><dd></dd></div>{/if}
-          <div><dt>Unstaking takes</dt><dd>{long(now.wait_hours)}</dd></div>
-          <div><dt>If it cheats</dt><dd>You lose at least 10%</dd></div>
+          {#if net}<div><dt>{t('Commission')}</dt><dd>{session.rate(ask.validator)}%</dd></div>{/if}
+          {#if net?.raise}<div><dt>{rise(net.raise)}</dt><dd></dd></div>{/if}
+          <div><dt>{t('Unstaking takes')}</dt><dd>{long(now.wait_hours)}</dd></div>
+          <div><dt>{t('If it cheats')}</dt><dd>{t('You lose at least 10%')}</dd></div>
         {:else if ask.action === 'unstake'}
-          <div><dt>Back in your balance</dt><dd>{when(now.wait_hours)}</dd></div>
-          <div><dt>Earns until</dt><dd>The end of this hour</dd></div>
+          <div><dt>{t('Back in your balance')}</dt><dd>{when(now.wait_hours)}</dd></div>
+          <div><dt>{t('Earns until')}</dt><dd>{t('The end of this hour')}</dd></div>
         {:else}
           {#if now.own && now.rate_set}
-            <div><dt>Current rate</dt><dd>{session.rate(now.own.account)}%</dd></div>
-            <div><dt>A cut starts</dt><dd>From the next hour</dd></div>
-            <div><dt>A raise starts</dt><dd>{when(now.raise_hours)}</dd></div>
+            <div><dt>{t('Current rate')}</dt><dd>{session.rate(now.own.account)}%</dd></div>
+            <div><dt>{t('A cut starts')}</dt><dd>{t('From the next hour')}</dd></div>
+            <div><dt>{t('A raise starts')}</dt><dd>{when(now.raise_hours)}</dd></div>
           {:else}
-            <div><dt>Current rate</dt><dd>Not set</dd></div>
-            <div><dt>Your first rate starts</dt><dd>From the next hour</dd></div>
+            <div><dt>{t('Current rate')}</dt><dd>{t('Not set')}</dd></div>
+            <div><dt>{t('Your first rate starts')}</dt><dd>{t('From the next hour')}</dd></div>
           {/if}
         {/if}
-        <div><dt>Fee</dt><dd>{brief(fee)} ORN</dd></div>
+        <div><dt>{t('Fee')}</dt><dd>{brief(fee)} ORN</dd></div>
       </dl>
-      <p class="fine">{ask.action === 'stake' ? 'Staked ORN leave your balance and earn from the next hour.'
-        : ask.action === 'unstake' ? 'Until they are back, these ORN can still be lost if the validator cheats.'
-        : 'A raise waits, so people staked behind you can leave first.'}</p>
-      {#if checked?.caution}<p class="caution" role="status">{checked.caution}</p>{/if}
+      <p class="fine">{ask.action === 'stake' ? t('Staked ORN leave your balance and earn from the next hour.')
+        : ask.action === 'unstake' ? t('Until they are back, these ORN can still be lost if the validator cheats.')
+        : t('A raise waits, so people staked behind you can leave first.')}</p>
+      {#if checked?.caution}<p class="caution" role="status">{stakingMessage(checked.caution, t, format)}</p>{/if}
       {#if asking}
         <label><span class="row"><span>{t('Wallet password')}</span></span>
           <span class="box"><input type="password" bind:value={password} autocomplete="current-password" disabled={busy}
             onkeydown={e => { if (e.key === 'Enter') void submit(); }}/></span></label>
       {/if}
-      {#if !now.open}<p class="problem" role="alert">Staking hasn't opened yet.</p>{/if}
+      {#if !now.open}<p class="problem" role="alert">{t("Staking hasn't opened yet.")}</p>{/if}
       {#if issue}<p class="problem" role="alert">{issue}</p>{/if}
       <div class="buttons">
         <button class="action" disabled={busy} onclick={close}>{t('Cancel')}</button>

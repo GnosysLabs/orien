@@ -1,3 +1,4 @@
+import type { Label } from '../labels.ts';
 import { formatAmount } from './amount.ts';
 
 // Shapes mirror apps/wallet/src/staking.rs (what this wallet has staked) and
@@ -65,14 +66,9 @@ export function grouped(units: bigint): string {
 /** As Home writes balances: two decimals, or enough to show a small one. */
 export const brief = (text: string | null | undefined) => text ? formatAmount(text, false).replace(/\.00$/, '') : '—';
 
-export const when = (hours: number) => hours < 48
-  ? (hours <= 1 ? 'in about 1 hour' : 'in about ' + hours + ' hours') : 'in about ' + Math.round(hours / 24) + ' days';
-export const long = (hours: number) => hours < 48
-  ? (hours <= 1 ? 'About 1 hour' : 'About ' + hours + ' hours') : 'About ' + Math.round(hours / 24) + ' days';
-
 // Each check in the app's own words. The operator also sees what Orien
 // Network found, in full.
-export const failing: Record<string, string> = {
+export const failing: Record<string, Label> = {
   reachable: "Wallets can't reach it.",
   agreeing: 'It is new, or it has missed recent checkpoints.',
   current: 'It runs an old release.',
@@ -82,7 +78,7 @@ export const failing: Record<string, string> = {
   priced: "Its operator hasn't set a commission yet.",
   steady: 'Its commission is about to rise.',
 };
-export const passing: Record<string, string> = {
+export const passing: Record<string, Label> = {
   reachable: 'Wallets can reach it.',
   agreeing: 'It keeps up with the checkpoints.',
   current: 'It runs a current release.',

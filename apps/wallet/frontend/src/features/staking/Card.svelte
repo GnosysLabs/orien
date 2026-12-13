@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import type { Snippet } from 'svelte';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
@@ -9,22 +10,28 @@
   import { menuKey, popup } from '../../components/popup.ts';
   import type { MessageTarget } from '../messages/mailbox.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, failing, grouped, site, when } from '../../services/staking.ts';
+  import { brief, failing, grouped, site } from '../../services/staking.ts';
+  import { stakingTime } from './copy.ts';
   import Avatar from './Face.svelte';
   import type { StakingSession } from './session.svelte.ts';
 
+  const { t, format } = display();
   let { session, picture, account, amount, fresh, notes = [], yours = false, acts, openLink, own, profile, message, explore }: {
     session: StakingSession; picture?: Messenger['picture']; account: string; amount?: string | null; fresh?: string | null;
     notes?: string[]; yours?: boolean; acts?: Snippet; openLink?: (url: string) => void; own?: () => void;
     profile?: (name: string) => void; message?: (target: MessageTarget) => void; explore?: (address: string) => void;
   } = $props();
+  const { rise } = stakingTime(t, format);
   const listed = $derived(session.listed(account));
   const who = $derived(session.who(account));
   const net = $derived(session.net(account));
   const size = $derived(listed ? BigInt(listed.own_stake || '0') + BigInt(listed.staked_behind || '0') : 0n);
   const reasons = $derived.by(() => {
-    const list = (listed?.checks ?? []).filter(c => !c.ok).map(c => failing[c.id] ?? c.says);
-    if (listed && !list.length && session.dir && !session.dir.open) list.push("Staking hasn't opened yet.");
+    const list = (listed?.checks ?? []).filter(c => !c.ok).map(c => {
+      const label = failing[c.id];
+      return label ? t(label) : c.says;
+    });
+    if (listed && !list.length && session.dir && !session.dir.open) list.push(t("Staking hasn't opened yet."));
     return [...list, ...notes];
   });
   const earned = $derived(amount || yours ? session.earned(account) : 0n);
@@ -54,38 +61,38 @@
       <b>{who.name}</b>
       {#if who.bio}
         <small class="bio" class:open bind:this={words}>{who.bio.replace(/\s+/g, " ").trim()}</small>
-        {#if tall || open}<button class="more" onclick={() => open = !open}>{open ? 'Show less' : 'Show more'}</button>{/if}
-      {:else if who.operator}<small>Run by {who.operator}</small>{/if}
+        {#if tall || open}<button class="more" onclick={() => open = !open}>{open ? t('Show less') : t('Show more')}</button>{/if}
+      {:else if who.operator}<small>{format('Run by {0}', who.operator)}</small>{/if}
     </div>
     {#if amount}<div class="amount"><b>{brief(amount)}</b><small>ORN</small></div>{/if}
   </div>
   {#if menu && trigger}
     <div class="dropdown" role="menu" aria-label={who.name} use:popup={{ trigger, close: () => menu = false }}>
       {#if operator}
-        <div class="op"><Avatar name={operator.name!} file={operator.picture} load={picture} size={30}/><div><small>Run by</small><b>{operator.name}</b></div></div>
-        {#if profile}<button role="menuitem" onclick={() => go(() => profile!(operator.name!))}><User size={15}/>View profile</button>{/if}
-        {#if message && operator.id}<button role="menuitem" onclick={() => go(() => message!({ person: { id: operator.id!, name: operator.name!, picture: operator.picture } }))}><Message size={15}/>Message</button>{/if}
+        <div class="op"><Avatar name={operator.name!} file={operator.picture} load={picture} size={30}/><div><small>{t('Run by')}</small><b>{operator.name}</b></div></div>
+        {#if profile}<button role="menuitem" onclick={() => go(() => profile!(operator.name!))}><User size={15}/>{t('View profile')}</button>{/if}
+        {#if message && operator.id}<button role="menuitem" onclick={() => go(() => message!({ person: { id: operator.id!, name: operator.name!, picture: operator.picture } }))}><Message size={15}/>{t('Message')}</button>{/if}
       {/if}
-      {#if explore}<button role="menuitem" onclick={() => go(() => explore!(account))}><Compass size={15}/>View in Explorer</button>{/if}
+      {#if explore}<button role="menuitem" onclick={() => go(() => explore!(account))}><Compass size={15}/>{t('View in Explorer')}</button>{/if}
     </div>
   {/if}
   {#if listed || net}
     <div class="nums">
-      <span>Commission <b>{listed && !listed.commission_set ? 'Not set' : (rate ?? '—') + '%'}</b></span>
-      {#if listed}<span>Staked <b>{brief(grouped(size))}</b></span><span>Backers <b>{listed.backers}</b></span>{/if}
-      {#if earned > 0n}<span>Earned <b>{brief(grouped(earned))}</b></span>{/if}
-      {#if who.website}<span class="web">Website {#if openLink}<button class="link" title={who.website} onclick={() => openLink?.(who.website!)}>{site(who.website)}</button>{:else}{site(who.website)}{/if}</span>{/if}
+      <span>{t('Commission')} <b>{listed && !listed.commission_set ? t('Not set') : (rate ?? '—') + '%'}</b></span>
+      {#if listed}<span>{t('Staked')} <b>{brief(grouped(size))}</b></span><span>{t('Backers')} <b>{listed.backers}</b></span>{/if}
+      {#if earned > 0n}<span>{t('Earned')} <b>{brief(grouped(earned))}</b></span>{/if}
+      {#if who.website}<span class="web">{t('Website')} {#if openLink}<button class="link" title={who.website} onclick={() => openLink?.(who.website!)}>{site(who.website)}</button>{:else}{site(who.website)}{/if}</span>{/if}
     </div>
   {/if}
-  {#if fresh}<p class="note"><Clock size={15}/><span>{brief(fresh)} ORN of this starts earning next hour.</span></p>{/if}
-  {#if net?.raise}<p class="note warn"><CircleAlert size={15}/><span>Its commission rises to {net.raise.percent}% {when(net.raise.hours)}</span></p>{/if}
+  {#if fresh}<p class="note"><Clock size={15}/><span>{format('{0} ORN of this starts earning next hour.', brief(fresh))}</span></p>{/if}
+  {#if net?.raise}<p class="note warn"><CircleAlert size={15}/><span>{rise(net.raise, true)}</span></p>{/if}
   {#if reasons.length}
     <ul>{#each reasons as reason}<li><CircleAlert size={15}/><span>{reason}</span></li>{/each}</ul>
   {:else if listed}
-    <p class="note good"><CircleCheck size={15}/><span>Passes every check</span></p>
+    <p class="note good"><CircleCheck size={15}/><span>{t('Passes every check')}</span></p>
   {/if}
   {#if acts || own}
-    <div class="acts">{#if own}<button class="action" onclick={own}>Manage</button>{/if}{@render acts?.()}</div>
+    <div class="acts">{#if own}<button class="action" onclick={own}>{t('Manage')}</button>{/if}{@render acts?.()}</div>
   {/if}
 </article>
 
@@ -122,7 +129,7 @@
   .good { margin-top: auto; align-items: center; }
   .good :global(svg) { color: var(--good); }
   .acts { display: flex; gap: 8px; margin-top: auto; }
-  .acts :global(.action) { flex: 1; height: 36px; justify-content: center; }
+  .acts :global(.action) { flex: 1; min-height: 36px; height: auto; white-space: normal; justify-content: center; }
   .acts :global(.primary) { background: var(--ink); color: var(--background); }
   .acts :global(.primary:enabled:hover) { background: var(--accent); color: var(--background); }
 </style>

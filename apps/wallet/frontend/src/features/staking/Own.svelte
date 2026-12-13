@@ -5,12 +5,14 @@
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, failing, grouped, passing, when, type Page } from '../../services/staking.ts';
+  import { brief, failing, grouped, passing, type Page } from '../../services/staking.ts';
+  import { stakingTime, stakingMessage } from './copy.ts';
   import Avatar from './Face.svelte';
   import { message, type StakingSession } from './session.svelte.ts';
 
   let { session, picture, commission }: { session: StakingSession; picture?: Messenger['picture']; commission: () => void } = $props();
-  const { t } = display();
+  const { t, format } = display();
+  const { rise } = stakingTime(t, format);
   const own = $derived(session.now!.own!);
   const live = $derived(session.listed(own.account));
   const units = (text: string | undefined) => brief(grouped(BigInt(text || '0')));
@@ -32,10 +34,10 @@
     if (!stakes.page) return;
     try {
       const found = await stakes.page(own.account);
-      if (!found) { mode = 'out'; why = 'Sign in to Orien Network to give your validator a name, a few words, a website and a picture.'; return; }
-      if (!found.verified) { mode = 'link'; why = 'Link this wallet to your profile first. That shows the validator is yours.'; return; }
+      if (!found) { mode = 'out'; why = t('Sign in to Orien Network to give your validator a name, a few words, a website and a picture.'); return; }
+      if (!found.verified) { mode = 'link'; why = t('Link this wallet to your profile first. That shows the validator is yours.'); return; }
       show(found.page);
-    } catch (error) { mode = 'out'; why = message(error); }
+    } catch (error) { mode = 'out'; why = stakingMessage(message(error), t, format); }
   }
   function show(next: Page | null) {
     page = next ?? { name: '', bio: '', website: '', picture: null };
@@ -49,65 +51,65 @@
     if (!page || !stakes.save) return;
     const n = name.trim(), b = bio.trim(), w = site.trim();
     if (n === (page.name ?? '') && b === (page.bio ?? '') && w === (page.website ?? '')) return;
-    if (n.length < 3) { if (leaving) note('A name is 3 to 32 letters, numbers and spaces.', true); return; }
+    if (n.length < 3) { if (leaving) note(t('A name is 3 to 32 letters, numbers and spaces.'), true); return; }
     const asked = JSON.stringify([n, b, w]);
     if (asked === refused) return;
     if (busy) { again = true; return; }
-    busy = true; note('Saving…');
+    busy = true; note(t('Saving…'));
     try {
       const saved = await stakes.save(own.account, { name: n, bio: b, website: w });
-      refused = ''; page = saved.page ?? page; note('Saved'); void session.load();
-    } catch (error) { refused = asked; note(message(error), true); }
+      refused = ''; page = saved.page ?? page; note(t('Saved')); void session.load();
+    } catch (error) { refused = asked; note(stakingMessage(message(error), t, format), true); }
     busy = false;
     if (again) { again = false; void save(false); }
   }
   function typing() { note(''); clearTimeout(timer); timer = setTimeout(() => void save(false), 1500); }
   async function pick() {
-    try { const found = await stakes.picture?.(own.account); if (found) { show(found.page); note('Saved'); void session.load(); } }
-    catch (error) { note(message(error), true); }
+    try { const found = await stakes.picture?.(own.account); if (found) { show(found.page); note(t('Saved')); void session.load(); } }
+    catch (error) { note(stakingMessage(message(error), t, format), true); }
   }
   async function remove() {
     try { const saved = await stakes.removePicture?.(own.account); if (saved) { show(saved.page); note(''); void session.load(); } }
-    catch (error) { note(message(error), true); }
+    catch (error) { note(stakingMessage(message(error), t, format), true); }
   }
 </script>
 
 <div class="figs">
-  <div><span>Your stake</span><b>{live ? units(live.own_stake) : brief(own.own)}</b></div>
-  <div><span>Staked behind you</span><b>{live ? units(live.staked_behind) : brief(own.delegated)}</b></div>
-  <div><span>Backers</span><b>{live ? live.backers : own.backers}</b></div>
-  <div><span>Room left</span><b>{live ? units(live.room) : brief(own.room)}</b></div>
-  <div><span>Earned</span><b>{brief(grouped(session.earned(own.account)))}</b></div>
+  <div><span>{t('Your stake')}</span><b>{live ? units(live.own_stake) : brief(own.own)}</b></div>
+  <div><span>{t('Staked behind you')}</span><b>{live ? units(live.staked_behind) : brief(own.delegated)}</b></div>
+  <div><span>{t('Backers')}</span><b>{live ? live.backers : own.backers}</b></div>
+  <div><span>{t('Room left')}</span><b>{live ? units(live.room) : brief(own.room)}</b></div>
+  <div><span>{t('Earned')}</span><b>{brief(grouped(session.earned(own.account)))}</b></div>
 </div>
 
 <section>
-  <h3>Commission</h3>
-  <p>The share you keep of what ORN staked behind you earn.</p>
+  <h3>{t('Commission')}</h3>
+  <p>{t('The share you keep of what ORN staked behind you earn.')}</p>
   <div class="rate">
-    <div><b>{rated ? session.rate(own.account) + '%' : 'Not set'}</b>{#if own.raise}<small>Rises to {own.raise.percent}% {when(own.raise.hours)}</small>{/if}</div>
-    <button class="action" onclick={commission}>{rated ? 'Change' : 'Set commission'}</button>
+    <div><b>{rated ? session.rate(own.account) + '%' : t('Not set')}</b>{#if own.raise}<small>{rise(own.raise)}</small>{/if}</div>
+    <button class="action" onclick={commission}>{rated ? t('Change') : t('Set commission')}</button>
   </div>
 </section>
 
 {#if canEdit}
   <section>
-    <h3>How your validator appears</h3>
-    <p>A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.</p>
+    <h3>{t('How your validator appears')}</h3>
+    <p>{t('A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.')}</p>
     {#if mode === 'loading'}<small>{t('Loading…')}</small>
     {:else if mode !== 'ready'}<p class="why">{why}</p>
     {:else}
       <div class="page">
         <div class="pic">
           <Avatar name={name || '?'} file={page?.picture} load={picture} size={64}/>
-          <button class="action" onclick={pick}>Change picture</button>
-          {#if page?.picture}<button class="action" onclick={remove}>Remove</button>{/if}
+          <button class="action" onclick={pick}>{t('Change picture')}</button>
+          {#if page?.picture}<button class="action" onclick={remove}>{t('Remove')}</button>{/if}
         </div>
         <div class="fields">
-          <label>Name<input bind:value={name} maxlength="32" autocomplete="off" spellcheck="false" placeholder="Such as Aurora Node" oninput={typing} onblur={() => void save(true)}
+          <label>{t('Name')}<input bind:value={name} maxlength="32" autocomplete="off" spellcheck="false" placeholder={t('Such as Aurora Node')} oninput={typing} onblur={() => void save(true)}
             onkeydown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/></label>
-          <label>About your validator<textarea use:autoGrow={bio} bind:value={bio} maxlength="300" rows="3" oninput={typing} onblur={() => void save(true)}
-            placeholder="Where it runs, who looks after it, why people can rely on it"></textarea></label>
-          <label>Website<input bind:value={site} maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" placeholder="https://" oninput={typing} onblur={() => void save(true)}
+          <label>{t('About your validator')}<textarea use:autoGrow={bio} bind:value={bio} maxlength="300" rows="3" oninput={typing} onblur={() => void save(true)}
+            placeholder={t('Where it runs, who looks after it, why people can rely on it')}></textarea></label>
+          <label>{t('Website')}<input bind:value={site} maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" placeholder="https://" oninput={typing} onblur={() => void save(true)}
             onkeydown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/></label>
           <small class:bad>{say}</small>
         </div>
@@ -117,15 +119,20 @@
 {/if}
 
 <section>
-  <div class="head"><h3>Health checks</h3><button class="action" disabled={session.loading} onclick={() => void session.load()}>Check again</button></div>
-  <p>People can stake behind your validator only while it passes every check.</p>
+  <div class="head"><h3>{t('Health checks')}</h3><button class="action" disabled={session.loading} onclick={() => void session.load()}>{t('Check again')}</button></div>
+  <p>{t('People can stake behind your validator only while it passes every check.')}</p>
   <ul>
     {#if live}
       {#each live.checks as check}
+        {@const label = (check.ok ? passing : failing)[check.id]}
+        {@const detail = !check.ok && check.says ? stakingMessage(check.says, t, format) : ''}
         <li><span class:ok={check.ok}>{#if check.ok}<CircleCheck size={15}/>{:else}<CircleAlert size={15}/>{/if}</span>
-          <div>{(check.ok ? passing : failing)[check.id] ?? ''}{#if !check.ok}<small>{check.says}</small>{/if}</div></li>
+          <div>{label ? t(label) : check.says}
+            {#if label && detail && detail !== t(label)}<small>{detail}</small>{/if}
+          </div>
+        </li>
       {/each}
-    {:else}<li><span><CircleAlert size={15}/></span><div>The checks can't be loaded right now.</div></li>{/if}
+    {:else}<li><span><CircleAlert size={15}/></span><div>{t("The checks can't be loaded right now.")}</div></li>{/if}
   </ul>
 </section>
 

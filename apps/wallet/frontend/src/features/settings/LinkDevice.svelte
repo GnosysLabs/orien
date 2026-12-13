@@ -49,20 +49,21 @@
 </script>
 
 {#if sent}
-  <h3 role="status">Sent {sent} {sent === 1 ? 'wallet' : 'wallets'}</h3>
-  <p>Finish setup on your new device. The originals remain on this computer.</p>
-  <button class="action" onclick={reset}>Done</button>
+  <h3 role="status">{t('Sent')} · {sent}</h3>
+  <p>{t('Finish setup on your new device. The originals remain on this computer.')}</p>
+  <button class="action" onclick={reset}>{t('Done')}</button>
 {:else}
   <form onsubmit={submit}>
     {#if !pair}
-      <p>On your new device, open Orien Wallet and choose <b>Use my other device</b>. Enter the code shown there. Only use a code from a device you own.</p>
-      <label>Pairing code
+      {@const [before, after] = t('On your new device, open Orien Wallet and choose {0}. Enter the code shown there. Only use a code from a device you own.').split('{0}')}
+      <p>{before}<b>{t('Use my other device')}</b>{after}</p>
+      <label>{t('Pairing code')}
         <input class="field" maxlength="96" placeholder="7-orbit-lantern" autocomplete="off" spellcheck="false" autocapitalize="off" disabled={busy} bind:value={code}/>
       </label>
     {:else}
-      <p>Check that these emoji appear in the same order on your other device. If they differ, cancel.</p>
+      <p>{t('Only send if you see the same three emoji, in the same order.')}</p>
       <div class="emoji">{pair.emoji}</div>
-      <p>Anyone with access to that device can spend from these wallets. They’ll be copied over an encrypted connection. Wallets without recovery words will be skipped.</p>
+      <p>{t('Anyone with access to that device can spend from these wallets. They’ll be copied over an encrypted connection. Wallets without recovery words will be skipped.')}</p>
       <ul>
         {#each pair.wallets as wallet}
           <li><b>{wallet.name}</b> <code>{wallet.address.slice(0, 8)}…{wallet.address.slice(-6)}</code>
@@ -73,9 +74,9 @@
     {#if problem}<p role="alert">{problem}</p>{/if}
     <div class="buttons">
       {#if !expired}
-        <button class="action primary" disabled={!ready || busy}>{busy ? pair ? 'Confirming…' : 'Connecting…' : pair ? 'Emoji match · Send wallets' : 'Connect'}</button>
+        <button class="action primary" disabled={!ready || busy}>{t(busy ? pair ? 'Confirming…' : 'Connecting' : pair ? 'Emoji match · Send wallets' : 'Connect')}</button>
       {/if}
-      {#if pair}<button class="action" type="button" onclick={reset} disabled={busy}>{expired ? 'Start over' : 'Cancel'}</button>{/if}
+      {#if pair}<button class="action" type="button" onclick={reset} disabled={busy}>{t(expired ? 'Start over' : 'Cancel')}</button>{/if}
     </div>
   </form>
 {/if}

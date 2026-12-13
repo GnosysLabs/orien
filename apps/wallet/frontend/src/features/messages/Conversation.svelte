@@ -29,7 +29,7 @@
     loading: boolean; loadingOlder: boolean; olderFailed: boolean; older: () => Promise<void>; draft: Draft; send: () => void;
   } = $props();
   const manageWallets = useWalletSettings();
-  const { t, settings } = display();
+  const { t, format, settings } = display();
   const room = $derived(active.chat.kind === 'room');
   const group = $derived(active.chat.kind === 'group');
   let headingWidth = $state(0);
@@ -305,7 +305,8 @@
   </div>
   {#if room && available[0]}
     <button class="notice" onclick={() => { const next = available[0]!; available = available.slice(1); open({ kind: 'envelope', id: next.id }); }}>
-      🧧 {t('Red envelope')} · {available[0].sender.name} · {available.length} available
+      <span class="packet" aria-hidden="true"></span>
+      {available.length === 1 ? t('A red envelope to open') : format('{0} red envelopes to open', available.length)} · {available[0].sender.name}
     </button>
   {:else if page.conversation?.listing}
     <div class="notice">
@@ -372,7 +373,7 @@
                 </div>
               {/if}
               <div class="message-line">
-                <div class="bubble" class:removed={message.kind === 'deleted'} class:big={big > 0}>
+                <div class="bubble" class:removed={message.kind === 'deleted'} class:bare={big > 0 || (!!message.envelope && message.kind !== 'deleted')}>
                   {#if message.reply_to}
                     {@const quote = message.reply_to}
                     <button class="quote" onclick={() => jump(quote.id)}><strong>{quote.author_name}</strong><span dir="auto">{quoteText(quote)}</span></button>
@@ -439,6 +440,7 @@
   .here-faces button + button { margin-left: -8px; }
   .here-faces button:is(:hover, :focus-visible) { z-index: 1; transform: translateY(-2px); }
   .here-faces .more { height: 30px; min-width: 30px; padding: 0 5px; border-radius: 15px; font-size: 11px; }
+  .packet { width: 20px; height: 14px; border-radius: 3px; background: radial-gradient(circle, #ffdb87 2.5px, transparent 3px), linear-gradient(154deg, #eb4635 49%, #b50f21 50%); }
   .notice { font-size: 12px; padding: 9px 18px; justify-content: center; background: var(--panel); color: var(--quiet); }
   .typing { display: block; margin: 0 0 7px; }
   .who strong, .who small, .quote span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -466,10 +468,10 @@
   .own { flex-direction: row-reverse; }
   .own .bubble { border-radius: 15px 15px 5px; background: var(--selected); position: relative; isolation: isolate; }
   .own .bubble::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }
-  .bubble.big, .own .bubble.big { background: none; padding: 0 2px; }
-  .own .bubble.big::before { display: none; }
-  .bubble.big time { display: block; margin: 2px 0 0; }
-  .own .bubble.big { text-align: right; }
+  .bubble.bare, .own .bubble.bare { background: none; padding: 0 2px; }
+  .own .bubble.bare::before { display: none; }
+  .bubble.bare time { display: block; margin: 2px 0 0; }
+  .own .bubble.bare { text-align: right; }
   .content.media { width: 420px; max-width: 100%; }
   .content.privateMedia { width: min(300px, 74%); }
   .content.privateGif { width: min(240px, 70%); }

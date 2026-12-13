@@ -1,6 +1,6 @@
 <script lang="ts">
   import Ray from '../../components/Ray.svelte';
-  import Gift from '@lucide/svelte/icons/gift';
+  import Envelope from './Envelope.svelte';
   import Globe from '@lucide/svelte/icons/globe';
   import { display } from '../../preferences.svelte.ts';
   import { orn } from '../../services/explorer.ts';
@@ -38,11 +38,8 @@
 {#if message.kind === 'deleted'}
   {t('message removed')}
 {:else if envelope}
-  <button class="card red" onclick={() => open({ kind: 'envelope', id: envelope.id })}>
-    <Gift size={19}/><strong>{t('Red envelope')} · {orn(envelope.orn)} ORN</strong>
-    <small>{envelope.mine != null ? 'You got ' + orn(envelope.mine) + ' ORN' :
-      envelope.state === 'open' ? envelope.left + ' of ' + envelope.shares + ' left' :
-      envelope.state === 'done' ? 'All opened' : envelope.state}</small>
+  <button class="gift" onclick={() => open({ kind: 'envelope', id: envelope.id })}>
+    <Envelope gift={envelope}/>
   </button>
 {:else if message.wheel}
   {@const jackpot = (message.wheel.slot ?? message.wheel.turn) === 5}
@@ -131,6 +128,5 @@
   .wheel-card b { display: block; font-size: 14px; font-weight: 650; }
   .wheel-card small { display: block; margin-top: 2px; font-size: 12px; color: inherit; opacity: .8; }
   .wheel-card:hover { filter: brightness(1.06); outline: none; }
-  .red { background: linear-gradient(130deg, #b2353e, #85202d); color: #fff2db; }
-  .red small { color: #fff2db; }
+  .gift { display: block; width: 240px; max-width: 100%; border-radius: 12px; }
 </style>

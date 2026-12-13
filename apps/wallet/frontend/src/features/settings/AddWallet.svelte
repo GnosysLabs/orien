@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import Plus from '@lucide/svelte/icons/plus';
   import Restore from '@lucide/svelte/icons/rotate-ccw';
   import { walletProblem } from '../../services/management.ts';
 
+  const { t } = display();
   let { save, disabled = false, onOpen, first = false }: {
     first?: boolean;
     save: (name: string, restore: boolean) => Promise<void>;
@@ -29,30 +31,30 @@
       await save(name.trim(), mode === 'restore');
       open();
     } catch (error) {
-      issue = walletProblem(error);
+      issue = walletProblem(error, t);
     } finally { busy = false; }
   }
 </script>
 
 {#if mode}
   <form class:first onsubmit={submit}>
-    <label>{mode === 'restore' ? 'Restore wallet' : 'Create wallet'}
-      <input aria-label="Wallet name" class="field" autocomplete="off" placeholder="Wallet name" maxlength="24"
+    <label>{t(mode === 'restore' ? 'Restore wallet' : 'Create wallet')}
+      <input aria-label={t('Wallet name')} class="field" autocomplete="off" placeholder={t('Wallet name')} maxlength="24"
         required disabled={busy} bind:value={name}/>
     </label>
     <p>{mode === 'restore'
-      ? 'Enter your 24 Orien recovery words when prompted. This restores the first account.'
-      : 'Choose a wallet password, then write down your 24 recovery words.'}</p>
+      ? t('Enter your 24 Orien recovery words when prompted. This restores the first account.')
+      : t('Choose a wallet password, then write down your 24 recovery words.')}</p>
     {#if issue}<p role="alert">{issue}</p>{/if}
     <div>
-      <button class="action primary" disabled={disabled || busy || !name.trim()}>{busy ? 'Working…' : 'Continue'}</button>
-      <button class="action" type="button" disabled={busy} onclick={() => open()}>Cancel</button>
+      <button class="action primary" disabled={disabled || busy || !name.trim()}>{busy ? t('Loading…') : t('Continue')}</button>
+      <button class="action" type="button" disabled={busy} onclick={() => open()}>{t('Cancel')}</button>
     </div>
   </form>
 {:else}
   <div class:first>
-    <button class="action" class:primary={first} {disabled} onclick={() => open('create')}><Plus size={first ? 16 : 14}/>Create wallet</button>
-    <button class="action" {disabled} onclick={() => open('restore')}><Restore size={first ? 16 : 14}/>Restore wallet</button>
+    <button class="action" class:primary={first} {disabled} onclick={() => open('create')}><Plus size={first ? 16 : 14}/>{t('Create wallet')}</button>
+    <button class="action" {disabled} onclick={() => open('restore')}><Restore size={first ? 16 : 14}/>{t('Restore wallet')}</button>
   </div>
 {/if}
 

@@ -19,7 +19,7 @@
   let me = $state<Me | null>(null);
   let loading = $state(true);
   let problem = $state('');
-  let saved = $state('');
+  let saved = $state(false);
   let busy = $state<'' | 'picture' | 'banner'>('');
   let form = $state<ProfileFields>({ name: '', bio: '', telegram: '', x: '', discord: '', messages_from: 'everyone' });
   let bannerSrc = $state('');
@@ -31,7 +31,7 @@
     bannerSrc = '';
     if (m.banner && picture) picture(m.banner).then(v => {
       if (me?.banner === m.banner) bannerSrc = v;
-    }).catch(() => { if (me?.banner === m.banner) problem = 'Couldn’t load the banner. Try refreshing your profile.'; });
+    }).catch(() => { if (me?.banner === m.banner) problem = t('Couldn’t load the banner. Try refreshing your profile.'); });
   }
   async function load() {
     loading = true; problem = ''; signedOut = false;
@@ -50,13 +50,13 @@
   async function save(event: Event) {
     event.preventDefault();
     if (!nameOk || !changed || !me || busy || saving) return;
-    saving = true; problem = ''; saved = '';
+    saving = true; problem = ''; saved = false;
     try {
       fill(await service.request({ kind: 'save_profile', viewer: me.id, profile: { ...form } }));
-      saved = 'Saved'; onSaved?.();
-      setTimeout(() => { if (saved === 'Saved') saved = ''; }, 1800);
+      saved = true; onSaved?.();
+      setTimeout(() => { saved = false; }, 1800);
     } catch (e) {
-      problem = e === 'refused' ? 'Orien Network didn’t accept that. The username may be taken.' : t(settingsProblem(e));
+      problem = e === 'refused' ? t('Orien Network didn’t accept that. The username may be taken.') : t(settingsProblem(e));
     } finally { saving = false; }
   }
 
@@ -67,9 +67,9 @@
     const file = input?.files?.[0];
     if (input) input.value = '';
     if (!file || !me || busy || saving) return;
-    saved = '';
-    if (file.size > 8 << 20) { problem = 'That picture is too big. Pick one under 8 MB.'; return; }
-    if (!/^image\/(jpeg|png|gif|webp)$/.test(file.type)) { problem = 'Pick a JPEG, PNG, GIF or WebP picture.'; return; }
+    saved = false;
+    if (file.size > 8 << 20) { problem = t('That picture is too big. Pick one under 8 MB.'); return; }
+    if (!/^image\/(jpeg|png|gif|webp)$/.test(file.type)) { problem = t('Pick a JPEG, PNG, GIF or WebP picture.'); return; }
     busy = target; problem = '';
     try {
       const data = await new Promise<string>((done, fail) => {
@@ -80,12 +80,12 @@
       });
       fill(await service.request({ kind: 'picture', viewer: me.id, data, banner: target === 'banner' }), true);
       onSaved?.();
-    } catch (e) { problem = e === 'refused' ? 'That picture couldn’t be used.' : t(settingsProblem(e)); }
+    } catch (e) { problem = e === 'refused' ? t('That picture couldn’t be used.') : t(settingsProblem(e)); }
     finally { busy = ''; }
   }
   async function removeBanner() {
     if (!me || busy || saving) return;
-    busy = 'banner'; problem = saved = '';
+    busy = 'banner'; problem = ''; saved = false;
     try { fill(await service.request({ kind: 'remove_banner', viewer: me.id }), true); onSaved?.(); }
     catch (e) { problem = t(settingsProblem(e)); }
     finally { busy = ''; }
@@ -93,55 +93,55 @@
 </script>
 
 <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden bind:this={input} onchange={chosen}/>
-{#if loading && !me}<p class="dim">Loading your profile…</p>
+{#if loading && !me}<p class="dim">{t('Loading your profile…')}</p>
 {:else if signedOut}
   <SignIn {service} onSignedIn={() => { onSaved?.(); void load(); }}/>
 {:else if !me}
   <p class="problem" role="alert">{problem}</p>
-  <button class="action" onclick={load}>Try again</button>
+  <button class="action" onclick={load}>{t('Try again')}</button>
 {:else}
   <div class="faces">
-    <button class="banner" aria-label="Change banner" disabled={!!busy || saving} onclick={() => pick('banner')}>
+    <button class="banner" aria-label={t('Change banner')} disabled={!!busy || saving} onclick={() => pick('banner')}>
       {#if bannerSrc}<img src={bannerSrc} alt=""/>{/if}
       <span class="cam">{busy === 'banner' ? '…' : ''}<Camera size={15}/></span>
     </button>
-    <button class="face" aria-label="Change picture" disabled={!!busy || saving} onclick={() => pick('picture')}>
+    <button class="face" aria-label={t('Change picture')} disabled={!!busy || saving} onclick={() => pick('picture')}>
       {#key me.picture}<Avatar name={me.name} file={me.picture} load={picture} size={76}/>{/key}
       <span class="cam"><Camera size={14}/></span>
     </button>
-    {#if me.banner}<button class="link remove" disabled={!!busy || saving} onclick={removeBanner}>Remove banner</button>{/if}
+    {#if me.banner}<button class="link remove" disabled={!!busy || saving} onclick={removeBanner}>{t('Remove banner')}</button>{/if}
   </div>
 
   <form onsubmit={save}>
     <fieldset disabled={saving}>
-    <label>Username
+    <label>{t('Username')}
       <input class="field" maxlength="20" spellcheck="false" autocomplete="off" autocapitalize="off" bind:value={form.name}/>
-      <small class:bad={!nameOk}>3 to 20 letters, numbers or _</small>
+      <small class:bad={!nameOk}>{t('3 to 20 letters, numbers or _')}</small>
     </label>
-    <label>About you
+    <label>{t('About you')}
       <textarea use:autoGrow={form.bio} class="field" rows="4" maxlength="1000" bind:value={form.bio}></textarea>
     </label>
-    <h3>Socials</h3>
-    <p class="dim">Show your accounts on your profile, if you like. Everyone can see them.</p>
+    <h3>{t('Socials')}</h3>
+    <p class="dim">{t('Show your accounts on your profile, if you like. Everyone can see them.')}</p>
     <div class="socials">
-      <label>Telegram<input class="field" maxlength="64" placeholder="username" spellcheck="false" bind:value={form.telegram}/></label>
-      <label>X<input class="field" maxlength="64" placeholder="username" spellcheck="false" bind:value={form.x}/></label>
-      <label>Discord<input class="field" maxlength="64" placeholder="username" spellcheck="false" bind:value={form.discord}/></label>
+      <label>Telegram<input class="field" maxlength="64" placeholder={t('Username')} spellcheck="false" bind:value={form.telegram}/></label>
+      <label>X<input class="field" maxlength="64" placeholder={t('Username')} spellcheck="false" bind:value={form.x}/></label>
+      <label>Discord<input class="field" maxlength="64" placeholder={t('Username')} spellcheck="false" bind:value={form.discord}/></label>
     </div>
     <div class="privacy">
-      <span>Who can message you</span>
-      <Dropdown label="Who can message you" value={form.messages_from} onchange={value => form.messages_from = value}
+      <span>{t('Who can message you')}</span>
+      <Dropdown label={t('Who can message you')} value={form.messages_from} onchange={value => form.messages_from = value}
         options={[
-          { value: 'everyone', label: 'Everyone' },
-          { value: 'talked', label: 'People you’ve talked with' },
-          { value: 'nobody', label: 'No one' },
+          { value: 'everyone', label: t('Everyone') },
+          { value: 'talked', label: t("People you've talked with") },
+          { value: 'nobody', label: t('No one') },
         ]}/>
     </div>
     </fieldset>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <div class="go">
-      <button class="action primary" disabled={!nameOk || !changed || saving || !!busy}>{saving ? 'Saving…' : 'Save changes'}</button>
-      {#if saved && !changed}<span class="dim" role="status">{saved}</span>{/if}
+      <button class="action primary" disabled={!nameOk || !changed || saving || !!busy}>{t(saving ? 'Saving…' : 'Save changes')}</button>
+      {#if saved && !changed}<span class="dim" role="status">{t('Saved')}</span>{/if}
     </div>
   </form>
 {/if}

@@ -6,6 +6,7 @@
   import { useMessages } from './mailbox.svelte.ts';
   import type { Panel } from './model.ts';
   import Avatar from './Avatar.svelte';
+  import EnvelopeCard from './Envelope.svelte';
   import Gift from './Gift.svelte';
   import WheelDialog from './Wheel.svelte';
 
@@ -47,9 +48,7 @@
 {:else if config || envelope}
   <div class="card">
     <div class="intro">
-      <div class="icon-wrap" aria-hidden="true"><i></i></div>
-      <h3>{t(config ? 'Send a red envelope' : 'Red envelope')}</h3>
-      <strong>{envelope?.sender.name ?? active.name}</strong>
+      <EnvelopeCard gift={envelope} recipient={active.name} detail/>
       {#if config}
         {#if config.hours === 24}<p>{t("Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.")}</p>
         {:else}<p>{config.hours} h</p>{/if}
@@ -59,7 +58,6 @@
           <small>+{config.allowance_per_mille / 10}% {t('Fee')}</small>
         {/if}
       {:else if envelope}
-        <span class="amount">{orn(envelope.orn)} ORN</span>
         <p>{format('{0} of {1} opened', envelope.shares - envelope.left, envelope.shares)}</p>
         {#if envelope.expires}
           <small>{new Date(envelope.expires * 1000).toLocaleString(settings.language, {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'})}</small>
@@ -85,7 +83,7 @@
         {#each envelope.claims as claim}
           <div class="claim">
             <Avatar name={claim.name} file={claim.picture} load={client.picture} size={30}/>
-            <div>{claim.name}{#if claim.luckiest}<small> 👑 {t('Luckiest')}</small>{/if}</div>
+            <div>{claim.name}{#if claim.luckiest}<small class="lucky">👑 {t('Luckiest')}</small>{/if}</div>
             <b>{orn(claim.orn)} ORN</b>
           </div>
         {/each}
@@ -101,16 +99,10 @@
   .card { display: grid; grid-template-columns: 230px minmax(0, 1fr); align-items: center; gap: 32px; }
   .intro, .body { display: grid; min-width: 0; gap: 13px; overflow-wrap: anywhere; }
   .intro { gap: 9px; justify-items: start; }
-  .icon-wrap { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: #e8404a26; margin-bottom: 7px; }
-  i { position: relative; width: 36px; height: 44px; border-radius: 7px; background: linear-gradient(#ff5a60, #cf2130); box-shadow: 0 4px 9px #81091633, inset 0 1px #fff4; transform: rotate(-7deg); }
-  i::before, i::after { content: ''; position: absolute; }
-  i::before { inset: 0 0 auto; height: 19px; border-radius: 7px 7px 50% 50%; background: linear-gradient(#ee3a42, #ab1420); box-shadow: 0 1px #ff8f8066; }
-  i::after { left: 11px; top: 12px; width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(#ffedaa, #f8b342); box-shadow: inset 0 0 0 2px #ffcd62, 0 2px 4px #63070933; }
-  .intro h3 { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
-  .intro strong { color: var(--quiet); font-weight: 520; }
   p, small { color: var(--dim); line-height: 1.5; }
   .amount { font-size: 21px; font-weight: 560; }
   .claim { display: flex; gap: 9px; align-items: center; }
+  .lucky { margin-left: 6px; }
   .claim b { margin-left: auto; white-space: nowrap; font-weight: 540; }
   @media (max-width: 719px) {
     .card { grid-template-columns: minmax(0, 1fr); gap: 22px; }

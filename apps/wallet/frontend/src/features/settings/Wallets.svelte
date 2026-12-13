@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import { onMount, tick } from 'svelte';
   import BadgeCheck from '@lucide/svelte/icons/badge-check';
   import Pencil from '@lucide/svelte/icons/pencil';
@@ -10,6 +11,7 @@
   import AddWallet from './AddWallet.svelte';
   import SignIn from './SignIn.svelte';
 
+  const { t, format } = display();
   let { manager, snapshot, service, choose, refreshWallet, onChanged }: {
     manager: WalletManager; snapshot: Snapshot; service?: SettingsService;
     choose: (address: string) => void; refreshWallet: () => Promise<void> | undefined;
@@ -39,9 +41,9 @@
       const link = links?.wallets.find(w => w.address === address);
       const sol = wallet?.solanaAddress ?? (address === owner ? snapshot.solanaAddress : null) ?? link?.solanaAddress;
       const linked = !!(link?.verified && link.solanaAddress);
-      const status = linked ? 'Verified' : link?.verified ? 'ORN verified' : link?.submitted ? 'Awaiting confirmation'
-        : link ? 'Verification started' : 'Unverified';
-      return { address, wallet, link, sol, linked, status, title: wallet?.name || link?.name || 'Network wallet' };
+      const status = linked ? t('Verified') : link?.verified ? t('ORN verified') : link?.submitted ? t('Awaiting confirmation')
+        : link ? t('Verification started') : t('Unverified');
+      return { address, wallet, link, sol, linked, status, title: wallet?.name || link?.name || t('Network wallet') };
     });
   });
   const matches = $derived(rows.filter(r => [r.title, r.address, r.sol].join(' ').toLowerCase().includes(query.trim().toLowerCase())));
@@ -58,7 +60,7 @@
     catch (error) {
       links = undefined;
       if (error === 'signed-out') signedOut = true;
-      else networkIssue = walletProblem(error);
+      else networkIssue = walletProblem(error, t);
     } finally { loading = false; }
   }
 
@@ -90,13 +92,13 @@
     if (!links || disabled) return;
     reset();
     selected = address;
-    busy = 'Checking verification…';
+    busy = t('Checking verification…');
     const account = links.account;
     try {
       review = await manager.quote(address, account);
       mode = 'review';
     } catch (error) {
-      issue = walletProblem(error);
+      issue = walletProblem(error, t);
       await load();
     } finally { busy = ''; }
   }
@@ -106,7 +108,7 @@
     const address = selected;
     const action = mode;
     issue = '';
-    busy = action === 'review' ? 'Verifying both addresses…' : 'Saving…';
+    busy = action === 'review' ? t('Verifying both addresses…') : t('Saving…');
     try {
       if (action === 'edit') {
         const row = local.find(w => w.address === address);
@@ -123,7 +125,7 @@
       reset();
       if (action === 'review' || action === 'unlink') onChanged?.();
     } catch (error) {
-      issue = walletProblem(error);
+      issue = walletProblem(error, t);
       if (action !== 'edit') mode = undefined;
     } finally {
       void refreshWallet();
@@ -136,7 +138,7 @@
 {#snippet addressLine(label: string, value: string)}
   <div class="address">
     <span>{label}</span><code dir="ltr" title={value}>{value}</code>
-    <CopyButton text={value} label={'Copy ' + label + ' address'}/>
+    <CopyButton text={value} label={format('Copy {0} address', label)}/>
   </div>
 {/snippet}
 
@@ -145,18 +147,19 @@
 
 <div class="network">
   {#if loading}
-    <p role="status">Checking Orien Network…</p>
+    <p role="status">{t('Checking Orien Network…')}</p>
   {:else if links}
-    <p>Verified addresses appear on <strong>@{links.name}</strong>’s Orien Network profile.</p>
+    {@const [before, after] = t('Verified addresses appear on {0}’s Orien Network profile.').split('{0}')}
+    <p>{before}<strong>@{links.name}</strong>{after}</p>
   {:else if signedOut && service}
     <SignIn {service} onSignedIn={() => { onChanged?.(); void load(); }}/>
   {:else}
-    <p role="alert">{networkIssue || 'Sign in to Orien Network to verify a wallet.'}</p>
-    <button class="action" disabled={disabled} onclick={refresh}>Retry</button>
+    <p role="alert">{networkIssue || t('Sign in to Orien Network to verify a wallet.')}</p>
+    <button class="action" disabled={disabled} onclick={refresh}>{t('Try again')}</button>
   {/if}
 </div>
 {#if rows.length > 5 || query}
-  <input class="field search" aria-label="Search wallets" placeholder="Search by name or address"
+  <input class="field search" aria-label={t('Search wallets')} placeholder={t('Name or address')}
     disabled={disabled || !!mode} autocomplete="off" spellcheck="false" bind:value={query}/>
 {/if}
 {#each matches as row (row.address)}
@@ -167,68 +170,68 @@
     <div class="line">
       <span class="glyph">{#if wallet?.icon}{wallet.icon}{:else}<Mark size={20}/>{/if}</span>
       <h3>{title}</h3>
-      {#if current}<small>Current</small>{:else if !wallet}<small>Profile only</small>{/if}
+      {#if current}<small>{t('Current')}</small>{:else if !wallet}<small>{t('Profile only')}</small>{/if}
       {#if links}<span class="status" class:linked>{#if linked}<BadgeCheck size={15}/>{/if}{status}</span>{/if}
     </div>
     {@render addressLine('ORN', address)}
     {#if sol}{@render addressLine('SOL / USDC', sol)}{/if}
     {#if active && mode === 'edit'}
       <form class="detail" onsubmit={e => { e.preventDefault(); void apply(); }}>
-        <input class="field" aria-label="Wallet name" maxlength="24" autocomplete="off" disabled={!!busy} bind:this={editor} bind:value={name}/>
+        <input class="field" aria-label={t('Wallet name')} maxlength="24" autocomplete="off" disabled={!!busy} bind:this={editor} bind:value={name}/>
         <div class="icons">
           {#each icons as icon}
-            <button type="button" class="icon" aria-label={icon || 'Default icon'} aria-pressed={emoji === icon}
+            <button type="button" class="icon" aria-label={icon || t('Default icon')} aria-pressed={emoji === icon}
               disabled={!!busy} onclick={() => emoji = icon}>{#if icon}{icon}{:else}<Mark size={16}/>{/if}</button>
           {/each}
         </div>
         <div class="line">
-          <button class="action primary" disabled={!!busy || !name.trim()}>Save</button>
-          <button class="action" type="button" disabled={!!busy} onclick={reset}>Cancel</button>
+          <button class="action primary" disabled={!!busy || !name.trim()}>{t('Save')}</button>
+          <button class="action" type="button" disabled={!!busy} onclick={reset}>{t('Cancel')}</button>
           {#if !current && !wallet?.shared}
-            <button class="link danger end" type="button" disabled={!!busy} onclick={() => mode = 'forget'}>Forget wallet</button>
+            <button class="link danger end" type="button" disabled={!!busy} onclick={() => mode = 'forget'}>{t('Forget wallet')}</button>
           {/if}
         </div>
       </form>
     {:else if active && mode === 'review' && review && links}
       <div class="detail">
-        <strong>Verify {title} for @{links.name}</strong>
-        <p>Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.</p>
+        <strong>{format('Verify {0} for {1}', title, '@' + links.name)}</strong>
+        <p>{t('Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.')}</p>
         {#if review.payment}
-          {@render addressLine('Send to', review.to)}
+          {@render addressLine(t('Send to'), review.to)}
           <dl>
-            <dt>Verification payment</dt><dd>{review.payment} ORN</dd>
-            <dt>Network fee</dt><dd>{review.fee} ORN</dd>
-            <dt>Total</dt><dd>{review.total} ORN</dd>
+            <dt>{t('Verification payment')}</dt><dd>{review.payment} ORN</dd>
+            <dt>{t('Network fee')}</dt><dd>{review.fee} ORN</dd>
+            <dt>{t('Total')}</dt><dd>{review.total} ORN</dd>
           </dl>
         {:else}
-          <p>{review.waiting ? 'Your ORN payment was submitted.' : 'ORN is already verified.'} No additional payment is needed.</p>
+          <p>{review.waiting ? t('Your ORN payment was submitted.') : t('ORN is already verified.')} {t('No additional payment is needed.')}</p>
         {/if}
         <div class="line">
-          <button class="action primary" disabled={!!busy} onclick={apply}>{review.payment ? 'Pay and verify' : 'Finish verification'}</button>
-          <button class="action" disabled={!!busy} onclick={() => { reset(); void load(); }}>Cancel</button>
+          <button class="action primary" disabled={!!busy} onclick={apply}>{review.payment ? t('Pay and verify') : t('Finish verification')}</button>
+          <button class="action" disabled={!!busy} onclick={() => { reset(); void load(); }}>{t('Cancel')}</button>
         </div>
       </div>
     {:else if active && (mode === 'forget' || mode === 'unlink')}
       <div class="detail">
-        <p>{mode === 'forget' ? 'Remove this wallet from the list on this computer? Its file and Network link will stay in place. Make sure you have a backup.'
-          : 'Remove this wallet from @' + links?.name + '’s profile? Your local wallet and funds stay in place. Linking again may require a new payment.'}</p>
+        <p>{mode === 'forget' ? t('Remove this wallet from the list on this computer? Its file and Network link will stay in place. Make sure you have a backup.')
+          : format('Remove this wallet from {0}’s profile? Your local wallet and funds stay in place. Linking again may require a new payment.', '@' + links?.name)}</p>
         <div class="line">
-          <button class="action danger" disabled={!!busy} onclick={apply}>{mode === 'forget' ? 'Forget wallet' : 'Unlink wallet'}</button>
-          <button class="action" disabled={!!busy} onclick={reset}>Cancel</button>
+          <button class="action danger" disabled={!!busy} onclick={apply}>{mode === 'forget' ? t('Forget wallet') : t('Unlink wallet')}</button>
+          <button class="action" disabled={!!busy} onclick={reset}>{t('Cancel')}</button>
         </div>
       </div>
     {:else}
       <div class="line actions">
         {#if wallet && links && !linked}
           <button class="action" disabled={disabled || loading} onclick={() => quote(address)}>
-            {link?.verified || link?.submitted ? 'Finish verification' : 'Verify wallet'}
+            {link?.verified || link?.submitted ? t('Finish verification') : t('Verify wallet')}
           </button>
         {/if}
-        {#if wallet && !current}<button class="action" disabled={disabled} onclick={() => choose(address)}>Switch to wallet</button>{/if}
-        {#if wallet}<button class="action" disabled={disabled} onclick={() => edit(address)}><Pencil size={13}/>Edit</button>{/if}
+        {#if wallet && !current}<button class="action" disabled={disabled} onclick={() => choose(address)}>{t('Switch to wallet')}</button>{/if}
+        {#if wallet}<button class="action" disabled={disabled} onclick={() => edit(address)}><Pencil size={13}/>{t('Edit')}</button>{/if}
         {#if link}
           <button class="link end" disabled={disabled || loading} onclick={() => { reset(); selected = address; mode = 'unlink'; }}>
-            {link.verified ? 'Unlink' : 'Cancel verification'}
+            {link.verified ? t('Unlink') : t('Cancel verification')}
           </button>
         {/if}
       </div>
@@ -237,7 +240,7 @@
     {#if active && issue}<p class="feedback" role="alert">{issue}</p>{/if}
   </section>
 {:else}
-  <p>No matching wallets.</p>
+  <p>{t('No matching wallets.')}</p>
 {/each}
 
 <style>

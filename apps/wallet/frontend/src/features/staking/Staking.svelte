@@ -4,9 +4,10 @@
   import Clock from '@lucide/svelte/icons/clock';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, grouped, when, type Stakes } from '../../services/staking.ts';
+  import { brief, grouped, type Stakes } from '../../services/staking.ts';
   import type { Snapshot } from '../../services/wallet.ts';
   import type { MessageTarget } from '../messages/mailbox.svelte.ts';
+  import { stakingTime, stakingMessage } from './copy.ts';
   import Card from './Card.svelte';
   import Own from './Own.svelte';
   import Sheet, { type Ask } from './Sheet.svelte';
@@ -18,6 +19,7 @@
     message?: (target: MessageTarget) => void; profile?: (name: string) => void; explore?: (address: string) => void;
   } = $props();
   const { t, format, settings } = display();
+  const { when } = stakingTime(t, format);
   let linkError = $state('');
   async function openLink(url: string) {
     linkError = '';
@@ -54,32 +56,32 @@
 <div class="staking">
   <header data-tauri-drag-region>
     {@render menu()}
-    <h1><ShieldUser size={17}/>Staking</h1>
+    <h1><ShieldUser size={17}/>{t('Staking')}</h1>
     <div class="drag" data-tauri-drag-region></div>
     {@render banner?.(session.loading)}
   </header>
   <main>
-    <nav aria-label="Staking">
-      <button aria-pressed={active === 'mine'} onclick={() => tab = 'mine'}>Your staking</button>
-      <button aria-pressed={active === 'all'} onclick={() => tab = 'all'}>Validators</button>
-      {#if own}<button aria-pressed={active === 'own'} onclick={() => tab = 'own'}>Your validator</button>{/if}
+    <nav aria-label={t('Staking')}>
+      <button aria-pressed={active === 'mine'} onclick={() => tab = 'mine'}>{t('Your staking')}</button>
+      <button aria-pressed={active === 'all'} onclick={() => tab = 'all'}>{t('Validators')}</button>
+      {#if own}<button aria-pressed={active === 'own'} onclick={() => tab = 'own'}>{t('Your validator')}</button>{/if}
     </nav>
-    {#if session.problem && !now}<p class="problem" role="alert">{session.problem}</p>{/if}
+    {#if session.problem && !now}<p class="problem" role="alert">{stakingMessage(session.problem, t, format)}</p>{/if}
 
     {#if active === 'mine'}
       <div class="figs">
-        <div><span>Staked</span><b>{now ? mask(brief(now.staked)) : '—'}</b></div>
-        <div><span>Coming back</span><b>{now ? mask(brief(now.coming)) : '—'}</b></div>
-        <div><span>Earned</span><b>{now ? mask(brief(grouped(session.earned()))) : '—'}</b></div>
+        <div><span>{t('Staked')}</span><b>{now ? mask(brief(now.staked)) : '—'}</b></div>
+        <div><span>{t('Coming back')}</span><b>{now ? mask(brief(now.coming)) : '—'}</b></div>
+        <div><span>{t('Earned')}</span><b>{now ? mask(brief(grouped(session.earned()))) : '—'}</b></div>
       </div>
       {#if !now}
         {#if !session.problem}<p class="empty">{t('Loading…')}</p>{/if}
       {:else if empty}
         <div class="blank">
           <span class="ico"><ShieldUser size={22}/></span>
-          <b>Nothing staked yet</b>
-          <p>Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.</p>
-          <button class="action primary" onclick={() => tab = 'all'}>Choose a validator</button>
+          <b>{t('Nothing staked yet')}</b>
+          <p>{t("Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.")}</p>
+          <button class="action primary" onclick={() => tab = 'all'}>{t('Choose a validator')}</button>
         </div>
       {:else}
         <div class="cards">
@@ -92,36 +94,36 @@
             {@const listed = session.listed(b.validator)}
             {@const net = session.net(b.validator)}
             {@const notes = [
-              ...(!net && now.agreed ? ['This validator has stopped. Unstake to get your ORN back.'] : []),
-              ...(net && !net.chosen ? ["It isn't one of this hour's validators, so your ORN behind it earn nothing right now."] : []),
+              ...(!net && now.agreed ? [t('This validator has stopped. Unstake to get your ORN back.')] : []),
+              ...(net && !net.chosen ? [t("It isn't one of this hour's validators, so your ORN behind it earn nothing right now.")] : []),
             ]}
             <Card {session} {picture} {message} {profile} {explore} account={b.validator} amount={b.amount} fresh={b.fresh} {notes} openLink={launch ? openLink : undefined}>
               {#snippet acts()}
-                {#if listed?.stakeable}<button class="action primary" onclick={() => ask = { action: 'stake', validator: b.validator }}>Stake more</button>{/if}
-                <button class="action" onclick={() => ask = { action: 'unstake', validator: b.validator }}>Unstake</button>
+                {#if listed?.stakeable}<button class="action primary" onclick={() => ask = { action: 'stake', validator: b.validator }}>{t('Stake more')}</button>{/if}
+                <button class="action" onclick={() => ask = { action: 'unstake', validator: b.validator }}>{t('Unstake')}</button>
               {/snippet}
             </Card>
           {/each}
         </div>
         {#if now.returning.length}
-          <h2>Coming back</h2>
+          <h2>{t('Coming back')}</h2>
           <ul class="back">
             {#each now.returning as r}
               <li><span class="ico small"><Clock size={15}/></span>
-                <div><b>{mask(brief(r.amount))} ORN</b><small>From {session.who(r.validator).name}</small></div>
+                <div><b>{mask(brief(r.amount))} ORN</b><small>{format('From {0}', session.who(r.validator).name)}</small></div>
                 <small>{when(r.hours)}</small></li>
             {/each}
           </ul>
         {/if}
-        <p class="fine">Staked ORN are not part of your balance. Unstaking takes about a week.</p>
+        <p class="fine">{t('Staked ORN are not part of your balance. Unstaking takes about a week.')}</p>
       {/if}
 
     {:else if active === 'all'}
-      <p class="lede">Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.</p>
+      <p class="lede">{t("Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.")}</p>
       {#if session.dirProblem && !session.dir}
-        <p class="problem" role="alert">Validators can't be checked right now, so nothing new can be staked. Try again in a moment.</p>
+        <p class="problem" role="alert">{t("Validators can't be checked right now, so nothing new can be staked. Try again in a moment.")}</p>
       {:else if !session.dir}<p class="empty">{t('Loading…')}</p>
-      {:else if !list.length}<p class="empty">No validators to stake behind yet.</p>
+      {:else if !list.length}<p class="empty">{t('No validators to stake behind yet.')}</p>
       {:else}
         <div class="cards">
           {#each list as v (v.account)}
@@ -130,14 +132,14 @@
             <Card {session} {picture} {message} {profile} {explore} account={v.account} amount={behind?.amount} openLink={launch ? openLink : undefined} {yours}>
               {#snippet acts()}
                 {#if v.stakeable && !yours}
-                  <button class="action primary" onclick={() => ask = { action: 'stake', validator: v.account }}>{behind ? 'Stake more' : 'Stake'}</button>
+                  <button class="action primary" onclick={() => ask = { action: 'stake', validator: v.account }}>{behind ? t('Stake more') : t('Stake')}</button>
                 {/if}
               {/snippet}
             </Card>
           {/each}
         </div>
       {/if}
-      <p class="fine">Orien checks every validator before the app offers it.{#if launch}{' '}<button class="link" onclick={() => openLink('https://orien.network/developers/validators/')}>How to run a validator</button>{/if}</p>
+      <p class="fine">{t('Orien checks every validator before the app offers it.')}{#if launch}{' '}<button class="link" onclick={() => openLink('https://orien.network/developers/validators/')}>{t('How to run a validator')}</button>{/if}</p>
 
     {:else if now?.own}
       <Own {session} {picture} commission={() => ask = { action: 'commission' }}/>
