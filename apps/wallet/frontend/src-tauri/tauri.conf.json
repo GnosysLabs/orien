@@ -31,7 +31,15 @@
       "capabilities": [{
         "identifier": "desktop",
         "windows": ["main"],
-        "permissions": ["core:window:allow-start-dragging", "core:window:allow-internal-toggle-maximize"]
+        "permissions": [
+          "core:window:allow-start-dragging",
+          "core:window:allow-internal-toggle-maximize",
+          "core:window:allow-is-decorated",
+          "core:window:allow-minimize",
+          "core:window:allow-is-maximized",
+          "core:window:allow-toggle-maximize",
+          "core:window:allow-close"
+        ]
       }]
     }
   },

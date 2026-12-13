@@ -143,6 +143,9 @@
       {t('Activity')}{refreshing ? ' · ' + t('Loading…') : ''}
     </button>
     <button class="action primary" onclick={close}>{t('Done')}</button>
+  {:else if paymentState.approval === 'unavailable'}
+    <p role="status">Sending ORN isn’t available in this build.</p>
+    <button class="action" onclick={close}>{t('Back')}</button>
   {:else if review}
     <h3>{review.resume ? t('Pending') : t('Payment details')}</h3>
     <PaymentAddress address={review.to} {book} {selected}/>
@@ -150,9 +153,6 @@
     {#if sending}
       <p class="progress" role="status"><Loader size={16}/>{t('Sending…')}</p>
       <p>Waiting for final confirmation. Don’t send this payment again.</p>
-    {:else if paymentState.approval === 'unavailable'}
-      <p role="status">Open the bundled Mac app to approve a payment.</p>
-      <button class="action" onclick={edit}>{t('Back')}</button>
     {:else if !stillCurrent(review, snapshot)}
       <p role="alert">Wallet details changed. Check Activity and review again.</p>
       <button class="action" onclick={edit}>{t('Back')}</button>

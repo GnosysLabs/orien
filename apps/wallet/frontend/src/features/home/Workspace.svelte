@@ -381,7 +381,7 @@
   .wide { --left: 224px; }
   .page { grid-area: 1 / 2 / -1 / -1; min-width: 0; min-height: 0; }
   .slim .page { grid-column-start: 1; --inset: 60px; }
-  :global(.desktop) .workspace:not(.wide) .page { --traffic: 96px; }
+  :global(.desktop:not(.frameless)) .workspace:not(.wide) .page { --traffic: 96px; }
   .slim { --left: 60px; }
   .slim .rail { grid-row-start: 2; }
   .slim header { grid-column-start: 1; padding-left: 15px; }
@@ -399,7 +399,7 @@
   .inspector { grid-area: 1 / 1; min-height: 0; }
   .details .inspector { grid-area: 1 / 2; }
   header { display: flex; align-items: center; gap: 8px; grid-area: 1 / 2 / 2 / -1; border-bottom: 1px solid var(--stroke); padding: 0 20px 0 26px; color: var(--dim); font-size: 13px; }
-  :global(.desktop) .workspace:not(.wide) header { padding-left: 96px; }
+  :global(.desktop:not(.frameless)) .workspace:not(.wide) header { padding-left: 96px; }
   .spacer { flex: 1; align-self: stretch; }
   @media (max-width: 1190px) {
     main { padding-inline: 23px; }

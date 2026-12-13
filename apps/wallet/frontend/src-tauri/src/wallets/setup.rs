@@ -80,7 +80,12 @@ pub async fn create_first_wallet(
         #[cfg(not(any(windows, target_os = "linux")))]
         let _writer = crate::payments::lock_directory(&root, &shared)?;
         #[cfg(any(windows, target_os = "linux"))]
-        let _writer = setup_lock(&root)?;
+        let _writer = {
+            if tauri::is_dev() {
+                return Err("Open the bundled app to set up your wallet.".into());
+            }
+            crate::payments::lock_profile(&root)?
+        };
         verify(None)?;
 
         // Retire any stale unlock result. The ordinary session checks must
@@ -115,25 +120,6 @@ pub async fn create_first_wallet(
     })
     .await
     .map_err(|_| "Could not finish wallet setup.")?
-}
-
-// Serialize setup independently of the Mac payment writer. This lock
-// only protects first creation and never enables payment commands.
-#[cfg(any(windows, target_os = "linux"))]
-fn setup_lock(root: &Path) -> Result<fs::File, String> {
-    if tauri::is_dev() {
-        return Err("Open the bundled app to set up your wallet.".into());
-    }
-    fs::create_dir_all(root).map_err(|_| "Could not open the wallet folder.")?;
-    let lock = fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(root.join(".setup.lock"))
-        .map_err(|_| "Could not open the wallet folder.")?;
-    lock.try_lock()
-        .map_err(|_| "Wallet setup is already in progress.")?;
-    Ok(lock)
 }
 
 #[cfg(test)]

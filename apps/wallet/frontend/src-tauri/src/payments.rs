@@ -19,7 +19,10 @@ type Result<T> = std::result::Result<T, String>;
 const CHANGED: &str = "The payment or balance changed. Check Activity and review again.";
 const CONFLICT: &str = "Another order is waiting. Check Activity and refresh before sending.";
 const BUSY: &str = "Another wallet operation is in progress. Wait for it to finish.";
-const BUNDLED: bool = cfg!(target_os = "macos") && !tauri::is_dev();
+const MAC_BUNDLED: bool = cfg!(target_os = "macos") && !tauri::is_dev();
+// Only the packaged Windows ORN flow has native per-payment approval.
+const WINDOWS_ORN: bool = cfg!(all(windows, not(feature = "live"))) && !tauri::is_dev();
+const CAN_SEND_ORN: bool = MAC_BUNDLED || WINDOWS_ORN;
 
 #[derive(Serialize)]
 pub struct State {
@@ -50,12 +53,26 @@ struct Header {
     sealed: Option<serde::de::IgnoredAny>,
 }
 
+fn approval(file: &Path, sealed: bool) -> &'static str {
+    if !CAN_SEND_ORN {
+        "unavailable"
+    } else if MAC_BUNDLED && sealed && !cfg!(feature = "live") {
+        if biometric::enabled(file) {
+            "touch"
+        } else {
+            "password"
+        }
+    } else {
+        "device"
+    }
+}
+
 impl State {
     pub fn local(profile: &Profile, next: u64) -> Self {
         let mut state = Self {
             sequence: next.to_string(),
             most: None,
-            approval: "device",
+            approval: "unavailable",
             pending: None,
             blocked: None,
             notice: None,
@@ -66,15 +83,7 @@ impl State {
             .and_then(|f| serde_json::from_reader::<_, Header>(f).ok())
         {
             Some(header) => {
-                if !BUNDLED {
-                    state.approval = "unavailable";
-                } else if header.sealed.is_some() && !cfg!(feature = "live") {
-                    state.approval = if biometric::enabled(&profile.file) {
-                        "touch"
-                    } else {
-                        "password"
-                    };
-                }
+                state.approval = approval(&profile.file, header.sealed.is_some());
                 if let Some(text) = header.pending {
                     state.local = hex::decode(text)
                         .ok()
@@ -241,10 +250,49 @@ pub(crate) fn current(app: &AppHandle, generation: u64, owner: &str) -> Result<P
         .map_err(|_| "The selected wallet is no longer available.".into())
 }
 
+// Keep the existing platform restriction for other writers, including
+// staking, transfers on other networks and changes to the wallet list.
 pub(crate) fn available(file: &Path) -> Result<()> {
-    if !BUNDLED {
-        return Err("Use the bundled Mac app to approve a payment.".into());
+    if !MAC_BUNDLED {
+        return Err("This action isn’t available in this build.".into());
     }
+    payment_available(file)
+}
+
+#[cfg(windows)]
+fn check_legacy_wallet() -> Result<()> {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, GetLastError},
+        System::Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE},
+    };
+
+    // Wallet 1.x uses tauri-plugin-single-instance's <identifier>-sim
+    // mutex, including while hidden in the tray. Never acquire or create it.
+    // SAFETY: the name is a static NUL-terminated string. Only close a
+    // successful OpenMutexW handle and read last error immediately on failure.
+    unsafe {
+        let handle = OpenMutexW(
+            SYNCHRONIZATION_SYNCHRONIZE,
+            0,
+            windows_sys::w!("network.orien.wallet-sim"),
+        );
+        if !handle.is_null() {
+            CloseHandle(handle);
+            return Err("Quit Orien Wallet 1.x from the system tray before sending.".into());
+        }
+        if GetLastError() != ERROR_FILE_NOT_FOUND {
+            return Err("Could not verify that Orien Wallet 1.x is closed.".into());
+        }
+    }
+    Ok(())
+}
+
+fn payment_available(file: &Path) -> Result<()> {
+    if !CAN_SEND_ORN {
+        return Err("Sending ORN isn’t available in this build.".into());
+    }
+    #[cfg(windows)]
+    check_legacy_wallet()?;
     #[cfg(target_os = "macos")]
     {
         use objc2_app_kit::NSRunningApplication;
@@ -257,21 +305,36 @@ pub(crate) fn available(file: &Path) -> Result<()> {
             return Err("Quit Orien Wallet 1.x before making changes here.".into());
         }
     }
-    if session_path(file).exists() {
+    if session_path(file)
+        .try_exists()
+        .map_err(|_| "Could not check for a command-line wallet session.")?
+    {
         return Err("Lock the command-line wallet before sending here.".into());
     }
     Ok(())
 }
 
-// Wallet files are atomically replaced, so lock a stable directory instead.
-// Do not queue another payment while waiting for approval or finality.
 pub(crate) fn writer(profile: &Profile) -> Result<fs::File> {
     lock_directory(&profile.root, &profile.file)
 }
 
 pub(crate) fn lock_directory(root: &Path, file: &Path) -> Result<fs::File> {
     available(file)?;
+    lock_profile(root)
+}
+
+// Wallet files are atomically replaced. Lock a stable object shared with
+// setup instead, and never queue another payment while awaiting approval.
+pub(crate) fn lock_profile(root: &Path) -> Result<fs::File> {
     fs::create_dir_all(root).map_err(|_| "Could not open the wallet folder.")?;
+    #[cfg(any(windows, target_os = "linux"))]
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(root.join(".setup.lock"))
+        .map_err(|_| "Could not open the wallet folder.")?;
+    #[cfg(not(any(windows, target_os = "linux")))]
     let lock = fs::File::open(root).map_err(|_| "Could not open the wallet folder.")?;
     lock.try_lock().map_err(|_| BUSY)?;
     Ok(lock)
@@ -286,7 +349,7 @@ pub(crate) fn verify_file<T: serde::de::DeserializeOwned>(path: &Path) -> Result
 }
 
 pub(crate) fn record(profile: &Profile, owner: &str, sent: &send::Sent, reference: &str) -> bool {
-    if available(&profile.file).is_err()
+    if payment_available(&profile.file).is_err()
         || verify_file::<std::collections::BTreeMap<String, activity::Account>>(
             &profile.root.join("activity.json"),
         )
@@ -366,18 +429,29 @@ fn submit(
     remember: bool,
 ) -> Result<Receipt> {
     let profile = current(&task, generation, &owner)?;
-    let _writer = writer(&profile)?;
+    payment_available(&profile.file)?;
+    let _writer = lock_profile(&profile.root)?;
     let (to, amount) = review.validate(profile.address, profile.genesis.fee)?;
     let action = if review.resume.is_some() {
         "finish sending"
     } else {
         "send"
     };
+    #[cfg(windows)]
+    let prompt = format!(
+        "Approve to {action} {} ORN plus a fee of {} ORN\nTo {to}\nFrom {owner}",
+        review.amount, review.fee
+    );
+    #[cfg(not(windows))]
     let prompt = format!(
         "{action} {} ORN from {owner} to {to} with a fee of {} ORN",
         review.amount, review.fee
     );
     authenticate(&prompt).map_err(|_| "Payment approval cancelled.")?;
+    // The native Windows password field has a short caption. Authentication
+    // above shows the full, validated order even for unsealed wallets.
+    #[cfg(windows)]
+    let prompt = format!("{action} {} ORN", review.amount);
     check_session(task.clone(), generation)?;
     let modified = || {
         fs::metadata(&profile.file)
@@ -393,7 +467,7 @@ fn submit(
         &prompt,
         password,
         remember,
-        cfg!(feature = "live"),
+        WINDOWS_ORN || cfg!(feature = "live"),
     )?;
     let mut signing = Signing::Here(wallet);
     let client = profile.client();
@@ -410,7 +484,7 @@ fn submit(
             if current(&task, generation, &owner)?.file != profile.file || opened != modified()? {
                 return Err(CHANGED.into());
             }
-            available(&profile.file)?;
+            payment_available(&profile.file)?;
             check_session(task.clone(), generation)?;
             Ok(())
         },
@@ -660,6 +734,30 @@ mod tests {
             spendable: Some(10_000_000_000),
             locks: vec![],
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_orn_uses_native_approval_only_in_the_packaged_app() {
+        let file = Path::new("synthetic.wallet");
+        let expected = if tauri::is_dev() || cfg!(feature = "live") {
+            "unavailable"
+        } else {
+            "device"
+        };
+        assert_eq!(approval(file, true), expected);
+        assert_eq!(approval(file, false), expected);
+        assert!(available(file).is_err(), "unrelated writers stay disabled");
+    }
+
+    #[test]
+    fn profile_writer_does_not_queue_a_second_approval() {
+        let root = std::env::temp_dir().join(format!("orien-lock-{}", getrandom::u64().unwrap()));
+        let first = lock_profile(&root).unwrap();
+        assert_eq!(lock_profile(&root).unwrap_err(), BUSY);
+        drop(first);
+        drop(lock_profile(&root).unwrap());
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

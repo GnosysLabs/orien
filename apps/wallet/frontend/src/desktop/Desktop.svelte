@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import WindowControls, { type DesktopWindow } from './WindowControls.svelte';
   import Lock from '@lucide/svelte/icons/lock-keyhole';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import Mark from '../components/Mark.svelte';
@@ -18,8 +19,13 @@
     hidden: boolean; language?: string; historyLocal: boolean;
   };
   type Solana = { owner: string; address: string; assets: Asset[] };
-  type Bridge = { core: { invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> } };
+  type Bridge = {
+    core: { invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> };
+    window?: { getCurrentWindow(): DesktopWindow };
+  };
   const bridge = (window as Window & { __TAURI__?: Bridge }).__TAURI__;
+  const mainWindow = bridge?.window?.getCurrentWindow();
+  let frameless = $state(false);
   const displayKey = 'orien-wallet-2-appearance';
   function preferences(): Partial<Preferences> {
     try { return JSON.parse(localStorage.getItem(displayKey) ?? '{}') ?? {}; }
@@ -362,6 +368,7 @@
   }
 
   onMount(() => {
+    void mainWindow?.isDecorated().then(decorated => { frameless = !decorated; });
     void launch();
     const poll = setInterval(() => { if (document.hasFocus() && !document.hidden) void refresh(); }, 60_000);
     return () => clearInterval(poll);
@@ -369,7 +376,9 @@
 </script>
 
 <svelte:window onfocus={onFocus} onkeydown={shortcut}/>
-<div class="orien desktop" data-theme={settings.theme} lang={settings.language}>
+<div class="orien desktop" class:frameless data-theme={settings.theme} lang={settings.language}>
+  {#if frameless && mainWindow}<WindowControls window={mainWindow}/>{/if}
+  {#if !profile}<div class="drag" data-tauri-drag-region></div>{/if}
   {#if profile}
     {@const account = controls.community && new Account(controls.community)}
     <Workspace bind:this={workspace} {controls} viewer={account?.you?.id} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}
@@ -390,7 +399,6 @@
       {/snippet}
     </Workspace>
   {:else if firstWallet}
-    <div class="drag" data-tauri-drag-region></div>
     <div class="locked">
       <Mark size={42}/>
       <h1>Orien Wallet</h1>
@@ -399,7 +407,6 @@
   {:else if starting || generation}
     <div class="empty" role="status">{t('Loading…')}</div>
   {:else}
-    <div class="drag" data-tauri-drag-region></div>
     <div class="locked">
       <Mark size={42}/>
       <h1>Orien Wallet</h1>
@@ -417,6 +424,9 @@
 <style>
   .setup { width: min(340px, 90vw); margin: 28px auto 0; text-align: left; }
   .desktop { position: relative; }
+  .frameless { --window-button: 42px; }
+  .desktop.frameless :global(header[data-tauri-drag-region]) { padding-right: calc(3 * var(--window-button) + 14px); }
+  @media (max-width: 1100px) { .frameless { --window-button: 36px; } }
   .drag { position: absolute; inset: 0 0 auto; height: 50px; }
   .locked { display: grid; justify-items: center; align-content: center; height: 100%; text-align: center; }
   h1 { margin-top: 20px; font-size: 25px; font-weight: 545; letter-spacing: -.045em; }

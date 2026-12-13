@@ -35,7 +35,7 @@ export type TipReview = { owner: string; review: Review; total: string };
 export function unavailable(wallet: Wallet, to: string) {
   if (wallet.state.blocked) return wallet.state.blocked;
   if (wallet.state.pending) return 'Finish your pending payment in Send before tipping.';
-  if (wallet.state.approval === 'unavailable' || wallet.state.approval === 'preview') return 'Open the bundled Mac app to approve payments.';
+  if (wallet.state.approval === 'unavailable' || wallet.state.approval === 'preview') return 'Sending ORN isn’t available in this build.';
   if (!wallet.balance) return 'Wallet balance unavailable. Refresh before tipping.';
   if (!/^[a-f0-9]{64}$/.test(to) || wallet.owner === to) return 'This address can’t receive your tip.';
 }

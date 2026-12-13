@@ -117,7 +117,7 @@ fn authenticate(reason: &str) -> Result<()> {
             description: None,
         },
         apple: reason,
-        windows: WindowsText::new("Orien Wallet 2.0", "View your wallet").ok_or(LOCKED)?,
+        windows: WindowsText::new("Orien Wallet 2.0", reason).ok_or(LOCKED)?,
     };
     let policy = PolicyBuilder::new()
         .biometrics(Some(BiometricStrength::Strong))
@@ -260,6 +260,16 @@ async fn wallet_balances(
 fn main() {
     large_pages::grant_if_asked();
     let context = tauri::generate_context!();
+    // Only the main wallet gets custom window controls. Keep native app windows
+    // and the macOS traffic lights as configured.
+    #[cfg(any(windows, target_os = "linux"))]
+    let context = {
+        let mut context = context;
+        let main = &mut context.config_mut().app.windows[0];
+        main.decorations = false;
+        main.shadow = cfg!(windows);
+        context
+    };
     let builder = tauri::Builder::default();
     #[cfg(feature = "live")]
     let (builder, context) = live::configure(builder, context);
