@@ -1146,6 +1146,82 @@
   "This app needs a newer Orien Wallet": "Deze app heeft een nieuwere Orien Wallet nodig",
   "_patterns": [
     [
+      "^(.+) reacted to your post$",
+      "{0} reageerde op je bericht"
+    ],
+    [
+      "^(.+) reposted your post$",
+      "{0} repostte je bericht"
+    ],
+    [
+      "^(.+) followed you$",
+      "{0} volgt je nu"
+    ],
+    [
+      "^(.+) replied to you in the chat$",
+      "{0} antwoordde je in de chat"
+    ],
+    [
+      "^(.+) reacted to you in the chat$",
+      "{0} reageerde op je in de chat"
+    ],
+    [
+      "^(\\d+) people gave you Rays$",
+      "{0} mensen gaven je Rays"
+    ],
+    [
+      "^\\+([\\d.]+) Rays while you were away$",
+      "+{0} Rays terwijl je weg was"
+    ],
+    [
+      "^about ([\\d.]+) ORN on Sunday$",
+      "ongeveer {0} ORN op zondag"
+    ],
+    [
+      "^([\\d.]+) more Rays to your first payout$",
+      "Nog {0} Rays tot je eerste uitbetaling"
+    ],
+    [
+      "^To earn: verify a wallet to earn Rays\\.$",
+      "Om te verdienen: koppel een wallet om Rays te krijgen."
+    ],
+    [
+      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
+      "Om te verdienen: mine vandaag nog {0} uur om Rays te krijgen."
+    ],
+    [
+      "^To earn: the Orien team doesn't earn Rays\\.$",
+      "Om te verdienen: het Orien-team krijgt geen Rays."
+    ],
+    [
+      "^To earn: this account can't earn Rays right now\\.$",
+      "Om te verdienen: dit account kan nu geen Rays krijgen."
+    ],
+    [
+      "^Paid ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "{0} ORN uitbetaald voor {1} Rays"
+    ],
+    [
+      "^Paying ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "{0} ORN wordt uitbetaald voor {1} Rays"
+    ],
+    [
+      "^([\\d.]+) ORN is in your wallet$",
+      "{0} ORN staat in je wallet"
+    ],
+    [
+      "^([\\d.]+) ORN is on its way to your wallet$",
+      "{0} ORN is onderweg naar je wallet"
+    ],
+    [
+      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
+      "Deze week verdienden {0} mensen {1} ORN aan Rays."
+    ],
+    [
+      "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
+      "+{0} voor {1}"
+    ],
+    [
       "^(\\d+\\+?) new posts$",
       "{0} nieuwe berichten"
     ],
@@ -2732,6 +2808,18 @@
     [
       "^(\\d+) here$",
       "{0} hier"
+    ],
+    [
+      "^(.+) and (.+) are typing$",
+      "{0} en {1} typen"
+    ],
+    [
+      "^(.+) is typing$",
+      "{0} typt"
+    ],
+    [
+      "^(\\d+) members$",
+      "{0} leden"
     ]
   ],
   "_guides": {
@@ -2852,19 +2940,10 @@
         "Klik op Start op <b>Berichten</b>, de ronde knop met een tekstballon. <b>Orien-groepschat</b> staat bovenaan vastgezet.",
         "Iedereen kan meelezen. Om te schrijven, te antwoorden of te reageren, log je in en koppel je een wallet.",
         "Wijs naar een bericht om te antwoorden, te reageren of het te melden.",
+        "Schrijf <b>@OrienBot</b> en een vraag, en Oriens AI-helper antwoordt in de chat.",
         "Nieuwe berichten plaatsen een stip op Berichten. Om dat uit te schakelen, klik je op de bel bovenaan de chat."
       ],
       "note": "Alles in de groepschat is openbaar. Wees aardig."
-    },
-    "ai": {
-      "title": "Vraag Orien AI-ondersteuning",
-      "steps": [
-        "Klik op Start op <b>Berichten</b>, de ronde knop met een tekstballon. <b>Orien AI-ondersteuning</b> staat vastgezet onder de groepschat. In een groot venster opent de reddingsboei naast de bel dit ook.",
-        "Je moet ingelogd zijn bij Orien Network. Een wallet koppelen is niet nodig.",
-        "Vraag alles over de wallet, minen, ruilen of het netwerk, in je eigen woorden.",
-        "Klik bovenaan de chat op <b>Opnieuw beginnen</b> om deze te wissen."
-      ],
-      "note": "Antwoorden komen van een AI en kunnen onjuist zijn. Deze heeft nooit je herstelwoorden, wachtwoorden of sleutels nodig: deel ze nooit met iemand."
     },
     "explorer": {
       "title": "Het netwerk bekijken",
@@ -3743,5 +3822,65 @@
   "Community post": "Communitybericht",
   "Shared a post": "Heeft een bericht gedeeld",
   "Link one of your wallets to share in the group chat.": "Koppel een van je wallets om in de groepschat te delen.",
-  "Sign in to Orien Network to share in the group chat.": "Log in bij Orien Network om in de groepschat te delen."
+  "Sign in to Orien Network to share in the group chat.": "Log in bij Orien Network om in de groepschat te delen.",
+  "Editing your message": "Je bericht bewerken",
+  "edited": "bewerkt",
+  "(edited)": "(bewerkt)",
+  "This message was deleted": "Dit bericht is verwijderd",
+  "Several people are typing": "Meerdere mensen typen",
+  "Tap again to delete": "Tik nogmaals om te verwijderen",
+  "a group of people": "een groep mensen",
+  "New group": "Nieuwe groep",
+  "Group name": "Groepsnaam",
+  "Add people by name": "Mensen toevoegen op naam",
+  "Create group": "Groep maken",
+  "Group members": "Groepsleden",
+  "Members": "Leden",
+  "Make admin": "Admin maken",
+  "Remove admin": "Admin intrekken",
+  "Rename": "Hernoemen",
+  "Admin": "Admin",
+  "Leave group": "Groep verlaten",
+  "Leave this group? Tap again": "Groep verlaten? Tik nogmaals",
+  "Tap again to remove": "Tik nogmaals om te verwijderen",
+  "Sent a photo": "Heeft een foto gestuurd",
+  "No messages yet. Say hello.": "Nog geen berichten. Zeg hallo.",
+  "Nobody by that name takes messages from you.": "Niemand met die naam neemt berichten van je aan.",
+  "You're no longer in this group.": "Je zit niet meer in deze groep.",
+  "A group holds 50 people at most.": "Een groep heeft maximaal 50 mensen.",
+  "{0} created the group “{1}”": "{0} heeft de groep ‘{1}’ gemaakt",
+  "{0} renamed the group “{1}”": "{0} heeft de groep hernoemd tot ‘{1}’",
+  "{0} added {1}": "{0} heeft {1} toegevoegd",
+  "{0} removed {1}": "{0} heeft {1} verwijderd",
+  "{0} left": "{0} heeft de groep verlaten",
+  "Your Rays": "Jouw Rays",
+  "Rays": "Rays",
+  "Full sun today. Back tomorrow.": "Volle zon vandaag. Morgen weer.",
+  "How Rays work": "Zo werken Rays",
+  "Rays chime": "Rays-klokje",
+  "A soft bell when you earn or give Rays": "Een zacht belletje als je Rays krijgt of geeft",
+  "Earn Rays when people repost (3), reply to (2) or react to (0.5) your posts, and when someone follows you (1).": "Je krijgt Rays als mensen je berichten reposten (3), erop reageren met een antwoord (2) of een reactie (0,5), en als iemand je volgt (1).",
+  "Your own posts (1, three a day) and replies to others (0.5, ten a day) earn a little too.": "Je eigen berichten (1, drie per dag) en antwoorden aan anderen (0,5, tien per dag) leveren ook iets op.",
+  "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "In de groepschat leveren antwoorden (0,5) en reacties (0,25) op je berichten tot 5 Rays per dag op.",
+  "Earn Rays seven days in a row for a 5 Ray bonus.": "Verdien zeven dagen op rij Rays voor een bonus van 5 Rays.",
+  "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "Tot 30 Rays per dag. Elke persoon telt één keer per bericht en geeft je hooguit 3 Rays per dag.",
+  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Om Rays te krijgen of te geven, koppel je een wallet en mine je minstens 3 van de laatste 24 uur.",
+  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Elke zondag om 00:00 UTC worden Rays uitbetaald aan je gekoppelde wallet zodra je er 50 of meer hebt. Rays voor iets dat voor die tijd is verwijderd, tellen niet.",
+  "Your Rays week": "Jouw Rays-week",
+  "Share my week": "Mijn week delen",
+  "Shared to the group chat": "Gedeeld in de groepschat",
+  "You posted": "Je hebt gepost",
+  "You replied": "Je hebt geantwoord",
+  "7-day streak": "Reeks van 7 dagen",
+  "No Rays yet. Post something worth reacting to, reply to people and say hi in the group chat.": "Nog geen Rays. Post iets waar mensen op willen reageren, antwoord anderen en zeg hallo in de groepschat.",
+  "Top:": "Top:",
+  "+5 streak": "+5 reeks",
+  "post removed": "bericht verwijderd",
+  "reply removed": "antwoord verwijderd",
+  "answer removed": "antwoord verwijderd",
+  "message removed": "bericht verwijderd",
+  "reaction taken back": "reactie ingetrokken",
+  "repost taken back": "repost ingetrokken",
+  "unfollowed": "ontvolgd",
+  "account suspended": "account geschorst"
 }

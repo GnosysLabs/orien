@@ -1146,6 +1146,82 @@
   "This app needs a newer Orien Wallet": "이 앱은 최신 Orien Wallet이 필요합니다",
   "_patterns": [
     [
+      "^(.+) reacted to your post$",
+      "{0}님이 내 게시물에 반응했어요"
+    ],
+    [
+      "^(.+) reposted your post$",
+      "{0}님이 내 게시물을 리포스트했어요"
+    ],
+    [
+      "^(.+) followed you$",
+      "{0}님이 나를 팔로우했어요"
+    ],
+    [
+      "^(.+) replied to you in the chat$",
+      "{0}님이 채팅에서 내게 답장했어요"
+    ],
+    [
+      "^(.+) reacted to you in the chat$",
+      "{0}님이 채팅에서 내 메시지에 반응했어요"
+    ],
+    [
+      "^(\\d+) people gave you Rays$",
+      "{0}명이 내게 Rays를 줬어요"
+    ],
+    [
+      "^\\+([\\d.]+) Rays while you were away$",
+      "자리를 비운 사이 +{0} Rays"
+    ],
+    [
+      "^about ([\\d.]+) ORN on Sunday$",
+      "일요일에 약 {0} ORN"
+    ],
+    [
+      "^([\\d.]+) more Rays to your first payout$",
+      "첫 지급까지 {0} Rays 남았어요"
+    ],
+    [
+      "^To earn: verify a wallet to earn Rays\\.$",
+      "받으려면: 지갑을 연결하면 Rays를 받을 수 있어요."
+    ],
+    [
+      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
+      "받으려면: 오늘 {0}시간 더 채굴하면 Rays를 받을 수 있어요."
+    ],
+    [
+      "^To earn: the Orien team doesn't earn Rays\\.$",
+      "받으려면: Orien 팀은 Rays를 받지 않아요."
+    ],
+    [
+      "^To earn: this account can't earn Rays right now\\.$",
+      "받으려면: 이 계정은 지금 Rays를 받을 수 없어요."
+    ],
+    [
+      "^Paid ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "{1} Rays에 대해 {0} ORN 지급됨"
+    ],
+    [
+      "^Paying ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "{1} Rays에 대해 {0} ORN 지급 중"
+    ],
+    [
+      "^([\\d.]+) ORN is in your wallet$",
+      "{0} ORN이 지갑에 들어왔어요"
+    ],
+    [
+      "^([\\d.]+) ORN is on its way to your wallet$",
+      "{0} ORN이 지갑으로 가는 중이에요"
+    ],
+    [
+      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
+      "이번 주 {0}명이 Rays로 {1} ORN을 받았어요."
+    ],
+    [
+      "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
+      "{1}님에게 +{0}"
+    ],
+    [
       "^(\\d+\\+?) new posts$",
       "새 게시물 {0}개"
     ],
@@ -2732,6 +2808,18 @@
     [
       "^(\\d+) here$",
       "{0}명이 여기 있음"
+    ],
+    [
+      "^(.+) and (.+) are typing$",
+      "{0}님과 {1}님이 입력 중"
+    ],
+    [
+      "^(.+) is typing$",
+      "{0}님이 입력 중"
+    ],
+    [
+      "^(\\d+) members$",
+      "멤버 {0}명"
     ]
   ],
   "_guides": {
@@ -2852,19 +2940,10 @@
         "홈 화면에서 말풍선 모양이 있는 동그란 버튼인 <b>메시지</b>를 클릭하세요. <b>Orien 그룹 채팅</b>이 맨 위에 고정되어 있습니다.",
         "누구나 읽을 수 있습니다. 글을 쓰거나 답글을 달고 반응하려면 로그인하고 지갑을 연결하세요.",
         "메시지에 마우스를 올리면 답글을 달거나 반응하거나 신고할 수 있습니다.",
+        "<b>@OrienBot</b>과 질문을 쓰면 Orien의 AI 도우미가 채팅에서 답합니다.",
         "새 메시지가 오면 메시지에 점이 표시됩니다. 이를 끄려면 채팅 상단의 종 아이콘을 클릭하세요."
       ],
       "note": "그룹 채팅의 모든 내용은 공개됩니다. 서로 배려해 주세요."
-    },
-    "ai": {
-      "title": "Orien AI 지원에 문의하기",
-      "steps": [
-        "홈 화면에서 말풍선 모양이 있는 동그란 버튼인 <b>메시지</b>를 클릭하세요. 그룹 채팅 아래에 <b>Orien AI 지원</b>이 고정되어 있습니다. 넓은 창에서는 종 아이콘 옆의 구명튜브 아이콘으로도 열 수 있습니다.",
-        "Orien Network에 로그인해야 합니다. 지갑 연결은 필요하지 않습니다.",
-        "지갑, 채굴, 스왑, 네트워크에 대해 궁금한 점을 편하게 물어보세요.",
-        "대화를 지우려면 채팅 상단의 <b>처음부터 다시</b>를 클릭하세요."
-      ],
-      "note": "답변은 AI가 생성하므로 틀릴 수 있습니다. 복구 단어, 비밀번호, 개인 키는 절대 필요하지 않으니 누구에게도 공유하지 마세요."
     },
     "explorer": {
       "title": "네트워크 조회",
@@ -3743,5 +3822,65 @@
   "Community post": "커뮤니티 게시물",
   "Shared a post": "게시물을 공유했습니다",
   "Link one of your wallets to share in the group chat.": "그룹 채팅에 공유하려면 지갑을 연결하세요.",
-  "Sign in to Orien Network to share in the group chat.": "그룹 채팅에 공유하려면 Orien Network에 로그인하세요."
+  "Sign in to Orien Network to share in the group chat.": "그룹 채팅에 공유하려면 Orien Network에 로그인하세요.",
+  "Editing your message": "메시지 수정 중",
+  "edited": "수정됨",
+  "(edited)": "(수정됨)",
+  "This message was deleted": "삭제된 메시지입니다",
+  "Several people are typing": "여러 명이 입력 중",
+  "Tap again to delete": "한 번 더 탭하면 삭제됩니다",
+  "a group of people": "사람들 무리",
+  "New group": "새 그룹",
+  "Group name": "그룹 이름",
+  "Add people by name": "이름으로 사람 추가",
+  "Create group": "그룹 만들기",
+  "Group members": "그룹 멤버",
+  "Members": "멤버",
+  "Make admin": "관리자로 지정",
+  "Remove admin": "관리자 해제",
+  "Rename": "이름 변경",
+  "Admin": "관리자",
+  "Leave group": "그룹 나가기",
+  "Leave this group? Tap again": "그룹을 나갈까요? 다시 탭하세요",
+  "Tap again to remove": "내보내려면 다시 탭하세요",
+  "Sent a photo": "사진을 보냈습니다",
+  "No messages yet. Say hello.": "아직 메시지가 없습니다. 인사해 보세요.",
+  "Nobody by that name takes messages from you.": "그 이름으로 내 메시지를 받는 사람이 없습니다.",
+  "You're no longer in this group.": "더 이상 이 그룹에 속해 있지 않습니다.",
+  "A group holds 50 people at most.": "그룹은 최대 50명까지입니다.",
+  "{0} created the group “{1}”": "{0}님이 “{1}” 그룹을 만들었습니다",
+  "{0} renamed the group “{1}”": "{0}님이 그룹 이름을 “{1}”(으)로 바꿨습니다",
+  "{0} added {1}": "{0}님이 {1}님을 추가했습니다",
+  "{0} removed {1}": "{0}님이 {1}님을 내보냈습니다",
+  "{0} left": "{0}님이 나갔습니다",
+  "Your Rays": "내 Rays",
+  "Rays": "Rays",
+  "Full sun today. Back tomorrow.": "오늘은 해가 가득. 내일 또 만나요.",
+  "How Rays work": "Rays 작동 방식",
+  "Rays chime": "Rays 종소리",
+  "A soft bell when you earn or give Rays": "Rays를 받거나 줄 때 부드러운 종소리",
+  "Earn Rays when people repost (3), reply to (2) or react to (0.5) your posts, and when someone follows you (1).": "사람들이 내 게시물을 리포스트(3)하거나, 답글(2)을 달거나, 반응(0.5)할 때, 그리고 누군가 나를 팔로우할 때(1) Rays를 받아요.",
+  "Your own posts (1, three a day) and replies to others (0.5, ten a day) earn a little too.": "내 게시물(1, 하루 3개)과 다른 사람에게 단 답글(0.5, 하루 10개)도 조금 받아요.",
+  "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "그룹 채팅에서는 내 메시지에 달린 답장(0.5)과 반응(0.25)으로 하루 최대 5 Rays를 받아요.",
+  "Earn Rays seven days in a row for a 5 Ray bonus.": "7일 연속으로 Rays를 받으면 5 Rays 보너스.",
+  "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "하루 최대 30 Rays. 한 사람은 게시물당 한 번만 집계되며 하루에 최대 3 Rays까지 줄 수 있어요.",
+  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Rays를 받거나 주려면 지갑을 연결하고 최근 24시간 중 3시간 이상 채굴하세요.",
+  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. 매주 일요일 00:00 UTC에 50 이상이면 연결된 지갑으로 지급돼요. 그 전에 삭제된 것의 Rays는 집계되지 않아요.",
+  "Your Rays week": "나의 Rays 한 주",
+  "Share my week": "내 한 주 공유",
+  "Shared to the group chat": "그룹 채팅에 공유했어요",
+  "You posted": "게시물을 올렸어요",
+  "You replied": "답글을 달았어요",
+  "7-day streak": "7일 연속",
+  "No Rays yet. Post something worth reacting to, reply to people and say hi in the group chat.": "아직 Rays가 없어요. 반응하고 싶은 글을 올리고, 사람들에게 답하고, 그룹 채팅에서 인사해 보세요.",
+  "Top:": "상위:",
+  "+5 streak": "+5 연속",
+  "post removed": "게시물 삭제됨",
+  "reply removed": "답글 삭제됨",
+  "answer removed": "답글 삭제됨",
+  "message removed": "메시지 삭제됨",
+  "reaction taken back": "반응 취소됨",
+  "repost taken back": "리포스트 취소됨",
+  "unfollowed": "팔로우 취소",
+  "account suspended": "계정 정지"
 }

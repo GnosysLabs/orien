@@ -63,6 +63,8 @@ pub struct App {
     explorer: crate::explorer::Explorer,
     /// The validators people can stake behind, as last looked up.
     validators: crate::validators::Validators,
+    /// Who is writing in the group chat and each conversation right now.
+    pub(crate) typing: crate::typing::Typing,
     /// Who may register websites for Sign in with Orien.
     sign_in: crate::oidc::Gate,
     /// The community's leaderboards, kept current by its watcher.
@@ -139,6 +141,7 @@ impl App {
             review: None,
             explorer: crate::explorer::Explorer::default(),
             validators: crate::validators::Validators::default(),
+            typing: crate::typing::Typing::default(),
             sign_in: crate::oidc::Gate::default(),
             community: crate::community::Community::default(),
             spendable: Mutex::new(HashMap::new()),
@@ -537,6 +540,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/me/referrals", get(crate::referrals::status).post(crate::referrals::claim))
         .route("/api/market/earn", get(crate::earn::status).post(crate::earn::claim))
         .route("/api/market/me/wheel", get(crate::wheel::status).post(crate::wheel::spin))
+        .route("/api/market/me/rays", get(crate::rays::status))
         .route("/api/market/me/wallet/remove", post(remove_verified_wallet))
         .route("/api/market/wallets/lookup", post(lookup_wallets).options(open_preflight))
         .route("/api/market/wallets/{address}", get(wallet_profile).options(open_preflight))
@@ -587,6 +591,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/conversations/{id}", get(conversation))
         .route("/api/market/conversations/{id}/messages", post(reply))
         .route("/api/market/conversations/{id}/messages/{message}/react", post(react_to_message))
+        .route("/api/market/conversations/{id}/messages/{message}", axum::routing::put(edit_message).delete(delete_message))
+        .route("/api/market/conversations/{id}/typing", post(conversation_typing))
         .route("/api/market/conversations/{id}/block", post(block))
         .route("/api/market/conversations/{id}/delete", post(delete_conversation))
         .route("/api/market/conversations/{id}/request", post(request_payment))
@@ -608,6 +614,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::social::routes())
         .merge(crate::notices::routes())
         .merge(crate::room::routes())
+        .merge(crate::groups::routes())
         .merge(crate::envelopes::routes())
         .merge(crate::translate::routes())
         .merge(crate::app_reports::routes())
@@ -847,7 +854,10 @@ async fn me(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let unread = store.unread(id)?;
     let notices = store.unseen_notices(id)?;
     let room_read = store.room_read(id)?;
-    Ok(Json(json!({ "account": account, "listings": listings, "unread": unread, "notices": notices, "room_read": room_read })).into_response())
+    // Groups apart: apps from before group chats couldn't clear them.
+    let group_unread = store.groups_unread(id)?;
+    Ok(Json(json!({ "account": account, "listings": listings, "unread": unread, "notices": notices, "room_read": room_read, "group_unread": group_unread }))
+        .into_response())
 }
 
 #[derive(Deserialize)]
@@ -860,11 +870,21 @@ struct Write {
     /// The message of this conversation it answers, quoted above it.
     #[serde(default)]
     reply_to: Option<i64>,
+    /// Photos uploaded first through /api/market/community/pictures (and
+    /// screened there), sent on their own in place of words.
+    #[serde(default)]
+    pictures: Vec<String>,
 }
 
 impl Write {
     /// Checks the message can be sent, before a conversation is started for it.
     fn check(&self) -> Result<(), Failure> {
+        if !self.pictures.is_empty() {
+            if self.pictures.len() > crate::messages::MAX_PICTURES {
+                return Err(Failure::Refused(format!("a message has at most {} photos", crate::messages::MAX_PICTURES)));
+            }
+            return Ok(());
+        }
         match &self.gif {
             Some(gif) => gif.checked().map_err(refused),
             None => Store::message_text(&self.body).map(|_| ()).map_err(refused),
@@ -875,6 +895,12 @@ impl Write {
 /// Sends a message once it may be sent and the model has read it, and
 /// emails the other side if they should be told.
 async fn deliver(app: &Arc<App>, conversation: i64, sender: i64, request: &Write) -> Answer {
+    // Photos were screened as they were uploaded.
+    if !request.pictures.is_empty() {
+        let (message, notice) = app.store.lock().unwrap().send_photos(conversation, sender, &request.pictures, request.reply_to).map_err(refused)?;
+        app.typing.mark(crate::typing::Place::Conversation(conversation), sender, false);
+        return Ok(sent(app, conversation, message, notice));
+    }
     // A GIF comes from KLIPY's own filtered search: nothing to read.
     if let Some(gif) = &request.gif {
         let (message, notice) = app.store.lock().unwrap().send_gif(conversation, sender, gif, request.reply_to).map_err(refused)?;
@@ -890,6 +916,7 @@ async fn deliver(app: &Arc<App>, conversation: i64, sender: i64, request: &Write
     let checked = body.clone();
     screened(app, "message", move |s| s.message(&checked)).await?;
     let (message, notice) = app.store.lock().unwrap().send(conversation, sender, &body, request.reply_to).map_err(refused)?;
+    app.typing.mark(crate::typing::Place::Conversation(conversation), sender, false);
     // The first link's preview, as for a post.
     if let Some(link) = crate::links::first_link(&body)
         && app.store.lock().unwrap().link_message(message.id, &link).unwrap_or(false)
@@ -1032,7 +1059,65 @@ async fn conversation(State(app): State<Arc<App>>, headers: HeaderMap, Path(id):
         }
         listed.push(message);
     }
-    Ok(Json(json!({ "conversation": conversation, "messages": listed, "me": account })).into_response())
+    // Whether the other side is writing right now.
+    let typing = !conversation.blocked && !app.typing.who(crate::typing::Place::Conversation(id), Some(account)).is_empty();
+    Ok(Json(json!({ "conversation": conversation, "messages": listed, "me": account, "typing": typing })).into_response())
+}
+
+#[derive(Deserialize)]
+struct NewWords {
+    body: String,
+}
+
+/// Changes the words of one's own message; the new words are screened as
+/// any message is.
+async fn edit_message(State(app): State<Arc<App>>, headers: HeaderMap, Path((id, message)): Path<(i64, i64)>, Json(given): Json<NewWords>) -> Answer {
+    let sender = app.signed_in(&headers)?;
+    let body = app.store.lock().unwrap().check_edit(id, sender, message, &given.body).map_err(refused)?;
+    let checked = body.clone();
+    screened(&app, "message", move |s| s.message(&checked)).await?;
+    let edited = app.store.lock().unwrap().edit_message(id, sender, message, &body).map_err(refused)?;
+    if let Some(link) = crate::links::first_link(&body)
+        && app.store.lock().unwrap().link_message(message, &link).unwrap_or(false)
+    {
+        let app = app.clone();
+        tokio::task::spawn_blocking(move || crate::community::preview(&app, &link));
+    }
+    Ok(Json(json!({ "message": edited })).into_response())
+}
+
+/// Deletes one's own message for both sides, and its photo files.
+async fn delete_message(State(app): State<Arc<App>>, headers: HeaderMap, Path((id, message)): Path<(i64, i64)>) -> Answer {
+    let sender = app.signed_in(&headers)?;
+    let files = {
+        let store = app.store.lock().unwrap();
+        let files = store.message_picture_names(message)?;
+        store.delete_message(id, sender, message).map_err(refused)?;
+        files
+    };
+    for file in files {
+        app.images.remove(&file);
+    }
+    Ok(Json(json!({ "deleted": true })).into_response())
+}
+
+#[derive(Deserialize)]
+struct TypingNow {
+    /// False when they stopped (cleared the box); sending stops it too.
+    #[serde(default = "yes")]
+    on: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// The signed-in side is writing in this conversation (or stopped).
+async fn conversation_typing(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(given): Json<TypingNow>) -> Answer {
+    let account = app.signed_in(&headers)?;
+    app.store.lock().unwrap().sides(id, account).map_err(|_| Failure::NotFound)?;
+    app.typing.mark(crate::typing::Place::Conversation(id), account, given.on);
+    Ok(Json(json!({})).into_response())
 }
 
 /// Deletes a conversation for the signed-in side only.

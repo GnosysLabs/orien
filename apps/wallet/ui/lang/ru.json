@@ -1146,6 +1146,82 @@
   "This app needs a newer Orien Wallet": "Этому приложению нужна более новая Orien Wallet",
   "_patterns": [
     [
+      "^(.+) reacted to your post$",
+      "{0} отреагировал(а) на ваш пост"
+    ],
+    [
+      "^(.+) reposted your post$",
+      "{0} поделился(ась) вашим постом"
+    ],
+    [
+      "^(.+) followed you$",
+      "{0} подписался(ась) на вас"
+    ],
+    [
+      "^(.+) replied to you in the chat$",
+      "{0} ответил(а) вам в чате"
+    ],
+    [
+      "^(.+) reacted to you in the chat$",
+      "{0} отреагировал(а) на ваше сообщение в чате"
+    ],
+    [
+      "^(\\d+) people gave you Rays$",
+      "{0} человек подарили вам Rays"
+    ],
+    [
+      "^\\+([\\d.]+) Rays while you were away$",
+      "+{0} Rays, пока вас не было"
+    ],
+    [
+      "^about ([\\d.]+) ORN on Sunday$",
+      "около {0} ORN в воскресенье"
+    ],
+    [
+      "^([\\d.]+) more Rays to your first payout$",
+      "Ещё {0} Rays до первой выплаты"
+    ],
+    [
+      "^To earn: verify a wallet to earn Rays\\.$",
+      "Чтобы получать: привяжите кошелёк, чтобы получать Rays."
+    ],
+    [
+      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
+      "Чтобы получать: майните сегодня ещё {0} ч, чтобы получать Rays."
+    ],
+    [
+      "^To earn: the Orien team doesn't earn Rays\\.$",
+      "Чтобы получать: команда Orien не получает Rays."
+    ],
+    [
+      "^To earn: this account can't earn Rays right now\\.$",
+      "Чтобы получать: этот аккаунт сейчас не может получать Rays."
+    ],
+    [
+      "^Paid ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "Выплачено {0} ORN за {1} Rays"
+    ],
+    [
+      "^Paying ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "Выплачивается {0} ORN за {1} Rays"
+    ],
+    [
+      "^([\\d.]+) ORN is in your wallet$",
+      "{0} ORN на вашем кошельке"
+    ],
+    [
+      "^([\\d.]+) ORN is on its way to your wallet$",
+      "{0} ORN уже в пути на ваш кошелёк"
+    ],
+    [
+      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
+      "На этой неделе {0} человек заработали {1} ORN в Rays."
+    ],
+    [
+      "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
+      "+{0} для {1}"
+    ],
+    [
       "^(\\d+\\+?) new posts$",
       "Новых публикаций: {0}"
     ],
@@ -2732,6 +2808,18 @@
     [
       "^(\\d+) here$",
       "Здесь: {0}"
+    ],
+    [
+      "^(.+) and (.+) are typing$",
+      "{0} и {1} печатают"
+    ],
+    [
+      "^(.+) is typing$",
+      "{0} печатает"
+    ],
+    [
+      "^(\\d+) members$",
+      "Участников: {0}"
     ]
   ],
   "_guides": {
@@ -2852,19 +2940,10 @@
         "На Главной нажмите <b>Сообщения</b>, круглую кнопку с облачком сообщения. <b>Общий чат Orien</b> закреплён вверху.",
         "Читать может любой. Чтобы писать, отвечать или ставить реакции, войдите и привяжите кошелёк.",
         "Наведите на сообщение, чтобы ответить, поставить реакцию или пожаловаться.",
+        "Напишите <b>@OrienBot</b> и вопрос, и ИИ-помощник Orien ответит в чате.",
         "Новые сообщения отображаются точкой на кнопке Сообщений. Чтобы отключить это, нажмите на колокольчик вверху чата."
       ],
       "note": "Всё в общем чате видят все. Будьте вежливы."
-    },
-    "ai": {
-      "title": "Спросить ИИ-поддержку Orien",
-      "steps": [
-        "На Главной нажмите <b>Сообщения</b>, круглую кнопку с облачком сообщения. <b>ИИ-поддержка Orien</b> закреплена под общим чатом. В широком окне её также открывает спасательный круг рядом с колокольчиком.",
-        "Нужно войти в Orien Network. Привязывать кошелёк не требуется.",
-        "Спросите что угодно о кошельке, майнинге, обменах или сети своими словами.",
-        "Нажмите <b>Начать заново</b> вверху чата, чтобы очистить его."
-      ],
-      "note": "Ответы даёт ИИ, и они могут быть ошибочными. Ему никогда не нужны ваши слова восстановления, пароли или ключи: никому их не передавайте."
     },
     "explorer": {
       "title": "Обзор сети",
@@ -3743,5 +3822,65 @@
   "Community post": "Публикация сообщества",
   "Shared a post": "Поделился публикацией",
   "Link one of your wallets to share in the group chat.": "Привяжите один из кошельков, чтобы делиться в групповом чате.",
-  "Sign in to Orien Network to share in the group chat.": "Войдите в Orien Network, чтобы делиться в групповом чате."
+  "Sign in to Orien Network to share in the group chat.": "Войдите в Orien Network, чтобы делиться в групповом чате.",
+  "Editing your message": "Редактирование сообщения",
+  "edited": "изменено",
+  "(edited)": "(изменено)",
+  "This message was deleted": "Это сообщение удалено",
+  "Several people are typing": "Несколько человек печатают",
+  "Tap again to delete": "Нажмите ещё раз, чтобы удалить",
+  "a group of people": "группа людей",
+  "New group": "Новая группа",
+  "Group name": "Название группы",
+  "Add people by name": "Добавить людей по имени",
+  "Create group": "Создать группу",
+  "Group members": "Участники группы",
+  "Members": "Участники",
+  "Make admin": "Сделать админом",
+  "Remove admin": "Снять админа",
+  "Rename": "Переименовать",
+  "Admin": "Админ",
+  "Leave group": "Покинуть группу",
+  "Leave this group? Tap again": "Покинуть группу? Нажмите ещё раз",
+  "Tap again to remove": "Нажмите ещё раз, чтобы удалить",
+  "Sent a photo": "Отправил(а) фото",
+  "No messages yet. Say hello.": "Сообщений пока нет. Поздоровайтесь.",
+  "Nobody by that name takes messages from you.": "Никто с таким именем не принимает от вас сообщения.",
+  "You're no longer in this group.": "Вы больше не в этой группе.",
+  "A group holds 50 people at most.": "В группе может быть не больше 50 человек.",
+  "{0} created the group “{1}”": "{0} создал(а) группу «{1}»",
+  "{0} renamed the group “{1}”": "{0} переименовал(а) группу в «{1}»",
+  "{0} added {1}": "{0} добавил(а) {1}",
+  "{0} removed {1}": "{0} удалил(а) {1}",
+  "{0} left": "{0} покинул(а) группу",
+  "Your Rays": "Ваши Rays",
+  "Rays": "Rays",
+  "Full sun today. Back tomorrow.": "Сегодня полное солнце. До завтра.",
+  "How Rays work": "Как работают Rays",
+  "Rays chime": "Звон Rays",
+  "A soft bell when you earn or give Rays": "Мягкий звон, когда вы получаете или дарите Rays",
+  "Earn Rays when people repost (3), reply to (2) or react to (0.5) your posts, and when someone follows you (1).": "Вы получаете Rays, когда вашими постами делятся (3), отвечают на них (2) или реагируют (0,5), и когда на вас подписываются (1).",
+  "Your own posts (1, three a day) and replies to others (0.5, ten a day) earn a little too.": "Ваши собственные посты (1, три в день) и ответы другим (0,5, десять в день) тоже приносят немного.",
+  "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "В групповом чате ответы (0,5) и реакции (0,25) на ваши сообщения дают до 5 Rays в день.",
+  "Earn Rays seven days in a row for a 5 Ray bonus.": "Получайте Rays семь дней подряд и получите бонус 5 Rays.",
+  "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "До 30 Rays в день. Каждый человек засчитывается один раз на пост и дарит вам не более 3 Rays в день.",
+  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Чтобы получать или дарить Rays, привяжите кошелёк и майните не менее 3 из последних 24 часов.",
+  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Каждое воскресенье в 00:00 UTC Rays выплачиваются на ваш привязанный кошелёк, когда у вас 50 или больше. Rays за то, что удалено до этого, не засчитываются.",
+  "Your Rays week": "Ваша неделя Rays",
+  "Share my week": "Поделиться неделей",
+  "Shared to the group chat": "Опубликовано в групповом чате",
+  "You posted": "Вы опубликовали пост",
+  "You replied": "Вы ответили",
+  "7-day streak": "Серия 7 дней",
+  "No Rays yet. Post something worth reacting to, reply to people and say hi in the group chat.": "Пока нет Rays. Опубликуйте что-нибудь, на что захочется отреагировать, отвечайте людям и поздоровайтесь в групповом чате.",
+  "Top:": "Лучшие:",
+  "+5 streak": "+5 серия",
+  "post removed": "пост удалён",
+  "reply removed": "ответ удалён",
+  "answer removed": "ответ удалён",
+  "message removed": "сообщение удалено",
+  "reaction taken back": "реакция отменена",
+  "repost taken back": "репост отменён",
+  "unfollowed": "отписка",
+  "account suspended": "аккаунт заблокирован"
 }

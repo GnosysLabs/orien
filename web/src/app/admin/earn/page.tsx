@@ -58,7 +58,7 @@ export default function AdminEarn() {
             <div><p className="text-sm text-muted">Wallet holds</p><b>{data.balance === null ? '…' : orn(data.balance)}</b></div>
             <div><p className="text-sm text-muted">Still needed for the rest</p><b>{orn(needed)}</b></div>
           </div>
-          {data.wallet ? <CopyText text={data.wallet} label="Orien X Promo wallet" /> : <p className="text-sm text-stop">The paying wallet isn’t set up on the server.</p>}
+          {data.wallet ? <CopyText text={data.wallet} label="Old X promo wallet" /> : <p className="text-sm text-stop">The paying wallet isn’t set up on the server.</p>}
           {data.balance !== null && data.balance < needed && (
             <p className="text-sm text-warn">The wallet holds less than the remaining rewards need. Claims past that wait until it is topped up.</p>
           )}

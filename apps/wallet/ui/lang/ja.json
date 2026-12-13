@@ -1146,6 +1146,82 @@
   "This app needs a newer Orien Wallet": "このアプリには新しい Orien Wallet が必要です",
   "_patterns": [
     [
+      "^(.+) reacted to your post$",
+      "{0}さんがあなたの投稿にリアクションしました"
+    ],
+    [
+      "^(.+) reposted your post$",
+      "{0}さんがあなたの投稿をリポストしました"
+    ],
+    [
+      "^(.+) followed you$",
+      "{0}さんがあなたをフォローしました"
+    ],
+    [
+      "^(.+) replied to you in the chat$",
+      "{0}さんがチャットであなたに返信しました"
+    ],
+    [
+      "^(.+) reacted to you in the chat$",
+      "{0}さんがチャットであなたにリアクションしました"
+    ],
+    [
+      "^(\\d+) people gave you Rays$",
+      "{0}人があなたにRaysを贈りました"
+    ],
+    [
+      "^\\+([\\d.]+) Rays while you were away$",
+      "留守の間に +{0} Rays"
+    ],
+    [
+      "^about ([\\d.]+) ORN on Sunday$",
+      "日曜に約{0} ORN"
+    ],
+    [
+      "^([\\d.]+) more Rays to your first payout$",
+      "初めての支払いまであと{0} Rays"
+    ],
+    [
+      "^To earn: verify a wallet to earn Rays\\.$",
+      "もらうには：ウォレットを連携するとRaysがもらえます。"
+    ],
+    [
+      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
+      "もらうには：今日あと{0}時間マイニングするとRaysがもらえます。"
+    ],
+    [
+      "^To earn: the Orien team doesn't earn Rays\\.$",
+      "もらうには：Orienチームは Rays をもらいません。"
+    ],
+    [
+      "^To earn: this account can't earn Rays right now\\.$",
+      "もらうには：このアカウントは現在Raysをもらえません。"
+    ],
+    [
+      "^Paid ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "{1} Raysに対して{0} ORNを支払いました"
+    ],
+    [
+      "^Paying ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "{1} Raysに対して{0} ORNを支払い中"
+    ],
+    [
+      "^([\\d.]+) ORN is in your wallet$",
+      "{0} ORNがウォレットに届きました"
+    ],
+    [
+      "^([\\d.]+) ORN is on its way to your wallet$",
+      "{0} ORNがウォレットに向かっています"
+    ],
+    [
+      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
+      "今週は{0}人がRaysで{1} ORNを獲得しました。"
+    ],
+    [
+      "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
+      "{1}さんに +{0}"
+    ],
+    [
       "^(\\d+\\+?) new posts$",
       "新しい投稿 {0}件"
     ],
@@ -2732,6 +2808,18 @@
     [
       "^(\\d+) here$",
       "{0}人がここにいます"
+    ],
+    [
+      "^(.+) and (.+) are typing$",
+      "{0}さんと{1}さんが入力中"
+    ],
+    [
+      "^(.+) is typing$",
+      "{0}さんが入力中"
+    ],
+    [
+      "^(\\d+) members$",
+      "メンバー{0}人"
     ]
   ],
   "_guides": {
@@ -2852,19 +2940,10 @@
         "ホーム画面で、吹き出しアイコンの丸いボタン<b>メッセージ</b>をクリックします。<b>Orien グループチャット</b>が上部にピン留めされています。",
         "閲覧は誰でもできます。投稿、返信、リアクションをするには、サインインしてウォレットを連携してください。",
         "メッセージにカーソルを合わせると、返信、リアクション、報告ができます。",
+        "<b>@OrienBot</b> と質問を書くと、Orien の AI アシスタントがチャットで答えます。",
         "新着メッセージがあるとメッセージアイコンに点が表示されます。オフにするにはチャット上部のベルアイコンをクリックします。"
       ],
       "note": "グループチャットの内容はすべて公開されます。思いやりを持って交流しましょう。"
-    },
-    "ai": {
-      "title": "Orien AI サポートに質問する",
-      "steps": [
-        "ホーム画面で、吹き出しアイコンの丸いボタン<b>メッセージ</b>をクリックします。<b>Orien AI サポート</b>はグループチャットの下にピン留めされています。ウィンドウが広い場合は、ベルアイコンの横の浮き輪アイコンからも開けます。",
-        "Orien Network へのサインインが必要です。ウォレットの連携は不要です。",
-        "ウォレット、マイニング、スワップ、ネットワークについて、普段の言葉で何でも質問できます。",
-        "会話をリセットするには、チャット上部の<b>やり直す</b>をクリックします。"
-      ],
-      "note": "回答は AI によるもので、誤りが含まれる場合があります。リカバリーフレーズ、パスワード、秘密鍵が必要になることは絶対にないため、誰にも共有しないでください。"
     },
     "explorer": {
       "title": "ネットワークを調べる",
@@ -3743,5 +3822,65 @@
   "Community post": "コミュニティの投稿",
   "Shared a post": "投稿を共有しました",
   "Link one of your wallets to share in the group chat.": "グループチャットで共有するにはウォレットを連携してください。",
-  "Sign in to Orien Network to share in the group chat.": "グループチャットで共有するには Orien Network にサインインしてください。"
+  "Sign in to Orien Network to share in the group chat.": "グループチャットで共有するには Orien Network にサインインしてください。",
+  "Editing your message": "メッセージを編集中",
+  "edited": "編集済み",
+  "(edited)": "(編集済み)",
+  "This message was deleted": "このメッセージは削除されました",
+  "Several people are typing": "複数の人が入力中",
+  "Tap again to delete": "もう一度タップすると削除します",
+  "a group of people": "人のグループ",
+  "New group": "新しいグループ",
+  "Group name": "グループ名",
+  "Add people by name": "名前で追加",
+  "Create group": "グループを作成",
+  "Group members": "グループのメンバー",
+  "Members": "メンバー",
+  "Make admin": "管理者にする",
+  "Remove admin": "管理者を外す",
+  "Rename": "名前を変更",
+  "Admin": "管理者",
+  "Leave group": "グループを退出",
+  "Leave this group? Tap again": "グループを退出しますか？もう一度タップ",
+  "Tap again to remove": "もう一度タップで削除",
+  "Sent a photo": "写真を送信しました",
+  "No messages yet. Say hello.": "まだメッセージはありません。挨拶しましょう。",
+  "Nobody by that name takes messages from you.": "その名前であなたからのメッセージを受け取る人はいません。",
+  "You're no longer in this group.": "このグループのメンバーではなくなりました。",
+  "A group holds 50 people at most.": "グループは最大50人です。",
+  "{0} created the group “{1}”": "{0}がグループ「{1}」を作成しました",
+  "{0} renamed the group “{1}”": "{0}がグループ名を「{1}」に変更しました",
+  "{0} added {1}": "{0}が{1}を追加しました",
+  "{0} removed {1}": "{0}が{1}を削除しました",
+  "{0} left": "{0}が退出しました",
+  "Your Rays": "あなたのRays",
+  "Rays": "Rays",
+  "Full sun today. Back tomorrow.": "今日は満点の太陽。また明日。",
+  "How Rays work": "Raysのしくみ",
+  "Rays chime": "Raysのチャイム",
+  "A soft bell when you earn or give Rays": "Raysを受け取ったり贈ったりすると、やさしいベルが鳴ります",
+  "Earn Rays when people repost (3), reply to (2) or react to (0.5) your posts, and when someone follows you (1).": "投稿がリポスト（3）、返信（2）、リアクション（0.5）されたとき、そして誰かにフォローされたとき（1）にRaysがもらえます。",
+  "Your own posts (1, three a day) and replies to others (0.5, ten a day) earn a little too.": "自分の投稿（1、1日3件まで）や他の人への返信（0.5、1日10件まで）でも少しもらえます。",
+  "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "グループチャットでは、あなたのメッセージへの返信（0.5）とリアクション（0.25）で1日最大5 Raysもらえます。",
+  "Earn Rays seven days in a row for a 5 Ray bonus.": "7日連続でRaysをもらうと5 Raysのボーナス。",
+  "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "1日最大30 Rays。1人は1投稿につき1回だけ数えられ、1日にあなたに贈れるのは最大3 Raysです。",
+  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Raysをもらう・贈るには、ウォレットを連携し、過去24時間のうち3時間以上マイニングしてください。",
+  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN。毎週日曜 00:00 UTC に、50以上たまっていれば連携ウォレットに支払われます。それまでに削除されたものの分は数えられません。",
+  "Your Rays week": "あなたのRaysウィーク",
+  "Share my week": "今週をシェア",
+  "Shared to the group chat": "グループチャットでシェアしました",
+  "You posted": "投稿しました",
+  "You replied": "返信しました",
+  "7-day streak": "7日連続",
+  "No Rays yet. Post something worth reacting to, reply to people and say hi in the group chat.": "まだRaysはありません。反応したくなる投稿をして、みんなに返信し、グループチャットであいさつしてみましょう。",
+  "Top:": "トップ：",
+  "+5 streak": "+5 連続",
+  "post removed": "投稿が削除されました",
+  "reply removed": "返信が削除されました",
+  "answer removed": "返信が削除されました",
+  "message removed": "メッセージが削除されました",
+  "reaction taken back": "リアクションが取り消されました",
+  "repost taken back": "リポストが取り消されました",
+  "unfollowed": "フォロー解除",
+  "account suspended": "アカウント停止"
 }

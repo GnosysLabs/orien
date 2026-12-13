@@ -15,7 +15,7 @@ export const ADMIN_PAGES: { href: string; label: string }[] = [
   { href: '/admin/themes/', label: 'Theme Store' },
   { href: '/admin/apps/', label: 'Apps' },
   { href: '/admin/referrals/', label: 'Referrals' },
-  { href: '/admin/earn/', label: 'Earn' },
+  { href: '/admin/rays/', label: 'Rays' },
 ]
 
 /** What the nav reads of the overview, to tell whether the server needs a look. */

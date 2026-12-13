@@ -1146,6 +1146,82 @@
   "This app needs a newer Orien Wallet": "Ứng dụng này cần Orien Wallet mới hơn",
   "_patterns": [
     [
+      "^(.+) reacted to your post$",
+      "{0} đã bày tỏ cảm xúc với bài của bạn"
+    ],
+    [
+      "^(.+) reposted your post$",
+      "{0} đã đăng lại bài của bạn"
+    ],
+    [
+      "^(.+) followed you$",
+      "{0} đã theo dõi bạn"
+    ],
+    [
+      "^(.+) replied to you in the chat$",
+      "{0} đã trả lời bạn trong trò chuyện"
+    ],
+    [
+      "^(.+) reacted to you in the chat$",
+      "{0} đã bày tỏ cảm xúc với tin nhắn của bạn"
+    ],
+    [
+      "^(\\d+) people gave you Rays$",
+      "{0} người đã tặng bạn Rays"
+    ],
+    [
+      "^\\+([\\d.]+) Rays while you were away$",
+      "+{0} Rays khi bạn vắng mặt"
+    ],
+    [
+      "^about ([\\d.]+) ORN on Sunday$",
+      "khoảng {0} ORN vào Chủ nhật"
+    ],
+    [
+      "^([\\d.]+) more Rays to your first payout$",
+      "Còn {0} Rays nữa đến lần trả đầu tiên"
+    ],
+    [
+      "^To earn: verify a wallet to earn Rays\\.$",
+      "Để nhận: liên kết một ví để nhận Rays."
+    ],
+    [
+      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
+      "Để nhận: đào thêm {0} giờ hôm nay để nhận Rays."
+    ],
+    [
+      "^To earn: the Orien team doesn't earn Rays\\.$",
+      "Để nhận: đội ngũ Orien không nhận Rays."
+    ],
+    [
+      "^To earn: this account can't earn Rays right now\\.$",
+      "Để nhận: tài khoản này hiện không thể nhận Rays."
+    ],
+    [
+      "^Paid ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "Đã trả {0} ORN cho {1} Rays"
+    ],
+    [
+      "^Paying ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "Đang trả {0} ORN cho {1} Rays"
+    ],
+    [
+      "^([\\d.]+) ORN is in your wallet$",
+      "{0} ORN đã vào ví của bạn"
+    ],
+    [
+      "^([\\d.]+) ORN is on its way to your wallet$",
+      "{0} ORN đang đến ví của bạn"
+    ],
+    [
+      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
+      "Tuần này {0} người đã nhận {1} ORN bằng Rays."
+    ],
+    [
+      "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
+      "+{0} cho {1}"
+    ],
+    [
       "^(\\d+\\+?) new posts$",
       "{0} bài đăng mới"
     ],
@@ -2732,6 +2808,18 @@
     [
       "^(\\d+) here$",
       "{0} người đang ở đây"
+    ],
+    [
+      "^(.+) and (.+) are typing$",
+      "{0} và {1} đang nhập"
+    ],
+    [
+      "^(.+) is typing$",
+      "{0} đang nhập"
+    ],
+    [
+      "^(\\d+) members$",
+      "{0} thành viên"
     ]
   ],
   "_guides": {
@@ -2852,19 +2940,10 @@
         "Ở Trang chủ, nhấn <b>Tin nhắn</b>, nút tròn có hình khung thoại. <b>Nhóm trò chuyện Orien</b> được ghim ở trên cùng.",
         "Ai cũng có thể đọc. Để viết, trả lời hoặc thả cảm xúc, hãy đăng nhập và liên kết một ví.",
         "Di chuột vào một tin nhắn để trả lời, thả cảm xúc hoặc báo cáo.",
+        "Viết <b>@OrienBot</b> kèm câu hỏi, trợ lý AI của Orien sẽ trả lời ngay trong chat.",
         "Tin nhắn mới sẽ hiện dấu chấm trên mục Tin nhắn. Để tắt đi, nhấn vào biểu tượng chiếc chuông ở phía trên khung trò chuyện."
       ],
       "note": "Mọi thứ trong nhóm trò chuyện đều công khai. Hãy cư xử tử tế."
-    },
-    "ai": {
-      "title": "Hỏi Hỗ trợ AI của Orien",
-      "steps": [
-        "Ở Trang chủ, nhấn <b>Tin nhắn</b>, nút tròn có hình khung thoại. <b>Hỗ trợ AI Orien</b> được ghim ngay dưới nhóm trò chuyện. Trong cửa sổ lớn, biểu tượng phao cứu sinh bên cạnh chiếc chuông cũng mở mục này.",
-        "Bạn cần đăng nhập vào Orien Network. Không cần liên kết ví.",
-        "Hỏi bất cứ điều gì về ví, việc đào, hoán đổi hoặc mạng lưới theo cách diễn đạt của riêng bạn.",
-        "Nhấn <b>Bắt đầu lại</b> ở phía trên khung trò chuyện để xóa nội dung."
-      ],
-      "note": "Câu trả lời do AI tạo ra và có thể sai. AI không bao giờ cần cụm từ khôi phục, mật khẩu hay khóa của bạn: tuyệt đối không chia sẻ với bất kỳ ai."
     },
     "explorer": {
       "title": "Tra cứu mạng lưới",
@@ -3743,5 +3822,65 @@
   "Community post": "Bài đăng cộng đồng",
   "Shared a post": "Đã chia sẻ một bài đăng",
   "Link one of your wallets to share in the group chat.": "Liên kết một trong các ví của bạn để chia sẻ trong trò chuyện nhóm.",
-  "Sign in to Orien Network to share in the group chat.": "Đăng nhập Orien Network để chia sẻ trong trò chuyện nhóm."
+  "Sign in to Orien Network to share in the group chat.": "Đăng nhập Orien Network để chia sẻ trong trò chuyện nhóm.",
+  "Editing your message": "Đang sửa tin nhắn",
+  "edited": "đã sửa",
+  "(edited)": "(đã sửa)",
+  "This message was deleted": "Tin nhắn này đã bị xóa",
+  "Several people are typing": "Nhiều người đang nhập",
+  "Tap again to delete": "Chạm lần nữa để xóa",
+  "a group of people": "một nhóm người",
+  "New group": "Nhóm mới",
+  "Group name": "Tên nhóm",
+  "Add people by name": "Thêm người theo tên",
+  "Create group": "Tạo nhóm",
+  "Group members": "Thành viên nhóm",
+  "Members": "Thành viên",
+  "Make admin": "Đặt làm quản trị",
+  "Remove admin": "Bỏ quản trị",
+  "Rename": "Đổi tên",
+  "Admin": "Quản trị",
+  "Leave group": "Rời nhóm",
+  "Leave this group? Tap again": "Rời nhóm? Chạm lần nữa",
+  "Tap again to remove": "Chạm lần nữa để xóa",
+  "Sent a photo": "Đã gửi một ảnh",
+  "No messages yet. Say hello.": "Chưa có tin nhắn. Hãy chào mọi người.",
+  "Nobody by that name takes messages from you.": "Không ai có tên đó nhận tin nhắn từ bạn.",
+  "You're no longer in this group.": "Bạn không còn ở trong nhóm này.",
+  "A group holds 50 people at most.": "Một nhóm có tối đa 50 người.",
+  "{0} created the group “{1}”": "{0} đã tạo nhóm “{1}”",
+  "{0} renamed the group “{1}”": "{0} đã đổi tên nhóm thành “{1}”",
+  "{0} added {1}": "{0} đã thêm {1}",
+  "{0} removed {1}": "{0} đã xóa {1}",
+  "{0} left": "{0} đã rời nhóm",
+  "Your Rays": "Rays của bạn",
+  "Rays": "Rays",
+  "Full sun today. Back tomorrow.": "Hôm nay nắng đầy. Hẹn mai nhé.",
+  "How Rays work": "Rays hoạt động thế nào",
+  "Rays chime": "Chuông Rays",
+  "A soft bell when you earn or give Rays": "Tiếng chuông nhẹ khi bạn nhận hoặc tặng Rays",
+  "Earn Rays when people repost (3), reply to (2) or react to (0.5) your posts, and when someone follows you (1).": "Nhận Rays khi mọi người đăng lại (3), trả lời (2) hoặc bày tỏ cảm xúc (0,5) với bài của bạn, và khi có người theo dõi bạn (1).",
+  "Your own posts (1, three a day) and replies to others (0.5, ten a day) earn a little too.": "Bài đăng của chính bạn (1, ba bài mỗi ngày) và trả lời người khác (0,5, mười lần mỗi ngày) cũng được một chút.",
+  "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "Trong trò chuyện nhóm, trả lời (0,5) và cảm xúc (0,25) cho tin nhắn của bạn được tối đa 5 Rays mỗi ngày.",
+  "Earn Rays seven days in a row for a 5 Ray bonus.": "Nhận Rays bảy ngày liên tiếp để được thưởng 5 Rays.",
+  "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "Tối đa 30 Rays mỗi ngày. Mỗi người chỉ được tính một lần cho mỗi bài và tặng bạn tối đa 3 Rays mỗi ngày.",
+  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Để nhận hoặc tặng Rays, hãy liên kết một ví và đào ít nhất 3 trong 24 giờ qua.",
+  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Mỗi Chủ nhật lúc 00:00 UTC, Rays được trả vào ví đã liên kết khi bạn có từ 50 trở lên. Rays cho nội dung bị xóa trước đó không được tính.",
+  "Your Rays week": "Tuần Rays của bạn",
+  "Share my week": "Chia sẻ tuần của tôi",
+  "Shared to the group chat": "Đã chia sẻ lên trò chuyện nhóm",
+  "You posted": "Bạn đã đăng bài",
+  "You replied": "Bạn đã trả lời",
+  "7-day streak": "Chuỗi 7 ngày",
+  "No Rays yet. Post something worth reacting to, reply to people and say hi in the group chat.": "Chưa có Rays. Hãy đăng điều gì đó đáng để phản hồi, trả lời mọi người và chào hỏi trong trò chuyện nhóm.",
+  "Top:": "Hàng đầu:",
+  "+5 streak": "+5 chuỗi",
+  "post removed": "bài đã bị xóa",
+  "reply removed": "trả lời đã bị xóa",
+  "answer removed": "trả lời đã bị xóa",
+  "message removed": "tin nhắn đã bị xóa",
+  "reaction taken back": "đã rút cảm xúc",
+  "repost taken back": "đã rút đăng lại",
+  "unfollowed": "đã bỏ theo dõi",
+  "account suspended": "tài khoản bị tạm khóa"
 }

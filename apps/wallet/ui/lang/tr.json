@@ -1146,6 +1146,82 @@
   "This app needs a newer Orien Wallet": "Bu uygulama daha yeni bir Orien Wallet gerektiriyor",
   "_patterns": [
     [
+      "^(.+) reacted to your post$",
+      "{0} gönderinize tepki verdi"
+    ],
+    [
+      "^(.+) reposted your post$",
+      "{0} gönderinizi yeniden paylaştı"
+    ],
+    [
+      "^(.+) followed you$",
+      "{0} sizi takip etti"
+    ],
+    [
+      "^(.+) replied to you in the chat$",
+      "{0} sohbette size yanıt verdi"
+    ],
+    [
+      "^(.+) reacted to you in the chat$",
+      "{0} sohbette mesajınıza tepki verdi"
+    ],
+    [
+      "^(\\d+) people gave you Rays$",
+      "{0} kişi size Rays verdi"
+    ],
+    [
+      "^\\+([\\d.]+) Rays while you were away$",
+      "Siz yokken +{0} Rays"
+    ],
+    [
+      "^about ([\\d.]+) ORN on Sunday$",
+      "pazar günü yaklaşık {0} ORN"
+    ],
+    [
+      "^([\\d.]+) more Rays to your first payout$",
+      "İlk ödemenize {0} Rays kaldı"
+    ],
+    [
+      "^To earn: verify a wallet to earn Rays\\.$",
+      "Kazanmak için: Rays kazanmak için bir cüzdan bağlayın."
+    ],
+    [
+      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
+      "Kazanmak için: Rays kazanmak için bugün {0} saat daha madencilik yapın."
+    ],
+    [
+      "^To earn: the Orien team doesn't earn Rays\\.$",
+      "Kazanmak için: Orien ekibi Rays kazanmaz."
+    ],
+    [
+      "^To earn: this account can't earn Rays right now\\.$",
+      "Kazanmak için: bu hesap şu anda Rays kazanamaz."
+    ],
+    [
+      "^Paid ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "{1} Rays için {0} ORN ödendi"
+    ],
+    [
+      "^Paying ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "{1} Rays için {0} ORN ödeniyor"
+    ],
+    [
+      "^([\\d.]+) ORN is in your wallet$",
+      "{0} ORN cüzdanınızda"
+    ],
+    [
+      "^([\\d.]+) ORN is on its way to your wallet$",
+      "{0} ORN cüzdanınıza doğru yolda"
+    ],
+    [
+      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
+      "Bu hafta {0} kişi Rays ile {1} ORN kazandı."
+    ],
+    [
+      "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
+      "{1} için +{0}"
+    ],
+    [
       "^(\\d+\\+?) new posts$",
       "{0} yeni gönderi"
     ],
@@ -2732,6 +2808,18 @@
     [
       "^(\\d+) here$",
       "{0} kişi burada"
+    ],
+    [
+      "^(.+) and (.+) are typing$",
+      "{0} ve {1} yazıyor"
+    ],
+    [
+      "^(.+) is typing$",
+      "{0} yazıyor"
+    ],
+    [
+      "^(\\d+) members$",
+      "{0} üye"
     ]
   ],
   "_guides": {
@@ -2852,19 +2940,10 @@
         "Ana Sayfa'da konuşma balonu simgeli yuvarlak düğme olan <b>Mesajlar</b>'a tıklayın. <b>Orien Grup Sohbeti</b> en üstte sabitlenmiştir.",
         "Herkes okuyabilir. Yazmak, yanıtlamak veya tepki vermek için giriş yapın ve bir cüzdan bağlayın.",
         "Yanıtlamak, tepki vermek veya bildirmek için bir mesajın üzerine gelin.",
+        "<b>@OrienBot</b> yazıp sorunu ekle, Orien’in yapay zekâ yardımcısı sohbette yanıtlasın.",
         "Yeni mesajlar Mesajlar üzerinde bir nokta gösterir. Bunu kapatmak için sohbetin üstündeki zil simgesine tıklayın."
       ],
       "note": "Grup sohbetindeki her şey herkese açıktır. Nazik olun."
-    },
-    "ai": {
-      "title": "Orien Yapay Zeka Desteği'ne Sor",
-      "steps": [
-        "Ana Sayfa'da konuşma balonu simgeli yuvarlak düğme olan <b>Mesajlar</b>'a tıklayın. <b>Orien Yapay Zeka Desteği</b> grup sohbetinin altında sabitlenmiştir. Büyük pencerede zilin yanındaki can simidi de bunu açar.",
-        "Orien Network'e giriş yapmış olmanız gerekir. Cüzdan bağlamanız gerekmez.",
-        "Cüzdan, madencilik, takaslar veya ağ hakkında istediğiniz her şeyi kendi kelimelerinizle sorun.",
-        "Sohbeti temizlemek için sohbetin üstündeki <b>Baştan başla</b>'ya tıklayın."
-      ],
-      "note": "Yanıtlar bir yapay zeka tarafından üretilir ve hatalı olabilir. Kurtarma kelimelerinize, parolalarınıza veya anahtarlarınıza asla ihtiyaç duymaz: bunları kimseyle paylaşmayın."
     },
     "explorer": {
       "title": "Ağı incele",
@@ -3743,5 +3822,65 @@
   "Community post": "Topluluk gönderisi",
   "Shared a post": "Bir gönderi paylaştı",
   "Link one of your wallets to share in the group chat.": "Grup sohbetinde paylaşmak için cüzdanlarından birini bağla.",
-  "Sign in to Orien Network to share in the group chat.": "Grup sohbetinde paylaşmak için Orien Network'e giriş yap."
+  "Sign in to Orien Network to share in the group chat.": "Grup sohbetinde paylaşmak için Orien Network'e giriş yap.",
+  "Editing your message": "Mesajını düzenliyorsun",
+  "edited": "düzenlendi",
+  "(edited)": "(düzenlendi)",
+  "This message was deleted": "Bu mesaj silindi",
+  "Several people are typing": "Birkaç kişi yazıyor",
+  "Tap again to delete": "Silmek için tekrar dokun",
+  "a group of people": "bir grup insan",
+  "New group": "Yeni grup",
+  "Group name": "Grup adı",
+  "Add people by name": "Adla kişi ekle",
+  "Create group": "Grup oluştur",
+  "Group members": "Grup üyeleri",
+  "Members": "Üyeler",
+  "Make admin": "Yönetici yap",
+  "Remove admin": "Yöneticiliği kaldır",
+  "Rename": "Yeniden adlandır",
+  "Admin": "Yönetici",
+  "Leave group": "Gruptan ayrıl",
+  "Leave this group? Tap again": "Gruptan ayrılsın mı? Tekrar dokun",
+  "Tap again to remove": "Çıkarmak için tekrar dokun",
+  "Sent a photo": "Bir fotoğraf gönderdi",
+  "No messages yet. Say hello.": "Henüz mesaj yok. Merhaba de.",
+  "Nobody by that name takes messages from you.": "Bu adla senden mesaj kabul eden kimse yok.",
+  "You're no longer in this group.": "Artık bu grupta değilsin.",
+  "A group holds 50 people at most.": "Bir grupta en fazla 50 kişi olabilir.",
+  "{0} created the group “{1}”": "{0}, “{1}” grubunu oluşturdu",
+  "{0} renamed the group “{1}”": "{0}, grubun adını “{1}” yaptı",
+  "{0} added {1}": "{0}, {1} kişisini ekledi",
+  "{0} removed {1}": "{0}, {1} kişisini çıkardı",
+  "{0} left": "{0} gruptan ayrıldı",
+  "Your Rays": "Rays'leriniz",
+  "Rays": "Rays",
+  "Full sun today. Back tomorrow.": "Bugün tam güneş. Yarın görüşmek üzere.",
+  "How Rays work": "Rays nasıl çalışır",
+  "Rays chime": "Rays zili",
+  "A soft bell when you earn or give Rays": "Rays kazandığınızda veya verdiğinizde yumuşak bir zil sesi",
+  "Earn Rays when people repost (3), reply to (2) or react to (0.5) your posts, and when someone follows you (1).": "İnsanlar gönderilerinizi yeniden paylaştığında (3), yanıtladığında (2) veya tepki verdiğinde (0,5) ve biri sizi takip ettiğinde (1) Rays kazanırsınız.",
+  "Your own posts (1, three a day) and replies to others (0.5, ten a day) earn a little too.": "Kendi gönderileriniz (1, günde üç) ve başkalarına yanıtlarınız (0,5, günde on) da biraz kazandırır.",
+  "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "Grup sohbetinde mesajlarınıza gelen yanıtlar (0,5) ve tepkiler (0,25) günde en fazla 5 Rays kazandırır.",
+  "Earn Rays seven days in a row for a 5 Ray bonus.": "Yedi gün üst üste Rays kazanın, 5 Rays bonus alın.",
+  "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "Günde en fazla 30 Rays. Her kişi gönderi başına bir kez sayılır ve size günde en fazla 3 Rays verir.",
+  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Rays kazanmak veya vermek için bir cüzdan bağlayın ve son 24 saatin en az 3'ünde madencilik yapın.",
+  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Her pazar 00:00 UTC'de, 50 veya daha fazla Rays'iniz olduğunda bağlı cüzdanınıza ödenir. O zamana kadar silinen şeyler için Rays sayılmaz.",
+  "Your Rays week": "Rays haftanız",
+  "Share my week": "Haftamı paylaş",
+  "Shared to the group chat": "Grup sohbetinde paylaşıldı",
+  "You posted": "Gönderi paylaştınız",
+  "You replied": "Yanıt verdiniz",
+  "7-day streak": "7 günlük seri",
+  "No Rays yet. Post something worth reacting to, reply to people and say hi in the group chat.": "Henüz Rays yok. Tepki çekecek bir şey paylaşın, insanlara yanıt verin ve grup sohbetinde merhaba deyin.",
+  "Top:": "En iyiler:",
+  "+5 streak": "+5 seri",
+  "post removed": "gönderi kaldırıldı",
+  "reply removed": "yanıt kaldırıldı",
+  "answer removed": "yanıt kaldırıldı",
+  "message removed": "mesaj kaldırıldı",
+  "reaction taken back": "tepki geri alındı",
+  "repost taken back": "yeniden paylaşım geri alındı",
+  "unfollowed": "takipten çıktı",
+  "account suspended": "hesap askıya alındı"
 }

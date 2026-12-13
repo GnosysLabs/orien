@@ -1146,6 +1146,82 @@
   "This app needs a newer Orien Wallet": "Este app precisa de um Orien Wallet mais recente",
   "_patterns": [
     [
+      "^(.+) reacted to your post$",
+      "{0} reagiu à sua publicação"
+    ],
+    [
+      "^(.+) reposted your post$",
+      "{0} repostou sua publicação"
+    ],
+    [
+      "^(.+) followed you$",
+      "{0} seguiu você"
+    ],
+    [
+      "^(.+) replied to you in the chat$",
+      "{0} respondeu você no chat"
+    ],
+    [
+      "^(.+) reacted to you in the chat$",
+      "{0} reagiu à sua mensagem no chat"
+    ],
+    [
+      "^(\\d+) people gave you Rays$",
+      "{0} pessoas deram Rays a você"
+    ],
+    [
+      "^\\+([\\d.]+) Rays while you were away$",
+      "+{0} Rays enquanto você estava fora"
+    ],
+    [
+      "^about ([\\d.]+) ORN on Sunday$",
+      "cerca de {0} ORN no domingo"
+    ],
+    [
+      "^([\\d.]+) more Rays to your first payout$",
+      "Faltam {0} Rays para seu primeiro pagamento"
+    ],
+    [
+      "^To earn: verify a wallet to earn Rays\\.$",
+      "Para ganhar: vincule uma carteira para ganhar Rays."
+    ],
+    [
+      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
+      "Para ganhar: minere mais {0} h hoje para ganhar Rays."
+    ],
+    [
+      "^To earn: the Orien team doesn't earn Rays\\.$",
+      "Para ganhar: a equipe Orien não ganha Rays."
+    ],
+    [
+      "^To earn: this account can't earn Rays right now\\.$",
+      "Para ganhar: esta conta não pode ganhar Rays agora."
+    ],
+    [
+      "^Paid ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "Pagos {0} ORN por {1} Rays"
+    ],
+    [
+      "^Paying ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "Pagando {0} ORN por {1} Rays"
+    ],
+    [
+      "^([\\d.]+) ORN is in your wallet$",
+      "{0} ORN estão na sua carteira"
+    ],
+    [
+      "^([\\d.]+) ORN is on its way to your wallet$",
+      "{0} ORN estão a caminho da sua carteira"
+    ],
+    [
+      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
+      "Esta semana {0} pessoas ganharam {1} ORN em Rays."
+    ],
+    [
+      "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
+      "+{0} para {1}"
+    ],
+    [
       "^(\\d+\\+?) new posts$",
       "{0} novas publicações"
     ],
@@ -2732,6 +2808,18 @@
     [
       "^(\\d+) here$",
       "{0} aqui"
+    ],
+    [
+      "^(.+) and (.+) are typing$",
+      "{0} e {1} estão digitando"
+    ],
+    [
+      "^(.+) is typing$",
+      "{0} está digitando"
+    ],
+    [
+      "^(\\d+) members$",
+      "{0} membros"
     ]
   ],
   "_guides": {
@@ -2852,19 +2940,10 @@
         "No Início, clique em <b>Mensagens</b>, o botão redondo com um balão de fala. O <b>Bate-papo em grupo da Orien</b> fica fixado no topo.",
         "Qualquer pessoa pode acompanhar. Para escrever, responder ou reagir, entre e vincule uma carteira.",
         "Passe o cursor sobre uma mensagem para responder, reagir ou denunciar.",
+        "Escreva <b>@OrienBot</b> e uma pergunta, e o assistente de IA do Orien responde no chat.",
         "Novas mensagens colocam um ponto em Mensagens. Para desativar isso, clique no sino no topo do bate-papo."
       ],
       "note": "Tudo no bate-papo em grupo é público. Seja gentil."
-    },
-    "ai": {
-      "title": "Perguntar ao Suporte IA da Orien",
-      "steps": [
-        "No Início, clique em <b>Mensagens</b>, o botão redondo com um balão de fala. O <b>Suporte IA da Orien</b> fica fixado abaixo do bate-papo em grupo. Em uma janela grande, a boia ao lado do sino também abre o suporte.",
-        "Você precisa estar conectado à Orien Network. Não é preciso vincular uma carteira.",
-        "Pergunte qualquer coisa sobre a carteira, mineração, trocas ou a rede, com suas próprias palavras.",
-        "Clique em <b>Recomeçar</b> no topo da conversa para limpá-la."
-      ],
-      "note": "As respostas vêm de uma IA e podem estar erradas. Ela nunca precisa das suas palavras de recuperação, senhas ou chaves: nunca compartilhe isso com ninguém."
     },
     "explorer": {
       "title": "Consultar a rede",
@@ -3743,5 +3822,65 @@
   "Community post": "Publicação da comunidade",
   "Shared a post": "Compartilhou uma publicação",
   "Link one of your wallets to share in the group chat.": "Vincule uma das suas carteiras para compartilhar no chat em grupo.",
-  "Sign in to Orien Network to share in the group chat.": "Entre na Orien Network para compartilhar no chat em grupo."
+  "Sign in to Orien Network to share in the group chat.": "Entre na Orien Network para compartilhar no chat em grupo.",
+  "Editing your message": "Editando sua mensagem",
+  "edited": "editada",
+  "(edited)": "(editada)",
+  "This message was deleted": "Esta mensagem foi apagada",
+  "Several people are typing": "Várias pessoas estão digitando",
+  "Tap again to delete": "Toque de novo para apagar",
+  "a group of people": "um grupo de pessoas",
+  "New group": "Novo grupo",
+  "Group name": "Nome do grupo",
+  "Add people by name": "Adicionar pessoas pelo nome",
+  "Create group": "Criar grupo",
+  "Group members": "Membros do grupo",
+  "Members": "Membros",
+  "Make admin": "Tornar admin",
+  "Remove admin": "Remover admin",
+  "Rename": "Renomear",
+  "Admin": "Admin",
+  "Leave group": "Sair do grupo",
+  "Leave this group? Tap again": "Sair do grupo? Toque de novo",
+  "Tap again to remove": "Toque de novo para remover",
+  "Sent a photo": "Enviou uma foto",
+  "No messages yet. Say hello.": "Ainda sem mensagens. Diga olá.",
+  "Nobody by that name takes messages from you.": "Ninguém com esse nome aceita suas mensagens.",
+  "You're no longer in this group.": "Você não está mais neste grupo.",
+  "A group holds 50 people at most.": "Um grupo tem no máximo 50 pessoas.",
+  "{0} created the group “{1}”": "{0} criou o grupo “{1}”",
+  "{0} renamed the group “{1}”": "{0} renomeou o grupo para “{1}”",
+  "{0} added {1}": "{0} adicionou {1}",
+  "{0} removed {1}": "{0} removeu {1}",
+  "{0} left": "{0} saiu do grupo",
+  "Your Rays": "Seus Rays",
+  "Rays": "Rays",
+  "Full sun today. Back tomorrow.": "Sol pleno hoje. Volte amanhã.",
+  "How Rays work": "Como os Rays funcionam",
+  "Rays chime": "Sino dos Rays",
+  "A soft bell when you earn or give Rays": "Um sino suave quando você ganha ou dá Rays",
+  "Earn Rays when people repost (3), reply to (2) or react to (0.5) your posts, and when someone follows you (1).": "Ganhe Rays quando alguém repostar (3), responder (2) ou reagir (0,5) às suas publicações, e quando alguém seguir você (1).",
+  "Your own posts (1, three a day) and replies to others (0.5, ten a day) earn a little too.": "Suas próprias publicações (1, três por dia) e respostas a outros (0,5, dez por dia) também rendem um pouco.",
+  "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "No chat em grupo, respostas (0,5) e reações (0,25) às suas mensagens rendem até 5 Rays por dia.",
+  "Earn Rays seven days in a row for a 5 Ray bonus.": "Ganhe Rays sete dias seguidos para um bônus de 5 Rays.",
+  "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "Até 30 Rays por dia. Cada pessoa conta uma vez por publicação e dá no máximo 3 Rays por dia a você.",
+  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Para ganhar ou dar Rays, vincule uma carteira e minere pelo menos 3 das últimas 24 horas.",
+  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Todo domingo às 00:00 UTC, os Rays são pagos na sua carteira vinculada quando você tem 50 ou mais. Rays de algo apagado antes disso não contam.",
+  "Your Rays week": "Sua semana de Rays",
+  "Share my week": "Compartilhar minha semana",
+  "Shared to the group chat": "Compartilhado no chat em grupo",
+  "You posted": "Você publicou",
+  "You replied": "Você respondeu",
+  "7-day streak": "Sequência de 7 dias",
+  "No Rays yet. Post something worth reacting to, reply to people and say hi in the group chat.": "Ainda sem Rays. Publique algo que dê vontade de reagir, responda às pessoas e diga oi no chat em grupo.",
+  "Top:": "Top:",
+  "+5 streak": "+5 sequência",
+  "post removed": "publicação removida",
+  "reply removed": "resposta removida",
+  "answer removed": "resposta removida",
+  "message removed": "mensagem removida",
+  "reaction taken back": "reação desfeita",
+  "repost taken back": "repost desfeito",
+  "unfollowed": "deixou de seguir",
+  "account suspended": "conta suspensa"
 }
