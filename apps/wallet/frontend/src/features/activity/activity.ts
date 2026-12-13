@@ -1,6 +1,5 @@
 import type { Label } from '../../labels.ts';
 import type { ActivityEntry, Snapshot, Unit } from '../../services/wallet.ts';
-import { formatAmount } from '../../services/amount.ts';
 
 export const directions = ['All', 'Sent', 'Received'] as const;
 export const filters = [...directions, 'Payments', 'Rewards', 'Mining', 'Staking'] as const;
@@ -109,24 +108,4 @@ export function includesAddress(value: string, query: string, unit: Unit) {
   const contains = (text: string) => unit === 'ORN'
     ? text.toLowerCase().includes(query.toLowerCase()) : text.includes(query);
   return contains(value) || contains(compact(value));
-}
-
-export function activitySearch(query: string, unit: Unit, t: (key: Label) => string) {
-  const lower = query.toLowerCase();
-  const number = query.replaceAll(',', '').replace(/^[+−-]/, '');
-  const numeric = /^\d*\.?\d+$/.test(number);
-  return (row: ActivityEntry) => {
-    if (numeric) {
-      if ((/^[−-]/.test(query) && row.direction !== 'sent') ||
-          (query.startsWith('+') && row.direction !== 'received')) return false;
-      if ([displayedAmount(row), row.fee, row.total].some(value =>
-        value && formatAmount(value, true).replaceAll(',', '').includes(number))) return true;
-      // Short numeric amounts shouldn't match the digits in every address.
-      if (query.length < 4 || query !== number || number.includes('.')) return false;
-    }
-    const { title, subtitle } = describe(row);
-    return [row.name, t(title), t(subtitle), row.kind === 'mining' && t('Hourly payout')]
-      .some(text => text && text.toLowerCase().includes(lower)) ||
-      [row.counterparty, row.reference].some(value => value && includesAddress(value, query, unit));
-  };
 }

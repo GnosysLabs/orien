@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { activitySearch, displayedAmount, matches, indexActivity, startOfPeriod } from '../src/features/activity/activity.ts';
+import { includesAddress, displayedAmount, matches, indexActivity, startOfPeriod } from '../src/features/activity/activity.ts';
 import { loadPage, orn, searchTarget } from '../src/services/explorer.ts';
 import { formatAmount } from '../src/services/amount.ts';
 import { observeWallet, type Snapshot, type WalletState } from '../src/services/wallet.ts';
@@ -28,20 +28,18 @@ test('rewards and fee-only orders match the 1.x ORN activity rules', () => {
   assert.equal(displayedAmount({ ...unstake, note: 'staked' }), '40');
 });
 
-test('activity matches the visible amounts, saved names and case-sensitive Solana signatures', () => {
+test('activity keeps saved names and stable keys when a payment settles', () => {
   const sample = sampleSnapshot('Sample data');
   const rows = indexActivity(sample.entries, sample.contacts);
-  const search = (term: string) => rows.filter(activitySearch(term, 'ORN', text => text));
-  assert.equal(search('JULES')[0]?.reference, 'sample-main-only/128');
-  assert.equal(search('sample-main-only/128')[0]?.total, '32.5325');
-  assert.equal(search('−2500.00')[0]?.note, 'staked');
-  assert.equal(search('0.000000001')[0]?.kind, 'claim');
-  assert(!search('40').some(r => r.note === 'unstake'));
-  const sol = sample.otherAssets![0]!.entries[0]!;
-  assert(activitySearch('A91kXZ7h', 'SOL', text => text)(sol));
-  assert(!activitySearch('a91kxz7h', 'SOL', text => text)(sol));
-  const sent = search('Jules')[0]!;
+  const sent = rows.find(row => row.reference === 'sample-main-only/128')!;
+  assert.equal(sent.name, 'Jules Park');
   assert.equal(indexActivity([{ ...sent, time: sent.time + 30 }])[0]?.key, sent.key);
+});
+
+test('contact address matching respects the currency’s case rules', () => {
+  assert(includesAddress('ABC123', 'abc', 'ORN'));
+  assert(includesAddress('A91kXZ7h', 'A91k', 'SOL'));
+  assert(!includesAddress('A91kXZ7h', 'a91k', 'SOL'));
 });
 
 test('date filters include the current calendar day and direction applies across activity types', () => {

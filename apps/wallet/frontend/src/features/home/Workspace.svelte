@@ -4,13 +4,11 @@
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
   import PanelRightClose from '@lucide/svelte/icons/panel-right-close';
-  import Search from '@lucide/svelte/icons/search';
-  import X from '@lucide/svelte/icons/x';
   import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
   import CurrencyTabs from './CurrencyTabs.svelte';
   import Activity from '../activity/Activity.svelte';
-  import { activitySearch, indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
+  import { indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
   import Community from '../community/Community.svelte';
   import { tipWallet } from '../community/tips.ts';
   import { FeedMemory } from '../community/feed.svelte.ts';
@@ -87,10 +85,6 @@
     await tick();
     if (main) main.scrollTop = savedScroll;
   }
-  let input = $state<HTMLInputElement>();
-  let searching = $state(false);
-  let term = $state('');
-  const query = $derived(term.trim());
   let party = $state<string>();
   let period = $state<Period>('All time');
   let tokenFilter = $state<Filter>('All');
@@ -106,9 +100,8 @@
   const filtered = $derived.by(() => {
     if (settings.hidden) return [];
     const start = startOfPeriod(period);
-    const includes = query ? activitySearch(query, asset.unit, t) : null;
     return rows.filter(row => row.time >= start && matches(row, filter)
-      && (!party || row.counterparty === party) && (!includes || includes(row)));
+      && (!party || row.counterparty === party));
   });
 
   function setFilter(next: Filter) {
@@ -120,7 +113,6 @@
     setFilter('All');
     period = 'All time';
     party = undefined;
-    endSearch();
   }
 
   function showParty(address: string) {
@@ -161,7 +153,6 @@
     key = undefined;
     lastPanel = 'Payment details';
     panel = null;
-    endSearch();
     period = 'All time';
     tokenFilter = 'All';
     party = undefined;
@@ -217,7 +208,6 @@
   function select(row: Row) {
     if (sending) return;
     if (!filtered.includes(row)) clearFilters();
-    if (!split && !query) searching = false;
     key = row.key;
     panel = 'Payment details';
   }
@@ -235,20 +225,6 @@
     setFilter('Mining');
   }
 
-  async function search() {
-    if (settings.hidden) return;
-    drawer = false;
-    if (!split) panel = null;
-    searching = true;
-    await tick();
-    input?.select();
-  }
-
-  function endSearch() {
-    term = '';
-    searching = false;
-  }
-
   function keyboard(event: KeyboardEvent) {
     if (sending) return;
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
@@ -257,12 +233,8 @@
       else if (!overlay) (community ?? messages ?? explorer ?? mining ?? staking)?.keyboard(event);
       return;
     }
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-      event.preventDefault();
-      void search();
-    } else if (event.key === 'Escape') {
+    if (event.key === 'Escape') {
       if (compact && drawer) drawer = false;
-      else if (searching) endSearch();
       else if (shown) closeInspector();
       else if (party) party = undefined;
     } else if (split && (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
@@ -332,18 +304,6 @@
     }}/>
     <div class="spacer" data-tauri-drag-region></div>
     {@render banner?.()}
-    {#if searching}
-      <div class="field">
-        <Search size={15}/>
-        <input bind:this={input} aria-label={t('Search')} placeholder={t('Search')} bind:value={term}
-          autocomplete="off" spellcheck="false" oninput={() => { if (main) main.scrollTop = 0; }}/>
-        <button class="icon" aria-label={t('Clear')} onclick={endSearch}><X size={14}/></button>
-      </div>
-    {:else}
-      <button class="icon find" disabled={settings.hidden || sending} aria-label={t('Search')} onclick={() => search()}>
-        <Search size={15}/><span>{t('Search')}</span><kbd>{navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</kbd>
-      </button>
-    {/if}
     <button class="icon" disabled={sending} aria-label={t('Notifications')} onclick={() => open('Notifications')}><Bell size={16}/></button>
     <button bind:this={toggle} disabled={sending} class="icon toggle" aria-label={toggleLabel} title={toggleLabel}
       aria-expanded={!!shown} onclick={() => shown ? closeInspector() : open(restore)}>
@@ -359,7 +319,7 @@
         <p class="notice" role="status">{asset.notice}</p>
       {/if}
       {#key asset.unit}
-        <Activity unit={asset.unit} entries={filtered} unavailable={!!asset.notice || !!asset.incomplete} {select} {query} bind:period {filter} {setFilter} {clearFilters}
+        <Activity unit={asset.unit} entries={filtered} unavailable={!!asset.notice || !!asset.incomplete} {select} bind:period {filter} {setFilter} {clearFilters}
           {party} partyName={party ? snapshot.contacts?.[party] : undefined} clearParty={() => party = undefined}
           selected={shown === 'Payment details' ? selected?.key : undefined}/>
       {/key}
@@ -404,22 +364,13 @@
   .notice { margin-top: 16px; color: var(--dim); font-size: 13px; }
   .inspector { grid-area: 1 / 1; min-height: 0; }
   .details .inspector { grid-area: 1 / 2; }
-  header, .field { display: flex; align-items: center; gap: 8px; }
-  header { grid-area: 1 / 2 / 2 / -1; border-bottom: 1px solid var(--stroke); padding: 0 20px 0 26px; color: var(--dim); font-size: 13px; }
+  header { display: flex; align-items: center; gap: 8px; grid-area: 1 / 2 / 2 / -1; border-bottom: 1px solid var(--stroke); padding: 0 20px 0 26px; color: var(--dim); font-size: 13px; }
   :global(.desktop) .workspace:not(.wide) header { padding-left: 96px; }
   .spacer { flex: 1; align-self: stretch; }
-  .find { font-weight: 450; }
-  kbd { border: 1px solid var(--stroke); border-radius: 4px; padding: 1px 5px; font: 10px/1.45 system-ui; }
-  .field { padding: 0 0 0 8px; border: 1px solid var(--stroke); border-radius: 6px; min-width: 0; }
-  .field:focus-within { border-color: var(--accent); }
-  input, input:focus-visible { width: 195px; min-width: 0; color: var(--ink); outline: none; }
   @media (max-width: 1190px) {
     main { padding-inline: 23px; }
     header { padding-inline: 13px; gap: 4px; }
     .details { --right: 310px; }
-  }
-  @media (max-width: 860px) {
-    .find span, kbd { display: none; }
   }
   @media (max-width: 740px) {
     header { padding-inline: 6px; gap: 1px; }
@@ -428,7 +379,6 @@
   @media (max-width: 660px) {
     .workspace { grid-template-rows: 90px minmax(0, 1fr); }
     header { flex-wrap: wrap; row-gap: 0; }
-    .field { flex: 1 1 0; }
     .spacer { flex: none; margin-left: auto; }
   }
 </style>

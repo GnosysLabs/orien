@@ -11,21 +11,21 @@
   import { compact, directions, filters, groupDays, periods, type Filter, type Period, type Row } from './activity.ts';
   import ActivityRow from './ActivityRow.svelte';
 
-  let { entries, unit, selected, select, query, filter, setFilter, period = $bindable(),
+  let { entries, unit, selected, select, filter, setFilter, period = $bindable(),
     party, partyName, clearParty, clearFilters, unavailable = false }: {
     entries: Row[]; unit: Unit; selected?: string;
     select: (entry: Row) => void; unavailable?: boolean;
-    query: string; filter: Filter; setFilter: (next: Filter) => void; period: Period;
+    filter: Filter; setFilter: (next: Filter) => void; period: Period;
     party?: string; partyName?: string; clearParty: () => void; clearFilters: () => void;
   } = $props();
   const { t, settings } = display();
   const pageSize = 30;
   let limit = $state(pageSize);
   let oldest = $state(false);
-  const active = $derived(!!query || !!party || filter !== 'All' || period !== 'All time');
+  const active = $derived(!!party || filter !== 'All' || period !== 'All time');
   $effect(() => {
-    // Start on the first page after a change to the search, filters or order.
-    void [query, party, filter, period, oldest];
+    // Start on the first page after a change to the filters or order.
+    void [party, filter, period, oldest];
     limit = pageSize;
   });
   const days = $derived(groupDays(oldest ? entries.slice(-limit).reverse() : entries.slice(0, limit)));
