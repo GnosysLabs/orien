@@ -1,5 +1,6 @@
 <script lang="ts">
   import Gift from '@lucide/svelte/icons/gift';
+  import Globe from '@lucide/svelte/icons/globe';
   import { display } from '../../preferences.svelte.ts';
   import { orn } from '../../services/explorer.ts';
   import { messageText, type Message, type Messenger } from '../../services/messages.ts';
@@ -46,7 +47,7 @@
       {#if person}<button class="link" onclick={() => open({ kind: 'profile', person })}>{word}</button>{:else if /^https?:\/\//i.test(word)}<button class="link" onclick={() => open({ kind: 'link', url: word })}>{word}</button>{:else}{word}{/if}
     {/each}</span>
     {#if translation}
-      <button class="translate" onclick={() => original = !original}>{original ? t('Show translation') : t('Translated') + ' · ' + t('Show original')}</button>
+      <button class="translate" onclick={() => original = !original}><Globe size={11}/>{#if original}<span>{t('Show translation')}</span>{:else}<span>{t('Translated')}</span><span class="dot">·</span><span>{t('Show original')}</span>{/if}</button>
     {/if}
   {:else if !gif && !files.length && !message.post}{messageText(message, t)}{/if}
   {#if message.post}
@@ -86,9 +87,13 @@
   .e1 { font-size: 52px; line-height: 1.15; letter-spacing: .04em; }
   .e2 { font-size: 42px; line-height: 1.15; letter-spacing: .04em; }
   .e3 { font-size: 34px; line-height: 1.15; letter-spacing: .04em; }
-  .link, .translate { color: var(--accent); text-align: left; }
-  .link:hover, .translate:hover { text-decoration: underline; }
-  .translate { display: block; font-size: 11px; margin-top: 5px; }
+  .link { color: var(--accent); text-align: left; }
+  .link:hover { text-decoration: underline; }
+  .translate { display: flex; align-items: center; gap: 5px; width: fit-content; height: 22px; margin-top: 6px; padding: 0 9px; white-space: nowrap;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 999px; background: none; color: inherit; opacity: .75; font: inherit; font-size: 11.5px; cursor: pointer; }
+  .translate :global(svg) { flex: none; }
+  .translate .dot { opacity: .6; }
+  .translate:hover { opacity: 1; background: color-mix(in srgb, currentColor 8%, transparent); }
   strong, small { display: block; }
   strong { font-weight: 560; }
   small { color: var(--quiet); font-size: 11px; }
