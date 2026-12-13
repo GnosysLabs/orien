@@ -21,8 +21,7 @@
   {@const photo = post.pictures?.[0] ?? post.link?.image}
   {@const art = storyArt(post.kind)}
   <button class="quote" disabled={!open} onclick={() => { if (!post.gone) open?.(post.id); }}>
-    {#if art}<img class="art" src={art} alt=""/>
-    {:else if post.author?.banner}<span class="art"><Picture file={post.author.banner} load={picture}/></span>{/if}
+    {#if art}<img class="art" src={art} alt=""/>{/if}
     <div><Avatar {name} file={post.author?.picture} kind={network ? 'room' : 'direct'} load={picture} size={22}/>
       <strong>{name}</strong> · {new Date(post.created * 1000).toLocaleDateString()}</div>
     <p>{network ? headlines[post.kind] ?? 'Orien Network' : text ?? post.body}</p>

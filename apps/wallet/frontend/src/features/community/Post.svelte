@@ -12,7 +12,6 @@
   import { display } from '../../preferences.svelte.ts';
   import { arrange, headlines, units, type Post } from '../../services/community.ts';
   import Avatar from '../messages/Avatar.svelte';
-  import Picture from '../messages/Picture.svelte';
   import { feed } from './feed.svelte.ts';
   import Composer from './Composer.svelte';
   import Story from './Story.svelte';
@@ -127,9 +126,6 @@
 {/snippet}
 
 <article bind:this={article}>
-  {#if post.author?.banner}
-    <div class="banner"><Picture file={post.author.banner} load={f.picture}/></div>
-  {/if}
   {#if reposts.length}
     <div class="line wrap muted repost">
       <Repeat size={14}/> Reposted by
@@ -172,7 +168,6 @@
 
 <style>
   article { position: relative; isolation: isolate; padding: 18px 0 13px; border-bottom: 1px solid var(--divider); }
-  .banner { position: absolute; inset: 0 0 auto; z-index: -1; height: 95px; opacity: .36; -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000,transparent); }
   .main, .thread { margin-left: 44px; }
   .thread { border-top: 1px solid var(--divider); padding-top: 6px; margin-top: 10px; }
   .comment { padding: 10px 0 3px; font-size: 13px; }
