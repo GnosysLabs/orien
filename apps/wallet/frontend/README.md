@@ -43,7 +43,7 @@ To check the native reader with temporary data after building desktop assets, ru
 
 ## Minimal desktop preview
 
-The activity list fills the available width. The sidebar collapses below 1100 px. Below 940 px the same details pane takes the place of the list until closed. The preview opens a sample payment on wider windows. The native entry starts with the list alone.
+The activity list fills the available width. The left sidebar collapses below 1100 px. On desktop the right pane collapses to a 52 px icon rail. Its top toggle restores the last pane, and the receipt icon reopens the selected payment when it is still available. Below 940 px the same details pane takes the place of the list until closed. The preview opens a sample payment on wider windows. The native entry starts with the list alone.
 
 - Select a payment to inspect the full amount and fee. With a row focused on a wide screen, use the up and down arrows to move the selection. Search with Cmd+K or Ctrl+K. Escape dismisses search or the open pane.
 - Select the ORN balance to change precision. Hiding the balance removes history and the active payment from the DOM and clears the search.

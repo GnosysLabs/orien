@@ -2,7 +2,8 @@
   import { tick, untrack, type Snippet } from 'svelte';
   import Bell from '@lucide/svelte/icons/bell';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
-  import PanelRight from '@lucide/svelte/icons/panel-right';
+  import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
+  import PanelRightClose from '@lucide/svelte/icons/panel-right-close';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
   import type { Asset, Snapshot, Unit } from '../../services/wallet.ts';
@@ -14,6 +15,7 @@
   import Sidebar from './Sidebar.svelte';
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
+  import InspectorRail from './InspectorRail.svelte';
 
   let { snapshot, banner, onCurrency }: {
     snapshot: Snapshot; banner?: Snippet; onCurrency?: (unit: Unit) => void;
@@ -54,11 +56,28 @@
   const selected = $derived(filtered.find(row => row.key === key));
   const shown = $derived(panel === 'Payment details' && !selected ? null : panel);
 
+  let lastPanel = $state<Panel>('Payment details');
+  const slim = $derived(split && !shown);
+  const restore = $derived(lastPanel === 'Payment details' && !filtered.length ? 'Notifications' : lastPanel);
+  const toggleLabel = $derived(shown ? t('Close') : t('Open') + ' · ' + t(restore));
+  let toggle: HTMLButtonElement;
+  let inspector = $state<HTMLDivElement>();
+
+  function closeInspector() {
+    if (!shown) return;
+    lastPanel = shown;
+    panel = null;
+    if (inspector?.contains(document.activeElement)) {
+      toggle.focus({ preventScroll: true });
+    }
+  }
+
   function reset(next: Unit = 'ORN') {
     unit = next;
     onCurrency?.(next);
     drawer = false;
     key = undefined;
+    lastPanel = 'Payment details';
     panel = null;
     searching = false;
     term = '';
@@ -67,6 +86,11 @@
 
   function open(next: Panel) {
     drawer = false;
+    if (next === 'Payment details') {
+      const row = selected ?? filtered[0];
+      if (row) select(row);
+      return;
+    }
     if (next === 'Mining' || next === 'Staking' || next === 'Explorer' || next === 'Your wallet') {
       if (asset.unit !== 'ORN') reset();
     }
@@ -115,7 +139,7 @@
     } else if (event.key === 'Escape') {
       if (compact && drawer) drawer = false;
       else if (searching) endSearch();
-      else panel = null;
+      else closeInspector();
     } else if (split && (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
       event.target instanceof HTMLButtonElement && main.contains(event.target) && event.target.hasAttribute('data-payment')) {
       const buttons = Array.from(main.querySelectorAll<HTMLButtonElement>('[data-payment]'));
@@ -128,7 +152,7 @@
 </script>
 
 <svelte:window bind:innerWidth={width} onkeydown={keyboard}/>
-<div class="workspace" class:wide={rail && !compact} class:details={!!shown && split}>
+<div class="workspace" class:wide={rail && !compact} class:details={!!shown && split} class:slim>
   {#if rail}
     {#if compact}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
     <div class="rail" class:overlay={compact}>
@@ -156,10 +180,13 @@
         <Search size={15}/><span>{t('Search')}</span><kbd>{navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</kbd>
       </button>
     {/if}
-    <button class="icon" aria-label={t('Notifications')} onclick={() => open('Notifications')}><Bell size={16}/></button>
-    <button class="icon" aria-label={shown ? t('Close') : t('Payment details')} aria-pressed={!!shown}
-      disabled={!shown && !filtered.length}
-      onclick={() => { if (shown) panel = null; else select(selected ?? filtered[0]!); }}><PanelRight size={17}/></button>
+    {#if !slim}
+      <button class="icon" aria-label={t('Notifications')} onclick={() => open('Notifications')}><Bell size={16}/></button>
+    {/if}
+    <button bind:this={toggle} class="icon toggle" aria-label={toggleLabel} title={toggleLabel}
+      aria-expanded={!!shown} onclick={() => shown ? closeInspector() : open(restore)}>
+      {#if shown}<PanelRightClose size={17}/>{:else}<PanelRightOpen size={17}/>{/if}
+    </button>
   </header>
 
   <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + asset.unit} inert={compact && drawer}>
@@ -174,11 +201,13 @@
       {/key}
     </main>
     {#if shown}
-      <div class="inspector">
+      <div class="inspector" bind:this={inspector}>
         {#key shown}
-          <Inspector panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {search} close={() => panel = null}/>
+          <Inspector panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {search} close={closeInspector}/>
         {/key}
       </div>
+    {:else if slim}
+      <InspectorRail {open} hasPayments={filtered.length > 0} selected={!!selected}/>
     {/if}
   </div>
 </div>
@@ -190,7 +219,9 @@
     grid-template: 50px minmax(0, 1fr) / var(--left) minmax(0, 1fr) var(--right);
   }
   .wide { --left: 224px; }
+  .slim { --right: 52px; }
   .details { --right: 344px; }
+  .toggle[aria-expanded="true"] { background: var(--selected); color: var(--ink); }
   .rail { grid-area: 1 / 1 / -1 / 2; min-height: 0; }
   .rail.overlay { position: absolute; width: min(250px, 90vw); height: 100%; z-index: 3; }
   .backdrop { position: absolute; inset: 0; background: #0006; z-index: 2; }
@@ -216,6 +247,9 @@
     main { padding-inline: 23px; }
     header { padding-inline: 13px; gap: 4px; }
     .details { --right: 310px; }
+  }
+  @media (min-width: 940px) {
+    header { padding-right: 11px; }
   }
   @media (max-width: 860px) {
     .find span, kbd { display: none; }
