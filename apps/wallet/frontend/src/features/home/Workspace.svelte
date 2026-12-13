@@ -11,6 +11,7 @@
   import CurrencyTabs from './CurrencyTabs.svelte';
   import Activity from '../activity/Activity.svelte';
   import { activitySearch, indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
+  import Messages from '../messages/Messages.svelte';
   import Explorer from '../explorer/Explorer.svelte';
   import type { Destination, Panel } from './panels.ts';
   import Sidebar from './Sidebar.svelte';
@@ -19,7 +20,7 @@
 
   let { snapshot, banner, onCurrency, controls }: {
     controls?: WalletControls;
-    snapshot: Snapshot; banner?: Snippet<[boolean?]>; onCurrency?: (unit: Unit) => void;
+    snapshot: Snapshot; banner?: Snippet<[boolean?, boolean?]>; onCurrency?: (unit: Unit) => void;
   } = $props();
   const { t, settings } = display();
   const panelId = $props.id();
@@ -31,18 +32,20 @@
   const overlay = $derived(compact && drawer);
   $effect(() => { if (!compact) drawer = false; });
   let main = $state<HTMLElement>();
-  let exploring = $state(false);
+  let page = $state<'Explorer' | 'Messages'>();
+  let messages = $state<Messages>();
   let explorer = $state<Explorer>();
   let savedScroll = 0;
 
-  export function refreshExplorer() {
-    if (!explorer) return false;
-    void explorer.refresh();
+  export function refreshPage() {
+    const active = messages ?? explorer;
+    if (!active) return false;
+    void active.refresh();
     return true;
   }
 
-  async function leaveExplorer() {
-    exploring = false;
+  async function leavePage() {
+    page = undefined;
     drawer = false;
     await tick();
     if (main) main.scrollTop = savedScroll;
@@ -127,15 +130,13 @@
 
   function open(next: Destination) {
     drawer = false;
-    if (next === 'Explorer') {
-      if (exploring) explorer?.home();
-      else {
-        savedScroll = main?.scrollTop ?? 0;
-        exploring = true;
-      }
+    if (next === 'Explorer' || next === 'Messages') {
+      if (next === page) { if (next === 'Explorer') explorer?.home(); return; }
+      if (!page) savedScroll = main?.scrollTop ?? 0;
+      page = next;
       return;
     }
-    if (exploring) void leaveExplorer();
+    if (page) void leavePage();
     if (next === 'Payment details') {
       const row = selected ?? filtered[0];
       if (row) select(row);
@@ -175,9 +176,9 @@
 
   function keyboard(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
-    if (exploring) {
+    if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
-      else if (!overlay) explorer?.keyboard(event);
+      else if (!overlay) (messages ?? explorer)?.keyboard(event);
       return;
     }
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -200,11 +201,11 @@
 </script>
 
 <svelte:window bind:innerWidth={width} onkeydown={keyboard}/>
-<div class="workspace" class:wide={!compact && !settings.collapsed} class:details={!exploring && !!shown && split} class:slim>
+<div class="workspace" class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:slim>
   {#if split || drawer}
     {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
     <div class="rail" class:overlay>
-      <Sidebar {snapshot} {slim} {controls} panel={exploring ? 'Explorer' : shown} {open} reset={() => exploring ? leaveExplorer() : reset()}
+      <Sidebar {snapshot} {slim} {controls} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
         close={() => { if (compact) drawer = false; else settings.collapsed = true; }}/>
     </div>
   {/if}
@@ -216,10 +217,14 @@
     {/if}
   {/snippet}
 
-  {#if exploring}
-    <div class="explorer" inert={overlay}>
-      <Explorer bind:this={explorer} {menu} {banner} read={controls?.explore}
-        contacts={settings.hidden ? undefined : snapshot.contacts} exit={leaveExplorer}/>
+  {#if page}
+    <div class="page" inert={overlay}>
+      {#if page === 'Messages'}
+        <Messages bind:this={messages} {menu} {banner} client={controls?.messages} exit={leavePage}/>
+      {:else}
+        <Explorer bind:this={explorer} {menu} {banner} read={controls?.explore}
+          contacts={settings.hidden ? undefined : snapshot.contacts} exit={leavePage}/>
+      {/if}
     </div>
   {:else}
   <header data-tauri-drag-region inert={overlay}>
@@ -280,9 +285,9 @@
     grid-template: 50px minmax(0, 1fr) / var(--left) minmax(0, 1fr) var(--right);
   }
   .wide { --left: 224px; }
-  .explorer { grid-area: 1 / 2 / -1 / -1; min-width: 0; min-height: 0; }
-  .slim .explorer { grid-column-start: 1; --inset: 60px; }
-  :global(.desktop) .workspace:not(.wide) .explorer { --traffic: 96px; }
+  .page { grid-area: 1 / 2 / -1 / -1; min-width: 0; min-height: 0; }
+  .slim .page { grid-column-start: 1; --inset: 60px; }
+  :global(.desktop) .workspace:not(.wide) .page { --traffic: 96px; }
   .slim { --left: 60px; }
   .slim .rail { grid-row-start: 2; }
   .slim header { grid-column-start: 1; padding-left: 15px; }

@@ -2791,6 +2791,7 @@ dependencies = [
 name = "orien-wallet-v2"
 version = "2.0.0"
 dependencies = [
+ "base64 0.22.1",
  "orien-crypto",
  "orien-ledger",
  "orien-net",

@@ -1,3 +1,4 @@
+import type { Messenger } from './messages.ts';
 import type { ExplorerRead } from './explorer.ts';
 
 // Subset of Overview and ActivityView in apps/wallet/src/lib.rs. Amounts
@@ -47,6 +48,7 @@ export interface WalletSummary {
 
 export interface WalletControls {
   explore?: ExplorerRead;
+  messages?: Messenger;
   choose(address: string): void;
   balances(): Promise<Record<string, string>>;
 }

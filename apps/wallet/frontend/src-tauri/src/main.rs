@@ -3,6 +3,7 @@
 #[path = "../../../src/activity.rs"]
 mod activity;
 mod explorer;
+mod messages;
 #[allow(dead_code)]
 #[path = "../../../src/money.rs"]
 mod money;
@@ -70,7 +71,7 @@ fn authenticate() -> Result<()> {
             subtitle: None,
             description: None,
         },
-        apple: "view your Orien balance and activity in Orien Wallet 2.0",
+        apple: "access your wallet and messages in Orien Wallet 2.0",
         windows: WindowsText::new("Orien Wallet 2.0", "View your wallet").ok_or(LOCKED)?,
     };
     let policy = PolicyBuilder::new()
@@ -198,6 +199,9 @@ fn main() {
             lock,
             check_session,
             explorer::read_explorer,
+            messages::read_messages,
+            messages::chat_picture,
+            messages::send_text,
             read_profile,
             wallet_balances,
             read_solana

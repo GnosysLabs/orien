@@ -5,6 +5,7 @@
   import Mark from '../components/Mark.svelte';
   import Workspace from '../features/home/Workspace.svelte';
   import { Display, setDisplay, type Preferences } from '../preferences.svelte.ts';
+  import type { MessageQuery } from '../services/messages.ts';
   import type { Asset, Snapshot, Unit, WalletControls } from '../services/wallet.ts';
   import '../styles/base.css';
 
@@ -98,10 +99,34 @@
 
   let workspace = $state<Workspace>();
   function manualRefresh() {
-    if (!workspace?.refreshExplorer()) void refresh();
+    if (!workspace?.refreshPage()) void refresh();
+  }
+
+  async function network<T>(command: 'read_messages' | 'send_text' | 'chat_picture', args: Record<string, unknown>): Promise<T> {
+    if (!bridge || !profile) throw 'locked';
+    const version = revision;
+    try {
+      const result = await bridge.core.invoke<T>(command, { generation, ...args });
+      if (version !== revision) throw 'locked';
+      return result;
+    } catch (error) {
+      if (version === revision && error === 'locked') lock();
+      throw error;
+    }
+  }
+
+  function readMessages<T>(viewer: number | null, query: MessageQuery) {
+    return network<T>('read_messages', { viewer, query });
   }
 
   const controls: WalletControls = {
+    messages: {
+      inbox: viewer => readMessages(viewer, { kind: 'inbox' }),
+      thread: (viewer, chat, before) => readMessages(viewer, { kind: 'thread', chat, before }),
+      people: (viewer, term) => readMessages(viewer, { kind: 'people', term }),
+      send: request => network('send_text', { ...request, replyTo: request.replyTo ?? null }),
+      picture: name => network('chat_picture', { name }),
+    },
     async explore(query) {
       if (!bridge || !profile) throw 'locked';
       const version = revision;
@@ -219,11 +244,11 @@
 <div class="orien desktop" data-theme={settings.theme} lang={settings.language}>
   {#if profile}
     <Workspace bind:this={workspace} {controls} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}>
-      {#snippet banner(explorerBusy?: boolean)}
-        {@const busy = explorerBusy ?? (refreshing || loadingTokens)}
+      {#snippet banner(pageBusy?: boolean, messages?: boolean)}
+        {@const busy = pageBusy ?? (refreshing || loadingTokens)}
         <div class="tools">
-          <span title="Only Orien Wallet 1.x can make changes">Read-only</span>
-          {#if explorerBusy === undefined && profile?.historyLocal && !refreshing && currency === 'ORN'}<span>Local history</span>{/if}
+          {#if !messages}<span>Wallet read-only</span>{/if}
+          {#if pageBusy === undefined && profile?.historyLocal && !refreshing && currency === 'ORN'}<span>Local history</span>{/if}
           <button class="icon" disabled={busy} aria-label="Refresh"
             title="Refresh (⌘R)" onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>
           <button class="icon" title="Lock (⌘L)" aria-label="Lock" onclick={lock}><Lock size={15}/></button>
@@ -237,7 +262,7 @@
     <div class="locked">
       <Mark size={42}/>
       <h1>Orien Wallet <span>2.0</span></h1>
-      <p>View your balance and activity with Touch ID or your Mac password.</p>
+      <p>Unlock your wallet and messages with Touch ID or your Mac password.</p>
       <button class="action" onclick={unlock} disabled={unlocking || !bridge}>
         <Lock size={15}/>{unlocking ? 'Opening…' : 'Unlock'}
       </button>

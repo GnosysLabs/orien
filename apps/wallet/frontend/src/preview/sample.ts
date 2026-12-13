@@ -1,3 +1,4 @@
+import { sampleMessenger } from './messages.ts';
 import { sampleExplorer } from './explorer.ts';
 import type { ActivityEntry, Snapshot, WalletSource } from '../services/wallet.ts';
 
@@ -83,6 +84,7 @@ export function sampleSource(scenario: Scenario): WalletSource {
   return {
     controls: {
       explore: sampleExplorer(),
+      messages: sampleMessenger(),
       choose(address) {
         const found = wallets.find(w => w.address === address);
         if (found) { active = found; notify?.(); }

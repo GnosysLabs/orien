@@ -40,7 +40,15 @@ Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools inst
 - Local activity appears first. Cmd+R refreshes from validators. The app also refreshes once per minute while in use. Validator activity is merged in memory. The balance is unavailable when it cannot be retrieved. If the network is offline, the next launch can only show history that 1.x already saved.
 - Explorer fills the space to the right of navigation. It reads public pages from `https://orien.network/api/explorer` on demand. The overview refreshes every minute while active. Opening a specific address sends that address to the public Explorer. Opening the overview sends no wallet address. Name matching uses local ORN contacts when visible and named network validators. The wallet search and Explorer search are separate.
 - Opening SOL or USDC queries Solana mainnet using the public address cached by 1.x. Without that address, those tabs show an unavailable state. No private key is derived for Solana.
-- The native command list only covers authentication, session state and reads. Send, signing, mining, the updater, extensions and background services are outside this build. 1.x can be closed during use. No reader command saves a wallet, activity, settings or contacts to 1.x.
+- Wallet transactions, signing, mining, the updater, extensions and background services are outside this build. The wallet profile is read-only. 1.x can be closed during use. The one action that posts to Orien Network is sending a text message.
+
+### Messages
+
+- Messages uses the Orien Network account already signed in through Wallet 1.x. The session stays in native code. If signed out, read the public room or sign in through 1.x and refresh. Public posting requires a verified wallet. Switching the selected ORN wallet does not switch the Network account.
+- Open an existing thread or choose New message and search for a member by username. Enter or the arrow button sends. Shift+Enter inserts a line break. The room accepts 500 characters and direct and group chats accept 2,000. Reply quotes a message. There is no automatic resend. An uncertain result should be checked in the conversation before retrying.
+- Cmd+K finds conversations and Cmd+F searches loaded messages. Earlier pages are available in group chats and the public room. Inbox and thread refreshes run while Messages is active. Previews leave server unread flags unchanged. Unread indicators clear locally during this visit. Drafts live in memory until you leave Messages, change accounts or lock.
+- The native reader fetches Orien-hosted pictures without a session. It renders GIFs and red envelopes as text summaries. Requests and payments are informational. Sending attachments, creating groups, changing reactions and editing messages are outside this build.
+- The browser preview simulates conversations locally. Nothing typed there goes to Orien Network.
 
 To check the native reader with temporary data after building desktop assets, run `cargo test --release --locked --features tauri/custom-protocol` in `src-tauri`. The profile test uses a temporary directory and no live wallet.
 
@@ -59,7 +67,7 @@ The standalone page blocks network access with its own content security policy. 
 
 ## Separate host integration prototype
 
-The Mac app above uses `src/desktop` and its own read-only Rust commands. The separate `pnpm build:host` entry exports `mountHome(target, bridge, initial, onPreferences)`. It requires an explicitly provided bridge and the current display preferences. It has no preview fallback. The host must mount after unlock, call `refresh()` on its normal cadence and call `dispose()` when locking or leaving the view. It owns preference storage. The preview entry must stay out of the app bundle.
+The Mac app above uses `src/desktop` and its own Rust commands. The separate `pnpm build:host` entry exports `mountHome(target, bridge, initial, onPreferences)`. It requires an explicitly provided bridge and the current display preferences. It has no preview fallback. The host must mount after unlock, call `refresh()` on its normal cadence and call `dispose()` when locking or leaving the view. It owns preference storage. The preview entry must stay out of the app bundle.
 
 - `src/services/tauri.ts` maps the existing Rust commands. `overview_now` reconciles local history before `activity` reads it. `wallets` checks that the selected address is still the expected one. Those commands can touch real data, so the preview never loads that module.
 - `src/services/wallet.ts` subscribes before the first read, clears the view on a switch and ignores late results. The existing extension emits `wallet-switched`. The in-app `use_wallet` path must also invalidate the view when ported. For production, prefer a single Rust snapshot that tags both results with the same account. Separate queries cannot detect a rapid switch away and back without an event.

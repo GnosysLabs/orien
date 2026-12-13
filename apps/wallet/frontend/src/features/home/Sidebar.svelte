@@ -62,7 +62,7 @@
         {#if slim}<hr/>{:else}<h2>{t(group.title)}</h2>{/if}
       {/if}
       {#each group.links as [label, Icon]}
-        {@const future = label === 'Messages' || label === 'Feed' || label === 'Apps'}
+        {@const future = label === 'Feed' || label === 'Apps'}
         {@const current = label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}
         <button class="link" class:current aria-current={current ? 'page' : undefined}
           aria-label={slim ? t(label) : undefined} disabled={future} title={future && !slim ? t('Not available') : undefined}
