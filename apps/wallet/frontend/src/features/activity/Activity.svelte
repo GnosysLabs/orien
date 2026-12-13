@@ -1,80 +1,82 @@
 <script lang="ts">
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import History from '@lucide/svelte/icons/history';
-  import type { ActivityEntry } from '../../services/wallet.ts';
+  import ListFilter from '@lucide/svelte/icons/list-filter';
+  import Sort from '@lucide/svelte/icons/arrow-down-up';
+  import Down from '@lucide/svelte/icons/chevron-down';
+  import type { Unit } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { filters, groupDays, matches } from './activity.ts';
+  import { filters, groupDays, type Row } from './activity.ts';
   import ActivityRow from './ActivityRow.svelte';
 
-  let { entries }: { entries: readonly ActivityEntry[] } = $props();
-  const view = display();
-  const { t, settings } = view;
-  const pageSize = 20;
+  let { entries, unit, selected, select, searching }: {
+    entries: Row[]; unit: Unit; selected?: string;
+    select: (entry: Row) => void; searching: boolean;
+  } = $props();
+  const { t, settings } = display();
+  const pageSize = 30;
   let limit = $state(pageSize);
-  const filtered = $derived(entries.filter(entry => matches(entry, settings.filter)));
-  const days = $derived(groupDays(filtered.slice(0, limit)));
+  let oldest = $state(false);
+  const days = $derived(groupDays(oldest ? entries.slice(-limit).reverse() : entries.slice(0, limit)));
   const clock = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
 
   function dayName(date: Date) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     if (date.getTime() === today.getTime()) return t('Today');
-    const yesterday = new Date(today);
-    yesterday.setDate(today.getDate() - 1);
-    if (date.getTime() === yesterday.getTime()) return t('Yesterday');
-    return date.toLocaleDateString(settings.language, {
-      month: 'long', day: 'numeric', year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric',
-    });
+    today.setDate(today.getDate() - 1);
+    if (date.getTime() === today.getTime()) return t('Yesterday');
+    return date.toLocaleDateString(settings.language, { weekday: 'long' });
   }
 </script>
 
 <section aria-labelledby="activity-title">
   <header>
     <h2 id="activity-title">{t('Activity')}</h2>
-    <div role="group" aria-label={t('Activity')}>
-      {#each filters as filter}
-        <button aria-pressed={settings.filter === filter}
-          onclick={() => { settings.filter = filter; limit = pageSize; }}>{t(filter)}</button>
-      {/each}
-    </div>
+    {#if unit === 'ORN'}
+      <label class="action select" class:filtered={settings.filter !== 'All'}>
+        <ListFilter size={15}/>{settings.filter === 'All' ? t('Filter') : t(settings.filter)}
+        <select aria-label={t('Filter')} bind:value={settings.filter} onchange={() => limit = pageSize}>
+          {#each filters as filter}<option value={filter}>{t(filter)}</option>{/each}
+        </select>
+      </label>
+    {/if}
+    <label class="action select">
+      <Sort size={14}/>{t(oldest ? 'Oldest first' : 'Newest first')}<Down size={12}/>
+      <select aria-label={t('Sort by')} bind:value={oldest} onchange={() => limit = pageSize}>
+        <option value={false}>{t('Newest first')}</option>
+        <option value={true}>{t('Oldest first')}</option>
+      </select>
+    </label>
   </header>
+
   {#if settings.hidden}
-    <div class="empty">
-      <EyeOff size={25} />
-      <button class="pill" onclick={() => settings.hidden = false}>{t('Show balance')}</button>
-    </div>
+    <div class="empty"><EyeOff size={23}/><button class="action" onclick={() => settings.hidden = false}>{t('Show balance')}</button></div>
   {:else}
     {#each days as day (day.date.getTime())}
-      <h3>{dayName(day.date)}</h3>
-      <div class="list">
-        {#each day.entries as entry (entry)}
-          <ActivityRow {entry} {clock} />
+      <div class="day">
+        <h3>{dayName(day.date)} <span>{day.date.toLocaleDateString(settings.language, {
+          month: 'short', day: 'numeric', year: day.date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+        })}</span></h3>
+        {#each day.entries as entry (entry.key)}
+          <ActivityRow {entry} {clock} {unit} {select} selected={entry.key === selected} />
         {/each}
       </div>
     {:else}
-      <div class="empty"><History size={25} />{t(settings.filter === 'Rewards' ? 'No rewards yet' : 'No payments yet')}</div>
+      <div class="empty"><History size={23}/>{t(searching ? 'No results' : unit === 'ORN' && settings.filter === 'Rewards' ? 'No rewards yet' : 'No payments yet')}</div>
     {/each}
-    {#if limit < filtered.length}
-      <button class="pill more" onclick={() => limit += pageSize}>{t('Show more')}</button>
-    {/if}
+    {#if limit < entries.length}<button class="action more" onclick={() => limit += pageSize}>{t('Show more')}</button>{/if}
   {/if}
 </section>
 
 <style>
-  header, [role=group] { display: flex; align-items: center; flex-wrap: wrap; }
-  header { gap: 10px; justify-content: space-between; }
-  h2 { font-size: 21px; line-height: 1.2; letter-spacing: -0.025em; margin: 0; font-weight: 620; }
-  [role=group] { padding: 3px; background: var(--ground); border-radius: 13px; gap: 2px; }
-  [role=group] button { flex: 1 1 auto; font-size: 13px; padding: 7px 14px; border-radius: 10px; color: var(--dim); font-weight: 500; }
-  [role=group] button[aria-pressed=true] { background: var(--surface-hover); color: var(--ink); box-shadow: 0 1px 5px #0002; }
-  [role=group] button:hover { color: var(--ink); }
-  h3 { margin: 21px 2px 9px; font-size: 13px; font-weight: 500; color: var(--dim); }
-  .list { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: hidden; }
-  .empty { min-height: 220px; display: grid; justify-items: center; align-content: center; gap: 16px; color: var(--dim); }
-  .more { display: block; margin: 16px auto 0; }
-  @media (max-width: 740px) {
-    [role=group] button { padding: 9px 12px; }
-    h2 { font-size: 19px; }
-    h3 { margin-top: 16px; }
-  }
+  header { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; padding: 21px 0 16px; }
+  h2 { font-size: 15px; font-weight: 560; letter-spacing: -.015em; margin-right: auto; }
+  .select { padding: 0 8px; font-size: 12px; font-weight: 460; min-height: 26px; color: var(--quiet); border-radius: 5px; }
+  .filtered { background: var(--selected); color: var(--ink); }
+  h3 { display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 550; color: var(--quiet); min-height: 32px; padding: 0 12px; margin: 0 -12px; background: var(--rail); border-radius: 5px; }
+  h3 span { font-weight: 420; color: var(--dim); }
+  .day + .day { margin-top: 9px; }
+  .more { display: block; margin: 16px auto; }
+  @media (max-width: 740px) { .select { min-height: 36px; } }
 </style>

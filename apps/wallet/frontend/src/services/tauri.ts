@@ -3,7 +3,7 @@ import type { ActivityEntry, Overview, WalletSource } from './wallet.ts';
 type Queries = {
   overview_now: Overview;
   activity: ActivityEntry[];
-  wallets: { current: boolean; address: string }[];
+  wallets: { current: boolean; address: string; name: string }[];
 };
 
 // This API is supplied explicitly by the native shell after unlock. Do not
@@ -23,10 +23,11 @@ export function tauriSource(bridge: WalletBridge): WalletSource {
       // ActivityView has no owner field. Drop a response if the selected
       // account changed during these calls, even before its event arrives.
       const wallets = await bridge.core.invoke('wallets');
-      if (!wallets.some(wallet => wallet.current && wallet.address === overview.address)) {
+      const current = wallets.find(wallet => wallet.current);
+      if (!current || current.address !== overview.address) {
         throw new Error('Account changed while reading activity');
       }
-      return { overview, entries };
+      return { overview, entries, walletName: current.name };
     },
   };
 }

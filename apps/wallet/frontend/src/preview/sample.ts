@@ -12,19 +12,19 @@ export function sampleSnapshot(scenario: Scenario, now = new Date()): Snapshot {
   const entries: ActivityEntry[] = [];
   function add(minutesAgo: number, amount: string, fields: Partial<ActivityEntry>) {
     entries.push({
-      direction: 'received', fee: null, note: null, kind: null, counterparty: null,
+      direction: 'received', confirmed: true, fee: null, note: null, kind: null, counterparty: null,
       time: Math.floor(now.getTime() / 1000) - minutesAgo * 60, amount, ...fields,
     });
   }
   if (!empty) {
-    if (incoming) add(0, '50', { kind: 'payment', counterparty: 'Mira' });
+    if (incoming) add(0, '50', { kind: 'payment', counterparty: 'Mira Lin' });
     add(4, '125', { kind: 'payment', counterparty: 'Alex Morgan' });
     add(19, '0.83421904', { kind: 'mining' });
-    add(48, '32.5', { direction: 'sent', fee: '0.0325', counterparty: 'Jules' });
+    add(48, '32.5', { direction: 'sent', fee: '0.0325', total: '32.5325', name: 'Jules Park', counterparty: '84be2cfe…3bc7a1f0' });
     add(79, '1.48483', { kind: 'fees', counterparty: 'Northstar' });
     add(139, '0.821478', { kind: 'mining' });
     add(155, '18.25', { kind: 'payment', counterparty: 'River Chen' });
-    add(1470, '12.75', { direction: 'sent', fee: '0.01275', counterparty: 'Mira' });
+    add(1470, '12.75', { direction: 'sent', fee: '0.01275', counterparty: 'Mira Lin' });
     add(1530, '0.09786', { kind: 'fees' });
     add(1650, '2,500', { direction: 'sent', note: 'staked', fee: '0.000001', counterparty: 'Northstar' });
     add(1700, '0.000000001', { kind: 'claim', counterparty: 'Demo escrow' });
@@ -33,6 +33,24 @@ export function sampleSnapshot(scenario: Scenario, now = new Date()): Snapshot {
     add(3130, '40', { direction: 'sent', note: 'unstake', fee: '0.000001', counterparty: 'Northstar' });
   }
   return {
+    walletName: 'Main wallet',
+    hashrate: empty || waiting ? undefined : '8.42 kH/s',
+    otherAssets: [
+      {
+        unit: 'SOL', balance: empty ? '0' : '8.4621',
+        entries: empty ? [] : [
+          { direction: 'received', time: Math.floor(now.getTime() / 1000) - 4260, kind: 'payment',
+            counterparty: 'Alex Morgan', amount: '0.4621', fee: null, note: null, confirmed: true },
+        ],
+      },
+      {
+        unit: 'USDC', balance: empty ? '0' : '620',
+        entries: empty ? [] : [
+          { direction: 'received', time: Math.floor(now.getTime() / 1000) - 90000, kind: 'payment',
+            counterparty: 'River Chen', amount: '120', fee: null, note: null, confirmed: true },
+        ],
+      },
+    ],
     overview: {
       address: 'sample-only',
       balance: waiting ? null : empty ? '0' : incoming ? '12,534.567891234' : '12,484.567891234',

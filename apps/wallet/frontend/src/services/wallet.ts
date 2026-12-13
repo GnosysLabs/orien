@@ -11,6 +11,10 @@ export interface Overview {
 }
 
 export interface ActivityEntry {
+  // Optional display metadata. Never infer finality or totals from an amount.
+  name?: string;
+  total?: string;
+  confirmed?: boolean;
   direction: 'sent' | 'received';
   kind: 'payment' | 'claim' | 'refund' | 'fees' | 'mining' | 'unstaked' | null;
   amount: string;
@@ -20,7 +24,18 @@ export interface ActivityEntry {
   note: 'staked' | 'unstake' | 'commission' | null;
 }
 
+export type Unit = 'ORN' | 'SOL' | 'USDC';
+
+export interface Asset {
+  unit: Unit;
+  balance: string | null;
+  entries: readonly ActivityEntry[];
+}
+
 export interface Snapshot {
+  walletName?: string;
+  otherAssets?: readonly Asset[];
+  hashrate?: string;
   overview: Overview;
   entries: readonly ActivityEntry[];
 }

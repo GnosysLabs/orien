@@ -5,7 +5,7 @@ import { filters, type Filter } from './features/activity/activity.ts';
 declare const __ORIEN_PACKS__: Record<string, Pack>;
 export const packs = __ORIEN_PACKS__;
 export const themes = {
-  pearl: 'Pearl', daylight: 'Daylight', obsidian: 'Obsidian',
+  minimal: 'Dark', daylight: 'Light', pearl: 'Pearl', obsidian: 'Obsidian',
   midnight: 'Midnight', aurora: 'Aurora', amethyst: 'Amethyst',
   rose: 'Rosé', ruby: 'Ruby', ember: 'Ember',
 } as const;
@@ -19,7 +19,7 @@ export interface Preferences {
 }
 
 export class Display {
-  settings: Preferences = $state({ language: 'en', theme: 'pearl', hidden: false, filter: 'All' });
+  settings: Preferences = $state({ language: 'en', theme: 'minimal', hidden: false, filter: 'All' });
   expanded = $state(false);
 
   constructor(initial: Partial<Preferences>) {
@@ -28,7 +28,7 @@ export class Display {
     if (initial.theme) this.settings.theme = initial.theme;
     if (initial.filter && filters.includes(initial.filter)) this.settings.filter = initial.filter;
     if (!Object.prototype.hasOwnProperty.call(packs, this.settings.language)) this.settings.language = 'en';
-    if (!Object.prototype.hasOwnProperty.call(themes, this.settings.theme)) this.settings.theme = 'pearl';
+    if (!Object.prototype.hasOwnProperty.call(themes, this.settings.theme)) this.settings.theme = 'minimal';
   }
 
   get pack() {

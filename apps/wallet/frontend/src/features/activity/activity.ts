@@ -43,8 +43,8 @@ export function describe(entry: ActivityEntry): Description {
 
 // Rust supplies entries newest first. Group by local calendar day, including
 // across DST transitions. The visible range is bounded by the caller.
-export function groupDays(entries: readonly ActivityEntry[]) {
-  const days: { date: Date; entries: ActivityEntry[] }[] = [];
+export function groupDays<T extends ActivityEntry>(entries: readonly T[]) {
+  const days: { date: Date; entries: T[] }[] = [];
   let last: (typeof days)[number] | undefined;
   for (const entry of entries) {
     const date = new Date(entry.time * 1000);
@@ -56,4 +56,25 @@ export function groupDays(entries: readonly ActivityEntry[]) {
     last.entries.push(entry);
   }
   return days;
+}
+
+// ActivityView currently has no order ID. Retain the same selected payment
+// across a refresh by matching immutable fields, including identical siblings.
+export function indexActivity(entries: readonly ActivityEntry[]) {
+  const seen = new Map<string, number>();
+  return entries.map(entry => {
+    const identity = JSON.stringify([entry.direction, entry.time, entry.counterparty,
+      entry.kind, entry.note, entry.amount, entry.fee]);
+    const occurrence = seen.get(identity) ?? 0;
+    seen.set(identity, occurrence + 1);
+    return { ...entry, key: identity + occurrence };
+  });
+}
+
+export type Row = ReturnType<typeof indexActivity>[number];
+
+export function shortName(entry: ActivityEntry) {
+  if (entry.name) return entry.name;
+  const who = entry.counterparty;
+  return who && who.length > 24 ? who.slice(0, 8) + '…' + who.slice(-6) : who;
 }

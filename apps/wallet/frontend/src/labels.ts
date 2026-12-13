@@ -1,5 +1,12 @@
 // Only UI copy is translated. Names, addresses and quantities never enter the dictionary.
 export const labels = [
+  'Wallet', 'Contacts', 'Swap', 'Mining', 'Staking', 'Explorer', 'Community',
+  'Messages', 'Feed', 'Settings', 'Send', 'Receive', 'Confirmed', 'More', 'Total',
+  'Notifications', 'Recents', 'No results', 'Open the explorer', 'Message',
+  'Close', 'Back', 'Dark', 'Light', 'Sort by', 'Not available', 'Your wallet',
+  'Clear', 'Copy', 'Copied', 'Copy address', 'Wallet networks', 'Connected to the network',
+  'Available balance', 'Payment details', 'Search', 'Filter', 'Oldest first', 'Newest first',
+  'Hourly payout', 'Network fee', 'Date', 'Apps',
   'Balance', 'Hide balance', 'Show balance', 'Tap to see every decimal',
   'Tap for the shorter balance', 'ORN staked', 'Network', 'Validators',
   'Checkpoint', 'Connected', 'Connecting', 'Catching up', 'Offline',

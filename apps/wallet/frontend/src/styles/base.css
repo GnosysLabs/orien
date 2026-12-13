@@ -1,65 +1,46 @@
 @import './themes.css';
 
-@font-face {
-  font-family: 'Orien Jost';
-  src: url('../../../ui/fonts/Jost.ttf') format('truetype');
-  font-weight: 100 900;
-  font-display: swap;
-}
-
 .orien, .orien * { box-sizing: border-box; }
 .orien {
-  font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font: 14px/1.4 system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.012em;
   color: var(--ink);
-  background: var(--glow), var(--ground-deep);
-  min-height: 100vh;
-  min-height: 100dvh;
-  isolation: isolate;
+  background: var(--background);
+  height: 100vh;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   overflow-wrap: anywhere;
-  padding: max(18px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
-    max(28px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  isolation: isolate;
 }
-.orien button, .orien select {
-  appearance: none; -webkit-appearance: none;
+:where(.orien) :where(button,select,input) {
+  appearance: none;
+  -webkit-appearance: none;
   padding: 0; border: none; margin: 0;
-  background: none; color: inherit; font: inherit;
+  background: none; color: inherit; font: inherit; letter-spacing: inherit;
 }
-.orien select, .orien button:enabled { cursor: pointer; touch-action: manipulation; }
-.orien :focus-visible, .orien .select:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
-.orien .pill, .orien .select {
-  min-height: 38px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  border-radius: 50px;
-  padding: 8px 14px;
-  border: 1px solid var(--line);
-  background: var(--ground);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink);
-  position: relative;
+:where(.orien) :where(button:enabled,select) { cursor: pointer; touch-action: manipulation; }
+:where(.orien) button:disabled { cursor: not-allowed; opacity: .62; }
+:where(.orien) svg { display: block; flex-shrink: 0; stroke-width: 1.65; }
+:where(.orien) :where(h1,h2,h3,p,dl,dd) { margin: 0; }
+:where(.orien) :where(button,select,input):focus-visible,
+:where(.orien) .select:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+:where(.orien) :where(.action,.select,.icon) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  font-size: 12.5px; font-weight: 490; border-radius: 6px;
+  min-height: 31px; min-width: 30px; padding: 0 12px;
 }
-.orien .select select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
-.orien .select option { color: var(--ink); background: var(--ground); }
-.orien .pill:hover, .orien .select:hover { background: var(--surface-hover); }
-@media (min-width: 860px) {
-  .orien::before {
-    content: '';
-    position: fixed;
-    pointer-events: none;
-    inset: 0;
-    z-index: -1;
-    background: linear-gradient(#0006, transparent 180px), var(--scene) center / cover no-repeat;
-    opacity: 0.55;
-  }
-}
-@media (min-width: 860px) {
-  .orien[data-theme="daylight"]::before { background: var(--scene) center / cover no-repeat; }
+:where(.orien) .action { border: 1px solid var(--stroke); }
+:where(.orien) :where(.icon,.select) { padding: 0 6px; color: var(--dim); }
+:where(.orien) .select { position: relative; }
+:where(.orien) .select select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
+:where(.orien) .select option { background: var(--rail); color: var(--ink); }
+:where(.orien) :where(.select:hover, .action:enabled:hover, .icon:enabled:hover) { color: var(--ink); background: var(--surface); }
+:where(.orien) .icon[aria-pressed=true] { color: var(--ink); background: var(--selected); }
+:where(.orien) .empty {
+  display: grid; justify-items: center; align-content: center; gap: 16px;
+  min-height: 210px; font-size: 13px; color: var(--dim);
 }
 @media (max-width: 740px) {
-  .orien { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
-  .orien .pill, .orien .select { min-height: 44px; }
+  :where(.orien) :where(.action,.select,.icon) { min-height: 38px; min-width: 36px; }
 }

@@ -1,3 +1,4 @@
+import { additionalLabels } from './src/additions.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
@@ -19,7 +20,7 @@ function readPacks(): Record<string, Pack> {
     }
     packs[code] = {
       name: native,
-      labels: strings,
+      labels: { ...additionalLabels(code), ...strings },
       behind: raw._patterns?.find(([pattern]: string[]) => pattern === '^Behind (.+)$')?.[1] ?? 'Behind {0}',
     };
   }

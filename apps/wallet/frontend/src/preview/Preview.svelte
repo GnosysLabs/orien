@@ -7,7 +7,7 @@
 
   let scenario = $state<Scenario>('Sample data');
   const source = $derived(sampleSource(scenario));
-  const key = 'orien-v2-preview-display';
+  const key = 'orien-v2-minimal-display';
 
   function preferences(): Partial<Preferences> {
     try {
@@ -24,8 +24,7 @@
   {#snippet banner()}
     <label class="select preview" lang="en">
       <FlaskConical size={15} />
-      <span>2.0 preview</span>
-      <b>{scenario}</b>
+      <span>{scenario}</span>
       <ChevronDown size={14} />
       <select aria-label="Preview scenario" bind:value={scenario}>
         {#each scenarios as name}<option>{name}</option>{/each}
@@ -35,9 +34,8 @@
 </App>
 
 <style>
-  .preview span { color: var(--dim); }
-  b { font-weight: 500; }
-  @media (max-width: 640px) {
-    .preview { order: 1; width: 100%; }
+  .preview { color: var(--dim); gap: 6px; font-size: 12px; }
+  @media (max-width: 740px) {
+    .preview span { display: none; }
   }
 </style>

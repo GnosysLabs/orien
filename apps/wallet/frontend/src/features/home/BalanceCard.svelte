@@ -2,92 +2,74 @@
   import Eye from '@lucide/svelte/icons/eye';
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import Layers from '@lucide/svelte/icons/layers';
-  import type { Overview } from '../../services/wallet.ts';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+  import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
+  import More from '@lucide/svelte/icons/ellipsis';
+  import type { Asset } from '../../services/wallet.ts';
   import { formatAmount } from '../../services/amount.ts';
   import { display } from '../../preferences.svelte.ts';
+  import type { Panel } from './panels.ts';
 
-  let { overview }: { overview: Overview } = $props();
+  let { asset, staked, open, togglePrivacy }: {
+    asset: Asset; staked: string | null;
+    open: (panel: Panel) => void; togglePrivacy: () => void;
+  } = $props();
   const view = display();
-  const { t } = view;
-  const hidden = $derived(view.settings.hidden);
-  const balance = $derived(hidden || overview.balance === null ? '—' : formatAmount(overview.balance, view.expanded));
-  const toggle = $derived(t(hidden ? 'Show balance' : 'Hide balance'));
+  const { t, settings } = view;
+  const balance = $derived(settings.hidden ? '••••••' : asset.balance === null ? '—' :
+    formatAmount(asset.balance, view.expanded || asset.unit !== 'ORN'));
+  const toggle = $derived(t(settings.hidden ? 'Show balance' : 'Hide balance'));
   const precision = $derived(t(view.expanded ? 'Tap for the shorter balance' : 'Tap to see every decimal'));
 </script>
 
-<section class="balance" aria-label={t('Balance')}>
-  <div class="heading">
-    <h2>{t('Balance')}</h2>
-    <button aria-label={toggle} title={toggle} onclick={() => view.settings.hidden = !hidden}>
-      {#if hidden}<EyeOff size={19} />{:else}<Eye size={19} />{/if}
+<section aria-label={t('Balance')}>
+  <div>
+    <h1>{t('Available balance')}
+      <button class="icon" aria-label={toggle} title={toggle} onclick={togglePrivacy}>
+        {#if settings.hidden}<EyeOff size={15} />{:else}<Eye size={15} />{/if}
+      </button>
+    </h1>
+    <button class="amount" class:long={balance.length > 13}
+      disabled={settings.hidden || asset.balance === null || asset.unit !== 'ORN'}
+      title={settings.hidden || asset.balance === null || asset.unit !== 'ORN' ? undefined : precision}
+      aria-pressed={view.expanded} onclick={() => view.expanded = !view.expanded}>
+      {balance.split('.')[0]}{#if balance.includes('.')}<span>.{balance.split('.')[1]}</span>{/if}<small>{asset.unit}</small>
     </button>
+    {#if !settings.hidden && asset.unit === 'ORN' && staked}
+      <button class="stake" onclick={() => open('Staking')}>
+        <Layers size={14}/>{view.expanded ? formatAmount(staked, true) : staked} {t('ORN staked')}<ChevronRight size={13}/>
+      </button>
+    {/if}
   </div>
-  <button class="amount" disabled={hidden || overview.balance === null}
-    title={hidden || overview.balance === null ? undefined : precision}
-    aria-pressed={view.expanded} onclick={() => view.expanded = !view.expanded}>
-    <span class:long={balance.length > 11} class:longest={balance.length > 16}>
-      {hidden ? '••••••' : balance}
-    </span>
-    <small>ORN</small>
-  </button>
-  {#if !hidden && overview.staked}
-    <div class="stake">
-      <Layers size={16} />
-      <span><strong>{formatAmount(overview.staked, view.expanded)}</strong> {t('ORN staked')}</span>
-    </div>
-  {/if}
+  <div class="actions">
+    <button disabled title={t('Not available')} class="action primary"><ArrowUpRight size={16}/>{t('Send')}</button>
+    <button disabled title={t('Not available')} class="action"><ArrowDownLeft size={16}/>{t('Receive')}</button>
+    <button class="action" aria-label={t('More')} onclick={() => open('Your wallet')}><More size={16}/></button>
+  </div>
 </section>
 
 <style>
-  .balance {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    padding: 19px 24px 24px;
-    min-height: 202px;
-    background: var(--pearl);
-    background-size: 180% 100%;
-    border-radius: 22px;
-    color: var(--pearl-ink);
-    box-shadow: inset 0 1px 0 #ffffffb0, 0 5px 18px #0001;
-  }
-  .balance::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    right: -66px;
-    bottom: -88px;
-    width: 285px;
-    height: 285px;
-    opacity: 0.11;
-    background: currentColor;
-    -webkit-mask: url('../../../../ui/mark.svg') center / contain no-repeat;
-    mask: url('../../../../ui/mark.svg') center / contain no-repeat;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .balance { animation: drift 24s ease-in-out alternate infinite; }
-    @keyframes drift { to { background-position: 100% 50%; } }
-  }
-  .heading, .amount, .stake { display: flex; align-items: center; }
-  .heading { justify-content: space-between; }
-  h2 { margin: 0; font-size: 15px; font-weight: 550; }
-  .heading button { border-radius: 50%; width: 44px; height: 44px; display: grid; place-items: center; margin: -8px -11px -8px 0; }
-  .heading button:hover { background: #0001; }
-  .amount {
-    align-self: start; max-width: 100%; flex-wrap: wrap; align-items: baseline;
-    column-gap: 10px; margin: 12px 0 22px; min-height: 48px; text-align: left;
-    line-height: 1.1; letter-spacing: -0.05em; font-size: clamp(36px, 4vw, 48px);
-    font-variant-numeric: tabular-nums; font-weight: 630; overflow-wrap: anywhere;
-  }
-  .amount .long { font-size: 0.68em; }
-  .amount .longest { font-size: 0.53em; }
-  .amount small { font-size: 16px; letter-spacing: 0.03em; font-weight: 600; }
-  .stake { margin-top: auto; font-size: 13px; gap: 8px; overflow-wrap: anywhere; }
-  .stake strong { font-weight: 650; }
+  section { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 33px 0 30px; border-bottom: 1px solid var(--stroke); }
+  section > div { min-width: 0; max-width: 100%; }
+  h1, .stake, .actions { display: flex; align-items: center; }
+  h1 { color: var(--dim); font-size: 13px; font-weight: 450; }
+  h1 .icon { margin-block: -7px; }
+  .amount { display: block; text-align: left; max-width: 100%; font-size: 37px; font-weight: 500; line-height: 1.2; letter-spacing: -.038em; font-variant-numeric: tabular-nums; margin: 6px 0 10px; }
+  .amount:disabled { opacity: 1; cursor: default; }
+  .amount span { color: var(--quiet); }
+  .amount.long { font-size: 28px; }
+  small { font-size: 18px; letter-spacing: -.018em; color: var(--dim); font-weight: 480; margin-left: 9px; }
+  .stake { font-size: 12.5px; gap: 6px; color: var(--dim); }
+  .stake:hover { color: var(--ink); }
+  .actions { gap: 8px; flex-wrap: wrap; }
+  .actions .action:last-child { padding: 0 6px; }
+  .primary { background: var(--ink); color: var(--background); font-weight: 570; }
+  .actions :disabled { opacity: .84; }
   @media (max-width: 740px) {
-    .balance { min-height: 173px; padding: 15px 20px 19px; }
-    .amount { margin: 8px 0 18px; }
+    section { padding: 22px 0; gap: 8px; }
+    .amount { font-size: 32px; }
+    .amount.long { font-size: 23px; }
+    .actions { margin-top: 8px; }
   }
 </style>

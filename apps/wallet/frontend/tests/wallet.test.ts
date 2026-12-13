@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { displayedAmount, matches } from '../src/features/activity/activity.ts';
+import { displayedAmount, matches, indexActivity } from '../src/features/activity/activity.ts';
 import { formatAmount } from '../src/services/amount.ts';
 import { observeWallet, type Snapshot, type WalletState } from '../src/services/wallet.ts';
 import { tauriSource, type WalletBridge } from '../src/services/tauri.ts';
@@ -79,4 +79,12 @@ test('unmount during listener registration unsubscribes and never invokes a read
   await setImmediate();
   assert.equal(stopped, true);
   assert.equal(reads, 0);
+});
+
+test('a new payment keeps existing selection keys distinct, including identical rows', () => {
+  const payment = sampleSnapshot('Sample data').entries[0]!;
+  const before = indexActivity([payment, payment]);
+  const after = indexActivity([{ ...payment, time: payment.time + 1 }, payment, payment]);
+  assert.notEqual(before[0]!.key, before[1]!.key);
+  assert.deepEqual(after.slice(1), before);
 });

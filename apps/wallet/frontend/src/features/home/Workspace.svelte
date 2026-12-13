@@ -1,0 +1,230 @@
+<script lang="ts">
+  import { tick, untrack, type Snippet } from 'svelte';
+  import Bell from '@lucide/svelte/icons/bell';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import PanelLeft from '@lucide/svelte/icons/panel-left';
+  import PanelRight from '@lucide/svelte/icons/panel-right';
+  import Search from '@lucide/svelte/icons/search';
+  import X from '@lucide/svelte/icons/x';
+  import type { Asset, Snapshot, Unit } from '../../services/wallet.ts';
+  import { display } from '../../preferences.svelte.ts';
+  import Mark from '../../components/Mark.svelte';
+  import Activity from '../activity/Activity.svelte';
+  import { describe, indexActivity, matches, type Row } from '../activity/activity.ts';
+  import { assets, type Panel } from './panels.ts';
+  import Sidebar from './Sidebar.svelte';
+  import BalanceCard from './BalanceCard.svelte';
+  import Inspector from './Inspector.svelte';
+
+  let { snapshot, banner }: { snapshot: Snapshot; banner?: Snippet } = $props();
+  const { t, settings } = display();
+  let width = $state(window.innerWidth);
+  let collapsed = $state(false);
+  let drawer = $state(false);
+  const compact = $derived(width < 1100);
+  const rail = $derived(compact ? drawer : !collapsed);
+  const split = $derived(width >= 940);
+  $effect(() => { if (!compact) drawer = false; });
+  let main: HTMLElement;
+  let input = $state<HTMLInputElement>();
+  let searching = $state(false);
+  let term = $state('');
+  const query = $derived(term.trim().toLowerCase());
+  let unit = $state<Unit>('ORN');
+  const choices = $derived<Asset[]>([
+    { unit: 'ORN', balance: snapshot.overview.balance, entries: snapshot.entries },
+    ...(snapshot.otherAssets ?? []),
+  ]);
+  const asset = $derived(choices.find(a => a.unit === unit) ?? choices[0]!);
+  const rows = $derived(indexActivity(asset.entries));
+  const filtered = $derived(settings.hidden ? [] : rows.filter(row => {
+    if (asset.unit === 'ORN' && !matches(row, settings.filter)) return false;
+    if (!query) return true;
+    const { title, subtitle } = describe(row);
+    return [row.name, row.counterparty, row.amount, t(title), t(subtitle)]
+      .some(field => field?.toLowerCase().includes(query));
+  }));
+
+  // Show an example of the split view only in the stand-alone preview.
+  const first = untrack(() => banner && split ? filtered.find(r => r.direction === 'sent')?.key : undefined);
+  let key = $state(first);
+  let panel = $state<Panel | null>(first ? 'Payment details' : null);
+  const selected = $derived(filtered.find(row => row.key === key));
+  const shown = $derived(panel === 'Payment details' && !selected ? null : panel);
+
+  function reset(next: Unit = 'ORN') {
+    unit = next;
+    drawer = false;
+    key = undefined;
+    panel = null;
+    searching = false;
+    term = '';
+    main.scrollTop = 0;
+  }
+
+  function open(next: Panel) {
+    drawer = false;
+    if (next === 'Mining' || next === 'Staking' || next === 'Explorer' || next === 'Your wallet') {
+      if (asset.unit !== 'ORN') reset();
+    }
+    panel = next;
+  }
+
+  function select(row: Row) {
+    if (!filtered.includes(row)) {
+      settings.filter = 'All';
+      term = '';
+    }
+    if (!split && !query) searching = false;
+    key = row.key;
+    panel = 'Payment details';
+  }
+
+  function togglePrivacy() {
+    reset(asset.unit);
+    settings.hidden = !settings.hidden;
+  }
+
+  async function search(value?: string) {
+    if (settings.hidden) return;
+    drawer = false;
+    if (value !== undefined || !split) panel = null;
+    if (value !== undefined) {
+      term = value;
+      settings.filter = 'All';
+      main.scrollTop = 0;
+    }
+    searching = true;
+    await tick();
+    input?.select();
+  }
+
+  function endSearch() {
+    term = '';
+    searching = false;
+  }
+
+  function keyboard(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      void search();
+    } else if (event.key === 'Escape') {
+      if (compact && drawer) drawer = false;
+      else if (searching) endSearch();
+      else panel = null;
+    } else if (split && (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+      event.target instanceof HTMLButtonElement && main.contains(event.target) && event.target.hasAttribute('data-payment')) {
+      const buttons = Array.from(main.querySelectorAll<HTMLButtonElement>('[data-payment]'));
+      const next = buttons[buttons.indexOf(event.target) + (event.key === 'ArrowDown' ? 1 : -1)];
+      event.preventDefault();
+      next?.focus();
+      next?.click();
+    }
+  }
+</script>
+
+<svelte:window bind:innerWidth={width} onkeydown={keyboard}/>
+<div class="workspace" class:wide={rail && !compact} class:details={!!shown && split}>
+  {#if rail}
+    {#if compact}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
+    <div class="rail" class:overlay={compact}>
+      <Sidebar {snapshot} panel={shown} {open} reset={() => reset()}
+        close={() => { if (compact) drawer = false; else collapsed = true; }}/>
+    </div>
+  {/if}
+
+  <header data-tauri-drag-region inert={compact && drawer}>
+    {#if !rail || compact}
+      <button class="icon" aria-label={t('Wallet')} onclick={() => { if (compact) drawer = true; else collapsed = false; }}><PanelLeft size={17}/></button>
+    {/if}
+    {#if !searching || width >= 740}
+      <span class="path">{t('Wallet')}<ChevronRight size={13}/></span>
+      {#if choices.length > 1}
+        <label class="select asset">
+          <Mark unit={asset.unit}/>{assets[asset.unit]}<ChevronDown size={13}/>
+          <select aria-label={t('Wallet networks')} value={asset.unit} onchange={e => reset(e.currentTarget.value as Unit)}>
+            {#each choices as option}
+              <option value={option.unit}>{assets[option.unit]} · {option.unit}</option>
+            {/each}
+          </select>
+        </label>
+      {:else}
+        <span class="asset"><Mark/>{assets.ORN}</span>
+      {/if}
+    {/if}
+    <div class="spacer" data-tauri-drag-region></div>
+    {@render banner?.()}
+    {#if searching}
+      <div class="field">
+        <Search size={15}/>
+        <input bind:this={input} aria-label={t('Search')} placeholder={t('Search')} bind:value={term}
+          autocomplete="off" spellcheck="false" oninput={() => main.scrollTop = 0}/>
+        <button class="icon" aria-label={t('Clear')} onclick={endSearch}><X size={14}/></button>
+      </div>
+    {:else}
+      <button class="icon find" disabled={settings.hidden} aria-label={t('Search')} onclick={() => search()}>
+        <Search size={15}/><span>{t('Search')}</span><kbd>{navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</kbd>
+      </button>
+    {/if}
+    <button class="icon" aria-label={t('Notifications')} onclick={() => open('Notifications')}><Bell size={16}/></button>
+    <button class="icon" aria-label={shown ? t('Close') : t('Payment details')} aria-pressed={!!shown}
+      disabled={!shown && !filtered.length}
+      onclick={() => { if (shown) panel = null; else select(selected ?? filtered[0]!); }}><PanelRight size={17}/></button>
+  </header>
+
+  <main inert={compact && drawer} bind:this={main} class:hidden={!split && !!shown}>
+    <BalanceCard {asset} staked={snapshot.overview.staked} {open} {togglePrivacy}/>
+    {#key asset.unit}
+      <Activity unit={asset.unit} entries={filtered} {select} searching={!!query}
+        selected={shown === 'Payment details' ? selected?.key : undefined}/>
+    {/key}
+  </main>
+  {#if shown}
+    <div class="inspector" inert={compact && drawer}>
+      {#key shown}
+        <Inspector panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {search} close={() => panel = null}/>
+      {/key}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .workspace {
+    --left: 0px; --right: 0px;
+    height: 100%; display: grid; position: relative;
+    grid-template: 50px minmax(0, 1fr) / var(--left) minmax(0, 1fr) var(--right);
+  }
+  .wide { --left: 224px; }
+  .details { --right: 344px; }
+  .rail { grid-area: 1 / 1 / -1 / 2; min-height: 0; }
+  .rail.overlay { position: absolute; width: min(250px, 90vw); height: 100%; z-index: 3; }
+  .backdrop { position: absolute; inset: 0; background: #0006; z-index: 2; }
+  main { grid-area: 2 / 2; overflow-y: auto; padding: 0 34px 36px; }
+  .hidden { display: none; }
+  .inspector { grid-area: 2 / 2; min-height: 0; }
+  .details .inspector { grid-area: 2 / 3; }
+  header, .path, .asset, .field { display: flex; align-items: center; gap: 8px; }
+  header { grid-area: 1 / 2 / 2 / -1; border-bottom: 1px solid var(--stroke); padding: 0 20px 0 26px; color: var(--dim); font-size: 13px; }
+  .asset { color: var(--ink); font-size: 13px; font-weight: 530; white-space: nowrap; }
+  .path { gap: 10px; font-weight: 510; }
+  .spacer { flex: 1; height: 100%; }
+  .find { font-weight: 450; }
+  kbd { border: 1px solid var(--stroke); border-radius: 4px; padding: 1px 5px; font: 10px/1.45 system-ui; }
+  .field { padding: 0 0 0 8px; border: 1px solid var(--stroke); border-radius: 6px; min-width: 0; }
+  .field:focus-within { border-color: var(--accent); }
+  input, input:focus-visible { width: 195px; min-width: 0; color: var(--ink); outline: none; }
+  @media (max-width: 1190px) {
+    main { padding-inline: 23px; }
+    header { padding-inline: 13px; gap: 4px; }
+    .details { --right: 310px; }
+  }
+  @media (max-width: 860px) {
+    .find span, kbd, .path { display: none; }
+  }
+  @media (max-width: 740px) {
+    header { padding-inline: 6px; gap: 1px; }
+    main { padding-inline: 18px; }
+  }
+</style>
