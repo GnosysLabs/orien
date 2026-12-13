@@ -23707,27 +23707,55 @@
     el.classList.remove(c); void el.offsetWidth; el.classList.add(c);
   }
 
-  // ---- The soft chime: a bell for each Ray, five notes for the big ones. ----
-  let ryAudio = null;
-  document.addEventListener("pointerdown", () => { try { ryAudio = ryAudio || new AudioContext(); if (ryAudio.state === "suspended") ryAudio.resume(); } catch {} }, { capture: true, passive: true });
-  function ryBell(f, t, vol, dur) {
-    const ac = ryAudio, o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), g2 = ac.createGain();
-    o.type = "sine"; o.frequency.value = f; o2.type = "sine"; o2.frequency.value = f * 2.76;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    g2.gain.setValueAtTime(0, t); g2.gain.linearRampToValueAtTime(vol * 0.25, t + 0.005); g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.4);
-    o.connect(g).connect(ac.destination); o2.connect(g2).connect(ac.destination);
-    o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
-  }
-  function ryChime(kind) {
+  // One local glass pluck, gently voiced up for giving and down for receiving.
+  // Each note is [delay in seconds, playback rate, gain].
+  const RY_TONES = {
+    give:    [[0, 1, .095], [.096, 1.5, .047]],
+    receive: [[0, 1.25, .064], [.105, 1, .092]],
+    big:     [[0, .75, .078], [.105, 1, .085], [.215, 1.25, .061], [.34, 1.5, .046]],
+  };
+  let ryAudio, rySample, ryOutput, ryLastSound = -Infinity;
+  function ryPrepareAudio() {
     if (!ryChimeOn()) return;
     try {
-      ryAudio = ryAudio || new AudioContext();
-      if (ryAudio.state === "suspended") ryAudio.resume();
-      const t = ryAudio.currentTime;
-      if (kind === "big") { [784, 988, 1175, 1568, 1976].forEach((f, i) => ryBell(f, t + i * 0.085, 0.045, 1.4)); ryBell(2637, t + 0.5, 0.02, 1.8); }
-      else if (kind) { ryBell(1175, t, 0.04, 0.8); ryBell(1568, t + 0.07, 0.035, 0.9); }
-      else ryBell(1568, t, 0.03, 0.6);
+      if (!ryAudio) {
+        ryAudio = new AudioContext();
+        ryOutput = ryAudio.createGain();
+        ryOutput.connect(ryAudio.destination);
+      }
+      if (ryAudio.state === "suspended") ryAudio.resume().catch(() => {});
+      if (!rySample) {
+        rySample = fetch("sounds/rays.wav")
+          .then(r => r.arrayBuffer())
+          .then(bytes => ryAudio.decodeAudioData(bytes))
+          .catch(() => { rySample = null; });
+      }
     } catch {}
+  }
+  // Unlock audio during a gesture, before the server confirms the award.
+  for (const event of ["pointerdown", "keydown"]) {
+    document.addEventListener(event, () => {
+      if (!rySample || ryAudio.state !== "running") ryPrepareAudio();
+    }, { capture: true });
+  }
+  async function ryChime(kind) {
+    if (!ryChimeOn() || document.hidden) return;
+    const now = performance.now();
+    if (kind !== "big" && now - ryLastSound < 650) return;
+    ryLastSound = now;
+    if (!rySample || ryAudio.state !== "running") ryPrepareAudio();
+    const sample = await rySample;
+    if (!sample || ryAudio.state !== "running" || !ryChimeOn() || document.hidden || performance.now() - now > 350) return;
+    const start = ryAudio.currentTime;
+    ryOutput.gain.setValueAtTime(1, start);
+    for (const [delay, rate, level] of RY_TONES[kind]) {
+      const source = ryAudio.createBufferSource(), volume = ryAudio.createGain();
+      source.buffer = sample;
+      source.playbackRate.value = rate;
+      volume.gain.value = level;
+      source.connect(volume).connect(ryOutput);
+      source.start(start + delay);
+    }
   }
 
   // ---- Rays effects and labels. ----
@@ -23870,7 +23898,7 @@
   async function ryEarn(e) {
     const who = e.from && e.from.name;
     if (!ryInline(e, who ? `from ${who}` : "")) ryToast(rySay(e), e.rays, who);
-    ryChime(e.kind === "streak" ? "big" : false);
+    ryChime(e.kind === "streak" ? "big" : "receive");
     if (e.kind === "streak") await ryStreak();
     const wasFull = ry.today >= ((ry.s && ry.s.daily_cap) || 30);
     ry.shown += e.rays;
@@ -23886,7 +23914,7 @@
     ring.animate([{ strokeDashoffset: RY_RING }, { strokeDashoffset: 0 }], { duration: ryCalm() ? 1 : 900, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
     await ryWait(800);
     const c = ryPt($("rays-card-sun"));
-    ryBurst(c, null, true); ryPulse($("rays-card-sun")); ryChime(true);
+    ryBurst(c, null, true); ryPulse($("rays-card-sun"));
     ryMagic.orbit(c.x, c.y, 26, 18); setTimeout(() => ryMagic.orbit(c.x, c.y, 34, 12), 220);
     $("rays-msg").animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 400 });
   }
@@ -23914,7 +23942,7 @@
     ryToast(`+${ryShort(total)} Rays while you were away`, 0, null);
     const start = ry.shown, steps = ryCalm() ? 1 : 14;
     for (let i = 1; i <= steps; i++) { ry.shown = start + total * i / steps; ryPaint(); await ryWait(55); }
-    ryChime(false);
+    ryChime("receive");
   }
 
   // A receipt belongs to the row. A feed refresh may replace its markup
@@ -23987,7 +24015,7 @@
     const quote = row.querySelector(".rm-quote b");
     const at = quote ? ".rm-quote b" : ".rm-head time";
     ryNote($("ch-log"), `.rm-msg[data-rm="${id}"] ${at}`, quote ? "after" : "before", ryGiven(amount));
-    ryChime(true);
+    ryChime("give");
   }
 
   function ryReplyReceipt(sentId, originalId, before) {
@@ -24015,7 +24043,7 @@
         }
         if (!ryInline(g, "", scope)) ryToast(`${ryAmount(g.rays)} for ${g.to}`, 0, null);
       }
-      ryChime(true);
+      ryChime("give");
     });
   }
 
@@ -24049,14 +24077,14 @@
       const target = button?.dataset.repost;
       const to = button?.closest(".cm-card")?.querySelector(".cm-name")?.textContent || "Lumi";
       if (!target || !ryInline({kind:"got_repost", target, rays:3, to})) ryToast(`3 Rays for ${to}`, 0, null);
-      ryChime(true);
+      ryChime("give");
     };
     $("ry-try-earn").onclick = () => {
       const tag = [...document.querySelectorAll("[data-ry-post]")].find(ryVisible);
       if (!tag || !ryInline({kind:"got_repost", target:tag.dataset.ryPost, rays:3}, "from Lumi")) {
         ryToast("Lumi reposted your post", 3, "Lumi");
       }
-      ryChime(false);
+      ryChime("receive");
     };
   }
 
@@ -24086,7 +24114,7 @@
       setTimeout(() => { ryMagic.burst(innerWidth / 2, innerHeight * 0.62, 2.2); ryMagic.confetti(innerWidth / 2, innerHeight * 0.62, 90, 1.2); }, 1500);
       setTimeout(() => ryMagic.rain(110), 1700);
     }
-    ryChime(true);
+    ryChime("receive");
     await ryWait(2600);
     const steps = C ? 1 : 30;
     for (let i = 1; i <= steps; i++) { $("rays-pay-rays").textContent = ryShort(Math.round(p.rays * (1 - i / steps))); $("rays-pay-orn").textContent = (orn * i / steps).toFixed(1); await ryWait(40); }
@@ -24187,7 +24215,12 @@
   $("st-rays-chime").onchange = () => {
     localStorage.setItem("rays-chime", $("st-rays-chime").checked ? "on" : "off");
     feel("selection");
-    if ($("st-rays-chime").checked) ryChime(true);
+    if ($("st-rays-chime").checked) {
+      ryLastSound = -Infinity;
+      ryChime("give");
+    } else if (ryOutput) {
+      ryOutput.gain.setTargetAtTime(0, ryAudio.currentTime, .008);
+    }
   };
 </script>
 <button id="more-below" class="more-below" type="button" aria-label="More below"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
