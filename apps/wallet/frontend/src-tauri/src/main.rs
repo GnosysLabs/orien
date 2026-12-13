@@ -5,6 +5,7 @@ mod activity;
 #[allow(dead_code)]
 #[path = "../../../src/biometric.rs"]
 mod biometric;
+mod community;
 #[allow(dead_code)]
 #[path = "../../../src/contacts.rs"]
 mod contacts;
@@ -229,6 +230,7 @@ fn main() {
             payments::submit_payment,
             payments::save_recipient,
             payments::find_recipients,
+            community::community_request,
             explorer::read_explorer,
             miner::miner,
             rigs::rigs,

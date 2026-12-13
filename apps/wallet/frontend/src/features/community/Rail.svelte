@@ -1,0 +1,88 @@
+<script lang="ts">
+  import Sun from '@lucide/svelte/icons/sun';
+  import Trophy from '@lucide/svelte/icons/trophy';
+  import { display } from '../../preferences.svelte.ts';
+  import { units } from '../../services/community.ts';
+  import { shortAddress } from '../../services/explorer.ts';
+  import Avatar from '../messages/Avatar.svelte';
+  import { feed } from './feed.svelte.ts';
+  import People from './People.svelte';
+
+  const f = feed();
+  const { t } = display();
+  const miners = $derived(f.board?.board?.miners ?? []);
+  const rays = $derived(f.rays);
+</script>
+
+<section class="group">
+  {#if f.you}
+    {@const you = f.you}
+    <button class="line name" onclick={() => f.profile(you.name)}>
+      <Avatar name={you.name} file={you.picture} load={f.picture} size={38}/>
+      <div><strong>{you.name}</strong><div class="muted">{you.verified ? t('Your profile') : 'No linked wallet yet'}</div></div>
+    </button>
+    <People person={you} counts={you.social}/>
+    {#if you.stats}
+      <p>#{you.stats.rank} miner · {units(you.stats.mined)} ORN {you.stats.streak ? ' · ' + you.stats.streak + 'h streak' : ''}</p>
+    {/if}
+    {#if !you.verified}<button class="action tiny" onclick={() => f.dialog = {kind:'join'}}>{t('Link a wallet')}</button>{/if}
+  {:else}
+    <h3>New here?</h3><p>Sign in to Orien Network to post and react.</p>
+    <button class="action" onclick={() => f.dialog = {kind:'join'}}>{t('Sign in')}</button>
+  {/if}
+</section>
+{#if f.railIssue}
+  <div class="group"><p role="alert">{f.railIssue}</p><button class="action" onclick={() => f.loadRail(true)}>{t('Try again')}</button></div>
+{/if}
+{#if rays?.active}
+  {@const balance = Math.round((rays.balance + rays.pending) * 100) / 100}
+  <section class="group">
+    <button class="line name" onclick={() => f.dialog = {kind:'rays'}}>
+      <span class="sun"><Sun size={21}/></span><h2>{balance} Rays</h2>
+    </button>
+    <p>{rays.reason || (balance >= rays.payout_min ? 'About ' + rays.estimate + ' ORN on Sunday' : (rays.payout_min - balance).toLocaleString() + ' Rays to payout')}</p>
+    <div class="line muted">{t('Today')}<progress class="grow" max={rays.daily_cap} value={rays.today}></progress>{rays.today} / {rays.daily_cap}</div>
+    <div class="line muted streak">Streak {#each rays.streak as lit}<i class:lit></i>{/each}</div>
+    {#if rays.today >= rays.daily_cap}<p>Full sun today. Back tomorrow.</p>{/if}
+  </section>
+{/if}
+{#if f.tags.length}
+  <section class="group">
+    <h3>{t('Trending')}</h3>
+    {#each f.tags as tag, i}
+      <button class="row" onclick={() => f.tag(tag.tag)}><small>{i+1}</small>
+        <strong class="grow crop">#{tag.tag}</strong><small>{tag.posts} {tag.posts === 1 ? 'post' : 'posts'}</small>
+      </button>
+    {/each}
+  </section>
+{/if}
+{#if f.people.length}
+  <section class="group">
+    <h3>{t('Who to follow')}</h3><People people={f.people}/>
+  </section>
+{/if}
+<section class="group">
+  <h3 class="line"><Trophy size={15}/>{t('Top miners')}</h3>
+  {#each miners.slice(0, f.expanded ? miners.length : 5) as miner}
+    {@const name = miner.name || shortAddress(miner.address ?? '')}
+    <button class="row" disabled={!miner.name} onclick={() => f.profile(name)}>
+      <small>{['🥇','🥈','🥉'][miner.rank-1] ?? miner.rank}</small>
+      <Avatar {name} file={miner.picture} load={f.picture} size={26}/>
+      <div class="grow crop">{name}{#if miner.streak}<div class="muted">{miner.streak}h streak</div>{/if}</div>
+      <small>{units(miner.mined)} ORN</small>
+    </button>
+  {:else}
+    <p>Nobody with a linked wallet has been paid for mining yet.</p>
+  {/each}
+  {#if miners.length > 5}
+    <button class="link muted" onclick={() => f.expanded = !f.expanded}>{t(f.expanded ? 'Show less' : 'Show more')}</button>
+  {/if}
+  <p>Members with linked wallets, ranked by ORN mined.</p>
+</section>
+
+<style>
+  progress { height: 6px; accent-color: #db9a3c; }
+  .streak { margin-top: 9px; }
+  i { width: 8px; height: 8px; border-radius: 50%; background: var(--selected); }
+  i.lit { background: #db9a3c; }
+</style>

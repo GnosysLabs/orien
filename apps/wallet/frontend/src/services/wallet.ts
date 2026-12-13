@@ -1,3 +1,4 @@
+import type { CommunityClient } from './community.ts';
 import type { Messenger } from './messages.ts';
 import type { ExplorerRead } from './explorer.ts';
 import type { Miner } from './miner.ts';
@@ -49,6 +50,7 @@ export interface WalletSummary {
 }
 
 export interface WalletControls {
+  community?: CommunityClient;
   miner?: Miner;
   payments?: Payments;
   explore?: ExplorerRead;

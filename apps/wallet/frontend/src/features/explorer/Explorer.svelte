@@ -94,7 +94,7 @@
     focused = false;
   }
 
-  function open(next: Target, remember = true) {
+  export function open(next: Target, remember = true) {
     if (target && remember) stack = [...stack.slice(-19), target];
     clear();
     target = next;

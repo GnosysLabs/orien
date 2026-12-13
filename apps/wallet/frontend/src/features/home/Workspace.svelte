@@ -11,6 +11,9 @@
   import CurrencyTabs from './CurrencyTabs.svelte';
   import Activity from '../activity/Activity.svelte';
   import { activitySearch, indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
+  import Community from '../community/Community.svelte';
+  import { tipWallet } from '../community/tips.ts';
+  import { FeedMemory } from '../community/feed.svelte.ts';
   import { Mailbox, provideMessages, type MessageTarget } from '../messages/mailbox.svelte.ts';
   import Messages from '../messages/Messages.svelte';
   import Explorer from '../explorer/Explorer.svelte';
@@ -36,7 +39,10 @@
   const overlay = $derived(compact && drawer);
   $effect(() => { if (!compact) drawer = false; });
   let main = $state<HTMLElement>();
-  let page = $state<'Explorer' | 'Messages' | 'Mining'>();
+  let page = $state<'Explorer' | 'Messages' | 'Mining' | 'Feed'>();
+  let community = $state<Community>();
+  const feedMemory = new FeedMemory();
+  let sharedPost = $state<number>();
   let mining = $state<Mining>();
   const miner = untrack(() => controls?.miner ? new MiningSession(controls.miner) : undefined);
   onMount(() => miner?.watch(() => page === 'Mining', () => settings.hidden));
@@ -63,7 +69,7 @@
   let savedScroll = 0;
 
   export function refreshPage() {
-    const active = messages ?? explorer ?? mining;
+    const active = community ?? messages ?? explorer ?? mining;
     if (!active) return false;
     void active.refresh();
     // Mining also needs a fresh wallet snapshot for rewards and connectivity.
@@ -164,12 +170,14 @@
       return;
     }
     drawer = false;
-    if (next === 'Explorer' || next === 'Messages' || next === 'Mining') {
+    if (next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Feed') {
       if (next === page) {
         if (next === 'Explorer') explorer?.home();
         else if (next === 'Messages') messages?.home();
+        else if (next === 'Feed') community?.home();
         return;
       }
+      sharedPost = undefined;
       if (!page) savedScroll = main?.scrollTop ?? 0;
       page = next;
       return;
@@ -241,7 +249,7 @@
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
     if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
-      else if (!overlay) (messages ?? explorer ?? mining)?.keyboard(event);
+      else if (!overlay) (community ?? messages ?? explorer ?? mining)?.keyboard(event);
       return;
     }
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -289,8 +297,13 @@
       {#if page === 'Mining'}
         <Mining bind:this={mining} {menu} {banner} {snapshot} {miner} read={controls?.explore}
           exit={leavePage} rewards={showMiningRewards}/>
+      {:else if page === 'Feed' && controls?.community}
+        <Community bind:this={community} {menu} {banner} client={controls.community} memory={feedMemory}
+          initialPost={sharedPost} exit={leavePage} tip={() => tipWallet(controls, snapshot)} message={openMessages}
+          explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}/>
       {:else if page === 'Messages'}
-        <Messages bind:this={messages} {mailbox} owner={snapshot.overview.address} {menu} {banner} client={controls?.messages} exit={leavePage}/>
+        <Messages bind:this={messages} {mailbox} owner={snapshot.overview.address} {menu} {banner} client={controls?.messages} exit={leavePage}
+          openPost={controls?.community ? id => { open('Feed'); sharedPost = id; } : undefined}/>
       {:else}
         <Explorer bind:this={explorer} {menu} {banner} read={controls?.explore}
           contacts={settings.hidden ? undefined : snapshot.contacts} exit={leavePage}

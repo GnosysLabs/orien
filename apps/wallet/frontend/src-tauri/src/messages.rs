@@ -67,7 +67,7 @@ pub struct Cursor {
     changes: u64,
 }
 
-fn name_part(s: &str) -> bool {
+pub(super) fn name_part(s: &str) -> bool {
     !s.is_empty() && s.len() <= 20 && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
 }
 
@@ -378,6 +378,10 @@ fn validate(chat: &Chat, body: &str) -> Result<()> {
     } else {
         2000
     };
+    validate_text(body, limit)
+}
+
+pub(super) fn validate_text(body: &str, limit: usize) -> Result<()> {
     if body.is_empty()
         || body.chars().count() > limit
         || body.chars().any(|c| c.is_control() && c != '\n')

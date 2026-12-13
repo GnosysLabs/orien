@@ -28,7 +28,7 @@ pnpm dev
 | `pnpm build` | Static sample app in `dist/` for serving over HTTP |
 | `pnpm build:host` | ESM entry `dist-host/wallet.js`, stylesheet `dist-host/assets/host.css` and local assets |
 | `pnpm check` | Strict TypeScript and Svelte diagnostics |
-| `pnpm test` | Focused Node tests for activity, wallet lifecycle, payments, messages, mining and rigs |
+| `pnpm test` | Focused Node tests for activity, wallet lifecycle, payments, Messages, Community, mining and rigs |
 
 ## Live editing on Mac
 
@@ -50,7 +50,7 @@ Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools inst
 - Explorer fills the space to the right of navigation. It reads public pages from `https://orien.network/api/explorer` on demand. The overview refreshes every minute while active. Opening a specific address sends that address to the public Explorer. Opening the overview sends no wallet address. Name matching uses local ORN contacts when visible and named network validators. The wallet search and Explorer search are separate.
 - Opening SOL or USDC queries Solana mainnet using the public address cached by 1.x. Without that address, those tabs show an unavailable state. No private key is derived for Solana.
 - The bundled Mac app can send ORN and save a recipient. SOL and USDC remain read-only. The separate Live build allows drafting and reviewing ORN payments but keeps password entry, signing and contact writes out of the development webview.
-- Mining submits shares to validators. Messages and Your rigs can post to Orien Network. The updater and extensions remain outside this build.
+- Mining submits shares to validators. Community, Messages and Your rigs can post to Orien Network. The updater and extensions remain outside this build.
 
 ### Mining
 
@@ -68,6 +68,14 @@ Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools inst
 - The bundled app **can move real ORN**. Quit 1.x and lock any command-line signing session first. Never run another signer for this wallet during a payment. A directory lock serializes 2.0 writers. The app checks for the running 1.x Mac bundle, an unlock-session marker and a wallet file change before signing. Independent CLI commands, older writers and other devices do not share that lock.
 - If confirmation is interrupted, refresh and check Activity. Review the signed order under Pending. Resume requires its exact digest and order number. A changed, finished or conflicting order cannot authorize a fresh payment. Non-payment orders must be handled by their original app. A final receipt shows the fee, time and order ID and links to the corresponding history row. Save as contact writes the 1.x address book locally. Background vault sync remains in 1.x.
 - Receive uses the same plain address for copy, QR and the system share sheet. When the system accepts files, sharing includes a locally drawn PNG with the address. Copy remains available if the browser lacks sharing or QR generation fails.
+
+### Community
+
+- Open Feed to read People, Following or Network. Choose a name to visit a profile, a time to open a thread, or a hashtag to filter the feed. Cmd+K searches people, tags and posts. Escape steps back. On narrow screens, Explore and About show the information from the desktop sidebar.
+- Scrolling loads earlier pages. While Feed is active it checks for new posts every 30 seconds. Choose New posts or refresh manually to load the latest page. Drafts and the selected filter survive visits to other screens in the same unlocked workspace. A wallet switch, Network account change or lock clears them.
+- Guests can read public posts. Use Wallet 1.x to sign in or link a wallet, then refresh. Verified members can post, reply, react, vote, quote, repost and share into the public room. Photos are limited to four per post and 8 MiB each. GIF search contacts KLIPY from the device. YouTube playback uses the Orien embed on demand.
+- Notifications open the relevant post, profile or conversation. Opening the notification list marks notices seen on Orien Network. The app saves the translation preference, frequently used emoji, Rays sound setting and IDs of announced rewards locally. Signed-in translation preferences also sync with the Network account.
+- Tips use the host’s optional Send service (`WalletControls.payments` and `Snapshot.payment`). When available, review the exact address, amount and fee before approving. Only a matching confirmed order is associated with the post. The app may retry that association but never retries a payment. Builds without Send show the address and direct you to Wallet 1.x.
 
 ### Messages
 
@@ -89,12 +97,12 @@ The activity list fills the available width. The left sidebar remembers whether 
 
 - Select a payment to inspect and copy the exact amount, address and available ORN order ID or Solana signature. ORN totals include the recorded fee. Unstake requests and commission changes show only the fee. Up and down arrows step through rows when the list has focus in split view.
 - Cmd+K or Ctrl+K searches the selected currency by contact, address, amount, fee, total, type or reference. Solana addresses and signatures are case-sensitive. Choose a direction, ORN category or local calendar range. The date filter applies only to loaded activity. The Solana reader provides recent transactions only.
-- Contacts lists saved addresses on the selected network and other recent addresses. SOL and USDC share the Solana address book. Select a contact to see the exact address’s activity in the current currency. ORN rows have a separate Send action. Choosing Message looks up that address on Orien Network.
+- Contacts lists saved addresses on the selected network and other recent addresses. SOL and USDC share the Solana address book. Select a contact to see the exact address’s activity in the current currency. ORN rows have a separate Send action. Choosing Message looks up that address on Orien Network. Open Feed to browse Network profiles.
 - Select the ORN balance to change precision. Hiding the balance removes history and the active payment from the DOM and clears the search.
 - Choose a theme or language in Settings. Display preferences persist under `orien-v2-minimal-display`.
 - Use the sample selector to try an incoming payment, an empty account, catch-up and a failed read. Choose ORN, SOL or USDC in the currency tabs to see example balances and activity. When a tab has focus, the left and right arrows switch currencies. Home and End select the first and last tabs. Names, hashrate, confirmation status and totals in the sample are synthetic.
 
-The standalone page blocks network access with its own content security policy. The browser switcher and Receive panel use deliberately invalid sample destinations. Send simulates balance changes, receipts and saved recipients in memory. Try **Interrupted send** to pause after review, **Pending payment** to resume an existing fixture, or **Validators offline** to use Receive without a balance. Changing scenarios resets the simulation. The sidebar opens the Mining page and shows an activity summary for staking. Choose Explorer or the network connection in the sidebar for the full network view. Select a payment bar or row to inspect a checkpoint. Search by address or checkpoint number with Cmd+K. Escape steps back. Wallet returns to the previous asset and selection. The website and wallet share Explorer data types and numeric formatting in `web/src/lib/explorer-data.ts`.
+The standalone page blocks network access with its own content security policy. The browser switcher and Receive panel use deliberately invalid sample destinations. Community uses in-memory sample data, local pictures and simulated tips. Choose Empty wallet to browse as a guest or Catching up to see an unverified account. Send simulates balance changes, receipts and saved recipients in memory. Try **Interrupted send** to pause after review, **Pending payment** to resume an existing fixture, or **Validators offline** to use Receive without a balance. Changing scenarios resets the simulation. The sidebar opens the Mining page and shows an activity summary for staking. Choose Explorer or the network connection in the sidebar for the full network view. Select a payment bar or row to inspect a checkpoint. Search by address or checkpoint number with Cmd+K. Escape steps back. Wallet returns to the previous asset and selection. The website and wallet share Explorer data types and numeric formatting in `web/src/lib/explorer-data.ts`.
 
 ## Separate host integration prototype
 
@@ -109,5 +117,5 @@ The Mac app above uses `src/desktop` and its own Rust commands. The separate `pn
 
 1. Extend validator resolution and add stable order identifiers. Check lock and resume behavior with disposable profiles.
 2. Coordinate a shared writer across all releases and the CLI before allowing them to sign concurrently. The ORN payment controls are optional and the legacy host prototype has no signing capability.
-3. Expand the Solana history, contacts, explorer and staking views. Port social features and mini apps independently. Keep signing, recovery and approvals behind the existing native controls as their screens move over.
+3. Expand the Solana history, contacts, explorer and staking views. Port mini apps independently. Keep signing, recovery and approvals behind the existing native controls as their screens move over.
 4. Check parity across desktop and mobile, including cold start, long histories, memory use, language changes and offline behavior. Keep shipping 1.x until the native build and rollback path have been validated.

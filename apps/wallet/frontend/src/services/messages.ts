@@ -1,3 +1,4 @@
+import type { Photo as PostPhoto } from './community.ts';
 import type { Label } from '../labels.ts';
 
 export type Person = { id: number; name: string; picture?: string | null;
@@ -19,8 +20,8 @@ export interface Wheel {
   reason?: string; next: number; remaining: string;
 }
 export interface SharedPost {
-  id: number; body?: string; author?: Person; gone?: boolean; kind?: string;
-  replies?: number; reposts?: number; pictures?: Photo[]; gif?: Gif;
+  id: number; body?: string; author?: Person | null; gone?: boolean; kind?: string;
+  replies?: number; reposts?: number; pictures?: PostPhoto[]; gif?: Gif;
 }
 export interface Message {
   id: number;

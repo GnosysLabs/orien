@@ -1,3 +1,4 @@
+import { sampleCommunity } from './community.ts';
 import { sampleMessenger } from './messages.ts';
 import { sampleMiner } from './miner.ts';
 import { sampleExplorer } from './explorer.ts';
@@ -75,7 +76,7 @@ export function sampleSnapshot(scenario: Scenario, now = new Date()): Snapshot {
   };
 }
 
-export function sampleSource(scenario: Scenario): WalletSource {
+export function sampleSource(scenario: Scenario, photos: string[] = []): WalletSource {
   // Deliberately invalid destinations, even in a QR code or on the clipboard.
   const wallets = [
     { address: 'sample-main-only', name: 'Main wallet' },
@@ -99,12 +100,19 @@ export function sampleSource(scenario: Scenario): WalletSource {
     };
   });
   const selected = () => accounts[wallets.indexOf(active)]!;
+  const messages = sampleMessenger();
+  const community = sampleCommunity(messages.sharePost, photos,
+    scenario === 'Empty wallet' ? 'guest' : scenario === 'Catching up' ? 'unverified' : 'verified');
+  // Cards shared into the public room can refer to the feed’s local pictures.
+  const chatPicture = messages.picture;
+  if (chatPicture) messages.picture = name => chatPicture(name).catch(() => community.picture(name));
   return {
     controls: {
       miner: sampleMiner(() => active.address, scenario === 'Empty wallet', scenario === 'Catching up' || scenario === 'Validators offline'),
       payments: samplePayments(accounts, selected, scenario === 'Pending payment', scenario === 'Interrupted send'),
       explore: sampleExplorer(),
-      messages: sampleMessenger(),
+      messages,
+      community,
       choose(address) {
         const found = wallets.find(w => w.address === address);
         if (found) { active = found; notify?.(); }

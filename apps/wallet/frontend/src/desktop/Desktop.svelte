@@ -102,7 +102,7 @@
     if (!workspace?.refreshPage()) void refresh();
   }
 
-  async function network<T>(command: 'read_messages' | 'send_text' | 'chat_picture' | 'message_action' | 'miner' | 'rigs',
+  async function network<T>(command: 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'message_action' | 'miner' | 'rigs',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
     const version = revision;
@@ -121,6 +121,11 @@
   }
 
   const controls: WalletControls = {
+    community: {
+      request: (viewer, request) => network('community_request', { viewer, request }),
+      refreshAfterTip: () => { void refresh(true); },
+      picture: name => network('chat_picture', { name }),
+    },
     miner: {
       command: action => network('miner', { action, owner: profile?.overview.address }),
       list: pairing => network('rigs', { action: { kind: 'list', pairing } }),

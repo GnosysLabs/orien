@@ -1,0 +1,194 @@
+<script lang="ts">
+  import { tick } from 'svelte';
+  import Coins from '@lucide/svelte/icons/coins';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import MessageCircle from '@lucide/svelte/icons/message-circle';
+  import Repeat from '@lucide/svelte/icons/repeat-2';
+  import Reply from '@lucide/svelte/icons/reply';
+  import Share from '@lucide/svelte/icons/share';
+  import Smile from '@lucide/svelte/icons/smile-plus';
+  import Sun from '@lucide/svelte/icons/sun';
+  import Trash from '@lucide/svelte/icons/trash-2';
+  import { display } from '../../preferences.svelte.ts';
+  import { arrange, headlines, units, type Post } from '../../services/community.ts';
+  import Avatar from '../messages/Avatar.svelte';
+  import Picture from '../messages/Picture.svelte';
+  import { feed } from './feed.svelte.ts';
+  import Composer from './Composer.svelte';
+  import Story from './Story.svelte';
+  import Content from './Content.svelte';
+
+  let { post }: { post: Post } = $props();
+  const f = feed();
+  const { t, settings } = display();
+  const thread = $derived(f.replies[post.id]);
+  const reposts = $derived(post.reposters?.people ?? (post.reposted_by ? [post.reposted_by] : []));
+  let article: HTMLElement;
+  const relative = $derived(new Intl.RelativeTimeFormat(settings.language, { numeric: 'auto', style: 'short' }));
+  function when(created: number) {
+    const seconds = Math.max(0, f.now - created);
+    if (seconds < 60) return relative.format(0, 'second');
+    if (seconds < 3600) return relative.format(-Math.floor(seconds / 60), 'minute');
+    if (seconds < 86400) return relative.format(-Math.floor(seconds / 3600), 'hour');
+    if (seconds < 604800) return relative.format(-Math.floor(seconds / 86400), 'day');
+    return new Date(created * 1000).toLocaleDateString(settings.language, {month:'short', day:'numeric', year:'numeric'});
+  }
+  function toggle() {
+    f.toggleReplies(post);
+    if (thread?.open) void tick().then(() => article.querySelector('textarea')?.focus({preventScroll:true}));
+  }
+  function hold(button: HTMLButtonElement, names: string) {
+    let timer: ReturnType<typeof setTimeout>;
+    let held = false;
+    function start(e: PointerEvent) {
+      held = false;
+      if (names && e.pointerType !== 'mouse') timer = setTimeout(() => { held = true; f.toast(names); }, 450);
+    }
+    function stop() { clearTimeout(timer); }
+    function click(e: MouseEvent) {
+      if (held) { e.preventDefault(); e.stopImmediatePropagation(); held = false; }
+    }
+    button.addEventListener('pointerdown',start);
+    button.addEventListener('pointerup',stop);
+    button.addEventListener('pointercancel',stop);
+    button.addEventListener('click',click,true);
+    return { update: (value: string) => names = value, destroy: stop };
+  }
+</script>
+
+{#snippet head(p: Post, small = false)}
+  {@const person = p.author}
+  {@const name = person?.name ?? 'Orien Network'}
+  <div class="line heading">
+    {#if person}
+      <button aria-label={name} onclick={() => f.dialog = {kind:'card', name}}>
+        <Avatar {name} file={person.picture} load={f.picture} size={small ? 26 : 35}/>
+      </button>
+      <button class="name crop" onclick={() => f.profile(name)}>{name}</button>
+    {:else}
+      <Avatar {name} kind="room"/>
+      <div><strong>{headlines[p.kind] || name}</strong><div class="muted">{name}</div></div>
+    {/if}
+    <button class="muted" title={new Date(p.created * 1000).toLocaleString()} onclick={() => f.post(p.parent ?? p.id)}>
+      <time datetime={new Date(p.created * 1000).toISOString()}>{when(p.created)}</time>
+    </button>
+    <div class="grow"></div>
+    {#if p.mine}
+      <button class="icon" title={t('Delete')} aria-label={t('Delete')} onclick={() => f.dialog = {kind:'delete',post:p}}><Trash size={15}/></button>
+    {:else if person}
+      <button class="icon" title={t('More')} aria-label={t('More')} onclick={() => f.dialog = {kind:'moderate',person,post:p}}><Ellipsis size={17}/></button>
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet actions(p: Post, answerable = false)}
+  <div class="line wrap actions">
+    {#if !p.parent}
+      <button class="icon" title={t('Reply')} aria-label={t('Reply')} aria-expanded={!!thread?.open}
+        aria-pressed={!!thread?.open} onclick={toggle}><MessageCircle size={15}/>{p.replies || ''}</button>
+      <button class="icon" title={t('Repost')} aria-label={t('Repost')} aria-pressed={!!p.reposted}
+        onclick={() => { if (f.verify()) f.dialog = { kind:'repost',post:p }; }}><Repeat size={16}/>{p.reposts || ''}</button>
+    {/if}
+    {#each p.reactions ?? [] as reaction}
+      {@const names = reaction.names ?? []}
+      {@const who = [...names, ...(reaction.count > names.length && names.length ? [reaction.count - names.length + ' more'] : [])].join(', ')}
+      <button class="icon chip" title={who || reaction.emoji} use:hold={who} aria-pressed={reaction.me}
+        disabled={f.pending['react'+p.id]} onclick={() => f.react(p,reaction.emoji)}>{reaction.emoji} {reaction.count}</button>
+    {/each}
+    <button class="icon" title={t('React')} aria-label={t('React')} disabled={f.pending['react'+p.id]}
+      onclick={() => { if (f.verify()) f.dialog = { kind:'emoji',post:p }; }}><Smile size={16}/></button>
+    {#if answerable && thread}
+      <button class="icon" onclick={() => { if (f.verify()) thread.answer = thread.answer === p.id ? undefined : p.id; }}><Reply size={14}/>{t('Reply')}</button>
+    {/if}
+    {#if !p.mine && p.author?.tip_to}
+      <button class="icon" onclick={() => {
+        if (p.author?.tip_to && f.verify(false)) f.dialog = { kind:'tip', post:p, name:p.author.name, to:p.author.tip_to };
+      }}><Coins size={15}/>{t('Tip')}</button>
+    {/if}
+    {#if p.tips?.count}
+      <span class="muted" title={p.tips.count + (p.tips.count === 1 ? ' tip' : ' tips')}>{units(p.tips.orn)} ORN · {p.tips.count} {p.tips.count === 1 ? 'tip' : 'tips'}</span>
+    {/if}
+    {#if p.rays}
+      <button class="line sun" onclick={() => f.rays?.active ? f.dialog = {kind:'rays'} : f.toast('Rays earned by the author')}>
+        <Sun size={13}/>+{p.rays} Rays
+      </button>
+    {/if}
+    {#if !p.parent}
+      <button class="icon share" title={t('Share')} aria-label={t('Share')} onclick={() => f.dialog = {kind:'share',post:p}}><Share size={15}/></button>
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet comment(p: Post, root = false)}
+  <div class="comment">
+    {@render head(p,true)}
+    <div class="body"><Content post={p}/>{@render actions(p,root)}</div>
+  </div>
+{/snippet}
+
+<article bind:this={article}>
+  {#if post.author?.banner}
+    <div class="banner"><Picture file={post.author.banner} load={f.picture}/></div>
+  {/if}
+  {#if reposts.length}
+    <div class="line wrap muted repost">
+      <Repeat size={14}/> Reposted by
+      {#each reposts as person}
+        <button class="line" onclick={() => f.profile(person.name)}>
+          <Avatar name={person.name} file={person.picture} size={18} load={f.picture}/>{person.you || person.id === f.you?.id ? t('You') : person.name}
+        </button>
+      {/each}
+      {#if post.reposters && post.reposters.count > reposts.length}and {post.reposters.count - reposts.length} others{/if}
+    </div>
+  {/if}
+  {@render head(post)}
+  <div class="main">
+    {#if post.kind === 'post'}<Content {post}/>{:else}<Story {post}/>{/if}
+    {@render actions(post)}
+  </div>
+  {#if thread?.open}
+    <div class="thread">
+      {#if thread.busy && !thread.items.length}<p class="notice" role="status">{t('Loading…')}</p>{/if}
+      {#if thread.error}<div class="notice" role="alert">{thread.error}<button class="action" onclick={() => f.thread(post.id)}>{t('Try again')}</button></div>{/if}
+      {#each arrange(thread.items) as row (row.root.id)}
+        {@render comment(row.root,true)}
+        {#if row.children.length || thread.answer === row.root.id}
+          <div class="children">
+            {#each row.children as child (child.id)}{@render comment(child)}{/each}
+            {#if thread.answer === row.root.id && f.you?.verified}
+              <Composer parent={post.id} reply={row.root.id} name={row.root.author?.name}/>
+            {/if}
+          </div>
+        {/if}
+      {/each}
+      {#if !f.you?.verified}
+        <button class="action" onclick={() => f.dialog = {kind:'join'}}>{t(f.you ? 'Link a wallet' : 'Sign in')} to reply</button>
+      {:else if !thread.answer}
+        <Composer parent={post.id}/>
+      {/if}
+    </div>
+  {/if}
+</article>
+
+<style>
+  article { position: relative; isolation: isolate; padding: 18px 0 13px; border-bottom: 1px solid var(--divider); }
+  .banner { position: absolute; inset: 0 0 auto; z-index: -1; height: 95px; opacity: .36; -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000,transparent); }
+  .main, .thread { margin-left: 44px; }
+  .thread { border-top: 1px solid var(--divider); padding-top: 6px; margin-top: 10px; }
+  .comment { padding: 10px 0 3px; font-size: 13px; }
+  .comment .body { margin-left: 35px; }
+  .children { padding-left: 15px; margin-left: 12px; border-left: 1px solid var(--stroke); }
+  .actions { gap: 4px; margin-top: 10px; margin-left: -6px; }
+  .actions .icon { font-size: 12px; min-height: 26px; gap: 5px; }
+  .heading .muted { flex: none; }
+  .comment .actions { margin-top: 5px; }
+  .share { margin-left: auto; }
+  .chip { border: 1px solid var(--stroke); padding-inline: 7px; border-radius: 99px; }
+  .actions [aria-pressed=true] { color: var(--accent); }
+  .repost { margin-bottom: 10px; }
+  .repost button, .sun { gap: 4px; }
+  @media (max-width: 600px) {
+    .main, .thread, .comment .body { margin-left: 0; }
+    .actions .icon { min-height: 32px; }
+  }
+</style>

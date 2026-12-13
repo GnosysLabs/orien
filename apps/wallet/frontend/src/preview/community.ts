@@ -1,0 +1,200 @@
+import { cursor, type CommunityClient, type CommunityRequest, type Face, type Notice, type Person,
+  type Post, type Results, type Social } from '../services/community.ts';
+
+// Synthetic accounts, photos and receipts. This module never imports the
+// desktop entry and the standalone page still works under default-src 'none'.
+export function sampleCommunity(
+  share: (post: Post, message: string) => number,
+  photos: string[] = [],
+  mode: 'guest' | 'unverified' | 'verified' = 'verified',
+): CommunityClient {
+  const now = Math.floor(Date.now()/1000);
+  const me: Person = { id: 1, name: 'rowan', verified: mode === 'verified', created: now - 3800000 };
+  const names = ['mira', 'alex_m', 'river', 'jules', 'jonah', 'liam', 'lena'];
+  const people: Person[] = names.map((name,i) => ({
+    id:i+2, name, created:now - (190-i)*86400, tip_to:'sample-only-' + name,
+    bio:['Weekend miner', 'Documenting my first month on Orien', 'I like long walks and short block times'][i],
+    badges:i === 0 ? ['verified', 'streak'] : ['verified'],
+  }));
+  const all = [me, ...people];
+  const following = new Set<number>(mode === 'guest' ? [] : [2]);
+  const blocked = new Set<number>();
+  const pictures = new Map(photos.map((url,i) => ['sky'+i, url]));
+  const payments: number[] = [];
+  const miners = people.map((p,i) => ({ name:p.name, rank:i+1, mined:String((5900 - i*763)*1e9), streak:45-i*5 }));
+  const tags = [{tag:'mining',posts:3},{tag:'sunrise',posts:2},{tag:'explorer',posts:1}];
+  const notices: Notice[] = [{kind:'reply',post:98,time:now-120,people:[people[0]!],unseen:true,text:'That’s a great milestone.'}];
+  let translation = true;
+  let next = 200;
+  let earned = 4;
+  const make = (id: number, author: number, body: string, extra: Partial<Post> = {}): Post => ({
+    id, kind:'post',body,created:now-(101-id)*460,author:all[author-1],mine:author===1 && mode !== 'guest',
+    reactions:[], ...extra,
+  });
+  const first = make(100, 2, 'Seven days of mining without missing a checkpoint. Thanks for helping me set it up, @alex_m! #mining', {
+    mentions:['alex_m'], replies:2, reposts:1, rays:4,
+    reactions:[{emoji:'🔥',count:3,me:false,names:['jules','river','alex_m']},{emoji:'👏',count:1,me:false,names:['liam']}],
+  });
+  const posts: Post[] = [
+    first,
+    make(99,3,'Where do you check your mining rewards first?', {
+      poll:{options:[{text:'Wallet activity',votes:6},{text:'Explorer',votes:3},{text:'Community',votes:2}],total:11,closed:false,ends:now+45000,voted:null},
+    }),
+    make(98,1,'My first ORN arrived at sunrise. #sunrise', {replies:1,rays:3,pictures:photos.length ? [{name:'sky0',width:900,height:420}] : []}),
+    make(97,4,'The view from the other side of the world. #sunrise', {pictures:photos.length ? [{name:'sky1'}] : []}),
+    make(96,5,'Looking up a checkpoint? Try https://explorer.orien.network/ #explorer', {link:{url:'https://explorer.orien.network/',title:'Orien Explorer',description:'Browse checkpoints and validators.'}}),
+    make(95,6,'A whole week! #mining', {quote:first}),
+    make(94,7,'Buenos días a todos los mineros. #mining'),
+    make(93,8,'What’s everyone working on this weekend?'),
+  ];
+  const replies: Post[] = [
+    make(101,3,'Glad it worked! What was your longest streak before that?',{parent:100}),
+    make(102,2,'Just under four days.',{parent:100,reply_to:101,created:now-80}),
+    make(103,2,'That’s a great milestone.',{parent:98,created:now-120}),
+  ];
+  const stories: Post[] = [
+    {id:90, kind:'record',data:{miners:184,before:165,epoch:4218}},
+    {id:89, kind:'welcome',data:{miners:people.slice(0,3),count:3,from:4212,epoch:4218}},
+    {id:88, kind:'milestone',data:{epoch:4217,orn:1},subject:me},
+    {id:87, kind:'streak',data:{hours:168},subject:people[0]},
+    {id:86, kind:'top_day',data:{miner:people[1],day:'2026-12-10',mined:'43000000000',total:'410000000000',miners:120}},
+    {id:85, kind:'supply',data:{orn:1000000,share:1}},
+    {id:84, kind:'validator',data:{seats:16}},
+  ].map(p => ({...p,body:'',created:now-(91-p.id)*1500}));
+
+  function shown(p: Face) { return !all.some(a => a.name === p.name && blocked.has(a.id)); }
+  function social(id: number): Social {
+    return {
+      followers:id===1 ? 2 : 12 + Number(following.has(id)), following:id===1 ? following.size : 4,
+      posts:posts.filter(p => p.author?.id === id).length, you_follow:following.has(id),
+      known:{people:people.filter(p => p.id !== id && following.has(p.id) && shown(p)),count:1},
+      similar:people.filter(p => p.id !== id && shown(p) && !following.has(p.id)).slice(0,2),
+      photos:posts.filter(p => p.author?.id === id).flatMap(p => p.pictures ?? []),
+    };
+  }
+  function find(id: number) {
+    const p = [...posts, ...stories, ...replies].find(p => p.id === id && (!p.author || shown(p.author)));
+    if (!p) throw 'not-found';
+    return p;
+  }
+  function result(r: CommunityRequest): unknown {
+    switch (r.kind) {
+      case 'board': return {you:mode === 'guest' ? null : {...me, social:social(1), stats:mode === 'verified' ? {rank:41,mined:'11250000000',streak:4} : null},board:{miners}};
+      case 'feed': {
+        const rows = (r.only === 'network' ? stories : posts).filter(p =>
+          (!p.author || shown(p.author)) && (!r.before || cursor(p) < r.before) &&
+          (!r.about || [p.author?.name,p.subject?.name,p.data?.miner?.name].includes(r.about)) &&
+          (!r.tag || p.body.toLowerCase().includes('#'+r.tag)) &&
+          (r.only !== 'following' || p.mine || following.has(p.author?.id ?? 0)));
+        return {posts:rows.slice(0,4), more:rows.length>4, max:500};
+      }
+      case 'thread': return {post:find(r.id),replies:replies.filter(p => p.parent === r.id && shown(p.author!))};
+      case 'tags': return {tags};
+      case 'validators': return {validators:[]};
+      case 'suggested': return {people:people.filter(p => !following.has(p.id) && shown(p)).slice(0,3)};
+      case 'search': case 'members': {
+        const term = r.term.toLowerCase().replace(/^[@#]/,'');
+        const found = all.filter(p => shown(p) && p.name.includes(term));
+        return {people:found,members:found,tags:tags.filter(t => t.tag.includes(term)),posts:posts.filter(p => shown(p.author!) && p.body.toLowerCase().includes(term))};
+      }
+      case 'profile': {
+        const account = all.find(p => p.name.toLowerCase() === r.name.toLowerCase() && shown(p));
+        if (!account) throw 'not-found';
+        return {account,wallets:[],mining:miners.find(m => m.name === account.name)};
+      }
+      case 'social': return social(r.id);
+      case 'list': return {people:people.filter(p => shown(p) && p.id !== r.id &&
+        (r.id === 1 && r.which === 'following' ? following.has(p.id) : p.id < 4)).map(p => ({...p,you_follow:following.has(p.id)}))};
+      case 'blocked': return {blocked:people.filter(p => blocked.has(p.id))};
+      case 'block':
+        if (r.block) { blocked.add(r.id); following.delete(r.id); } else blocked.delete(r.id);
+        return {blocked:r.block};
+      case 'notices': return {notices};
+      case 'seen': notices.forEach(n => n.unseen=false); return {};
+      case 'rays': return {
+        active:mode==='verified',balance:13,pending:earned,today:earned,daily_cap:30,rate:10,payout_min:50,estimate:'0',
+        streak:[true,true,true,true,false,false,false],payouts:[],
+        events:[{kind:'got_reply',from:people[0],id:1,rays:2,target:98,at:now-120,status:'pending'}],
+      };
+      case 'preference': return {on:translation};
+      case 'translate': return {translations:Object.fromEntries(r.ids.map(id => [id,id === 94 && r.lang === 'en' ? 'Good morning to all the miners. #mining' : null]))};
+      case 'set_translation': translation = r.on; return {};
+      case 'follow':
+        if (r.on) following.add(r.id); else following.delete(r.id);
+        return social(r.id);
+      case 'upload': {
+        const name = 'preview-' + ++next;
+        pictures.set(name,r.data);
+        return {name};
+      }
+      case 'gifs': return {gifs:photos.map((url,i) => ({id:String(i),url,preview:url,width:300,height:200})),next:null};
+      case 'publish': {
+        const {body, parent, reply_to, quote, pictures, poll, gif} = r.post;
+        const post = make(++next,1,body,{created:Math.floor(Date.now()/1000),parent,reply_to,
+          quote:quote ? find(quote) : undefined, gif, pictures:pictures?.map(name => ({name})),
+          mentions:all.filter(p => body.includes('@'+p.name)).map(p => p.name),
+          poll:poll && {voted:null,closed:false,ends:now+poll.hours*3600,total:0,options:poll.options.map(text => ({text,votes:0}))},
+        });
+        if (parent) {
+          const root = find(parent);
+          root.replies = (root.replies ?? 0)+1;
+          replies.push(post);
+        } else posts.unshift(post);
+        earned += parent ? 0.5 : 1;
+        return {id:post.id};
+      }
+      case 'delete': {
+        const p = find(r.id);
+        if (!p.mine) throw 'refused';
+        if (p.parent) {
+          const root = find(p.parent);
+          root.replies = (root.replies ?? 1)-1;
+          replies.splice(replies.indexOf(p),1);
+        } else posts.splice(posts.indexOf(p),1);
+        return {removed:true};
+      }
+      case 'vote': {
+        const poll = find(r.id).poll!;
+        if (poll.voted != null) throw 'refused';
+        poll.voted = r.option; poll.total++;
+        const item = poll.options[r.option]!;
+        item.votes = (item.votes ?? 0)+1;
+        return poll;
+      }
+      case 'react': {
+        const p = find(r.id);
+        const reactions = p.reactions ??= [];
+        let item = reactions.find(a => a.emoji === r.emoji);
+        if (!item) { item = {emoji:r.emoji,count:0,me:false,names:[]}; reactions.push(item); }
+        item.me = !item.me;
+        item.count += item.me ? 1 : -1;
+        item.names = item.me ? [...item.names ?? [], me.name] : item.names?.filter(n => n !== me.name);
+        p.reactions = reactions.filter(a => a.count);
+        return {on:item.me};
+      }
+      case 'repost': {
+        const p = find(r.id);
+        p.reposted = !p.reposted;
+        p.reposts = (p.reposts ?? 0) + (p.reposted ? 1 : -1);
+        p.reposted_by = p.reposted ? me : undefined;
+        return {reposted:p.reposted};
+      }
+      case 'share': return {id:share(find(r.id),r.body)};
+      case 'tip': {
+        const p = find(r.id);
+        return p.tips = {count:(p.tips?.count ?? 0)+1,orn:Number(p.tips?.orn ?? 0) + payments[r.seq-1]!};
+      }
+      case 'report': case 'open': return {};
+    }
+  }
+
+  return {
+    offline:true,
+    async picture(name) { const src = pictures.get(name); if (!src) throw 'not-found'; return src; },
+    async simulateTip(amount) { return {from:'sample-only',seq:payments.push(Math.round(Number(amount)*1e9))}; },
+    async request<R extends CommunityRequest>(viewer: number | null, request: R): Promise<Results[R['kind']]> {
+      if (viewer && viewer !== me.id) throw 'account-changed';
+      return JSON.parse(JSON.stringify(result(request)));
+    },
+  };
+}

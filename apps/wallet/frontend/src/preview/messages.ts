@@ -1,7 +1,8 @@
+import type { Post } from '../services/community.ts';
 import { chatKey, type Action, type Chat, type Envelope, type Group, type Result, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
 
 // Entirely in memory. The preview has no native messaging commands or network access.
-export function sampleMessenger(): Messenger {
+export function sampleMessenger(): Messenger & { sharePost(post: Post, body: string): number } {
   const copy = <T,>(value: T): T => value == null ? value : JSON.parse(JSON.stringify(value));
   const me = { id: 1, name: 'rowan', verified: true, banned: false, moderator: true, admin: true };
   const people: Person[] = ['mira', 'alex_m', 'river', 'jules', 'jonah', 'liam', 'lena'].map((name, index) => ({ name, id: index + 2 }));
@@ -181,6 +182,11 @@ export function sampleMessenger(): Messenger {
     return {};
   }
   return {
+    sharePost(post, body) {
+      const shared = { ...message(me, 0, body), post: copy(post) };
+      room.messages.push(shared);
+      return shared.id;
+    },
     async inbox() { return copy(inbox); },
     async status() {
       const latest = room.messages.at(-1);

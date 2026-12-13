@@ -12,7 +12,8 @@
   import Conversation from './Conversation.svelte';
   import Options from './Options.svelte';
 
-  let { menu, banner, client, exit, mailbox, owner }: {
+  let { menu, banner, client, exit, mailbox, owner, openPost }: {
+    openPost?: (id: number) => void;
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; client?: Messenger; exit: () => void;
     mailbox: Mailbox; owner: string;
   } = $props();
@@ -463,7 +464,8 @@
       {#if active && page}
         {#key key}
           <Conversation bind:this={conversation} {active} {viewer} {page} {picture} {loadingOlder} {act} {client}
-            thinking={key === 'room' && !!botWait} {translated} {send} {narrow} back={() => choose()} open={value => panel = value}
+            thinking={key === 'room' && !!botWait} {translated} {send} {narrow} back={() => choose()}
+            open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else panel = value; }}
             muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}
             older={() => loadThread(true)} bind:draft={drafts[key]!} reload={id => changed(false, undefined, id)}/>
         {/key}

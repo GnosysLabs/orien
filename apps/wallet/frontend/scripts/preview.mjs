@@ -16,7 +16,7 @@ if (!page || scripts.length !== 1 || styles.length !== 1 || output.length !== 3)
 }
 const js = scripts[0].code.replace(/<\/script/gi, '<\\/script');
 const hash = createHash('sha256').update(js).digest('base64');
-const policy = "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-" + hash + "'";
+const policy = "default-src 'none'; img-src data:; media-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-" + hash + "'";
 const html = page.source
   .replace('<meta charset="UTF-8" />', tag => tag + '<meta http-equiv="Content-Security-Policy" content="' + policy + '">')
   .replace(/<script [^>]*><\/script>/, () => '<script type="module">' + js + '</script>')
