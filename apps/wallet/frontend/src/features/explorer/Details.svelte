@@ -5,7 +5,8 @@
   import { display } from '../../preferences.svelte.ts';
   import { dateTime, orn, shortAddress, type CheckpointInfo, type AddressInfo, type Target } from '../../services/explorer.ts';
 
-  let { data, open }: { data: CheckpointInfo | AddressInfo; open: (target: Target, remember?: boolean) => void } = $props();
+  let { data, open, sendTo }: { data: CheckpointInfo | AddressInfo; open: (target: Target, remember?: boolean) => void;
+    sendTo?: (address: string) => void } = $props();
   const { t, settings } = display();
   const tabs = ['Mining rewards', 'Validator fees', 'Validators', 'Fingerprints'] as const;
   let tab = $state<(typeof tabs)[number]>('Mining rewards');
@@ -83,6 +84,7 @@
   <div class="title">
     <h2>{t('Address')}</h2><code>{data.address}</code>
     <CopyButton text={data.address} label={t('Copy address')}/>
+    {#if sendTo}<button class="action" onclick={() => 'address' in data && sendTo?.(data.address)}>{t('Send ORN')}</button>{/if}
   </div>
   <dl class="facts">
     <div><dt>{t('ORN held')}</dt>{@render figure(data.balance)}</div>

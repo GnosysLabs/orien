@@ -1,16 +1,19 @@
 import { sampleMessenger } from './messages.ts';
 import { sampleMiner } from './miner.ts';
 import { sampleExplorer } from './explorer.ts';
+import { samplePayments } from './payments.ts';
 import type { ActivityEntry, Snapshot, WalletSource } from '../services/wallet.ts';
 
-export const scenarios = ['Sample data', 'Incoming payment', 'Empty wallet', 'Catching up', 'Offline'] as const;
+export const scenarios = ['Sample data', 'Incoming payment', 'Pending payment', 'Interrupted send',
+  'Empty wallet', 'Catching up', 'Validators offline', 'Offline'] as const;
 export type Scenario = (typeof scenarios)[number];
 
 // Deliberately non-address identifiers. The same snapshot types feed the
 // native view. There is no filesystem, network or native access in this source.
 export function sampleSnapshot(scenario: Scenario, now = new Date()): Snapshot {
   const empty = scenario === 'Empty wallet';
-  const waiting = scenario === 'Catching up';
+  const offline = scenario === 'Validators offline';
+  const waiting = scenario === 'Catching up' || offline;
   const incoming = scenario === 'Incoming payment';
   const entries: ActivityEntry[] = [];
   function add(minutesAgo: number, amount: string, fields: Partial<ActivityEntry>) {
@@ -66,7 +69,7 @@ export function sampleSnapshot(scenario: Scenario, now = new Date()): Snapshot {
       address: 'sample-only',
       balance: waiting ? null : empty ? '0' : incoming ? '12,534.567891234' : '12,484.567891234',
       staked: waiting || empty ? null : '2,500',
-      answered: waiting ? 3 : 16, validators: 16, quorum: !waiting, epoch: 4_218,
+      answered: offline ? 0 : waiting ? 3 : 16, validators: 16, quorum: !waiting, epoch: 4_218, offline,
     },
     entries,
   };
@@ -81,10 +84,25 @@ export function sampleSource(scenario: Scenario): WalletSource {
   ];
   let active = wallets[0]!;
   let notify: (() => void) | undefined;
-  const balances = [sampleSnapshot(scenario).overview.balance, '3,250', '41.005'];
+  const balances = scenario === 'Validators offline' ? [] : [sampleSnapshot(scenario).overview.balance, '3,250', '41.005'];
+  const accounts = wallets.map((wallet, index) => {
+    const data = sampleSnapshot(scenario);
+    return {
+      ...data, wallets, walletName: wallet.name,
+      solanaAddress: index === 2 ? null : 'sample-sol-' + wallet.address,
+      overview: { ...data.overview, address: wallet.address, balance: balances[index] ?? null,
+        staked: index === 0 ? data.overview.staked : null },
+      entries: index === 0 ? data.entries : index === 1 ? [] : data.entries.filter(row => row.kind === 'mining'),
+      otherAssets: index === 0 ? data.otherAssets : data.otherAssets?.map(asset => ({
+        ...asset, balance: index === 1 ? '0' : null, entries: [],
+      })),
+    };
+  });
+  const selected = () => accounts[wallets.indexOf(active)]!;
   return {
     controls: {
-      miner: sampleMiner(() => active.address, scenario === 'Empty wallet', scenario === 'Catching up'),
+      miner: sampleMiner(() => active.address, scenario === 'Empty wallet', scenario === 'Catching up' || scenario === 'Validators offline'),
+      payments: samplePayments(accounts, selected, scenario === 'Pending payment', scenario === 'Interrupted send'),
       explore: sampleExplorer(),
       messages: sampleMessenger(),
       choose(address) {
@@ -92,7 +110,7 @@ export function sampleSource(scenario: Scenario): WalletSource {
         if (found) { active = found; notify?.(); }
       },
       async balances() {
-        return Object.fromEntries(wallets.map((w, i) => [w.address, balances[i] ?? '—']));
+        return Object.fromEntries(accounts.map(({ overview }) => [overview.address, overview.balance ?? '—']));
       },
     },
     async onSwitch(callback) {
@@ -101,18 +119,7 @@ export function sampleSource(scenario: Scenario): WalletSource {
     },
     async read() {
       if (scenario === 'Offline') throw new Error('Simulated offline');
-      const data = sampleSnapshot(scenario);
-      const index = wallets.indexOf(active);
-      return {
-        ...data, wallets, walletName: active.name,
-        solanaAddress: index === 2 ? null : 'sample-sol-' + active.address,
-        overview: { ...data.overview, address: active.address, balance: balances[index] ?? null,
-          staked: index === 0 ? data.overview.staked : null },
-        entries: index === 0 ? data.entries : index === 1 ? [] : data.entries.filter(row => row.kind === 'mining'),
-        otherAssets: index === 0 ? data.otherAssets : data.otherAssets?.map(asset => ({
-          ...asset, balance: index === 1 ? '0' : null, entries: [],
-        })),
-      };
+      return { ...selected() };
     },
   };
 }

@@ -1,5 +1,5 @@
 //! Fixed profile paths, read-only inputs and explicit projections for the webview.
-use crate::{Result, activity, money, staking};
+use crate::{Result, activity, money, payments, staking};
 use orien_ledger::{AccountId, Genesis, Kind};
 use orien_net::{
     client::{Client, Head},
@@ -14,7 +14,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const GENESIS: &str = include_str!("../../../../../web/public/network/genesis.json");
+pub(crate) const GENESIS: &str = include_str!("../../../../../web/public/network/genesis.json");
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
@@ -62,6 +62,8 @@ struct WalletSummary {
     icon: Option<String>,
     #[serde(skip)]
     next: u64,
+    #[serde(skip)]
+    file: PathBuf,
 }
 
 pub struct Profile {
@@ -70,13 +72,15 @@ pub struct Profile {
     name: String,
     next: u64,
     wallets: Vec<WalletSummary>,
-    genesis: Genesis,
+    pub genesis: Genesis,
+    pub file: PathBuf,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     overview: Overview,
+    payment: payments::State,
     entries: Vec<Row>,
     contacts: BTreeMap<String, String>,
     wallet_name: String,
@@ -195,6 +199,7 @@ impl Profile {
                 name,
                 icon,
                 next,
+                file: path.to_owned(),
             });
         }
         // An explicit selection is scoped to the currently unlocked 2.0 view.
@@ -207,6 +212,7 @@ impl Profile {
         Ok(Self {
             address: selected.parse().map_err(|_| "profile")?,
             next: wallet.next,
+            file: wallet.file.clone(),
             name: wallet.name.clone(),
             wallets,
             root: root.to_owned(),
@@ -214,7 +220,7 @@ impl Profile {
         })
     }
 
-    fn client(&self) -> Client {
+    pub fn client(&self) -> Client {
         match Head::load(&self.root.join("genesis.json.head"), &self.genesis) {
             Some(head) => Client::resume(&self.genesis, head),
             None => Client::new(&self.genesis),
@@ -286,9 +292,11 @@ impl Profile {
             offline: false,
         };
         let mut history_local = true;
+        let mut payment = payments::State::local(self, self.next);
         if online {
             let client = self.client();
             let status = client.account(&self.address, self.next);
+            payment.reconcile(self, &client, &status);
             let committee = client.committee();
             let reached: u64 = status
                 .views
@@ -343,6 +351,7 @@ impl Profile {
             .collect();
         Ok(Snapshot {
             overview,
+            payment,
             entries,
             contacts,
             history_local,

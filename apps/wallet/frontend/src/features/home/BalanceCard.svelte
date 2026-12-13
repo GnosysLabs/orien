@@ -11,7 +11,8 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Panel } from './panels.ts';
 
-  let { asset, staked, open, togglePrivacy }: {
+  let { asset, staked, open, togglePrivacy, canSend, pending }: {
+    canSend: boolean; pending: boolean;
     asset: Asset; staked: string | null;
     open: (panel: Panel) => void; togglePrivacy: () => void;
   } = $props();
@@ -43,7 +44,8 @@
     {/if}
   </div>
   <div class="actions">
-    <button disabled title={t('Not available')} class="action primary"><ArrowUpRight size={16}/>{t('Send')}</button>
+    <button disabled={!canSend} title={canSend ? t('Send ORN') : t('Not available')} class="action primary"
+      onclick={() => open('Send')}><ArrowUpRight size={16}/>{t('Send')}{#if pending && !settings.hidden} · {t('Pending')}{/if}</button>
     <button class="action" onclick={() => open('Receive')}><ArrowDownLeft size={16}/>{t('Receive')}</button>
     <button class="action" aria-label={t('More')} onclick={() => open('Your wallet')}><More size={16}/></button>
   </div>
@@ -65,6 +67,7 @@
   .actions { gap: 8px; flex-wrap: wrap; }
   .actions .action:last-child { padding: 0 6px; }
   .primary { background: var(--ink); color: var(--background); font-weight: 570; }
+  .primary:enabled:hover { background: var(--quiet); color: var(--background); }
   .actions :disabled { opacity: .84; }
   @media (max-width: 740px) {
     section { padding: 22px 0; gap: 8px; }

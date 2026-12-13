@@ -1,6 +1,7 @@
 import type { Messenger } from './messages.ts';
 import type { ExplorerRead } from './explorer.ts';
 import type { Miner } from './miner.ts';
+import type { Payments, PaymentState } from './payments.ts';
 
 // Subset of Overview and ActivityView in apps/wallet/src/lib.rs. Amounts
 // arrive formatted by Rust, with grouping and up to nine decimal places.
@@ -49,6 +50,7 @@ export interface WalletSummary {
 
 export interface WalletControls {
   miner?: Miner;
+  payments?: Payments;
   explore?: ExplorerRead;
   messages?: Messenger;
   choose(address: string): void;
@@ -56,6 +58,7 @@ export interface WalletControls {
 }
 
 export interface Snapshot {
+  payment?: PaymentState;
   contacts?: Readonly<Record<string, string>>;
   wallets?: readonly WalletSummary[];
   solanaAddress?: string | null;

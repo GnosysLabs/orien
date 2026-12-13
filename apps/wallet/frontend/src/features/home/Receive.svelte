@@ -4,6 +4,8 @@
   import Check from '@lucide/svelte/icons/check';
   import Copy from '@lucide/svelte/icons/copy';
   import Wallet from '@lucide/svelte/icons/wallet';
+  import Share from '@lucide/svelte/icons/share';
+  import { sharePicture } from './qr.ts';
   import Mark from '../../components/Mark.svelte';
   import { display } from '../../preferences.svelte.ts';
   import type { Unit } from '../../services/wallet.ts';
@@ -23,12 +25,40 @@
   const qr = $derived.by(() => {
     if (!destination) return null;
     let modules = 0;
-    const svg = renderSVG(destination, { ecc: 'Q', border: 4, onEncoded: result => modules = result.size });
-    return {
-      src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg),
-      size: modules * Math.floor(214 / modules),
-    };
+    try {
+      const svg = renderSVG(destination, { ecc: 'Q', border: 4, onEncoded: result => modules = result.size });
+      return {
+        src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg),
+        modules, size: modules * Math.floor(214 / modules),
+      };
+    } catch { return null; }
   });
+  const canShare = $derived(network === 'ORN' && typeof navigator.share === 'function');
+  let picture = $state.raw<File>();
+  let sharing = $state(false);
+  let shareError = $state(false);
+  let qrFailed = $state(false);
+  $effect(() => {
+    if (!canShare || !destination || !qr || !navigator.canShare) return;
+    let current = true;
+    void sharePicture(destination, qr.src, qr.modules).then(file => {
+      if (current) picture = file;
+    }).catch(() => { /* Text sharing still works. */ });
+    return () => { current = false; };
+  });
+
+  async function share() {
+    if (!destination || sharing || !canShare) return;
+    sharing = true;
+    shareError = false;
+    try {
+      const data: ShareData = { text: destination };
+      if (picture && navigator.canShare?.({ ...data, files: [picture] })) data.files = [picture];
+      await navigator.share(data);
+    } catch (error) {
+      shareError = !(error instanceof Error && error.name === 'AbortError');
+    } finally { sharing = false; }
+  }
   let text = $state<HTMLElement>();
   let copied = $state(false);
   let manual = $state(false);
@@ -59,12 +89,20 @@
 
 <div class="line"><span>{t('Your wallet')}</span><strong><Wallet size={15}/>{name}</strong></div>
 <div class="line"><span>{t('Network')}</span><strong><Mark unit={network}/>{assets[network]}</strong></div>
-{#if destination && qr}
+{#if destination}
   <div class="address">
-    <img src={qr.src} alt={t('Your address') + ' · ' + assets[network]} width={qr.size} height={qr.size}/>
+    {#if qr && !qrFailed}
+      <img src={qr.src} alt={t('Your address') + ' · ' + assets[network]} width={qr.size} height={qr.size} onerror={() => qrFailed = true}/>
+    {:else}
+      <p role="status">QR code unavailable. Copy the address below.</p>
+    {/if}
     <code bind:this={text} dir="ltr">{destination}</code>
   </div>
-  <button class="action" onclick={copy}>
+  {#if canShare}
+    <button class="action" onclick={share} disabled={sharing}><Share size={15}/>{t('Share address')}</button>
+    {#if shareError}<p role="alert">Couldn’t share the address. Try copying it instead.</p>{/if}
+  {/if}
+  <button class="action" class:secondary={canShare} onclick={copy}>
     {#if copied}<Check size={15}/>{:else}<Copy size={15}/>{/if}
     <span aria-live="polite">{copied ? t('Copied') : t('Copy address')}{manual ? (navigator.platform.includes('Mac') ? ' (⌘C)' : ' (Ctrl+C)') : ''}</span>
   </button>
@@ -72,6 +110,8 @@
     <p>Sample address for preview only.</p>
   {:else if network === 'SOL'}
     <p>{t('Send only SOL or USDC on Solana to this address.')}</p>
+  {:else}
+    <p>{t('Safe to share: an address can only receive ORN.')}</p>
   {/if}
 {:else}
   <div class="empty">
@@ -90,5 +130,7 @@
   code { font: 12.25px/1.7 ui-monospace, Menlo, monospace; color: var(--quiet); letter-spacing: 0; width: min(32ch, 100%); word-break: break-all; text-align: center; user-select: all; -webkit-user-select: all; }
   button { width: 100%; min-height: 36px; background: var(--ink); color: var(--background); font-weight: 545; }
   button.action:enabled:hover { background: var(--quiet); color: var(--background); }
+  button.secondary { background: none; color: var(--ink); margin-top: 8px; }
+  button.secondary:enabled:hover { background: var(--surface); color: var(--ink); }
   p { margin: 13px auto 20px; text-align: center; color: var(--dim); font-size: 12.5px; line-height: 1.5; }
 </style>

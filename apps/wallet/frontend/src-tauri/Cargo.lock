@@ -2803,14 +2803,18 @@ name = "orien-wallet-v2"
 version = "2.0.0"
 dependencies = [
  "base64 0.22.1",
+ "borsh",
  "getrandom 0.3.4",
+ "hex",
  "objc2",
+ "objc2-app-kit",
  "objc2-foundation",
  "orien-crypto",
  "orien-ledger",
  "orien-net",
  "orien-swap",
  "robius-authentication",
+ "security-framework",
  "serde",
  "serde_json",
  "tauri",
@@ -3602,6 +3606,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d4387882333d3aa8cb20530a17c69a3752e97837832f34f6dccc760e715001d9"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "security-framework"
+version = "3.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b7f4bc775c73d9a02cde8bf7b2ec4c9d12743edf609006c7facc23998404cd1d"
+dependencies = [
+ "bitflags 2.13.2",
+ "core-foundation",
+ "core-foundation-sys",
+ "libc",
+ "security-framework-sys",
+]
+
+[[package]]
+name = "security-framework-sys"
+version = "2.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6ce2691df843ecc5d231c0b14ece2acc3efb62c0a398c7e1d875f3983ce020e3"
+dependencies = [
+ "core-foundation-sys",
+ "libc",
 ]
 
 [[package]]

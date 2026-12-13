@@ -125,6 +125,14 @@
       list: pairing => network('rigs', { action: { kind: 'list', pairing } }),
       edit: (viewer, change) => network('rigs', { action: { ...change, viewer } }),
     },
+    payments: {
+      quote: (amount, balance) => payment('payment_quote', { amount, balance }),
+      search: term => payment('find_recipients', { term }),
+      picture: name => network('chat_picture', { name }),
+      submit: (owner, review, password, remember) =>
+        payment('submit_payment', { owner, review, password, remember }),
+      save: (owner, address, name) => payment('save_recipient', { owner, address, name }),
+    },
     messages: {
       inbox: viewer => readMessages(viewer, { kind: 'inbox' }),
       thread: (viewer, chat, before) => readMessages(viewer, { kind: 'thread', chat, before }),
@@ -175,8 +183,24 @@
     },
   };
 
-  async function refresh() {
-    if (!bridge || !profile || refreshing) return;
+  async function payment<T>(command: 'find_recipients' | 'payment_quote' | 'submit_payment' | 'save_recipient',
+    args: Record<string, unknown>): Promise<T> {
+    if (!bridge || !profile || settings.hidden || (args.owner && args.owner !== profile.overview.address)) throw 'locked';
+    const version = revision;
+    try {
+      const result = await bridge.core.invoke<T>(command, { generation, ...args });
+      if (version !== revision) throw 'locked';
+      return result;
+    } catch (error) {
+      if (version === revision && error === 'locked') lock();
+      throw error;
+    }
+  }
+
+  let readId = 0;
+  async function refresh(force = false) {
+    if (!bridge || !profile || (refreshing && !force)) return;
+    const request = ++readId;
     const id = generation;
     const version = revision;
     const owner = profile.overview.address;
@@ -184,12 +208,12 @@
     if (currency !== 'ORN') void readTokens();
     try {
       const result = await bridge.core.invoke<Profile>('read_profile', { generation: id, owner, online: true });
-      if (version !== revision) return;
+      if (version !== revision || request !== readId) return;
       if (result.overview.address !== owner) return failure('changed');
       if (result.solanaAddress !== profile.solanaAddress) tokens = undefined;
       profile = result;
-    } catch (error) { if (version === revision) failure(error); }
-    finally { if (version === revision) refreshing = false; }
+    } catch (error) { if (version === revision && request === readId) failure(error); }
+    finally { if (version === revision && request === readId) refreshing = false; }
   }
 
   async function readTokens() {
@@ -248,11 +272,12 @@
 <svelte:window onblur={onBlur} onfocus={onFocus} onkeydown={shortcut}/>
 <div class="orien desktop" data-theme={settings.theme} lang={settings.language}>
   {#if profile}
-    <Workspace bind:this={workspace} {controls} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}>
+    <Workspace bind:this={workspace} {controls} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}
+      refreshWallet={() => refresh(true)}>
       {#snippet banner(pageBusy?: boolean, messages?: boolean)}
         {@const busy = pageBusy ?? (refreshing || loadingTokens)}
         <div class="tools">
-          {#if !messages}<span>Wallet read-only</span>{/if}
+          {#if !messages && (currency !== 'ORN' || profile?.payment?.approval === 'unavailable')}<span>Wallet read-only</span>{/if}
           {#if pageBusy === undefined && profile?.historyLocal && !refreshing && currency === 'ORN'}<span>Local history</span>{/if}
           <button class="icon" disabled={busy} aria-label="Refresh"
             title="Refresh (⌘R)" onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>

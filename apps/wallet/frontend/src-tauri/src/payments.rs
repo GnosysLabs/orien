@@ -1,0 +1,657 @@
+//! Wallet 2.0 ORN payments. A review is bound to one account and order number.
+//! Never treat a request to finish a payment as permission to sign a new one.
+use crate::{
+    activity, authenticate, biometric, check_session, contacts, messages, money,
+    profile::{GENESIS, Profile},
+    send,
+};
+use orien_ledger::{AccountId, FEES, FORFEITED, Kind, MINT, REWARDS, SignedOrder};
+use orien_net::{
+    client::{AccountStatus, Client, Unfinished},
+    keys::{OpenError, Wallet},
+    unlock::{Signing, session_path},
+};
+use serde::{Deserialize, Serialize};
+use std::{fs, io::Read, path::Path, time::Duration};
+use tauri::{AppHandle, Manager};
+
+type Result<T> = std::result::Result<T, String>;
+const CHANGED: &str = "The payment or balance changed. Check Activity and review again.";
+const CONFLICT: &str = "Another order is waiting. Check Activity and refresh before sending.";
+const BUSY: &str = "Another wallet operation is in progress. Wait for it to finish.";
+const BUNDLED: bool = cfg!(all(target_os = "macos", not(feature = "live"))) && !tauri::is_dev();
+
+#[derive(Serialize)]
+pub struct State {
+    sequence: String,
+    most: Option<String>,
+    approval: &'static str,
+    pending: Option<Pending>,
+    blocked: Option<&'static str>,
+    notice: Option<&'static str>,
+    #[serde(skip)]
+    local: Option<SignedOrder>,
+}
+
+#[derive(Serialize)]
+struct Pending {
+    to: String,
+    amount: String,
+    fee: String,
+    total: String,
+    digest: String,
+}
+
+// Project just the public pending order and whether the file is sealed.
+// Never forward the signed bytes, wallet path or any key material.
+#[derive(Deserialize)]
+struct Header {
+    pending: Option<String>,
+    sealed: Option<serde::de::IgnoredAny>,
+}
+
+impl State {
+    pub fn local(profile: &Profile, next: u64) -> Self {
+        let mut state = Self {
+            sequence: next.to_string(),
+            most: None,
+            approval: "device",
+            pending: None,
+            blocked: None,
+            notice: None,
+            local: None,
+        };
+        match fs::File::open(&profile.file)
+            .ok()
+            .and_then(|f| serde_json::from_reader::<_, Header>(f).ok())
+        {
+            Some(header) => {
+                if !BUNDLED {
+                    state.approval = "unavailable";
+                } else if header.sealed.is_some() {
+                    state.approval = if biometric::enabled(&profile.file) {
+                        "touch"
+                    } else {
+                        "password"
+                    };
+                }
+                if let Some(text) = header.pending {
+                    state.local = hex::decode(text)
+                        .ok()
+                        .and_then(|bytes| borsh::from_slice(&bytes).ok());
+                    if let Some(signed) = state.local.take() {
+                        state.show_pending(profile, &signed);
+                        state.local = Some(signed);
+                    } else {
+                        state.blocked = Some("Could not read this wallet’s pending order.");
+                    }
+                }
+            }
+            None => state.blocked = Some("Could not read the selected wallet."),
+        }
+        state
+    }
+
+    fn show_pending(&mut self, profile: &Profile, signed: &SignedOrder) {
+        let order = &signed.order;
+        if order.from != profile.address || order.kind != Kind::Payment {
+            self.blocked = Some("Finish the pending order in its original app before sending ORN.");
+            return;
+        }
+        self.pending = Some(Pending {
+            to: order.to.to_string(),
+            amount: money::show(order.amount.into()),
+            fee: money::show(order.max_fee.into()),
+            total: money::show(i128::from(order.amount) + i128::from(order.max_fee)),
+            digest: order.digest(&profile.genesis.id()).to_string(),
+        });
+    }
+
+    pub fn reconcile(&mut self, profile: &Profile, client: &Client, status: &AccountStatus) {
+        self.sequence = status.seq.to_string();
+        self.most = status
+            .spendable
+            .map(|b| money::show(money::most(&profile.genesis.fee, b).into()));
+        if let Some(order) = self.local.take() {
+            if order.order.seq < status.seq || send::retired(status, &order) {
+                self.pending = None;
+                self.blocked = None;
+                self.notice = Some(if order.order.seq < status.seq {
+                    "An earlier order has settled. Check Activity before making another payment."
+                } else {
+                    "The last checkpoint cancelled an earlier order. Check Activity before sending."
+                });
+            } else if order.order.seq != status.seq {
+                self.blocked = Some(CONFLICT);
+            }
+        }
+        if !status.locks.is_empty() {
+            // Only request pending bytes when validators report a lock.
+            if self.pending.is_none()
+                && self.blocked.is_none()
+                && let [one] = client.unfinished(&profile.address, status).as_slice()
+            {
+                self.show_pending(profile, &one.signed);
+            }
+            if status.locks.iter().any(|lock| {
+                self.pending
+                    .as_ref()
+                    .is_none_or(|p| p.digest != lock.to_string())
+            }) {
+                self.blocked = Some(CONFLICT);
+            }
+        }
+    }
+}
+
+#[tauri::command]
+pub fn payment_quote(
+    app: AppHandle,
+    generation: u64,
+    amount: String,
+    balance: Option<String>,
+) -> Result<money::Quote> {
+    check_session(app, generation)?;
+    // This is a display hint only. A spend always re-reads validator state.
+    let units = balance
+        .map(|text| orien_ledger::parse_coins(&text.replace(',', "")).map(i128::from))
+        .transpose()?;
+    Ok(money::quote(&money::fees(GENESIS), units, &amount))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Review {
+    to: String,
+    amount: String,
+    fee: String,
+    sequence: String,
+    balance: Option<String>,
+    resume: Option<String>,
+}
+
+impl Review {
+    fn validate(&self, owner: AccountId, fees: orien_ledger::Fees) -> Result<(AccountId, u64)> {
+        let to: AccountId = self.to.parse().map_err(|_| "Not an Orien address")?;
+        if to == owner || [MINT, REWARDS, FEES, FORFEITED].contains(&to) {
+            return Err("This address cannot receive this payment.".into());
+        }
+        let amount = money::read(&self.amount)?;
+        let fee = fees.on(&Kind::Payment, amount);
+        if self.amount != money::show(amount.into()) || self.fee != money::show(fee.into()) {
+            return Err(CHANGED.into());
+        }
+        if self.resume.is_none() {
+            let balance = self.balance.as_ref().ok_or(CHANGED)?;
+            let balance = orien_ledger::parse_coins(&balance.replace(',', ""))?;
+            if amount.checked_add(fee).is_none_or(|total| total > balance) {
+                return Err(CHANGED.into());
+            }
+        }
+        Ok((to, amount))
+    }
+
+    fn check(&self, status: &AccountStatus, unfinished: &[Unfinished]) -> Result<()> {
+        if self.sequence != status.seq.to_string() {
+            return Err(CHANGED.into());
+        }
+        match (self.resume.as_ref(), unfinished) {
+            (None, [])
+                if status.spendable.is_some()
+                    && status.spendable.map(money::show) == self.balance =>
+            {
+                Ok(())
+            }
+            (Some(id), [one])
+                if *id == one.digest.to_string()
+                    && one.signed.order.seq == status.seq
+                    && one.signed.order.kind == Kind::Payment
+                    && one.signed.order.to.to_string() == self.to
+                    && money::show(one.signed.order.amount.into()) == self.amount
+                    && money::show(one.signed.order.max_fee.into()) == self.fee =>
+            {
+                Ok(())
+            }
+            (_, []) => Err(CHANGED.into()),
+            _ => Err(CONFLICT.into()),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Receipt {
+    reference: String,
+    to: String,
+    amount: String,
+    fee: String,
+    total: String,
+    seconds: f64,
+    warning: Option<&'static str>,
+}
+
+fn current(app: &AppHandle, generation: u64, owner: &str) -> Result<Profile> {
+    check_session(app.clone(), generation)?;
+    let root = app
+        .path()
+        .data_dir()
+        .map_err(|_| "profile")?
+        .join("network.orien.wallet");
+    Profile::open(&root, Some(owner))
+        .map_err(|_| "The selected wallet is no longer available.".into())
+}
+
+fn available(file: &Path) -> Result<()> {
+    if !BUNDLED {
+        return Err("Use the bundled Mac app to approve a payment.".into());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_app_kit::NSRunningApplication;
+        use objc2_foundation::ns_string;
+        if !NSRunningApplication::runningApplicationsWithBundleIdentifier(ns_string!(
+            "network.orien.wallet"
+        ))
+        .is_empty()
+        {
+            return Err("Quit Orien Wallet 1.x before sending or saving a contact here.".into());
+        }
+    }
+    if session_path(file).exists() {
+        return Err("Lock the command-line wallet before sending here.".into());
+    }
+    Ok(())
+}
+
+// Wallet files are atomically replaced, so lock a stable directory instead.
+// Do not queue another payment while waiting for approval or finality.
+fn writer(profile: &Profile) -> Result<fs::File> {
+    available(&profile.file)?;
+    fs::create_dir_all(&profile.root).map_err(|_| "Could not open the wallet folder.")?;
+    let lock = fs::File::open(&profile.root).map_err(|_| "Could not open the wallet folder.")?;
+    lock.try_lock().map_err(|_| BUSY)?;
+    Ok(lock)
+}
+
+fn verify_file<T: serde::de::DeserializeOwned>(path: &Path) -> Result<()> {
+    match fs::File::open(path) {
+        Ok(file) if serde_json::from_reader::<_, T>(&file).is_ok() => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        _ => Err("Could not read the local wallet records. No changes made.".into()),
+    }
+}
+
+fn record(profile: &Profile, owner: &str, sent: &send::Sent, reference: &str) -> bool {
+    if available(&profile.file).is_err()
+        || verify_file::<std::collections::BTreeMap<String, activity::Account>>(
+            &profile.root.join("activity.json"),
+        )
+        .is_err()
+    {
+        return false;
+    }
+    let present = || {
+        activity::list(&profile.root, owner)
+            .iter()
+            .any(|e| e.order.as_deref() == Some(reference))
+    };
+    if present() {
+        return true;
+    }
+    activity::sent(
+        &profile.root,
+        owner,
+        sent.amount,
+        sent.fee,
+        &sent.to,
+        Some(sent.seq),
+    );
+    present()
+}
+
+fn submit(
+    task: AppHandle,
+    generation: u64,
+    owner: String,
+    review: Review,
+    password: Option<String>,
+    remember: bool,
+) -> Result<Receipt> {
+    let profile = current(&task, generation, &owner)?;
+    let _writer = writer(&profile)?;
+    let (to, amount) = review.validate(profile.address, profile.genesis.fee)?;
+    let action = if review.resume.is_some() {
+        "finish sending"
+    } else {
+        "send"
+    };
+    let prompt = format!(
+        "{action} {} ORN from {owner} to {to} with a fee of {} ORN",
+        review.amount, review.fee
+    );
+    authenticate(&prompt).map_err(|_| "Payment approval cancelled.")?;
+    check_session(task.clone(), generation)?;
+    let modified = || {
+        fs::metadata(&profile.file)
+            .and_then(|m| m.modified())
+            .map_err(|_| CHANGED)
+    };
+    let opened = modified()?;
+
+    // Never reuse the app unlock or an earlier payment's authentication.
+    let typed = password.filter(|p| !p.is_empty());
+    let saved = if typed.is_none() && biometric::enabled(&profile.file) {
+        biometric::kept_password(&profile.file)
+    } else {
+        None
+    };
+    let wallet =
+        Wallet::open(&profile.file, typed.as_deref().or(saved.as_deref())).map_err(|e| {
+            match e.downcast_ref::<OpenError>() {
+                Some(OpenError::NeedsPassword) => "password: needed",
+                Some(OpenError::WrongPassword) => "password: wrong",
+                None => "Could not open the selected wallet.",
+            }
+        })?;
+    drop(saved);
+    if wallet.address() != profile.address {
+        return Err(CHANGED.into());
+    }
+    let enrollment = typed.filter(|_| remember && wallet.has_password());
+    let mut signing = Signing::Here(wallet);
+    let client = profile.client();
+    let sent = send::send_order_checked(
+        &client,
+        &mut signing,
+        profile.genesis.fee,
+        Kind::Payment,
+        to,
+        amount,
+        Some(review.sequence.parse().map_err(|_| CHANGED)?),
+        |status, pending| {
+            review.check(status, pending)?;
+            if current(&task, generation, &owner)?.file != profile.file || opened != modified()? {
+                return Err(CHANGED.into());
+            }
+            available(&profile.file)?;
+            check_session(task.clone(), generation)?;
+            Ok(())
+        },
+    )
+    .map_err(|error| {
+        // A signed but unconfirmed order remains in the wallet. The UI
+        // must refresh and offer Resume, never retry as a new payment.
+        if error.contains(profile.file.to_string_lossy().as_ref()) {
+            "Could not update the wallet. Check Activity and Pending before sending again.".into()
+        } else if signing.pending().is_some() && error.contains("Press Send again") {
+            "A signed order is still waiting. Refresh and check Pending before sending again."
+                .to_string()
+        } else {
+            error
+        }
+    })?;
+    let reference = format!("{owner}/{}", sent.seq);
+    let mut warning = (!record(&profile, &owner, &sent, &reference))
+        .then_some("Payment final. Refresh to load the network record.");
+    if let Some(password) = enrollment
+        && check_session(task, generation).is_ok()
+        && biometric::remember(&profile.file, &password).is_err()
+    {
+        warning = Some("Payment final. Touch ID could not be enabled.");
+    }
+    Ok(Receipt {
+        reference,
+        to: sent.to,
+        amount: sent.amount_text,
+        fee: sent.fee_text,
+        total: money::show(i128::from(sent.amount) + i128::from(sent.fee)),
+        seconds: sent.seconds,
+        warning,
+    })
+}
+
+#[tauri::command]
+pub async fn submit_payment(
+    app: AppHandle,
+    generation: u64,
+    owner: String,
+    review: Review,
+    password: Option<String>,
+    remember: bool,
+) -> Result<Receipt> {
+    let task = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        submit(task, generation, owner, review, password, remember)
+    })
+    .await
+    .map_err(|_| "Result unknown. Check Activity before sending again.")?;
+    check_session(app, generation)?;
+    result
+}
+
+#[tauri::command]
+pub async fn save_recipient(
+    app: AppHandle,
+    generation: u64,
+    owner: String,
+    address: String,
+    name: String,
+) -> Result<()> {
+    let task = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let profile = current(&task, generation, &owner)?;
+        let _writer = writer(&profile)?;
+        if !contacts::is_orien(&address) || address.eq_ignore_ascii_case(&owner) {
+            return Err("Not an Orien address".into());
+        }
+        verify_file::<Vec<contacts::Contact>>(&profile.root.join("contacts.json"))?;
+        check_session(task, generation)?;
+        contacts::save(&profile.root, &name, &address, None)
+    })
+    .await
+    .map_err(|_| "Could not save contact.")?;
+    check_session(app, generation)?;
+    result
+}
+
+#[derive(Serialize)]
+pub struct Recipient {
+    address: String,
+    name: String,
+    picture: Option<String>,
+}
+
+#[tauri::command]
+pub async fn find_recipients(
+    app: AppHandle,
+    generation: u64,
+    term: String,
+) -> Result<Vec<Recipient>> {
+    check_session(app.clone(), generation)?;
+    if !(2..=20).contains(&term.len())
+        || !term.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    {
+        return Err("invalid".into());
+    }
+    let login = messages::login(&app)?;
+    let results = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<Recipient>> {
+        let agent = ureq::AgentBuilder::new()
+            .redirects(0)
+            .timeout(Duration::from_secs(10))
+            .build();
+        let mut get = agent
+            .get("https://orien.network/api/market/profiles")
+            .query("q", &term);
+        if let Some(cookie) = login {
+            get = get.set("Cookie", &format!("orien_market={cookie}"));
+        }
+        let response = get.call().map_err(|_| "unavailable")?;
+        let body: serde_json::Value =
+            serde_json::from_reader(response.into_reader().take(512 * 1024))
+                .map_err(|_| "unavailable")?;
+        let mut results = Vec::new();
+        for profile in body["profiles"].as_array().ok_or("unavailable")? {
+            let Some(person) = profile["name"].as_str() else {
+                continue;
+            };
+            for wallet in profile["wallets"].as_array().into_iter().flatten() {
+                let Some(address) = wallet["address"].as_str().filter(|a| contacts::is_orien(a))
+                else {
+                    continue;
+                };
+                let name = wallet["name"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .map_or_else(|| person.to_owned(), |w| format!("{person} · {w}"));
+                results.push(Recipient {
+                    name,
+                    address: address.to_ascii_lowercase(),
+                    picture: profile["picture"].as_str().map(str::to_owned),
+                });
+            }
+        }
+        Ok(results)
+    })
+    .await
+    .map_err(|_| "unavailable")?;
+    check_session(app, generation)?;
+    results
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use orien_crypto::{Hash32, ots};
+    use orien_ledger::{Order, Signature};
+
+    fn review() -> Review {
+        Review {
+            to: "cd".repeat(32),
+            amount: "5".into(),
+            fee: "0.005".into(),
+            sequence: "7".into(),
+            balance: Some("10".into()),
+            resume: None,
+        }
+    }
+
+    fn status() -> AccountStatus {
+        AccountStatus {
+            views: vec![],
+            seq: 7,
+            proven: None,
+            signer: None,
+            spendable: Some(10_000_000_000),
+            locks: vec![],
+        }
+    }
+
+    #[test]
+    fn validates_canonical_review_and_rechecks_spendable_balance() {
+        let fees = money::fees(GENESIS);
+        let owner = Hash32([0xab; 32]);
+        assert!(review().validate(owner, fees).is_ok());
+        for bad in [
+            Review {
+                to: owner.to_string(),
+                ..review()
+            },
+            Review {
+                to: MINT.to_string(),
+                ..review()
+            },
+            Review {
+                amount: "0".into(),
+                ..review()
+            },
+            Review {
+                amount: "5.0000000001".into(),
+                ..review()
+            },
+            Review {
+                fee: "0".into(),
+                ..review()
+            },
+            Review {
+                balance: Some("5".into()),
+                ..review()
+            },
+        ] {
+            assert!(bad.validate(owner, fees).is_err());
+        }
+        assert!(review().check(&status(), &[]).is_ok());
+        assert!(
+            review()
+                .check(&AccountStatus { seq: 8, ..status() }, &[])
+                .is_err()
+        );
+        assert!(
+            review()
+                .check(
+                    &AccountStatus {
+                        spendable: None,
+                        ..status()
+                    },
+                    &[]
+                )
+                .is_err()
+        );
+        assert!(
+            review()
+                .check(
+                    &AccountStatus {
+                        spendable: Some(1),
+                        ..status()
+                    },
+                    &[]
+                )
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn resume_only_accepts_the_one_matching_order_and_never_signs_afresh() {
+        // Synthetic fields only. No wallet, key, actual signature or client.
+        let pending = Unfinished {
+            digest: Hash32([4; 32]),
+            stake: 1,
+            signed: SignedOrder {
+                order: Order {
+                    kind: Kind::Payment,
+                    from: Hash32([0xab; 32]),
+                    to: Hash32([0xcd; 32]),
+                    seq: 7,
+                    amount: 5_000_000_000,
+                    max_fee: 5_000_000,
+                    next_key: Hash32([0; 32]),
+                    spare: Hash32([0; 32]),
+                },
+                signature: Signature::Key(ots::Signature {
+                    pub_seed: [0; ots::N],
+                    chains: [[0; ots::N]; ots::CHAINS],
+                }),
+            },
+        };
+        let one = std::slice::from_ref(&pending);
+        let resume = Review {
+            resume: Some(pending.digest.to_string()),
+            ..review()
+        };
+        assert!(resume.check(&status(), one).is_ok());
+        assert!(review().check(&status(), one).is_err());
+        assert!(resume.check(&status(), &[]).is_err());
+        assert!(
+            resume
+                .check(&status(), &[pending.clone(), pending.clone()])
+                .is_err()
+        );
+        assert!(
+            Review {
+                to: "aa".repeat(32),
+                ..resume
+            }
+            .check(&status(), one)
+            .is_err()
+        );
+    }
+}

@@ -20,7 +20,7 @@
 
 {#if wallet.status === 'ready'}
   {#key wallet.snapshot.overview.address}
-    <Workspace controls={source.controls} snapshot={wallet.snapshot} {banner} />
+    <Workspace controls={source.controls} snapshot={wallet.snapshot} {banner} refreshWallet={refresh} />
   {/key}
 {:else}
   <div class="empty" role="status">

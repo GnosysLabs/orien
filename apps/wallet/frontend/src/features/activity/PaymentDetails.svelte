@@ -1,6 +1,7 @@
 <script lang="ts">
   import Wallet from '@lucide/svelte/icons/wallet';
   import Search from '@lucide/svelte/icons/search';
+  import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import CopyButton from '../../components/CopyButton.svelte';
   import type { Unit } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
@@ -9,7 +10,8 @@
   import { assets } from '../home/panels.ts';
   import { describe, displayedAmount, shortName, type Row } from './activity.ts';
 
-  let { entry, name, unit, showParty }: {
+  let { entry, name, unit, showParty, sendTo }: {
+    sendTo?: (address: string) => void;
     entry: Row; name: string; unit: Unit; showParty: (address: string) => void;
   } = $props();
   const { t, settings } = display();
@@ -65,6 +67,10 @@
 {#if entry.counterparty}
   <footer>
     <button onclick={() => showParty(entry.counterparty!)}><Search size={15}/><span>{t('Activity')} · {party}</span></button>
+    {#if sendTo && !entry.note && (!entry.kind || entry.kind === 'payment')}
+      <button class="send" aria-label={t('Send ORN') + ' · ' + party}
+        onclick={() => sendTo?.(entry.counterparty!)}><ArrowUpRight size={15}/>{t('Send')}</button>
+    {/if}
   </footer>
 {/if}
 
@@ -85,6 +91,7 @@
   @media (max-width: 1190px) { .recipient span { display: none; } }
   .recipient div, code, dd { user-select: text; -webkit-user-select: text; }
   footer { justify-content: space-between; }
+  .send { flex: none; }
   .reference { gap: 10px; }
   dl, footer, .reference { border-top: 1px solid var(--stroke); padding: 14px 0; }
   dl div { min-height: 34px; font-size: 12.75px; color: var(--dim); justify-content: space-between; }

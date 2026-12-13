@@ -2,12 +2,14 @@
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import CopyButton from '../../components/CopyButton.svelte';
   import { display } from '../../preferences.svelte.ts';
   import type { Snapshot, Unit } from '../../services/wallet.ts';
   import { compact, includesAddress, type Row } from '../activity/activity.ts';
 
-  let { contacts = {}, rows, unit, showParty }: {
+  let { contacts = {}, rows, unit, showParty, sendTo }: {
+    sendTo?: (address: string) => void;
     contacts?: Snapshot['contacts']; rows: Row[]; unit: Unit; showParty: (address: string) => void;
   } = $props();
 
@@ -49,6 +51,10 @@
       </span>
       <ChevronRight size={13}/>
     </button>
+    {#if sendTo}
+      <button class="icon" onclick={() => sendTo?.(address)} title={t('Send ORN')}
+        aria-label={t('Send ORN') + ' · ' + (contacts[address] || compact(address))}><ArrowUpRight size={16}/></button>
+    {/if}
     <CopyButton text={address} label={t('Copy address') + ' · ' + compact(address)}/>
   </div>
 {/snippet}

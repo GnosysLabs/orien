@@ -11,7 +11,7 @@ struct Login {
     cookie: Option<String>,
 }
 
-fn login(app: &AppHandle) -> Result<Option<String>> {
+pub(crate) fn login(app: &AppHandle) -> Result<Option<String>> {
     let path = app
         .path()
         .data_dir()

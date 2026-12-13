@@ -13,7 +13,8 @@
   import Details from './Details.svelte';
   import './explorer.css';
 
-  let { menu, banner, read, contacts, exit }: {
+  let { menu, banner, read, contacts, exit, sendTo }: {
+    sendTo?: (address: string) => void;
     menu: Snippet; banner?: Snippet<[boolean?]>; read?: ExplorerRead;
     contacts?: Snapshot['contacts']; exit: () => void;
   } = $props();
@@ -196,7 +197,7 @@
       {/if}
       {#if target && detail}
         <div class="sheet">
-          {#key target}<Details data={detail} {open}/>{/key}
+          {#key target}<Details data={detail} {open} {sendTo}/>{/key}
         </div>
       {/if}
       {#snippet failed(_error, reset)}

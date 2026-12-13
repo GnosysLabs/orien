@@ -1,7 +1,13 @@
-//! A separate macOS reader. Never start the production wallet's services.
+//! A separate macOS app. Never start the production wallet's services.
 #[allow(dead_code)]
 #[path = "../../../src/activity.rs"]
 mod activity;
+#[allow(dead_code)]
+#[path = "../../../src/biometric.rs"]
+mod biometric;
+#[allow(dead_code)]
+#[path = "../../../src/contacts.rs"]
+mod contacts;
 mod explorer;
 #[path = "../../../src/large_pages.rs"]
 mod large_pages;
@@ -14,8 +20,12 @@ mod mining;
 #[allow(dead_code)]
 #[path = "../../../src/money.rs"]
 mod money;
+mod payments;
 mod profile;
 mod rigs;
+#[allow(dead_code)]
+#[path = "../../../src/send.rs"]
+mod send;
 mod solana;
 #[allow(dead_code)]
 #[path = "../../../src/staking.rs"]
@@ -69,8 +79,8 @@ fn session(app: &AppHandle) -> std::sync::MutexGuard<'_, Session> {
         .unwrap_or_else(|e| e.into_inner())
 }
 
-// Authenticate the person at the Mac. No Keychain service, wallet password or signing session.
-fn authenticate() -> Result<()> {
+// Local authentication alone never opens a wallet or grants a signing session.
+fn authenticate(reason: &str) -> Result<()> {
     use robius_authentication::{
         AndroidText, BiometricStrength, Context, PolicyBuilder, Text, WindowsText,
     };
@@ -80,7 +90,7 @@ fn authenticate() -> Result<()> {
             subtitle: None,
             description: None,
         },
-        apple: "access your wallet and messages in Orien Wallet 2.0",
+        apple: reason,
         windows: WindowsText::new("Orien Wallet 2.0", "View your wallet").ok_or(LOCKED)?,
     };
     let policy = PolicyBuilder::new()
@@ -108,9 +118,11 @@ async fn unlock(app: AppHandle) -> Result<u64> {
         state.lock();
         state.generation
     };
-    tauri::async_runtime::spawn_blocking(authenticate)
-        .await
-        .map_err(|_| LOCKED)??;
+    tauri::async_runtime::spawn_blocking(|| {
+        authenticate("access your wallet and messages in Orien Wallet 2.0")
+    })
+    .await
+    .map_err(|_| LOCKED)??;
     let mut state = session(&app);
     if generation != state.generation {
         return Err(LOCKED);
@@ -213,6 +225,10 @@ fn main() {
             unlock,
             lock,
             check_session,
+            payments::payment_quote,
+            payments::submit_payment,
+            payments::save_recipient,
+            payments::find_recipients,
             explorer::read_explorer,
             miner::miner,
             rigs::rigs,

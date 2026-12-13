@@ -20,9 +20,30 @@ const translations: Record<string, string[]> = {
   'zh-TW': ['可用餘額','付款詳情','搜尋','篩選','從舊到新','從新到舊','每小時結算','網路費用','日期','應用程式','訂單編號','簽章','全部時間','30 天','新訊息','未讀','群組','已編輯','搜尋訊息','公開','私訊'],
 };
 
+const paymentActions: Record<string, [string, string, string]> = {
+  de: ['Zahlung prüfen', 'Ausstehende Zahlung prüfen', 'Zahlung fortsetzen'],
+  es: ['Revisar pago', 'Revisar pago pendiente', 'Reanudar pago'],
+  fr: ['Vérifier le paiement', 'Vérifier le paiement en attente', 'Reprendre le paiement'],
+  hi: ['भुगतान जाँचें', 'लंबित भुगतान जाँचें', 'भुगतान फिर से शुरू करें'],
+  id: ['Tinjau pembayaran', 'Tinjau pembayaran tertunda', 'Lanjutkan pembayaran'],
+  ja: ['支払いを確認', '保留中の支払いを確認', '支払いを再開'],
+  ko: ['결제 검토', '대기 중인 결제 검토', '결제 재개'],
+  nl: ['Betaling controleren', 'Openstaande betaling controleren', 'Betaling hervatten'],
+  pt: ['Revisar pagamento', 'Revisar pagamento pendente', 'Retomar pagamento'],
+  ru: ['Проверить платёж', 'Проверить ожидающий платёж', 'Продолжить платёж'],
+  tr: ['Ödemeyi incele', 'Bekleyen ödemeyi incele', 'Ödemeye devam et'],
+  vi: ['Kiểm tra thanh toán', 'Kiểm tra thanh toán đang chờ', 'Tiếp tục thanh toán'],
+  zh: ['核对付款', '核对待处理的付款', '继续付款'],
+  'zh-TW': ['核對付款', '核對待處理的付款', '繼續付款'],
+};
+
 export function additionalLabels(code: string) {
   const words = translations[code];
   if (!words) return {};
   if (words.length !== keys.length) throw new Error('Incomplete desktop labels for ' + code);
-  return Object.fromEntries(keys.map((key, i) => [key, words[i]!]));
+  const [review, pending, resume] = paymentActions[code]!;
+  return {
+    ...Object.fromEntries(keys.map((key, i) => [key, words[i]!])),
+    'Review payment': review, 'Review pending payment': pending, 'Resume payment': resume,
+  };
 }

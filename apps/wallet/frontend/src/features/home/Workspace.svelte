@@ -20,7 +20,8 @@
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
 
-  let { snapshot, banner, onCurrency, controls }: {
+  let { snapshot, banner, onCurrency, controls, refreshWallet }: {
+    refreshWallet: () => Promise<void> | undefined;
     controls?: WalletControls;
     snapshot: Snapshot; banner?: Snippet<[boolean?, boolean?]>; onCurrency?: (unit: Unit) => void;
   } = $props();
@@ -40,6 +41,8 @@
   onMount(() => miner?.watch(() => page === 'Mining', () => settings.hidden));
   let messages = $state<Messages>();
   let explorer = $state<Explorer>();
+  let recipient = $state('');
+  let sending = $state(false);
   let savedScroll = 0;
 
   export function refreshPage() {
@@ -69,6 +72,7 @@
     ...(snapshot.otherAssets ?? []),
   ]);
   const asset = $derived(choices.find(a => a.unit === unit) ?? choices[0]!);
+  const canSend = $derived(asset.unit === 'ORN' && !!controls?.payments && !!snapshot.payment);
   const rows = $derived(indexActivity(asset.entries, snapshot.contacts));
   const filter = $derived(asset.unit === 'ORN' ? settings.filter : tokenFilter);
   const filtered = $derived.by(() => {
@@ -112,7 +116,7 @@
   let inspector = $state<HTMLDivElement>();
 
   function closeInspector() {
-    if (!shown) return;
+    if (!shown || sending) return;
     lastPanel = shown;
     panel = null;
     if (inspector?.contains(document.activeElement)) {
@@ -121,6 +125,8 @@
   }
 
   function reset(next: Unit = 'ORN') {
+    if (sending) return;
+    recipient = '';
     unit = next;
     onCurrency?.(next);
     drawer = false;
@@ -135,6 +141,11 @@
   }
 
   function open(next: Destination) {
+    if (sending) return;
+    if (next === 'Send') {
+      if (canSend) sendTo('');
+      return;
+    }
     drawer = false;
     if (next === 'Explorer' || next === 'Messages' || next === 'Mining') {
       if (next === page) { if (next === 'Explorer') explorer?.home(); return; }
@@ -154,7 +165,23 @@
     panel = next;
   }
 
+  function sendTo(address: string) {
+    if (sending || !controls?.payments || !snapshot.payment) return;
+    drawer = false;
+    if (page) void leavePage();
+    if (unit !== 'ORN') reset();
+    recipient = address;
+    panel = 'Send';
+  }
+
+  function showReceipt(reference: string, address: string) {
+    const row = rows.find(r => r.direction === 'sent' && r.reference === reference);
+    if (row) select(row);
+    else showParty(address);
+  }
+
   function select(row: Row) {
+    if (sending) return;
     if (!filtered.includes(row)) clearFilters();
     if (!split && !query) searching = false;
     key = row.key;
@@ -189,6 +216,7 @@
   }
 
   function keyboard(event: KeyboardEvent) {
+    if (sending) return;
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
     if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
@@ -218,7 +246,7 @@
 <div class="workspace" class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:slim>
   {#if split || drawer}
     {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
-    <div class="rail" class:overlay>
+    <div class="rail" class:overlay inert={sending}>
       <Sidebar {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
         close={() => { if (compact) drawer = false; else settings.collapsed = true; }}/>
     </div>
@@ -226,7 +254,7 @@
 
   {#snippet menu()}
     {#if slim || !split}
-      <button class="icon" aria-label={t('Open') + ' · ' + t('Wallet')} aria-expanded="false"
+      <button class="icon" disabled={sending} aria-label={t('Open') + ' · ' + t('Wallet')} aria-expanded="false"
         title={t('Open') + ' · ' + t('Wallet')} onclick={() => { if (compact) drawer = true; else settings.collapsed = false; }}><PanelLeft size={17}/></button>
     {/if}
   {/snippet}
@@ -240,13 +268,15 @@
         <Messages bind:this={messages} {menu} {banner} client={controls?.messages} exit={leavePage}/>
       {:else}
         <Explorer bind:this={explorer} {menu} {banner} read={controls?.explore}
-          contacts={settings.hidden ? undefined : snapshot.contacts} exit={leavePage}/>
+          contacts={settings.hidden ? undefined : snapshot.contacts} exit={leavePage}
+          sendTo={!settings.hidden && controls?.payments && snapshot.payment ? sendTo : undefined}/>
       {/if}
     </div>
   {:else}
   <header data-tauri-drag-region inert={overlay}>
     {@render menu()}
     <CurrencyTabs {choices} active={asset.unit} {panelId} change={next => {
+      if (sending) return;
       const restorePanel = shown;
       reset(next);
       if (restorePanel === 'Receive' || restorePanel === 'Contacts') open(restorePanel);
@@ -261,20 +291,21 @@
         <button class="icon" aria-label={t('Clear')} onclick={endSearch}><X size={14}/></button>
       </div>
     {:else}
-      <button class="icon find" disabled={settings.hidden} aria-label={t('Search')} onclick={() => search()}>
+      <button class="icon find" disabled={settings.hidden || sending} aria-label={t('Search')} onclick={() => search()}>
         <Search size={15}/><span>{t('Search')}</span><kbd>{navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</kbd>
       </button>
     {/if}
-    <button class="icon" aria-label={t('Notifications')} onclick={() => open('Notifications')}><Bell size={16}/></button>
-    <button bind:this={toggle} class="icon toggle" aria-label={toggleLabel} title={toggleLabel}
+    <button class="icon" disabled={sending} aria-label={t('Notifications')} onclick={() => open('Notifications')}><Bell size={16}/></button>
+    <button bind:this={toggle} disabled={sending} class="icon toggle" aria-label={toggleLabel} title={toggleLabel}
       aria-expanded={!!shown} onclick={() => shown ? closeInspector() : open(restore)}>
       {#if shown}<PanelRightClose size={17}/>{:else}<PanelRightOpen size={17}/>{/if}
     </button>
   </header>
 
   <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + asset.unit} inert={overlay}>
-    <main bind:this={main} class:hidden={!split && !!shown}>
-      <BalanceCard {asset} staked={snapshot.overview.staked} {open} {togglePrivacy}/>
+    <main bind:this={main} class:hidden={!split && !!shown} inert={sending}>
+      <BalanceCard {asset} staked={snapshot.overview.staked} {open} {togglePrivacy} {canSend}
+        pending={canSend && !!snapshot.payment?.pending}/>
       {#if !settings.hidden && asset.notice}
         <p class="notice" role="status">{asset.notice}</p>
       {/if}
@@ -287,7 +318,8 @@
     {#if shown}
       <div class="inspector" bind:this={inspector}>
         {#key shown}
-          <Inspector panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {showParty} close={closeInspector}/>
+          <Inspector panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {showParty} close={closeInspector}
+            payments={canSend ? controls?.payments : undefined} {recipient} {sendTo} {showReceipt} {refreshWallet} bind:sending/>
         {/key}
       </div>
     {/if}
