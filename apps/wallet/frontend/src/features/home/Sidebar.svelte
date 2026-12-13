@@ -16,8 +16,8 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Panel } from './panels.ts';
 
-  let { snapshot, panel, open, close, reset }: {
-    snapshot: Snapshot; panel: Panel | null; open: (panel: Panel) => void;
+  let { snapshot, slim, panel, open, close, reset }: {
+    snapshot: Snapshot; slim: boolean; panel: Panel | null; open: (panel: Panel) => void;
     close: () => void; reset: () => void;
   } = $props();
   const { t, settings } = display();
@@ -30,34 +30,44 @@
   ] as const;
 </script>
 
-<nav aria-label={t('Wallet')}>
-  <div class="rail-head" data-tauri-drag-region>
-    <button class="icon" aria-label={t('Close')} onclick={close}><PanelLeft size={17}/></button>
-  </div>
-  <button class="wallet" onclick={() => open('Your wallet')}>
-    <Mark size={21}/><strong>{name}</strong><Chevrons size={15}/>
+<nav class:slim aria-label={t('Wallet')}>
+  {#if !slim}
+    <div class="rail-head" data-tauri-drag-region>
+      <button class="icon" aria-label={t('Close') + ' · ' + t('Wallet')} aria-expanded="true"
+        title={t('Close') + ' · ' + t('Wallet')} onclick={close}><PanelLeft size={17}/></button>
+    </div>
+  {/if}
+  <button class="wallet" aria-label={slim ? name : undefined} onclick={() => open('Your wallet')}>
+    <Mark size={21}/>
+    {#if !slim}<strong>{name}</strong><Chevrons size={15}/>{/if}
   </button>
   <div class="sections">
     {#each groups as group}
-      {#if group.title}<h2>{t(group.title)}</h2>{/if}
+      {#if group.title}
+        {#if slim}<hr/>{:else}<h2>{t(group.title)}</h2>{/if}
+      {/if}
       {#each group.links as [label, Icon]}
         {@const future = label === 'Messages' || label === 'Feed' || label === 'Apps'}
-        <button class="link" class:current={label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}
-          disabled={future} title={future ? t('Not available') : undefined}
+        {@const current = label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}
+        <button class="link" class:current aria-current={current ? 'page' : undefined}
+          aria-label={slim ? t(label) : undefined} disabled={future} title={future && !slim ? t('Not available') : undefined}
           onclick={() => { if (label === 'Wallet') reset(); else if (!future) open(label); }}>
-          <Icon size={16}/><span>{t(label)}</span>
-          {#if label === 'Mining' && snapshot.hashrate && !settings.hidden}
-            <small>{snapshot.hashrate}</small>
+          <Icon size={slim ? 18 : 16}/>
+          {#if !slim}
+            <span>{t(label)}</span>
+            {#if label === 'Mining' && snapshot.hashrate && !settings.hidden}
+              <small>{snapshot.hashrate}</small>
+            {/if}
           {/if}
         </button>
       {/each}
     {/each}
   </div>
-  <button class="link" class:current={panel === 'Settings'} onclick={() => open('Settings')}>
-    <Settings size={16}/><span>{t('Settings')}</span>
+  <button class="link" class:current={panel === 'Settings'} aria-label={slim ? t('Settings') : undefined} onclick={() => open('Settings')}>
+    <Settings size={slim ? 18 : 16}/>{#if !slim}<span>{t('Settings')}</span>{/if}
   </button>
-  <button class="connection" onclick={() => open('Explorer')}>
-    <i class:online={snapshot.overview.quorum}></i><span>{t(status)}</span><Wifi size={15}/>
+  <button class="connection" aria-label={slim ? t(status) : undefined} onclick={() => open('Explorer')}>
+    <i class:online={snapshot.overview.quorum}></i>{#if !slim}<span>{t(status)}</span>{/if}<Wifi size={slim ? 17 : 15}/>
   </button>
 </nav>
 
@@ -80,5 +90,29 @@
   .connection { min-height: 49px; margin-top: 10px; padding: 0 24px; border-top: 1px solid var(--stroke); font-size: 12px; }
   i { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
   i.online { background: #38b989; }
+  .slim { position: relative; z-index: 1; }
+  .slim button { position: relative; justify-content: center; padding: 0; }
+  .slim .link, .slim .wallet {
+    width: 36px; height: 36px; margin: 4px auto; border-radius: 7px; color: var(--quiet);
+  }
+  .slim .wallet { margin: 12px auto 10px; }
+  .slim .current, .slim .wallet, .slim button:enabled:hover { color: var(--ink); }
+  .slim .current::before {
+    content: ''; position: absolute; left: -12px; height: 19px; width: 2px;
+    background: var(--accent); border-radius: 0 2px 2px 0;
+  }
+  hr { margin: 12px auto; border: 0; border-top: 1px solid var(--stroke); width: 24px; }
+  .slim .connection { margin-top: 7px; }
+  .slim i { position: absolute; left: 34px; top: 27px; box-shadow: 0 0 0 2px var(--rail); }
+  .slim button::after {
+    content: attr(aria-label); position: absolute; left: 56px; top: 50%; transform: translateY(-50%);
+    visibility: hidden; pointer-events: none; width: max-content; max-width: 240px;
+    padding: 5px 9px; border-radius: 5px; background: var(--rail); border: 1px solid var(--stroke);
+    font-size: 12px; font-weight: 460; color: var(--ink);
+  }
+  .slim .connection::after { left: 68px; }
+  .slim button:hover::after { visibility: visible; transition: visibility 0s .3s; }
+  .slim button:focus-visible::after { visibility: visible; }
+  @media (min-height: 560px) { .slim .sections { overflow: visible; } }
   @media (max-width: 740px) { .link { min-height: 42px; } }
 </style>

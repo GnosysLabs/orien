@@ -15,7 +15,6 @@
   import Sidebar from './Sidebar.svelte';
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
-  import InspectorRail from './InspectorRail.svelte';
 
   let { snapshot, banner, onCurrency }: {
     snapshot: Snapshot; banner?: Snippet; onCurrency?: (unit: Unit) => void;
@@ -26,8 +25,9 @@
   let collapsed = $state(false);
   let drawer = $state(false);
   const compact = $derived(width < 1100);
-  const rail = $derived(compact ? drawer : !collapsed);
   const split = $derived(width >= 940);
+  const slim = $derived(split && (compact ? !drawer : collapsed));
+  const overlay = $derived(compact && drawer);
   $effect(() => { if (!compact) drawer = false; });
   let main: HTMLElement;
   let input = $state<HTMLInputElement>();
@@ -57,7 +57,6 @@
   const shown = $derived(panel === 'Payment details' && !selected ? null : panel);
 
   let lastPanel = $state<Panel>('Payment details');
-  const slim = $derived(split && !shown);
   const restore = $derived(lastPanel === 'Payment details' && !filtered.length ? 'Notifications' : lastPanel);
   const toggleLabel = $derived(shown ? t('Close') : t('Open') + ' · ' + t(restore));
   let toggle: HTMLButtonElement;
@@ -152,18 +151,19 @@
 </script>
 
 <svelte:window bind:innerWidth={width} onkeydown={keyboard}/>
-<div class="workspace" class:wide={rail && !compact} class:details={!!shown && split} class:slim>
-  {#if rail}
-    {#if compact}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
-    <div class="rail" class:overlay={compact}>
-      <Sidebar {snapshot} panel={shown} {open} reset={() => reset()}
+<div class="workspace" class:wide={!compact && !collapsed} class:details={!!shown && split} class:slim>
+  {#if split || drawer}
+    {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
+    <div class="rail" class:overlay>
+      <Sidebar {snapshot} {slim} panel={shown} {open} reset={() => reset()}
         close={() => { if (compact) drawer = false; else collapsed = true; }}/>
     </div>
   {/if}
 
-  <header data-tauri-drag-region inert={compact && drawer}>
-    {#if !rail || compact}
-      <button class="icon" aria-label={t('Wallet')} onclick={() => { if (compact) drawer = true; else collapsed = false; }}><PanelLeft size={17}/></button>
+  <header data-tauri-drag-region inert={overlay}>
+    {#if slim || !split}
+      <button class="icon" aria-label={t('Open') + ' · ' + t('Wallet')} aria-expanded="false"
+        title={t('Open') + ' · ' + t('Wallet')} onclick={() => { if (compact) drawer = true; else collapsed = false; }}><PanelLeft size={17}/></button>
     {/if}
     <CurrencyTabs {choices} active={asset.unit} {panelId} change={reset}/>
     <div class="spacer" data-tauri-drag-region></div>
@@ -180,16 +180,14 @@
         <Search size={15}/><span>{t('Search')}</span><kbd>{navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</kbd>
       </button>
     {/if}
-    {#if !slim}
-      <button class="icon" aria-label={t('Notifications')} onclick={() => open('Notifications')}><Bell size={16}/></button>
-    {/if}
+    <button class="icon" aria-label={t('Notifications')} onclick={() => open('Notifications')}><Bell size={16}/></button>
     <button bind:this={toggle} class="icon toggle" aria-label={toggleLabel} title={toggleLabel}
       aria-expanded={!!shown} onclick={() => shown ? closeInspector() : open(restore)}>
       {#if shown}<PanelRightClose size={17}/>{:else}<PanelRightOpen size={17}/>{/if}
     </button>
   </header>
 
-  <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + asset.unit} inert={compact && drawer}>
+  <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + asset.unit} inert={overlay}>
     <main bind:this={main} class:hidden={!split && !!shown}>
       <BalanceCard {asset} staked={snapshot.overview.staked} {open} {togglePrivacy}/>
       {#if !settings.hidden && asset.notice}
@@ -206,8 +204,6 @@
           <Inspector panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {search} close={closeInspector}/>
         {/key}
       </div>
-    {:else if slim}
-      <InspectorRail {open} hasPayments={filtered.length > 0} selected={!!selected}/>
     {/if}
   </div>
 </div>
@@ -219,7 +215,9 @@
     grid-template: 50px minmax(0, 1fr) / var(--left) minmax(0, 1fr) var(--right);
   }
   .wide { --left: 224px; }
-  .slim { --right: 52px; }
+  .slim { --left: 60px; }
+  .slim .rail { grid-row-start: 2; }
+  .slim header { grid-column-start: 1; padding-left: 15px; }
   .details { --right: 344px; }
   .toggle[aria-expanded="true"] { background: var(--selected); color: var(--ink); }
   .rail { grid-area: 1 / 1 / -1 / 2; min-height: 0; }
@@ -247,9 +245,6 @@
     main { padding-inline: 23px; }
     header { padding-inline: 13px; gap: 4px; }
     .details { --right: 310px; }
-  }
-  @media (min-width: 940px) {
-    header { padding-right: 11px; }
   }
   @media (max-width: 860px) {
     .find span, kbd { display: none; }
