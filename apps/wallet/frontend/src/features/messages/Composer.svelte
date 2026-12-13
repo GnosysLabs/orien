@@ -1,0 +1,247 @@
+<script lang="ts">
+  import { onDestroy, tick } from 'svelte';
+  import Up from '@lucide/svelte/icons/arrow-up';
+  import X from '@lucide/svelte/icons/x';
+  import Plus from '@lucide/svelte/icons/plus';
+  import Photo from '@lucide/svelte/icons/image';
+  import Reply from '@lucide/svelte/icons/reply';
+  import { display } from '../../preferences.svelte.ts';
+  import { submitOnEnter, type Act, type Draft, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
+  import { resetEdit, validDraft, type Panel } from './model.ts';
+  import Avatar from './Avatar.svelte';
+  import Picture from './Picture.svelte';
+
+  let { active, draft = $bindable(), viewer, client, picture, act, send, open, due }: {
+    active: ThreadRow; draft: Draft; viewer: number; client: Messenger; picture: Messenger['picture'];
+    act: Act; send: () => void; open: (panel: Panel) => void; due: boolean;
+  } = $props();
+  const { t } = display();
+  const room = $derived(active.chat.kind === 'room');
+  const limit = $derived(room ? 500 : 2000);
+  const count = $derived(Array.from(draft.body.trim()).length);
+  let compose: HTMLTextAreaElement;
+  let file: HTMLInputElement;
+  let picking = $state(false);
+  const ready = $derived(validDraft(draft, room) && !picking);
+  let plus = $state(false);
+  let alive = true;
+  let choices = $state.raw<Person[]>([]);
+  let mention = $state<{ start: number; end: number; term: string }>();
+  let highlighted = $state(0);
+  let ping = 0;
+  let idle: ReturnType<typeof setTimeout>;
+
+  export function focus() { compose?.focus(); }
+  export function escape() {
+    if (mention) mention = undefined;
+    else if (plus) plus = false;
+    else if (draft.sending) return false;
+    else if (draft.edit) resetEdit(draft);
+    else if (draft.reply) draft.reply = undefined;
+    else return false;
+    return true;
+  }
+
+  function stop() {
+    clearTimeout(idle);
+    if (ping) void client.action(viewer, { kind: 'typing', chat: active.chat, on: false }).catch(() => {});
+    ping = 0;
+  }
+  function input() {
+    look();
+    if (draft.edit || active.chat.kind === 'person' || !compose.value.trim()) { stop(); return; }
+    if (Date.now() - ping >= 3000) {
+      ping = Date.now();
+      void act({ kind: 'typing', chat: active.chat, on: true }).catch(() => {});
+    }
+    clearTimeout(idle);
+    idle = setTimeout(stop, 5000);
+  }
+  onDestroy(() => { alive = false; stop(); });
+  function look() {
+    if (!room) return;
+    const end = compose.selectionStart;
+    const match = /(?:^|\s)@([a-zA-Z0-9_]{0,20})$/.exec(compose.value.slice(0, end));
+    const term = match?.[1];
+    mention = term == null ? undefined : { start: end - term.length - 1, end, term };
+  }
+  function pick(person: Person) {
+    if (!mention) return;
+    const insertion = '@' + person.name + ' ';
+    const { start, end } = mention;
+    draft.body = draft.body.slice(0, start) + insertion + draft.body.slice(end);
+    mention = undefined;
+    void tick().then(() => { focus(); compose?.setSelectionRange(start + insertion.length, start + insertion.length); });
+  }
+  $effect(() => {
+    choices = [];
+    highlighted = 0;
+    if (!mention) return;
+    const { term } = mention;
+    let canceled = false;
+    const timer = setTimeout(() => {
+      void client.people(viewer, term, true).then(result => {
+        if (!canceled) choices = result.people;
+      }).catch(() => {});
+    }, 150);
+    return () => { canceled = true; clearTimeout(timer); };
+  });
+  $effect(() => {
+    const text = draft.body;
+    if (compose) {
+      compose.style.height = 'auto';
+      if (text) compose.style.height = compose.scrollHeight + 'px';
+    }
+  });
+
+  function submit() {
+    if (!ready) return;
+    plus = false;
+    mention = undefined;
+    stop();
+    send();
+    focus();
+  }
+  function keydown(event: KeyboardEvent) {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (mention && choices.length && ['ArrowUp', 'ArrowDown', 'Enter', 'Tab'].includes(event.key) && !event.shiftKey) {
+      event.preventDefault();
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        highlighted = (highlighted + (event.key === 'ArrowUp' ? -1 : 1) + choices.length) % choices.length;
+        compose.parentElement?.parentElement?.querySelector('.highlight')?.scrollIntoView({ block: 'nearest' });
+      } else pick(choices[highlighted]!);
+    } else if (submitOnEnter(event)) {
+      event.preventDefault();
+      if (!event.repeat) submit();
+    }
+  }
+
+  // Decode locally, strip EXIF and cap both the upload size and decoded dimensions.
+  async function attach(files: File[]) {
+    if (!files.length || picking || draft.sending || draft.edit) return;
+    plus = false;
+    draft.issue = '';
+    if (files.length + (draft.photos?.length ?? 0) > 4) { draft.issue = 'Choose up to four photos.'; return; }
+    picking = true;
+    try {
+      for (const source of files) {
+        if (!/^image\/(png|jpeg|webp)$/i.test(source.type) || source.size > 8 * 1024 * 1024) throw 'invalid';
+        const img = new Image();
+        img.src = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = reject;
+          reader.readAsDataURL(source);
+        });
+        await img.decode();
+        if (!alive) return;
+        const ratio = Math.min(1, 1920 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * ratio));
+        canvas.height = Math.max(1, Math.round(img.height * ratio));
+        const context = canvas.getContext('2d');
+        if (!context) throw 'invalid';
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(img, 0, 0, canvas.width, canvas.height);
+        draft.gif = undefined;
+        draft.photos = [...(draft.photos ?? []), { data: canvas.toDataURL('image/jpeg', .88) }];
+      }
+    } catch { draft.issue = 'Choose a JPEG, PNG or WebP image under 8 MB.'; }
+    finally { picking = false; if (file) file.value = ''; }
+  }
+
+  function tool(kind: 'gifs' | 'gift' | 'wheel') {
+    plus = false;
+    open({ kind });
+  }
+</script>
+
+<div class="composer">
+  {#if draft.issue}<p role="alert">{draft.issue}</p>{/if}
+  {#if draft.reply || draft.edit}
+    <div class="quote"><Reply size={14}/>
+      <span>{draft.edit ? t('Edit') : t('Replying to') + ' ' + draft.reply!.author + ' · ' + draft.reply!.body}</span>
+      <button class="icon" disabled={draft.sending} aria-label={t('Cancel')} onclick={() => { if (draft.edit) resetEdit(draft); else draft.reply = undefined; }}><X size={14}/></button>
+    </div>
+  {/if}
+  {#if !draft.edit && (draft.photos?.length || draft.gif || picking)}
+    <div class="attachments">
+      {#each draft.photos ?? [] as photo, i}
+        <button disabled={draft.sending} aria-label={t('Remove')} onclick={() => draft.photos?.splice(i, 1)}>
+          <img src={photo.data} alt={t('Photos')}/><X size={15}/>
+        </button>
+      {/each}
+      {#if draft.gif}
+        <button disabled={draft.sending} aria-label={t('Remove')} onclick={() => draft.gif = undefined}>
+          <Picture file={draft.gif.preview} load={picture} label="GIF"/><X size={15}/>
+        </button>
+      {/if}
+      {#if picking}{t('Loading…')}{/if}
+    </div>
+  {/if}
+  {#if plus}
+    <div class="options">
+      <button class="action" onclick={() => file.click()}><Photo size={14}/>{t('Photos')}</button>
+      <button class="action" onclick={() => tool('gifs')}>GIF</button>
+      {#if room || active.chat.kind === 'direct'}<button class="action" onclick={() => tool('gift')}>{t('Red envelope')}</button>{/if}
+      {#if room}<button class="action" class:due onclick={() => tool('wheel')}>{t('Lucky wheel')}</button>{/if}
+    </div>
+  {/if}
+  {#if mention && choices.length}
+    <div class="mentions">
+      {#each choices as person, i}
+        <button class:highlight={highlighted === i} onmousedown={event => event.preventDefault()} onclick={() => pick(person)}>
+          <Avatar name={person.name} file={person.picture} size={22} load={picture}/>@{person.name}{person.bot ? ' · Bot' : ''}
+        </button>
+      {/each}
+    </div>
+  {/if}
+  <div class="editor">
+    <input hidden bind:this={file} type="file" multiple accept="image/jpeg,image/png,image/webp"
+      onchange={() => attach(Array.from(file.files ?? []))}/>
+    {#if !draft.edit}
+      <button class="icon" class:due aria-label={t('More')} aria-expanded={plus} disabled={draft.sending || picking}
+        onclick={() => plus = !plus}><Plus size={17}/></button>
+    {/if}
+    <textarea bind:this={compose} bind:value={draft.body} readonly={draft.sending} aria-label={t('Message')}
+      placeholder={room ? t('Message everyone') : t('Message') + ' ' + active.name} rows="1"
+      oninput={input} onclick={look} onkeydown={keydown}
+      onpaste={event => {
+        if (event.clipboardData?.files.length) {
+          event.preventDefault();
+          void attach(Array.from(event.clipboardData.files));
+        }
+      }}></textarea>
+    {#if count > limit - 100}<small class:over={count > limit}>{count}/{limit}</small>{/if}
+    <button class="send" aria-label={t(draft.edit ? 'Save' : 'Send')} title={t('Send') + ' (↵)'} aria-busy={!!draft.sending}
+      disabled={!ready} onpointerdown={event => event.preventDefault()} onclick={submit}>
+      {#if draft.sending}…{:else}<Up size={17}/>{/if}
+    </button>
+  </div>
+</div>
+
+<style>
+  .composer { position: relative; }
+  p { color: var(--quiet); font-size: 12px; margin-bottom: 8px; }
+  .editor, .options, .quote, .attachments, .mentions button { display: flex; align-items: center; gap: 7px; }
+  .options, .attachments { flex-wrap: wrap; padding-bottom: 9px; }
+  .due::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .attachments button { position: relative; width: 68px; height: 60px; border-radius: 8px; overflow: hidden; }
+  img { width: 100%; height: 100%; object-fit: cover; }
+  .attachments :global(svg) { position: absolute; top: 2px; right: 2px; color: white; background: #161718bb; border-radius: 50%; }
+  .mentions { position: absolute; bottom: 100%; z-index: 1; overflow: auto; max-height: 215px; background: var(--panel); padding: 6px; border: 1px solid var(--stroke); border-radius: 10px; }
+  .mentions button { width: 100%; padding: 7px 12px; font-size: 12px; border-radius: 6px; }
+  .mentions button:hover, .highlight { background: var(--selected); }
+  .quote { color: var(--dim); min-height: 39px; font-size: 12px; }
+  .quote span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .editor { align-items: end; padding: 8px 9px; background: var(--panel); border: 1px solid var(--stroke); border-radius: 13px; }
+  .editor:focus-within { border-color: var(--accent); }
+  textarea { flex: 1; background: transparent; outline: none; border: none; font: inherit; font-size: 13.5px; line-height: 20px;
+    color: var(--ink); min-width: 0; padding: 5px 0; margin: 0; max-height: 130px; resize: none; }
+  textarea::placeholder { color: var(--dim); }
+  .send { display: grid; place-items: center; height: 30px; width: 30px; border-radius: 50%; color: var(--background); background: var(--ink); }
+  .send:disabled { color: var(--dim); background: var(--selected); opacity: 1; }
+  .editor small { line-height: 30px; color: var(--dim); }
+  .editor .over { color: var(--ink); }
+</style>

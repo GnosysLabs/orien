@@ -26,11 +26,12 @@
 </script>
 
 <span bind:this={box}>
-  {#if failed}{@render fallback?.()}
+  {#if failed}{#if fallback}{@render fallback()}{:else}<small>{label} · unavailable</small>{/if}
   {:else if src}<img {src} alt={label} onerror={() => failed = true}/>{/if}
 </span>
 
 <style>
   span, img { display: block; width: 100%; height: 100%; }
-  img { object-fit: cover; }
+  img { object-fit: var(--fit, cover); }
+  small { display: grid; place-items: center; height: 100%; color: var(--dim); }
 </style>

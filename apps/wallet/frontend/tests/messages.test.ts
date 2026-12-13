@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chatKey, mergeThread, submitOnEnter, type Message } from '../src/services/messages.ts';
+import { deliver, giftTotal, personRow, toUnits, validDraft } from '../src/features/messages/model.ts';
+import type { Draft } from '../src/services/messages.ts';
 import { sampleMessenger } from '../src/preview/messages.ts';
 
 test('Enter sends only outside composition, and Shift+Enter inserts a line', () => {
@@ -32,4 +34,107 @@ test('a direct message and a group with the same id are independent', async () =
   assert.equal(receipt.id, reply?.id);
   assert.equal(reply?.reply_to?.body, quote.body);
   assert.deepEqual(await client.thread(1, group), before);
+});
+
+test('room deltas keep older history, replace changed rows and remove moderated messages', () => {
+  const m = (id: number, body = 'before'): Message => ({ id, body, created: id });
+  const merged = mergeThread({ messages: [m(1), m(2), m(3)], more: true, version: 1 },
+    { messages: [m(4)], more: false, changed: [m(2, 'edited'), { id: 3, removed: true }], version: 2 });
+  assert.deepEqual(merged.messages, [m(1), m(2, 'edited'), m(4)]);
+  assert.equal(merged.more, true);
+  assert.equal(merged.version, 2);
+});
+
+test('inbox and peek leave unread intact and opening a thread clears it on the server', async () => {
+  const client = sampleMessenger();
+  const direct = { kind: 'direct', id: 2 } as const;
+  assert.equal((await client.status()).privateUnread, 2);
+  await client.thread(1, direct);
+  assert.equal((await client.inbox(1)).conversations[0]!.unread, true);
+  await client.thread(1, direct, undefined, undefined, true);
+  assert.equal((await client.status()).privateUnread, 1);
+  await client.action(1, { kind: 'read', id: 45 });
+  await client.action(1, { kind: 'read', id: 17 });
+  assert.equal((await client.status()).roomRead, 45);
+});
+
+test('validation counts Unicode code points, rejects controls and permits media-only drafts', () => {
+  assert(validDraft({ body: '🎉'.repeat(500) }, true));
+  assert(!validDraft({ body: '🎉'.repeat(501) }, true));
+  assert(!validDraft({ body: 'x'.repeat(2001) }, false));
+  assert(!validDraft({ body: 'a\u0000b' }, false));
+  assert(!validDraft({ body: ' ' }, false));
+  assert(validDraft({ body: '', photos: [{ data: 'local' }] }, false));
+  assert(!validDraft({ body: 'hello', sending: true }, false));
+});
+
+test('partial delivery consumes a private reply once and retries only the attachment', async () => {
+  const client = sampleMessenger();
+  const chat = { kind: 'direct', id: 2 } as const;
+  const history = (await client.thread(1, chat)).messages;
+  const draft: Draft = { body: 'caption', reply: { id: history[0]!.id, author: 'Me', body: 'hello' },
+    photos: [{ data: 'sample-photo' }] };
+  const send = client.send;
+  client.send = async request => {
+    if (request.pictures?.length) throw 'unconfirmed';
+    return send(request);
+  };
+  const submit = () => deliver(client, 1, chat, draft, () => true, () => {});
+  await assert.rejects(submit(), e => e === 'unconfirmed');
+  assert.equal(draft.body, '');
+  assert.equal(draft.reply, undefined);
+  assert(draft.photos?.[0]?.uploaded);
+  client.send = send;
+  await submit();
+  const recent = (await client.thread(1, chat)).messages.slice(history.length);
+  assert.deepEqual(recent.map(m => m.kind), ['text', 'photo']);
+  assert.equal(recent[0]?.reply_to?.id, history[0]!.id);
+  assert.equal(recent[1]?.reply_to, undefined);
+});
+
+test('new direct chat cannot reuse a listing and first send transitions to the returned thread', async () => {
+  const client = sampleMessenger();
+  const person = { id: 8, name: 'lena' };
+  const row = personRow([{ chat: { kind: 'direct', id: 2 }, name: 'lena', peer: 8, listing: 'Print' }], person);
+  assert.equal(row.chat.kind, 'person');
+  const changes: string[] = [];
+  await deliver(client, 1, row.chat, { body: 'test', photos: [{ data: 'picture' }] }, () => true,
+    chat => changes.push(chatKey(chat)));
+  assert.deepEqual(changes, ['direct:8', 'direct:8']);
+  await client.action(1, { kind: 'block', id: 8, on: true });
+  await assert.rejects(client.send({ viewer: 1, chat: { kind: 'direct', id: 8 }, body: 'blocked' }), e => e === 'blocked');
+  await client.action(1, { kind: 'clear', id: 8 });
+  assert(!(await client.inbox(1)).conversations.some(c => c.id === 8));
+});
+
+test('group administration and message actions round-trip through the preview client', async () => {
+  const client = sampleMessenger();
+  const { id } = await client.action(1, { kind: 'create', name: 'Group', members: ['mira'] });
+  const chat = { kind: 'group', id } as const;
+  await client.action(1, { kind: 'add', id, name: 'river' });
+  await client.action(1, { kind: 'admin', id, member: 4, on: true });
+  await client.action(1, { kind: 'rename', id, name: 'Sunday' });
+  const page = await client.thread(1, chat);
+  assert.equal(page.group?.name, 'Sunday');
+  assert(page.members?.find(p => p.name === 'river')?.admin);
+  const sent = await client.send({ viewer: 1, chat, body: 'first' });
+  await client.action(1, { kind: 'edit', chat, id: sent.id, body: 'second' });
+  await client.action(1, { kind: 'react', chat, id: sent.id, emoji: '👍' });
+  const edited = (await client.thread(1, chat)).messages.at(-1)!;
+  assert.equal(edited.body, 'second');
+  assert.equal(edited.reactions?.[0]?.me, true);
+  await client.action(1, { kind: 'remove', chat, id: sent.id });
+  assert.equal((await client.thread(1, chat)).messages.at(-1)?.kind, 'deleted');
+  await client.action(1, { kind: 'kick', id, member: 1 });
+  assert(!(await client.inbox(1)).groups.some(g => g.id === id));
+});
+
+test('envelope totals use exact units, round allowance up and enforce share limits', () => {
+  const config = { min_orn: '1000000000', min_share: '100000000', max_shares: 100,
+    hours: 24, allowance_per_mille: 1, address: 'sample' };
+  assert.equal(toUnits('9007199.254740993'), '9007199254740993');
+  assert.equal(toUnits('0.0000000001'), undefined);
+  assert.equal(giftTotal('1.000000001', 1, config), '1001000002');
+  assert.equal(giftTotal('1', 11, config), undefined);
+  assert.equal(giftTotal('5', 0, config), undefined);
 });

@@ -102,7 +102,8 @@
     if (!workspace?.refreshPage()) void refresh();
   }
 
-  async function network<T>(command: 'read_messages' | 'send_text' | 'chat_picture' | 'miner' | 'rigs', args: Record<string, unknown>): Promise<T> {
+  async function network<T>(command: 'read_messages' | 'send_text' | 'chat_picture' | 'message_action' | 'miner' | 'rigs',
+    args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
     const version = revision;
     try {
@@ -135,8 +136,10 @@
     },
     messages: {
       inbox: viewer => readMessages(viewer, { kind: 'inbox' }),
-      thread: (viewer, chat, before) => readMessages(viewer, { kind: 'thread', chat, before }),
-      people: (viewer, term) => readMessages(viewer, { kind: 'people', term }),
+      status: () => readMessages(null, { kind: 'status' }),
+      thread: (viewer, chat, before, cursor, open) => readMessages(viewer, { kind: 'thread', chat, before, cursor, open }),
+      people: (viewer, term, room) => readMessages(viewer, { kind: 'people', term, room }),
+      action: (viewer, action) => network('message_action', { viewer, action }),
       send: request => network('send_text', { ...request, replyTo: request.replyTo ?? null }),
       picture: name => network('chat_picture', { name }),
     },

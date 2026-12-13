@@ -11,6 +11,7 @@
   import CurrencyTabs from './CurrencyTabs.svelte';
   import Activity from '../activity/Activity.svelte';
   import { activitySearch, indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
+  import { Mailbox, provideMessages, type MessageTarget } from '../messages/mailbox.svelte.ts';
   import Messages from '../messages/Messages.svelte';
   import Explorer from '../explorer/Explorer.svelte';
   import Mining from '../miner/Mining.svelte';
@@ -40,6 +41,22 @@
   const miner = untrack(() => controls?.miner ? new MiningSession(controls.miner) : undefined);
   onMount(() => miner?.watch(() => page === 'Mining', () => settings.hidden));
   let messages = $state<Messages>();
+  const mailbox = new Mailbox();
+  function openMessages(target: MessageTarget) {
+    if (sending) return;
+    mailbox.notice = undefined;
+    if (messages) void messages.navigate(target);
+    else { mailbox.target = target; open('Messages'); }
+  }
+  provideMessages({ mailbox, open: openMessages, enabled: () => !!controls?.messages });
+  $effect(() => {
+    if (!mailbox.notice) return;
+    const timer = setTimeout(() => mailbox.notice = undefined, 7000);
+    return () => clearTimeout(timer);
+  });
+  $effect(() => {
+    if (page !== 'Messages' && controls?.messages) return mailbox.watch(controls.messages);
+  });
   let explorer = $state<Explorer>();
   let recipient = $state('');
   let sending = $state(false);
@@ -148,7 +165,11 @@
     }
     drawer = false;
     if (next === 'Explorer' || next === 'Messages' || next === 'Mining') {
-      if (next === page) { if (next === 'Explorer') explorer?.home(); return; }
+      if (next === page) {
+        if (next === 'Explorer') explorer?.home();
+        else if (next === 'Messages') messages?.home();
+        return;
+      }
       if (!page) savedScroll = main?.scrollTop ?? 0;
       page = next;
       return;
@@ -244,10 +265,14 @@
 
 <svelte:window bind:innerWidth={width} onkeydown={keyboard}/>
 <div class="workspace" class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:slim>
+  {#if mailbox.notice && !sending}
+    {@const notice = mailbox.notice}
+    <button class="action message-alert" onclick={() => openMessages(notice)}><Bell size={14}/>{t('New message')}</button>
+  {/if}
   {#if split || drawer}
     {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
     <div class="rail" class:overlay inert={sending}>
-      <Sidebar {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
+      <Sidebar messagesUnread={mailbox.unread} {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
         close={() => { if (compact) drawer = false; else settings.collapsed = true; }}/>
     </div>
   {/if}
@@ -265,7 +290,7 @@
         <Mining bind:this={mining} {menu} {banner} {snapshot} {miner} read={controls?.explore}
           exit={leavePage} rewards={showMiningRewards}/>
       {:else if page === 'Messages'}
-        <Messages bind:this={messages} {menu} {banner} client={controls?.messages} exit={leavePage}/>
+        <Messages bind:this={messages} {mailbox} owner={snapshot.overview.address} {menu} {banner} client={controls?.messages} exit={leavePage}/>
       {:else}
         <Explorer bind:this={explorer} {menu} {banner} read={controls?.explore}
           contacts={settings.hidden ? undefined : snapshot.contacts} exit={leavePage}
@@ -333,6 +358,7 @@
     height: 100%; display: grid; position: relative;
     grid-template: 50px minmax(0, 1fr) / var(--left) minmax(0, 1fr) var(--right);
   }
+  .message-alert { position: absolute; right: 18px; top: 55px; z-index: 2; background: var(--panel); box-shadow: 0 8px 30px #0004; }
   .wide { --left: 224px; }
   .page { grid-area: 1 / 2 / -1 / -1; min-width: 0; min-height: 0; }
   .slim .page { grid-column-start: 1; --inset: 60px; }

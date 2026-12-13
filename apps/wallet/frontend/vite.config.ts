@@ -7,7 +7,7 @@ import { labels, type Pack } from './src/labels.ts';
 
 const ui = resolve(import.meta.dirname, '../ui');
 const banner = '/*! Bottts Neutral by Pablo Stanley · DiceBear\n' +
-  readFileSync(resolve(ui, 'vendor/dicebear/LICENSE'), 'utf8') + '*/';
+  readFileSync(resolve(ui, 'vendor/dicebear/LICENSE'), 'utf8') + '*/\n/*! Emoji Mart data\n' + readFileSync(resolve(ui, 'vendor/emoji-mart-data.LICENSE'), 'utf8') + '*/';
 
 // Share 1.x's offline dictionaries without shipping unrelated screens, guides
 // or the old DOM mutation observer. Missing labels fall back to English.

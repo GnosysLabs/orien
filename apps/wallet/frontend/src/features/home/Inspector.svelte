@@ -1,5 +1,6 @@
 <script lang="ts">
   import X from '@lucide/svelte/icons/x';
+  import { useMessages } from '../messages/mailbox.svelte.ts';
   import Contacts from './Contacts.svelte';
   import type { Snapshot, Unit } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
@@ -22,6 +23,7 @@
     select: (row: Row) => void; showParty: (address: string) => void; close: () => void;
   } = $props();
 
+  const messages = useMessages();
   const { t, settings } = display();
   const name = $derived(snapshot.walletName || t('Your wallet'));
   const heading = $derived.by(() => {
@@ -74,6 +76,9 @@
   {:else}
     {#if panel === 'Staking' && snapshot.overview.staked}
       <h3>{snapshot.overview.staked} {t('ORN staked')}</h3>
+    {/if}
+    {#if panel === 'Notifications' && messages.mailbox.unread}
+      <button class="line" onclick={() => messages.open(messages.mailbox.latest ?? { room: 0 })}>{t('Messages')}<small>{t('Unread')}</small></button>
     {/if}
     <p>{t('Recents')}</p>
     {#each subset as row (row.key)}

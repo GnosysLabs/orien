@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Message from '@lucide/svelte/icons/message-circle';
+  import { useMessages } from '../messages/mailbox.svelte.ts';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -13,6 +15,7 @@
     contacts?: Snapshot['contacts']; rows: Row[]; unit: Unit; showParty: (address: string) => void;
   } = $props();
 
+  const messages = useMessages();
   const { t, settings } = display();
   let query = $state('');
   const term = $derived(query.trim());
@@ -54,6 +57,11 @@
     {#if sendTo}
       <button class="icon" onclick={() => sendTo?.(address)} title={t('Send ORN')}
         aria-label={t('Send ORN') + ' · ' + (contacts[address] || compact(address))}><ArrowUpRight size={16}/></button>
+    {/if}
+    {#if messages.enabled()}
+      <button class="icon" title="Find this address on Orien Network"
+        aria-label={t('Message') + ' · ' + (contacts[address] || compact(address))}
+        onclick={() => messages.open({ address })}><Message size={15}/></button>
     {/if}
     <CopyButton text={address} label={t('Copy address') + ' · ' + compact(address)}/>
   </div>

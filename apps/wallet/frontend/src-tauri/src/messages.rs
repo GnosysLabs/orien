@@ -1,6 +1,9 @@
-//! Native-only Orien Network session. The webview can request specific chat
-//! pages and send plain text. It cannot choose a URL, headers or a payment action.
+//! Fixed Orien Network routes. The cookie and KLIPY key never enter the webview.
+//! No wallet signing, general proxy or arbitrary local file access.
+pub mod actions;
+pub mod media;
 use crate::{Result, check_session};
+use media::{Gif, photo_name};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{collections::HashSet, fs, io::Read, sync::LazyLock, time::Duration};
@@ -42,8 +45,26 @@ pub enum Chat {
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Query {
     Inbox {},
-    Thread { chat: Chat, before: Option<u64> },
-    People { term: String },
+    Status {},
+    Thread {
+        chat: Chat,
+        before: Option<u64>,
+        cursor: Option<Cursor>,
+        #[serde(default)]
+        open: bool,
+    },
+    People {
+        term: String,
+        #[serde(default)]
+        room: bool,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cursor {
+    after: u64,
+    changes: u64,
 }
 
 fn name_part(s: &str) -> bool {
@@ -51,14 +72,41 @@ fn name_part(s: &str) -> bool {
 }
 
 impl Chat {
-    fn page(&self, before: Option<u64>) -> Result<String> {
+    fn base(&self) -> Result<String> {
+        match self {
+            Self::Room {} => Ok("room".into()),
+            Self::Direct { id } if *id > 0 => Ok(format!("conversations/{id}")),
+            Self::Group { id } if *id > 0 => Ok(format!("groups/{id}")),
+            _ => Err("invalid"),
+        }
+    }
+
+    fn page(&self, before: Option<u64>, cursor: Option<Cursor>, open: bool) -> Result<String> {
+        let base = self.base()?;
         let older = before.map(|n| format!("&before={n}")).unwrap_or_default();
         match self {
-            Self::Room {} => Ok(format!("room/messages?limit=60{older}")),
-            Self::Direct { id } if *id > 0 && before.is_none() => {
-                Ok(format!("conversations/{id}?peek=1"))
+            Self::Room {} => {
+                let here = if open && before.is_none() {
+                    "&here=true"
+                } else {
+                    ""
+                };
+                match cursor {
+                    Some(Cursor { after, changes }) if before.is_none() => Ok(format!(
+                        "room/messages?limit=100&after={after}&changes={changes}{here}"
+                    )),
+                    None => Ok(format!("room/messages?limit=60{older}{here}")),
+                    _ => Err("invalid"),
+                }
             }
-            Self::Group { id } if *id > 0 => Ok(format!("groups/{id}?peek=true{older}")),
+            Self::Direct { .. } if before.is_none() => {
+                Ok(if open { base } else { format!("{base}?peek=1") })
+            }
+            Self::Group { .. } => Ok(if open && before.is_none() {
+                base
+            } else {
+                format!("{base}?peek=true{older}")
+            }),
             _ => Err("invalid"),
         }
     }
@@ -125,7 +173,7 @@ impl Network {
     }
 
     fn people(&self, term: &str) -> Result<Value> {
-        if !name_part(term) {
+        if !term.is_empty() && !name_part(term) {
             return Err("invalid");
         }
         self.get(&format!("groups/people?q={term}"))
@@ -133,6 +181,37 @@ impl Network {
 
     fn read(&self, query: Query, viewer: Option<u64>) -> Result<Value> {
         match query {
+            Query::Status {} => {
+                let room = self.get("room/messages?limit=1")?;
+                let me = room["you"]["id"].as_u64();
+                let account = if me.is_some() {
+                    self.get("me")?
+                } else {
+                    Value::Null
+                };
+                if account["account"]["id"].as_u64() != me {
+                    return Err("account-changed");
+                }
+                // Only identifiers for a notification. No message contents leave
+                // the native reader until the user opens Messages.
+                let notice = if account["unread"].as_u64().unwrap_or(0) > 0 {
+                    let data = self.get("conversations")?;
+                    data["conversations"].as_array().and_then(|list| {
+                        list.iter()
+                            .filter(|c| c["unread"] == true && c["last"]["id"].is_u64())
+                            .max_by_key(|c| c["last"]["id"].as_u64())
+                            .map(|c| json!({"conversation": c["id"], "message": c["last"]["id"]}))
+                    })
+                } else {
+                    None
+                };
+                let last = &room["messages"][0];
+                Ok(
+                    json!({"me":me, "roomRead":account["room_read"].as_u64().unwrap_or(0),
+                    "privateUnread":account["unread"].as_u64().unwrap_or(0) + account["group_unread"].as_u64().unwrap_or(0),
+                    "latest":last["id"], "mine":last["mine"], "notice":notice}),
+                )
+            }
             Query::Inbox {} => {
                 // No presence update. An expired login can still read the public room.
                 let room = self.get("room/messages?limit=60")?;
@@ -144,15 +223,30 @@ impl Network {
                 let mut inbox = json!({"me":me, "name":user["name"], "room": room, "conversations":[], "groups":[]});
                 if me.is_some() {
                     inbox["conversations"] = self.get("conversations")?["conversations"].take();
-                    inbox["groups"] = self.get("groups")?["groups"].take();
+                    match self.get("groups") {
+                        Ok(mut response) => inbox["groups"] = response["groups"].take(),
+                        Err("not-found") => inbox["groupsOff"] = json!(true),
+                        Err(e) => return Err(e),
+                    }
+                    inbox["roomRead"] = self.get("me")?["room_read"].take();
                 }
                 Ok(inbox)
             }
-            Query::Thread { chat, before } => {
+            Query::Thread {
+                chat,
+                before,
+                cursor,
+                open,
+            } => {
                 if !matches!(chat, Chat::Room {}) && viewer.is_none() {
                     return Err("signed-out");
                 }
-                let mut page = self.get(&chat.page(before)?)?;
+                // A visible direct/group read also advances the server's unread marker.
+                // Check the account before doing that, not only on the response.
+                if open && before.is_none() && viewer.is_some() {
+                    self.require(viewer)?;
+                }
+                let page = self.get(&chat.page(before, cursor, open)?)?;
                 let actual = match chat {
                     Chat::Room {} => page["you"]["id"].as_u64(),
                     Chat::Direct { id } if page["conversation"]["id"] == id => page["me"].as_u64(),
@@ -162,18 +256,18 @@ impl Network {
                 if actual != viewer {
                     return Err("account-changed");
                 }
-                // ORN in listing messages uses integer units, including values
-                // that cannot round-trip through a JavaScript number.
-                for message in page["messages"].as_array_mut().ok_or("unavailable")? {
-                    if let Some(amount) = message["amount"].as_u64() {
-                        message["amount"] = Value::String(amount.to_string());
-                    }
+                if !page["messages"].is_array() {
+                    return Err("unavailable");
                 }
                 Ok(page)
             }
-            Query::People { term } => {
+            Query::People { term, room } => {
                 self.require(viewer)?;
-                self.people(&term)
+                if room && (term.is_empty() || name_part(&term)) {
+                    self.get(&format!("room/people?q={term}"))
+                } else {
+                    self.people(&term)
+                }
             }
         }
     }
@@ -188,13 +282,61 @@ pub(super) fn decode(
         ureq::Error::Status(401, _) => "signed-out",
         ureq::Error::Status(404, _) => "not-found",
         ureq::Error::Status(429, _) => "slow-down",
-        ureq::Error::Status(400..=499, _) => "refused",
+        ureq::Error::Status(400..=499, response) => {
+            let answer = serde_json::from_reader::<_, Value>(response.into_reader().take(4096))
+                .unwrap_or_default();
+            let reason = answer["error"].as_str().unwrap_or("");
+            if reason.contains("not taking messages") {
+                "declined"
+            } else if reason.contains("translation is off") {
+                "translation-off"
+            } else if reason.contains("recovery") {
+                "recovery"
+            } else if reason.contains("blocked") {
+                "blocked"
+            } else if reason.contains("limit") || reason.contains("today") {
+                "slow-down"
+            } else {
+                "refused"
+            }
+        }
         _ => unknown,
     })?;
     if !(200..300).contains(&response.status()) {
         return Err(unknown);
     }
-    serde_json::from_reader(response.into_reader().take(12 * 1024 * 1024)).map_err(|_| unknown)
+    let mut result = serde_json::from_reader(response.into_reader().take(12 * 1024 * 1024))
+        .map_err(|_| unknown)?;
+    exact_units(&mut result);
+    Ok(result)
+}
+
+// JSON numbers can silently round a listing price, request or envelope claim.
+fn exact_units(value: &mut Value) {
+    match value {
+        Value::Array(list) => list.iter_mut().for_each(exact_units),
+        Value::Object(fields) => {
+            for (key, field) in fields {
+                if matches!(
+                    key.as_str(),
+                    "price"
+                        | "amount"
+                        | "orn"
+                        | "mine"
+                        | "left_orn"
+                        | "got"
+                        | "min_orn"
+                        | "min_share"
+                ) && field.is_u64()
+                {
+                    *field = Value::String(field.to_string());
+                } else {
+                    exact_units(field);
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
 pub(super) fn still_current(app: &AppHandle, generation: u64, network: &Network) -> Result<()> {
@@ -242,6 +384,10 @@ fn validate(chat: &Chat, body: &str) -> Result<()> {
     {
         return Err("invalid");
     }
+    guard_words(body)
+}
+
+fn guard_words(body: &str) -> Result<()> {
     let mut run = 0;
     for word in body
         .split(|c: char| !c.is_ascii_alphabetic())
@@ -267,12 +413,27 @@ pub async fn send_text(
     chat: Chat,
     body: String,
     reply_to: Option<u64>,
+    gif: Option<Gif>,
+    pictures: Option<Vec<String>>,
 ) -> Result<Value> {
     tauri::async_runtime::spawn_blocking(move || {
         check_session(app.clone(), generation)?;
         let path = chat.destination()?;
         let body = body.trim();
-        validate(&chat, body)?;
+        let pictures = pictures.unwrap_or_default();
+        let media = !pictures.is_empty() || gif.is_some();
+        if pictures.len() > 4
+            || pictures.iter().any(|name| !photo_name(name))
+            || gif
+                .as_ref()
+                .is_some_and(|g| !g.valid() || !pictures.is_empty())
+            || (media && !body.is_empty() && !matches!(chat, Chat::Room {}))
+        {
+            return Err("invalid");
+        }
+        if !media || !body.is_empty() {
+            validate(&chat, body)?;
+        }
         let network = Network::new(&app)?;
         network.require(Some(viewer))?;
         if let Chat::Person { name, id } = &chat {
@@ -288,10 +449,10 @@ pub async fn send_text(
         let result = decode(
             network
                 .request("POST", &path)
-                .send_json(json!({"body":body,"reply_to":reply_to})),
+                .send_json(json!({"body":body,"reply_to":reply_to,"gif":gif,"pictures":pictures})),
             true,
         );
-        check_session(app, generation)?;
+        still_current(&app, generation, &network)?;
         let answer = result?;
         let (id, conversation) = match chat {
             Chat::Direct { .. } | Chat::Person { .. } => (
@@ -300,67 +461,10 @@ pub async fn send_text(
             ),
             _ => (answer["id"].as_u64(), None),
         };
-        Ok(json!({"id":id.ok_or("unconfirmed")?, "conversation":conversation}))
+        Ok(json!({"id":id.ok_or("unconfirmed")?, "conversation":conversation,"bot":answer["bot"]}))
     })
     .await
     .map_err(|_| "unconfirmed")?
-}
-
-// Only Orien-hosted profile and chat pictures. Never fetch a URL in message text.
-#[tauri::command]
-pub async fn chat_picture(app: AppHandle, generation: u64, name: String) -> Result<String> {
-    use base64::{Engine, engine::general_purpose::STANDARD};
-    check_session(app.clone(), generation)?;
-    if name.is_empty()
-        || name.len() > 100
-        || name.starts_with('.')
-        || !name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
-    {
-        return Err("invalid");
-    }
-    let data = tauri::async_runtime::spawn_blocking(move || {
-        const LIMIT: u64 = 5 * 1024 * 1024;
-        let agent = ureq::AgentBuilder::new()
-            .redirects(0)
-            .timeout(Duration::from_secs(12))
-            .user_agent(concat!("orien-wallet/", env!("CARGO_PKG_VERSION")))
-            .build();
-        let response = agent
-            .get(&format!("https://orien.network/api/market/images/{name}"))
-            .call()
-            .map_err(|_| "unavailable")?;
-        if response.status() != 200 {
-            return Err("unavailable");
-        }
-        let mut bytes = Vec::new();
-        response
-            .into_reader()
-            .take(LIMIT + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|_| "unavailable")?;
-        if bytes.len() as u64 > LIMIT {
-            return Err("invalid");
-        }
-        let kind = if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
-            "jpeg"
-        } else if bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]) {
-            "png"
-        } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(&b"WEBP"[..]) {
-            "webp"
-        } else {
-            return Err("invalid");
-        };
-        Ok(format!(
-            "data:image/{kind};base64,{}",
-            STANDARD.encode(bytes)
-        ))
-    })
-    .await
-    .map_err(|_| "unavailable")?;
-    check_session(app, generation)?;
-    data
 }
 
 #[cfg(test)]
@@ -369,9 +473,12 @@ mod tests {
     #[test]
     fn fixed_routes_and_message_constraints() {
         let direct = Chat::Direct { id: 7 };
-        assert_eq!(direct.page(None).unwrap(), "conversations/7?peek=1");
         assert_eq!(
-            Chat::Group { id: 7 }.page(Some(9)).unwrap(),
+            direct.page(None, None, false).unwrap(),
+            "conversations/7?peek=1"
+        );
+        assert_eq!(
+            Chat::Group { id: 7 }.page(Some(9), None, true).unwrap(),
             "groups/7?peek=true&before=9"
         );
         assert!(
@@ -381,6 +488,24 @@ mod tests {
             }
             .destination()
             .is_err()
+        );
+        assert_eq!(direct.page(None, None, true).unwrap(), "conversations/7");
+        assert!(direct.page(Some(3), None, true).is_err());
+        assert_eq!(
+            Chat::Group { id: 7 }.page(None, None, true).unwrap(),
+            "groups/7"
+        );
+        assert!(
+            Chat::Room {}
+                .page(None, None, true)
+                .unwrap()
+                .ends_with("here=true")
+        );
+        let mut units = json!({"mine":true,"amount":u64::MAX,"claims":[{"orn":1}]});
+        exact_units(&mut units);
+        assert_eq!(
+            units,
+            json!({"mine":true,"amount":"18446744073709551615","claims":[{"orn":"1"}]})
         );
         let long = "a".repeat(501);
         assert!(validate(&Chat::Room {}, &long).is_err());

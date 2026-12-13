@@ -1,11 +1,27 @@
 import type { Label } from '../labels.ts';
 
-export type Person = { id: number; name: string; picture?: string | null };
+export type Person = { id: number; name: string; picture?: string | null;
+  admin?: boolean; banned?: boolean; moderator?: boolean; bot?: boolean; verified?: boolean; bio?: string };
 export type Chat =
   | { kind: 'room' }
   | { kind: 'direct' | 'group'; id: number }
   | { kind: 'person'; id: number; name: string };
 
+export interface Gif { id: string; url: string; preview: string; width: number; height: number }
+export interface Photo { name: string; width: number; height: number }
+export interface Envelope {
+  id: number; sender: Person; orn: string; shares: number; left: number; state: string; expires: number;
+  mine?: string | null; yours: boolean; claims: (Person & { orn: string; luckiest: boolean })[];
+}
+export interface Wheel {
+  prizes: { orn: string; chance: number }[]; spins: { slot: number; orn: string; wallet: string; status: string }[];
+  hours: number; tiers: { hours: number; spins: number }[]; spins_left: number; can_spin: boolean;
+  reason?: string; next: number; remaining: string;
+}
+export interface SharedPost {
+  id: number; body?: string; author?: Person; gone?: boolean; kind?: string;
+  replies?: number; reposts?: number; pictures?: Photo[]; gif?: Gif;
+}
 export interface Message {
   id: number;
   created: number;
@@ -17,16 +33,24 @@ export interface Message {
   mine?: boolean;
   amount?: string | number | null;
   reply_to?: { id: number; author_name: string; body: string } | null;
-  reactions?: { emoji: string; count: number; me: boolean }[];
-  pictures?: { name: string; width: number; height: number }[];
-  gif?: unknown;
-  envelope?: unknown;
+  reactions?: { emoji: string; count: number; me?: boolean; mine?: boolean; names?: string[] }[];
+  pictures?: Photo[];
+  gif?: Gif | null;
+  envelope?: Envelope | null;
+  link?: { url: string; title?: string; description?: string; site?: string; image?: Photo };
+  mentions?: Person[];
+  wheel?: { orn: string; turn: number } | null;
+  rays?: { people: number; orn: string; top?: Person[] } | null;
+  earned?: number;
+  post?: SharedPost;
+  post_only?: boolean;
 }
 
 interface Summary { id: number; updated: number; unread: boolean; last: Message | null }
 export interface Conversation extends Summary {
   with: number; with_name: string; with_picture?: string | null;
-  listing_title?: string | null; blocked: boolean;
+  listing_title?: string | null; blocked: boolean; listing?: number | null;
+  buying?: boolean; price?: string; unit?: string;
 }
 export interface Group extends Summary { name: string; count: number }
 
@@ -35,31 +59,92 @@ export interface Thread {
   more?: boolean;
   you?: (Person & { verified: boolean; banned: boolean }) | null;
   me?: number;
-  group?: Pick<Group, 'id' | 'name' | 'count'>;
+  group?: Pick<Group, 'id' | 'name' | 'count'> & { max?: number; admin?: boolean };
+  members?: Person[];
+  typing?: boolean | Person[];
+  here?: { count: number; people: Person[] };
+  version?: number;
+  changed?: (Message | { id: number; removed: true })[];
   conversation?: Conversation;
 }
 export interface Inbox {
   me: number | null;
   name: string | null;
   room: Thread;
+  roomRead?: number;
+  groupsOff?: boolean;
   conversations: Conversation[];
   groups: Group[];
 }
-export type Draft = { body: string; reply?: { id: number; author: string; body: string }; sending?: boolean; issue?: string };
+export type Attachment = { data: string; uploaded?: string };
+export type Draft = { body: string; photos?: Attachment[]; gif?: Gif; edit?: { id: number; original: string }; reply?: { id: number; author: string; body: string }; sending?: boolean; issue?: string };
 export type ThreadRow = {
   chat: Chat; name: string; picture?: string | null; last?: Message | null; unread?: boolean;
   updated?: number; peer?: number; listing?: string | null; blocked?: boolean; count?: number;
 };
 export type MessageQuery =
-  | { kind: 'inbox' }
-  | { kind: 'thread'; chat: Chat; before?: number }
-  | { kind: 'people'; term: string };
-export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: number };
-export type Receipt = { id: number; conversation?: number | null };
+  | { kind: 'inbox' | 'status' }
+  | { kind: 'thread'; chat: Chat; before?: number; cursor?: Cursor; open?: boolean }
+  | { kind: 'people'; term: string; room?: boolean };
+export type Cursor = { after: number; changes: number };
+export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: number; gif?: Gif; pictures?: string[] };
+export type Receipt = { id: number; conversation?: number | null; bot?: string | boolean };
+export type Notice = { conversation: number; message: number };
+export type Status = { notice?: Notice; me: number | null; privateUnread: number; roomRead: number; latest?: number; mine?: boolean };
+export type Action =
+  | { kind: 'contact'; address: string }
+  | { kind: 'read'; id: number }
+  | { kind: 'typing'; chat: Chat; on: boolean }
+  | { kind: 'edit'; chat: Chat; id: number; body: string }
+  | { kind: 'remove'; chat: Chat; id: number }
+  | { kind: 'react'; chat: Chat; id: number; emoji: string }
+  | { kind: 'report'; target: 'account' | 'room'; id: number; reason: string }
+  | { kind: 'block'; id: number; on: boolean }
+  | { kind: 'clear' | 'profile' | 'listing' | 'post' | 'envelope'; id: number }
+  | { kind: 'create'; name: string; members: string[] }
+  | { kind: 'rename' | 'add'; id: number; name: string }
+  | { kind: 'kick'; id: number; member: number }
+  | { kind: 'admin'; id: number; member: number; on: boolean }
+  | { kind: 'ban'; id: number; on: boolean }
+  | { kind: 'bans' | 'envelopes' | 'config' | 'wheel' | 'spin' | 'translation' | 'wallet' }
+  | { kind: 'preference'; on: boolean }
+  | { kind: 'translate'; chat: Chat; ids: number[]; lang: string }
+  | { kind: 'gifs'; term: string; page: number }
+  | { kind: 'upload'; data: string }
+  | { kind: 'claim'; id: number; wallet: string }
+  | { kind: 'gift'; chat: Chat; from: string; seq: string; orn: string; shares: number }
+  | { kind: 'link'; url: string };
+export interface EnvelopeConfig {
+  address: string; min_orn: string; min_share: string; max_shares: number; allowance_per_mille: number; hours: number;
+}
+interface Results {
+  contact: Person;
+  create: { id: number };
+  profile: { account: Person; takes_messages?: boolean; swaps_done?: number; wallets?: unknown[] };
+  listing: { listing: { title: string; description: string; pictures?: string[] } };
+  post: { post: SharedPost; replies: SharedPost[] };
+  bans: { bans: (Person & { account: number })[] };
+  translation: { on: boolean };
+  translate: { translations: Record<string, string | null> };
+  gifs: { gifs: Gif[]; next: number | null };
+  upload: { name: string };
+  config: EnvelopeConfig;
+  envelope: Envelope;
+  envelopes: { envelopes: Envelope[] };
+  claim: { envelope: Envelope; got: string; wallet: string };
+  wheel: Wheel;
+  spin: Wheel;
+}
+export type Result<K> = K extends keyof Results ? Results[K] : unknown;
+export type Act = <A extends Action>(action: A) => Promise<Result<A['kind']>>;
 export interface Messenger {
   inbox(viewer: number | null): Promise<Inbox>;
-  thread(viewer: number | null, chat: Chat, before?: number): Promise<Thread>;
-  people(viewer: number, term: string): Promise<{ people: Person[] }>;
+  status(): Promise<Status>;
+  thread(viewer: number | null, chat: Chat, before?: number, cursor?: Cursor, open?: boolean): Promise<Thread>;
+  people(viewer: number, term: string, room?: boolean): Promise<{ people: Person[] }>;
+  action<A extends Action>(viewer: number | null, action: A): Promise<Result<A['kind']>>;
+  // The host owns review, confirmation and signing. Resolve only on a final payment.
+  fundEnvelope?(payment: { from: string; to: string; units: string; reason: string }): Promise<{ seq: string }>;
   send(request: TextRequest): Promise<Receipt>;
   picture?(name: string): Promise<string>;
 }
@@ -98,6 +183,16 @@ export function messageText(message: Message, t: (key: Label) => string): string
 // Keep older pages only if there is no gap between the two reads.
 export function mergeThread(previous: Thread | undefined, page: Thread, older = false): Thread {
   if (!previous) return page;
+  if (page.changed) {
+    const changes = new Map(page.changed.map(change => [change.id, change]));
+    const kept = previous.messages.flatMap(message => {
+      const update = changes.get(message.id);
+      return !update ? [message] : 'removed' in update ? [] : [update];
+    });
+    const after = previous.messages.at(-1)?.id ?? 0;
+    return { ...page, changed: undefined, more: previous.more,
+      messages: [...kept, ...page.messages.filter(message => message.id > after)] };
+  }
   if (older) {
     const first = previous.messages[0]?.id ?? Infinity;
     return { ...previous, more: page.more, messages: [...page.messages.filter(m => m.id < first), ...previous.messages] };

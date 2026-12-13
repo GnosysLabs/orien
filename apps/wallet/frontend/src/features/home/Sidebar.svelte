@@ -21,8 +21,9 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Destination } from './panels.ts';
 
-  let { snapshot, slim, panel, open, close, reset, controls, miner }: {
+  let { snapshot, slim, panel, open, close, reset, controls, miner, messagesUnread = false }: {
     miner?: MiningSession;
+    messagesUnread?: boolean;
     snapshot: Snapshot; controls?: WalletControls; slim: boolean; panel: Destination | null; open: (panel: Destination) => void;
     close: () => void; reset: () => void;
   } = $props();
@@ -79,9 +80,10 @@
       {#each group.links as [label, Icon]}
         {@const future = label === 'Feed' || label === 'Apps'}
         {@const current = label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}
+        {@const unread = label === 'Messages' && messagesUnread}
         <div class:quick={label === 'Mining' && !!quick}>
-          <button class="link" class:current class:mining={label === 'Mining' && !!miner?.active && !settings.hidden} aria-current={current ? 'page' : undefined}
-            aria-label={slim ? t(label) : undefined} disabled={future} title={future && !slim ? t('Not available') : undefined}
+          <button class="link" class:current class:unread class:mining={label === 'Mining' && !!miner?.active && !settings.hidden} aria-current={current ? 'page' : undefined}
+            aria-label={unread ? t(label) + ' · ' + t('Unread') : slim ? t(label) : undefined} disabled={future} title={future && !slim ? t('Not available') : undefined}
             onclick={() => { if (label === 'Wallet') reset(); else if (!future) open(label); }}>
             <Icon size={slim ? 18 : 16}/>
             {#if !slim}
@@ -120,6 +122,8 @@
   .link { padding: 6px 11px; margin: 1px 12px; min-height: 33px; font-size: 13px; font-weight: 440; border-radius: 5px; }
   .sections .link { width: calc(100% - 24px); }
   span { flex: 1; }
+  .unread { position: relative; }
+  .unread::before { content: ''; position: absolute; top: 6px; left: 22px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--rail); }
   .link span { color: var(--quiet); }
   button:enabled:hover { background: var(--surface); }
   .current, .current:hover:enabled { background: var(--selected); }

@@ -1,0 +1,97 @@
+import { chatKey, type Chat, type Draft, type EnvelopeConfig, type Message, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
+
+export type Panel =
+  | { kind: 'create' | 'members' | 'details' | 'here' | 'bans' | 'gifs' | 'gift' | 'wheel' }
+  | { kind: 'message'; message: Message }
+  | { kind: 'profile'; person: Person }
+  | { kind: 'link'; url: string }
+  | { kind: 'post' | 'envelope'; id: number }
+  | { kind: 'photo'; files: string[]; index: number };
+
+export function personRow(items: ThreadRow[], person: Person): ThreadRow {
+  return items.find(row => row.chat.kind === 'direct' && !row.listing && row.peer === person.id) ??
+    { name: person.name, picture: person.picture, peer: person.id, chat: { kind: 'person', id: person.id, name: person.name } };
+}
+
+export function problem(error: unknown) {
+  switch (error) {
+    case 'recovery': return 'This looks like a recovery phrase. Keep those words private.';
+    case 'blocked': return 'This conversation is blocked.';
+    case 'declined': return 'This person isn’t accepting messages from you.';
+    case 'slow-down': return 'You’ve reached a limit. Try again later.';
+    case 'unconfirmed': return 'The result is uncertain. Refresh this chat before trying again.';
+    case 'not-found': return 'This is no longer available.';
+    case 'invalid': return 'Check the details and try again.';
+    case 'refused': return 'Orien Network declined this request. Check your permissions and try again.';
+    case 'signed-out': case 'account-changed': case 'locked': return 'Your Orien Network sign-in changed. Reload Messages.';
+    default: return 'Couldn’t reach Orien Network. Try again.';
+  }
+}
+
+export function resetEdit(draft: Draft) {
+  if (draft.edit) draft.body = draft.edit.original;
+  draft.edit = undefined;
+}
+
+export function validDraft(draft: Draft, room: boolean) {
+  const text = draft.body.trim();
+  return !draft.sending && (text.length > 0 || (!draft.edit && !!(draft.gif || draft.photos?.length))) &&
+    Array.from(text).length <= (room ? 500 : 2000) && !/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/.test(text);
+}
+
+// Room media includes its caption. Private chats send words first, then media.
+// Advance the draft only for acknowledged parts, even when the next part fails.
+export async function deliver(client: Messenger, viewer: number, target: Chat, draft: Draft,
+  current: () => boolean, onSent: (chat: Chat, bot: string | boolean | undefined, id: number) => void) {
+  let chat = target;
+  const room = chat.kind === 'room';
+  const body = draft.body.trim();
+  if (draft.edit) {
+    await client.action(viewer, { kind: 'edit', chat, id: draft.edit.id, body });
+    resetEdit(draft);
+    return;
+  }
+  async function post(text: string, pictures?: string[]) {
+    if (!current()) throw 'account-changed';
+    const gif = !pictures && (room || !text) ? draft.gif : undefined;
+    const receipt = await client.send({ chat, viewer, body: text, replyTo: draft.reply?.id, gif, pictures });
+    if (!receipt.id || (chat.kind === 'person' && !receipt.conversation)) throw 'unconfirmed';
+    if (chat.kind === 'person') chat = { kind: 'direct', id: receipt.conversation! };
+    if (text) draft.body = '';
+    if (pictures) draft.photos = [];
+    if (gif) draft.gif = undefined;
+    draft.reply = undefined;
+    onSent(chat, receipt.bot, receipt.id);
+  }
+  if (!room && body) await post(body);
+  if (draft.photos?.length) {
+    const names: string[] = [];
+    for (const photo of draft.photos) {
+      if (!current()) throw 'account-changed';
+      photo.uploaded ??= (await client.action(viewer, { kind: 'upload', data: photo.data })).name;
+      if (!photo.uploaded) throw 'unconfirmed';
+      names.push(photo.uploaded);
+    }
+    await post(room ? body : '', names);
+  } else if (room || draft.gif) await post(room ? body : '');
+}
+
+export function toUnits(value: string) {
+  const parts = /^(\d{1,10})(?:\.(\d{1,9}))?$/.exec(value.trim());
+  if (!parts) return;
+  const n = BigInt(parts[1]! + (parts[2] ?? '').padEnd(9, '0'));
+  if (n > 0n && n <= 9223372036854775807n) return n.toString();
+}
+
+export function giftTotal(amount: string, shares: number, config: EnvelopeConfig) {
+  const units = toUnits(amount);
+  if (!units || !Number.isInteger(shares) || shares < 1 || shares > config.max_shares) return;
+  const total = BigInt(units);
+  if (total < BigInt(config.min_orn) || total < BigInt(shares) * BigInt(config.min_share)) return;
+  const payment = total + (total * BigInt(config.allowance_per_mille) + 999n) / 1000n;
+  if (payment <= 9223372036854775807n) return payment.toString();
+}
+
+export function translationKey(chat: Chat, message: Message, language: string) {
+  return [chatKey(chat), message.id, message.edited, language].join('/');
+}
