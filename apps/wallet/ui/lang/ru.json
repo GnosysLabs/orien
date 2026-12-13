@@ -2740,6 +2740,10 @@
     [
       "^(.+) is typing$",
       "{0} печатает"
+    ],
+    [
+      "^(\\d+) members$",
+      "Участников: {0}"
     ]
   ],
   "_guides": {
@@ -3749,5 +3753,28 @@
   "This message was deleted": "Это сообщение удалено",
   "Several people are typing": "Несколько человек печатают",
   "Tap again to delete": "Нажмите ещё раз, чтобы удалить",
-  "a group of people": "группа людей"
+  "a group of people": "группа людей",
+  "New group": "Новая группа",
+  "Group name": "Название группы",
+  "Add people by name": "Добавить людей по имени",
+  "Create group": "Создать группу",
+  "Group members": "Участники группы",
+  "Members": "Участники",
+  "Make admin": "Сделать админом",
+  "Remove admin": "Снять админа",
+  "Rename": "Переименовать",
+  "Admin": "Админ",
+  "Leave group": "Покинуть группу",
+  "Leave this group? Tap again": "Покинуть группу? Нажмите ещё раз",
+  "Tap again to remove": "Нажмите ещё раз, чтобы удалить",
+  "Sent a photo": "Отправил(а) фото",
+  "No messages yet. Say hello.": "Сообщений пока нет. Поздоровайтесь.",
+  "Nobody by that name takes messages from you.": "Никто с таким именем не принимает от вас сообщения.",
+  "You're no longer in this group.": "Вы больше не в этой группе.",
+  "A group holds 50 people at most.": "В группе может быть не больше 50 человек.",
+  "{0} created the group “{1}”": "{0} создал(а) группу «{1}»",
+  "{0} renamed the group “{1}”": "{0} переименовал(а) группу в «{1}»",
+  "{0} added {1}": "{0} добавил(а) {1}",
+  "{0} removed {1}": "{0} удалил(а) {1}",
+  "{0} left": "{0} покинул(а) группу"
 }

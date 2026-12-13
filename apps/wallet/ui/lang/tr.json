@@ -2740,6 +2740,10 @@
     [
       "^(.+) is typing$",
       "{0} yazıyor"
+    ],
+    [
+      "^(\\d+) members$",
+      "{0} üye"
     ]
   ],
   "_guides": {
@@ -3749,5 +3753,28 @@
   "This message was deleted": "Bu mesaj silindi",
   "Several people are typing": "Birkaç kişi yazıyor",
   "Tap again to delete": "Silmek için tekrar dokun",
-  "a group of people": "bir grup insan"
+  "a group of people": "bir grup insan",
+  "New group": "Yeni grup",
+  "Group name": "Grup adı",
+  "Add people by name": "Adla kişi ekle",
+  "Create group": "Grup oluştur",
+  "Group members": "Grup üyeleri",
+  "Members": "Üyeler",
+  "Make admin": "Yönetici yap",
+  "Remove admin": "Yöneticiliği kaldır",
+  "Rename": "Yeniden adlandır",
+  "Admin": "Yönetici",
+  "Leave group": "Gruptan ayrıl",
+  "Leave this group? Tap again": "Gruptan ayrılsın mı? Tekrar dokun",
+  "Tap again to remove": "Çıkarmak için tekrar dokun",
+  "Sent a photo": "Bir fotoğraf gönderdi",
+  "No messages yet. Say hello.": "Henüz mesaj yok. Merhaba de.",
+  "Nobody by that name takes messages from you.": "Bu adla senden mesaj kabul eden kimse yok.",
+  "You're no longer in this group.": "Artık bu grupta değilsin.",
+  "A group holds 50 people at most.": "Bir grupta en fazla 50 kişi olabilir.",
+  "{0} created the group “{1}”": "{0}, “{1}” grubunu oluşturdu",
+  "{0} renamed the group “{1}”": "{0}, grubun adını “{1}” yaptı",
+  "{0} added {1}": "{0}, {1} kişisini ekledi",
+  "{0} removed {1}": "{0}, {1} kişisini çıkardı",
+  "{0} left": "{0} gruptan ayrıldı"
 }

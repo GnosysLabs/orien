@@ -2740,6 +2740,10 @@
     [
       "^(.+) is typing$",
       "{0}님이 입력 중"
+    ],
+    [
+      "^(\\d+) members$",
+      "멤버 {0}명"
     ]
   ],
   "_guides": {
@@ -3749,5 +3753,28 @@
   "This message was deleted": "삭제된 메시지입니다",
   "Several people are typing": "여러 명이 입력 중",
   "Tap again to delete": "한 번 더 탭하면 삭제됩니다",
-  "a group of people": "사람들 무리"
+  "a group of people": "사람들 무리",
+  "New group": "새 그룹",
+  "Group name": "그룹 이름",
+  "Add people by name": "이름으로 사람 추가",
+  "Create group": "그룹 만들기",
+  "Group members": "그룹 멤버",
+  "Members": "멤버",
+  "Make admin": "관리자로 지정",
+  "Remove admin": "관리자 해제",
+  "Rename": "이름 변경",
+  "Admin": "관리자",
+  "Leave group": "그룹 나가기",
+  "Leave this group? Tap again": "그룹을 나갈까요? 다시 탭하세요",
+  "Tap again to remove": "내보내려면 다시 탭하세요",
+  "Sent a photo": "사진을 보냈습니다",
+  "No messages yet. Say hello.": "아직 메시지가 없습니다. 인사해 보세요.",
+  "Nobody by that name takes messages from you.": "그 이름으로 내 메시지를 받는 사람이 없습니다.",
+  "You're no longer in this group.": "더 이상 이 그룹에 속해 있지 않습니다.",
+  "A group holds 50 people at most.": "그룹은 최대 50명까지입니다.",
+  "{0} created the group “{1}”": "{0}님이 “{1}” 그룹을 만들었습니다",
+  "{0} renamed the group “{1}”": "{0}님이 그룹 이름을 “{1}”(으)로 바꿨습니다",
+  "{0} added {1}": "{0}님이 {1}님을 추가했습니다",
+  "{0} removed {1}": "{0}님이 {1}님을 내보냈습니다",
+  "{0} left": "{0}님이 나갔습니다"
 }

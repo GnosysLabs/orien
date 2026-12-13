@@ -2740,6 +2740,10 @@
     [
       "^(.+) is typing$",
       "{0} typt"
+    ],
+    [
+      "^(\\d+) members$",
+      "{0} leden"
     ]
   ],
   "_guides": {
@@ -3749,5 +3753,28 @@
   "This message was deleted": "Dit bericht is verwijderd",
   "Several people are typing": "Meerdere mensen typen",
   "Tap again to delete": "Tik nogmaals om te verwijderen",
-  "a group of people": "een groep mensen"
+  "a group of people": "een groep mensen",
+  "New group": "Nieuwe groep",
+  "Group name": "Groepsnaam",
+  "Add people by name": "Mensen toevoegen op naam",
+  "Create group": "Groep maken",
+  "Group members": "Groepsleden",
+  "Members": "Leden",
+  "Make admin": "Admin maken",
+  "Remove admin": "Admin intrekken",
+  "Rename": "Hernoemen",
+  "Admin": "Admin",
+  "Leave group": "Groep verlaten",
+  "Leave this group? Tap again": "Groep verlaten? Tik nogmaals",
+  "Tap again to remove": "Tik nogmaals om te verwijderen",
+  "Sent a photo": "Heeft een foto gestuurd",
+  "No messages yet. Say hello.": "Nog geen berichten. Zeg hallo.",
+  "Nobody by that name takes messages from you.": "Niemand met die naam neemt berichten van je aan.",
+  "You're no longer in this group.": "Je zit niet meer in deze groep.",
+  "A group holds 50 people at most.": "Een groep heeft maximaal 50 mensen.",
+  "{0} created the group “{1}”": "{0} heeft de groep ‘{1}’ gemaakt",
+  "{0} renamed the group “{1}”": "{0} heeft de groep hernoemd tot ‘{1}’",
+  "{0} added {1}": "{0} heeft {1} toegevoegd",
+  "{0} removed {1}": "{0} heeft {1} verwijderd",
+  "{0} left": "{0} heeft de groep verlaten"
 }

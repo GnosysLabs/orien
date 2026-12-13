@@ -2740,6 +2740,10 @@
     [
       "^(.+) is typing$",
       "{0} đang nhập"
+    ],
+    [
+      "^(\\d+) members$",
+      "{0} thành viên"
     ]
   ],
   "_guides": {
@@ -3749,5 +3753,28 @@
   "This message was deleted": "Tin nhắn này đã bị xóa",
   "Several people are typing": "Nhiều người đang nhập",
   "Tap again to delete": "Chạm lần nữa để xóa",
-  "a group of people": "một nhóm người"
+  "a group of people": "một nhóm người",
+  "New group": "Nhóm mới",
+  "Group name": "Tên nhóm",
+  "Add people by name": "Thêm người theo tên",
+  "Create group": "Tạo nhóm",
+  "Group members": "Thành viên nhóm",
+  "Members": "Thành viên",
+  "Make admin": "Đặt làm quản trị",
+  "Remove admin": "Bỏ quản trị",
+  "Rename": "Đổi tên",
+  "Admin": "Quản trị",
+  "Leave group": "Rời nhóm",
+  "Leave this group? Tap again": "Rời nhóm? Chạm lần nữa",
+  "Tap again to remove": "Chạm lần nữa để xóa",
+  "Sent a photo": "Đã gửi một ảnh",
+  "No messages yet. Say hello.": "Chưa có tin nhắn. Hãy chào mọi người.",
+  "Nobody by that name takes messages from you.": "Không ai có tên đó nhận tin nhắn từ bạn.",
+  "You're no longer in this group.": "Bạn không còn ở trong nhóm này.",
+  "A group holds 50 people at most.": "Một nhóm có tối đa 50 người.",
+  "{0} created the group “{1}”": "{0} đã tạo nhóm “{1}”",
+  "{0} renamed the group “{1}”": "{0} đã đổi tên nhóm thành “{1}”",
+  "{0} added {1}": "{0} đã thêm {1}",
+  "{0} removed {1}": "{0} đã xóa {1}",
+  "{0} left": "{0} đã rời nhóm"
 }

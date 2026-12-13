@@ -2740,6 +2740,10 @@
     [
       "^(.+) is typing$",
       "{0} está digitando"
+    ],
+    [
+      "^(\\d+) members$",
+      "{0} membros"
     ]
   ],
   "_guides": {
@@ -3749,5 +3753,28 @@
   "This message was deleted": "Esta mensagem foi apagada",
   "Several people are typing": "Várias pessoas estão digitando",
   "Tap again to delete": "Toque de novo para apagar",
-  "a group of people": "um grupo de pessoas"
+  "a group of people": "um grupo de pessoas",
+  "New group": "Novo grupo",
+  "Group name": "Nome do grupo",
+  "Add people by name": "Adicionar pessoas pelo nome",
+  "Create group": "Criar grupo",
+  "Group members": "Membros do grupo",
+  "Members": "Membros",
+  "Make admin": "Tornar admin",
+  "Remove admin": "Remover admin",
+  "Rename": "Renomear",
+  "Admin": "Admin",
+  "Leave group": "Sair do grupo",
+  "Leave this group? Tap again": "Sair do grupo? Toque de novo",
+  "Tap again to remove": "Toque de novo para remover",
+  "Sent a photo": "Enviou uma foto",
+  "No messages yet. Say hello.": "Ainda sem mensagens. Diga olá.",
+  "Nobody by that name takes messages from you.": "Ninguém com esse nome aceita suas mensagens.",
+  "You're no longer in this group.": "Você não está mais neste grupo.",
+  "A group holds 50 people at most.": "Um grupo tem no máximo 50 pessoas.",
+  "{0} created the group “{1}”": "{0} criou o grupo “{1}”",
+  "{0} renamed the group “{1}”": "{0} renomeou o grupo para “{1}”",
+  "{0} added {1}": "{0} adicionou {1}",
+  "{0} removed {1}": "{0} removeu {1}",
+  "{0} left": "{0} saiu do grupo"
 }

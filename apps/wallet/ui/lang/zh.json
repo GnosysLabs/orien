@@ -2740,6 +2740,10 @@
     [
       "^(.+) is typing$",
       "{0} 正在输入"
+    ],
+    [
+      "^(\\d+) members$",
+      "{0} 位成员"
     ]
   ],
   "_guides": {
@@ -3749,5 +3753,28 @@
   "This message was deleted": "此消息已删除",
   "Several people are typing": "好几个人正在输入",
   "Tap again to delete": "再点一次即可删除",
-  "a group of people": "一群人"
+  "a group of people": "一群人",
+  "New group": "新建群组",
+  "Group name": "群组名称",
+  "Add people by name": "按名字添加成员",
+  "Create group": "创建群组",
+  "Group members": "群组成员",
+  "Members": "成员",
+  "Make admin": "设为管理员",
+  "Remove admin": "取消管理员",
+  "Rename": "重命名",
+  "Admin": "管理员",
+  "Leave group": "退出群组",
+  "Leave this group? Tap again": "退出群组？再点一次",
+  "Tap again to remove": "再点一次以移除",
+  "Sent a photo": "发送了一张照片",
+  "No messages yet. Say hello.": "还没有消息。打个招呼吧。",
+  "Nobody by that name takes messages from you.": "没有这个名字且接收你消息的人。",
+  "You're no longer in this group.": "你已不在此群组中。",
+  "A group holds 50 people at most.": "一个群组最多 50 人。",
+  "{0} created the group “{1}”": "{0} 创建了群组“{1}”",
+  "{0} renamed the group “{1}”": "{0} 将群组重命名为“{1}”",
+  "{0} added {1}": "{0} 添加了 {1}",
+  "{0} removed {1}": "{0} 移除了 {1}",
+  "{0} left": "{0} 退出了群组"
 }

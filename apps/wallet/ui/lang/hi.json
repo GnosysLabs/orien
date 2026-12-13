@@ -2740,6 +2740,10 @@
     [
       "^(.+) is typing$",
       "{0} लिख रहे हैं"
+    ],
+    [
+      "^(\\d+) members$",
+      "{0} सदस्य"
     ]
   ],
   "_guides": {
@@ -3749,5 +3753,28 @@
   "This message was deleted": "यह संदेश हटा दिया गया",
   "Several people are typing": "कई लोग लिख रहे हैं",
   "Tap again to delete": "हटाने के लिए फिर से टैप करें",
-  "a group of people": "लोगों का समूह"
+  "a group of people": "लोगों का समूह",
+  "New group": "नया समूह",
+  "Group name": "समूह का नाम",
+  "Add people by name": "नाम से लोगों को जोड़ें",
+  "Create group": "समूह बनाएँ",
+  "Group members": "समूह के सदस्य",
+  "Members": "सदस्य",
+  "Make admin": "एडमिन बनाएँ",
+  "Remove admin": "एडमिन हटाएँ",
+  "Rename": "नाम बदलें",
+  "Admin": "एडमिन",
+  "Leave group": "समूह छोड़ें",
+  "Leave this group? Tap again": "समूह छोड़ें? फिर से टैप करें",
+  "Tap again to remove": "हटाने के लिए फिर से टैप करें",
+  "Sent a photo": "एक फ़ोटो भेजी",
+  "No messages yet. Say hello.": "अभी कोई संदेश नहीं। नमस्ते कहें।",
+  "Nobody by that name takes messages from you.": "इस नाम का कोई भी आपसे संदेश नहीं लेता।",
+  "You're no longer in this group.": "अब आप इस समूह में नहीं हैं।",
+  "A group holds 50 people at most.": "एक समूह में अधिकतम 50 लोग हो सकते हैं।",
+  "{0} created the group “{1}”": "{0} ने समूह “{1}” बनाया",
+  "{0} renamed the group “{1}”": "{0} ने समूह का नाम “{1}” रखा",
+  "{0} added {1}": "{0} ने {1} को जोड़ा",
+  "{0} removed {1}": "{0} ने {1} को हटाया",
+  "{0} left": "{0} ने समूह छोड़ दिया"
 }

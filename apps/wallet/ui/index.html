@@ -2045,6 +2045,39 @@
   .rm-bans .ib-row { border: 0; border-radius: 14px; cursor: default; grid-template-columns: auto minmax(0, 1fr) auto; padding: 10px 12px; }
   .rm-bans .ib-row .avatar { width: 36px; height: 36px; font-size: 14px; }
   .rm-bans .empty { padding: 30px 20px; text-align: center; }
+  /* Private groups: the panel that makes one or lists its members, the
+     group's icon, and the lines saying what happened to the group. */
+  .gp-panel { width: 380px; max-height: min(72vh, 600px); }
+  .gp-body { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+  .gp-input { width: 100%; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--field); color: var(--ink); font: inherit; font-size: 14px; outline: none; }
+  .gp-input:focus, .gp-search:focus-within { border-color: var(--faint); }
+  .gp-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--field); color: var(--faint); }
+  .gp-search svg { flex: none; width: 15px; height: 15px; }
+  .gp-search input { flex: 1; min-width: 0; padding: 11px 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; outline: none; }
+  .gp-picked { display: flex; flex-wrap: wrap; gap: 6px; }
+  .gp-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; border: 1px solid var(--line); background: var(--field); color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
+  .gp-chip .avatar { position: relative; overflow: hidden; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; }
+  .gp-chip .avatar img, .gp-chip .avatar svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .gp-chip i { font-style: normal; color: var(--faint); font-size: 11px; }
+  .gp-found, .gp-list { display: flex; flex-direction: column; }
+  .gp-panel .ib-row { border: 0; border-radius: 14px; grid-template-columns: auto minmax(0, 1fr) auto; padding: 8px 10px; }
+  .gp-found .ib-row { cursor: pointer; }
+  .gp-panel .ib-row .avatar { width: 34px; height: 34px; font-size: 13px; }
+  .gp-panel .ib-row .last span + span { margin-left: 0; }
+  .gp-add { color: var(--dim); font-size: 18px; line-height: 1; padding: 0 6px; }
+  .gp-label { padding: 6px 10px 2px; font-size: 12px; color: var(--faint); }
+  .gp-acts { display: flex; gap: 6px; }
+  .gp-acts .pill, .gp-rename .pill { padding: 6px 10px; font-size: 12px; }
+  .gp-rename { display: flex; gap: 8px; align-items: center; }
+  .gp-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--line); }
+  .gp-foot .hint { flex: 1; min-width: 0; font-size: 12px; color: var(--bad); }
+  .gp-panel .pill.bad { color: var(--bad); }
+  .avatar.gp-icon { background: var(--surface-hover); color: var(--ink); border: 1px solid var(--line); }
+  .avatar.gp-icon svg { width: 56%; height: 56%; }
+  .ch-day.gp-note { max-width: 80%; text-align: center; margin: 6px auto; }
+  .rm-body.gone { color: var(--faint); font-style: italic; }
+  #chat.grp .ch-log { gap: 0; }
+  #chat.grp .ch-compose { padding-left: 6px; }
   .ib-signin { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 18px; padding: 0 16px; color: var(--dim); font-size: 13px; text-align: center; }
   .ch-compose textarea { flex: 1; min-height: 22px; max-height: 120px; padding: 6px 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13.5px; letter-spacing: normal; resize: none; outline: none; }
   .ch-send { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; display: grid; place-items: center; color: var(--pearl-ink); cursor: pointer; }
@@ -5782,7 +5815,7 @@
     </section>
 
     <section class="screen" id="inbox" hidden>
-      <div class="topline"><button class="back" id="ib-back" aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Messages</h2></div>
+      <div class="topline"><button class="back" id="ib-back" aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Messages</h2><div class="account"><button class="pill" id="ib-new" hidden>New group</button></div></div>
       <div class="scroll" id="ib-list"></div>
       <div class="problem" id="ib-problem" hidden></div>
     </section>
@@ -5805,11 +5838,14 @@
       <div class="ch-menu" id="ch-menu" role="menu" hidden>
         <button class="menu-row" id="ch-report"><span>Report</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></svg></button>
         <button class="menu-row bad" id="ch-block"><span>Block</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M4.929 4.929 19.07 19.071"/></svg></button>
+        <button class="menu-row" id="gp-members" hidden><span>Members</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-1a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v1"/><path d="M19 10h1a2 2 0 0 1 2 2v1"/><path d="M5 10H4a2 2 0 0 0-2 2v1"/><circle cx="12" cy="11" r="3"/><circle cx="18" cy="4" r="2"/><circle cx="6" cy="4" r="2"/></svg></button>
+        <button class="menu-row bad" id="gp-leave" hidden><span>Leave group</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg></button>
         <button class="menu-row bad" id="ch-delete"><span>Delete conversation</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
       </div>
       <button class="ch-about" id="ch-about"></button>
       <button class="env-bar" id="env-bar" hidden></button>
       <div class="rm-bans" id="rm-bans" hidden></div>
+      <div class="rm-bans gp-panel" id="gp-panel" hidden></div>
       <div class="scroll ch-log" id="ch-log"></div>
       <div class="ch-askbox" id="ch-askbox" hidden>
         <div class="ch-ask-head"><div class="ch-ask-title" id="ch-ask-title"></div><button class="ch-ask-x" id="ch-ask-cancel" aria-label="Cancel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
@@ -7443,7 +7479,7 @@
   }
   function screenKey(id) {
     try {
-      if (id === "chat") return chat.room ? "chat:room" : chat.ai ? "chat:ai" : chat.id ? `chat:c${chat.id}` : chat.direct ? `chat:u${chat.direct}` : "chat";
+      if (id === "chat") return chat.room ? "chat:room" : chat.grp ? `chat:g${chat.grp}` : chat.ai ? "chat:ai" : chat.id ? `chat:c${chat.id}` : chat.direct ? `chat:u${chat.direct}` : "chat";
       if (id === "seller") return `seller:${sl.id}`;
       if (id === "listing") return `listing:${market.listing && market.listing.id}`;
       if (id === "member") return `member:${mb.id}`;
@@ -7481,6 +7517,7 @@
       // Orien AI Support is gone: OrienBot answers in the group chat.
       if (arg === "ai") return openRoom("inbox");
       if (arg[0] === "c") return openChat(num(arg.slice(1)), "inbox");
+      if (arg[0] === "g") return openGroup(num(arg.slice(1)), "inbox");
       return further();
     }
     if (id === "seller" && arg && arg !== "null") return sl.id === num(arg) ? show("seller") : openSeller(num(arg));
@@ -18110,7 +18147,7 @@
   let swapsWaiting = 0;
   function setBadge() {
     if (phone) return;
-    const n = swapsWaiting + ((board.me && board.me.unread) || 0);
+    const n = swapsWaiting + ((board.me && board.me.unread) || 0) + ((board.me && board.me.group_unread) || 0);
     if (apple) invoke("dock_badge", { count: n }).catch(() => {});
     else invoke("plugin:window|set_badge_count", { label: "main", value: n || null }).catch(() => {});
   }
@@ -18118,7 +18155,7 @@
   function paintUnread() {
     paintReferralShortcut();
     setBadge();
-    const n = (board.me && board.me.unread) || 0;
+    const n = ((board.me && board.me.unread) || 0) + ((board.me && board.me.group_unread) || 0);
     // Messages' dot: a conversation with something new, or the group chat.
     $("market-unread").hidden = !(n || roomNew);
     // Direct messages already have a dot on Messages.
@@ -18323,9 +18360,16 @@
 
   // The list of conversations, newest first.
   const inbox = { items: [] };
+  // Private groups (below, with the chat): their state and icon, here
+  // because Messages paints them.
+  const GROUP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-1a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v1"/><path d="M19 10h1a2 2 0 0 1 2 2v1"/><path d="M5 10H4a2 2 0 0 0-2 2v1"/><circle cx="12" cy="11" r="3"/><circle cx="18" cy="4" r="2"/><circle cx="6" cy="4" r="2"/></svg>';
+  const grp = { list: [], off: false, data: null, older: [], olderMore: false, loadingOlder: false, key: "", armed: null, typing: [],
+    panel: null, picked: [], found: [], ask: 0, timer: 0, leaveArmed: false, memberArmed: null, busy: false };
+  const grpLast = (m) => !m ? "" : m.kind === "gif" ? "Sent a GIF" : m.kind === "photo" ? "Sent a photo" : m.kind === "deleted" ? "This message was deleted" : m.body || "";
   function paintInbox() {
     const signedIn = !!board.me;
-    $("ib-list").innerHTML = `<div class="list">${roomRow()}${inbox.items.map((c) => {
+    $("ib-new").hidden = !signedIn || grp.off;
+    const rows = inbox.items.map((c) => {
           const last = c.last ? (c.last.kind === "request" ? "Payment request" : c.last.kind === "paid" ? "Marked as paid" : c.last.kind === "envelope" ? "Sent a red envelope" : c.last.kind === "gif" ? "Sent a GIF" : dmBody(c.last)) : "";
           return `<button class="ib-row${c.unread ? " unread" : ""}${c.id === chat.id ? " on" : ""}" data-chat="${c.id}">
             ${mkAvatar(c.with_name, c.with_picture)}
@@ -18333,9 +18377,12 @@
               ${c.listing_title ? `<div class="what">${esc(c.listing_title)}</div>` : ""}<div class="last">${esc(last)}</div></div>
             <span class="udot"></span>
           </button>`;
-        }).join("")}</div>`
+        });
+    // Groups among the conversations, newest first.
+    const all = inbox.items.map((c, i) => [c.updated, rows[i]]).concat(grp.list.map((g) => [g.updated, grpRow(g)])).sort((a, b) => b[0] - a[0]);
+    $("ib-list").innerHTML = `<div class="list">${roomRow()}${all.map((r) => r[1]).join("")}</div>`
       + (!signedIn ? '<div class="ib-signin">Sign in to Orien Network to see your own messages and to chat.<button class="pill pearl" id="ib-signin">Sign in</button></div>'
-        : inbox.items.length ? "" : !inbox.loaded ? '<div class="empty">Loading…</div>' : '<div class="empty">No messages of your own yet. To write to someone, open their profile and tap Message.</div>');
+        : inbox.items.length || grp.list.length ? "" : !inbox.loaded ? '<div class="empty">Loading…</div>' : '<div class="empty">No messages of your own yet. To write to someone, open their profile and tap Message.</div>');
     inboxTranslate();
   }
   // Each row's last message in the reader's language too, as it reads in
@@ -18373,7 +18420,7 @@
   async function loadInbox() {
     roomPeek();
     if (!board.me) { inbox.items = []; paintInbox(); return; }
-    try { inbox.items = (await mk("GET", "/conversations")).conversations || []; $("ib-problem").hidden = true; }
+    try { [inbox.items] = await Promise.all([mk("GET", "/conversations").then((a) => a.conversations || []), grpLoadList()]); $("ib-problem").hidden = true; }
     catch (e) { problem("ib-problem", mkProblem(e)); }
     inbox.loaded = true;
     paintInbox();
@@ -18398,7 +18445,7 @@
     goingBack = true;
     try { show(to); } finally { goingBack = false; }
   }
-  $("ib-back").onclick = () => { if (!handset && wide.matches) return leaveMessages(); const notice = chat.fromNotice; chat.fromNotice = false; if (notice && (chat.room || chat.ai)) leaveRoom(); chat.id = null; chat.direct = null; if (notice) return home(); goBack("inbox"); };
+  $("ib-back").onclick = () => { if (!handset && wide.matches) return leaveMessages(); const notice = chat.fromNotice; chat.fromNotice = false; if (notice && (chat.room || chat.ai || chat.grp)) leaveRoom(); chat.id = null; chat.direct = null; if (notice) return home(); goBack("inbox"); };
   // Writing to anyone by their Orien Network name: the conversation the two
   // already have, or a new one that starts with the first message.
   let messageAfterSignin = null;
@@ -18433,6 +18480,8 @@
   $("ib-list").onclick = (e) => {
     if (e.target.closest("#ib-signin")) { signinReturn = "messages"; resetSignin(); show("board-signin"); return; }
     if (e.target.closest("[data-room]")) { openRoom("inbox"); return; }
+    const g = e.target.closest("[data-group]");
+    if (g) { openGroup(Number(g.dataset.group), "inbox"); return; }
     const r = e.target.closest("[data-chat]");
     const face = r && e.target.closest(".avatar"), c = face && inbox.items.find((x) => x.id === Number(r.dataset.chat));
     if (c && c.with) { miniOpen({ id: c.with, name: c.with_name, picture: c.with_picture }, face); return; }
@@ -18546,6 +18595,7 @@
     $("ch-text").focus();
   }
   async function refreshChat(force) {
+    if (chat.grp) return grpRefresh(force);
     if (!chat.id || chat.room || chat.ai) return;
     const id = chat.id;
     let answer;
@@ -18666,8 +18716,8 @@
   // Leaving a conversation takes it off the trail first, so the screen it
   // goes back to never leads back into it (a chat opened from a
   // notification goes back to Messages, whose Back then goes Home).
-  $("ch-back").onclick = () => { if (!handset && wide.matches) return leaveMessages(); const at = trailAt("chat"); if (at > 0) trail.length = at; const wasRoom = chat.room || chat.ai; leaveRoom(); if (chat.fromNotice) { chat.fromNotice = false; chat.id = null; chat.direct = null; return home(); } chat.id = null; chat.direct = null; if (wasRoom && chat.from === "inbox") return openInbox(); chat.from === "listing" ? show("listing") : chat.from === "profile" ? show("seller") : chat.from === "contact" ? show("contact") : chat.from === "notices" ? (phone ? openNotices() : home()) : chat.from === "help" ? goBack("chat") : chat.from === "member" ? show("member") : openInbox(); };
-  $("ch-who").onclick = () => { if (chat.conv && chat.conv.with) miniOpen({ id: chat.conv.with, name: chat.conv.with_name, picture: chat.conv.with_picture }, $("ch-who").querySelector(".avatar") || $("ch-who")); };
+  $("ch-back").onclick = () => { if (!handset && wide.matches) return leaveMessages(); const at = trailAt("chat"); if (at > 0) trail.length = at; const wasRoom = chat.room || chat.ai || chat.grp; leaveRoom(); if (chat.fromNotice) { chat.fromNotice = false; chat.id = null; chat.direct = null; return home(); } chat.id = null; chat.direct = null; if (wasRoom && chat.from === "inbox") return openInbox(); chat.from === "listing" ? show("listing") : chat.from === "profile" ? show("seller") : chat.from === "contact" ? show("contact") : chat.from === "notices" ? (phone ? openNotices() : home()) : chat.from === "help" ? goBack("chat") : chat.from === "member" ? show("member") : openInbox(); };
+  $("ch-who").onclick = () => { if (chat.grp) { if ($("gp-panel").hidden || grp.panel !== "members") grpMembers($("ch-who")); else $("gp-panel").hidden = true; return; } if (chat.conv && chat.conv.with) miniOpen({ id: chat.conv.with, name: chat.conv.with_name, picture: chat.conv.with_picture }, $("ch-who").querySelector(".avatar") || $("ch-who")); };
   $("ch-about").onclick = () => chat.conv && chat.conv.listing && openListing(chat.conv.listing, "chat");
   // Delete conversation: gone from your Messages (theirs stays); asks twice.
   $("ch-delete").onclick = async () => {
@@ -18802,6 +18852,7 @@
   // Buyer: pay a request from this wallet, then mark it paid, in one go.
   $("ch-log").onclick = async (e) => {
     if (chat.room) return roomClick(e);
+    if (chat.grp) return grpClick(e);
     if (dmClick(e)) return;
     const orig = e.target.closest("[data-dm-orig]");
     if (orig) {
@@ -18860,6 +18911,7 @@
     if (chat.editing) return editSave();
     typingState.where = null;
     if (chat.room) return roomSend();
+    if (chat.grp) return grpSend();
     const body = $("ch-text").value.trim(), gif = chat.gif, photos = chat.photos || [];
     if ((!body && !gif && !photos.length) || !(chat.id || chat.draft || chat.direct)) return;
     $("ch-send").disabled = true;
@@ -19124,6 +19176,7 @@
   roomPeek();
   setInterval(() => { if (!document.hidden && !(chat.room && !$("chat").hidden)) roomPeek(); }, 30000);
   function leaveRoom() {
+    if (chat.grp) grpLeaveMode();
     if (chat.ai) { chat.ai = false; $("chat").classList.remove("ai"); }
     if (!chat.room) return;
     chat.room = false;
@@ -20519,7 +20572,7 @@
   const EDIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>';
   function editStart(id, body) {
     const keep = chat.editing ? chat.editing.keep : $("ch-text").value;
-    chat.editing = { id, room: !!chat.room, keep };
+    chat.editing = { id, room: !!chat.room, grp: chat.grp || null, keep };
     typingOff();
     if (chat.room) room.reply = null; else chat.reply = null;
     $("rm-reply-text").innerHTML = "<b>Editing your message</b>";
@@ -20544,6 +20597,7 @@
     $("ch-send").disabled = true;
     try {
       if (e.room) await mk("PUT", `/room/messages/${e.id}`, { body });
+      else if (e.grp) await mk("PUT", `/groups/${e.grp}/messages/${e.id}`, { body });
       else await mk("PUT", `/conversations/${chat.id}/messages/${e.id}`, { body });
       feel("success");
       editStop();
@@ -20559,6 +20613,7 @@
   function typingPath() {
     if (chat.ai || typingState.off) return null;
     if (chat.room) return room.you && room.you.verified && !room.you.banned ? "/room/typing" : null;
+    if (chat.grp) return grp.data ? `/groups/${chat.grp}/typing` : null;
     return chat.id && !(chat.conv && chat.conv.blocked) ? `/conversations/${chat.id}/typing` : null;
   }
   function typingSay(path, on) {
@@ -20651,6 +20706,435 @@
     } catch (e) { problem("ch-problem", mkProblem(e)); }
     finally { $("ch-send").disabled = false; $("ch-text").focus(); }
   }
+  // ---- Private groups: chats people make for a few of their own (up to
+  // fifty), as on WhatsApp and Discord. Whoever makes one is its admin;
+  // admins add and remove people, rename it and make others admins.
+  // Photos, GIFs, replies, reactions, editing and typing work as in direct
+  // messages, whose box and attachments they share. A server from before
+  // groups answers 404: then Messages stays as it was.
+  // What happened to a group, as the server words it, in the reader's
+  // language: matched here, not by the page's patterns, so "… left" never
+  // catches other words.
+  const GRP_NOTES = [[/^(.+) created the group “(.+)”$/, "{0} created the group “{1}”"], [/^(.+) renamed the group “(.+)”$/, "{0} renamed the group “{1}”"],
+    [/^(.+) added (.+)$/, "{0} added {1}"], [/^(.+) removed (.+)$/, "{0} removed {1}"], [/^(.+) left$/, "{0} left"]];
+  function grpNote(body) {
+    for (const [re, key] of GRP_NOTES) { const m = re.exec(body || ""); if (m) return m.slice(1).reduce((s, v, i) => s.replace(`{${i}}`, v), say(key)); }
+    return body || "";
+  }
+  function grpRow(g) {
+    const m = g.last, who = m && m.author ? (m.mine ? "You" : m.author.name || "Someone") : "";
+    const line = !m ? `<span>${esc(`${g.count} members`)}</span>` : who ? `<span>${esc(who)}</span>: <span>${esc(grpLast(m))}</span>` : `<span data-no-i18n>${esc(grpNote(m.body))}</span>`;
+    return `<button class="ib-row${g.unread ? " unread" : ""}${chat.grp === g.id ? " on" : ""}" data-group="${g.id}">
+      <span class="avatar rm-icon gp-icon">${GROUP_ICON}</span>
+      <div class="mw0"><div class="nm"><b data-no-i18n>${esc(g.name)}</b><span class="when">${esc(ago(g.updated))}</span></div>
+        <div class="last">${line}</div></div>
+      <span class="udot"></span>
+    </button>`;
+  }
+  async function grpLoadList() {
+    if (!board.me || grp.off) { grp.list = []; return; }
+    try { grp.list = (await mk("GET", "/groups")).groups || []; }
+    catch (e) { if (/not found|404/i.test(String((e && e.message) || e))) { grp.off = true; grp.list = []; } }
+  }
+  function grpMsgs() { return grp.older.concat((grp.data && grp.data.messages) || []); }
+  function grpHead() {
+    const g = (grp.data && grp.data.group) || grp.list.find((x) => x.id === chat.grp) || { name: "", count: 0 };
+    $("ch-who").innerHTML = `<span class="avatar rm-icon gp-icon">${GROUP_ICON}</span><div class="mw0"><b data-no-i18n>${esc(g.name)}</b><small>${esc(`${g.count} members`)}</small></div>`;
+    $("ch-text").placeholder = `Write to ${g.name}`;
+  }
+  async function openGroup(id, from) {
+    logPinned = true;
+    leaveRoom();
+    swapDraft(`g${id}`);
+    chat.fromNotice = false;
+    chat.grp = id; chat.id = `g${id}`; chat.from = from || "inbox"; chat.conv = null; chat.draft = null; chat.direct = null; chat.paying = null; chat.reply = null;
+    grp.data = null; grp.older = []; grp.olderMore = false; grp.key = ""; grp.armed = null; grp.typing = []; grp.leaveArmed = false;
+    const listed = grp.list.find((g) => g.id === id);
+    if (listed) listed.unread = false;
+    $("chat").classList.add("grp");
+    for (const x of ["ch-askbox", "ch-menu", "ch-problem", "ch-about", "ch-ask", "ch-env", "ch-wheel", "ch-blocked", "rm-mute", "rm-reply", "ch-report", "ch-block", "ch-delete"]) $(x).hidden = true;
+    for (const x of ["ch-more", "ch-compose", "rm-photo", "rm-gif", "gp-members", "gp-leave"]) $(x).hidden = false;
+    $("gp-leave").firstChild.textContent = "Leave group";
+    grpHead();
+    dmAttachPaint();
+    $("ch-log").innerHTML = "";
+    $("chat").classList.add("loading");
+    show("chat");
+    await grpRefresh(true);
+    $("chat").classList.remove("loading");
+    if (!phone) $("ch-text").focus();
+  }
+  // Out of a group, whatever opens next.
+  function grpLeaveMode() {
+    chat.grp = null; grp.data = null; grp.older = [];
+    $("chat").classList.remove("grp");
+    for (const x of ["gp-members", "gp-leave", "gp-panel"]) $(x).hidden = true;
+    for (const x of ["ch-report", "ch-block", "ch-delete"]) $(x).hidden = false;
+  }
+  async function grpRefresh(force) {
+    const id = chat.grp;
+    if (!id) return;
+    let a;
+    try { a = await mk("GET", `/groups/${id}`); }
+    catch (e) {
+      if (chat.grp !== id) return;
+      // Removed from it, or it's gone.
+      if (/not found|404/i.test(String((e && e.message) || e))) { grp.list = grp.list.filter((g) => g.id !== id); problem("ch-problem", "You're no longer in this group."); $("ch-compose").hidden = true; return; }
+      if (force) problem("ch-problem", mkProblem(e));
+      return;
+    }
+    if (chat.grp !== id) return;
+    grp.data = a;
+    grp.typing = (a.typing || []).filter((p) => p && p.name);
+    if (!grp.older.length) grp.olderMore = !!a.more;
+    const listed = grp.list.find((g) => g.id === id);
+    if (listed) { listed.name = a.group.name; listed.count = a.group.count; listed.unread = false; }
+    grpHead();
+    grpPaint(!!force);
+    if (!$("gp-panel").hidden && grp.panel === "members") grpMembersPaint();
+    typingSoon(grp.typing.length > 0);
+    if (board.me && board.me.group_unread) invoke("board_me").then((me) => { board.me = me; paintUnread(); }).catch(() => {});
+  }
+  async function grpOlder() {
+    const msgs = grpMsgs();
+    if (!chat.grp || !grp.olderMore || grp.loadingOlder || !msgs.length) return;
+    grp.loadingOlder = true;
+    const id = chat.grp;
+    try {
+      const a = await mk("GET", `/groups/${id}?before=${msgs[0].id}&peek=true`);
+      if (chat.grp !== id) return;
+      const log = $("ch-log"), below = log.scrollHeight - log.scrollTop;
+      grp.older = (a.messages || []).concat(grp.older);
+      grp.olderMore = !!a.more;
+      grpPaint(false);
+      log.scrollTop = log.scrollHeight - below;
+    } catch {} finally { grp.loadingOlder = false; }
+  }
+  $("ch-log").addEventListener("scroll", () => { if (chat.grp && $("ch-log").scrollTop < 300) grpOlder(); }, { passive: true });
+  function grpMsg(m, prev) {
+    const a = m.author || {};
+    const cont = !!(prev && prev.author && a.id && prev.author.id === a.id && m.created - prev.created < 300 && !m.reply_to);
+    const at = new Date(m.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const admin = !!(grp.data && grp.data.group.admin), mine = !!m.mine, gone = m.kind === "deleted";
+    const q = m.reply_to;
+    const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}" data-g-react="${m.id}" data-emoji="${esc(r.emoji)}"${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b></button>`).join("");
+    const armed = grp.armed === m.id;
+    const big = m.kind === "text" && bigEmoji(m.body);
+    const edited = m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : "";
+    const body = gone ? `<div class="rm-body gone">${esc(say("This message was deleted"))}</div>`
+      : m.kind === "text" ? `<div class="rm-body${big ? ` big e${big}` : ""}">${cmLinked(m.body)}${edited}</div>${cmYouTube(m.body)}`
+      : m.kind === "photo" ? cmMedia({ pictures: m.pictures || [] })
+      : m.kind === "gif" && m.gif && fromKlipy(m.gif.url) ? cmMedia({ gif: m.gif }) : `<div class="rm-body">${esc(m.body || "")}</div>`;
+    return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}" data-g="${m.id}">
+      ${q ? `<button class="rm-quote" data-g-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc(q.body || "")}</span></button>` : ""}
+      ${cont ? `<span class="rm-at">${esc(at)}</span>` : `<button class="rm-face" data-g-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture)}</button>`}
+      <div class="rm-main">
+        ${cont ? "" : `<div class="rm-head"><button class="rm-name" data-g-who="${a.id || ""}">${esc(a.name || "Someone")}</button>${badgeRow(a.badges)}<time>${esc(at)}</time></div>`}
+        ${body}
+        ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
+      </div>
+      ${gone ? "" : `<div class="rm-tools">
+        <button data-g-pick="${m.id}" title="React" aria-label="React">${SMILE_ICON}</button>
+        <button data-g-reply="${m.id}" title="Reply" aria-label="Reply">${REPLY_ARROW}</button>
+        ${mine && m.kind === "text" ? `<button data-g-edit="${m.id}" title="Edit" aria-label="Edit">${EDIT_ICON}</button>` : ""}
+        ${mine || admin ? `<button class="bad" data-g-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
+      </div>`}
+    </div>`;
+  }
+  function grpPaint(toBottom) {
+    const a = grp.data;
+    if (!chat.grp || !a) return;
+    const msgs = grpMsgs();
+    const key = JSON.stringify([msgs.map((m) => [m.id, m.kind, m.body, m.edited, m.reactions, m.author && m.author.picture, m.author && m.author.name]), grp.typing.map((p) => p.name), grp.armed, a.group.admin, grp.olderMore]);
+    if (key === grp.key && !toBottom) return;
+    grp.key = key;
+    const log = $("ch-log");
+    const atBottom = toBottom || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    const blocks = [];
+    let day = "", prev = null;
+    for (const m of msgs) {
+      const d = new Date(m.created * 1000).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+      if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; prev = null; }
+      // What happened to the group itself: made, people added, renamed.
+      if (m.kind === "system") { blocks.push([`g:${m.id}`, `<div class="ch-day gp-note" data-no-i18n>${esc(grpNote(m.body))}</div>`]); prev = null; continue; }
+      blocks.push([`g:${m.id}`, grpMsg(m, prev)]);
+      prev = m;
+    }
+    if (grp.typing.length) {
+      const t = grp.typing.map((p) => p.name);
+      const words = t.length === 1 ? `${t[0]} is typing` : t.length === 2 ? `${t[0]} and ${t[1]} are typing` : "Several people are typing";
+      blocks.push(["typing", `<div class="rm-typing">${esc(words)}<i></i><i></i><i></i></div>`]);
+    }
+    if (!blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello.</div>']);
+    paintLog(log, blocks);
+    if (atBottom) log.scrollTop = log.scrollHeight;
+    if (!$("inbox").hidden) paintInbox();
+  }
+  async function grpClick(e) {
+    const t = e.target.closest("[data-g-who],[data-g-jump],[data-g-pick],[data-g-react],[data-g-reply],[data-g-edit],[data-g-del]");
+    if (!t) {
+      if (e.target.closest("[data-post-url], .cm-video")) return;
+      // Phones: a tap on a message shows what can be done with it.
+      const row = phone && e.target.closest(".rm-msg");
+      for (const r of document.querySelectorAll(".rm-msg.tools")) if (r !== row) r.classList.remove("tools");
+      if (row) row.classList.toggle("tools");
+      return;
+    }
+    const group = chat.grp, base = `/groups/${group}/messages`;
+    if (t.dataset.gWho) {
+      const p = ((grp.data && grp.data.members) || []).find((x) => String(x.id) === t.dataset.gWho)
+        || ((grpMsgs().find((m) => m.author && String(m.author.id) === t.dataset.gWho) || {}).author);
+      if (p) miniOpen({ id: p.id, name: p.name, picture: p.picture }, t);
+      return;
+    }
+    if (t.dataset.gJump) {
+      const row = $("ch-log").querySelector(`[data-g="${t.dataset.gJump}"]`);
+      if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
+      return;
+    }
+    const id = Number(t.dataset.gPick || t.dataset.gReact || t.dataset.gReply || t.dataset.gEdit || t.dataset.gDel);
+    const m = grpMsgs().find((x) => x.id === id);
+    if (t.dataset.gPick) {
+      const row = t.closest(".rm-msg");
+      row.classList.add("picking");
+      emoOpen(t, async (emoji) => {
+        try { await mk("POST", `${base}/${id}/react`, { emoji }); } catch (err) { problem("ch-problem", mkProblem(err)); }
+        grpRefresh(false);
+      }, room.reactions || cm.reactions, () => row.classList.remove("picking"));
+      return;
+    }
+    if (t.dataset.gReact) {
+      try { await mk("POST", `${base}/${id}/react`, { emoji: t.dataset.emoji }); feel("light"); } catch (err) { problem("ch-problem", mkProblem(err)); }
+      grpRefresh(false);
+      return;
+    }
+    if (t.dataset.gReply) {
+      if (!m) return;
+      if (chat.editing) editStop();
+      chat.reply = m;
+      $("rm-reply-text").innerHTML = `Replying to <b>${esc((m.author && m.author.name) || "Someone")}</b>`;
+      $("rm-reply").hidden = false;
+      $("ch-text").focus();
+      return;
+    }
+    if (t.dataset.gEdit) {
+      if (m) { t.closest(".rm-msg").classList.remove("tools"); editStart(m.id, m.body); }
+      return;
+    }
+    if (t.dataset.gDel) {
+      if (grp.armed !== id) { grp.armed = id; grpPaint(false); setTimeout(() => { if (grp.armed === id) { grp.armed = null; grpPaint(false); } }, 4000); return; }
+      grp.armed = null;
+      try { await mk("DELETE", `${base}/${id}`); feel("success"); } catch (err) { problem("ch-problem", mkProblem(err)); }
+      grpRefresh(false);
+    }
+  }
+  async function grpSend() {
+    const body = $("ch-text").value.trim(), gif = chat.gif, photos = chat.photos || [], id = chat.grp;
+    if (!body && !gif && !photos.length) return;
+    $("ch-send").disabled = true;
+    const post = (msg) => mk("POST", `/groups/${id}/messages`, msg);
+    try {
+      // Words, a GIF and photos go as messages of their own, the words
+      // first; an answer goes with the first of them.
+      let reply = chat.reply ? chat.reply.id : null;
+      const answering = (msg) => { if (reply) { msg.reply_to = reply; reply = null; } return msg; };
+      if (body) { await post(answering({ body })); $("ch-text").value = ""; growText(); drafts.delete(`g${id}`); }
+      if (gif) { await post(answering({ gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } })); chat.gif = null; dmAttachPaint(); }
+      if (photos.length) {
+        const names = [];
+        for (const ph of photos) names.push(ph.name || (ph.name = (await invoke("community_picture", { path: ph.path })).name));
+        await post(answering({ pictures: names }));
+        chat.photos = []; dmAttachPaint();
+      }
+      chat.reply = null; $("rm-reply").hidden = true;
+      await grpRefresh(true);
+    } catch (e) { problem("ch-problem", mkProblem(e)); }
+    finally { $("ch-send").disabled = false; $("ch-text").focus(); }
+  }
+
+  // The group panel: making a group (a name and the people in it), or a
+  // group's members (adding people, admins, renaming, leaving). It drops
+  // from its button, as the banned list does.
+  // On the page itself: it opens from Messages too, with no chat showing.
+  document.body.append($("gp-panel"));
+  function grpPanelAt(anchor) {
+    const box = $("gp-panel"), r = anchor.getBoundingClientRect(), w = Math.min(380, window.innerWidth - 24);
+    box.style.setProperty("top", `${Math.round(r.bottom + 10)}px`);
+    // From the group's name: under it, from its left edge; otherwise
+    // its right edge lined up with the button's.
+    const x = anchor.id === "ch-who" ? r.left : r.right - w;
+    box.style.setProperty("left", `${Math.round(Math.max(12, Math.min(x, window.innerWidth - 12 - w)))}px`);
+    box.hidden = false;
+  }
+  const SEARCH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
+  function grpNew(anchor) {
+    grp.panel = "create"; grp.picked = []; grp.found = [];
+    const box = $("gp-panel");
+    box.innerHTML = `<div class="rm-bans-head">New group</div>
+      <div class="rm-bans-body gp-body">
+        <input class="gp-input" id="gp-name" maxlength="40" autocomplete="off" placeholder="Group name">
+        <div class="gp-picked" id="gp-picked" hidden></div>
+        <label class="gp-search">${SEARCH_ICON}<input id="gp-q" autocomplete="off" placeholder="Add people by name"></label>
+        <div class="gp-found" id="gp-found"></div>
+      </div>
+      <div class="gp-foot"><span class="hint" id="gp-hint"></span><button class="pill pearl" id="gp-go" disabled>Create group</button></div>`;
+    grpPanelAt(anchor);
+    if (!phone) $("gp-name").focus();
+    grpLook("");
+  }
+  function grpMembers(anchor) {
+    if (!grp.data) return;
+    grp.panel = "members"; grp.found = []; grp.memberArmed = null; grp.leaveArmed = false;
+    const g = grp.data.group, box = $("gp-panel");
+    box.innerHTML = `<div class="rm-bans-head">Group members</div>
+      <div class="rm-bans-body gp-body">
+        ${g.admin ? `<div class="gp-rename"><input class="gp-input" id="gp-rename" maxlength="40" autocomplete="off" value="${esc(g.name)}" placeholder="Group name"><button class="pill" id="gp-rename-go">Rename</button></div>
+        <label class="gp-search">${SEARCH_ICON}<input id="gp-q" autocomplete="off" placeholder="Add people by name"></label>
+        <div class="gp-found" id="gp-found"></div>` : ""}
+        <div class="gp-list" id="gp-list"></div>
+      </div>
+      <div class="gp-foot"><span class="hint" id="gp-hint"></span><button class="pill bad" id="gp-leave-go">Leave group</button></div>`;
+    grpPanelAt(anchor);
+    grpMembersPaint();
+  }
+  function grpMembersPaint() {
+    const list = $("gp-list");
+    if (!list || !grp.data) return;
+    const g = grp.data.group, me = grp.data.me;
+    list.innerHTML = `<div class="gp-label">${esc(`${g.count} members`)}</div>` + (grp.data.members || []).map((p) => {
+      const you = p.id === me, armed = grp.memberArmed === p.id;
+      return `<div class="ib-row">${mkAvatar(p.name, p.picture)}
+        <div class="mw0"><div class="nm"><b data-no-i18n>${esc(p.name)}</b></div><div class="last">${you ? "<span>You</span>" : ""}${you && p.admin ? " · " : ""}${p.admin ? "<span>Admin</span>" : ""}</div></div>
+        ${g.admin && !you ? `<div class="gp-acts"><button class="pill" data-gp-admin="${p.id}" data-on="${p.admin ? 0 : 1}">${p.admin ? "Remove admin" : "Make admin"}</button><button class="pill bad" data-gp-remove="${p.id}">${armed ? "Tap again to remove" : "Remove"}</button></div>` : ""}
+      </div>`;
+    }).join("");
+  }
+  // People to add: whoever you've messaged first, then names that start
+  // with what's typed. Only people who take messages from you are offered.
+  function grpLook(q) {
+    clearTimeout(grp.timer);
+    grp.timer = setTimeout(async () => {
+      const ask = ++grp.ask;
+      try {
+        const a = await mk("GET", `/groups/people?q=${encodeURIComponent(q)}`);
+        if (ask !== grp.ask || $("gp-panel").hidden) return;
+        const taken = new Set(grp.panel === "members" ? (grp.data.members || []).map((p) => p.id) : grp.picked.map((p) => p.id));
+        grp.found = (a.people || []).filter((p) => !taken.has(p.id));
+        grpFoundPaint();
+      } catch {}
+    }, q ? 160 : 0);
+  }
+  function grpFoundPaint() {
+    const box = document.getElementById("gp-found");
+    if (!box) return;
+    const q = (document.getElementById("gp-q") || {}).value || "";
+    box.innerHTML = grp.found.length ? grp.found.map((p, i) => `<button class="ib-row" data-gp-pick="${i}">${mkAvatar(p.name, p.picture)}<div class="mw0"><div class="nm"><b data-no-i18n>${esc(p.name)}</b></div></div><span class="gp-add">+</span></button>`).join("")
+      : q.trim() ? '<div class="empty">Nobody by that name takes messages from you.</div>' : "";
+  }
+  function grpPickedPaint() {
+    const box = $("gp-picked");
+    box.innerHTML = grp.picked.map((p, i) => `<button class="gp-chip" data-gp-unpick="${i}" aria-label="Remove">${mkAvatar(p.name, p.picture)}<span data-no-i18n>${esc(p.name)}</span><i>✕</i></button>`).join("");
+    box.hidden = !grp.picked.length;
+    grpReady();
+  }
+  function grpReady() {
+    const go = document.getElementById("gp-go");
+    if (go) go.disabled = grp.busy || !$("gp-name").value.trim() || !grp.picked.length;
+  }
+  $("gp-panel").addEventListener("input", (e) => {
+    if (e.target.id === "gp-q") grpLook(e.target.value.trim());
+    if (e.target.id === "gp-name") grpReady();
+  });
+  $("gp-panel").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    if (e.target.id === "gp-q" && grp.found.length) { e.preventDefault(); $("gp-panel").querySelector("[data-gp-pick]").click(); }
+    if (e.target.id === "gp-rename") { e.preventDefault(); $("gp-rename-go").click(); }
+  });
+  $("gp-panel").onclick = async (e) => {
+    const hint = (text) => { const h = document.getElementById("gp-hint"); if (h) h.textContent = text ? String(text) : ""; };
+    const pick = e.target.closest("[data-gp-pick]");
+    if (pick) {
+      const p = grp.found[Number(pick.dataset.gpPick)];
+      if (!p) return;
+      if (grp.panel === "create") {
+        if (grp.picked.length >= 49) return hint("A group holds 50 people at most.");
+        grp.picked.push(p); grpPickedPaint();
+        $("gp-q").value = ""; grpLook(""); $("gp-q").focus();
+        return;
+      }
+      try { await mk("POST", `/groups/${chat.grp}/members`, { names: [p.name] }); feel("success"); $("gp-q").value = ""; grp.found = []; grpFoundPaint(); hint(""); await grpRefresh(true); }
+      catch (err) { hint(mkProblem(err)); }
+      return;
+    }
+    const unpick = e.target.closest("[data-gp-unpick]");
+    if (unpick) { grp.picked.splice(Number(unpick.dataset.gpUnpick), 1); grpPickedPaint(); grpLook(($("gp-q").value || "").trim()); return; }
+    if (e.target.closest("#gp-go")) {
+      const name = $("gp-name").value.trim();
+      if (!name || !grp.picked.length || grp.busy) return;
+      grp.busy = true; grpReady(); hint("");
+      try {
+        const made = await mk("POST", "/groups", { name, members: grp.picked.map((p) => p.name) });
+        $("gp-panel").hidden = true;
+        feel("success");
+        await grpLoadList();
+        paintInbox();
+        await openGroup(made.id, "inbox");
+      } catch (err) { hint(mkProblem(err)); }
+      finally { grp.busy = false; grpReady(); }
+      return;
+    }
+    if (e.target.closest("#gp-rename-go")) {
+      const name = $("gp-rename").value.trim();
+      if (!name || !grp.data || name === grp.data.group.name) return;
+      try { await mk("PUT", `/groups/${chat.grp}`, { name }); feel("success"); hint(""); await grpRefresh(true); }
+      catch (err) { hint(mkProblem(err)); }
+      return;
+    }
+    const admin = e.target.closest("[data-gp-admin]");
+    if (admin) {
+      try { await mk("PUT", `/groups/${chat.grp}/members/${admin.dataset.gpAdmin}`, { admin: admin.dataset.on === "1" }); hint(""); await grpRefresh(true); }
+      catch (err) { hint(mkProblem(err)); }
+      return;
+    }
+    const remove = e.target.closest("[data-gp-remove]");
+    if (remove) {
+      const who = Number(remove.dataset.gpRemove);
+      if (grp.memberArmed !== who) { grp.memberArmed = who; grpMembersPaint(); setTimeout(() => { if (grp.memberArmed === who) { grp.memberArmed = null; grpMembersPaint(); } }, 4000); return; }
+      grp.memberArmed = null;
+      try { await mk("DELETE", `/groups/${chat.grp}/members/${who}`); hint(""); await grpRefresh(true); }
+      catch (err) { hint(mkProblem(err)); }
+      return;
+    }
+    if (e.target.closest("#gp-leave-go")) grpLeave(e.target.closest("#gp-leave-go"), hint);
+  };
+  // Leaving asks twice: the first tap says what it does.
+  async function grpLeave(button, hint) {
+    if (!grp.data) return;
+    if (!grp.leaveArmed) {
+      grp.leaveArmed = true;
+      const label = button.querySelector("span") || button;
+      label.textContent = "Leave this group? Tap again";
+      setTimeout(() => { grp.leaveArmed = false; if (button.isConnected) label.textContent = "Leave group"; }, 4000);
+      return;
+    }
+    grp.leaveArmed = false;
+    const id = chat.grp;
+    try {
+      await mk("DELETE", `/groups/${id}/members/${grp.data.me}`);
+      feel("success");
+      $("gp-panel").hidden = true; $("ch-menu").hidden = true;
+      grp.list = grp.list.filter((g) => g.id !== id);
+      leaveRoom(); chat.id = null;
+      openInbox();
+    } catch (err) { if (hint) hint(mkProblem(err)); else problem("ch-problem", mkProblem(err)); }
+  }
+  $("ib-new").onclick = () => { if ($("gp-panel").hidden || grp.panel !== "create") grpNew($("ib-new")); else $("gp-panel").hidden = true; };
+  $("gp-members").onclick = () => { $("ch-menu").hidden = true; grpMembers($("ch-more")); };
+  $("gp-leave").onclick = () => grpLeave($("gp-leave"));
+  document.addEventListener("pointerdown", (e) => {
+    if (!$("gp-panel").hidden && !e.target.closest("#gp-panel, #ib-new, #gp-members, #ch-who, .mini-card")) $("gp-panel").hidden = true;
+  }, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("gp-panel").hidden = true; });
   // ---- @ mentions in the group chat: typing @ offers OrienBot and the
   // people who wrote lately; picking one writes @Name. The server finds the
   // names in the words, tells each person, and OrienBot answers its own.

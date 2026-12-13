@@ -2740,6 +2740,10 @@
     [
       "^(.+) is typing$",
       "{0} sedang mengetik"
+    ],
+    [
+      "^(\\d+) members$",
+      "{0} anggota"
     ]
   ],
   "_guides": {
@@ -3749,5 +3753,28 @@
   "This message was deleted": "Pesan ini telah dihapus",
   "Several people are typing": "Beberapa orang sedang mengetik",
   "Tap again to delete": "Ketuk lagi untuk menghapus",
-  "a group of people": "sekelompok orang"
+  "a group of people": "sekelompok orang",
+  "New group": "Grup baru",
+  "Group name": "Nama grup",
+  "Add people by name": "Tambahkan orang berdasarkan nama",
+  "Create group": "Buat grup",
+  "Group members": "Anggota grup",
+  "Members": "Anggota",
+  "Make admin": "Jadikan admin",
+  "Remove admin": "Hapus admin",
+  "Rename": "Ganti nama",
+  "Admin": "Admin",
+  "Leave group": "Keluar dari grup",
+  "Leave this group? Tap again": "Keluar dari grup? Ketuk lagi",
+  "Tap again to remove": "Ketuk lagi untuk mengeluarkan",
+  "Sent a photo": "Mengirim foto",
+  "No messages yet. Say hello.": "Belum ada pesan. Sapa mereka.",
+  "Nobody by that name takes messages from you.": "Tidak ada yang bernama itu yang menerima pesan darimu.",
+  "You're no longer in this group.": "Kamu tidak lagi di grup ini.",
+  "A group holds 50 people at most.": "Satu grup berisi paling banyak 50 orang.",
+  "{0} created the group “{1}”": "{0} membuat grup “{1}”",
+  "{0} renamed the group “{1}”": "{0} mengganti nama grup menjadi “{1}”",
+  "{0} added {1}": "{0} menambahkan {1}",
+  "{0} removed {1}": "{0} mengeluarkan {1}",
+  "{0} left": "{0} keluar"
 }

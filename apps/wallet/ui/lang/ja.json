@@ -2740,6 +2740,10 @@
     [
       "^(.+) is typing$",
       "{0}さんが入力中"
+    ],
+    [
+      "^(\\d+) members$",
+      "メンバー{0}人"
     ]
   ],
   "_guides": {
@@ -3749,5 +3753,28 @@
   "This message was deleted": "このメッセージは削除されました",
   "Several people are typing": "複数の人が入力中",
   "Tap again to delete": "もう一度タップすると削除します",
-  "a group of people": "人のグループ"
+  "a group of people": "人のグループ",
+  "New group": "新しいグループ",
+  "Group name": "グループ名",
+  "Add people by name": "名前で追加",
+  "Create group": "グループを作成",
+  "Group members": "グループのメンバー",
+  "Members": "メンバー",
+  "Make admin": "管理者にする",
+  "Remove admin": "管理者を外す",
+  "Rename": "名前を変更",
+  "Admin": "管理者",
+  "Leave group": "グループを退出",
+  "Leave this group? Tap again": "グループを退出しますか？もう一度タップ",
+  "Tap again to remove": "もう一度タップで削除",
+  "Sent a photo": "写真を送信しました",
+  "No messages yet. Say hello.": "まだメッセージはありません。挨拶しましょう。",
+  "Nobody by that name takes messages from you.": "その名前であなたからのメッセージを受け取る人はいません。",
+  "You're no longer in this group.": "このグループのメンバーではなくなりました。",
+  "A group holds 50 people at most.": "グループは最大50人です。",
+  "{0} created the group “{1}”": "{0}がグループ「{1}」を作成しました",
+  "{0} renamed the group “{1}”": "{0}がグループ名を「{1}」に変更しました",
+  "{0} added {1}": "{0}が{1}を追加しました",
+  "{0} removed {1}": "{0}が{1}を削除しました",
+  "{0} left": "{0}が退出しました"
 }

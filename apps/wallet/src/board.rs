@@ -331,6 +331,8 @@ pub fn me(dir: &Path) -> Result<Option<Value>, String> {
                 "notices": me["notices"],
                 // How far they've read the group chat, on any device.
                 "room_read": me["room_read"],
+                // Private groups with something new.
+                "group_unread": me["group_unread"],
                 // Their own listings, open first.
                 "listings": me["listings"],
                 "email": load(dir).email,
