@@ -5,6 +5,7 @@
   import Mark from '../components/Mark.svelte';
   import Workspace from '../features/home/Workspace.svelte';
   import AccountMenu from '../features/account/AccountMenu.svelte';
+  import { Account } from '../features/account/account.svelte.ts';
   import { Display, setDisplay, type Preferences } from '../preferences.svelte.ts';
   import type { MessageQuery } from '../services/messages.ts';
   import type { Order } from '../services/staking.ts';
@@ -102,7 +103,6 @@
   }
 
   let workspace = $state<Workspace>();
-  let accountTick = $state(0);
   function manualRefresh() {
     if (!workspace?.refreshPage()) void refresh();
   }
@@ -315,8 +315,9 @@
 <svelte:window onblur={onBlur} onfocus={onFocus} onkeydown={shortcut}/>
 <div class="orien desktop" data-theme={settings.theme} lang={settings.language}>
   {#if profile}
+    {@const account = controls.community && new Account(controls.community)}
     <Workspace bind:this={workspace} {controls} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}
-      refreshWallet={() => refresh(true)} profileSaved={() => accountTick++}>
+      refreshWallet={() => refresh(true)} profileSaved={() => account?.refresh()}>
       {#snippet banner(pageBusy?: boolean, messages?: boolean)}
         {@const busy = pageBusy ?? (refreshing || loadingTokens)}
         <div class="tools">
@@ -325,8 +326,8 @@
           <button class="icon" disabled={busy} aria-label="Refresh"
             title="Refresh (⌘R)" onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>
           <button class="icon" title="Lock (⌘L)" aria-label="Lock" onclick={lock}><Lock size={15}/></button>
-          {#if controls.community}
-            <AccountMenu client={controls.community} refresh={accountTick}
+          {#if account}
+            <AccountMenu {account}
               onView={name => workspace?.showProfile(name)} onEdit={() => workspace?.editProfile()}
               onSignedOut={() => { workspace?.refreshPage(); }}/>
           {/if}
