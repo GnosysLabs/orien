@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 320 260">
+  <defs>
+    <radialGradient id="rind" cx=".35" cy=".22" r=".85">
+      <stop stop-color="#fff67b"/><stop offset=".6" stop-color="#ffdf13"/>
+      <stop offset=".92" stop-color="#ffb20d"/><stop offset="1" stop-color="#ed8d02"/>
+    </radialGradient>
+    <pattern id="pores" width="14" height="18" patternUnits="userSpaceOnUse" fill="#ed9300">
+      <circle cx="4" cy="5" r="1.2"/><circle cx="9" cy="14" r=".8"/>
+      <circle cx="13" cy="4" r=".7"/><circle cx="2" cy="16" r=".7"/>
+    </pattern>
+    <path id="fruit" d="M-6-54q6-10 13 0C60-45 57 35 14 50Q7 52 5 60Q-1 65-9 56C-11 51-29 50-40 27Q-64-33-6-54Z"/>
+    <g id="lemon">
+      <use xlink:href="#fruit" fill="url(#rind)"/>
+      <use xlink:href="#fruit" fill="url(#pores)" opacity=".55"/>
+      <path d="M-33-16q4-18 19-24" fill="none" stroke="#fffbb2" stroke-linecap="round" stroke-width="6"/>
+      <path d="M-13-52l8-1 5-9 6 10 10 3-12 1-7 7 1-9z" fill="#699125"/>
+    </g>
+    <g id="leaf">
+      <path d="M0 0Q-47-43-4-116Q53-48 0 0" fill="currentColor"/>
+      <path d="M0 0Q9-51-4-116Q53-48 0 0" fill="#b2cf42" opacity=".4"/>
+      <path d="M0 4Q8-40-3-105M2-21l17-28M2-40l-19-33M1-54l13-20" stroke="#b3d669" stroke-width="1.5" fill="none"/>
+    </g>
+    <g id="bloom">
+      <g fill="#fffef6">
+        <ellipse cy="-10" rx="7" ry="11"/>
+        <ellipse cy="-10" rx="7" ry="11" transform="rotate(72)"/>
+        <ellipse cy="-10" rx="7" ry="11" transform="rotate(144)"/>
+        <ellipse cy="-10" rx="7" ry="11" transform="rotate(216)"/>
+        <ellipse cy="-10" rx="7" ry="11" transform="rotate(288)"/>
+      </g>
+      <circle r="6" fill="#ffaa00"/><circle r="3" fill="#f7e42a"/>
+    </g>
+  </defs>
+  <path d="M0 0h320v260H0z" fill="#e7f3ac"/>
+  <g color="#487f28">
+    <use xlink:href="#leaf" transform="translate(63 97) rotate(-56) scale(1.3)"/>
+    <use xlink:href="#leaf" transform="translate(141 90) rotate(-18)"/>
+    <use xlink:href="#leaf" transform="translate(146 98) rotate(22) scale(1.25)"/>
+    <use xlink:href="#leaf" transform="translate(253 100) rotate(28) scale(1.13)"/>
+    <use xlink:href="#leaf" transform="translate(256 122) rotate(129) scale(1.24)"/>
+    <use xlink:href="#leaf" transform="translate(60 186) rotate(-139) scale(.86)"/>
+  </g>
+  <path d="M-8 168Q52 68 148 88T334 19M171 91l32 27M102 88l-4-52" fill="none" stroke="#647825" stroke-width="6"/>
+  <g color="#095535">
+    <use xlink:href="#leaf" transform="translate(96 92) rotate(-26)"/>
+    <use xlink:href="#leaf" transform="translate(52 111) rotate(-80)"/>
+    <use xlink:href="#leaf" transform="translate(113 108) rotate(163) scale(1.3)"/>
+    <use xlink:href="#leaf" transform="translate(164 90) rotate(60) scale(1.12)"/>
+    <use xlink:href="#leaf" transform="translate(226 98) rotate(88)"/>
+    <use xlink:href="#leaf" transform="translate(214 124) rotate(141) scale(1.13)"/>
+  </g>
+  <use xlink:href="#lemon" transform="translate(87 143) rotate(24)"/>
+  <use xlink:href="#lemon" transform="translate(218 156) rotate(-22) scale(1.12)"/>
+  <use xlink:href="#bloom" x="81" y="78"/>
+  <use xlink:href="#bloom" transform="translate(116 98) scale(.86)"/>
+  <use xlink:href="#bloom" transform="translate(262 71) rotate(-27) scale(.93)"/>
+  <use xlink:href="#bloom" transform="translate(158 180) rotate(24)"/>
+  <use xlink:href="#bloom" transform="translate(22 155) scale(.7)"/>
+</svg>

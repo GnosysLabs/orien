@@ -22,6 +22,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Check from '@lucide/svelte/icons/check';
+  import Mark from '../../components/Mark.svelte';
   import { display, packs, themes } from '../../preferences.svelte.ts';
   import { enabled as chimeOn, chime as playChime } from '../community/rewards.ts';
   import type { CommunityClient } from '../../services/community.ts';
@@ -293,7 +294,7 @@
               {@const classic = key === 'minimal' || key === 'obsidian'}
               <button class="theme orien" class:classic data-theme={key} aria-pressed={settings.theme === key}
                 onclick={() => settings.theme = key as keyof typeof themes}>
-                {#if !classic}<span class="art" aria-hidden="true"></span>{/if}
+                <span class="art" aria-hidden="true">{#if classic}<Mark size={38}/>{/if}</span>
                 <span class="name">
                   {t(name)}
                   {#if settings.theme === key}<Check size={14}/>{/if}
@@ -442,12 +443,11 @@
     background: var(--background); color: var(--ink); border: 1px solid var(--stroke);
     overflow: hidden; font-size: 12.5px; font-weight: 540;
   }
-  .theme.classic { grid-column: span 2; }
   .theme.orien[data-theme]:hover { border-color: var(--accent); }
   .theme:focus-visible, .theme[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 2px; }
   .art { display: block; width: 100%; aspect-ratio: 1.56; max-height: 115px; background: var(--scene) center / cover; }
   .name { display: flex; align-items: center; gap: 4px; padding: 0 10px; min-height: 36px; }
-  .classic .name { min-height: 46px; padding: 0 14px; }
+  .classic .art { display: grid; place-items: center; color: var(--accent); background: var(--rail); }
   .name :global(svg) { color: var(--accent); }
   .swatches { margin-left: auto; display: flex; }
   .swatches i { width: 10px; height: 10px; border-radius: 50%; margin-left: -2px; background: var(--selected); }
@@ -455,7 +455,6 @@
   .swatches i:last-child { background: var(--accent); }
   @media (max-width: 810px) {
     .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .theme.classic { grid-column: span 1; }
   }
   .credit { color: var(--dim); font-size: 12px; line-height: 1.5; }
   .link { display: inline; color: var(--accent); }

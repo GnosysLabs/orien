@@ -199,6 +199,126 @@
   --glow: #ffdfa9;
 }
 
+.orien[data-theme="moonrise"] {
+  color-scheme: dark;
+  --scene: url('../assets/themes/moonrise.svg');
+  --background: #070a10;
+  --rail: #0e1420;
+  --panel: #0b101a;
+  --surface: #182232;
+  --selected: #243349;
+  --stroke: #34435a;
+  --divider: #1c2636;
+  --ink: #f6f9ff;
+  --quiet: #d8e3f6;
+  --dim: #a9bbd8;
+  --accent: #d1e5ff;
+  --secondary: #83a4ec;
+  --good: #87e4c4;
+  --danger: #ff9d9d;
+  --glow: #1b2844;
+}
+
+.orien[data-theme="tokyo"] {
+  color-scheme: dark;
+  --scene: url('../assets/themes/tokyo.svg');
+  --background: #15091a;
+  --rail: #260d2a;
+  --panel: #1b0c24;
+  --surface: #391337;
+  --selected: #511647;
+  --stroke: #642550;
+  --divider: #391531;
+  --ink: #fff3fc;
+  --quiet: #ffd6f5;
+  --dim: #e6acca;
+  --accent: #ff84c6;
+  --secondary: #5deaff;
+  --good: #71efcf;
+  --danger: #ffaca2;
+  --glow: #451339;
+}
+
+.orien[data-theme="koi"] {
+  color-scheme: dark;
+  --scene: url('../assets/themes/koi.svg');
+  --background: #081516;
+  --rail: #102727;
+  --panel: #0d2020;
+  --surface: #173434;
+  --selected: #28413e;
+  --stroke: #3a514d;
+  --divider: #203736;
+  --ink: #fffaec;
+  --quiet: #e8ebd6;
+  --dim: #afc9c6;
+  --accent: #ff8862;
+  --secondary: #ffcc85;
+  --good: #79eaca;
+  --danger: #ffa5ac;
+  --glow: #253a32;
+}
+
+.orien[data-theme="mesa"] {
+  color-scheme: dark;
+  --scene: url('../assets/themes/mesa.svg');
+  --background: #210e0b;
+  --rail: #391b15;
+  --panel: #2e1612;
+  --surface: #46261e;
+  --selected: #593127;
+  --stroke: #6c4031;
+  --divider: #47261c;
+  --ink: #fff2d6;
+  --quiet: #ffdbbb;
+  --dim: #e8b798;
+  --accent: #65e8d9;
+  --secondary: #ff9652;
+  --good: #aff0b1;
+  --danger: #ffa5a4;
+  --glow: #572614;
+}
+
+.orien[data-theme="citrus"] {
+  color-scheme: light;
+  --scene: url('../assets/themes/citrus.svg');
+  --background: #fdffe9;
+  --rail: #f1f6c4;
+  --panel: #f7fbdb;
+  --surface: #e9f5c7;
+  --selected: #d6e999;
+  --stroke: #bed18d;
+  --divider: #e0e8bc;
+  --ink: #143321;
+  --quiet: #274d2c;
+  --dim: #466236;
+  --accent: #145832;
+  --secondary: #af5703;
+  --good: #006044;
+  --danger: #a32b1a;
+  --glow: #fff0ac;
+}
+
+.orien[data-theme="drift"] {
+  color-scheme: light;
+  --scene: url('../assets/themes/drift.svg');
+  --background: #faf7ff;
+  --rail: #eee5ff;
+  --panel: #f4efff;
+  --surface: #ece4ff;
+  --selected: #dbcbff;
+  --stroke: #cdb9f6;
+  --divider: #e6ddf5;
+  --ink: #2b194a;
+  --quiet: #473476;
+  --dim: #634b8a;
+  --accent: #5c2aba;
+  --secondary: #b23077;
+  --good: #006044;
+  --danger: #aa2350;
+  --glow: #f6dcff;
+}
+
 /* Keep the canvas tint separate from solid backgrounds used by menus and sheets. */
 .orien[data-theme]:not([data-theme="minimal"], [data-theme="obsidian"]) {
   background-image: radial-gradient(ellipse 72% 58% at 94% -12%, var(--glow), transparent 100%);

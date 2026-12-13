@@ -5,9 +5,10 @@ import { filters, type Filter } from './features/activity/activity.ts';
 declare const __ORIEN_PACKS__: Record<string, Pack>;
 export const packs = __ORIEN_PACKS__;
 export const themes = {
-  minimal: 'Dark', obsidian: 'Obsidian',
+  minimal: 'Dark', obsidian: 'Obsidian', moonrise: 'Moonrise', tokyo: 'Tokyo',
   alpenglow: 'Alpenglow', lagoon: 'Lagoon', nebula: 'Nebula', canopy: 'Canopy',
-  gilded: 'Gilded', sakura: 'Sakura', riviera: 'Riviera', groove: 'Groove',
+  gilded: 'Gilded', koi: 'Koi', mesa: 'Mesa', groove: 'Groove',
+  sakura: 'Sakura', riviera: 'Riviera', citrus: 'Citrus', drift: 'Drift',
 } as const;
 
 export type Theme = keyof typeof themes;
