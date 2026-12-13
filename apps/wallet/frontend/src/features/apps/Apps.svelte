@@ -287,14 +287,30 @@
           </div>
         {/if}
         {#if results.length}
-          <div class="grid">
+          <div class="grid" class:catalog={discover}>
             {#each results as app (app.id)}
               <div class="item">
+                {#if discover && 'screenshots' in app}
+                  {@const cover = asset(app.screenshots?.[0])}
+                  <div class="cover" aria-hidden="true">
+                    <Blocks size={32}/>
+                    {#if cover}
+                      {#key cover}
+                        <img src={cover} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"
+                          onerror={e => e.currentTarget.setAttribute('hidden', '')}/>
+                      {/key}
+                    {/if}
+                  </div>
+                {/if}
                 <button class="identity" disabled={!discover && !!pending} onclick={() => discover ? inspect(app.id) : act('open', app.id)}>
                   {@render icon(app)}
                   <span class="grow">
                     <strong>{app.name}</strong>
-                    <span class="sub">{discover && 'category' in app ? app.category || app.developer?.name || t('Apps') : app.version ? 'v' + app.version : app.id}</span>
+                    {#if discover}
+                      <span class="description">{app.description}</span>
+                    {:else}
+                      <span class="sub">{app.version ? 'v' + app.version : app.id}</span>
+                    {/if}
                   </span>
                 </button>
                 {#if !discover}
@@ -358,6 +374,24 @@
   strong, .sub { display: block; }
   strong { font-size: 14px; font-weight: 550; }
   .sub, .meta { font-size: 12px; color: var(--dim); margin-top: 4px; }
+  .catalog { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 18px; padding-top: 18px; }
+  .catalog .item {
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr; gap: 0 12px; overflow: hidden;
+    border: 1px solid var(--stroke); border-radius: 12px; background: var(--panel);
+  }
+  .cover {
+    grid-column: 1 / -1; position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9;
+    border-bottom: 1px solid var(--stroke); background: var(--surface); color: var(--dim);
+  }
+  .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--surface); }
+  .catalog .identity { padding: 16px 0 16px 16px; gap: 12px; }
+  .catalog .identity::after { content: ''; position: absolute; inset: 0; border-radius: 11px; }
+  .catalog .identity:focus-visible { box-shadow: none; }
+  .catalog .identity:focus-visible::after { box-shadow: inset 0 0 0 2px var(--accent); }
+  .catalog .action { position: relative; margin-right: 16px; }
+  .catalog strong { font-size: 15px; line-height: 1.3; }
+  .description { display: block; margin-top: 4px; color: var(--dim); font-size: 12.5px; line-height: 1.4; }
   .primary { color: var(--background); background: var(--ink); border-color: transparent; min-width: 64px; }
   .primary:enabled:hover { color: var(--background); background: var(--quiet); }
   .summary { gap: 12px; padding: 30px 0; }
