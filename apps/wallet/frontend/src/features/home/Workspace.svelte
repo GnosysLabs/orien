@@ -127,14 +127,11 @@
   const selected = $derived(filtered.find(row => row.key === key));
   const shown = $derived(panel === 'Payment details' && !selected ? null : panel);
 
-  let lastPanel = $state<Panel>('Payment details');
-  const restore = $derived(lastPanel === 'Payment details' && !filtered.length ? 'Notifications' : lastPanel);
   let toggle = $state<HTMLButtonElement>();
   let inspector = $state<HTMLDivElement>();
 
   function closeInspector() {
     if (!shown || sending) return;
-    lastPanel = shown;
     panel = null;
     if (inspector?.contains(document.activeElement)) {
       toggle?.focus({ preventScroll: true });
@@ -148,7 +145,6 @@
     onCurrency?.(next);
     drawer = false;
     key = undefined;
-    lastPanel = 'Payment details';
     panel = null;
     period = 'All time';
     tokenFilter = 'All';
