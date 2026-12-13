@@ -106,7 +106,13 @@
     <Settings size={slim ? 18 : 16}/>{#if !slim}<span>{t('Settings')}</span>{/if}
   </button>
   <button class="connection" aria-label={'Orien · ' + t(status)} onclick={() => open('Explorer')}>
-    <span class="ah-brand"><span class="wordmark"><span class="mark brand"></span>{#if !slim}<span class="word brand">ORIEN</span>{/if}</span><i class="ah-beat" class:ok={snapshot.overview.quorum}></i></span>
+    <span class="ah-brand" aria-hidden="true">
+      <span class="wordmark">
+        <span class="mark brand"></span>
+        {#if !slim}<span class="word brand"></span>{/if}
+      </span>
+      <i class="ah-beat" class:ok={snapshot.overview.quorum}></i>
+    </span>
   </button>
 </nav>
 
@@ -133,12 +139,17 @@
   .mining :global(svg) { color: var(--good); }
   small { font: 10.5px Menlo, monospace; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .connection { min-height: 49px; margin-top: 10px; padding: 0 24px; border-top: 1px solid var(--stroke); font-size: 12px; }
-  @font-face { font-family: Jost; src: url('../../../../ui/fonts/Jost.ttf') format('truetype'); font-weight: 100 900; }
   @keyframes brand-drift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
-  .brand { background-image: linear-gradient(115deg, #f4b6d4 0%, #b8c7ff 20%, #d3b6ff 38%, #a6ead6 56%, #f9dda4 74%, #f4b6d4 100%); background-size: 300% 300%; animation: brand-drift 12s ease-in-out infinite; }
-  .wordmark { display: inline-flex; align-items: center; gap: 0.26em; line-height: 1; font: 800 15px/1 "Jost", sans-serif; }
-  .wordmark .word { text-transform: uppercase; letter-spacing: 0.14em; margin-right: -0.14em; -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .mark { display: inline-block; flex: none; width: 1.08em; height: 1.08em; -webkit-mask: url('../../../../ui/mark.svg') center / contain no-repeat; mask: url('../../../../ui/mark.svg') center / contain no-repeat; }
+  .wordmark { display: inline-flex; align-items: center; gap: 0.26em; font-size: 15px; }
+  .brand {
+    background-image: linear-gradient(115deg, #f4b6d4 0%, #b8c7ff 20%, #d3b6ff 38%, #a6ead6 56%, #f9dda4 74%, #f4b6d4 100%);
+    background-size: 300% 300%;
+    animation: brand-drift 12s ease-in-out infinite;
+    -webkit-mask: var(--shape) center / contain no-repeat;
+    mask: var(--shape) center / contain no-repeat;
+  }
+  .mark { width: 1.08em; height: 1.08em; --shape: url('../../../../ui/mark.svg'); }
+  .word { width: 3.823em; height: 1em; --shape: url('../../assets/orien-wordmark.svg'); }
   .connection { justify-content: center; }
   .ah-brand { position: relative; display: flex; align-items: center; flex: none; }
   .ah-brand span { flex: none; }
