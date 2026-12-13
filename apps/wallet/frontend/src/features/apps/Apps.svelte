@@ -1,0 +1,382 @@
+<script lang="ts">
+  import { onMount, tick, type Snippet } from 'svelte';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+  import Blocks from '@lucide/svelte/icons/blocks';
+  import FolderOpen from '@lucide/svelte/icons/folder-open';
+  import Gamepad from '@lucide/svelte/icons/gamepad-2';
+  import Info from '@lucide/svelte/icons/info';
+  import Refresh from '@lucide/svelte/icons/refresh-cw';
+  import Search from '@lucide/svelte/icons/search';
+  import X from '@lucide/svelte/icons/x';
+  import { display } from '../../preferences.svelte.ts';
+  import { asset, issue, type Action, type AppsClient, type Installed, type Listing } from '../../services/apps.ts';
+
+  let { menu, banner, client, exit }: {
+    menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; client: AppsClient; exit: () => void;
+  } = $props();
+  const { t } = display();
+  type Tab = 'My Apps' | 'Discover' | 'In development';
+  type App = Installed | Listing;
+  let tab = $state<Tab>('My Apps');
+  let installed = $state.raw<Installed[]>([]);
+  let listings = $state.raw<Listing[]>([]);
+  let developer = $state(false);
+  let libraryError = $state('');
+  let storeError = $state('');
+  let failure = $state('');
+  let loading = $state(true);
+  let fetching = $state(false);
+  let fetched = false;
+  let pending = $state<{ kind: Action | 'folder'; id?: string }>();
+  let detail = $state<string>();
+  let confirming = $state(false);
+  let query = $state('');
+  let category = $state('');
+  let search = $state<HTMLInputElement>();
+  let scroller = $state<HTMLDivElement>();
+  let position = 0;
+  let revision = 0;
+  const mine = $derived(new Map(installed.map(a => [a.id, a])));
+  const store = $derived(new Map(listings.map(a => [a.id, a])));
+  const dev = $derived(developer || installed.some(a => a.dev));
+  const tabs = $derived<Tab[]>(dev ? ['My Apps', 'Discover', 'In development'] : ['My Apps', 'Discover']);
+  const discover = $derived(tab === 'Discover');
+  const list = $derived<App[]>(discover ? listings : installed.filter(a => a.dev === (tab === 'In development')));
+  const categories = $derived([...new Set(listings.map(a => a.category).filter(Boolean))].sort());
+  const results = $derived(list.filter(a => {
+    if (category && 'category' in a && a.category !== category) return false;
+    const name = 'developer' in a ? a.developer?.name : '';
+    return [a.name, a.description, name].join(' ').toLowerCase().includes(query.trim().toLowerCase());
+  }));
+  const selected = $derived(detail ? (discover ? store.get(detail) : mine.get(detail)) : undefined);
+  const busy = $derived(loading || !!pending || (discover && fetching));
+  const error = $derived(failure || libraryError || (discover ? storeError : ''));
+
+  async function readLibrary() {
+    const turn = ++revision;
+    try {
+      const value = await client.library();
+      if (revision !== turn) return;
+      installed = value.apps;
+      developer = value.developer;
+      libraryError = '';
+      if (!dev && tab === 'In development') home();
+      if (detail && !selected) detail = undefined;
+    } catch (e) { if (revision === turn) libraryError = issue(e); }
+    finally { if (revision === turn) loading = false; }
+  }
+
+  async function catalog() {
+    if (fetching) return;
+    fetching = true;
+    storeError = '';
+    try {
+      listings = await client.discover();
+      fetched = true;
+      if (!categories.includes(category)) category = '';
+    } catch (e) { storeError = issue(e); fetched = false; }
+    finally { fetching = false; }
+  }
+
+  async function sync() {
+    // A failed or offline sync must never prevent launching a local app.
+    try { if (await client.sync()) await readLibrary(); } catch { /* Retry on refresh. */ }
+  }
+
+  export async function refresh() {
+    if (pending) return;
+    loading = true;
+    failure = '';
+    if (discover || fetched) void catalog();
+    await readLibrary();
+    if (!libraryError) void sync();
+  }
+  onMount(() => { void refresh(); });
+
+  function switchTo(next: Tab) {
+    tab = next;
+    query = category = failure = '';
+    detail = undefined;
+    confirming = false;
+    if (scroller) scroller.scrollTop = 0;
+    if (next === 'Discover' && !fetched) void catalog();
+  }
+  export function home() { switchTo('My Apps'); }
+  function inspect(id: string) {
+    position = scroller?.scrollTop ?? 0;
+    detail = id;
+    failure = '';
+    confirming = false;
+    if (scroller) scroller.scrollTop = 0;
+    if (!id.endsWith('_dev') && !fetched) void catalog();
+  }
+  async function back() {
+    detail = undefined;
+    confirming = false;
+    failure = '';
+    await tick();
+    if (scroller) scroller.scrollTop = position;
+  }
+  export function keyboard(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      if (confirming) confirming = false;
+      else if (selected) void back();
+      else if (query) query = '';
+      else exit();
+    } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && search) {
+      event.preventDefault();
+      search.focus();
+    }
+  }
+
+  async function act(kind: Action | 'folder', id?: string) {
+    if (pending) return;
+    pending = { kind, id };
+    failure = '';
+    try {
+      if (kind === 'folder') {
+        const loaded = await client.folder();
+        if (!loaded) return;
+        await readLibrary();
+        switchTo('In development');
+        inspect(loaded);
+      } else if (id) {
+        await client.manage(kind, id);
+        if (kind === 'open') return;
+        if (kind === 'remove' && detail === id) await back();
+        await readLibrary();
+        if (!id.endsWith('_dev')) void sync();
+      }
+    } catch (e) { failure = issue(e); }
+    finally { pending = undefined; confirming = false; }
+  }
+
+  function picture(app: App) {
+    return 'icon_data' in app ? app.icon_data : asset(app.icon);
+  }
+  function permission(key: string) {
+    switch (key) {
+      case 'folder': return t('Read a folder you choose');
+      case 'leaderboard': return 'View leaderboards and post scores';
+      case 'pay': return 'Payments · unavailable in this build';
+      case 'signIn': return 'Wallet sign-in · unavailable in this build';
+      default: return key;
+    }
+  }
+</script>
+
+{#snippet icon(app: App)}
+  <span class="art">
+    <Blocks size={22}/>
+    {#if picture(app)}
+      {#key picture(app)}
+        <img alt="" src={picture(app) ?? undefined} referrerpolicy="no-referrer" onerror={e => e.currentTarget.setAttribute('hidden', '')}/>
+      {/key}
+    {/if}
+  </span>
+{/snippet}
+
+{#snippet actions(app: App, full = false)}
+  {@const local = mine.get(app.id)}
+  {@const offered = store.get(app.id)}
+  {@const update = !!local && !!offered && local.version !== offered.version}
+  {@const active = pending?.id === app.id}
+  {#if !local || (update && (full || discover))}
+    <button class="action primary" disabled={!!pending || !!libraryError || loading} onclick={() => act('add', app.id)}>
+      {active && pending?.kind === 'add' ? t('Loading…') : update ? t('Update') : t('Add')}
+    </button>
+  {/if}
+  {#if local && (!update || full || !discover)}
+    <button class="action" disabled={!!pending} onclick={() => act('open', app.id)}>
+      {active && pending?.kind === 'open' ? t('Loading…') : t('Open')}<ArrowUpRight size={14}/>
+    </button>
+  {/if}
+{/snippet}
+
+<div class="apps">
+  <header data-tauri-drag-region>
+    {@render menu()}
+    {#if selected}<button class="icon" aria-label={t('Back')} onclick={back}><ArrowLeft size={16}/></button>{/if}
+    <h1><Blocks size={17}/>{t('Apps')}</h1>
+    <span class="drag" data-tauri-drag-region></span>
+    {#if !banner}<button class="icon" aria-label={t('Refresh')} disabled={busy} onclick={refresh}><Refresh size={15}/></button>{/if}
+    {@render banner?.(busy, true)}
+  </header>
+  <div class="body">
+    <nav aria-label={t('Apps')}>
+      {#each tabs as section}
+        <button aria-pressed={tab === section} onclick={() => switchTo(section)}>{t(section)}</button>
+      {/each}
+      <span class="grow"></span>
+      {#if !selected && tab === 'In development' && developer}
+        <button class="action" disabled={!!pending} onclick={() => act('folder')}><FolderOpen size={15}/>{t('Load a folder')}</button>
+      {:else if !selected && (discover || list.length > 6 || query)}
+        <label class="search"><Search size={15}/><input bind:this={search} bind:value={query} placeholder={t('Search apps')} aria-label={t('Search apps')}/>
+          {#if query}<button class="icon" aria-label={t('Close')} onclick={() => query = ''}><X size={13}/></button>{/if}
+        </label>
+      {/if}
+    </nav>
+    {#if error}
+      <div class="notice" role="alert">
+        <span class="grow">{error}</span>
+        {#if failure}<button class="icon" aria-label={t('Close')} onclick={() => failure = ''}><X size={15}/></button>
+        {:else}<button class="action" disabled={busy} onclick={refresh}>{t('Try again')}</button>{/if}
+      </div>
+    {/if}
+    <div class="scroll" bind:this={scroller}>
+      {#if selected}
+        {@const app = selected}
+        {@const local = mine.get(app.id)}
+        {@const listing = store.get(app.id)}
+        <article>
+          <div class="summary">
+            {@render icon(app)}
+            <div class="grow">
+              <h2>{app.name}</h2>
+              <p class="meta">{listing?.developer?.name ?? (local?.dev ? t('In development') : t('Apps'))}
+                {#if app.version} · v{app.version}{/if}
+                {#if listing?.category} · <span class="category">{listing.category}</span>{/if}
+              </p>
+            </div>
+            {@render actions(app, true)}
+          </div>
+          {#if listing?.screenshots?.length}
+            <div class="shots" aria-label={t('Screenshots')}>
+              {#each listing.screenshots as shot, i}
+                {#if asset(shot)}<img src={asset(shot)} loading="lazy" alt={app.name + ' ' + (i + 1)} referrerpolicy="no-referrer"/>{/if}
+              {/each}
+            </div>
+          {/if}
+          <div class="details">
+            <div>
+              <h3>{t('About')}</h3>
+              <p class="about">{listing?.about || app.description || app.name}</p>
+              {#if app.bestWithController}<p class="controller"><Gamepad size={16}/>Best with a controller</p>{/if}
+            </div>
+            <div class="access">
+              {#if listing && local && listing.version !== local.version}
+                <h3>{t('Update')}</h3><p>v{local.version} → v{listing.version}</p>
+              {/if}
+              <h3>{t('Permissions')}</h3>
+              {#each app.permissions as key}<p>{permission(key)}</p>{:else}<p>None requested</p>{/each}
+              {#if app.servers.length}
+                <h3>{t('Servers')}</h3>
+                {#each app.servers as server}<p>{server}</p>{/each}
+              {/if}
+              {#if local}
+                <div class="remove">
+                  {#if confirming}
+                    <p>Remove {app.name} from {t(local.dev ? 'In development' : 'My Apps')}? {local.dev ? 'Your project folder will stay intact.' : 'Local app data may be lost.'}</p>
+                    <button class="action" disabled={!!pending} onclick={() => confirming = false}>{t('Cancel')}</button>
+                    <button class="action" disabled={!!pending} onclick={() => act('remove', app.id)}>{t('Remove')}</button>
+                  {:else}
+                    <button class="action" disabled={!!pending} onclick={() => confirming = true}>{t('Remove')}</button>
+                  {/if}
+                </div>
+              {/if}
+            </div>
+          </div>
+        </article>
+      {:else}
+        {#if discover && categories.length > 1}
+          <div class="filters">
+            {#each ['', ...categories] as value}
+              <button class="category" aria-pressed={category === value} onclick={() => category = value}>{value || t('All')}</button>
+            {/each}
+          </div>
+        {/if}
+        {#if results.length}
+          <div class="grid">
+            {#each results as app (app.id)}
+              <div class="item">
+                <button class="identity" disabled={!discover && !!pending} onclick={() => discover ? inspect(app.id) : act('open', app.id)}>
+                  {@render icon(app)}
+                  <span class="grow">
+                    <strong>{app.name}</strong>
+                    <span class="sub">{discover && 'category' in app ? app.category || app.developer?.name || t('Apps') : app.version ? 'v' + app.version : app.id}</span>
+                  </span>
+                </button>
+                {#if !discover}
+                  <button class="icon" title={t('About')} aria-label={t('About') + ' ' + app.name} onclick={() => inspect(app.id)}><Info size={15}/></button>
+                {/if}
+                {@render actions(app)}
+              </div>
+            {/each}
+          </div>
+        {:else if busy}
+          <div class="empty" role="status">{t('Loading…')}</div>
+        {:else if !error}
+          <div class="empty">
+            {#if query || category}{t('No results')}
+            {:else if discover}No apps available right now.
+            {:else if tab === 'My Apps'}
+              <Blocks size={28}/>
+              <p>Apps you add will appear here.</p>
+              <button class="action" onclick={() => switchTo('Discover')}>{t('Explore Discover')}</button>
+            {:else}
+              <FolderOpen size={26}/>
+              <p>Load a project folder with index.html and orien-app.json.</p>
+            {/if}
+          </div>
+        {/if}
+      {/if}
+    </div>
+  </div>
+</div>
+
+<style>
+  .apps, .body { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+  header, h1, nav, .search, .filters, .item, .identity, .summary, .controller, .notice {
+    display: flex; align-items: center; gap: 8px;
+  }
+  header { flex: none; height: 50px; padding: 0 20px 0 var(--traffic, 26px); border-bottom: 1px solid var(--stroke); }
+  h1 { font-size: 13px; font-weight: 540; }
+  .drag { flex: 1; align-self: stretch; }
+  .body { margin-left: var(--inset, 0px); flex: 1; --pad: clamp(22px, 2.6vw, 40px); }
+  .grow { flex: 1; min-width: 0; }
+  nav { flex: none; height: 56px; padding: 0 var(--pad); gap: 21px; border-bottom: 1px solid var(--stroke); }
+  nav > button:not(.action) { height: 100%; font-size: 13px; font-weight: 520; padding: 2px 1px 0; color: var(--dim); border-bottom: 2px solid transparent; }
+  nav > button[aria-pressed=true] { color: var(--ink); border-color: var(--accent); }
+  nav > button:hover, .filters button:hover, .identity:hover strong { color: var(--accent); }
+  .apps button:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
+  .search { width: clamp(160px, 17vw, 260px); min-height: 31px; color: var(--dim); border: 1px solid var(--stroke); border-radius: 6px; padding-left: 9px; }
+  .search input { color: var(--ink); font-size: 12.5px; flex: 1; min-width: 0; }
+  .search input::placeholder { color: var(--dim); }
+  .search .icon { min-height: 28px; }
+  .notice { padding: 9px var(--pad); background: var(--surface); font-size: 13px; }
+  .scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--pad) 36px; }
+  .empty { height: 75%; text-align: center; }
+  .filters { padding: 18px 0 2px; gap: 20px; flex-wrap: wrap; color: var(--dim); font-size: 12.5px; }
+  .filters [aria-pressed=true] { color: var(--ink); font-weight: 550; }
+  .category, .sub { text-transform: capitalize; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); column-gap: clamp(24px, 3vw, 56px); }
+  .item { min-width: 0; min-height: 96px; border-bottom: 1px solid var(--divider); }
+  .identity { text-align: left; flex: 1; gap: 14px; min-width: 0; padding: 14px 0; }
+  .art { display: grid; place-items: center; width: 54px; height: 54px; flex: none; border-radius: 12px; overflow: hidden; position: relative; background: var(--surface); color: var(--dim); }
+  .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--panel); }
+  strong, .sub { display: block; }
+  strong { font-size: 14px; font-weight: 550; }
+  .sub, .meta { font-size: 12px; color: var(--dim); margin-top: 4px; }
+  .primary { color: var(--background); background: var(--ink); border-color: transparent; min-width: 64px; }
+  .primary:enabled:hover { color: var(--background); background: var(--quiet); }
+  .summary { gap: 12px; padding: 30px 0; }
+  .summary .art { width: 82px; height: 82px; border-radius: 18px; margin-right: 6px; }
+  h2 { font-size: 22px; font-weight: 590; letter-spacing: -.025em; }
+  h3 { font-size: 14px; font-weight: 550; margin: 0 0 10px; }
+  .shots { display: flex; overflow-x: auto; gap: 14px; margin-bottom: 26px; scroll-snap-type: x proximity; }
+  .shots img { flex: none; object-fit: contain; max-width: 100%; height: clamp(185px, 29vh, 340px); border-radius: 8px; background: var(--panel); scroll-snap-align: start; }
+  .details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 30%); gap: 7%; padding-top: 24px; border-top: 1px solid var(--stroke); }
+  article p { color: var(--quiet); font-size: 13px; line-height: 1.6; }
+  .about { white-space: pre-line; max-width: 78ch; }
+  .controller { margin-top: 18px; }
+  .access p { font-size: 12.5px; }
+  .access h3:not(:first-child), .remove { margin-top: 24px; }
+  .remove p { margin: 0 0 10px; }
+  .remove button { margin-right: 5px; }
+  @media(max-width: 800px) {
+    nav { gap: 11px; }
+    .details { grid-template-columns: 1fr; gap: 24px; }
+    .summary { flex-wrap: wrap; }
+  }
+</style>

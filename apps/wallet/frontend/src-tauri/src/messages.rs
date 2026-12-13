@@ -130,6 +130,11 @@ pub(super) struct Network {
 }
 
 impl Network {
+    pub(super) fn check_login(&self, app: &AppHandle) -> Result<()> {
+        if login(app)? != self.cookie { return Err("account-changed"); }
+        Ok(())
+    }
+
     pub(super) fn signed_in(&self) -> bool {
         self.cookie.is_some()
     }

@@ -9,6 +9,7 @@
   import { ActivityProfiles } from '../activity/profiles.ts';
   import { setupRobots } from '../../services/robots.ts';
   import { indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
+  import Apps from '../apps/Apps.svelte';
   import Community from '../community/Community.svelte';
   import { tipWallet } from '../community/tips.ts';
   import { FeedMemory } from '../community/feed.svelte.ts';
@@ -38,7 +39,8 @@
   const overlay = $derived(compact && drawer);
   $effect(() => { if (!compact) drawer = false; });
   let main = $state<HTMLElement>();
-  let page = $state<'Explorer' | 'Messages' | 'Mining' | 'Feed' | 'Staking'>();
+  let apps = $state<Apps>();
+  let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Feed' | 'Staking'>();
   let staking = $state<Staking>();
   let community = $state<Community>();
   // A profile asked for from another page, shown once the feed is up.
@@ -72,7 +74,7 @@
   let savedScroll = 0;
 
   export function refreshPage() {
-    const active = community ?? messages ?? explorer ?? mining ?? staking;
+    const active = apps ?? community ?? messages ?? explorer ?? mining ?? staking;
     if (!active) return false;
     void active.refresh();
     // Mining also needs a fresh wallet snapshot for rewards and connectivity.
@@ -167,9 +169,10 @@
       return;
     }
     drawer = false;
-    if (next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Feed' || (next === 'Staking' && controls?.staking)) {
+    if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Feed' || (next === 'Staking' && controls?.staking)) {
       if (next === page) {
-        if (next === 'Explorer') explorer?.home();
+        if (next === 'Apps') apps?.home();
+        else if (next === 'Explorer') explorer?.home();
         else if (next === 'Messages') messages?.home();
         else if (next === 'Feed') community?.home();
         return;
@@ -231,7 +234,7 @@
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
     if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
-      else if (!overlay) (community ?? messages ?? explorer ?? mining ?? staking)?.keyboard(event);
+      else if (!overlay) (apps ?? community ?? messages ?? explorer ?? mining ?? staking)?.keyboard(event);
       return;
     }
     if (event.key === 'Escape') {
@@ -272,7 +275,9 @@
 
   {#if page}
     <div class="page" inert={overlay}>
-      {#if page === 'Mining'}
+      {#if page === 'Apps' && controls?.apps}
+        <Apps bind:this={apps} {menu} {banner} client={controls.apps} exit={leavePage}/>
+      {:else if page === 'Mining'}
         <Mining bind:this={mining} {menu} {banner} {snapshot} {miner} read={controls?.explore}
           exit={leavePage} rewards={showMiningRewards}/>
       {:else if page === 'Staking' && controls?.staking}

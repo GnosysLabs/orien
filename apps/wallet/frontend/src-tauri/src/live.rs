@@ -50,7 +50,11 @@ pub fn configure<R: Runtime>(
     // the server died and a different process took its place.
     let child = RefCell::new(server);
     let guard = plugin::Builder::<R>::new("live")
-        .on_navigation(move |_, next| {
+        .on_navigation(move |view, next| {
+            // Mini apps have their own protocol and per-window navigation guard.
+            if view.label().starts_with("miniapp-") {
+                return true;
+            }
             next.origin() == url.origin() && matches!(child.borrow_mut().try_wait(), Ok(None))
         })
         .build();

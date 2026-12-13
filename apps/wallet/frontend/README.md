@@ -70,6 +70,14 @@ Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools inst
 - If confirmation is interrupted, refresh and check Activity. Review the signed order under Pending. Resume requires its exact digest and order number. A changed, finished or conflicting order cannot authorize a fresh payment. Non-payment orders must be handled by their original app. A final receipt shows the fee, time and order ID and links to the corresponding history row. Save as contact writes the 1.x address book locally. Background vault sync remains in 1.x.
 - Receive uses the same plain address for copy, QR and the system share sheet. When the system accepts files, sharing includes a locally drawn PNG with the address. Copy remains available if the browser lacks sharing or QR generation fails.
 
+### Apps
+
+- In the desktop build, open Apps to see the shared library on this Mac. Choose a title in My Apps or its Open button to launch a resizable window. Opening it again brings that window forward. Other apps can stay open alongside it.
+- Discover lists published apps, details, permissions and updates. The native host checks the package hash and approval signature. Close an app before updating or removing it. Removing an app can delete its local data.
+- If account sync is enabled, opening Apps, refreshing, adding or removing reconciles the library with Orien Network. Apps use local storage when offline. A successful pull enables save sync for that window. Development copies stay local.
+- With Developer Mode enabled, use In development → Load a folder. Select the directory containing `orien-app.json` and `index.html`. Removing a development copy leaves its source folder intact.
+- Mini apps can use declared leaderboards and read a folder the user selects. They cannot invoke wallet commands, request payments or sign wallet proofs in this build.
+
 ### Community
 
 - Open Feed to read People, Following or Network. Choose a name to visit a profile, a time to open a thread, or a hashtag to filter the feed. Cmd+K searches people, tags and posts. Escape steps back. On narrow screens, Explore and About show the information from the desktop sidebar.
@@ -118,5 +126,5 @@ The Mac app above uses `src/desktop` and its own Rust commands. The separate `pn
 
 1. Extend validator resolution and add stable order identifiers. Check lock and resume behavior with disposable profiles.
 2. Coordinate a shared writer across all releases and the CLI before allowing them to sign concurrently. The ORN payment controls are optional and the legacy host prototype has no signing capability.
-3. Expand the Solana history, contacts, explorer and staking views. Port mini apps independently. Keep signing, recovery and approvals behind the existing native controls as their screens move over.
+3. Expand the Solana history, contacts, explorer and staking views. Keep signing, recovery and approvals behind the existing native controls as their screens move over.
 4. Check parity across desktop and mobile, including cold start, long histories, memory use, language changes and offline behavior. Keep shipping 1.x until the native build and rollback path have been validated.

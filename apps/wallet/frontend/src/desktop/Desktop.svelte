@@ -103,7 +103,7 @@
     if (!workspace?.refreshPage()) void refresh();
   }
 
-  async function network<T>(command: 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
+  async function network<T>(command: 'apps_request' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
     | 'validator_page_read' | 'validator_page_save' | 'validator_picture_remove',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
@@ -127,6 +127,13 @@
     : { action: order.action, validator: order.validator, amount: order.amount };
 
   const controls: WalletControls = {
+    apps: {
+      library: () => network('apps_request', { request: { kind: 'installed' } }),
+      discover: () => network('apps_request', { request: { kind: 'discover' } }),
+      sync: () => network('apps_request', { request: { kind: 'sync' } }),
+      folder: () => network('apps_request', { request: { kind: 'folder' } }),
+      manage: (kind, id) => network('apps_request', { request: { kind, id } }),
+    },
     community: {
       request: (viewer, request) => network('community_request', { viewer, request }),
       refreshAfterTip: () => { void refresh(true); },

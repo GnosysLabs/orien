@@ -77,7 +77,7 @@
         {#if slim}<hr/>{:else}<h2>{t(group.title)}</h2>{/if}
       {/if}
       {#each group.links as [label, Icon]}
-        {@const future = (label === 'Feed' && !controls?.community) || (label === 'Staking' && !controls?.staking) || label === 'Apps'}
+        {@const future = (label === 'Feed' && !controls?.community) || (label === 'Staking' && !controls?.staking) || (label === 'Apps' && !controls?.apps)}
         {@const current = label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}
         {@const unread = label === 'Messages' && messagesUnread}
         <div class:quick={label === 'Mining' && !!quick}>

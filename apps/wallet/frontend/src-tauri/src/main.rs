@@ -2,10 +2,29 @@
 #[allow(dead_code)]
 #[path = "../../../src/activity.rs"]
 mod activity;
+mod apps;
+use apps::profile_dir as folder;
 #[allow(dead_code)]
 #[path = "../../../src/biometric.rs"]
 mod biometric;
 mod community;
+mod board {
+    use serde_json::Value;
+    use std::time::Duration;
+    include!("../../../src/miniapps/catalog.rs");
+
+    fn agent() -> ureq::Agent {
+        ureq::AgentBuilder::new()
+            .redirects(0)
+            .timeout(Duration::from_secs(15))
+            .user_agent(concat!("orien-wallet/", env!("CARGO_PKG_VERSION")))
+            .build()
+    }
+
+    pub fn base() -> &'static str {
+        "https://orien.network"
+    }
+}
 #[allow(dead_code)]
 #[path = "../../../src/contacts.rs"]
 mod contacts;
@@ -207,12 +226,23 @@ fn main() {
 
     builder
         .manage(Mutex::new(Session::default()))
+        .plugin(tauri_plugin_dialog::init())
+        .register_asynchronous_uri_scheme_protocol(apps::SCHEME, |ctx, request, responder| {
+            apps::serve(ctx.app_handle(), ctx.webview_label(), request, responder)
+        })
         .plugin(
             tauri_plugin_window_state::Builder::default()
+                .with_filter(|label| label == "main")
                 .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
                 .build(),
         )
         .on_window_event(|window, event| {
+            if window.label() != "main" {
+                return;
+            }
+            if matches!(event, tauri::WindowEvent::Destroyed) {
+                apps::close_all(window.app_handle());
+            }
             if let tauri::WindowEvent::Focused(focused) = event {
                 let mut state = session(window.app_handle());
                 state.expire();
@@ -223,7 +253,8 @@ fn main() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(apps::wallet_only(tauri::generate_handler![
+            apps::apps_request,
             unlock,
             lock,
             check_session,
@@ -250,7 +281,7 @@ fn main() {
             read_profile,
             wallet_balances,
             read_solana
-        ])
+        ]))
         .run(context)
         .expect("Could not start Orien Wallet 2.0");
 }

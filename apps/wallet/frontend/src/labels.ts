@@ -1,5 +1,7 @@
 // Only UI copy is translated. Names, addresses and quantities never enter the dictionary.
 export const labels = [
+  'My Apps', 'Discover', 'In development', 'Load a folder', 'Explore Discover', 'Screenshots',
+  'Add', 'Update', 'Permissions', 'Servers', 'Read a folder you choose', 'Search apps',
   'This computer', 'Your rigs', 'Stop mining', 'Start mining', 'Stopped', 'Getting ready…', 'Starting…',
   'Getting ready (about a minute)', 'Your speed', 'Last 30 minutes', '30 min ago', 'now', 'Last reward',
   'Start mining to see your speed here.', 'none yet', 'Your share', 'any moment', 'Processor', 'Memory',
