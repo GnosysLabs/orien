@@ -27,7 +27,7 @@
     ],
     "withGlobalTauri": true,
     "security": {
-      "csp": "default-src 'none'; script-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data: https://*.klipy.com; media-src data:; frame-src https://orien.network/embed/youtube/; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+      "csp": "default-src 'none'; script-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data: https://*.klipy.com; media-src data:; font-src 'self' data:; frame-src https://orien.network/embed/youtube/; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'",
       "capabilities": [{
         "identifier": "desktop",
         "windows": ["main"],
