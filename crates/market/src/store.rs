@@ -314,6 +314,14 @@ impl Store {
                  width INTEGER NOT NULL,
                  height INTEGER NOT NULL
              );
+             -- Emoji reactions on direct messages, as in the group chat.
+             CREATE TABLE IF NOT EXISTS message_reactions (
+                 message INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+                 account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                 emoji TEXT NOT NULL,
+                 created INTEGER NOT NULL,
+                 PRIMARY KEY (message, account, emoji)
+             );
              CREATE TABLE IF NOT EXISTS blocks (
                  blocker INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
                  blocked INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -413,6 +421,15 @@ impl Store {
         )?;
         if !has_block_time {
             self.db.execute("ALTER TABLE blocks ADD COLUMN at INTEGER NOT NULL DEFAULT 0", [])?;
+        }
+        let has_reply: bool = self.db.query_row(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('messages') WHERE name = 'reply_to'",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_reply {
+            // The message a message answers, quoted above it (as in the group chat).
+            self.db.execute("ALTER TABLE messages ADD COLUMN reply_to INTEGER REFERENCES messages(id) ON DELETE SET NULL", [])?;
         }
         let has_cleared: bool = self.db.query_row(
             "SELECT COUNT(*) > 0 FROM pragma_table_info('conversations') WHERE name = 'buyer_cleared'",
@@ -1065,7 +1082,7 @@ mod tests {
         let mine = store.conversations(2).unwrap();
         assert_eq!((mine.len(), mine[0].id, mine[0].listing, mine[0].last.as_ref().unwrap().body.as_str()), (1, 7, Some(1), "Hi"));
         let direct = store.direct_conversation(2, "Maya").unwrap();
-        store.send(direct, 2, "Hello").unwrap();
+        store.send(direct, 2, "Hello", None).unwrap();
         assert_eq!(store.conversations(1).unwrap().len(), 2);
         drop(store);
         Store::open(&path).unwrap();

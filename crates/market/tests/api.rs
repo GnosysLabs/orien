@@ -431,6 +431,54 @@ async fn a_direct_message_can_be_a_klipy_gif() {
 }
 
 #[tokio::test]
+async fn direct_messages_take_reactions_and_replies_as_the_group_chat_does() {
+    let market = Market::screened("stolen");
+    let maya = sign_in_for_tests(&market.app, "Maya");
+    let sam = sign_in_for_tests(&market.app, "Sam");
+    let lea = sign_in_for_tests(&market.app, "Lea");
+    let (_, body) = market.ask("POST", "/api/market/users/maya/messages", Some(&sam), Some(json!({ "body": "Are you coming to the meetup tonight?" }))).await;
+    let conversation = body["conversation"].as_i64().unwrap();
+    let first = body["message"]["id"].as_i64().unwrap();
+    let thread = format!("/api/market/conversations/{conversation}");
+
+    // A reply quotes what it answers; older apps still read its own words.
+    let (status, body) = market.ask("POST", &format!("{thread}/messages"), Some(&maya), Some(json!({ "body": "Yes!", "reply_to": first }))).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["message"]["body"], "Yes!");
+    assert_eq!(body["message"]["reply_to"]["author_name"], "Sam");
+    assert_eq!(body["message"]["reply_to"]["body"], "Are you coming to the meetup tonight?");
+    let answer = body["message"]["id"].as_i64().unwrap();
+    // Only a message of the same conversation.
+    let (_, other) = market.ask("POST", "/api/market/users/lea/messages", Some(&sam), Some(json!({ "body": "hi" }))).await;
+    let elsewhere = other["message"]["id"].as_i64().unwrap();
+    let (status, _) = market.ask("POST", &format!("{thread}/messages"), Some(&maya), Some(json!({ "body": "?", "reply_to": elsewhere }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Reactions toggle, and both sides see who left them.
+    let react = |id: i64| format!("{thread}/messages/{id}/react");
+    let (status, body) = market.ask("POST", &react(answer), Some(&sam), Some(json!({ "emoji": "🔥" }))).await;
+    assert_eq!((status, body["on"].as_bool()), (StatusCode::OK, Some(true)));
+    market.ask("POST", &react(answer), Some(&maya), Some(json!({ "emoji": "🔥" }))).await;
+    market.ask("POST", &react(first), Some(&maya), Some(json!({ "emoji": "👏" }))).await;
+    let (_, read) = market.ask("GET", &thread, Some(&sam), None).await;
+    let messages = read["messages"].as_array().unwrap();
+    assert_eq!(messages[0]["reactions"], json!([{ "emoji": "👏", "count": 1, "me": false, "names": ["Maya"] }]));
+    assert_eq!(messages[1]["reactions"], json!([{ "emoji": "🔥", "count": 2, "me": true, "names": ["Sam", "Maya"] }]));
+    assert_eq!(messages[1]["reply_to"]["id"], first);
+    let (_, body) = market.ask("POST", &react(answer), Some(&sam), Some(json!({ "emoji": "🔥" }))).await;
+    assert_eq!(body["on"].as_bool(), Some(false), "a second tap takes it back");
+    let (_, read) = market.ask("GET", &thread, Some(&maya), None).await;
+    assert_eq!(read["messages"][1]["reactions"], json!([{ "emoji": "🔥", "count": 1, "me": true, "names": ["Maya"] }]));
+
+    // Not an emoji, not one's conversation, or not its message: refused.
+    assert_eq!(market.ask("POST", &react(answer), Some(&sam), Some(json!({ "emoji": "hi" }))).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(market.ask("POST", &react(answer), Some(&lea), Some(json!({ "emoji": "🔥" }))).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(market.ask("POST", &react(elsewhere), Some(&maya), Some(json!({ "emoji": "🔥" }))).await.0, StatusCode::BAD_REQUEST);
+    // A message without reactions or a reply carries neither field.
+    assert!(read["messages"][0].get("reply_to").is_none());
+}
+
+#[tokio::test]
 async fn anyone_messages_anyone_by_name() {
     let market = Market::screened("stolen");
     let maya = sign_in_for_tests(&market.app, "Maya");
@@ -1808,8 +1856,8 @@ async fn direct_messages_are_translated_only_for_their_two_people_and_never_when
     let (maya_id, sam_id) = (ids("Maya"), ids("Sam"));
     let (conversation, from_sam, from_maya) = store_for_tests(&market.app, |store| {
         let c = store.direct_conversation(sam_id, "Maya").unwrap();
-        let a = store.send(c, sam_id, "你好，我想买").unwrap().0.id;
-        let b = store.send(c, maya_id, "hello").unwrap().0.id;
+        let a = store.send(c, sam_id, "你好，我想买", None).unwrap().0.id;
+        let b = store.send(c, maya_id, "hello", None).unwrap().0.id;
         (c, a, b)
     });
     let path = format!("/api/market/conversations/{conversation}/translate");

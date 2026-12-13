@@ -14,6 +14,8 @@ pub const NEW_CONVERSATIONS_A_DAY: i64 = 10;
 pub const MESSAGES_A_DAY: i64 = 300;
 /// A GIF message's text, for previews, alerts and apps that don't show GIFs yet.
 pub const GIF_BODY: &str = "GIF";
+/// How much of an answered message is quoted.
+const QUOTE: usize = 120;
 
 const DAY: u64 = 24 * 3600;
 
@@ -34,6 +36,15 @@ pub struct Message {
     /// body says "GIF", so older apps and previews still read sensibly.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gif: Option<serde_json::Value>,
+    /// The message this one answers, quoted: its id, who wrote it and the
+    /// start of its words. Older apps leave it out and show the answer's
+    /// own words, which still read on their own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reply_to: Option<serde_json::Value>,
+    /// Emoji reactions, as the group chat has them: emoji, count, whether
+    /// the reader left it (`me`), and who did (`names`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reactions: Vec<serde_json::Value>,
 }
 
 /// What kind of message, with its amount.
@@ -338,20 +349,141 @@ impl Store {
 
     /// Adds a message, already checked by `may_send` and screened. Returns
     /// the email to send the other side, if they should be told.
-    pub fn send(&self, conversation: i64, sender: i64, body: &str) -> Result<(Message, Option<Notice>)> {
-        self.post_message(conversation, sender, &Store::message_text(body)?, Kind::Text)
+    pub fn send(&self, conversation: i64, sender: i64, body: &str, reply_to: Option<i64>) -> Result<(Message, Option<Notice>)> {
+        let body = Store::message_text(body)?;
+        self.check_reply(conversation, sender, reply_to)?;
+        let (mut message, notice) = self.post_message(conversation, sender, &body, Kind::Text)?;
+        self.keep_reply(&mut message, reply_to)?;
+        Ok((message, notice))
     }
 
     /// Adds a GIF picked in KLIPY's search, on its own, as a message.
-    pub fn send_gif(&self, conversation: i64, sender: i64, gif: &crate::community::Gif) -> Result<(Message, Option<Notice>)> {
+    pub fn send_gif(&self, conversation: i64, sender: i64, gif: &crate::community::Gif, reply_to: Option<i64>) -> Result<(Message, Option<Notice>)> {
         gif.checked()?;
+        self.check_reply(conversation, sender, reply_to)?;
         let (mut message, notice) = self.post_message(conversation, sender, GIF_BODY, Kind::Gif)?;
+        self.keep_reply(&mut message, reply_to)?;
         self.db.execute(
             "INSERT INTO message_gifs (message, gif, url, preview, width, height) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![message.id, gif.id_text(), gif.url, gif.preview, gif.width, gif.height],
         )?;
         message.gif = self.message_gif(message.id)?;
         Ok((message, notice))
+    }
+
+    /// Whether `sender` may answer `reply_to`: a message of this
+    /// conversation that they can still see (not from before they deleted it).
+    pub fn check_reply(&self, conversation: i64, sender: i64, reply_to: Option<i64>) -> Result<()> {
+        let Some(target) = reply_to else { return Ok(()) };
+        let (buyer, _) = self.sides(conversation, sender)?;
+        let cleared = self.cleared(conversation, sender == buyer)?;
+        let there: bool = self.db.query_row(
+            "SELECT COUNT(*) > 0 FROM messages WHERE id = ?1 AND conversation = ?2 AND id > ?3",
+            params![target, conversation, cleared],
+            |row| row.get(0),
+        )?;
+        if !there {
+            bail!("that message is gone");
+        }
+        Ok(())
+    }
+
+    fn keep_reply(&self, message: &mut Message, reply_to: Option<i64>) -> Result<()> {
+        if let Some(target) = reply_to {
+            self.db.execute("UPDATE messages SET reply_to = ?2 WHERE id = ?1", params![message.id, target])?;
+            message.reply_to = self.message_quote(target)?;
+        }
+        Ok(())
+    }
+
+    /// The start of an answered message, as the group chat quotes one.
+    fn message_quote(&self, target: i64) -> Result<Option<serde_json::Value>> {
+        let found: Option<(String, String, String)> = self
+            .db
+            .query_row(
+                "SELECT a.name, m.body, m.kind FROM messages m JOIN accounts a ON a.id = m.sender WHERE m.id = ?1",
+                [target],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .optional()?;
+        let Some((name, body, kind)) = found else { return Ok(None) };
+        let words: String = body.split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut short: String = words.chars().take(QUOTE).collect();
+        if short.chars().count() < words.chars().count() {
+            short.push('…');
+        }
+        Ok(Some(serde_json::json!({ "id": target, "author_name": name, "body": short, "kind": kind })))
+    }
+
+    /// Adds `emoji` from `account` to a message of their conversation, or
+    /// takes it back. Gives whether it is on, and who wrote the message.
+    pub fn message_react(&self, conversation: i64, account: i64, message: i64, emoji: &str) -> Result<(bool, i64)> {
+        if !crate::community::is_reaction(emoji) {
+            bail!("that reaction isn't an emoji");
+        }
+        let (buyer, seller) = self.sides(conversation, account)?;
+        let other = if account == buyer { seller } else { buyer };
+        let cleared = self.cleared(conversation, account == buyer)?;
+        let sender: Option<i64> = self
+            .db
+            .query_row(
+                "SELECT sender FROM messages WHERE id = ?1 AND conversation = ?2 AND id > ?3",
+                params![message, conversation, cleared],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let Some(sender) = sender else { bail!("that message is gone") };
+        if self.blocked_either(account, other)? {
+            bail!("you can't react in this conversation while one of you has blocked the other");
+        }
+        let taken = self.db.execute(
+            "DELETE FROM message_reactions WHERE message = ?1 AND account = ?2 AND emoji = ?3",
+            params![message, account, emoji],
+        )?;
+        if taken == 0 {
+            let others: i64 = self.db.query_row(
+                "SELECT COUNT(DISTINCT emoji) FROM message_reactions WHERE message = ?1 AND emoji != ?2",
+                params![message, emoji],
+                |row| row.get(0),
+            )?;
+            if others >= crate::community::REACTION_KINDS {
+                bail!("that message has as many different reactions as it can take");
+            }
+            self.db.execute(
+                "INSERT INTO message_reactions (message, account, emoji, created) VALUES (?1, ?2, ?3, ?4)",
+                params![message, account, emoji, now() as i64],
+            )?;
+        }
+        Ok((taken == 0, sender))
+    }
+
+    /// A message's reactions as `viewer` sees them, first left first.
+    fn message_reactions(&self, message: i64, viewer: i64) -> Result<Vec<serde_json::Value>> {
+        let mut statement = self.db.prepare_cached(
+            "SELECT r.emoji, r.account, a.name FROM message_reactions r JOIN accounts a ON a.id = r.account
+             WHERE r.message = ?1 ORDER BY r.rowid",
+        )?;
+        let rows = statement.query_map([message], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get::<_, String>(2)?)))?;
+        let mut out: Vec<serde_json::Value> = Vec::new();
+        for row in rows {
+            let (emoji, account, name) = row?;
+            let i = match out.iter().position(|r| r["emoji"] == emoji.as_str()) {
+                Some(i) => i,
+                None => {
+                    out.push(serde_json::json!({ "emoji": emoji, "count": 0, "me": false, "names": [] }));
+                    out.len() - 1
+                }
+            };
+            let r = &mut out[i];
+            r["count"] = serde_json::json!(r["count"].as_i64().unwrap_or(0) + 1);
+            if account == viewer {
+                r["me"] = serde_json::json!(true);
+            }
+            if let Some(names) = r["names"].as_array_mut() {
+                names.push(serde_json::json!(name));
+            }
+        }
+        Ok(out)
     }
 
     fn message_gif(&self, message: i64) -> Result<Option<serde_json::Value>> {
@@ -458,7 +590,7 @@ impl Store {
             }
             _ => None,
         };
-        let message = Message { id, sender, body: body.to_string(), kind: kind_name.into(), amount, created: at, envelope: None, gif: None };
+        let message = Message { id, sender, body: body.to_string(), kind: kind_name.into(), amount, created: at, envelope: None, gif: None, reply_to: None, reactions: Vec::new() };
         Ok((message, notice))
     }
 
@@ -479,23 +611,38 @@ impl Store {
         let mut statement = self
             .db
             .prepare(
-                "SELECT id, sender, body, kind, amount, created FROM messages WHERE conversation = ?1 AND id > ?2 ORDER BY id",
+                "SELECT id, sender, body, kind, amount, created, reply_to FROM messages WHERE conversation = ?1 AND id > ?2 ORDER BY id",
             )?;
-        let messages: Vec<Message> = statement
+        let rows: Vec<(Message, Option<i64>)> = statement
             .query_map(params![conversation, cleared], |row| {
-                Ok(Message {
-                    id: row.get(0)?,
-                    sender: row.get(1)?,
-                    body: row.get(2)?,
-                    kind: row.get(3)?,
-                    amount: row.get::<_, Option<i64>>(4)?.map(|a| a as u64),
-                    created: row.get(5)?,
-                    envelope: None,
-                    gif: None,
-                })
+                Ok((
+                    Message {
+                        id: row.get(0)?,
+                        sender: row.get(1)?,
+                        body: row.get(2)?,
+                        kind: row.get(3)?,
+                        amount: row.get::<_, Option<i64>>(4)?.map(|a| a as u64),
+                        created: row.get(5)?,
+                        envelope: None,
+                        gif: None,
+                        reply_to: None,
+                        reactions: Vec::new(),
+                    },
+                    row.get(6)?,
+                ))
             })?
             .collect::<rusqlite::Result<_>>()?;
-        let mut messages = messages;
+        let mut messages = Vec::with_capacity(rows.len());
+        for (mut message, target) in rows {
+            // Quoted only while the reader can still see it.
+            if let Some(target) = target.filter(|&t| t > cleared) {
+                message.reply_to = self.message_quote(target)?;
+            }
+            messages.push(message);
+        }
+        for message in messages.iter_mut() {
+            message.reactions = self.message_reactions(message.id, account)?;
+        }
         for message in messages.iter_mut().filter(|m| m.kind == "envelope") {
             message.envelope = self.dm_envelope(message.id, account)?;
         }
@@ -567,6 +714,8 @@ impl Store {
                     created: row.get(13)?,
                     envelope: None,
                     gif: None,
+                    reply_to: None,
+                    reactions: Vec::new(),
                 }),
                 None => None,
             };
@@ -643,10 +792,10 @@ mod tests {
         assert_eq!(store.conversation_about(sam, listing).unwrap(), c, "one conversation per buyer and listing");
         assert!(store.conversations(sam).unwrap().is_empty(), "shown once it has a message");
 
-        let (_, notice) = store.send(c, sam, "Hi! Could you do it by Friday?").unwrap();
+        let (_, notice) = store.send(c, sam, "Hi! Could you do it by Friday?", None).unwrap();
         let notice = notice.expect("maya is told");
         assert_eq!((notice.to_email.as_str(), notice.from_name.as_str()), ("maya@example.com", "Sam"));
-        let (_, again) = store.send(c, sam, "And in blue?").unwrap();
+        let (_, again) = store.send(c, sam, "And in blue?", None).unwrap();
         assert!(again.is_none(), "one email per person per listing");
         assert_eq!(store.unread(maya).unwrap(), 1);
         assert_eq!(store.unread(sam).unwrap(), 0, "one's own messages are read");
@@ -657,9 +806,9 @@ mod tests {
         let (seen, messages) = store.read(c, maya).unwrap();
         assert_eq!((seen.with_name.as_str(), seen.buying, messages.len()), ("Sam", false, 2));
         assert_eq!(store.unread(maya).unwrap(), 0);
-        let (_, reply) = store.send(c, maya, "Friday works.").unwrap();
+        let (_, reply) = store.send(c, maya, "Friday works.", None).unwrap();
         assert_eq!(reply.unwrap().to_email, "sam@example.com", "her first message to him is emailed too");
-        let (_, later) = store.send(c, sam, "Great").unwrap();
+        let (_, later) = store.send(c, sam, "Great", None).unwrap();
         assert!(later.is_none(), "not again, even after she read: the phone and the bell tell her");
 
         // Asking for payment, and saying it is paid.
@@ -673,21 +822,21 @@ mod tests {
 
         let stranger = store.create_account("Eve", "eve").unwrap().id;
         assert!(store.read(c, stranger).is_err(), "only the two sides read it");
-        assert!(store.send(c, stranger, "hi").is_err());
-        assert!(store.send(c, sam, "   ").is_err());
+        assert!(store.send(c, stranger, "hi", None).is_err());
+        assert!(store.send(c, sam, "   ", None).is_err());
     }
 
     #[test]
     fn a_block_stops_messages_until_lifted() {
         let (store, maya, sam, listing) = store_with_listing();
         let c = store.conversation_about(sam, listing).unwrap();
-        store.send(c, sam, "Hello").unwrap();
+        store.send(c, sam, "Hello", None).unwrap();
         store.block(c, maya, true).unwrap();
-        assert!(store.send(c, sam, "Hello?").is_err());
-        assert!(store.send(c, maya, "Wait").is_err(), "a blocker unblocks to write");
+        assert!(store.send(c, sam, "Hello?", None).is_err());
+        assert!(store.send(c, maya, "Wait", None).is_err(), "a blocker unblocks to write");
         assert!(store.conversations(maya).unwrap()[0].blocked);
         store.block(c, maya, false).unwrap();
-        store.send(c, sam, "Hello again").unwrap();
+        store.send(c, sam, "Hello again", None).unwrap();
     }
 
     #[test]
@@ -699,7 +848,7 @@ mod tests {
         assert_eq!(store.direct_conversation(maya, "Sam").unwrap(), c, "one per pair, whoever starts");
         assert_ne!(store.conversation_about(sam, listing).unwrap(), c, "apart from the listing's");
 
-        let (_, notice) = store.send(c, sam, "Hi Maya").unwrap();
+        let (_, notice) = store.send(c, sam, "Hi Maya", None).unwrap();
         assert!(notice.is_none(), "direct messages are never emailed");
         let (seen, messages) = store.read(c, maya).unwrap();
         assert_eq!((seen.listing, seen.listing_title, seen.price, seen.buying), (None, None, None, false));
@@ -708,7 +857,7 @@ mod tests {
         assert!(store.request_payment(c, sam, 5).is_err());
 
         store.block(c, maya, true).unwrap();
-        assert!(store.send(c, sam, "Hello?").is_err());
+        assert!(store.send(c, sam, "Hello?", None).is_err());
         assert!(store.direct_conversation(sam, "Maya").is_err(), "a block stops it before it starts");
         store.block(c, maya, false).unwrap();
         store.suspend(maya, "test").unwrap();
@@ -727,18 +876,18 @@ mod tests {
         assert!(!store.takes_messages(sam, maya).unwrap());
         // A listing's messages always come through.
         let about = store.conversation_about(sam, listing).unwrap();
-        store.send(about, sam, "Is it still available?").unwrap();
+        store.send(about, sam, "Is it still available?", None).unwrap();
 
         store.set_messages_from(maya, "talked").unwrap();
         assert!(store.direct_conversation(lena, "Maya").is_err(), "Lena never talked with her");
         assert!(!store.takes_messages(lena, maya).unwrap());
         let direct = store.direct_conversation(sam, "Maya").unwrap();
         assert!(store.takes_messages(sam, maya).unwrap(), "Sam wrote about her listing");
-        store.send(direct, sam, "Hi").unwrap();
+        store.send(direct, sam, "Hi", None).unwrap();
 
         store.set_messages_from(maya, "nobody").unwrap();
         assert_eq!(store.direct_conversation(sam, "Maya").unwrap(), direct, "an existing conversation goes on");
-        store.send(direct, sam, "Still here").unwrap();
+        store.send(direct, sam, "Still here", None).unwrap();
         assert!(store.takes_messages(sam, maya).unwrap());
         assert!(store.set_messages_from(maya, "friends").is_err());
         assert_eq!(store.account(maya).unwrap().unwrap().messages_from, "nobody");
@@ -748,9 +897,9 @@ mod tests {
     fn deleting_a_conversation_clears_it_for_one_side_until_a_new_message() {
         let (store, maya, sam, listing) = store_with_listing();
         let c = store.conversation_about(sam, listing).unwrap();
-        store.send(c, sam, "Hi").unwrap();
+        store.send(c, sam, "Hi", None).unwrap();
         let (request, _) = store.request_payment(c, maya, 5).unwrap();
-        store.send(c, sam, "Paying soon").unwrap();
+        store.send(c, sam, "Paying soon", None).unwrap();
         assert_eq!(store.unread(maya).unwrap(), 1);
 
         store.delete_conversation(c, maya).unwrap();

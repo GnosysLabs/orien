@@ -586,6 +586,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/conversations", get(conversations))
         .route("/api/market/conversations/{id}", get(conversation))
         .route("/api/market/conversations/{id}/messages", post(reply))
+        .route("/api/market/conversations/{id}/messages/{message}/react", post(react_to_message))
         .route("/api/market/conversations/{id}/block", post(block))
         .route("/api/market/conversations/{id}/delete", post(delete_conversation))
         .route("/api/market/conversations/{id}/request", post(request_payment))
@@ -856,6 +857,9 @@ struct Write {
     /// A GIF picked in KLIPY's search, sent on its own in place of words.
     #[serde(default)]
     gif: Option<crate::community::Gif>,
+    /// The message of this conversation it answers, quoted above it.
+    #[serde(default)]
+    reply_to: Option<i64>,
 }
 
 impl Write {
@@ -873,15 +877,19 @@ impl Write {
 async fn deliver(app: &Arc<App>, conversation: i64, sender: i64, request: &Write) -> Answer {
     // A GIF comes from KLIPY's own filtered search: nothing to read.
     if let Some(gif) = &request.gif {
-        let (message, notice) = app.store.lock().unwrap().send_gif(conversation, sender, gif).map_err(refused)?;
+        let (message, notice) = app.store.lock().unwrap().send_gif(conversation, sender, gif, request.reply_to).map_err(refused)?;
         return Ok(sent(app, conversation, message, notice));
     }
     let body = request.body.as_str();
     let body = Store::message_text(body).map_err(refused)?;
-    app.store.lock().unwrap().may_send(conversation, sender).map_err(refused)?;
+    {
+        let store = app.store.lock().unwrap();
+        store.may_send(conversation, sender).map_err(refused)?;
+        store.check_reply(conversation, sender, request.reply_to).map_err(refused)?;
+    }
     let checked = body.clone();
     screened(app, "message", move |s| s.message(&checked)).await?;
-    let (message, notice) = app.store.lock().unwrap().send(conversation, sender, &body).map_err(refused)?;
+    let (message, notice) = app.store.lock().unwrap().send(conversation, sender, &body, request.reply_to).map_err(refused)?;
     // The first link's preview, as for a post.
     if let Some(link) = crate::links::first_link(&body)
         && app.store.lock().unwrap().link_message(message.id, &link).unwrap_or(false)
@@ -967,6 +975,34 @@ async fn message_person(State(app): State<Arc<App>>, headers: HeaderMap, Path(na
 async fn reply(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<Write>) -> Answer {
     let sender = app.signed_in(&headers)?;
     deliver(&app, id, sender, &request).await
+}
+
+#[derive(Deserialize)]
+struct Reaction {
+    emoji: String,
+}
+
+/// Adds an emoji to a message in one's conversation, or takes it back, as
+/// in the group chat. The other side's phone hears about a new one.
+async fn react_to_message(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Path((id, message)): Path<(i64, i64)>,
+    Json(given): Json<Reaction>,
+) -> Answer {
+    let account = app.signed_in(&headers)?;
+    let (on, sender) = app.store.lock().unwrap().message_react(id, account, message, &given.emoji).map_err(refused)?;
+    if on && sender != account {
+        let name = app.store.lock().unwrap().account(account)?.map(|a| a.name).unwrap_or_default();
+        app.tell(crate::push::Event {
+            account: sender,
+            address: None,
+            body: format!("{name} reacted {} to your message", given.emoji),
+            kind: "message",
+            open: json!({ "conversation": id }),
+        });
+    }
+    Ok(Json(json!({ "on": on })).into_response())
 }
 
 async fn conversations(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {

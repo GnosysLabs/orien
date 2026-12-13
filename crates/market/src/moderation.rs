@@ -256,7 +256,7 @@ mod tests {
         let listing = store.post(maya, &draft()).unwrap().id;
         store.add_listing_picture(maya, listing, "pic.jpg").unwrap();
         let c = store.conversation_about(sam, listing).unwrap();
-        store.send(c, sam, "Hello").unwrap();
+        store.send(c, sam, "Hello", None).unwrap();
         let token = store.start_session(maya).unwrap();
         assert_eq!(store.delete_account(maya).unwrap(), vec!["pic.jpg".to_string()]);
         assert!(store.account(maya).unwrap().is_none());
