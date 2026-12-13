@@ -56,6 +56,7 @@
     content: ''; position: absolute; bottom: -1px; left: 3px; right: 3px;
     height: 2px; background: var(--accent); border-radius: 2px 2px 0 0;
   }
+  button:first-child[aria-selected="true"]::after { left: var(--tab-leading-inset, 3px); }
   @media (max-width: 660px) {
     [role="tablist"] { order: 1; flex-basis: 100%; gap: 0; }
     button { flex: 1; }

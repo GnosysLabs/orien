@@ -380,11 +380,14 @@
   .message-alert { position: absolute; right: 18px; top: 55px; z-index: 2; background: var(--panel); box-shadow: 0 8px 30px #0004; }
   .wide { --left: 224px; }
   .page { grid-area: 1 / 2 / -1 / -1; min-width: 0; min-height: 0; }
-  .slim .page { grid-column-start: 1; --inset: 60px; }
+  .slim .page { grid-column-start: 1; --inset: var(--left); }
   :global(.desktop:not(.frameless)) .workspace:not(.wide) .page { --traffic: 96px; }
   .slim { --left: 60px; }
   .slim .rail { grid-row-start: 2; }
-  .slim header { grid-column-start: 1; padding-left: 15px; }
+  .slim header { grid-column-start: 1; padding-left: var(--left); --tab-leading-inset: 0px; }
+  .slim header > .icon {
+    position: absolute; left: calc(var(--left) / 2); transform: translateX(-50%);
+  }
   .details { --right: 344px; }
   .rail { grid-area: 1 / 1 / -1 / 2; min-height: 0; }
   .rail.overlay { position: absolute; width: min(250px, 90vw); height: 100%; z-index: 3; }
@@ -399,7 +402,9 @@
   .inspector { grid-area: 1 / 1; min-height: 0; }
   .details .inspector { grid-area: 1 / 2; }
   header { display: flex; align-items: center; gap: 8px; grid-area: 1 / 2 / 2 / -1; border-bottom: 1px solid var(--stroke); padding: 0 20px 0 26px; color: var(--dim); font-size: 13px; }
-  :global(.desktop:not(.frameless)) .workspace:not(.wide) header { padding-left: 96px; }
+  /* Keep the toggle in the flow after the native Mac window controls. */
+  :global(.desktop:not(.frameless)) .workspace:not(.wide) header { padding-left: 96px; --tab-leading-inset: 3px; }
+  :global(.desktop:not(.frameless)) .slim header > .icon { position: static; transform: none; }
   .spacer { flex: 1; align-self: stretch; }
   @media (max-width: 1190px) {
     main { padding-inline: 23px; }
