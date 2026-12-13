@@ -10,16 +10,15 @@
   import type { Snapshot, Unit } from '../../services/wallet.ts';
   import { compact, includesAddress, type Row } from '../activity/activity.ts';
 
-  let { contacts = {}, rows, unit, showParty, sendTo }: {
+  let { contacts = {}, unit, showParty, sendTo }: {
     sendTo?: (address: string) => void;
-    contacts?: Snapshot['contacts']; rows: Row[]; unit: Unit; showParty: (address: string) => void;
+    contacts?: Snapshot['contacts']; rows?: Row[]; unit: Unit; showParty: (address: string) => void;
   } = $props();
 
   const messages = useMessages();
   const { t, settings } = display();
   let query = $state('');
   const term = $derived(query.trim());
-  const recent = $derived([...new Set(rows.filter(r => !['mining', 'fees', 'unstaked'].includes(r.kind)).map(r => r.counterparty).filter((s): s is string => !!s))]);
   const saved = $derived(Object.keys(contacts).filter(address => {
     // The native reader validates both address formats. USDC shares the Solana book.
     const orien = address.length === 64 || (import.meta.env.MODE !== 'desktop' && address.startsWith('sample-orn-'));
@@ -31,14 +30,12 @@
       || includesAddress(address, term, unit);
   }
   const book = $derived(saved.filter(matches));
-  const others = $derived(recent.filter(a => !contacts[a] && matches(a)));
-  let limit = $state(20);
 </script>
 
 <div class="field">
   <Search size={14}/>
   <input aria-label={t('Search') + ' · ' + t('Contacts')} placeholder={t('Search')} autocomplete="off"
-    spellcheck="false" bind:value={query} oninput={() => limit = 20} onkeydown={event => {
+    spellcheck="false" bind:value={query} onkeydown={event => {
       if (event.key === 'Escape' && query) { event.preventDefault(); query = ''; }
     }}/>
   {#if query}<button class="icon" aria-label={t('Clear')} onclick={() => query = ''}><X size={14}/></button>{/if}
@@ -71,14 +68,7 @@
   <h3>{t('Saved')} <span>{book.length}</span></h3>
   {#each book as address (address)}{@render contact(address)}{/each}
 {/if}
-{#if others.length}
-  <h3>{t('Recents')}</h3>
-  {#each others.slice(0, limit) as address (address)}{@render contact(address)}{/each}
-  {#if others.length > limit}
-    <button class="action more" onclick={() => limit += 20}>{t('Show more')}</button>
-  {/if}
-{/if}
-{#if !book.length && !others.length}<div class="empty">{t('No results')}</div>{/if}
+{#if !book.length}<div class="empty">{t('No results')}</div>{/if}
 
 <style>
   .field, .row, .person { display: flex; gap: 9px; align-items: center; color: var(--dim); }
