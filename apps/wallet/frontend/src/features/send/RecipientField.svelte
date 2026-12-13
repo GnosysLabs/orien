@@ -35,6 +35,16 @@
   const term = $derived(address.replace(/^@/, ''));
   const canSearch = $derived(!!payments.search && !chosen && /^[a-z0-9_]{2,20}$/.test(term));
   let version = 0;
+  // Profile pictures for contacts and recents, looked up like 1.x.
+  let pictures = $state.raw<Record<string, string>>({});
+  const asked = new Set<string>();
+  $effect(() => {
+    const want = [...recent, ...local].map(p => p.address).filter(a => !asked.has(a));
+    if (!want.length || !payments.pictures) return;
+    want.forEach(a => asked.add(a));
+    void payments.pictures(want).then(found => { if (Object.keys(found).length) pictures = { ...pictures, ...found }; }).catch(() => {});
+  });
+  const pictureOf = (place: Recipient) => place.picture || pictures[place.address];
   const clearAvatars = setupRobots();
   onMount(() => {
     if (!navigator.maxTouchPoints) {
@@ -108,8 +118,8 @@
 </script>
 
 {#snippet identity(place: Recipient)}
-  {#if place.source === 'network'}
-    <Avatar name={place.name} file={place.picture} load={payments.picture} size={24}/>
+  {#if place.source === 'network' || pictureOf(place)}
+    <Avatar name={place.name} file={pictureOf(place)} load={payments.picture} size={24}/>
   {:else}
     <span class="avatar">{place.icon || place.name.slice(0, 1).toUpperCase()}</span>
   {/if}
@@ -182,7 +192,8 @@
     <div class="recent">
       {#each recent as place (place.address)}
         <button onclick={() => choose(place)} aria-label={place.name + ' · ' + place.address}>
-          <span class="avatar">{place.icon || place.name.slice(0, 1).toUpperCase()}</span>
+          {#if pictureOf(place)}<Avatar name={place.name} file={pictureOf(place)} load={payments.picture} size={24}/>
+          {:else}<span class="avatar">{place.icon || place.name.slice(0, 1).toUpperCase()}</span>{/if}
           <span>{place.name}</span>
         </button>
       {/each}

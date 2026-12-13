@@ -518,6 +518,54 @@ pub async fn find_recipients(
     results
 }
 
+/// Orien Network profile pictures for addresses already on screen (contacts,
+/// recents, results), as 1.x does: {address: picture}.
+#[tauri::command]
+pub async fn recipient_pictures(
+    app: AppHandle,
+    generation: u64,
+    addresses: Vec<String>,
+) -> Result<std::collections::HashMap<String, String>> {
+    check_session(app.clone(), generation)?;
+    let addresses: Vec<String> = addresses
+        .iter()
+        .map(|a| a.trim().to_ascii_lowercase())
+        .filter(|a| contacts::is_orien(a))
+        .take(100)
+        .collect();
+    if addresses.is_empty() {
+        return Ok(Default::default());
+    }
+    let login = messages::login(&app)?;
+    let found = tauri::async_runtime::spawn_blocking(move || -> Result<std::collections::HashMap<String, String>> {
+        let agent = ureq::AgentBuilder::new()
+            .redirects(0)
+            .timeout(Duration::from_secs(10))
+            .build();
+        let mut post = agent.post("https://orien.network/api/market/wallets/lookup");
+        if let Some(cookie) = login {
+            post = post.set("Cookie", &format!("orien_market={cookie}"));
+        }
+        let response = post
+            .send_json(serde_json::json!({ "addresses": addresses }))
+            .map_err(|_| "unavailable")?;
+        let body: serde_json::Value =
+            serde_json::from_reader(response.into_reader().take(512 * 1024))
+                .map_err(|_| "unavailable")?;
+        let mut pictures = std::collections::HashMap::new();
+        for (address, profile) in body["profiles"].as_object().into_iter().flatten() {
+            if let Some(picture) = profile["picture"].as_str().filter(|p| !p.is_empty()) {
+                pictures.insert(address.to_ascii_lowercase(), picture.to_owned());
+            }
+        }
+        Ok(pictures)
+    })
+    .await
+    .map_err(|_| "unavailable")?;
+    check_session(app, generation)?;
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

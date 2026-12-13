@@ -231,6 +231,7 @@ fn main() {
             payments::submit_payment,
             payments::save_recipient,
             payments::find_recipients,
+            payments::recipient_pictures,
             stake::staking_now,
             stake::staking_validators,
             stake::staking_check,

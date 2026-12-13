@@ -140,6 +140,7 @@
     payments: {
       quote: (amount, balance) => payment('payment_quote', { amount, balance }),
       search: term => payment('find_recipients', { term }),
+      pictures: addresses => payment('recipient_pictures', { addresses }),
       picture: name => network('chat_picture', { name }),
       submit: (owner, review, password, remember) =>
         payment('submit_payment', { owner, review, password, remember }),
@@ -209,7 +210,7 @@
     },
   };
 
-  async function payment<T>(command: 'find_recipients' | 'payment_quote' | 'submit_payment' | 'save_recipient',
+  async function payment<T>(command: 'find_recipients' | 'recipient_pictures' | 'payment_quote' | 'submit_payment' | 'save_recipient',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile || settings.hidden || (args.owner && args.owner !== profile.overview.address)) throw 'locked';
     const version = revision;

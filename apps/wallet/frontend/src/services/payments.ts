@@ -52,6 +52,7 @@ export interface Payments {
   submit(owner: string, review: Review, password: string | null, remember: boolean): Promise<Receipt>;
   save(owner: string, address: string, name: string): Promise<void>;
   search?(term: string): Promise<Recipient[]>;
+  pictures?(addresses: string[]): Promise<Record<string, string>>;
   picture?(name: string): Promise<string>;
 }
 
