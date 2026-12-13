@@ -1178,8 +1178,8 @@
       "일요일에 약 {0} ORN"
     ],
     [
-      "^([\\d.]+) more Rays to your first payout$",
-      "첫 지급까지 {0} Rays 남았어요"
+      "^([\\d.]+) Rays to payout$",
+      "지급까지 {0} Rays 남음"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -3856,6 +3856,20 @@
   "Your Rays": "내 Rays",
   "Rays": "Rays",
   "Full sun today. Back tomorrow.": "오늘은 해가 가득. 내일 또 만나요.",
+  "On your posts": "내 게시물에",
+  "Your group messages": "내 그룹 채팅 메시지",
+  "Your activity": "내 활동",
+  "Milestones": "달성 보상",
+  "New follower": "새 팔로워",
+  "Reaction": "반응",
+  "Limits & payouts": "한도 및 지급",
+  "Daily limits": "일일 한도",
+  "Per person": "1인당",
+  "Replies": "답글",
+  "Sunday": "일요일",
+  "Minimum": "최소",
+  "Each action counts once per person per post.": "각 동작은 게시물별로 한 사람당 한 번만 인정됩니다.",
+  "Deleted activity doesn't count.": "삭제된 활동은 제외됩니다.",
   "How Rays work": "Rays 작동 방식",
   "Rays chime": "Rays 종소리",
   "A soft bell when you earn or give Rays": "Rays를 받거나 줄 때 부드러운 종소리",

@@ -1178,8 +1178,8 @@
       "रविवार को लगभग {0} ORN"
     ],
     [
-      "^([\\d.]+) more Rays to your first payout$",
-      "आपके पहले भुगतान तक {0} Rays और"
+      "^([\\d.]+) Rays to payout$",
+      "भुगतान के लिए {0} Rays और चाहिए"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -3856,6 +3856,20 @@
   "Your Rays": "आपकी Rays",
   "Rays": "Rays",
   "Full sun today. Back tomorrow.": "आज पूरा सूरज। कल फिर मिलते हैं।",
+  "On your posts": "आपकी पोस्ट पर",
+  "Your group messages": "आपके ग्रुप संदेश",
+  "Your activity": "आपकी गतिविधि",
+  "Milestones": "उपलब्धियाँ",
+  "New follower": "नया फ़ॉलोअर",
+  "Reaction": "प्रतिक्रिया",
+  "Limits & payouts": "सीमाएँ और भुगतान",
+  "Daily limits": "दैनिक सीमाएँ",
+  "Per person": "प्रति व्यक्ति",
+  "Replies": "जवाब",
+  "Sunday": "रविवार",
+  "Minimum": "न्यूनतम",
+  "Each action counts once per person per post.": "हर पोस्ट पर हर व्यक्ति की हर गतिविधि एक बार गिनी जाती है।",
+  "Deleted activity doesn't count.": "हटाई गई गतिविधि नहीं गिनी जाती।",
   "How Rays work": "Rays कैसे काम करती हैं",
   "Rays chime": "Rays की घंटी",
   "A soft bell when you earn or give Rays": "जब आप Rays पाते या देते हैं, तो एक हल्की घंटी",

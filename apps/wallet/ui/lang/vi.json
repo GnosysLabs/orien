@@ -1178,8 +1178,8 @@
       "khoảng {0} ORN vào Chủ nhật"
     ],
     [
-      "^([\\d.]+) more Rays to your first payout$",
-      "Còn {0} Rays nữa đến lần trả đầu tiên"
+      "^([\\d.]+) Rays to payout$",
+      "Còn {0} Rays để nhận thưởng"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -3856,6 +3856,20 @@
   "Your Rays": "Rays của bạn",
   "Rays": "Rays",
   "Full sun today. Back tomorrow.": "Hôm nay nắng đầy. Hẹn mai nhé.",
+  "On your posts": "Trên bài của bạn",
+  "Your group messages": "Tin nhắn nhóm của bạn",
+  "Your activity": "Hoạt động của bạn",
+  "Milestones": "Cột mốc",
+  "New follower": "Người theo dõi mới",
+  "Reaction": "Cảm xúc",
+  "Limits & payouts": "Giới hạn và chi trả",
+  "Daily limits": "Giới hạn mỗi ngày",
+  "Per person": "Mỗi người",
+  "Replies": "Lượt trả lời",
+  "Sunday": "Chủ nhật",
+  "Minimum": "Tối thiểu",
+  "Each action counts once per person per post.": "Mỗi hành động chỉ được tính một lần cho mỗi người trên mỗi bài.",
+  "Deleted activity doesn't count.": "Hoạt động đã xóa không được tính.",
   "How Rays work": "Rays hoạt động thế nào",
   "Rays chime": "Chuông Rays",
   "A soft bell when you earn or give Rays": "Tiếng chuông nhẹ khi bạn nhận hoặc tặng Rays",

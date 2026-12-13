@@ -1178,8 +1178,8 @@
       "周日约 {0} ORN"
     ],
     [
-      "^([\\d.]+) more Rays to your first payout$",
-      "距离首次支付还差 {0} Rays"
+      "^([\\d.]+) Rays to payout$",
+      "还差 {0} Rays 即可领取"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -3856,6 +3856,20 @@
   "Your Rays": "你的 Rays",
   "Rays": "Rays",
   "Full sun today. Back tomorrow.": "今天满满的阳光。明天见。",
+  "On your posts": "你的帖子收到",
+  "Your group messages": "你的群聊消息收到",
+  "Your activity": "你的活动",
+  "Milestones": "里程碑",
+  "New follower": "新关注者",
+  "Reaction": "表情回应",
+  "Limits & payouts": "上限与发放",
+  "Daily limits": "每日上限",
+  "Per person": "每人",
+  "Replies": "回复",
+  "Sunday": "周日",
+  "Minimum": "最低要求",
+  "Each action counts once per person per post.": "每人对每篇帖子的每种操作只计一次。",
+  "Deleted activity doesn't count.": "已删除的活动不计入。",
   "How Rays work": "Rays 怎么用",
   "Rays chime": "Rays 铃声",
   "A soft bell when you earn or give Rays": "获得或赠送 Rays 时响起轻柔的铃声",

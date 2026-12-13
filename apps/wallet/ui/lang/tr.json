@@ -1178,8 +1178,8 @@
       "pazar günü yaklaşık {0} ORN"
     ],
     [
-      "^([\\d.]+) more Rays to your first payout$",
-      "İlk ödemenize {0} Rays kaldı"
+      "^([\\d.]+) Rays to payout$",
+      "Ödemeye {0} Rays kaldı"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -3856,6 +3856,20 @@
   "Your Rays": "Rays'leriniz",
   "Rays": "Rays",
   "Full sun today. Back tomorrow.": "Bugün tam güneş. Yarın görüşmek üzere.",
+  "On your posts": "Gönderilerinde",
+  "Your group messages": "Grup mesajların",
+  "Your activity": "Etkinliğin",
+  "Milestones": "Dönüm noktaları",
+  "New follower": "Yeni takipçi",
+  "Reaction": "Tepki",
+  "Limits & payouts": "Sınırlar ve ödemeler",
+  "Daily limits": "Günlük sınırlar",
+  "Per person": "Kişi başına",
+  "Replies": "Yanıtlar",
+  "Sunday": "Pazar",
+  "Minimum": "En az",
+  "Each action counts once per person per post.": "Her işlem kişi ve gönderi başına bir kez sayılır.",
+  "Deleted activity doesn't count.": "Silinen etkinlikler sayılmaz.",
   "How Rays work": "Rays nasıl çalışır",
   "Rays chime": "Rays zili",
   "A soft bell when you earn or give Rays": "Rays kazandığınızda veya verdiğinizde yumuşak bir zil sesi",

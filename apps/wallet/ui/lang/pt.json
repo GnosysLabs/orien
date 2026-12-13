@@ -1178,8 +1178,8 @@
       "cerca de {0} ORN no domingo"
     ],
     [
-      "^([\\d.]+) more Rays to your first payout$",
-      "Faltam {0} Rays para seu primeiro pagamento"
+      "^([\\d.]+) Rays to payout$",
+      "Faltam {0} Rays para o pagamento"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -3856,6 +3856,20 @@
   "Your Rays": "Seus Rays",
   "Rays": "Rays",
   "Full sun today. Back tomorrow.": "Sol pleno hoje. Volte amanhã.",
+  "On your posts": "Nas suas publicações",
+  "Your group messages": "Suas mensagens no grupo",
+  "Your activity": "Sua atividade",
+  "Milestones": "Marcos",
+  "New follower": "Novo seguidor",
+  "Reaction": "Reação",
+  "Limits & payouts": "Limites e pagamentos",
+  "Daily limits": "Limites diários",
+  "Per person": "Por pessoa",
+  "Replies": "Respostas",
+  "Sunday": "Domingo",
+  "Minimum": "Mínimo",
+  "Each action counts once per person per post.": "Cada ação conta uma vez por pessoa e publicação.",
+  "Deleted activity doesn't count.": "Atividades excluídas não contam.",
   "How Rays work": "Como os Rays funcionam",
   "Rays chime": "Sino dos Rays",
   "A soft bell when you earn or give Rays": "Um sino suave quando você ganha ou dá Rays",

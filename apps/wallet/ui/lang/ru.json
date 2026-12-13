@@ -1178,8 +1178,8 @@
       "около {0} ORN в воскресенье"
     ],
     [
-      "^([\\d.]+) more Rays to your first payout$",
-      "Ещё {0} Rays до первой выплаты"
+      "^([\\d.]+) Rays to payout$",
+      "До выплаты ещё {0} Rays"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -3856,6 +3856,20 @@
   "Your Rays": "Ваши Rays",
   "Rays": "Rays",
   "Full sun today. Back tomorrow.": "Сегодня полное солнце. До завтра.",
+  "On your posts": "Ваши публикации",
+  "Your group messages": "Ваши сообщения в чате",
+  "Your activity": "Ваша активность",
+  "Milestones": "Достижения",
+  "New follower": "Новый подписчик",
+  "Reaction": "Реакция",
+  "Limits & payouts": "Лимиты и выплаты",
+  "Daily limits": "Лимиты в день",
+  "Per person": "От человека",
+  "Replies": "Ответы",
+  "Sunday": "Воскресенье",
+  "Minimum": "Минимум",
+  "Each action counts once per person per post.": "Каждое действие учитывается один раз на человека для каждой публикации.",
+  "Deleted activity doesn't count.": "Удалённые действия не учитываются.",
   "How Rays work": "Как работают Rays",
   "Rays chime": "Звон Rays",
   "A soft bell when you earn or give Rays": "Мягкий звон, когда вы получаете или дарите Rays",

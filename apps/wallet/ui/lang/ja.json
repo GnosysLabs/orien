@@ -1178,8 +1178,8 @@
       "日曜に約{0} ORN"
     ],
     [
-      "^([\\d.]+) more Rays to your first payout$",
-      "初めての支払いまであと{0} Rays"
+      "^([\\d.]+) Rays to payout$",
+      "支払いまであと{0} Rays"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -3856,6 +3856,20 @@
   "Your Rays": "あなたのRays",
   "Rays": "Rays",
   "Full sun today. Back tomorrow.": "今日は満点の太陽。また明日。",
+  "On your posts": "自分の投稿への反応",
+  "Your group messages": "グループでの自分の発言",
+  "Your activity": "自分の活動",
+  "Milestones": "達成ボーナス",
+  "New follower": "新規フォロワー",
+  "Reaction": "リアクション",
+  "Limits & payouts": "上限と支払い",
+  "Daily limits": "1日の上限",
+  "Per person": "1人あたり",
+  "Replies": "返信",
+  "Sunday": "日曜日",
+  "Minimum": "最低額",
+  "Each action counts once per person per post.": "各アクションは投稿ごとに1人1回までです。",
+  "Deleted activity doesn't count.": "削除された活動は対象外です。",
   "How Rays work": "Raysのしくみ",
   "Rays chime": "Raysのチャイム",
   "A soft bell when you earn or give Rays": "Raysを受け取ったり贈ったりすると、やさしいベルが鳴ります",

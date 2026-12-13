@@ -1178,8 +1178,8 @@
       "ongeveer {0} ORN op zondag"
     ],
     [
-      "^([\\d.]+) more Rays to your first payout$",
-      "Nog {0} Rays tot je eerste uitbetaling"
+      "^([\\d.]+) Rays to payout$",
+      "Nog {0} Rays tot uitbetaling"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -3856,6 +3856,20 @@
   "Your Rays": "Jouw Rays",
   "Rays": "Rays",
   "Full sun today. Back tomorrow.": "Volle zon vandaag. Morgen weer.",
+  "On your posts": "Op je berichten",
+  "Your group messages": "Je chatberichten",
+  "Your activity": "Je activiteit",
+  "Milestones": "Mijlpalen",
+  "New follower": "Nieuwe volger",
+  "Reaction": "Reactie-emoji",
+  "Limits & payouts": "Limieten en uitbetalingen",
+  "Daily limits": "Daglimieten",
+  "Per person": "Per persoon",
+  "Replies": "Antwoorden",
+  "Sunday": "Zondag",
+  "Minimum": "Minimum",
+  "Each action counts once per person per post.": "Elke actie telt één keer per persoon per bericht.",
+  "Deleted activity doesn't count.": "Verwijderde activiteit telt niet mee.",
   "How Rays work": "Zo werken Rays",
   "Rays chime": "Rays-klokje",
   "A soft bell when you earn or give Rays": "Een zacht belletje als je Rays krijgt of geeft",

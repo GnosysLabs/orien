@@ -1178,8 +1178,8 @@
       "sekitar {0} ORN pada hari Minggu"
     ],
     [
-      "^([\\d.]+) more Rays to your first payout$",
-      "{0} Rays lagi menuju pembayaran pertama Anda"
+      "^([\\d.]+) Rays to payout$",
+      "{0} Rays lagi hingga pembayaran"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -3856,6 +3856,20 @@
   "Your Rays": "Rays Anda",
   "Rays": "Rays",
   "Full sun today. Back tomorrow.": "Matahari penuh hari ini. Kembali besok.",
+  "On your posts": "Di postinganmu",
+  "Your group messages": "Pesan grupmu",
+  "Your activity": "Aktivitasmu",
+  "Milestones": "Pencapaian",
+  "New follower": "Pengikut baru",
+  "Reaction": "Reaksi",
+  "Limits & payouts": "Batas dan pembayaran",
+  "Daily limits": "Batas harian",
+  "Per person": "Per orang",
+  "Replies": "Balasan",
+  "Sunday": "Minggu",
+  "Minimum": "Minimum",
+  "Each action counts once per person per post.": "Setiap tindakan dihitung sekali per orang per postingan.",
+  "Deleted activity doesn't count.": "Aktivitas yang dihapus tidak dihitung.",
   "How Rays work": "Cara kerja Rays",
   "Rays chime": "Lonceng Rays",
   "A soft bell when you earn or give Rays": "Lonceng lembut saat Anda mendapat atau memberi Rays",
