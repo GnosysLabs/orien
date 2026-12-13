@@ -9,7 +9,10 @@
   } = $props();
   const { t, settings } = display();
 
-  const confetti = ['var(--accent)', 'var(--good)', 'var(--ink)', 'var(--dim)', 'var(--selected)'];
+  const confetti = ['#f2c94c', '#ffe27a', '#e8404a', '#7fb0ff', '#6fe0a6', '#c79bff', '#fff'];
+  // Each slice: a light and a deep shade; the top prize is black and gold.
+  const colors = [['#ffe27a', '#e0a325'], ['#ff6b74', '#b81f2c'], ['#7fb0ff', '#2b5fd9'], ['#6fe0a6', '#1f9a5c'], ['#c79bff', '#7a3fe0'], ['#3a2a12', '#0d0904']];
+  const ink = ['#3a2604', '#fff', '#fff', '#08341d', '#fff', '#ffd75e'];
   const r = 100;
   const point = (deg: number, radius: number) => [Math.sin(deg * Math.PI / 180) * radius, -Math.cos(deg * Math.PI / 180) * radius] as const;
   const f = (n: number) => n.toFixed(2);
@@ -114,13 +117,18 @@
   <h3>{t('Lucky wheel')}</h3>
   <div class="wheel" class:spinning class:won>
     <svg viewBox="-120 -120 240 240" aria-hidden="true">
+      <defs>
+        {#each colors as [a, b], i}
+          <radialGradient id={'wh-g' + i} cx="0" cy="0" r={r} gradientUnits="userSpaceOnUse"><stop offset="0.15" stop-color={a}/><stop offset="1" stop-color={b}/></radialGradient>
+        {/each}
+      </defs>
       <g class="disc" class:instant bind:this={disc} style:transform={'rotate(' + turn + 'deg)'}>
         {#each current.prizes as prize, i}
           {@const mid = (i + .5) * step}
-          <path class="slice" class:alt={i % 2} class:top={i === n - 1} class:win={won && winning === i} d={slice(i)}/>
+          <path class="slice" class:win={won && winning === i} d={slice(i)} fill={'url(#wh-g' + i % colors.length + ')'}/>
           <g transform={'rotate(' + mid + ')'}>
-            <text class="amount" x="0" y={f(-r * .68)} text-anchor="middle" dominant-baseline="middle" font-size={prize.orn.length > 2 ? 18 : 22} font-weight="650">{prize.orn}</text>
-            <text class="unit" x="0" y={f(-r * .47)} text-anchor="middle" dominant-baseline="middle" font-size="8" letter-spacing="1">{i === n - 1 ? 'JACKPOT' : 'ORN'}</text>
+            <text class="amount" fill={ink[i % ink.length]} x="0" y={f(-r * .68)} text-anchor="middle" dominant-baseline="middle" font-size={prize.orn.length > 2 ? 18 : 22} font-weight="650">{prize.orn}</text>
+            <text class="unit" fill={ink[i % ink.length]} x="0" y={f(-r * .47)} text-anchor="middle" dominant-baseline="middle" font-size="8" letter-spacing="1">{i === n - 1 ? 'JACKPOT' : 'ORN'}</text>
           </g>
         {/each}
       </g>
@@ -189,14 +197,10 @@
   svg { position: relative; width: 100%; height: 100%; display: block; overflow: visible; }
   .disc { transform-box: view-box; transform-origin: 0 0; transition: transform 5.2s cubic-bezier(.1,.75,.08,1); }
   .disc.instant { transition: none; }
-  .slice { fill: var(--surface); stroke: var(--stroke); stroke-width: 1; }
-  .slice.alt { fill: var(--selected); }
-  .slice.top { fill: var(--accent); }
+  .slice { stroke: #f7d774; stroke-width: 1.4; }
   .slice.win { animation: win .5s ease-in-out 4 alternate; }
-  @keyframes win { to { fill: var(--accent); } }
-  .amount { fill: var(--ink); }
-  .unit { fill: var(--dim); font-weight: 600; }
-  .top + g .amount, .top + g .unit { fill: var(--background); }
+  @keyframes win { to { filter: brightness(1.4) saturate(1.2); } }
+  .unit { font-weight: 700; opacity: .8; }
   .rim { stroke: var(--stroke); }
   .bulb { fill: var(--dim); opacity: .55; }
   .spinning .bulb { animation: blink .3s steps(1) infinite; }
