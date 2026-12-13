@@ -3,14 +3,29 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import CopyButton from '../../components/CopyButton.svelte';
   import { display } from '../../preferences.svelte.ts';
-  import { dateTime, orn, shortAddress, type CheckpointInfo, type AddressInfo, type Target } from '../../services/explorer.ts';
+  import WalletLabel from './WalletLabel.svelte';
+  import type { ExplorerNames } from './names.ts';
+  import { dateTime, orn, type CheckpointInfo, type AddressInfo, type Target } from '../../services/explorer.ts';
 
-  let { data, open, sendTo }: { data: CheckpointInfo | AddressInfo; open: (target: Target, remember?: boolean) => void;
+  let { data, open, sendTo, wallets }: {
+    data: CheckpointInfo | AddressInfo; wallets: ExplorerNames; open: (target: Target, remember?: boolean) => void;
     sendTo?: (address: string) => void } = $props();
   const { t, settings } = display();
   const tabs = ['Mining rewards', 'Validator fees', 'Validators', 'Fingerprints'] as const;
   let tab = $state<(typeof tabs)[number]>('Mining rewards');
   let limit = $state(50);
+  const payments = $derived('checkpoint' in data && data.rewards?.known
+    ? (tab === 'Mining rewards' ? data.rewards.miners : data.rewards.stakers) : []);
+  $effect(() => {
+    if ('address' in data) {
+      wallets.lookup([data.address, ...data.activity.slice(0, limit).map(item => item.counterparty)]);
+    } else if (tab === 'Validators') {
+      wallets.lookup(data.validators.map(v => v.account));
+    } else if (tab !== 'Fingerprints') {
+      wallets.lookup(payments.slice(0, limit).map(p => p.address));
+    }
+  });
+
   const kinds = {
     received: 'Received', sent: 'Sent', mined: 'Mining reward', fees: 'Validator fees',
     claimed: 'Locked payment', refunded: 'Refunded', unstaked: 'Unstaked',
@@ -59,11 +74,12 @@
     {@render fingerprint(t("State after it: every account's balance, as one fingerprint"), c.state)}
     {#if c.epoch > 0 && data.previous}{@render fingerprint(t('The checkpoint before it'), data.previous)}{/if}
   {:else if tab === 'Validators'}
-    <div class="line head validators"><span>{t('Validator')}</span><span>{t('Address')}</span><span>{t('ORN staked')}</span><span>{t('Agreed')}</span></div>
+    <div class="line head validators"><span>{t('Validator')}</span><span>{t('Wallet')}</span><span>{t('ORN staked')}</span><span>{t('Agreed')}</span></div>
     {#each data.validators as v (v.seat)}
       <button class="line validators" disabled={!v.account} onclick={() => v.account && open({ kind: 'address', address: v.account })}>
         <strong>{v.known_as || t(v.account ? 'Validator' : 'Launch validator') + ' ' + (v.seat + 1)}</strong>
-        <code>{v.account ? shortAddress(v.account) : '—'}</code>
+        {#if v.account}<WalletLabel address={v.account} name={wallets.get(v.account)}/>
+        {:else}<span>—</span>{/if}
         <span>{v.account ? orn(v.stake) : '—'}</span><b class:good={v.agreed}>{t(v.agreed ? 'Agreed' : "Didn't answer")}</b>
         {#if v.account}<ChevronRight size={14}/>{/if}
       </button>
@@ -71,19 +87,23 @@
   {:else if !rewards?.known}
     <div class="empty">{t('Not recorded')}</div>
   {:else}
-    {@const payments = tab === 'Mining rewards' ? rewards.miners : rewards.stakers}
-    <div class="line head payouts"><span>#</span><span>{t('Address')}</span><span>{t('Amount')} · ORN</span></div>
+    <div class="line head payouts"><span>#</span><span>{t('Wallet')}</span><span>{t('Amount')} · ORN</span></div>
     {#each payments.slice(0, limit) as p, i}
       <button class="line payouts" onclick={() => open({ kind: 'address', address: p.address })}>
-        <span>{i + 1}</span><code>{p.address}</code><b class="good">+{orn(p.amount)}</b><ChevronRight size={14}/>
+        <span>{i + 1}</span><WalletLabel address={p.address} name={wallets.get(p.address)}/><b class="good">+{orn(p.amount)}</b><ChevronRight size={14}/>
       </button>
     {:else}<div class="empty">{t('No rewards yet')}</div>{/each}
     {#if payments.length > limit}<button class="more action" onclick={() => limit += 50}>{t('Show more')}</button>{/if}
   {/if}
 {:else}
   <div class="title">
-    <h2>{t('Address')}</h2><code>{data.address}</code>
-    <CopyButton text={data.address} label={t('Copy address')}/>
+    <div class="account">
+      <h2><WalletLabel address={data.address} name={wallets.get(data.address)} heading/></h2>
+      <div class="address">
+        <code>{data.address}</code>
+        <CopyButton text={data.address} label={t('Copy address')}/>
+      </div>
+    </div>
     {#if sendTo}<button class="action" onclick={() => 'address' in data && sendTo?.(data.address)}>{t('Send ORN')}</button>{/if}
   </div>
   <dl class="facts">
@@ -95,7 +115,7 @@
   <div class="sections"><strong>{t('Activity')}</strong>
     <span class="context">{data.more ? t('The latest 500') : data.activity.length}</span>
   </div>
-  <div class="line head movements"><span>{t('Activity')}</span><span>{t('Date')}</span><span>{t('Checkpoint')}</span><span>{t('Address')}</span><span>{t('Amount')} · ORN</span></div>
+  <div class="line head movements"><span>{t('Activity')}</span><span>{t('Date')}</span><span>{t('Checkpoint')}</span><span>{t('Wallet')}</span><span>{t('Amount')} · ORN</span></div>
   {#each data.activity.slice(0, limit) as item}
     <div class="line movements">
       <strong>{t(kinds[item.kind])}</strong>
@@ -104,7 +124,7 @@
       {:else}<span>—</span>{/if}
       {#if item.counterparty}
         <button title={item.counterparty} onclick={() => open({ kind: 'address', address: item.counterparty! })}>
-          <code>{shortAddress(item.counterparty)}</code>
+          <WalletLabel address={item.counterparty} name={wallets.get(item.counterparty)} compact/>
         </button>
       {:else}<span>—</span>{/if}
       <b class:good={item.kind !== 'sent'}>{item.kind === 'sent' ? '−' : '+'}{orn(item.amount)}</b>
@@ -121,10 +141,15 @@
   .hash p { margin-bottom: 7px; }
   .hash { justify-content: space-between; }
   .title code, .hash code { user-select: text; -webkit-user-select: text; }
-  .validators { grid-template-columns: 30fr 29fr 21fr 20fr 16px; }
+  .account { min-width: 0; }
+  .address { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+  .address code { overflow-wrap: anywhere; }
+  .account + .action { flex: none; margin-left: auto; }
+  .validators { grid-template-columns: 27fr minmax(0, 32fr) 21fr 20fr 16px; }
   .payouts { grid-template-columns: 5fr 70fr 25fr 16px; }
-  .movements { grid-template-columns: 18fr 22fr 14fr 25fr 21fr; }
-  .movements > :nth-child(3), .movements > :nth-child(4) { text-align: left; }
+  .movements { grid-template-columns: 18fr 22fr 14fr minmax(0, 25fr) 21fr; }
+  .movements > button { min-width: 0; }
+  .line.movements > :is(:nth-child(3), :nth-child(4)) { text-align: left; }
   .movements button { color: var(--ink); }
   .movements button:hover { text-decoration: underline; }
 </style>

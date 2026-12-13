@@ -6,6 +6,8 @@ import { ActivityProfiles } from '../src/features/activity/profiles.ts';
 import { sampleStakes } from '../src/preview/staking.ts';
 import { samplePayments } from '../src/preview/payments.ts';
 import { loadPage, orn, searchTarget } from '../src/services/explorer.ts';
+import { ExplorerNames } from '../src/features/explorer/names.ts';
+import { official } from '../src/services/payments.ts';
 import { formatAmount } from '../src/services/amount.ts';
 import { observeWallet, type Snapshot, type WalletState } from '../src/services/wallet.ts';
 import { tauriSource, type WalletBridge } from '../src/services/tauri.ts';
@@ -103,6 +105,34 @@ test('Explorer separates address and checkpoint queries and rejects mismatched r
     { kind: 'address', address }), error => error === 'unavailable');
   await assert.rejects(loadPage(async () => ({ checkpoint: { epoch: 5 }, validators: [] }),
     { kind: 'checkpoint', epoch: 4 }), error => error === 'unavailable');
+});
+
+test('Explorer resolves names in public batches, keeps official labels and retries failed lookups', async () => {
+  const [system, label] = Object.entries(official)[0]!;
+  const owner = 'ab'.repeat(32);
+  const animal = 'cd'.repeat(32);
+  const other = 'ef'.repeat(32);
+  const batches: string[][] = [];
+  const names = new ExplorerNames(async query => {
+    assert.equal(query.kind, 'names');
+    batches.push(query.addresses);
+    if (batches.length === 2) throw 'unavailable';
+    return {
+      profiles: { [owner]: { name: 'Alex', wallet_name: 'Main' } },
+      nicknames: { [owner]: 'Old name', [animal]: 'Swift Amber Falcon', [other]: 'Unrequested' },
+    };
+  });
+  const rest = Array.from({ length: 99 }, (_, i) => i.toString(16).padStart(64, '0'));
+  names.lookup([system, owner.toUpperCase(), owner, null, animal, ...rest]);
+  names.lookup([owner, animal]);
+  await setImmediate();
+  assert.deepEqual(batches.map(batch => batch.length), [100, 1]);
+  assert.deepEqual(names.get(system), { kind: 'official', text: label });
+  assert.deepEqual(names.get(owner), { kind: 'network', text: 'Alex – Main' });
+  assert.deepEqual(names.get(animal), { kind: 'nickname', text: 'Swift Amber Falcon' });
+  assert.equal(names.get(other), undefined);
+  names.lookup(rest);
+  assert.deepEqual(batches[2], [rest[98]]);
 });
 
 test('history is read after reconciliation and discarded on account mismatch', async () => {

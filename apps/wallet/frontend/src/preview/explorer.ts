@@ -35,8 +35,25 @@ export function sampleExplorer(): ExplorerRead {
       return { address: address(i), holds: units(amount), sent: 681 - i * 5, staked: validators[i - 1]?.stake ?? '0', share: amount / 10545000 };
     }),
   };
+  const people: Record<string, { name: string; wallet_name?: string }> = {
+    [address(0)]: { name: 'Alex Morgan', wallet_name: 'Main' },
+    [address(4)]: { name: 'River Chen' },
+    [address(7)]: { name: 'Juniper', wallet_name: 'Mining' },
+    [address(24)]: { name: 'Jules Park' },
+  };
+  const nicknames = new Map<string, string>();
+  for (let i = 0; i < 125; i++) {
+    const adjective = ['Swift', 'Quiet', 'Lunar', 'Brave', 'Misty'][i % 5];
+    const color = ['Amber', 'Silver', 'Coral', 'Indigo', 'Golden'][(i * 2 + Math.floor(i / 5)) % 5];
+    const animal = ['Falcon', 'Otter', 'Heron', 'Fox', 'Lynx'][(i * 3 + Math.floor(i / 25)) % 5];
+    nicknames.set(address(i), `${adjective} ${color} ${animal}`);
+  }
   return async query => {
     switch (query.kind) {
+      case 'names': return {
+        profiles: Object.fromEntries(query.addresses.filter(a => people[a]).map(a => [a, people[a]])),
+        nicknames: Object.fromEntries(query.addresses.filter(a => !people[a]).map(a => [a, nicknames.get(a)])),
+      };
       case 'overview': return overview;
       case 'top': return top;
       case 'checkpoints': return { checkpoints: page(query.before, 50), more: query.before > 50 };

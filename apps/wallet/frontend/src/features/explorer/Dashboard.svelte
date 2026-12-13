@@ -2,12 +2,15 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Clock from '@lucide/svelte/icons/clock-3';
   import { display } from '../../preferences.svelte.ts';
-  import { dateTime, hashrate, loadPage, orn, shortAddress, type ExplorerRead, type Overview,
+  import { dateTime, hashrate, loadPage, orn, type ExplorerRead, type Overview,
     type Checkpoint, type Target, type Top } from '../../services/explorer.ts';
+  import type { ExplorerNames } from './names.ts';
+  import WalletLabel from './WalletLabel.svelte';
 
   const tabs = ['Checkpoints', 'Top wallets', 'Validators'] as const;
   type Tab = (typeof tabs)[number];
-  let { overview, top, tab, changeTab, open, read, busy }: {
+  let { overview, top, tab, changeTab, open, read, busy, wallets }: {
+    wallets: ExplorerNames;
     overview: Overview; top?: Top; tab: Tab; changeTab: (next: Tab) => void;
     open: (target: Target) => void; read: ExplorerRead; busy: boolean;
   } = $props();
@@ -20,6 +23,11 @@
   const next = $derived(overview.epoch_started + overview.epoch_seconds);
   let hovered = $state<number>();
   const selected = $derived(chart.find(c => c.epoch === hovered));
+
+  $effect(() => {
+    if (tab === 'Top wallets' && top) wallets.lookup(top.holders.map(h => h.address));
+    if (tab === 'Validators') wallets.lookup(overview.validators.filter(v => !v.known_as).map(v => v.account));
+  });
 
   let older = $state.raw<Checkpoint[]>([]);
   let more = $state(true);
@@ -117,10 +125,10 @@
   {/if}
 {:else if tab === 'Top wallets'}
   {#if top}
-    <div class="line head holders"><span>#</span><span>{t('Address')}</span><span>{t('ORN staked')}</span><span>{t('payments sent')}</span><span>{t('ORN held')}</span></div>
+    <div class="line head holders"><span>#</span><span>{t('Wallet')}</span><span>{t('ORN staked')}</span><span>{t('payments sent')}</span><span>{t('ORN held')}</span></div>
     {#each top.holders as holder, i (holder.address)}
       <button class="line holders" onclick={() => open({ kind: 'address', address: holder.address })}>
-        <span>{i + 1}</span><code title={holder.address}>{shortAddress(holder.address)}</code>
+        <span>{i + 1}</span><WalletLabel address={holder.address} name={wallets.get(holder.address)}/>
         <span>{orn(holder.staked)}</span><span>{holder.sent.toLocaleString(settings.language)}</span>
         <b title={orn(holder.holds) + ' ORN'}>{orn(holder.holds, 2)}</b><ChevronRight size={14}/>
       </button>
@@ -130,7 +138,11 @@
   <div class="line head validators"><span>{t('Validator')}</span><span>{t('Checkpoint')}</span><span>{t('Agreed')}</span><span>{t('ORN staked')}</span><span>{t('Network')}</span></div>
   {#each overview.validators as v (v.seat)}
     <button class="line validators" disabled={!v.account} onclick={() => v.account && open({ kind: 'address', address: v.account })}>
-      <strong>{v.known_as || (v.account ? shortAddress(v.account) : t('Launch validator') + ' ' + (v.seat + 1))}</strong>
+      {#if v.account && !v.known_as}
+        <WalletLabel address={v.account} name={wallets.get(v.account)} compact/>
+      {:else}
+        <strong title={v.account ?? undefined}>{v.known_as || t('Launch validator') + ' ' + (v.seat + 1)}</strong>
+      {/if}
       <span>{v.up ? '#' + v.epoch : '—'}</span><span>{v.agreed} / {v.of}</span>
       <span>{v.account ? orn(v.stake) : '—'}</span>
       <b class:good={v.up && v.epoch >= overview.epoch}>{t(!v.up ? 'Not answering' : v.epoch < overview.epoch ? 'Catching up' : 'Running')}</b>
@@ -154,6 +166,6 @@
   .axis span:first-child { justify-self: start; }
   .axis span:last-child { justify-self: end; }
   .checkpoints { grid-template-columns: 18fr 27fr 15fr 18fr 22fr 16px; }
-  .holders { grid-template-columns: 5fr 30fr 24fr 15fr 26fr 16px; }
+  .holders { grid-template-columns: 5fr minmax(0, 33fr) 21fr 15fr 26fr 16px; }
   .validators { grid-template-columns: 31fr 16fr 13fr 21fr 19fr 16px; }
 </style>

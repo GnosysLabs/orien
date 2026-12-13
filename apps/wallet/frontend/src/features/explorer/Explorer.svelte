@@ -9,6 +9,7 @@
   import type { Snapshot } from '../../services/wallet.ts';
   import { loadPage, shortAddress, searchTarget, type Target, type ExplorerRead,
     type CheckpointInfo, type AddressInfo, type Overview, type Top } from '../../services/explorer.ts';
+  import { ExplorerNames } from './names.ts';
   import Dashboard from './Dashboard.svelte';
   import Details from './Details.svelte';
   import './explorer.css';
@@ -20,6 +21,7 @@
   } = $props();
   const { t } = display();
   const unavailable: ExplorerRead = async () => { throw 'unavailable'; };
+  const wallets = new ExplorerNames(query => (read ?? unavailable)(query));
   let overview = $state.raw<Overview>();
   let top = $state.raw<Top>();
   let target = $state.raw<Target>();
@@ -35,16 +37,20 @@
   let focused = $state(false);
   const destination = $derived(searchTarget(query));
   const matches = $derived.by(() => {
-    const term = query.trim().toLowerCase();
+    const term = query.trim().toLowerCase().replace(/^@/, '');
     if (!term || destination) return [];
     const names = new Map<string, string>();
     for (const v of overview?.validators ?? []) {
-      if (v.account && v.known_as) names.set(v.account, v.known_as);
+      if (v.account && v.known_as?.toLowerCase().includes(term)) names.set(v.account, v.known_as);
     }
     for (const [address, name] of Object.entries(contacts ?? {})) {
-      if (searchTarget(address)?.kind === 'address') names.set(address, name);
+      if (name.toLowerCase().includes(term) && searchTarget(address)?.kind === 'address') names.set(address, name);
     }
-    return [...names].filter(([, name]) => name.toLowerCase().includes(term)).slice(0, 8);
+    for (const [address, name] of wallets.byAddress) {
+      if (names.size >= 8) break;
+      if (!names.has(address) && name.text.toLowerCase().includes(term)) names.set(address, name.text);
+    }
+    return [...names].slice(0, 8);
   });
 
   export async function refresh() {
@@ -155,7 +161,9 @@
     {#if target}
       <button class="icon" title={t('Back')} aria-label={t('Back')} onclick={back}><ArrowLeft size={16}/></button>
       <button class="root" onclick={home}>{t('Explorer')}</button><ChevronRight size={13}/>
-      <strong>{target.kind === 'checkpoint' ? '#' + target.epoch : shortAddress(target.address)}</strong>
+      <strong title={target.kind === 'address' ? target.address : undefined}>
+        {target.kind === 'checkpoint' ? '#' + target.epoch : wallets.get(target.address)?.text ?? shortAddress(target.address)}
+      </strong>
     {:else}
       <h1><Compass size={17}/>{t('Explorer')}</h1>
     {/if}
@@ -192,12 +200,12 @@
     <svelte:boundary>
       {#if overview}
         <div class="sheet" hidden={!!target}>
-          <Dashboard {overview} {top} {tab} {changeTab} {open} read={read ?? unavailable} {busy}/>
+          <Dashboard {wallets} {overview} {top} {tab} {changeTab} {open} read={read ?? unavailable} {busy}/>
         </div>
       {/if}
       {#if target && detail}
         <div class="sheet">
-          {#key target}<Details data={detail} {open} {sendTo}/>{/key}
+          {#key target}<Details data={detail} {wallets} {open} {sendTo}/>{/key}
         </div>
       {/if}
       {#snippet failed(_error, reset)}
@@ -214,6 +222,8 @@
   header, h1, form, .warning { display: flex; align-items: center; gap: 9px; }
   header { border-bottom: 1px solid var(--stroke); padding: 0 20px 0 var(--traffic, 26px); color: var(--dim); }
   h1, strong, .root { font-size: 13px; font-weight: 540; color: var(--ink); }
+  header strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header > strong { max-width: 22vw; }
   .root { color: var(--dim); }
   .root:hover { color: var(--ink); }
   .drag { flex: 1; align-self: stretch; }

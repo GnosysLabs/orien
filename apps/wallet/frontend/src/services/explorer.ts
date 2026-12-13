@@ -7,7 +7,7 @@ export type { AddressInfo, Checkpoint, CheckpointInfo, Overview, Top };
 export type Target = { kind: 'address'; address: string } | { kind: 'checkpoint'; epoch: number };
 export type Route = Target | { kind: 'overview' };
 export type Query = Route | { kind: 'top' } | { kind: 'checkpoints'; before: number };
-export type ExplorerRead = (query: Query) => Promise<unknown>;
+export type ExplorerRead = (query: Query | { kind: 'names'; addresses: string[] }) => Promise<unknown>;
 export type Data = {
   overview: Overview;
   top: Top;
