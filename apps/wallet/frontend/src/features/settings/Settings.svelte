@@ -291,7 +291,7 @@
           <p class="lede">Choose a theme for this Mac.</p>
           <div class="themes">
             {#each Object.entries(themes) as [key, name]}
-              {@const classic = key === 'minimal' || key === 'obsidian'}
+              {@const classic = key === 'obsidian'}
               <button class="theme orien" class:classic data-theme={key} aria-pressed={settings.theme === key}
                 onclick={() => settings.theme = key as keyof typeof themes}>
                 <span class="art" aria-hidden="true">{#if classic}<Mark size={38}/>{/if}</span>

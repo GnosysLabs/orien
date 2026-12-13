@@ -55,7 +55,7 @@ export const labels = [
   'Wallet', 'Contacts', 'Add contact', 'Mining', 'Staking', 'Explorer', 'Community',
   'Messages', 'Social', 'Exchanges', 'Independent exchange', 'Settings', 'Send', 'Receive', 'Confirmed', 'More', 'Total',
   'Notifications', 'Recents', 'No results', 'Open the explorer', 'Message',
-  'Open', 'Close', 'Back', 'Dark', 'Light', 'Sort by', 'Not available', 'Your wallet',
+  'Open', 'Close', 'Back', 'Light', 'Sort by', 'Not available', 'Your wallet',
   'Clear', 'Copy', 'Copied', 'Copy address', 'Currency', 'Connected to the network',
   'Order ID', 'Signature', 'All time', '7 days', '30 days', 'Saved', 'Finalized',
   'Available balance', 'Payment details', 'Search', 'Filter', 'Oldest first', 'Newest first',

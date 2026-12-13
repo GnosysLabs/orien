@@ -14,7 +14,6 @@
 <style>
   svg { flex: none; overflow: visible; display: inline-block; vertical-align: -.16em;
     --rays-sunlight: #ffe29f; --rays-ink: var(--accent); }
-  :global(.orien[data-theme="minimal"]) svg { --rays-ink: #d6cdf3; }
   :global(.orien:is([data-theme="sakura"], [data-theme="riviera"], [data-theme="groove"], [data-theme="citrus"], [data-theme="drift"])) svg {
     --rays-sunlight: #a45b07;
   }

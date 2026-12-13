@@ -10,23 +10,6 @@
   --divider: var(--line);
 }
 
-.orien[data-theme="minimal"] {
-  color-scheme: dark;
-  --background: #101112;
-  --rail: #161718;
-  --panel: #121314;
-  --ink: #eeeff0;
-  --quiet: #c4c5c8;
-  --dim: #a1a3a9;
-  --stroke: #2b2c2e;
-  --divider: #222426;
-  --surface: #1c1d1f;
-  --selected: #282a2d;
-  --good: #77d1af;
-  --accent: #a59bdd;
-  --glow: #323044;
-}
-
 .orien[data-theme="obsidian"] {
   color-scheme: dark;
   --ground: #0b0b0c;
@@ -328,18 +311,18 @@
   background-image: var(--canvas-light);
 }
 
-.orien[data-theme]:not([data-theme="minimal"], [data-theme="obsidian"]) {
+.orien[data-theme]:not([data-theme="obsidian"]) {
   --brand: linear-gradient(115deg, var(--accent), var(--secondary), var(--accent));
   --active-ink: var(--accent);
   --status: var(--good);
 }
 
-.orien[data-theme]:not([data-theme="minimal"], [data-theme="obsidian"]) .action.primary {
+.orien[data-theme]:not([data-theme="obsidian"]) .action.primary {
   background: var(--accent);
   border-color: transparent;
   color: var(--background);
 }
 
-.orien[data-theme]:not([data-theme="minimal"], [data-theme="obsidian"]) .action.primary:enabled:hover {
+.orien[data-theme]:not([data-theme="obsidian"]) .action.primary:enabled:hover {
   background: var(--ink);
 }
