@@ -68,6 +68,7 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .route("/api/admin/accounts/{id}/unsuspend", post(unsuspend))
         .route("/api/admin/accounts/{id}/picture/remove", post(remove_picture))
         .route("/api/admin/accounts/{id}/banner/remove", post(remove_banner))
+        .route("/api/admin/validators/{address}/page/remove", post(remove_validator_page))
         .route("/api/admin/posts/{id}/remove", post(remove_post))
         .route("/api/admin/room/{id}/remove", post(remove_room_message))
         .route("/api/admin/room", get(room))
@@ -931,6 +932,19 @@ async fn remove_picture(State(admin): State<Admin>, headers: HeaderMap, Path(id)
         admin.app.images.remove(&old);
     }
     println!("{login} removed account {id}'s picture");
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+/// A validator's own name, words or picture that slipped past the checker:
+/// gone, and it shows its operator's profile again.
+async fn remove_validator_page(State(admin): State<Admin>, headers: HeaderMap, Path(address): Path<String>) -> Answer {
+    let login = admin.admins.check(&headers)?;
+    let address = address.trim().to_ascii_lowercase();
+    if let Some(old) = admin.app.store().clear_validator_page(&address).map_err(refused)? {
+        admin.app.images.remove(&old);
+    }
+    admin.app.validators().forget();
+    println!("{login} removed the page of validator {address}");
     Ok(Json(json!({ "ok": true })).into_response())
 }
 

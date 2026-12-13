@@ -98,6 +98,14 @@ pub const LIVE_MOST_SHARES_FROM: u64 = 123;
 /// does not have to come down as validators join.
 pub const LIVE_MOST_SHARES: u64 = 50_000;
 
+/// The first epoch on the live network in which coins may be staked behind
+/// someone else's validator (see `delegation`): epoch 664, which begins at
+/// about 2026-12-12 13:25 UTC. Release 1.11.0, which names it, must reach the
+/// launch seats, and the servers that read state snapshots, before it
+/// begins: a validator still on an older release then stops agreeing with
+/// the rest at the checkpoint that closes 664, the first to pay stakers.
+pub const LIVE_DELEGATION_FROM: u64 = 664;
+
 /// The live network's launch seats' names, in genesis order.
 pub const LIVE_SEAT_NAMES: [&str; 4] =
     ["v1.orien.network:7101", "v2.orien.network:7102", "v3.orien.network:7103", "v4.orien.network:7104"];

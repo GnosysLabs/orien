@@ -40,6 +40,7 @@ Explainers, mining guides and wallet walkthroughs: https://www.youtube.com/@Orie
 - {#mining}: setups and questions about mining
 - {#help}: stuck? Ask here
 - {#validators}: staking and running a validator
+- {#hornets}: the hORNets validator team
 - {#bugs-and-ideas}: tell us what's broken or missing
 
 Buying or selling ORN? Use the **Exchange** in Orien Wallet, never private messages.
@@ -72,12 +73,13 @@ pub fn fit_hello(hello: &str) -> bool {
 
 /// Each channel's about line, shown at the top of the channel. Set once
 /// with `orien-discord topics`, never on its own.
-pub const TOPICS: [(&str, &str); 11] = [
+pub const TOPICS: [(&str, &str); 12] = [
     ("welcome", "Start here: what Orien is, how to begin, and the rules."),
     ("general", "Say hi and talk about anything Orien."),
     ("mining", "Mining setups, your share of the hourly ORN, and \"is my miner working?\""),
     ("help", "Stuck? Ask here. All help happens in public; never share your recovery phrase."),
     ("validators", "Staking, running a validator, and the orien command line."),
+    ("hornets", "The hORNets validator team: news, questions and staking with hORNets."),
     ("bugs-and-ideas", "Tell us what's broken or what's missing."),
     ("greetings", "A hello for everyone who joins. Say hi back!"),
     ("x-posts", "Orien's posts on X, as they go out. Like and repost to help spread the word."),

@@ -397,6 +397,40 @@ async fn buyers_message_sellers_and_bad_messages_are_kept_out() {
 }
 
 #[tokio::test]
+async fn a_direct_message_can_be_a_klipy_gif() {
+    let market = Market::screened("stolen");
+    let maya = sign_in_for_tests(&market.app, "Maya");
+    let sam = sign_in_for_tests(&market.app, "Sam");
+    let gif = |url: &str| json!({ "id": 8041071659142944u64, "url": url, "preview": "https://static1.klipy.com/ii/a/b/c.webp", "width": 498, "height": 300 });
+    let path = "/api/market/users/maya/messages";
+
+    let (status, _) = market.ask("POST", path, Some(&sam), Some(json!({ "gif": gif("https://evil.example/a.gif") }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "only KLIPY's own addresses");
+    let (_, list) = market.ask("GET", "/api/market/conversations", Some(&sam), None).await;
+    assert!(list["conversations"].as_array().unwrap().is_empty(), "a refused GIF starts no conversation");
+
+    // The first message may be a GIF, with no words.
+    let (status, body) = market.ask("POST", path, Some(&sam), Some(json!({ "gif": gif("https://static.klipy.com/ii/a/b/c.webp") }))).await;
+    assert_eq!(status, StatusCode::OK);
+    let conversation = body["conversation"].as_i64().unwrap();
+    assert_eq!((body["message"]["kind"].as_str(), body["message"]["body"].as_str()), (Some("gif"), Some("GIF")));
+    let shown = json!({ "id": "8041071659142944", "url": "https://static.klipy.com/ii/a/b/c.webp", "preview": "https://static1.klipy.com/ii/a/b/c.webp", "width": 498, "height": 300 });
+    assert_eq!(body["message"]["gif"], shown);
+
+    let thread = format!("/api/market/conversations/{conversation}");
+    let (status, _) = market.ask("POST", &format!("{thread}/messages"), Some(&maya), Some(json!({ "gif": gif("https://static2.klipy.com/ii/d/e/f.gif") }))).await;
+    assert_eq!(status, StatusCode::OK);
+    market.ask("POST", &format!("{thread}/messages"), Some(&maya), Some(json!({ "body": "Ha" }))).await;
+    let (_, read) = market.ask("GET", &thread, Some(&sam), None).await;
+    let messages = read["messages"].as_array().unwrap();
+    assert_eq!(messages.len(), 3);
+    assert_eq!(messages[0]["gif"], shown);
+    assert_eq!(messages[1]["gif"]["url"], "https://static2.klipy.com/ii/d/e/f.gif");
+    assert!(messages[2].get("gif").is_none(), "words carry no GIF");
+    assert_eq!(market.ask("POST", &format!("{thread}/messages"), Some(&maya), Some(json!({}))).await.0, StatusCode::BAD_REQUEST, "nothing to send");
+}
+
+#[tokio::test]
 async fn anyone_messages_anyone_by_name() {
     let market = Market::screened("stolen");
     let maya = sign_in_for_tests(&market.app, "Maya");
@@ -1731,6 +1765,36 @@ async fn the_group_chat_is_translated_once_per_language_and_kept() {
 }
 
 #[tokio::test]
+async fn community_posts_and_replies_are_translated_once_per_language_and_kept() {
+    use orien_market::translate::Translator;
+    let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), Arc::new(Fake::default()), MARKET)
+        .unwrap()
+        .with_translator(Translator::ForTests);
+    let market = Market { app: Arc::new(app) };
+    let (post, reply, gone) = store_for_tests(&market.app, |store| {
+        let maya = store.create_account_with_email("Maya", "maya@example.com").unwrap().id;
+        store.verified_wallet_for_tests(maya, &"1".repeat(64)).unwrap();
+        let post = store.add_post(maya, "good morning miners", None).unwrap();
+        let reply = store.add_post(maya, "same here", Some(post)).unwrap();
+        let gone = store.add_post(maya, "deleted", None).unwrap();
+        store.remove_post(gone).unwrap();
+        (post, reply, gone)
+    });
+    let ask = json!({ "lang": "es", "ids": [post, reply, gone, 999_999] });
+    // Public, like the group chat: no sign-in needed.
+    let (status, answer) = market.ask("POST", "/api/market/community/translate", None, Some(ask.clone())).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let t = &answer["translations"];
+    assert_eq!(t[post.to_string()], "[es] good morning miners");
+    assert!(t[reply.to_string()].is_null() && t.get(reply.to_string()).is_some());
+    assert!(t.get(gone.to_string()).is_none() && t.get("999999").is_none());
+    let spent = store_for_tests(&market.app, |store| store.translation_today().unwrap()).1;
+    let (_, answer) = market.ask("POST", "/api/market/community/translate", None, Some(ask)).await;
+    assert_eq!(answer["translations"][post.to_string()], "[es] good morning miners");
+    assert_eq!(store_for_tests(&market.app, |store| store.translation_today().unwrap()).1, spent, "nothing translated twice");
+}
+
+#[tokio::test]
 async fn direct_messages_are_translated_only_for_their_two_people_and_never_when_off() {
     use orien_market::translate::Translator;
     let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), Arc::new(Fake::default()), MARKET)
@@ -1771,5 +1835,153 @@ async fn direct_messages_are_translated_only_for_their_two_people_and_never_when
     assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
     market.ask("POST", "/api/market/translation", Some(&sam), Some(json!({ "on": true }))).await;
     let (status, _) = market.ask("POST", &path, Some(&maya), Some(json!({ "lang": "ja", "ids": [from_sam] }))).await;
+    assert_eq!(status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn validators_are_listed_with_their_checks_and_their_operators_profile() {
+    use orien_ledger::{Member, Operator};
+    const COIN: u64 = 1_000_000_000;
+    let fake = Arc::new(Fake::default());
+    let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), fake.clone(), MARKET);
+    let market = Market { app: Arc::new(app.unwrap().with_prices(Prices::fixed_for_tests(65_000.0))) };
+
+    // Nothing to show while no validator can list them.
+    let (status, _) = market.ask("GET", "/api/market/validators", None, None).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+
+    // Aurora runs a validator, and has verified the wallet whose stake
+    // backs it. Nobody has put a name to the other one, and it is neither
+    // reachable nor among this hour's validators.
+    let token = sign_in_for_tests(&market.app, "Aurora");
+    let (_, me) = market.ask("GET", "/api/market/me", Some(&token), None).await;
+    let wallet = me["account"]["wallet"].as_str().expect("the account's wallet").to_string();
+    let (aurora, other) = (wallet.parse().unwrap(), orien_crypto::Hash32([9; 32]));
+    let operator = |account, address: &str, delegated, commission| Operator {
+        account,
+        address: address.into(),
+        key: orien_crypto::Hash32([1; 32]),
+        own: 10_000 * COIN,
+        delegated,
+        backers: (delegated > 0) as u32,
+        commission,
+        raise: None,
+    };
+    let member = |account, stake, address: &str| Member {
+        root: orien_crypto::Hash32([1; 32]),
+        height: 16,
+        stake,
+        address: address.into(),
+        account,
+        seat: account.is_none().then_some(0),
+    };
+    *fake.members.lock().unwrap() =
+        vec![member(None, 2_940_000 * COIN, "seat:7101"), member(Some(aurora), 60_000 * COIN, "203.0.113.5:7101")];
+    *fake.answering.lock().unwrap() = vec![("203.0.113.5:7101".into(), Some("1.11.0".into()))];
+    *fake.operators.lock().unwrap() = Some(orien_net::client::Operators {
+        epoch: 700,
+        from: 690,
+        operators: vec![
+            operator(aurora, "203.0.113.5:7101", 50_000 * COIN, 50_000),
+            operator(other, "203.0.113.9:7101", 0, 500_000),
+        ],
+        agreed: true,
+    });
+
+    let (status, body) = market.ask("GET", "/api/market/validators", None, None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!((body["epoch"].clone(), body["open"].clone(), body["opens_at"].clone()), (json!(700), json!(true), json!(690)));
+    assert_eq!(body["newest_release"], "1.11.0");
+    let failing = |listed: &Value| -> Vec<String> {
+        let checks = listed["checks"].as_array().unwrap();
+        checks.iter().filter(|check| check["ok"] == false).map(|check| check["id"].as_str().unwrap().to_string()).collect()
+    };
+    let first = &body["validators"][0];
+    assert_eq!(first["account"], wallet);
+    assert_eq!(first["profile"]["name"], "Aurora");
+    assert_eq!((first["commission_percent"].clone(), first["backers"].clone()), (json!("5"), json!(1)));
+    assert_eq!(first["staked_behind"], (50_000 * COIN).to_string());
+    assert_eq!(first["room"], (150_000 * COIN).to_string());
+    assert!((first["vote_share"].as_f64().unwrap() - 0.02).abs() < 1e-9);
+    // No checkpoints are known in this test, so its record is too short to
+    // go by; everything else about it is in order.
+    assert_eq!(failing(first), ["agreeing"]);
+    assert_eq!(first["stakeable"], false);
+
+    let second = &body["validators"][1];
+    assert_eq!(second["profile"], Value::Null);
+    assert_eq!(failing(second), ["reachable", "agreeing", "current", "chosen", "named"]);
+    assert!(second["checks"][0]["says"].as_str().unwrap().contains("203.0.113.9:7101"));
+    assert_eq!((second["weight"].clone(), second["stakeable"].clone()), (Value::Null, json!(false)));
+
+    // Until its operator writes it a page of its own, a validator goes by
+    // its operator's profile.
+    assert_eq!((first["own_page"].clone(), first["operator"]["name"].clone()), (json!(false), json!("Aurora")));
+    let page = format!("/api/market/me/validators/{wallet}");
+    let (status, body) = market.ask("GET", &page, Some(&token), None).await;
+    assert_eq!((status, body["verified"].clone(), body["page"].clone()), (StatusCode::OK, json!(true), Value::Null));
+    let (status, _) = market.ask("GET", &page, None, None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    // Only the account that verified the validator's wallet writes it.
+    let stranger = sign_in_for_tests(&market.app, "Stranger");
+    let words = json!({ "name": "Northern Lights", "bio": "Two machines, one in Oslo. Online since launch." });
+    let (status, body) = market.ask("PUT", &page, Some(&stranger), Some(words.clone())).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    for bad in ["", "ab", "Orien Official", "Northern <b>Lights</b>"] {
+        let (status, body) = market.ask("PUT", &page, Some(&token), Some(json!({ "name": bad }))).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{bad}: {body}");
+    }
+    let (status, body) = market.ask("PUT", &page, Some(&token), Some(words)).await;
+    assert_eq!((status, body["page"]["name"].clone()), (StatusCode::OK, json!("Northern Lights")), "{body}");
+
+    // A picture of its own, sent as the body and kept as a square JPEG.
+    let mut png = Vec::new();
+    image::DynamicImage::new_rgb8(900, 600).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+    let send = |bytes: Vec<u8>, who: &str| {
+        let request = Request::builder().method("POST").uri(format!("{page}/picture")).header(header::COOKIE, format!("{COOKIE}={who}"));
+        router(market.app.clone()).oneshot(request.body(Body::from(bytes)).unwrap())
+    };
+    assert_eq!(send(png.clone(), &stranger).await.unwrap().status(), StatusCode::BAD_REQUEST);
+    assert_eq!(send(b"not a picture".to_vec(), &token).await.unwrap().status(), StatusCode::BAD_REQUEST);
+    let response = send(png, &token).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let saved: Value = serde_json::from_slice(&response.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    let picture = saved["page"]["picture"].as_str().expect("the picture's name").to_string();
+
+    // The list shows the page at once, with the operator still named
+    // beside it, and the name check is met by the page.
+    let (_, body) = market.ask("GET", "/api/market/validators", None, None).await;
+    let first = &body["validators"][0];
+    assert_eq!((first["own_page"].clone(), first["profile"]["name"].clone()), (json!(true), json!("Northern Lights")));
+    assert_eq!(first["profile"]["bio"], "Two machines, one in Oslo. Online since launch.");
+    assert_eq!(first["profile"]["picture"], picture);
+    assert_eq!(first["profile"]["picture_url"], format!("https://orien.network/api/market/images/{picture}"));
+    assert_eq!(first["operator"]["name"], "Aurora");
+    assert!(first["checks"][5]["says"].as_str().unwrap().contains("Northern Lights"));
+
+    // Without its picture it keeps its name; without its wallet verified
+    // on that account, the page no longer shows.
+    let (status, body) = market.ask("DELETE", &format!("{page}/picture"), Some(&token), None).await;
+    assert_eq!((status, body["page"]["picture"].clone()), (StatusCode::OK, Value::Null));
+    store_for_tests(&market.app, |store| store.clear_validator_page(&wallet)).unwrap();
+    market.app.validators_forget_for_tests();
+    let (_, body) = market.ask("GET", "/api/market/validators", None, None).await;
+    assert_eq!((body["validators"][0]["own_page"].clone(), body["validators"][0]["profile"]["name"].clone()), (json!(false), json!("Aurora")));
+}
+
+#[tokio::test]
+async fn a_validators_own_words_are_screened_like_a_profile() {
+    let market = Market::screened("casino");
+    let token = sign_in_for_tests(&market.app, "Aurora");
+    let (_, me) = market.ask("GET", "/api/market/me", Some(&token), None).await;
+    let page = format!("/api/market/me/validators/{}", me["account"]["wallet"].as_str().unwrap());
+    let (status, body) = market.ask("PUT", &page, Some(&token), Some(json!({ "name": "Lucky casino Node" }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    let (status, body) = market.ask("PUT", &page, Some(&token), Some(json!({ "name": "Aurora Node", "bio": "Visit my casino." }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    let (_, body) = market.ask("GET", &page, Some(&token), None).await;
+    assert_eq!(body["page"], Value::Null, "nothing refused is kept");
+    let (status, _) = market.ask("PUT", &page, Some(&token), Some(json!({ "name": "Aurora Node", "bio": "Steady." }))).await;
     assert_eq!(status, StatusCode::OK);
 }

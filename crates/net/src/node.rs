@@ -69,6 +69,10 @@ pub struct NodeConfig {
     /// How many seconds a proposed checkpoint's time may differ from this
     /// validator's clock.
     pub clock_tolerance: u64,
+    /// How long a staked validator may fail to answer at the address its
+    /// stake names before this one counts it as out of reach, and leaves
+    /// its statement out of the checkpoints it puts forward.
+    pub reach_patience: Duration,
     pub log: bool,
     /// Limits that keep one sender from tying a validator up.
     pub limits: Limits,
@@ -152,6 +156,7 @@ impl NodeConfig {
             key_reserve: 128,
             close_pace: Duration::from_millis(500),
             clock_tolerance: 30,
+            reach_patience: Duration::from_secs(15 * 60),
             log: false,
             limits: Limits::default(),
             exit_on_fault: false,
@@ -243,6 +248,11 @@ struct Shared {
     /// every little while by `look_up_validators`, so that a validator
     /// reached by name is known when it connects.
     validator_ips: RwLock<std::collections::HashSet<IpAddr>>,
+    /// Since when each other validator has not answered at its address,
+    /// for those that are not answering now. Kept by `sync_with_peer`,
+    /// which asks each of them every second or so.
+    failing: Mutex<HashMap<String, Instant>>,
+    reach_patience: Duration,
 }
 
 /// Fetches the current epoch's work shares from another validator and
@@ -430,6 +440,34 @@ impl Shared {
 
     fn committee(&self) -> Arc<Committee> {
         self.committee.read().unwrap().clone()
+    }
+
+    /// Notes whether the validator at `address` answered just now.
+    fn heard_from(&self, address: &str, answered: bool) {
+        let mut failing = self.failing.lock().unwrap();
+        if answered {
+            failing.remove(address);
+        } else {
+            failing.entry(address.to_string()).or_insert_with(Instant::now);
+        }
+    }
+
+    /// The staked validators of `committee` that have not answered at the
+    /// address their stake names for as long as this validator's patience
+    /// lasts, by their place in the list. That address is the one wallets
+    /// and miners are given, so a validator that cannot be reached there is
+    /// no use to them, however well it votes. Launch seats are never among
+    /// them: they earn nothing to begin with.
+    fn unreached(&self, committee: &Committee) -> BTreeSet<u16> {
+        let failing = self.failing.lock().unwrap();
+        committee
+            .members()
+            .iter()
+            .enumerate()
+            .filter(|(_, member)| member.seat.is_none() && member.account.is_some())
+            .filter(|(_, member)| failing.get(&member.address).is_some_and(|since| since.elapsed() >= self.reach_patience))
+            .map(|(place, _)| place as u16)
+            .collect()
     }
 
     fn handle(&self, request: Request) -> Response {
@@ -658,6 +696,8 @@ struct Core {
     start: State,
     /// Proofs of accounts against that state, built on first use.
     proofs: Option<Proofs>,
+    /// The staked validators in that state, worked out on first use.
+    operators: Option<Vec<orien_ledger::Operator>>,
     state: State,
     certs: CertLog,
     /// The payments applied in this epoch, in order: each order, its
@@ -845,9 +885,11 @@ impl Core {
 
     /// Runs one step of the closer, lending it what it needs from here.
     fn close_step<R>(&mut self, step: impl FnOnce(&mut Closer, &mut Env) -> R) -> R {
-        let Core { closer, committee, start, previous, previous_time, tree, leaves, index, held, applied, .. } = self;
+        let Core { closer, committee, start, previous, previous_time, tree, leaves, index, held, applied, shared, .. } =
+            self;
         let (committee, tree, held, applied): (&Committee, &KeyTree, &HashMap<Hash32, u32>, &Vec<Order>) =
             (committee, tree, held, applied);
+        let unreached = shared.unreached(committee);
         // A validator outside the list is never asked to sign.
         let mut sign = |items: &[Hash32]| sign_batch(tree, leaves, committee, index.unwrap_or(u16::MAX), items);
         let order = |digest: &Hash32| held.get(digest).map(|place| &applied[*place as usize]);
@@ -860,6 +902,7 @@ impl Core {
             unix: unix_now(),
             sign: &mut sign,
             order: &order,
+            unreached: &unreached,
         };
         let done = step(closer, &mut env);
         // What the close has been through since the last step, in the log:
@@ -1133,9 +1176,10 @@ impl Core {
         promises.extend(left_out);
         self.conflicts.retain(|_, second| open(second));
         let state = State::from_snapshot(&snapshot, self.state.fees()).expect("a snapshot just written reads back");
-        self.state = ready(state, checkpoint.epoch + 1, &network);
+        self.state = ready(state, checkpoint.epoch + 1, &network, self.committee.delegation_from());
         self.start = self.state.clone();
         self.proofs = None;
+        self.operators = None;
         for signed in promises {
             let order = &signed.order;
             self.state.restore_lock(order.from, order.seq, order.digest(&network));
@@ -1247,7 +1291,11 @@ impl Core {
             // key this validator has already voted under is still kept, as
             // evidence for the checkpoint after this one.
             let order = &signed.order;
-            let conflicting = self.state.seq(&order.from) == order.seq
+            // An order of a kind the network does not take yet is evidence
+            // of nothing: validators still on the release before it could
+            // not read a checkpoint statement that carried it.
+            let conflicting = self.state.opens(&order.kind).is_ok()
+                && self.state.seq(&order.from) == order.seq
                 && self.state.lock(&order.from, order.seq).is_some_and(|voted| *voted != digest)
                 && self.state.authorizes(order, &signed_by);
             if conflicting {
@@ -1773,6 +1821,17 @@ impl Core {
                 let account = self.start.account(&id).cloned().zip(proofs.path(&id));
                 Response::Proof { epoch: self.committee.epoch(), account }
             }
+            Request::Delegations(id) => {
+                let proofs = self.proofs.get_or_insert_with(|| self.start.proofs());
+                let record = self.start.delegations(&id).cloned().zip(proofs.delegations(&id));
+                Response::Delegations { epoch: self.committee.epoch(), record }
+            }
+            Request::Operators => Response::Operators {
+                epoch: self.committee.epoch(),
+                from: self.committee.delegation_from(),
+                operators: self.operators.get_or_insert_with(|| self.start.operators()).clone(),
+            },
+            Request::Release => Response::Release(env!("CARGO_PKG_VERSION").to_string()),
             Request::Pending(id) => Response::Pending(self.unfinished.get(&id).cloned()),
             Request::Root => Response::Root(*self.root.get_or_insert_with(|| self.state.root())),
             Request::Evidence(id) => Response::Evidence(
@@ -1877,6 +1936,8 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
     // Its place in the current list, if it is still in it.
     let place = || shared.committee().members().iter().position(|m| m.address == address).map(|p| p as u16);
     let stopping = || shared.stopping.load(Ordering::SeqCst) || place().is_none();
+    // What was known of it the last time it was a validator is long stale.
+    shared.failing.lock().unwrap().remove(&address);
     let (mut epoch, mut certs, mut messages) = (u64::MAX, 0u64, 0u64);
     loop {
         // While an epoch is closing, every moment of delay is a moment in
@@ -1906,8 +1967,11 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
                 return;
             }
             let request = Request::Sync { epoch, certs, messages, max: 256 };
+            let answer = rpc(&address, &request, TIMEOUT);
+            // Any answer shows that it is there, where its stake says it is.
+            shared.heard_from(&address, answer.is_ok());
             let Ok(Response::Sync { epoch: theirs, certs: got, certs_total, messages: heard, messages_total, decided }) =
-                rpc(&address, &request, TIMEOUT)
+                answer
             else {
                 break;
             };
@@ -2148,11 +2212,13 @@ pub fn locks_from(network: &Hash32) -> u64 {
 }
 
 /// A state as the node works with it: set to the epoch it is in, and to the
-/// epoch its network opens locked payments at.
-fn ready(mut state: State, epoch: u64, network: &Hash32) -> State {
+/// epochs its network opens locked payments and staking behind validators
+/// at.
+fn ready(mut state: State, epoch: u64, network: &Hash32, delegation_from: u64) -> State {
     state.set_epoch(epoch);
     state.set_locks_from(locks_from(network));
     state.set_open_claims_from(open_claims_from(network));
+    state.set_delegation_from(delegation_from);
     state
 }
 
@@ -2280,7 +2346,7 @@ impl Node {
             }
             None => State::from_genesis(&config.genesis),
         };
-        let mut state = ready(state, epoch, &config.genesis.id());
+        let mut state = ready(state, epoch, &config.genesis.id(), config.genesis.delegation_from());
         let start = state.clone();
         let (mut applied, mut digests, mut held) = (Vec::new(), Vec::new(), HashMap::new());
         let mut pin = Pin::start(epoch);
@@ -2369,6 +2435,8 @@ impl Node {
             idle: config.limits.idle,
             next_connection: AtomicU64::new(0),
             validator_ips: RwLock::new(std::collections::HashSet::new()),
+            failing: Mutex::new(HashMap::new()),
+            reach_patience: config.reach_patience,
         });
         let mut core = Core {
             name: name.clone(),
@@ -2389,6 +2457,7 @@ impl Node {
             previous_time,
             start,
             proofs: None,
+            operators: None,
             state,
             certs,
             applied,

@@ -6,7 +6,7 @@ import { pageMeta } from '@/lib/seo'
 export const metadata: Metadata = pageMeta({
   title: 'Run a validator',
   description:
-    'How to run an Orien validator: the stake it needs, installing and starting it, the one port that must be open to the internet, keeping its key safe, staying up to date, and how to reach the Orien team.',
+    'How to run an Orien validator: the stake it needs, installing and starting it, the one port that must be open to the internet, keeping its key safe, people staking behind it, commission, the health checks Orien Wallet runs, staying up to date, and how to reach the Orien team.',
   path: '/developers/validators/',
 })
 
@@ -26,6 +26,51 @@ const FIGURES: [string, React.ReactNode][] = [
       A Linux or Mac computer that stays on and online, with an internet address others can reach and one open TCP
       port. It needs about 45,000 open files: each connection uses a thread and two.
     </>,
+  ],
+]
+
+/** Each check Orien Wallet runs before it offers a validator, and what to
+ * do about one that fails. */
+const CHECKS: [string, React.ReactNode, React.ReactNode][] = [
+  [
+    'Wallets can reach it',
+    <>The address in your stake answers a wallet’s request from the Orien Network server.</>,
+    <>Open the port to every address (step 3), and stake with your public address, not a home network one.</>,
+  ],
+  [
+    'It keeps up',
+    <>It holds at least 22 of the last 24 checkpoints it was a validator for, and has been one for at least 3.</>,
+    <>Keep it running and online. A new validator passes after its third checkpoint.</>,
+  ],
+  [
+    'It runs a current release',
+    <>It runs the newest release among the validators, or that release came out less than a day ago.</>,
+    <>Leave automatic updates on, or update by hand: <Code>orien update</Code></>,
+  ],
+  [
+    'It is one of this hour’s validators',
+    <>It is among the 33 chosen for the hour, which takes 10,000 ORN of your own.</>,
+    <>Stake at least 10,000 ORN of your own. Coins behind a validator that is not chosen earn nothing.</>,
+  ],
+  [
+    'It has room',
+    <>What others have behind it is under 20 times your own stake.</>,
+    <>Stake more of your own to make room.</>,
+  ],
+  [
+    'It has a name',
+    <>You have linked the wallet that staked to an Orien Network account, in Orien Wallet.</>,
+    <>Sign in to Orien Network in Orien Wallet with the wallet that staked, and link it to your profile.</>,
+  ],
+  [
+    'Its commission is set',
+    <>You have set your commission at least once.</>,
+    <>Set your commission, in Orien Wallet or with the orien command. It passes after the next checkpoint.</>,
+  ],
+  [
+    'No commission raise is on the way',
+    <>No raise of your commission is waiting to take effect.</>,
+    <>It passes again once the raise has taken effect, or after the next checkpoint if you set the current rate again.</>,
   ],
 ]
 
@@ -130,6 +175,10 @@ export default function ValidatorsPage() {
             <p>
               A validator that turns wallets away still signs checkpoints, but every wallet counts it as unreachable.
             </p>
+            <p>
+              Once staking behind validators opens, the other validators check that port too, and a validator they
+              cannot reach there is paid nothing for the hour (see “What a validator earns” below).
+            </p>
           </Step>
 
           <Step n={4} title="Start the validator">
@@ -181,6 +230,16 @@ export default function ValidatorsPage() {
               <Link href="https://explorer.orien.network/">explorer</Link> too.
             </p>
           </Step>
+
+          <Step n={8} title="Set your commission">
+            <p>Orien Wallet offers your validator to people who want to stake only once you have set a commission. From the wallet that staked:</p>
+            <CopyText text="orien commission --percent 5" />
+            <p>Or in Orien Wallet: open Staking, then “Your validator”. Anything from 0 to 50%. The network takes it once staking behind validators opens, and it counts from the next checkpoint.</p>
+          </Step>
+
+          <Step n={9} title="Name your validator">
+            <p>In Orien Wallet, sign in to Orien Network with the wallet that staked and link it to your profile. Then open Staking, then “Your validator”, and add a name, a few words about it, a website and a picture. People see them when they choose a validator.</p>
+          </Step>
         </ol>
       </Section>
 
@@ -226,10 +285,142 @@ export default function ValidatorsPage() {
             in its data folder and announces it at a checkpoint.
           </li>
         </ul>
+        <p>Once people can stake behind validators, the penalty changes. See “People staking behind you” below.</p>
         <p>
           Your stake belongs to the wallet that staked it, not to the key. If the validator is gone, release the stake
           from that wallet with <Code>orien unstake --amount 10000</Code>.
         </p>
+      </Section>
+
+      <section id="behind" className="scroll-mt-24">
+        <Section title="People staking behind you">
+          <p className="rounded-xl border border-line bg-bg/60 px-4 py-3 text-sm">
+            <strong>From epoch 664.</strong> Staking behind validators opens with epoch 664, which begins on 12
+            December 2026 at about 13:25 UTC, and needs orien 1.11.0 or newer. Before that epoch the network refuses these
+            orders, and everything above applies as written.
+          </p>
+          <p>
+            Once it opens, anyone can stake ORN behind your validator, from Orien Wallet or with the orien command.
+            Their coins stay theirs: you can never spend them. They add to your validator’s weight in the vote, up to
+            20 times your own stake, so 10,000 ORN of your own makes room for 200,000 more.
+          </p>
+          <ul className="list-disc space-y-2 pl-5">
+            <li>
+              <strong>What a validator earns.</strong> At every checkpoint the hour’s fees and 7% of the hour’s new
+              ORN are shared among the validators in proportion to weight. You keep everything your own stake earns,
+              and your commission on what the coins behind you earn. The rest goes straight to their owners.
+            </li>
+            <li>
+              <strong>No work, no pay.</strong> An hour pays only the validators that were there for it. A validator
+              that did not sign the hour’s checkpoint earns nothing for that hour, and neither do the coins behind it.
+              The same goes for one the other validators could not reach at the address it staked with, the one
+              wallets and miners use: after fifteen minutes without an answer its signature is left out of the
+              checkpoint, and it earns nothing until it answers again. What it would have earned goes to the
+              validators that were there. Nothing is burned, and its stake and the coins behind it are untouched.
+            </li>
+            <li>
+              <strong>Commission.</strong> Anything between 0 and 50%. Until you set one it counts as 50% and Orien
+              Wallet does not offer your validator, so set it first:
+              <div className="my-2">
+                <CopyText text="orien commission --percent 5" />
+              </div>
+              A cut counts from the next checkpoint. A raise takes effect a week later, everyone can see it coming,
+              and Orien Wallet stops offering your validator until it has, so people behind you can leave first.
+            </li>
+            <li>
+              <strong>Leaving.</strong> Someone who unstakes from behind you earns for that hour, and gets the coins
+              back a week later. If you unstake your own stake below 10,000 ORN, your validator leaves the list and
+              the coins behind it earn nothing until their owners move them.
+            </li>
+            <li>
+              <strong>The penalty is shared.</strong> A validator caught signing twice is barred for good, and a
+              share of everything staked on it is burned: your stake and the coins behind you, at the same rate. The
+              rate is three times the share of the vote caught cheating at the same checkpoint, at
+              least 10% and at most everything. A validator with a twentieth of the vote slipping alone loses 15%;
+              a third of the vote cheating together loses it all. What is left comes back after the usual week. Being offline costs
+              nothing but the earnings you miss.
+            </li>
+          </ul>
+          <p>
+            <Code>orien delegate</Code> stakes behind a validator. <Code>orien validators</Code> lists every validator with its stake, what is behind it and its commission.{' '}
+            <Code>orien staked</Code> shows what a wallet has staked and what is on its way back.
+          </p>
+        </Section>
+      </section>
+
+      <Section title="The checks Orien Wallet runs">
+        <p>
+          The network takes a stake behind any validator. Orien Wallet is stricter: it offers a validator only while
+          it passes every check below. One that fails is shown greyed out with the reason, and nobody can stake behind
+          it from the app. In Orien Wallet, the “Your validator” tab under Staking shows how yours stands, with what
+          the server found.
+        </p>
+        <div className="divide-y divide-line rounded-xl border border-line">
+          {CHECKS.map(([name, passes, fix]) => (
+            <div key={name} className="space-y-1 px-4 py-3 text-sm leading-relaxed">
+              <p className="font-semibold text-ink">{name}</p>
+              <p>{passes}</p>
+              <p>
+                <strong>If it fails:</strong> {fix}
+              </p>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Give it a name">
+        <p>
+          A validator can have a name, a few words about it, a website and a picture of its own, apart from your profile. People
+          see them when they choose a validator, so say where it runs, who looks after it and why they can rely on it.
+        </p>
+        <ol className="list-decimal space-y-2 pl-5">
+          <li>
+            Open the wallet that staked in Orien Wallet (restore it from its 24-word recovery phrase
+            if you staked with the orien command), and sign in to Orien Network.
+          </li>
+          <li>
+            Link that wallet to your profile. It takes a tiny payment only that wallet can sign, which shows the
+            validator is yours.
+          </li>
+          <li>
+            Open Staking, then “Your validator”, and fill in the name (3 to 32 letters, numbers and spaces), its website if it has one (an https address), up to 300 characters about it, and a picture.
+          </li>
+        </ol>
+        <p>
+          Until you do, your validator goes by your Orien Network profile. The list always names the profile behind a
+          validator too. Names, words and pictures are screened like every profile’s, and a name that could pass for
+          Orien’s own is refused.
+        </p>
+      </Section>
+
+      <Section title="Tips for the server">
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <strong>Don’t mine on it.</strong> Mining uses every processor core it can, and a validator that answers
+            late misses checkpoints and fails the checks. Mine on another computer.
+          </li>
+          <li>
+            <strong>One copy, one key.</strong> Never run two validators with the same key, not even as a backup that
+            is “only standing by”. That is how honest operators get penalised.
+          </li>
+          <li>
+            <strong>A fixed address.</strong> Rent a server with a fixed public address, or point a domain name at
+            it, so wallets can always find the address you staked with.
+          </li>
+          <li>
+            <strong>Keep the clock right.</strong> Checkpoints go by the hour, so let the system set its clock from
+            the network (NTP), and watch that the disk does not fill up.
+          </li>
+          <li>
+            <strong>Know when it stops.</strong> Run it as a service (above), and have something tell you when
+            this stops answering: <Code>orien ping HOST:7100</Code> Run that check from another network than the
+            server’s own: an hour in which the other validators cannot reach it pays nothing.
+          </li>
+          <li>
+            <strong>Lock the door.</strong> Open only the validator’s port and the one you sign in on, sign in with
+            keys instead of passwords, and keep the system updated.
+          </li>
+        </ul>
       </Section>
 
       <Section title="Stay up to date">

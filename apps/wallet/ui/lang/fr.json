@@ -1,4 +1,7 @@
 {
+  "Here now": "Ici maintenant",
+  "You, here now": "Vous, ici maintenant",
+  "Click to see their profile": "Cliquez pour voir son profil",
   "_meta": {
     "code": "fr",
     "native": "Français",
@@ -1078,6 +1081,12 @@
   "payments sent": "paiements envoyés",
   "rank": "rang",
   "replied to you in the Orien group chat": "vous a répondu dans le chat de groupe Orien",
+  "mentioned you in the Orien group chat": "vous a mentionné dans le chat de groupe Orien",
+  "Ask @OrienBot anything about Orien.": "Posez à @OrienBot toutes vos questions sur Orien.",
+  "OrienBot is writing": "OrienBot écrit",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot vous a beaucoup répondu ces derniers instants. Réessayez dans quelques minutes ou demandez au Support IA Orien dans Messages.",
+  "Ask about Orien": "Questions sur Orien",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "Voici le début du chat de groupe Orien. Soyez bienveillant ; tout ici est public.",
   "scan or type": "scannez ou saisissez",
   "shares an hour": "parts par heure",
   "shows mining rewards and validator fees.": "affiche les récompenses de minage et les frais de validateur.",
@@ -1134,6 +1143,218 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet doit être une version d'Orien Wallet, comme 1.11.0.",
   "This app needs a newer Orien Wallet": "Cette app nécessite une version plus récente d'Orien Wallet",
   "_patterns": [
+    [
+      "^(\\d+\\+?) new posts$",
+      "{0} nouvelles publications"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "{0} abonné"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "{0} abonnés"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "{0} publication"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "{0} publications"
+    ],
+    [
+      "^(.+) follows$",
+      "Abonnements de {0}"
+    ],
+    [
+      "^Following (.+)$",
+      "Abonnés de {0}"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0} a republié"
+    ],
+    [
+      "^(.+) ORN of this starts earning next hour\\.$",
+      "{0} ORN de cette somme commencent à rapporter dès l’heure prochaine."
+    ],
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} vous a mentionné dans le chat de groupe Orien"
+    ],
+    [
+      "^(\\d+) of 24 hours mined$",
+      "{0} heures minées sur 24"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "Vous avez débloqué les {0} tours du jour."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "Minez encore {0} h pour débloquer votre premier tour."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "Minez encore {0} h pour débloquer le tour {1}."
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "Tourner encore ({0} restants)"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "Tourner ({0} restants)"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "Vous avez gagné {0} ORN."
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "Il vous reste {0} tours aujourd'hui."
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "C'est dans votre portefeuille {0}."
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "C'est en route vers votre portefeuille {0}."
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "Plus de tours dans {0}."
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "Vous avez utilisé le tour du jour. Minez encore {0} h pour un autre."
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "Vous avez utilisé les {0} tours du jour. Minez encore {1} h pour un autre."
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "Vous avez utilisé les {0} tours du jour. Revenez demain."
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{0} en {1} tours"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0} tours · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{0} tours par {1} personnes · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "Tour {0}, joué"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "Tour {0}, prêt"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "Tour {0}, débloqué à {1} heures"
+    ],
+    [
+      "^in about (\\d+) days?$",
+      "dans environ {0} jours"
+    ],
+    [
+      "^in about (\\d+) hours?$",
+      "dans environ {0} h"
+    ],
+    [
+      "^About (\\d+) days?$",
+      "Environ {0} jours"
+    ],
+    [
+      "^About (\\d+) hours?$",
+      "Environ {0} h"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Sa commission passe à {0} % dans environ {1} jours"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Sa commission passe à {0} % dans environ {1} h"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Passe à {0} % dans environ {1} jours"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Passe à {0} % dans environ {1} h"
+    ],
+    [
+      "^They return to your balance in about (\\d+) days?$",
+      "Ils reviennent dans votre solde dans environ {0} jours"
+    ],
+    [
+      "^They return to your balance in about (\\d+) hours?$",
+      "Ils reviennent dans votre solde dans environ {0} h"
+    ],
+    [
+      "^The new rate starts in about (\\d+) days?$",
+      "Le nouveau taux s'applique dans environ {0} jours"
+    ],
+    [
+      "^The new rate starts in about (\\d+) hours?$",
+      "Le nouveau taux s'applique dans environ {0} h"
+    ],
+    [
+      "^([0-9.,]+) ORN staked$",
+      "{0} ORN en staking"
+    ],
+    [
+      "^([0-9.,]+) ORN on their way back$",
+      "{0} ORN en cours de retour"
+    ],
+    [
+      "^Commission set to ([0-9.,]+)%$",
+      "Commission définie à {0} %"
+    ],
+    [
+      "^Behind (.+)$",
+      "Derrière {0}"
+    ],
+    [
+      "^Run by (.+)$",
+      "Géré par {0}"
+    ],
+    [
+      "^The least you can stake is ([0-9.,]+) ORN\\.$",
+      "Le minimum de staking est de {0} ORN."
+    ],
+    [
+      "^Enter a commission from 0 to (\\d+)\\.$",
+      "Saisissez une commission de 0 à {0}."
+    ],
+    [
+      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
+      "Seuls {0} de plus derrière ce validateur compteraient encore. Le reste serait bloqué sans augmenter vos gains."
+    ],
+    [
+      "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
+      "Le dernier point de contrôle montre {0} derrière ce validateur. Les ORN placés depuis pourront être libérés après le prochain."
+    ],
+    [
+      "^That is more than this wallet holds once the fee of ([0-9.,]+) is added\\. It holds ([0-9.,]+)\\.$",
+      "C'est plus que ce que contient ce portefeuille une fois les frais de {0} ajoutés. Il contient {1}."
+    ],
+    [
+      "^This wallet needs ([0-9.,]+) ORN for the fee, and holds ([0-9.,]+)\\.$",
+      "Ce portefeuille a besoin de {0} ORN pour les frais et en contient {1}."
+    ],
     [
       "^([0-9.,]+) SOL available$",
       "{0} SOL disponibles"
@@ -2505,6 +2726,10 @@
     [
       "^(.+) replied to you in the Orien group chat$",
       "{0} vous a répondu dans le chat de groupe Orien"
+    ],
+    [
+      "^(\\d+) here$",
+      "{0} ici"
     ]
   ],
   "_guides": {
@@ -3255,6 +3480,7 @@
   "Luckiest": "Le plus chanceux",
   "Sent a red envelope": "A envoyé une enveloppe rouge",
   "sent you a red envelope": "vous a envoyé une enveloppe rouge",
+  "sent you a GIF": "vous a envoyé un GIF",
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Un petit supplément de 0,1 % couvre les frais du réseau pour la distribution ; ce qui n'est pas utilisé revient aussi.",
   "Red envelopes aren't available right now.": "Les enveloppes rouges ne sont pas disponibles pour le moment.",
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "D'autres peuvent l'ouvrir jusqu'à ce qu'il soit vide ou qu'une journée soit passée. Ce qui reste te revient alors.",
@@ -3361,5 +3587,158 @@
   "and fingerprints": "et empreintes",
   "Nobody mined this hour.": "Personne n'a miné cette heure.",
   "No checkpoints yet.": "Pas encore de points de contrôle.",
-  "That isn't on the network yet.": "Ce n'est pas encore sur le réseau."
+  "That isn't on the network yet.": "Ce n'est pas encore sur le réseau.",
+  "Mine more, spin more": "Minez plus, tournez plus",
+  "Spin again": "Tourner encore",
+  "Every spin wins, and the group chat sees what you won.": "Chaque tour gagne, et le chat de groupe voit ce que vous avez gagné.",
+  "You have 1 more spin today.": "Il vous reste 1 tour aujourd'hui.",
+  "Staking": "Staking",
+  "Your staking": "Votre staking",
+  "Your validator": "Votre validateur",
+  "Staked": "En staking",
+  "Coming back": "De retour bientôt",
+  "Earned": "Gagné",
+  "Nothing staked yet": "Rien en staking pour l'instant",
+  "Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.": "Placez des ORN derrière un validateur pour aider à sécuriser Orien. Vous gagnez une part des frais et des nouveaux ORN de chaque heure.",
+  "Choose a validator": "Choisir un validateur",
+  "Staked ORN are not part of your balance. Unstaking takes about a week.": "Les ORN en staking ne font pas partie de votre solde. Les retirer prend environ une semaine.",
+  "Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.": "Placez des ORN derrière un validateur pour aider à sécuriser Orien. Vous gagnez une part des frais et des nouveaux ORN de chaque heure, moins la commission du validateur.",
+  "Orien checks every validator before the app offers it.": "Orien vérifie chaque validateur avant que l'application ne le propose.",
+  "How to run a validator": "Comment faire tourner un validateur",
+  "Your stake": "Votre mise",
+  "Staked behind you": "En staking derrière vous",
+  "Backers": "Soutiens",
+  "Room left": "Place restante",
+  "Commission": "Commission",
+  "The share you keep of what ORN staked behind you earn.": "La part que vous gardez de ce que gagnent les ORN placés derrière vous.",
+  "Change": "Modifier",
+  "How your validator appears": "Comment votre validateur apparaît",
+  "A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.": "Un nom, quelques mots et une image qui lui sont propres, distincts de votre profil. Montrés à tous ceux qui choisissent un validateur.",
+  "Such as Aurora Node": "Par exemple Aurora Node",
+  "Where it runs, who looks after it, why people can rely on it": "Où il tourne, qui s'en occupe, pourquoi on peut compter sur lui",
+  "Health checks": "Contrôles de santé",
+  "Check again": "Revérifier",
+  "People can stake behind your validator only while it passes every check.": "On ne peut placer des ORN derrière votre validateur que tant qu'il réussit tous les contrôles.",
+  "Stake": "Staker",
+  "ORN staked": "ORN en staking",
+  "Wallets can't reach it.": "Les portefeuilles ne peuvent pas le joindre.",
+  "It is new, or it has missed recent checkpoints.": "Il est nouveau, ou il a manqué des points de contrôle récents.",
+  "It runs an old release.": "Il utilise une ancienne version.",
+  "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Il ne fait pas partie des validateurs de cette heure : les ORN placés derrière lui ne gagneraient rien.",
+  "It is full: more ORN behind it would not count or earn.": "Il est plein : davantage d'ORN derrière lui ne compteraient pas et ne gagneraient rien.",
+  "Nobody has put a name to it.": "Personne ne lui a donné de nom.",
+  "Its commission is about to rise.": "Sa commission va bientôt augmenter.",
+  "Its operator hasn't set a commission yet.": "Son opérateur n'a pas encore fixé de commission.",
+  "Its commission is set.": "Sa commission est fixée.",
+  "Not set": "Non définie",
+  "Your first rate starts": "Votre premier taux s'applique",
+  "Wallets can reach it.": "Les portefeuilles peuvent le joindre.",
+  "It keeps up with the checkpoints.": "Il suit les points de contrôle.",
+  "It runs a current release.": "Il utilise une version à jour.",
+  "It is one of this hour's validators.": "Il fait partie des validateurs de cette heure.",
+  "It has room for more ORN.": "Il a de la place pour d'autres ORN.",
+  "It has a name.": "Il a un nom.",
+  "No commission raise is on the way.": "Aucune hausse de commission n'est prévue.",
+  "This validator has stopped. Unstake to get your ORN back.": "Ce validateur s'est arrêté. Retirez vos ORN du staking pour les récupérer.",
+  "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Il ne fait pas partie des validateurs de cette heure : vos ORN placés derrière lui ne gagnent rien pour l'instant.",
+  "Stake more": "Staker plus",
+  "Unstake": "Retirer",
+  "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Les validateurs ne peuvent pas être vérifiés pour l'instant, donc rien de nouveau ne peut être placé. Réessayez dans un instant.",
+  "No validators to stake behind yet.": "Aucun validateur disponible pour le staking pour l'instant.",
+  "Staking hasn't opened yet.": "Le staking n'est pas encore ouvert.",
+  "Run by": "Géré par",
+  "Passes every check": "Réussit tous les contrôles",
+  "The checks can't be loaded right now.": "Les contrôles ne peuvent pas être chargés pour l'instant.",
+  "Sign in to Orien Network to give your validator a name, a few words, a website and a picture.": "Connectez-vous à Orien Network pour donner à votre validateur un nom, quelques mots, un site web et une image.",
+  "Website": "Site web",
+  "About your validator": "À propos de votre validateur",
+  "Link this wallet to your profile first. That shows the validator is yours.": "Liez d'abord ce portefeuille à votre profil. Cela montre que le validateur est le vôtre.",
+  "A name is 3 to 32 letters, numbers and spaces.": "Un nom compte 3 à 32 lettres, chiffres et espaces.",
+  "Set commission": "Définir la commission",
+  "Current rate": "Taux actuel",
+  "A cut starts": "Une baisse s'applique",
+  "From the next hour": "Dès la prochaine heure",
+  "A raise starts": "Une hausse s'applique",
+  "A raise waits, so people staked behind you can leave first.": "Une hausse attend, pour que ceux qui ont placé des ORN derrière vous puissent partir avant.",
+  "Stake ORN": "Staker des ORN",
+  "Unstake ORN": "Retirer des ORN",
+  "Unstaking takes": "Le retrait prend",
+  "If it cheats": "S'il triche",
+  "You lose at least 10%": "Vous perdez au moins 10 %",
+  "Staked ORN leave your balance and earn from the next hour.": "Les ORN en staking quittent votre solde et rapportent dès la prochaine heure.",
+  "Back in your balance": "De retour dans votre solde",
+  "Earns until": "Rapporte jusqu'à",
+  "The end of this hour": "La fin de cette heure",
+  "Until they are back, these ORN can still be lost if the validator cheats.": "Tant qu'ils ne sont pas revenus, ces ORN peuvent encore être perdus si le validateur triche.",
+  "Enter an amount, such as 12 or 0.25.": "Saisissez un montant, par exemple 12 ou 0.25.",
+  "That is more than this wallet holds once the fee is added.": "C'est plus que ce que contient ce portefeuille une fois les frais ajoutés.",
+  "That is more than you have behind this validator.": "C'est plus que ce que vous avez derrière ce validateur.",
+  "Stake anyway": "Staker quand même",
+  "Unstake anyway": "Retirer quand même",
+  "An earlier payment was still waiting and is now final. Press the button again.": "Un paiement précédent était encore en attente et est maintenant définitif. Appuyez de nouveau sur le bouton.",
+  "This wallet has a password. Type it to go on.": "Ce portefeuille a un mot de passe. Saisissez-le pour continuer.",
+  "They start earning from the next hour.": "Ils commencent à rapporter dès la prochaine heure.",
+  "The new rate applies from the next hour.": "Le nouveau taux s'applique dès la prochaine heure.",
+  "Unstaking": "Retrait du staking",
+  "Commission set": "Commission définie",
+  "Behind a validator": "Derrière un validateur",
+  "From a validator": "D'un validateur",
+  "Staking reward": "Récompense de staking",
+  "Enter a commission from 0 to 50, such as 5 or 7.5.": "Saisissez une commission de 0 à 50, par exemple 5 ou 7.5.",
+  "A commission can be 50% at most.": "Une commission peut être de 50 % au plus.",
+  "That is not a validator's address.": "Ce n'est pas l'adresse d'un validateur.",
+  "This network does not take orders to stake behind validators yet.": "Ce réseau n'accepte pas encore les ordres de staking derrière des validateurs.",
+  "That account ran no validator at the last checkpoint.": "Ce compte ne faisait tourner aucun validateur au dernier point de contrôle.",
+  "An account can have coins behind at most 8 validators at a time.": "Un compte peut avoir des ORN derrière 8 validateurs au plus à la fois.",
+  "That validator is not among this epoch's validators: coins behind it earn nothing until it is.": "Ce validateur ne fait pas partie des validateurs de cette époque : les ORN placés derrière lui ne gagnent rien tant qu'il n'en fait pas partie.",
+  "An account can have at most 64 amounts on their way back at a time.": "Un compte peut avoir au plus 64 montants en cours de retour à la fois.",
+  "This account had no validator of its own at the last checkpoint.": "Ce compte n'avait pas de validateur à lui au dernier point de contrôle.",
+  "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network ne peut pas afficher les validateurs pour l'instant. Réessayez dans un instant.",
+  "That picture is too big. Pick one under 10 MB.": "Cette image est trop lourde. Choisissez-en une de moins de 10 Mo.",
+  "Manage": "Gérer",
+  "Validator reward": "Récompense de validateur",
+  "Following": "Abonnements",
+  "Explore": "Explorer",
+  "Search people, posts and #tags": "Rechercher des membres, publications et #tags",
+  "Posts with this tag": "Publications avec ce tag",
+  "Back to all posts": "Retour à toutes les publications",
+  "Mention someone": "Mentionner quelqu’un",
+  "Repost": "Republier",
+  "Undo repost": "Annuler la republication",
+  "Quote": "Citer",
+  "Don’t quote": "Ne pas citer",
+  "Follow": "Suivre",
+  "Follow people to see their posts here.": "Suivez des membres pour voir leurs publications ici.",
+  "Sign in to Orien Network to follow people.": "Connectez-vous à Orien Network pour suivre des membres.",
+  "Link a wallet to post, follow people and see your mining here.": "Associez un portefeuille pour publier, suivre des membres et voir votre minage ici.",
+  "miner ·": "mineur ·",
+  "Trending": "Tendances",
+  "Who to follow": "Suggestions",
+  "Tags": "Tags",
+  "Follower": "Abonné",
+  "Followers": "Abonnés",
+  "Nothing found.": "Aucun résultat.",
+  "Share": "Partager",
+  "This post is no longer available.": "Cette publication n’est plus disponible.",
+  "Follows you": "Vous suit",
+  "No followers yet.": "Pas encore d’abonnés.",
+  "Not following anyone yet.": "Ne suit personne pour l’instant.",
+  "You reposted": "Vous avez republié",
+  "mentioned you in a post": "vous a mentionné dans une publication",
+  "mentioned you in a reply": "vous a mentionné dans une réponse",
+  "reposted your post": "a republié votre publication",
+  "reposted your reply": "a republié votre réponse",
+  "reposted the network’s post about you": "a republié la publication du réseau à votre sujet",
+  "quoted your post": "a cité votre publication",
+  "followed you": "s’est abonné à vous",
+  "Link one of your wallets to repost.": "Associez un de vos portefeuilles pour republier.",
+  "Sign in to Orien Network to repost.": "Connectez-vous à Orien Network pour republier.",
+  "1 new post": "1 nouvelle publication",
+  "Share to the group chat": "Partager dans le chat de groupe",
+  "Copy link": "Copier le lien",
+  "Add a comment (optional)": "Ajouter un commentaire (facultatif)",
+  "Community post": "Publication de la communauté",
+  "Shared a post": "A partagé une publication",
+  "Link one of your wallets to share in the group chat.": "Associez un de vos portefeuilles pour partager dans le chat de groupe.",
+  "Sign in to Orien Network to share in the group chat.": "Connectez-vous à Orien Network pour partager dans le chat de groupe."
 }

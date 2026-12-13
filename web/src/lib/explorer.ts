@@ -24,6 +24,8 @@ export type Validator = {
   of: number
   stake: string
   account: string | null
+  /** The name its operator chose for it; none for the launch validators. */
+  known_as?: string | null
 }
 
 export type Overview = {
@@ -75,7 +77,7 @@ export type AddressInfo = {
 export type CheckpointInfo = {
   checkpoint: Checkpoint
   previous: string
-  validators: { seat: number; stake: string; account: string | null; agreed: boolean }[]
+  validators: { seat: number; stake: string; account: string | null; known_as?: string | null; agreed: boolean }[]
   latest: number
   rewards?: Rewards
 }

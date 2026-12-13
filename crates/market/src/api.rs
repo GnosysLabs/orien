@@ -61,6 +61,8 @@ pub struct App {
     review: Option<Review>,
     /// What the explorer pages have already asked the network.
     explorer: crate::explorer::Explorer,
+    /// The validators people can stake behind, as last looked up.
+    validators: crate::validators::Validators,
     /// Who may register websites for Sign in with Orien.
     sign_in: crate::oidc::Gate,
     /// The community's leaderboards, kept current by its watcher.
@@ -136,6 +138,7 @@ impl App {
             pairs: crate::pair::Mailboxes::default(),
             review: None,
             explorer: crate::explorer::Explorer::default(),
+            validators: crate::validators::Validators::default(),
             sign_in: crate::oidc::Gate::default(),
             community: crate::community::Community::default(),
             spendable: Mutex::new(HashMap::new()),
@@ -343,6 +346,26 @@ impl App {
         &self.explorer
     }
 
+    pub(crate) fn validators(&self) -> &crate::validators::Validators {
+        &self.validators
+    }
+
+    /// For tests: the next list of validators is looked up afresh.
+    #[doc(hidden)]
+    pub fn validators_forget_for_tests(&self) {
+        self.validators.forget();
+    }
+
+    /// Whose each of these verified wallets is, as anyone may see it.
+    pub(crate) fn wallet_profiles(&self, addresses: &[String]) -> anyhow::Result<Vec<(String, crate::proofs::WalletProfile)>> {
+        self.store.lock().unwrap().wallet_profiles(addresses, None)
+    }
+
+    /// A wallet's owner as the apps are told of them.
+    pub(crate) fn public_wallet_profile(&self, profile: crate::proofs::WalletProfile) -> serde_json::Value {
+        public_wallet_profile(&self.origin, profile)
+    }
+
     pub(crate) fn payments(&self) -> Arc<dyn Payments> {
         self.payments.clone()
     }
@@ -499,6 +522,13 @@ pub fn router(app: Arc<App>) -> Router {
             "/api/market/me/banner",
             post(set_banner).delete(remove_banner).layer(axum::extract::DefaultBodyLimit::max(images::MAX_UPLOAD)),
         )
+        .route("/api/market/me/validators/{address}", get(crate::validator_pages::mine).put(crate::validator_pages::edit))
+        .route(
+            "/api/market/me/validators/{address}/picture",
+            post(crate::validator_pages::set_picture)
+                .delete(crate::validator_pages::remove_picture)
+                .layer(axum::extract::DefaultBodyLimit::max(images::MAX_UPLOAD)),
+        )
         .route("/api/market/me/wallet", get(wallet).post(link_wallet))
         .route("/api/market/me/wallet/sol-devnet", axum::routing::delete(crate::sol_profile::unlink))
         .route("/api/market/me/wallet/sol-devnet/challenge", post(crate::sol_profile::challenge))
@@ -574,6 +604,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/listings/{id}/open", post(open_listing))
         .merge(crate::oidc::routes())
         .merge(crate::community::routes())
+        .merge(crate::social::routes())
         .merge(crate::notices::routes())
         .merge(crate::room::routes())
         .merge(crate::envelopes::routes())
@@ -591,6 +622,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::support::routes())
         .merge(crate::exchanges::routes())
         .merge(crate::solana_relay::routes())
+        .route("/api/market/validators", get(crate::validators::list).options(open_preflight))
         .route("/api/explorer/overview", get(crate::explorer::overview))
         .route("/api/explorer/checkpoints", get(crate::explorer::checkpoints))
         .route("/api/explorer/checkpoints/{epoch}", get(crate::explorer::checkpoint))
@@ -819,12 +851,32 @@ async fn me(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
 
 #[derive(Deserialize)]
 struct Write {
+    #[serde(default)]
     body: String,
+    /// A GIF picked in KLIPY's search, sent on its own in place of words.
+    #[serde(default)]
+    gif: Option<crate::community::Gif>,
+}
+
+impl Write {
+    /// Checks the message can be sent, before a conversation is started for it.
+    fn check(&self) -> Result<(), Failure> {
+        match &self.gif {
+            Some(gif) => gif.checked().map_err(refused),
+            None => Store::message_text(&self.body).map(|_| ()).map_err(refused),
+        }
+    }
 }
 
 /// Sends a message once it may be sent and the model has read it, and
 /// emails the other side if they should be told.
-async fn deliver(app: &Arc<App>, conversation: i64, sender: i64, body: &str) -> Answer {
+async fn deliver(app: &Arc<App>, conversation: i64, sender: i64, request: &Write) -> Answer {
+    // A GIF comes from KLIPY's own filtered search: nothing to read.
+    if let Some(gif) = &request.gif {
+        let (message, notice) = app.store.lock().unwrap().send_gif(conversation, sender, gif).map_err(refused)?;
+        return Ok(sent(app, conversation, message, notice));
+    }
+    let body = request.body.as_str();
     let body = Store::message_text(body).map_err(refused)?;
     app.store.lock().unwrap().may_send(conversation, sender).map_err(refused)?;
     let checked = body.clone();
@@ -889,7 +941,7 @@ async fn mark_paid(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pa
 /// The first message to a listing's seller, or the next one.
 async fn message_seller(State(app): State<Arc<App>>, headers: HeaderMap, Path(listing): Path<i64>, Json(request): Json<Write>) -> Answer {
     let buyer = app.signed_in(&headers)?;
-    Store::message_text(&request.body).map_err(refused)?;
+    request.check()?;
     let conversation = {
         let store = app.store.lock().unwrap();
         // A block stops a conversation before it is made.
@@ -900,21 +952,21 @@ async fn message_seller(State(app): State<Arc<App>>, headers: HeaderMap, Path(li
         }
         store.conversation_about(buyer, listing).map_err(refused)?
     };
-    deliver(&app, conversation, buyer, &request.body).await
+    deliver(&app, conversation, buyer, &request).await
 }
 
 /// The first message to anyone, by name, or the next one in the direct
 /// conversation the two already have. Answers as `message_seller` does.
 async fn message_person(State(app): State<Arc<App>>, headers: HeaderMap, Path(name): Path<String>, Json(request): Json<Write>) -> Answer {
     let sender = app.signed_in(&headers)?;
-    Store::message_text(&request.body).map_err(refused)?;
+    request.check()?;
     let conversation = app.store.lock().unwrap().direct_conversation(sender, &name).map_err(refused)?;
-    deliver(&app, conversation, sender, &request.body).await
+    deliver(&app, conversation, sender, &request).await
 }
 
 async fn reply(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<Write>) -> Answer {
     let sender = app.signed_in(&headers)?;
-    deliver(&app, id, sender, &request.body).await
+    deliver(&app, id, sender, &request).await
 }
 
 async fn conversations(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {

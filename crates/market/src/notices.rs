@@ -102,6 +102,10 @@ impl Store {
 
     /// Whose post this is: its author, or for the network's posts the one
     /// person it is about.
+    pub(crate) fn post_owner(&self, post: i64) -> Result<Option<i64>> {
+        self.owner(post)
+    }
+
     fn owner(&self, post: i64) -> Result<Option<i64>> {
         Ok(self
             .db
@@ -114,7 +118,7 @@ impl Store {
             .flatten())
     }
 
-    fn tell_one(&self, account: i64, kind: &str, post: i64, actor: Option<i64>, emoji: &str, at: u64) -> Result<()> {
+    pub(crate) fn tell_one(&self, account: i64, kind: &str, post: i64, actor: Option<i64>, emoji: &str, at: u64) -> Result<()> {
         if Some(account) == actor {
             return Ok(());
         }
@@ -228,7 +232,7 @@ impl Store {
              JOIN posts p ON p.id = n.post
              LEFT JOIN accounts a ON a.id = n.actor
              WHERE n.id > ?1 AND n.id <= ?2 AND n.created >= ?3 AND p.removed = 0
-               AND n.kind IN ('reply', 'also', 'react', 'network')
+               AND n.kind IN ('reply', 'also', 'react', 'network', 'mention', 'repost', 'quote')
                AND (n.actor IS NULL OR n.actor NOT IN (SELECT account FROM suspended))
              ORDER BY n.id",
         )?;
@@ -260,6 +264,9 @@ impl Store {
                 "reply" => format!("{name} replied to {theirs}"),
                 "also" => format!("{name} also replied to a post you replied to"),
                 "react" => format!("{name} reacted {emoji} to {theirs}"),
+                "mention" => format!("{name} mentioned you in a {}", if parent.is_some() { "reply" } else { "post" }),
+                "repost" => format!("{name} reposted {theirs}"),
+                "quote" => format!("{name} quoted your post"),
                 _ => network_line(&post_kind, &data),
             };
             fresh.push((account, body, root));
@@ -298,6 +305,18 @@ impl Store {
     /// ask for them. With `reacts` as well, reactions to those messages
     /// (kind "room_react"), for apps that know how to show them.
     pub fn notices_with(&self, account: i64, room: bool, reacts: bool) -> Result<Vec<Value>> {
+        self.notices_with_mentions(account, room, reacts, false)
+    }
+
+    /// As `notices_with`, and with `mentions`, the group chat messages that
+    /// name the person with @ (kind "room_mention"), for apps that show them.
+    pub fn notices_with_mentions(&self, account: i64, room: bool, reacts: bool, mentions: bool) -> Result<Vec<Value>> {
+        self.notices_social(account, room, reacts, mentions, false)
+    }
+
+    /// As `notices_with_mentions`, and with `social`, mentions in posts,
+    /// reposts, quotes and follows, for apps that show them.
+    pub fn notices_social(&self, account: i64, room: bool, reacts: bool, mentions: bool, social: bool) -> Result<Vec<Value>> {
         let (upto, at) = self.seen(account)?.unwrap_or((0, 0));
         let mut query = self.db.prepare(
             "SELECT n.id, n.kind, n.post, n.emoji, n.created, a.name, a.picture,
@@ -348,6 +367,9 @@ impl Store {
         let mut lines: Vec<Value> = Vec::new();
         let mut at_line: HashMap<(String, i64), usize> = HashMap::new();
         for row in rows {
+            if !social && matches!(row.kind.as_str(), "mention" | "repost" | "quote") {
+                continue;
+            }
             // Each tip is its own line, with who sent it and how much.
             let key = if row.kind == "tip" { (format!("tip:{}", row.id), row.post) } else { (row.kind.clone(), row.post) };
             let index = match at_line.get(&key) {
@@ -398,8 +420,14 @@ impl Store {
             }
         }
 
+        if social {
+            lines.extend(self.follow_notices(account, now().saturating_sub(KEEP), at)?);
+        }
         if room {
             lines.extend(self.room_notices(account, now().saturating_sub(KEEP), at, reacts)?);
+            if mentions {
+                lines.extend(self.room_mention_notices(account, now().saturating_sub(KEEP), at)?);
+            }
         }
         for conversation in self.conversations(account)?.into_iter().filter(|c| c.unread) {
             let Some(last) = conversation.last else { continue };
@@ -452,13 +480,21 @@ struct Ask {
     /// "1" from apps that show reactions to group chat messages.
     #[serde(default)]
     reacts: String,
+    /// "1" from apps that show @ mentions in the group chat.
+    #[serde(default)]
+    mentions: String,
+    /// "1" from apps that show mentions in posts, reposts, quotes and follows.
+    #[serde(default)]
+    social: String,
 }
 
 async fn list(State(app): State<Arc<App>>, headers: HeaderMap, axum::extract::Query(ask): axum::extract::Query<Ask>) -> Result<Response, Failure> {
     let account = app.signed_in(&headers)?;
     let room = matches!(ask.room.as_str(), "1" | "true");
     let reacts = room && matches!(ask.reacts.as_str(), "1" | "true");
-    let lines = app.store().notices_with(account, room, reacts)?;
+    let mentions = room && matches!(ask.mentions.as_str(), "1" | "true");
+    let social = matches!(ask.social.as_str(), "1" | "true");
+    let lines = app.store().notices_social(account, room, reacts, mentions, social)?;
     Ok(Json(json!({ "notices": lines })).into_response())
 }
 

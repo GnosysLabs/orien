@@ -1,4 +1,7 @@
 {
+  "Here now": "Đang ở đây",
+  "You, here now": "Bạn, đang ở đây",
+  "Click to see their profile": "Bấm để xem hồ sơ",
   "_meta": {
     "code": "vi",
     "native": "Tiếng Việt",
@@ -1068,6 +1071,12 @@
   "rank": "hạng",
   "replied to the network's post about you": "đã trả lời bài đăng của mạng lưới về bạn",
   "replied to you in the Orien group chat": "đã trả lời bạn trong nhóm trò chuyện Orien",
+  "mentioned you in the Orien group chat": "đã nhắc đến bạn trong nhóm trò chuyện Orien",
+  "Ask @OrienBot anything about Orien.": "Hãy hỏi @OrienBot bất cứ điều gì về Orien.",
+  "OrienBot is writing": "OrienBot đang viết",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot vừa trả lời bạn rất nhiều lần. Hãy thử lại sau vài phút, hoặc hỏi Hỗ trợ AI Orien trong Tin nhắn.",
+  "Ask about Orien": "Hỏi về Orien",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "Đây là phần mở đầu của nhóm trò chuyện Orien. Hãy cư xử tử tế; mọi thứ ở đây đều công khai.",
   "replied to your post": "đã trả lời bài đăng của bạn",
   "replied to your reply": "đã trả lời phản hồi của bạn",
   "scan or type": "quét hoặc nhập",
@@ -1134,6 +1143,218 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet phải là một phiên bản Orien Wallet, ví dụ 1.11.0.",
   "This app needs a newer Orien Wallet": "Ứng dụng này cần Orien Wallet mới hơn",
   "_patterns": [
+    [
+      "^(\\d+\\+?) new posts$",
+      "{0} bài đăng mới"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "{0} người theo dõi"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "{0} người theo dõi"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "{0} bài đăng"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "{0} bài đăng"
+    ],
+    [
+      "^(.+) follows$",
+      "{0} theo dõi"
+    ],
+    [
+      "^Following (.+)$",
+      "Người theo dõi {0}"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0} đã đăng lại"
+    ],
+    [
+      "^(.+) ORN of this starts earning next hour\\.$",
+      "{0} ORN trong số này bắt đầu sinh lời từ giờ tới."
+    ],
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} đã nhắc đến bạn trong nhóm chat Orien"
+    ],
+    [
+      "^(\\d+) of 24 hours mined$",
+      "Đã đào {0}/24 giờ"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "Bạn đã mở cả {0} lượt quay hôm nay."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "Đào thêm {0} giờ để mở lượt quay đầu tiên."
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "Đào thêm {0} giờ để mở lượt quay {1}."
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "Quay lại (còn {0})"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "Quay (còn {0})"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "Bạn trúng {0} ORN."
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "Hôm nay bạn còn {0} lượt quay."
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "Đã vào ví {0} của bạn."
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "Đang được gửi đến ví {0} của bạn."
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "Thêm lượt quay sau {0}."
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "Bạn đã dùng lượt quay hôm nay. Đào thêm {0} giờ để có thêm một lượt."
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "Bạn đã dùng {0} lượt quay hôm nay. Đào thêm {1} giờ để có thêm một lượt."
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "Bạn đã dùng hết {0} lượt quay hôm nay. Mai quay lại nhé."
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{0} trong {1} lượt"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0} lượt · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{0} lượt của {1} người · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "Lượt {0}, đã quay"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "Lượt {0}, sẵn sàng"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "Lượt {0}, mở ở {1} giờ"
+    ],
+    [
+      "^in about (\\d+) days?$",
+      "sau khoảng {0} ngày"
+    ],
+    [
+      "^in about (\\d+) hours?$",
+      "sau khoảng {0} giờ"
+    ],
+    [
+      "^About (\\d+) days?$",
+      "Khoảng {0} ngày"
+    ],
+    [
+      "^About (\\d+) hours?$",
+      "Khoảng {0} giờ"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Hoa hồng của nó tăng lên {0}% sau khoảng {1} ngày"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Hoa hồng của nó tăng lên {0}% sau khoảng {1} giờ"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "Tăng lên {0}% sau khoảng {1} ngày"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "Tăng lên {0}% sau khoảng {1} giờ"
+    ],
+    [
+      "^They return to your balance in about (\\d+) days?$",
+      "Chúng trở về số dư của bạn sau khoảng {0} ngày"
+    ],
+    [
+      "^They return to your balance in about (\\d+) hours?$",
+      "Chúng trở về số dư của bạn sau khoảng {0} giờ"
+    ],
+    [
+      "^The new rate starts in about (\\d+) days?$",
+      "Mức mới bắt đầu sau khoảng {0} ngày"
+    ],
+    [
+      "^The new rate starts in about (\\d+) hours?$",
+      "Mức mới bắt đầu sau khoảng {0} giờ"
+    ],
+    [
+      "^([0-9.,]+) ORN staked$",
+      "{0} ORN đã stake"
+    ],
+    [
+      "^([0-9.,]+) ORN on their way back$",
+      "{0} ORN đang trở về"
+    ],
+    [
+      "^Commission set to ([0-9.,]+)%$",
+      "Đã đặt hoa hồng thành {0}%"
+    ],
+    [
+      "^Behind (.+)$",
+      "Phía sau {0}"
+    ],
+    [
+      "^Run by (.+)$",
+      "Vận hành bởi {0}"
+    ],
+    [
+      "^The least you can stake is ([0-9.,]+) ORN\\.$",
+      "Số stake tối thiểu là {0} ORN."
+    ],
+    [
+      "^Enter a commission from 0 to (\\d+)\\.$",
+      "Nhập hoa hồng từ 0 đến {0}."
+    ],
+    [
+      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
+      "Chỉ thêm {0} phía sau trình xác thực đó là còn được tính. Phần còn lại sẽ bị khóa mà không làm tăng số bạn kiếm được."
+    ],
+    [
+      "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
+      "Điểm kiểm tra gần nhất cho thấy {0} phía sau trình xác thực đó. ORN stake sau đó có thể được giải phóng sau điểm kiểm tra tiếp theo."
+    ],
+    [
+      "^That is more than this wallet holds once the fee of ([0-9.,]+) is added\\. It holds ([0-9.,]+)\\.$",
+      "Số đó nhiều hơn số ví này đang có sau khi cộng phí {0}. Ví đang có {1}."
+    ],
+    [
+      "^This wallet needs ([0-9.,]+) ORN for the fee, and holds ([0-9.,]+)\\.$",
+      "Ví này cần {0} ORN để trả phí, và đang có {1}."
+    ],
     [
       "^([0-9.,]+) SOL available$",
       "Có thể dùng {0} SOL"
@@ -2505,6 +2726,10 @@
     [
       "^(.+) replied to you in the Orien group chat$",
       "{0} đã trả lời bạn trong nhóm chat Orien"
+    ],
+    [
+      "^(\\d+) here$",
+      "{0} người đang ở đây"
     ]
   ],
   "_guides": {
@@ -3255,6 +3480,7 @@
   "Luckiest": "May mắn nhất",
   "Sent a red envelope": "Đã gửi lì xì",
   "sent you a red envelope": "đã gửi bạn một bao lì xì",
+  "sent you a GIF": "đã gửi cho bạn một GIF",
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "Một khoản nhỏ thêm 0,1% trả phí mạng khi chia ra; phần không dùng đến cũng được trả lại.",
   "Red envelopes aren't available right now.": "Bao lì xì hiện không khả dụng.",
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "Người khác có thể mở cho đến khi hết hoặc qua một ngày. Phần còn lại khi đó sẽ trả về cho bạn.",
@@ -3361,5 +3587,158 @@
   "and fingerprints": "và dấu vân tay",
   "Nobody mined this hour.": "Không ai đào trong giờ này.",
   "No checkpoints yet.": "Chưa có điểm kiểm tra nào.",
-  "That isn't on the network yet.": "Thứ đó chưa có trên mạng."
+  "That isn't on the network yet.": "Thứ đó chưa có trên mạng.",
+  "Mine more, spin more": "Đào nhiều hơn, quay nhiều hơn",
+  "Spin again": "Quay lại",
+  "Every spin wins, and the group chat sees what you won.": "Lượt quay nào cũng trúng, và nhóm chat sẽ thấy bạn trúng gì.",
+  "You have 1 more spin today.": "Hôm nay bạn còn 1 lượt quay.",
+  "Staking": "Staking",
+  "Your staking": "Staking của bạn",
+  "Your validator": "Trình xác thực của bạn",
+  "Staked": "Đã stake",
+  "Coming back": "Đang trở về",
+  "Earned": "Đã kiếm được",
+  "Nothing staked yet": "Chưa stake gì",
+  "Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.": "Đặt ORN phía sau một trình xác thực để giúp bảo vệ Orien. Bạn nhận một phần phí và ORN mới của mỗi giờ.",
+  "Choose a validator": "Chọn trình xác thực",
+  "Staked ORN are not part of your balance. Unstaking takes about a week.": "ORN đã stake không nằm trong số dư của bạn. Hủy stake mất khoảng một tuần.",
+  "Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.": "Stake ORN phía sau một trình xác thực để giúp bảo vệ Orien. Bạn nhận một phần phí và ORN mới của mỗi giờ, trừ đi hoa hồng của trình xác thực.",
+  "Orien checks every validator before the app offers it.": "Orien kiểm tra mọi trình xác thực trước khi ứng dụng giới thiệu.",
+  "How to run a validator": "Cách chạy một trình xác thực",
+  "Your stake": "Stake của bạn",
+  "Staked behind you": "Đã stake phía sau bạn",
+  "Backers": "Người ủng hộ",
+  "Room left": "Chỗ còn lại",
+  "Commission": "Hoa hồng",
+  "The share you keep of what ORN staked behind you earn.": "Phần bạn giữ lại từ những gì ORN stake phía sau bạn kiếm được.",
+  "Change": "Thay đổi",
+  "How your validator appears": "Trình xác thực của bạn hiển thị thế nào",
+  "A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.": "Tên, vài lời giới thiệu và hình ảnh riêng, tách khỏi hồ sơ của bạn. Hiển thị cho mọi người khi chọn trình xác thực.",
+  "Such as Aurora Node": "Ví dụ: Aurora Node",
+  "Where it runs, who looks after it, why people can rely on it": "Chạy ở đâu, ai trông nom, vì sao mọi người có thể tin cậy",
+  "Health checks": "Kiểm tra sức khỏe",
+  "Check again": "Kiểm tra lại",
+  "People can stake behind your validator only while it passes every check.": "Mọi người chỉ có thể stake phía sau trình xác thực của bạn khi nó vượt qua mọi kiểm tra.",
+  "Stake": "Stake",
+  "ORN staked": "ORN đã stake",
+  "Wallets can't reach it.": "Các ví không kết nối được với nó.",
+  "It is new, or it has missed recent checkpoints.": "Nó còn mới, hoặc đã bỏ lỡ các điểm kiểm tra gần đây.",
+  "It runs an old release.": "Nó đang chạy bản phát hành cũ.",
+  "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Nó không thuộc các trình xác thực của giờ này, nên ORN phía sau nó sẽ không kiếm được gì.",
+  "It is full: more ORN behind it would not count or earn.": "Nó đã đầy: thêm ORN phía sau nó sẽ không được tính và không kiếm được gì.",
+  "Nobody has put a name to it.": "Chưa ai đặt tên cho nó.",
+  "Its commission is about to rise.": "Hoa hồng của nó sắp tăng.",
+  "Its operator hasn't set a commission yet.": "Người vận hành chưa đặt hoa hồng.",
+  "Its commission is set.": "Hoa hồng của nó đã được đặt.",
+  "Not set": "Chưa đặt",
+  "Your first rate starts": "Mức đầu tiên của bạn áp dụng",
+  "Wallets can reach it.": "Các ví kết nối được với nó.",
+  "It keeps up with the checkpoints.": "Nó theo kịp các điểm kiểm tra.",
+  "It runs a current release.": "Nó đang chạy bản phát hành hiện tại.",
+  "It is one of this hour's validators.": "Nó là một trong các trình xác thực của giờ này.",
+  "It has room for more ORN.": "Nó còn chỗ cho thêm ORN.",
+  "It has a name.": "Nó có tên.",
+  "No commission raise is on the way.": "Không có đợt tăng hoa hồng nào sắp tới.",
+  "This validator has stopped. Unstake to get your ORN back.": "Trình xác thực này đã dừng. Hãy hủy stake để nhận lại ORN của bạn.",
+  "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Nó không thuộc các trình xác thực của giờ này, nên ORN của bạn phía sau nó hiện không kiếm được gì.",
+  "Stake more": "Stake thêm",
+  "Unstake": "Hủy stake",
+  "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Hiện không thể kiểm tra các trình xác thực, nên chưa thể stake mới. Hãy thử lại sau giây lát.",
+  "No validators to stake behind yet.": "Chưa có trình xác thực nào để stake.",
+  "Staking hasn't opened yet.": "Staking chưa mở.",
+  "Run by": "Vận hành bởi",
+  "Passes every check": "Vượt qua mọi kiểm tra",
+  "The checks can't be loaded right now.": "Hiện không thể tải các kiểm tra.",
+  "Sign in to Orien Network to give your validator a name, a few words, a website and a picture.": "Đăng nhập Orien Network để đặt tên, vài lời giới thiệu, trang web và hình ảnh cho trình xác thực của bạn.",
+  "Website": "Trang web",
+  "About your validator": "Giới thiệu về trình xác thực",
+  "Link this wallet to your profile first. That shows the validator is yours.": "Trước tiên hãy liên kết ví này với hồ sơ của bạn. Điều đó cho thấy trình xác thực là của bạn.",
+  "A name is 3 to 32 letters, numbers and spaces.": "Tên gồm 3 đến 32 chữ cái, chữ số và dấu cách.",
+  "Set commission": "Đặt hoa hồng",
+  "Current rate": "Mức hiện tại",
+  "A cut starts": "Mức giảm áp dụng",
+  "From the next hour": "Từ giờ tiếp theo",
+  "A raise starts": "Mức tăng áp dụng",
+  "A raise waits, so people staked behind you can leave first.": "Mức tăng phải chờ, để những người stake phía sau bạn có thể rời đi trước.",
+  "Stake ORN": "Stake ORN",
+  "Unstake ORN": "Hủy stake ORN",
+  "Unstaking takes": "Hủy stake mất",
+  "If it cheats": "Nếu nó gian lận",
+  "You lose at least 10%": "Bạn mất ít nhất 10%",
+  "Staked ORN leave your balance and earn from the next hour.": "ORN đã stake rời khỏi số dư của bạn và sinh lời từ giờ tiếp theo.",
+  "Back in your balance": "Về lại số dư của bạn",
+  "Earns until": "Sinh lời đến",
+  "The end of this hour": "Hết giờ này",
+  "Until they are back, these ORN can still be lost if the validator cheats.": "Cho đến khi trở về, số ORN này vẫn có thể bị mất nếu trình xác thực gian lận.",
+  "Enter an amount, such as 12 or 0.25.": "Nhập một số lượng, ví dụ 12 hoặc 0.25.",
+  "That is more than this wallet holds once the fee is added.": "Số đó nhiều hơn số ví này đang có sau khi cộng phí.",
+  "That is more than you have behind this validator.": "Số đó nhiều hơn số bạn có phía sau trình xác thực này.",
+  "Stake anyway": "Vẫn stake",
+  "Unstake anyway": "Vẫn hủy stake",
+  "An earlier payment was still waiting and is now final. Press the button again.": "Một khoản thanh toán trước đó vẫn đang chờ và giờ đã hoàn tất. Hãy nhấn nút lần nữa.",
+  "This wallet has a password. Type it to go on.": "Ví này có mật khẩu. Nhập mật khẩu để tiếp tục.",
+  "They start earning from the next hour.": "Chúng bắt đầu sinh lời từ giờ tiếp theo.",
+  "The new rate applies from the next hour.": "Mức mới áp dụng từ giờ tiếp theo.",
+  "Unstaking": "Đang hủy stake",
+  "Commission set": "Đã đặt hoa hồng",
+  "Behind a validator": "Phía sau một trình xác thực",
+  "From a validator": "Từ một trình xác thực",
+  "Staking reward": "Phần thưởng staking",
+  "Enter a commission from 0 to 50, such as 5 or 7.5.": "Nhập hoa hồng từ 0 đến 50, ví dụ 5 hoặc 7.5.",
+  "A commission can be 50% at most.": "Hoa hồng tối đa là 50%.",
+  "That is not a validator's address.": "Đó không phải địa chỉ của một trình xác thực.",
+  "This network does not take orders to stake behind validators yet.": "Mạng này chưa nhận lệnh stake phía sau trình xác thực.",
+  "That account ran no validator at the last checkpoint.": "Tài khoản đó không chạy trình xác thực nào ở điểm kiểm tra gần nhất.",
+  "An account can have coins behind at most 8 validators at a time.": "Một tài khoản có thể có ORN phía sau tối đa 8 trình xác thực cùng lúc.",
+  "That validator is not among this epoch's validators: coins behind it earn nothing until it is.": "Trình xác thực đó không thuộc các trình xác thực của kỷ nguyên này: ORN phía sau nó không kiếm được gì cho đến khi nó thuộc nhóm này.",
+  "An account can have at most 64 amounts on their way back at a time.": "Một tài khoản có thể có tối đa 64 khoản đang trở về cùng lúc.",
+  "This account had no validator of its own at the last checkpoint.": "Tài khoản này không có trình xác thực riêng ở điểm kiểm tra gần nhất.",
+  "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network hiện không thể liệt kê các trình xác thực. Hãy thử lại sau giây lát.",
+  "That picture is too big. Pick one under 10 MB.": "Hình ảnh đó quá lớn. Hãy chọn hình dưới 10 MB.",
+  "Manage": "Quản lý",
+  "Validator reward": "Phần thưởng validator",
+  "Following": "Đang theo dõi",
+  "Explore": "Khám phá",
+  "Search people, posts and #tags": "Tìm người, bài đăng và #thẻ",
+  "Posts with this tag": "Bài đăng có thẻ này",
+  "Back to all posts": "Quay lại tất cả bài đăng",
+  "Mention someone": "Nhắc đến ai đó",
+  "Repost": "Đăng lại",
+  "Undo repost": "Hủy đăng lại",
+  "Quote": "Trích dẫn",
+  "Don’t quote": "Không trích dẫn",
+  "Follow": "Theo dõi",
+  "Follow people to see their posts here.": "Theo dõi mọi người để xem bài đăng của họ tại đây.",
+  "Sign in to Orien Network to follow people.": "Đăng nhập Orien Network để theo dõi mọi người.",
+  "Link a wallet to post, follow people and see your mining here.": "Liên kết ví để đăng bài, theo dõi mọi người và xem việc đào của bạn tại đây.",
+  "miner ·": "thợ đào ·",
+  "Trending": "Xu hướng",
+  "Who to follow": "Gợi ý theo dõi",
+  "Tags": "Thẻ",
+  "Follower": "Người theo dõi",
+  "Followers": "Người theo dõi",
+  "Nothing found.": "Không tìm thấy gì.",
+  "Share": "Chia sẻ",
+  "This post is no longer available.": "Bài đăng này không còn nữa.",
+  "Follows you": "Theo dõi bạn",
+  "No followers yet.": "Chưa có người theo dõi.",
+  "Not following anyone yet.": "Chưa theo dõi ai.",
+  "You reposted": "Bạn đã đăng lại",
+  "mentioned you in a post": "đã nhắc đến bạn trong một bài đăng",
+  "mentioned you in a reply": "đã nhắc đến bạn trong một trả lời",
+  "reposted your post": "đã đăng lại bài đăng của bạn",
+  "reposted your reply": "đã đăng lại trả lời của bạn",
+  "reposted the network’s post about you": "đã đăng lại bài đăng của mạng lưới về bạn",
+  "quoted your post": "đã trích dẫn bài đăng của bạn",
+  "followed you": "đã theo dõi bạn",
+  "Link one of your wallets to repost.": "Liên kết một trong các ví của bạn để đăng lại.",
+  "Sign in to Orien Network to repost.": "Đăng nhập Orien Network để đăng lại.",
+  "1 new post": "1 bài đăng mới",
+  "Share to the group chat": "Chia sẻ vào trò chuyện nhóm",
+  "Copy link": "Sao chép liên kết",
+  "Add a comment (optional)": "Thêm bình luận (không bắt buộc)",
+  "Community post": "Bài đăng cộng đồng",
+  "Shared a post": "Đã chia sẻ một bài đăng",
+  "Link one of your wallets to share in the group chat.": "Liên kết một trong các ví của bạn để chia sẻ trong trò chuyện nhóm.",
+  "Sign in to Orien Network to share in the group chat.": "Đăng nhập Orien Network để chia sẻ trong trò chuyện nhóm."
 }

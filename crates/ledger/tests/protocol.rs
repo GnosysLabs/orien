@@ -106,6 +106,7 @@ impl Net {
             bitcoin: None,
             randomx: None,
             seat_addresses: None,
+            delegation_from: None,
         };
         genesis.validate().unwrap();
         Net {

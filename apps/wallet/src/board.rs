@@ -926,8 +926,26 @@ pub fn set_picture(dir: &Path, bytes: &[u8], banner: bool) -> Result<(), String>
     if bytes.len() > 10 * 1024 * 1024 {
         return Err("That picture is too big. Pick one under 10 MB.".into());
     }
+    send_picture(dir, if banner { "banner" } else { "picture" }, bytes)
+}
+
+/// Makes the picture the one for the validator the wallet at `address`
+/// backs, apart from the account's own picture. The Market crops it square.
+pub fn set_validator_picture(dir: &Path, address: &str, bytes: &[u8]) -> Result<(), String> {
+    if bytes.len() > 10 * 1024 * 1024 {
+        return Err("That picture is too big. Pick one under 10 MB.".into());
+    }
+    if address.len() != 64 || !address.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("That is not a validator's address.".into());
+    }
+    send_picture(dir, &format!("validators/{}/picture", address.to_ascii_lowercase()), bytes)
+}
+
+/// Sends a picture as the body of a request to the signed-in account's
+/// `what`: "picture", "banner", or a validator's picture.
+fn send_picture(dir: &Path, what: &str, bytes: &[u8]) -> Result<(), String> {
     let saved = load(dir);
-    let mut request = agent().post(&format!("{}/api/market/me/{}", base(), if banner { "banner" } else { "picture" }));
+    let mut request = agent().post(&format!("{}/api/market/me/{what}", base()));
     if let Some(cookie) = &saved.cookie {
         request = request.set("Cookie", &format!("{COOKIE}={cookie}"));
     }
@@ -1022,7 +1040,7 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
         }
         return call(dir, method, path, body).map_err(String::from);
     }
-    let allowed = ["/listings", "/conversations", "/reports", "/app-reports", "/support", "/accounts", "/community", "/users", "/notices", "/me/blocked", "/swaps/history", "/room", "/translation", "/envelopes"].iter().any(|p| path == *p || path.starts_with(&format!("{p}/")) || path.starts_with(&format!("{p}?")));
+    let allowed = ["/listings", "/conversations", "/reports", "/app-reports", "/support", "/accounts", "/community", "/users", "/notices", "/me/blocked", "/me/validators", "/swaps/history", "/room", "/translation", "/envelopes"].iter().any(|p| path == *p || path.starts_with(&format!("{p}/")) || path.starts_with(&format!("{p}?")));
     if !allowed || path.contains("..") || !["GET", "POST", "PUT", "DELETE"].contains(&method) {
         return Err("not a Market call".into());
     }
@@ -1046,6 +1064,17 @@ pub fn explorer_get(path: &str) -> Result<Value, String> {
             .and_then(|v| v["error"].as_str().map(capital))
             .unwrap_or_else(|| "The network isn't answering right now. Try again in a moment.".into())),
         Err(_) => Err("The explorer can't be reached. Check your internet connection.".into()),
+    }
+}
+
+/// The validators people can stake behind, as Orien Network lists them:
+/// each with its operator's profile and the checks it must pass before the
+/// app offers it. Public.
+pub fn validators() -> Result<Value, String> {
+    match agent().get(&format!("{}/api/market/validators", base())).call() {
+        Ok(response) => response.into_json::<Value>().map_err(|_| "Orien Network sent an answer this app can't read.".into()),
+        Err(ureq::Error::Status(..)) => Err("Orien Network can't list the validators right now. Try again in a moment.".into()),
+        Err(_) => Err("Orien Network can't be reached. Check your internet connection.".into()),
     }
 }
 

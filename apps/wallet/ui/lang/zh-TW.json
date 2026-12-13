@@ -1,4 +1,7 @@
 {
+  "Here now": "正在這裡",
+  "You, here now": "你，正在這裡",
+  "Click to see their profile": "點擊查看個人檔案",
   "_meta": {
     "code": "zh-TW",
     "native": "繁體中文",
@@ -1066,6 +1069,12 @@
   "per ORN": "每 ORN",
   "rank": "排名",
   "replied to you in the Orien group chat": "在 Orien 群組聊天中回覆了你",
+  "mentioned you in the Orien group chat": "在 Orien 群組聊天中提到了你",
+  "Ask @OrienBot anything about Orien.": "關於 Orien 的任何問題，都可以問 @OrienBot。",
+  "OrienBot is writing": "OrienBot 正在輸入",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot 剛才已回答你很多次。請幾分鐘後再試，或在「訊息」中詢問 Orien AI 客服。",
+  "Ask about Orien": "詢問 Orien 相關問題",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "這裡是 Orien 群組聊天的開始。請友善交流；這裡的所有內容都是公開的。",
   "scan or type": "掃描或輸入",
   "shares an hour": "每小時份額",
   "shows mining rewards and validator fees.": "顯示挖礦獎勵和驗證節點手續費。",
@@ -1134,6 +1143,218 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet 必須是 Orien Wallet 版本，例如 1.11.0。",
   "This app needs a newer Orien Wallet": "此應用程式需要較新的 Orien Wallet",
   "_patterns": [
+    [
+      "^(\\d+\\+?) new posts$",
+      "{0} 則新貼文"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "{0} 位粉絲"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "{0} 位粉絲"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "{0} 則貼文"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "{0} 則貼文"
+    ],
+    [
+      "^(.+) follows$",
+      "{0} 追蹤的人"
+    ],
+    [
+      "^Following (.+)$",
+      "{0} 的粉絲"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0} 轉發了"
+    ],
+    [
+      "^(.+) ORN of this starts earning next hour\\.$",
+      "其中 {0} ORN 從下一個小時開始獲得收益。"
+    ],
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} 在 Orien 群組聊天中提到了你"
+    ],
+    [
+      "^(\\d+) of 24 hours mined$",
+      "24 小時中已挖 {0} 小時"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "你已解鎖今天全部 {0} 次。"
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "再挖 {0} 小時即可解鎖第一次。"
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "再挖 {0} 小時即可解鎖第 {1} 次。"
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "再轉一次（剩 {0} 次）"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "轉一下（剩 {0} 次）"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "你贏了 {0} ORN。"
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "今天你還能轉 {0} 次。"
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "已到帳錢包 {0}。"
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "正在送到你的錢包 {0}。"
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "{0} 後可以再轉。"
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "你已用完今天的一次。再挖 {0} 小時可再轉一次。"
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "你已用完今天的 {0} 次。再挖 {1} 小時可再轉一次。"
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "你已用完今天全部 {0} 次。明天再來。"
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{1} 次共 {0}"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0} 次 · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{1} 人轉了 {0} 次 · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "第 {0} 次，已轉"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "第 {0} 次，可以轉"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "第 {0} 次，{1} 小時解鎖"
+    ],
+    [
+      "^in about (\\d+) days?$",
+      "約 {0} 天後"
+    ],
+    [
+      "^in about (\\d+) hours?$",
+      "約 {0} 小時後"
+    ],
+    [
+      "^About (\\d+) days?$",
+      "約 {0} 天"
+    ],
+    [
+      "^About (\\d+) hours?$",
+      "約 {0} 小時"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "它的佣金將在約 {1} 天後升至 {0}%"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "它的佣金將在約 {1} 小時後升至 {0}%"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "約 {1} 天後升至 {0}%"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "約 {1} 小時後升至 {0}%"
+    ],
+    [
+      "^They return to your balance in about (\\d+) days?$",
+      "它們將在約 {0} 天後回到你的餘額"
+    ],
+    [
+      "^They return to your balance in about (\\d+) hours?$",
+      "它們將在約 {0} 小時後回到你的餘額"
+    ],
+    [
+      "^The new rate starts in about (\\d+) days?$",
+      "新費率將在約 {0} 天後開始"
+    ],
+    [
+      "^The new rate starts in about (\\d+) hours?$",
+      "新費率將在約 {0} 小時後開始"
+    ],
+    [
+      "^([0-9.,]+) ORN staked$",
+      "{0} ORN 已質押"
+    ],
+    [
+      "^([0-9.,]+) ORN on their way back$",
+      "{0} ORN 正在返還"
+    ],
+    [
+      "^Commission set to ([0-9.,]+)%$",
+      "佣金已設定為 {0}%"
+    ],
+    [
+      "^Behind (.+)$",
+      "在 {0} 後面"
+    ],
+    [
+      "^Run by (.+)$",
+      "營運者：{0}"
+    ],
+    [
+      "^The least you can stake is ([0-9.,]+) ORN\\.$",
+      "最少可質押 {0} ORN。"
+    ],
+    [
+      "^Enter a commission from 0 to (\\d+)\\.$",
+      "請輸入 0 到 {0} 之間的佣金。"
+    ],
+    [
+      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
+      "該驗證節點後面只有再多 {0} 仍會被計入。其餘部分會被鎖定，但不會增加你的收益。"
+    ],
+    [
+      "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
+      "上一個檢查點顯示該驗證節點後面有 {0}。此後質押的 ORN 可在下一個檢查點之後釋放。"
+    ],
+    [
+      "^That is more than this wallet holds once the fee of ([0-9.,]+) is added\\. It holds ([0-9.,]+)\\.$",
+      "加上 {0} 的手續費後，這超過了此錢包持有的數量。它持有 {1}。"
+    ],
+    [
+      "^This wallet needs ([0-9.,]+) ORN for the fee, and holds ([0-9.,]+)\\.$",
+      "此錢包需要 {0} ORN 支付手續費，目前持有 {1}。"
+    ],
     [
       "^([0-9.,]+) SOL available$",
       "可用 {0} SOL"
@@ -2505,6 +2726,10 @@
     [
       "^(.+) replied to you in the Orien group chat$",
       "{0} 在 Orien 群組聊天中回覆了你"
+    ],
+    [
+      "^(\\d+) here$",
+      "{0} 人在這裡"
     ]
   ],
   "_guides": {
@@ -3255,6 +3480,7 @@
   "Luckiest": "手氣最佳",
   "Sent a red envelope": "發了一個紅包",
   "sent you a red envelope": "給你發了一個紅包",
+  "sent you a GIF": "給你發了一個 GIF",
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "額外的 0.1% 用於支付派發時的網路費用；沒用完的也會退還。",
   "Red envelopes aren't available right now.": "紅包暫時無法使用。",
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "在被領完或滿一天之前，其他人都可以領取。屆時剩下的會退還給你。",
@@ -3361,5 +3587,158 @@
   "and fingerprints": "和指紋",
   "Nobody mined this hour.": "這一小時沒有人挖礦。",
   "No checkpoints yet.": "還沒有檢查點。",
-  "That isn't on the network yet.": "這還不在網路上。"
+  "That isn't on the network yet.": "這還不在網路上。",
+  "Mine more, spin more": "挖得越多，轉得越多",
+  "Spin again": "再轉一次",
+  "Every spin wins, and the group chat sees what you won.": "每次都中獎，群組聊天會看到你贏了什麼。",
+  "You have 1 more spin today.": "今天你還能轉 1 次。",
+  "Staking": "質押",
+  "Your staking": "我的質押",
+  "Your validator": "我的驗證節點",
+  "Staked": "已質押",
+  "Coming back": "返還中",
+  "Earned": "已賺取",
+  "Nothing staked yet": "還沒有質押",
+  "Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.": "把 ORN 質押在驗證節點後面，協助保護 Orien。你可以獲得每小時手續費和新增 ORN 的一部分。",
+  "Choose a validator": "選擇驗證節點",
+  "Staked ORN are not part of your balance. Unstaking takes about a week.": "已質押的 ORN 不計入餘額。取消質押大約需要一週。",
+  "Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.": "把 ORN 質押在驗證節點後面，協助保護 Orien。你可以獲得每小時手續費和新增 ORN 的一部分，並扣除驗證節點的佣金。",
+  "Orien checks every validator before the app offers it.": "在應用程式推薦之前，Orien 會檢查每個驗證節點。",
+  "How to run a validator": "如何運行驗證節點",
+  "Your stake": "你的質押",
+  "Staked behind you": "質押在你後面",
+  "Backers": "支持者",
+  "Room left": "剩餘空間",
+  "Commission": "佣金",
+  "The share you keep of what ORN staked behind you earn.": "質押在你後面的 ORN 所得收益中，你留下的份額。",
+  "Change": "變更",
+  "How your validator appears": "驗證節點的顯示方式",
+  "A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.": "驗證節點自己的名稱、簡介和圖片，與你的個人資料分開。顯示給所有選擇驗證節點的人。",
+  "Such as Aurora Node": "例如 Aurora Node",
+  "Where it runs, who looks after it, why people can rely on it": "它在哪裡運行、由誰維護、為什麼值得信賴",
+  "Health checks": "健康檢查",
+  "Check again": "重新檢查",
+  "People can stake behind your validator only while it passes every check.": "只有在你的驗證節點通過全部檢查時，其他人才能質押在它後面。",
+  "Stake": "質押",
+  "ORN staked": "ORN 已質押",
+  "Wallets can't reach it.": "錢包無法連線到它。",
+  "It is new, or it has missed recent checkpoints.": "它是新節點，或錯過了最近的檢查點。",
+  "It runs an old release.": "它運行的是舊版本。",
+  "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "它不是本小時的驗證節點，所以它後面的 ORN 不會有任何收益。",
+  "It is full: more ORN behind it would not count or earn.": "它已滿：再質押更多 ORN 不會被計入，也沒有收益。",
+  "Nobody has put a name to it.": "還沒有人為它命名。",
+  "Its commission is about to rise.": "它的佣金即將調升。",
+  "Its operator hasn't set a commission yet.": "它的營運者尚未設定佣金。",
+  "Its commission is set.": "它的佣金已設定。",
+  "Not set": "未設定",
+  "Your first rate starts": "首次費率生效",
+  "Wallets can reach it.": "錢包可以連線到它。",
+  "It keeps up with the checkpoints.": "它能跟上檢查點。",
+  "It runs a current release.": "它運行的是目前版本。",
+  "It is one of this hour's validators.": "它是本小時的驗證節點之一。",
+  "It has room for more ORN.": "它還有空間容納更多 ORN。",
+  "It has a name.": "它有名稱。",
+  "No commission raise is on the way.": "沒有即將生效的佣金調升。",
+  "This validator has stopped. Unstake to get your ORN back.": "這個驗證節點已停止。請取消質押以取回你的 ORN。",
+  "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "它不是本小時的驗證節點，所以你在它後面的 ORN 目前沒有收益。",
+  "Stake more": "追加質押",
+  "Unstake": "取消質押",
+  "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "目前無法檢查驗證節點，所以暫時不能新增質押。請稍後再試。",
+  "No validators to stake behind yet.": "還沒有可以質押的驗證節點。",
+  "Staking hasn't opened yet.": "質押尚未開放。",
+  "Run by": "營運者",
+  "Passes every check": "通過全部檢查",
+  "The checks can't be loaded right now.": "目前無法載入檢查結果。",
+  "Sign in to Orien Network to give your validator a name, a few words, a website and a picture.": "登入 Orien Network，為你的驗證節點設定名稱、簡介、網站和圖片。",
+  "Website": "網站",
+  "About your validator": "驗證節點簡介",
+  "Link this wallet to your profile first. That shows the validator is yours.": "請先把這個錢包連結到你的個人資料，以證明驗證節點屬於你。",
+  "A name is 3 to 32 letters, numbers and spaces.": "名稱為 3 到 32 個字母、數字和空格。",
+  "Set commission": "設定佣金",
+  "Current rate": "目前費率",
+  "A cut starts": "調降生效",
+  "From the next hour": "從下一小時起",
+  "A raise starts": "調升生效",
+  "A raise waits, so people staked behind you can leave first.": "調升需要等待，讓質押在你後面的人可以先離開。",
+  "Stake ORN": "質押 ORN",
+  "Unstake ORN": "取消質押 ORN",
+  "Unstaking takes": "取消質押需要",
+  "If it cheats": "如果它作弊",
+  "You lose at least 10%": "你至少損失 10%",
+  "Staked ORN leave your balance and earn from the next hour.": "質押的 ORN 會離開你的餘額，並從下一小時起產生收益。",
+  "Back in your balance": "回到餘額",
+  "Earns until": "收益持續到",
+  "The end of this hour": "本小時結束",
+  "Until they are back, these ORN can still be lost if the validator cheats.": "在返還之前，如果驗證節點作弊，這些 ORN 仍可能損失。",
+  "Enter an amount, such as 12 or 0.25.": "請輸入數量，例如 12 或 0.25。",
+  "That is more than this wallet holds once the fee is added.": "加上手續費後，這超過了此錢包持有的數量。",
+  "That is more than you have behind this validator.": "這超過了你在這個驗證節點後面的數量。",
+  "Stake anyway": "仍然質押",
+  "Unstake anyway": "仍然取消質押",
+  "An earlier payment was still waiting and is now final. Press the button again.": "先前的一筆付款仍在等待，現已最終確認。請再按一次按鈕。",
+  "This wallet has a password. Type it to go on.": "此錢包設有密碼。請輸入密碼以繼續。",
+  "They start earning from the next hour.": "它們從下一小時起開始產生收益。",
+  "The new rate applies from the next hour.": "新費率從下一小時起生效。",
+  "Unstaking": "正在取消質押",
+  "Commission set": "已設定佣金",
+  "Behind a validator": "在驗證節點後面",
+  "From a validator": "來自驗證節點",
+  "Staking reward": "質押獎勵",
+  "Enter a commission from 0 to 50, such as 5 or 7.5.": "請輸入 0 到 50 之間的佣金，例如 5 或 7.5。",
+  "A commission can be 50% at most.": "佣金最高為 50%。",
+  "That is not a validator's address.": "這不是驗證節點的地址。",
+  "This network does not take orders to stake behind validators yet.": "此網路尚未接受質押到驗證節點後面的指令。",
+  "That account ran no validator at the last checkpoint.": "該帳戶在上一個檢查點沒有運行驗證節點。",
+  "An account can have coins behind at most 8 validators at a time.": "一個帳戶同時最多可以在 8 個驗證節點後面質押 ORN。",
+  "That validator is not among this epoch's validators: coins behind it earn nothing until it is.": "該驗證節點不在本紀元的驗證節點之列：在它入選之前，它後面的 ORN 沒有收益。",
+  "An account can have at most 64 amounts on their way back at a time.": "一個帳戶同時最多可以有 64 筆正在返還的金額。",
+  "This account had no validator of its own at the last checkpoint.": "此帳戶在上一個檢查點沒有自己的驗證節點。",
+  "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network 目前無法列出驗證節點。請稍後再試。",
+  "That picture is too big. Pick one under 10 MB.": "圖片太大。請選擇小於 10 MB 的圖片。",
+  "Manage": "管理",
+  "Validator reward": "驗證者獎勵",
+  "Following": "追蹤中",
+  "Explore": "探索",
+  "Search people, posts and #tags": "搜尋使用者、貼文和 #標籤",
+  "Posts with this tag": "含此標籤的貼文",
+  "Back to all posts": "返回所有貼文",
+  "Mention someone": "提及某人",
+  "Repost": "轉發",
+  "Undo repost": "取消轉發",
+  "Quote": "引用",
+  "Don’t quote": "不引用",
+  "Follow": "追蹤",
+  "Follow people to see their posts here.": "追蹤他人後，他們的貼文會顯示在這裡。",
+  "Sign in to Orien Network to follow people.": "登入 Orien Network 即可追蹤他人。",
+  "Link a wallet to post, follow people and see your mining here.": "連結錢包即可發文、追蹤他人並在此查看你的挖礦情況。",
+  "miner ·": "名礦工 ·",
+  "Trending": "熱門",
+  "Who to follow": "推薦追蹤",
+  "Tags": "標籤",
+  "Follower": "粉絲",
+  "Followers": "粉絲",
+  "Nothing found.": "找不到結果。",
+  "Share": "分享",
+  "This post is no longer available.": "此貼文已無法查看。",
+  "Follows you": "追蹤了你",
+  "No followers yet.": "還沒有粉絲。",
+  "Not following anyone yet.": "還沒有追蹤任何人。",
+  "You reposted": "你轉發了",
+  "mentioned you in a post": "在貼文中提到了你",
+  "mentioned you in a reply": "在回覆中提到了你",
+  "reposted your post": "轉發了你的貼文",
+  "reposted your reply": "轉發了你的回覆",
+  "reposted the network’s post about you": "轉發了網路關於你的貼文",
+  "quoted your post": "引用了你的貼文",
+  "followed you": "追蹤了你",
+  "Link one of your wallets to repost.": "連結你的一個錢包即可轉發。",
+  "Sign in to Orien Network to repost.": "登入 Orien Network 即可轉發。",
+  "1 new post": "1 則新貼文",
+  "Share to the group chat": "分享到群組聊天",
+  "Copy link": "複製連結",
+  "Add a comment (optional)": "新增留言（選填）",
+  "Community post": "社群貼文",
+  "Shared a post": "分享了一則貼文",
+  "Link one of your wallets to share in the group chat.": "連結你的一個錢包即可在群組聊天中分享。",
+  "Sign in to Orien Network to share in the group chat.": "登入 Orien Network 即可在群組聊天中分享。"
 }

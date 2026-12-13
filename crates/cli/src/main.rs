@@ -194,6 +194,74 @@ enum Command {
         #[command(flatten)]
         network: Network,
     },
+    /// Stake coins behind a validator someone else runs. They add to its
+    /// weight in the vote and earn a share of what it earns, less the
+    /// commission its operator keeps. If it cheats, part of them is taken.
+    Delegate {
+        /// The wallet (default: ~/.orien/wallet)
+        #[arg(short, long, env = "ORIEN_WALLET")]
+        wallet: Option<PathBuf>,
+        /// The validator: its operator's account address, as `orien
+        /// validators` lists it
+        #[arg(long)]
+        validator: String,
+        /// In coins, with up to nine decimals: 12 or 0.25
+        #[arg(long, value_parser = parse_coins)]
+        amount: u64,
+        #[command(flatten)]
+        network: Network,
+    },
+    /// Start releasing coins staked behind someone else's validator. The
+    /// next checkpoint is the last to pay them. They stay locked, where
+    /// they can still be taken if it cheats, until the wait set in the
+    /// genesis file is over.
+    Undelegate {
+        /// The wallet (default: ~/.orien/wallet)
+        #[arg(short, long, env = "ORIEN_WALLET")]
+        wallet: Option<PathBuf>,
+        /// The validator: its operator's account address
+        #[arg(long)]
+        validator: String,
+        /// In coins, with up to nine decimals: 12 or 0.25
+        #[arg(long, value_parser = parse_coins)]
+        amount: u64,
+        #[command(flatten)]
+        network: Network,
+    },
+    /// Set the share your validator keeps of what the coins staked behind
+    /// it earn. A cut counts from the next checkpoint; a raise only after a
+    /// week of checkpoints, so those behind it can leave first.
+    Commission {
+        /// The wallet whose stake backs the validator (default:
+        /// ~/.orien/wallet)
+        #[arg(short, long, env = "ORIEN_WALLET")]
+        wallet: Option<PathBuf>,
+        /// From 0 to 50, with up to four decimals: 5 or 7.5
+        #[arg(long, value_parser = parse_percent)]
+        percent: u32,
+        #[command(flatten)]
+        network: Network,
+    },
+    /// List the validators coins can be staked behind, with their stake,
+    /// what others have behind them, and their commission
+    Validators {
+        /// Answer in JSON, for programs: amounts in billionths of an ORN
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        network: Network,
+    },
+    /// Show what an account has staked: behind its own validator and behind
+    /// others', and what is on its way back
+    Staked {
+        /// A wallet file or an account address (default: your wallet)
+        account: Option<String>,
+        /// Answer in JSON, for programs: amounts in billionths of an ORN
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        network: Network,
+    },
     /// Finish a payment that was signed but never became final
     Resume {
         /// The wallet (default: ~/.orien/wallet)
@@ -438,6 +506,10 @@ enum DevnetCommand {
         /// hash as block explorers show it. Nobody can mine before it.
         #[arg(long, value_parser = parse_bitcoin_block)]
         bitcoin: Option<BitcoinBlock>,
+        /// The first epoch that takes orders to stake behind validators: 0
+        /// opens it from the start. Left out, the network never takes them.
+        #[arg(long)]
+        delegation_from: Option<u64>,
     },
     /// Run every validator of a local network in this process
     Run {
@@ -611,6 +683,22 @@ fn run(cli: Cli) -> Result<()> {
         Command::Unstake { wallet, amount, network } => {
             submit(&wallet.clone().unwrap_or_else(default_wallet), |_, _| Ok(Kind::Unstake), None, amount, None, &network.file())
         }
+        Command::Delegate { wallet, validator, amount, network } => {
+            let to = resolve_account(&validator)?;
+            submit(&wallet.unwrap_or_else(default_wallet), |_, _| Ok(Kind::Delegate), Some(to), amount, None, &network.file())
+        }
+        Command::Undelegate { wallet, validator, amount, network } => {
+            let to = resolve_account(&validator)?;
+            submit(&wallet.unwrap_or_else(default_wallet), |_, _| Ok(Kind::Undelegate), Some(to), amount, None, &network.file())
+        }
+        Command::Commission { wallet, percent, network } => {
+            let kind = Kind::Commission { rate: percent };
+            submit(&wallet.unwrap_or_else(default_wallet), |_, _| Ok(kind), None, 0, None, &network.file())
+        }
+        Command::Validators { json, network } => validators(json, &network.file()),
+        Command::Staked { account, json, network } => {
+            staked(&account.unwrap_or_else(|| default_wallet().display().to_string()), json, &network.file())
+        }
         Command::Resume { wallet, payment, receipt, network } => {
             resume(&wallet.clone().unwrap_or_else(default_wallet), payment.as_deref(), receipt.as_deref(), &network.file())
         }
@@ -691,12 +779,13 @@ fn run(cli: Cli) -> Result<()> {
             epoch_seconds,
             from_nothing,
             bitcoin,
+            delegation_from,
         }) => {
             let addresses = match addresses.is_empty() {
                 true => (0..validators).map(|i| format!("{host}:{}", base_port as usize + i)).collect(),
                 false => addresses,
             };
-            let start = Start { epoch_seconds, from_nothing, bitcoin };
+            let start = Start { epoch_seconds, from_nothing, bitcoin, delegation_from };
             devnet_init(&dir, &name, &addresses, height, start)
         }
         Command::Devnet(DevnetCommand::Run { dir }) => devnet_run(&dir),
@@ -1173,7 +1262,40 @@ fn what(order: &orien_ledger::Order) -> String {
         Kind::Claim { from: payer, seq: number, .. } => {
             format!("order #{seq}: {from} claimed {amount} locked by {} (its order #{number})", payer.short())
         }
+        Kind::Delegate => {
+            format!("order #{seq}: {from} staked {amount} behind the validator of {}", order.to.short())
+        }
+        Kind::Undelegate => {
+            format!("order #{seq}: {from} began releasing {amount} from behind the validator of {}", order.to.short())
+        }
+        Kind::Commission { rate } => {
+            format!("order #{seq}: {from} set its validator's commission to {}%", percent(*rate))
+        }
     }
+}
+
+/// Reads a percentage with up to four decimals as millionths: "7.5" is
+/// 75,000.
+fn parse_percent(text: &str) -> Result<u32, String> {
+    let (whole, part) = text.trim().trim_end_matches('%').split_once('.').unwrap_or((text.trim().trim_end_matches('%'), ""));
+    let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    if !digits(whole) || part.len() > 4 || !(part.is_empty() || digits(part)) {
+        return Err(format!("'{text}' is not a percentage with up to four decimals, like 5 or 7.5"));
+    }
+    let most = orien_ledger::delegation::MAX_COMMISSION;
+    let rate = whole
+        .parse::<u32>()
+        .ok()
+        .and_then(|whole| whole.checked_mul(10_000))
+        .and_then(|whole| whole.checked_add(format!("{part:0<4}").parse::<u32>().ok()?))
+        .filter(|rate| *rate <= most);
+    rate.ok_or_else(|| format!("a commission is at most {}%", percent(most)))
+}
+
+/// Millionths as a percentage, without needless decimals: 75,000 is "7.5".
+fn percent(rate: u32) -> String {
+    let text = format!("{}.{:04}", rate / 10_000, rate % 10_000);
+    text.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
 fn submit(
@@ -1232,10 +1354,32 @@ fn submit(
              not. Check the balance and try again."
         );
     }
+    // An order validators refuse would hold this account up, since its key
+    // can sign no other. So what they would refuse is looked for first.
+    if unfinished.is_empty() && kind.is_delegation() {
+        match client.before_delegating(&wallet.address(), &kind, &to, amount) {
+            Ok(Some(caution)) => println!("note: {caution}"),
+            Ok(None) => {}
+            Err(refusal) => bail!("{refusal}"),
+        }
+    }
     match unfinished.as_slice() {
         // Validators check the stake an unstake order draws on, and a claim
         // pays its fee out of the locked payment.
         [] if kind == Kind::Unstake || claiming => {}
+        // Releasing coins from behind a validator and setting a commission
+        // spend nothing but their fee.
+        [] if matches!(kind, Kind::Undelegate | Kind::Commission { .. }) => match status.spendable {
+            Some(balance) if balance < genesis.fee.on(&kind, amount) as i128 => {
+                bail!(
+                    "insufficient funds: balance is {} and the order's fee {}",
+                    coins(balance),
+                    coins(genesis.fee.on(&kind, amount) as i128)
+                )
+            }
+            None => bail!("too few validators are caught up on this account; try again shortly"),
+            _ => {}
+        },
         [] => match status.spendable {
             Some(balance) if balance < amount as i128 + genesis.fee.on(&kind, amount) as i128 => {
                 bail!(
@@ -1387,6 +1531,168 @@ fn verify(receipt: &Path, genesis: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Lists the validators coins can be staked behind.
+fn validators(json: bool, genesis: &Path) -> Result<()> {
+    let (genesis, client) = connect(genesis)?;
+    let Some(listed) = client.operators() else {
+        bail!(
+            "no validator could list them. Validators on a release from before staking behind \
+             validators cannot; try again once they have updated."
+        );
+    };
+    let committee = client.committee();
+    let voting = |operator: &orien_ledger::Operator| {
+        committee.members().iter().find(|member| member.account == Some(operator.account)).map(|member| member.stake)
+    };
+    let open = listed.from <= listed.epoch;
+    if json {
+        let operators: Vec<_> = listed
+            .operators
+            .iter()
+            .map(|operator| {
+                serde_json::json!({
+                    "account": operator.account.to_string(),
+                    "address": operator.address,
+                    "own_stake": operator.own.to_string(),
+                    "staked_behind": operator.delegated.to_string(),
+                    "backers": operator.backers,
+                    "room": operator.room().to_string(),
+                    "commission_percent": percent(operator.commission),
+                    "raise": operator.raise.map(|(from, rate)| serde_json::json!({ "from_epoch": from, "percent": percent(rate) })),
+                    "weight_in_the_vote": voting(operator).map(|weight| weight.to_string()),
+                })
+            })
+            .collect();
+        let answer = serde_json::json!({
+            "epoch": listed.epoch,
+            "open": open,
+            "opens_at_epoch": (listed.from != u64::MAX).then_some(listed.from),
+            "agreed": listed.agreed,
+            "validators": operators,
+        });
+        println!("{}", serde_json::to_string_pretty(&answer)?);
+        return Ok(());
+    }
+    match listed.from {
+        u64::MAX => println!("This network does not take orders to stake behind validators yet."),
+        from if !open => println!("The network takes orders to stake behind validators from epoch {from}; this is epoch {}.", listed.epoch),
+        _ => {}
+    }
+    if !listed.agreed {
+        println!("note: the validators do not all give this list; it is the one most of the vote gave");
+    }
+    if listed.operators.is_empty() {
+        println!("no validator has stake of its own yet");
+        return Ok(());
+    }
+    println!("validators as the last checkpoint left them (epoch {}):", listed.epoch);
+    for operator in &listed.operators {
+        println!("  {}", operator.account);
+        println!("    reached at     {}", operator.address);
+        println!("    own stake      {} ORN", coins(operator.own as i128));
+        println!(
+            "    staked behind  {} ORN from {} account(s); {} ORN more would still count",
+            coins(operator.delegated as i128),
+            operator.backers,
+            coins(operator.room() as i128)
+        );
+        match operator.raise {
+            Some((from, rate)) => println!(
+                "    commission     {}%, rising to {}% with epoch {from}",
+                percent(operator.commission),
+                percent(rate)
+            ),
+            None => println!("    commission     {}%", percent(operator.commission)),
+        }
+        match voting(operator) {
+            Some(weight) => println!(
+                "    in the vote    yes, with {:.2}% of it",
+                100.0 * weight as f64 / committee.total_stake().max(1) as f64
+            ),
+            None if operator.own < genesis.min_stake => println!(
+                "    in the vote    no: its own stake is under the {} ORN a validator needs, so coins behind \
+                 it earn nothing",
+                coins(genesis.min_stake as i128)
+            ),
+            None => println!("    in the vote    not this epoch: coins behind it earn nothing until it is"),
+        }
+    }
+    if open {
+        println!("stake behind one with: orien delegate --validator ACCOUNT --amount COINS");
+    }
+    Ok(())
+}
+
+/// Shows what an account has staked, behind its own validator and behind
+/// others', as the last checkpoint proves it.
+fn staked(account: &str, json: bool, genesis: &Path) -> Result<()> {
+    let (genesis, client) = connect(genesis)?;
+    let id = resolve_account(account)?;
+    let own = client.proven(&id);
+    let record = client.proven_delegations(&id).unwrap_or_default();
+    let (staked, unstaking, releases) =
+        own.as_ref().map_or((0, 0, Vec::new()), |account| (account.staked, account.unstaking, account.releases.clone()));
+    if json {
+        let amounts = |list: &[(AccountId, u64)]| -> Vec<_> {
+            list.iter()
+                .map(|(operator, amount)| serde_json::json!({ "validator": operator.to_string(), "amount": amount.to_string() }))
+                .collect()
+        };
+        let answer = serde_json::json!({
+            "address": id.to_string(),
+            "epoch": client.epoch(),
+            "own_validator": {
+                "address": own.as_ref().and_then(|account| account.validator.as_ref()).map(|validator| validator.address.clone()),
+                "staked": staked.to_string(),
+                "releasing": unstaking.to_string(),
+                "returning": releases.iter().map(|(until, amount)| serde_json::json!({ "after_epoch": until, "amount": amount.to_string() })).collect::<Vec<_>>(),
+                "commission_percent": record.commission.map(percent),
+                "raise": record.raise.map(|(from, rate)| serde_json::json!({ "from_epoch": from, "percent": percent(rate) })),
+            },
+            "behind_validators": amounts(&record.behind),
+            "releasing": amounts(&record.leaving),
+            "returning": record.releases.iter().map(|(until, operator, amount)| serde_json::json!({
+                "after_epoch": until, "validator": operator.to_string(), "amount": amount.to_string(),
+            })).collect::<Vec<_>>(),
+        });
+        println!("{}", serde_json::to_string_pretty(&answer)?);
+        return Ok(());
+    }
+    println!("account        {id}");
+    println!("as of          the checkpoint before epoch {}; the next is {}", client.epoch(), until_checkpoint(&genesis, &client));
+    if let Some(validator) = own.as_ref().and_then(|account| account.validator.as_ref()) {
+        println!("own validator  at {}", validator.address);
+        println!("  staked       {} ORN", coins(staked as i128));
+        if unstaking > 0 {
+            println!("  releasing    {} ORN, dated by the next checkpoint", coins(unstaking as i128));
+        }
+        for (until, amount) in &releases {
+            println!("  returning    {} ORN when epoch {until} closes", coins(*amount as i128));
+        }
+        match (record.commission, record.raise) {
+            (None, None) => println!("  commission   {}% (never set)", percent(record.rate())),
+            (_, Some((from, rate))) => {
+                println!("  commission   {}%, rising to {}% with epoch {from}", percent(record.rate()), percent(rate))
+            }
+            (Some(rate), None) => println!("  commission   {}%", percent(rate)),
+        }
+    }
+    if record.behind.is_empty() && record.leaving.is_empty() && record.releases.is_empty() {
+        println!("behind others  nothing");
+        return Ok(());
+    }
+    for (operator, amount) in &record.behind {
+        println!("behind         {operator}  {} ORN", coins(*amount as i128));
+    }
+    for (operator, amount) in &record.leaving {
+        println!("releasing      {operator}  {} ORN, dated by the next checkpoint", coins(*amount as i128));
+    }
+    for (until, operator, amount) in &record.releases {
+        println!("returning      {operator}  {} ORN when epoch {until} closes", coins(*amount as i128));
+    }
+    Ok(())
+}
+
 fn status(genesis: &Path) -> Result<()> {
     let (genesis, client) = connect(genesis)?;
     println!("network '{}'  id {}", genesis.network, genesis.id().short());
@@ -1402,6 +1708,11 @@ fn status(genesis: &Path) -> Result<()> {
         genesis.max_validators,
         genesis.unstake_epochs
     );
+    match genesis.delegation_from() {
+        u64::MAX => println!("staking behind validators: not open on this network"),
+        from if from > client.epoch() => println!("staking behind validators: opens with epoch {from}"),
+        from => println!("staking behind validators: open since epoch {from} (list them with `orien validators`)"),
+    }
     let fee = genesis.fee;
     println!(
         "fees: {}% of each payment, at least {} and at most {}; stake and unstake orders pay {}",
@@ -2042,6 +2353,7 @@ struct Start {
     epoch_seconds: u64,
     from_nothing: bool,
     bitcoin: Option<BitcoinBlock>,
+    delegation_from: Option<u64>,
 }
 
 /// Reads HEIGHT:HASH.
@@ -2091,6 +2403,7 @@ fn devnet_init(dir: &Path, network: &str, addresses: &[String], height: u8, star
     genesis.epoch_seconds = epoch_seconds;
     genesis.start_time = unix_now();
     genesis.bitcoin = start.bitcoin;
+    genesis.delegation_from = start.delegation_from;
     genesis.validate().map_err(|e| anyhow!("{e}"))?;
     save_genesis(&dir.join("genesis.json"), &genesis)?;
     println!("network id {}", genesis.id());
@@ -2238,4 +2551,25 @@ fn double_spend(dir: &Path, wallet_name: &str, split: bool) -> Result<()> {
         println!("B is dead. {} was paid once; {} got nothing.", others[0], others[1]);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_percent, percent};
+
+    #[test]
+    fn a_commission_is_read_and_shown_as_a_percentage() {
+        assert_eq!(parse_percent("5"), Ok(50_000));
+        assert_eq!(parse_percent("7.5"), Ok(75_000));
+        assert_eq!(parse_percent("0"), Ok(0));
+        assert_eq!(parse_percent("50%"), Ok(500_000));
+        assert_eq!(parse_percent("0.0001"), Ok(1));
+        for wrong in ["50.0001", "51", "-1", "", ".", "1.23456", "five", "4294967296"] {
+            assert!(parse_percent(wrong).is_err(), "{wrong}");
+        }
+        assert_eq!(percent(75_000), "7.5");
+        assert_eq!(percent(500_000), "50");
+        assert_eq!(percent(0), "0");
+        assert_eq!(percent(1), "0.0001");
+    }
 }

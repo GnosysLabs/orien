@@ -165,14 +165,19 @@ struct Ask {
     body: String,
 }
 
-/// Asks the bot's expert, with the conversation so far.
-fn ask_helper(url: &str, turns: Vec<Value>) -> Result<String> {
+/// Asks the bot's expert, with the conversation so far. `place` is
+/// "room" for the group chat, where it answers in public.
+pub(crate) fn ask_helper(url: &str, turns: Vec<Value>, place: Option<&str>) -> Result<String> {
+    let mut body = json!({ "messages": turns });
+    if let Some(place) = place {
+        body["place"] = json!(place);
+    }
     let mut response = ureq::post(url)
         .config()
         .http_status_as_error(false)
         .timeout_global(Some(std::time::Duration::from_secs(WAIT)))
         .build()
-        .send_json(json!({ "messages": turns }))?;
+        .send_json(body)?;
     let status = response.status();
     let answer: Value = response.body_mut().read_json()?;
     match answer["answer"].as_str() {
@@ -217,7 +222,7 @@ async fn ask(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json<
         turns[turns.len().saturating_sub(READ)..].to_vec()
     };
     let url = app.support_url().ok_or_else(|| Failure::Unavailable("Orien AI Support isn't available right now".into()))?;
-    let answer = tokio::task::spawn_blocking(move || ask_helper(&url, turns))
+    let answer = tokio::task::spawn_blocking(move || ask_helper(&url, turns, None))
         .await
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(|error| {

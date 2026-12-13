@@ -1,4 +1,7 @@
 {
+  "Here now": "いまここにいます",
+  "You, here now": "あなた、いまここにいます",
+  "Click to see their profile": "クリックしてプロフィールを表示",
   "_meta": {
     "code": "ja",
     "native": "日本語",
@@ -1078,6 +1081,12 @@
   "payments sent": "件の送金を送信",
   "rank": "順位",
   "replied to you in the Orien group chat": "が Orien グループチャットであなたに返信しました",
+  "mentioned you in the Orien group chat": "が Orien グループチャットであなたをメンションしました",
+  "Ask @OrienBot anything about Orien.": "Orien のことは何でも @OrienBot に聞いてみましょう。",
+  "OrienBot is writing": "OrienBot が入力中",
+  "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages.": "OrienBot は今あなたにたくさん回答しました。数分後にもう一度お試しいただくか、メッセージの Orien AI サポートにお尋ねください。",
+  "Ask about Orien": "Orien について質問",
+  "This is the start of the Orien group chat. Be kind; everything here is public.": "ここが Orien グループチャットの始まりです。思いやりを持って会話しましょう。ここでの内容はすべて公開されます。",
   "scan or type": "スキャンまたは入力：",
   "shares an hour": "シェア / 時間",
   "shows mining rewards and validator fees.": "にマイニング報酬とバリデータ手数料が表示されます。",
@@ -1134,6 +1143,218 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet は 1.11.0 のような Orien Wallet のバージョンにしてください。",
   "This app needs a newer Orien Wallet": "このアプリには新しい Orien Wallet が必要です",
   "_patterns": [
+    [
+      "^(\\d+\\+?) new posts$",
+      "新しい投稿 {0}件"
+    ],
+    [
+      "^([\\d,.\\s]+) follower$",
+      "フォロワー {0}人"
+    ],
+    [
+      "^([\\d,.\\s]+) followers$",
+      "フォロワー {0}人"
+    ],
+    [
+      "^([\\d,.\\s]+) post$",
+      "{0}件の投稿"
+    ],
+    [
+      "^([\\d,.\\s]+) posts$",
+      "{0}件の投稿"
+    ],
+    [
+      "^(.+) follows$",
+      "{0}さんがフォロー中"
+    ],
+    [
+      "^Following (.+)$",
+      "{0}さんのフォロワー"
+    ],
+    [
+      "^(.+) reposted$",
+      "{0}さんがリポスト"
+    ],
+    [
+      "^(.+) ORN of this starts earning next hour\\.$",
+      "このうち {0} ORN は次の1時間から報酬を受け取り始めます。"
+    ],
+    [
+      "^(.+) mentioned you in the Orien group chat$",
+      "{0} が Orien グループチャットであなたをメンションしました"
+    ],
+    [
+      "^(\\d+) of 24 hours mined$",
+      "24時間中 {0} 時間マイニング"
+    ],
+    [
+      "^You've unlocked all (\\d+) spins today\\.$",
+      "今日の {0} 回をすべて解放しました。"
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock your first spin\\.$",
+      "あと {0} 時間マイニングすると最初の1回が解放されます。"
+    ],
+    [
+      "^Mine (\\d+) more hours? to unlock spin (\\d+)\\.$",
+      "あと {0} 時間マイニングすると {1} 回目が解放されます。"
+    ],
+    [
+      "^Spin again \\((\\d+) left\\)$",
+      "もう一度回す（残り {0} 回）"
+    ],
+    [
+      "^Spin \\((\\d+) left\\)$",
+      "回す（残り {0} 回）"
+    ],
+    [
+      "^You won ([0-9.,]+) ORN\\.$",
+      "{0} ORN 当たりました。"
+    ],
+    [
+      "^You have (\\d+) more spins today\\.$",
+      "今日はあと {0} 回回せます。"
+    ],
+    [
+      "^It's in your wallet (.+)\\.$",
+      "ウォレット {0} に届いています。"
+    ],
+    [
+      "^It's on its way to your wallet (.+)\\.$",
+      "ウォレット {0} に送金中です。"
+    ],
+    [
+      "^More spins in (.+)\\.$",
+      "{0} 後にまた回せます。"
+    ],
+    [
+      "^You've used today's spin\\. Mine (\\d+) more hours? for another\\.$",
+      "今日の1回を使いました。あと {0} 時間マイニングするともう1回。"
+    ],
+    [
+      "^You've used today's (\\d+) spins\\. Mine (\\d+) more hours? for another\\.$",
+      "今日の {0} 回を使いました。あと {1} 時間マイニングするともう1回。"
+    ],
+    [
+      "^You've used all (\\d+) of today's spins\\. Come back tomorrow\\.$",
+      "今日の {0} 回をすべて使いました。また明日どうぞ。"
+    ],
+    [
+      "^([0-9.,+ ]+) in (\\d+) spins$",
+      "{1} 回で {0}"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) ORN$",
+      "{0} 回 · {1} ORN"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) ORN$",
+      "{1} 人で {0} 回 · {2} ORN"
+    ],
+    [
+      "^Spin (\\d+), spun$",
+      "{0} 回目、回し済み"
+    ],
+    [
+      "^Spin (\\d+), ready$",
+      "{0} 回目、回せます"
+    ],
+    [
+      "^Spin (\\d+), unlocks at (\\d+) hours$",
+      "{0} 回目、{1} 時間で解放"
+    ],
+    [
+      "^in about (\\d+) days?$",
+      "約{0}日後"
+    ],
+    [
+      "^in about (\\d+) hours?$",
+      "約{0}時間後"
+    ],
+    [
+      "^About (\\d+) days?$",
+      "約{0}日"
+    ],
+    [
+      "^About (\\d+) hours?$",
+      "約{0}時間"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "コミッションは約{1}日後に {0}% に上がります"
+    ],
+    [
+      "^Its commission rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "コミッションは約{1}時間後に {0}% に上がります"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) days?$",
+      "約{1}日後に {0}% に上がります"
+    ],
+    [
+      "^Rises to ([0-9.,]+)% in about (\\d+) hours?$",
+      "約{1}時間後に {0}% に上がります"
+    ],
+    [
+      "^They return to your balance in about (\\d+) days?$",
+      "約{0}日後に残高へ戻ります"
+    ],
+    [
+      "^They return to your balance in about (\\d+) hours?$",
+      "約{0}時間後に残高へ戻ります"
+    ],
+    [
+      "^The new rate starts in about (\\d+) days?$",
+      "新しい料率は約{0}日後に始まります"
+    ],
+    [
+      "^The new rate starts in about (\\d+) hours?$",
+      "新しい料率は約{0}時間後に始まります"
+    ],
+    [
+      "^([0-9.,]+) ORN staked$",
+      "{0} ORN をステーク中"
+    ],
+    [
+      "^([0-9.,]+) ORN on their way back$",
+      "{0} ORN が返還待ち"
+    ],
+    [
+      "^Commission set to ([0-9.,]+)%$",
+      "コミッションを {0}% に設定しました"
+    ],
+    [
+      "^Behind (.+)$",
+      "{0} の後ろ"
+    ],
+    [
+      "^Run by (.+)$",
+      "運営者: {0}"
+    ],
+    [
+      "^The least you can stake is ([0-9.,]+) ORN\\.$",
+      "ステークできる最小数量は {0} ORN です。"
+    ],
+    [
+      "^Enter a commission from 0 to (\\d+)\\.$",
+      "0 から {0} までのコミッションを入力してください。"
+    ],
+    [
+      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
+      "そのバリデータの後ろでカウントされるのは、あと {0} だけです。残りはロックされますが、収益は増えません。"
+    ],
+    [
+      "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
+      "直近のチェックポイントでは、そのバリデータの後ろに {0} あります。その後にステークした ORN は、次のチェックポイント以降に解除できます。"
+    ],
+    [
+      "^That is more than this wallet holds once the fee of ([0-9.,]+) is added\\. It holds ([0-9.,]+)\\.$",
+      "手数料 {0} を加えると、このウォレットの残高を超えています。残高は {1} です。"
+    ],
+    [
+      "^This wallet needs ([0-9.,]+) ORN for the fee, and holds ([0-9.,]+)\\.$",
+      "このウォレットには手数料として {0} ORN が必要ですが、残高は {1} です。"
+    ],
     [
       "^([0-9.,]+) SOL available$",
       "{0} SOL 利用可能"
@@ -2505,6 +2726,10 @@
     [
       "^(.+) replied to you in the Orien group chat$",
       "{0} が Orien グループチャットであなたに返信しました"
+    ],
+    [
+      "^(\\d+) here$",
+      "{0}人がここにいます"
     ]
   ],
   "_guides": {
@@ -3255,6 +3480,7 @@
   "Luckiest": "一番ラッキー",
   "Sent a red envelope": "お年玉袋を送りました",
   "sent you a red envelope": "があなたにお年玉袋を送りました",
+  "sent you a GIF": "があなたにGIFを送りました",
   "A little extra, 0.1%, covers the network's fees for paying it out; what isn't used comes back too.": "配るときのネットワーク手数料として0.1%を少し上乗せします。使われなかった分も戻ります。",
   "Red envelopes aren't available right now.": "お年玉袋は現在ご利用いただけません。",
   "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.": "なくなるか1日たつまで、ほかの人が開けられます。残った分はあなたに戻ります。",
@@ -3361,5 +3587,158 @@
   "and fingerprints": "とフィンガープリント",
   "Nobody mined this hour.": "この1時間は誰もマイニングしていません。",
   "No checkpoints yet.": "チェックポイントはまだありません。",
-  "That isn't on the network yet.": "それはまだネットワークにありません。"
+  "That isn't on the network yet.": "それはまだネットワークにありません。",
+  "Mine more, spin more": "たくさん掘って、たくさん回そう",
+  "Spin again": "もう一度回す",
+  "Every spin wins, and the group chat sees what you won.": "毎回必ず当たり、グループチャットに結果が表示されます。",
+  "You have 1 more spin today.": "今日はあと1回回せます。",
+  "Staking": "ステーキング",
+  "Your staking": "あなたのステーキング",
+  "Your validator": "あなたのバリデータ",
+  "Staked": "ステーク中",
+  "Coming back": "返還待ち",
+  "Earned": "獲得済み",
+  "Nothing staked yet": "まだ何もステークしていません",
+  "Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.": "バリデータの後ろに ORN を預けて、Orien の安全を支えましょう。毎時間の手数料と新規 ORN の一部を受け取れます。",
+  "Choose a validator": "バリデータを選ぶ",
+  "Staked ORN are not part of your balance. Unstaking takes about a week.": "ステーク中の ORN は残高に含まれません。アンステークには約1週間かかります。",
+  "Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.": "バリデータの後ろに ORN をステークして、Orien の安全を支えましょう。毎時間の手数料と新規 ORN の一部を、バリデータのコミッションを差し引いて受け取れます。",
+  "Orien checks every validator before the app offers it.": "アプリが紹介する前に、Orien がすべてのバリデータを確認します。",
+  "How to run a validator": "バリデータの運用方法",
+  "Your stake": "あなたのステーク",
+  "Staked behind you": "あなたの後ろのステーク",
+  "Backers": "支援者",
+  "Room left": "残り枠",
+  "Commission": "コミッション",
+  "The share you keep of what ORN staked behind you earn.": "あなたの後ろにステークされた ORN の収益のうち、あなたが受け取る割合。",
+  "Change": "変更",
+  "How your validator appears": "バリデータの表示内容",
+  "A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.": "プロフィールとは別の、バリデータ専用の名前・紹介文・画像です。バリデータを選ぶすべての人に表示されます。",
+  "Such as Aurora Node": "例: Aurora Node",
+  "Where it runs, who looks after it, why people can rely on it": "どこで動いているか、誰が管理しているか、なぜ信頼できるか",
+  "Health checks": "ヘルスチェック",
+  "Check again": "再チェック",
+  "People can stake behind your validator only while it passes every check.": "すべてのチェックに合格している間だけ、あなたのバリデータにステークできます。",
+  "Stake": "ステーク",
+  "ORN staked": "ORN をステーク中",
+  "Wallets can't reach it.": "ウォレットから接続できません。",
+  "It is new, or it has missed recent checkpoints.": "新しいか、最近のチェックポイントを逃しています。",
+  "It runs an old release.": "古いリリースで動いています。",
+  "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "この1時間のバリデータではないため、後ろの ORN は何も獲得できません。",
+  "It is full: more ORN behind it would not count or earn.": "満杯です。これ以上 ORN を預けても、カウントされず収益もありません。",
+  "Nobody has put a name to it.": "まだ名前が付けられていません。",
+  "Its commission is about to rise.": "コミッションがまもなく上がります。",
+  "Its operator hasn't set a commission yet.": "運営者がまだコミッションを設定していません。",
+  "Its commission is set.": "コミッションが設定されています。",
+  "Not set": "未設定",
+  "Your first rate starts": "最初の料率の適用",
+  "Wallets can reach it.": "ウォレットから接続できます。",
+  "It keeps up with the checkpoints.": "チェックポイントに遅れず付いています。",
+  "It runs a current release.": "最新のリリースで動いています。",
+  "It is one of this hour's validators.": "この1時間のバリデータの1つです。",
+  "It has room for more ORN.": "まだ ORN を受け入れる枠があります。",
+  "It has a name.": "名前があります。",
+  "No commission raise is on the way.": "コミッションの引き上げ予定はありません。",
+  "This validator has stopped. Unstake to get your ORN back.": "このバリデータは停止しました。アンステークして ORN を取り戻してください。",
+  "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "この1時間のバリデータではないため、後ろにあるあなたの ORN は現在何も獲得していません。",
+  "Stake more": "追加でステーク",
+  "Unstake": "アンステーク",
+  "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "現在バリデータを確認できないため、新しくステークできません。しばらくしてからもう一度お試しください。",
+  "No validators to stake behind yet.": "ステークできるバリデータはまだありません。",
+  "Staking hasn't opened yet.": "ステーキングはまだ始まっていません。",
+  "Run by": "運営者",
+  "Passes every check": "すべてのチェックに合格",
+  "The checks can't be loaded right now.": "現在チェックを読み込めません。",
+  "Sign in to Orien Network to give your validator a name, a few words, a website and a picture.": "バリデータに名前・紹介文・ウェブサイト・画像を付けるには、Orien Network にサインインしてください。",
+  "Website": "ウェブサイト",
+  "About your validator": "バリデータの紹介",
+  "Link this wallet to your profile first. That shows the validator is yours.": "まずこのウォレットをプロフィールに連携してください。バリデータがあなたのものであることを示せます。",
+  "A name is 3 to 32 letters, numbers and spaces.": "名前は3〜32文字の文字・数字・スペースです。",
+  "Set commission": "コミッションを設定",
+  "Current rate": "現在の料率",
+  "A cut starts": "引き下げの適用",
+  "From the next hour": "次の1時間から",
+  "A raise starts": "引き上げの適用",
+  "A raise waits, so people staked behind you can leave first.": "引き上げは待機期間を置きます。あなたの後ろにステークしている人が先に離れられるようにするためです。",
+  "Stake ORN": "ORN をステーク",
+  "Unstake ORN": "ORN をアンステーク",
+  "Unstaking takes": "アンステークの所要時間",
+  "If it cheats": "不正をした場合",
+  "You lose at least 10%": "少なくとも 10% を失います",
+  "Staked ORN leave your balance and earn from the next hour.": "ステークした ORN は残高から移され、次の1時間から収益を得ます。",
+  "Back in your balance": "残高に戻る時期",
+  "Earns until": "収益が続く期間",
+  "The end of this hour": "この1時間の終わりまで",
+  "Until they are back, these ORN can still be lost if the validator cheats.": "戻るまでの間、バリデータが不正をするとこの ORN は失われる可能性があります。",
+  "Enter an amount, such as 12 or 0.25.": "12 や 0.25 のように数量を入力してください。",
+  "That is more than this wallet holds once the fee is added.": "手数料を加えると、このウォレットの残高を超えています。",
+  "That is more than you have behind this validator.": "このバリデータの後ろにある数量を超えています。",
+  "Stake anyway": "それでもステーク",
+  "Unstake anyway": "それでもアンステーク",
+  "An earlier payment was still waiting and is now final. Press the button again.": "以前の支払いが保留中でしたが、確定しました。もう一度ボタンを押してください。",
+  "This wallet has a password. Type it to go on.": "このウォレットにはパスワードがあります。入力して続けてください。",
+  "They start earning from the next hour.": "次の1時間から収益を得はじめます。",
+  "The new rate applies from the next hour.": "新しい料率は次の1時間から適用されます。",
+  "Unstaking": "アンステーク中",
+  "Commission set": "コミッション設定済み",
+  "Behind a validator": "バリデータの後ろ",
+  "From a validator": "バリデータから",
+  "Staking reward": "ステーキング報酬",
+  "Enter a commission from 0 to 50, such as 5 or 7.5.": "5 や 7.5 のように、0 から 50 までのコミッションを入力してください。",
+  "A commission can be 50% at most.": "コミッションは最大 50% です。",
+  "That is not a validator's address.": "バリデータのアドレスではありません。",
+  "This network does not take orders to stake behind validators yet.": "このネットワークは、バリデータへのステーク注文をまだ受け付けていません。",
+  "That account ran no validator at the last checkpoint.": "そのアカウントは、直近のチェックポイントでバリデータを運用していませんでした。",
+  "An account can have coins behind at most 8 validators at a time.": "1つのアカウントが同時に ORN を預けられるバリデータは最大 8 つです。",
+  "That validator is not among this epoch's validators: coins behind it earn nothing until it is.": "そのバリデータはこのエポックのバリデータに含まれていません。含まれるまで、後ろの ORN は何も獲得しません。",
+  "An account can have at most 64 amounts on their way back at a time.": "1つのアカウントが同時に持てる返還待ちは最大 64 件です。",
+  "This account had no validator of its own at the last checkpoint.": "このアカウントは、直近のチェックポイントで自分のバリデータを持っていませんでした。",
+  "Orien Network can't list the validators right now. Try again in a moment.": "Orien Network は現在バリデータを一覧できません。しばらくしてからもう一度お試しください。",
+  "That picture is too big. Pick one under 10 MB.": "画像が大きすぎます。10 MB 未満のものを選んでください。",
+  "Manage": "管理",
+  "Validator reward": "バリデーター報酬",
+  "Following": "フォロー中",
+  "Explore": "見つける",
+  "Search people, posts and #tags": "ユーザー、投稿、#タグを検索",
+  "Posts with this tag": "このタグの投稿",
+  "Back to all posts": "すべての投稿に戻る",
+  "Mention someone": "メンションする",
+  "Repost": "リポスト",
+  "Undo repost": "リポストを取り消す",
+  "Quote": "引用",
+  "Don’t quote": "引用しない",
+  "Follow": "フォロー",
+  "Follow people to see their posts here.": "フォローした人の投稿がここに表示されます。",
+  "Sign in to Orien Network to follow people.": "フォローするには Orien Network にサインインしてください。",
+  "Link a wallet to post, follow people and see your mining here.": "投稿、フォロー、マイニング状況の表示にはウォレットを連携してください。",
+  "miner ·": "位のマイナー ·",
+  "Trending": "トレンド",
+  "Who to follow": "おすすめユーザー",
+  "Tags": "タグ",
+  "Follower": "フォロワー",
+  "Followers": "フォロワー",
+  "Nothing found.": "見つかりませんでした。",
+  "Share": "共有",
+  "This post is no longer available.": "この投稿は表示できなくなりました。",
+  "Follows you": "フォローされています",
+  "No followers yet.": "まだフォロワーはいません。",
+  "Not following anyone yet.": "まだ誰もフォローしていません。",
+  "You reposted": "リポストしました",
+  "mentioned you in a post": "があなたを投稿でメンションしました",
+  "mentioned you in a reply": "があなたを返信でメンションしました",
+  "reposted your post": "があなたの投稿をリポストしました",
+  "reposted your reply": "があなたの返信をリポストしました",
+  "reposted the network’s post about you": "があなたに関するネットワークの投稿をリポストしました",
+  "quoted your post": "があなたの投稿を引用しました",
+  "followed you": "があなたをフォローしました",
+  "Link one of your wallets to repost.": "リポストするにはウォレットを連携してください。",
+  "Sign in to Orien Network to repost.": "リポストするには Orien Network にサインインしてください。",
+  "1 new post": "新しい投稿 1件",
+  "Share to the group chat": "グループチャットで共有",
+  "Copy link": "リンクをコピー",
+  "Add a comment (optional)": "コメントを追加（任意）",
+  "Community post": "コミュニティの投稿",
+  "Shared a post": "投稿を共有しました",
+  "Link one of your wallets to share in the group chat.": "グループチャットで共有するにはウォレットを連携してください。",
+  "Sign in to Orien Network to share in the group chat.": "グループチャットで共有するには Orien Network にサインインしてください。"
 }

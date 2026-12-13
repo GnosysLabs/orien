@@ -30,6 +30,10 @@ pub struct Sent {
     /// The order's number in its account: with the address, the name of a
     /// locked payment.
     pub seq: u64,
+    /// What the order was, when it staked behind a validator, asked coins
+    /// back from behind one or set a commission: "staked", "unstake" or
+    /// "commission". None for a payment.
+    pub note: Option<&'static str>,
 }
 
 /// True when a checkpoint cancelled the number `signed` was made under and
@@ -93,6 +97,7 @@ fn finish(client: &Client, wallet: &mut Signing, signed: &SignedOrder, earlier: 
         seconds: started.elapsed().as_secs_f64(),
         earlier,
         seq: signed.order.seq,
+        note: signed.order.kind.is_delegation().then(|| crate::staking::note(&signed.order.kind)),
     })
 }
 
@@ -129,6 +134,12 @@ pub fn send_order_at(
     // Every payment carries the network's fee; without it validators refuse it.
     wallet.accept_fee(fees);
     let fee = fees.on(&kind, amount);
+    // Coins an order releases from behind a validator stay where they are,
+    // and a commission names none: those spend their fee and nothing else.
+    let spends = match kind {
+        Kind::Undelegate | Kind::Commission { .. } => fee as i128,
+        _ => amount as i128 + fee as i128,
+    };
     let status = client.account(&wallet.address(), wallet.next_seq());
     if status.views.iter().all(Option::is_none) && !claiming {
         return Err("no validator could be reached".into());
@@ -157,11 +168,11 @@ pub fn send_order_at(
         // A claim's fee comes out of what it claims.
         [] if claiming => {}
         [] => match status.spendable {
-            Some(balance) if balance < amount as i128 + fee as i128 => {
+            Some(balance) if balance < spends => {
                 return Err(format!(
                     "Not enough funds: this wallet holds {}, and the payment with its fee is {}.",
                     crate::money::show(balance),
-                    crate::money::show(amount as i128 + fee as i128)
+                    crate::money::show(spends)
                 ));
             }
             None => return Err("Too few validators are caught up on this account. Try again shortly.".into()),

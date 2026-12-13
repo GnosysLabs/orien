@@ -2342,7 +2342,7 @@ dependencies = [
 
 [[package]]
 name = "orien-crypto"
-version = "1.10.12"
+version = "1.11.0"
 dependencies = [
  "blake3",
  "borsh",
@@ -2352,7 +2352,7 @@ dependencies = [
 
 [[package]]
 name = "orien-ledger"
-version = "1.10.12"
+version = "1.11.0"
 dependencies = [
  "borsh",
  "orien-crypto",
@@ -2362,7 +2362,7 @@ dependencies = [
 
 [[package]]
 name = "orien-net"
-version = "1.10.12"
+version = "1.11.0"
 dependencies = [
  "anyhow",
  "argon2",

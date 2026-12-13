@@ -107,6 +107,9 @@ pub enum Tag {
     Escrows = 0x4B,
     /// The secrets claims have revealed, in the state root.
     Revealed = 0x4C,
+    /// What an account has staked behind other validators, and the terms
+    /// its own validator offers, in the state root.
+    Delegations = 0x4D,
     /// A website sign-in message.
     SignIn = 0x50,
     /// A sign-in key's upper tree signing the root of a tree below it.

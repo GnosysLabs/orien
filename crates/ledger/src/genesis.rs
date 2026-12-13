@@ -86,6 +86,14 @@ pub struct Genesis {
     /// this, has its own in `work`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seat_addresses: Option<SeatAddresses>,
+    /// The first epoch in which coins may be staked behind someone else's
+    /// validator (see `delegation`): from it on, stake earns a share of the
+    /// coins released, and a validator caught cheating loses a share of
+    /// what is behind it rather than all of its operator's stake. None for
+    /// a network that never opens it; the live network, made before
+    /// delegation, has its own in `work`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delegation_from: Option<u64>,
 }
 
 /// When the launch seats move to new addresses, and those addresses.
@@ -243,6 +251,7 @@ impl Genesis {
             bitcoin: None,
             randomx: None,
             seat_addresses: None,
+            delegation_from: None,
         }
     }
 
@@ -299,7 +308,22 @@ impl Genesis {
                 bytes.extend_from_slice(address.as_bytes());
             }
         }
+        if let Some(epoch) = self.delegation_from {
+            bytes.extend_from_slice(b"delegation");
+            bytes.extend_from_slice(&epoch.to_le_bytes());
+        }
         hash(Tag::Genesis, &[&bytes])
+    }
+
+    /// The first epoch in which this network takes coins staked behind
+    /// someone else's validator: on the live network the one set in `work`,
+    /// on any other the one its genesis file names, and never without one.
+    pub fn delegation_from(&self) -> u64 {
+        if self.id().to_string() == crate::work::LIVE_NETWORK {
+            crate::work::LIVE_DELEGATION_FROM
+        } else {
+            self.delegation_from.unwrap_or(u64::MAX)
+        }
     }
 
     pub fn staking(&self) -> Staking {
@@ -434,6 +458,9 @@ pub struct Committee {
     /// From which epoch the launch seats are reached at other addresses,
     /// and those addresses, in genesis order.
     seat_addresses: Option<SeatAddresses>,
+    /// The first epoch in which coins may be staked behind someone else's
+    /// validator (never, as u64::MAX).
+    delegation_from: u64,
 }
 
 impl Committee {
@@ -492,7 +519,37 @@ impl Committee {
         } else {
             genesis.seat_addresses.clone()
         };
-        Committee { network, epoch: 0, members, total_stake, staking: genesis.staking(), work, seats, seat_addresses }
+        let delegation_from = genesis.delegation_from();
+        Committee {
+            network,
+            epoch: 0,
+            members,
+            total_stake,
+            staking: genesis.staking(),
+            work,
+            seats,
+            seat_addresses,
+            delegation_from,
+        }
+    }
+
+    /// The first epoch in which coins may be staked behind someone else's
+    /// validator on this network (never, as u64::MAX).
+    pub fn delegation_from(&self) -> u64 {
+        self.delegation_from
+    }
+
+    /// Whether this validator set's epoch is one in which delegation is
+    /// open: its checkpoint counts coins behind validators, pays stake its
+    /// share of the coins released, and scales the penalty for cheating.
+    pub fn delegating(&self) -> bool {
+        self.epoch >= self.delegation_from
+    }
+
+    /// The same validators on a network that opens delegation at `epoch`:
+    /// for trying an upgrade on a network that does not name one.
+    pub fn with_delegation_from(&self, epoch: u64) -> Committee {
+        Committee { delegation_from: epoch, ..self.clone() }
     }
 
     /// Where launch seat `seat` is reached in `epoch`, if it has moved from
@@ -562,6 +619,7 @@ impl Committee {
             work: self.work,
             seats: self.seats.clone(),
             seat_addresses: self.seat_addresses.clone(),
+            delegation_from: self.delegation_from,
         }
     }
 

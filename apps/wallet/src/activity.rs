@@ -68,6 +68,14 @@ pub struct Entry {
     /// while its hour was under way with the same entry once it closed.
     #[serde(default)]
     pub order: Option<String>,
+    /// For an order this app made that was not a payment: "staked" for
+    /// coins put behind a validator (the amount), "unstake" for coins asked
+    /// back from behind one and "commission" for a validator's commission
+    /// (both only their fee). A word rather than a kind, so that an older
+    /// copy of the app reading this file shows the line as a payment
+    /// instead of failing to read the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -189,6 +197,13 @@ fn save(dir: &Path, book: &Book) {
 
 /// Records a payment this app sent, once it is final.
 pub fn sent(dir: &Path, address: &str, amount: u64, fee: u64, to: &str, seq: Option<u64>) {
+    sent_as(dir, address, amount, fee, to, seq, None);
+}
+
+/// Records an order this app sent, once it is final: a payment, or with a
+/// `note` a staking order, whose `amount` is what left the balance (the
+/// coins staked, or nothing when only a fee was paid).
+pub fn sent_as(dir: &Path, address: &str, amount: u64, fee: u64, to: &str, seq: Option<u64>, note: Option<&str>) {
     let mut book = load(dir);
     let account = book.0.entry(address.to_owned()).or_default();
     account.entries.push(Entry {
@@ -199,6 +214,7 @@ pub fn sent(dir: &Path, address: &str, amount: u64, fee: u64, to: &str, seq: Opt
         time: now(),
         kind: None,
         order: seq.map(|seq| format!("{address}/{seq}")),
+        note: note.map(str::to_owned),
     });
     if let Some(expected) = &mut account.expected {
         *expected -= amount as i128 + fee as i128;
@@ -225,6 +241,7 @@ fn entry(item: &Received, time: u64, fee_of: &dyn Fn(u64) -> u64) -> Entry {
         time,
         kind: if sent { None } else { Some(item.income.into()) },
         order,
+        note: None,
     }
 }
 
@@ -420,6 +437,7 @@ pub fn observe(dir: &Path, address: &str, balance: i128) {
                 time: now(),
                 kind: None,
                 order: None,
+                note: None,
             });
         }
         _ => {}
@@ -610,7 +628,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("orien-collapse-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let me = orien_crypto::Hash32([1; 32]).to_string();
-        let guess = |direction, time| Entry { direction, amount: 101, fee: 0, counterparty: None, time, kind: None, order: None };
+        let guess = |direction, time| Entry { direction, amount: 101, fee: 0, counterparty: None, time, kind: None, order: None, note: None };
         let t = now();
         let from_history = Entry { time: t + 700, ..entry(&sent_item(5, 100, 3), 0, &|a| a / 100) };
         let mut book = Book::default();
