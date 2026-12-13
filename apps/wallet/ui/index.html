@@ -1750,6 +1750,15 @@
   .rm-tools.dm-tools { position: static; flex: none; box-shadow: none; }
   @media (hover: hover) { .dm-msg:hover .dm-tools { display: flex; } }
   .dm-msg.tools .dm-tools, .dm-msg.picking .dm-tools { display: flex; }
+  /* One to three emoji on their own: big, with no bubble. */
+  .dm-big { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; -webkit-user-select: text; user-select: text; }
+  .dm-big.mine { align-items: flex-end; }
+  .dm-big time { margin-top: 2px; font-size: 10.5px; color: var(--faint); }
+  .dm-big.e1 .dm-text, .rm-body.big.e1 { font-size: 52px; }
+  .dm-big.e2 .dm-text, .rm-body.big.e2 { font-size: 42px; }
+  .dm-big.e3 .dm-text, .rm-body.big.e3 { font-size: 34px; }
+  .rm-body.big { line-height: 1.2; letter-spacing: 0.04em; }
+  .dm-big .dm-text { letter-spacing: 0.04em; }
   .paycard { align-self: center; width: min(320px, 92%); margin: 6px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); text-align: center; }
   .paycard .lbl { font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
   .paycard .amt { margin-top: 4px; font-size: 20px; font-weight: 600; }
@@ -18447,6 +18456,17 @@
     // Reading it clears its unread mark.
     if (board.me && board.me.unread) invoke("board_me").then((me) => { board.me = me; paintUnread(); }).catch(() => {});
   }
+  // A message of one to three emoji and nothing else: how many, so it shows
+  // big with no bubble (1 biggest, 3 smallest). 0 for anything else. An emoji
+  // with a skin tone, a flag or a family counts as one.
+  const EMOJI_ONE = /^(?:\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0F\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0F]*)*)$/u;
+  const emojiSplit = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+  function bigEmoji(text) {
+    const t = String(text || "").replace(/\s+/g, "");
+    if (!t || !emojiSplit || t.length > 60) return 0;
+    const parts = [...emojiSplit.segment(t)].map((x) => x.segment);
+    return parts.length <= 3 && parts.every((x) => EMOJI_ONE.test(x)) ? parts.length : 0;
+  }
   // A message with what the group chat gives one: the message it answers
   // quoted above, its reactions under it, and React and Reply beside it
   // (on a hover, or a tap on phones).
@@ -18512,7 +18532,9 @@
       } else {
         // Its link plays or previews under the words, as in the Community.
         const embed = cmYouTube(m.body) || cmLink(m);
-        html += `<div class="bubble${mine ? " mine" : ""}${embed ? " embeds" : ""}"><span class="dm-text">${cmLinked(dmBody(m))}</span>${embed}${trPill(m.id, m.body, chat.trPending.has(m.id), !!dmTr(m.id), !chat.orig.has(m.id), "data-dm-orig")}<time>${esc(at)}</time></div>`;
+        const big = !embed && bigEmoji(m.body);
+        if (big) html += `<div class="dm-big e${big}${mine ? " mine" : ""}"><span class="dm-text">${esc(m.body.replace(/\s+/g, ""))}</span><time>${esc(at)}</time></div>`;
+        else html += `<div class="bubble${mine ? " mine" : ""}${embed ? " embeds" : ""}"><span class="dm-text">${cmLinked(dmBody(m))}</span>${embed}${trPill(m.id, m.body, chat.trPending.has(m.id), !!dmTr(m.id), !chat.orig.has(m.id), "data-dm-orig")}<time>${esc(at)}</time></div>`;
       }
       blocks.push([`d:${m.id}`, dmRow(m, html, mine, plain)]);
     }
@@ -19204,7 +19226,7 @@
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot ? `<span class="rm-face">${BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head">${a.bot ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">Bot</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${esc(a.name || "Someone")}</button>`}${a.bot ? "" : badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
-        ${m.body && !m.envelope && !m.wheel && !m.post_only ? `<div class="rm-body">${roomRich(roomBody(m), m.mentions)}</div>` : ""}
+        ${m.body && !m.envelope && !m.wheel && !m.post_only ? `<div class="rm-body${bigEmoji(m.body) && !m.link ? ` big e${bigEmoji(m.body)}` : ""}">${roomRich(roomBody(m), m.mentions)}</div>` : ""}
         ${m.body && !m.envelope && !m.wheel && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: m.link })}
         ${envCard(m.envelope)}${whCard(m.wheel)}${m.post ? rmPostCard(m.post) : ""}
