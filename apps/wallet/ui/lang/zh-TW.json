@@ -2732,6 +2732,14 @@
     [
       "^(\\d+) here$",
       "{0} 人在這裡"
+    ],
+    [
+      "^(.+) and (.+) are typing$",
+      "{0} 和 {1} 正在輸入"
+    ],
+    [
+      "^(.+) is typing$",
+      "{0} 正在輸入"
     ]
   ],
   "_guides": {
@@ -2852,19 +2860,10 @@
         "在首頁點擊<b>訊息</b>（帶對話氣泡圖示的圓形按鈕）。<b>Orien 群組聊天</b>置頂在最上方。",
         "所有人都可以瀏覽內容。如需發言、回覆或心情回應，請登入並連結一個錢包。",
         "將滑鼠游標停在訊息上即可回覆、心情回應或檢舉。",
+        "輸入 <b>@OrienBot</b> 加上你的問題，Orien 的 AI 助理會在聊天中回答。",
         "有新訊息時，訊息圖示上會出現小紅點。如需關閉提醒，請點擊聊天頂部的鈴鐺圖示。"
       ],
       "note": "群組聊天中的所有內容都是公開的，請友善交流。"
-    },
-    "ai": {
-      "title": "諮詢 Orien AI 客服",
-      "steps": [
-        "在首頁點擊<b>訊息</b>（帶對話氣泡圖示的圓形按鈕）。<b>Orien AI 客服</b>置頂在群組聊天下方。在寬螢幕視窗中，點擊鈴鐺旁的救生圈圖示也可以開啟。",
-        "你需要登入 Orien Network，無需連結錢包。",
-        "用你自己的話提問，任何關於錢包、挖礦、兌換或網路的問題都可以。",
-        "點擊聊天頂部的<b>重新開始</b>可清空對話。"
-      ],
-      "note": "回答由 AI 生成，可能存在錯誤。它絕不需要你的助記詞、密碼或私鑰，請勿向任何人透露這些資訊。"
     },
     "explorer": {
       "title": "查詢網路數據",
@@ -3743,5 +3742,11 @@
   "Community post": "社群貼文",
   "Shared a post": "分享了一則貼文",
   "Link one of your wallets to share in the group chat.": "連結你的一個錢包即可在群組聊天中分享。",
-  "Sign in to Orien Network to share in the group chat.": "登入 Orien Network 即可在群組聊天中分享。"
+  "Sign in to Orien Network to share in the group chat.": "登入 Orien Network 即可在群組聊天中分享。",
+  "Editing your message": "正在編輯你的訊息",
+  "edited": "已編輯",
+  "(edited)": "（已編輯）",
+  "This message was deleted": "此訊息已刪除",
+  "Several people are typing": "好幾個人正在輸入",
+  "Tap again to delete": "再點一次即可刪除"
 }

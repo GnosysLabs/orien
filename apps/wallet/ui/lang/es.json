@@ -2732,6 +2732,14 @@
     [
       "^(\\d+) here$",
       "{0} aquí"
+    ],
+    [
+      "^(.+) and (.+) are typing$",
+      "{0} y {1} están escribiendo"
+    ],
+    [
+      "^(.+) is typing$",
+      "{0} está escribiendo"
     ]
   ],
   "_guides": {
@@ -2852,19 +2860,10 @@
         "En Inicio, haz clic en <b>Mensajes</b>, el botón redondo con un globo de diálogo. El <b>Chat grupal de Orien</b> está fijado arriba.",
         "Cualquiera puede leer. Para escribir, responder o reaccionar, inicia sesión y vincula una billetera.",
         "Señala un mensaje para responder, reaccionar o reportarlo.",
+        "Escribe <b>@OrienBot</b> y una pregunta, y el asistente de IA de Orien responde en el chat.",
         "Los mensajes nuevos muestran un punto en Mensajes. Para desactivarlo, haz clic en la campana arriba del chat."
       ],
       "note": "Todo en el chat grupal es público. Sé amable."
-    },
-    "ai": {
-      "title": "Preguntar a Soporte IA de Orien",
-      "steps": [
-        "En Inicio, haz clic en <b>Mensajes</b>, el botón redondo con un globo de diálogo. <b>Soporte IA de Orien</b> está fijado debajo del chat grupal. En una ventana grande, el salvavidas junto a la campana también lo abre.",
-        "Necesitas iniciar sesión en Orien Network. No hace falta vincular una billetera.",
-        "Pregunta lo que quieras sobre la billetera, la minería, los intercambios o la red, con tus propias palabras.",
-        "Haz clic en <b>Empezar de nuevo</b> arriba del chat para limpiarlo."
-      ],
-      "note": "Las respuestas provienen de una IA y pueden ser incorrectas. Nunca necesita tus palabras de recuperación, contraseñas ni claves: nunca las compartas con nadie."
     },
     "explorer": {
       "title": "Explorar la red",
@@ -3743,5 +3742,11 @@
   "Community post": "Publicación de la comunidad",
   "Shared a post": "Compartió una publicación",
   "Link one of your wallets to share in the group chat.": "Vincula una de tus billeteras para compartir en el chat grupal.",
-  "Sign in to Orien Network to share in the group chat.": "Inicia sesión en Orien Network para compartir en el chat grupal."
+  "Sign in to Orien Network to share in the group chat.": "Inicia sesión en Orien Network para compartir en el chat grupal.",
+  "Editing your message": "Editando tu mensaje",
+  "edited": "editado",
+  "(edited)": "(editado)",
+  "This message was deleted": "Este mensaje fue eliminado",
+  "Several people are typing": "Varias personas están escribiendo",
+  "Tap again to delete": "Toca de nuevo para eliminar"
 }

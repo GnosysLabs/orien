@@ -1165,7 +1165,7 @@ impl Store {
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/market/room/messages", get(page).post(send))
-        .route("/api/market/room/messages/{id}", axum::routing::delete(remove).patch(edit))
+        .route("/api/market/room/messages/{id}", axum::routing::delete(remove).put(edit))
         .route("/api/market/room/typing", post(typing))
         .route("/api/market/room/messages/{id}/react", post(react))
         .route("/api/market/room/read", post(mark_read))

@@ -2732,6 +2732,14 @@
     [
       "^(\\d+) here$",
       "{0}명이 여기 있음"
+    ],
+    [
+      "^(.+) and (.+) are typing$",
+      "{0}님과 {1}님이 입력 중"
+    ],
+    [
+      "^(.+) is typing$",
+      "{0}님이 입력 중"
     ]
   ],
   "_guides": {
@@ -2852,19 +2860,10 @@
         "홈 화면에서 말풍선 모양이 있는 동그란 버튼인 <b>메시지</b>를 클릭하세요. <b>Orien 그룹 채팅</b>이 맨 위에 고정되어 있습니다.",
         "누구나 읽을 수 있습니다. 글을 쓰거나 답글을 달고 반응하려면 로그인하고 지갑을 연결하세요.",
         "메시지에 마우스를 올리면 답글을 달거나 반응하거나 신고할 수 있습니다.",
+        "<b>@OrienBot</b>과 질문을 쓰면 Orien의 AI 도우미가 채팅에서 답합니다.",
         "새 메시지가 오면 메시지에 점이 표시됩니다. 이를 끄려면 채팅 상단의 종 아이콘을 클릭하세요."
       ],
       "note": "그룹 채팅의 모든 내용은 공개됩니다. 서로 배려해 주세요."
-    },
-    "ai": {
-      "title": "Orien AI 지원에 문의하기",
-      "steps": [
-        "홈 화면에서 말풍선 모양이 있는 동그란 버튼인 <b>메시지</b>를 클릭하세요. 그룹 채팅 아래에 <b>Orien AI 지원</b>이 고정되어 있습니다. 넓은 창에서는 종 아이콘 옆의 구명튜브 아이콘으로도 열 수 있습니다.",
-        "Orien Network에 로그인해야 합니다. 지갑 연결은 필요하지 않습니다.",
-        "지갑, 채굴, 스왑, 네트워크에 대해 궁금한 점을 편하게 물어보세요.",
-        "대화를 지우려면 채팅 상단의 <b>처음부터 다시</b>를 클릭하세요."
-      ],
-      "note": "답변은 AI가 생성하므로 틀릴 수 있습니다. 복구 단어, 비밀번호, 개인 키는 절대 필요하지 않으니 누구에게도 공유하지 마세요."
     },
     "explorer": {
       "title": "네트워크 조회",
@@ -3743,5 +3742,11 @@
   "Community post": "커뮤니티 게시물",
   "Shared a post": "게시물을 공유했습니다",
   "Link one of your wallets to share in the group chat.": "그룹 채팅에 공유하려면 지갑을 연결하세요.",
-  "Sign in to Orien Network to share in the group chat.": "그룹 채팅에 공유하려면 Orien Network에 로그인하세요."
+  "Sign in to Orien Network to share in the group chat.": "그룹 채팅에 공유하려면 Orien Network에 로그인하세요.",
+  "Editing your message": "메시지 수정 중",
+  "edited": "수정됨",
+  "(edited)": "(수정됨)",
+  "This message was deleted": "삭제된 메시지입니다",
+  "Several people are typing": "여러 명이 입력 중",
+  "Tap again to delete": "한 번 더 탭하면 삭제됩니다"
 }

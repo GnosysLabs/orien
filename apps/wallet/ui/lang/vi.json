@@ -2732,6 +2732,14 @@
     [
       "^(\\d+) here$",
       "{0} người đang ở đây"
+    ],
+    [
+      "^(.+) and (.+) are typing$",
+      "{0} và {1} đang nhập"
+    ],
+    [
+      "^(.+) is typing$",
+      "{0} đang nhập"
     ]
   ],
   "_guides": {
@@ -2852,19 +2860,10 @@
         "Ở Trang chủ, nhấn <b>Tin nhắn</b>, nút tròn có hình khung thoại. <b>Nhóm trò chuyện Orien</b> được ghim ở trên cùng.",
         "Ai cũng có thể đọc. Để viết, trả lời hoặc thả cảm xúc, hãy đăng nhập và liên kết một ví.",
         "Di chuột vào một tin nhắn để trả lời, thả cảm xúc hoặc báo cáo.",
+        "Viết <b>@OrienBot</b> kèm câu hỏi, trợ lý AI của Orien sẽ trả lời ngay trong chat.",
         "Tin nhắn mới sẽ hiện dấu chấm trên mục Tin nhắn. Để tắt đi, nhấn vào biểu tượng chiếc chuông ở phía trên khung trò chuyện."
       ],
       "note": "Mọi thứ trong nhóm trò chuyện đều công khai. Hãy cư xử tử tế."
-    },
-    "ai": {
-      "title": "Hỏi Hỗ trợ AI của Orien",
-      "steps": [
-        "Ở Trang chủ, nhấn <b>Tin nhắn</b>, nút tròn có hình khung thoại. <b>Hỗ trợ AI Orien</b> được ghim ngay dưới nhóm trò chuyện. Trong cửa sổ lớn, biểu tượng phao cứu sinh bên cạnh chiếc chuông cũng mở mục này.",
-        "Bạn cần đăng nhập vào Orien Network. Không cần liên kết ví.",
-        "Hỏi bất cứ điều gì về ví, việc đào, hoán đổi hoặc mạng lưới theo cách diễn đạt của riêng bạn.",
-        "Nhấn <b>Bắt đầu lại</b> ở phía trên khung trò chuyện để xóa nội dung."
-      ],
-      "note": "Câu trả lời do AI tạo ra và có thể sai. AI không bao giờ cần cụm từ khôi phục, mật khẩu hay khóa của bạn: tuyệt đối không chia sẻ với bất kỳ ai."
     },
     "explorer": {
       "title": "Tra cứu mạng lưới",
@@ -3743,5 +3742,11 @@
   "Community post": "Bài đăng cộng đồng",
   "Shared a post": "Đã chia sẻ một bài đăng",
   "Link one of your wallets to share in the group chat.": "Liên kết một trong các ví của bạn để chia sẻ trong trò chuyện nhóm.",
-  "Sign in to Orien Network to share in the group chat.": "Đăng nhập Orien Network để chia sẻ trong trò chuyện nhóm."
+  "Sign in to Orien Network to share in the group chat.": "Đăng nhập Orien Network để chia sẻ trong trò chuyện nhóm.",
+  "Editing your message": "Đang sửa tin nhắn",
+  "edited": "đã sửa",
+  "(edited)": "(đã sửa)",
+  "This message was deleted": "Tin nhắn này đã bị xóa",
+  "Several people are typing": "Nhiều người đang nhập",
+  "Tap again to delete": "Chạm lần nữa để xóa"
 }

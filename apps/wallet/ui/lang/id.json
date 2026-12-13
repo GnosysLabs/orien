@@ -2732,6 +2732,14 @@
     [
       "^(\\d+) here$",
       "{0} di sini"
+    ],
+    [
+      "^(.+) and (.+) are typing$",
+      "{0} dan {1} sedang mengetik"
+    ],
+    [
+      "^(.+) is typing$",
+      "{0} sedang mengetik"
     ]
   ],
   "_guides": {
@@ -2852,19 +2860,10 @@
         "Di Beranda, klik <b>Pesan</b>, tombol bulat dengan balon ucapan. <b>Obrolan Grup Orien</b> disematkan di paling atas.",
         "Siapa saja dapat ikut membaca. Untuk menulis, membalas, atau memberi reaksi, masuk dan tautkan dompet.",
         "Arahkan ke pesan untuk membalas, memberi reaksi, atau melaporkannya.",
+        "Tulis <b>@OrienBot</b> dan pertanyaan, lalu asisten AI Orien menjawab di chat.",
         "Pesan baru menampilkan titik pada Pesan. Untuk mematikannya, klik ikon lonceng di bagian atas obrolan."
       ],
       "note": "Semua hal di obrolan grup bersifat publik. Bersikaplah ramah."
-    },
-    "ai": {
-      "title": "Tanya Dukungan AI Orien",
-      "steps": [
-        "Di Beranda, klik <b>Pesan</b>, tombol bulat dengan balon ucapan. <b>Dukungan AI Orien</b> disematkan di bawah obrolan grup. Di jendela besar, ikon pelampung di samping lonceng juga membukanya.",
-        "Anda harus masuk ke Orien Network. Anda tidak perlu menautkan dompet.",
-        "Tanyakan apa saja tentang dompet, penambangan, penukaran, atau jaringan dengan kata-kata Anda sendiri.",
-        "Klik <b>Mulai ulang</b> di bagian atas obrolan untuk membersihkannya."
-      ],
-      "note": "Jawaban berasal dari AI dan bisa saja salah. AI tidak pernah membutuhkan kata pemulihan, kata sandi, atau kunci Anda: jangan pernah membagikannya kepada siapa pun."
     },
     "explorer": {
       "title": "Jelajahi jaringan",
@@ -3743,5 +3742,11 @@
   "Community post": "Postingan komunitas",
   "Shared a post": "Membagikan postingan",
   "Link one of your wallets to share in the group chat.": "Tautkan salah satu dompetmu untuk berbagi di obrolan grup.",
-  "Sign in to Orien Network to share in the group chat.": "Masuk ke Orien Network untuk berbagi di obrolan grup."
+  "Sign in to Orien Network to share in the group chat.": "Masuk ke Orien Network untuk berbagi di obrolan grup.",
+  "Editing your message": "Mengedit pesanmu",
+  "edited": "diedit",
+  "(edited)": "(diedit)",
+  "This message was deleted": "Pesan ini telah dihapus",
+  "Several people are typing": "Beberapa orang sedang mengetik",
+  "Tap again to delete": "Ketuk lagi untuk menghapus"
 }

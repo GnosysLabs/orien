@@ -590,7 +590,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/conversations/{id}", get(conversation))
         .route("/api/market/conversations/{id}/messages", post(reply))
         .route("/api/market/conversations/{id}/messages/{message}/react", post(react_to_message))
-        .route("/api/market/conversations/{id}/messages/{message}", axum::routing::patch(edit_message).delete(delete_message))
+        .route("/api/market/conversations/{id}/messages/{message}", axum::routing::put(edit_message).delete(delete_message))
         .route("/api/market/conversations/{id}/typing", post(conversation_typing))
         .route("/api/market/conversations/{id}/block", post(block))
         .route("/api/market/conversations/{id}/delete", post(delete_conversation))

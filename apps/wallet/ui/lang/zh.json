@@ -2732,6 +2732,14 @@
     [
       "^(\\d+) here$",
       "{0} 人在这里"
+    ],
+    [
+      "^(.+) and (.+) are typing$",
+      "{0} 和 {1} 正在输入"
+    ],
+    [
+      "^(.+) is typing$",
+      "{0} 正在输入"
     ]
   ],
   "_guides": {
@@ -2852,19 +2860,10 @@
         "在主页点击<b>消息</b>（带对话气泡图标的圆形按钮）。<b>Orien 群聊</b>置顶在最上方。",
         "所有人都可以浏览内容。如需发言、回复或表态，请登录并关联一个钱包。",
         "将鼠标悬停在消息上即可回复、表态或举报。",
+        "输入 <b>@OrienBot</b> 加上你的问题，Orien 的 AI 助手会在聊天里回答。",
         "有新消息时，消息图标上会出现小红点。如需关闭提醒，请点击聊天顶部的铃铛图标。"
       ],
       "note": "群聊中的所有内容都是公开的，请友善交流。"
-    },
-    "ai": {
-      "title": "咨询 Orien AI 客服",
-      "steps": [
-        "在主页点击<b>消息</b>（带对话气泡图标的圆形按钮）。<b>Orien AI 客服</b>置顶在群聊下方。在宽屏窗口中，点击铃铛旁的救生圈图标也可以打开。",
-        "你需要登录 Orien Network，无需关联钱包。",
-        "用你自己的话提问，任何关于钱包、挖矿、兑换或网络的问题都可以。",
-        "点击聊天顶部的<b>重新开始</b>可清空对话。"
-      ],
-      "note": "回答由 AI 生成，可能存在错误。它绝不需要你的助记词、密码或私钥，请勿向任何人透露这些信息。"
     },
     "explorer": {
       "title": "查询网络数据",
@@ -3743,5 +3742,11 @@
   "Community post": "社区帖子",
   "Shared a post": "分享了一条帖子",
   "Link one of your wallets to share in the group chat.": "关联你的一个钱包即可在群聊中分享。",
-  "Sign in to Orien Network to share in the group chat.": "登录 Orien Network 即可在群聊中分享。"
+  "Sign in to Orien Network to share in the group chat.": "登录 Orien Network 即可在群聊中分享。",
+  "Editing your message": "正在编辑你的消息",
+  "edited": "已编辑",
+  "(edited)": "（已编辑）",
+  "This message was deleted": "此消息已删除",
+  "Several people are typing": "好几个人正在输入",
+  "Tap again to delete": "再点一次即可删除"
 }

@@ -1816,6 +1816,15 @@
   .dm-line > * { flex: 0 1 auto; min-width: 0; }
   .dm-line > .dm-gif { flex: none; width: min(240px, 70%); }
   .dm-line > .dm-gif .cm-media { width: 100%; }
+  .dm-line > .dm-photos { flex: none; width: min(300px, 74%); }
+  .dm-line > .dm-photos .cm-media { width: 100%; }
+  .bubble.gone { font-style: italic; opacity: 0.6; }
+  .dm-edited, .rm-edited { font-size: 10.5px; opacity: 0.62; font-style: normal; }
+  .dm-edited { margin-right: 6px; }
+  .rm-edited { margin-left: 4px; color: var(--faint); opacity: 1; white-space: nowrap; }
+  .dm-typing { align-self: flex-start; margin: 2px 0 2px 4px; font-size: 12.5px; color: var(--faint); }
+  .dm-typing i { display: inline-block; width: 5px; height: 5px; margin-left: 3px; border-radius: 50%; background: currentColor; animation: rm-dot 1.2s infinite ease-in-out; }
+  .dm-typing i:nth-child(2) { animation-delay: .15s; } .dm-typing i:nth-child(3) { animation-delay: .3s; }
   .dm-line > .paycard { margin-inline: auto; }
   .dm-msg > .rm-quote { max-width: 78%; padding: 0 4px; }
   .dm-msg .rm-reacts { max-width: 78%; margin-top: 4px; }
@@ -5497,7 +5506,7 @@
           Get ORN
         </button>
         <button class="tile" id="go-market" aria-label="Community" title="Community">
-          <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></svg></span>
+          <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
           Community
         </button>
         <button class="tile ex-tile" id="go-explorer-tile" aria-label="Explorer" title="Explorer">
@@ -6864,7 +6873,6 @@
 </div>
 <div class="ch-menu ex-cur-menu" id="ex-cur-menu" role="menu" hidden></div>
 <div class="ch-menu" id="help-menu" role="menu" hidden>
-  <button class="menu-row" id="help-ai" role="menuitem"><span>AI Support</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg></button>
   <button class="menu-row" id="help-guide" role="menuitem"><span>User Guide</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg></button>
   <button class="menu-row" id="help-report" role="menuitem"><span>Report a Problem</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-9"/><path d="M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4z"/><path d="M14.12 3.88 16 2"/><path d="M21 21a4 4 0 0 0-3.81-4"/><path d="M21 5a4 4 0 0 1-3.55 3.97"/><path d="M22 13h-4"/><path d="M3 21a4 4 0 0 1 3.81-4"/><path d="M3 5a4 4 0 0 0 3.55 3.97"/><path d="M6 13H2"/><path d="m8 2 1.88 1.88"/><path d="M9 7.13V6a3 3 0 1 1 6 0v1.13"/></svg></button>
 </div>
@@ -7470,7 +7478,8 @@
     if (id === "home" || trail.length <= 1) return home();
     if (id === "chat" && arg) {
       if (arg === "room") return openRoom("inbox");
-      if (arg === "ai") return openAi("inbox");
+      // Orien AI Support is gone: OrienBot answers in the group chat.
+      if (arg === "ai") return openRoom("inbox");
       if (arg[0] === "c") return openChat(num(arg.slice(1)), "inbox");
       return further();
     }
@@ -10494,9 +10503,6 @@
   document.addEventListener("click", (e) => { if (!$("help-menu").hidden && !e.target.closest("#help-menu, #go-help")) helpClose(); }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("help-menu").hidden) helpClose(); });
   window.addEventListener("resize", () => { if (!$("help-menu").hidden) helpClose(); });
-  // Big windows: Messages beside the chat. Smaller ones: straight to the
-  // chat, with no flash of Messages first, and Back returns to where it was opened.
-  $("help-ai").onclick = async () => { helpClose(); if (!handset && wide.matches) { await openInbox(); openAi("inbox"); } else openAi("help"); };
   // From the Help menu: Back returns to where it was opened.
   $("help-guide").onclick = () => { helpClose(); openSettings(); settingsPage("guide"); settingsDirect = "guide"; };
   $("help-report").onclick = () => { helpClose(); openSettings(); settingsPage("report"); settingsDirect = "report"; };
@@ -11069,7 +11075,7 @@
     // Home's buttons are round, with no words: each named by what's on it.
     const round = (name, looks) => `<b>${name}</b>, the round button with ${looks}`;
     const SEND = round("Send", "an arrow pointing up"), RECEIVE = round("Receive", "an arrow pointing down");
-    const COMMUNITY = round("Community", "a globe"), MESSAGES = round("Messages", "a speech bubble");
+    const COMMUNITY = round("Community", "two people"), MESSAGES = round("Messages", "a speech bubble");
     const EXPLORER = round("Explorer", "a telescope");
     const CONTACTS = phone ? "<b>Contacts</b>, the button with two people at the top" : round("Contacts", "two people");
     const gear = phone ? "the gear at the top left" : "<b>Settings</b>, the round button with a gear on Home";
@@ -11150,14 +11156,9 @@
       `On Home, ${tap} ${MESSAGES}. <b>Orien Group Chat</b> is pinned at the top.`,
       "Anyone can read along. To write, reply or react, sign in and link a wallet.",
       `${phone ? "Tap a message" : "Point at a message"} to reply, react or report it.`,
+      "Write <b>@OrienBot</b> and a question, and Orien’s AI helper answers in the chat.",
       `New messages put a dot on Messages. To turn that off, ${tap} the bell at the top of the chat.`,
     ], "Everything in the group chat is public. Be kind.");
-    add("Orien Network", "ai", "Ask Orien AI Support", [
-      `On Home, ${tap} ${MESSAGES}. <b>Orien AI Support</b> is pinned under the group chat.${phone ? "" : " In a big window, the life buoy beside the bell opens it too."}`,
-      "You need to be signed in to Orien Network. Linking a wallet isn’t needed.",
-      "Ask anything about the wallet, mining or the network, in your own words.",
-      `${Tap} <b>Start over</b> at the top of the chat to clear it.`,
-    ], "Answers come from an AI and can be wrong. It never needs your recovery words, passwords or keys: never share them with anyone.");
     add("Orien Network", "explorer", "Look up the network", [
       phone ? `On Home, ${tap} ${EXPLORER}.` : `On Home, click ${EXPLORER}. In a big window, click the <b>Network</b> card beside your wallet instead.`,
       "The figures at the top show the network right now: ORN released, the next checkpoint, miners and hashrate.",
@@ -16974,7 +16975,7 @@
     let g;
     try { g = JSON.parse(b.dataset.gif); } catch { return; }
     if (gifs.target === "room") { room.gif = g; room.photos = []; gifClose(); roomAttachPaint(); feel("selection"); return; }
-    if (gifs.target === "dm") { chat.gif = g; gifClose(); dmAttachPaint(); feel("selection"); if (!phone) $("ch-text").focus(); return; }
+    if (gifs.target === "dm") { chat.gif = g; chat.photos = []; gifClose(); dmAttachPaint(); feel("selection"); if (!phone) $("ch-text").focus(); return; }
     if (gifs.target) { rdraftOf(gifs.target).gif = g; gifClose(); rdraftPaint(gifs.target); feel("selection"); return; }
     draft.gif = g;
     gifClose(); paintDraft(); feel("selection");
@@ -18324,7 +18325,7 @@
   const inbox = { items: [] };
   function paintInbox() {
     const signedIn = !!board.me;
-    $("ib-list").innerHTML = `<div class="list">${roomRow()}${aiRow()}${inbox.items.map((c) => {
+    $("ib-list").innerHTML = `<div class="list">${roomRow()}${inbox.items.map((c) => {
           const last = c.last ? (c.last.kind === "request" ? "Payment request" : c.last.kind === "paid" ? "Marked as paid" : c.last.kind === "envelope" ? "Sent a red envelope" : c.last.kind === "gif" ? "Sent a GIF" : dmBody(c.last)) : "";
           return `<button class="ib-row${c.unread ? " unread" : ""}${c.id === chat.id ? " on" : ""}" data-chat="${c.id}">
             ${mkAvatar(c.with_name, c.with_picture)}
@@ -18432,7 +18433,6 @@
   $("ib-list").onclick = (e) => {
     if (e.target.closest("#ib-signin")) { signinReturn = "messages"; resetSignin(); show("board-signin"); return; }
     if (e.target.closest("[data-room]")) { openRoom("inbox"); return; }
-    if (e.target.closest("[data-ai]")) { openAi("inbox"); return; }
     const r = e.target.closest("[data-chat]");
     const face = r && e.target.closest(".avatar"), c = face && inbox.items.find((x) => x.id === Number(r.dataset.chat));
     if (c && c.with) { miniOpen({ id: c.with, name: c.with_name, picture: c.with_picture }, face); return; }
@@ -18493,7 +18493,9 @@
       if (typed.trim()) drafts.set(draftKey, typed); else drafts.delete(draftKey);
     }
     draftKey = next;
-    chat.gif = null; $("rm-attach").hidden = true;
+    typingOff();
+    if (chat.editing) { chat.editing = null; $("rm-reply").hidden = true; }
+    chat.gif = null; chat.photos = []; chat.armed = null; $("rm-attach").hidden = true;
     $("ch-text").value = drafts.get(next) || "";
     $("ch-problem").hidden = true;
     growText();
@@ -18503,7 +18505,7 @@
   // messaging apps do) while anything new comes in behind it. Recent ones
   // are loaded ahead, quietly, when the inbox is.
   const chatCache = new Map();
-  const chatKey = (a) => JSON.stringify([a.conversation, (a.messages || []).map((m) => [m.id, m.link && m.link.url, envKey(m.envelope), m.reactions, m.reply_to && m.reply_to.id])]);
+  const chatKey = (a) => JSON.stringify([a.conversation, !!a.typing, (a.messages || []).map((m) => [m.id, m.kind, m.body, m.edited, m.link && m.link.url, envKey(m.envelope), m.reactions, m.reply_to && [m.reply_to.id, m.reply_to.body]])]);
   // Loading ahead peeks: the conversation stays unread until it's opened.
   async function fetchChat(id, peek) {
     const answer = await mk("GET", `/conversations/${id}${peek ? "?peek=1" : ""}`);
@@ -18529,7 +18531,7 @@
     $("ch-askbox").hidden = true; $("ch-menu").hidden = true; $("ch-problem").hidden = true;
     const kept = chatCache.get(id);
     if (kept) {
-      chat.conv = kept.conversation; chat.messages = kept.messages || []; chat.me = kept.me; chat.key = chatKey(kept);
+      chat.conv = kept.conversation; chat.messages = kept.messages || []; chat.me = kept.me; chat.key = chatKey(kept); chat.typing = false;
       paintChat();
       show("chat");
       $("ch-text").focus();
@@ -18553,8 +18555,9 @@
     const key = chatKey(answer);
     const changed = force || key !== chat.key;
     chat.key = key;
-    chat.conv = answer.conversation; chat.messages = answer.messages || []; chat.me = answer.me;
+    chat.conv = answer.conversation; chat.messages = answer.messages || []; chat.me = answer.me; chat.typing = !!answer.typing;
     if (changed) paintChat();
+    typingSoon(chat.typing);
     // Reading it clears its unread mark.
     if (board.me && board.me.unread) invoke("board_me").then((me) => { board.me = me; paintUnread(); }).catch(() => {});
   }
@@ -18575,10 +18578,16 @@
   function dmRow(m, html, mine, plain) {
     const q = m.reply_to;
     const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}" data-dm-react="${m.id}" data-emoji="${esc(r.emoji)}"${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b></button>`).join("");
-    const can = !(chat.conv && chat.conv.blocked) && m.kind !== "paid";
+    const can = !(chat.conv && chat.conv.blocked) && m.kind !== "paid" && m.kind !== "deleted";
+    // Your own words can be edited, and your own words, photos and GIFs
+    // deleted for both of you.
+    const editable = mine && m.kind === "text", deletable = mine && ["text", "gif", "photo"].includes(m.kind);
+    const armed = chat.armed === m.id;
     const tools = can ? `<div class="rm-tools dm-tools">
         <button data-dm-pick="${m.id}" title="React" aria-label="React">${SMILE_ICON}</button>
         <button data-dm-reply="${m.id}" title="Reply" aria-label="Reply">${REPLY_ARROW}</button>
+        ${editable ? `<button data-dm-edit="${m.id}" title="Edit" aria-label="Edit">${EDIT_ICON}</button>` : ""}
+        ${deletable ? `<button class="bad" data-dm-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
       </div>` : "";
     const quote = q ? `<button class="rm-quote" data-dm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!chat.orig.has(q.id) && dmTr(q.id)) || q.body || "")}</span></button>` : "";
     return `<div class="dm-msg${mine ? " mine" : ""}${plain ? "" : " dm-card"}" data-dm="${m.id}">${quote}<div class="dm-line">${html}${tools}</div>${chips ? `<div class="rm-reacts">${chips}</div>` : ""}</div>`;
@@ -18598,6 +18607,7 @@
     $("ch-compose").hidden = !!c.blocked;
     $("ch-env").hidden = !!c.blocked || !chat.id;
     $("rm-gif").hidden = !!c.blocked;
+    $("rm-photo").hidden = !!c.blocked;
     if (c.blocked) chat.reply = null;
     $("rm-reply").hidden = !chat.reply;
     dmAttachPaint();
@@ -18612,7 +18622,7 @@
       const mine = m.sender === chat.me;
       const at = new Date(m.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       // Not a GIF's own url we trust: it shows as words.
-      const plain = !["request", "envelope", "paid"].includes(m.kind) && !(m.kind === "gif" && m.gif && fromKlipy(m.gif.url));
+      const plain = !["request", "envelope", "paid", "photo"].includes(m.kind) && !(m.kind === "gif" && m.gif && fromKlipy(m.gif.url));
       if (m.kind === "request") {
         const paid = paidAmounts.some((p) => p.id > m.id && p.amount === m.amount);
         let action = "";
@@ -18629,18 +18639,24 @@
         html += `<div class="env-row${mine ? " mine" : ""}">${envCard(m.envelope)}<time>${esc(at)}</time></div>`;
       } else if (m.kind === "gif" && m.gif && fromKlipy(m.gif.url)) {
         html += `<div class="env-row dm-gif${mine ? " mine" : ""}">${cmMedia({ gif: m.gif })}<time>${esc(at)}</time></div>`;
+      } else if (m.kind === "photo" && (m.pictures || []).length) {
+        html += `<div class="env-row dm-photos${mine ? " mine" : ""}">${cmMedia({ pictures: m.pictures })}<time>${esc(at)}</time></div>`;
+      } else if (m.kind === "deleted") {
+        html += `<div class="bubble gone${mine ? " mine" : ""}"><span class="dm-text">${esc(say("This message was deleted"))}</span><time>${esc(at)}</time></div>`;
       } else if (m.kind === "paid") {
         html += `<div class="paycard paid-note"><div class="sub">${mine ? `You paid ${orn(m.amount)} ORN.` : `${other} says they paid ${orn(m.amount)} ORN. Check your wallet to be sure it arrived.`}</div></div>`;
       } else {
         // Its link plays or previews under the words, as in the Community.
         const embed = cmYouTube(m.body) || cmLink(m);
         const big = !embed && bigEmoji(m.body);
-        if (big) html += `<div class="dm-big e${big}${mine ? " mine" : ""}"><span class="dm-text">${esc(m.body.replace(/\s+/g, ""))}</span><time>${esc(at)}</time></div>`;
-        else html += `<div class="bubble${mine ? " mine" : ""}${embed ? " embeds" : ""}"><span class="dm-text">${cmLinked(dmBody(m))}</span>${embed}${trPill(m.id, m.body, chat.trPending.has(m.id), !!dmTr(m.id), !chat.orig.has(m.id), "data-dm-orig")}<time>${esc(at)}</time></div>`;
+        const edited = m.edited ? `<span class="dm-edited">${esc(say("edited"))}</span>` : "";
+        if (big) html += `<div class="dm-big e${big}${mine ? " mine" : ""}"><span class="dm-text">${esc(m.body.replace(/\s+/g, ""))}</span><time>${edited}${esc(at)}</time></div>`;
+        else html += `<div class="bubble${mine ? " mine" : ""}${embed ? " embeds" : ""}"><span class="dm-text">${cmLinked(dmBody(m))}</span>${embed}${trPill(m.id, m.body, chat.trPending.has(m.id), !!dmTr(m.id), !chat.orig.has(m.id), "data-dm-orig")}<time>${edited}${esc(at)}</time></div>`;
       }
       blocks.push([`d:${m.id}`, dmRow(m, html, mine, plain)]);
     }
     if (!blocks.length) blocks.push(["empty", `<div class="empty">Say hello to ${other}.</div>`]);
+    if (chat.typing && !c.blocked) blocks.push(["typing", `<div class="dm-typing">${esc(c.with_name)} is typing<i></i><i></i><i></i></div>`]);
     paintLog($("ch-log"), blocks);
     $("ch-log").scrollTop = $("ch-log").scrollHeight;
     const pw = document.getElementById("ch-pay-pw");
@@ -18717,7 +18733,7 @@
   // React, reply and the reactions on a message, as in the group chat.
   // Gives whether the tap was one of these.
   function dmClick(e) {
-    const t = e.target.closest("[data-dm-pick],[data-dm-react],[data-dm-reply],[data-dm-jump]");
+    const t = e.target.closest("[data-dm-pick],[data-dm-react],[data-dm-reply],[data-dm-jump],[data-dm-edit],[data-dm-del]");
     if (!t) {
       if (e.target.closest("button, a, input, [data-post-url], .cm-video, .cm-media")) return false;
       // Phones: a tap on a message shows what can be done with it.
@@ -18731,8 +18747,25 @@
       if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
       return true;
     }
-    const id = Number(t.dataset.dmPick || t.dataset.dmReact || t.dataset.dmReply), conv = chat.id;
+    const id = Number(t.dataset.dmPick || t.dataset.dmReact || t.dataset.dmReply || t.dataset.dmEdit || t.dataset.dmDel), conv = chat.id;
     if (!conv) return true;
+    if (t.dataset.dmEdit) {
+      const m = chat.messages.find((x) => x.id === id);
+      if (m) { t.closest(".dm-msg").classList.remove("tools"); editStart(id, m.body); }
+      return true;
+    }
+    if (t.dataset.dmDel) {
+      // Asks twice: the first tap arms it for a few seconds.
+      if (chat.armed !== id) { chat.armed = id; paintChat(); setTimeout(() => { if (chat.armed === id) { chat.armed = null; paintChat(); } }, 4000); return true; }
+      chat.armed = null;
+      (async () => {
+        try { await mk("DELETE", `/conversations/${conv}/messages/${id}`); feel("success"); }
+        catch (err) { problem("ch-problem", mkProblem(err)); }
+        if (chat.editing && chat.editing.id === id) editStop();
+        refreshChat(true);
+      })();
+      return true;
+    }
     const react = async (emoji) => {
       try { await mk("POST", `/conversations/${conv}/messages/${id}/react`, { emoji }); feel("selection"); }
       catch (err) { problem("ch-problem", mkProblem(err)); }
@@ -18748,6 +18781,7 @@
     if (t.dataset.dmReply) {
       const m = chat.messages.find((x) => x.id === id);
       if (!m) return true;
+      if (chat.editing) editStop();
       chat.reply = m;
       const who = m.sender === chat.me ? "yourself" : ((chat.conv && chat.conv.with_name) || "Someone");
       $("rm-reply-text").innerHTML = `Replying to <b>${esc(who)}</b>`;
@@ -18767,7 +18801,6 @@
   }, 0), true);
   // Buyer: pay a request from this wallet, then mark it paid, in one go.
   $("ch-log").onclick = async (e) => {
-    if (chat.ai) return aiClick(e);
     if (chat.room) return roomClick(e);
     if (dmClick(e)) return;
     const orig = e.target.closest("[data-dm-orig]");
@@ -18812,9 +18845,10 @@
     if (!t.value || !t.scrollHeight) { t.style.height = ""; return; }
     t.style.height = Math.min(t.scrollHeight, 120) + "px";
   }
-  $("ch-text").oninput = growText;
+  $("ch-text").oninput = () => { growText(); typingPing(); };
   $("ch-text").onkeydown = (e) => {
     if (typeof mentionKey === "function" && mentionKey(e)) return;
+    if (e.key === "Escape" && chat.editing) { e.preventDefault(); editStop(); return; }
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("ch-send").click(); }
   };
   // Tapping Send keeps the keyboard up, as + does. Otherwise the finger
@@ -18823,10 +18857,11 @@
   // no longer is, so on phones the tap sent nothing.
   for (const kind of ["pointerdown", "mousedown"]) $("ch-send").addEventListener(kind, (e) => e.preventDefault());
   $("ch-send").onclick = async () => {
-    if (chat.ai) return aiSend();
+    if (chat.editing) return editSave();
+    typingState.where = null;
     if (chat.room) return roomSend();
-    const body = $("ch-text").value.trim(), gif = chat.gif;
-    if ((!body && !gif) || !(chat.id || chat.draft || chat.direct)) return;
+    const body = $("ch-text").value.trim(), gif = chat.gif, photos = chat.photos || [];
+    if ((!body && !gif && !photos.length) || !(chat.id || chat.draft || chat.direct)) return;
     $("ch-send").disabled = true;
     const post = async (msg) => {
       if (chat.draft) {
@@ -18850,6 +18885,14 @@
         await post(answering({ gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } }));
         chat.gif = null; dmAttachPaint();
       }
+      if (photos.length) {
+        // Each photo is checked by the server as it arrives, then they go
+        // together as one message.
+        const names = [];
+        for (const ph of photos) names.push(ph.name || (ph.name = (await invoke("community_picture", { path: ph.path })).name));
+        await post(answering({ pictures: names }));
+        chat.photos = []; dmAttachPaint();
+      }
       chat.reply = null; $("rm-reply").hidden = true;
       await refreshChat(true);
     } catch (e) {
@@ -18863,10 +18906,6 @@
   // ---- The group chat: one room for everyone on Orien Network, pinned
   // first in Messages. Anyone reads it; sending, replying and reacting take
   // a verified wallet, and every message is checked like any other post.
-  // Orien AI Support's state, here beside the group chat's: Messages' list
-  // draws both rows.
-  const AI_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>';
-  const ai = { msgs: [], left: null, busy: false, loaded: false, resetArmed: false };
   const room = { botWait: null, wheelOpen: new Set(), banArmed: null, msgs: [], newest: 0, version: null, more: false, loadingOlder: false, last: null, you: null, reply: null, photos: [], gif: null, key: "", armed: null, reactions: null,
     // Messages in the reader's language, by language and message id: the
     // text, or null when it is already in that language. `orig`: messages
@@ -19109,6 +19148,7 @@
     if (a.reactions && a.reactions.length) room.reactions = a.reactions;
     if (a.version !== undefined) room.version = a.version;
     if (a.here) { room.here = a.here; if (chat.room) roomHerePaint(); }
+    if ("typing" in a) { room.typing = (a.typing || []).filter((p) => p && p.name && !(room.you && p.id === room.you.id)); typingSoon(room.typing.length > 0); }
   }
   // Who's here: anyone signed in with the group chat open and in front.
   // The app says so with each look while it is; after a few seconds
@@ -19671,7 +19711,7 @@
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot ? `<span class="rm-face">${BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head">${a.bot ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">Bot</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${esc(a.name || "Someone")}</button>`}${a.bot ? "" : badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
-        ${m.body && !m.envelope && !m.wheel && !m.post_only ? `<div class="rm-body${bigEmoji(m.body) && !m.link ? ` big e${bigEmoji(m.body)}` : ""}">${roomRich(roomBody(m), m.mentions)}</div>` : ""}
+        ${m.body && !m.envelope && !m.wheel && !m.post_only ? `<div class="rm-body${bigEmoji(m.body) && !m.link ? ` big e${bigEmoji(m.body)}` : ""}">${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
         ${m.body && !m.envelope && !m.wheel && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: m.link })}
         ${envCard(m.envelope)}${whCard(m.wheel)}${m.post ? rmPostCard(m.post) : ""}
@@ -19681,6 +19721,7 @@
         <button data-rm-pick="${m.id}" title="React" aria-label="React">${SMILE_ICON}</button>
         <button data-rm-reply="${m.id}" title="Reply" aria-label="Reply">${REPLY_ARROW}</button>
         ${mine ? "" : `<button data-rm-report="${m.id}" title="Report" aria-label="Report">${FLAG_ICON}</button>`}
+        ${mine && m.body && !m.envelope && !m.wheel && !m.post ? `<button data-rm-edit="${m.id}" title="Edit" aria-label="Edit">${EDIT_ICON}</button>` : ""}
         ${(mine || mod) && !m.envelope && !m.wheel ? `<button class="bad" data-rm-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
         ${mod && !mine && a.id && !a.moderator && !a.bot ? (a.banned
           ? `<button data-rm-unban="${a.id}" title="Let ${esc(a.name || "them")} send again" aria-label="Unban">${UNBAN_ICON}</button>`
@@ -19713,7 +19754,7 @@
   }
   function roomPaint(toBottom, keepPlace) {
     if (!chat.room) return;
-    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.picture, m.author && m.author.name, m.link && m.link.url, envKey(m.envelope)]), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
+    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.picture, m.author && m.author.name, m.link && m.link.url, envKey(m.envelope), m.edited]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
     roomTranslate();
     envBar();
     if (key === room.key && !toBottom) return;
@@ -19742,6 +19783,11 @@
     // OrienBot answers in a few seconds; a minute at most.
     if (room.botWait && (Date.now() - room.botWait.at > 60000 || room.msgs.some((m) => m.id > room.botWait.id && m.author && m.author.bot))) room.botWait = null;
     if (room.botWait) blocks.push(["typing", '<div class="rm-typing">OrienBot is writing<i></i><i></i><i></i></div>']);
+    else if ((room.typing || []).length) {
+      const t = room.typing.map((p) => p.name);
+      const words = t.length === 1 ? `${t[0]} is typing` : t.length === 2 ? `${t[0]} and ${t[1]} are typing` : "Several people are typing";
+      blocks.push(["typing", `<div class="rm-typing">${esc(words)}<i></i><i></i><i></i></div>`]);
+    }
     if (!blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello to everyone.</div>']);
     const open = document.querySelector("#ch-log .report-box");
     paintLog(log, blocks);
@@ -19757,7 +19803,7 @@
     return false;
   }
   async function roomClick(e) {
-    const t = e.target.closest("[data-rm-orig],[data-rm-who],[data-rm-jump],[data-rm-pick],[data-rm-emoji],[data-rm-react],[data-rm-reply],[data-rm-del],[data-rm-report],[data-rm-report-send],[data-rm-ban],[data-rm-unban]");
+    const t = e.target.closest("[data-rm-orig],[data-rm-who],[data-rm-jump],[data-rm-pick],[data-rm-emoji],[data-rm-react],[data-rm-reply],[data-rm-edit],[data-rm-del],[data-rm-report],[data-rm-report-send],[data-rm-ban],[data-rm-unban]");
     if (!t) {
       // A link, its preview or a video opens or plays; it isn't a tap on the message.
       if (e.target.closest("[data-post-url], .cm-video")) return;
@@ -19828,9 +19874,15 @@
       }, room.reactions || cm.reactions, () => row.classList.remove("picking"));
       return;
     }
+    if (t.dataset.rmEdit) {
+      const m = room.msgs.find((x) => x.id === Number(t.dataset.rmEdit));
+      if (m) { t.closest(".rm-msg").classList.remove("tools"); editStart(m.id, m.body); }
+      return;
+    }
     if (t.dataset.rmReply) {
       const m = room.msgs.find((x) => x.id === id);
       if (!m) return;
+      if (chat.editing) editStop();
       room.reply = m;
       $("rm-reply-text").innerHTML = `Replying to <b>${esc((m.author && m.author.name) || "Someone")}</b>`;
       $("rm-reply").hidden = false;
@@ -20459,7 +20511,80 @@
   }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("rm-bans").hidden = true; });
   $("rm-bans").onclick = (e) => { if (e.target.closest("[data-rm-unban]")) roomClick(e); };
-  $("rm-reply-x").onclick = () => { if (chat.room) room.reply = null; else chat.reply = null; $("rm-reply").hidden = true; };
+  $("rm-reply-x").onclick = () => { if (chat.editing) return editStop(); if (chat.room) room.reply = null; else chat.reply = null; $("rm-reply").hidden = true; };
+  // Editing one of your messages: its words go in the box, with a bar above
+  // saying so; Send saves, ✕ or Escape puts back what you were writing.
+  // Words inside a message's own text, which the page's translation leaves alone.
+  const say = (text) => (window.t ? window.t(text) : text);
+  const EDIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>';
+  function editStart(id, body) {
+    const keep = chat.editing ? chat.editing.keep : $("ch-text").value;
+    chat.editing = { id, room: !!chat.room, keep };
+    typingOff();
+    if (chat.room) room.reply = null; else chat.reply = null;
+    $("rm-reply-text").innerHTML = "<b>Editing your message</b>";
+    $("rm-reply").hidden = false;
+    const t = $("ch-text");
+    t.value = body || "";
+    growText();
+    t.focus();
+    t.setSelectionRange(t.value.length, t.value.length);
+  }
+  function editStop() {
+    const e = chat.editing;
+    if (!e) return;
+    chat.editing = null;
+    $("rm-reply").hidden = true;
+    $("ch-text").value = e.keep || "";
+    growText();
+  }
+  async function editSave() {
+    const e = chat.editing, body = $("ch-text").value.trim();
+    if (!e) return;
+    $("ch-send").disabled = true;
+    try {
+      if (e.room) await mk("PUT", `/room/messages/${e.id}`, { body });
+      else await mk("PUT", `/conversations/${chat.id}/messages/${e.id}`, { body });
+      feel("success");
+      editStop();
+      if (e.room) await roomPoll(); else await refreshChat(true);
+    } catch (err) { problem("ch-problem", mkProblem(err)); }
+    finally { $("ch-send").disabled = false; $("ch-text").focus(); }
+  }
+  // Typing: while there are words in the box, the app says so every few
+  // seconds, and once when the box is emptied; sending stops it on the
+  // server. A server from before typing indicators answers 404: then it
+  // stops asking.
+  const typingState = { at: 0, where: null, off: false };
+  function typingPath() {
+    if (chat.ai || typingState.off) return null;
+    if (chat.room) return room.you && room.you.verified && !room.you.banned ? "/room/typing" : null;
+    return chat.id && !(chat.conv && chat.conv.blocked) ? `/conversations/${chat.id}/typing` : null;
+  }
+  function typingSay(path, on) {
+    mk("POST", path, { on }).catch((err) => { if (/not found|404/i.test(String(err))) typingState.off = true; });
+  }
+  function typingPing() {
+    if (chat.editing) return;
+    const path = typingPath();
+    if (!path) return;
+    if ($("ch-text").value.trim()) {
+      if (typingState.where === path && Date.now() - typingState.at < 3000) return;
+      typingState.at = Date.now(); typingState.where = path;
+      typingSay(path, true);
+    } else typingOff();
+  }
+  function typingOff() {
+    const was = typingState.where;
+    typingState.where = null; typingState.at = 0;
+    if (was) typingSay(was, false);
+  }
+  // While someone is typing, look again sooner than every 4 seconds.
+  let typingTimer = null;
+  function typingSoon(on) {
+    if (!on || typingTimer) return;
+    typingTimer = setTimeout(() => { typingTimer = null; if (!$("chat").hidden && chat.id && !chat.ai) chat.room ? roomPoll() : refreshChat(false); }, 1800);
+  }
   function roomAttachPaint() {
     const box = $("rm-attach");
     box.innerHTML = room.gif ? `<div><img src="${esc(room.gif.preview || room.gif.url)}" alt="GIF"><button data-rm-unattach="gif" aria-label="Remove">✕</button></div>`
@@ -20471,7 +20596,7 @@
   $("rm-attach").onclick = (e) => {
     const b = e.target.closest("[data-rm-unattach]");
     if (!b) return;
-    if (!chat.room) { chat.gif = null; dmAttachPaint(); return; }
+    if (!chat.room) { if (b.dataset.rmUnattach === "gif") chat.gif = null; else (chat.photos || []).splice(Number(b.dataset.rmUnattach), 1); dmAttachPaint(); return; }
     if (b.dataset.rmUnattach === "gif") room.gif = null; else room.photos.splice(Number(b.dataset.rmUnattach), 1);
     roomAttachPaint();
   };
@@ -20479,15 +20604,22 @@
   // the group chat.
   function dmAttachPaint() {
     if (chat.room || chat.ai) return;
-    const box = $("rm-attach"), g = chat.gif;
-    box.innerHTML = g ? `<div><img src="${esc(g.preview || g.url)}" alt="GIF"><button data-rm-unattach="gif" aria-label="Remove">✕</button></div>` : "";
-    box.hidden = !g;
-    $("rm-gif").disabled = false;
+    const box = $("rm-attach"), g = chat.gif, photos = chat.photos || [];
+    box.innerHTML = g ? `<div><img src="${esc(g.preview || g.url)}" alt="GIF"><button data-rm-unattach="gif" aria-label="Remove">✕</button></div>`
+      : photos.map((p, i) => `<div><img src="${esc(p.url)}" alt=""><button data-rm-unattach="${i}" aria-label="Remove">✕</button></div>`).join("");
+    box.hidden = !box.innerHTML;
+    $("rm-gif").disabled = photos.length > 0;
+    $("rm-photo").disabled = !!g || photos.length >= 4;
   }
   $("rm-photo").onclick = async () => {
+    const dm = !chat.room;
+    const had = dm ? (chat.photos || []) : room.photos;
     try {
-      const picked = await invoke("market_pick_pictures", { room: 4 - room.photos.length });
-      if (picked && picked.length) { room.photos.push(...picked.map((p) => ({ path: p.path, url: p.url, name: null }))); room.gif = null; roomAttachPaint(); }
+      const picked = await invoke("market_pick_pictures", { room: 4 - had.length });
+      if (!picked || !picked.length) return;
+      const more = picked.map((p) => ({ path: p.path, url: p.url, name: null }));
+      if (dm) { chat.photos = had.concat(more).slice(0, 4); chat.gif = null; dmAttachPaint(); if (!phone) $("ch-text").focus(); }
+      else { room.photos.push(...more); room.gif = null; roomAttachPaint(); }
     } catch (err) { problem("ch-problem", err); }
   };
   $("rm-gif").onclick = () => gifOpen(chat.room ? "room" : "dm");
@@ -20506,9 +20638,10 @@
         msg.pictures = names;
       } else if (room.gif) msg.gif = { id: room.gif.id, url: room.gif.url, preview: room.gif.preview, width: room.gif.width, height: room.gif.height };
       const sent = await mk("POST", "/room/messages", msg);
+      typingState.where = null;
       mentionClose();
       if (sent && sent.bot === "thinking") room.botWait = { id: sent.id, at: Date.now() };
-      else if (sent && sent.bot === "busy") setTimeout(() => problem("ch-problem", "OrienBot has answered you a lot just now. Try again in a few minutes, or ask Orien AI Support in Messages."), 0);
+      else if (sent && sent.bot === "busy") setTimeout(() => problem("ch-problem", "OrienBot has answered you a lot just now. Try again in a few minutes."), 0);
       $("ch-text").value = ""; growText();
       room.reply = null; $("rm-reply").hidden = true;
       room.photos = []; room.gif = null; roomAttachPaint();
@@ -20577,119 +20710,6 @@
   $("ch-text").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("ch-text")) mentionClose(); }, 150));
   for (const kind of ["pointerdown", "mousedown"]) $("rm-mention").addEventListener(kind, (e) => e.preventDefault());
   $("rm-mention").onclick = (e) => { const b = e.target.closest("[data-mention]"); if (b) mentionPick(Number(b.dataset.mention)); };
-  // ---- Orien AI Support: a private chat with an AI helper, pinned under
-  // the group chat. Anyone signed in to Orien Network can ask, verified or
-  // not. Its answers come from the User Guide and the website; it never needs
-  // recovery words, passwords or keys, and says so.
-  function aiRow() {
-    const m = ai.msgs[ai.msgs.length - 1];
-    return `<button class="ib-row${chat.ai ? " on" : ""}" data-ai>
-      <span class="avatar rm-icon ai-icon">${AI_ICON}</span>
-      <div class="mw0"><div class="nm"><b>Orien AI Support</b><span class="when">${m ? esc(ago(m.created)) : ""}</span></div>
-        <div class="what">Ask anything about Orien</div>
-        <div class="last">${m ? esc((m.role === "you" ? "You: " : "") + m.body.replace(/\*\*/g, "").replace(/^[-*] /gm, "").replace(/\s+/g, " ")) : "Help with the wallet, mining and more."}</div></div>
-    </button>`;
-  }
-  // Answers may carry **bold** and lines; nothing else is taken as markup.
-  // Plain text; web addresses become links that open in the browser.
-  const aiText = (t) => esc(t).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/^[-*] /gm, "• ")
-    .replace(/https:\/\/[^\s<&]+[^\s<&.,;:!?)]/g, (u) => `<a href="#" class="ai-link" data-ai-link="${u}">${u}</a>`);
-  function aiGate() {
-    if (!chat.ai) return;
-    const ok = !!board.me;
-    $("ch-compose").hidden = !ok;
-    $("rm-photo").hidden = true; $("rm-gif").hidden = true; $("ch-env").hidden = true; $("ch-wheel").hidden = true;
-    $("ch-blocked").hidden = ok;
-    if (!ok) $("ch-blocked").innerHTML = 'Sign in to Orien Network to ask a question. Linking a wallet isn’t needed.<br><button class="pill pearl" id="rm-signin">Sign in</button>';
-  }
-  function aiPaint() {
-    if (!chat.ai) return;
-    let html = `<div class="rm-start ai-start">Ask anything about Orien Wallet, mining or the network. Answers come from an AI and can be wrong, so check anything important. It will never ask for your recovery words, passwords or keys.${ai.msgs.length ? `<br><button class="pill ai-reset${ai.resetArmed ? " armed" : ""}" id="ai-reset">${ai.resetArmed ? "Click again to start over" : "Start over"}</button>` : ""}</div>`;
-    let day = "";
-    for (const m of ai.msgs) {
-      const d = new Date(m.created * 1000).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
-      if (d !== day) { html += `<div class="ch-day">${esc(d)}</div>`; day = d; }
-      const at = new Date(m.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-      html += `<div class="bubble${m.role === "you" ? " mine" : " ai"}">${m.role === "you" ? esc(m.body) : aiText(m.body)}<time>${esc(at)}</time></div>`;
-    }
-    if (ai.busy) html += '<div class="bubble ai ai-typing" aria-label="Writing an answer"><span></span><span></span><span></span></div>';
-    if (ai.left !== null && ai.left <= 5 && board.me) html += `<div class="ai-left">${ai.left === 0 ? "No questions left today. Come back tomorrow." : `${ai.left} question${ai.left === 1 ? "" : "s"} left today`}</div>`;
-    $("ch-log").innerHTML = html;
-    $("ch-log").scrollTop = $("ch-log").scrollHeight;
-  }
-  async function aiLoad() {
-    if (!board.me) return;
-    try {
-      const a = await mk("GET", "/support/messages");
-      if (!ai.busy) ai.msgs = a.messages || [];
-      if (a.left !== undefined) ai.left = a.left;
-      ai.loaded = true;
-      $("ch-problem").hidden = true;
-    } catch (e) { if (chat.ai) problem("ch-problem", mkProblem(e)); }
-  }
-  async function openAi(from) {
-    logPinned = true;
-    leaveRoom();
-    if (!chat.ai) swapDraft("ai");
-    chat.fromNotice = false;
-    chat.ai = true; chat.id = "ai"; chat.from = from || "inbox"; chat.conv = null; chat.draft = null; chat.direct = null; chat.paying = null;
-    ai.resetArmed = false;
-    $("chat").classList.add("ai");
-    $("ch-askbox").hidden = true; $("ch-menu").hidden = true; $("ch-problem").hidden = true;
-    $("ch-about").hidden = true; $("ch-ask").hidden = true; $("ch-more").hidden = true;
-    for (const id of ["rm-reply", "rm-attach", "rm-photo", "rm-gif", "ch-env", "ch-wheel", "rm-bans-go", "rm-bans", "rm-mute"]) $(id).hidden = true;
-    $("ch-who").innerHTML = `<span class="avatar rm-icon ai-icon">${AI_ICON}</span><div class="mw0"><b>Orien AI Support</b><small>AI answers can be wrong</small></div>`;
-    $("ch-text").placeholder = "Ask a question";
-    aiGate();
-    aiPaint();
-    show("chat");
-    if (!$("inbox").hidden) paintInbox();
-    if (board.me && !ai.loaded) { $("chat").classList.add("loading"); await aiLoad(); $("chat").classList.remove("loading"); }
-    else aiLoad().then(aiPaint);
-    aiPaint();
-    if (!$("inbox").hidden) paintInbox();
-  }
-  async function aiSend() {
-    const body = $("ch-text").value.trim();
-    if (!body || ai.busy) return;
-    if (!board.me) { aiGate(); return; }
-    if (body.length > 1000) { problem("ch-problem", "That's a long one. Keep a question under 1,000 characters."); return; }
-    ai.busy = true; ai.resetArmed = false;
-    const asked = { id: -Date.now(), role: "you", body, created: Math.floor(Date.now() / 1000) };
-    ai.msgs.push(asked);
-    $("ch-text").value = ""; growText(); drafts.delete("ai");
-    $("ch-problem").hidden = true;
-    $("ch-send").disabled = true;
-    aiPaint();
-    try {
-      const a = await mk("POST", "/support/messages", { body });
-      ai.msgs = ai.msgs.filter((m) => m !== asked).concat(a.messages || []);
-      if (a.left !== undefined) ai.left = a.left;
-      feel("success");
-    } catch (e) {
-      ai.msgs = ai.msgs.filter((m) => m !== asked);
-      if (!$("ch-text").value) { $("ch-text").value = body; growText(); }
-      problem("ch-problem", mkProblem(e));
-    } finally {
-      ai.busy = false; $("ch-send").disabled = false;
-      aiPaint();
-      if (!$("inbox").hidden) paintInbox();
-      if (chat.ai) $("ch-text").focus();
-    }
-  }
-  async function aiClick(e) {
-    const link = e.target.closest("[data-ai-link]");
-    if (link) { e.preventDefault(); invoke("open_post_link", { url: link.dataset.aiLink }).catch(() => {}); return; }
-    if (!e.target.closest("#ai-reset")) return;
-    // Arming changes only the button: the chat stays where it is.
-    const mark = (on) => { const b = $("ai-reset"); if (!b) return; b.classList.toggle("armed", on); b.textContent = on ? "Click again to start over" : "Start over"; };
-    if (!ai.resetArmed) { ai.resetArmed = true; mark(true); setTimeout(() => { if (ai.resetArmed) { ai.resetArmed = false; mark(false); } }, 3500); return; }
-    ai.resetArmed = false;
-    try { await mk("DELETE", "/support/messages"); ai.msgs = []; feel("success"); }
-    catch (err) { problem("ch-problem", mkProblem(err)); }
-    aiPaint();
-    if (!$("inbox").hidden) paintInbox();
-  }
   // Live: an open chat every 4 seconds, the list every 10, the unread dot every 30.
   setInterval(() => { if (!$("chat").hidden && chat.id && !chat.ai) chat.room ? roomPoll() : refreshChat(); }, 4000);
   setInterval(() => { if (!$("inbox").hidden) loadInbox(); }, 10000);

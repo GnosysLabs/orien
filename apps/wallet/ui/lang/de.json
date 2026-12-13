@@ -2732,6 +2732,14 @@
     [
       "^(\\d+) here$",
       "{0} hier"
+    ],
+    [
+      "^(.+) and (.+) are typing$",
+      "{0} und {1} schreiben"
+    ],
+    [
+      "^(.+) is typing$",
+      "{0} schreibt"
     ]
   ],
   "_guides": {
@@ -2852,19 +2860,10 @@
         "Klicke auf Start auf <b>Nachrichten</b>, den runden Button mit der Sprechblase. <b>Orien-Gruppenchat</b> ist ganz oben angepinnt.",
         "Jeder kann mitlesen. Zum Schreiben, Antworten oder Reagieren melde dich an und verknüpfe eine Wallet.",
         "Zeige auf eine Nachricht, um darauf zu antworten, zu reagieren oder sie zu melden.",
+        "Schreibe <b>@OrienBot</b> und eine Frage, dann antwortet Oriens KI-Helfer im Chat.",
         "Bei neuen Nachrichten erscheint ein Punkt an Nachrichten. Um das auszuschalten, klicke oben im Chat auf die Glocke."
       ],
       "note": "Alles im Gruppenchat ist öffentlich. Sei freundlich."
-    },
-    "ai": {
-      "title": "Orien KI-Support fragen",
-      "steps": [
-        "Klicke auf Start auf <b>Nachrichten</b>, den runden Button mit der Sprechblase. <b>Orien KI-Support</b> ist unter dem Gruppenchat angepinnt. In einem großen Fenster öffnet ihn auch der Rettungsring neben der Glocke.",
-        "Du musst bei Orien Network angemeldet sein. Eine Wallet-Verknüpfung ist nicht erforderlich.",
-        "Frag alles rund um Wallet, Mining, Swaps oder das Netzwerk, in deinen eigenen Worten.",
-        "Klicke oben im Chat auf <b>Neu starten</b>, um ihn zu leeren."
-      ],
-      "note": "Antworten stammen von einer KI und können falsch sein. Sie braucht niemals deine Wiederherstellungswörter, Passwörter oder Schlüssel: Teile sie mit niemandem."
     },
     "explorer": {
       "title": "Netzwerk durchsuchen",
@@ -3743,5 +3742,11 @@
   "Community post": "Community-Beitrag",
   "Shared a post": "Hat einen Beitrag geteilt",
   "Link one of your wallets to share in the group chat.": "Verknüpfe eine deiner Wallets, um im Gruppenchat zu teilen.",
-  "Sign in to Orien Network to share in the group chat.": "Melde dich bei Orien Network an, um im Gruppenchat zu teilen."
+  "Sign in to Orien Network to share in the group chat.": "Melde dich bei Orien Network an, um im Gruppenchat zu teilen.",
+  "Editing your message": "Du bearbeitest deine Nachricht",
+  "edited": "bearbeitet",
+  "(edited)": "(bearbeitet)",
+  "This message was deleted": "Diese Nachricht wurde gelöscht",
+  "Several people are typing": "Mehrere Leute schreiben",
+  "Tap again to delete": "Zum Löschen erneut tippen"
 }

@@ -2732,6 +2732,14 @@
     [
       "^(\\d+) here$",
       "{0} hier"
+    ],
+    [
+      "^(.+) and (.+) are typing$",
+      "{0} en {1} typen"
+    ],
+    [
+      "^(.+) is typing$",
+      "{0} typt"
     ]
   ],
   "_guides": {
@@ -2852,19 +2860,10 @@
         "Klik op Start op <b>Berichten</b>, de ronde knop met een tekstballon. <b>Orien-groepschat</b> staat bovenaan vastgezet.",
         "Iedereen kan meelezen. Om te schrijven, te antwoorden of te reageren, log je in en koppel je een wallet.",
         "Wijs naar een bericht om te antwoorden, te reageren of het te melden.",
+        "Schrijf <b>@OrienBot</b> en een vraag, en Oriens AI-helper antwoordt in de chat.",
         "Nieuwe berichten plaatsen een stip op Berichten. Om dat uit te schakelen, klik je op de bel bovenaan de chat."
       ],
       "note": "Alles in de groepschat is openbaar. Wees aardig."
-    },
-    "ai": {
-      "title": "Vraag Orien AI-ondersteuning",
-      "steps": [
-        "Klik op Start op <b>Berichten</b>, de ronde knop met een tekstballon. <b>Orien AI-ondersteuning</b> staat vastgezet onder de groepschat. In een groot venster opent de reddingsboei naast de bel dit ook.",
-        "Je moet ingelogd zijn bij Orien Network. Een wallet koppelen is niet nodig.",
-        "Vraag alles over de wallet, minen, ruilen of het netwerk, in je eigen woorden.",
-        "Klik bovenaan de chat op <b>Opnieuw beginnen</b> om deze te wissen."
-      ],
-      "note": "Antwoorden komen van een AI en kunnen onjuist zijn. Deze heeft nooit je herstelwoorden, wachtwoorden of sleutels nodig: deel ze nooit met iemand."
     },
     "explorer": {
       "title": "Het netwerk bekijken",
@@ -3743,5 +3742,11 @@
   "Community post": "Communitybericht",
   "Shared a post": "Heeft een bericht gedeeld",
   "Link one of your wallets to share in the group chat.": "Koppel een van je wallets om in de groepschat te delen.",
-  "Sign in to Orien Network to share in the group chat.": "Log in bij Orien Network om in de groepschat te delen."
+  "Sign in to Orien Network to share in the group chat.": "Log in bij Orien Network om in de groepschat te delen.",
+  "Editing your message": "Je bericht bewerken",
+  "edited": "bewerkt",
+  "(edited)": "(bewerkt)",
+  "This message was deleted": "Dit bericht is verwijderd",
+  "Several people are typing": "Meerdere mensen typen",
+  "Tap again to delete": "Tik nogmaals om te verwijderen"
 }
