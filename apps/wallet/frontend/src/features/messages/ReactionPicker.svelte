@@ -2,6 +2,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import Clock from '@lucide/svelte/icons/clock';
   import Search from '@lucide/svelte/icons/search';
+  import EmojiGrid from '../../components/EmojiGrid.svelte';
   import { emojiPicker, sections } from '../../components/emoji.ts';
   import { popup } from '../../components/popup.ts';
   import { display } from '../../preferences.svelte.ts';
@@ -15,7 +16,7 @@
   };
   const { groups, search, remember } = untrack(() => emojiPicker(quick?.length ? quick : ['⛏️', '🔥', '❤️', '👏', '😂']));
   let input: HTMLInputElement;
-  let grid: HTMLDivElement;
+  let grid: EmojiGrid;
   let query = $state('');
   let current = $state(0);
   const shown = $derived(search(query));
@@ -47,21 +48,10 @@
   onMount(() => {
     if (matchMedia('(hover: hover)').matches) input.focus({ preventScroll: true });
   });
-  function scroll() {
-    if (query.trim()) return;
-    let index = 0;
-    for (const section of grid.children) {
-      if (!(section instanceof HTMLElement) || section.offsetTop > grid.scrollTop + 4) break;
-      index++;
-    }
-    current = Math.max(0, index - 1);
-  }
   async function jump(index: number) {
     query = '';
     await tick();
-    const section = grid.children[index];
-    if (section instanceof HTMLElement) grid.scrollTop = section.offsetTop;
-    current = index;
+    grid.jump(index);
   }
   function pick(emoji: string) {
     remember(emoji);
@@ -83,30 +73,15 @@
     <Search size={16}/>
     <input bind:this={input} bind:value={query} placeholder={t('Find an emoji')} aria-label={t('Find an emoji')}
       autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="100"
-      oninput={() => { grid.scrollTop = 0; current = 0; }}
+      oninput={() => grid.jump(0)}
       onkeydown={e => {
         if (e.key === 'ArrowDown' || (e.key === 'Enter' && !e.isComposing)) {
           e.preventDefault();
-          grid.querySelector('button')?.focus();
+          grid.focusFirst();
         }
       }}/>
   </label>
-  <div class="grid" bind:this={grid} onscroll={scroll}>
-    {#each shown as [id, list] (id)}
-      {#if list.length}
-        <section>
-          {#if sections[id]}<h3>{t(sections[id])}</h3>{/if}
-          <div class="cells">
-            {#each list as [emoji, name]}
-              <button title={name} aria-label={name} onclick={() => pick(emoji)}>{emoji}</button>
-            {/each}
-          </div>
-        </section>
-      {:else}
-        <p role="status">{t('No emoji found')}</p>
-      {/if}
-    {/each}
-  </div>
+  <EmojiGrid bind:this={grid} bind:current {shown} {pick}/>
 </div>
 
 <style>
@@ -120,16 +95,9 @@
   button { display: grid; place-items: center; border-radius: 8px; min-width: 0; }
   .tabs button { flex: 1; height: 32px; font-size: 17px; color: var(--quiet); filter: grayscale(1); opacity: .7; }
   .tabs button:is([aria-pressed=true], :hover, :focus-visible) { filter: none; opacity: 1; }
-  button[aria-pressed=true], button:focus-visible, .cells button:hover { background: var(--selected); }
+  button[aria-pressed=true], button:focus-visible { background: var(--selected); }
   .search { display: flex; align-items: center; gap: 8px; padding: 0 10px; flex: none; height: 38px; margin-top: 8px;
     font-size: 13px; color: var(--dim); border-radius: 10px; background: var(--panel); border: 1px solid var(--stroke); }
   input { flex: 1; min-width: 0; color: var(--ink); }
   input::placeholder { color: var(--dim); }
-  .grid { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: 8px;
-    scroll-padding-top: 36px; }
-  h3 { position: sticky; top: 0; z-index: 1; background: var(--surface); color: var(--dim); font-size: 11.5px;
-    font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 12px 4px 6px; }
-  .cells { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 1px; padding-bottom: 6px; }
-  .cells button { width: 100%; aspect-ratio: 1; font-size: 23px; line-height: 1; }
-  p { display: grid; place-items: center; height: 100%; font-size: 13px; color: var(--dim); }
 </style>

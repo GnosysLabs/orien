@@ -20,6 +20,7 @@
   import Explorer from '../explorer/Explorer.svelte';
   import Mining from '../miner/Mining.svelte';
   import Staking from '../staking/Staking.svelte';
+  import { StakingSession } from '../staking/session.svelte.ts';
   import Settings from '../settings/Settings.svelte';
   import { MiningSession } from '../miner/session.svelte.ts';
   import type { Destination, Panel } from './panels.ts';
@@ -122,6 +123,7 @@
     (asset.unit === 'ORN' || !!controls.payments.transfers));
   onDestroy(setupRobots());
   const owner = $derived(snapshot.overview.address);
+  const stakingSession = $derived(controls?.staking && new StakingSession(controls.staking, () => snapshot.entries, owner));
   const profiles = $derived(new ActivityProfiles(owner, controls));
   const rows = $derived(indexActivity(asset.entries, snapshot.contacts));
   const filter = $derived(asset.unit === 'ORN' ? settings.filter : tokenFilter);
@@ -318,12 +320,14 @@
           {snapshot} {controls} {refreshWallet} bind:section={settingsSection} onProfileSaved={profileSaved}/>
       {:else if page === 'Apps' && controls?.apps}
         <Apps bind:this={apps} {menu} {banner} client={controls.apps} exit={leavePage}/>
-      {:else if page === 'Staking' && controls?.staking}
-        <Staking bind:this={staking} {menu} {banner} stakes={controls.staking} {snapshot} picture={controls.community?.picture ?? controls.messages?.picture}
-          exit={leavePage} {refreshWallet} message={controls.messages ? openMessages : undefined}
-          profile={controls.community ? name => { pendingProfile = name; open('Community'); } : undefined}
-          explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}
-          openLink={controls.community ? url => controls.community!.request(null, { kind: 'open', url }) : undefined}/>
+      {:else if page === 'Staking' && controls && stakingSession}
+        {#key stakingSession}
+          <Staking bind:this={staking} {menu} {banner} session={stakingSession} {snapshot} picture={controls.community?.picture ?? controls.messages?.picture}
+            exit={leavePage} {refreshWallet} message={controls.messages ? openMessages : undefined}
+            profile={controls.community ? name => { pendingProfile = name; open('Community'); } : undefined}
+            explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}
+            openLink={controls.community ? url => controls.community!.request(null, { kind: 'open', url }) : undefined}/>
+        {/key}
       {:else if page === 'Community' && controls?.community}
         <Community bind:this={community} {menu} {banner} client={controls.community} memory={feedMemory}
           initialPost={sharedPost} exit={leavePage} tip={() => tipWallet(controls, snapshot)} message={openMessages}

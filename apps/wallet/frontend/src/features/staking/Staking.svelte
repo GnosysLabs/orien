@@ -4,17 +4,18 @@
   import Clock from '@lucide/svelte/icons/clock';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, grouped, type Stakes } from '../../services/staking.ts';
+  import { brief, grouped } from '../../services/staking.ts';
   import type { Snapshot } from '../../services/wallet.ts';
   import type { MessageTarget } from '../messages/mailbox.svelte.ts';
   import { stakingTime, stakingMessage } from './copy.ts';
   import Card from './Card.svelte';
   import Own from './Own.svelte';
   import Sheet, { type Ask } from './Sheet.svelte';
-  import { StakingSession } from './session.svelte.ts';
+  import Loading from './Loading.svelte';
+  import { refreshInterval, type StakingSession } from './session.svelte.ts';
 
-  let { stakes, snapshot, picture, menu, banner, exit, openLink: launch, tab: start = 'mine', refreshWallet, message, profile, explore }: {
-    stakes: Stakes; snapshot: Snapshot; picture?: Messenger['picture']; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
+  let { session, snapshot, picture, menu, banner, exit, openLink: launch, tab: start = 'mine', refreshWallet, message, profile, explore }: {
+    session: StakingSession; snapshot: Snapshot; picture?: Messenger['picture']; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     exit: () => void; openLink?: (url: string) => Promise<unknown>; tab?: 'mine' | 'all' | 'own'; refreshWallet?: () => Promise<void> | undefined;
     message?: (target: MessageTarget) => void; profile?: (name: string) => void; explore?: (address: string) => void;
   } = $props();
@@ -26,7 +27,6 @@
     try { await launch?.(url); }
     catch { linkError = format('Couldn’t open {0}.', url); }
   }
-  const session = untrack(() => new StakingSession(stakes, () => snapshot.entries, () => snapshot.overview.address));
   let tab = $state<'mine' | 'all' | 'own'>(untrack(() => start));
   let ask = $state.raw<Ask>();
   const now = $derived(session.now);
@@ -40,8 +40,8 @@
     exit();
   }
   onMount(() => {
-    void session.load();
-    const timer = setInterval(() => { if (!document.hidden && !ask) void session.load(); }, 60_000);
+    session.open();
+    const timer = setInterval(() => { if (!document.hidden && !ask) void session.load(); }, refreshInterval);
     return () => clearInterval(timer);
   });
   // Validators others can stake behind come first, then the biggest.
@@ -75,7 +75,7 @@
         <div><span>{t('Earned')}</span><b>{now ? mask(brief(grouped(session.earned()))) : '—'}</b></div>
       </div>
       {#if !now}
-        {#if !session.problem}<p class="empty">{t('Loading…')}</p>{/if}
+        {#if !session.problem}<p class="empty"><Loading/></p>{/if}
       {:else if empty}
         <div class="blank">
           <span class="ico"><ShieldUser size={22}/></span>
@@ -122,7 +122,7 @@
       <p class="lede">{t("Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.")}</p>
       {#if session.dirProblem && !session.dir}
         <p class="problem" role="alert">{t("Validators can't be checked right now, so nothing new can be staked. Try again in a moment.")}</p>
-      {:else if !session.dir}<p class="empty">{t('Loading…')}</p>
+      {:else if !session.dir}<p class="empty"><Loading/></p>
       {:else if !list.length}<p class="empty">{t('No validators to stake behind yet.')}</p>
       {:else}
         <div class="cards">

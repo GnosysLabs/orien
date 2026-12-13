@@ -2,24 +2,30 @@ import type { Label } from '../labels.ts';
 import data from '../../../ui/vendor/emoji.js?raw';
 
 type Item = [emoji: string, name: string, keywords: string];
-type Category = [id: string, items: Item[]];
+export type Category = [id: string, items: Item[]];
 export const sections: Record<string, Label> = {
   often: 'Frequently used', people: 'Smileys & People', nature: 'Animals & Nature', foods: 'Food & Drink',
   activity: 'Activity', places: 'Travel & Places', objects: 'Objects', symbols: 'Symbols', flags: 'Flags',
 };
 
 const key = 'orien.emoji.used';
-let categories: Category[] | undefined;
+function catalogue() {
+  const categories = JSON.parse(data.slice(data.indexOf('[['), data.lastIndexOf(';'))) as Category[];
+  const all = categories.flatMap(([, list]) => list);
+  const lookup = new Map(all.map(item => [item[0], item]));
+  return { categories, all, lookup };
+}
+let cached: ReturnType<typeof catalogue> | undefined;
 
 // The feed and chat share the offline v1 catalogue and usage counts.
 export function emojiPicker(quick: string[]) {
-  categories ??= JSON.parse(data.slice(data.indexOf('[['), data.lastIndexOf(';'))) as Category[];
-  const all = categories.flatMap(([, list]) => list);
+  const { categories, all, lookup } = cached ??= catalogue();
   let used: Record<string, number> = {};
   try { used = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch { /* Optional history. */ }
-  const often = all.filter(([emoji]) => used[emoji]).sort(([a], [b]) => used[b]! - used[a]!).slice(0, 18);
-  const defaults = quick.map<Item>(e => all.find(([emoji]) => emoji === e) ?? [e, e, '']);
-  const groups: Category[] = [['often', often.length ? often : defaults], ...categories];
+  const often = Object.keys(used).filter(emoji => used[emoji] && lookup.has(emoji))
+    .sort((a, b) => used[b]! - used[a]!).slice(0, 18);
+  const first = (often.length ? often : quick).map<Item>(e => lookup.get(e) ?? [e, e, '']);
+  const groups: Category[] = [['often', first], ...categories];
 
   function search(query: string): Category[] {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);

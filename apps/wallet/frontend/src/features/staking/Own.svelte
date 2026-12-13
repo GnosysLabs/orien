@@ -7,6 +7,7 @@
   import type { Messenger } from '../../services/messages.ts';
   import { brief, failing, grouped, passing, type Page } from '../../services/staking.ts';
   import { stakingTime, stakingMessage } from './copy.ts';
+  import Loading from './Loading.svelte';
   import Avatar from './Face.svelte';
   import { message, type StakingSession } from './session.svelte.ts';
 
@@ -95,7 +96,7 @@
   <section>
     <h3>{t('How your validator appears')}</h3>
     <p>{t('A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.')}</p>
-    {#if mode === 'loading'}<small>{t('Loading…')}</small>
+    {#if mode === 'loading'}<small><Loading/></small>
     {:else if mode !== 'ready'}<p class="why">{why}</p>
     {:else}
       <div class="page">

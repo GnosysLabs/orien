@@ -6,24 +6,38 @@ export interface Who {
   name: string; named: boolean; bio: string; picture: string | null; operator: string | null; website: string | null;
 }
 
-/** What the Staking screens know: this wallet's stake and Orien Network's list of validators. */
+export const refreshInterval = 60_000;
+
+/** This wallet's stake and Orien Network's list of validators. */
 export class StakingSession {
   now = $state.raw<Staking>();
   dir = $state.raw<Directory>();
   problem = $state('');
   dirProblem = $state('');
   loading = $state(false);
-  constructor(readonly stakes: Stakes, private entries: () => readonly ActivityEntry[], private address: () => string) {}
+  private nowAt = 0;
+  private dirAt = 0;
+  constructor(readonly stakes: Stakes, private entries: () => readonly ActivityEntry[], private address: string) {}
+
+  // Keep recent results visible during a return visit and reuse any pending reads.
+  open() {
+    if (this.loading) return;
+    const cutoff = Date.now() - refreshInterval;
+    if (this.nowAt < cutoff) this.now = undefined;
+    if (this.dirAt < cutoff) this.dir = undefined;
+    this.problem = this.dirProblem = '';
+    void this.load();
+  }
 
   async load() {
     if (this.loading) return;
     this.loading = true;
     // Each read lands on its own, so a slow one never holds the other back.
     const mine = this.stakes.now().then(
-      value => { this.now = value; this.problem = ''; },
+      value => { this.now = value; this.nowAt = Date.now(); this.problem = ''; },
       reason => { if (!this.now) this.problem = message(reason); });
     const list = this.stakes.validators().then(
-      value => { this.dir = value; this.dirProblem = ''; },
+      value => { this.dir = value; this.dirAt = Date.now(); this.dirProblem = ''; },
       reason => { this.dirProblem = message(reason); });
     await Promise.allSettled([mine, list]);
     this.loading = false;
@@ -59,7 +73,7 @@ export class StakingSession {
     let sum = 0n;
     for (const entry of this.entries()) {
       if (entry.direction !== 'received' || entry.kind !== 'fees') continue;
-      const from = entry.counterparty || (runs ? this.address() : null);
+      const from = entry.counterparty || (runs ? this.address : null);
       if (!from || (account && from !== account)) continue;
       sum += toUnits(entry.amount) ?? 0n;
     }
