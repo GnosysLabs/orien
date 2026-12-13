@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { onMount, tick, untrack, type Snippet } from 'svelte';
+  import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
   import Bell from '@lucide/svelte/icons/bell';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
   import CurrencyTabs from './CurrencyTabs.svelte';
   import Activity from '../activity/Activity.svelte';
+  import { ActivityProfiles } from '../activity/profiles.ts';
+  import { setupRobots } from '../../services/robots.ts';
   import { indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
   import Community from '../community/Community.svelte';
   import { tipWallet } from '../community/tips.ts';
@@ -93,6 +95,9 @@
   ]);
   const asset = $derived(choices.find(a => a.unit === unit) ?? choices[0]!);
   const canSend = $derived(asset.unit === 'ORN' && !!controls?.payments && !!snapshot.payment);
+  onDestroy(setupRobots());
+  const owner = $derived(snapshot.overview.address);
+  const profiles = $derived(new ActivityProfiles(owner, controls));
   const rows = $derived(indexActivity(asset.entries, snapshot.contacts));
   const filter = $derived(asset.unit === 'ORN' ? settings.filter : tokenFilter);
   const filtered = $derived.by(() => {
@@ -124,7 +129,10 @@
   const first = untrack(() => import.meta.env.MODE !== 'desktop' && banner && split ? filtered.find(r => r.direction === 'sent')?.key : undefined);
   let key = $state(first);
   let panel = $state<Panel | null>(first ? 'Payment details' : null);
-  const selected = $derived(filtered.find(row => row.key === key));
+  const selected = $derived.by(() => {
+    const entry = filtered.find(row => row.key === key);
+    return entry && profiles.identify(entry);
+  });
   const shown = $derived(panel === 'Payment details' && !selected ? null : panel);
 
   let toggle = $state<HTMLButtonElement>();
@@ -200,7 +208,7 @@
 
   function select(row: Row) {
     if (sending) return;
-    if (!filtered.includes(row)) clearFilters();
+    if (!filtered.some(entry => entry.key === row.key)) clearFilters();
     key = row.key;
     panel = 'Payment details';
   }
@@ -308,7 +316,7 @@
         <p class="notice" role="status">{asset.notice}</p>
       {/if}
       {#key asset.unit}
-        <Activity unit={asset.unit} entries={filtered} unavailable={!!asset.notice || !!asset.incomplete} {select} bind:period {filter} {setFilter} {clearFilters}
+        <Activity {profiles} unit={asset.unit} entries={filtered} unavailable={!!asset.notice || !!asset.incomplete} {select} bind:period {filter} {setFilter} {clearFilters}
           {party} partyName={party ? snapshot.contacts?.[party] : undefined} clearParty={() => party = undefined}
           selected={shown === 'Payment details' ? selected?.key : undefined}/>
       {/key}

@@ -8,6 +8,7 @@
   import { formatAmount } from '../../services/amount.ts';
   import Mark from '../../components/Mark.svelte';
   import { assets } from '../home/panels.ts';
+  import Avatar from '../messages/Avatar.svelte';
   import { describe, displayedAmount, shortName, type Row } from './activity.ts';
 
   let { entry, name, icon, unit, showParty, sendTo }: {
@@ -20,7 +21,6 @@
   const amount = $derived(formatAmount(displayedAmount(entry), true));
   const party = $derived(shortName(entry));
   const referenceLabel = $derived(t(unit === 'ORN' ? 'Order ID' : 'Signature'));
-  const initials = $derived(entry.name?.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase());
   const feeOnly = $derived(entry.note === 'unstake' || entry.note === 'commission');
 </script>
 
@@ -31,7 +31,7 @@
   {/if}
 </div>
 <div class="recipient">
-  {#if initials}<span>{initials}</span>{/if}
+  {#if entry.avatar}<Avatar {...entry.avatar} size={32}/>{/if}
   <div>
     <strong>{entry.name || t(row.title)}</strong>
     {#if entry.counterparty}
@@ -82,13 +82,11 @@
   .summary span { font-size: 12px; color: var(--quiet); }
   i { width: 7px; height: 7px; border-radius: 50%; background: #38b989; }
   .recipient { gap: 10px; padding-bottom: 24px; font-size: 13px; }
-  .recipient span { width: 32px; height: 32px; border-radius: 50%; background: var(--selected); flex: none; display: grid; place-items: center; color: var(--quiet); font-size: 11.5px; font-weight: 550; }
   strong { font-weight: 550; }
   code, p { color: var(--dim); display: block; font-size: 11.5px; margin-top: 3px; }
   code { line-height: 1.55; color: var(--quiet); font-size: 11.5px; letter-spacing: 0; }
   .recipient div, .reference div { min-width: 0; flex: 1; }
   .recipient code { font-size: 11px; max-width: 32ch; word-break: break-all; }
-  @media (max-width: 1190px) { .recipient span { display: none; } }
   .recipient div, code, dd { user-select: text; -webkit-user-select: text; }
   footer { justify-content: space-between; }
   .send { flex: none; }

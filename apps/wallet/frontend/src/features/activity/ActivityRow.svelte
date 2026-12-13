@@ -6,6 +6,7 @@
   import type { Unit } from '../../services/wallet.ts';
   import { formatAmount } from '../../services/amount.ts';
   import { display } from '../../preferences.svelte.ts';
+  import Avatar from '../messages/Avatar.svelte';
   import { describe, displayedAmount, shortName, type Row } from './activity.ts';
 
   let { entry, clock, unit, selected, select }: {
@@ -24,10 +25,16 @@
 
 <button data-payment class:selected aria-pressed={selected} onclick={() => select(entry)}>
   <span class="who">
-    {#if entry.kind === 'mining'}<Pickaxe size={16}/>
-    {:else if entry.kind === 'fees' || entry.note || entry.kind === 'unstaked'}<Layers size={16}/>
-    {:else if received}<ArrowDownLeft size={16}/>
-    {:else}<ArrowUpRight size={16}/>{/if}
+    {#if entry.avatar}
+      <Avatar {...entry.avatar} size={28}/>
+    {:else}
+      <span class="symbol" aria-hidden="true">
+        {#if entry.kind === 'mining'}<Pickaxe size={16}/>
+        {:else if entry.kind === 'fees' || entry.note || entry.kind === 'unstaked'}<Layers size={16}/>
+        {:else if received}<ArrowDownLeft size={16}/>
+        {:else}<ArrowUpRight size={16}/>{/if}
+      </span>
+    {/if}
     <strong>{label}</strong>
   </span>
   <span class="type">{type}</span>
@@ -46,10 +53,11 @@
   button:hover::before, .selected::before { content: ''; position: absolute; z-index: -1; inset: -1px -12px; background: var(--surface); border-radius: 5px; }
   button.selected::before { background: var(--selected); }
   .selected::after { content: ''; position: absolute; left: -12px; height: 22px; width: 2px; border-radius: 2px; background: var(--accent); }
-  .who { display: flex; align-items: center; gap: 13px; }
+  .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .symbol { display: grid; place-items: center; flex: 0 0 28px; color: var(--dim); }
   strong, .type, time { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 9px; }
   strong { font-weight: 475; }
-  .who :global(svg), .type, time { color: var(--dim); font-size: 12.5px; }
+  .type, time { color: var(--dim); font-size: 12.5px; }
   .figure { text-align: right; font-weight: 480; font-size: 13px; font-variant-numeric: tabular-nums; letter-spacing: -.002em; }
   small { font-size: 11px; color: var(--dim); font-weight: 420; margin-left: 2px; }
   .received { color: var(--good); }
@@ -57,7 +65,7 @@
     button { grid-template-columns: 55% 45%; min-height: 62px; padding-block: 9px; row-gap: 3px; }
     .who { gap: 8px; }
     .figure { grid-column: 2; grid-row: 1; }
-    .type { padding-left: 24px; }
+    .type { padding-left: 36px; }
     time { text-align: right; padding: 0; }
     .selected::after { height: 28px; top: calc(50% - 14px); }
   }

@@ -4,8 +4,8 @@
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
   import type { Snapshot } from '../../services/wallet.ts';
-  import { addressProblem, addressText, isRecipient, recents, suggestions,
-    type Payments, type Recipient } from '../../services/payments.ts';
+  import { addressProblem, addressText, isRecipient, recents, recipientProfile, suggestions,
+    type Payments, type Recipient, type RecipientProfile } from '../../services/payments.ts';
   import { compact } from '../activity/activity.ts';
   import { scanImage } from '../home/qr.ts';
   import Avatar from '../messages/Avatar.svelte';
@@ -36,7 +36,7 @@
   const canSearch = $derived(!!payments.search && !chosen && /^[a-z0-9_]{2,20}$/.test(term));
   let version = 0;
   // Profile pictures for contacts and recents, looked up like 1.x.
-  let pictures = $state.raw<Record<string, string>>({});
+  let pictures = $state.raw<Record<string, RecipientProfile | string>>({});
   const asked = new Set<string>();
   $effect(() => {
     const want = [...recent, ...local].map(p => p.address).filter(a => !asked.has(a));
@@ -44,7 +44,7 @@
     want.forEach(a => asked.add(a));
     void payments.pictures(want).then(found => { if (Object.keys(found).length) pictures = { ...pictures, ...found }; }).catch(() => {});
   });
-  const pictureOf = (place: Recipient) => place.picture || pictures[place.address];
+  const pictureOf = (place: Recipient) => place.picture || recipientProfile(pictures[place.address])?.picture;
   const clearAvatars = setupRobots();
   onMount(() => {
     if (!navigator.maxTouchPoints) {

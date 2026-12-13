@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { includesAddress, displayedAmount, matches, indexActivity, startOfPeriod } from '../src/features/activity/activity.ts';
+import { ActivityProfiles } from '../src/features/activity/profiles.ts';
+import { sampleStakes } from '../src/preview/staking.ts';
 import { loadPage, orn, searchTarget } from '../src/services/explorer.ts';
 import { formatAmount } from '../src/services/amount.ts';
 import { observeWallet, type Snapshot, type WalletState } from '../src/services/wallet.ts';
@@ -34,6 +36,31 @@ test('activity keeps saved names and stable keys when a payment settles', () => 
   const sent = rows.find(row => row.reference === 'sample-main-only/128')!;
   assert.equal(sent.name, 'Jules Park');
   assert.equal(indexActivity([{ ...sent, time: sent.time + 30 }])[0]?.key, sent.key);
+});
+
+test('staking uses the validator page while payments to its operator keep the personal avatar', async () => {
+  const sample = sampleSnapshot('Sample data');
+  const rows = indexActivity(sample.entries, sample.contacts);
+  const reward = rows.find(row => row.kind === 'fees' && row.counterparty)!;
+  const ownFees = rows.find(row => row.kind === 'fees' && !row.counterparty)!;
+  const payment = { ...reward, kind: 'payment' as const, name: 'Operator – Main' };
+  const staking = sampleStakes();
+  const dir = await staking.validators();
+  dir.validators[0]!.profile!.picture = 'validator.png';
+  const profiles = new ActivityProfiles(reward.counterparty!, {
+    staking, choose() {}, async balances() { return {}; },
+  });
+  profiles.lookup(rows);
+  await setImmediate();
+  for (const row of [reward, ownFees, ...rows.filter(r => r.note)]) {
+    const display = profiles.identify(row);
+    assert.equal(display.name, 'Northstar Node');
+    assert.equal(display.avatar?.file, 'validator.png');
+    assert.equal(display.key, row.key);
+  }
+  assert.equal(profiles.identify(payment).name, 'Operator – Main');
+  assert.equal(profiles.identify(payment).avatar?.name, 'Operator');
+  assert.equal(profiles.identify(rows.find(row => row.kind === 'mining')!).avatar, undefined);
 });
 
 test('contact address matching respects the currency’s case rules', () => {

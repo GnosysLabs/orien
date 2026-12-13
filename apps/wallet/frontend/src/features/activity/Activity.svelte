@@ -9,11 +9,12 @@
   import type { Unit } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
   import { compact, directions, filters, groupDays, periods, type Filter, type Period, type Row } from './activity.ts';
+  import type { ActivityProfiles } from './profiles.ts';
   import ActivityRow from './ActivityRow.svelte';
 
-  let { entries, unit, selected, select, filter, setFilter, period = $bindable(),
+  let { entries, profiles, unit, selected, select, filter, setFilter, period = $bindable(),
     party, partyName, clearParty, clearFilters, unavailable = false }: {
-    entries: Row[]; unit: Unit; selected?: string;
+    entries: Row[]; profiles: ActivityProfiles; unit: Unit; selected?: string;
     select: (entry: Row) => void; unavailable?: boolean;
     filter: Filter; setFilter: (next: Filter) => void; period: Period;
     party?: string; partyName?: string; clearParty: () => void; clearFilters: () => void;
@@ -28,7 +29,9 @@
     void [party, filter, period, oldest];
     limit = pageSize;
   });
-  const days = $derived(groupDays(oldest ? entries.slice(-limit).reverse() : entries.slice(0, limit)));
+  const visible = $derived(oldest ? entries.slice(-limit).reverse() : entries.slice(0, limit));
+  $effect(() => { if (!settings.hidden) profiles.lookup(visible); });
+  const days = $derived(groupDays(visible));
   const clock = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
 
   function dayName(date: Date) {
@@ -84,7 +87,7 @@
           month: 'short', day: 'numeric', year: day.date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
         })}</span></h3>
         {#each day.entries as entry (entry.key)}
-          <ActivityRow {entry} {clock} {unit} {select} selected={entry.key === selected} />
+          <ActivityRow entry={profiles.identify(entry)} {clock} {unit} {select} selected={entry.key === selected} />
         {/each}
       </div>
     {:else}

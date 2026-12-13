@@ -1,4 +1,5 @@
 import type { Label } from '../../labels.ts';
+import type { Messenger } from '../../services/messages.ts';
 import type { ActivityEntry, Snapshot, Unit } from '../../services/wallet.ts';
 
 export const directions = ['All', 'Sent', 'Received'] as const;
@@ -93,7 +94,9 @@ export function indexActivity(entries: readonly ActivityEntry[], contacts?: Snap
   });
 }
 
-export type Row = ReturnType<typeof indexActivity>[number];
+export type Row = ReturnType<typeof indexActivity>[number] & {
+  avatar?: { name: string; file?: string | null; load?: Messenger['picture']; kind?: 'room' };
+};
 
 export function shortName(entry: ActivityEntry) {
   if (entry.name) return entry.name;

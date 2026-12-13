@@ -1,0 +1,91 @@
+import { SvelteMap } from 'svelte/reactivity';
+import { official, recipientProfile, type RecipientProfile } from '../../services/payments.ts';
+import type { Page } from '../../services/staking.ts';
+import type { WalletControls } from '../../services/wallet.ts';
+import type { Row } from './activity.ts';
+
+// A payment to a validator's operator is still a payment to a person.
+function validator(entry: Row, owner: string) {
+  if (entry.direction === 'received' && entry.kind === 'fees') return entry.counterparty || owner;
+  if (entry.note === 'commission') return owner;
+  if (entry.note === 'staked' || entry.note === 'unstake' || entry.kind === 'unstaked') return entry.counterparty;
+  return null;
+}
+
+// Scoped to the open wallet. Load metadata in batches for the displayed page,
+// and only fetch the actual photos when an avatar scrolls into view.
+export class ActivityProfiles {
+  private owner: string;
+  private controls?: WalletControls;
+  private people = new SvelteMap<string, RecipientProfile>();
+  private validators = new SvelteMap<string, Page>();
+  private checked = new Map<string, number>();
+  private listed = 0;
+  private pictures = new Map<string, Promise<string>>();
+
+  constructor(owner: string, controls?: WalletControls) {
+    this.owner = owner;
+    this.controls = controls;
+  }
+
+  lookup(entries: Row[]) {
+    const { payments, staking } = this.controls ?? {};
+    const now = Date.now();
+    if (staking && now >= this.listed && entries.some(e => validator(e, this.owner))) {
+      this.listed = now + 60_000;
+      void staking.validators().then(({ validators }) => {
+        this.validators.clear();
+        for (const v of validators) if (v.profile) this.validators.set(v.account, v.profile);
+      }).catch(() => { this.listed = 0; });
+    }
+    if (!payments?.pictures) return;
+    const addresses: string[] = [];
+    for (const entry of entries) {
+      const address = entry.counterparty;
+      if (!address || official[address] || (this.checked.get(address) ?? 0) > now) continue;
+      this.checked.set(address, now + 300_000);
+      addresses.push(address);
+    }
+    for (let i = 0; i < addresses.length; i += 100) {
+      const batch = addresses.slice(i, i + 100);
+      void payments.pictures(batch).then(results => {
+        for (const address of batch) {
+          const profile = recipientProfile(results[address]);
+          if (profile) this.people.set(address, profile);
+          else this.people.delete(address);
+        }
+      }).catch(() => { for (const address of batch) this.checked.delete(address); });
+    }
+  }
+
+  private picture = (file: string) => {
+    const cached = this.pictures.get(file);
+    if (cached) return cached;
+    const { payments, community, messages } = this.controls ?? {};
+    const load = payments?.picture ?? community?.picture ?? messages?.picture;
+    if (!load) return Promise.reject();
+    const request = load(file);
+    if (this.pictures.size >= 48) this.pictures.delete(this.pictures.keys().next().value!);
+    this.pictures.set(file, request);
+    void request.catch(() => { if (this.pictures.get(file) === request) this.pictures.delete(file); });
+    return request;
+  };
+
+  identify(entry: Row): Row {
+    const account = validator(entry, this.owner);
+    const page = account && this.validators.get(account);
+    if (page && page.name) {
+      return { ...entry, name: page.name, avatar: { name: page.name, file: page.picture, load: this.picture } };
+    }
+    const address = entry.counterparty;
+    if (!address) return entry;
+    const system = official[address];
+    if (system) return { ...entry, name: system, avatar: { name: system, kind: 'room' } };
+    const person = this.people.get(address);
+    const name = entry.name || (person?.wallet_name ? person.name + ' – ' + person.wallet_name : person?.name);
+    if (!name && !person?.picture) return entry;
+    // Older saved contacts can include the wallet suffix in their label.
+    const seed = person?.name || name?.split(/ [–·] /)[0] || address;
+    return { ...entry, name, avatar: { name: seed, file: person?.picture, load: this.picture } };
+  }
+}

@@ -47,17 +47,28 @@ export interface Recipient {
   source?: 'own' | 'official' | 'network';
 }
 
+export interface RecipientProfile {
+  name?: string;
+  wallet_name?: string | null;
+  picture?: string | null;
+}
+
+// Live windows on the previous desktop build return just a picture filename.
+export function recipientProfile(value: RecipientProfile | string | undefined) {
+  return typeof value === 'string' ? { picture: value } : value;
+}
+
 export interface Payments {
   quote(amount: string, balance: string | null): Promise<Quote>;
   submit(owner: string, review: Review, password: string | null, remember: boolean): Promise<Receipt>;
   save(owner: string, address: string, name: string): Promise<void>;
   search?(term: string): Promise<Recipient[]>;
-  pictures?(addresses: string[]): Promise<Record<string, string>>;
+  pictures?(addresses: string[]): Promise<Record<string, RecipientProfile | string>>;
   picture?(name: string): Promise<string>;
 }
 
 // Same built-in identities as 1.x. Never award an official badge based on a name.
-const official: Record<string, string> = {
+export const official: Readonly<Record<string, string>> = {
   '74fa1ab82c45ebeed539b03146243ddfc6f0ccb5163f45ea87d21692ba774b7a': 'Orien Verify',
   'a597e2f8dd3e4502ef6c8f7dc6a19e0387598ca33f124d59828a9694f56b7684': 'Orien Referrals',
   'ba3fae1cf412288929f49018874c6c9559bf8eeaac8c1223acfc5cc8d026b8ad': 'Orien Rays',

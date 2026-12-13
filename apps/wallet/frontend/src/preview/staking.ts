@@ -2,7 +2,7 @@ import type { Directory, Listed, Staking, Stakes } from '../services/staking.ts'
 
 // Synthetic validators for the stand-alone preview. Nothing is signed or sent.
 const unit = 1_000_000_000n;
-const id = (n: number) => String(n).repeat(64).slice(0, 64);
+const id = (n: number) => n === 1 ? 'sample-orn-northstar-e74a1ba8' : String(n).repeat(64).slice(0, 64);
 export function sampleStakes(): Stakes {
   const check = (ok: boolean, name: string) => ({ id: name, ok, says: ok ? 'ok' : 'Not meeting this check.' });
   const all = ['reachable', 'agreeing', 'current', 'chosen', 'room', 'named', 'priced', 'steady'];
@@ -13,7 +13,7 @@ export function sampleStakes(): Stakes {
     checks: all.map(c => check(c !== broken, c)), stakeable: !broken,
   });
   const listed = [
-    make(1, 'Aurora Node', 'Runs in Helsinki on dedicated hardware, watched day and night.', 20_000n),
+    make(1, 'Northstar Node', 'Runs in Helsinki on dedicated hardware, watched day and night.', 20_000n),
     make(2, 'Harbor Stake', 'A small team that has run validators since the first week.', 9_000n),
     make(3, 'Lowland', '', 2_000n, 'reachable'),
   ];
