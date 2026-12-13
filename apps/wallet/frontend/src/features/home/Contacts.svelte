@@ -81,6 +81,5 @@
   .person { flex: 1; min-height: 44px; text-align: left; justify-content: space-between; padding: 10px 0; min-width: 0; }
   strong { display: block; font-size: 13px; font-weight: 490; color: var(--ink); margin-bottom: 3px; }
   code { font-size: 11.5px; }
-  .more { display: block; margin: 16px auto; }
   .person:hover { color: var(--ink); }
 </style>
