@@ -1734,6 +1734,22 @@
      would vanish into a coloured bubble. */
   .bubble time { display: block; margin-top: 3px; font-size: 10.5px; color: inherit; opacity: 0.62; }
   .bubble.mine time { text-align: right; }
+  /* A direct message with the group chat's quote, reactions and tools. */
+  .dm-msg { position: relative; display: flex; flex-direction: column; align-items: flex-start; width: 100%; border-radius: 12px; }
+  .dm-msg.mine { align-items: flex-end; }
+  .dm-msg.flash { background: rgba(var(--tint), 0.08); transition: background .6s; }
+  .dm-line { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+  .dm-msg.mine .dm-line { flex-direction: row-reverse; }
+  .dm-line > * { flex: 0 1 auto; min-width: 0; }
+  .dm-line > .dm-gif { flex: none; width: min(240px, 70%); }
+  .dm-line > .dm-gif .cm-media { width: 100%; }
+  .dm-line > .paycard { margin-inline: auto; }
+  .dm-msg > .rm-quote { max-width: 78%; padding: 0 4px; }
+  .dm-msg .rm-reacts { max-width: 78%; margin-top: 4px; }
+  .dm-msg.mine .rm-reacts { justify-content: flex-end; }
+  .rm-tools.dm-tools { position: static; flex: none; box-shadow: none; }
+  @media (hover: hover) { .dm-msg:hover .dm-tools { display: flex; } }
+  .dm-msg.tools .dm-tools, .dm-msg.picking .dm-tools { display: flex; }
   .paycard { align-self: center; width: min(320px, 92%); margin: 6px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); text-align: center; }
   .paycard .lbl { font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
   .paycard .amt { margin-top: 4px; font-size: 20px; font-weight: 600; }
@@ -18376,7 +18392,7 @@
   // messaging apps do) while anything new comes in behind it. Recent ones
   // are loaded ahead, quietly, when the inbox is.
   const chatCache = new Map();
-  const chatKey = (a) => JSON.stringify([a.conversation, (a.messages || []).map((m) => [m.id, m.link && m.link.url, envKey(m.envelope)])]);
+  const chatKey = (a) => JSON.stringify([a.conversation, (a.messages || []).map((m) => [m.id, m.link && m.link.url, envKey(m.envelope), m.reactions, m.reply_to && m.reply_to.id])]);
   // Loading ahead peeks: the conversation stays unread until it's opened.
   async function fetchChat(id, peek) {
     const answer = await mk("GET", `/conversations/${id}${peek ? "?peek=1" : ""}`);
@@ -18395,7 +18411,7 @@
     leaveRoom();
     swapDraft(`c${id}`);
     chat.fromNotice = false;
-    chat.id = id; chat.from = from || "inbox"; chat.paying = null; chat.blockArmed = false; chat.draft = null; chat.direct = null;
+    chat.id = id; chat.from = from || "inbox"; chat.paying = null; chat.blockArmed = false; chat.draft = null; chat.direct = null; chat.reply = null;
     // Opened: no longer unread in the list beside it.
     const listed = inbox.items.find((c) => c.id === id);
     if (listed) listed.unread = false;
@@ -18431,6 +18447,20 @@
     // Reading it clears its unread mark.
     if (board.me && board.me.unread) invoke("board_me").then((me) => { board.me = me; paintUnread(); }).catch(() => {});
   }
+  // A message with what the group chat gives one: the message it answers
+  // quoted above, its reactions under it, and React and Reply beside it
+  // (on a hover, or a tap on phones).
+  function dmRow(m, html, mine, plain) {
+    const q = m.reply_to;
+    const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}" data-dm-react="${m.id}" data-emoji="${esc(r.emoji)}"${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b></button>`).join("");
+    const can = !(chat.conv && chat.conv.blocked) && m.kind !== "paid";
+    const tools = can ? `<div class="rm-tools dm-tools">
+        <button data-dm-pick="${m.id}" title="React" aria-label="React">${SMILE_ICON}</button>
+        <button data-dm-reply="${m.id}" title="Reply" aria-label="Reply">${REPLY_ARROW}</button>
+      </div>` : "";
+    const quote = q ? `<button class="rm-quote" data-dm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!chat.orig.has(q.id) && dmTr(q.id)) || q.body || "")}</span></button>` : "";
+    return `<div class="dm-msg${mine ? " mine" : ""}${plain ? "" : " dm-card"}" data-dm="${m.id}">${quote}<div class="dm-line">${html}${tools}</div>${chips ? `<div class="rm-reacts">${chips}</div>` : ""}</div>`;
+  }
   function paintChat() {
     const c = chat.conv, other = esc(c.with_name);
     $("ch-who").innerHTML = `${mkAvatar(c.with_name, c.with_picture)}<div class="mw0"><b>${other}</b>${c.listing ? `<small>${c.buying ? "Seller" : "Buyer"}</small>` : ""}</div>`;
@@ -18446,6 +18476,8 @@
     $("ch-compose").hidden = !!c.blocked;
     $("ch-env").hidden = !!c.blocked || !chat.id;
     $("rm-gif").hidden = !!c.blocked;
+    if (c.blocked) chat.reply = null;
+    $("rm-reply").hidden = !chat.reply;
     dmAttachPaint();
     $("ch-text").placeholder = `Write to ${c.with_name}`;
     const paidAmounts = chat.messages.filter((m) => m.kind === "paid");
@@ -18457,6 +18489,8 @@
       if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; }
       const mine = m.sender === chat.me;
       const at = new Date(m.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      // Not a GIF's own url we trust: it shows as words.
+      const plain = !["request", "envelope", "paid"].includes(m.kind) && !(m.kind === "gif" && m.gif && fromKlipy(m.gif.url));
       if (m.kind === "request") {
         const paid = paidAmounts.some((p) => p.id > m.id && p.amount === m.amount);
         let action = "";
@@ -18480,7 +18514,7 @@
         const embed = cmYouTube(m.body) || cmLink(m);
         html += `<div class="bubble${mine ? " mine" : ""}${embed ? " embeds" : ""}"><span class="dm-text">${cmLinked(dmBody(m))}</span>${embed}${trPill(m.id, m.body, chat.trPending.has(m.id), !!dmTr(m.id), !chat.orig.has(m.id), "data-dm-orig")}<time>${esc(at)}</time></div>`;
       }
-      blocks.push([`d:${m.id}`, html]);
+      blocks.push([`d:${m.id}`, dmRow(m, html, mine, plain)]);
     }
     if (!blocks.length) blocks.push(["empty", `<div class="empty">Say hello to ${other}.</div>`]);
     paintLog($("ch-log"), blocks);
@@ -18556,10 +18590,62 @@
     } catch (e) { problem("ch-problem", mkProblem(e)); }
     finally { $("ch-ask-send").disabled = false; }
   };
+  // React, reply and the reactions on a message, as in the group chat.
+  // Gives whether the tap was one of these.
+  function dmClick(e) {
+    const t = e.target.closest("[data-dm-pick],[data-dm-react],[data-dm-reply],[data-dm-jump]");
+    if (!t) {
+      if (e.target.closest("button, a, input, [data-post-url], .cm-video, .cm-media")) return false;
+      // Phones: a tap on a message shows what can be done with it.
+      const row = phone && e.target.closest(".dm-msg");
+      for (const r of document.querySelectorAll(".dm-msg.tools")) if (r !== row) r.classList.remove("tools");
+      if (row) { row.classList.toggle("tools"); return true; }
+      return false;
+    }
+    if (t.dataset.dmJump) {
+      const row = $("ch-log").querySelector(`[data-dm="${t.dataset.dmJump}"]`);
+      if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
+      return true;
+    }
+    const id = Number(t.dataset.dmPick || t.dataset.dmReact || t.dataset.dmReply), conv = chat.id;
+    if (!conv) return true;
+    const react = async (emoji) => {
+      try { await mk("POST", `/conversations/${conv}/messages/${id}/react`, { emoji }); feel("selection"); }
+      catch (err) { problem("ch-problem", mkProblem(err)); }
+      refreshChat(false);
+    };
+    if (t.dataset.dmPick) {
+      // Every emoji, in the group chat's small card beside the button.
+      const row = t.closest(".dm-msg");
+      row.classList.add("picking");
+      emoOpen(t, react, room.reactions || cm.reactions, () => row.classList.remove("picking"));
+      return true;
+    }
+    if (t.dataset.dmReply) {
+      const m = chat.messages.find((x) => x.id === id);
+      if (!m) return true;
+      chat.reply = m;
+      const who = m.sender === chat.me ? "yourself" : ((chat.conv && chat.conv.with_name) || "Someone");
+      $("rm-reply-text").innerHTML = `Replying to <b>${esc(who)}</b>`;
+      $("rm-reply").hidden = false;
+      t.closest(".dm-msg").classList.remove("tools");
+      $("ch-text").focus();
+      return true;
+    }
+    cmClosePickers();
+    react(t.dataset.emoji);
+    return true;
+  }
+  // The reaction picker closing takes its message's tools with it.
+  document.addEventListener("pointerdown", () => setTimeout(() => {
+    const open = emo.was && emo.was.closest(".dm-msg");
+    for (const r of document.querySelectorAll(".dm-msg.picking")) if (r !== open && !r.querySelector(".cm-picker")) r.classList.remove("picking");
+  }, 0), true);
   // Buyer: pay a request from this wallet, then mark it paid, in one go.
   $("ch-log").onclick = async (e) => {
     if (chat.ai) return aiClick(e);
     if (chat.room) return roomClick(e);
+    if (dmClick(e)) return;
     const orig = e.target.closest("[data-dm-orig]");
     if (orig) {
       const id = Number(orig.dataset.dmOrig);
@@ -18632,11 +18718,15 @@
     try {
       // Words and a GIF go as two messages, the words first, as the
       // group chat shows them.
-      if (body) { await post({ body }); $("ch-text").value = ""; growText(); }
+      // An answer goes with the first of them.
+      let reply = chat.reply && chat.id ? chat.reply.id : null;
+      const answering = (msg) => { if (reply) { msg.reply_to = reply; reply = null; } return msg; };
+      if (body) { await post(answering({ body })); $("ch-text").value = ""; growText(); }
       if (gif) {
-        await post({ gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } });
+        await post(answering({ gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } }));
         chat.gif = null; dmAttachPaint();
       }
+      chat.reply = null; $("rm-reply").hidden = true;
       await refreshChat(true);
     } catch (e) {
       // Said plainly, with their name: the message wasn't sent, and why.
@@ -19897,7 +19987,7 @@
   }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("rm-bans").hidden = true; });
   $("rm-bans").onclick = (e) => { if (e.target.closest("[data-rm-unban]")) roomClick(e); };
-  $("rm-reply-x").onclick = () => { room.reply = null; $("rm-reply").hidden = true; };
+  $("rm-reply-x").onclick = () => { if (chat.room) room.reply = null; else chat.reply = null; $("rm-reply").hidden = true; };
   function roomAttachPaint() {
     const box = $("rm-attach");
     box.innerHTML = room.gif ? `<div><img src="${esc(room.gif.preview || room.gif.url)}" alt="GIF"><button data-rm-unattach="gif" aria-label="Remove">✕</button></div>`

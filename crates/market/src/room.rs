@@ -1368,7 +1368,7 @@ mod tests {
         assert_eq!(changed[0]["link"]["url"], link);
         // A message between two people, the same; a link already fetched isn't again.
         let conversation = store.direct_conversation(maya, "Sam").unwrap();
-        let (message, _) = store.send(conversation, maya, &format!("this one {link}")).unwrap();
+        let (message, _) = store.send(conversation, maya, &format!("this one {link}"), None).unwrap();
         assert!(!store.link_message(message.id, link).unwrap());
         assert_eq!(store.message_link(message.id).unwrap().unwrap()["site"], "Example News");
     }
