@@ -23551,9 +23551,10 @@
   function ryOdo(el, v) {
     if (!el) return;
     const t = ryFmt(v);
-    if (el.dataset.len !== String(t.length)) {
+    const layout = t.replace(/\d/g, "#");
+    if (el.dataset.layout !== layout) {
       el.innerHTML = [...t].map((c) => /\d/.test(c) ? `<span class="d"><span class="s">${"0123456789".split("").map((n) => `<i>${n}</i>`).join("")}</span></span>` : `<span>${c}</span>`).join("");
-      el.dataset.len = String(t.length);
+      el.dataset.layout = layout;
     }
     const cols = el.querySelectorAll(".s");
     let k = 0;
@@ -23795,6 +23796,7 @@
     }
   }
   const RY_WHEN = (t) => ago(t);
+  const ryPayoutLabel = (p) => p.status === "paid" ? `Paid ${p.orn} ORN for ${ryShort(p.rays)} Rays` : `Paying ${p.orn} ORN for ${ryShort(p.rays)} Rays`;
   function ryPaintSheet() {
     const s = ry.s;
     if (!s) return;
@@ -23802,7 +23804,7 @@
     $("rays-sheet-num").textContent = ryShort(owed);
     $("rays-sheet-sub").textContent = s.reason ? `To earn: ${s.reason}.` : ryAbout(s, owed);
     const rows = [];
-    for (const p of s.payouts || []) rows.push({ at: p.at, html: `<div class="rays-row"><span class="rays-ico">${rySun()}</span><div class="rays-what"><span>${p.status === "paid" ? `Paid ${p.orn} ORN for ${ryShort(p.rays)} Rays` : `Paying ${p.orn} ORN for ${ryShort(p.rays)} Rays`}</span><small>${RY_WHEN(p.at)}</small></div></div>` });
+    for (const p of s.payouts || []) rows.push({ at: p.at, html: `<div class="rays-row"><span class="rays-ico">${rySun()}</span><div class="rays-what"><span>${ryPayoutLabel(p)}</span><small>${RY_WHEN(p.at)}</small></div></div>` });
     for (const e of s.events || []) {
       const face = e.from ? cmPerson(e.from.name, e.from.picture) : `<span class="rays-ico">${rySun()}</span>`;
       rows.push({ at: e.at, html: `<div class="rays-row${e.status === "dropped" ? " dropped" : ""}">${face}<div class="rays-what"><span>${esc(rySay(e))}</span><small>${e.status === "dropped" && e.reason ? `<span>${esc(e.reason)}</span> · ` : ""}<span>${RY_WHEN(e.at)}</span></small></div><span class="rays-amt" data-no-i18n>+${ryShort(e.rays)}</span></div>` });
@@ -23956,7 +23958,7 @@
     await ryWait(460);
     pay.hidden = true; a.cancel();
     for (const anim of pay.querySelectorAll("*")) for (const x of anim.getAnimations()) x.cancel();
-    if (p) ryToast(`Paid ${p.orn} ORN for ${ryShort(p.rays)} Rays`, 0, null);
+    if (p) ryToast(ryPayoutLabel(p), 0, null);
     ryPaying = null;
   };
   $("rays-pay-share").onclick = async () => {
