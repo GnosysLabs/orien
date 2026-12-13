@@ -3,7 +3,7 @@
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import Bell from '@lucide/svelte/icons/bell';
-  import Globe from '@lucide/svelte/icons/globe';
+  import Languages from '@lucide/svelte/icons/languages';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import Users from '@lucide/svelte/icons/users-round';
   import X from '@lucide/svelte/icons/x';
@@ -81,7 +81,7 @@
     {#if f.board}
       {#key f.you?.id}<Search bind:this={search}/>{/key}
       <button class="icon" aria-label="Translate posts" title="Translate posts" aria-pressed={f.translating}
-        disabled={f.pending.translate} onclick={() => f.toggleTranslation()}><Globe size={15}/></button>
+        disabled={f.pending.translate} onclick={() => f.toggleTranslation()}><Languages size={16}/></button>
       {#if f.you}
         <button class="icon bell" aria-label={t('Notifications')} title={t('Notifications')} onclick={() => f.dialog = { kind: 'notices' }}>
           <Bell size={16}/>{#if f.notices.some(n => n.unseen)}<i></i>{/if}
