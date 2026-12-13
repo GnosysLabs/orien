@@ -317,15 +317,14 @@
     <div class="drag" data-tauri-drag-region></div>
     <div class="locked">
       <Mark size={42}/>
-      <h1>Orien Wallet <span>2.0{import.meta.env.DEV ? ' Live' : ''}</span></h1>
+      <h1>Orien Wallet</h1>
       {#if import.meta.env.PROD && import.meta.env.VITE_ORIEN_LIVE === 'true'}
         <p>Live updates unavailable. Using the bundled interface.</p>
       {/if}
-      <p>Unlock your wallet and messages with Touch ID or your Mac password.</p>
       <button class="action" onclick={unlock} disabled={unlocking || !bridge}>
         <Lock size={15}/>{unlocking ? 'Opening…' : 'Unlock'}
       </button>
-      <p role="status">{bridge ? issue : 'Open Orien Wallet 2.0 on your Mac.'}</p>
+      {#if !bridge || issue}<p role="status">{bridge ? issue : 'Open Orien Wallet 2.0 on your Mac.'}</p>{/if}
     </div>
   {/if}
 </div>
