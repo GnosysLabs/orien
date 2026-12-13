@@ -150,6 +150,32 @@
       else if (reset || stick) bottom();
     });
   });
+  // Photos, GIFs and avatars load after the first paint and make the list
+  // taller. Opening a chat stays glued to the newest message through that,
+  // and so does a chat already at the bottom; scrolling up lets go.
+  $effect(() => {
+    const box = log;
+    if (!box) return;
+    const opened = Date.now();
+    let frame = 0, released = false;
+    const settle = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { if (!released && Date.now() - opened < 1500 || pinned) bottom(); });
+    };
+    const lift = () => { released = true; };
+    box.addEventListener('load', settle, true);
+    box.addEventListener('wheel', lift, { passive: true });
+    box.addEventListener('touchmove', lift, { passive: true });
+    const watch = new MutationObserver(settle);
+    watch.observe(box, { childList: true, subtree: true });
+    settle();
+    return () => {
+      cancelAnimationFrame(frame); watch.disconnect();
+      box.removeEventListener('load', settle, true);
+      box.removeEventListener('wheel', lift);
+      box.removeEventListener('touchmove', lift);
+    };
+  });
   function day(seconds: number) {
     const date = new Date(seconds * 1000);
     const now = new Date();
