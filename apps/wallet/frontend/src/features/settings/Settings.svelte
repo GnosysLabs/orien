@@ -324,7 +324,7 @@
 
         {:else if page === 'privacy' && device}
           <div class="group">
-            {@render preference('lock', 'Lock with Touch ID', 'Require Touch ID or your Mac password at startup. Manual locks and the one-minute away lock always require authentication.')}
+            {@render preference('lock', 'Lock on startup', 'Require authentication when you open the app. You can lock the wallet manually at any time.')}
             {@render preference('sync', 'Keep apps in your account', 'Sync supported mini-app data with your Orien Network account. Apps loaded from local folders stay on this Mac.')}
           </div>
 

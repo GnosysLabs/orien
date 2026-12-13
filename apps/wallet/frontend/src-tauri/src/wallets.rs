@@ -297,7 +297,7 @@ fn cache_address(root: &Path, wallet: &Wallet) -> Result<solana::Keypair, String
     Ok(key)
 }
 
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 fn backup_text(master: &[u8; 32]) -> String {
     let words = phrase::to_words(master)
         .chunks(4)
@@ -334,6 +334,18 @@ fn show_backup(app: &AppHandle, master: &[u8; 32]) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
+fn show_backup(app: &AppHandle, master: &[u8; 32]) -> Result<(), String> {
+    device::linux_dialog(
+        app,
+        "Write down your 24 recovery words",
+        backup_text(master),
+        true,
+    )
+    .map(|_| ())
+    .map_err(|_| "Cancelled.".into())
+}
+
 #[cfg(windows)]
 fn show_backup(app: &AppHandle, master: &[u8; 32]) -> Result<(), String> {
     let detail = backup_text(master).replace('\n', "\r\n");
@@ -342,7 +354,7 @@ fn show_backup(app: &AppHandle, master: &[u8; 32]) -> Result<(), String> {
         .map_err(|_| "Cancelled.".into())
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 fn show_backup(_: &AppHandle, _: &[u8; 32]) -> Result<(), String> {
     Err("unavailable".into())
 }

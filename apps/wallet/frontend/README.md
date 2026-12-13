@@ -1,6 +1,6 @@
 # Orien Wallet 2.0 frontend
 
-Orien Wallet 2.0 uses the Minimal layout in two builds. The Mac app reads an existing Orien profile after local authentication. The offline browser preview uses synthetic data. The released 1.x app still builds from `../ui`.
+Orien Wallet 2.0 uses the Minimal layout. Desktop builds read an existing Orien profile after local authentication. The offline browser preview uses synthetic data. The released 1.x app still builds from `../ui`.
 
 ## Why Svelte
 
@@ -42,13 +42,21 @@ Saving a Svelte component or CSS updates the open window. Replacing a component 
 
 A fresh installation opens Create wallet and Restore wallet directly. The native setup prompts collect the new wallet password and handle recovery words. The session stays closed until the encrypted wallet is saved. Existing profile data or a shared CLI wallet keeps the normal unlock path.
 
-The Windows setup dialogs are embedded in the executable. Before a Windows release, verify creation, cancellation, restore and returning-user unlock on Windows. Wallet setup does not enable Windows payments.
+Windows uses embedded setup dialogs. Linux uses GTK for setup and the desktop authentication agent for unlock. Use the lock button or Ctrl+L to lock manually on either platform. Changing focus or hiding the window leaves the session open.
+
+## Windows and Linux previews
+
+Build the desktop assets with `pnpm build:desktop`, then run `cargo build --release --locked --features tauri/custom-protocol` from `src-tauri` on the target machine. Keep the test executable separate from 1.x. Both versions use the same local wallet profile. Quit 1.x before testing. The Windows and Linux builds support first-wallet setup. The payment writer remains Mac-only.
+
+The Linux Debian bundle includes `network.orien.wallet2.policy` under `/usr/share/polkit-1/actions/`. A per-user install needs this file installed separately by an administrator before unlocking an existing profile. The action requires authentication by the active user each time. The wallet never needs to run as root.
+
+Before shipping, exercise creation, cancellation, restore and returning-user unlock on both platforms. Verify a signed upgrade from the released 1.x packages, including a rollback, and a follow-up 2.x update. Test an active miner, a stopped miner and a failed update with disposable profiles.
 
 ## Mac app
 
 Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools installed. The script creates and verifies `src-tauri/target/release/bundle/macos/Orien Wallet 2.0.app` for the current Mac. Installation and launch are manual. The app has its own bundle ID, `network.orien.wallet2.preview`, and its own window state and display preferences. The first window opens at 1200 × 768, limited to the available desktop. Subsequent launches restore the saved window size and position.
 
-- For an existing profile, click Unlock to authenticate with macOS by default. Turning off the startup prompt requires Mac authentication. Cmd+L and the one-minute away lock always require authentication to reopen. Unlocking grants no payment approval.
+- For an existing profile, click Unlock to authenticate with macOS by default. Turning off the startup prompt requires Mac authentication. Use the lock button or Cmd+L to lock manually. Switching apps or hiding the window leaves the session open. Unlocking grants no payment approval.
 - Each unlock starts at the current 1.x account. Click the wallet name or its icon to choose another saved wallet. The switcher shows the saved names, icons and ORN balances. It requests other balances only when opened. With more than four wallets, search by name or address. Hidden balances conceal the switcher.
 - The 2.0 selection lasts until lock. Rust accepts only a public address present in the local wallet list and uses the same `Wallet::peek` lookup as 1.x. For older unsealed wallets this may derive the address locally. No wallet file, path or signing key goes to the webview. Switching discards the previous view and invalidates pending results. No selection is written to 1.x.
 - Select Receive to see the wallet, network, full address, QR and copy action. The QR is generated locally with `uqr` and contains only the plain address. ORN uses the selected Orien address. SOL and USDC use the selected wallet's cached Solana public address. If the latter is missing or invalid, the app withholds the QR and copy action.
@@ -65,13 +73,13 @@ Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools inst
 - Settings → Edit Profile supports email sign-in, profile photos, banners, contact details and message privacy. The Network account, mini-app sync and Developer Mode are shared with Wallet 1.x. Signing out affects both apps. The browser preview uses sample data.
 - Link a new device copies the wallets with recovery words to a receiving device. Use only a code displayed by your own device. Compare the emoji on both screens before approving the copy with macOS. Wallet passwords are requested in a native secure field. Recovery words stay outside the webview.
 - Mac notifications are opt-in. The running app checks for increases in unread counts and new activity for the selected wallet at roughly 30-second intervals. Activity between checks can be missed. Closing to the menu bar keeps the process running. Quit from the menu bar to end it.
-- This computer controls login, background mode, automatic updates and idle sleep. Each bundle keeps its own choices. The bundled app can install newer signed 2.x releases. Live only checks for releases and continues to run the checkout.
+- This computer controls login, background mode, automatic updates and idle sleep. Each bundle keeps its own choices. Automatic updates default to off. The bundled Mac app can install newer signed 2.x releases. Reopen it to use the installed version. Live only checks for releases and continues to run the checkout.
 - For a release check, use disposable accounts and wallets. Exercise denied permissions, relaunch, login, closing to the menu bar and quitting, real notification delivery, a signed update, profile edits, referrals, reporting and pairing on two test devices. Never test device linking with a production wallet.
 
 ### Mining
 
 - Select Mining in the sidebar. Check the payout wallet and processor count before starting. Benchmark also starts mining if needed, measures several core counts and keeps mining at the recommended setting. Cancel restores the previous count. Stop mining ends both operations. A stop requested during RandomX preparation may take a minute.
-- Mining runs until you stop it or quit, including while locked. Switching wallets preserves the original payout address. Stop and start again to change it. The desktop preview has no updater and never consumes a 1.x resume request.
+- Mining runs until you stop it or quit, including while locked. Switching wallets preserves the original payout address. Stop and start again to change it. The desktop preview does not save a mining restart request when installing an update and ignores the 1.x resume flag.
 - Tuning starts from the 1.x core count or percentage and hardware-matched benchmark. Changes, the checkpoint cache and the device ID live in the 2.0 app data directory. The speed graph keeps up to 30 minutes in memory during an unlocked wallet visit. The expanded sidebar shows combined machine speed and offers quick controls after setup. Mining rewards opens the selected wallet’s ORN activity filter.
 - Your rigs uses the Network account signed in through 1.x. The native reporter sends the machine name and tag, system, version, public payout address, speed, core count, epoch and counted shares while mining, then reports the stop. The list refreshes every five seconds while open. Add a rig reveals a pairing code and a command for the selected wallet. Changing the code preserves existing pairings.
 - The Mac target uses the shared `mining.rs` engine, the repository’s patched RandomX and the 1.x JIT entitlement. Large-page setup is only shown where supported. An optional host can supply `WalletBridge.controls.miner` including Android charge and pause state. Without a miner bridge, reward history is still accessible.

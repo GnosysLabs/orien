@@ -1,4 +1,5 @@
-//! A separate macOS app. Never start the production wallet's services.
+//! A separate desktop app. Never start the production wallet's services.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 #[allow(dead_code)]
 #[path = "../../../src/activity.rs"]
 mod activity;
@@ -59,17 +60,17 @@ mod send;
 mod settings;
 mod solana;
 mod stake;
+#[allow(dead_code)]
+#[path = "../../../src/staking.rs"]
+mod staking;
 mod transfers;
 mod wallets;
 #[cfg(windows)]
 mod windows_prompt;
-#[allow(dead_code)]
-#[path = "../../../src/staking.rs"]
-mod staking;
 
 use miner::head_file;
 use std::sync::Mutex;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_window_state::StateFlags;
 
@@ -80,7 +81,6 @@ const LOCKED: &str = "locked";
 struct Session {
     generation: u64,
     open: bool,
-    away: Option<SystemTime>,
 }
 
 impl Session {
@@ -88,20 +88,9 @@ impl Session {
         linking::invalidate();
         self.generation += 1;
         self.open = false;
-        self.away = None;
     }
 
-    fn expire(&mut self) {
-        if self
-            .away
-            .is_some_and(|at| at.elapsed().unwrap_or(Duration::MAX) >= Duration::from_secs(60))
-        {
-            self.lock();
-        }
-    }
-
-    fn check(&mut self, generation: u64) -> Result<()> {
-        self.expire();
+    fn check(&self, generation: u64) -> Result<()> {
         if !self.open || generation != self.generation {
             return Err(LOCKED);
         }
@@ -134,6 +123,7 @@ fn authenticate(reason: &str) -> Result<()> {
         .biometrics(Some(BiometricStrength::Strong))
         .password(true)
         .companion(true)
+        .action_ids(["network.orien.wallet2.authenticate"])
         .build()
         .ok_or(LOCKED)?;
     let (tx, rx) = std::sync::mpsc::channel();
@@ -168,6 +158,12 @@ async fn open_session(app: AppHandle, automatic: bool) -> Result<Option<u64>> {
         state.generation
     };
     if !automatic {
+        #[cfg(target_os = "linux")]
+        if !std::path::Path::new("/usr/share/polkit-1/actions/network.orien.wallet2.policy")
+            .is_file()
+        {
+            return Err("linux-auth");
+        }
         tauri::async_runtime::spawn_blocking(|| {
             authenticate("access your wallet and messages in Orien Wallet 2.0")
         })
@@ -300,23 +296,9 @@ fn main() {
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
                 && device::background()
+                && window.hide().is_ok()
             {
-                if window.hide().is_ok() {
-                    api.prevent_close();
-                    let mut state = session(window.app_handle());
-                    if state.open {
-                        state.away.get_or_insert_with(SystemTime::now);
-                    }
-                }
-            }
-            if let tauri::WindowEvent::Focused(focused) = event {
-                let mut state = session(window.app_handle());
-                state.expire();
-                if *focused {
-                    state.away = None;
-                } else if state.open {
-                    state.away.get_or_insert_with(SystemTime::now);
-                }
+                api.prevent_close();
             }
         })
         .invoke_handler(apps::wallet_only(tauri::generate_handler![
@@ -358,10 +340,10 @@ fn main() {
         ]))
         .build(context)
         .expect("Could not start Orien Wallet 2.0")
-        .run(|app, event| {
+        .run(|_app, _event| {
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen { .. } = event {
-                device::show(app);
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                device::show(_app);
             }
         });
 }
@@ -371,17 +353,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn late_results_are_rejected_after_relock_or_time_away() {
+    fn manual_lock_rejects_late_results_even_after_reopening() {
         let mut state = Session {
             generation: 3,
             open: true,
-            away: None,
         };
         assert!(state.check(3).is_ok());
         state.lock();
+        assert!(state.check(3).is_err());
+        assert!(state.check(4).is_err());
         state.open = true;
         assert!(state.check(3).is_err());
-        state.away = Some(SystemTime::now() - Duration::from_secs(61));
-        assert!(state.check(4).is_err());
+        assert!(state.check(4).is_ok());
     }
 }

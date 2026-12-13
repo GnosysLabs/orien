@@ -3,7 +3,7 @@ export const labels = [
   'My Apps', 'Discover', 'In development', 'Load a folder', 'Explore Discover', 'Screenshots',
   'Add', 'Update', 'Permissions', 'Servers', 'Read a folder you choose', 'Search apps',
   'Edit Profile', 'Link a new device', 'Privacy and security', 'Referrals', 'Browser Extensions',
-  'Developers', 'User Guide', 'Report a Problem', 'Rays chime', 'Lock with Touch ID',
+  'Developers', 'User Guide', 'Report a Problem', 'Rays chime', 'Lock on startup',
   'Keep apps in your account', 'ORN received', 'Open at login', 'Keep running when closed',
   'Update automatically', 'Keep this computer awake', 'Developer Mode', 'How to build an app',
   'Version', 'Official Website', 'Social Links', 'Privacy policy', 'Terms of service', 'Check for updates',

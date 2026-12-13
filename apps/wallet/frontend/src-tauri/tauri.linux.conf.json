@@ -1,0 +1,12 @@
+{
+  "bundle": {
+    "targets": ["deb"],
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/share/polkit-1/actions/network.orien.wallet2.policy": "network.orien.wallet2.policy"
+        }
+      }
+    }
+  }
+}

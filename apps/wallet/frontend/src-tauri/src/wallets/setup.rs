@@ -8,7 +8,7 @@ use tauri::AppHandle;
 
 // Fail closed on unreadable or unrecognized data, including a saved Network
 // login, missing registered wallets, and unregistered wallet files. A failed
-// attempt can leave an empty wallets directory or a Windows writer lock.
+// attempt can leave an empty wallets directory or a writer lock.
 fn pristine(root: &Path, shared: &Path, pending: Option<&Path>) -> io::Result<bool> {
     for path in [shared, &session_path(shared)] {
         match fs::symlink_metadata(path) {
@@ -29,7 +29,7 @@ fn pristine(root: &Path, shared: &Path, pending: Option<&Path>) -> io::Result<bo
         let kind = item.file_type()?;
         match item.file_name().to_str() {
             Some(".DS_Store") if kind.is_file() => {}
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             Some(".setup.lock") if kind.is_file() && item.metadata()?.len() == 0 => {}
             Some("wallets") if kind.is_dir() => {
                 for wallet in fs::read_dir(item.path())? {
@@ -77,9 +77,9 @@ pub async fn create_first_wallet(
             }
         };
         verify(None)?;
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "linux")))]
         let _writer = crate::payments::lock_directory(&root, &shared)?;
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         let _writer = setup_lock(&root)?;
         verify(None)?;
 
@@ -99,7 +99,7 @@ pub async fn create_first_wallet(
                 return Err(LOCKED.into());
             }
             drop(state);
-            #[cfg(not(windows))]
+            #[cfg(not(any(windows, target_os = "linux")))]
             crate::payments::available(&shared)?;
             verify(pending.map(|(path, _)| path))
         })?;
@@ -117,9 +117,9 @@ pub async fn create_first_wallet(
     .map_err(|_| "Could not finish wallet setup.")?
 }
 
-// The Mac writer locks a directory. Use a stable file on Windows, scoped
-// only to first creation. This does not enable any payment commands.
-#[cfg(windows)]
+// Serialize setup independently of the Mac payment writer. This lock
+// only protects first creation and never enables payment commands.
+#[cfg(any(windows, target_os = "linux"))]
 fn setup_lock(root: &Path) -> Result<fs::File, String> {
     if tauri::is_dev() {
         return Err("Open the bundled app to set up your wallet.".into());

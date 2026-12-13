@@ -420,7 +420,76 @@ pub fn windows_dialog(
     rx.recv().ok().flatten().ok_or("cancelled")
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(target_os = "linux")]
+pub fn secure_input(app: &AppHandle, title: &'static str, detail: String) -> Result<String> {
+    linux_dialog(app, title, detail, false)
+}
+
+// Run only on GTK's main thread. The webview receives neither the secret
+// typed into the masked entry nor the recovery words shown for backup.
+#[cfg(target_os = "linux")]
+pub fn linux_dialog(
+    app: &AppHandle,
+    title: &'static str,
+    detail: String,
+    backup: bool,
+) -> Result<String> {
+    use gtk::{Dialog, DialogFlags, Entry, InputPurpose, Label, ResponseType, prelude::*};
+    let window = app.get_webview_window("main").ok_or("unavailable")?;
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    app.run_on_main_thread(move || {
+        let Ok(parent) = window.gtk_window() else {
+            return;
+        };
+        let confirm = if backup {
+            "I saved my words"
+        } else {
+            "Continue"
+        };
+        let dialog = Dialog::with_buttons(
+            Some(title),
+            Some(&parent),
+            DialogFlags::MODAL | DialogFlags::DESTROY_WITH_PARENT,
+            &[
+                ("Cancel", ResponseType::Cancel),
+                (confirm, ResponseType::Ok),
+            ],
+        );
+        let area = dialog.content_area();
+        area.set_margin(18);
+        area.set_spacing(16);
+        let label = Label::new(Some(&detail));
+        label.set_line_wrap(true);
+        label.set_max_width_chars(56);
+        label.set_xalign(0.);
+        area.add(&label);
+        let entry = Entry::new();
+        if backup {
+            dialog.set_default_response(ResponseType::Cancel);
+        } else {
+            entry.set_visibility(false);
+            entry.set_input_purpose(InputPurpose::Password);
+            entry.set_activates_default(true);
+            area.add(&entry);
+            dialog.set_default_response(ResponseType::Ok);
+            entry.grab_focus();
+        }
+        dialog.show_all();
+        let answer = (dialog.run() == ResponseType::Ok).then(|| entry.text().to_string());
+        entry.set_text("");
+        label.set_text("");
+        dialog.close();
+        let _ = tx.send(answer);
+    })
+    .map_err(|_| "unavailable")?;
+    rx.recv()
+        .ok()
+        .flatten()
+        .filter(|s| backup || !s.is_empty())
+        .ok_or("cancelled")
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 pub fn secure_input(_: &AppHandle, _: &'static str, _: String) -> Result<String> {
     Err("unavailable")
 }

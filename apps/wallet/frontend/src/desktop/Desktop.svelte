@@ -37,7 +37,6 @@
   let refreshing = $state(false);
   let loadingTokens = $state(false);
   let issue = $state('');
-  let away = 0;
   // Generation protects the unlock session. Revision also retires requests on A → B → A.
   let revision = 0;
 
@@ -70,7 +69,6 @@
     view.expanded = false;
     issue = '';
     refreshing = loadingTokens = false;
-    away = 0;
     void bridge?.core.invoke('lock').catch(() => {});
   }
 
@@ -78,6 +76,7 @@
     lock();
     switch (error) {
       case 'locked': issue = 'Locked. Unlock to continue.'; break;
+      case 'linux-auth': issue = 'Open “Install Orien Wallet Authentication” from Applications, then try Unlock again.'; break;
       case 'missing': issue = 'The selected Orien wallet could not be found on this computer.'; break;
       case 'changed': issue = 'Your active wallet changed. Unlock to reload it.'; break;
       case 'history': issue = 'Local history could not be read. Your files are unchanged.'; break;
@@ -347,21 +346,15 @@
     if (unit !== 'ORN' && !tokens) void readTokens();
   }
 
-  function onBlur() {
-    if (generation && !away) away = Date.now();
-  }
-
   async function onFocus() {
     if (!generation || !bridge) return;
-    if (away && Date.now() - away >= 60_000) return lock();
-    away = 0;
     const id = generation;
     try { await bridge.core.invoke('check_session', { generation: id }); }
     catch { if (id === generation) lock(); }
   }
 
   function shortcut(event: KeyboardEvent) {
-    if (!generation || !event.metaKey) return;
+    if (!generation || !(event.metaKey || event.ctrlKey)) return;
     switch (event.key.toLowerCase()) {
       case 'l': event.preventDefault(); lock(); break;
       case 'r': event.preventDefault(); manualRefresh(); break;
@@ -370,15 +363,12 @@
 
   onMount(() => {
     void launch();
-    const timeout = setInterval(() => {
-      if (away && Date.now() - away >= 60_000) lock();
-    }, 1000);
-    const poll = setInterval(() => { if (!away && !document.hidden) void refresh(); }, 60_000);
-    return () => { clearInterval(timeout); clearInterval(poll); };
+    const poll = setInterval(() => { if (document.hasFocus() && !document.hidden) void refresh(); }, 60_000);
+    return () => clearInterval(poll);
   });
 </script>
 
-<svelte:window onblur={onBlur} onfocus={onFocus} onkeydown={shortcut}/>
+<svelte:window onfocus={onFocus} onkeydown={shortcut}/>
 <div class="orien desktop" data-theme={settings.theme} lang={settings.language}>
   {#if profile}
     {@const account = controls.community && new Account(controls.community)}
@@ -390,7 +380,7 @@
           {#if pageBusy === undefined && profile?.historyLocal && !refreshing && currency === 'ORN'}<span>Local history</span>{/if}
           <button class="icon" disabled={busy} aria-label="Refresh"
             title="Refresh (⌘R)" onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>
-          <button class="icon" title="Lock (⌘L)" aria-label="Lock" onclick={lock}><Lock size={15}/></button>
+          <button class="icon" title="Lock" aria-label="Lock" onclick={lock}><Lock size={15}/></button>
           {#if account}
             <AccountMenu {account} onWallets={() => workspace?.manageWallets()}
               onView={name => workspace?.showProfile(name)} onEdit={() => workspace?.editProfile()}

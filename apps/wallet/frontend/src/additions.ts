@@ -20,6 +20,13 @@ const translations: Record<string, string[]> = {
   'zh-TW': ['可用餘額','付款詳情','搜尋','篩選','從舊到新','從新到舊','每小時結算','網路費用','日期','應用程式','訂單編號','簽章','全部時間','30 天','新訊息','未讀','群組','已編輯','搜尋訊息','公開','私訊'],
 };
 
+const startupLock: Record<string, string> = {
+  de: 'Beim Start sperren', es: 'Bloquear al iniciar', fr: 'Verrouiller au démarrage',
+  hi: 'शुरू होने पर लॉक करें', id: 'Kunci saat dibuka', ja: '起動時にロック', ko: '시작 시 잠금',
+  nl: 'Vergrendelen bij opstarten', pt: 'Bloquear ao iniciar', ru: 'Блокировать при запуске',
+  tr: 'Başlangıçta kilitle', vi: 'Khóa khi khởi động', zh: '启动时锁定', 'zh-TW': '啟動時鎖定',
+};
+
 const paymentActions: Record<string, [string, string, string]> = {
   de: ['Zahlung prüfen', 'Ausstehende Zahlung prüfen', 'Zahlung fortsetzen'],
   es: ['Revisar pago', 'Revisar pago pendiente', 'Reanudar pago'],
@@ -62,6 +69,7 @@ export function additionalLabels(code: string) {
   const [review, pending, resume] = paymentActions[code]!;
   return {
     ...Object.fromEntries(keys.map((key, i) => [key, words[i]!])),
+    'Lock on startup': startupLock[code]!,
     Exchanges: exchanges, 'Independent exchange': independent, Social: social,
     'Review payment': review, 'Review pending payment': pending, 'Resume payment': resume,
   };
