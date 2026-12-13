@@ -674,6 +674,37 @@ impl Store {
         Ok(out)
     }
 
+    /// People `viewer` might put in a group: those they've talked with
+    /// first, then anyone whose name matches, never anyone blocked either
+    /// way or suspended. At most ten.
+    pub fn group_people(&self, viewer: i64, query: &str) -> Result<Vec<Value>> {
+        let query: String = query.trim().trim_start_matches('@').chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').take(20).collect();
+        let lower = query.to_ascii_lowercase();
+        let hidden = "a.id IN (SELECT account FROM suspended)
+             OR a.id IN (SELECT blocker FROM blocks WHERE blocked = ?1 UNION SELECT blocked FROM blocks WHERE blocker = ?1)";
+        let mut statement = self.db.prepare(&format!(
+            "SELECT a.id, a.name, a.picture, 0 AS rank, MAX(c.updated) AS recent
+             FROM conversations c JOIN accounts a ON a.id = CASE WHEN c.buyer = ?1 THEN c.seller ELSE c.buyer END
+             WHERE (c.buyer = ?1 OR c.seller = ?1) AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation = c.id)
+               AND instr(lower(a.name), ?2) > 0 AND NOT ({hidden})
+             GROUP BY a.id
+             UNION ALL
+             SELECT a.id, a.name, a.picture, 1, 0 FROM accounts a
+             WHERE ?2 != '' AND lower(a.name) LIKE ?2 || '%' AND a.id != ?1 AND NOT ({hidden})
+             ORDER BY 4, 5 DESC, 2 COLLATE NOCASE LIMIT 30"
+        ))?;
+        let rows: Vec<(i64, String, Option<String>)> =
+            statement.query_map(params![viewer, lower], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?.collect::<rusqlite::Result<_>>()?;
+        let mut out: Vec<Value> = Vec::new();
+        for (id, name, picture) in rows {
+            if out.len() >= 10 || out.iter().any(|p| p["id"] == id) || !self.takes_messages(viewer, id)? {
+                continue;
+            }
+            out.push(json!({ "id": id, "name": name, "picture": picture }));
+        }
+        Ok(out)
+    }
+
     /// Who of `typing` are in the group and not blocked by `viewer`, by name.
     pub fn group_typing(&self, group: i64, viewer: i64, typing: &[i64]) -> Result<Value> {
         let mut people = Vec::new();
@@ -689,6 +720,7 @@ impl Store {
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/market/groups", get(list).post(create))
+        .route("/api/market/groups/people", get(people))
         .route("/api/market/groups/{id}", get(page).put(rename))
         .route("/api/market/groups/{id}/messages", post(send))
         .route("/api/market/groups/{id}/messages/{message}", put(edit).delete(delete))
@@ -705,6 +737,17 @@ fn private(answer: Value) -> Response {
 async fn list(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response, Failure> {
     let account = app.signed_in(&headers)?;
     Ok(private(json!({ "groups": app.store().groups_of(account)? })))
+}
+
+#[derive(Deserialize)]
+pub struct PeopleAsk {
+    #[serde(default)]
+    q: String,
+}
+
+async fn people(State(app): State<Arc<App>>, headers: HeaderMap, Query(ask): Query<PeopleAsk>) -> Result<Response, Failure> {
+    let account = app.signed_in(&headers)?;
+    Ok(private(json!({ "people": app.store().group_people(account, &ask.q)? })))
 }
 
 #[derive(Deserialize)]
@@ -910,6 +953,20 @@ mod tests {
         let page = store.group_page(g, maya, None, true).unwrap();
         let last = page["messages"].as_array().unwrap().last().unwrap().clone();
         assert_eq!(last["reply_to"]["body"], "hi all");
+    }
+
+    #[test]
+    fn the_picker_offers_people_talked_with_then_names() {
+        let (store, maya, sam, ana, joe) = people();
+        let c = store.direct_conversation(maya, "Joe").unwrap();
+        store.send(c, maya, "hi", None).unwrap();
+        let all: Vec<String> = store.group_people(maya, "").unwrap().iter().map(|p| p["name"].as_str().unwrap().to_string()).collect();
+        assert_eq!(all, vec!["Joe"], "with nothing typed, those talked with");
+        let a: Vec<String> = store.group_people(maya, "a").unwrap().iter().map(|p| p["name"].as_str().unwrap().to_string()).collect();
+        assert_eq!(a, vec!["Ana"]);
+        store.block_account(sam, maya, true).unwrap();
+        assert!(store.group_people(maya, "sa").unwrap().is_empty(), "not someone who blocked you");
+        let _ = (ana, joe);
     }
 
     #[test]
