@@ -30,8 +30,8 @@
       ['Settings', 'Wallets'],
       'Create or restore a wallet, or edit its name and icon. Forgetting a wallet leaves its file on this computer.',
       'Sign in to your Orien Network account.',
-      ['Wallets', 'Verify wallet'],
-      'Review the fee before linking your public addresses. Return here to finish verification if needed.',
+      ['Wallets', 'Link wallet'],
+      'Review the fee before linking your public addresses. Return here to finish linking if needed.',
     ] },
     { group: 'Your wallet', title: 'Payment details', steps: [
       'Select the currency at the top of the wallet.',

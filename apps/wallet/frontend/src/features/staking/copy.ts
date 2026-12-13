@@ -59,7 +59,7 @@ export function stakingMessage(text: string, t: Display['t'], format: Display['f
     case "It is not one of this hour's validators, so coins behind it would earn nothing.":
       return t("It isn't one of this hour's validators, so ORN behind it would earn nothing.");
     case "Nobody has put a name to it. Its operator verifies the validator's wallet in Orien Wallet, and their profile shows here.":
-      return t('Verify the validator’s wallet in Orien Wallet to show your profile here.');
+      return t('Link this wallet to your profile first. That shows the validator is yours.');
     case 'Whether its operator has set a commission could not be read just now.':
       return t('The commission status is temporarily unavailable.');
   }

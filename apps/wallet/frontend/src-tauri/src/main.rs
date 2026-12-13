@@ -90,6 +90,7 @@ struct Session {
     generation: u64,
     open: bool,
     payment_owner: Option<String>,
+    payment_names: payments::NetworkNames,
     #[cfg(windows)]
     payment_unlock: windows_unlock::Unlock,
 }
@@ -100,6 +101,7 @@ impl Session {
         self.generation += 1;
         self.open = false;
         self.payment_owner = None;
+        self.payment_names = Default::default();
         #[cfg(windows)]
         {
             self.payment_unlock = Default::default();
@@ -415,6 +417,7 @@ mod tests {
             generation: 3,
             open: true,
             payment_owner: Some("alice".into()),
+            payment_names: Default::default(),
             #[cfg(windows)]
             payment_unlock: Default::default(),
         };

@@ -134,8 +134,8 @@
       {#if !people.length}<p class="notice">{t('Nothing here yet.')}</p>{/if}
     {:catch e}<p role="alert">{problem(e)}</p>{/await}
   {:else if dialog.kind === 'join'}
-    <p>{f.you ? 'Verify a wallet on your Orien Network profile to continue.' : 'Sign in to Orien Network and verify a wallet to continue.'}</p>
-    <button class="action primary" onclick={() => { close(); manageWallets(); }}>{f.you ? 'Verify wallet' : t('Sign in')}</button>
+    <p>{t(f.you ? 'Link one of your wallets to your Orien Network profile to post, reply and react.' : 'Sign in to Orien Network to link a wallet.')}</p>
+    <button class="action primary" onclick={() => { close(); manageWallets(); }}>{t(f.you ? 'Link a wallet' : 'Sign in')}</button>
   {:else if dialog.kind === 'moderate'}
     {@const person = dialog.person}
     {@const post = dialog.post}

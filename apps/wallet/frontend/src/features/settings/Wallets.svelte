@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Identity } from '../account/account.svelte.ts';
   import { useProfiles } from '../activity/profiles.ts';
   import Avatar from '../messages/Avatar.svelte';
   import UserLabel from '../messages/UserLabel.svelte';
@@ -15,7 +16,8 @@
   import SignIn from './SignIn.svelte';
 
   const { t, format } = display();
-  let { manager, snapshot, service, choose, refreshWallet, onChanged }: {
+  let { manager, snapshot, service, choose, refreshWallet, onChanged, identity }: {
+    identity?: Identity | null;
     manager: WalletManager; snapshot: Snapshot; service?: SettingsService;
     choose: (address: string) => void; refreshWallet: () => Promise<void> | undefined;
     onChanged?: () => void;
@@ -23,6 +25,12 @@
   type Mode = 'edit' | 'forget' | 'unlink' | 'review';
   const profiles = useProfiles();
   let links = $state.raw<Links>();
+  // The title bar may already have the photo, even on desktop builds
+  // whose wallet list only includes the account ID and name.
+  const viewer = $derived(identity && identity.id === links?.account ? identity : undefined);
+  const picture = $derived(links?.picture || viewer?.picture);
+  const loadPicture = (file: string) => viewer?.src && viewer.picture === file
+    ? Promise.resolve(viewer.src) : profiles().picture(file);
   let loading = $state(true);
   let signedOut = $state(false);
   let networkIssue = $state('');
@@ -45,8 +53,8 @@
       const link = links?.wallets.find(w => w.address === address);
       const sol = wallet?.solanaAddress ?? (address === owner ? snapshot.solanaAddress : null) ?? link?.solanaAddress;
       const linked = !!(link?.verified && link.solanaAddress);
-      const status = linked ? t('Verified') : link?.verified ? t('ORN verified') : link?.submitted ? t('Awaiting confirmation')
-        : link ? t('Verification started') : t('Unverified');
+      const status = linked ? t('Linked') : link?.verified ? t('ORN linked') : link?.submitted ? t('Awaiting confirmation')
+        : link ? t('In progress') : t('Not linked yet');
       return { address, wallet, link, sol, linked, status, title: wallet?.name || link?.name || t('Network wallet') };
     });
   });
@@ -96,7 +104,7 @@
     if (!links || disabled) return;
     reset();
     selected = address;
-    busy = t('Checking verification…');
+    busy = t('Checking Orien Network…');
     const account = links.account;
     try {
       review = await manager.quote(address, account);
@@ -112,7 +120,7 @@
     const address = selected;
     const action = mode;
     issue = '';
-    busy = action === 'review' ? t('Verifying both addresses…') : t('Saving…');
+    busy = action === 'review' ? t('Linking…') : t('Saving…');
     try {
       if (action === 'edit') {
         const row = local.find(w => w.address === address);
@@ -153,12 +161,12 @@
   {#if loading}
     <p role="status">{t('Checking Orien Network…')}</p>
   {:else if links}
-    {@const [before, after] = t('Verified addresses appear on {0}’s Orien Network profile.').split('{0}')}
-    <p>{before}<strong><UserLabel person={links} load={profiles().picture} label={'@' + links.name} size={22}/></strong>{after}</p>
+    {@const [before, after] = t('Linked wallets appear on {0}’s Orien Network profile.').split('{0}')}
+    <p>{before}<strong><UserLabel person={{ name: links.name, picture }} load={loadPicture} label={'@' + links.name} size={22}/></strong>{after}</p>
   {:else if signedOut && service}
     <SignIn {service} onSignedIn={() => { onChanged?.(); void load(); }}/>
   {:else}
-    <p role="alert">{networkIssue || t('Sign in to Orien Network to verify a wallet.')}</p>
+    <p role="alert">{networkIssue || t('Sign in to Orien Network to link a wallet.')}</p>
     <button class="action" disabled={disabled} onclick={refresh}>{t('Try again')}</button>
   {/if}
 </div>
@@ -199,22 +207,22 @@
     {:else if active && mode === 'review' && review && links}
       <div class="detail">
         <strong class="line">
-          <Avatar name={links.name} file={links.picture} load={profiles().picture} size={26}/>
-          {format('Verify {0} for {1}', title, '@' + links.name)}
+          <Avatar name={links.name} file={picture} load={loadPicture} size={26}/>
+          {format('Link {0} to {1}', title, '@' + links.name)}
         </strong>
         <p>{t('Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.')}</p>
         {#if review.payment}
           {@render addressLine(t('Send to'), review.to)}
           <dl>
-            <dt>{t('Verification payment')}</dt><dd>{review.payment} ORN</dd>
+            <dt>{t('Wallet linking fee')}</dt><dd>{review.payment} ORN</dd>
             <dt>{t('Network fee')}</dt><dd>{review.fee} ORN</dd>
             <dt>{t('Total')}</dt><dd>{review.total} ORN</dd>
           </dl>
         {:else}
-          <p>{review.waiting ? t('Your ORN payment was submitted.') : t('ORN is already verified.')} {t('No additional payment is needed.')}</p>
+          <p>{review.waiting ? t('Your ORN payment was submitted.') : t('ORN is already linked.')} {t('No additional payment is needed.')}</p>
         {/if}
         <div class="line">
-          <button class="action primary" disabled={!!busy} onclick={apply}>{review.payment ? t('Pay and verify') : t('Finish verification')}</button>
+          <button class="action primary" disabled={!!busy} onclick={apply}>{review.payment ? t('Send and link') : t('Finish linking')}</button>
           <button class="action" disabled={!!busy} onclick={() => { reset(); void load(); }}>{t('Cancel')}</button>
         </div>
       </div>
@@ -224,7 +232,7 @@
           <p>{t('Remove this wallet from the list on this computer? Its file and Network link will stay in place. Make sure you have a backup.')}</p>
         {:else if links}
           {@const [before, after] = t('Remove this wallet from {0}’s profile? Your local wallet and funds stay in place. Linking again may require a new payment.').split('{0}')}
-          <p>{before}<UserLabel person={links} load={profiles().picture} label={'@' + links.name} size={22}/>{after}</p>
+          <p>{before}<UserLabel person={{ name: links.name, picture }} load={loadPicture} label={'@' + links.name} size={22}/>{after}</p>
         {/if}
         <div class="line">
           <button class="action danger" disabled={!!busy} onclick={apply}>{mode === 'forget' ? t('Forget wallet') : t('Unlink wallet')}</button>
@@ -235,14 +243,14 @@
       <div class="line actions">
         {#if wallet && links && !linked}
           <button class="action" disabled={disabled || loading} onclick={() => quote(address)}>
-            {link?.verified || link?.submitted ? t('Finish verification') : t('Verify wallet')}
+            {link?.verified || link?.submitted ? t('Finish linking') : t('Link wallet')}
           </button>
         {/if}
         {#if wallet && !current}<button class="action" disabled={disabled} onclick={() => choose(address)}>{t('Switch to wallet')}</button>{/if}
         {#if wallet}<button class="action" disabled={disabled} onclick={() => edit(address)}><Pencil size={13}/>{t('Edit')}</button>{/if}
         {#if link}
           <button class="link end" disabled={disabled || loading} onclick={() => { reset(); selected = address; mode = 'unlink'; }}>
-            {link.verified ? t('Unlink') : t('Cancel verification')}
+            {link.verified ? t('Unlink') : t('Cancel linking')}
           </button>
         {/if}
       </div>

@@ -406,7 +406,7 @@
   {#if !profile}<div class="drag" data-tauri-drag-region></div>{/if}
   {#if profile}
     {@const account = controls.community && new Account(controls.community)}
-    <Workspace bind:this={workspace} {controls} viewer={account?.you?.id} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}
+    <Workspace bind:this={workspace} {controls} viewer={account?.you?.id} identity={account?.you} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}
       refreshWallet={() => refresh(true)} profileSaved={() => account?.refresh()}>
       {#snippet banner(pageBusy?: boolean)}
         {@const busy = pageBusy ?? (refreshing || loadingTokens)}

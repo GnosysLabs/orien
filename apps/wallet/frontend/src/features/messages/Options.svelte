@@ -165,7 +165,7 @@
       <div class="line"><Avatar name={p.name} file={p.picture} load={picture} size={46}/><h3>@{p.name}</h3></div>
       {#if p.bio}<p>{p.bio}</p>{/if}
       {#if profile}
-        <small>{profile.wallets?.length ? 'Verified wallet · ' : ''}{profile.swaps_done ?? 0} swaps</small>
+        <small>{profile.wallets?.length ? t('Linked wallet') + ' · ' : ''}{profile.swaps_done ?? 0} swaps</small>
         {#if viewer && viewer !== p.id}
           {#if room && page?.you?.verified && !page.you.banned && draft && !draft.edit && !draft.sending}
             <button class="action" onclick={() => {

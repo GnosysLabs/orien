@@ -13,7 +13,13 @@ use orien_net::{
     unlock::{Signing, session_path},
 };
 use serde::{Deserialize, Serialize};
-use std::{fs, io::Read, path::Path, time::Duration};
+use std::{
+    collections::HashMap,
+    fs,
+    io::Read,
+    path::Path,
+    time::{Duration, Instant},
+};
 use tauri::{AppHandle, Manager};
 use zeroize::Zeroizing;
 
@@ -514,6 +520,95 @@ pub(crate) fn manage_approval(
     Ok(())
 }
 
+// Only native lookup results can supply a Network identity. Never accept
+// display text from the webview as part of a payment approval.
+#[derive(Default)]
+pub(crate) struct NetworkNames(HashMap<String, (String, Instant)>);
+
+impl NetworkNames {
+    const LIFETIME: Duration = Duration::from_secs(300);
+
+    fn record(&mut self, address: &str, name: Option<&str>) {
+        self.0.remove(address);
+        if let Some(name) = name.filter(|n| {
+            (3..=20).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        }) {
+            if self.0.len() >= 1024 {
+                self.0.retain(|_, (_, at)| at.elapsed() < Self::LIFETIME);
+                if self.0.len() >= 1024 {
+                    self.0.clear();
+                }
+            }
+            self.0
+                .insert(address.to_owned(), (format!("@{name}"), Instant::now()));
+        }
+    }
+
+    fn get(&self, address: &str) -> Option<&str> {
+        let (name, at) = self.0.get(address)?;
+        (at.elapsed() < Self::LIFETIME).then_some(name)
+    }
+}
+
+fn approval_label(address: &str, label: Option<&str>) -> String {
+    // Match the address shown on Review. Keep both ends visible for
+    // contacts with similar names and users with multiple linked wallets.
+    let short = if address.is_ascii() && address.len() > 24 {
+        format!("{}…{}", &address[..8], &address[address.len() - 6..])
+    } else {
+        address.to_owned()
+    };
+    let Some(name) = label.map(str::trim).filter(|s| !s.is_empty()) else {
+        return short;
+    };
+    if name.chars().any(|c| {
+        c.is_control()
+            || matches!(c,
+        '\u{061c}' | '\u{200e}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+    }) {
+        return short;
+    }
+    let mut chars = name.chars();
+    let mut name: String = chars.by_ref().take(28).collect();
+    if chars.next().is_some() {
+        name.push('…');
+    }
+    format!("{name} ({short})")
+}
+
+pub(crate) fn payment_names(
+    app: &AppHandle,
+    profile: &Profile,
+    from: &str,
+    to: &str,
+) -> (String, String) {
+    static OFFICIAL: std::sync::LazyLock<HashMap<&str, &str>> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("../../src/services/official.json"))
+            .expect("bundled wallet names")
+    });
+    let contacts = contacts::list(&profile.root);
+    let contact = contacts.iter().find(|entry| {
+        entry.address == to || (contacts::is_orien(to) && entry.address.eq_ignore_ascii_case(to))
+    });
+    let wallet = |address: &str| {
+        profile
+            .wallets
+            .iter()
+            .find(|w| w.address == address || w.solana_address.as_deref() == Some(address))
+            .map(|w| w.name.as_str())
+    };
+    let state = crate::session(app);
+    let names = &state.payment_names;
+    let sender = names.get(from).or_else(|| wallet(from));
+    let recipient = OFFICIAL
+        .get(to)
+        .copied()
+        .or_else(|| wallet(to))
+        .or_else(|| contact.map(|c| c.name.as_str()))
+        .or_else(|| names.get(to));
+    (approval_label(from, sender), approval_label(to, recipient))
+}
+
 fn submit(task: AppHandle, generation: u64, owner: String, review: Review) -> Result<Receipt> {
     crate::session(&task).check_payment(generation, &owner)?;
     let profile = current(&task, generation, &owner)?;
@@ -525,19 +620,20 @@ fn submit(task: AppHandle, generation: u64, owner: String, review: Review) -> Re
     } else {
         "send"
     };
+    let (sender, recipient) = payment_names(&task, &profile, &owner, &to.to_string());
     #[cfg(windows)]
     let prompt = format!(
-        "Approve to {action} {} ORN plus a fee of {} ORN\nTo {to}\nFrom {owner}",
+        "Approve to {action} {} ORN plus a fee of {} ORN\nTo {recipient}\nFrom {sender}",
         review.amount, review.fee
     );
     #[cfg(not(windows))]
     let prompt = format!(
-        "{action} {} ORN from {owner} to {to} with a fee of {} ORN",
+        "{action} {} ORN from {sender} to {recipient} with a fee of {} ORN",
         review.amount, review.fee
     );
     authenticate(&prompt).map_err(|_| "Payment approval cancelled.")?;
     // The native Windows password field has a short caption. Authentication
-    // above shows the full, validated order even for unsealed wallets.
+    // above identifies the validated order even for unsealed wallets.
     #[cfg(windows)]
     let prompt = format!("{action} {} ORN", review.amount);
     check_session(task.clone(), generation)?;
@@ -738,8 +834,15 @@ pub async fn find_recipients(
     })
     .await
     .map_err(|_| "unavailable")?;
-    check_session(app, generation)?;
-    results
+    let mut state = crate::session(&app);
+    state.check(generation)?;
+    let results = results?;
+    for recipient in &results {
+        state
+            .payment_names
+            .record(&recipient.address, recipient.name.split(" · ").next());
+    }
+    Ok(results)
 }
 
 #[derive(Deserialize, Serialize)]
@@ -780,6 +883,7 @@ pub async fn recipient_pictures(
         return Ok(Default::default());
     }
     let login = messages::login(&app)?;
+    let requested = addresses.clone();
     let found = tauri::async_runtime::spawn_blocking(move || -> Result<Lookup> {
         let agent = ureq::AgentBuilder::new()
             .redirects(0)
@@ -797,8 +901,15 @@ pub async fn recipient_pictures(
     })
     .await
     .map_err(|_| "unavailable")?;
-    check_session(app, generation)?;
-    Ok(found?.profiles)
+    let mut state = crate::session(&app);
+    state.check(generation)?;
+    let profiles = found?.profiles;
+    for address in requested {
+        state
+            .payment_names
+            .record(&address, profiles.get(&address).map(|p| p.name.as_str()));
+    }
+    Ok(profiles)
 }
 
 #[cfg(test)]
@@ -806,6 +917,30 @@ mod tests {
     use super::*;
     use orien_crypto::{Hash32, ots};
     use orien_ledger::{Order, Signature};
+
+    #[test]
+    fn approval_names_stay_bound_to_addresses() {
+        let address = "ab".repeat(32);
+        let mut names = NetworkNames::default();
+        names.record(&address, Some("Alice_8"));
+        assert_eq!(
+            approval_label(&address, names.get(&address)),
+            "@Alice_8 (abababab…ababab)"
+        );
+        assert_eq!(
+            approval_label(&address, Some("Alice Smith")),
+            "Alice Smith (abababab…ababab)"
+        );
+        assert_eq!(
+            approval_label(&address, Some("Alice\u{202e}fee")),
+            "abababab…ababab"
+        );
+        assert_eq!(names.get("different"), None);
+        names.record(&address, None);
+        assert_eq!(names.get(&address), None);
+        names.record(&address, Some("Alice\nTo Bob"));
+        assert_eq!(names.get(&address), None);
+    }
 
     fn review() -> Review {
         Review {

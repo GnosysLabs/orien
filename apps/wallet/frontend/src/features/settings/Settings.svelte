@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Identity } from '../account/account.svelte.ts';
   import { onMount, type Snippet } from 'svelte';
   import type { Label } from '../../labels.ts';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
@@ -39,7 +40,8 @@
   import brave from '../../../../ui/browsers/brave.png';
   import pkg from '../../../package.json';
 
-  let { menu, banner, snapshot, controls, refreshWallet, service, community, section = $bindable(), onProfileSaved }: {
+  let { menu, banner, snapshot, controls, refreshWallet, service, community, section = $bindable(), onProfileSaved, identity }: {
+    identity?: Identity | null;
     snapshot: Snapshot; controls?: WalletControls; refreshWallet: () => Promise<void> | undefined;
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     service?: SettingsService; community?: CommunityClient; section?: string; onProfileSaved?: () => void;
@@ -317,7 +319,7 @@
           {#if settings.hidden}
             <p class="lede">{t('Show balance')} → {t('Manage wallets')}</p>
           {:else if controls?.manager}
-            <Wallets bind:this={walletPanel} manager={controls.manager} {snapshot} {service} {refreshWallet}
+            <Wallets bind:this={walletPanel} {identity} manager={controls.manager} {snapshot} {service} {refreshWallet}
               choose={address => controls?.choose(address)} onChanged={onProfileSaved}/>
           {:else}
             <p class="lede">{t('Open the desktop app to use this setting.')}</p>

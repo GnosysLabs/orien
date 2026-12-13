@@ -21,8 +21,8 @@ use std::{
 };
 use tauri::AppHandle;
 
-const CHANGED: &str = "The verification request changed. Review it again.";
-const WAIT: &str = "Waiting for ORN confirmation. You can finish verification later.";
+const CHANGED: &str = "The wallet link request changed. Review it again.";
+const WAIT: &str = "Waiting for ORN confirmation. You can finish linking later.";
 static VERIFYING: Mutex<()> = Mutex::new(());
 
 #[derive(Deserialize)]
@@ -39,7 +39,7 @@ fn address(text: &str) -> Result<AccountId, String> {
     text.parse::<AccountId>()
         .ok()
         .filter(|a| a.to_string() == text)
-        .ok_or("Invalid verification address.".into())
+        .ok_or("Invalid address for the wallet linking payment.".into())
 }
 
 fn receipt(root: &Path, account: i64, orn: &str) -> Result<PathBuf, String> {
@@ -51,7 +51,7 @@ fn read(file: &Path) -> Result<Option<String>, String> {
     match fs::read_to_string(file) {
         Ok(s) => Ok(Some(s)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(_) => Err("Could not check the previous verification payment.".into()),
+        Err(_) => Err("Could not check the previous wallet linking payment.".into()),
     }
 }
 
@@ -81,7 +81,7 @@ impl Proof {
             || amount == 0
             || amount.saturating_add(fee) >= money::read("0.001")?
         {
-            return Err("Invalid wallet verification payment.".into());
+            return Err("Invalid wallet linking payment.".into());
         }
         Ok((amount, fee))
     }
@@ -147,7 +147,7 @@ pub(super) fn run(
     }
     let _turn = VERIFYING
         .try_lock()
-        .map_err(|_| "A verification is in progress. Check back shortly.")?;
+        .map_err(|_| "A wallet is already being linked. Check back shortly.")?;
     let file = receipt(&active.root, account, orn)?;
     still_current(app, generation, &net)?;
     if matches!(request, Request::Unlink { .. }) {
@@ -167,7 +167,7 @@ pub(super) fn run(
         let p: Proof = serde_json::from_value(
             post(&net, "me/wallet/verify", json!({"address":orn}))?["proof"].take(),
         )
-        .map_err(|_| "Could not read the verification request.")?;
+        .map_err(|_| "Could not read the wallet link request.")?;
         still_current(app, generation, &net)?;
         let cost = p.cost(&profile, &file)?;
         return Ok(json!({"to":p.to,"payment":cost.map(|_| &p.orn),
@@ -186,16 +186,16 @@ pub(super) fn run(
         return Ok(Value::Null);
     }
     let cost = p.cost(&profile, &file)?;
+    let (wallet_name, destination) = payments::payment_names(app, &profile, orn, &p.to);
     let mut prompt =
-        format!("verify {orn} and sign its Solana address for @{name} on Orien Network");
+        format!("link {wallet_name} to @{name} on Orien Network and sign its Solana address");
     if let Some((amount, fee)) = cost {
         if payment.as_ref() != Some(&p.orn) {
             return Err(CHANGED.into());
         }
         prompt.push_str(&format!(
-            " and pay {} ORN including fees to {}",
-            money::show((amount + fee).into()),
-            p.to
+            " and pay {} ORN including fees to {destination}",
+            money::show((amount + fee).into())
         ));
     }
     authenticate(&prompt).map_err(|_| "Cancelled.")?;
@@ -253,7 +253,7 @@ pub(super) fn run(
         let challenge = post(&net, "me/wallet/sol-devnet/challenge", link.clone())?;
         let mut nonce = [0; 32];
         hex::decode_to_slice(challenge["nonce"].as_str().unwrap_or(""), &mut nonce)
-            .map_err(|_| "Invalid wallet verification challenge.")?;
+            .map_err(|_| "Invalid challenge for linking this wallet.")?;
         still_current(app, generation, &net)?;
         if payments::current(app, generation, orn)?.file != profile.file {
             return Err(CHANGED.into());
@@ -277,7 +277,7 @@ fn reserve(attempt: &Path, fingerprint: &str, next: u64) -> Result<u64, String> 
         number.parse::<u64>().map_err(|_| CHANGED)?
     } else {
         write_replacing(attempt, format!("{fingerprint}\n{}", next).as_bytes(), true)
-            .map_err(|_| "Could not save the verification request.")?;
+            .map_err(|_| "Could not save the wallet link request.")?;
         next
     };
     Ok(seq)
@@ -307,7 +307,7 @@ fn pay(
         if cert.order.kind != Kind::Payment || cert.order.to != to || cert.order.amount != amount {
             fs::remove_file(attempt).map_err(|_| CHANGED)?;
             return Err(
-                "Another transaction used this order number. Review verification again.".into(),
+                "Another transaction used this order number. Review the wallet link again.".into(),
             );
         }
     } else {
@@ -330,14 +330,16 @@ fn pay(
                         || order.to != to
                         || order.amount != amount
                 }) {
-                    return Err("Finish the other pending transaction before verifying.".into());
+                    return Err(
+                        "Finish the other pending transaction before linking this wallet.".into(),
+                    );
                 }
                 check()
             },
         )
         .map_err(|e| {
             if e.contains(profile.file.to_string_lossy().as_ref()) {
-                "Check Activity before retrying verification.".into()
+                "Check Activity before trying to link this wallet again.".into()
             } else {
                 e
             }

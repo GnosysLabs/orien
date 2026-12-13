@@ -75,7 +75,7 @@
     </div>
   {:else if data?.open && !data.can_invite && !status}
     <p class="dim">{t('Link a wallet to get your invite code.')}</p>
-    <button class="action" onclick={manageWallets}>{t('Verify wallet')}</button>
+    <button class="action" onclick={manageWallets}>{t('Link wallet')}</button>
   {/if}
   {#if data?.active}
     <div class="stats">
@@ -110,7 +110,7 @@
       <progress max={data.hours_required ?? 0} value={claim.hours}></progress>
     {/if}
     {#if claimText}<p class="dim">{claimText}</p>{/if}
-    {#if claim && !claim.verified && claim.status !== 'closed'}<button class="action" onclick={manageWallets}>{t('Verify wallet')}</button>{/if}
+    {#if claim && !claim.verified && claim.status !== 'closed'}<button class="action" onclick={manageWallets}>{t('Link wallet')}</button>{/if}
     {#if data.open && !claim}
     <ol>
       <li>{t('Sign in to your Orien Network account.')}</li>

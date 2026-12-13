@@ -26,7 +26,7 @@ test('ORN validation distinguishes self, reserved, lookalike, Solana and exact s
   assert.deepEqual(suggestions('abab', book), [book.get(friend)]);
   assert.equal(suggestions('solana', book).length, 0);
   assert.equal(suggestions('wallet', book)[0]?.source, 'own');
-  assert.equal(suggestions('orien verify', book)[0]?.source, 'official');
+  assert.equal(suggestions('orien link', book)[0]?.source, 'official');
 });
 
 test('SOL and USDC share case-sensitive recipients, excluding ORN, self and unknown token accounts', () => {

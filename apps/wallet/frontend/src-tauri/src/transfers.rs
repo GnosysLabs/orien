@@ -133,12 +133,15 @@ fn run(
                 .account_deposit
                 .map(|d| format!(" and a {d} SOL account deposit"))
                 .unwrap_or_default();
+            let (from, to) = payments::payment_names(
+                &app,
+                &profile,
+                &solana::text(&plan.payer),
+                &solana::text(&plan.recipient),
+            );
             let prompt = format!(
-                "send {} {unit} from {} to {} with a fee of {} SOL{deposit}",
-                plan.amount,
-                solana::text(&plan.payer),
-                solana::text(&plan.recipient),
-                quote.fee
+                "send {} {unit} from {from} to {to} with a fee of {} SOL{deposit}",
+                plan.amount, quote.fee
             );
             check_session(app.clone(), generation)?;
             authenticate(&prompt).map_err(|_| "Payment approval cancelled.")?;

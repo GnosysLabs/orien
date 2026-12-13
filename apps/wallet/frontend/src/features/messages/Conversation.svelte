@@ -434,7 +434,7 @@
         replyAuthor={draft.reply && authors.get(draft.reply.author)}
         send={() => { if (!draft.edit) { closeSearch(); bottom(); } send(); }}/>
     {:else if !viewer || (room && !page.you?.banned)}
-      <p>{!viewer ? 'Sign in to Orien Network to write here.' : 'Verify a wallet to write here.'}
+      <p>{!viewer ? 'Sign in to Orien Network to write here.' : t('Link one of your wallets to chat, reply or react.')}
         <button class="action" onclick={manageWallets}>{t(viewer ? 'Link a wallet' : 'Sign in')}</button>
         <button class="action" onclick={() => reload()}>{t('Try again')}</button>
       </p>

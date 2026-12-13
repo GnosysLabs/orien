@@ -1,3 +1,4 @@
+import officialWallets from './official.json' with { type: 'json' };
 import type { Snapshot, Unit } from './wallet.ts';
 
 export interface Quote {
@@ -109,13 +110,7 @@ export interface Payments {
 }
 
 // Same built-in identities as 1.x. Never award an official badge based on a name.
-export const official: Readonly<Record<string, string>> = {
-  '74fa1ab82c45ebeed539b03146243ddfc6f0ccb5163f45ea87d21692ba774b7a': 'Orien Verify',
-  'a597e2f8dd3e4502ef6c8f7dc6a19e0387598ca33f124d59828a9694f56b7684': 'Orien Referrals',
-  'ba3fae1cf412288929f49018874c6c9559bf8eeaac8c1223acfc5cc8d026b8ad': 'Orien Rays',
-  'c5020fd3c69c5c275bf47fccc5201518adeadee94697ed0f4f3ab9f60aa1343b': 'Orien Red Envelope',
-  '88669a21c16750bfc457e38c4b0adbe45ab7b0d75c7e71613ad44832e09263d6': 'Orien Lucky Wheel',
-};
+export const official: Readonly<Record<string, string>> = officialWallets;
 
 export function addressText(text: string, unit: Unit = 'ORN') {
   if (unit !== 'ORN') return text.trim().replace(/^solana:/i, '');

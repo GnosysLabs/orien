@@ -13,7 +13,8 @@
   const profiles = useProfiles();
   const person = $derived(profiles().recipient(address, book, selected));
   $effect(() => {
-    if (person && !person.source) profiles().lookupPeople([person.address]);
+    // Resolve pasted addresses only once the user opens Review.
+    if (!person?.source) profiles().lookupPeople([address]);
   });
 </script>
 

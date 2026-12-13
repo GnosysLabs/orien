@@ -1,10 +1,17 @@
 <script lang="ts">
+  import { useProfiles } from '../activity/profiles.ts';
+  import { sender } from '../../services/payments.ts';
   import Wallet from '@lucide/svelte/icons/wallet';
   import { display } from '../../preferences.svelte.ts';
   import type { Snapshot, Unit } from '../../services/wallet.ts';
 
   let { snapshot, unit, receipt }: { snapshot: Snapshot; unit: Unit; receipt: boolean } = $props();
   const { t } = display();
+  const profiles = useProfiles();
+  $effect(() => {
+    const address = sender(snapshot, unit);
+    if (address && !receipt) profiles().lookupPeople([address]);
+  });
   const icon = $derived(snapshot.wallets?.find(w => w.address === snapshot.overview.address)?.icon);
   const balance = $derived(unit === 'ORN' ? snapshot.overview.balance : snapshot.otherAssets?.find(a => a.unit === unit)?.balance);
 </script>

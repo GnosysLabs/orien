@@ -97,7 +97,7 @@
     <section class="group">
       <h3>{t('Badges')}</h3>
       {#each p.badges ?? ['verified'] as badge}
-        <div class="row"><Badge size={18}/><div><strong>{badge === 'bughunter' ? 'Bug hunter' : badge}</strong><br/><small>{badges[badge] ?? ''}</small></div></div>
+        <div class="row"><Badge size={18}/><div><strong>{badge === 'verified' ? t('Linked wallet') : badge === 'bughunter' ? 'Bug hunter' : badge}</strong><br/><small>{badges[badge] ?? ''}</small></div></div>
       {/each}
     </section>
   {/if}

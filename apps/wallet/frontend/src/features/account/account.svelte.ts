@@ -1,6 +1,6 @@
 import type { CommunityClient, Viewer } from '../../services/community.ts';
 
-type Identity = Pick<Viewer, 'id' | 'name' | 'picture'> & { src?: string };
+export type Identity = Pick<Viewer, 'id' | 'name' | 'picture'> & { src?: string };
 
 // Each page mounts its own banner. Keep one decoded photo for the unlocked workspace.
 export class Account {

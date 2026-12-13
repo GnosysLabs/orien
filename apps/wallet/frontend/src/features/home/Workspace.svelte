@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Identity } from '../account/account.svelte.ts';
   import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
   import { provideWalletSettings } from '../settings/navigation.ts';
   import Bell from '@lucide/svelte/icons/bell';
@@ -29,7 +30,8 @@
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
 
-  let { snapshot, banner, onCurrency, controls, refreshWallet, profileSaved, viewer }: {
+  let { snapshot, banner, onCurrency, controls, refreshWallet, profileSaved, viewer, identity }: {
+    identity?: Identity | null;
     viewer?: number;
     refreshWallet: () => Promise<void> | undefined; profileSaved?: () => void;
     controls?: WalletControls;
@@ -318,7 +320,7 @@
   {:else if page}
     <div class="page" inert={overlay}>
       {#if page === 'Settings'}
-        <Settings bind:this={settingsPanel} {menu} {banner} service={controls?.settings} community={controls?.community}
+        <Settings bind:this={settingsPanel} {identity} {menu} {banner} service={controls?.settings} community={controls?.community}
           {snapshot} {controls} {refreshWallet} bind:section={settingsSection} onProfileSaved={profileSaved}/>
       {:else if page === 'Apps' && controls?.apps}
         <Apps bind:this={apps} {menu} {banner} client={controls.apps} exit={leavePage}/>
