@@ -165,7 +165,7 @@
     {:else if !person}<p class="valid">{t('✓ Valid address')}</p>{/if}
   {:else if address}
     {#each [...local, ...network] as place (place.address)}
-      <button class="result" onclick={() => choose(place)} title={place.address}>{@render identity(place)}</button>
+      <button class="result" onclick={() => choose(place)} aria-label={place.name + ' · ' + place.address}>{@render identity(place)}</button>
     {/each}
     {#if canSearch && search !== term}
       <button class="lookup" disabled={looking} onclick={find}>{looking ? t('Loading…') : t('Search') + ' · Orien Network'}</button>
@@ -181,7 +181,7 @@
     <p>{t('Recents')}</p>
     <div class="recent">
       {#each recent as place (place.address)}
-        <button onclick={() => choose(place)} title={place.name + ' · ' + place.address}>
+        <button onclick={() => choose(place)} aria-label={place.name + ' · ' + place.address}>
           <span class="avatar">{place.icon || place.name.slice(0, 1).toUpperCase()}</span>
           <span>{place.name}</span>
         </button>
