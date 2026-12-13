@@ -72,6 +72,8 @@ mod transfers;
 mod wallets;
 #[cfg(windows)]
 mod windows_prompt;
+#[cfg(windows)]
+mod windows_unlock;
 
 use miner::head_file;
 use std::sync::Mutex;
@@ -86,6 +88,8 @@ const LOCKED: &str = "locked";
 struct Session {
     generation: u64,
     open: bool,
+    #[cfg(windows)]
+    payment_unlock: windows_unlock::Unlock,
 }
 
 impl Session {
@@ -93,6 +97,10 @@ impl Session {
         linking::invalidate();
         self.generation += 1;
         self.open = false;
+        #[cfg(windows)]
+        {
+            self.payment_unlock = Default::default();
+        }
     }
 
     fn check(&self, generation: u64) -> Result<()> {
@@ -238,10 +246,24 @@ async fn read_profile(
     owner: Option<String>,
     online: bool,
 ) -> Result<profile::Snapshot> {
-    let snapshot = read(app, generation, owner, move |profile| {
+    #[cfg(windows)]
+    if !online {
+        let mut state = session(&app);
+        state.check(generation)?;
+        state
+            .payment_unlock
+            .select(owner.clone().unwrap_or_default());
+    }
+    let snapshot = read(app.clone(), generation, owner, move |profile| {
         profile.snapshot(online)
     })
     .await?;
+    #[cfg(windows)]
+    if !online {
+        let mut state = session(&app);
+        state.check(generation)?;
+        state.payment_unlock.select(snapshot.owner());
+    }
     alerts::select(snapshot.owner());
     Ok(snapshot)
 }
@@ -379,6 +401,8 @@ mod tests {
         let mut state = Session {
             generation: 3,
             open: true,
+            #[cfg(windows)]
+            payment_unlock: Default::default(),
         };
         assert!(state.check(3).is_ok());
         state.lock();

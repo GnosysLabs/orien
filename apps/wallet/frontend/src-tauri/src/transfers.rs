@@ -71,8 +71,7 @@ fn run(
                 let prompt = format!("save the public Solana address for {owner} on this Mac");
                 authenticate(&prompt).map_err(|_| "Address setup cancelled.")?;
                 check_session(app.clone(), generation)?;
-                let (wallet, _) =
-                    payments::open_wallet(&app, generation, &profile, &prompt, None, false, true)?;
+                let wallet = payments::open_wallet(&app, generation, &profile, &prompt)?;
                 let signer = Keypair::from_secret(&wallet.solana_devnet_secret());
                 let address = solana::text(&signer.pubkey());
                 let dir = profile.root.join("solana-devnet-addresses-v1");
@@ -144,8 +143,7 @@ fn run(
             check_session(app.clone(), generation)?;
             authenticate(&prompt).map_err(|_| "Payment approval cancelled.")?;
             check_session(app.clone(), generation)?;
-            let (wallet, _) =
-                payments::open_wallet(&app, generation, &profile, &prompt, None, false, true)?;
+            let wallet = payments::open_wallet(&app, generation, &profile, &prompt)?;
             let signer = Keypair::from_secret(&wallet.solana_devnet_secret());
             drop(wallet);
             if signer.pubkey() != plan.payer {

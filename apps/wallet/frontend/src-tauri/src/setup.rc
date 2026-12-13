@@ -1,6 +1,6 @@
 #include <winres.h>
 
-// Only the input dialog contains an edit control. Both dialogs are owned by
+// Only password dialogs contain an edit control. All dialogs are owned by
 // the desktop window. Keep the resource IDs in sync with windows_prompt.rs.
 201 DIALOGEX 0, 0, 288, 107
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
@@ -21,4 +21,16 @@ BEGIN
     LTEXT "", 301, 12, 10, 282, 138, SS_NOPREFIX
     DEFPUSHBUTTON "Cancel", IDCANCEL, 121, 157, 64, 19
     PUSHBUTTON "I saved my words", IDOK, 191, 157, 103, 19
+END
+
+203 DIALOGEX 0, 0, 288, 130
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Orien Wallet"
+FONT 10, "Segoe UI"
+BEGIN
+    LTEXT "", 301, 12, 10, 264, 32, SS_NOPREFIX
+    EDITTEXT 302, 12, 46, 264, 17, ES_AUTOHSCROLL | ES_PASSWORD | WS_TABSTOP
+    AUTOCHECKBOX "Use Windows approval alone until I lock or switch wallets", 303, 12, 68, 264, 24, WS_TABSTOP
+    DEFPUSHBUTTON "Continue", IDOK, 142, 100, 64, 19
+    PUSHBUTTON "Cancel", IDCANCEL, 212, 100, 64, 19
 END

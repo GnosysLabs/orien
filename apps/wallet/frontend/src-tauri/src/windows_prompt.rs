@@ -10,16 +10,22 @@ use windows_sys::Win32::{
     },
 };
 
-const INPUT: usize = 201;
-const BACKUP: usize = 202;
+#[derive(Clone, Copy, PartialEq)]
+#[repr(usize)]
+pub enum Kind {
+    Input = 201,
+    Backup = 202,
+    Payment = 203,
+}
+const REMEMBER: i32 = 303;
 const DETAIL: i32 = 301;
 const FIELD: i32 = 302;
 
 struct Prompt {
     title: &'static str,
     detail: String,
-    backup: bool,
-    answer: Option<String>,
+    kind: Kind,
+    answer: Option<(String, bool)>,
 }
 
 // DialogBox runs a nested loop on the owning thread. Keep one prompt there
@@ -28,8 +34,13 @@ thread_local! {
     static ACTIVE: RefCell<Option<Prompt>> = const { RefCell::new(None) };
 }
 
-pub fn show(parent: HWND, title: &'static str, detail: String, backup: bool) -> Option<String> {
-    let resource = if backup { BACKUP } else { INPUT };
+pub fn show(
+    parent: HWND,
+    title: &'static str,
+    detail: String,
+    kind: Kind,
+) -> Option<(String, bool)> {
+    let resource = kind as usize;
     ACTIVE.with(|cell| {
         let mut active = cell.try_borrow_mut().ok()?;
         if active.is_some() {
@@ -38,7 +49,7 @@ pub fn show(parent: HWND, title: &'static str, detail: String, backup: bool) -> 
         *active = Some(Prompt {
             title,
             detail,
-            backup,
+            kind,
             answer: None,
         });
         Some(())
@@ -87,8 +98,8 @@ unsafe extern "system" fn dialog(hwnd: HWND, message: u32, w: WPARAM, _: LPARAM)
                     }
                 }
                 WM_COMMAND if w as u16 == IDOK as u16 => {
-                    if prompt.backup {
-                        prompt.answer = Some(String::new());
+                    if prompt.kind == Kind::Backup {
+                        prompt.answer = Some((String::new(), false));
                     } else {
                         let len = GetWindowTextLengthW(GetDlgItem(hwnd, FIELD));
                         if !(1..=32767).contains(&len) {
@@ -97,7 +108,13 @@ unsafe extern "system" fn dialog(hwnd: HWND, message: u32, w: WPARAM, _: LPARAM)
                         let mut buf = vec![0u16; len as usize + 1];
                         let count = GetDlgItemTextW(hwnd, FIELD, buf.as_mut_ptr(), len + 1);
                         if count == len as u32 {
-                            prompt.answer = String::from_utf16(&buf[..len as usize]).ok();
+                            let remember = prompt.kind == Kind::Payment
+                                && windows_sys::Win32::UI::Controls::IsDlgButtonChecked(
+                                    hwnd, REMEMBER,
+                                ) == 1;
+                            prompt.answer = String::from_utf16(&buf[..len as usize])
+                                .ok()
+                                .map(|s| (s, remember));
                         }
                         buf.fill(0);
                         SetDlgItemTextW(hwnd, FIELD, [0u16].as_ptr());

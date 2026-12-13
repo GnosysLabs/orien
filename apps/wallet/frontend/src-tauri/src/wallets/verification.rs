@@ -203,7 +203,7 @@ pub(super) fn run(
             .map_err(|_| CHANGED)
     };
     let opened = modified()?;
-    let (wallet, _) = payments::open_wallet(app, generation, &profile, &prompt, None, false, true)?;
+    let wallet = payments::open_wallet(app, generation, &profile, &prompt)?;
     still_current(app, generation, &net)?;
     let key = cache_address(&profile.root, &wallet)?;
     let fingerprint = p.fingerprint();

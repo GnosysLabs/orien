@@ -23,6 +23,7 @@ tauri-plugin-updater = "2"
 spake2 = "0.4"
 chacha20poly1305 = "0.10"
 blake3 = "1"
+zeroize = "1"
 tauri-plugin-window-state = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
@@ -46,7 +47,7 @@ objc2 = "0.6"
 block2 = "0.6"
 objc2-user-notifications = { version = "0.3", features = ["UNUserNotificationCenter", "UNNotificationContent", "UNNotificationRequest", "UNNotificationSound", "UNNotificationSettings", "block2"] }
 security-framework = "3"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["NSRunningApplication", "NSAlert", "NSApplication", "NSWindow", "NSButton", "NSControl", "NSView", "NSResponder", "NSSecureTextField", "NSTextField"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSRunningApplication", "NSAlert", "NSApplication", "NSWindow", "NSButton", "NSCell", "NSControl", "NSView", "NSResponder", "NSSecureTextField", "NSTextField"] }
 objc2-foundation = { version = "0.3", features = ["NSProcessInfo", "NSString", "NSBundle", "NSError", "block2"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -54,7 +55,7 @@ gtk = "0.18"
 zbus = { version = "5", features = ["blocking-api"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authentication_Identity", "Win32_Security_Authorization", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authentication_Identity", "Win32_Security_Cryptography", "Win32_UI_Controls", "Win32_Security_Authorization", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 # Match 1.x's fix for allocation failure during VM creation.
 [patch.crates-io]

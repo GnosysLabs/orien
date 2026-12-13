@@ -368,6 +368,23 @@ pub fn wallet_password(app: &AppHandle, detail: String) -> Result<String> {
 
 #[cfg(target_os = "macos")]
 pub fn secure_input(app: &AppHandle, title: &'static str, detail: String) -> Result<String> {
+    mac_input(app, title, detail, false).map(|(password, _)| password)
+}
+
+// Enrollment comes only from the native prompt after per-payment approval.
+// Setup, linking and other password requests never show this choice.
+#[cfg(target_os = "macos")]
+pub fn payment_password(app: &AppHandle, detail: String) -> Result<(String, bool)> {
+    mac_input(app, "Wallet password", detail, true)
+}
+
+#[cfg(target_os = "macos")]
+fn mac_input(
+    app: &AppHandle,
+    title: &'static str,
+    detail: String,
+    payment: bool,
+) -> Result<(String, bool)> {
     use objc2::MainThreadOnly;
     use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSSecureTextField};
     use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
@@ -388,8 +405,22 @@ pub fn secure_input(app: &AppHandle, title: &'static str, detail: String) -> Res
         prompt.window().setInitialFirstResponder(Some(&input));
         prompt.addButtonWithTitle(&NSString::from_str("Continue"));
         prompt.addButtonWithTitle(&NSString::from_str("Cancel"));
-        let answer = (prompt.runModal() == NSAlertFirstButtonReturn)
-            .then(|| input.stringValue().to_string());
+        if payment {
+            prompt.setShowsSuppressionButton(true);
+            if let Some(button) = prompt.suppressionButton() {
+                button.setTitle(&NSString::from_str(
+                    "Save in Keychain for future system approvals",
+                ));
+                button.setState(0);
+            }
+        }
+        let answer = (prompt.runModal() == NSAlertFirstButtonReturn).then(|| {
+            let remember = payment
+                && prompt
+                    .suppressionButton()
+                    .is_some_and(|button| button.state() == 1);
+            (input.stringValue().to_string(), remember)
+        });
         input.setStringValue(&NSString::from_str(""));
         let _ = tx.send(answer);
     })
@@ -397,8 +428,23 @@ pub fn secure_input(app: &AppHandle, title: &'static str, detail: String) -> Res
     rx.recv()
         .ok()
         .flatten()
-        .filter(|s| !s.is_empty())
+        .filter(|(s, _)| !s.is_empty())
         .ok_or("cancelled")
+}
+
+#[cfg(windows)]
+pub fn payment_password(app: &AppHandle, detail: String) -> Result<(String, bool)> {
+    windows_input(
+        app,
+        "Wallet password",
+        detail,
+        crate::windows_prompt::Kind::Payment,
+    )
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+pub fn payment_password(_: &AppHandle, _: String) -> Result<(String, bool)> {
+    Err("unavailable")
 }
 
 #[cfg(windows)]
@@ -413,11 +459,28 @@ pub fn windows_dialog(
     detail: String,
     backup: bool,
 ) -> Result<String> {
+    use crate::windows_prompt::Kind;
+    windows_input(
+        app,
+        title,
+        detail,
+        if backup { Kind::Backup } else { Kind::Input },
+    )
+    .map(|(password, _)| password)
+}
+
+#[cfg(windows)]
+fn windows_input(
+    app: &AppHandle,
+    title: &'static str,
+    detail: String,
+    kind: crate::windows_prompt::Kind,
+) -> Result<(String, bool)> {
     let window = app.get_webview_window("main").ok_or("unavailable")?;
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
     app.run_on_main_thread(move || {
         let Ok(hwnd) = window.hwnd() else { return };
-        let _ = tx.send(crate::windows_prompt::show(hwnd.0, title, detail, backup));
+        let _ = tx.send(crate::windows_prompt::show(hwnd.0, title, detail, kind));
     })
     .map_err(|_| "unavailable")?;
     rx.recv().ok().flatten().ok_or("cancelled")

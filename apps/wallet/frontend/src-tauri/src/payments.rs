@@ -14,6 +14,7 @@ use orien_net::{
 use serde::{Deserialize, Serialize};
 use std::{fs, io::Read, path::Path, time::Duration};
 use tauri::{AppHandle, Manager};
+use zeroize::Zeroizing;
 
 type Result<T> = std::result::Result<T, String>;
 const CHANGED: &str = "The payment or balance changed. Check Activity and review again.";
@@ -45,25 +46,18 @@ struct Pending {
     digest: String,
 }
 
-// Project just the public pending order and whether the file is sealed.
+// Project just the public pending order.
 // Never forward the signed bytes, wallet path or any key material.
 #[derive(Deserialize)]
 struct Header {
     pending: Option<String>,
-    sealed: Option<serde::de::IgnoredAny>,
 }
 
-fn approval(file: &Path, sealed: bool) -> &'static str {
-    if !CAN_SEND_ORN {
-        "unavailable"
-    } else if MAC_BUNDLED && sealed && !cfg!(feature = "live") {
-        if biometric::enabled(file) {
-            "touch"
-        } else {
-            "password"
-        }
-    } else {
+fn approval() -> &'static str {
+    if CAN_SEND_ORN {
         "device"
+    } else {
+        "unavailable"
     }
 }
 
@@ -83,7 +77,7 @@ impl State {
             .and_then(|f| serde_json::from_reader::<_, Header>(f).ok())
         {
             Some(header) => {
-                state.approval = approval(&profile.file, header.sealed.is_some());
+                state.approval = approval();
                 if let Some(text) = header.pending {
                     state.local = hex::decode(text)
                         .ok()
@@ -376,58 +370,72 @@ pub(crate) fn record(profile: &Profile, owner: &str, sent: &send::Sent, referenc
     present()
 }
 
-// Live's hot-reloaded webview never handles wallet passwords. Only use this
-// after native authentication for this specific transaction.
+// Callers authenticate the exact action before opening the wallet. Passwords
+// and the choice to remember one stay in native controls, including in Live.
 pub(crate) fn open_wallet(
     app: &AppHandle,
     generation: u64,
     profile: &Profile,
     prompt: &str,
-    password: Option<String>,
-    remember: bool,
-    native: bool,
-) -> Result<(Wallet, Option<String>)> {
-    let typed = password.filter(|p| !native && !p.is_empty());
-    let saved = if typed.is_none() && biometric::enabled(&profile.file) {
-        biometric::kept_password(&profile.file)
+) -> Result<Wallet> {
+    unlock(app, generation, profile, prompt, false).map(|(wallet, _)| wallet)
+}
+
+fn unlock(
+    app: &AppHandle,
+    generation: u64,
+    profile: &Profile,
+    prompt: &str,
+    orn_payment: bool,
+) -> Result<(Wallet, Option<Zeroizing<String>>)> {
+    #[cfg(windows)]
+    let saved = {
+        let state = crate::session(app);
+        state.check(generation)?;
+        if orn_payment {
+            state
+                .payment_unlock
+                .password(&profile.address.to_string(), &profile.file)
+        } else {
+            None
+        }
+    };
+    #[cfg(not(windows))]
+    let saved = if biometric::enabled(&profile.file) {
+        biometric::kept_password(&profile.file).map(Zeroizing::new)
     } else {
         None
     };
-    let wallet = match Wallet::open(&profile.file, typed.as_deref().or(saved.as_deref())) {
+    let mut enrollment = None;
+    let wallet = match Wallet::open(&profile.file, saved.as_ref().map(|s| s.as_str())) {
         Ok(wallet) => wallet,
-        Err(e) if native && e.downcast_ref::<OpenError>().is_some() => {
+        Err(e) if e.downcast_ref::<OpenError>().is_some() => {
             check_session(app.clone(), generation)?;
-            let entered =
-                crate::device::wallet_password(app, format!("Unlock your wallet to {prompt}."))
-                    .map_err(|_| "Payment approval cancelled.")?;
-            check_session(app.clone(), generation)?;
-            Wallet::open(&profile.file, Some(&entered))
-                .map_err(|_| "Could not unlock this wallet. Check your password.")?
-        }
-        Err(e) => {
-            return Err(match e.downcast_ref::<OpenError>() {
-                Some(OpenError::NeedsPassword) => "password: needed",
-                Some(OpenError::WrongPassword) => "password: wrong",
-                None => "Could not open the selected wallet.",
+            let detail = format!("Unlock your wallet to {prompt}.");
+            let (entered, remember) = if orn_payment {
+                crate::device::payment_password(app, detail)
+            } else {
+                crate::device::wallet_password(app, detail).map(|s| (s, false))
             }
-            .into());
+            .map_err(|_| "Payment approval cancelled.")?;
+            let entered = Zeroizing::new(entered);
+            check_session(app.clone(), generation)?;
+            let opened = Wallet::open(&profile.file, Some(&entered))
+                .map_err(|_| "Could not unlock this wallet. Check your password.")?;
+            if remember && opened.has_password() {
+                enrollment = Some(entered);
+            }
+            opened
         }
+        Err(_) => return Err("Could not open the selected wallet.".into()),
     };
     if wallet.address() != profile.address {
         return Err(CHANGED.into());
     }
-    let enrollment = typed.filter(|_| remember && wallet.has_password());
     Ok((wallet, enrollment))
 }
 
-fn submit(
-    task: AppHandle,
-    generation: u64,
-    owner: String,
-    review: Review,
-    password: Option<String>,
-    remember: bool,
-) -> Result<Receipt> {
+fn submit(task: AppHandle, generation: u64, owner: String, review: Review) -> Result<Receipt> {
     let profile = current(&task, generation, &owner)?;
     payment_available(&profile.file)?;
     let _writer = lock_profile(&profile.root)?;
@@ -460,15 +468,7 @@ fn submit(
     };
     let opened = modified()?;
 
-    let (wallet, enrollment) = open_wallet(
-        &task,
-        generation,
-        &profile,
-        &prompt,
-        password,
-        remember,
-        WINDOWS_ORN || cfg!(feature = "live"),
-    )?;
+    let (wallet, enrollment) = unlock(&task, generation, &profile, &prompt, true)?;
     let mut signing = Signing::Here(wallet);
     let client = profile.client();
     let sent = send::send_order_checked(
@@ -504,11 +504,20 @@ fn submit(
     let reference = format!("{owner}/{}", sent.seq);
     let mut warning = (!record(&profile, &owner, &sent, &reference))
         .then_some("Payment final. Refresh to load the network record.");
-    if let Some(password) = enrollment
-        && check_session(task, generation).is_ok()
-        && biometric::remember(&profile.file, &password).is_err()
-    {
-        warning = Some("Payment final. Touch ID could not be enabled.");
+    if let Some(password) = enrollment {
+        #[cfg(windows)]
+        let kept = {
+            let mut state = crate::session(&task);
+            state.check(generation).is_ok()
+                && state.payment_unlock.keep(&owner, &profile.file, &password)
+        };
+        #[cfg(not(windows))]
+        let kept = check_session(task, generation).is_ok()
+            && biometric::remember(&profile.file, &password).is_ok();
+        if !kept {
+            warning =
+                Some("Payment final. Wallet password could not be saved for future approvals.");
+        }
     }
     Ok(Receipt {
         reference,
@@ -527,15 +536,12 @@ pub async fn submit_payment(
     generation: u64,
     owner: String,
     review: Review,
-    password: Option<String>,
-    remember: bool,
 ) -> Result<Receipt> {
     let task = app.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        submit(task, generation, owner, review, password, remember)
-    })
-    .await
-    .map_err(|_| "Result unknown. Check Activity before sending again.")?;
+    let result =
+        tauri::async_runtime::spawn_blocking(move || submit(task, generation, owner, review))
+            .await
+            .map_err(|_| "Result unknown. Check Activity before sending again.")?;
     check_session(app, generation)?;
     result
 }
@@ -745,8 +751,7 @@ mod tests {
         } else {
             "device"
         };
-        assert_eq!(approval(file, true), expected);
-        assert_eq!(approval(file, false), expected);
+        assert_eq!(approval(), expected);
         assert!(available(file).is_err(), "unrelated writers stay disabled");
     }
 
