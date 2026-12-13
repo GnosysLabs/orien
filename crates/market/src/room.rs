@@ -951,6 +951,8 @@ impl Store {
                 "envelope": self.room_envelope(id, viewer)?,
                 "wheel": self.room_wheel(id)?,
                 "rays": self.room_rays(id)?,
+                // What it has earned its author in Rays, shown to everyone.
+                "earned": self.message_rays(id, author)?,
             }));
             if edited > 0 {
                 messages.last_mut().expect("just pushed")["edited"] = json!(edited);
