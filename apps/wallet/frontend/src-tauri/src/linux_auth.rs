@@ -1,5 +1,5 @@
-//! Debian installs the action with the application. Standalone Linux builds
-//! offer a one-time, user-initiated install without elevating the wallet.
+//! The AppImage carries the unlock policy. Install it once on request
+//! without elevating the wallet.
 use crate::{Result, session};
 use std::{
     fs,
@@ -78,7 +78,7 @@ mod tests {
     use std::path::Path;
 
     #[test]
-    fn standalone_installs_exactly_the_packaged_policy() {
+    fn appimage_installs_exactly_the_embedded_policy() {
         let dir = std::env::temp_dir().join(format!("orien-auth-{}", getrandom::u64().unwrap()));
         fs::create_dir(&dir).unwrap();
         let target = dir.join(Path::new(DEST).file_name().unwrap());
