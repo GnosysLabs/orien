@@ -37,7 +37,7 @@
   const quick = $derived(!slim && !settings.hidden && miner?.view &&
     (miner.active || (miner.view.configured && !snapshot.overview.offline && !miner.stale)));
   const rate = $derived(!miner ? snapshot.hashrate : miner.stale ? t('Not available')
-    : miner.total > 0 ? hashrate(miner.total) : miner.active ? t('Getting ready…') : undefined);
+    : miner.total > 0 ? hashrate(miner.total) : undefined);
 
   async function toggleMining() {
     if (!miner?.view) return;
@@ -121,7 +121,8 @@
   h2 { margin: 24px 23px 9px; font-size: 12px; font-weight: 470; color: var(--dim); }
   .link { padding: 6px 11px; margin: 1px 12px; min-height: 33px; font-size: 13px; font-weight: 440; border-radius: 5px; }
   .sections .link { width: calc(100% - 24px); }
-  span { flex: 1; }
+  span { flex: 1; white-space: nowrap; }
+  small { flex: none; }
   .unread { position: relative; }
   .unread::before { content: ''; position: absolute; top: 6px; left: 22px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--rail); }
   .link span { color: var(--quiet); }
