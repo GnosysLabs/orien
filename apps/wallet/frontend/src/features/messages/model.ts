@@ -83,7 +83,15 @@ export function toUnits(value: string) {
   if (n > 0n && n <= 9223372036854775807n) return n.toString();
 }
 
+export function validConfig(config: EnvelopeConfig) {
+  return !!config && /^[1-9]\d{0,18}$/.test(config.min_orn) && /^[1-9]\d{0,18}$/.test(config.min_share)
+    && Number.isSafeInteger(config.max_shares) && config.max_shares > 0 && config.max_shares <= 100
+    && Number.isSafeInteger(config.hours) && config.hours > 0
+    && Number.isSafeInteger(config.allowance_per_mille) && config.allowance_per_mille >= 0 && config.allowance_per_mille <= 1000;
+}
+
 export function giftTotal(amount: string, shares: number, config: EnvelopeConfig) {
+  if (!validConfig(config)) return;
   const units = toUnits(amount);
   if (!units || !Number.isInteger(shares) || shares < 1 || shares > config.max_shares) return;
   const total = BigInt(units);

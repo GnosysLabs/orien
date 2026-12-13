@@ -94,5 +94,12 @@
   "Check your entry and try again.": "दर्ज की गई जानकारी जाँचकर फिर कोशिश करें।",
   "Open the latest Wallet 2.0 desktop build to use these settings.": "इन सेटिंग के लिए Wallet 2.0 का नवीनतम डेस्कटॉप संस्करण खोलें।",
   "System notifications aren’t available in this build. You can still see activity in the app.": "इस संस्करण में सिस्टम सूचनाएँ उपलब्ध नहीं हैं। आप ऐप में गतिविधि देख सकते हैं।",
-  "{0} found · {1} counted": "{0} मिले · {1} गिने गए"
+  "{0} found · {1} counted": "{0} मिले · {1} गिने गए",
+  "Payout allowance": "वितरण के लिए आरक्षित राशि",
+  "{0} of {1} opened": "{1} में से {0} खोले गए",
+  "Payment sent. Retry posting the envelope to chat.": "भुगतान भेज दिया गया है। लिफ़ाफ़ा चैट में फिर से पोस्ट करें।",
+  "Retry chat update": "फिर से पोस्ट करें",
+  "Wallet or envelope details changed. Review again.": "वॉलेट या लिफ़ाफ़े का विवरण बदल गया है। फिर से जाँचें।",
+  "Check Activity before sending again.": "दोबारा भेजने से पहले गतिविधि देखें।",
+  "Sending ORN isn’t available in this build.": "इस संस्करण में ORN भेजना उपलब्ध नहीं है।"
 }

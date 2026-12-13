@@ -94,5 +94,12 @@
   "Check your entry and try again.": "Girdiğiniz bilgileri kontrol edip tekrar deneyin.",
   "Open the latest Wallet 2.0 desktop build to use these settings.": "Bu ayarlar için Wallet 2.0’ın son masaüstü sürümünü açın.",
   "System notifications aren’t available in this build. You can still see activity in the app.": "Bu sürümde sistem bildirimleri kullanılamıyor. Etkinlikleri uygulamada görmeye devam edebilirsiniz.",
-  "{0} found · {1} counted": "{0} bulundu · {1} sayıldı"
+  "{0} found · {1} counted": "{0} bulundu · {1} sayıldı",
+  "Payout allowance": "Dağıtım masrafı payı",
+  "{0} of {1} opened": "{1} paydan {0} tanesi açıldı",
+  "Payment sent. Retry posting the envelope to chat.": "Ödeme gönderildi. Zarfı sohbette tekrar paylaşmayı deneyin.",
+  "Retry chat update": "Tekrar paylaş",
+  "Wallet or envelope details changed. Review again.": "Cüzdan veya zarf bilgileri değişti. Tekrar kontrol edin.",
+  "Check Activity before sending again.": "Tekrar göndermeden önce hareketleri kontrol edin.",
+  "Sending ORN isn’t available in this build.": "Bu sürümde ORN gönderilemiyor."
 }

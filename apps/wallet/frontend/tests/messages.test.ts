@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import { chatKey, mergeThread, submitOnEnter, type Message } from '../src/services/messages.ts';
 import { canTranslate, deliver, giftTotal, personRow, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
 import type { Draft } from '../src/services/messages.ts';
+import { currentEnvelope, matchesReceipt, reviewEnvelope } from '../src/features/messages/envelope.ts';
+import { sampleSnapshot } from '../src/preview/sample.ts';
+import { sampleQuote } from '../src/preview/payments.ts';
 import { sampleMessenger } from '../src/preview/messages.ts';
 
 test('Enter sends only outside composition, and Shift+Enter inserts a line', () => {
@@ -164,4 +167,35 @@ test('envelope totals use exact units, round allowance up and enforce share limi
   assert.equal(giftTotal('1.000000001', 1, config), '1001000002');
   assert.equal(giftTotal('1', 11, config), undefined);
   assert.equal(giftTotal('5', 0, config), undefined);
+});
+
+test('envelope review binds the original gift, payout allowance and payment receipt', async () => {
+  const snapshot = sampleSnapshot('Sample data');
+  const owner = snapshot.overview.address = 'ab'.repeat(32);
+  snapshot.overview.balance = '100';
+  snapshot.payment = { approval: 'device', sequence: '9007199254740993', most: '99' };
+  const payments = { quote: async (amount: string, balance: string | null) => sampleQuote(amount, balance) };
+  const config = { address: 'cd'.repeat(32), min_orn: '1000000000', min_share: '100000000',
+    max_shares: 100, hours: 24, allowance_per_mille: 1 };
+  const order = await reviewEnvelope(snapshot, payments, { kind: 'room' }, config, '50', 5);
+  assert.equal(order.gift.orn, '50000000000');
+  assert.equal(order.gift.shares, 5);
+  assert.equal(order.review.amount, '50.05');
+  assert.equal(order.allowance, '0.05');
+  assert.equal(order.total, '50.10005');
+  assert.equal(order.review.resume, null);
+  const receipt = { ...order.review, total: order.total, reference: owner + '/9007199254740993', seconds: 1 };
+  assert(matchesReceipt(order, receipt));
+  assert(!matchesReceipt(order, { ...receipt, reference: owner + '/9007199254740992' }));
+  assert(!matchesReceipt(order, { ...receipt, amount: '50' }));
+  assert(currentEnvelope(order, snapshot, config));
+  assert(!currentEnvelope(order, snapshot, { ...config, address: 'ef'.repeat(32) }));
+  assert(!currentEnvelope(order, snapshot, { ...config, allowance_per_mille: 0 }));
+  assert.equal(giftTotal('50', 5, { ...config, allowance_per_mille: -1 }), undefined);
+  const dm = { kind: 'direct' as const, id: 42 };
+  await assert.rejects(reviewEnvelope(snapshot, payments, dm, config, '50', 5));
+  assert.equal((await reviewEnvelope(snapshot, payments, dm, config, '50', 1)).gift.shares, 1);
+  snapshot.payment.pending = { ...receipt, digest: 'unfinished' };
+  assert(!currentEnvelope(order, snapshot, config));
+  await assert.rejects(reviewEnvelope(snapshot, payments, dm, config, '50', 1));
 });

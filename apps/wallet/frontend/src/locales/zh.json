@@ -94,5 +94,12 @@
   "Check your entry and try again.": "请检查输入内容后重试。",
   "Open the latest Wallet 2.0 desktop build to use these settings.": "请打开最新版 Wallet 2.0 桌面应用以使用这些设置。",
   "System notifications aren’t available in this build. You can still see activity in the app.": "此版本不支持系统通知。你仍可在应用内查看动态。",
-  "{0} found · {1} counted": "找到 {0} · 计入 {1}"
+  "{0} found · {1} counted": "找到 {0} · 计入 {1}",
+  "Payout allowance": "发放手续费预留额",
+  "{0} of {1} opened": "已领取 {0}/{1} 份",
+  "Payment sent. Retry posting the envelope to chat.": "付款成功。请尝试在聊天中重新发布红包。",
+  "Retry chat update": "重新发布",
+  "Wallet or envelope details changed. Review again.": "钱包或红包信息已更改，请重新确认。",
+  "Check Activity before sending again.": "再次发送前请先查看交易记录。",
+  "Sending ORN isn’t available in this build.": "此版本不支持发送 ORN。"
 }

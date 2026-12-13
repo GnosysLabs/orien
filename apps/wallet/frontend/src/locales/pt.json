@@ -94,5 +94,12 @@
   "Check your entry and try again.": "Confira o que digitou e tente novamente.",
   "Open the latest Wallet 2.0 desktop build to use these settings.": "Abra a versão mais recente da Wallet 2.0 para computador para usar estas configurações.",
   "System notifications aren’t available in this build. You can still see activity in the app.": "As notificações do sistema não estão disponíveis nesta versão. Você ainda pode ver a atividade no aplicativo.",
-  "{0} found · {1} counted": "{0} encontradas · {1} contabilizadas"
+  "{0} found · {1} counted": "{0} encontradas · {1} contabilizadas",
+  "Payout allowance": "Reserva para distribuição",
+  "{0} of {1} opened": "{0} de {1} abertos",
+  "Payment sent. Retry posting the envelope to chat.": "Pagamento enviado. Tente publicar o envelope novamente no chat.",
+  "Retry chat update": "Publicar novamente",
+  "Wallet or envelope details changed. Review again.": "Os dados da carteira ou do envelope mudaram. Confira novamente.",
+  "Check Activity before sending again.": "Verifique a atividade antes de enviar novamente.",
+  "Sending ORN isn’t available in this build.": "Esta versão não permite enviar ORN."
 }

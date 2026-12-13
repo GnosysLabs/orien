@@ -22,7 +22,7 @@
   let machines = $state(false);
   let overview = $state.raw<Overview>();
   let loading = $state(false);
-  let failed = $state(false);
+  let networkFailed = $state(false);
   let serial = 0;
   const view = $derived(miner?.view);
   const s = $derived(view?.status);
@@ -66,11 +66,11 @@
       const data = await loadPage(read, { kind: 'overview' });
       if (id !== serial) return;
       overview = data;
-      failed = false;
+      networkFailed = false;
     } catch {
       if (id !== serial) return;
       overview = undefined;
-      failed = true;
+      networkFailed = true;
     } finally { if (id === serial) loading = false; }
   }
 
@@ -103,6 +103,13 @@
     {@render banner?.(!!miner?.pending || loading || !!miner?.editing, true)}
   </header>
   <main>
+    <svelte:boundary>
+    {#snippet failed(_error, reset)}
+      <div class="empty" role="alert">
+        {t('Not available')}
+        <button class="action" onclick={() => { refresh(); reset(); }}>{t('Try again')}</button>
+      </div>
+    {/snippet}
     {#if settings.hidden}
       <div class="empty">
         {#if miner?.active}
@@ -166,7 +173,7 @@
           <div><dt>{t('Your share')}</dt><dd>{share ? share.toLocaleString(settings.language, { style: 'percent', maximumSignificantDigits: 3 }) : '—'}</dd></div>
           <div><dt>{t('Next checkpoint')}</dt><dd>{!Number.isFinite(left) ? '—' : left <= 0 ? t('any moment') : left >= 60 ? Math.floor(left / 60) + ' min' : left + ' s'}</dd></div>
         </dl>
-        {#if failed}
+        {#if networkFailed}
           <div class="warning">{t('Network hashrate')} · {t('Not available')}
             <button class="action" disabled={loading} onclick={network}>{t('Try again')}</button>
           </div>
@@ -196,6 +203,7 @@
         </footer>
       {/if}
     {/if}
+    </svelte:boundary>
   </main>
 </div>
 

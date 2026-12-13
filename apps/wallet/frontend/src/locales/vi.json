@@ -94,5 +94,12 @@
   "Check your entry and try again.": "Kiểm tra thông tin đã nhập và thử lại.",
   "Open the latest Wallet 2.0 desktop build to use these settings.": "Mở bản Wallet 2.0 mới nhất cho máy tính để sử dụng các cài đặt này.",
   "System notifications aren’t available in this build. You can still see activity in the app.": "Phiên bản này không hỗ trợ thông báo hệ thống. Bạn vẫn có thể xem hoạt động trong ứng dụng.",
-  "{0} found · {1} counted": "Tìm thấy {0} · đã tính {1}"
+  "{0} found · {1} counted": "Tìm thấy {0} · đã tính {1}",
+  "Payout allowance": "Dự phòng chi trả",
+  "{0} of {1} opened": "Đã mở {0}/{1}",
+  "Payment sent. Retry posting the envelope to chat.": "Đã thanh toán. Hãy thử đăng lại bao lì xì trong cuộc trò chuyện.",
+  "Retry chat update": "Đăng lại",
+  "Wallet or envelope details changed. Review again.": "Thông tin ví hoặc bao lì xì đã thay đổi. Hãy kiểm tra lại.",
+  "Check Activity before sending again.": "Kiểm tra hoạt động trước khi gửi lại.",
+  "Sending ORN isn’t available in this build.": "Phiên bản này không hỗ trợ gửi ORN."
 }

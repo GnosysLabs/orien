@@ -34,6 +34,7 @@
   let listing = $state.raw<Result<'listing'>['listing']>();
   let index = $derived(panel.kind === 'photo' ? panel.index : 0);
   const direct = $derived(page?.conversation);
+  const envelope = $derived(panel.kind === 'gift' || panel.kind === 'envelope');
   const room = $derived(active?.chat.kind === 'room');
 
   async function run(fn: () => Promise<void>) {
@@ -119,8 +120,8 @@
 {:else}
 <div class="overlay">
   <button class="veil" tabindex="-1" aria-label={t('Cancel')} disabled={busy} onclick={close}></button>
-  <div role="dialog" aria-modal="true" aria-label={t('Messages')} bind:this={dialog} tabindex="-1" class="dialog" class:wide={panel.kind === 'wheel'}>
-    <div class="bar"><small>{t('Messages')}</small>
+  <div role="dialog" aria-modal="true" aria-label={t(envelope ? 'Red envelope' : 'Messages')} bind:this={dialog} tabindex="-1" class="dialog" class:envelope class:wide={panel.kind === 'wheel'}>
+    <div class="bar">{#if !envelope}<small>{t('Messages')}</small>{/if}
       <button class="icon" disabled={busy} aria-label={t('Close')} onclick={close}><X size={16}/></button>
     </div>
     {#if busy}<small role="status">{t('Loading…')}</small>{/if}
@@ -236,6 +237,8 @@
     .viewer { animation: reveal .2s ease; }
   }
   @keyframes reveal { from { opacity: 0; } }
+  .dialog.envelope { width: min(660px, 94vw); padding: 34px 32px 30px; border-radius: 19px; }
+  .envelope .bar { position: absolute; top: 8px; right: 10px; }
   .wide { width: min(720px, 94vw); padding: 15px 28px 26px; }
   .thumbnail { height: 58px; width: 58px; border-radius: 6px; overflow: hidden; }
   .bar, .dialog :global(.line), .dialog :global(.person) { display: flex; align-items: center; gap: 7px; }

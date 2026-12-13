@@ -1,9 +1,12 @@
 import { createContext } from 'svelte';
-import type { Draft, Messenger, Notice, Person, Status } from '../../services/messages.ts';
+import type { Snapshot, WalletControls } from '../../services/wallet.ts';
+import type { Action, Draft, Messenger, Notice, Person, Status } from '../../services/messages.ts';
 
 export type MessageTarget = { address: string } | { person: Person } | { conversation: number } | { group: number } | { room: number };
 export const [useMessages, provideMessages] = createContext<{
   enabled: () => boolean; open: (target: MessageTarget) => void; mailbox: Mailbox;
+  wallet: () => { snapshot: Snapshot; payments?: WalletControls['payments'] };
+  refreshWallet: () => Promise<void> | undefined;
 }>();
 
 // One unlocked workspace, including visits to other pages. Only read position
@@ -14,6 +17,10 @@ export class Mailbox {
   muted = $state(false);
   unread = $state(false);
   drafts = $state<Record<string, Draft>>({});
+  // Keep the receipt across dialog closes and tab changes. A retry can
+  // only post the original chat action, never request a second payment.
+  envelopes = $state<Record<string, Extract<Action, { kind: 'gift' }>>>({});
+  funding = $state(false);
   target?: MessageTarget;
   notice = $state.raw<Notice>();
   latest = $state.raw<Notice>();
@@ -28,6 +35,7 @@ export class Mailbox {
     this.unread = this.muted = false;
     this.read = 0;
     this.drafts = {};
+    this.envelopes = {};
     this.latest = this.notice = undefined;
     this.heard = undefined;
     if (viewer === undefined) return;

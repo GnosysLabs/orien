@@ -94,5 +94,12 @@
   "Check your entry and try again.": "Periksa isian dan coba lagi.",
   "Open the latest Wallet 2.0 desktop build to use these settings.": "Buka Wallet 2.0 versi desktop terbaru untuk menggunakan pengaturan ini.",
   "System notifications aren’t available in this build. You can still see activity in the app.": "Notifikasi sistem tidak tersedia di versi ini. Anda tetap dapat melihat aktivitas di aplikasi.",
-  "{0} found · {1} counted": "{0} ditemukan · {1} dihitung"
+  "{0} found · {1} counted": "{0} ditemukan · {1} dihitung",
+  "Payout allowance": "Cadangan biaya pembagian",
+  "{0} of {1} opened": "{0} dari {1} dibuka",
+  "Payment sent. Retry posting the envelope to chat.": "Pembayaran terkirim. Coba posting ulang amplop di obrolan.",
+  "Retry chat update": "Posting ulang",
+  "Wallet or envelope details changed. Review again.": "Detail dompet atau amplop berubah. Periksa lagi.",
+  "Check Activity before sending again.": "Periksa aktivitas sebelum mengirim lagi.",
+  "Sending ORN isn’t available in this build.": "Versi ini tidak mendukung pengiriman ORN."
 }

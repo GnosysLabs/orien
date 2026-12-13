@@ -114,7 +114,6 @@ pub enum Action {
     },
     Wheel {},
     Spin {},
-    Wallet {},
     Link {
         url: String,
     },
@@ -138,28 +137,6 @@ fn units(s: &str) -> Result<u64> {
         .ok()
         .filter(|v| *v > 0 && *v <= i64::MAX as u64)
         .ok_or("invalid")
-}
-
-fn open_external(url: Option<&str>) -> Result<Value> {
-    let mut open = std::process::Command::new("/usr/bin/open");
-    if let Some(url) = url {
-        let link = tauri::Url::parse(url).map_err(|_| "invalid")?;
-        if url.len() > 2048
-            || !matches!(link.scheme(), "http" | "https")
-            || !link.username().is_empty()
-            || link.password().is_some()
-            || link.host_str().is_none()
-        {
-            return Err("invalid");
-        }
-        open.arg(link.as_str());
-    } else {
-        open.args(["-b", "network.orien.wallet"]);
-    }
-    if !open.status().map_err(|_| "unavailable")?.success() {
-        return Err("unavailable");
-    }
-    Ok(json!({}))
 }
 
 impl Network {
@@ -290,8 +267,6 @@ impl Network {
             }
             Wheel {} => self.get("me/wheel"),
             Spin {} => post("me/wheel".into(), json!({})),
-            Wallet {} => open_external(None),
-            Link { url } => open_external(Some(&url)),
             _ => Err("invalid"),
         }
     }
@@ -306,12 +281,13 @@ pub async fn message_action(
 ) -> Result<Value> {
     tauri::async_runtime::spawn_blocking(move || {
         check_session(app.clone(), generation)?;
+        if let Action::Link { url } = action {
+            return crate::community::open_link(&url);
+        }
         let network = Network::new(&app)?;
         if !matches!(
             &action,
-            Action::Wallet {}
-                | Action::Link { .. }
-                | Action::Post { .. }
+            Action::Post { .. }
                 | Action::Profile { .. }
                 | Action::Translate {
                     chat: Chat::Room {},
@@ -345,6 +321,6 @@ mod tests {
         assert_eq!(group_name(" a  b ").unwrap(), "a b");
         assert!(units("0").is_err());
         assert_eq!(units("9007199254740993").unwrap(), 9007199254740993);
-        assert!(open_external(Some("file:///tmp/example")).is_err());
+        assert!(crate::community::open_link("file:///tmp/example").is_err());
     }
 }

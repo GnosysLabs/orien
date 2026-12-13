@@ -242,7 +242,7 @@ fn sign_out(app: &AppHandle, network: &Network) -> Result<Value> {
     Ok(Value::Null)
 }
 
-fn open_link(url: &str) -> Result<Value> {
+fn web_target(url: &str) -> Result<tauri::Url> {
     if url.len() > 2048 || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err("invalid");
     }
@@ -254,6 +254,11 @@ fn open_link(url: &str) -> Result<Value> {
     {
         return Err("invalid");
     }
+    Ok(target)
+}
+
+pub(crate) fn open_link(url: &str) -> Result<Value> {
+    let target = web_target(url)?;
     tauri_plugin_opener::open_url(target.as_str(), None::<&str>)
         .map(|()| Value::Null)
         .map_err(|_| "unavailable")
@@ -348,7 +353,6 @@ impl Request {
         use Request::*;
         match self {
             Board {} => return network.get("community/board"),
-            Open { url } => return open_link(&url),
             SignOut {} => return sign_out(app, network),
             _ => {}
         }
@@ -497,6 +501,10 @@ pub async fn community_request(
 ) -> Result<Value> {
     tauri::async_runtime::spawn_blocking(move || {
         check_session(app.clone(), generation)?;
+        // Browser links are local actions, even when the social profile is unavailable.
+        if let Request::Open { url } = request {
+            return open_link(&url);
+        }
         let network = Network::new(&app)?;
         // Signing out changes the saved session on purpose.
         let sign_out = matches!(request, Request::SignOut {});
@@ -536,7 +544,10 @@ mod tests {
         assert!(!on_klipy("https://static.klipy.com.other.com/g.gif"));
         assert!(image_bytes("file:///tmp/example").is_err());
         assert!(image_bytes("data:image/jpeg;base64,YWJj").is_err());
-        assert!(open_link("file:///tmp/example").is_err());
+        assert!(web_target("https://orien.network/developers/validators/").is_ok());
+        assert!(web_target("https://validator.example/").is_ok());
+        assert!(web_target("https://user@validator.example/").is_err());
+        assert!(web_target("file:///tmp/example").is_err());
     }
 
     #[test]

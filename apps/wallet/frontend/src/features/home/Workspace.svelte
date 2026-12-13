@@ -55,6 +55,7 @@
   const feedMemory = new FeedMemory();
   let sharedPost = $state<number>();
   let mining = $state<Mining>();
+  let miningVisit = $state(0);
   const miner = untrack(() => controls?.miner ? new MiningSession(controls.miner) : undefined);
   onMount(() => miner?.watch(() => page === 'Mining', () => settings.hidden));
   let messages = $state<Messages>();
@@ -65,7 +66,11 @@
     if (messages) void messages.navigate(target);
     else { mailbox.target = target; open('Messages'); }
   }
-  provideMessages({ mailbox, open: openMessages, enabled: () => !!controls?.messages });
+  provideMessages({
+    mailbox, open: openMessages, enabled: () => !!controls?.messages,
+    wallet: () => ({ snapshot, payments: settings.hidden ? undefined : controls?.payments }),
+    refreshWallet: () => refreshWallet(),
+  });
   $effect(() => {
     if (!mailbox.notice) return;
     const timer = setTimeout(() => mailbox.notice = undefined, 7000);
@@ -193,7 +198,8 @@
     }
     if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Settings' || (next === 'Staking' && controls?.staking)) {
       if (next === page) {
-        if (next === 'Apps') apps?.home();
+        if (next === 'Mining') ++miningVisit;
+        else if (next === 'Apps') apps?.home();
         else if (next === 'Explorer') explorer?.home();
         else if (next === 'Messages') messages?.home();
         else if (next === 'Community') community?.home();
@@ -298,22 +304,26 @@
     {/if}
   {/snippet}
 
-  {#if page}
+  {#if page === 'Mining'}
+    <div class="page" inert={overlay}>
+      {#key miningVisit}
+        <Mining bind:this={mining} {menu} {banner} {snapshot} {miner} read={controls?.explore}
+          exit={leavePage} rewards={showMiningRewards}/>
+      {/key}
+    </div>
+  {:else if page}
     <div class="page" inert={overlay}>
       {#if page === 'Settings'}
         <Settings bind:this={settingsPanel} {menu} {banner} service={controls?.settings} community={controls?.community}
           {snapshot} {controls} {refreshWallet} bind:section={settingsSection} onProfileSaved={profileSaved}/>
       {:else if page === 'Apps' && controls?.apps}
         <Apps bind:this={apps} {menu} {banner} client={controls.apps} exit={leavePage}/>
-      {:else if page === 'Mining'}
-        <Mining bind:this={mining} {menu} {banner} {snapshot} {miner} read={controls?.explore}
-          exit={leavePage} rewards={showMiningRewards}/>
       {:else if page === 'Staking' && controls?.staking}
         <Staking bind:this={staking} {menu} {banner} stakes={controls.staking} {snapshot} picture={controls.community?.picture ?? controls.messages?.picture}
           exit={leavePage} {refreshWallet} message={controls.messages ? openMessages : undefined}
           profile={controls.community ? name => { pendingProfile = name; open('Community'); } : undefined}
           explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}
-          openLink={controls.community ? url => { void controls.community?.request(null, { kind: 'open', url }); } : undefined}/>
+          openLink={controls.community ? url => controls.community!.request(null, { kind: 'open', url }) : undefined}/>
       {:else if page === 'Community' && controls?.community}
         <Community bind:this={community} {menu} {banner} client={controls.community} memory={feedMemory}
           initialPost={sharedPost} exit={leavePage} tip={() => tipWallet(controls, snapshot)} message={openMessages}

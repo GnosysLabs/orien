@@ -94,5 +94,12 @@
   "Check your entry and try again.": "Проверьте введённые данные и повторите попытку.",
   "Open the latest Wallet 2.0 desktop build to use these settings.": "Для этих настроек откройте последнюю версию Wallet 2.0 для компьютера.",
   "System notifications aren’t available in this build. You can still see activity in the app.": "В этой сборке системные уведомления недоступны. События по-прежнему можно увидеть в приложении.",
-  "{0} found · {1} counted": "Найдено {0} · учтено {1}"
+  "{0} found · {1} counted": "Найдено {0} · учтено {1}",
+  "Payout allowance": "Резерв на выплаты",
+  "{0} of {1} opened": "Открыто {0} из {1}",
+  "Payment sent. Retry posting the envelope to chat.": "Платёж отправлен. Попробуйте снова опубликовать конверт в чате.",
+  "Retry chat update": "Повторить публикацию",
+  "Wallet or envelope details changed. Review again.": "Данные кошелька или конверта изменились. Проверьте их ещё раз.",
+  "Check Activity before sending again.": "Проверьте историю операций перед повторной отправкой.",
+  "Sending ORN isn’t available in this build.": "В этой версии отправка ORN недоступна."
 }

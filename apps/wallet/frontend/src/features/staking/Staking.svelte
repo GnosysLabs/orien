@@ -12,12 +12,18 @@
   import Sheet, { type Ask } from './Sheet.svelte';
   import { StakingSession } from './session.svelte.ts';
 
-  let { stakes, snapshot, picture, menu, banner, exit, openLink, tab: start = 'mine', refreshWallet, message, profile, explore }: {
+  let { stakes, snapshot, picture, menu, banner, exit, openLink: launch, tab: start = 'mine', refreshWallet, message, profile, explore }: {
     stakes: Stakes; snapshot: Snapshot; picture?: Messenger['picture']; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
-    exit: () => void; openLink?: (url: string) => void; tab?: 'mine' | 'all' | 'own'; refreshWallet?: () => Promise<void> | undefined;
+    exit: () => void; openLink?: (url: string) => Promise<unknown>; tab?: 'mine' | 'all' | 'own'; refreshWallet?: () => Promise<void> | undefined;
     message?: (target: MessageTarget) => void; profile?: (name: string) => void; explore?: (address: string) => void;
   } = $props();
-  const { t, settings } = display();
+  const { t, format, settings } = display();
+  let linkError = $state('');
+  async function openLink(url: string) {
+    linkError = '';
+    try { await launch?.(url); }
+    catch { linkError = format('Couldn’t open {0}.', url); }
+  }
   const session = untrack(() => new StakingSession(stakes, () => snapshot.entries, () => snapshot.overview.address));
   let tab = $state<'mine' | 'all' | 'own'>(untrack(() => start));
   let ask = $state.raw<Ask>();
@@ -79,7 +85,7 @@
         <div class="cards">
           {#if now.own_stake}
             {@const mine = now.own_stake}
-            <Card {session} {picture} {message} {profile} {explore} account={mine.validator} amount={mine.amount} fresh={mine.fresh} yours {openLink}
+            <Card {session} {picture} {message} {profile} {explore} account={mine.validator} amount={mine.amount} fresh={mine.fresh} yours openLink={launch ? openLink : undefined}
               own={now.own ? () => tab = 'own' : undefined}/>
           {/if}
           {#each now.behind as b (b.validator)}
@@ -89,7 +95,7 @@
               ...(!net && now.agreed ? ['This validator has stopped. Unstake to get your ORN back.'] : []),
               ...(net && !net.chosen ? ["It isn't one of this hour's validators, so your ORN behind it earn nothing right now."] : []),
             ]}
-            <Card {session} {picture} {message} {profile} {explore} account={b.validator} amount={b.amount} fresh={b.fresh} {notes} {openLink}>
+            <Card {session} {picture} {message} {profile} {explore} account={b.validator} amount={b.amount} fresh={b.fresh} {notes} openLink={launch ? openLink : undefined}>
               {#snippet acts()}
                 {#if listed?.stakeable}<button class="action primary" onclick={() => ask = { action: 'stake', validator: b.validator }}>Stake more</button>{/if}
                 <button class="action" onclick={() => ask = { action: 'unstake', validator: b.validator }}>Unstake</button>
@@ -121,7 +127,7 @@
           {#each list as v (v.account)}
             {@const yours = v.account === snapshot.overview.address}
             {@const behind = session.behind(v.account)}
-            <Card {session} {picture} {message} {profile} {explore} account={v.account} amount={behind?.amount} {openLink} {yours}>
+            <Card {session} {picture} {message} {profile} {explore} account={v.account} amount={behind?.amount} openLink={launch ? openLink : undefined} {yours}>
               {#snippet acts()}
                 {#if v.stakeable && !yours}
                   <button class="action primary" onclick={() => ask = { action: 'stake', validator: v.account }}>{behind ? 'Stake more' : 'Stake'}</button>
@@ -131,11 +137,12 @@
           {/each}
         </div>
       {/if}
-      <p class="fine">Orien checks every validator before the app offers it.{#if openLink} <button class="link" onclick={() => openLink?.('https://orien.network/developers/validators/')}>How to run a validator</button>{/if}</p>
+      <p class="fine">Orien checks every validator before the app offers it.{#if launch}{' '}<button class="link" onclick={() => openLink('https://orien.network/developers/validators/')}>How to run a validator</button>{/if}</p>
 
     {:else if now?.own}
       <Own {session} {picture} commission={() => ask = { action: 'commission' }}/>
     {/if}
+    {#if linkError}<p class="link-error" role="alert">{linkError}</p>{/if}
   </main>
 </div>
 
@@ -145,6 +152,7 @@
 {/if}
 
 <style>
+  .link-error { position: sticky; bottom: 0; background: var(--panel); padding: 12px; border: 1px solid var(--stroke); border-radius: 8px; overflow-wrap: anywhere; user-select: text; }
   .staking { height: 100%; display: grid; grid-template-rows: 50px minmax(0, 1fr); font-size: 13px; }
   header, h1 { display: flex; align-items: center; gap: 9px; }
   header { border-bottom: 1px solid var(--stroke); padding: 0 20px 0 var(--traffic, 26px); color: var(--dim); }

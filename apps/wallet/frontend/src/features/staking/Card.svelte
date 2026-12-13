@@ -74,7 +74,7 @@
       <span>Commission <b>{listed && !listed.commission_set ? 'Not set' : (rate ?? '—') + '%'}</b></span>
       {#if listed}<span>Staked <b>{brief(grouped(size))}</b></span><span>Backers <b>{listed.backers}</b></span>{/if}
       {#if earned > 0n}<span>Earned <b>{brief(grouped(earned))}</b></span>{/if}
-      {#if who.website}<span class="web">Website <button class="link" title={who.website} onclick={() => openLink?.(who.website!)}>{site(who.website)}</button></span>{/if}
+      {#if who.website}<span class="web">Website {#if openLink}<button class="link" title={who.website} onclick={() => openLink?.(who.website!)}>{site(who.website)}</button>{:else}{site(who.website)}{/if}</span>{/if}
     </div>
   {/if}
   {#if fresh}<p class="note"><Clock size={15}/><span>{brief(fresh)} ORN of this starts earning next hour.</span></p>{/if}

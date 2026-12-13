@@ -94,5 +94,12 @@
   "Check your entry and try again.": "입력 내용을 확인하고 다시 시도하세요.",
   "Open the latest Wallet 2.0 desktop build to use these settings.": "이 설정을 사용하려면 최신 Wallet 2.0 데스크톱 버전을 여세요.",
   "System notifications aren’t available in this build. You can still see activity in the app.": "이 버전에서는 시스템 알림을 사용할 수 없습니다. 앱에서 활동을 계속 확인할 수 있습니다.",
-  "{0} found · {1} counted": "발견 {0} · 집계 {1}"
+  "{0} found · {1} counted": "발견 {0} · 집계 {1}",
+  "Payout allowance": "지급 수수료 예비금",
+  "{0} of {1} opened": "{1}개 중 {0}개 열림",
+  "Payment sent. Retry posting the envelope to chat.": "결제가 완료되었습니다. 채팅에 봉투를 다시 게시하세요.",
+  "Retry chat update": "다시 게시",
+  "Wallet or envelope details changed. Review again.": "지갑 또는 봉투 정보가 변경되었습니다. 다시 확인해 주세요.",
+  "Check Activity before sending again.": "다시 보내기 전에 활동 내역을 확인하세요.",
+  "Sending ORN isn’t available in this build.": "이 버전에서는 ORN을 보낼 수 없습니다."
 }

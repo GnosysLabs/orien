@@ -205,7 +205,6 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       if (!image) throw 'not-found';
       return image;
     },
-    async fundEnvelope() { return { seq: String(++next) }; },
     async action<A extends Action>(_: number | null, request: A) { return copy(action(request)) as Result<A['kind']>; },
     async send({ chat, body, replyTo, gif, pictures }) {
       if (chat.kind === 'person') {

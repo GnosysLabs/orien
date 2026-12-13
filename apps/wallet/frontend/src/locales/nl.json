@@ -94,5 +94,12 @@
   "Check your entry and try again.": "Controleer je invoer en probeer het opnieuw.",
   "Open the latest Wallet 2.0 desktop build to use these settings.": "Open de nieuwste desktopversie van Wallet 2.0 om deze instellingen te gebruiken.",
   "System notifications aren’t available in this build. You can still see activity in the app.": "Systeemmeldingen zijn niet beschikbaar in deze versie. Je kunt de activiteit nog wel in de app bekijken.",
-  "{0} found · {1} counted": "{0} gevonden · {1} geteld"
+  "{0} found · {1} counted": "{0} gevonden · {1} geteld",
+  "Payout allowance": "Reserve voor uitbetalingen",
+  "{0} of {1} opened": "{0} van {1} geopend",
+  "Payment sent. Retry posting the envelope to chat.": "Betaling verzonden. Probeer de envelop opnieuw in de chat te plaatsen.",
+  "Retry chat update": "Opnieuw plaatsen",
+  "Wallet or envelope details changed. Review again.": "De gegevens van de wallet of envelop zijn gewijzigd. Controleer ze opnieuw.",
+  "Check Activity before sending again.": "Controleer je activiteit voordat je opnieuw verstuurt.",
+  "Sending ORN isn’t available in this build.": "Je kunt in deze versie geen ORN versturen."
 }

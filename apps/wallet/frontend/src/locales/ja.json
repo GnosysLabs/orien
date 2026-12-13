@@ -94,5 +94,12 @@
   "Check your entry and try again.": "入力内容を確認して再試行してください。",
   "Open the latest Wallet 2.0 desktop build to use these settings.": "これらの設定には最新版のデスクトップ版 Wallet 2.0 が必要です。",
   "System notifications aren’t available in this build. You can still see activity in the app.": "このバージョンではシステム通知は利用できません。アプリ内でアクティビティを確認できます。",
-  "{0} found · {1} counted": "発見 {0} · 集計 {1}"
+  "{0} found · {1} counted": "発見 {0} · 集計 {1}",
+  "Payout allowance": "分配手数料の予備費",
+  "{0} of {1} opened": "{1} 件中 {0} 件開封済み",
+  "Payment sent. Retry posting the envelope to chat.": "支払いは完了しました。チャットに封筒をもう一度投稿してください。",
+  "Retry chat update": "再投稿",
+  "Wallet or envelope details changed. Review again.": "ウォレットまたは封筒の情報が変更されました。再度確認してください。",
+  "Check Activity before sending again.": "再送する前にアクティビティを確認してください。",
+  "Sending ORN isn’t available in this build.": "このバージョンでは ORN を送信できません。"
 }

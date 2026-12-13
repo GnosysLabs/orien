@@ -108,7 +108,7 @@ export type Action =
   | { kind: 'kick'; id: number; member: number }
   | { kind: 'admin'; id: number; member: number; on: boolean }
   | { kind: 'ban'; id: number; on: boolean }
-  | { kind: 'bans' | 'envelopes' | 'config' | 'wheel' | 'spin' | 'translation' | 'wallet' }
+  | { kind: 'bans' | 'envelopes' | 'config' | 'wheel' | 'spin' | 'translation' }
   | { kind: 'preference'; on: boolean }
   | { kind: 'translate'; chat: Chat; ids: number[]; lang: string }
   | { kind: 'gifs'; term: string; page: number }
@@ -147,8 +147,6 @@ export interface Messenger {
   thread(viewer: number | null, chat: Chat, before?: number, cursor?: Cursor, open?: boolean): Promise<Thread>;
   people(viewer: number, term: string, room?: boolean): Promise<{ people: Person[] }>;
   action<A extends Action>(viewer: number | null, action: A): Promise<Result<A['kind']>>;
-  // The host owns review, confirmation and signing. Resolve only on a final payment.
-  fundEnvelope?(payment: { from: string; to: string; units: string; reason: string }): Promise<{ seq: string }>;
   send(request: TextRequest): Promise<Receipt>;
   picture?(name: string): Promise<string>;
 }
