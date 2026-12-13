@@ -6,6 +6,7 @@
   import Workspace from '../features/home/Workspace.svelte';
   import { Display, setDisplay, type Preferences } from '../preferences.svelte.ts';
   import type { MessageQuery } from '../services/messages.ts';
+  import type { Order } from '../services/staking.ts';
   import type { Asset, Snapshot, Unit, WalletControls } from '../services/wallet.ts';
   import '../styles/base.css';
 
@@ -102,7 +103,8 @@
     if (!workspace?.refreshPage()) void refresh();
   }
 
-  async function network<T>(command: 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'message_action' | 'miner' | 'rigs',
+  async function network<T>(command: 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
+    | 'validator_page_read' | 'validator_page_save' | 'validator_picture_remove',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
     const version = revision;
@@ -119,6 +121,10 @@
   function readMessages<T>(viewer: number | null, query: MessageQuery) {
     return network<T>('read_messages', { viewer, query });
   }
+
+  const stakeArgs = (order: Order) => order.action === 'commission'
+    ? { action: 'commission', percent: order.percent }
+    : { action: order.action, validator: order.validator, amount: order.amount };
 
   const controls: WalletControls = {
     community: {
@@ -138,6 +144,18 @@
       submit: (owner, review, password, remember) =>
         payment('submit_payment', { owner, review, password, remember }),
       save: (owner, address, name) => payment('save_recipient', { owner, address, name }),
+    },
+    staking: {
+      now: () => network('staking_now', { owner: profile?.overview.address }),
+      validators: () => network('staking_validators', {}),
+      check: order => network('staking_check', { owner: profile?.overview.address, ...stakeArgs(order) }),
+      send: (order, password) => network('staking_send', { owner: profile?.overview.address, ...stakeArgs(order), password }),
+      page: async () => {
+        try { return await network('validator_page_read', { owner: profile?.overview.address }); }
+        catch (error) { if (error === 'signed-out') return null; throw error; }
+      },
+      save: (_account, page) => network('validator_page_save', { owner: profile?.overview.address, ...page }),
+      removePicture: () => network('validator_picture_remove', { owner: profile?.overview.address }),
     },
     messages: {
       inbox: viewer => readMessages(viewer, { kind: 'inbox' }),

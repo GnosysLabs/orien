@@ -6,7 +6,7 @@
   import Square from '@lucide/svelte/icons/square';
   import type { MiningSession } from '../miner/session.svelte.ts';
   import { hashrate } from '../../services/explorer.ts';
-  import Layers from '@lucide/svelte/icons/layers';
+  import ShieldUser from '@lucide/svelte/icons/shield-user';
   import Compass from '@lucide/svelte/icons/compass';
   import Message from '@lucide/svelte/icons/message-circle';
   import Users from '@lucide/svelte/icons/users-round';
@@ -50,7 +50,7 @@
   }
   const groups = [
     { title: null, links: [['Wallet', Wallet], ['Contacts', BookUser]] },
-    { title: 'Network', links: [['Mining', Pickaxe], ['Staking', Layers], ['Explorer', Compass]] },
+    { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Compass]] },
     { title: 'Community', links: [['Messages', Message], ['Feed', Users], ['Apps', Blocks]] },
   ] as const;
 </script>
@@ -78,7 +78,7 @@
         {#if slim}<hr/>{:else}<h2>{t(group.title)}</h2>{/if}
       {/if}
       {#each group.links as [label, Icon]}
-        {@const future = (label === 'Feed' && !controls?.community) || label === 'Apps'}
+        {@const future = (label === 'Feed' && !controls?.community) || (label === 'Staking' && !controls?.staking) || label === 'Apps'}
         {@const current = label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}
         {@const unread = label === 'Messages' && messagesUnread}
         <div class:quick={label === 'Mining' && !!quick}>

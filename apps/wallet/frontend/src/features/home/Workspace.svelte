@@ -18,6 +18,7 @@
   import Messages from '../messages/Messages.svelte';
   import Explorer from '../explorer/Explorer.svelte';
   import Mining from '../miner/Mining.svelte';
+  import Staking from '../staking/Staking.svelte';
   import { MiningSession } from '../miner/session.svelte.ts';
   import type { Destination, Panel } from './panels.ts';
   import Sidebar from './Sidebar.svelte';
@@ -39,7 +40,8 @@
   const overlay = $derived(compact && drawer);
   $effect(() => { if (!compact) drawer = false; });
   let main = $state<HTMLElement>();
-  let page = $state<'Explorer' | 'Messages' | 'Mining' | 'Feed'>();
+  let page = $state<'Explorer' | 'Messages' | 'Mining' | 'Feed' | 'Staking'>();
+  let staking = $state<Staking>();
   let community = $state<Community>();
   const feedMemory = new FeedMemory();
   let sharedPost = $state<number>();
@@ -69,7 +71,7 @@
   let savedScroll = 0;
 
   export function refreshPage() {
-    const active = community ?? messages ?? explorer ?? mining;
+    const active = community ?? messages ?? explorer ?? mining ?? staking;
     if (!active) return false;
     void active.refresh();
     // Mining also needs a fresh wallet snapshot for rewards and connectivity.
@@ -170,7 +172,7 @@
       return;
     }
     drawer = false;
-    if (next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Feed') {
+    if (next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Feed' || (next === 'Staking' && controls?.staking)) {
       if (next === page) {
         if (next === 'Explorer') explorer?.home();
         else if (next === 'Messages') messages?.home();
@@ -249,7 +251,7 @@
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
     if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
-      else if (!overlay) (community ?? messages ?? explorer ?? mining)?.keyboard(event);
+      else if (!overlay) (community ?? messages ?? explorer ?? mining ?? staking)?.keyboard(event);
       return;
     }
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -297,6 +299,9 @@
       {#if page === 'Mining'}
         <Mining bind:this={mining} {menu} {banner} {snapshot} {miner} read={controls?.explore}
           exit={leavePage} rewards={showMiningRewards}/>
+      {:else if page === 'Staking' && controls?.staking}
+        <Staking bind:this={staking} {menu} {banner} stakes={controls.staking} {snapshot} picture={controls.community?.picture ?? controls.messages?.picture}
+          exit={leavePage} {refreshWallet}/>
       {:else if page === 'Feed' && controls?.community}
         <Community bind:this={community} {menu} {banner} client={controls.community} memory={feedMemory}
           initialPost={sharedPost} exit={leavePage} tip={() => tipWallet(controls, snapshot)} message={openMessages}

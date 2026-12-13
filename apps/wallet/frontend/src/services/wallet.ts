@@ -3,6 +3,7 @@ import type { Messenger } from './messages.ts';
 import type { ExplorerRead } from './explorer.ts';
 import type { Miner } from './miner.ts';
 import type { Payments, PaymentState } from './payments.ts';
+import type { Stakes } from './staking.ts';
 
 // Subset of Overview and ActivityView in apps/wallet/src/lib.rs. Amounts
 // arrive formatted by Rust, with grouping and up to nine decimal places.
@@ -55,6 +56,7 @@ export interface WalletControls {
   payments?: Payments;
   explore?: ExplorerRead;
   messages?: Messenger;
+  staking?: Stakes;
   choose(address: string): void;
   balances(): Promise<Record<string, string>>;
 }

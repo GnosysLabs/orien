@@ -1,5 +1,6 @@
 import { sampleCommunity } from './community.ts';
 import { sampleMessenger } from './messages.ts';
+import { sampleStakes } from './staking.ts';
 import { sampleMiner } from './miner.ts';
 import { sampleExplorer } from './explorer.ts';
 import { samplePayments } from './payments.ts';
@@ -112,6 +113,7 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
       payments: samplePayments(accounts, selected, scenario === 'Pending payment', scenario === 'Interrupted send'),
       explore: sampleExplorer(),
       messages,
+      staking: sampleStakes(),
       community,
       choose(address) {
         const found = wallets.find(w => w.address === address);
