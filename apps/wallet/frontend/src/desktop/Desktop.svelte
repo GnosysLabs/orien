@@ -1,0 +1,205 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import Lock from '@lucide/svelte/icons/lock-keyhole';
+  import Refresh from '@lucide/svelte/icons/refresh-cw';
+  import Mark from '../components/Mark.svelte';
+  import Workspace from '../features/home/Workspace.svelte';
+  import { Display, setDisplay, type Preferences } from '../preferences.svelte.ts';
+  import type { Asset, Snapshot, Unit } from '../services/wallet.ts';
+  import '../styles/base.css';
+
+  type Profile = Snapshot & {
+    hidden: boolean; language?: string; historyLocal: boolean; hasSolana: boolean;
+  };
+  type Solana = { owner: string; assets: Asset[] };
+  type Bridge = { core: { invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> } };
+  const bridge = (window as Window & { __TAURI__?: Bridge }).__TAURI__;
+  const displayKey = 'orien-wallet-2-appearance';
+  function preferences(): Partial<Preferences> {
+    try { return JSON.parse(localStorage.getItem(displayKey) ?? '{}') ?? {}; }
+    catch { return {}; }
+  }
+  const view = setDisplay(new Display(preferences()));
+  const { settings, t } = view;
+  let generation = $state(0);
+  let unlocking = $state(false);
+  let profile = $state.raw<Profile>();
+  let tokens = $state.raw<Solana>();
+  let currency = $state<Unit>('ORN');
+  let refreshing = $state(false);
+  let loadingTokens = $state(false);
+  let issue = $state('');
+  let away = 0;
+
+  $effect(() => {
+    if (!profile) return;
+    const { theme, language, hidden, filter } = settings;
+    try { localStorage.setItem(displayKey, JSON.stringify({ theme, language, hidden, filter })); }
+    catch { /* Appearance is optional. Wallet data never goes into local storage. */ }
+  });
+
+  const otherAssets = $derived.by((): Asset[] => {
+    if (profile && tokens?.owner === profile.overview.address) {
+      return tokens.assets.map(asset => ({
+        ...asset, notice: asset.balance === null ? 'Balance unavailable. Refresh to try again.'
+          : asset.incomplete ? 'Some recent activity is unavailable.' : undefined,
+      }));
+    }
+    const notice = !profile?.hasSolana ? 'No public Solana address is saved for this wallet yet.'
+      : loadingTokens ? t('Loading…') : t('Not available');
+    return (['SOL', 'USDC'] as const).map(unit => ({ unit, balance: null, entries: [], notice }));
+  });
+
+  function lock() {
+    generation = 0;
+    profile = undefined;
+    tokens = undefined;
+    currency = 'ORN';
+    view.expanded = false;
+    issue = '';
+    refreshing = loadingTokens = false;
+    away = 0;
+    void bridge?.core.invoke('lock').catch(() => {});
+  }
+
+  function failure(error: unknown) {
+    lock();
+    switch (error) {
+      case 'locked': issue = 'Locked. Unlock to continue.'; break;
+      case 'missing': issue = 'The selected Orien wallet could not be found on this Mac.'; break;
+      case 'changed': issue = 'Your active wallet changed. Unlock to reload it.'; break;
+      case 'history': issue = 'Local history could not be read. Your files are unchanged.'; break;
+      default: issue = 'Couldn’t read your Orien profile. Try again.';
+    }
+  }
+
+  async function unlock() {
+    if (!bridge || unlocking || generation) return;
+    unlocking = true;
+    issue = '';
+    try {
+      const id = await bridge.core.invoke<number>('unlock');
+      generation = id;
+      const initial = await bridge.core.invoke<Profile>('read_profile', { generation: id, online: false });
+      if (generation !== id) return;
+      const saved = preferences();
+      const prefs = new Display({ ...saved, language: saved.language || initial.language,
+        hidden: initial.hidden || !!saved.hidden });
+      Object.assign(settings, prefs.settings);
+      profile = initial;
+      void refresh();
+    } catch (error) {
+      failure(error);
+    } finally { unlocking = false; }
+  }
+
+  async function refresh() {
+    if (!bridge || !profile || refreshing) return;
+    const id = generation;
+    const owner = profile.overview.address;
+    refreshing = true;
+    if (currency !== 'ORN') void readTokens();
+    try {
+      const result = await bridge.core.invoke<Profile>('read_profile', { generation: id, online: true });
+      if (id !== generation) return;
+      if (result.overview.address !== owner) return failure('changed');
+      profile = result;
+      if (!profile.hasSolana) tokens = undefined;
+    } catch (error) { if (id === generation) failure(error); }
+    finally { if (id === generation) refreshing = false; }
+  }
+
+  async function readTokens() {
+    if (!bridge || !profile?.hasSolana || loadingTokens) return;
+    const id = generation;
+    loadingTokens = true;
+    try {
+      const result = await bridge.core.invoke<Solana>('read_solana', { generation: id });
+      if (id !== generation) return;
+      if (result.owner !== profile?.overview.address) return failure('changed');
+      tokens = result;
+    } catch (error) {
+      if (id !== generation) return;
+      tokens = undefined;
+      if (error === 'locked' || error === 'changed') failure(error);
+    } finally { if (id === generation) loadingTokens = false; }
+  }
+
+  function selectCurrency(unit: Unit) {
+    currency = unit;
+    if (unit !== 'ORN' && !tokens) void readTokens();
+  }
+
+  function onBlur() {
+    if (generation && !away) away = Date.now();
+  }
+
+  async function onFocus() {
+    if (!generation || !bridge) return;
+    if (away && Date.now() - away >= 60_000) return lock();
+    away = 0;
+    const id = generation;
+    try { await bridge.core.invoke('check_session', { generation: id }); }
+    catch { if (id === generation) lock(); }
+  }
+
+  function shortcut(event: KeyboardEvent) {
+    if (!generation || !event.metaKey) return;
+    switch (event.key.toLowerCase()) {
+      case 'l': event.preventDefault(); lock(); break;
+      case 'r': event.preventDefault(); void refresh(); break;
+    }
+  }
+
+  onMount(() => {
+    const timeout = setInterval(() => {
+      if (away && Date.now() - away >= 60_000) lock();
+    }, 1000);
+    const poll = setInterval(() => { if (!away && !document.hidden) void refresh(); }, 60_000);
+    return () => { clearInterval(timeout); clearInterval(poll); };
+  });
+</script>
+
+<svelte:window onblur={onBlur} onfocus={onFocus} onkeydown={shortcut}/>
+<div class="orien desktop" data-theme={settings.theme} lang={settings.language}>
+  {#if profile}
+    <Workspace snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}>
+      {#snippet banner()}
+        <div class="tools">
+          <span title="Only Orien Wallet 1.x can make changes">Read-only</span>
+          {#if profile?.historyLocal && !refreshing && currency === 'ORN'}<span>Local history</span>{/if}
+          <button class="icon" disabled={refreshing || loadingTokens} aria-label="Refresh"
+            title="Refresh (⌘R)" onclick={refresh}><Refresh size={15} class={refreshing || loadingTokens ? 'turn' : ''}/></button>
+          <button class="icon" title="Lock (⌘L)" aria-label="Lock" onclick={lock}><Lock size={15}/></button>
+        </div>
+      {/snippet}
+    </Workspace>
+  {:else}
+    <div class="drag" data-tauri-drag-region></div>
+    <div class="locked">
+      <Mark size={42}/>
+      <h1>Orien Wallet <span>2.0</span></h1>
+      <p>View your balance and activity with Touch ID or your Mac password.</p>
+      <button class="action" onclick={unlock} disabled={unlocking || !bridge}>
+        <Lock size={15}/>{unlocking ? 'Opening…' : 'Unlock'}
+      </button>
+      <p role="status">{bridge ? issue : 'Open Orien Wallet 2.0 on your Mac.'}</p>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .desktop { position: relative; }
+  .drag { position: absolute; inset: 0 0 auto; height: 50px; }
+  .locked { display: grid; justify-items: center; align-content: center; height: 100%; text-align: center; }
+  h1 { margin-top: 20px; font-size: 25px; font-weight: 545; letter-spacing: -.045em; }
+  h1 span, p, .tools { color: var(--dim); }
+  p { font-size: 13px; line-height: 1.55; max-width: 285px; margin-top: 9px; }
+  .locked button { background: var(--ink); color: var(--background); min-height: 35px; padding-inline: 23px; margin: 24px 0 10px; }
+  .locked button:hover:enabled { background: var(--quiet); color: var(--background); }
+  .tools { display: flex; align-items: center; font-size: 12px; gap: 3px; }
+  .tools span { margin-right: 9px; white-space: nowrap; }
+  .tools :global(.turn) { animation: turn 1.3s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .tools :global(.turn) { animation: none; } }
+</style>

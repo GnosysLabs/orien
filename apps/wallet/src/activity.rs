@@ -79,7 +79,7 @@ pub struct Entry {
 }
 
 #[derive(Default, Serialize, Deserialize)]
-struct Account {
+pub(crate) struct Account {
     /// The balance the app can explain: the last one it saw, plus what
     /// history has added and less what this app has sent since. `None`
     /// until it has seen one.
@@ -89,7 +89,7 @@ struct Account {
     /// The epoch to ask the validators' history from next; `None` until
     /// a validator first answered.
     #[serde(default)]
-    history: Option<u64>,
+    pub(crate) history: Option<u64>,
     /// History for the hour under way, replaced on every look until the
     /// hour closes and its entries move to `entries`.
     #[serde(default)]
@@ -260,6 +260,12 @@ fn effect(entry: &Entry) -> i128 {
 pub fn heard(dir: &Path, address: &str, epoch: u64, unknown: &[u64], received: Vec<Received>, fee_of: &dyn Fn(u64) -> u64) {
     let mut book = load(dir);
     let account = book.0.entry(address.to_owned()).or_default();
+    merge_history(account, epoch, unknown, received, fee_of);
+    save(dir, &book);
+}
+
+/// Apply validator results in memory. Only the owning wallet persists the book.
+pub(crate) fn merge_history(account: &mut Account, epoch: u64, unknown: &[u64], received: Vec<Received>, fee_of: &dyn Fn(u64) -> u64) {
     if !account.collapsed {
         collapse(account);
         account.collapsed = true;
@@ -298,7 +304,6 @@ pub fn heard(dir: &Path, address: &str, epoch: u64, unknown: &[u64], received: V
         }
         account.history = Some(cut);
         account.past_read = true;
-        save(dir, &book);
         return;
     }
     let old_open = std::mem::take(&mut account.open);
@@ -335,7 +340,6 @@ pub fn heard(dir: &Path, address: &str, epoch: u64, unknown: &[u64], received: V
         *expected += added;
     }
     account.history = Some(account.history.map_or(cut, |from| from.max(cut)));
-    save(dir, &book);
 }
 
 /// Whether the wallet's past, from before this app kept a record, still
@@ -449,11 +453,11 @@ pub fn observe(dir: &Path, address: &str, balance: i128) {
 
 /// Every recorded payment for an address, newest first.
 pub fn list(dir: &Path, address: &str) -> Vec<Entry> {
-    let mut entries: Vec<Entry> = load(dir)
-        .0
-        .remove(address)
-        .map(|account| account.entries.into_iter().chain(account.open).collect())
-        .unwrap_or_default();
+    newest_first(load(dir).0.remove(address).unwrap_or_default())
+}
+
+pub(crate) fn newest_first(account: Account) -> Vec<Entry> {
+    let mut entries: Vec<Entry> = account.entries.into_iter().chain(account.open).collect();
     // Newest first; the sort is stable, so of entries with the same time
     // the one recorded last comes first.
     entries.reverse();

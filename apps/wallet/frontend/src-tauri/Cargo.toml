@@ -1,0 +1,37 @@
+[package]
+name = "orien-wallet-v2"
+version = "2.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Orien Wallet 2.0 desktop preview"
+
+# Independent entry point and bundle. Do not initialize the 1.x app or its services.
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-window-state = "2"
+robius-authentication = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+orien-ledger = { path = "../../../../crates/ledger", default-features = false }
+orien-net = { path = "../../../../crates/net", default-features = false }
+# Shared Solana RPC and transaction parsing, with no order or signing commands.
+orien-swap = { path = "../../../../crates/swap" }
+
+# Keep the Mac linker from stripping the build-time proc macro and final Mach-O.
+# On this toolchain, stripping can leave a misaligned LINKEDIT string pool.
+[profile.release]
+strip = true
+
+[profile.release.package.tauri-macros]
+strip = "none"
+
+[profile.release.package.orien-wallet-v2]
+strip = "none"
+
+[dev-dependencies]
+orien-crypto = { path = "../../../../crates/crypto" }

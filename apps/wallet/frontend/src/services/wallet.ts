@@ -8,6 +8,7 @@ export interface Overview {
   validators: number;
   epoch: number;
   quorum: boolean;
+  offline?: boolean;
 }
 
 export interface ActivityEntry {
@@ -28,6 +29,8 @@ export type Unit = 'ORN' | 'SOL' | 'USDC';
 
 export interface Asset {
   unit: Unit;
+  incomplete?: boolean;
+  notice?: string;
   balance: string | null;
   entries: readonly ActivityEntry[];
 }

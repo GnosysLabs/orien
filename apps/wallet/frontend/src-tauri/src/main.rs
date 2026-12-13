@@ -1,0 +1,206 @@
+//! A separate macOS reader. Never start the production wallet's services.
+#[allow(dead_code)]
+#[path = "../../../src/activity.rs"]
+mod activity;
+#[allow(dead_code)]
+#[path = "../../../src/money.rs"]
+mod money;
+mod profile;
+mod solana;
+#[allow(dead_code)]
+#[path = "../../../src/staking.rs"]
+mod staking;
+
+use std::sync::Mutex;
+use std::time::{Duration, SystemTime};
+use tauri::{AppHandle, Manager};
+use tauri_plugin_window_state::StateFlags;
+
+type Result<T> = std::result::Result<T, &'static str>;
+const LOCKED: &str = "locked";
+
+#[derive(Default)]
+struct Session {
+    generation: u64,
+    open: bool,
+    away: Option<SystemTime>,
+}
+
+impl Session {
+    fn lock(&mut self) {
+        self.generation += 1;
+        self.open = false;
+        self.away = None;
+    }
+
+    fn expire(&mut self) {
+        if self
+            .away
+            .is_some_and(|at| at.elapsed().unwrap_or(Duration::MAX) >= Duration::from_secs(60))
+        {
+            self.lock();
+        }
+    }
+
+    fn check(&mut self, generation: u64) -> Result<()> {
+        self.expire();
+        if !self.open || generation != self.generation {
+            return Err(LOCKED);
+        }
+        Ok(())
+    }
+}
+
+fn session(app: &AppHandle) -> std::sync::MutexGuard<'_, Session> {
+    app.state::<Mutex<Session>>()
+        .inner()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
+
+// Authenticate the person at the Mac. No Keychain service, wallet password or signing session.
+fn authenticate() -> Result<()> {
+    use robius_authentication::{
+        AndroidText, BiometricStrength, Context, PolicyBuilder, Text, WindowsText,
+    };
+    let text = Text {
+        android: AndroidText {
+            title: "Orien Wallet 2.0",
+            subtitle: None,
+            description: None,
+        },
+        apple: "view your Orien balance and activity in Orien Wallet 2.0",
+        windows: WindowsText::new("Orien Wallet 2.0", "View your wallet").ok_or(LOCKED)?,
+    };
+    let policy = PolicyBuilder::new()
+        .biometrics(Some(BiometricStrength::Strong))
+        .password(true)
+        .companion(true)
+        .build()
+        .ok_or(LOCKED)?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    Context::new(())
+        .authenticate(text, &policy, move |answer| {
+            let _ = tx.send(answer.is_ok());
+        })
+        .map_err(|_| LOCKED)?;
+    match rx.recv_timeout(Duration::from_secs(120)) {
+        Ok(true) => Ok(()),
+        _ => Err(LOCKED),
+    }
+}
+
+#[tauri::command]
+async fn unlock(app: AppHandle) -> Result<u64> {
+    let generation = {
+        let mut state = session(&app);
+        state.lock();
+        state.generation
+    };
+    tauri::async_runtime::spawn_blocking(authenticate)
+        .await
+        .map_err(|_| LOCKED)??;
+    let mut state = session(&app);
+    if generation != state.generation {
+        return Err(LOCKED);
+    }
+    state.open = true;
+    Ok(generation)
+}
+
+#[tauri::command]
+fn lock(app: AppHandle) {
+    session(&app).lock();
+}
+
+#[tauri::command]
+fn check_session(app: AppHandle, generation: u64) -> Result<()> {
+    session(&app).check(generation)
+}
+
+// Check before and after I/O. Locking during a refresh invalidates its response.
+async fn read<T: Send + 'static>(
+    app: AppHandle,
+    generation: u64,
+    task: impl FnOnce(profile::Profile) -> Result<T> + Send + 'static,
+) -> Result<T> {
+    check_session(app.clone(), generation)?;
+    let root = app
+        .path()
+        .data_dir()
+        .map_err(|_| "profile")?
+        .join("network.orien.wallet");
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let profile = profile::Profile::open(&root)?;
+        let selected = profile.address;
+        let result = task(profile)?;
+        if profile::Profile::open(&root)?.address != selected {
+            return Err("changed");
+        }
+        Ok(result)
+    })
+    .await
+    .map_err(|_| "unavailable")?;
+    check_session(app, generation)?;
+    result
+}
+
+#[tauri::command]
+async fn read_profile(app: AppHandle, generation: u64, online: bool) -> Result<profile::Snapshot> {
+    read(app, generation, move |profile| profile.snapshot(online)).await
+}
+
+#[tauri::command]
+async fn read_solana(app: AppHandle, generation: u64) -> Result<solana::Assets> {
+    read(app, generation, solana::read).await
+}
+
+fn main() {
+    tauri::Builder::default()
+        .manage(Mutex::new(Session::default()))
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .build(),
+        )
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Focused(focused) = event {
+                let mut state = session(window.app_handle());
+                state.expire();
+                if *focused {
+                    state.away = None;
+                } else if state.open {
+                    state.away.get_or_insert_with(SystemTime::now);
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            unlock,
+            lock,
+            check_session,
+            read_profile,
+            read_solana
+        ])
+        .run(tauri::generate_context!())
+        .expect("Could not start Orien Wallet 2.0");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn late_results_are_rejected_after_relock_or_time_away() {
+        let mut state = Session {
+            generation: 3,
+            open: true,
+            away: None,
+        };
+        assert!(state.check(3).is_ok());
+        state.lock();
+        state.open = true;
+        assert!(state.check(3).is_err());
+        state.away = Some(SystemTime::now() - Duration::from_secs(61));
+        assert!(state.check(4).is_err());
+    }
+}

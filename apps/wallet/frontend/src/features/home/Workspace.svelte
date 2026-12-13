@@ -15,7 +15,9 @@
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
 
-  let { snapshot, banner }: { snapshot: Snapshot; banner?: Snippet } = $props();
+  let { snapshot, banner, onCurrency }: {
+    snapshot: Snapshot; banner?: Snippet; onCurrency?: (unit: Unit) => void;
+  } = $props();
   const { t, settings } = display();
   const panelId = $props.id();
   let width = $state(window.innerWidth);
@@ -46,7 +48,7 @@
   }));
 
   // Show an example of the split view only in the stand-alone preview.
-  const first = untrack(() => banner && split ? filtered.find(r => r.direction === 'sent')?.key : undefined);
+  const first = untrack(() => import.meta.env.MODE !== 'desktop' && banner && split ? filtered.find(r => r.direction === 'sent')?.key : undefined);
   let key = $state(first);
   let panel = $state<Panel | null>(first ? 'Payment details' : null);
   const selected = $derived(filtered.find(row => row.key === key));
@@ -54,6 +56,7 @@
 
   function reset(next: Unit = 'ORN') {
     unit = next;
+    onCurrency?.(next);
     drawer = false;
     key = undefined;
     panel = null;
@@ -162,8 +165,11 @@
   <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + asset.unit} inert={compact && drawer}>
     <main bind:this={main} class:hidden={!split && !!shown}>
       <BalanceCard {asset} staked={snapshot.overview.staked} {open} {togglePrivacy}/>
+      {#if !settings.hidden && asset.notice}
+        <p class="notice" role="status">{asset.notice}</p>
+      {/if}
       {#key asset.unit}
-        <Activity unit={asset.unit} entries={filtered} {select} searching={!!query}
+        <Activity unit={asset.unit} entries={filtered} unavailable={!!asset.notice || !!asset.incomplete} {select} searching={!!query}
           selected={shown === 'Payment details' ? selected?.key : undefined}/>
       {/key}
     </main>
@@ -194,10 +200,12 @@
   }
   main { grid-area: 1 / 1; overflow-y: auto; padding: 0 34px 36px; }
   .hidden { display: none; }
+  .notice { margin-top: 16px; color: var(--dim); font-size: 13px; }
   .inspector { grid-area: 1 / 1; min-height: 0; }
   .details .inspector { grid-area: 1 / 2; }
   header, .field { display: flex; align-items: center; gap: 8px; }
   header { grid-area: 1 / 2 / 2 / -1; border-bottom: 1px solid var(--stroke); padding: 0 20px 0 26px; color: var(--dim); font-size: 13px; }
+  :global(.desktop) .workspace:not(.wide) header { padding-left: 96px; }
   .spacer { flex: 1; align-self: stretch; }
   .find { font-weight: 450; }
   kbd { border: 1px solid var(--stroke); border-radius: 4px; padding: 1px 5px; font: 10px/1.45 system-ui; }

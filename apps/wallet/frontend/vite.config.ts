@@ -28,13 +28,24 @@ function readPacks(): Record<string, Pack> {
 }
 
 export default defineConfig(({ mode }) => ({
-  plugins: [svelte()],
+  plugins: [
+    svelte(),
+    mode === 'desktop' && {
+      name: 'orien-desktop-entry',
+      transformIndexHtml: {
+        order: 'pre',
+        handler: html => html.replace('/src/preview/main.ts', '/src/desktop/main.ts')
+          .replace('Orien Wallet 2.0 · Sample data', 'Orien Wallet 2.0'),
+      },
+    },
+  ],
   base: './',
   server: { host: '127.0.0.1', fs: { allow: [import.meta.dirname, ui] } },
   define: { __ORIEN_PACKS__: JSON.stringify(readPacks()) },
   build: {
     // Explicitly target the WebViews we support instead of Vite's newer defaults.
     target: ['safari15.2', 'ios16', 'chrome96', 'edge96', 'firefox102'],
+    outDir: mode === 'desktop' ? 'dist-desktop' : 'dist',
     ...(mode === 'host' ? {
       outDir: 'dist-host',
       rolldownOptions: {

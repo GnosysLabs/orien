@@ -7,8 +7,8 @@
 
 <dl>
   <div><dt>{t('Network')}</dt><dd>Orien</dd></div>
-  <div><dt>{t('Validators')}</dt><dd>{overview.answered} / {overview.validators}</dd></div>
-  <div><dt>{t('Checkpoint')}</dt><dd>#{overview.epoch}</dd></div>
+  <div><dt>{t('Validators')}</dt><dd>{overview.validators ? overview.answered + ' / ' + overview.validators : '—'}</dd></div>
+  <div><dt>{t('Checkpoint')}</dt><dd>{overview.validators ? '#' + overview.epoch : '—'}</dd></div>
 </dl>
 
 <style>

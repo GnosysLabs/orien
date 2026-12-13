@@ -9,9 +9,9 @@
   import { filters, groupDays, type Row } from './activity.ts';
   import ActivityRow from './ActivityRow.svelte';
 
-  let { entries, unit, selected, select, searching }: {
+  let { entries, unit, selected, select, searching, unavailable = false }: {
     entries: Row[]; unit: Unit; selected?: string;
-    select: (entry: Row) => void; searching: boolean;
+    select: (entry: Row) => void; searching: boolean; unavailable?: boolean;
   } = $props();
   const { t, settings } = display();
   const pageSize = 30;
@@ -63,7 +63,7 @@
         {/each}
       </div>
     {:else}
-      <div class="empty"><History size={23}/>{t(searching ? 'No results' : unit === 'ORN' && settings.filter === 'Rewards' ? 'No rewards yet' : 'No payments yet')}</div>
+      <div class="empty"><History size={23}/>{t(searching ? 'No results' : unavailable ? 'Not available' : unit === 'ORN' && settings.filter === 'Rewards' ? 'No rewards yet' : 'No payments yet')}</div>
     {/each}
     {#if limit < entries.length}<button class="action more" onclick={() => limit += pageSize}>{t('Show more')}</button>{/if}
   {/if}

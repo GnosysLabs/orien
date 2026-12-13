@@ -21,7 +21,7 @@
     close: () => void; reset: () => void;
   } = $props();
   const { t, settings } = display();
-  const status = $derived(snapshot.overview.quorum ? 'Connected' : snapshot.overview.balance === null ? 'Catching up' : 'Connecting');
+  const status = $derived(snapshot.overview.offline ? 'Offline' : snapshot.overview.quorum ? 'Connected' : snapshot.overview.balance === null ? 'Catching up' : 'Connecting');
   const name = $derived(!settings.hidden && snapshot.walletName || t('Your wallet'));
   const groups = [
     { title: null, links: [['Wallet', Wallet], ['Contacts', BookUser]] },

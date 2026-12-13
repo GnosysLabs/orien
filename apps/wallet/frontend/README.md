@@ -1,6 +1,6 @@
 # Orien Wallet 2.0 frontend
 
-The Minimal desktop preview covers the ORN balance, stake, validator status and activity. The released Tauri app still builds from `../ui`. No release script, app identifier, wallet file, native capability or update channel changes here.
+Orien Wallet 2.0 uses the Minimal layout in two builds. The Mac app reads an existing Orien profile after local authentication. The offline browser preview uses synthetic data. The released 1.x app still builds from `../ui`.
 
 ## Why Svelte
 
@@ -21,11 +21,25 @@ pnpm dev
 
 | Command | Result |
 | --- | --- |
+| `pnpm build:mac` | Local macOS app with the 1.x icon and an ad hoc signature |
+| `pnpm build:desktop` | The desktop webview assets in `dist-desktop/` |
 | `pnpm build:preview` | Self-contained `dist/Orien Wallet 2.0 Preview.html` for offline review |
 | `pnpm build` | Static sample app in `dist/` for serving over HTTP |
 | `pnpm build:host` | ESM entry `dist-host/wallet.js`, stylesheet `dist-host/assets/host.css` and local assets |
 | `pnpm check` | Strict TypeScript and Svelte diagnostics |
 | `pnpm test` | Focused Node tests for amounts, filters, selection keys and wallet lifecycle |
+
+## Mac app
+
+Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools installed. The script creates and verifies `src-tauri/target/release/bundle/macos/Orien Wallet 2.0.app` for the current Mac. Installation and launch are manual. The app has its own bundle ID, `network.orien.wallet2.preview`, and its own window state and display preferences. The initial window is 1440 × 900, limited to the available desktop.
+
+- Click Unlock to authenticate with macOS. Cmd+L locks the app. It also locks after a minute away. The 1.x webview has separate app-lock settings. The Mac app does not request a wallet password or use the wallet Keychain services.
+- After unlock, Rust reads the active 1.x account, its saved activity, contact names and selected display preferences. It uses the existing wallet library's `Wallet::peek` to obtain the address and sequence. For older unsealed wallets this may derive the address locally. No wallet path, key material or raw wallet file goes to the webview. A changed selection invalidates the view on refresh.
+- Local activity appears first. Cmd+R refreshes from validators. The app also refreshes once per minute while in use. Validator activity is merged in memory. The balance is unavailable when it cannot be retrieved. If the network is offline, the next launch can only show history that 1.x already saved.
+- Opening SOL or USDC queries Solana mainnet using the public address cached by 1.x. Without that address, those tabs show an unavailable state. No private key is derived for Solana.
+- The native command list only covers authentication, session state and reads. Send, Receive, signing, mining, the updater, extensions and background services are outside this build. 1.x can be closed during use. No reader command saves a wallet, activity, settings or contacts to 1.x.
+
+To check the native reader with temporary data after building desktop assets, run `cargo test --release --locked --features tauri/custom-protocol` in `src-tauri`. The profile test uses a temporary directory and no live wallet.
 
 ## Minimal desktop preview
 
@@ -38,9 +52,9 @@ The activity list fills the available width. The sidebar collapses below 1100 px
 
 The standalone page blocks network access with its own content security policy. Send, Receive and community actions are disabled. The sidebar offers activity summaries for mining and staking, recent parties under Contacts and network status under Explorer. Those sections still need their full workflows.
 
-## Native integration boundary
+## Separate host integration prototype
 
-The host entry exports `mountHome(target, bridge, initial, onPreferences)`. It requires an explicitly provided bridge and the current display preferences. It has no preview fallback. The host must mount after unlock, call `refresh()` on its normal cadence and call `dispose()` when locking or leaving the view. It owns preference storage. The preview entry must stay out of the app bundle.
+The Mac app above uses `src/desktop` and its own read-only Rust commands. The separate `pnpm build:host` entry exports `mountHome(target, bridge, initial, onPreferences)`. It requires an explicitly provided bridge and the current display preferences. It has no preview fallback. The host must mount after unlock, call `refresh()` on its normal cadence and call `dispose()` when locking or leaving the view. It owns preference storage. The preview entry must stay out of the app bundle.
 
 - `src/services/tauri.ts` maps the existing Rust commands. `overview_now` reconciles local history before `activity` reads it. `wallets` checks that the selected address is still the expected one. Those commands can touch real data, so the preview never loads that module.
 - `src/services/wallet.ts` subscribes before the first read, clears the view on a switch and ignores late results. The existing extension emits `wallet-switched`. The in-app `use_wallet` path must also invalidate the view when ported. For production, prefer a single Rust snapshot that tags both results with the same account. Separate queries cannot detect a rapid switch away and back without an event.
@@ -49,7 +63,7 @@ The host entry exports `mountHome(target, bridge, initial, onPreferences)`. It r
 
 ## Next milestones
 
-1. Port navigation and lock lifecycle with isolated fixtures. Map the old preference keys, distinguish wallet errors from network failures, add name and validator resolution, and replace field-based row keys with stable order identifiers when the backend provides them.
-2. Before running a native development build, separate its bundle ID, storage, shared CLI wallet path, keychain scope, updater and background services from production. Verify account changes, lock, resume and mobile safe areas with disposable data.
-3. Migrate SOL and token activity, contacts, explorer, mining and staking views. Port social features and mini apps independently. Keep signing, recovery and approvals behind the existing native controls as their screens move over.
+1. Extend account selection, validator resolution and stable order identifiers. Check lock and resume behavior with disposable profiles.
+2. Design the transition to a single writer before enabling signing, profile mutations or background services. Keep those operations isolated from the 1.x wallet until then.
+3. Expand the Solana history, contacts, explorer, mining and staking views. Port social features and mini apps independently. Keep signing, recovery and approvals behind the existing native controls as their screens move over.
 4. Check parity across desktop and mobile, including cold start, long histories, memory use, language changes and offline behavior. Keep shipping 1.x until the native build and rollback path have been validated.

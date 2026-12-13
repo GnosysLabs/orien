@@ -1,0 +1,344 @@
+//! Fixed profile paths, read-only inputs and explicit projections for the webview.
+use crate::{Result, activity, money, staking};
+use orien_ledger::{AccountId, Genesis, Kind};
+use orien_net::{
+    client::{Client, Head},
+    history::MAX_ENTRIES,
+    keys::Wallet,
+};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
+
+const GENESIS: &str = include_str!("../../../../../web/public/network/genesis.json");
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Settings {
+    current: Option<PathBuf>,
+    wallets: Vec<Named>,
+    wallet: Option<PathBuf>,
+    network: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Named {
+    name: String,
+    path: PathBuf,
+}
+
+#[derive(Deserialize)]
+struct Contact {
+    address: String,
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct Pref {
+    value: String,
+}
+
+fn json<T: Default + DeserializeOwned>(file: &Path) -> Result<T> {
+    match fs::read(file) {
+        Ok(raw) => serde_json::from_slice(&raw).map_err(|_| "profile"),
+        Err(err) if err.kind() == ErrorKind::NotFound => Ok(T::default()),
+        Err(_) => Err("profile"),
+    }
+}
+
+pub struct Profile {
+    pub root: PathBuf,
+    pub address: AccountId,
+    name: String,
+    next: u64,
+    genesis: Genesis,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Snapshot {
+    overview: Overview,
+    entries: Vec<Row>,
+    wallet_name: String,
+    hidden: bool,
+    language: Option<String>,
+    history_local: bool,
+    has_solana: bool,
+}
+
+#[derive(Serialize)]
+struct Overview {
+    address: String,
+    balance: Option<String>,
+    staked: Option<String>,
+    answered: usize,
+    validators: usize,
+    epoch: u64,
+    quorum: bool,
+    offline: bool,
+}
+
+#[derive(Serialize)]
+pub struct Row {
+    pub direction: activity::Direction,
+    pub kind: Option<activity::Kind>,
+    pub amount: String,
+    pub fee: Option<String>,
+    pub counterparty: Option<String>,
+    pub name: Option<String>,
+    pub note: Option<String>,
+    pub time: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub confirmed: Option<bool>,
+}
+
+impl Profile {
+    pub fn open(root: &Path) -> Result<Self> {
+        let home = std::env::var_os("ORIEN_HOME")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".orien")))
+            .ok_or("profile")?;
+        Self::from_paths(root, &home.join("wallet"))
+    }
+
+    fn from_paths(root: &Path, shared: &Path) -> Result<Self> {
+        let genesis: Genesis = serde_json::from_str(GENESIS).map_err(|_| "network")?;
+        genesis.validate().map_err(|_| "network")?;
+        let mut settings: Settings = json(&root.join("settings.json"))?;
+        // Follow 1.x's wallet ordering, local relocations and network check.
+        let resolve = |path: &mut PathBuf| {
+            if !path.is_file()
+                && path
+                    .parent()
+                    .and_then(Path::file_name)
+                    .is_some_and(|name| name == "wallets")
+                && let Some(file) = path.file_name()
+            {
+                let local = root.join("wallets").join(file);
+                if local.is_file() {
+                    *path = local;
+                }
+            }
+        };
+        for named in &mut settings.wallets {
+            resolve(&mut named.path);
+        }
+        if let Some(path) = &mut settings.current {
+            resolve(path);
+        }
+        let mut paths = vec![shared];
+        if let Some(chosen) = &settings.wallet
+            && settings.network.as_ref() == Some(&genesis.id().to_string())
+        {
+            paths.push(chosen);
+        }
+        paths.extend(settings.wallets.iter().map(|named| named.path.as_path()));
+        let mut known = paths.into_iter().filter(|p| p.is_file());
+        let path = match settings.current.as_deref() {
+            Some(current) => known.find(|p| *p == current),
+            None => known.next(),
+        }
+        .ok_or("missing")?;
+        // Keep wallet files, paths and keys native. Use the same address lookup as 1.x.
+        let (address, next) = Wallet::peek(path).map_err(|_| "profile")?;
+        let name = settings
+            .wallets
+            .iter()
+            .find(|w| w.path == path)
+            .map(|w| w.name.clone())
+            .unwrap_or_else(|| if path == shared { "Main" } else { "Wallet" }.into());
+        Ok(Self {
+            address,
+            next,
+            name,
+            root: root.to_owned(),
+            genesis,
+        })
+    }
+
+    pub fn solana_address(&self) -> Option<String> {
+        let path = self
+            .root
+            .join("solana-devnet-addresses-v1")
+            .join(self.address.to_string());
+        let raw = fs::read_to_string(path).ok()?;
+        let key = orien_swap::solana::address(raw.trim()).ok()?;
+        Some(orien_swap::solana::text(&key))
+    }
+
+    pub fn snapshot(&self, online: bool) -> Result<Snapshot> {
+        let address = self.address.to_string();
+        let prefs: BTreeMap<String, Pref> = json(&self.root.join("prefs.json"))?;
+        let contacts: Vec<Contact> = json(&self.root.join("contacts.json")).unwrap_or_default();
+        let names: BTreeMap<_, _> = contacts.into_iter().map(|c| (c.address, c.name)).collect();
+        let mut history: BTreeMap<String, activity::Account> =
+            json(&self.root.join("activity.json")).map_err(|_| "history")?;
+        let mut account = history.remove(&address).unwrap_or_default();
+        drop(history);
+        let mut overview = Overview {
+            address,
+            balance: None,
+            staked: None,
+            answered: 0,
+            validators: 0,
+            epoch: 0,
+            quorum: false,
+            offline: false,
+        };
+        let mut history_local = true;
+        if online {
+            let client = match Head::load(&self.root.join("genesis.json.head"), &self.genesis) {
+                Some(head) => Client::resume(&self.genesis, head),
+                None => Client::new(&self.genesis),
+            };
+            let status = client.account(&self.address, self.next);
+            let committee = client.committee();
+            let reached: u64 = status
+                .views
+                .iter()
+                .enumerate()
+                .filter(|(_, v)| v.is_some())
+                .map(|(index, _)| committee.stake_of(index as u16))
+                .sum();
+            overview.answered = status.views.iter().flatten().count();
+            overview.offline = overview.answered == 0;
+            overview.quorum = committee.has_quorum(reached);
+            overview.validators = client.validators();
+            overview.epoch = client.epoch();
+            if !overview.offline {
+                overview.balance = status.spendable.map(money::show);
+                let own = status.proven.as_ref().map_or(0, |a| {
+                    a.staked as u128
+                        + a.unstaking as u128
+                        + a.releases
+                            .iter()
+                            .map(|(_, units)| *units as u128)
+                            .sum::<u128>()
+                });
+                let since = status.proven.as_ref().map_or(0, |a| a.seq);
+                let fresh = staking::fresh(&client, &self.address, since, Some(status.seq)).added();
+                let stake = own + staking::held(&client, &self.address).unwrap_or(0) + fresh;
+                overview.staked = (stake > 0).then(|| money::show(stake as i128));
+                history_local = self.update_history(&client, &mut account).is_none();
+            }
+        }
+        let entries = activity::newest_first(account)
+            .into_iter()
+            .map(|entry| {
+                let name = entry
+                    .counterparty
+                    .as_ref()
+                    .and_then(|who| names.get(who))
+                    .cloned();
+                Row {
+                    name,
+                    time: entry.time,
+                    kind: entry.kind,
+                    note: entry.note,
+                    direction: entry.direction,
+                    counterparty: entry.counterparty,
+                    amount: money::show(entry.amount.into()),
+                    fee: (entry.fee > 0).then(|| money::show(entry.fee.into())),
+                    confirmed: None,
+                }
+            })
+            .collect();
+        Ok(Snapshot {
+            overview,
+            entries,
+            history_local,
+            wallet_name: self.name.clone(),
+            hidden: prefs.get("hide").is_some_and(|p| p.value == "on"),
+            language: prefs.get("lang").map(|p| p.value.clone()),
+            has_solana: self.solana_address().is_some(),
+        })
+    }
+
+    // Only merge a complete reply. Never call the 1.x persistence routines.
+    fn update_history(&self, client: &Client, account: &mut activity::Account) -> Option<()> {
+        let mut from = account.history.unwrap_or(0);
+        let mut received = Vec::new();
+        let mut unknown = Vec::new();
+        for _ in 0..200 {
+            let page = client.activity(&self.address, from, MAX_ENTRIES)?;
+            if page.epoch < from {
+                return None;
+            }
+            received.extend(page.entries);
+            unknown.extend(page.unknown);
+            match page.next {
+                Some(next) if next > from => from = next,
+                Some(_) => return None,
+                None => {
+                    activity::merge_history(account, page.epoch, &unknown, received, &|amount| {
+                        self.genesis.fee.on(&Kind::Payment, amount)
+                    });
+                    return Some(());
+                }
+            }
+        }
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn selected_account_only_and_no_profile_changes() {
+        let dir = std::env::temp_dir().join(format!("orien-reader-test-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let address = "ab".repeat(32);
+        let peer = "cd".repeat(32);
+        let file = dir.join("selected.wallet");
+        let shared = dir.join("shared.wallet");
+        let fixtures = [
+            (file.clone(), json!({"address":address, "next_seq":1})),
+            (shared.clone(), json!({"address":peer, "next_seq":5})),
+            (
+                dir.join("settings.json"),
+                json!({"current":file,"wallets":[{"path":file,"name":"Selected"}]}),
+            ),
+            (
+                dir.join("activity.json"),
+                json!({
+                    address.clone(): {"entries":[{"direction":"sent","fee":2500000,"amount":2500000000_u64,"time":9,"counterparty":peer}],
+                        "open":[{"direction":"received","kind":"mining","amount":1,"time":10}]},
+                    peer.clone(): {"entries":[{"direction":"sent","amount":42,"time":100}]}
+                }),
+            ),
+            (
+                dir.join("contacts.json"),
+                json!([{"name":"Alice","address":peer}]),
+            ),
+            (dir.join("prefs.json"), json!({"hide":{"value":"on"}})),
+        ];
+        for (path, value) in &fixtures {
+            fs::write(path, value.to_string()).unwrap();
+        }
+        let profile = Profile::from_paths(&dir, &shared).unwrap();
+        let result = profile.snapshot(false).unwrap();
+        assert_eq!(result.overview.address, address);
+        assert_eq!(result.wallet_name, "Selected");
+        assert!(result.hidden && result.history_local && result.overview.balance.is_none());
+        assert_eq!(result.entries.len(), 2);
+        assert_eq!(result.entries[0].amount, "0.000000001");
+        assert_eq!(result.entries[1].name.as_deref(), Some("Alice"));
+        assert_eq!(result.entries[1].fee.as_deref(), Some("0.0025"));
+        let payload = serde_json::to_string(&result).unwrap();
+        assert!(!payload.contains("selected.wallet") && !payload.contains("next_seq"));
+        for (path, value) in &fixtures {
+            assert_eq!(fs::read_to_string(path).unwrap(), value.to_string());
+        }
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), fixtures.len());
+        fs::remove_file(file).unwrap();
+        assert!(matches!(Profile::from_paths(&dir, &shared), Err("missing")));
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
