@@ -14,6 +14,7 @@
   import Avatar from './Avatar.svelte';
   import Composer from './Composer.svelte';
   import Content from './Content.svelte';
+  import Wins from './Wins.svelte';
 
   let { active, viewer, page, picture, loadingOlder, older, draft = $bindable(), send,
     muted, mute, back, open, narrow, thinking, client, act, reload, translated }: {
@@ -60,6 +61,20 @@
   const results = $derived(query ? page.messages.filter(m =>
     [author(m), messageText(m, t), m.reply_to?.body].some(s => s?.toLowerCase().includes(query))) : page.messages);
   const visible = $derived(results.slice(-shown));
+  // Wheel wins in a row, with no chat between, share one card.
+  const entries = $derived.by(() => {
+    const out: { id: number; message?: Message; run?: Message[]; prior?: Message; date: string; newDay: boolean }[] = [];
+    let before: Message | undefined;
+    for (const message of visible) {
+      const date = day(message.created), newDay = !before || date !== day(before.created);
+      const tail = out.at(-1);
+      if (message.wheel && tail?.run && !newDay) tail.run.push(message);
+      else if (message.wheel) out.push({ id: message.id, run: [message], date, newDay });
+      else out.push({ id: message.id, message, prior: tail?.message, date, newDay });
+      before = message;
+    }
+    return out;
+  });
 
   export function focus() { composer?.focus(); }
   export async function find() {
@@ -192,13 +207,15 @@
         {t(loadingOlder ? 'Loading…' : 'Show more')}
       </button>
     {/if}
-    {#each visible as message, i (message.id)}
-      {@const prior = visible[i - 1]}
+    {#each entries as entry (entry.id)}
+      {#if entry.newDay}<div class="day">{entry.date}</div>{/if}
+      {#if entry.run}
+        <Wins run={entry.run} {picture} {open}/>
+      {:else if entry.message}
+      {@const message = entry.message}
+      {@const prior = entry.prior}
       {@const own = mine(message)}
-      {@const date = day(message.created)}
-      {@const newDay = !prior || date !== day(prior.created)}
-      {@const same = !newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
-      {#if newDay}<div class="day">{date}</div>{/if}
+      {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
       {#if message.kind === 'system'}
         <p class="system">{message.body}</p>
       {:else}
@@ -241,6 +258,7 @@
             </div>
           {/if}
         </article>
+      {/if}
       {/if}
     {:else}
       <div class="empty">{query ? t('No results') : t('Nothing here yet.')}</div>
