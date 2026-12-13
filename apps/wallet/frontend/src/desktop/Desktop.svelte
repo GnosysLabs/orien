@@ -383,8 +383,8 @@
     <div class="locked">
       <Mark size={42}/>
       <h1>Orien Wallet</h1>
-      <div class="setup"><AddWallet save={startWallet}/></div>
-      <button class="icon" onclick={lock}><Lock size={14}/>Lock</button>
+      <div class="setup"><AddWallet first save={startWallet}/></div>
+      <button class="icon setup-lock" title="Lock (⌘L)" onclick={lock}><Lock size={14}/>Lock</button>
     </div>
   {:else if generation}
     <div class="empty" role="status">{t('Loading…')}</div>
@@ -396,7 +396,7 @@
       {#if import.meta.env.PROD && import.meta.env.VITE_ORIEN_LIVE === 'true'}
         <p>Live updates unavailable. Using the bundled interface.</p>
       {/if}
-      <button class="action" onclick={() => unlock()} disabled={unlocking || !bridge}>
+      <button class="action unlock" onclick={() => unlock()} disabled={unlocking || !bridge}>
         <Lock size={15}/>{unlocking ? 'Opening…' : 'Unlock'}
       </button>
       {#if !bridge || issue}<p role="status">{bridge ? issue : 'Open Orien Wallet 2.0 on your Mac.'}</p>{/if}
@@ -405,15 +405,17 @@
 </div>
 
 <style>
-  .setup { width: min(400px, 90vw); margin: 24px auto; text-align: left; }
+  .setup { width: min(340px, 90vw); margin: 28px auto 0; text-align: left; }
+  .setup-lock { position: absolute; top: 10px; right: 18px; padding-inline: 10px; }
+  .setup-lock:focus-visible { background: var(--surface); color: var(--ink); }
   .desktop { position: relative; }
   .drag { position: absolute; inset: 0 0 auto; height: 50px; }
   .locked { display: grid; justify-items: center; align-content: center; height: 100%; text-align: center; }
   h1 { margin-top: 20px; font-size: 25px; font-weight: 545; letter-spacing: -.045em; }
   p, .tools { color: var(--dim); }
   p { font-size: 13px; line-height: 1.55; max-width: 285px; margin-top: 9px; }
-  .locked button { background: var(--ink); color: var(--background); min-height: 35px; padding-inline: 23px; margin: 24px 0 10px; }
-  .locked button:hover:enabled { background: var(--quiet); color: var(--background); }
+  .unlock { background: var(--ink); color: var(--background); min-height: 35px; padding-inline: 23px; margin: 24px 0 10px; }
+  .unlock:hover:enabled { background: var(--quiet); color: var(--background); }
   .tools { display: flex; align-items: center; font-size: 12px; gap: 3px; }
   .tools span { margin-right: 9px; white-space: nowrap; }
   .tools :global(.turn) { animation: turn 1.3s linear infinite; }

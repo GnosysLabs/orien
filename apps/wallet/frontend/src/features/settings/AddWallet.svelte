@@ -3,7 +3,8 @@
   import Restore from '@lucide/svelte/icons/rotate-ccw';
   import { walletProblem } from '../../services/management.ts';
 
-  let { save, disabled = false, onOpen }: {
+  let { save, disabled = false, onOpen, first = false }: {
+    first?: boolean;
     save: (name: string, restore: boolean) => Promise<void>;
     disabled?: boolean;
     onOpen?: (open: boolean) => void;
@@ -34,7 +35,7 @@
 </script>
 
 {#if mode}
-  <form onsubmit={submit}>
+  <form class:first onsubmit={submit}>
     <label>{mode === 'restore' ? 'Restore wallet' : 'Create wallet'}
       <input aria-label="Wallet name" class="field" autocomplete="off" placeholder="Wallet name" maxlength="24"
         required disabled={busy} bind:value={name}/>
@@ -49,9 +50,9 @@
     </div>
   </form>
 {:else}
-  <div>
-    <button class="action" {disabled} onclick={() => open('create')}><Plus size={14}/>Create wallet</button>
-    <button class="action" {disabled} onclick={() => open('restore')}><Restore size={14}/>Restore wallet</button>
+  <div class:first>
+    <button class="action" class:primary={first} {disabled} onclick={() => open('create')}><Plus size={first ? 16 : 14}/>Create wallet</button>
+    <button class="action" {disabled} onclick={() => open('restore')}><Restore size={first ? 16 : 14}/>Restore wallet</button>
   </div>
 {/if}
 
@@ -63,4 +64,12 @@
   p { color: var(--dim); line-height: 1.5; font-size: 13px; }
   [role=alert] { color: var(--danger, #e5675d); }
   .primary { color: var(--background); background: var(--ink); }
+  div.first { display: grid; width: min(260px, 100%); margin-inline: auto; gap: 10px; }
+  .first .action { min-height: 40px; font-size: 13.5px; font-weight: 530; border-radius: 9px; }
+  .first .primary { border-color: transparent; }
+  .first .primary:enabled:hover { background: var(--quiet); color: var(--background); }
+  .first .action:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  form.first { gap: 14px; }
+  form.first input { width: 100%; padding: 11px 12px; border-radius: 9px; background: var(--surface); }
+  form.first div { display: grid; grid-template-columns: 1fr 1fr; }
 </style>
