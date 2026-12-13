@@ -1146,6 +1146,82 @@
   "This app needs a newer Orien Wallet": "此应用需要较新的 Orien Wallet",
   "_patterns": [
     [
+      "^(.+) reacted to your post$",
+      "{0} 回应了你的帖子"
+    ],
+    [
+      "^(.+) reposted your post$",
+      "{0} 转发了你的帖子"
+    ],
+    [
+      "^(.+) followed you$",
+      "{0} 关注了你"
+    ],
+    [
+      "^(.+) replied to you in the chat$",
+      "{0} 在群聊中回复了你"
+    ],
+    [
+      "^(.+) reacted to you in the chat$",
+      "{0} 在群聊中回应了你"
+    ],
+    [
+      "^(\\d+) people gave you Rays$",
+      "{0} 人给了你 Rays"
+    ],
+    [
+      "^\\+([\\d.]+) Rays while you were away$",
+      "你不在时获得 +{0} Rays"
+    ],
+    [
+      "^about ([\\d.]+) ORN on Sunday$",
+      "周日约 {0} ORN"
+    ],
+    [
+      "^([\\d.]+) more Rays to your first payout$",
+      "距离首次支付还差 {0} Rays"
+    ],
+    [
+      "^To earn: verify a wallet to earn Rays\\.$",
+      "获得方法：绑定钱包即可获得 Rays。"
+    ],
+    [
+      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
+      "获得方法：今天再挖矿 {0} 小时即可获得 Rays。"
+    ],
+    [
+      "^To earn: the Orien team doesn't earn Rays\\.$",
+      "获得方法：Orien 团队不获得 Rays。"
+    ],
+    [
+      "^To earn: this account can't earn Rays right now\\.$",
+      "获得方法：此账号目前无法获得 Rays。"
+    ],
+    [
+      "^Paid ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "已为 {1} Rays 支付 {0} ORN"
+    ],
+    [
+      "^Paying ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "正在为 {1} Rays 支付 {0} ORN"
+    ],
+    [
+      "^([\\d.]+) ORN is in your wallet$",
+      "{0} ORN 已到你的钱包"
+    ],
+    [
+      "^([\\d.]+) ORN is on its way to your wallet$",
+      "{0} ORN 正在发往你的钱包"
+    ],
+    [
+      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
+      "本周有 {0} 人通过 Rays 获得了 {1} ORN。"
+    ],
+    [
+      "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
+      "给 {1} +{0}"
+    ],
+    [
       "^(\\d+\\+?) new posts$",
       "{0} 条新帖子"
     ],
@@ -3776,5 +3852,35 @@
   "{0} renamed the group “{1}”": "{0} 将群组重命名为“{1}”",
   "{0} added {1}": "{0} 添加了 {1}",
   "{0} removed {1}": "{0} 移除了 {1}",
-  "{0} left": "{0} 退出了群组"
+  "{0} left": "{0} 退出了群组",
+  "Your Rays": "你的 Rays",
+  "Rays": "Rays",
+  "Full sun today. Back tomorrow.": "今天满满的阳光。明天见。",
+  "How Rays work": "Rays 怎么用",
+  "Rays chime": "Rays 铃声",
+  "A soft bell when you earn or give Rays": "获得或赠送 Rays 时响起轻柔的铃声",
+  "Earn Rays when people repost (3), reply to (2) or react to (0.5) your posts, and when someone follows you (1).": "当有人转发（3）、回复（2）或回应（0.5）你的帖子，以及有人关注你（1）时，你会获得 Rays。",
+  "Your own posts (1, three a day) and replies to others (0.5, ten a day) earn a little too.": "你自己的帖子（1，每天三条）和回复别人（0.5，每天十条）也能获得一点。",
+  "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "在群聊中，别人对你消息的回复（0.5）和回应（0.25）每天最多带来 5 Rays。",
+  "Earn Rays seven days in a row for a 5 Ray bonus.": "连续七天获得 Rays，可得 5 Rays 奖励。",
+  "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "每天最多 30 Rays。每人每条帖子只计一次，每天最多给你 3 Rays。",
+  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "要获得或赠送 Rays，请绑定钱包，并在过去 24 小时内至少挖矿 3 小时。",
+  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN。每周日 00:00 UTC，达到 50 或以上即支付到你绑定的钱包。在此之前删除的内容所得 Rays 不计入。",
+  "Your Rays week": "你的 Rays 一周",
+  "Share my week": "分享我的一周",
+  "Shared to the group chat": "已分享到群聊",
+  "You posted": "你发了帖子",
+  "You replied": "你回复了",
+  "7-day streak": "连续 7 天",
+  "No Rays yet. Post something worth reacting to, reply to people and say hi in the group chat.": "还没有 Rays。发一些值得回应的内容，回复大家，并在群聊里打个招呼吧。",
+  "Top:": "前几名：",
+  "+5 streak": "+5 连续",
+  "post removed": "帖子已删除",
+  "reply removed": "回复已删除",
+  "answer removed": "回复已删除",
+  "message removed": "消息已删除",
+  "reaction taken back": "回应已撤回",
+  "repost taken back": "转发已撤回",
+  "unfollowed": "已取消关注",
+  "account suspended": "账号已停用"
 }

@@ -1146,6 +1146,82 @@
   "This app needs a newer Orien Wallet": "इस ऐप को नया Orien Wallet चाहिए",
   "_patterns": [
     [
+      "^(.+) reacted to your post$",
+      "{0} ने आपकी पोस्ट पर प्रतिक्रिया दी"
+    ],
+    [
+      "^(.+) reposted your post$",
+      "{0} ने आपकी पोस्ट रीपोस्ट की"
+    ],
+    [
+      "^(.+) followed you$",
+      "{0} ने आपको फ़ॉलो किया"
+    ],
+    [
+      "^(.+) replied to you in the chat$",
+      "{0} ने चैट में आपको जवाब दिया"
+    ],
+    [
+      "^(.+) reacted to you in the chat$",
+      "{0} ने चैट में आपके संदेश पर प्रतिक्रिया दी"
+    ],
+    [
+      "^(\\d+) people gave you Rays$",
+      "{0} लोगों ने आपको Rays दीं"
+    ],
+    [
+      "^\\+([\\d.]+) Rays while you were away$",
+      "आपकी गैरमौजूदगी में +{0} Rays"
+    ],
+    [
+      "^about ([\\d.]+) ORN on Sunday$",
+      "रविवार को लगभग {0} ORN"
+    ],
+    [
+      "^([\\d.]+) more Rays to your first payout$",
+      "आपके पहले भुगतान तक {0} Rays और"
+    ],
+    [
+      "^To earn: verify a wallet to earn Rays\\.$",
+      "कमाने के लिए: Rays पाने के लिए एक वॉलेट लिंक करें।"
+    ],
+    [
+      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
+      "कमाने के लिए: Rays पाने के लिए आज {0} घंटे और माइन करें।"
+    ],
+    [
+      "^To earn: the Orien team doesn't earn Rays\\.$",
+      "कमाने के लिए: Orien टीम Rays नहीं पाती।"
+    ],
+    [
+      "^To earn: this account can't earn Rays right now\\.$",
+      "कमाने के लिए: यह खाता अभी Rays नहीं पा सकता।"
+    ],
+    [
+      "^Paid ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "{1} Rays के लिए {0} ORN भेजे गए"
+    ],
+    [
+      "^Paying ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "{1} Rays के लिए {0} ORN भेजे जा रहे हैं"
+    ],
+    [
+      "^([\\d.]+) ORN is in your wallet$",
+      "{0} ORN आपके वॉलेट में हैं"
+    ],
+    [
+      "^([\\d.]+) ORN is on its way to your wallet$",
+      "{0} ORN आपके वॉलेट की ओर आ रहे हैं"
+    ],
+    [
+      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
+      "इस सप्ताह {0} लोगों ने Rays में {1} ORN कमाए।"
+    ],
+    [
+      "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
+      "{1} के लिए +{0}"
+    ],
+    [
       "^(\\d+\\+?) new posts$",
       "{0} नई पोस्ट"
     ],
@@ -3776,5 +3852,35 @@
   "{0} renamed the group “{1}”": "{0} ने समूह का नाम “{1}” रखा",
   "{0} added {1}": "{0} ने {1} को जोड़ा",
   "{0} removed {1}": "{0} ने {1} को हटाया",
-  "{0} left": "{0} ने समूह छोड़ दिया"
+  "{0} left": "{0} ने समूह छोड़ दिया",
+  "Your Rays": "आपकी Rays",
+  "Rays": "Rays",
+  "Full sun today. Back tomorrow.": "आज पूरा सूरज। कल फिर मिलते हैं।",
+  "How Rays work": "Rays कैसे काम करती हैं",
+  "Rays chime": "Rays की घंटी",
+  "A soft bell when you earn or give Rays": "जब आप Rays पाते या देते हैं, तो एक हल्की घंटी",
+  "Earn Rays when people repost (3), reply to (2) or react to (0.5) your posts, and when someone follows you (1).": "जब लोग आपकी पोस्ट रीपोस्ट (3) करते हैं, जवाब (2) देते हैं या प्रतिक्रिया (0.5) देते हैं, और जब कोई आपको फ़ॉलो करता है (1), तो आपको Rays मिलती हैं।",
+  "Your own posts (1, three a day) and replies to others (0.5, ten a day) earn a little too.": "आपकी अपनी पोस्ट (1, दिन में तीन) और दूसरों को जवाब (0.5, दिन में दस) से भी थोड़ा मिलता है।",
+  "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "ग्रुप चैट में आपके संदेशों पर जवाब (0.5) और प्रतिक्रियाएँ (0.25) दिन में 5 Rays तक देती हैं।",
+  "Earn Rays seven days in a row for a 5 Ray bonus.": "लगातार सात दिन Rays पाएँ और 5 Rays का बोनस पाएँ।",
+  "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "दिन में अधिकतम 30 Rays। हर व्यक्ति एक पोस्ट पर एक बार गिना जाता है और आपको दिन में अधिकतम 3 Rays देता है।",
+  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Rays पाने या देने के लिए, एक वॉलेट लिंक करें और पिछले 24 घंटों में से कम से कम 3 घंटे माइन करें।",
+  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN। हर रविवार 00:00 UTC पर, 50 या अधिक होने पर Rays आपके लिंक किए गए वॉलेट में भेजी जाती हैं। उससे पहले हटाई गई किसी भी चीज़ की Rays नहीं गिनी जातीं।",
+  "Your Rays week": "आपका Rays सप्ताह",
+  "Share my week": "मेरा सप्ताह शेयर करें",
+  "Shared to the group chat": "ग्रुप चैट में शेयर किया गया",
+  "You posted": "आपने पोस्ट किया",
+  "You replied": "आपने जवाब दिया",
+  "7-day streak": "7 दिन की लय",
+  "No Rays yet. Post something worth reacting to, reply to people and say hi in the group chat.": "अभी कोई Rays नहीं। कुछ ऐसा पोस्ट करें जिस पर लोग प्रतिक्रिया दें, लोगों को जवाब दें और ग्रुप चैट में नमस्ते कहें।",
+  "Top:": "शीर्ष:",
+  "+5 streak": "+5 लय",
+  "post removed": "पोस्ट हटाई गई",
+  "reply removed": "जवाब हटाया गया",
+  "answer removed": "जवाब हटाया गया",
+  "message removed": "संदेश हटाया गया",
+  "reaction taken back": "प्रतिक्रिया वापस ली गई",
+  "repost taken back": "रीपोस्ट वापस लिया गया",
+  "unfollowed": "अनफ़ॉलो किया",
+  "account suspended": "खाता निलंबित"
 }

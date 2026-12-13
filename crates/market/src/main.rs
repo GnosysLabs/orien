@@ -127,6 +127,15 @@ struct Args {
     /// --orien.
     #[arg(long)]
     earn_wallet: Option<PathBuf>,
+    /// The Rays wallet file (the X promo's wallet, handed over), which pays
+    /// Rays every Sunday and any X promo reward still owed. Needs --orien.
+    /// Use it instead of --earn-wallet, never with the same wallet.
+    #[arg(long)]
+    rays_wallet: Option<PathBuf>,
+    /// Where `orien` keeps the Rays wallet's files (default: "orien-home"
+    /// beside it, where the X promo kept them).
+    #[arg(long)]
+    rays_home: Option<PathBuf>,
     /// The referral campaign's wallet file, which pays its rewards as they
     /// qualify. Needs --orien, and must be the campaign's own wallet.
     #[arg(long)]
@@ -483,6 +492,14 @@ async fn main() -> Result<()> {
         std::fs::create_dir_all(&home)?;
         let payer = orien_market::earn::Payer { program: program.clone(), wallet: wallet.clone(), genesis: args.genesis.clone(), home };
         orien_market::earn::watch(app.clone(), payer);
+    }
+    if let Some(wallet) = &args.rays_wallet {
+        let Some(program) = &args.orien else { anyhow::bail!("--rays-wallet needs --orien: it pays with it") };
+        anyhow::ensure!(args.earn_wallet.as_ref() != Some(wallet), "--rays-wallet and --earn-wallet can't share a wallet: Rays pays what the X promo still owes");
+        let home = args.rays_home.clone().unwrap_or_else(|| wallet.with_file_name("orien-home"));
+        std::fs::create_dir_all(&home)?;
+        let payer = orien_market::earn::Payer { program: program.clone(), wallet: wallet.clone(), genesis: args.genesis.clone(), home };
+        orien_market::rays::watch(app.clone(), payer);
     }
     if let Some(wallet) = &args.referral_wallet {
         let Some(program) = &args.orien else { anyhow::bail!("--referral-wallet needs --orien: it pays with it") };

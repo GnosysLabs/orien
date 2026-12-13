@@ -1146,6 +1146,82 @@
   "This app needs a newer Orien Wallet": "Aplikasi ini memerlukan Orien Wallet yang lebih baru",
   "_patterns": [
     [
+      "^(.+) reacted to your post$",
+      "{0} bereaksi pada postingan Anda"
+    ],
+    [
+      "^(.+) reposted your post$",
+      "{0} me-repost postingan Anda"
+    ],
+    [
+      "^(.+) followed you$",
+      "{0} mengikuti Anda"
+    ],
+    [
+      "^(.+) replied to you in the chat$",
+      "{0} membalas Anda di obrolan"
+    ],
+    [
+      "^(.+) reacted to you in the chat$",
+      "{0} bereaksi pada Anda di obrolan"
+    ],
+    [
+      "^(\\d+) people gave you Rays$",
+      "{0} orang memberi Anda Rays"
+    ],
+    [
+      "^\\+([\\d.]+) Rays while you were away$",
+      "+{0} Rays selama Anda pergi"
+    ],
+    [
+      "^about ([\\d.]+) ORN on Sunday$",
+      "sekitar {0} ORN pada hari Minggu"
+    ],
+    [
+      "^([\\d.]+) more Rays to your first payout$",
+      "{0} Rays lagi menuju pembayaran pertama Anda"
+    ],
+    [
+      "^To earn: verify a wallet to earn Rays\\.$",
+      "Untuk mendapat: tautkan dompet untuk mendapat Rays."
+    ],
+    [
+      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
+      "Untuk mendapat: tambang {0} jam lagi hari ini untuk mendapat Rays."
+    ],
+    [
+      "^To earn: the Orien team doesn't earn Rays\\.$",
+      "Untuk mendapat: tim Orien tidak mendapat Rays."
+    ],
+    [
+      "^To earn: this account can't earn Rays right now\\.$",
+      "Untuk mendapat: akun ini tidak dapat memperoleh Rays saat ini."
+    ],
+    [
+      "^Paid ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "Dibayar {0} ORN untuk {1} Rays"
+    ],
+    [
+      "^Paying ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "Membayar {0} ORN untuk {1} Rays"
+    ],
+    [
+      "^([\\d.]+) ORN is in your wallet$",
+      "{0} ORN ada di dompet Anda"
+    ],
+    [
+      "^([\\d.]+) ORN is on its way to your wallet$",
+      "{0} ORN sedang menuju dompet Anda"
+    ],
+    [
+      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
+      "Minggu ini {0} orang mendapat {1} ORN dalam Rays."
+    ],
+    [
+      "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
+      "+{0} untuk {1}"
+    ],
+    [
       "^(\\d+\\+?) new posts$",
       "{0} postingan baru"
     ],
@@ -3776,5 +3852,35 @@
   "{0} renamed the group “{1}”": "{0} mengganti nama grup menjadi “{1}”",
   "{0} added {1}": "{0} menambahkan {1}",
   "{0} removed {1}": "{0} mengeluarkan {1}",
-  "{0} left": "{0} keluar"
+  "{0} left": "{0} keluar",
+  "Your Rays": "Rays Anda",
+  "Rays": "Rays",
+  "Full sun today. Back tomorrow.": "Matahari penuh hari ini. Kembali besok.",
+  "How Rays work": "Cara kerja Rays",
+  "Rays chime": "Lonceng Rays",
+  "A soft bell when you earn or give Rays": "Lonceng lembut saat Anda mendapat atau memberi Rays",
+  "Earn Rays when people repost (3), reply to (2) or react to (0.5) your posts, and when someone follows you (1).": "Dapatkan Rays saat orang me-repost (3), membalas (2) atau bereaksi (0,5) pada postingan Anda, dan saat seseorang mengikuti Anda (1).",
+  "Your own posts (1, three a day) and replies to others (0.5, ten a day) earn a little too.": "Postingan Anda sendiri (1, tiga per hari) dan balasan ke orang lain (0,5, sepuluh per hari) juga memberi sedikit.",
+  "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "Di obrolan grup, balasan (0,5) dan reaksi (0,25) pada pesan Anda memberi hingga 5 Rays per hari.",
+  "Earn Rays seven days in a row for a 5 Ray bonus.": "Dapatkan Rays tujuh hari berturut-turut untuk bonus 5 Rays.",
+  "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "Hingga 30 Rays per hari. Setiap orang dihitung sekali per postingan dan memberi Anda paling banyak 3 Rays per hari.",
+  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Untuk mendapat atau memberi Rays, tautkan dompet dan menambang setidaknya 3 dari 24 jam terakhir.",
+  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Setiap Minggu pukul 00:00 UTC, Rays dibayarkan ke dompet tertaut Anda setelah Anda punya 50 atau lebih. Rays untuk apa pun yang dihapus sebelum itu tidak dihitung.",
+  "Your Rays week": "Minggu Rays Anda",
+  "Share my week": "Bagikan minggu saya",
+  "Shared to the group chat": "Dibagikan ke obrolan grup",
+  "You posted": "Anda memposting",
+  "You replied": "Anda membalas",
+  "7-day streak": "Rentetan 7 hari",
+  "No Rays yet. Post something worth reacting to, reply to people and say hi in the group chat.": "Belum ada Rays. Posting sesuatu yang layak ditanggapi, balas orang lain dan sapa di obrolan grup.",
+  "Top:": "Teratas:",
+  "+5 streak": "+5 rentetan",
+  "post removed": "postingan dihapus",
+  "reply removed": "balasan dihapus",
+  "answer removed": "balasan dihapus",
+  "message removed": "pesan dihapus",
+  "reaction taken back": "reaksi ditarik",
+  "repost taken back": "repost ditarik",
+  "unfollowed": "berhenti mengikuti",
+  "account suspended": "akun ditangguhkan"
 }

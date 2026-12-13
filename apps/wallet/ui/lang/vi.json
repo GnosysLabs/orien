@@ -1146,6 +1146,82 @@
   "This app needs a newer Orien Wallet": "Ứng dụng này cần Orien Wallet mới hơn",
   "_patterns": [
     [
+      "^(.+) reacted to your post$",
+      "{0} đã bày tỏ cảm xúc với bài của bạn"
+    ],
+    [
+      "^(.+) reposted your post$",
+      "{0} đã đăng lại bài của bạn"
+    ],
+    [
+      "^(.+) followed you$",
+      "{0} đã theo dõi bạn"
+    ],
+    [
+      "^(.+) replied to you in the chat$",
+      "{0} đã trả lời bạn trong trò chuyện"
+    ],
+    [
+      "^(.+) reacted to you in the chat$",
+      "{0} đã bày tỏ cảm xúc với tin nhắn của bạn"
+    ],
+    [
+      "^(\\d+) people gave you Rays$",
+      "{0} người đã tặng bạn Rays"
+    ],
+    [
+      "^\\+([\\d.]+) Rays while you were away$",
+      "+{0} Rays khi bạn vắng mặt"
+    ],
+    [
+      "^about ([\\d.]+) ORN on Sunday$",
+      "khoảng {0} ORN vào Chủ nhật"
+    ],
+    [
+      "^([\\d.]+) more Rays to your first payout$",
+      "Còn {0} Rays nữa đến lần trả đầu tiên"
+    ],
+    [
+      "^To earn: verify a wallet to earn Rays\\.$",
+      "Để nhận: liên kết một ví để nhận Rays."
+    ],
+    [
+      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
+      "Để nhận: đào thêm {0} giờ hôm nay để nhận Rays."
+    ],
+    [
+      "^To earn: the Orien team doesn't earn Rays\\.$",
+      "Để nhận: đội ngũ Orien không nhận Rays."
+    ],
+    [
+      "^To earn: this account can't earn Rays right now\\.$",
+      "Để nhận: tài khoản này hiện không thể nhận Rays."
+    ],
+    [
+      "^Paid ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "Đã trả {0} ORN cho {1} Rays"
+    ],
+    [
+      "^Paying ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "Đang trả {0} ORN cho {1} Rays"
+    ],
+    [
+      "^([\\d.]+) ORN is in your wallet$",
+      "{0} ORN đã vào ví của bạn"
+    ],
+    [
+      "^([\\d.]+) ORN is on its way to your wallet$",
+      "{0} ORN đang đến ví của bạn"
+    ],
+    [
+      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
+      "Tuần này {0} người đã nhận {1} ORN bằng Rays."
+    ],
+    [
+      "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
+      "+{0} cho {1}"
+    ],
+    [
       "^(\\d+\\+?) new posts$",
       "{0} bài đăng mới"
     ],
@@ -3776,5 +3852,35 @@
   "{0} renamed the group “{1}”": "{0} đã đổi tên nhóm thành “{1}”",
   "{0} added {1}": "{0} đã thêm {1}",
   "{0} removed {1}": "{0} đã xóa {1}",
-  "{0} left": "{0} đã rời nhóm"
+  "{0} left": "{0} đã rời nhóm",
+  "Your Rays": "Rays của bạn",
+  "Rays": "Rays",
+  "Full sun today. Back tomorrow.": "Hôm nay nắng đầy. Hẹn mai nhé.",
+  "How Rays work": "Rays hoạt động thế nào",
+  "Rays chime": "Chuông Rays",
+  "A soft bell when you earn or give Rays": "Tiếng chuông nhẹ khi bạn nhận hoặc tặng Rays",
+  "Earn Rays when people repost (3), reply to (2) or react to (0.5) your posts, and when someone follows you (1).": "Nhận Rays khi mọi người đăng lại (3), trả lời (2) hoặc bày tỏ cảm xúc (0,5) với bài của bạn, và khi có người theo dõi bạn (1).",
+  "Your own posts (1, three a day) and replies to others (0.5, ten a day) earn a little too.": "Bài đăng của chính bạn (1, ba bài mỗi ngày) và trả lời người khác (0,5, mười lần mỗi ngày) cũng được một chút.",
+  "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "Trong trò chuyện nhóm, trả lời (0,5) và cảm xúc (0,25) cho tin nhắn của bạn được tối đa 5 Rays mỗi ngày.",
+  "Earn Rays seven days in a row for a 5 Ray bonus.": "Nhận Rays bảy ngày liên tiếp để được thưởng 5 Rays.",
+  "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "Tối đa 30 Rays mỗi ngày. Mỗi người chỉ được tính một lần cho mỗi bài và tặng bạn tối đa 3 Rays mỗi ngày.",
+  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Để nhận hoặc tặng Rays, hãy liên kết một ví và đào ít nhất 3 trong 24 giờ qua.",
+  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Mỗi Chủ nhật lúc 00:00 UTC, Rays được trả vào ví đã liên kết khi bạn có từ 50 trở lên. Rays cho nội dung bị xóa trước đó không được tính.",
+  "Your Rays week": "Tuần Rays của bạn",
+  "Share my week": "Chia sẻ tuần của tôi",
+  "Shared to the group chat": "Đã chia sẻ lên trò chuyện nhóm",
+  "You posted": "Bạn đã đăng bài",
+  "You replied": "Bạn đã trả lời",
+  "7-day streak": "Chuỗi 7 ngày",
+  "No Rays yet. Post something worth reacting to, reply to people and say hi in the group chat.": "Chưa có Rays. Hãy đăng điều gì đó đáng để phản hồi, trả lời mọi người và chào hỏi trong trò chuyện nhóm.",
+  "Top:": "Hàng đầu:",
+  "+5 streak": "+5 chuỗi",
+  "post removed": "bài đã bị xóa",
+  "reply removed": "trả lời đã bị xóa",
+  "answer removed": "trả lời đã bị xóa",
+  "message removed": "tin nhắn đã bị xóa",
+  "reaction taken back": "đã rút cảm xúc",
+  "repost taken back": "đã rút đăng lại",
+  "unfollowed": "đã bỏ theo dõi",
+  "account suspended": "tài khoản bị tạm khóa"
 }

@@ -50,7 +50,8 @@ ExecStart=/usr/local/bin/orien-market \
     --order-program 2HnMh1nAs5cShirEhk726KjBiQr4sxxMNv2qapjdYKN9 \
     --book-program 91kXkHE87VAvHr52oKrXcMyycSc1jkyYrSgWLMAuMCdD \
     --solana-relayer-key /etc/orien-market/solana-relayer.json \
-    --earn-wallet /var/lib/orien-market/earn-wallet \
+    --rays-wallet /var/lib/orien-market/earn-wallet \
+    --rays-home /var/lib/orien-market/orien-home \
     --orien /usr/local/lib/orien-market/orien \
     --orien-home /var/lib/orien-market/orien-home \
     --referral-wallet /var/lib/orien-market/referral-wallet \

@@ -1146,6 +1146,82 @@
   "This app needs a newer Orien Wallet": "이 앱은 최신 Orien Wallet이 필요합니다",
   "_patterns": [
     [
+      "^(.+) reacted to your post$",
+      "{0}님이 내 게시물에 반응했어요"
+    ],
+    [
+      "^(.+) reposted your post$",
+      "{0}님이 내 게시물을 리포스트했어요"
+    ],
+    [
+      "^(.+) followed you$",
+      "{0}님이 나를 팔로우했어요"
+    ],
+    [
+      "^(.+) replied to you in the chat$",
+      "{0}님이 채팅에서 내게 답장했어요"
+    ],
+    [
+      "^(.+) reacted to you in the chat$",
+      "{0}님이 채팅에서 내 메시지에 반응했어요"
+    ],
+    [
+      "^(\\d+) people gave you Rays$",
+      "{0}명이 내게 Rays를 줬어요"
+    ],
+    [
+      "^\\+([\\d.]+) Rays while you were away$",
+      "자리를 비운 사이 +{0} Rays"
+    ],
+    [
+      "^about ([\\d.]+) ORN on Sunday$",
+      "일요일에 약 {0} ORN"
+    ],
+    [
+      "^([\\d.]+) more Rays to your first payout$",
+      "첫 지급까지 {0} Rays 남았어요"
+    ],
+    [
+      "^To earn: verify a wallet to earn Rays\\.$",
+      "받으려면: 지갑을 연결하면 Rays를 받을 수 있어요."
+    ],
+    [
+      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
+      "받으려면: 오늘 {0}시간 더 채굴하면 Rays를 받을 수 있어요."
+    ],
+    [
+      "^To earn: the Orien team doesn't earn Rays\\.$",
+      "받으려면: Orien 팀은 Rays를 받지 않아요."
+    ],
+    [
+      "^To earn: this account can't earn Rays right now\\.$",
+      "받으려면: 이 계정은 지금 Rays를 받을 수 없어요."
+    ],
+    [
+      "^Paid ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "{1} Rays에 대해 {0} ORN 지급됨"
+    ],
+    [
+      "^Paying ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "{1} Rays에 대해 {0} ORN 지급 중"
+    ],
+    [
+      "^([\\d.]+) ORN is in your wallet$",
+      "{0} ORN이 지갑에 들어왔어요"
+    ],
+    [
+      "^([\\d.]+) ORN is on its way to your wallet$",
+      "{0} ORN이 지갑으로 가는 중이에요"
+    ],
+    [
+      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
+      "이번 주 {0}명이 Rays로 {1} ORN을 받았어요."
+    ],
+    [
+      "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
+      "{1}님에게 +{0}"
+    ],
+    [
       "^(\\d+\\+?) new posts$",
       "새 게시물 {0}개"
     ],
@@ -3776,5 +3852,35 @@
   "{0} renamed the group “{1}”": "{0}님이 그룹 이름을 “{1}”(으)로 바꿨습니다",
   "{0} added {1}": "{0}님이 {1}님을 추가했습니다",
   "{0} removed {1}": "{0}님이 {1}님을 내보냈습니다",
-  "{0} left": "{0}님이 나갔습니다"
+  "{0} left": "{0}님이 나갔습니다",
+  "Your Rays": "내 Rays",
+  "Rays": "Rays",
+  "Full sun today. Back tomorrow.": "오늘은 해가 가득. 내일 또 만나요.",
+  "How Rays work": "Rays 작동 방식",
+  "Rays chime": "Rays 종소리",
+  "A soft bell when you earn or give Rays": "Rays를 받거나 줄 때 부드러운 종소리",
+  "Earn Rays when people repost (3), reply to (2) or react to (0.5) your posts, and when someone follows you (1).": "사람들이 내 게시물을 리포스트(3)하거나, 답글(2)을 달거나, 반응(0.5)할 때, 그리고 누군가 나를 팔로우할 때(1) Rays를 받아요.",
+  "Your own posts (1, three a day) and replies to others (0.5, ten a day) earn a little too.": "내 게시물(1, 하루 3개)과 다른 사람에게 단 답글(0.5, 하루 10개)도 조금 받아요.",
+  "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "그룹 채팅에서는 내 메시지에 달린 답장(0.5)과 반응(0.25)으로 하루 최대 5 Rays를 받아요.",
+  "Earn Rays seven days in a row for a 5 Ray bonus.": "7일 연속으로 Rays를 받으면 5 Rays 보너스.",
+  "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "하루 최대 30 Rays. 한 사람은 게시물당 한 번만 집계되며 하루에 최대 3 Rays까지 줄 수 있어요.",
+  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Rays를 받거나 주려면 지갑을 연결하고 최근 24시간 중 3시간 이상 채굴하세요.",
+  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. 매주 일요일 00:00 UTC에 50 이상이면 연결된 지갑으로 지급돼요. 그 전에 삭제된 것의 Rays는 집계되지 않아요.",
+  "Your Rays week": "나의 Rays 한 주",
+  "Share my week": "내 한 주 공유",
+  "Shared to the group chat": "그룹 채팅에 공유했어요",
+  "You posted": "게시물을 올렸어요",
+  "You replied": "답글을 달았어요",
+  "7-day streak": "7일 연속",
+  "No Rays yet. Post something worth reacting to, reply to people and say hi in the group chat.": "아직 Rays가 없어요. 반응하고 싶은 글을 올리고, 사람들에게 답하고, 그룹 채팅에서 인사해 보세요.",
+  "Top:": "상위:",
+  "+5 streak": "+5 연속",
+  "post removed": "게시물 삭제됨",
+  "reply removed": "답글 삭제됨",
+  "answer removed": "답글 삭제됨",
+  "message removed": "메시지 삭제됨",
+  "reaction taken back": "반응 취소됨",
+  "repost taken back": "리포스트 취소됨",
+  "unfollowed": "팔로우 취소",
+  "account suspended": "계정 정지"
 }
