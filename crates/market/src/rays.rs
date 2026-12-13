@@ -8,7 +8,7 @@
 //! Rays only move between real, active people: both the person earning and
 //! the person giving must have a verified wallet that mined in at least
 //! three of the last 24 hours (the lucky wheel's test), and neither may be
-//! on the Orien team, the bot, suspended or banned from the chat. One
+//! the bot, suspended or banned from the chat. One
 //! person counts once per post, may give another at most 3 Rays a day, and
 //! everyone earns at most 30 Rays a day (the streak bonus on top).
 //!
@@ -215,14 +215,6 @@ impl Store {
     pub(crate) fn rays_why_not(&self, account: i64, at: u64) -> Result<Option<String>> {
         if self.room_bot_id()? == Some(account) {
             return Ok(Some("OrienBot doesn't take part".into()));
-        }
-        let team: bool = self.db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM account_badges WHERE account = ?1 AND kind = 'team')",
-            [account],
-            |r| r.get(0),
-        )?;
-        if team {
-            return Ok(Some("the Orien team doesn't earn Rays".into()));
         }
         if self.is_suspended(account)? || self.room_banned(account)? {
             return Ok(Some("this account can't earn Rays right now".into()));
@@ -944,8 +936,33 @@ mod tests {
         assert_eq!(store.rays_note(Kind::GotFollow, idle, maya, 0, at).unwrap(), 0);
         assert!(store.rays_why_not(idle, at).unwrap().unwrap().contains("mine 3 more hours"));
         assert_eq!(store.rays_note(Kind::GotReply, maya, maya, 5, at).unwrap(), 0, "nothing from yourself");
+    }
+
+    #[test]
+    fn team_badge_does_not_change_reaction_rewards() {
+        let store = Store::in_memory().unwrap();
+        let at = now();
+        let [maya, sam] = people(&store, &["maya", "sam"], at)[..] else { panic!() };
         store.give_badge(sam, "team", true).unwrap();
-        assert_eq!(store.rays_note(Kind::GotReaction, maya, sam, 7, at).unwrap(), 0, "the team neither earns nor gives");
+        let post = store.add_post(maya, "Today's mining update", None).unwrap();
+        let before = total(&store, maya);
+        assert!(store.react(sam, post, "🔥").unwrap());
+        let status = store.rays_status(sam, now(), true).unwrap();
+        assert_eq!(status["eligible"], true);
+        assert_eq!(status["gave"][0]["target"], post);
+        assert_eq!(status["gave"][0]["rays"], 0.5);
+        assert_eq!(status["gave"][0]["to"], "maya");
+        assert_eq!(total(&store, maya) - before, 50);
+        store.react(sam, post, "😂").unwrap();
+        assert_eq!(total(&store, maya) - before, 50, "one award per post");
+
+        let reply = store.add_post(sam, "Thanks for the update", Some(post)).unwrap();
+        let before = total(&store, sam);
+        store.react(maya, reply, "🔥").unwrap();
+        assert_eq!(total(&store, sam) - before, 50);
+        let (idle, _) = signed_up(&store, "idle");
+        store.give_badge(idle, "team", true).unwrap();
+        assert!(store.rays_why_not(idle, now()).unwrap().unwrap().contains("mine 3 more hours"));
     }
 
     #[test]
