@@ -17,7 +17,7 @@
     miner?: MiningSession; read?: ExplorerRead; snapshot: Snapshot;
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; rewards: () => void; exit: () => void;
   } = $props();
-  const { t, settings } = display();
+  const { t, format, settings } = display();
   let rigs = $state<Rigs>();
   let machines = $state(false);
   let overview = $state.raw<Overview>();
@@ -175,7 +175,7 @@
           <section>
             <SpeedChart points={miner.points} now={miner.now} active={miner.active}/>
             <dl class="readings">
-              <div><dt>{t('Shares this hour')}</dt><dd>{s.running && s.epoch !== null ? s.found.toLocaleString(settings.language) + ' found · ' + s.taken.toLocaleString(settings.language) + ' counted' : '—'}</dd></div>
+              <div><dt>{t('Shares this hour')}</dt><dd>{s.running && s.epoch !== null ? format('{0} found · {1} counted', s.found, s.taken) : '—'}</dd></div>
               <div><dt>{t(rate && rate.unit !== 'shares' ? 'Each share' : 'Shares an hour')} · {t('estimated')}</dt>
                 <dd>{rate ? rate.value.toLocaleString(settings.language) + (rate.unit === 'shares' ? '' : ' ' + rate.unit) : '—'}</dd></div>
               <div><dt>{t('Last reward')}</dt>
@@ -190,9 +190,9 @@
         <footer>
           {#if s.running && s.light}<p>{t('Light mode: not enough free memory for full speed, so it mines more slowly.')}</p>
           {:else if s.running && s.large_pages}<p>{t('Mining in large pages of memory, for extra speed.')}</p>{/if}
-          <p>{#if s.running && s.one_in}About one try in {s.one_in.toLocaleString(settings.language)} makes a share.{' '}{/if}{t('Rewards depend on how much everyone else mines.')}</p>
+          <p>{#if s.running && s.one_in}{format('About one try in {0} makes a share.', s.one_in)}{' '}{/if}{t('Rewards depend on how much everyone else mines.')}</p>
           <p>{t('Earn a share of each hour\'s new ORN while this app is open.')} {t('Needs about 2 GB of memory.')}</p>
-          <p>Mining continues while locked. Signed-in machines report their speed and payout address to Your rigs.</p>
+          <p>{format('Mining continues while locked. Signed-in computers report their speed and payout address to {0}.', t('Your rigs'))}</p>
         </footer>
       {/if}
     {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import { autoGrow } from '../../components/autoGrow.ts';
   import Dropdown from '../../components/Dropdown.svelte';
   import SignIn from './SignIn.svelte';
@@ -8,6 +9,7 @@
   import { setupRobots } from '../../services/robots.ts';
   import { settingsProblem, type Me, type ProfileFields, type SettingsService } from '../../services/settings.ts';
 
+  const { t } = display();
   let { service, picture, onSaved }: {
     service: SettingsService; picture?: (name: string) => Promise<string>; onSaved?: () => void;
   } = $props();
@@ -34,7 +36,7 @@
   async function load() {
     loading = true; problem = ''; signedOut = false;
     try { fill(await service.request({ kind: 'me' })); }
-    catch (e) { signedOut = e === 'signed-out'; problem = settingsProblem(e); }
+    catch (e) { signedOut = e === 'signed-out'; problem = t(settingsProblem(e)); }
     finally { loading = false; }
   }
   onMount(() => { void load(); });
@@ -54,7 +56,7 @@
       saved = 'Saved'; onSaved?.();
       setTimeout(() => { if (saved === 'Saved') saved = ''; }, 1800);
     } catch (e) {
-      problem = e === 'refused' ? 'Orien Network didn’t accept that. The username may be taken.' : settingsProblem(e);
+      problem = e === 'refused' ? 'Orien Network didn’t accept that. The username may be taken.' : t(settingsProblem(e));
     } finally { saving = false; }
   }
 
@@ -78,14 +80,14 @@
       });
       fill(await service.request({ kind: 'picture', viewer: me.id, data, banner: target === 'banner' }), true);
       onSaved?.();
-    } catch (e) { problem = e === 'refused' ? 'That picture couldn’t be used.' : settingsProblem(e); }
+    } catch (e) { problem = e === 'refused' ? 'That picture couldn’t be used.' : t(settingsProblem(e)); }
     finally { busy = ''; }
   }
   async function removeBanner() {
     if (!me || busy || saving) return;
     busy = 'banner'; problem = saved = '';
     try { fill(await service.request({ kind: 'remove_banner', viewer: me.id }), true); onSaved?.(); }
-    catch (e) { problem = settingsProblem(e); }
+    catch (e) { problem = t(settingsProblem(e)); }
     finally { busy = ''; }
   }
 </script>

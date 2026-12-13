@@ -233,21 +233,12 @@ fn sign_in(
 fn extension(browser: &str) -> Result<Value> {
     const STORE: &str =
         "https://chromewebstore.google.com/detail/orien-wallet/oogifphigefggbdlcomcohbjfbgomcmn";
-    let (bundle, url) = match browser {
-        "Chrome" => ("com.google.Chrome", STORE),
-        "Edge" => ("com.microsoft.edgemac", STORE),
-        "Brave" => ("com.brave.Browser", STORE),
-        "Firefox" => (
-            "org.mozilla.firefox",
-            "https://addons.mozilla.org/firefox/addon/orien-wallet/",
-        ),
+    let url = match browser {
+        "Chrome" | "Edge" | "Brave" => STORE,
+        "Firefox" => "https://addons.mozilla.org/firefox/addon/orien-wallet/",
         _ => return Err("invalid"),
     };
-    if !std::process::Command::new("/usr/bin/open")
-        .args(["-b", bundle, url])
-        .status()
-        .is_ok_and(|s| s.success())
-    {
+    if !crate::browser::open_in(&browser.to_ascii_lowercase(), url) {
         return Err("browser");
     }
     Ok(Value::Null)

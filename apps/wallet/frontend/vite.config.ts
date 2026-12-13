@@ -1,33 +1,12 @@
-import { additionalLabels } from './src/additions.ts';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readPacks } from './scripts/packs.ts';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
-import { labels, type Pack } from './src/labels.ts';
 
 const ui = resolve(import.meta.dirname, '../ui');
 const banner = '/*! Bottts Neutral by Pablo Stanley · DiceBear\n' +
   readFileSync(resolve(ui, 'vendor/dicebear/LICENSE'), 'utf8') + '*/\n/*! Emoji Mart data\n' + readFileSync(resolve(ui, 'vendor/emoji-mart-data.LICENSE'), 'utf8') + '*/';
-
-// Share 1.x's offline dictionaries without shipping unrelated screens, guides
-// or the old DOM mutation observer. Missing labels fall back to English.
-function readPacks(): Record<string, Pack> {
-  const packs: Record<string, Pack> = {};
-  for (const file of readdirSync(resolve(ui, 'lang')).filter(name => name.endsWith('.json'))) {
-    const raw = JSON.parse(readFileSync(resolve(ui, 'lang', file), 'utf8'));
-    const { code, native } = raw._meta;
-    const strings: Pack['labels'] = {};
-    for (const key of labels) {
-      if (typeof raw[key] === 'string') strings[key] = raw[key];
-    }
-    packs[code] = {
-      name: native,
-      labels: { ...additionalLabels(code), ...strings },
-      behind: raw._patterns?.find(([pattern]: string[]) => pattern === '^Behind (.+)$')?.[1] ?? 'Behind {0}',
-    };
-  }
-  return packs;
-}
 
 export default defineConfig(({ mode }) => ({
   plugins: [

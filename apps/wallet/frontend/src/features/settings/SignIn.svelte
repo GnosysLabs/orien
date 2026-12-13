@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import { settingsProblem, type SettingsService } from '../../services/settings.ts';
 
+  const { t } = display();
   let { service, onSignedIn }: { service: SettingsService; onSignedIn: () => void } = $props();
   let email = $state('');
   let code = $state('');
@@ -26,31 +28,31 @@
         else { code = ''; onSignedIn(); }
       }
     } catch (e) {
-      problem = e === 'refused' ? (step === 'name' ? 'Check your code or try a different username.' : 'Check your email and code, then try again.') : settingsProblem(e);
+      problem = e === 'refused' ? t(step === 'name' ? 'Check your code or try a different username.' : 'Check your email and code, then try again.') : t(settingsProblem(e));
     } finally { busy = false; }
   }
 </script>
 
 <form onsubmit={submit}>
-  <h3>Sign in to Orien Network</h3>
-  <p>Use your email to sign in or create an account. This Mac shares the Network sign-in with Wallet 1.x.</p>
+  <h3>{t('Sign in to Orien Network')}</h3>
+  <p>{t("One account for all of Orien Network. Enter your email and type the 6-digit code we send; new here, you'll pick a username too. Signed up on orien.network already? Use the same email.")} {t('Wallet 1.x and 2.0 share this sign-in.')}</p>
   {#if step === 'email'}
-    <label>Email<input class="field" type="email" autocomplete="email" maxlength="254" bind:value={email} disabled={busy} required/></label>
+    <label>{t('Email')}<input class="field" type="email" autocomplete="email" maxlength="254" bind:value={email} disabled={busy} required/></label>
   {:else}
-    <label>Six-digit code sent to {email}
+    <label>{t('Code from the email')} · {email}
       <input class="field" inputmode="numeric" autocomplete="one-time-code" maxlength="6" bind:value={code} disabled={busy} required/>
     </label>
     {#if step === 'name'}
-      <label>Choose a username for your new account
-        <input class="field" autocomplete="username" maxlength="20" placeholder="3–20 letters, numbers or _" spellcheck="false" bind:value={name} disabled={busy} required/>
+      <label>{t('New account: pick a username')}
+        <input class="field" autocomplete="username" maxlength="20" placeholder={t('3 to 20 letters, numbers or _')} spellcheck="false" bind:value={name} disabled={busy} required/>
       </label>
     {/if}
   {/if}
   {#if problem}<p role="alert">{problem}</p>{/if}
   <div>
-    <button class="action primary" disabled={!ready || busy}>{busy ? 'Working…' : step === 'email' ? 'Email me a code' : step === 'name' ? 'Create account' : 'Sign in'}</button>
+    <button class="action primary" disabled={!ready || busy}>{t(busy ? 'Loading…' : step === 'email' ? 'Send me a code' : step === 'name' ? 'Make my account' : 'Sign in')}</button>
     {#if step !== 'email'}
-      <button class="action" type="button" disabled={busy} onclick={() => { step = 'email'; code = name = problem = ''; }}>Start over</button>
+      <button class="action" type="button" disabled={busy} onclick={() => { step = 'email'; code = name = problem = ''; }}>{t('Start over')}</button>
     {/if}
   </div>
 </form>

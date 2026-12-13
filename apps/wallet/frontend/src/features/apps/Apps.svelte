@@ -35,6 +35,12 @@
   let removing = $state<Installed>();
   let ordering = $state(false);
   let query = $state('');
+  // Keep server IDs for filtering, even when the display language changes.
+  const categoryLabels = ['Games', 'Entertainment', 'Tools', 'Finance', 'Social', 'Education'] as const;
+  function categoryName(id: string) {
+    const key = categoryLabels.find(label => label.toLowerCase() === id.toLowerCase());
+    return key ? t(key) : id;
+  }
   let category = $state('');
   let search = $state<HTMLInputElement>();
   let scroller = $state<HTMLDivElement>();
@@ -326,7 +332,7 @@
               <h2>{app.name}</h2>
               <p class="meta">{listing?.developer?.name ?? (local?.dev ? t('In development') : t('Apps'))}
                 {#if app.version} · v{app.version}{/if}
-                {#if listing?.category} · <span class="category">{listing.category}</span>{/if}
+                {#if listing?.category} · <span class="category">{categoryName(listing.category)}</span>{/if}
               </p>
             </div>
             {@render actions(app, true)}
@@ -374,7 +380,7 @@
         {#if discover && categories.length > 1}
           <div class="filters">
             {#each ['', ...categories] as value}
-              <button class="category" aria-pressed={category === value} onclick={() => category = value}>{value || t('All')}</button>
+              <button class="category" aria-pressed={category === value} onclick={() => category = value}>{value ? categoryName(value) : t('All')}</button>
             {/each}
           </div>
         {/if}
@@ -447,7 +453,6 @@
   .empty { height: 75%; text-align: center; }
   .filters { padding: 18px 0 2px; gap: 20px; flex-wrap: wrap; color: var(--dim); font-size: 12.5px; }
   .filters [aria-pressed=true] { color: var(--ink); font-weight: 550; }
-  .category { text-transform: capitalize; }
   .question { color: var(--quiet); font-size: 12.5px; overflow-wrap: anywhere; }
   .danger { background: #c9393d; color: white; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); column-gap: clamp(24px, 3vw, 56px); }

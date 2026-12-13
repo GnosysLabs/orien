@@ -1,5 +1,6 @@
 <script lang="ts">
   import X from '@lucide/svelte/icons/x';
+  import type { ActivityProfiles } from '../activity/profiles.ts';
   import Contacts from './Contacts.svelte';
   import type { Snapshot, Unit } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
@@ -14,12 +15,12 @@
   import { describe, displayedAmount, matches, shortName, type Row } from '../activity/activity.ts';
   import type { Panel } from './panels.ts';
 
-  let { panel, snapshot, unit, rows, selected, select, showParty, close,
+  let { profiles, panel, snapshot, unit, rows, selected, select, showParty, close,
     payments, recipient, sendTo, showReceipt, refreshWallet, sending = $bindable() }: {
     payments?: Payments; recipient: string; sending: boolean; sendTo?: (address: string) => void;
     showReceipt: (reference: string, address: string) => void;
     refreshWallet: () => Promise<void> | undefined;
-    panel: Panel; snapshot: Snapshot; unit: Unit; rows: Row[]; selected?: Row;
+    profiles: ActivityProfiles; panel: Panel; snapshot: Snapshot; unit: Unit; rows: Row[]; selected?: Row;
     select: (row: Row) => void; showParty: (address: string) => void; close: () => void;
   } = $props();
 
@@ -69,7 +70,7 @@
     {/key}
   {:else if panel === 'Contacts'}
     {#key unit}
-      <Contacts {snapshot} {payments} {refreshWallet} {unit} {showParty} {sendTo}/>
+      <Contacts {profiles} {snapshot} {payments} {refreshWallet} {unit} {showParty} {sendTo}/>
     {/key}
   {:else}
     {#if panel === 'Staking' && snapshot.overview.staked}

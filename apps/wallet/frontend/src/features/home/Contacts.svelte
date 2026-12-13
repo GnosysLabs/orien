@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { ActivityProfiles } from '../activity/profiles.ts';
+  import Avatar from '../messages/Avatar.svelte';
   import { tick } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import { addressText, isRecipient, isSolanaAddress, type Payments } from '../../services/payments.ts';
@@ -13,7 +15,8 @@
   import type { Snapshot, Unit } from '../../services/wallet.ts';
   import { compact, includesAddress } from '../activity/activity.ts';
 
-  let { snapshot, payments, refreshWallet, unit, showParty, sendTo }: {
+  let { profiles, snapshot, payments, refreshWallet, unit, showParty, sendTo }: {
+    profiles: ActivityProfiles;
     sendTo?: (address: string) => void;
     snapshot: Snapshot; payments?: Payments; refreshWallet: () => Promise<void> | undefined;
     unit: Unit; showParty: (address: string) => void;
@@ -49,14 +52,14 @@
     if (!payments || saving) return;
     const preview = snapshot.payment?.approval === 'preview';
     if (!(unit === 'ORN' ? isRecipient(address, preview) : isSolanaAddress(address, preview))) {
-      issue = 'Enter a valid ' + network + ' address.';
+      issue = format('Enter a valid {0} address.', network);
       return;
     }
     if (address === snapshot.overview.address || address === snapshot.solanaAddress) {
-      issue = 'That is this wallet’s own address.';
+      issue = t("That is this wallet's own address");
       return;
     }
-    if (contacts[address]) { issue = 'Already saved as ' + contacts[address] + '.'; return; }
+    if (contacts[address]) { issue = format('Already saved as {0}.', contacts[address]); return; }
     saving = true;
     issue = '';
     try {
@@ -69,7 +72,7 @@
   }
 
   const messages = useMessages();
-  const { t, settings } = display();
+  const { t, format, settings } = display();
   let query = $state('');
   const term = $derived(query.trim());
   const saved = $derived(Object.keys(contacts).filter(address => {
@@ -83,13 +86,17 @@
       || includesAddress(address, term, unit);
   }
   const book = $derived(saved.filter(matches));
+  $effect(() => {
+    if (!settings.hidden && !adding) profiles.lookupPeople(book);
+  });
 </script>
 
 {#snippet contact(address: string)}
   <div class="row">
     <button class="person" onclick={() => showParty(address)} title={address}
       aria-label={t('Activity') + ' · ' + (contacts[address] || '') + ' ' + address}>
-      <span>
+      <Avatar {...profiles.avatar(address, contacts[address])} size={32}/>
+      <span class="label">
         {#if contacts[address]}<strong>{contacts[address]}</strong>{/if}
         <code dir="ltr">{compact(address)}</code>
       </span>
@@ -100,7 +107,7 @@
         aria-label={t('Send') + ' ' + unit + ' · ' + (contacts[address] || compact(address))}><ArrowUpRight size={16}/></button>
     {/if}
     {#if messages.enabled()}
-      <button class="icon" title="Find this address on Orien Network"
+      <button class="icon" title={t('Find this address on Orien Network')}
         aria-label={t('Message') + ' · ' + (contacts[address] || compact(address))}
         onclick={() => messages.open({ address })}><Message size={15}/></button>
     {/if}
@@ -160,7 +167,8 @@
   h3 span { margin-left: 4px; }
   .row { border-bottom: 1px solid var(--divider); }
   .person { flex: 1; min-height: 44px; text-align: left; justify-content: space-between; padding: 10px 0; min-width: 0; }
-  strong { display: block; font-size: 13px; font-weight: 490; color: var(--ink); margin-bottom: 3px; }
+  .label { min-width: 0; flex: 1; }
+  strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 490; color: var(--ink); margin-bottom: 3px; }
   code { font-size: 11.5px; }
   .person:hover { color: var(--ink); }
 </style>

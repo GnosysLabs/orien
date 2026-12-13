@@ -141,7 +141,7 @@
     <button class="action primary" disabled={saving} onclick={close}>{t('Done')}</button>
   {:else if !payer}
     <h3>Set up Solana</h3>
-    <p>Save this wallet’s public Solana address on this Mac to use SOL and USDC. No funds will move.</p>
+    <p>Save this wallet’s public Solana address on this computer to use SOL and USDC. No funds will move.</p>
     <button class="action primary" disabled={sending || loading} onclick={setup}>{sending ? t('Loading…') : t('Set up')}</button>
   {:else if review}
     <h3>{t('Payment details')}</h3>

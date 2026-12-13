@@ -410,10 +410,10 @@
       {#snippet banner(pageBusy?: boolean)}
         {@const busy = pageBusy ?? (refreshing || loadingTokens)}
         <div class="tools">
-          {#if pageBusy === undefined && profile?.historyLocal && !refreshing && currency === 'ORN'}<span>Local history</span>{/if}
-          <button class="icon" disabled={busy} aria-label="Refresh"
-            title="Refresh (⌘R)" onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>
-          <button class="icon" title="Lock" aria-label="Lock" onclick={lock}><Lock size={15}/></button>
+          {#if pageBusy === undefined && profile?.historyLocal && !refreshing && currency === 'ORN'}<span>{t('Local history')}</span>{/if}
+          <button class="icon" disabled={busy} aria-label={t('Refresh')}
+            title={t('Refresh') + (frameless ? ' (Ctrl+R)' : ' (⌘R)')} onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>
+          <button class="icon" title={t('Lock')} aria-label={t('Lock')} onclick={lock}><Lock size={15}/></button>
           {#if account}
             <AccountMenu {account} onWallets={() => workspace?.manageWallets()}
               onView={name => workspace?.showProfile(name)} onEdit={() => workspace?.editProfile()}

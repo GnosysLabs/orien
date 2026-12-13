@@ -1,9 +1,11 @@
+import type { Label } from '../labels.ts';
+
 // The desktop exposes only these operations to an unlocked Settings view.
 export type DeviceKey = 'lock' | 'sync' | 'login' | 'background' | 'awake' | 'updates'
   | 'received' | 'mining' | 'messages' | 'community' | 'developer';
 export type Update = { current?: boolean; failed?: boolean; version?: string; installed?: boolean };
 export type Device = Record<Exclude<DeviceKey, 'login'>, boolean> & {
-  login: boolean | null; version: string; live: boolean; update?: Update | null;
+  systemAlerts?: boolean; login: boolean | null; version: string; live: boolean; update?: Update | null;
 };
 export type Pairing = { token: string; emoji: string; wallets: { name: string; address: string }[] };
 export type Sent = { count: number };
@@ -54,31 +56,30 @@ export interface SettingsService {
   request<R extends SettingsRequest>(request: R): Promise<Results[R['kind']]>;
 }
 
-export function settingsProblem(e: unknown) {
+export function settingsProblem(e: unknown): Label {
   switch (e) {
-    case 'signed-out': return 'Sign in to Orien Network to continue.';
-    case 'storage': return 'Couldn’t read or save preferences. Check available disk space and file permissions.';
+    case 'signed-out': return 'Sign in to Orien Network first.';
+    case 'storage': return 'Couldn’t access settings. Check disk space and file permissions.';
     case 'account-changed': case 'changed': return 'The account or wallet changed. Reopen this page and try again.';
-    case 'profile': return 'Couldn’t read the wallet profile on this Mac.';
-    case 'permission': return 'Allow notifications for Orien Wallet in System Settings → Notifications, then try again.';
+    case 'profile': return 'Couldn’t read the wallet profile on this computer.';
+    case 'permission': return 'Allow notifications for Orien Wallet in your system settings, then try again.';
     case 'login': return 'Check your computer’s startup app settings, then try again.';
     case 'tray': return 'Couldn’t create the tray icon. Try reopening the app.';
     case 'awake': return 'Couldn’t prevent idle sleep on this computer.';
     case 'cancelled': return 'Authentication cancelled. Nothing changed.';
-    case 'checking': return 'An update check is already in progress.';
-    case 'update': return 'Couldn’t check, verify or install the update. Try again later.';
-    case 'wrong-password': return 'That wallet password didn’t work. Confirm again to retry.';
+    case 'checking': return 'Checking for updates';
+    case 'update': return 'Update failed, try again';
+    case 'wrong-password': return "That is not this wallet's password.";
     case 'busy': return 'The previous pairing is still closing. Try again in a moment.';
     case 'pairing': return 'Couldn’t connect. Check the code and make sure the other device is still showing it.';
     case 'expired': return 'Pairing expired. Start again with a new code.';
     case 'no-phrase': return 'None of these wallets has a recovery phrase to transfer.';
-    case 'locked': return 'Unlock your wallet to continue.'
-    case 'invalid': return 'Check what you typed and try again.';
-    case 'refused': return 'Orien Network declined this. Check the code and try again.';
+    case 'locked': return 'Unlock your wallet to continue.';
+    case 'invalid': case 'refused': return 'Check your entry and try again.';
     case 'slow-down': return 'Too many tries. Wait a moment and try again.';
     case 'unconfirmed': return 'The result is uncertain. Refresh before trying again.';
     default: return typeof e === 'string' && /settings_request|unknown command/i.test(e)
-      ? 'Open the latest Wallet 2.0 Mac build to use these settings.'
-      : 'Couldn’t reach Orien Network. Try again.';
+      ? 'Open the latest Wallet 2.0 desktop build to use these settings.'
+      : "Orien Network couldn't do that just now. Try again in a moment.";
   }
 }

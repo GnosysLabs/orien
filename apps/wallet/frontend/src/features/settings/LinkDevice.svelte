@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import { onDestroy } from 'svelte';
   import { settingsProblem, type Pairing, type SettingsService } from '../../services/settings.ts';
 
+  const { t } = display();
   let { service }: { service: SettingsService } = $props();
   let code = $state('');
   let pair = $state.raw<Pairing>();
@@ -32,7 +34,7 @@
         pair = answer; code = '';
         timeout = setTimeout(() => {
           if (busy) return;
-          reset(); problem = settingsProblem('expired');
+          reset(); problem = t(settingsProblem('expired'));
         }, 180_000);
       } else {
         const result = await service.request({ kind: 'pair_send', token: pair.token });
@@ -40,7 +42,7 @@
         clearTimeout(timeout); sent = result.count; pair = undefined;
       }
     } catch (e) {
-      problem = settingsProblem(e);
+      problem = t(settingsProblem(e));
       if (pair && e !== 'cancelled' && e !== 'busy' && e !== 'wrong-password') expired = true;
     } finally { busy = false; }
   }
@@ -48,7 +50,7 @@
 
 {#if sent}
   <h3 role="status">Sent {sent} {sent === 1 ? 'wallet' : 'wallets'}</h3>
-  <p>Finish setup on your new device. The originals remain on this Mac.</p>
+  <p>Finish setup on your new device. The originals remain on this computer.</p>
   <button class="action" onclick={reset}>Done</button>
 {:else}
   <form onsubmit={submit}>

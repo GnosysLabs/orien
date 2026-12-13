@@ -11,6 +11,8 @@ mod alerts;
 #[allow(dead_code)]
 #[path = "../../../src/biometric.rs"]
 mod biometric;
+#[path = "../../../src/browser.rs"]
+mod browser;
 mod community;
 mod device;
 mod linking;

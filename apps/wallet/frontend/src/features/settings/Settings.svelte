@@ -43,7 +43,7 @@
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     service?: SettingsService; community?: CommunityClient; section?: string; onProfileSaved?: () => void;
   } = $props();
-  const { settings, t } = display();
+  const { settings, t, format } = display();
 
   type Page = 'profile' | 'wallets' | 'link' | 'appearance' | 'language' | 'privacy' | 'notify' | 'referrals' | 'computer'
     | 'extensions' | 'developers' | 'guide' | 'report' | 'about';
@@ -84,7 +84,7 @@
   let translate = $state<boolean | null>(null);
   let viewer = $state<number | null>(null);
   let translateBusy = $state(false);
-  let translationError = $state('');
+  let translationError = $state<Label>();
 
   function setChime(on: boolean) {
     problem = '';
@@ -92,14 +92,14 @@
       localStorage.setItem('rays-chime', on ? 'on' : 'off');
       chime = on;
       if (on) playChime(true);
-    } catch { problem = settingsProblem('storage'); }
+    } catch { problem = t(settingsProblem('storage')); }
   }
 
   async function loadDevice() {
     if (!service || loading || changing || checking) return;
     loading = true; deviceError = '';
     try { device = await service.request({ kind: 'device' }); }
-    catch (e) { deviceError = settingsProblem(e); }
+    catch (e) { deviceError = t(settingsProblem(e)); }
     finally { loading = false; }
   }
   onMount(() => { void loadDevice(); });
@@ -109,8 +109,8 @@
     changing = key; deviceError = '';
     try {
       device = await service.request({ kind: 'set', key, on });
-      if (device[key] !== on) deviceError = 'This setting didn’t change. Please try again.';
-    } catch (e) { deviceError = settingsProblem(e); }
+      if (device[key] !== on) deviceError = t('Couldn’t save the setting. Try again.');
+    } catch (e) { deviceError = t(settingsProblem(e)); }
     finally { changing = undefined; }
   }
 
@@ -120,13 +120,13 @@
     try {
       const result = await service.request({ kind: 'update', install });
       device = { ...device, update: result };
-    } catch (e) { deviceError = settingsProblem(e); }
+    } catch (e) { deviceError = t(settingsProblem(e)); }
     finally { checking = false; }
   }
 
   async function loadTranslation() {
     if (!community || translateBusy) return;
-    translateBusy = true; translationError = ''; translate = viewer = null;
+    translateBusy = true; translationError = undefined; translate = viewer = null;
     try {
       const board = await community.request(null, { kind: 'board' });
       viewer = board.you?.id ?? null;
@@ -138,7 +138,7 @@
 
   async function setTranslate(on: boolean) {
     if (!community || translateBusy) return;
-    translateBusy = true; translationError = '';
+    translateBusy = true; translationError = undefined;
     try {
       if (viewer) await community.request(viewer, { kind: 'set_translation', on });
       try { localStorage.setItem('translate', on ? 'on' : 'off'); }
@@ -171,7 +171,7 @@
         const link = document.createElement('a');
         link.href = url; link.rel = 'noopener noreferrer'; link.target = '_blank'; link.click();
       }
-    } catch { problem = 'Couldn’t open this link in your browser. Try again.'; }
+    } catch { problem = format('Couldn’t open {0}.', url); }
   }
 
   let fallback = $state('');
@@ -180,18 +180,18 @@
     if (!service) return go(url);
     try { await service.request({ kind: 'extension', browser: name }); }
     catch (e) {
-      if (e === 'browser') { problem = 'Couldn’t open ' + name + ' on this Mac.'; fallback = url; }
-      else problem = settingsProblem(e);
+      if (e === 'browser') { problem = format('Couldn’t open {0}.', name); fallback = url; }
+      else problem = t(settingsProblem(e));
     }
   }
 
   const STORE = 'https://chromewebstore.google.com/detail/orien-wallet/oogifphigefggbdlcomcohbjfbgomcmn';
   const browsers = [
     { name: 'Chrome', note: 'Opens the Chrome Web Store: click Add to Chrome', url: STORE, icon: chrome },
-    { name: 'Firefox', note: 'Opens Firefox’s add-on store: click Add to Firefox', url: 'https://addons.mozilla.org/firefox/addon/orien-wallet/', icon: firefox },
+    { name: 'Firefox', note: "Opens Firefox's add-on store: click Add to Firefox", url: 'https://addons.mozilla.org/firefox/addon/orien-wallet/', icon: firefox },
     { name: 'Edge', note: 'Opens the Chrome Web Store: allow other stores, then add it', url: STORE, icon: edge },
     { name: 'Brave', note: 'Opens the Chrome Web Store: click Add to Brave', url: STORE, icon: brave },
-  ];
+  ] as const;
   const socials = [
     { name: 'Discord', url: 'https://discord.gg/5FFRZAw3u9', color: '#5865f2' },
     { name: 'X', url: 'https://x.com/OrienNetwork', color: '#000' },
@@ -212,9 +212,10 @@
 
 {#snippet preference(key: DeviceKey, title: Label, note: string)}
   {#if device && device[key] !== null}
-    {@render toggle(title, changing === key ? 'Saving…' : note, !!device[key], on => changeDevice(key, on), !!changing || loading || checking)}
+    {@const unavailable = page === 'notify' && device.systemAlerts === false && !device[key]}
+    {@render toggle(title, changing === key ? t('Saving…') : note, !!device[key], on => changeDevice(key, on), unavailable || !!changing || loading || checking)}
   {:else if device && key === 'login'}
-    <p class="problem" role="alert">{settingsProblem('login')}</p>
+    <p class="problem" role="alert">{t(settingsProblem('login'))}</p>
   {/if}
 {/snippet}
 
@@ -223,17 +224,17 @@
     <div class="row">
       <span class="txt"><b>{t('Version')} {device.version}{device.live ? ' Live' : ''}</b>
         <small role="status">
-          {#if checking}Checking for a signed update…
-          {:else if device.update?.installed}Version {device.update.version} installed. Quit and reopen the app to use it.
-          {:else if device.update?.version}Version {device.update.version} is available.{device.live ? ' Live builds update from the source folder.' : ''}
-          {:else if device.update?.current}You’re up to date.
-          {:else if device.update?.failed}The last update check failed. Try again.
+          {#if checking}{t('Checking for updates')}…
+          {:else if device.update?.installed}{format('Version {0} installed. Quit and reopen the app to use it.', device.update.version)}
+          {:else if device.update?.version}{format('Version {0} is available.', device.update.version)} {device.live ? t('Live builds use your local code.') : ''}
+          {:else if device.update?.current}{t("You're up to date")}
+          {:else if device.update?.failed}{t('Update failed, try again')}
           {/if}
         </small>
       </span>
       {#if !device.update?.installed}
         {@const install = !!device.update?.version && !device.live}
-        <button class="action" disabled={checking || loading || !!changing} onclick={() => update(install)}>{install ? 'Install update' : t('Check for updates')}</button>
+        <button class="action" disabled={checking || loading || !!changing} onclick={() => update(install)}>{t(install ? 'Install update' : 'Check for updates')}</button>
       {/if}
     </div>
   {/if}
@@ -247,7 +248,7 @@
     {@render banner?.()}
   </header>
   <div class="split">
-    <nav aria-label="Settings">
+    <nav aria-label={t('Settings')}>
       {#each sections as s}
         <button aria-label={t(s.title)} title={t(s.title)} class:on={page === s.id} aria-current={page === s.id ? 'page' : undefined} onclick={() => choose(s.id)}>
           <s.icon size={16}/><span>{t(s.title)}</span>
@@ -258,37 +259,37 @@
       <div class="col">
         <div class="head">
           {#if social || guideOpen}
-            <button class="icon" aria-label="Back" onclick={() => { social = false; guideOpen = false; }}><ChevronLeft size={16}/></button>
+            <button class="icon" aria-label={t('Back')} onclick={() => { social = false; guideOpen = false; }}><ChevronLeft size={16}/></button>
           {/if}
           <h2>{t(social ? 'Social Links' : current.title)}</h2>
         </div>
 
         {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
         {#if !service && ['profile', 'link', 'privacy', 'notify', 'referrals', 'computer', 'developers', 'report'].includes(page)}
-          <p class="lede">Open the Mac app to use this setting. This preview only contains sample data.</p>
+          <p class="lede">{t('Open the desktop app to use this setting.')}</p>
         {:else if service && ['privacy', 'notify', 'computer', 'developers', 'about'].includes(page)}
           {#if deviceError}
-            <p class="problem" role="alert">{deviceError}</p><button class="action retry" onclick={loadDevice}>Reload settings</button>
-          {:else if !device && loading}<p class="lede">Reading this Mac’s settings…</p>{/if}
+            <p class="problem" role="alert">{deviceError}</p><button class="action retry" onclick={loadDevice}>{t('Try again')}</button>
+          {:else if !device && loading}<p class="lede">{t('Loading…')}</p>{/if}
         {/if}
         {#if page === 'profile'}
           {#if service}{#key reload}<ProfileEditor {service} picture={community?.picture} onSaved={onProfileSaved}/>{/key}{/if}
 
         {:else if page === 'wallets'}
           {#if settings.hidden}
-            <p class="lede">Turn off Hide balances to manage wallets.</p>
+            <p class="lede">{t('Show balance')} → {t('Manage wallets')}</p>
           {:else if controls?.manager}
             <Wallets bind:this={walletPanel} manager={controls.manager} {snapshot} {service} {refreshWallet}
               choose={address => controls?.choose(address)} onChanged={onProfileSaved}/>
           {:else}
-            <p class="lede">Open the Mac app to manage and verify wallets.</p>
+            <p class="lede">{t('Open the desktop app to use this setting.')}</p>
           {/if}
 
         {:else if page === 'link'}
           {#if service}<LinkDevice {service}/>{/if}
 
         {:else if page === 'appearance'}
-          <p class="lede">Choose a theme for this Mac.</p>
+          <p class="lede">{t('Choose a theme for this computer.')}</p>
           <div class="themes">
             {#each Object.entries(themes) as [key, name]}
               {@const classic = key === 'obsidian'}
@@ -304,14 +305,14 @@
             {/each}
           </div>
           <div class="group">
-            {@render toggle('Rays chime', 'A soft bell when you earn or give Rays', chime, setChime)}
+            {@render toggle('Rays chime', t('A soft bell when you earn or give Rays'), chime, setChime)}
           </div>
 
         {:else if page === 'language'}
           <div class="group">
-            {@render toggle('Translate messages', viewer ? 'Translate messages and posts into your selected language across your Network account.' : 'Translate public posts on this device. Sign in under Edit Profile to sync with Messages.',
+            {@render toggle('Translate messages', t(viewer ? 'Translate messages and posts into your selected language across your Network account.' : 'Translate public posts on this device. Sign in under Edit Profile to sync with Messages.'),
               !!translate, setTranslate, !community || translate === null || translateBusy)}
-            {#if translationError}<p class="problem" role="alert">{translationError}</p><button class="action" onclick={loadTranslation}>Retry</button>{/if}
+            {#if translationError}<p class="problem" role="alert">{t(translationError)}</p><button class="action" onclick={loadTranslation}>{t('Try again')}</button>{/if}
           </div>
           <div class="group">
             {#each Object.entries(packs) as [code, pack]}
@@ -324,17 +325,19 @@
 
         {:else if page === 'privacy' && device}
           <div class="group">
-            {@render preference('lock', 'Lock on startup', 'Require authentication when you open the app. You can lock the wallet manually at any time.')}
-            {@render preference('sync', 'Keep apps in your account', 'Sync supported mini-app data with your Orien Network account. Apps loaded from local folders stay on this Mac.')}
+            {@render preference('lock', 'Lock on startup', t('Require authentication when you open the app. You can lock the wallet manually at any time.'))}
+            {@render preference('sync', 'Keep apps in your account', t('Sync supported mini-app data with your Orien Network account. Apps loaded from local folders stay on this computer.'))}
           </div>
 
         {:else if page === 'notify' && device}
-          <p class="lede">Get Mac alerts while Orien Wallet is running. Alerts hide names, amounts and message text.</p>
+          <p class="lede">{t(device.systemAlerts === false
+            ? 'System notifications aren’t available in this build. You can still see activity in the app.'
+            : 'Get notifications while Orien Wallet is running. Names, amounts and message text stay hidden.')}</p>
           <div class="group">
-            {@render preference('received', 'ORN received', 'Incoming ORN payments to the selected wallet')}
-            {@render preference('mining', 'Mining rewards', 'New mining rewards for the selected wallet')}
-            {@render preference('messages', 'Messages', 'New unread direct and group messages on Orien Network')}
-            {@render preference('community', 'Community', 'New replies, reactions and other Network activity')}
+            {@render preference('received', 'ORN received', t('Incoming ORN payments to the selected wallet'))}
+            {@render preference('mining', 'Mining rewards', t('New mining rewards for the selected wallet'))}
+            {@render preference('messages', 'Messages', t('Unread direct and group messages on Orien Network'))}
+            {@render preference('community', 'Community', t('New replies, reactions and other Network activity'))}
           </div>
 
         {:else if page === 'referrals'}
@@ -342,29 +345,29 @@
 
         {:else if page === 'computer' && device}
           <div class="group">
-            {@render preference('login', 'Open at login', 'Start this copy of Orien Wallet when you log in.')}
-            {@render preference('background', 'Keep running when closed', 'Close to the system tray or menu bar. While mining, closing always keeps the wallet running. Choose Quit to exit.')}
-            {@render preference('updates', device.live ? 'Check for updates' : 'Update automatically', device.live ? 'Check for new versions at startup. Live builds always use your local code.' : 'Check for signed Wallet 2 updates at startup and install them for your next launch.')}
-            {@render preference('awake', 'Keep this computer awake', 'Prevent idle sleep even when you’re not mining. The screen can still turn off.')}
+            {@render preference('login', 'Open at login', t('Start Orien Wallet when you log in'))}
+            {@render preference('background', 'Keep running when closed', t('Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.'))}
+            {@render preference('updates', device.live ? 'Check for updates' : 'Update automatically', t(device.live ? 'Live builds use your local code.' : 'Check for signed Wallet 2 updates at startup and install them for the next launch.'))}
+            {@render preference('awake', 'Keep this computer awake', t('Prevent idle sleep even when you’re not mining. The screen can still turn off.'))}
             {@render updates()}
           </div>
 
         {:else if page === 'extensions'}
-          {#if problem && fallback}<button class="action retry" onclick={() => go(fallback)}>Open store in default browser</button>{/if}
-          <p class="lede">Choose your browser to open its extension store. The extension needs Wallet 1.x running on this Mac to connect.</p>
+          {#if problem && fallback}<button class="action retry" onclick={() => go(fallback)}>{t('Open store in default browser')}</button>{/if}
+          <p class="lede">{t('Choose your browser. The extension needs Wallet 1.x running on this computer to connect.')}</p>
           <div class="group">
             {#each browsers as b}
               <button class="row" onclick={() => extension(b.name, b.url)}>
                 <img class="browser" src={b.icon} alt="" width="34" height="34"/>
-                <span class="txt"><b>{b.name}</b><small>{b.note}</small></span><ExternalLink size={14}/>
+                <span class="txt"><b>{b.name}</b><small>{t(b.note)}</small></span><ExternalLink size={14}/>
               </button>
             {/each}
           </div>
 
         {:else if page === 'developers'}
-          <p class="lede">Build and try mini apps on this Mac. Developer Mode is shared with Wallet 1.x.</p>
+          <p class="lede">{t('Build mini apps for Orien Wallet and try them here before you submit them.')} {t('Developer Mode is shared with Wallet 1.x.')}</p>
           <div class="group">
-            {@render preference('developer', 'Developer Mode', 'Allow loading local mini-app folders in Apps. Only open projects you trust.')}
+            {@render preference('developer', 'Developer Mode', t('Load mini apps from a folder on this computer, in Apps, to test them') + ' · ' + t('Only open projects you trust.'))}
             <button class="row" onclick={() => go('https://orien.network/developers/apps/')}>
               <span class="txt"><b>{t('How to build an app')}</b></span><ExternalLink size={14}/>
             </button>
@@ -388,13 +391,13 @@
 
         {:else if page === 'about'}
           <div class="group">
-            {#if service}{@render updates()}{:else}<div class="row">{t('Version')} {pkg.version} Preview</div>{/if}
+            {#if service}{@render updates()}{:else}<div class="row">{t('Version')} {pkg.version}</div>{/if}
             <button class="row" onclick={() => go('https://orien.network/')}><span class="txt"><b>{t('Official Website')}</b></span><ExternalLink size={14}/></button>
             <button class="row" onclick={() => social = true}><span class="txt"><b>{t('Social Links')}</b></span><ChevronRight size={15}/></button>
             <button class="row" onclick={() => go('https://orien.network/privacy/')}><span class="txt"><b>{t('Privacy policy')}</b></span><ExternalLink size={14}/></button>
             <button class="row" onclick={() => go('https://orien.network/terms/')}><span class="txt"><b>{t('Terms of service')}</b></span><ExternalLink size={14}/></button>
           </div>
-          <p class="credit">Robot avatars: <button class="link" onclick={() => go('https://bottts.com/')}>Bottts</button> by Pablo Stanley, drawn with <button class="link" onclick={() => go('https://www.dicebear.com/styles/bottts-neutral/')}>DiceBear</button>.</p>
+          <p class="credit">{t('Robot avatars')} · <button class="link" onclick={() => go('https://bottts.com/')}>Bottts</button> · Pablo Stanley · <button class="link" onclick={() => go('https://www.dicebear.com/styles/bottts-neutral/')}>DiceBear</button></p>
         {/if}
       </div>
     </main>
@@ -421,6 +424,7 @@
   .group { border-top: 1px solid var(--stroke); margin-bottom: 26px; }
   .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 10px 2px; text-align: left; color: var(--dim); border-bottom: 1px solid var(--stroke); }
   button.row:hover { color: var(--ink); }
+  .row .action { max-width: 48%; white-space: normal; height: auto; padding-block: 7px; }
   .row.off { opacity: .55; }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .txt b { color: var(--ink); font-weight: 510; font-size: 13.5px; }

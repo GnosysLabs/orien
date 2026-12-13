@@ -362,7 +362,7 @@
     {#if shown}
       <div class="inspector" bind:this={inspector}>
         {#key shown}
-          <Inspector panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {showParty} close={closeInspector}
+          <Inspector {profiles} panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {showParty} close={closeInspector}
             payments={controls?.payments} {recipient} sendTo={canSend ? sendTo : undefined} {showReceipt} {refreshWallet} bind:sending/>
         {/key}
       </div>

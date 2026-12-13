@@ -9,11 +9,13 @@
 </script>
 
 <script lang="ts">
+  import { display } from '../preferences.svelte.ts';
   import { onMount } from 'svelte';
 
   const { window: main }: { window: DesktopWindow } = $props();
+  const { t } = display();
   let maximized = $state(false);
-  const action = $derived(maximized ? 'Restore' : 'Maximize');
+  const action = $derived(t(maximized ? 'Restore' : 'Maximize'));
 
   async function refresh() {
     maximized = await main.isMaximized();
@@ -22,8 +24,8 @@
 </script>
 
 <svelte:window onresize={refresh}/>
-<div class="controls" role="group" aria-label="Window controls">
-  <button aria-label="Minimize" title="Minimize" onclick={() => main.minimize()}>
+<div class="controls" role="group" aria-label={t("Window controls")}>
+  <button aria-label={t("Minimize")} title={t("Minimize")} onclick={() => main.minimize()}>
     <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 6.5h10"/></svg>
   </button>
   <button aria-label={action} title={action} onclick={() => main.toggleMaximize().then(refresh)}>
@@ -35,7 +37,7 @@
       {/if}
     </svg>
   </button>
-  <button class="close" aria-label="Close" title="Close" onclick={() => main.close()}>
+  <button class="close" aria-label={t("Close")} title={t("Close")} onclick={() => main.close()}>
     <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m1.5 1.5 9 9m0-9-9 9"/></svg>
   </button>
 </div>

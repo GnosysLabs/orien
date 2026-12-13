@@ -29,7 +29,7 @@ export class ActivityProfiles {
   }
 
   lookup(entries: Row[]) {
-    const { payments, staking } = this.controls ?? {};
+    const { staking } = this.controls ?? {};
     const now = Date.now();
     if (staking && now >= this.listed && entries.some(e => validator(e, this.owner))) {
       this.listed = now + 60_000;
@@ -38,11 +38,17 @@ export class ActivityProfiles {
         for (const v of validators) if (v.profile) this.validators.set(v.account, v.profile);
       }).catch(() => { this.listed = 0; });
     }
+    this.lookupPeople(entries.flatMap(entry =>
+      entry.counterparty && !validator(entry, this.owner) ? [entry.counterparty] : []));
+  }
+
+  lookupPeople(visible: string[]) {
+    const payments = this.controls?.payments;
     if (!payments?.pictures) return;
+    const now = Date.now();
     const addresses: string[] = [];
-    for (const entry of entries) {
-      const address = entry.counterparty;
-      if (!address || validator(entry, this.owner) || official[address] || (this.checked.get(address) ?? 0) > now) continue;
+    for (const address of visible) {
+      if (official[address] || (this.checked.get(address) ?? 0) > now) continue;
       this.checked.set(address, now + 300_000);
       addresses.push(address);
     }
@@ -71,6 +77,15 @@ export class ActivityProfiles {
     return request;
   };
 
+  avatar(address: string, label?: string): NonNullable<Row['avatar']> {
+    const system = official[address];
+    if (system) return { name: system, kind: 'room' };
+    const person = this.people.get(address);
+    // Saved contacts can include the wallet suffix in their label.
+    const name = person?.name || label?.split(/ [–·] /)[0] || address;
+    return { name, file: person?.picture, load: this.picture };
+  }
+
   identify(entry: Row): Row {
     const account = validator(entry, this.owner);
     if (account) {
@@ -83,12 +98,10 @@ export class ActivityProfiles {
     const address = entry.counterparty;
     if (!address) return entry;
     const system = official[address];
-    if (system) return { ...entry, name: system, avatar: { name: system, kind: 'room' } };
+    if (system) return { ...entry, name: system, avatar: this.avatar(address) };
     const person = this.people.get(address);
     const name = entry.name || (person?.wallet_name ? person.name + ' – ' + person.wallet_name : person?.name);
     if (!name && !person?.picture) return entry;
-    // Older saved contacts can include the wallet suffix in their label.
-    const seed = person?.name || name?.split(/ [–·] /)[0] || address;
-    return { ...entry, name, avatar: { name: seed, file: person?.picture, load: this.picture } };
+    return { ...entry, name, avatar: this.avatar(address, name) };
   }
 }

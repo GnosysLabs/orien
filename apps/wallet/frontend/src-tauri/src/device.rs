@@ -142,6 +142,7 @@ pub fn read(app: &AppHandle) -> Result<Value> {
     result["lock"] = json!(!prefs.skip_launch_lock);
     result["developer"] = json!(shared["developer_mode"].as_bool().unwrap_or(false));
     result["sync"] = json!(!shared["apps_unsynced"].as_bool().unwrap_or(false));
+    result["systemAlerts"] = json!(cfg!(target_os = "macos"));
     result["login"] = json!(app.autolaunch().is_enabled().ok());
     result["background"] = json!(background());
     result["awake"] = json!(AWAKE.lock().map_err(|_| "awake")?.is_some());

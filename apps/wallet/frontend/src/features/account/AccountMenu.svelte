@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import { onDestroy, onMount } from 'svelte';
   import LogOut from '@lucide/svelte/icons/log-out';
   import User from '@lucide/svelte/icons/user-round';
@@ -13,6 +14,7 @@
   let { account, onView, onEdit, onWallets, onSignedOut }: {
     account: Account; onView(name: string): void; onEdit(): void; onWallets(): void; onSignedOut(): void;
   } = $props();
+  const { t } = display();
   onDestroy(setupRobots());
 
   const you = $derived(account.you);
@@ -34,23 +36,23 @@
 
 {#if you}
   <div class="wrap">
-    <button bind:this={trigger} onkeydown={menuKey} class="icon me" aria-label="Your profile" title={you.name} aria-haspopup="menu" aria-expanded={open} onclick={() => { open = !open; if (open) void account.refresh(); }}>
+    <button bind:this={trigger} onkeydown={menuKey} class="icon me" aria-label={t('Your profile')} title={you.name} aria-haspopup="menu" aria-expanded={open} onclick={() => { open = !open; if (open) void account.refresh(); }}>
       {#if you.src}<img src={you.src} width="24" height="24" alt=""/>
       {:else}<Avatar name={you.name} size={24}/>{/if}
     </button>
     {#if open && trigger}
-      <div class="dropdown" role="menu" aria-label="Your profile" use:popup={{ trigger, close: () => open = false, align: 'end' }}>
+      <div class="dropdown" role="menu" aria-label={t('Your profile')} use:popup={{ trigger, close: () => open = false, align: 'end' }}>
         <div class="who"><b>{you.name}</b></div>
-        {#if failure}<div class="who bad" role="alert">Couldn’t sign out. Try again.</div>{/if}
-        <button role="menuitem" onclick={() => { open = false; onView(you!.name); }}><span>View Profile</span><User size={15}/></button>
-        <button role="menuitem" onclick={() => { open = false; onEdit(); }}><span>Edit Profile</span><Pencil size={15}/></button>
-        <button role="menuitem" onclick={() => { open = false; onWallets(); }}><span>Manage wallets</span><Wallet size={15}/></button>
-        <button role="menuitem" class="bad" disabled={account.leaving} onclick={signOut}><span>Sign Out</span><LogOut size={15}/></button>
+        {#if failure}<div class="who bad" role="alert">{t('Couldn’t sign out. Try again.')}</div>{/if}
+        <button role="menuitem" onclick={() => { open = false; onView(you!.name); }}><span>{t('View Profile')}</span><User size={15}/></button>
+        <button role="menuitem" onclick={() => { open = false; onEdit(); }}><span>{t('Edit Profile')}</span><Pencil size={15}/></button>
+        <button role="menuitem" onclick={() => { open = false; onWallets(); }}><span>{t('Manage wallets')}</span><Wallet size={15}/></button>
+        <button role="menuitem" class="bad" disabled={account.leaving} onclick={signOut}><span>{t('Sign Out')}</span><LogOut size={15}/></button>
       </div>
     {/if}
   </div>
 {:else if you === null}
-  <button class="action" onclick={onEdit}>Sign in</button>
+  <button class="action" onclick={onEdit}>{t('Sign in')}</button>
 {:else}
   <span class="icon" style:visibility="hidden" aria-hidden="true"></span>
 {/if}

@@ -192,7 +192,7 @@
     {:else if active && mode === 'review' && review && links}
       <div class="detail">
         <strong>Verify {title} for @{links.name}</strong>
-        <p>Link your ORN and Solana addresses publicly. Your Mac will sign a Solana challenge. No SOL or USDC will move.</p>
+        <p>Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.</p>
         {#if review.payment}
           {@render addressLine('Send to', review.to)}
           <dl>
@@ -210,7 +210,7 @@
       </div>
     {:else if active && (mode === 'forget' || mode === 'unlink')}
       <div class="detail">
-        <p>{mode === 'forget' ? 'Remove this wallet from the list on this Mac? Its file and Network link will stay in place. Make sure you have a backup.'
+        <p>{mode === 'forget' ? 'Remove this wallet from the list on this computer? Its file and Network link will stay in place. Make sure you have a backup.'
           : 'Remove this wallet from @' + links?.name + '’s profile? Your local wallet and funds stay in place. Linking again may require a new payment.'}</p>
         <div class="line">
           <button class="action danger" disabled={!!busy} onclick={apply}>{mode === 'forget' ? 'Forget wallet' : 'Unlink wallet'}</button>

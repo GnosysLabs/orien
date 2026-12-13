@@ -254,17 +254,9 @@ fn open_link(url: &str) -> Result<Value> {
     {
         return Err("invalid");
     }
-    // The only native target for Wallet 2.0 is macOS. No shell interpolation.
-    if cfg!(target_os = "macos")
-        && std::process::Command::new("/usr/bin/open")
-            .arg(target.as_str())
-            .status()
-            .is_ok_and(|s| s.success())
-    {
-        Ok(Value::Null)
-    } else {
-        Err("unavailable")
-    }
+    tauri_plugin_opener::open_url(target.as_str(), None::<&str>)
+        .map(|()| Value::Null)
+        .map_err(|_| "unavailable")
 }
 
 pub(crate) fn image_bytes(data: &str) -> Result<Vec<u8>> {

@@ -1,5 +1,5 @@
 import { createContext } from 'svelte';
-import type { Label, Pack } from './labels.ts';
+import type { Label, Pack, Template } from './labels.ts';
 import { filters, type Filter } from './features/activity/activity.ts';
 
 declare const __ORIEN_PACKS__: Record<string, Pack>;
@@ -39,6 +39,12 @@ export class Display {
   }
 
   t = (key: Label) => this.pack.labels[key] ?? key;
+
+  format = (key: Template, ...values: (number | string | undefined)[]) =>
+    this.t(key).replace(/\{(\d+)\}/g, (_, index) => {
+      const value = values[Number(index)];
+      return typeof value === 'number' ? value.toLocaleString(this.settings.language) : value ?? '—';
+    });
 }
 
 export const [display, setDisplay] = createContext<Display>();
