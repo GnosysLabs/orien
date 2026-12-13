@@ -5,11 +5,24 @@
   import type { GifCache } from '../services/gifs.ts';
   import type { Gif } from '../services/messages.ts';
 
-  let { gifs, cache, client, pick, square = false }: {
+  let { gifs, cache, client, pick, next, loadMore, square = false }: {
     gifs: Gif[]; cache: GifCache; client: { picture?(url: string): Promise<string> };
+    next: number | null; loadMore: (page: number) => void;
     pick: (gif: Gif) => void; square?: boolean;
   } = $props();
   const { t } = display();
+
+  // The marker sits inside the picker's scroll pane. Observe it once per
+  // page so short results also fill the pane without a scroll event.
+  function watchEnd(marker: HTMLElement, page: number) {
+    const pages = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting || next !== page) return;
+      pages.disconnect();
+      loadMore(page);
+    }, { root: marker.parentElement, rootMargin: '0px 0px 300px' });
+    pages.observe(marker);
+    return { destroy() { pages.disconnect(); pages.takeRecords(); } };
+  }
 
   // The picker replaces this grid on a new query. Within a query pages
   // only append, so indices stay stable even when KLIPY repeats an item.
@@ -67,8 +80,12 @@
     </button>
   {/each}
 </div>
+{#key next}
+  {#if next}<div class="end" aria-hidden="true" use:watchEnd={next}></div>{/if}
+{/key}
 
 <style>
+  .end { height: 1px; margin-top: -1px; }
   .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 5px; }
   button { position: relative; width: 100%; overflow: hidden; border-radius: 5px; background: var(--surface); }
   .square button { border-radius: 7px; background: var(--selected); }

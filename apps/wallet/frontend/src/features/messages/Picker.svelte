@@ -13,7 +13,7 @@
   let query = $state('');
   const term = $derived(query.trim().toLowerCase());
   let gifs = $state.raw<Gif[]>([]);
-  let next = $state<number | null>();
+  let next = $state<number | null>(null);
   let loading = $state(false);
   let issue = $state('');
   let revision = 0;
@@ -42,15 +42,16 @@
 <input placeholder={t('Search')} aria-label={t('Search')} bind:value={query} maxlength="100" autocomplete="off"/>
 <small>GIFs by KLIPY</small>
 {#key term}
-  <div class="gifs">
-    <GifGrid {gifs} cache={mailbox.gifs} {client} pick={gif} square/>
+  <div class="gifs" aria-busy={loading}>
+    <GifGrid {gifs} cache={mailbox.gifs} {client} pick={gif} square
+      next={loading || issue ? null : next} loadMore={page => load(term, page, revision)}/>
+    {#if loading}<small role="status">{t('Loading…')}</small>
+    {:else if issue}<p role="alert">{issue}</p><button class="action" onclick={() => load(term, next ?? 1, revision)}>{t('Try again')}</button>
+    {:else if !gifs.length}<small>{t('No results')}</small>{/if}
   </div>
 {/key}
-{#if loading}<small>{t('Loading…')}</small>
-{:else if issue}<p role="alert">{issue}</p><button class="action" onclick={() => load(term, next ?? 1, revision)}>{t('Try again')}</button>
-{:else if next}<button class="action" onclick={() => load(term, next!, revision)}>{t('Show more')}</button>
-{:else if !gifs.length}<small>{t('No results')}</small>{/if}
 
 <style>
-  .gifs { overflow: auto; max-height: 50vh; }
+  .gifs { overflow: auto; max-height: 50vh; overscroll-behavior: contain; }
+  small[role="status"] { display: block; padding: 8px 0; text-align: center; }
 </style>
