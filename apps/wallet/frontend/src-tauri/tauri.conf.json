@@ -10,6 +10,7 @@
     "windows": [
       {
         "title": "Orien Wallet 2.0",
+        "backgroundThrottling": "disabled",
         "width": 1200,
         "height": 768,
         "minWidth": 950,

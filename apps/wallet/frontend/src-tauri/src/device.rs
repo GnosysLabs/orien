@@ -1,13 +1,12 @@
 //! Settings owned by this installation. Only the two mini-app preferences
 //! and the Network login belong to the shared wallet profile.
-use crate::{Result, alerts, authenticate, check_session};
+use crate::{Result, alerts, authenticate, check_session, power::Awake};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     fs,
     io::{ErrorKind, Write},
     path::{Path, PathBuf},
-    process::{Child, Command},
     sync::{
         Mutex,
         atomic::{AtomicBool, Ordering},
@@ -16,14 +15,14 @@ use std::{
 use tauri::{
     AppHandle, Manager,
     menu::{Menu, MenuItem},
-    tray::TrayIconBuilder,
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_updater::UpdaterExt;
 
 static WRITING: Mutex<()> = Mutex::new(());
-static AWAKE: Mutex<Option<Child>> = Mutex::new(None);
-static BACKGROUND: AtomicBool = AtomicBool::new(false);
+static AWAKE: Mutex<Option<Awake>> = Mutex::new(None);
+static BACKGROUND: AtomicBool = AtomicBool::new(true);
 static UPDATING: tauri::async_runtime::Mutex<()> = tauri::async_runtime::Mutex::const_new(());
 
 pub fn root(app: &AppHandle) -> Result<PathBuf> {
@@ -96,13 +95,20 @@ pub fn patch(path: &Path, change: impl FnOnce(&mut Value) -> Result<()>) -> Resu
 #[serde(default)]
 pub struct Prefs {
     skip_launch_lock: bool,
-    background: bool,
+    // Missing in older previews. Only an explicit opt-out quits on close.
+    background: Option<bool>,
     awake: bool,
     updates: bool,
     pub received: bool,
     pub mining: bool,
     pub messages: bool,
     pub community: bool,
+}
+
+impl Prefs {
+    fn close_to_tray(&self) -> bool {
+        self.background.unwrap_or(true)
+    }
 }
 
 pub fn prefs(app: &AppHandle) -> Result<Prefs> {
@@ -138,13 +144,7 @@ pub fn read(app: &AppHandle) -> Result<Value> {
     result["sync"] = json!(!shared["apps_unsynced"].as_bool().unwrap_or(false));
     result["login"] = json!(app.autolaunch().is_enabled().ok());
     result["background"] = json!(background());
-    result["awake"] = json!(
-        AWAKE
-            .lock()
-            .map_err(|_| "awake")?
-            .as_mut()
-            .is_some_and(|c| matches!(c.try_wait(), Ok(None)))
-    );
+    result["awake"] = json!(AWAKE.lock().map_err(|_| "awake")?.is_some());
     result["version"] = json!(app.package_info().version.to_string());
     result["live"] = json!(cfg!(feature = "live"));
     result["update"] = json!(LAST_UPDATE.lock().map_err(|_| "update")?.clone());
@@ -182,10 +182,8 @@ pub fn set(app: &AppHandle, generation: u64, key: Key, on: bool) -> Result<Value
         _ => {
             let path = path(app)?;
             let old = prefs(app)?;
-            match key {
-                Key::Background => set_background(app, on)?,
-                Key::Awake => set_awake(on)?,
-                _ => (),
+            if matches!(key, Key::Awake) {
+                set_awake(on)?;
             }
             if let Err(e) = patch(&path, |obj| {
                 if matches!(key, Key::Lock) {
@@ -195,16 +193,13 @@ pub fn set(app: &AppHandle, generation: u64, key: Key, on: bool) -> Result<Value
                 }
                 Ok(())
             }) {
-                match key {
-                    Key::Background => {
-                        let _ = set_background(app, old.background);
-                    }
-                    Key::Awake => {
-                        let _ = set_awake(old.awake);
-                    }
-                    _ => (),
+                if matches!(key, Key::Awake) {
+                    let _ = set_awake(old.awake);
                 }
                 return Err(e);
+            }
+            if matches!(key, Key::Background) {
+                BACKGROUND.store(on, Ordering::Release);
             }
         }
     }
@@ -213,25 +208,10 @@ pub fn set(app: &AppHandle, generation: u64, key: Key, on: bool) -> Result<Value
 
 fn set_awake(on: bool) -> Result<()> {
     let mut hold = AWAKE.lock().map_err(|_| "awake")?;
-    if let Some(child) = hold.as_mut() {
-        if child.try_wait().map_err(|_| "awake")?.is_none() {
-            if on {
-                return Ok(());
-            }
-            child
-                .kill()
-                .and_then(|_| child.wait())
-                .map_err(|_| "awake")?;
-        }
+    if on && hold.is_none() {
+        *hold = Some(Awake::acquire("Keeping Orien Wallet awake").ok_or("awake")?);
+    } else if !on {
         *hold = None;
-    }
-    if on {
-        *hold = Some(
-            Command::new("/usr/bin/caffeinate")
-                .args(["-i", "-s", "-w", &std::process::id().to_string()])
-                .spawn()
-                .map_err(|_| "awake")?,
-        );
     }
     Ok(())
 }
@@ -248,30 +228,42 @@ pub fn show(app: &AppHandle) {
     }
 }
 
-fn set_background(app: &AppHandle, on: bool) -> Result<()> {
-    if on && app.tray_by_id("wallet").is_none() {
-        let show_item = MenuItem::with_id(app, "show", "Show Orien Wallet", true, None::<&str>)
-            .map_err(|_| "tray")?;
-        let quit = MenuItem::with_id(app, "quit", "Quit Orien Wallet", true, None::<&str>)
-            .map_err(|_| "tray")?;
-        let menu = Menu::with_items(app, &[&show_item, &quit]).map_err(|_| "tray")?;
-        let icon = tauri::image::Image::from_bytes(include_bytes!("../../../icons/tray-mac.png"))
-            .map_err(|_| "tray")?;
-        TrayIconBuilder::with_id("wallet")
-            .icon(icon)
-            .icon_as_template(true)
-            .menu(&menu)
-            .on_menu_event(|app, event| match event.id().as_ref() {
-                "show" => show(app),
-                "quit" => app.exit(0),
-                _ => (),
-            })
-            .build(app)
-            .map_err(|_| "tray")?;
-    } else if !on {
-        app.remove_tray_by_id("wallet");
-    }
-    BACKGROUND.store(on, Ordering::Release);
+// Keep a way to show or explicitly quit the wallet even when only mining
+// requires it to stay open. Closing a window never tears down the tray.
+fn install_tray(app: &AppHandle) -> tauri::Result<()> {
+    let show_item = MenuItem::with_id(app, "show", "Show Orien Wallet", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Orien Wallet", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&show_item, &quit])?;
+    #[cfg(target_os = "macos")]
+    let icon = include_bytes!("../../../icons/tray-mac.png");
+    #[cfg(not(target_os = "macos"))]
+    let icon = include_bytes!("../../../icons/tray.png");
+    TrayIconBuilder::with_id("wallet")
+        .icon(tauri::image::Image::from_bytes(icon)?)
+        .icon_as_template(cfg!(target_os = "macos"))
+        .tooltip("Orien Wallet 2.0")
+        .menu(&menu)
+        .show_menu_on_left_click(cfg!(target_os = "macos"))
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "show" => show(app),
+            "quit" => app.exit(0),
+            _ => (),
+        })
+        .on_tray_icon_event(|tray, event| {
+            if !cfg!(target_os = "macos")
+                && matches!(
+                    event,
+                    TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    }
+                )
+            {
+                show(tray.app_handle());
+            }
+        })
+        .build(app)?;
     Ok(())
 }
 
@@ -317,8 +309,9 @@ pub fn start(app: &AppHandle) {
     if options.awake {
         let _ = set_awake(true);
     }
-    if options.background {
-        let _ = set_background(app, true);
+    BACKGROUND.store(options.close_to_tray(), Ordering::Release);
+    if let Err(error) = install_tray(app) {
+        eprintln!("Tray unavailable, minimizing on close instead: {error}");
     }
     if options.updates {
         let handle = app.clone();
@@ -332,6 +325,15 @@ pub fn start(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tray_is_the_default_for_new_and_existing_profiles() {
+        assert!(Prefs::default().close_to_tray());
+        let old: Prefs = serde_json::from_value(json!({"mining": true})).unwrap();
+        assert!(old.close_to_tray());
+        let opted_out: Prefs = serde_json::from_value(json!({"background": false})).unwrap();
+        assert!(!opted_out.close_to_tray());
+    }
 
     #[test]
     fn preferences_preserve_other_fields_and_reject_bad_files() {

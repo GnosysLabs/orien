@@ -32,6 +32,7 @@ export interface MinerView {
   sweet: { threads: number; cores: number; tries_per_second: number } | null;
   settings_error?: boolean;
   report_error?: boolean;
+  power_warning?: string | null;
   pages?: { supported: boolean; ready: boolean; sign_out: boolean; windows: boolean };
   // Only a host with an Android charge guard supplies these.
   on_battery?: boolean;

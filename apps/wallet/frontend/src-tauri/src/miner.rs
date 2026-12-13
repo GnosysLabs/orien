@@ -1,6 +1,8 @@
 //! Desktop mining never opens a signing session. The selected public account
 //! is resolved once at start. Changing wallets cannot redirect a running job.
-use crate::{Result, activity, check_session, large_pages, mining, money, profile::Profile, rigs};
+use crate::{
+    Result, activity, check_session, large_pages, mining, money, power, profile::Profile, rigs,
+};
 use orien_net::{miner, store::write_replacing};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -8,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::Instant,
 };
@@ -78,6 +80,7 @@ pub struct View {
     seconds: u64,
     settings_error: bool,
     report_error: bool,
+    power_warning: Option<&'static str>,
     last_reward: Option<Reward>,
 }
 
@@ -85,6 +88,20 @@ pub struct View {
 struct Reward {
     time: u64,
     amount: String,
+}
+
+// Protect the gap between requesting Start and the worker publishing status.
+// Polls and settings reads should never override an idle close preference.
+static STARTING: AtomicUsize = AtomicUsize::new(0);
+struct Starting;
+impl Drop for Starting {
+    fn drop(&mut self) {
+        STARTING.fetch_sub(1, Ordering::Release);
+    }
+}
+
+pub fn active() -> bool {
+    STARTING.load(Ordering::Acquire) != 0 || mining::status().running
 }
 
 pub fn head_file(dir: &Path) -> PathBuf {
@@ -115,7 +132,7 @@ fn start(
     check_session(app.clone(), generation)?;
     settings.save(dir)?;
     check_session(app.clone(), generation)?;
-    mining::start(
+    mining::start_with_activity(
         profile.address,
         threads,
         move || {
@@ -133,6 +150,7 @@ fn start(
             Ok(client)
         },
         dir.to_owned(),
+        power::Mining::begin,
     );
     rigs::watch(app.clone());
     Ok(())
@@ -267,6 +285,7 @@ fn run(app: &AppHandle, generation: u64, owner: &str, action: Action) -> Result<
             .map_or(0, |t| t.elapsed().as_secs()),
         settings_error: unreadable || SAVE_FAILED.load(Ordering::Relaxed),
         report_error: status.running && rigs::report_failed(),
+        power_warning: power::warning().filter(|_| status.running),
         status,
     };
     check_session(app.clone(), generation)?;
@@ -275,9 +294,20 @@ fn run(app: &AppHandle, generation: u64, owner: &str, action: Action) -> Result<
 
 #[tauri::command]
 pub async fn miner(app: AppHandle, generation: u64, owner: String, action: Action) -> Result<View> {
-    tauri::async_runtime::spawn_blocking(move || run(&app, generation, &owner, action))
-        .await
-        .map_err(|_| "unavailable")?
+    let starting = matches!(
+        action,
+        Action::Start { .. } | Action::Restart | Action::Benchmark { start: true, .. }
+    )
+    .then(|| {
+        STARTING.fetch_add(1, Ordering::Relaxed);
+        Starting
+    });
+    tauri::async_runtime::spawn_blocking(move || {
+        let _starting = starting;
+        run(&app, generation, &owner, action)
+    })
+    .await
+    .map_err(|_| "unavailable")?
 }
 
 #[cfg(test)]

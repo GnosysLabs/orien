@@ -152,6 +152,7 @@
           </div>
         {/if}
         {#if error}<p class="warning" role="alert">{error}</p>{/if}
+        {#if view.power_warning}<p class="warning" role="status">{view.power_warning}</p>{/if}
         {#if view.settings_error}<p class="warning" role="alert">Processor settings couldn’t be read or saved. Changes may not persist.</p>{/if}
         {#if offline || (!miner.active && s.problem === 'offline')}
           <p class="warning" role="status">No validators answered. Check the network connection and refresh the wallet.</p>

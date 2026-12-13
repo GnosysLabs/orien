@@ -342,10 +342,10 @@
 
         {:else if page === 'computer' && device}
           <div class="group">
-            {@render preference('login', 'Open at login', 'Start this copy of Orien Wallet when you log in to your Mac')}
-            {@render preference('background', 'Keep running when closed', 'Closing the window keeps the wallet in the menu bar. Choose Quit there to stop it.')}
+            {@render preference('login', 'Open at login', 'Start this copy of Orien Wallet when you log in.')}
+            {@render preference('background', 'Keep running when closed', 'Close to the system tray or menu bar. While mining, closing always keeps the wallet running. Choose Quit to exit.')}
             {@render preference('updates', device.live ? 'Check for updates' : 'Update automatically', device.live ? 'Check for new versions at startup. Live builds always use your local code.' : 'Check for signed Wallet 2 updates at startup and install them for your next launch.')}
-            {@render preference('awake', 'Keep this computer awake', 'Prevent idle sleep while the wallet is running. The screen can still turn off.')}
+            {@render preference('awake', 'Keep this computer awake', 'Prevent idle sleep even when you’re not mining. The screen can still turn off.')}
             {@render updates()}
           </div>
 

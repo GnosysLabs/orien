@@ -169,7 +169,7 @@ fn report(app: &AppHandle, status: &mining::Status) -> Result<()> {
         "device": device(app)?, "name": name(), "machine": orien_net::machine::tag(),
         "system": format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
         "version": env!("CARGO_PKG_VERSION"), "address": status.address,
-        "mining": status.running, "tries_per_second": if status.running {status.tries_per_second} else {0.0},
+        "mining": status.running, "tries_per_second": if status.running && !status.preparing {status.tries_per_second} else {0.0},
         "threads": status.threads, "epoch": status.epoch.unwrap_or(0), "shares": status.taken
     });
     decode(network.request("POST", "rigs/app").send_json(report), true)?;
@@ -206,9 +206,9 @@ pub fn watch(app: AppHandle) {
                         }
                         sent = false;
                         thread::park();
-                    } else if status.preparing || status.tries_per_second <= 0.0 {
-                        thread::park_timeout(Duration::from_secs(1));
                     } else {
+                        // Preparation can outlast the server's 20-second online
+                        // window. Keep sending a heartbeat with zero speed.
                         send(&app, &status);
                         sent = true;
                         thread::park_timeout(Duration::from_secs(5));

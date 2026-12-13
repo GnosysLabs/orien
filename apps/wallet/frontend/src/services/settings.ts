@@ -61,9 +61,9 @@ export function settingsProblem(e: unknown) {
     case 'account-changed': case 'changed': return 'The account or wallet changed. Reopen this page and try again.';
     case 'profile': return 'Couldn’t read the wallet profile on this Mac.';
     case 'permission': return 'Allow notifications for Orien Wallet in System Settings → Notifications, then try again.';
-    case 'login': return 'Check Orien Wallet in System Settings → General → Login Items, then try again.';
-    case 'tray': return 'Couldn’t create the menu bar icon. Try reopening the app.';
-    case 'awake': return 'macOS couldn’t keep this computer awake.';
+    case 'login': return 'Check your computer’s startup app settings, then try again.';
+    case 'tray': return 'Couldn’t create the tray icon. Try reopening the app.';
+    case 'awake': return 'Couldn’t prevent idle sleep on this computer.';
     case 'cancelled': return 'Authentication cancelled. Nothing changed.';
     case 'checking': return 'An update check is already in progress.';
     case 'update': return 'Couldn’t check, verify or install the update. Try again later.';

@@ -52,6 +52,7 @@ mod mining;
 #[path = "../../../src/money.rs"]
 mod money;
 mod payments;
+mod power;
 mod profile;
 mod rigs;
 #[allow(dead_code)]
@@ -270,7 +271,11 @@ fn main() {
         main.shadow = cfg!(windows);
         context
     };
-    let builder = tauri::Builder::default();
+    // Reopening a hidden wallet must bring back the same miner.
+    let builder =
+        tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            device::show(app)
+        }));
     #[cfg(feature = "live")]
     let (builder, context) = live::configure(builder, context);
 
@@ -305,10 +310,13 @@ fn main() {
                 apps::close_all(window.app_handle());
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
-                && device::background()
-                && window.hide().is_ok()
+                && (device::background() || miner::active())
             {
                 api.prevent_close();
+                // If the tray isn't available, leave a way back via the taskbar.
+                if window.app_handle().tray_by_id("wallet").is_none() || window.hide().is_err() {
+                    let _ = window.minimize();
+                }
             }
         })
         .invoke_handler(apps::wallet_only(tauri::generate_handler![

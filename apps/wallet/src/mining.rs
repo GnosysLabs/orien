@@ -154,7 +154,18 @@ pub fn status() -> Status {
 
 /// Starts mining for `account` on `threads` threads, stopping any mining
 /// already running first. `connect` makes the client it mines with.
+#[allow(dead_code)]
 pub fn start(account: AccountId, threads: usize, connect: impl FnOnce() -> Result<Client, String> + Send + 'static, genesis: PathBuf) {
+    start_with_activity(account, threads, connect, genesis, || ());
+}
+
+/// Hold host-specific resources for exactly the worker's lifetime, including
+/// preparation. They are dropped on connection failure, stop or unwind.
+pub fn start_with_activity<G>(
+    account: AccountId, threads: usize,
+    connect: impl FnOnce() -> Result<Client, String> + Send + 'static,
+    genesis: PathBuf, activity: impl FnOnce() -> G + Send + 'static,
+) {
     stop();
     let threads = threads.clamp(1, miner::cores());
     let stop = Arc::new(AtomicBool::new(false));
@@ -165,6 +176,7 @@ pub fn start(account: AccountId, threads: usize, connect: impl FnOnce() -> Resul
     let count = Arc::new(AtomicUsize::new(threads));
     let counted = count.clone();
     let thread = std::thread::spawn(move || {
+        let _activity = activity();
         let client = match connect() {
             Ok(client) => client,
             Err(error) => {
