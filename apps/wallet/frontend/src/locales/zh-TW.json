@@ -1,6 +1,8 @@
 {
-  "System approval for ORN sends": "使用系統驗證核准 ORN 轉帳",
-  "Removed": "已移除",
+  "Remember wallet password": "記住錢包密碼",
+  "Send ORN from “{0}” with just Touch ID or your Mac password.": "從「{0}」傳送 ORN 時，只需使用 Touch ID 或 Mac 密碼確認。",
+  "Send ORN from “{0}” with just the Windows security prompt, even after restarting.": "從「{0}」傳送 ORN 時，只需通過 Windows 安全性驗證，重新啟動後仍然有效。",
+  "For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.": "目前只在本次工作階段記住「{0}」的密碼。開啟此選項，重新啟動後仍會記住密碼。",
   "Refresh": "重新整理",
   "Lock": "鎖定",
   "Window controls": "視窗控制",

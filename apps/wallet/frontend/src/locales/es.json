@@ -1,6 +1,8 @@
 {
-  "System approval for ORN sends": "Aprobar envíos de ORN con el sistema",
-  "Removed": "Eliminado",
+  "Remember wallet password": "Recordar la contraseña de la cartera",
+  "Send ORN from “{0}” with just Touch ID or your Mac password.": "Envía ORN desde «{0}» solo con Touch ID o la contraseña del Mac.",
+  "Send ORN from “{0}” with just the Windows security prompt, even after restarting.": "Envía ORN desde «{0}» solo con la confirmación de seguridad de Windows, incluso después de reiniciar.",
+  "For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.": "La contraseña de «{0}» solo se recuerda durante esta sesión. Activa esta opción para conservarla después de reiniciar.",
   "Refresh": "Actualizar",
   "Lock": "Bloquear",
   "Window controls": "Controles de ventana",

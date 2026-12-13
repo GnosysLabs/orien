@@ -405,7 +405,7 @@ fn unlock(
         };
         #[cfg(not(windows))]
         let session_password = None;
-        session_password.or_else(|| payment_auth::after_approval(&owner, &profile.file))
+        session_password.or_else(|| payment_auth::after_approval(app, &owner, &profile.file))
     } else {
         None
     };
@@ -466,23 +466,27 @@ pub(crate) fn manage_approval(
     };
     let _writer = lock_profile(&profile.root)?;
     check()?;
-    let action = if enabled { "set up" } else { "remove" };
+    let action = if enabled {
+        "remember"
+    } else {
+        "stop remembering"
+    };
     authenticate(&format!(
-        "{action} system-only ORN approval on this computer for {owner}"
+        "{action} the wallet password on this computer for ORN payments from {owner}"
     ))
     .map_err(|_| "Cancelled.")?;
     check()?;
     if !enabled {
         #[cfg(windows)]
         crate::session(app).payment_unlock.clear();
-        return payment_auth::disable(&owner, &profile.file)
+        return payment_auth::disable(app, &owner, &profile.file)
             .then_some(())
-            .ok_or_else(|| "Could not remove the saved ORN approval.".into());
+            .ok_or_else(|| "Could not remove the saved wallet password.".into());
     }
     let detail = if cfg!(windows) {
-        "Save in Windows Credential Manager for ORN sends. Other apps running as your Windows user could read this password."
+        "Enter your wallet password once to save it in Windows Credential Manager. Other apps running as your Windows user could read this password."
     } else {
-        "Save this wallet password in Keychain to approve ORN sends with macOS alone."
+        "Enter your wallet password once to save it in Keychain. You’ll still approve each ORN payment with your Mac."
     };
     let password = Zeroizing::new(
         crate::device::wallet_password(app, detail.into()).map_err(|_| "Cancelled.")?,
@@ -494,13 +498,20 @@ pub(crate) fn manage_approval(
         return Err(CHANGED.into());
     }
     if !wallet.has_password() {
-        return Err("This wallet already uses system approval alone.".into());
+        return Err("This wallet has no password to remember.".into());
     }
     drop(wallet);
     check()?;
-    payment_auth::save(&owner, &profile.file, &password)
-        .then_some(())
-        .ok_or_else(|| "Could not save the ORN approval on this computer.".into())
+    if !payment_auth::save(app, &owner, &profile.file, &password) {
+        return Err("Could not save the wallet password on this computer.".into());
+    }
+    #[cfg(windows)]
+    {
+        let mut state = crate::session(app);
+        state.check_payment(generation, &owner)?;
+        state.payment_unlock.clear();
+    }
+    Ok(())
 }
 
 fn submit(task: AppHandle, generation: u64, owner: String, review: Review) -> Result<Receipt> {
@@ -582,7 +593,7 @@ fn submit(task: AppHandle, generation: u64, owner: String, review: Review) -> Re
             && current(&task, generation, &owner).is_ok_and(|p| p.file == profile.file)
             && match choice {
                 Remember::Never => false,
-                Remember::Device => payment_auth::save(&owner, &profile.file, &password),
+                Remember::Device => payment_auth::save(&task, &owner, &profile.file, &password),
                 #[cfg(windows)]
                 Remember::Session => {
                     let mut state = crate::session(&task);

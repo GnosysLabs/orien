@@ -52,6 +52,10 @@ impl Unlock {
         true
     }
 
+    pub fn remembers(&self, owner: &str, file: &Path) -> bool {
+        self.owner == owner && self.saved.as_ref().is_some_and(|(path, _)| path == file)
+    }
+
     pub fn password(&self, owner: &str, file: &Path) -> Option<Zeroizing<String>> {
         let (path, protected) = self.saved.as_ref()?;
         if self.owner != owner || path != file {
@@ -84,6 +88,9 @@ mod tests {
         let file = Path::new("a.wallet");
         unlock.select("a".into());
         assert!(unlock.keep("a", file, "a test with spaces 🪙"));
+        assert!(unlock.remembers("a", file));
+        assert!(!unlock.remembers("b", file));
+        assert!(!unlock.remembers("a", Path::new("b.wallet")));
         assert!(unlock.password("b", file).is_none());
         assert!(unlock.password("a", Path::new("b.wallet")).is_none());
         assert_eq!(
@@ -93,6 +100,7 @@ mod tests {
         unlock.select("b".into());
         assert!(!unlock.keep("a", file, "late result"));
         unlock.select("a".into());
+        assert!(!unlock.remembers("a", file));
         assert!(unlock.password("a", file).is_none());
     }
 }

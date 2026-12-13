@@ -30,10 +30,10 @@ FONT 10, "Segoe UI"
 BEGIN
     LTEXT "", 301, 12, 10, 296, 29, SS_NOPREFIX
     EDITTEXT 302, 12, 41, 296, 17, ES_AUTOHSCROLL | ES_PASSWORD | WS_TABSTOP
-    LTEXT "Approve future ORN sends with Windows alone", 306, 12, 68, 296, 13, SS_NOPREFIX
-    AUTORADIOBUTTON "On this PC, including after restarts", 304, 12, 85, 296, 14, WS_GROUP | WS_TABSTOP
+    LTEXT "Remember my wallet password for ORN payments", 306, 12, 68, 296, 13, SS_NOPREFIX
+    AUTORADIOBUTTON "On this PC, even after I restart", 304, 12, 85, 296, 14, WS_GROUP | WS_TABSTOP
     LTEXT "Save the wallet password in Windows Credential Manager. Other apps running as your Windows user could read it.", 307, 25, 101, 278, 29, SS_NOPREFIX
-    AUTORADIOBUTTON "Until I lock or switch wallets", 303, 12, 134, 296, 14
+    AUTORADIOBUTTON "Only until I lock, switch wallets or quit", 303, 12, 134, 296, 14
     AUTORADIOBUTTON "Keep asking for my wallet password", 305, 12, 153, 296, 14
     DEFPUSHBUTTON "Continue", IDOK, 174, 175, 64, 19, WS_GROUP
     PUSHBUTTON "Cancel", IDCANCEL, 244, 175, 64, 19
@@ -46,7 +46,7 @@ FONT 10, "Segoe UI"
 BEGIN
     LTEXT "", 301, 12, 10, 296, 29, SS_NOPREFIX
     EDITTEXT 302, 12, 41, 296, 17, ES_AUTOHSCROLL | ES_PASSWORD | WS_TABSTOP
-    AUTOCHECKBOX "Approve ORN sends with Windows alone on this PC", 304, 12, 68, 296, 14, WS_TABSTOP
+    AUTOCHECKBOX "Remember my wallet password on this PC for ORN payments", 304, 12, 68, 296, 14, WS_TABSTOP
     LTEXT "Save the wallet password in Windows Credential Manager. Other apps running as your Windows user could read it.", 307, 25, 85, 278, 29, SS_NOPREFIX
     DEFPUSHBUTTON "Continue", IDOK, 174, 123, 64, 19, WS_GROUP
     PUSHBUTTON "Cancel", IDCANCEL, 244, 123, 64, 19

@@ -136,6 +136,27 @@ pub enum Key {
     Community,
 }
 
+// Display-only, scoped to this installation. Never used to unlock or sign.
+pub fn orn_preference(app: &AppHandle, id: &str) -> Result<Option<bool>> {
+    let prefs = load(bytes(&path(app)?)?.as_deref())?;
+    Ok(prefs["remember_orn"][id].as_bool())
+}
+
+pub fn set_orn_preference(app: &AppHandle, id: &str, enabled: Option<bool>) -> Result<()> {
+    patch(&path(app)?, |prefs| {
+        if prefs["remember_orn"].is_null() {
+            prefs["remember_orn"] = json!({});
+        }
+        let entries = prefs["remember_orn"].as_object_mut().ok_or("storage")?;
+        if let Some(on) = enabled {
+            entries.insert(id.to_owned(), json!(on));
+        } else {
+            entries.remove(id);
+        }
+        Ok(())
+    })
+}
+
 pub fn read(app: &AppHandle) -> Result<Value> {
     let prefs = prefs(app)?;
     let shared = load(bytes(&root(app)?.join("settings.json"))?.as_deref())?;
@@ -420,7 +441,7 @@ fn mac_input(
             prompt.setShowsSuppressionButton(true);
             if let Some(button) = prompt.suppressionButton() {
                 button.setTitle(&NSString::from_str(
-                    "Save in Keychain for macOS-only ORN approval",
+                    "Remember password in Keychain for ORN payments",
                 ));
                 button.setState(0);
             }

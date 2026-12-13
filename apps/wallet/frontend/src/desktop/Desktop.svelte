@@ -176,6 +176,7 @@
     : { action: order.action, validator: order.validator, amount: order.amount };
 
   const manager: WalletManager = {
+    ornApproval: owner => network('wallet_request', { owner, request: { kind: 'orn_approval_status' } }),
     manageOrnApproval: (owner, enabled) => network('wallet_request', { owner, request: { kind: 'orn_approval', enabled } }),
     add: (name, restore) => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'add', name, restore } }),
     list: () => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'list' } }),

@@ -2,7 +2,7 @@
   import { onMount, type Snippet } from 'svelte';
   import type { Label } from '../../labels.ts';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
-  import { walletProblem } from '../../services/management.ts';
+  import { walletProblem, type OrnApproval } from '../../services/management.ts';
   import Wallets from './Wallets.svelte';
   import Wallet from '@lucide/svelte/icons/wallet';
   import LinkDevice from './LinkDevice.svelte';
@@ -82,26 +82,45 @@
   let changing = $state<DeviceKey>();
   let checking = $state(false);
   let approving = $state(false);
-  let approvalUpdate = $state<{ owner: string; enabled: boolean }>();
+  let approval = $state<OrnApproval | null>();
+  let approvalError = $state('');
+  let approvalReload = $state(0);
+  const approvalOwner = $derived(page === 'privacy' && snapshot.payment?.approval === 'device'
+    && controls?.manager?.manageOrnApproval && controls.manager.ornApproval ? snapshot.overview.address : undefined);
   let chime = $state(chimeOn());
   let translate = $state<boolean | null>(null);
   let viewer = $state<number | null>(null);
   let translateBusy = $state(false);
   let translationError = $state<Label>();
 
+  $effect(() => {
+    const owner = approvalOwner;
+    const read = controls?.manager?.ornApproval;
+    approvalReload;
+    approval = undefined;
+    approvalError = '';
+    if (!owner || !read) return;
+    let active = true;
+    void read(owner).then(value => {
+      if (active) approval = value;
+    }, error => {
+      if (active) approvalError = walletProblem(error, t);
+    });
+    return () => { active = false; };
+  });
+
   async function changeApproval(enabled: boolean) {
-    const owner = snapshot.overview.address;
-    if (approving || !controls?.manager?.manageOrnApproval) return;
+    const owner = approvalOwner;
+    if (approving || !owner || !approval || !controls?.manager?.manageOrnApproval) return;
     approving = true;
-    approvalUpdate = undefined;
     problem = '';
     try {
       await controls.manager.manageOrnApproval(owner, enabled);
-      if (page === 'privacy') approvalUpdate = { owner, enabled };
-    } catch (error) {
-      if (page === 'privacy' && owner === snapshot.overview.address && error !== 'Cancelled.') {
-        problem = walletProblem(error, t);
+      if (approvalOwner === owner && approval) {
+        approval = { ...approval, enabled, temporary: false };
       }
+    } catch (error) {
+      if (approvalOwner === owner && error !== 'Cancelled.') problem = walletProblem(error, t);
     } finally { approving = false; }
   }
 
@@ -176,7 +195,6 @@
   }
 
   function choose(id: Page) {
-    approvalUpdate = undefined;
     page = id; social = false; guideOpen = false; problem = fallback = '';
     if (main) main.scrollTop = 0;
     if (id === 'language') void loadTranslation();
@@ -346,18 +364,22 @@
         {:else if page === 'privacy' && device}
           <div class="group">
             {@render preference('lock', 'Lock on startup', t('Require authentication when you open the app. You can lock the wallet manually at any time.'))}
-            {#if snapshot.payment?.approval === 'device' && controls?.manager?.manageOrnApproval}
-              <div class="row">
-                <span class="txt">
-                  <b>{t('System approval for ORN sends')}</b>
-                  <small>{snapshot.walletName || t('Your wallet')}</small>
-                </span>
-                {#if approvalUpdate?.owner === snapshot.overview.address}
-                  <small role="status">{t(approvalUpdate.enabled ? 'Saved' : 'Removed')}</small>
-                {/if}
-                <button class="action" disabled={approving} onclick={() => changeApproval(false)}>{t('Remove')}</button>
-                <button class="action" disabled={approving} onclick={() => changeApproval(true)}>{t('Set up')}</button>
-              </div>
+            {#if approvalOwner && approval !== null}
+              {#if approval}
+                {@const name = snapshot.walletName || t('Your wallet')}
+                {@const note = approval.temporary
+                  ? format('For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.', name)
+                  : !approval.windows
+                    ? format('Send ORN from “{0}” with just Touch ID or your Mac password.', name)
+                    : format('Send ORN from “{0}” with just the Windows security prompt, even after restarting.', name)}
+                {@render toggle('Remember wallet password', approving ? t('Saving…') : note,
+                  approval.enabled, changeApproval, approving)}
+              {:else}
+                <div class="row">
+                  <span class="txt"><b>{t('Remember wallet password')}</b><small role="status">{approvalError || t('Loading…')}</small></span>
+                  {#if approvalError}<button class="action" onclick={() => approvalReload++}>{t('Try again')}</button>{/if}
+                </div>
+              {/if}
             {/if}
             {@render preference('sync', 'Keep apps in your account', t('Sync supported mini-app data with your Orien Network account. Apps loaded from local folders stay on this computer.'))}
           </div>

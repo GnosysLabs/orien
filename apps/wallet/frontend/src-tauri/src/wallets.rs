@@ -40,6 +40,7 @@ pub enum Request {
         address: String,
     },
     List,
+    OrnApprovalStatus,
     OrnApproval {
         enabled: bool,
     },
@@ -87,6 +88,32 @@ fn run(
         return add(app, generation, owner, valid_name(&name)?, restore);
     }
     let profile = payments::current(app, generation, owner.ok_or("missing")?)?;
+    if let Request::OrnApprovalStatus = request {
+        if !payments::CAN_SEND_ORN {
+            return Ok(Value::Null);
+        }
+        let owner = profile.address.to_string();
+        crate::session(app).check_payment(generation, &owner)?;
+        #[derive(Deserialize)]
+        struct Header {
+            sealed: Option<serde::de::IgnoredAny>,
+        }
+        let header: Header = fs::File::open(&profile.file)
+            .ok()
+            .and_then(|file| serde_json::from_reader(file).ok())
+            .ok_or("storage")?;
+        if header.sealed.is_none() {
+            return Ok(Value::Null);
+        }
+        let enabled = payment_auth::remembered(app, &owner, &profile.file)?;
+        let state = crate::session(app);
+        state.check_payment(generation, &owner)?;
+        #[cfg(windows)]
+        let temporary = !enabled && state.payment_unlock.remembers(&owner, &profile.file);
+        #[cfg(not(windows))]
+        let temporary = false;
+        return Ok(json!({ "windows": cfg!(windows), "enabled": enabled, "temporary": temporary }));
+    }
     if let Request::OrnApproval { enabled } = request {
         payments::manage_approval(app, generation, &profile, enabled)?;
         return Ok(Value::Null);
@@ -128,8 +155,8 @@ fn run(
                 return Err("The wallet changed.".into());
             }
             payments::available(file)?;
-            if !payment_auth::forget(address, file) {
-                return Err("Could not remove the ORN approval for this wallet. Try again.".into());
+            if !payment_auth::forget(app, address, file) {
+                return Err("Could not remove the saved wallet password. Try again.".into());
             }
             register(&profile.root, file, None)?;
             biometric::forget(file);
@@ -305,9 +332,9 @@ fn create(
     }
     // Only save after a matching password and a successful registration.
     // A vault failure must not undo setup or ask the user to create it again.
-    if remember == Remember::Device && !payment_auth::save(&address, &path, &password) {
+    if remember == Remember::Device && !payment_auth::save(app, &address, &path, &password) {
         use tauri_plugin_dialog::DialogExt;
-        app.dialog().message("Wallet created. This computer couldn’t save the ORN approval. You can try again the next time you send.").blocking_show();
+        app.dialog().message("Wallet created. This computer couldn’t remember the wallet password. You can try again the next time you send.").blocking_show();
     }
     let _ = cache_address(root, &wallet);
     Ok(address)

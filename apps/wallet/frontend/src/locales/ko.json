@@ -1,6 +1,8 @@
 {
-  "System approval for ORN sends": "시스템 인증으로 ORN 송금 승인",
-  "Removed": "삭제됨",
+  "Remember wallet password": "지갑 비밀번호 기억하기",
+  "Send ORN from “{0}” with just Touch ID or your Mac password.": "Touch ID 또는 Mac 암호만으로 ‘{0}’에서 ORN을 보낼 수 있습니다.",
+  "Send ORN from “{0}” with just the Windows security prompt, even after restarting.": "재시작 후에도 Windows 보안 인증만으로 ‘{0}’에서 ORN을 보낼 수 있습니다.",
+  "For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.": "‘{0}’의 비밀번호는 이번 세션에만 저장됩니다. 재시작 후에도 기억하려면 이 옵션을 켜세요.",
   "Refresh": "새로 고침",
   "Lock": "잠금",
   "Window controls": "창 제어",

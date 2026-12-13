@@ -1,6 +1,8 @@
 {
-  "System approval for ORN sends": "Подтверждение отправки ORN через систему",
-  "Removed": "Удалено",
+  "Remember wallet password": "Запомнить пароль кошелька",
+  "Send ORN from “{0}” with just Touch ID or your Mac password.": "Отправляйте ORN из «{0}» только с помощью Touch ID или пароля Mac.",
+  "Send ORN from “{0}” with just the Windows security prompt, even after restarting.": "Для отправки ORN из «{0}» достаточно подтверждения в Windows даже после перезагрузки.",
+  "For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.": "Пароль «{0}» сохранён только на этот сеанс. Включите эту настройку, чтобы он сохранялся и после перезагрузки.",
   "Refresh": "Обновить",
   "Lock": "Заблокировать",
   "Window controls": "Управление окном",

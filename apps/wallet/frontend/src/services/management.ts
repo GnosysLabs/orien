@@ -32,7 +32,14 @@ type Change = { address: string } & (
   | { kind: 'confirm'; account: number; to: string; payment: string | null }
 );
 
+export interface OrnApproval {
+  windows: boolean;
+  enabled: boolean;
+  temporary: boolean;
+}
+
 export interface WalletManager {
+  ornApproval?(owner: string): Promise<OrnApproval | null>;
   manageOrnApproval?(owner: string, enabled: boolean): Promise<void>;
   add(name: string, restore: boolean): Promise<string>;
   list(): Promise<Links>;
@@ -42,7 +49,7 @@ export interface WalletManager {
 
 export function walletProblem(error: unknown, t: (key: Label) => string): string {
   if (typeof error === 'string') {
-    if (/wallet_request|unknown command/i.test(error)) return t('Open the latest Wallet 2.0 desktop build to use these settings.');
+    if (/wallet_request|unknown command|orn_approval_status/i.test(error)) return t('Open the latest Wallet 2.0 desktop build to use these settings.');
     if (error === 'refused') return t('Orien Network declined the wallet request. Refresh to check your links.');
     if (error.includes(' ')) return error;
   }

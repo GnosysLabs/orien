@@ -18,26 +18,74 @@ fn account(owner: &str, file: &Path) -> String {
     format!("Orien Wallet 2.0/ORN/{owner}/{path}")
 }
 
-pub(crate) fn after_approval(owner: &str, file: &Path) -> Option<Zeroizing<String>> {
-    store::read(&account(owner, file))
+// Settings can inspect the choice without asking the OS for any password.
+// On Mac also check item attributes to include existing 1.x enrollments.
+fn preference_id(owner: &str, file: &Path) -> String {
+    blake3::hash(account(owner, file).as_bytes())
+        .to_hex()
+        .to_string()
 }
 
-pub(crate) fn save(owner: &str, file: &Path, password: &str) -> bool {
-    !password.is_empty() && store::save(&account(owner, file), password)
+pub(crate) fn remembered(app: &tauri::AppHandle, owner: &str, file: &Path) -> crate::Result<bool> {
+    let choice = crate::device::orn_preference(app, &preference_id(owner, file))?;
+    #[cfg(target_os = "macos")]
+    {
+        if store::present(&account(owner, file))? {
+            // A false choice distinguishes the empty opt-out item from a password.
+            return Ok(choice != Some(false));
+        }
+        Ok(crate::biometric::enabled(file))
+    }
+    #[cfg(not(target_os = "macos"))]
+    Ok(choice == Some(true))
 }
 
-pub(crate) fn disable(owner: &str, file: &Path) -> bool {
+pub(crate) fn after_approval(
+    app: &tauri::AppHandle,
+    owner: &str,
+    file: &Path,
+) -> Option<Zeroizing<String>> {
+    let saved = store::read(&account(owner, file));
+    // Reconcile older enrollments and credentials removed outside the app
+    // only when an approved payment already needs to access the store.
+    let id = preference_id(owner, file);
+    let actual = saved.as_ref().map(|password| !password.is_empty());
+    if let Ok(choice) = crate::device::orn_preference(app, &id)
+        && choice != actual
+    {
+        let _ = crate::device::set_orn_preference(app, &id, actual);
+    }
+    saved
+}
+
+pub(crate) fn save(app: &tauri::AppHandle, owner: &str, file: &Path, password: &str) -> bool {
+    if password.is_empty() || !store::save(&account(owner, file), password) {
+        return false;
+    }
+    let _ = crate::device::set_orn_preference(app, &preference_id(owner, file), Some(true));
+    true
+}
+
+pub(crate) fn disable(app: &tauri::AppHandle, owner: &str, file: &Path) -> bool {
     // Do not remove an enrollment used for other actions or by Wallet 1.x.
     // An empty value shadows it for ORN only, never a usable password.
     #[cfg(target_os = "macos")]
     if crate::biometric::enabled(file) {
-        return store::save(&account(owner, file), "");
+        if !store::save(&account(owner, file), "") {
+            return false;
+        }
+        let _ = crate::device::set_orn_preference(app, &preference_id(owner, file), Some(false));
+        return true;
     }
-    forget(owner, file)
+    forget(app, owner, file)
 }
 
-pub(crate) fn forget(owner: &str, file: &Path) -> bool {
-    store::forget(&account(owner, file))
+pub(crate) fn forget(app: &tauri::AppHandle, owner: &str, file: &Path) -> bool {
+    if !store::forget(&account(owner, file)) {
+        return false;
+    }
+    let _ = crate::device::set_orn_preference(app, &preference_id(owner, file), None);
+    true
 }
 
 #[cfg(target_os = "macos")]
@@ -48,6 +96,22 @@ mod store {
     use zeroize::Zeroizing;
 
     const SERVICE: &str = "network.orien.wallet2.orn";
+
+    pub(super) fn present(account: &str) -> crate::Result<bool> {
+        use security_framework::item::{ItemClass, ItemSearchOptions};
+        match ItemSearchOptions::new()
+            .class(ItemClass::generic_password())
+            .service(SERVICE)
+            .account(account)
+            .load_attributes(true)
+            .skip_authenticated_items(true)
+            .search()
+        {
+            Ok(items) => Ok(!items.is_empty()),
+            Err(e) if e.code() == -25300 => Ok(false),
+            Err(_) => Err("storage"),
+        }
+    }
 
     pub(super) fn read(account: &str) -> Option<Zeroizing<String>> {
         let bytes = Zeroizing::new(get_generic_password(SERVICE, account).ok()?);
