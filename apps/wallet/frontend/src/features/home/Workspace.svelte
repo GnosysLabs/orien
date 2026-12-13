@@ -2,8 +2,6 @@
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import Bell from '@lucide/svelte/icons/bell';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
-  import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
-  import PanelRightClose from '@lucide/svelte/icons/panel-right-close';
   import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
   import CurrencyTabs from './CurrencyTabs.svelte';
@@ -131,7 +129,6 @@
 
   let lastPanel = $state<Panel>('Payment details');
   const restore = $derived(lastPanel === 'Payment details' && !filtered.length ? 'Notifications' : lastPanel);
-  const toggleLabel = $derived(shown ? t('Close') : t('Open') + ' · ' + t(restore));
   let toggle = $state<HTMLButtonElement>();
   let inspector = $state<HTMLDivElement>();
 
@@ -305,10 +302,6 @@
     <div class="spacer" data-tauri-drag-region></div>
     {@render banner?.()}
     <button class="icon" disabled={sending} aria-label={t('Notifications')} onclick={() => open('Notifications')}><Bell size={16}/></button>
-    <button bind:this={toggle} disabled={sending} class="icon toggle" aria-label={toggleLabel} title={toggleLabel}
-      aria-expanded={!!shown} onclick={() => shown ? closeInspector() : open(restore)}>
-      {#if shown}<PanelRightClose size={17}/>{:else}<PanelRightOpen size={17}/>{/if}
-    </button>
   </header>
 
   <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + asset.unit} inert={overlay}>
