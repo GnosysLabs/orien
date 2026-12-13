@@ -140,7 +140,8 @@
   .wordmark .word { text-transform: uppercase; letter-spacing: 0.14em; margin-right: -0.14em; -webkit-background-clip: text; background-clip: text; color: transparent; }
   .mark { display: inline-block; flex: none; width: 1.08em; height: 1.08em; -webkit-mask: url('../../../../ui/mark.svg') center / contain no-repeat; mask: url('../../../../ui/mark.svg') center / contain no-repeat; }
   .connection { justify-content: center; }
-  .ah-brand { position: relative; display: flex; align-items: center; }
+  .ah-brand { position: relative; display: flex; align-items: center; flex: none; }
+  .ah-brand span { flex: none; }
   .ah-beat { position: absolute; left: calc(100% + 9px); top: 50%; margin-top: -3.5px; width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
   .ah-beat.ok { background: #a6e3c6; animation: heartbeat 3.2s ease-in-out infinite; }
   @keyframes heartbeat {
