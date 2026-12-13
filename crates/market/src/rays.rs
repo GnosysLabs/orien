@@ -172,6 +172,7 @@ impl Store {
              );
              CREATE INDEX IF NOT EXISTS rays_events_by_account ON rays_events(account, day);
              CREATE INDEX IF NOT EXISTS rays_events_by_status ON rays_events(status, week);
+             CREATE INDEX IF NOT EXISTS rays_events_by_target ON rays_events(target, account);
              -- Settled Rays not yet paid, and all ever settled.
              CREATE TABLE IF NOT EXISTS rays_balances (
                  account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
@@ -573,6 +574,27 @@ impl Store {
             Ok(json!({ "name": r.get::<_, String>(0)?, "picture": r.get::<_, Option<String>>(1)?, "rays": rays(r.get(2)?) }))
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Rays a Community post or reply has earned its author: for writing
+    /// it, and the replies, reactions and reposts it got. Public on every
+    /// post; each person's own totals stay private.
+    pub(crate) fn post_rays(&self, post: i64, author: i64) -> Result<f64> {
+        Ok(rays(self.rays_sum(
+            "SELECT SUM(amount) FROM rays_events WHERE target = ?1 AND account = ?2 AND status != 'dropped'
+               AND kind IN ('post', 'reply', 'got_reply', 'got_reaction', 'got_repost')",
+            params![post, author],
+        )?))
+    }
+
+    /// Rays a group chat message has earned its author from answers and
+    /// reactions. Public on every message, as on posts.
+    pub(crate) fn message_rays(&self, message: i64, author: i64) -> Result<f64> {
+        Ok(rays(self.rays_sum(
+            "SELECT SUM(amount) FROM rays_events WHERE target = ?1 AND account = ?2 AND status != 'dropped'
+               AND kind IN ('chat_reply', 'chat_reaction')",
+            params![message, author],
+        )?))
     }
 
     /// The week a group chat line tells, if it tells one.
@@ -1010,6 +1032,20 @@ mod tests {
         let idle = signed_up(&store, "idle");
         store.give_badge(idle, "team", true).unwrap();
         assert!(store.rays_why_not(idle).unwrap().is_none());
+    }
+
+    #[test]
+    fn everyone_sees_what_a_post_and_a_chat_message_earned() {
+        let store = Store::in_memory().unwrap();
+        let [maya, sam, lumi] = people(&store, &["maya", "sam", "lumi"])[..] else { panic!() };
+        let post = store.add_post(maya, "Mining all day on my laptop", None).unwrap();
+        store.react(sam, post, "🔥").unwrap();
+        for viewer in [Some(lumi), Some(maya), None] {
+            assert_eq!(store.one_post(viewer, post).unwrap().unwrap()["rays"], 1.5);
+        }
+        store.rays_note(Kind::ChatReaction, maya, sam, 77, now()).unwrap();
+        assert_eq!(store.message_rays(77, maya).unwrap(), 0.25);
+        assert_eq!(store.message_rays(77, sam).unwrap(), 0.0, "only what the author earned");
     }
 
     #[test]

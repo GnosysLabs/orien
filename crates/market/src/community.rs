@@ -893,6 +893,10 @@ impl Store {
                 .query_map(params![id, viewer.unwrap_or(-1)], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
                 .collect::<rusqlite::Result<_>>()?;
             let mut names = self.reactor_names(false, id)?;
+            // What the post has earned its author in Rays, shown to everyone.
+            if let Some(author) = post["author"]["id"].as_i64() {
+                post["rays"] = json!(self.post_rays(id, author)?);
+            }
             post["reactions"] = json!(reactions
                 .iter()
                 .map(|(emoji, count, me)| {
