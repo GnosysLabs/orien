@@ -28,6 +28,16 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-13',
     products: ['network', 'orien', 'validators'],
+    version: '1.11.2',
+    title: 'Validators stay quick under heavy mining',
+    changes: [
+      'A validator with a queue of shares to check now tells a miner it is busy within a second, instead of keeping it waiting until the miner gives up. Miners that gave up reconnected and sent the share again, which kept a busy validator busy. The share still counts through the other validators.',
+      'Validators that update themselves need do nothing.',
+    ],
+  },
+  {
+    date: '2026-12-13',
+    products: ['network', 'orien', 'validators'],
     version: '1.11.1',
     title: 'No more skipped staking rewards',
     changes: [

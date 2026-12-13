@@ -385,7 +385,14 @@ fn look_up_validators(shared: Arc<Shared>) {
 /// How many RandomX shares this validator checks at once, so checking never
 /// takes every processor. More wait their turn, for up to `SHARE_WAIT`.
 const SHARE_CHECKS: usize = 4;
-const SHARE_WAIT: Duration = Duration::from_secs(5);
+/// Well under the five seconds a miner waits for an answer. A miner that
+/// gives up on an answer drops the connection and sends the share again on
+/// a new one, while this validator still checks the first: once it fell
+/// behind, every miner doing that kept it behind (orien-3, 13 December
+/// 2026, with twelve times the connections of the other seats). Told it is
+/// busy, a miner keeps its connection and the share still counts through
+/// the other validators.
+const SHARE_WAIT: Duration = Duration::from_secs(1);
 
 static CHECKING: Mutex<usize> = Mutex::new(0);
 static CHECK_DONE: std::sync::Condvar = std::sync::Condvar::new();
