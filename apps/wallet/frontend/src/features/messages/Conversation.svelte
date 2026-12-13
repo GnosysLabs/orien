@@ -250,12 +250,12 @@
       {@const own = mine(message)}
       {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
       {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
-      {@const showAuthor = !same && !own && (room || group)}
+      {@const hasByline = !own && (room || group)}
       {#if message.kind === 'system'}
         <p class="system">{message.body}</p>
       {:else}
         <article data-id={message.id} class:own class:same class:named={message.mentions?.some(person => person.id === viewer)}>
-          {#if !own && (room || group)}
+          {#if hasByline}
             <div class="face">{#if !same && message.author}
               {@const person = message.author}
               <button disabled={person.bot} aria-label={person.name} onclick={() => open({ kind: 'profile', person })}>
@@ -264,7 +264,7 @@
             {/if}</div>
           {/if}
           <div class="content">
-            {#if showAuthor}
+            {#if hasByline && !same}
               <div class="byline">
                 <b>{author(message)}{message.author?.moderator ? ' · ' + t('Moderator') : message.author?.banned ? ' · ' + t('Banned') : message.author?.bot ? ' · Bot' : ''}</b>
                 {@render timestamp(message)}
@@ -276,7 +276,11 @@
                 <button class="quote" onclick={() => jump(quote.id)}><strong>{quote.author_name}</strong><span>{quote.body}</span></button>
               {/if}
               <Content {message} {picture} {open} translation={translated(active.chat, message)}/>
-              {#if !showAuthor}{@render timestamp(message)}{/if}
+              {#if !hasByline}
+                {@render timestamp(message)}
+              {:else if same && message.edited}
+                <span class="edited">{t('Edited')}</span>
+              {/if}
             </div>
             {#if message.reactions?.length || message.earned}
               <div class="reactions">
@@ -358,8 +362,8 @@
   .bubble strong { display: block; margin-top: 3px; font-weight: 570; }
   .quote { white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
   .quote { display: block; text-align: left; max-width: 100%; border-left: 2px solid var(--accent); padding: 1px 0 1px 9px; color: var(--quiet); font-size: 12px; margin: 0 0 6px; }
-  time { display: inline-block; font-size: 10.5px; color: var(--dim); white-space: nowrap; }
-  .bubble time { margin-left: 9px; }
+  time, .edited { display: inline-block; font-size: 10.5px; color: var(--dim); white-space: nowrap; }
+  .bubble time, .edited { margin-left: 9px; }
   .own time { color: var(--quiet); }
   .tools { display: flex; opacity: 0; }
   article:hover .tools, .tools:focus-within { opacity: 1; }
