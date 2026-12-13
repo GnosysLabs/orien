@@ -26,6 +26,7 @@
   const messages = useMessages();
   const { t, settings } = display();
   const name = $derived(snapshot.walletName || t('Your wallet'));
+  const icon = $derived(snapshot.wallets?.find(w => w.address === snapshot.overview.address)?.icon);
   const heading = $derived.by(() => {
     if (panel === 'Receive') return t('Receive') + ' ' + unit;
     if (panel === 'Send') return t('Send ORN');
@@ -62,7 +63,7 @@
       <Receive {unit} {name} address={unit === 'ORN' ? snapshot.overview.address : snapshot.solanaAddress}/>
     {/key}
   {:else if panel === 'Your wallet'}
-    <h3><Mark size={20}/>{name}</h3>
+    <h3>{#if icon}<span aria-hidden="true">{icon}</span>{:else}<Mark size={20}/>{/if}{name}</h3>
     <p>{t('Address')}</p><code>{snapshot.overview.address}</code>
     <Network overview={snapshot.overview}/>
   {:else if panel === 'Payment details' && selected}

@@ -21,6 +21,7 @@
   const id = $props.id();
   const owner = $derived(snapshot.overview.address);
   const balance = $derived(snapshot.overview.balance);
+  const fromIcon = $derived(snapshot.wallets?.find(w => w.address === snapshot.overview.address)?.icon);
   const preview = $derived(paymentState.approval === 'preview');
   const book = $derived(destinations(snapshot));
   let selected = $state.raw<Recipient>();
@@ -163,7 +164,7 @@
 
 <div class="send">
   {#if preview}<p class="preview">Preview only. No ORN will move.</p>{/if}
-  <div class="line"><span>{t('From')}</span><strong><Wallet size={14}/>{snapshot.walletName || t('Your wallet')}</strong></div>
+  <div class="line"><span>{t('From')}</span><strong>{#if fromIcon}<span aria-hidden="true">{fromIcon}</span>{:else}<Wallet size={14}/>{/if}{snapshot.walletName || t('Your wallet')}</strong></div>
   {#if !receipt}
     <div class="line"><span>{t('Available balance')}</span><strong>{balance ?? '—'} ORN</strong></div>
   {/if}

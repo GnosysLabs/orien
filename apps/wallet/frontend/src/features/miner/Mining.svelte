@@ -30,6 +30,7 @@
   const sameWallet = $derived(address === snapshot.overview.address);
   const wallet = $derived(snapshot.wallets?.find(w => w.address === address)?.name ||
     (sameWallet && snapshot.walletName) || shortAddress(address));
+  const walletIcon = $derived(snapshot.wallets?.find(w => w.address === address)?.icon);
   const reward = $derived(sameWallet ? snapshot.entries.find(row => row.kind === 'mining' && row.direction === 'received') : view?.last_reward);
   const net = $derived(overview?.hashrate?.per_second || 0);
   const value = $derived(speed(s));
@@ -132,7 +133,7 @@
         <div class="headline">
           <div>
             <h2 role="status"><i class:on={miner.active && !miner.stale}></i>{stateLabel}</h2>
-            <p>{t('To')} <strong title={address}>{wallet}</strong> · <code>{shortAddress(address)}</code></p>
+            <p>{t('To')} <strong title={address}>{#if walletIcon}{walletIcon} {/if}{wallet}</strong> · <code>{shortAddress(address)}</code></p>
             {#if !sameWallet}<p>Switching wallets keeps the original payout address. Stop and start again to mine for this wallet.</p>{/if}
           </div>
           <button class="action toggle" class:start={!miner.active}
