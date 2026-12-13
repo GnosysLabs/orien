@@ -5,7 +5,6 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
-  import More from '@lucide/svelte/icons/ellipsis';
   import type { Asset } from '../../services/wallet.ts';
   import { formatAmount } from '../../services/amount.ts';
   import { display } from '../../preferences.svelte.ts';
@@ -47,7 +46,6 @@
     <button disabled={!canSend} title={canSend ? t('Send') + ' ' + asset.unit : t('Not available')} class="action primary"
       onclick={() => open('Send')}><ArrowUpRight size={16}/>{t('Send')}{#if pending && !settings.hidden} · {t('Pending')}{/if}</button>
     <button class="action" onclick={() => open('Receive')}><ArrowDownLeft size={16}/>{t('Receive')}</button>
-    <button class="action" aria-label={t('More')} onclick={() => open('Your wallet')}><More size={16}/></button>
   </div>
 </section>
 
@@ -65,7 +63,6 @@
   .stake { font-size: 12.5px; gap: 6px; color: var(--dim); }
   .stake:hover { color: var(--ink); }
   .actions { gap: 8px; flex-wrap: wrap; }
-  .actions .action:last-child { padding: 0 6px; }
   .primary { background: var(--ink); color: var(--background); font-weight: 570; }
   .primary:enabled:hover { background: var(--quiet); color: var(--background); }
   .actions :disabled { opacity: .84; }
