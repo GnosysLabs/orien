@@ -1146,6 +1146,86 @@
   "This app needs a newer Orien Wallet": "Esta app necesita un Orien Wallet más reciente",
   "_patterns": [
     [
+      "^(.+) reacted to your post$",
+      "{0} reaccionó a tu publicación"
+    ],
+    [
+      "^(.+) replied to your post$",
+      "{0} respondió a tu publicación"
+    ],
+    [
+      "^(.+) reposted your post$",
+      "{0} compartió tu publicación"
+    ],
+    [
+      "^(.+) followed you$",
+      "{0} te sigue"
+    ],
+    [
+      "^(.+) replied to you in the chat$",
+      "{0} te respondió en el chat"
+    ],
+    [
+      "^(.+) reacted to you in the chat$",
+      "{0} reaccionó a tu mensaje en el chat"
+    ],
+    [
+      "^(\\d+) people gave you Rays$",
+      "{0} personas te dieron Rays"
+    ],
+    [
+      "^\\+([\\d.]+) Rays while you were away$",
+      "+{0} Rays mientras no estabas"
+    ],
+    [
+      "^about ([\\d.]+) ORN on Sunday$",
+      "unos {0} ORN el domingo"
+    ],
+    [
+      "^([\\d.]+) more Rays to your first payout$",
+      "{0} Rays más para tu primer pago"
+    ],
+    [
+      "^To earn: verify a wallet to earn Rays\\.$",
+      "Para ganar: vincula una billetera para ganar Rays."
+    ],
+    [
+      "^To earn: mine (\\d+) more hours? today to earn Rays\\.$",
+      "Para ganar: mina {0} h más hoy para ganar Rays."
+    ],
+    [
+      "^To earn: the Orien team doesn't earn Rays\\.$",
+      "Para ganar: el equipo de Orien no gana Rays."
+    ],
+    [
+      "^To earn: this account can't earn Rays right now\\.$",
+      "Para ganar: esta cuenta no puede ganar Rays ahora."
+    ],
+    [
+      "^Paid ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "Pagados {0} ORN por {1} Rays"
+    ],
+    [
+      "^Paying ([\\d.]+) ORN for ([\\d.]+) Rays$",
+      "Pagando {0} ORN por {1} Rays"
+    ],
+    [
+      "^([\\d.]+) ORN is in your wallet$",
+      "{0} ORN ya están en tu billetera"
+    ],
+    [
+      "^([\\d.]+) ORN is on its way to your wallet$",
+      "{0} ORN van de camino a tu billetera"
+    ],
+    [
+      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
+      "Esta semana {0} personas ganaron {1} ORN en Rays."
+    ],
+    [
+      "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
+      "+{0} para {1}"
+    ],
+    [
       "^(\\d+\\+?) new posts$",
       "{0} publicaciones nuevas"
     ],
@@ -2714,10 +2794,6 @@
       "{0} te dio una propina de {1} ORN por tu publicación"
     ],
     [
-      "^(.+) replied to your post$",
-      "{0} respondió a tu publicación"
-    ],
-    [
       "^(.+) replied to your reply$",
       "{0} respondió a tu respuesta"
     ],
@@ -3743,5 +3819,35 @@
   "Community post": "Publicación de la comunidad",
   "Shared a post": "Compartió una publicación",
   "Link one of your wallets to share in the group chat.": "Vincula una de tus billeteras para compartir en el chat grupal.",
-  "Sign in to Orien Network to share in the group chat.": "Inicia sesión en Orien Network para compartir en el chat grupal."
+  "Sign in to Orien Network to share in the group chat.": "Inicia sesión en Orien Network para compartir en el chat grupal.",
+  "Your Rays": "Tus Rays",
+  "Rays": "Rays",
+  "Full sun today. Back tomorrow.": "Sol pleno hoy. Vuelve mañana.",
+  "How Rays work": "Cómo funcionan los Rays",
+  "Rays chime": "Campanilla de Rays",
+  "A soft bell when you earn or give Rays": "Una campanilla suave cuando ganas o das Rays",
+  "Earn Rays when people repost (3), reply to (2) or react to (0.5) your posts, and when someone follows you (1).": "Ganas Rays cuando alguien comparte (3), responde (2) o reacciona (0,5) a tus publicaciones, y cuando alguien te sigue (1).",
+  "Your own posts (1, three a day) and replies to others (0.5, ten a day) earn a little too.": "Tus propias publicaciones (1, tres al día) y respuestas a otros (0,5, diez al día) también suman un poco.",
+  "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "En el chat grupal, las respuestas (0,5) y reacciones (0,25) a tus mensajes dan hasta 5 Rays al día.",
+  "Earn Rays seven days in a row for a 5 Ray bonus.": "Gana Rays siete días seguidos y recibe un bono de 5 Rays.",
+  "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "Hasta 30 Rays al día. Cada persona cuenta una vez por publicación y te da como mucho 3 Rays al día.",
+  "To earn or give Rays, link a wallet and mine at least 3 of the last 24 hours.": "Para ganar o dar Rays, vincula una billetera y mina al menos 3 de las últimas 24 horas.",
+  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Cada domingo a las 00:00 UTC, los Rays se pagan a tu billetera vinculada cuando tienes 50 o más. Los Rays de lo que se borre antes no cuentan.",
+  "Your Rays week": "Tu semana de Rays",
+  "Share my week": "Compartir mi semana",
+  "Shared to the group chat": "Compartido en el chat grupal",
+  "You posted": "Publicaste",
+  "You replied": "Respondiste",
+  "7-day streak": "Racha de 7 días",
+  "No Rays yet. Post something worth reacting to, reply to people and say hi in the group chat.": "Aún no tienes Rays. Publica algo que invite a reaccionar, responde a la gente y saluda en el chat grupal.",
+  "Top:": "Top:",
+  "+5 streak": "+5 racha",
+  "post removed": "publicación eliminada",
+  "reply removed": "respuesta eliminada",
+  "answer removed": "respuesta eliminada",
+  "message removed": "mensaje eliminado",
+  "reaction taken back": "reacción retirada",
+  "repost taken back": "repost retirado",
+  "unfollowed": "dejó de seguirte",
+  "account suspended": "cuenta suspendida"
 }
