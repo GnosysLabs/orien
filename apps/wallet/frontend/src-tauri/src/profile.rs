@@ -220,6 +220,11 @@ impl Profile {
         })
     }
 
+    /// The wallet's next order number as last read from disk.
+    pub fn next(&self) -> u64 {
+        self.next
+    }
+
     pub fn client(&self) -> Client {
         match Head::load(&self.root.join("genesis.json.head"), &self.genesis) {
             Some(head) => Client::resume(&self.genesis, head),

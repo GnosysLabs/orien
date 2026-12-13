@@ -230,7 +230,7 @@ pub struct Receipt {
     warning: Option<&'static str>,
 }
 
-fn current(app: &AppHandle, generation: u64, owner: &str) -> Result<Profile> {
+pub(crate) fn current(app: &AppHandle, generation: u64, owner: &str) -> Result<Profile> {
     check_session(app.clone(), generation)?;
     let root = app
         .path()
@@ -241,7 +241,7 @@ fn current(app: &AppHandle, generation: u64, owner: &str) -> Result<Profile> {
         .map_err(|_| "The selected wallet is no longer available.".into())
 }
 
-fn available(file: &Path) -> Result<()> {
+pub(crate) fn available(file: &Path) -> Result<()> {
     if !BUNDLED {
         return Err("Use the bundled Mac app to approve a payment.".into());
     }
@@ -265,7 +265,7 @@ fn available(file: &Path) -> Result<()> {
 
 // Wallet files are atomically replaced, so lock a stable directory instead.
 // Do not queue another payment while waiting for approval or finality.
-fn writer(profile: &Profile) -> Result<fs::File> {
+pub(crate) fn writer(profile: &Profile) -> Result<fs::File> {
     available(&profile.file)?;
     fs::create_dir_all(&profile.root).map_err(|_| "Could not open the wallet folder.")?;
     let lock = fs::File::open(&profile.root).map_err(|_| "Could not open the wallet folder.")?;
@@ -273,7 +273,7 @@ fn writer(profile: &Profile) -> Result<fs::File> {
     Ok(lock)
 }
 
-fn verify_file<T: serde::de::DeserializeOwned>(path: &Path) -> Result<()> {
+pub(crate) fn verify_file<T: serde::de::DeserializeOwned>(path: &Path) -> Result<()> {
     match fs::File::open(path) {
         Ok(file) if serde_json::from_reader::<_, T>(&file).is_ok() => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),

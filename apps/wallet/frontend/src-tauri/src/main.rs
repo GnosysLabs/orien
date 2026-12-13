@@ -28,6 +28,7 @@ mod rigs;
 #[path = "../../../src/send.rs"]
 mod send;
 mod solana;
+mod stake;
 #[allow(dead_code)]
 #[path = "../../../src/staking.rs"]
 mod staking;
@@ -230,6 +231,13 @@ fn main() {
             payments::submit_payment,
             payments::save_recipient,
             payments::find_recipients,
+            stake::staking_now,
+            stake::staking_validators,
+            stake::staking_check,
+            stake::staking_send,
+            stake::validator_page_read,
+            stake::validator_page_save,
+            stake::validator_picture_remove,
             community::community_request,
             explorer::read_explorer,
             miner::miner,
