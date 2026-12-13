@@ -44,3 +44,7 @@
 @media (max-width: 740px) {
   :where(.orien) :where(.action,.select,.icon) { min-height: 38px; min-width: 36px; }
 }
+
+/* Hide all visible scrollbars; scrolling still works. */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
