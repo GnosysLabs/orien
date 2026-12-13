@@ -1468,6 +1468,18 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_redraws_the_message_it_answers_with_its_rays() {
+        let (store, maya, sam, _ana) = people();
+        let asked = store.room_send(sam, "When will this be able to cross-chain?", &[], None, None).unwrap();
+        let version = store.room_page(Some(maya), &ask(None, None, None, None)).unwrap()["version"].as_i64().unwrap();
+        store.room_send(maya, "No cross-chain plans right now.", &[], None, Some(asked)).unwrap();
+        let poll = store.room_page(Some(maya), &ask(Some(asked), None, None, Some(version))).unwrap();
+        let changed = poll["changed"].as_array().unwrap();
+        assert_eq!(changed.len(), 1, "{changed:#?}");
+        assert_eq!(changed[0]["earned"], 0.5);
+    }
+
+    #[test]
     fn pages_come_oldest_first_and_polls_see_whats_new_and_changed() {
         let (store, maya, sam, _ana) = people();
         let mut ids = Vec::new();

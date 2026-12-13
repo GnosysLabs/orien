@@ -413,7 +413,10 @@ impl Store {
             && at.saturating_sub(created) <= WINDOW
         {
             let kind = if answer { Kind::ChatReply } else { Kind::ChatReaction };
-            self.rays_note(kind, owner, account, message, at)?;
+            // Apps redraw what changed: the message shows its new Rays.
+            if self.rays_note(kind, owner, account, message, at)? > 0 {
+                self.bump_room_message(message)?;
+            }
         }
         Ok(())
     }
@@ -1046,6 +1049,7 @@ mod tests {
         store.rays_note(Kind::ChatReaction, maya, sam, 77, now()).unwrap();
         assert_eq!(store.message_rays(77, maya).unwrap(), 0.25);
         assert_eq!(store.message_rays(77, sam).unwrap(), 0.0, "only what the author earned");
+
     }
 
     #[test]
