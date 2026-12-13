@@ -3353,6 +3353,11 @@
   .wh-win.jackpot { background: #1b1407; box-shadow: inset 0 0 0 1px #f2c94c; }
   .wh-win.jackpot b { color: #ffd75e; }
   .wh-more { height: 28px; padding: 0 10px; border: 0; border-radius: 14px; background: rgba(var(--tint), .06); color: var(--dim); font: inherit; font-size: 12.5px; cursor: pointer; }
+  /* Spin yours: the app's pearl, so it reads as the thing to press. */
+  .wh-spin { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 4px; border: 0; border-radius: 14px; cursor: pointer;
+    color: var(--pearl-ink); font: inherit; font-size: 12.5px; font-weight: 600; box-shadow: inset 0 1px 0 #ffffffa0, 0 3px 9px #00000033; }
+  .wh-spin > span { display: grid; } .wh-spin .wh-mini { width: 20px; height: 20px; }
+  @media (hover: hover) { .wh-spin:hover { filter: brightness(1.06); } }
   .wh-msg.jackpot { background: linear-gradient(135deg, #2a1d06, #0d0904); color: #ffd75e; box-shadow: inset 0 0 0 1.5px #f2c94c, 0 0 18px rgba(242, 201, 76, .3); }
   /* Opening one. */
   #eo-card { padding-top: 34px; }
@@ -18308,7 +18313,7 @@
     const hidden = run.length - shown.length;
     return `<div class="wh-group" data-rm="${last.id}"><span class="wh-ico" data-wh-open>${WH_MINI}</span><div>
       <div class="wh-group-head"><b>Lucky wheel</b><span>${run.length === 1 ? "1 win" : `${run.length} wins · ${esc(String(Math.round(total * 10) / 10))} ORN`}</span><time>${esc(run.length === 1 ? at(first) : `${at(first)}–${at(last)}`)}</time></div>
-      <div class="wh-wins">${hidden > 0 ? `<button class="wh-more" data-wh-more="${first.id}">+${hidden} more</button>` : ""}${chips}<button class="wh-more" data-wh-open>Spin yours</button></div>
+      <div class="wh-wins">${hidden > 0 ? `<button class="wh-more" data-wh-more="${first.id}">+${hidden} more</button>` : ""}${chips}<button class="wh-spin pearl" data-wh-open><span data-no-i18n>${WH_MINI}</span>Spin yours</button></div>
     </div></div>`;
   }
   document.addEventListener("click", (e) => {
