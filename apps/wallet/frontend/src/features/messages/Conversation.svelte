@@ -309,6 +309,7 @@
         {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
         {@const hasByline = !own && (room || group)}
         {@const media = message.kind !== 'deleted' && (!!message.pictures?.length || !!message.gif)}
+        {@const privateMedia = media && !room && !group}
         {@const showTools = viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
         {#if message.kind === 'system'}
           <p class="system" data-id={message.id}>{message.body}</p>
@@ -333,7 +334,7 @@
                   ban={(id, on) => change({ kind: 'ban', id, on })}/>
               {/if}
             {/snippet}
-            <div class="content" class:media class:privateMedia={media && !room && !group} class:gif={!!message.gif}>
+            <div class="content" class:media class:privateMedia class:privateGif={privateMedia && !!message.gif}>
               {#if hasByline && !same}
                 <div class="byline">
                   <b>{author(message)}{message.author?.moderator ? ' · ' + t('Moderator') : message.author?.banned ? ' · ' + t('Banned') : message.author?.bot ? ' · Bot' : ''}</b>
@@ -432,7 +433,7 @@
   .own .bubble.big { text-align: right; }
   .content.media { width: 420px; max-width: 100%; }
   .content.privateMedia { width: min(300px, 74%); }
-  .content.privateMedia.gif { width: min(240px, 70%); }
+  .content.privateGif { width: min(240px, 70%); }
   .media .bubble { width: 100%; padding: 0; background: none; }
   .media .bubble::before { display: none; }
   .media .bubble time { display: block; margin: 2px 0 0; font-size: 11px; color: var(--dim); }
