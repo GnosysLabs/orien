@@ -18,12 +18,15 @@ export class StakingSession {
   async load() {
     if (this.loading) return;
     this.loading = true;
-    const [now, dir] = await Promise.allSettled([this.stakes.now(), this.stakes.validators()]);
+    // Each read lands on its own, so a slow one never holds the other back.
+    const mine = this.stakes.now().then(
+      value => { this.now = value; this.problem = ''; },
+      reason => { if (!this.now) this.problem = message(reason); });
+    const list = this.stakes.validators().then(
+      value => { this.dir = value; this.dirProblem = ''; },
+      reason => { this.dirProblem = message(reason); });
+    await Promise.allSettled([mine, list]);
     this.loading = false;
-    if (now.status === 'fulfilled') { this.now = now.value; this.problem = ''; }
-    else if (!this.now) this.problem = message(now.reason);
-    if (dir.status === 'fulfilled') { this.dir = dir.value; this.dirProblem = ''; }
-    else this.dirProblem = message(dir.reason);
   }
 
   listed = (account: string): Listed | undefined => this.dir?.validators.find(v => v.account === account);
