@@ -40,7 +40,7 @@ export interface Message {
   envelope?: Envelope | null;
   link?: { url: string; title?: string; description?: string; site?: string; image?: Photo };
   mentions?: Person[];
-  wheel?: { orn: string; turn: number } | null;
+  wheel?: { orn: string; turn: number; slot?: number } | null;
   rays?: { people: number; orn: string; top?: Person[] } | null;
   earned?: number;
   post?: SharedPost;

@@ -29,7 +29,11 @@
       envelope.state === 'done' ? 'All opened' : envelope.state}</small>
   </button>
 {:else if message.wheel}
-  <button class="card" onclick={() => open({ kind: 'wheel' })}>🎉 {t('Lucky wheel')} · {message.wheel.orn} ORN</button>
+  {@const jackpot = (message.wheel.slot ?? message.wheel.turn) === 5}
+  <button class="wheel-card" class:jackpot onclick={() => open({ kind: 'wheel' })}>
+    <span class="mini" aria-hidden="true">{#if jackpot}🏆{:else}<svg viewBox="-52 -52 104 104"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0 -40A40 40 0 0 1 34.64 -20Z" fill="#f2c94c"/><path d="M0 0L34.64 -20A40 40 0 0 1 34.64 20Z" fill="#e8404a"/><path d="M0 0L34.64 20A40 40 0 0 1 0 40Z" fill="#4f8cff"/><path d="M0 0L0 40A40 40 0 0 1 -34.64 20Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20A40 40 0 0 1 -34.64 -20Z" fill="#a66bff"/><path d="M0 0L-34.64 -20A40 40 0 0 1 0 -40Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="1.5"/></svg>{/if}</span>
+    <span><b>{jackpot ? 'JACKPOT! ' : ''}Won {message.wheel.orn} ORN</b><small>on the lucky wheel. Spin yours</small></span>
+  </button>
 {:else if message.rays}
   <strong>☀ {message.rays.people} people earned {message.rays.orn} ORN in Rays this week.</strong>
   <small>{message.rays.top?.map(p => p.name).join(' · ')}</small>
@@ -89,6 +93,14 @@
   .photo { display: block; width: min(310px, 44vw); max-width: 100%; max-height: 290px; min-height: 64px; margin: 4px 0; border-radius: 8px; overflow: hidden; }
   .card { display: grid; gap: 5px; text-align: left; padding: 11px; margin: 5px 0; background: var(--panel); border-radius: 8px; }
   .card:hover { outline: 1px solid var(--accent); }
+  .wheel-card { display: flex; align-items: center; gap: 12px; width: min(260px, 100%); margin: 6px 0 2px; padding: 12px 16px 12px 12px; border: 0; border-radius: 16px;
+    background: linear-gradient(135deg, #f2c94c, #d4932a); color: #3a2604; font: inherit; text-align: left; cursor: pointer; }
+  .wheel-card.jackpot { background: linear-gradient(135deg, #ffe27a, #e0a325 60%, #b97b12); box-shadow: 0 0 18px rgba(242,201,76,.45); }
+  .wheel-card .mini { display: grid; place-items: center; width: 30px; height: 30px; font-size: 26px; line-height: 1; }
+  .wheel-card .mini svg { width: 30px; height: 30px; display: block; }
+  .wheel-card b { display: block; font-size: 14px; }
+  .wheel-card small { display: block; margin-top: 2px; font-size: 12px; color: #3a2604; opacity: .8; }
+  .wheel-card:hover { filter: brightness(1.06); }
   .red { background: linear-gradient(130deg, #b2353e, #85202d); color: #fff2db; }
   .red small { color: #fff2db; }
 </style>

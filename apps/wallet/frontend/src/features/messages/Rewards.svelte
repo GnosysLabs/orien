@@ -3,6 +3,7 @@
   import { display } from '../../preferences.svelte.ts';
   import { orn } from '../../services/explorer.ts';
   import type { Act, Action, Envelope, EnvelopeConfig, Messenger, ThreadRow, Wheel } from '../../services/messages.ts';
+  import WheelDialog from './Wheel.svelte';
   import { giftTotal, toUnits, type Panel } from './model.ts';
 
   let { panel, act, active, owner, client, run, busy, close, changed, viewer }: {
@@ -14,7 +15,6 @@
   let wheel = $state.raw<Wheel>();
   let envelope = $state.raw<Envelope>();
   let recipient = $state('');
-  let angle = $state(0);
   let amount = $state('10');
   let shares = $state(untrack(() => active.chat.kind === 'room' ? 5 : 1));
   const units = $derived(toUnits(amount));
@@ -31,13 +31,6 @@
       if (target.kind === 'envelope') envelope = await act({ kind: 'envelope', id: target.id });
     });
   });
-  async function spin() {
-    const result = await act({ kind: 'spin' });
-    const prize = result.spins.at(-1);
-    if (prize) angle += 1440 + (360 - angle % 360) - 360 * prize.slot / result.prizes.length;
-    wheel = result;
-    await changed();
-  }
   async function claim() {
     if (!envelope) return;
     const result = await act({ kind: 'claim', id: envelope.id, wallet: owner });
@@ -64,22 +57,7 @@
 {#if !viewer}
   <p>Sign in to Orien Network to continue.</p>
 {:else if panel.kind === 'wheel' && wheel}
-  <h3>{t('Lucky wheel')}</h3>
-  <div class="wheel" aria-hidden="true">
-    <div class="disc" style:transform={'rotate(' + angle + 'deg)'}>
-      {#each wheel.prizes as prize, i}
-        <span style:transform={'rotate(' + i * 360 / wheel.prizes.length + 'deg)'}>{prize.orn}</span>
-      {/each}
-    </div>
-  </div>
-  <strong>{wheel.spins_left} {wheel.spins_left === 1 ? 'spin' : 'spins'} left · {wheel.hours} hours mined</strong>
-  <small>{wheel.tiers.map(tier => tier.hours + 'h → ' + tier.spins).join(' · ')}</small>
-  {#each wheel.spins as result}
-    <p>+{result.orn} ORN · {result.status} · {result.wallet}</p>
-  {/each}
-  {#if wheel.reason}<p>{wheel.reason}</p>{/if}
-  <small>Resets {new Date(wheel.next * 1000).toLocaleString(settings.language)}</small>
-  <button class="action primary" disabled={busy || !wheel.can_spin} onclick={() => run(spin)}>Spin</button>
+  <WheelDialog {wheel} {busy} {close} finished={changed} spin={() => act({ kind: 'spin' })}/>
 {:else if panel.kind === 'envelope' && envelope}
   <h3>🧧 {t('Red envelope')} · {envelope.sender.name}</h3>
   <strong>{orn(envelope.orn)} ORN · {envelope.shares - envelope.left}/{envelope.shares} opened</strong>
@@ -119,9 +97,4 @@
 {/if}
 
 <style>
-  .wheel { position: relative; margin: 3px auto; padding: 7px; }
-  .wheel::before { position: absolute; content: '▼'; z-index: 1; color: var(--ink); top: -7px; left: calc(50% - 7px); }
-  .disc { position: relative; width: 190px; height: 190px; background: radial-gradient(circle, var(--surface) 35%, var(--selected) 36%); border: 3px solid var(--accent); border-radius: 50%; transition: transform 2.2s cubic-bezier(.12,.75,.16,1); }
-  .disc span { position: absolute; top: 11px; height: 81px; left: 50%; margin-left: -22px; width: 44px; text-align: center; font-size: 12px; transform-origin: bottom; }
-  @media (prefers-reduced-motion: reduce) { .disc { transition: none; } }
 </style>
