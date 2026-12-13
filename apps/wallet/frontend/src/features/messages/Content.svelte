@@ -31,7 +31,7 @@
 {:else if message.wheel}
   {@const jackpot = (message.wheel.slot ?? message.wheel.turn) === 5}
   <button class="wheel-card" class:jackpot onclick={() => open({ kind: 'wheel' })}>
-    <span class="mini" aria-hidden="true">{#if jackpot}🏆{:else}<svg viewBox="-52 -52 104 104"><circle r="46" fill="var(--selected)" stroke="var(--stroke)" stroke-width="3"/>{#each [0, 1, 2, 3, 4, 5] as i}<path d={'M0 0L' + (Math.sin(i * Math.PI / 3) * 40).toFixed(1) + ' ' + (-Math.cos(i * Math.PI / 3) * 40).toFixed(1) + 'A40 40 0 0 1 ' + (Math.sin((i + 1) * Math.PI / 3) * 40).toFixed(1) + ' ' + (-Math.cos((i + 1) * Math.PI / 3) * 40).toFixed(1) + 'Z'} fill={i === 5 ? 'var(--accent)' : i % 2 ? 'var(--stroke)' : 'var(--surface)'}/>{/each}<circle r="9" fill="var(--ink)"/></svg>{/if}</span>
+    <span class="mini" aria-hidden="true">{#if jackpot}🏆{:else}<svg viewBox="-52 -52 104 104"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0 -40A40 40 0 0 1 34.64 -20Z" fill="#f2c94c"/><path d="M0 0L34.64 -20A40 40 0 0 1 34.64 20Z" fill="#e8404a"/><path d="M0 0L34.64 20A40 40 0 0 1 0 40Z" fill="#4f8cff"/><path d="M0 0L0 40A40 40 0 0 1 -34.64 20Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20A40 40 0 0 1 -34.64 -20Z" fill="#a66bff"/><path d="M0 0L-34.64 -20A40 40 0 0 1 0 -40Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="1.5"/></svg>{/if}</span>
     <span><b>{jackpot ? 'JACKPOT! ' : ''}Won {message.wheel.orn} ORN</b><small>on the lucky wheel. Spin yours</small></span>
   </button>
 {:else if message.rays}
@@ -93,14 +93,14 @@
   .photo { display: block; width: min(310px, 44vw); max-width: 100%; max-height: 290px; min-height: 64px; margin: 4px 0; border-radius: 8px; overflow: hidden; }
   .card { display: grid; gap: 5px; text-align: left; padding: 11px; margin: 5px 0; background: var(--panel); border-radius: 8px; }
   .card:hover { outline: 1px solid var(--accent); }
-  .wheel-card { display: flex; align-items: center; gap: 11px; width: min(260px, 100%); margin: 5px 0; padding: 10px 14px 10px 11px; border: 1px solid var(--stroke); border-radius: 8px;
-    background: var(--panel); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-  .wheel-card.jackpot { border-color: var(--accent); }
-  .wheel-card .mini { display: grid; place-items: center; width: 28px; height: 28px; font-size: 22px; line-height: 1; flex: none; }
-  .wheel-card .mini svg { width: 28px; height: 28px; display: block; }
-  .wheel-card b { display: block; font-size: 13px; font-weight: 600; }
-  .wheel-card small { display: block; margin-top: 2px; font-size: 12px; color: var(--dim); }
-  .wheel-card:hover { outline: 1px solid var(--accent); }
+  .wheel-card { display: flex; align-items: center; gap: 12px; width: min(260px, 100%); margin: 6px 0 2px; padding: 12px 16px 12px 12px; border: 0; border-radius: 16px;
+    background: linear-gradient(135deg, #f2c94c, #d4932a); color: #3a2604; font: inherit; text-align: left; cursor: pointer; }
+  .wheel-card.jackpot { background: linear-gradient(135deg, #2a1d06, #0d0904); color: #ffd75e; box-shadow: inset 0 0 0 1.5px #f2c94c, 0 0 18px rgba(242,201,76,.3); }
+  .wheel-card .mini { display: grid; place-items: center; width: 30px; height: 30px; font-size: 26px; line-height: 1; flex: none; }
+  .wheel-card .mini svg { width: 30px; height: 30px; display: block; }
+  .wheel-card b { display: block; font-size: 14px; font-weight: 650; }
+  .wheel-card small { display: block; margin-top: 2px; font-size: 12px; color: inherit; opacity: .8; }
+  .wheel-card:hover { filter: brightness(1.06); outline: none; }
   .red { background: linear-gradient(130deg, #b2353e, #85202d); color: #fff2db; }
   .red small { color: #fff2db; }
 </style>
