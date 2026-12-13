@@ -48,7 +48,9 @@ fn blocking<T: Send + 'static>(
 #[tauri::command]
 pub async fn staking_now(app: AppHandle, generation: u64, owner: String) -> Result<staking::Staking> {
     blocking(&app, generation, &owner, |profile| {
-        staking::now(&profile.client(), &profile.address, GENESIS)
+        let client = profile.client();
+        client.follow();
+        staking::now(&client, &profile.address, GENESIS)
     })
     .await
 }
@@ -86,6 +88,7 @@ pub async fn staking_check(
     blocking(&app, generation, &owner, move |profile| {
         let asked = staking::asked(&action, &profile.address, validator.as_deref(), amount.as_deref(), percent.as_deref())?;
         let client = profile.client();
+        client.follow();
         let status = client.account(&profile.address, profile.next());
         staking::check(&client, &profile.address, &asked, status.spendable, GENESIS)
     })
