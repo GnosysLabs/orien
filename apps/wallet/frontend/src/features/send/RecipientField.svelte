@@ -3,16 +3,16 @@
   import Scan from '@lucide/svelte/icons/scan-qr-code';
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
-  import type { Snapshot } from '../../services/wallet.ts';
-  import { addressProblem, addressText, isRecipient, recents, recipientProfile, suggestions,
+  import type { Snapshot, Unit } from '../../services/wallet.ts';
+  import { addressProblem, addressText, isRecipient, recents, recipientProfile, sender, suggestions,
     type Payments, type Recipient, type RecipientProfile } from '../../services/payments.ts';
   import { compact } from '../activity/activity.ts';
   import { scanImage } from '../home/qr.ts';
   import Avatar from '../messages/Avatar.svelte';
   import { setupRobots } from '../../services/robots.ts';
 
-  let { snapshot, payments, book, text = $bindable(), selected = $bindable(), focusAmount }: {
-    snapshot: Snapshot; payments: Payments; book: Map<string, Recipient>;
+  let { snapshot, payments, book, unit, lastRecipient, text = $bindable(), selected = $bindable(), focusAmount }: {
+    unit: Unit; lastRecipient?: string; snapshot: Snapshot; payments: Payments; book: Map<string, Recipient>;
     text: string; selected?: Recipient; focusAmount: () => void;
   } = $props();
 
@@ -25,14 +25,20 @@
   let search = $state('');
   let network = $state.raw<Recipient[]>([]);
   let looking = $state(false);
-  const address = $derived(addressText(text));
+  const address = $derived(addressText(text, unit));
+  const orien = $derived(unit === 'ORN');
+  let typing = $state(false);
   const preview = $derived(snapshot.payment?.approval === 'preview');
-  const chosen = $derived(isRecipient(address, preview));
-  const problem = $derived(addressProblem(address, snapshot, book));
+  const valid = $derived(isRecipient(address, preview, unit));
+  // A 43-character prefix can itself decode to a Solana key. Let the
+  // user finish typing before replacing their input with the address.
+  const chosen = $derived(valid && (orien || !typing || address.length === 44));
+  const problem = $derived(addressProblem(address, snapshot, book, unit));
   const person = $derived(book.get(address) ?? (selected?.address === address ? selected : undefined));
-  const recent = $derived(recents(snapshot, book));
+  const recent = $derived(recents(snapshot, book, unit, lastRecipient));
+  const shortcuts = $derived(recent.length ? recent : [...book.values()].filter(p => p.source !== 'official').slice(0, 8));
   const local = $derived(!address || chosen ? [] : suggestions(address, book));
-  const term = $derived(address.replace(/^@/, ''));
+  const term = $derived(address.replace(/^@/, '').toLowerCase());
   const canSearch = $derived(!!payments.search && !chosen && /^[a-z0-9_]{2,20}$/.test(term));
   let version = 0;
   // Profile pictures for contacts and recents, looked up like 1.x.
@@ -62,11 +68,11 @@
     looking = true;
     error = '';
     try {
-      const result = await payments.search(term);
+      const result = await payments.search(term, unit);
       if (request !== version) return;
       const unique = new Map<string, Recipient>();
       for (const hit of result) {
-        if (isRecipient(hit.address) && hit.address !== snapshot.overview.address && !local.some(p => p.address === hit.address)) {
+        if (isRecipient(hit.address, preview, unit) && hit.address !== sender(snapshot, unit) && !local.some(p => p.address === hit.address)) {
           unique.set(hit.address, { ...hit, source: 'network' });
         }
       }
@@ -78,6 +84,7 @@
 
   function reset() {
     ++version;
+    typing = false;
     selected = undefined;
     error = search = '';
     network = [];
@@ -105,11 +112,13 @@
     try {
       const value = file ? await scanImage(file) : await navigator.clipboard.readText();
       if (request !== version) return;
-      if (!value || !isRecipient(addressText(value), preview)) {
-        error = file ? 'Choose a QR image containing an Orien address.' : t('Not an Orien address');
+      const destination = addressText(value ?? '', unit);
+      if (!isRecipient(destination, preview, unit)) {
+        error = orien ? (file ? 'Choose a QR image containing an Orien address.' : t('Not an Orien address'))
+          : file ? 'Choose a QR image containing a Solana address.' : 'Enter a Solana wallet address.';
         return;
       }
-      text = addressText(value);
+      text = destination;
       focusAmount();
     } catch {
       if (request === version) error = file ? 'Couldn’t read that QR image. Choose a PNG, JPEG or WebP.' : 'Paste directly into the address field.';
@@ -137,7 +146,7 @@
     <span>{t('To')}</span>
     <div class="selected">
       <div>
-        {#if person}<strong>{person.name}{person.source === 'official' ? ' · ' + t('Official') : ''}</strong>{/if}
+        {#if person && person.name !== address}<strong>{person.name}{person.source === 'official' ? ' · ' + t('Official') : ''}</strong>{/if}
         <code dir="ltr">{address}</code>
       </div>
       <button class="icon" onclick={clear} aria-label={t('Clear')} title={t('Clear')}><X size={15}/></button>
@@ -146,8 +155,12 @@
     <label for={id}>{t('To')}</label>
     <div class="box">
       <input bind:this={input} {id} placeholder={t('Name or address')} autocomplete="off" autocapitalize="off"
-        spellcheck="false" bind:value={text} oninput={reset} onkeydown={event => {
-          if (event.key === 'Enter' && local.length === 1 && !network.length) choose(local[0]!);
+        spellcheck="false" bind:value={text} oninput={event => {
+          reset();
+          typing = event instanceof InputEvent && event.inputType === 'insertText';
+        }} onblur={() => typing = false} onkeydown={event => {
+          if (event.key === 'Enter' && valid) { typing = false; focusAmount(); }
+          else if (event.key === 'Enter' && local.length === 1 && !network.length) choose(local[0]!);
           if (event.key === 'Escape' && text) { event.preventDefault(); void clear(); }
         }}/>
       {#if text}
@@ -180,21 +193,24 @@
     {#if canSearch && search !== term}
       <button class="lookup" disabled={looking} onclick={find}>{looking ? t('Loading…') : t('Search') + ' · Orien Network'}</button>
     {/if}
-    {#if !local.length && !network.length && !looking}
-      <p role="status">
-        {#if /^[0-9a-f]+$/.test(address) && address.length < 64}{64 - address.length} more characters
-        {:else if search === term}{t('No results')}
-        {:else}{t('Not an Orien address')}{/if}
-      </p>
+    {#if !valid && !local.length && !network.length && !looking}
+      {#if orien && /^[0-9a-f]+$/.test(address) && address.length < 64}
+        <p role="status">{64 - address.length} more characters</p>
+      {:else if search && search === term}
+        <p role="status">{t('No results')}</p>
+      {:else if !canSearch}
+        <p role="status">{orien ? t('Not an Orien address') : 'Enter a Solana wallet address.'}</p>
+      {/if}
     {/if}
-  {:else if recent.length}
-    <p>{t('Recents')}</p>
+  {:else if shortcuts.length}
+    <p>{t(recent.length ? 'Recents' : 'Saved')}</p>
     <div class="recent">
-      {#each recent as place (place.address)}
-        <button onclick={() => choose(place)} aria-label={place.name + ' · ' + place.address}>
-          {#if pictureOf(place)}<Avatar name={place.name} file={pictureOf(place)} load={payments.picture} size={24}/>
-          {:else}<span class="avatar">{place.icon || place.name.slice(0, 1).toUpperCase()}</span>{/if}
-          <span>{place.name}</span>
+      {#each shortcuts as place (place.address)}
+        {@const label = place.name === place.address ? recipientProfile(pictures[place.address])?.name || compact(place.address) : place.name}
+        <button onclick={() => choose(place)} aria-label={label + ' · ' + place.address}>
+          {#if pictureOf(place)}<Avatar name={label} file={pictureOf(place)} load={payments.picture} size={24}/>
+          {:else}<span class="avatar">{place.icon || label.slice(0, 1).toUpperCase()}</span>{/if}
+          <span>{label}</span>
         </button>
       {/each}
     </div>

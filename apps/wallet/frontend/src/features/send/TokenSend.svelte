@@ -1,15 +1,20 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
-  import Dropdown from '../../components/Dropdown.svelte';
+  import Check from '@lucide/svelte/icons/circle-check';
+  import Sender from './Sender.svelte';
+  import SendForm from './SendForm.svelte';
+  import PaymentAddress from './PaymentAddress.svelte';
+  import PaymentSummary from './PaymentSummary.svelte';
+  import SaveContact from './SaveContact.svelte';
   import CopyButton from '../../components/CopyButton.svelte';
   import { display } from '../../preferences.svelte.ts';
-  import { amountProblem, isSolanaAddress, type SolanaUnit, type TransferQuote, type TransferReceipt, type Transfers } from '../../services/payments.ts';
+  import { addressProblem, addressText, amountProblem, destinations, type Payments, type Recipient,
+    type SolanaUnit, type TransferQuote, type TransferReceipt, type Transfers } from '../../services/payments.ts';
   import type { Snapshot } from '../../services/wallet.ts';
-  import { compact } from '../activity/activity.ts';
 
-  let { snapshot, unit, transfers, recipient, close, refreshWallet, sending = $bindable() }: {
-    snapshot: Snapshot; unit: SolanaUnit; transfers: Transfers; recipient: string;
+  let { snapshot, unit, payments, transfers, recipient, close, refreshWallet, sending = $bindable() }: {
+    snapshot: Snapshot; unit: SolanaUnit; payments: Payments; transfers: Transfers; recipient: string;
     close: () => void; refreshWallet: () => Promise<void> | undefined; sending: boolean;
   } = $props();
 
@@ -17,11 +22,12 @@
   const owner = untrack(() => snapshot.overview.address);
   const payer = $derived(snapshot.solanaAddress);
   let quotedPayer = $state<string | null>();
-  const id = $props.id();
-  const preview = $derived(snapshot.payment?.approval === 'preview');
-  const balance = $derived(snapshot.otherAssets?.find(a => a.unit === unit)?.balance);
-  const contacts = $derived(Object.entries(snapshot.contacts ?? {}).filter(([address]) => isSolanaAddress(address, preview)));
-  let input = $state(untrack(() => recipient));
+  const book = $derived(destinations(snapshot, unit));
+  let text = $state(untrack(() => recipient));
+  let selected = $state.raw<Recipient>();
+  let lastRecipient = $state<string>();
+  let saving = $state(false);
+  let maximum = $state.raw<TransferQuote>();
   let amount = $state('');
   let review = $state<TransferQuote>();
   let receipt = $state<TransferReceipt>();
@@ -29,7 +35,9 @@
   let quoting = $state(false);
   let issue = $state('');
   let active = true;
-  const to = $derived(input.trim());
+  const to = $derived(addressText(text, unit));
+  const valid = $derived(!addressProblem(to, snapshot, book, unit));
+  const ready = $derived(valid && !amountProblem(amount.trim(), unit));
   const pending = $derived(receipt?.state === 'pending' || receipt?.state === 'confirmed');
 
   onMount(() => {
@@ -43,6 +51,7 @@
     try {
       const previous = await transfers.receipt(owner);
       if (!active) return;
+      if (previous?.state === 'finalized') lastRecipient = previous.recipient;
       if (previous && (previous.signature === receipt?.signature || previous.state === 'pending' || previous.state === 'confirmed')) {
         if (previous.state !== receipt?.state) void refreshWallet();
         receipt = previous;
@@ -75,27 +84,28 @@
     finally { sending = false; }
   }
 
-  async function quote(maximum = false) {
-    if (quoting || loading || sending || receipt || review) return;
-    if (!isSolanaAddress(to, preview) || to === payer) {
-      issue = 'Enter a different Solana wallet address.';
-      return;
-    }
-    if (!maximum && (amountProblem(amount.trim()) || (unit === 'USDC' && (amount.trim().split('.')[1]?.length ?? 0) > 6))) {
-      issue = 'Enter an amount above zero with up to ' + (unit === 'USDC' ? 6 : 9) + ' decimals.';
-      return;
-    }
+  async function quote(useMax = false) {
+    if (quoting || loading || sending || receipt || review || !payer || !valid || (!useMax && !ready)) return;
+    const target = to;
+    const source = payer;
+    const requested = amount.trim();
     issue = '';
     quoting = true;
     try {
-      quotedPayer = payer;
-      const result = await transfers.quote(owner, unit, to, maximum ? null : amount.trim());
+      const result = await transfers.quote(owner, unit, target, useMax ? null : requested);
       if (!active) return;
-      if (result.recipient !== to) throw 'Recipient changed. Check the address.';
-      review = result;
+      if (result.recipient !== target || to !== target || source !== payer ||
+        snapshot.overview.address !== owner || requested !== amount.trim()) throw 'Payment changed. Check the details again.';
       amount = result.amount;
-    } catch (error) { issue = String(error); if (active) await status(); }
-    finally { quoting = false; }
+      quotedPayer = source;
+      // Max only fills the form. Review always requests a fresh, exact quote.
+      if (useMax) maximum = result;
+      else review = result;
+    } catch (error) {
+      maximum = undefined;
+      issue = String(error);
+      if (active) await status();
+    } finally { quoting = false; }
   }
 
   async function send() {
@@ -113,72 +123,61 @@
 </script>
 
 <div class="transfer">
+  <Sender {snapshot} {unit} receipt={!!receipt}/>
   {#if receipt}
-    <h3>{receipt.state === 'finalized' ? t('Finalized') : receipt.state === 'confirmed' ? t('Confirmed')
-      : pending ? t('Pending') : receipt.state === 'failed' ? 'Transfer failed' : 'Transfer expired'}</h3>
-    <strong>{receipt.amount} {receipt.asset ?? 'SOL'}</strong>
-    <span>{t('To')}</span>
-    <code>{receipt.recipient}</code>
+    {@const finalized = receipt.state === 'finalized'}
+    <h3 role="status">
+      {#if finalized}<Check size={22}/>{/if}
+      {receipt.amount} {receipt.asset ?? 'SOL'} · {finalized ? t('Finalized') : receipt.state === 'confirmed' ? t('Confirmed')
+        : pending ? t('Pending') : receipt.state === 'failed' ? 'Transfer failed' : 'Transfer expired'}
+    </h3>
+    <PaymentAddress address={receipt.recipient} {book} {selected}/>
     <div class="line">{t('Signature')}<CopyButton text={receipt.signature} label={t('Signature')}/></div>
     <code>{receipt.signature}</code>
     {#if pending}<p role="status">Waiting for Solana to finalize this transfer. Don’t send it again.</p>{/if}
-    <button class="action" onclick={close}>{t('Done')}</button>
+    {#if finalized}
+      <SaveContact {owner} address={receipt.recipient} {payments} known={book.has(receipt.recipient)} {refreshWallet} bind:saving/>
+    {/if}
+    <button class="action primary" disabled={saving} onclick={close}>{t('Done')}</button>
   {:else if !payer}
     <h3>Set up Solana</h3>
     <p>Save this wallet’s public Solana address on this Mac to use SOL and USDC. No funds will move.</p>
-    <button class="action primary" disabled={sending} onclick={setup}>{sending ? t('Loading…') : t('Set up')}</button>
+    <button class="action primary" disabled={sending || loading} onclick={setup}>{sending ? t('Loading…') : t('Set up')}</button>
   {:else if review}
     <h3>{t('Payment details')}</h3>
-    <span>{t('To')} {snapshot.contacts?.[review.recipient] ?? ''}</span>
-    <code>{review.recipient}</code>
-    <dl>
-      <div><dt>{t('Amount')}</dt><dd>{review.amount} {unit}</dd></div>
-      <div><dt>{t('Network fee')}</dt><dd>{review.fee} SOL</dd></div>
-      {#if review.account_deposit}<div><dt>USDC account deposit</dt><dd>{review.account_deposit} SOL</dd></div>{/if}
-      {#if unit === 'SOL'}<div><dt>{t('Total')}</dt><dd>{review.total} SOL</dd></div>{/if}
-      <div><dt>{t('Balance after')}</dt><dd>{review.after} {unit}</dd></div>
-    </dl>
-    <p>{preview ? 'Preview only. No funds will move.' : 'Check the full address. A final payment can’t be reversed.'}</p>
-    <button class="action primary" disabled={sending || payer !== quotedPayer} onclick={send}>
-      <ArrowUpRight size={15}/>{sending ? t('Sending…') : t('Send') + ' ' + review.amount + ' ' + unit}
-    </button>
+    <PaymentAddress address={review.recipient} {book} {selected}/>
+    <PaymentSummary {unit} amount={review.amount} fee={review.fee} total={review.total} after={review.after} deposit={review.account_deposit}/>
+    {#if payer !== quotedPayer}
+      <p role="alert">Wallet details changed. Check Activity and review again.</p>
+    {:else}
+      <p>Check the full address. A final payment can’t be reversed.</p>
+      <button class="action primary" disabled={sending} onclick={send}>
+        <ArrowUpRight size={16}/>{sending ? t('Sending…') : t('Send') + ' ' + review.amount + ' ' + unit}
+      </button>
+    {/if}
     <button class="action" disabled={sending} onclick={() => review = undefined}>{t('Edit')}</button>
   {:else}
-    <div class="line">{t('From')}<strong>{snapshot.walletName || t('Your wallet')}</strong></div>
-    <div class="line">{t('Available balance')}<strong>{balance ?? '—'} {unit}</strong></div>
-    <form onsubmit={e => { e.preventDefault(); void quote(); }}>
-      <label for={id + '-to'}>Solana {t('Address')}</label>
-      <textarea id={id + '-to'} required disabled={quoting} rows="2" bind:value={input} spellcheck="false" autocomplete="off" autocapitalize="none"></textarea>
-      {#if contacts.length}
-        <Dropdown label={t('Contacts')} disabled={quoting} value={to} onchange={address => input = address}
-          options={contacts.map(([address, name]) => ({ value: address, label: name + ' · ' + compact(address) }))}/>
+    <SendForm {snapshot} {payments} {book} {unit} {lastRecipient} bind:text bind:selected bind:amount
+      {ready} busy={loading || quoting} disabled={quoting} canMax={valid && !loading}
+      max={() => quote(true)} review={() => quote()}>
+      {#if maximum && maximum.recipient === to && maximum.amount === amount && payer === quotedPayer}
+        <PaymentSummary {unit} amount={maximum.amount} fee={maximum.fee} total={maximum.total} after={maximum.after} deposit={maximum.account_deposit}/>
       {/if}
-      <label for={id + '-amount'}>{t('Amount')} · {unit}</label>
-      <div class="amount">
-        <input id={id + '-amount'} bind:value={amount} disabled={quoting} inputmode="decimal" placeholder="0.00" autocomplete="off" required/>
-        <button type="button" class="action" disabled={!to || loading || quoting} onclick={() => quote(true)}>{t('Max')}</button>
-      </div>
-      <button class="action primary" type="submit" disabled={loading || quoting || !to || !amount.trim()}>
-        {loading || quoting ? t('Loading…') : t('Review payment')}
-      </button>
-    </form>
+    </SendForm>
   {/if}
   {#if issue}<p role="alert">{issue}</p>{/if}
 </div>
 
 <style>
-  .transfer, form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .transfer { padding-bottom: 20px; color: var(--dim); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-  .line, dl div, .amount { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
-  strong, dd { color: var(--ink); font-weight: 500; text-align: right; }
-  h3 { font-size: 18px; color: var(--ink); font-weight: 540; }
-  code, textarea { color: var(--quiet); overflow-wrap: anywhere; font: 12px/1.45 ui-monospace, monospace; user-select: text; -webkit-user-select: text; }
-  .amount, textarea { width: 100%; color: var(--ink); background: transparent; border-radius: 6px; border: 1px solid var(--stroke); padding: 9px; resize: none; }
-  .amount { padding: 4px 5px 4px 10px; }
-  .amount:focus-within { border-color: var(--accent); }
-  input { min-width: 0; flex: 1; font-size: 15px; outline: none; }
-  dl, form { border-top: 1px solid var(--stroke); padding-top: 12px; }
-  p { line-height: 1.5; overflow-wrap: anywhere; }
-  p[role="alert"] { color: var(--danger, #ed8181); }
-  .primary { color: var(--background); background: var(--ink); margin-top: 6px; min-height: 36px; }
+  .transfer { padding-bottom: 28px; color: var(--dim); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .line, h3 { display: flex; align-items: center; gap: 8px; }
+  .line { justify-content: space-between; margin-top: 15px; border-top: 1px solid var(--stroke); padding-top: 12px; }
+  h3 { margin: 22px 0 4px; font-size: 19px; color: var(--ink); font-weight: 530; letter-spacing: -.025em; }
+  h3 :global(svg) { color: var(--good); }
+  code { display: block; color: var(--quiet); overflow-wrap: anywhere; font: 11.5px/1.6 ui-monospace, Menlo, monospace; user-select: text; -webkit-user-select: text; }
+  p { margin-top: 9px; line-height: 1.55; overflow-wrap: anywhere; }
+  p[role="alert"] { color: var(--ink); border-left: 2px solid var(--accent); padding-left: 9px; }
+  .action { width: 100%; margin-top: 12px; min-height: 36px; color: var(--ink); }
+  .primary { color: var(--background); background: var(--ink); margin-top: 18px; font-weight: 550; }
+  .primary:enabled:hover { background: var(--quiet); color: var(--background); }
 </style>

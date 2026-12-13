@@ -509,6 +509,7 @@ pub async fn find_recipients(
     app: AppHandle,
     generation: u64,
     term: String,
+    solana: Option<bool>,
 ) -> Result<Vec<Recipient>> {
     check_session(app.clone(), generation)?;
     if !(2..=20).contains(&term.len())
@@ -538,17 +539,30 @@ pub async fn find_recipients(
                 continue;
             };
             for wallet in profile["wallets"].as_array().into_iter().flatten() {
-                let Some(address) = wallet["address"].as_str().filter(|a| contacts::is_orien(a))
-                else {
-                    continue;
+                // Only select the verified address for this rail. The same
+                // case-sensitive Solana wallet receives both SOL and USDC.
+                let address = if solana.unwrap_or(false) {
+                    wallet["solana_devnet"]
+                        .as_str()
+                        .filter(|s| {
+                            orien_swap::solana::address(s)
+                                .is_ok_and(|key| orien_swap::solana::is_wallet_key(&key))
+                        })
+                        .map(str::to_owned)
+                } else {
+                    wallet["address"]
+                        .as_str()
+                        .filter(|a| contacts::is_orien(a))
+                        .map(str::to_ascii_lowercase)
                 };
+                let Some(address) = address else { continue };
                 let name = wallet["name"]
                     .as_str()
                     .filter(|s| !s.is_empty())
                     .map_or_else(|| person.to_owned(), |w| format!("{person} · {w}"));
                 results.push(Recipient {
                     name,
-                    address: address.to_ascii_lowercase(),
+                    address,
                     picture: profile["picture"].as_str().map(str::to_owned),
                 });
             }

@@ -60,7 +60,7 @@
       {#if unit === 'ORN'}
         <Send {snapshot} paymentState={snapshot.payment} {payments} {recipient} {showReceipt} {close} {refreshWallet} bind:sending/>
       {:else if payments.transfers}
-        <TokenSend {snapshot} {unit} transfers={payments.transfers} {recipient} {close} {refreshWallet} bind:sending/>
+        <TokenSend {snapshot} {unit} {payments} transfers={payments.transfers} {recipient} {close} {refreshWallet} bind:sending/>
       {/if}
     {/key}
   {:else if panel === 'Receive'}

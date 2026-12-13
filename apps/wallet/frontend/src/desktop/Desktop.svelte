@@ -190,7 +190,7 @@
         receipt: owner => payment('transfer', { owner, request: { kind: 'receipt' } }),
       },
       quote: (amount, balance) => payment('payment_quote', { amount, balance }),
-      search: term => payment('find_recipients', { term }),
+      search: (term, unit) => payment('find_recipients', { term, solana: unit !== 'ORN' }),
       pictures: addresses => payment('recipient_pictures', { addresses }),
       picture: name => network('chat_picture', { name }),
       submit: (owner, review, password, remember) =>
