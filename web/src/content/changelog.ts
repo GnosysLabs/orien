@@ -27,6 +27,17 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-13',
+    products: ['network', 'orien', 'validators'],
+    version: '1.11.3',
+    title: 'Faster share checks on validators',
+    changes: [
+      'A validator checks each work share once, even when copies arrive from the miner and the other validators at the same moment.',
+      'Validators keep their share-checking machinery ready instead of setting it up for every connection, and run fewer checks at once, which turned out faster. A busy validator could otherwise fall behind and stay there.',
+      'Validators that update themselves need do nothing.',
+    ],
+  },
+  {
+    date: '2026-12-13',
     products: ['wallet', 'marketplace'],
     version: '1.12.27',
     title: 'Rays on every post',

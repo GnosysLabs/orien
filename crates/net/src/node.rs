@@ -384,7 +384,12 @@ fn look_up_validators(shared: Arc<Shared>) {
 
 /// How many RandomX shares this validator checks at once, so checking never
 /// takes every processor. More wait their turn, for up to `SHARE_WAIT`.
-const SHARE_CHECKS: usize = 4;
+/// Half the processors: on the launch seats' six cores, four checks at once
+/// each took four times as long as one alone, so four were no faster and
+/// left voting nothing (orien-3, 13 December 2026).
+fn share_checks() -> usize {
+    thread::available_parallelism().map_or(1, |n| n.get() / 2).max(1)
+}
 /// Well under the five seconds a miner waits for an answer. A miner that
 /// gives up on an answer drops the connection and sends the share again on
 /// a new one, while this validator still checks the first: once it fell
@@ -405,9 +410,9 @@ impl ShareCheck {
     fn wait(patience: Duration) -> Option<ShareCheck> {
         let checking = CHECKING.lock().unwrap_or_else(|p| p.into_inner());
         let (mut checking, waited) = CHECK_DONE
-            .wait_timeout_while(checking, patience, |checking| *checking >= SHARE_CHECKS)
+            .wait_timeout_while(checking, patience, |checking| *checking >= share_checks())
             .unwrap_or_else(|p| p.into_inner());
-        if waited.timed_out() && *checking >= SHARE_CHECKS {
+        if waited.timed_out() && *checking >= share_checks() {
             return None;
         }
         *checking += 1;
@@ -505,11 +510,15 @@ impl Shared {
                 if math == Math::RandomX {
                     let seed = *self.seed.read().unwrap();
                     // One already checked, as most are once another
-                    // validator has passed it on, costs nothing; a new one
-                    // waits its turn.
-                    let _turn = match orien_ledger::work::judged(math, &seed, &share) {
-                        Some(_) => None,
-                        None => match ShareCheck::wait(SHARE_WAIT) {
+                    // validator has passed it on, costs nothing, and so does
+                    // a copy of one being checked right now: it waits for
+                    // that answer without taking a turn. A new one waits its
+                    // turn.
+                    let free = orien_ledger::work::judged(math, &seed, &share).is_some()
+                        || orien_ledger::work::judging(&seed, &share);
+                    let _turn = match free {
+                        true => None,
+                        false => match ShareCheck::wait(SHARE_WAIT) {
                             Some(turn) => Some(turn),
                             None => return Response::Unavailable("busy checking shares; send it again in a moment".into()),
                         },
