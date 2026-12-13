@@ -124,8 +124,8 @@ const OFFICIAL: Record<string, { name: string; official_note: string }> = {
     official_note: 'Referral rewards are paid from this address.',
   },
   'ba3fae1cf412288929f49018874c6c9559bf8eeaac8c1223acfc5cc8d026b8ad': {
-    name: 'Orien X Promo',
-    official_note: 'Earn 10 free ORN rewards are paid from this address.',
+    name: 'Orien Rays',
+    official_note: 'Rays rewards for Community and group chat activity are paid from this address every Sunday.',
   },
   'c5020fd3c69c5c275bf47fccc5201518adeadee94697ed0f4f3ab9f60aa1343b': {
     name: 'Orien Red Envelope',
