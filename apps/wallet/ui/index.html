@@ -1086,7 +1086,9 @@
   .sk-tabs { margin: 0 0 18px; }
   .sk-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
   .sk-figs.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  body.phone .sk-figs.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sk-figs.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  body.phone .sk-figs.four, body.phone .sk-figs.five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.phone .sk-figs.five > div:last-child { grid-column: 1 / -1; }
   .sk-figs > div { min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
   .sk-figs span { display: block; font-size: 12px; color: var(--dim); }
   .sk-figs b { display: block; margin-top: 4px; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -6225,7 +6227,7 @@
         <p class="fineprint">Orien checks every validator before the app offers it. <a href="#" id="sk-guide">How to run a validator</a></p>
       </div>
       <div id="sk-own" hidden>
-        <div class="sk-figs four"><div><span>Your stake</span><b id="sk-own-stake" data-no-i18n>—</b></div><div><span>Staked behind you</span><b id="sk-own-behind" data-no-i18n>—</b></div><div><span>Backers</span><b id="sk-own-backers" data-no-i18n>—</b></div><div><span>Room left</span><b id="sk-own-room" data-no-i18n>—</b></div></div>
+        <div class="sk-figs five"><div><span>Your stake</span><b id="sk-own-stake" data-no-i18n>—</b></div><div><span>Staked behind you</span><b id="sk-own-behind" data-no-i18n>—</b></div><div><span>Backers</span><b id="sk-own-backers" data-no-i18n>—</b></div><div><span>Room left</span><b id="sk-own-room" data-no-i18n>—</b></div><div><span>Earned</span><b id="sk-own-earned" data-no-i18n>—</b></div></div>
         <div class="sk-box">
           <b>Commission</b>
           <p>The share you keep of what ORN staked behind you earn.</p>
@@ -22391,11 +22393,16 @@
   const skFailing = (listed) => (listed.checks || []).filter((c) => !c.ok);
   // What this wallet's staking earned: its shares of fees and new ORN that
   // came from behind `account`, or from behind every validator.
+  // A validator's own wallet also earns as the validator: its commission
+  // and its own stake's share, which arrive with no one named.
   function skEarned(account) {
+    const me = view && view.address;
+    const runs = !!(sk.now && (sk.now.own || sk.now.own_stake));
     let sum = 0n;
     for (const e of entries) {
-      if (e.direction !== "received" || e.kind !== "fees" || !e.counterparty) continue;
-      if (account && e.counterparty !== account) continue;
+      if (e.direction !== "received" || e.kind !== "fees") continue;
+      const from = e.counterparty || (runs ? me : null);
+      if (!from || (account && from !== account)) continue;
       sum += skUnits(e.amount) || 0n;
     }
     return sum;
@@ -22521,10 +22528,12 @@
     const why = failing.map((c) => `<li>${SK_BAD}<div>${SK_FAIL[c.id] || esc(c.says)}</div></li>`);
     if (!failing.length && !sk.dir.open) why.push(`<li>${SK_BAD}<div>Staking hasn't opened yet.</div></li>`);
     for (const note of o.notes || []) why.push(`<li>${SK_BAD}<div>${note}</div></li>`);
-    const earned = o.amount ? skEarned(v.account) : 0n;
+    const earned = o.amount || o.yours ? skEarned(v.account) : 0n;
+    // On your own validator, what you have there is your own stake.
+    const amount = o.yours ? o.amount || (BigInt(v.own_stake || "0") > 0n ? skShow(BigInt(v.own_stake)) : null) : o.amount;
     return `<div class="sk-card${v.stakeable ? "" : " off"}">
         <div class="sk-who big">${skFace(v.account)}<div class="sk-name${sk.more.has(v.account) ? " open" : ""}"><b data-no-i18n>${esc(who.name)}</b><small data-no-i18n>${esc(who.bio || (who.named ? short(v.account) : ""))}</small>${who.bio ? `<button class="sk-more" type="button" data-sk-more="${v.account}" hidden>${sk.more.has(v.account) ? "Show less" : "Show more"}</button>` : ""}</div>${o.yours ? '<span class="sk-tag">Yours</span>' : ""}</div>
-        <div class="sk-nums"><span><span>Commission</span>${v.commission_set === false ? "<b>Not set</b>" : `<b data-no-i18n>${esc(v.commission_percent)}%</b>`}</span><span><span>Staked</span><b data-no-i18n>${esc(skBrief(skShow(size)))}</b></span><span><span>Backers</span><b data-no-i18n>${Number(v.backers) || 0}</b></span>${o.amount ? `<span><span>You</span><b data-no-i18n>${esc(skBrief(o.amount))}</b></span>` : ""}${earned > 0n ? `<span><span>Earned</span><b data-no-i18n>${esc(skBrief(skShow(earned)))}</b></span>` : ""}${who.operator ? `<span><span>Run by</span><b data-no-i18n>${esc(who.operator)}</b></span>` : ""}${skWeb(who)}</div>
+        <div class="sk-nums"><span><span>Commission</span>${v.commission_set === false ? "<b>Not set</b>" : `<b data-no-i18n>${esc(v.commission_percent)}%</b>`}</span><span><span>Staked</span><b data-no-i18n>${esc(skBrief(skShow(size)))}</b></span><span><span>Backers</span><b data-no-i18n>${Number(v.backers) || 0}</b></span>${amount ? `<span><span>${o.yours ? "Your stake" : "You"}</span><b data-no-i18n>${esc(skBrief(amount))}</b></span>` : ""}${earned > 0n ? `<span><span>Earned</span><b data-no-i18n>${esc(skBrief(skShow(earned)))}</b></span>` : ""}${who.operator ? `<span><span>Run by</span><b data-no-i18n>${esc(who.operator)}</b></span>` : ""}${skWeb(who)}</div>
         ${o.fresh || ""}
         ${why.length ? `<ul class="sk-why">${why.join("")}</ul>` : `<div class="sk-good">${SK_OK}<span>Passes every check</span></div>`}
         ${o.acts ? `<div class="sk-acts">${o.acts}</div>` : ""}
@@ -22564,10 +22573,15 @@
   function skPaintOwn() {
     const own = sk.now && sk.now.own;
     if (!own) return;
-    $("sk-own-stake").textContent = skBrief(own.own);
-    $("sk-own-behind").textContent = skBrief(own.delegated);
-    $("sk-own-backers").textContent = String(own.backers);
-    $("sk-own-room").textContent = skBrief(own.room);
+    // Orien Network's list counts this hour's stakes at once; the network's
+    // own figures are of the last checkpoint.
+    const live = skListed(own.account);
+    const units = (text) => skBrief(skShow(BigInt(text || "0")));
+    $("sk-own-stake").textContent = live ? units(live.own_stake) : skBrief(own.own);
+    $("sk-own-behind").textContent = live ? units(live.staked_behind) : skBrief(own.delegated);
+    $("sk-own-backers").textContent = String(live ? Number(live.backers) || 0 : own.backers);
+    $("sk-own-room").textContent = live ? units(live.room) : skBrief(own.room);
+    $("sk-own-earned").textContent = skBrief(skShow(skEarned(own.account)));
     // Never set, the network counts the most there is; that is no rate
     // anyone chose, so it is not shown as one.
     const rated = sk.now.rate_set !== false;
