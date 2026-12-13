@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
+  import Mark from '../../components/Mark.svelte';
   import Check from '@lucide/svelte/icons/check';
   import { display } from '../../preferences.svelte.ts';
   import type { Wheel } from '../../services/messages.ts';
@@ -155,7 +156,7 @@
   <p class="text">
     {#if spinning || busy}Good luck!
     {:else if last && current.can_spin}You won {last.orn} ORN. You have {left === 1 ? '1 more spin' : left + ' more spins'} today.
-    {:else if last}{last.status === 'paid' ? 'It’s in your wallet' : 'It’s on its way to your wallet'} {wallet(last.wallet)}.{#if !next}{' '}More spins in {until}.{/if}
+    {:else if last}{last.status === 'paid' ? 'It’s in your wallet' : 'It’s on its way to your wallet'} <span class="who"><Mark size={13}/>{wallet(last.wallet)}</span>.{#if !next}{' '}More spins in {until}.{/if}
     {:else if current.can_spin}Every spin wins, and the group chat sees what you won.
     {:else if current.reason}{current.reason.charAt(0).toUpperCase() + current.reason.slice(1)}.{/if}
   </p>
@@ -238,6 +239,7 @@
   .ready small, .used small { color: var(--ink); }
   @keyframes ready { 50% { transform: scale(1.08); } }
   .foot { margin-top: 2px; color: var(--dim); font-size: 12px; line-height: 1.45; }
+  .who { display: inline-flex; align-items: center; gap: 4px; vertical-align: -2px; color: var(--ink); font-weight: 550; }
   .problem { margin: 12px 0 0; color: var(--dim); }
   .buttons { display: flex; gap: 8px; width: 100%; margin-top: 16px; }
   .buttons button { flex: 1; height: 38px; min-width: 0; }
