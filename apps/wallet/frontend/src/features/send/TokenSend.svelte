@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+  import Dropdown from '../../components/Dropdown.svelte';
   import CopyButton from '../../components/CopyButton.svelte';
   import { display } from '../../preferences.svelte.ts';
   import { amountProblem, isSolanaAddress, type SolanaUnit, type TransferQuote, type TransferReceipt, type Transfers } from '../../services/payments.ts';
@@ -149,10 +150,8 @@
       <label for={id + '-to'}>Solana {t('Address')}</label>
       <textarea id={id + '-to'} required disabled={quoting} rows="2" bind:value={input} spellcheck="false" autocomplete="off" autocapitalize="none"></textarea>
       {#if contacts.length}
-        <select aria-label={t('Contacts')} disabled={quoting} value={snapshot.contacts?.[to] ? to : ''} onchange={e => input = e.currentTarget.value}>
-          <option value="" disabled>{t('Contacts')}</option>
-          {#each contacts as [address, name]}<option value={address}>{name} · {compact(address)}</option>{/each}
-        </select>
+        <Dropdown label={t('Contacts')} disabled={quoting} value={to} onchange={address => input = address}
+          options={contacts.map(([address, name]) => ({ value: address, label: name + ' · ' + compact(address) }))}/>
       {/if}
       <label for={id + '-amount'}>{t('Amount')} · {unit}</label>
       <div class="amount">
@@ -174,7 +173,7 @@
   strong, dd { color: var(--ink); font-weight: 500; text-align: right; }
   h3 { font-size: 18px; color: var(--ink); font-weight: 540; }
   code, textarea { color: var(--quiet); overflow-wrap: anywhere; font: 12px/1.45 ui-monospace, monospace; user-select: text; -webkit-user-select: text; }
-  .amount, textarea, select { width: 100%; color: var(--ink); background: transparent; border-radius: 6px; border: 1px solid var(--stroke); padding: 9px; resize: none; }
+  .amount, textarea { width: 100%; color: var(--ink); background: transparent; border-radius: 6px; border: 1px solid var(--stroke); padding: 9px; resize: none; }
   .amount { padding: 4px 5px 4px 10px; }
   .amount:focus-within { border-color: var(--accent); }
   input { min-width: 0; flex: 1; font-size: 15px; outline: none; }

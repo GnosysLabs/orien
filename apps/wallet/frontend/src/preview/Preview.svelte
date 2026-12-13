@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Dropdown from '../components/Dropdown.svelte';
   import FlaskConical from '@lucide/svelte/icons/flask-conical';
   import App from '../App.svelte';
   import sky from '../../../ui/community/welcome.jpg?inline';
@@ -24,20 +24,7 @@
 
 <App {source} initial={preferences()} onPreferences={save}>
   {#snippet banner()}
-    <label class="select preview" lang="en">
-      <FlaskConical size={15} />
-      <span>{scenario}</span>
-      <ChevronDown size={14} />
-      <select aria-label="Preview scenario" bind:value={scenario}>
-        {#each scenarios as name}<option>{name}</option>{/each}
-      </select>
-    </label>
+    <Dropdown variant="plain" label="Preview scenario" icon={FlaskConical} value={scenario}
+      options={scenarios.map(value => ({ value, label: value, lang: 'en' }))} onchange={value => scenario = value}/>
   {/snippet}
 </App>
-
-<style>
-  .preview { color: var(--dim); gap: 6px; font-size: 12px; }
-  @media (max-width: 740px) {
-    .preview span { display: none; }
-  }
-</style>

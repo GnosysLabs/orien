@@ -5,7 +5,7 @@
   import History from '@lucide/svelte/icons/history';
   import ListFilter from '@lucide/svelte/icons/list-filter';
   import Sort from '@lucide/svelte/icons/arrow-down-up';
-  import Down from '@lucide/svelte/icons/chevron-down';
+  import Dropdown from '../../components/Dropdown.svelte';
   import type { Unit } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
   import { compact, directions, filters, groupDays, periods, type Filter, type Period, type Row } from './activity.ts';
@@ -47,25 +47,13 @@
 <section aria-labelledby="activity-title">
   <header>
     <h2 id="activity-title">{t('Activity')}{#if active && !settings.hidden}<span aria-live="polite">{entries.length}</span>{/if}</h2>
-    <label class="action select" class:filtered={filter !== 'All'}>
-      <ListFilter size={15}/>{filter === 'All' ? t('Filter') : t(filter)}
-      <select aria-label={t('Filter')} value={filter} onchange={e => setFilter(e.currentTarget.value as Filter)}>
-        {#each unit === 'ORN' ? filters : directions as option}<option value={option}>{t(option)}</option>{/each}
-      </select>
-    </label>
-    <label class="action select" class:filtered={period !== 'All time'}>
-      <Calendar size={14}/>{t(period)}
-      <select aria-label={t('Date')} bind:value={period}>
-        {#each periods as option}<option value={option}>{t(option)}</option>{/each}
-      </select>
-    </label>
-    <label class="action select">
-      <Sort size={14}/>{t(oldest ? 'Oldest first' : 'Newest first')}<Down size={12}/>
-      <select aria-label={t('Sort by')} bind:value={oldest}>
-        <option value={false}>{t('Newest first')}</option>
-        <option value={true}>{t('Oldest first')}</option>
-      </select>
-    </label>
+    <Dropdown variant="compact" label={t('Filter')} icon={ListFilter} value={filter} onchange={setFilter}
+      filtered={filter !== 'All'} text={filter === 'All' ? t('Filter') : undefined}
+      options={(unit === 'ORN' ? filters : directions).map(value => ({ value, label: t(value) }))}/>
+    <Dropdown variant="compact" label={t('Date')} icon={Calendar} value={period} onchange={value => period = value}
+      filtered={period !== 'All time'} options={periods.map(value => ({ value, label: t(value) }))}/>
+    <Dropdown variant="compact" label={t('Sort by')} icon={Sort} value={oldest} onchange={value => oldest = value}
+      options={[{ value: false, label: t('Newest first') }, { value: true, label: t('Oldest first') }]}/>
     {#if active && !settings.hidden}
       <button class="clear" onclick={clearFilters} aria-label={t('Clear') + ' · ' + t('Filter')}>{t('Clear')}</button>
       {#if party}
@@ -106,11 +94,9 @@
   .applied span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .clear { font-size: 12px; color: var(--dim); min-height: 26px; }
   .clear:hover { color: var(--ink); }
-  .select { padding: 0 8px; font-size: 12px; font-weight: 460; min-height: 26px; color: var(--quiet); border-radius: 5px; }
   .filtered { background: var(--selected); color: var(--ink); }
   h3 { display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 550; color: var(--quiet); min-height: 32px; padding: 0 12px; margin: 0 -12px; background: var(--rail); border-radius: 5px; }
   h3 span { font-weight: 420; color: var(--dim); }
   .day + .day { margin-top: 9px; }
   .more { display: block; margin: 16px auto; }
-  @media (max-width: 740px) { .select { min-height: 36px; } }
 </style>

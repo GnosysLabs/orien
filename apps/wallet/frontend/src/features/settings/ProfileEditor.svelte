@@ -1,5 +1,6 @@
 <script lang="ts">
   import { autoGrow } from '../../components/autoGrow.ts';
+  import Dropdown from '../../components/Dropdown.svelte';
   import SignIn from './SignIn.svelte';
   import { onMount, onDestroy } from 'svelte';
   import Camera from '@lucide/svelte/icons/camera';
@@ -125,13 +126,15 @@
       <label>X<input class="field" maxlength="64" placeholder="username" spellcheck="false" bind:value={form.x}/></label>
       <label>Discord<input class="field" maxlength="64" placeholder="username" spellcheck="false" bind:value={form.discord}/></label>
     </div>
-    <label>Who can message you
-      <select class="field" bind:value={form.messages_from}>
-        <option value="everyone">Everyone</option>
-        <option value="talked">People you’ve talked with</option>
-        <option value="nobody">No one</option>
-      </select>
-    </label>
+    <div class="privacy">
+      <span>Who can message you</span>
+      <Dropdown label="Who can message you" value={form.messages_from} onchange={value => form.messages_from = value}
+        options={[
+          { value: 'everyone', label: 'Everyone' },
+          { value: 'talked', label: 'People you’ve talked with' },
+          { value: 'nobody', label: 'No one' },
+        ]}/>
+    </div>
     </fieldset>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <div class="go">
@@ -157,14 +160,14 @@
   .remove:hover { color: var(--ink); }
   fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   form, fieldset { display: flex; flex-direction: column; gap: 16px; }
-  label { display: flex; flex-direction: column; gap: 7px; font-weight: 520; color: var(--ink); }
+  label, .privacy { display: flex; flex-direction: column; gap: 7px; font-weight: 520; color: var(--ink); }
   label small { font-weight: 400; color: var(--dim); font-size: 12px; }
   label small.bad { color: var(--danger, #e5675d); }
   h3 { margin: 10px 0 -8px; font-size: 14px; font-weight: 580; }
   .socials { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .field { min-width: 0; width: 100%; color: var(--ink); background: var(--background); padding: 8px 10px; border: 1px solid var(--stroke); border-radius: 6px; font: inherit; font-weight: 400; }
   .field:focus { outline: none; border-color: var(--accent); }
-  select.field { max-width: 280px; }
+  .privacy { max-width: 280px; }
   .go { display: flex; align-items: center; gap: 12px; }
   @media (max-width: 720px) { .socials { grid-template-columns: 1fr; } }
 </style>

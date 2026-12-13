@@ -6,7 +6,7 @@
   import User from '@lucide/svelte/icons/user-round';
   import Message from '@lucide/svelte/icons/message-circle';
   import Compass from '@lucide/svelte/icons/compass';
-  import { onMount } from 'svelte';
+  import { menuKey, popup } from '../../components/popup.ts';
   import type { MessageTarget } from '../messages/mailbox.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
   import { brief, failing, grouped, site, when } from '../../services/staking.ts';
@@ -32,16 +32,9 @@
   let open = $state(false);
   // The face opens a small menu: who runs it, and where to go from here.
   let menu = $state(false);
-  let box = $state<HTMLElement>();
+  let trigger = $state<HTMLButtonElement>();
   const operator = $derived(listed?.operator?.name ? listed.operator : null);
   const items = $derived(!!(operator && (profile || (message && operator.id))) || !!explore);
-  function outside(event: Event) { if (menu && event.target instanceof Node && !box?.contains(event.target)) menu = false; }
-  function keys(event: KeyboardEvent) { if (menu && event.key === 'Escape') { event.stopPropagation(); menu = false; } }
-  onMount(() => {
-    document.addEventListener('pointerdown', outside, true);
-    document.addEventListener('keydown', keys, true);
-    return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', keys, true); };
-  });
   function go(action: () => void) { menu = false; action(); }
   let tall = $state(false);
   let words = $state<HTMLElement>();
@@ -50,22 +43,12 @@
 
 <article class:off={listed ? !listed.stakeable : false}>
   <div class="who">
-    <div class="face" bind:this={box}>
+    <div class="face">
       {#if items}
-        <button class="pic" aria-label={who.name} aria-haspopup="menu" aria-expanded={menu} onclick={() => menu = !menu}>
+        <button bind:this={trigger} onkeydown={menuKey} class="pic" aria-label={who.name} aria-haspopup="menu" aria-expanded={menu} onclick={() => menu = !menu}>
           <Avatar name={who.name} file={who.picture} load={picture} size={74}/>
         </button>
       {:else}<Avatar name={who.name} file={who.picture} load={picture} size={74}/>{/if}
-      {#if menu}
-        <div class="menu" role="menu">
-          {#if operator}
-            <div class="op"><Avatar name={operator.name!} file={operator.picture} load={picture} size={30}/><div><small>Run by</small><b>{operator.name}</b></div></div>
-            {#if profile}<button role="menuitem" onclick={() => go(() => profile!(operator.name!))}><User size={15}/>View profile</button>{/if}
-            {#if message && operator.id}<button role="menuitem" onclick={() => go(() => message!({ person: { id: operator.id!, name: operator.name!, picture: operator.picture } }))}><Message size={15}/>Message</button>{/if}
-          {/if}
-          {#if explore}<button role="menuitem" onclick={() => go(() => explore!(account))}><Compass size={15}/>View in Explorer</button>{/if}
-        </div>
-      {/if}
     </div>
     <div class="name">
       <b>{who.name}</b>
@@ -76,6 +59,16 @@
     </div>
     {#if amount}<div class="amount"><b>{brief(amount)}</b><small>ORN</small></div>{/if}
   </div>
+  {#if menu && trigger}
+    <div class="dropdown" role="menu" aria-label={who.name} use:popup={{ trigger, close: () => menu = false }}>
+      {#if operator}
+        <div class="op"><Avatar name={operator.name!} file={operator.picture} load={picture} size={30}/><div><small>Run by</small><b>{operator.name}</b></div></div>
+        {#if profile}<button role="menuitem" onclick={() => go(() => profile!(operator.name!))}><User size={15}/>View profile</button>{/if}
+        {#if message && operator.id}<button role="menuitem" onclick={() => go(() => message!({ person: { id: operator.id!, name: operator.name!, picture: operator.picture } }))}><Message size={15}/>Message</button>{/if}
+      {/if}
+      {#if explore}<button role="menuitem" onclick={() => go(() => explore!(account))}><Compass size={15}/>View in Explorer</button>{/if}
+    </div>
+  {/if}
   {#if listed || net}
     <div class="nums">
       <span>Commission <b>{listed && !listed.commission_set ? 'Not set' : (rate ?? '—') + '%'}</b></span>
@@ -100,13 +93,9 @@
   article { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 18px; }
   article.off > :is(.who, .nums) { opacity: .55; }
   .who { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
-  .face { position: relative; flex: none; }
+  .face { flex: none; }
   .pic { display: block; padding: 0; border-radius: 50%; }
   .pic:hover { filter: brightness(1.1); }
-  .menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 6; min-width: 200px; padding: 5px; display: flex; flex-direction: column;
-    background: var(--panel); border: 1px solid var(--stroke); border-radius: 10px; box-shadow: 0 8px 24px #0004; }
-  .menu button { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 6px; font-size: 13px; text-align: left; color: var(--ink); }
-  .menu button:hover { background: var(--surface); }
   .op { display: flex; align-items: center; gap: 9px; padding: 6px 8px 9px; margin-bottom: 4px; border-bottom: 1px solid var(--divider); }
   .op div { display: grid; min-width: 0; }
   .op small { color: var(--dim); font-size: 11.5px; }

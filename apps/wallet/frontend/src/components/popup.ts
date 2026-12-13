@@ -1,0 +1,73 @@
+type Popup = { trigger: HTMLButtonElement; close: () => void; align?: 'start' | 'end' };
+
+export function menuKey(event: KeyboardEvent & { currentTarget: HTMLButtonElement }) {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    event.currentTarget.click();
+  }
+}
+
+// Keep popups in the wallet's theme and outside the scrolling panel's clipping area.
+export function popup(panel: HTMLElement, { trigger, close, align = 'start' }: Popup) {
+  const menu = panel.getAttribute('role') === 'menu';
+  function place() {
+    const rect = trigger.getBoundingClientRect();
+    const edge = 8, gap = 5;
+    const above = rect.top - gap - edge;
+    const below = window.innerHeight - rect.bottom - gap - edge;
+    panel.style.setProperty('--trigger-width', rect.width + 'px');
+    const up = below < Math.min(320, panel.scrollHeight + 2) && above > below;
+    panel.style.maxHeight = Math.min(320, up ? above : below) + 'px';
+    const left = align === 'end' ? rect.right - panel.offsetWidth : rect.left;
+    panel.style.left = Math.max(edge, Math.min(left, window.innerWidth - panel.offsetWidth - edge)) + 'px';
+    panel.style.top = (up ? rect.top - gap - panel.offsetHeight : rect.bottom + gap) + 'px';
+  }
+
+  function outside(event: Event) {
+    if (event.target instanceof Node && !panel.contains(event.target) && !trigger.contains(event.target)) close();
+  }
+  function scroll(event: Event) {
+    if (event.target instanceof Node && event.target.contains(trigger)) close();
+  }
+  function keys(event: KeyboardEvent) {
+    if (event.isComposing) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      trigger.focus({ preventScroll: true });
+    } else if (menu && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      const items = Array.from(panel.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:enabled'));
+      if (!items.length) return;
+      const index = items.findIndex(item => item === document.activeElement);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+        : event.key === 'ArrowDown' ? index + 1 : index <= 0 ? items.length - 1 : index - 1;
+      items[next % items.length]?.focus();
+    }
+  }
+
+  place();
+  const observer = new ResizeObserver(place);
+  observer.observe(trigger);
+  observer.observe(panel);
+  if (menu) panel.querySelector<HTMLElement>('[role="menuitem"]:enabled')?.focus({ preventScroll: true });
+  document.addEventListener('pointerdown', outside, true);
+  document.addEventListener('focusin', outside, true);
+  document.addEventListener('keydown', keys, true);
+  document.addEventListener('scroll', scroll, true);
+  window.addEventListener('resize', place);
+  window.addEventListener('blur', close);
+  return {
+    destroy() {
+      observer.disconnect();
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside, true);
+      document.removeEventListener('keydown', keys, true);
+      document.removeEventListener('scroll', scroll, true);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('blur', close);
+    },
+  };
+}
