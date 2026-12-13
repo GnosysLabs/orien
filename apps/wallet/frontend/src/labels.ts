@@ -1,5 +1,12 @@
 // Only UI copy is translated. Names, addresses and quantities never enter the dictionary.
 export const labels = [
+  'Checkpoints', 'Next checkpoint', 'Top wallets', 'Network hashrate', 'ORN released',
+  'Miners last hour', 'Wallets holding ORN', 'Agreed by', 'Agreed',
+  "Didn't answer", 'Not answering', 'Running', 'Launch validator', 'Validator', 'Not recorded',
+  'An address, a name or a checkpoint number', 'Miners paid', 'ORN held', 'payments sent', 'staked',
+  'The latest 500', 'This hour', 'Mining rewards', 'Fingerprints', "This checkpoint's fingerprint",
+  'State after it: every account\'s balance, as one fingerprint', 'The checkpoint before it',
+  'No checkpoints yet.', 'No wallets yet.', 'Nothing here yet.', "That isn't on the network yet.",
   'Your wallets', 'Search wallets', 'Your address', 'Send only SOL or USDC on Solana to this address.',
   'Wallet', 'Contacts', 'Mining', 'Staking', 'Explorer', 'Community',
   'Messages', 'Feed', 'Settings', 'Send', 'Receive', 'Confirmed', 'More', 'Total',

@@ -40,7 +40,7 @@ export default defineConfig(({ mode }) => ({
     },
   ],
   base: './',
-  server: { host: '127.0.0.1', fs: { allow: [import.meta.dirname, ui] } },
+  server: { host: '127.0.0.1', fs: { allow: [import.meta.dirname, ui, resolve(import.meta.dirname, '../../../web/src/lib/explorer-data.ts')] } },
   define: { __ORIEN_PACKS__: JSON.stringify(readPacks()) },
   build: {
     // Explicitly target the WebViews we support instead of Vite's newer defaults.

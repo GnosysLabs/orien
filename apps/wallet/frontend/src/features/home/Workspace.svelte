@@ -11,14 +11,15 @@
   import CurrencyTabs from './CurrencyTabs.svelte';
   import Activity from '../activity/Activity.svelte';
   import { activitySearch, indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
-  import type { Panel } from './panels.ts';
+  import Explorer from '../explorer/Explorer.svelte';
+  import type { Destination, Panel } from './panels.ts';
   import Sidebar from './Sidebar.svelte';
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
 
   let { snapshot, banner, onCurrency, controls }: {
     controls?: WalletControls;
-    snapshot: Snapshot; banner?: Snippet; onCurrency?: (unit: Unit) => void;
+    snapshot: Snapshot; banner?: Snippet<[boolean?]>; onCurrency?: (unit: Unit) => void;
   } = $props();
   const { t, settings } = display();
   const panelId = $props.id();
@@ -29,7 +30,23 @@
   const slim = $derived(split && (compact ? !drawer : settings.collapsed));
   const overlay = $derived(compact && drawer);
   $effect(() => { if (!compact) drawer = false; });
-  let main: HTMLElement;
+  let main = $state<HTMLElement>();
+  let exploring = $state(false);
+  let explorer = $state<Explorer>();
+  let savedScroll = 0;
+
+  export function refreshExplorer() {
+    if (!explorer) return false;
+    void explorer.refresh();
+    return true;
+  }
+
+  async function leaveExplorer() {
+    exploring = false;
+    drawer = false;
+    await tick();
+    if (main) main.scrollTop = savedScroll;
+  }
   let input = $state<HTMLInputElement>();
   let searching = $state(false);
   let term = $state('');
@@ -69,7 +86,7 @@
     clearFilters();
     party = address;
     panel = null;
-    main.scrollTop = 0;
+    if (main) main.scrollTop = 0;
   }
 
   // Show an example of the split view only in the stand-alone preview.
@@ -82,7 +99,7 @@
   let lastPanel = $state<Panel>('Payment details');
   const restore = $derived(lastPanel === 'Payment details' && !filtered.length ? 'Notifications' : lastPanel);
   const toggleLabel = $derived(shown ? t('Close') : t('Open') + ' · ' + t(restore));
-  let toggle: HTMLButtonElement;
+  let toggle = $state<HTMLButtonElement>();
   let inspector = $state<HTMLDivElement>();
 
   function closeInspector() {
@@ -90,7 +107,7 @@
     lastPanel = shown;
     panel = null;
     if (inspector?.contains(document.activeElement)) {
-      toggle.focus({ preventScroll: true });
+      toggle?.focus({ preventScroll: true });
     }
   }
 
@@ -105,17 +122,26 @@
     period = 'All time';
     tokenFilter = 'All';
     party = undefined;
-    main.scrollTop = 0;
+    if (main) main.scrollTop = 0;
   }
 
-  function open(next: Panel) {
+  function open(next: Destination) {
     drawer = false;
+    if (next === 'Explorer') {
+      if (exploring) explorer?.home();
+      else {
+        savedScroll = main?.scrollTop ?? 0;
+        exploring = true;
+      }
+      return;
+    }
+    if (exploring) void leaveExplorer();
     if (next === 'Payment details') {
       const row = selected ?? filtered[0];
       if (row) select(row);
       return;
     }
-    if (next === 'Mining' || next === 'Staking' || next === 'Explorer' || next === 'Your wallet') {
+    if (next === 'Mining' || next === 'Staking' || next === 'Your wallet') {
       if (asset.unit !== 'ORN') reset();
     }
     panel = next;
@@ -149,6 +175,11 @@
 
   function keyboard(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
+    if (exploring) {
+      if (overlay && event.key === 'Escape') drawer = false;
+      else if (!overlay) explorer?.keyboard(event);
+      return;
+    }
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       void search();
@@ -158,7 +189,7 @@
       else if (shown) closeInspector();
       else if (party) party = undefined;
     } else if (split && (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
-      event.target instanceof HTMLButtonElement && main.contains(event.target) && event.target.hasAttribute('data-payment')) {
+      event.target instanceof HTMLButtonElement && main?.contains(event.target) && event.target.hasAttribute('data-payment')) {
       const buttons = Array.from(main.querySelectorAll<HTMLButtonElement>('[data-payment]'));
       const next = buttons[buttons.indexOf(event.target) + (event.key === 'ArrowDown' ? 1 : -1)];
       event.preventDefault();
@@ -169,20 +200,30 @@
 </script>
 
 <svelte:window bind:innerWidth={width} onkeydown={keyboard}/>
-<div class="workspace" class:wide={!compact && !settings.collapsed} class:details={!!shown && split} class:slim>
+<div class="workspace" class:wide={!compact && !settings.collapsed} class:details={!exploring && !!shown && split} class:slim>
   {#if split || drawer}
     {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
     <div class="rail" class:overlay>
-      <Sidebar {snapshot} {slim} {controls} panel={shown} {open} reset={() => reset()}
+      <Sidebar {snapshot} {slim} {controls} panel={exploring ? 'Explorer' : shown} {open} reset={() => exploring ? leaveExplorer() : reset()}
         close={() => { if (compact) drawer = false; else settings.collapsed = true; }}/>
     </div>
   {/if}
 
-  <header data-tauri-drag-region inert={overlay}>
+  {#snippet menu()}
     {#if slim || !split}
       <button class="icon" aria-label={t('Open') + ' · ' + t('Wallet')} aria-expanded="false"
         title={t('Open') + ' · ' + t('Wallet')} onclick={() => { if (compact) drawer = true; else settings.collapsed = false; }}><PanelLeft size={17}/></button>
     {/if}
+  {/snippet}
+
+  {#if exploring}
+    <div class="explorer" inert={overlay}>
+      <Explorer bind:this={explorer} {menu} {banner} read={controls?.explore}
+        contacts={settings.hidden ? undefined : snapshot.contacts} exit={leaveExplorer}/>
+    </div>
+  {:else}
+  <header data-tauri-drag-region inert={overlay}>
+    {@render menu()}
     <CurrencyTabs {choices} active={asset.unit} {panelId} change={next => {
       const restorePanel = shown;
       reset(next);
@@ -194,7 +235,7 @@
       <div class="field">
         <Search size={15}/>
         <input bind:this={input} aria-label={t('Search')} placeholder={t('Search')} bind:value={term}
-          autocomplete="off" spellcheck="false" oninput={() => main.scrollTop = 0}/>
+          autocomplete="off" spellcheck="false" oninput={() => { if (main) main.scrollTop = 0; }}/>
         <button class="icon" aria-label={t('Clear')} onclick={endSearch}><X size={14}/></button>
       </div>
     {:else}
@@ -229,6 +270,7 @@
       </div>
     {/if}
   </div>
+  {/if}
 </div>
 
 <style>
@@ -238,6 +280,9 @@
     grid-template: 50px minmax(0, 1fr) / var(--left) minmax(0, 1fr) var(--right);
   }
   .wide { --left: 224px; }
+  .explorer { grid-area: 1 / 2 / -1 / -1; min-width: 0; min-height: 0; }
+  .slim .explorer { grid-column-start: 1; --inset: 60px; }
+  :global(.desktop) .workspace:not(.wide) .explorer { --traffic: 96px; }
   .slim { --left: 60px; }
   .slim .rail { grid-row-start: 2; }
   .slim header { grid-column-start: 1; padding-left: 15px; }

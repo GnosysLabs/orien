@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { activitySearch, displayedAmount, matches, indexActivity, startOfPeriod } from '../src/features/activity/activity.ts';
+import { loadPage, orn, searchTarget } from '../src/services/explorer.ts';
 import { formatAmount } from '../src/services/amount.ts';
 import { observeWallet, type Snapshot, type WalletState } from '../src/services/wallet.ts';
 import { tauriSource, type WalletBridge } from '../src/services/tauri.ts';
@@ -50,6 +51,18 @@ test('date filters include the current calendar day and direction applies across
   const { entries } = sampleSnapshot('Sample data', now);
   assert.equal(entries.filter(e => matches(e, 'Sent') && matches(e, 'Staking')).length, 2);
   assert.equal(entries.filter(e => matches(e, 'Received') && matches(e, 'Mining')).length, 2);
+});
+
+test('Explorer separates address and checkpoint queries and rejects mismatched responses', async () => {
+  const address = 'ab'.repeat(32);
+  assert.deepEqual(searchTarget('  #42 '), { kind: 'checkpoint', epoch: 42 });
+  assert.deepEqual(searchTarget(address.toUpperCase()), { kind: 'address', address });
+  assert.equal(searchTarget('/address/' + address), undefined);
+  assert.equal(orn('1250998010090245001'), '1,250,998,010.090245001');
+  await assert.rejects(loadPage(async () => ({ address: 'cd'.repeat(32), activity: [] }),
+    { kind: 'address', address }), error => error === 'unavailable');
+  await assert.rejects(loadPage(async () => ({ checkpoint: { epoch: 5 }, validators: [] }),
+    { kind: 'checkpoint', epoch: 4 }), error => error === 'unavailable');
 });
 
 test('history is read after reconciliation and discarded on account mismatch', async () => {

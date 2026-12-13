@@ -1,3 +1,4 @@
+import { sampleExplorer } from './explorer.ts';
 import type { ActivityEntry, Snapshot, WalletSource } from '../services/wallet.ts';
 
 export const scenarios = ['Sample data', 'Incoming payment', 'Empty wallet', 'Catching up', 'Offline'] as const;
@@ -81,6 +82,7 @@ export function sampleSource(scenario: Scenario): WalletSource {
   const balances = [sampleSnapshot(scenario).overview.balance, '3,250', '41.005'];
   return {
     controls: {
+      explore: sampleExplorer(),
       choose(address) {
         const found = wallets.find(w => w.address === address);
         if (found) { active = found; notify?.(); }

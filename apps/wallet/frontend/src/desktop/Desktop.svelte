@@ -96,7 +96,24 @@
     } finally { unlocking = false; }
   }
 
+  let workspace = $state<Workspace>();
+  function manualRefresh() {
+    if (!workspace?.refreshExplorer()) void refresh();
+  }
+
   const controls: WalletControls = {
+    async explore(query) {
+      if (!bridge || !profile) throw 'locked';
+      const version = revision;
+      try {
+        const result = await bridge.core.invoke('read_explorer', { generation, query });
+        if (version !== revision) throw 'locked';
+        return result;
+      } catch (error) {
+        if (version === revision && error === 'locked') lock();
+        throw error;
+      }
+    },
     async balances() {
       if (!bridge || !profile || settings.hidden) return {};
       const version = revision;
@@ -185,7 +202,7 @@
     if (!generation || !event.metaKey) return;
     switch (event.key.toLowerCase()) {
       case 'l': event.preventDefault(); lock(); break;
-      case 'r': event.preventDefault(); void refresh(); break;
+      case 'r': event.preventDefault(); manualRefresh(); break;
     }
   }
 
@@ -201,13 +218,14 @@
 <svelte:window onblur={onBlur} onfocus={onFocus} onkeydown={shortcut}/>
 <div class="orien desktop" data-theme={settings.theme} lang={settings.language}>
   {#if profile}
-    <Workspace {controls} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}>
-      {#snippet banner()}
+    <Workspace bind:this={workspace} {controls} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}>
+      {#snippet banner(explorerBusy?: boolean)}
+        {@const busy = explorerBusy ?? (refreshing || loadingTokens)}
         <div class="tools">
           <span title="Only Orien Wallet 1.x can make changes">Read-only</span>
-          {#if profile?.historyLocal && !refreshing && currency === 'ORN'}<span>Local history</span>{/if}
-          <button class="icon" disabled={refreshing || loadingTokens} aria-label="Refresh"
-            title="Refresh (⌘R)" onclick={refresh}><Refresh size={15} class={refreshing || loadingTokens ? 'turn' : ''}/></button>
+          {#if explorerBusy === undefined && profile?.historyLocal && !refreshing && currency === 'ORN'}<span>Local history</span>{/if}
+          <button class="icon" disabled={busy} aria-label="Refresh"
+            title="Refresh (⌘R)" onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>
           <button class="icon" title="Lock (⌘L)" aria-label="Lock" onclick={lock}><Lock size={15}/></button>
         </div>
       {/snippet}

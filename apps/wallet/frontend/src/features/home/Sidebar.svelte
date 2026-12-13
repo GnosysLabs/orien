@@ -15,10 +15,10 @@
   import WalletMenu from './WalletMenu.svelte';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
-  import type { Panel } from './panels.ts';
+  import type { Destination } from './panels.ts';
 
   let { snapshot, slim, panel, open, close, reset, controls }: {
-    snapshot: Snapshot; controls?: WalletControls; slim: boolean; panel: Panel | null; open: (panel: Panel) => void;
+    snapshot: Snapshot; controls?: WalletControls; slim: boolean; panel: Destination | null; open: (panel: Destination) => void;
     close: () => void; reset: () => void;
   } = $props();
   const { t, settings } = display();

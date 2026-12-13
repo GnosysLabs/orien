@@ -1,3 +1,5 @@
+import type { ExplorerRead } from './explorer.ts';
+
 // Subset of Overview and ActivityView in apps/wallet/src/lib.rs. Amounts
 // arrive formatted by Rust, with grouping and up to nine decimal places.
 export interface Overview {
@@ -44,6 +46,7 @@ export interface WalletSummary {
 }
 
 export interface WalletControls {
+  explore?: ExplorerRead;
   choose(address: string): void;
   balances(): Promise<Record<string, string>>;
 }

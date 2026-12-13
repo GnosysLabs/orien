@@ -42,8 +42,6 @@
   </header>
   {#if panel === 'Settings'}
     <Appearance/>
-  {:else if panel === 'Explorer'}
-    <Network overview={snapshot.overview}/>
   {:else if settings.hidden}
     <div class="empty"><button class="action" onclick={() => settings.hidden = false}>{t('Show balance')}</button></div>
   {:else if panel === 'Receive'}

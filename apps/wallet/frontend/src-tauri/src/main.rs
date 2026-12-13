@@ -2,6 +2,7 @@
 #[allow(dead_code)]
 #[path = "../../../src/activity.rs"]
 mod activity;
+mod explorer;
 #[allow(dead_code)]
 #[path = "../../../src/money.rs"]
 mod money;
@@ -196,6 +197,7 @@ fn main() {
             unlock,
             lock,
             check_session,
+            explorer::read_explorer,
             read_profile,
             wallet_balances,
             read_solana

@@ -1,0 +1,64 @@
+import type { Checkpoint, ExplorerRead, Overview, Top } from '../services/explorer.ts';
+
+// Browser-only example data. Every address is deliberately invalid on Orien.
+export function sampleExplorer(): ExplorerRead {
+  const epoch = 4218;
+  const started = Math.floor(Date.now() / 1000) - 1390;
+  const address = (index: number) => 'sample-orn-' + (98103732 + index * 755863).toString(16).repeat(7);
+  const units = (value: number) => String(BigInt(value) * 1000000000n);
+  const counts = [64, 49, 71, 58, 69, 37, 25, 41, 28, 36, 63, 47, 60, 89, 72, 94, 106, 69, 81, 59, 43, 67, 82, 57];
+  const validators = Array.from({ length: 16 }, (_, seat) => ({
+    seat, name: 'Validator ' + (seat + 1), up: true, epoch, agreed: 24, of: 24,
+    stake: units(25000 + 950 * seat), account: seat < 2 ? null : address(seat + 1),
+    known_as: [null, null, 'Northstar', 'Cascade', 'Bear Creek', 'Solstice'][seat] ?? null,
+  }));
+  function checkpoint(n: number): Checkpoint {
+    return {
+      epoch: n, payments: counts[n % counts.length]!, released: units(2500), time: started - (epoch - 1 - n) * 3600,
+      agreed: validators.map(v => v.seat), of: validators.length, round: 0,
+      state: 'sample-state-' + n, digest: 'sample-digest-' + n,
+    };
+  }
+  const page = (before: number, limit: number) => Array.from({ length: Math.min(limit, before) }, (_, i) => checkpoint(before - 1 - i));
+  const overview: Overview = {
+    epoch, epoch_started: started, epoch_seconds: 3600, mining: 'RandomX', validators,
+    checkpoints: page(epoch, 24),
+    miners: { epoch: epoch - 1, last_hour: 125, last_day: 228, hours: 24 },
+    hashrate: { epoch: epoch - 1, per_second: 3740000, hours: 6 },
+    supply: { cap: units(100000000), released: units(10545000), per_hour: units(2500), in_wallets: units(10545000),
+      staked: units(627000), stakers: 142, holding: 4821, holding_one: 3687, burned: '0' },
+  };
+  const top: Top = {
+    epoch: epoch - 1, in_wallets: overview.supply!.in_wallets, holding: 4821,
+    holders: Array.from({ length: 100 }, (_, i) => {
+      const amount = Math.floor(635245 / (1 + i / 4));
+      return { address: address(i), holds: units(amount), sent: 681 - i * 5, staked: validators[i - 1]?.stake ?? '0', share: amount / 10545000 };
+    }),
+  };
+  return async query => {
+    switch (query.kind) {
+      case 'overview': return overview;
+      case 'top': return top;
+      case 'checkpoints': return { checkpoints: page(query.before, 50), more: query.before > 50 };
+      case 'checkpoint': {
+        if (query.epoch >= epoch) throw 'not-found';
+        return { checkpoint: checkpoint(query.epoch), latest: epoch - 1, previous: checkpoint(query.epoch - 1).digest,
+          validators: validators.map(v => ({ ...v, agreed: true })),
+          rewards: { known: true, math: 'RandomX', since: 0, harder: null, fees: units(1), mined: units(2500),
+            miners: Array.from({ length: 125 }, (_, i) => ({ address: address(i), amount: units(20), part: .008 })),
+            stakers: [{ address: address(4), amount: units(1) }] },
+        };
+      }
+      case 'address': {
+        if (!query.address.startsWith('sample-orn-')) throw 'not-found';
+        const holder = top.holders.find(h => h.address === query.address);
+        return { address: query.address, balance: holder?.holds ?? units(1520), staked: holder?.staked ?? '0',
+          returning: '0', payments_made: holder?.sent ?? 1, more: false, since: 0, since_time: checkpoint(0).time,
+          activity: page(epoch, 12).map((c, i) => ({
+            epoch: c.epoch, time: c.time, kind: i === 1 ? 'sent' : 'mined',
+            counterparty: i === 1 ? address(24) : null, amount: units(i === 1 ? 375 : 20),
+          })) };
+      }
+    }
+  };
+}

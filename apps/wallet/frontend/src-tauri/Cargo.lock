@@ -2801,6 +2801,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-window-state",
+ "ureq",
 ]
 
 [[package]]
