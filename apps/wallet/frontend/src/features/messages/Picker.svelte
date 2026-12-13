@@ -77,6 +77,7 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(35px, 1fr)); max-height: min(32vh, 240px); overflow: auto; gap: 2px; }
   .categories { display: flex; gap: 3px; flex-wrap: wrap; }
   .grid .icon { font-size: 21px; min-height: 35px; }
-  .gifs { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: 50vh; gap: 5px; }
-  .gifs button { aspect-ratio: 1; border-radius: 7px; overflow: hidden; background: var(--selected); }
+  .gifs { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; max-height: 50vh; gap: 5px; }
+  .gifs button { position: relative; display: block; height: 0; padding: 0 0 100%; align-self: start; border-radius: 7px; overflow: hidden; background: var(--selected); }
+  .gifs button :global(span) { position: absolute; inset: 0; }
 </style>
