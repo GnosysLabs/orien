@@ -24,8 +24,10 @@
 :where(.orien) button:disabled { cursor: not-allowed; opacity: .62; }
 :where(.orien) svg { display: block; flex-shrink: 0; stroke-width: 1.65; }
 :where(.orien) :where(h1,h2,h3,p,dl,dd) { margin: 0; }
-:where(.orien) :where(button,select,input):focus-visible,
-:where(.orien) .select:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Focus = the element's own hairline border changes colour. No rings. */
+.orien :focus, .orien :focus-visible, .orien :focus-within { outline: none; }
+.orien :where(input, textarea, select, [contenteditable]):focus,
+.orien :where(.select, .field, label):focus-within { border-color: var(--accent); }
 :where(.orien) :where(.action,.select,.icon) {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   font-size: 12.5px; font-weight: 490; border-radius: 6px;
