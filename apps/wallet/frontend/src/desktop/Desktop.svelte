@@ -384,7 +384,6 @@
       <Mark size={42}/>
       <h1>Orien Wallet</h1>
       <div class="setup"><AddWallet first save={startWallet}/></div>
-      <button class="icon setup-lock" title="Lock (⌘L)" onclick={lock}><Lock size={14}/>Lock</button>
     </div>
   {:else if generation}
     <div class="empty" role="status">{t('Loading…')}</div>
@@ -406,8 +405,6 @@
 
 <style>
   .setup { width: min(340px, 90vw); margin: 28px auto 0; text-align: left; }
-  .setup-lock { position: absolute; top: 10px; right: 18px; padding-inline: 10px; }
-  .setup-lock:focus-visible { background: var(--surface); color: var(--ink); }
   .desktop { position: relative; }
   .drag { position: absolute; inset: 0 0 auto; height: 50px; }
   .locked { display: grid; justify-items: center; align-content: center; height: 100%; text-align: center; }
