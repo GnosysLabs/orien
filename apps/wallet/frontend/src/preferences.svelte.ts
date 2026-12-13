@@ -5,9 +5,9 @@ import { filters, type Filter } from './features/activity/activity.ts';
 declare const __ORIEN_PACKS__: Record<string, Pack>;
 export const packs = __ORIEN_PACKS__;
 export const themes = {
-  minimal: 'Dark', daylight: 'Light', pearl: 'Pearl', obsidian: 'Obsidian',
-  midnight: 'Midnight', aurora: 'Aurora', amethyst: 'Amethyst',
-  rose: 'Rosé', ruby: 'Ruby', ember: 'Ember',
+  minimal: 'Dark', obsidian: 'Obsidian',
+  alpenglow: 'Alpenglow', lagoon: 'Lagoon', nebula: 'Nebula', canopy: 'Canopy',
+  gilded: 'Gilded', sakura: 'Sakura', riviera: 'Riviera', groove: 'Groove',
 } as const;
 
 export type Theme = keyof typeof themes;

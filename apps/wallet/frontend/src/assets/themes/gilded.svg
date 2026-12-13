@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 320 260">
+  <defs>
+    <linearGradient id="foil" x1="0" y1="0" x2=".96" y2=".3">
+      <stop stop-color="#946028"/><stop offset=".23" stop-color="#fac872"/>
+      <stop offset=".48" stop-color="#fff4ae"/><stop offset=".76" stop-color="#be7928"/><stop offset="1" stop-color="#ffd779"/>
+    </linearGradient>
+    <linearGradient id="back" x2="0" y2="1">
+      <stop stop-color="#714325"/><stop offset=".45" stop-color="#2d1c17"/><stop offset="1" stop-color="#140f0c"/>
+    </linearGradient>
+    <g id="fan">
+      <path d="M0 0L-94-70l18-6-1-18 21-2 4-17 22 3 8-16 12 5 10-14 10 14 12-5 8 16 22-3 4 17 21 2-1 18 18 6Z" stroke="url(#foil)" stroke-width="2.5" fill="url(#back)"/>
+      <path d="M0 0L-77-94-56-96ZM0 0L-52-113-30-110ZM0 0L-22-126-10-121ZM0 0L10-121 22-126ZM0 0L30-110 52-113ZM0 0L56-96 77-94Z" fill="url(#foil)" opacity=".7"/>
+      <path d="M-94-70L0 0 94-70M-76-76L0 0 76-76M-68-92L0 0 68-92M-41-110L0 0 41-110M-16-122L0 0 16-122M0-134V0" stroke="url(#foil)" fill="none" stroke-width="1.5"/>
+      <path d="M0-92L9-58 0-20-9-58Z" fill="#231813" stroke="url(#foil)" stroke-width="2"/>
+      <path d="M0-75L4-58 0-41-4-58Z" fill="#ffdd83"/>
+    </g>
+    <g id="row">
+      <use xlink:href="#fan" x="-92"/><use xlink:href="#fan" x="92"/>
+    </g>
+  </defs>
+  <path d="M0 0h320v260H0z" fill="#231710"/>
+  <use xlink:href="#row" x="160" y="73"/>
+  <use xlink:href="#fan" x="160" y="151"/>
+  <use xlink:href="#row" x="160" y="216"/>
+  <use xlink:href="#fan" x="160" y="286"/>
+  <use xlink:href="#fan" x="-24" y="286"/>
+  <use xlink:href="#fan" x="344" y="286"/>
+</svg>

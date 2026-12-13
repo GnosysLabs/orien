@@ -50,7 +50,8 @@
     position: relative; padding: 0 8px; color: var(--dim); font-size: 13px;
     font-weight: 530; letter-spacing: .005em; outline-offset: -4px;
   }
-  button:hover, button[aria-selected="true"] { color: var(--ink); }
+  button:hover { color: var(--ink); }
+  button[aria-selected="true"] { color: var(--active-ink, var(--ink)); }
   button[aria-selected="true"]::after {
     content: ''; position: absolute; bottom: -1px; left: 3px; right: 3px;
     height: 2px; background: var(--accent); border-radius: 2px 2px 0 0;

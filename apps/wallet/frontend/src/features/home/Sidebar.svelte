@@ -72,35 +72,37 @@
     <WalletMenu {snapshot} {controls} {trigger} {slim} close={closeMenu}/>
   {/if}
   <div class="sections">
-    {#each groups as group}
-      {#if group.title}
-        {#if slim}<hr/>{:else}<h2>{t(group.title)}</h2>{/if}
-      {/if}
-      {#each group.links as [label, Icon]}
-        {@const future = (label === 'Feed' && !controls?.community) || (label === 'Staking' && !controls?.staking) || (label === 'Apps' && !controls?.apps)}
-        {@const current = label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}
-        {@const unread = label === 'Messages' && messagesUnread}
-        <div class:quick={label === 'Mining' && !!quick}>
-          <button class="link" class:current class:unread class:mining={label === 'Mining' && !!miner?.active && !settings.hidden} aria-current={current ? 'page' : undefined}
-            aria-label={unread ? t(label) + ' · ' + t('Unread') : slim ? t(label) : undefined} disabled={future} title={future && !slim ? t('Not available') : undefined}
-            onclick={() => { if (label === 'Wallet') reset(); else if (!future) open(label); }}>
-            <Icon size={slim ? 18 : 16}/>
-            {#if !slim}
-              <span>{t(label)}</span>
-              {#if label === 'Mining' && rate && !settings.hidden}
-                <small title={rate}>{rate}</small>
+    <div class="links">
+      {#each groups as group}
+        {#if group.title}
+          {#if slim}<hr/>{:else}<h2>{t(group.title)}</h2>{/if}
+        {/if}
+        {#each group.links as [label, Icon]}
+          {@const future = (label === 'Feed' && !controls?.community) || (label === 'Staking' && !controls?.staking) || (label === 'Apps' && !controls?.apps)}
+          {@const current = label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}
+          {@const unread = label === 'Messages' && messagesUnread}
+          <div class:quick={label === 'Mining' && !!quick}>
+            <button class="link" class:current class:unread class:mining={label === 'Mining' && !!miner?.active && !settings.hidden} aria-current={current ? 'page' : undefined}
+              aria-label={unread ? t(label) + ' · ' + t('Unread') : slim ? t(label) : undefined} disabled={future} title={future && !slim ? t('Not available') : undefined}
+              onclick={() => { if (label === 'Wallet') reset(); else if (!future) open(label); }}>
+              <Icon size={slim ? 18 : 16}/>
+              {#if !slim}
+                <span>{t(label)}</span>
+                {#if label === 'Mining' && rate && !settings.hidden}
+                  <small title={rate}>{rate}</small>
+                {/if}
               {/if}
-            {/if}
-          </button>
-          {#if label === 'Mining' && quick && miner}
-            {@const title = t(miner.active ? 'Stop mining' : 'Start mining')}
-            <button class="icon" {title} aria-label={title} disabled={!!miner.pending} onclick={toggleMining}>
-              {#if miner.active}<Square size={12}/>{:else}<Play size={13}/>{/if}
             </button>
-          {/if}
-        </div>
+            {#if label === 'Mining' && quick && miner}
+              {@const title = t(miner.active ? 'Stop mining' : 'Start mining')}
+              <button class="icon" {title} aria-label={title} disabled={!!miner.pending} onclick={toggleMining}>
+                {#if miner.active}<Square size={12}/>{:else}<Play size={13}/>{/if}
+              </button>
+            {/if}
+          </div>
+        {/each}
       {/each}
-    {/each}
+    </div>
   </div>
   <button class="link" class:current={panel === 'Settings'} aria-label={slim ? t('Settings') : undefined} onclick={() => open('Settings')}>
     <Settings size={slim ? 18 : 16}/>{#if !slim}<span>{t('Settings')}</span>{/if}
@@ -117,9 +119,18 @@
 </nav>
 
 <style>
-  nav { position: relative; z-index: 1; background: var(--rail); height: 100%; display: flex; flex-direction: column; border-right: 1px solid var(--stroke); }
+  nav { position: relative; z-index: 1; background: var(--rail) var(--rail-light, none); height: 100%; display: flex; flex-direction: column; border-right: 1px solid var(--stroke); }
   .rail-head { height: 50px; display: flex; align-items: center; justify-content: end; padding: 0 13px; flex: none; }
-  .sections { flex: 1; overflow-y: auto; min-height: 0; }
+  .sections { flex: 1; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
+  .links { flex: none; }
+  /* Let the scene shrink to the exact space left by navigation, even in the icon rail. */
+  .sections::after {
+    content: ''; flex: 1; max-height: 260px; margin-top: auto; pointer-events: none;
+    background: var(--scene, none) center / cover no-repeat;
+    -webkit-mask-image: linear-gradient(transparent, #000 21%, #000 76%, transparent);
+    mask-image: linear-gradient(transparent, #000 21%, #000 76%, transparent);
+  }
+  .slim .sections::after { max-height: 190px; }
   .link, .wallet, .connection { display: flex; align-items: center; text-align: left; gap: 10px; color: var(--dim); flex: none; }
   .wallet { margin: 11px 14px 15px; padding: 6px; border-radius: 5px; }
   strong { flex: 1; color: var(--ink); font-size: 14px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -133,7 +144,7 @@
   .link span { color: var(--quiet); }
   button:enabled:hover { background: var(--surface); }
   .current, .current:hover:enabled { background: var(--selected); }
-  .current, .current span { color: var(--ink); font-weight: 530; }
+  .current, .current span { color: var(--active-ink, var(--ink)); font-weight: 530; }
   .quick { display: flex; align-items: center; padding-right: 9px; }
   .quick .link { flex: 1; min-width: 0; margin-right: 2px; gap: 7px; }
   .mining :global(svg) { color: var(--good); }
@@ -142,7 +153,7 @@
   @keyframes brand-drift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
   .wordmark { display: inline-flex; align-items: center; gap: 0.26em; font-size: 15px; }
   .brand {
-    background-image: linear-gradient(115deg, #f4b6d4 0%, #b8c7ff 20%, #d3b6ff 38%, #a6ead6 56%, #f9dda4 74%, #f4b6d4 100%);
+    background-image: var(--brand, linear-gradient(115deg, #f4b6d4 0%, #b8c7ff 20%, #d3b6ff 38%, #a6ead6 56%, #f9dda4 74%, #f4b6d4 100%));
     background-size: 300% 300%;
     animation: brand-drift 12s ease-in-out infinite;
     -webkit-mask: var(--shape) center / contain no-repeat;
@@ -154,10 +165,10 @@
   .ah-brand { position: relative; display: flex; align-items: center; flex: none; }
   .ah-brand span { flex: none; }
   .ah-beat { position: absolute; left: calc(100% + 9px); top: 50%; margin-top: -3.5px; width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
-  .ah-beat.ok { background: #a6e3c6; animation: heartbeat 3.2s ease-in-out infinite; }
+  .ah-beat.ok { background: var(--status, #a6e3c6); animation: heartbeat 3.2s ease-in-out infinite; }
   @keyframes heartbeat {
-    0%, 100% { transform: scale(0.85); opacity: 0.7; box-shadow: 0 0 0 0 color-mix(in srgb, #a6e3c6 0%, transparent); }
-    50% { transform: scale(1.05); opacity: 1; box-shadow: 0 0 9px 1px color-mix(in srgb, #a6e3c6 55%, transparent); }
+    0%, 100% { transform: scale(0.85); opacity: 0.7; box-shadow: 0 0 0 0 color-mix(in srgb, var(--status, #a6e3c6) 0%, transparent); }
+    50% { transform: scale(1.05); opacity: 1; box-shadow: 0 0 9px 1px color-mix(in srgb, var(--status, #a6e3c6) 55%, transparent); }
   }
   i { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
   .emoji { flex: none; width: 21px; font-size: 18px; line-height: 21px; text-align: center; }
@@ -168,6 +179,7 @@
   }
   .slim .wallet { margin: 12px auto 10px; }
   .slim .current, .slim .wallet, .slim button:enabled:hover { color: var(--ink); }
+  .slim .current { color: var(--active-ink, var(--ink)); }
   .slim .current::before {
     content: ''; position: absolute; left: -12px; height: 19px; width: 2px;
     background: var(--accent); border-radius: 0 2px 2px 0;

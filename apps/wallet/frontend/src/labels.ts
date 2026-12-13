@@ -70,7 +70,7 @@ export const labels = [
   'Locked payment', 'Locked payment from', 'Refunded', 'A locked payment nobody claimed',
   'Unstaked', 'Back from staking', "Not in the network's history",
   'Time', 'Amount', 'Fee', 'Address', 'Theme', 'Language', 'Appearance',
-  'Pearl', 'Daylight', 'Obsidian', 'Midnight', 'Aurora', 'Amethyst', 'Rosé', 'Ruby', 'Ember',
+  'Obsidian', 'Alpenglow', 'Lagoon', 'Nebula', 'Canopy', 'Gilded', 'Sakura', 'Riviera', 'Groove',
 ] as const;
 
 export type Label = (typeof labels)[number];

@@ -290,11 +290,15 @@
           <p class="lede">Choose a theme for this Mac.</p>
           <div class="themes">
             {#each Object.entries(themes) as [key, name]}
-              <button class="theme" aria-pressed={settings.theme === key} onclick={() => settings.theme = key as keyof typeof themes}>
-                <span class="mini orien" data-theme={key}>
-                  <span class="bar"></span><span class="card"><i></i><i></i></span><span class="dot"></span>
+              {@const classic = key === 'minimal' || key === 'obsidian'}
+              <button class="theme orien" class:classic data-theme={key} aria-pressed={settings.theme === key}
+                onclick={() => settings.theme = key as keyof typeof themes}>
+                {#if !classic}<span class="art" aria-hidden="true"></span>{/if}
+                <span class="name">
+                  {t(name)}
+                  {#if settings.theme === key}<Check size={14}/>{/if}
+                  <span class="swatches" aria-hidden="true"><i></i><i></i><i></i></span>
                 </span>
-                <span class="name">{t(name)}{#if settings.theme === key}<Check size={13}/>{/if}</span>
               </button>
             {/each}
           </div>
@@ -432,17 +436,27 @@
   .col :global(.field) { min-width: 0; width: 100%; background: var(--background); border: 1px solid var(--stroke); border-radius: 6px; padding: 9px 10px; font: inherit; color: var(--ink); }
   .col :global(.field:focus) { border-color: var(--accent); outline: none; }
   .col :global(.action.primary) { background: var(--ink); color: var(--background); }
-  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 14px; margin-bottom: 28px; }
-  .theme { display: flex; flex-direction: column; gap: 7px; align-items: stretch; text-align: left; color: var(--dim); }
-  .theme:hover, .theme[aria-pressed=true] { color: var(--ink); }
-  .mini { position: relative; display: block; height: 72px; border-radius: 9px; background: var(--background); border: 1px solid var(--stroke); overflow: hidden; }
-  .theme[aria-pressed=true] .mini { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .mini .bar { position: absolute; inset: 0 auto 0 0; width: 26%; background: var(--rail); border-right: 1px solid var(--stroke); }
-  .mini .card { position: absolute; left: 34%; right: 10%; top: 16px; display: flex; flex-direction: column; gap: 6px; }
-  .mini .card i { display: block; height: 7px; border-radius: 4px; background: var(--surface); }
-  .mini .card i:first-child { width: 60%; background: var(--ink); opacity: .85; }
-  .mini .dot { position: absolute; right: 10%; bottom: 12px; width: 22px; height: 8px; border-radius: 4px; background: var(--accent); }
-  .name { display: flex; align-items: center; gap: 5px; font-size: 12.5px; }
+  .themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 28px; }
+  .theme.orien[data-theme] {
+    height: auto; padding: 0; border-radius: 10px; text-align: left;
+    background: var(--background); color: var(--ink); border: 1px solid var(--stroke);
+    overflow: hidden; font-size: 12.5px; font-weight: 540;
+  }
+  .theme.classic { grid-column: span 2; }
+  .theme.orien[data-theme]:hover { border-color: var(--accent); }
+  .theme:focus-visible, .theme[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .art { display: block; width: 100%; aspect-ratio: 1.56; max-height: 115px; background: var(--scene) center / cover; }
+  .name { display: flex; align-items: center; gap: 4px; padding: 0 10px; min-height: 36px; }
+  .classic .name { min-height: 46px; padding: 0 14px; }
+  .name :global(svg) { color: var(--accent); }
+  .swatches { margin-left: auto; display: flex; }
+  .swatches i { width: 10px; height: 10px; border-radius: 50%; margin-left: -2px; background: var(--selected); }
+  .swatches i:nth-child(2) { background: var(--secondary); }
+  .swatches i:last-child { background: var(--accent); }
+  @media (max-width: 810px) {
+    .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .theme.classic { grid-column: span 1; }
+  }
   .credit { color: var(--dim); font-size: 12px; line-height: 1.5; }
   .link { display: inline; color: var(--accent); }
   @media (max-width: 760px) {

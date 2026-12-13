@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 320 260">
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#be42ff"/><stop offset=".5" stop-color="#5223b5"/>
+      <stop offset="1" stop-color="#191441"/>
+    </radialGradient>
+    <radialGradient id="planet" cx=".79" cy=".77" r=".8">
+      <stop stop-color="#0b0836"/><stop offset=".5" stop-color="#24116b"/>
+      <stop offset=".76" stop-color="#7132da"/><stop offset=".9" stop-color="#fa73dd"/>
+      <stop offset="1" stop-color="#fff5da"/>
+    </radialGradient>
+    <linearGradient id="orbit">
+      <stop stop-color="#5a6dfa"/><stop offset=".35" stop-color="#91fcff"/>
+      <stop offset=".55" stop-color="#fff7ef"/><stop offset=".85" stop-color="#f19aff"/><stop offset="1" stop-color="#8733df"/>
+    </linearGradient>
+    <path id="star" d="M0-11Q.9-1 8 0Q1 1 0 11Q-1 1-8 0Q-1-1 0-11Z"/>
+    <pattern id="dust" width="113" height="96" patternUnits="userSpaceOnUse">
+      <g fill="#eee7ff">
+        <circle cx="16" cy="12" r=".8"/><circle cx="8" cy="78" r="1.2"/><circle cx="91" cy="60" r="1"/>
+        <circle cx="65" cy="28" r=".7"/><circle cx="40" cy="51" r="1.3"/><circle cx="106" cy="33" r=".7"/>
+        <circle cx="74" cy="86" r=".6"/><circle cx="35" cy="34" r=".7"/><circle cx="24" cy="85" r=".5"/>
+      </g>
+    </pattern>
+    <g id="rings" stroke="url(#orbit)" fill="none">
+      <ellipse rx="148" ry="19" stroke-width="7"/>
+      <ellipse rx="159" ry="24" stroke-width="1.5"/>
+      <ellipse rx="133" ry="14" stroke-width="2" opacity=".65"/>
+      <ellipse rx="173" ry="29" opacity=".5"/>
+    </g>
+    <clipPath id="front"><path d="M-180 0h360v31h-360z"/></clipPath>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h320v260H0z"/>
+  <path fill="url(#dust)" d="M0 0h320v260H0z"/>
+  <g transform="translate(159 128) rotate(-23)">
+    <use xlink:href="#rings"/>
+    <circle fill="url(#planet)" r="76"/>
+    <path d="M-74 17Q-58 42 0 40T72 25Q37 58-55 52" fill="#b072ff" opacity=".09"/>
+    <use xlink:href="#rings" clip-path="url(#front)"/>
+  </g>
+  <g fill="#fff6ff">
+    <use xlink:href="#star" x="52" y="82"/><use xlink:href="#star" x="272" y="162"/>
+    <use xlink:href="#star" transform="translate(31 118) scale(.48)"/><use xlink:href="#star" transform="translate(250 58) scale(.65)"/>
+    <use xlink:href="#star" transform="translate(90 202) scale(.55)"/>
+  </g>
+  <circle fill="url(#planet)" r="14" cx="58" cy="124"/><circle fill="url(#planet)" r="9" cx="249" cy="190"/>
+</svg>
