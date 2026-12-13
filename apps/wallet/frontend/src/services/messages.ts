@@ -33,7 +33,7 @@ export interface Message {
   author?: Person | null;
   mine?: boolean;
   amount?: string | number | null;
-  reply_to?: { id: number; author_name: string; body: string } | null;
+  reply_to?: { id: number; author_name: string; body: string; kind?: string } | null;
   reactions?: { emoji: string; count: number; me?: boolean; mine?: boolean; names?: string[] }[];
   pictures?: Photo[];
   gif?: Gif | null;

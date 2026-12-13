@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chatKey, mergeThread, submitOnEnter, type Message } from '../src/services/messages.ts';
-import { deliver, giftTotal, personRow, toUnits, validDraft } from '../src/features/messages/model.ts';
+import { canTranslate, deliver, giftTotal, personRow, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
 import type { Draft } from '../src/services/messages.ts';
 import { sampleMessenger } from '../src/preview/messages.ts';
 
@@ -11,6 +11,24 @@ test('Enter sends only outside composition, and Shift+Enter inserts a line', () 
   assert(!submitOnEnter({ ...event, shiftKey: true }));
   assert(!submitOnEnter({ ...event, isComposing: true }));
   assert(!submitOnEnter({ ...event, keyCode: 229 }));
+});
+
+test('reply translations follow edits and include quoted messages outside loaded history once', () => {
+  const chat = { kind: 'room' } as const;
+  const target = { id: 2, created: 10, edited: 15, body: '你好' };
+  const reply = (id: number, source: number): Message => ({
+    id, created: 20 + id, body: 'Thanks!', reply_to: { id: source, author_name: 'Mira', body: '你好' },
+  });
+  const sources = translationSources([target, reply(3, 1), reply(4, 1), reply(5, 2)]);
+  assert.deepEqual([...sources.keys()], [5, 2, 4, 1, 3]);
+  assert.equal(translationKey(chat, sources.get(2)!, 'en'), translationKey(chat, target, 'en'));
+  const quote = sources.get(1)!;
+  assert(canTranslate(quote));
+  assert(!canTranslate({ ...quote, kind: 'deleted' }));
+  const key = translationKey(chat, quote, 'en');
+  assert.notEqual(key, translationKey(chat, { ...quote, body: '再见' }, 'en'));
+  assert.notEqual(key, translationKey(chat, quote, 'fr'));
+  assert.notEqual(key, translationKey({ kind: 'direct', id: 7 }, quote, 'en'));
 });
 
 test('paging keeps older messages without duplicating edits or retaining removed rows', () => {

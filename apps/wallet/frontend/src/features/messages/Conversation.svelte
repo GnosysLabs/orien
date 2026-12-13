@@ -13,7 +13,7 @@
   import Down from '@lucide/svelte/icons/arrow-down';
   import { display } from '../../preferences.svelte.ts';
   import { problem, resetEdit, type Panel } from './model.ts';
-  import { messageText, type Act, type Action, type Chat, type Envelope, type Draft, type Message, type Messenger, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import Composer from './Composer.svelte';
   import Content from './Content.svelte';
@@ -24,7 +24,7 @@
     muted, mute, back, open, narrow, thinking, client, act, reload, translated }: {
     thinking: boolean; muted: boolean; mute: () => void; back: () => void; narrow: boolean; client: Messenger; act: Act;
     reload: (id?: number) => Promise<void>; open: (panel: Panel) => void;
-    translated: (chat: Chat, message: Message) => string | null | undefined;
+    translated: (id: number) => string | null | undefined;
     active: ThreadRow; viewer: number | null; quick?: string[]; page: Thread; picture: Messenger['picture'];
     loading: boolean; loadingOlder: boolean; olderFailed: boolean; older: () => Promise<void>; draft: Draft; send: () => void;
   } = $props();
@@ -44,6 +44,13 @@
   const clock = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
   const calendar = $derived(new Intl.DateTimeFormat(settings.language, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }));
   let composer = $state<Composer>();
+  const originals = $state<Record<number, boolean>>({});
+
+  function quoteText(quote: { id: number; body: string; kind?: string }) {
+    if (quote.kind === 'deleted') return t('message removed');
+    return (!originals[quote.id] && translated(quote.id)) || quote.body;
+  }
+
   let issue = $state('');
   let due = $state(false);
   let available = $state.raw<Envelope[]>([]);
@@ -368,9 +375,10 @@
                 <div class="bubble" class:removed={message.kind === 'deleted'} class:big={big > 0}>
                   {#if message.reply_to}
                     {@const quote = message.reply_to}
-                    <button class="quote" onclick={() => jump(quote.id)}><strong>{quote.author_name}</strong><span>{quote.body}</span></button>
+                    <button class="quote" onclick={() => jump(quote.id)}><strong>{quote.author_name}</strong><span dir="auto">{quoteText(quote)}</span></button>
                   {/if}
-                  <Content {message} {picture} {open} youtube={client.youtube} translation={translated(active.chat, message)}/>
+                  <Content {message} {picture} {open} youtube={client.youtube}
+                    translation={translated(message.id)} bind:original={originals[message.id]}/>
                   {#if !hasByline}
                     {@render timestamp(message)}
                   {:else if same && message.edited}
@@ -405,6 +413,7 @@
     {:else if typing && allowed}<small class="typing">{typing} {typing.includes(', ') ? 'are' : 'is'} typing…</small>{/if}
     {#if allowed && viewer}
       <Composer bind:this={composer} {active} bind:draft {viewer} {client} {picture} {act} {open} {due}
+        replyText={draft.reply && quoteText(draft.reply)}
         send={() => { if (!draft.edit) { closeSearch(); bottom(); } send(); }}/>
     {:else if !viewer || (room && !page.you?.banned)}
       <p>{!viewer ? 'Sign in to Orien Network to write here.' : 'Verify a wallet to write here.'}

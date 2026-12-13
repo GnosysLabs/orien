@@ -10,12 +10,12 @@
   import Picture from './Picture.svelte';
   import Media from './Media.svelte';
 
-  let { message, translation, picture, open, youtube }: {
+  let { message, translation, original = $bindable(), picture, open, youtube }: {
+    original?: boolean;
     youtube: Messenger['youtube'];
     message: Message; translation?: string | null; picture: Messenger['picture']; open: (panel: Panel) => void;
   } = $props();
   const { t } = display();
-  let original = $state(false);
   const photos = $derived(message.pictures?.length);
   const envelope = $derived(message.envelope);
   const gif = $derived(message.gif);

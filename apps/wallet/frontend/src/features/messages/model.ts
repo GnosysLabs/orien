@@ -92,8 +92,31 @@ export function giftTotal(amount: string, shares: number, config: EnvelopeConfig
   if (payment <= 9223372036854775807n) return payment.toString();
 }
 
-export function translationKey(chat: Chat, message: Message, language: string) {
-  return [chatKey(chat), message.id, message.edited, language].join('/');
+export type TranslationSource = Message | NonNullable<Message['reply_to']>;
+
+// Prioritize recent messages and their quotes. Replacing a quote with the
+// loaded message keeps its position but uses the current edit and kind.
+export function translationSources(messages: Message[]) {
+  const sources = new Map<number, TranslationSource>();
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i]!;
+    sources.set(message.id, message);
+    const quote = message.reply_to;
+    if (quote && !sources.has(quote.id)) sources.set(quote.id, quote);
+  }
+  return sources;
+}
+
+export function canTranslate(source: TranslationSource) {
+  return !!source.body && (!source.kind || source.kind === 'text') &&
+    (!('created' in source) || (!source.envelope && !source.wheel && !source.rays));
+}
+
+export function translationKey(chat: Chat, source: TranslationSource, language: string) {
+  // Quotes outside loaded history have no edit timestamp. Their excerpt
+  // changes when the original is edited, so don't reuse a stale translation.
+  const version = 'created' in source ? source.edited : 'quote:' + source.body;
+  return [chatKey(chat), source.id, version, language].join('/');
 }
 
 const graphemes = (Intl as unknown as { Segmenter?: new () => { segment(text: string): Iterable<{ segment: string }> } }).Segmenter

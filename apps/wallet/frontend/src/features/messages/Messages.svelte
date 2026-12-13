@@ -5,9 +5,10 @@
   import Languages from '@lucide/svelte/icons/languages';
   import { setupRobots } from '../../services/robots.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { chatKey, mergeThread, rows, type Act, type Chat, type Inbox, type Message,
+  import { chatKey, mergeThread, rows, type Act, type Chat, type Inbox,
     type Messenger, type Thread, type ThreadRow } from '../../services/messages.ts';
-  import { deliver, personRow, problem, resetEdit, translationKey, validDraft, type Panel } from './model.ts';
+  import { canTranslate, deliver, personRow, problem, resetEdit, translationKey, translationSources,
+    validDraft, type Panel, type TranslationSource } from './model.ts';
   import type { Mailbox, MessageTarget } from './mailbox.svelte.ts';
   import Chats from './Chats.svelte';
   import Conversation from './Conversation.svelte';
@@ -127,8 +128,16 @@
     }
   }
 
-  function translated(chat: Chat, message: Message) {
-    return translating ? translations[translationKey(chat, message, settings.language)] : undefined;
+  const sources = $derived(translationSources(page?.messages ?? []));
+
+  function translated(chat: Chat, source: TranslationSource) {
+    return translating && canTranslate(source) ? translations[translationKey(chat, source, settings.language)] : undefined;
+  }
+
+  function threadTranslation(id: number) {
+    if (!translating) return;
+    const source = sources.get(id);
+    return active && source ? translated(active.chat, source) : undefined;
   }
 
   // Read one recent direct thread at a time. Peeking never clears its unread mark.
@@ -154,8 +163,8 @@
   $effect(() => {
     if (!translating || !inbox) return;
     const lang = settings.language;
-    const tasks: [Chat, Message[]][] = [];
-    if (active && page) tasks.push([active.chat, page.messages.slice().reverse()]);
+    const tasks: [Chat, Iterable<TranslationSource>][] = [];
+    if (active && page) tasks.push([active.chat, sources.values()]);
     for (const item of items.slice(0, 21)) {
       if (item.last && chatKey(item.chat) !== key) tasks.push([item.chat, [item.last]]);
     }
@@ -163,11 +172,14 @@
       const requests: (() => Promise<void>)[] = [];
       for (const [chat, messages] of tasks) {
         if (chat.kind !== 'room' && chat.kind !== 'direct') continue;
-        const pending = messages.filter(m => {
+        const pending: TranslationSource[] = [];
+        for (const m of messages) {
+          if (!canTranslate(m)) continue;
           const k = translationKey(chat, m, lang);
-          return m.body && (!m.kind || m.kind === 'text') && !m.envelope && !m.wheel && !m.rays &&
-            !(k in translations) && Date.now() - (attempted.get(k) ?? 0) > 60_000;
-        }).slice(0, 25);
+          if (k in translations || Date.now() - (attempted.get(k) ?? 0) <= 60_000) continue;
+          pending.push(m);
+          if (pending.length === 25) break;
+        }
         if (!pending.length) continue;
         for (const m of pending) attempted.set(translationKey(chat, m, lang), Date.now());
         requests.push(async () => {
@@ -470,7 +482,7 @@
       {#if active && page}
         {#key key}
           <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
-            thinking={key === 'room' && !!botWait} {translated} {send} {narrow} back={() => choose()}
+            thinking={key === 'room' && !!botWait} translated={threadTranslation} {send} {narrow} back={() => choose()}
             open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else panel = value; }}
             muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}
             older={() => loadThread(true)} bind:draft={drafts[key]!} reload={id => changed(false, undefined, id)}/>
