@@ -6,6 +6,8 @@ import { defineConfig } from 'vite';
 import { labels, type Pack } from './src/labels.ts';
 
 const ui = resolve(import.meta.dirname, '../ui');
+const banner = '/*! Bottts Neutral by Pablo Stanley · DiceBear\n' +
+  readFileSync(resolve(ui, 'vendor/dicebear/LICENSE'), 'utf8') + '*/';
 
 // Share 1.x's offline dictionaries without shipping unrelated screens, guides
 // or the old DOM mutation observer. Missing labels fall back to English.
@@ -30,6 +32,15 @@ function readPacks(): Record<string, Pack> {
 export default defineConfig(({ mode }) => ({
   plugins: [
     svelte(),
+    {
+      name: 'orien-avatar-license',
+      apply: 'build',
+      generateBundle(_, bundle) {
+        for (const chunk of Object.values(bundle)) {
+          if (chunk.type === 'chunk' && chunk.isEntry) chunk.code = banner + '\n' + chunk.code;
+        }
+      },
+    },
     mode === 'desktop' && {
       name: 'orien-desktop-entry',
       transformIndexHtml: {

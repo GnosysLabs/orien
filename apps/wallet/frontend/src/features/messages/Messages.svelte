@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
+  import { setupRobots } from '../../services/robots.ts';
   import { display } from '../../preferences.svelte.ts';
   import { chatKey, mergeThread, rows, type Draft, type Inbox, type Messenger,
     type Thread, type ThreadRow } from '../../services/messages.ts';
@@ -30,6 +31,7 @@
   const active = $derived(items.find(row => chatKey(row.chat) === key) ?? selected);
   const viewer = $derived(inbox?.me ?? null);
 
+  const clearRobots = setupRobots();
   const pictures = new Map<string, Promise<string>>();
   function picture(name: string) {
     const known = pictures.get(name);
@@ -50,6 +52,7 @@
       drafts = { room: { body: '' } };
       seen = {};
       pictures.clear();
+      clearRobots();
       busy = loading = loadingOlder = false;
       issue = 'Your Orien Network sign-in changed. Reload Messages.';
     } else if (error === 'not-found') {
@@ -199,6 +202,7 @@
       disposed = true;
       ++threadVersion; ++inboxVersion;
       pictures.clear();
+      clearRobots();
       clearInterval(timer);
     };
   });

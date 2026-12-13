@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import type { Messenger } from '../../services/messages.ts';
 
-  let { file, load, label = '' }: { file: string; load?: Messenger['picture']; label?: string } = $props();
+  let { file, load, label = '', fallback }: { file: string; load?: Messenger['picture']; label?: string; fallback?: Snippet } = $props();
   let box: HTMLSpanElement;
   let visible = $state(false);
   let src = $state('');
+  let failed = $state(false);
   onMount(() => {
     const observer = new IntersectionObserver(([entry]) => {
       if (entry?.isIntersecting) { visible = true; observer.disconnect(); }
@@ -16,15 +17,17 @@
   $effect(() => {
     let active = true;
     src = '';
+    failed = false;
     if (visible && load) {
-      load(file).then(value => { if (active) src = value; }).catch(() => {});
+      load(file).then(value => { if (active) src = value; }).catch(() => { if (active) failed = true; });
     }
     return () => { active = false; };
   });
 </script>
 
 <span bind:this={box}>
-  {#if src}<img {src} alt={label}/>{/if}
+  {#if failed}{@render fallback?.()}
+  {:else if src}<img {src} alt={label} onerror={() => failed = true}/>{/if}
 </span>
 
 <style>
