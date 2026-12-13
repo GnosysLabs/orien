@@ -23,10 +23,6 @@
   });
   const earned = $derived(amount || yours ? session.earned(account) : 0n);
   const rate = $derived(session.rate(account));
-  let open = $state(false);
-  let tall = $state(false);
-  let words = $state<HTMLElement>();
-  $effect(() => { who.bio; if (words) tall = words.scrollHeight > words.clientHeight + 1; });
 </script>
 
 <article class:off={listed ? !listed.stakeable : false}>
@@ -35,8 +31,7 @@
     <div class="name">
       <b>{who.name}</b>
       {#if who.bio}
-        <small class="bio" class:open bind:this={words}>{who.bio}</small>
-        {#if tall || open}<button class="more" onclick={() => open = !open}>{open ? 'Show less' : 'Show more'}</button>{/if}
+        <small class="bio">{who.bio}</small>
       {:else if who.operator}<small>Run by {who.operator}</small>{/if}
     </div>
     {#if amount}<div class="amount"><b>{brief(amount)}</b><small>ORN</small></div>{/if}
@@ -68,9 +63,7 @@
   .name { min-width: 0; flex: 1; padding-top: 2px; }
   .name b { display: block; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .name small { display: block; margin-top: 2px; color: var(--dim); font-size: 12.5px; line-height: 1.4; }
-  .bio { display: -webkit-box !important; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
-  .bio.open { display: block !important; line-clamp: unset; -webkit-line-clamp: unset; }
-  .more { display: block; margin-top: 3px; color: var(--ink); font-size: 12px; font-weight: 600; }
+  .bio { white-space: pre-wrap; }
   .amount { flex: none; text-align: right; }
   .amount b { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
   .amount small { display: block; color: var(--dim); font-size: 12px; }
