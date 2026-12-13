@@ -5088,6 +5088,13 @@
     border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   body.phone :is(#nt-list, #ib-list) .list { border: 0; border-radius: 0; background: none; overflow: visible; }
   /* ---- Rays: points for social activity, paid in ORN on Sundays. ---- */
+  /* Keep the sunlight warm. The surface, type and accent follow the wallet,
+     including custom palettes whose light accent can be very bright. */
+  :root { --rays-ink: var(--chip-icon); --rays-sunlight: #ffe29f; }
+  :root[data-theme="daylight"], :root[data-base="light"] {
+    --rays-ink: color-mix(in srgb, var(--chip-icon) 43%, var(--ink));
+    --rays-sunlight: #a45b07;
+  }
   .rays-sun { width: 20px; height: 20px; overflow: visible; flex: none; }
   .rays-odo { display: inline-flex; overflow: hidden; line-height: 1; height: 1em; vertical-align: -0.12em; font-variant-numeric: tabular-nums; }
   .rays-odo .d { display: inline-block; height: 1em; overflow: hidden; }
@@ -5111,7 +5118,7 @@
   .rays-why { font-size: 13px; color: var(--dim); margin-top: 10px; }
   .rays-links { display: flex; gap: 14px; margin-top: 12px; font-size: 13px; }
   .rays-links button { background: none; border: 0; padding: 0; color: var(--accent); }
-  .rays-earn { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #f9dda4; margin-top: 6px; }
+  .rays-earn { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--rays-ink); margin-top: 6px; }
   .rays-earn .rays-sun { width: 14px; height: 14px; }
   #rays-veil { position: fixed; inset: 0; z-index: 900; background: var(--veil); display: flex; align-items: center; justify-content: center; padding: 20px; }
   #rays-sheet { background: var(--ground); border: 1px solid var(--line); border-radius: 20px; width: min(460px, 100%); max-height: min(720px, 90vh); display: flex; flex-direction: column; overflow: hidden; }
@@ -5145,26 +5152,31 @@
   .rays-dawn { z-index: 1; width: 104px; height: 104px; margin: -52px; pointer-events: none;
     background: radial-gradient(circle,#fffada 0%,#ffd58899 9%,#ffac523b 29%,#ff985000 70%); }
   .rays-gift, .rays-toast {
-    background: radial-gradient(ellipse 90px 60px at 19px 50%,#99613263,transparent),
-      linear-gradient(110deg,#332931,#23212d 75%);
-    border: 1px solid #ffd49461; border-radius: 22px; color: #fff9eb;
-    box-shadow: inset 0 1px #fff3da15, 0 3px 12px #1d121c40, 0 0 20px #ffa96012;
+    color: var(--ink); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 22px;
+    background-image: radial-gradient(ellipse 86px 52px at 19px 50%, color-mix(in srgb, var(--accent) 16%, transparent), transparent),
+      linear-gradient(110deg, var(--surface), var(--ground) 90%);
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+    box-shadow: inset 0 1px rgba(var(--tint), .07), 0 3px 12px rgba(var(--shade), var(--shade-a)),
+      0 0 20px color-mix(in srgb, var(--accent) 9%, transparent);
     display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 1.35;
   }
   .rays-gift { box-sizing: border-box; max-width: calc(100vw - 24px); width: max-content;
     padding: 6px 14px 6px 8px; font-weight: 500; overflow-wrap: anywhere; }
   .rays-toast { box-sizing: border-box; padding: 9px 14px 9px 10px; align-self: center; max-width: 100%; overflow-wrap: anywhere; }
-  .rays-gift b, .rays-toast .amt { color: #ffdc92; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .rays-gift b, .rays-toast .amt { color: var(--rays-ink); font-weight: 650; font-variant-numeric: tabular-nums; }
   .rays-toast .amt { margin-left: 4px; white-space: nowrap; }
   .rays-gift .rays-sun, .rays-toast .rays-sun { width: 23px; height: 23px; filter: drop-shadow(0 0 5px #ffc3578c); }
-  .rays-gift .rays-sun > circle:last-child, .rays-toast .rays-sun > circle:last-child { fill: #fff0b0; }
-  #ry-preview { display:flex; align-items:center; gap:6px; padding-right:10px; margin-right:4px; border-right:1px solid #ffffff47; }
+  :is(.rays-gift, .rays-toast, .rays-chip, .rays-earn) .rays-sun .rays { fill: var(--rays-sunlight); }
+  :is(.rays-gift, .rays-toast) .rays-sun > circle:last-child { fill: var(--rays-sunlight); }
+  #ry-preview { display:flex; align-items:center; gap:6px; padding-right:10px; margin-right:4px; border-right:1px solid rgba(var(--tint), .28); }
   #ry-preview span { font:500 12px system-ui; color:var(--ink); }
   @media (max-width:960px) {
     #ry-preview span { display:none; }
     body:has(#ry-preview) header .wordmark { visibility:hidden; }
   }
   @media (max-width:790px) {
+    header #offline-left select { max-width: 78px; padding-inline: 5px; }
     #offline-right #ry-preview { padding-right:4px; margin-right:0; }
     header #offline-right button { padding:6px 7px; }
   }
@@ -24006,6 +24018,14 @@
 
   // The hot-reload app adds this toolbar. Replays have no Market or balance writes.
   if ($("hot-status") && $("offline-right")) {
+    const scheme = document.createElement("select");
+    scheme.id = "ry-theme";
+    scheme.title = "Preview wallet theme";
+    scheme.setAttribute("aria-label", scheme.title);
+    for (const [id, name] of THEMES) scheme.add(new Option(name, id));
+    scheme.value = document.documentElement.dataset.theme || "pearl";
+    scheme.onchange = () => applyTheme(scheme.value, false);
+    $("offline-left").appendChild(scheme);
     const tools = $("offline-right");
     const group = document.createElement("div");
     group.id = "ry-preview";
