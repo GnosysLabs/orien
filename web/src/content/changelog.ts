@@ -30,7 +30,6 @@ export const CHANGELOG: Entry[] = [
     products: ['network', 'orien', 'validators'],
     version: '1.11.1',
     title: 'No more skipped staking rewards',
-    unreleased: true,
     changes: [
       'A checkpoint is no longer built without a staked validator whose statement has already arrived. The validator whose turn it is waits for that validator’s records, and the others vote against a checkpoint that leaves it out, so the next one tries.',
       'Before, the validator building a checkpoint could go ahead before the records came in, and that hour’s staking rewards went to miners. It happened at the checkpoint of 13 December 02:24 UTC.',
