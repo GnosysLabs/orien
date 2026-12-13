@@ -20064,12 +20064,12 @@
       ${q ? `<button class="rm-quote" data-rm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!room.orig.has(q.id) && roomTr(q.id)) || q.body || "")}</span></button>` : ""}
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot ? `<span class="rm-face">${BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture)}</button>`}
       <div class="rm-main">
-        ${cont ? "" : `<div class="rm-head">${a.bot ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">Bot</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${esc(a.name || "Someone")}</button>`}${a.moderator ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time>${rmRays(m)}</div>`}
+        ${cont ? "" : `<div class="rm-head">${a.bot ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">Bot</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${esc(a.name || "Someone")}</button>`}${a.moderator ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
         ${m.body && !m.envelope && !m.wheel && !m.rays && !m.post_only ? `<div class="rm-body${bigEmoji(m.body) && !m.link ? ` big e${bigEmoji(m.body)}` : ""}">${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
         ${m.body && !m.envelope && !m.wheel && !m.rays && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: m.link })}
         ${envCard(m.envelope)}${whCard(m.wheel)}${m.rays ? ryWeekCard(m.rays) : ""}${m.post ? rmPostCard(m.post) : ""}
-        ${chips || (cont && m.earned) ? `<div class="rm-reacts">${chips}${cont ? rmRays(m) : ""}</div>` : ""}
+        ${chips || m.earned ? `<div class="rm-reacts">${chips}${rmRays(m)}</div>` : ""}
       </div>
       <div class="rm-tools">
         <button data-rm-pick="${m.id}" title="React" aria-label="React">${SMILE_ICON}</button>
