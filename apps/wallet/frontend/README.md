@@ -28,7 +28,7 @@ pnpm dev
 | `pnpm build` | Static sample app in `dist/` for serving over HTTP |
 | `pnpm build:host` | ESM entry `dist-host/wallet.js`, stylesheet `dist-host/assets/host.css` and local assets |
 | `pnpm check` | Strict TypeScript and Svelte diagnostics |
-| `pnpm test` | Focused Node tests for amounts, filters, selection keys and wallet lifecycle |
+| `pnpm test` | Focused Node tests for activity, wallet lifecycle, messages, mining and rigs |
 
 ## Live editing on Mac
 
@@ -49,7 +49,16 @@ Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools inst
 - Local activity appears first. Cmd+R refreshes from validators. The app also refreshes once per minute while in use. Validator activity is merged in memory. The balance is unavailable when it cannot be retrieved. If the network is offline, the next launch can only show history that 1.x already saved.
 - Explorer fills the space to the right of navigation. It reads public pages from `https://orien.network/api/explorer` on demand. The overview refreshes every minute while active. Opening a specific address sends that address to the public Explorer. Opening the overview sends no wallet address. Name matching uses local ORN contacts when visible and named network validators. The wallet search and Explorer search are separate.
 - Opening SOL or USDC queries Solana mainnet using the public address cached by 1.x. Without that address, those tabs show an unavailable state. No private key is derived for Solana.
-- Wallet transactions, signing, mining, the updater, extensions and background services are outside this build. The wallet profile is read-only. 1.x can be closed during use. The one action that posts to Orien Network is sending a text message.
+- Wallet transactions, signing, the updater and extensions are outside this build. The 1.x wallet profile stays read-only. Mining submits shares to validators. Messages and Your rigs can post to Orien Network.
+
+### Mining
+
+- Select Mining in the sidebar. Check the payout wallet and processor count before starting. Benchmark also starts mining if needed, measures several core counts and keeps mining at the recommended setting. Cancel restores the previous count. Stop mining ends both operations. A stop requested during RandomX preparation may take a minute.
+- Mining runs until you stop it or quit, including while locked. Switching wallets preserves the original payout address. Stop and start again to change it. The desktop preview has no updater and never consumes a 1.x resume request.
+- Tuning starts from the 1.x core count or percentage and hardware-matched benchmark. Changes, the checkpoint cache and the device ID live in the 2.0 app data directory. The speed graph keeps up to 30 minutes in memory during an unlocked wallet visit. The expanded sidebar shows combined machine speed and offers quick controls after setup. Mining rewards opens the selected wallet’s ORN activity filter.
+- Your rigs uses the Network account signed in through 1.x. The native reporter sends the machine name and tag, system, version, public payout address, speed, core count, epoch and counted shares while mining, then reports the stop. The list refreshes every five seconds while open. Add a rig reveals a pairing code and a command for the selected wallet. Changing the code preserves existing pairings.
+- The Mac target uses the shared `mining.rs` engine, the repository’s patched RandomX and the 1.x JIT entitlement. Large-page setup is only shown where supported. An optional host can supply `WalletBridge.controls.miner` including Android charge and pause state. Without a miner bridge, reward history is still accessible.
+- The browser preview simulates these actions locally and resets on reload. Try Empty wallet for first setup or Catching up for a failed start and signed-out rigs. No preview action starts a CPU miner or sends reports.
 
 ### Messages
 
@@ -72,7 +81,7 @@ The activity list fills the available width. The left sidebar remembers whether 
 - Choose a theme or language in Settings. Only display preferences persist under `orien-v2-minimal-display`.
 - Use the sample selector to try an incoming payment, an empty account, catch-up and a failed read. Choose ORN, SOL or USDC in the currency tabs to see example balances and activity. When a tab has focus, the left and right arrows switch currencies. Home and End select the first and last tabs. Names, hashrate, confirmation status and totals in the sample are synthetic.
 
-The standalone page blocks network access with its own content security policy. The browser switcher and Receive panel use deliberately invalid sample destinations. Send and community actions are disabled. The sidebar offers activity summaries for mining and staking. Choose Explorer or the network connection in the sidebar for the full network view. Select a payment bar or row to inspect a checkpoint. Search by address or checkpoint number with Cmd+K. Escape steps back. Wallet returns to the previous asset and selection. The website and wallet share Explorer data types and numeric formatting in `web/src/lib/explorer-data.ts`.
+The standalone page blocks network access with its own content security policy. The browser switcher and Receive panel use deliberately invalid sample destinations. Send and community actions are disabled. The sidebar offers an activity summary for staking. Choose Explorer or the network connection in the sidebar for the full network view. Select a payment bar or row to inspect a checkpoint. Search by address or checkpoint number with Cmd+K. Escape steps back. Wallet returns to the previous asset and selection. The website and wallet share Explorer data types and numeric formatting in `web/src/lib/explorer-data.ts`.
 
 ## Separate host integration prototype
 

@@ -28,7 +28,7 @@
   });
   const subset = $derived(rows.filter(entry => {
     switch (panel) {
-      case 'Staking': case 'Mining': return matches(entry, panel);
+      case 'Staking': return matches(entry, panel);
       case 'Notifications': return entry.direction === 'received' && entry.kind === 'payment';
       default: return false;
     }
@@ -63,8 +63,6 @@
   {:else}
     {#if panel === 'Staking' && snapshot.overview.staked}
       <h3>{snapshot.overview.staked} {t('ORN staked')}</h3>
-    {:else if panel === 'Mining' && snapshot.hashrate}
-      <h3>{snapshot.hashrate}</h3>
     {/if}
     <p>{t('Recents')}</p>
     {#each subset as row (row.key)}

@@ -24,9 +24,21 @@ serde_json = "1"
 base64 = "0.22"
 ureq = { version = "2", features = ["json"] }
 orien-ledger = { path = "../../../../crates/ledger", default-features = false }
-orien-net = { path = "../../../../crates/net", default-features = false }
+orien-net = { path = "../../../../crates/net", features = ["randomx"] }
+getrandom = "0.3"
 # Shared Solana RPC and transaction parsing, with no order or signing commands.
 orien-swap = { path = "../../../../crates/swap" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSProcessInfo", "NSString"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authentication_Identity", "Win32_Security_Authorization", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+# Match 1.x's fix for allocation failure during VM creation.
+[patch.crates-io]
+randomx-rs = { path = "../../../../third_party/randomx-rs" }
 
 # Keep the Mac linker from stripping the build-time proc macro and final Mach-O.
 # On this toolchain, stripping can leave a misaligned LINKEDIT string pool.

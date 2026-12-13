@@ -1,4 +1,5 @@
 import { sampleMessenger } from './messages.ts';
+import { sampleMiner } from './miner.ts';
 import { sampleExplorer } from './explorer.ts';
 import type { ActivityEntry, Snapshot, WalletSource } from '../services/wallet.ts';
 
@@ -83,6 +84,7 @@ export function sampleSource(scenario: Scenario): WalletSource {
   const balances = [sampleSnapshot(scenario).overview.balance, '3,250', '41.005'];
   return {
     controls: {
+      miner: sampleMiner(() => active.address, scenario === 'Empty wallet', scenario === 'Catching up'),
       explore: sampleExplorer(),
       messages: sampleMessenger(),
       choose(address) {

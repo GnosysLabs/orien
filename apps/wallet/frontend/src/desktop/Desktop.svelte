@@ -102,7 +102,7 @@
     if (!workspace?.refreshPage()) void refresh();
   }
 
-  async function network<T>(command: 'read_messages' | 'send_text' | 'chat_picture', args: Record<string, unknown>): Promise<T> {
+  async function network<T>(command: 'read_messages' | 'send_text' | 'chat_picture' | 'miner' | 'rigs', args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
     const version = revision;
     try {
@@ -120,6 +120,11 @@
   }
 
   const controls: WalletControls = {
+    miner: {
+      command: action => network('miner', { action, owner: profile?.overview.address }),
+      list: pairing => network('rigs', { action: { kind: 'list', pairing } }),
+      edit: (viewer, change) => network('rigs', { action: { ...change, viewer } }),
+    },
     messages: {
       inbox: viewer => readMessages(viewer, { kind: 'inbox' }),
       thread: (viewer, chat, before) => readMessages(viewer, { kind: 'thread', chat, before }),

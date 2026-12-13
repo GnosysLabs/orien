@@ -142,6 +142,12 @@ fn set(change: impl FnOnce(&mut Status)) {
 
 pub fn status() -> Status {
     let mut status = STATUS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone().unwrap_or_default();
+    // A worker that unwound before its final status update must not leave
+    // the UI or the benchmark waiting for a round that can never arrive.
+    if status.running && RUNNING.lock().unwrap_or_else(|p| p.into_inner()).as_ref().is_some_and(|r| r.thread.is_finished()) {
+        status.running = false;
+        status.problem = Some("Mining stopped unexpectedly.".into());
+    }
     status.cores = miner::cores();
     status
 }
@@ -280,7 +286,6 @@ pub fn benchmark(back: usize, done: impl FnOnce(Sweet) + Send + 'static) -> bool
                 None => break,
             }
         }
-        set(|s| s.bench = None);
         match miner::sweet_of(&results).filter(|_| results.len() == counts.len()) {
             Some((threads, tries_per_second)) => {
                 set_threads(threads);
@@ -288,6 +293,9 @@ pub fn benchmark(back: usize, done: impl FnOnce(Sweet) + Send + 'static) -> bool
             }
             None => { set_threads(back); }
         }
+        // Don't re-enable the slider until the restored count or result
+        // (including the settings write) has finished being applied.
+        set(|s| s.bench = None);
     });
     true
 }

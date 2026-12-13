@@ -3,18 +3,25 @@
 #[path = "../../../src/activity.rs"]
 mod activity;
 mod explorer;
+#[path = "../../../src/large_pages.rs"]
+mod large_pages;
 #[cfg(feature = "live")]
 mod live;
 mod messages;
+mod miner;
+#[path = "../../../src/mining.rs"]
+mod mining;
 #[allow(dead_code)]
 #[path = "../../../src/money.rs"]
 mod money;
 mod profile;
+mod rigs;
 mod solana;
 #[allow(dead_code)]
 #[path = "../../../src/staking.rs"]
 mod staking;
 
+use miner::head_file;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 use tauri::{AppHandle, Manager};
@@ -178,6 +185,7 @@ async fn wallet_balances(
 }
 
 fn main() {
+    large_pages::grant_if_asked();
     let context = tauri::generate_context!();
     let builder = tauri::Builder::default();
     #[cfg(feature = "live")]
@@ -206,6 +214,8 @@ fn main() {
             lock,
             check_session,
             explorer::read_explorer,
+            miner::miner,
+            rigs::rigs,
             messages::read_messages,
             messages::chat_picture,
             messages::send_text,

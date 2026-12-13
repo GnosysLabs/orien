@@ -31,6 +31,7 @@ if (actual.trim() !== identifier) throw new Error('Unexpected bundle ID');
 if (!readFileSync(resolve(bundle, 'Contents/Resources/icon.icns')).equals(readFileSync(resolve(root, '../../icons/icon.icns')))) {
   throw new Error('App icon differs from Orien Wallet');
 }
-run('codesign', ['--force', '--sign', '-', '--timestamp=none', bundle]);
+// Keep the same RandomX JIT permission when signing the local and Live builds.
+run('codesign', ['--force', '--sign', '-', '--timestamp=none', '--entitlements', resolve(root, '../../Entitlements.plist'), bundle]);
 run('codesign', ['--verify', '--strict', '--deep', bundle]);
 console.log(bundle);

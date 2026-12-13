@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, untrack, type Snippet } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
   import Bell from '@lucide/svelte/icons/bell';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
@@ -13,6 +13,8 @@
   import { activitySearch, indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
   import Messages from '../messages/Messages.svelte';
   import Explorer from '../explorer/Explorer.svelte';
+  import Mining from '../miner/Mining.svelte';
+  import { MiningSession } from '../miner/session.svelte.ts';
   import type { Destination, Panel } from './panels.ts';
   import Sidebar from './Sidebar.svelte';
   import BalanceCard from './BalanceCard.svelte';
@@ -32,16 +34,20 @@
   const overlay = $derived(compact && drawer);
   $effect(() => { if (!compact) drawer = false; });
   let main = $state<HTMLElement>();
-  let page = $state<'Explorer' | 'Messages'>();
+  let page = $state<'Explorer' | 'Messages' | 'Mining'>();
+  let mining = $state<Mining>();
+  const miner = untrack(() => controls?.miner ? new MiningSession(controls.miner) : undefined);
+  onMount(() => miner?.watch(() => page === 'Mining', () => settings.hidden));
   let messages = $state<Messages>();
   let explorer = $state<Explorer>();
   let savedScroll = 0;
 
   export function refreshPage() {
-    const active = messages ?? explorer;
+    const active = messages ?? explorer ?? mining;
     if (!active) return false;
     void active.refresh();
-    return true;
+    // Mining also needs a fresh wallet snapshot for rewards and connectivity.
+    return active !== mining;
   }
 
   async function leavePage() {
@@ -130,7 +136,7 @@
 
   function open(next: Destination) {
     drawer = false;
-    if (next === 'Explorer' || next === 'Messages') {
+    if (next === 'Explorer' || next === 'Messages' || next === 'Mining') {
       if (next === page) { if (next === 'Explorer') explorer?.home(); return; }
       if (!page) savedScroll = main?.scrollTop ?? 0;
       page = next;
@@ -142,7 +148,7 @@
       if (row) select(row);
       return;
     }
-    if (next === 'Mining' || next === 'Staking' || next === 'Your wallet') {
+    if (next === 'Staking' || next === 'Your wallet') {
       if (asset.unit !== 'ORN') reset();
     }
     panel = next;
@@ -158,6 +164,14 @@
   function togglePrivacy() {
     reset(asset.unit);
     settings.hidden = !settings.hidden;
+  }
+
+  function showMiningRewards() {
+    savedScroll = 0;
+    void leavePage();
+    reset();
+    clearFilters();
+    setFilter('Mining');
   }
 
   async function search() {
@@ -178,7 +192,7 @@
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
     if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
-      else if (!overlay) (messages ?? explorer)?.keyboard(event);
+      else if (!overlay) (messages ?? explorer ?? mining)?.keyboard(event);
       return;
     }
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -205,7 +219,7 @@
   {#if split || drawer}
     {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
     <div class="rail" class:overlay>
-      <Sidebar {snapshot} {slim} {controls} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
+      <Sidebar {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
         close={() => { if (compact) drawer = false; else settings.collapsed = true; }}/>
     </div>
   {/if}
@@ -219,7 +233,10 @@
 
   {#if page}
     <div class="page" inert={overlay}>
-      {#if page === 'Messages'}
+      {#if page === 'Mining'}
+        <Mining bind:this={mining} {menu} {banner} {snapshot} {miner} read={controls?.explore}
+          exit={leavePage} rewards={showMiningRewards}/>
+      {:else if page === 'Messages'}
         <Messages bind:this={messages} {menu} {banner} client={controls?.messages} exit={leavePage}/>
       {:else}
         <Explorer bind:this={explorer} {menu} {banner} read={controls?.explore}

@@ -76,13 +76,17 @@ impl Chat {
     }
 }
 
-struct Network {
+pub(super) struct Network {
     agent: ureq::Agent,
     cookie: Option<String>,
 }
 
 impl Network {
-    fn new(app: &AppHandle) -> Result<Self> {
+    pub(super) fn signed_in(&self) -> bool {
+        self.cookie.is_some()
+    }
+
+    pub(super) fn new(app: &AppHandle) -> Result<Self> {
         let agent = ureq::AgentBuilder::new()
             .redirects(0)
             .timeout(Duration::from_secs(25))
@@ -94,7 +98,7 @@ impl Network {
         })
     }
 
-    fn request(&self, method: &str, path: &str) -> ureq::Request {
+    pub(super) fn request(&self, method: &str, path: &str) -> ureq::Request {
         let req = self
             .agent
             .request(method, &format!("https://orien.network/api/market/{path}"));
@@ -105,12 +109,12 @@ impl Network {
         }
     }
 
-    fn get(&self, path: &str) -> Result<Value> {
+    pub(super) fn get(&self, path: &str) -> Result<Value> {
         decode(self.request("GET", path).call(), false)
     }
 
     // Bind a write or a recipient lookup to the account shown in Messages.
-    fn require(&self, viewer: Option<u64>) -> Result<()> {
+    pub(super) fn require(&self, viewer: Option<u64>) -> Result<()> {
         if self.cookie.is_none() || viewer.is_none() {
             return Err("signed-out");
         }
@@ -175,7 +179,7 @@ impl Network {
     }
 }
 
-fn decode(
+pub(super) fn decode(
     response: std::result::Result<ureq::Response, ureq::Error>,
     write: bool,
 ) -> Result<Value> {
@@ -193,7 +197,7 @@ fn decode(
     serde_json::from_reader(response.into_reader().take(12 * 1024 * 1024)).map_err(|_| unknown)
 }
 
-fn still_current(app: &AppHandle, generation: u64, network: &Network) -> Result<()> {
+pub(super) fn still_current(app: &AppHandle, generation: u64, network: &Network) -> Result<()> {
     check_session(app.clone(), generation)?;
     if login(app)? != network.cookie {
         return Err("account-changed");

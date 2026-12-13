@@ -1,0 +1,184 @@
+<script lang="ts">
+  import { onMount, tick } from 'svelte';
+  import Monitor from '@lucide/svelte/icons/monitor';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Plus from '@lucide/svelte/icons/plus';
+  import Trash from '@lucide/svelte/icons/trash-2';
+  import CopyButton from '../../components/CopyButton.svelte';
+  import { display } from '../../preferences.svelte.ts';
+  import { dateTime, hashrate } from '../../services/explorer.ts';
+  import { validCode, type Rig, type RigEdit } from '../../services/miner.ts';
+  import type { MiningSession } from './session.svelte.ts';
+
+  let { miner, address, net }: { miner: MiningSession; address: string; net: number } = $props();
+  const { t, settings } = display();
+  const fleet = $derived(miner.fleet);
+  const mining = $derived(miner.rows.filter(r => r.mining).length + Number(miner.missingLocal));
+  const code = $derived(fleet?.code);
+  let editId = $state('');
+  let name = $state('');
+  let input = $state<HTMLInputElement>();
+  let confirm = $state<'rotate' | 'remove'>();
+  let failed = $state(false);
+  const systems: Record<string, string> = { macos: 'Mac', windows: 'Windows', linux: 'Linux', android: 'Android', ios: 'iPhone' };
+  const editable = $derived(!!miner.client.edit && !miner.rigError && !miner.editing);
+  const rate = (rig: Rig) => net && rig.mining && fleet ? rig.tries_per_second / net * fleet.wanted : 0;
+
+  onMount(() => {
+    miner.rigsOpen = true;
+    void miner.loadRigs(false, true);
+    return () => miner.closeRigs();
+  });
+
+  function clear() {
+    confirm = undefined;
+    editId = '';
+    name = '';
+    failed = false;
+  }
+
+  export function back() {
+    if (miner.editing) return true;
+    if (confirm || editId) { clear(); return true; }
+    if (miner.pairing) { void miner.loadRigs(false, true); return true; }
+    return false;
+  }
+
+  async function rename(rig: Rig) {
+    clear();
+    name = rig.name;
+    editId = rig.id;
+    await tick();
+    input?.focus();
+    input?.select();
+  }
+
+  async function apply(change: RigEdit) {
+    if (!editable || (change.kind === 'rename' && !change.name)) return;
+    failed = false;
+    if (await miner.edit(change)) clear();
+    else { failed = true; confirm = undefined; }
+  }
+</script>
+
+{#if !miner.client.list}
+  <div class="empty">{t('Not available')}</div>
+{:else if !fleet && !miner.rigError}
+  <div class="empty" role="status">
+    {#if fleet === null}
+      <Monitor size={24}/>
+      <p>Sign in to Orien Network through Wallet 1.x to see your machines.</p>
+      <button class="action" onclick={() => miner.loadRigs()} disabled={miner.listing}>{t('Try again')}</button>
+    {:else}{t('Loading…')}{/if}
+  </div>
+{:else}
+  {#if failed || miner.rigError}
+    <div class="warning" role="alert">
+      {failed ? 'Couldn’t confirm the change. Check the machine list before trying again.' : 'Couldn’t update your rigs. Readings may be out of date.'}
+      <button class="action" disabled={miner.listing || miner.editing} onclick={() => { failed = false; void miner.loadRigs(); }}>{t('Try again')}</button>
+    </div>
+  {/if}
+  {#if fleet}
+    <div class="head">
+      <div><h2>{t('Machines')} · {miner.rows.length + Number(miner.missingLocal)}</h2>
+        <p>{t('Machines mining')} {mining} · {hashrate(miner.total)}{#if net && miner.total}{' · '}{t('Shares an hour')} ≈ {(miner.total * fleet.wanted / net).toLocaleString(settings.language, { maximumFractionDigits: 1 })}{/if}</p>
+      </div>
+      <button class="action" aria-expanded={miner.pairing} disabled={miner.editing}
+        onclick={() => { clear(); void miner.loadRigs(!miner.pairing, true); }}>
+        {#if !miner.pairing}<Plus size={14}/>{/if}{t(miner.pairing ? 'Done' : 'Add a rig')}
+      </button>
+    </div>
+    {#if miner.pairing}
+      <section>
+        <div class="pair">
+          <span>{t('Pairing code')}</span>
+          <b>{validCode(code) ? code : '—'}</b>
+          {#if confirm === 'rotate'}
+            <button class="action" disabled={!editable} onclick={() => apply({ kind: 'rotate' })}>{t('Change code')}</button>
+            <button class="action" disabled={miner.editing} onclick={clear}>{t('Cancel')}</button>
+          {:else}
+            <button class="action" disabled={!editable || !validCode(code)} onclick={() => { clear(); confirm = 'rotate'; }}>{t('Change code')}</button>
+          {/if}
+        </div>
+        {#if confirm === 'rotate'}
+          <p role="alert">Replace this code? The old one will stop working. Paired machines stay connected.</p>
+        {:else if validCode(code)}
+          {@const command = 'orien mine ' + address + ' --pair ' + code}
+          <p>Run this once on the rig to mine for the selected wallet. Keep the code private.</p>
+          <div class="command"><code>{command}</code><CopyButton text={command} label={t('Copy')}/></div>
+          <p>For HiveOS, add <code>--pair {code}</code> to the flight sheet’s Extra config arguments. Rigs use their worker names.</p>
+        {:else}
+          <p role="status">{miner.listing || miner.editing ? t('Loading…') : t('Not available')}</p>
+        {/if}
+      </section>
+    {/if}
+    {#each miner.rows as rig (rig.id)}
+      {@const os = rig.system?.split('-')[0]}
+      {@const perHour = rate(rig)}
+      <div class="machine">
+        <i class:on={rig.mining}></i>
+        <div class="identity">
+          {#if editId === rig.id}
+            <form onsubmit={e => { e.preventDefault(); if (!confirm) void apply({ kind: 'rename', id: rig.id, name: name.trim() }); }}>
+              <input bind:this={input} bind:value={name} aria-label={t('Name')} disabled={miner.editing || !!confirm} maxlength="40" autocomplete="off"/>
+              {#if confirm === 'remove'}
+                <button type="button" class="action" disabled={!editable} onclick={() => apply({ kind: 'remove', id: rig.id })}>{t('Remove')}</button>
+              {:else}
+                <button class="action" disabled={!editable || !name.trim()}>{t('Save')}</button>
+                {#if rig.kind !== 'app' || !rig.online}
+                  <button class="icon" type="button" aria-label={t('Remove')} disabled={!editable} onclick={() => confirm = 'remove'}><Trash size={14}/></button>
+                {/if}
+              {/if}
+              <button class="action" type="button" disabled={miner.editing} onclick={clear}>{t('Cancel')}</button>
+            </form>
+            {#if confirm === 'remove'}<p role="alert">Remove {rig.name} from this account? A paired rig will need to join again.</p>{/if}
+          {:else}
+            <div class="name"><strong>{rig.name}</strong>
+              <button class="icon" disabled={!editable} aria-label={t('Rename') + ' ' + rig.name} onclick={() => rename(rig)}><Pencil size={13}/></button>
+            </div>
+          {/if}
+          <p>
+            {#if !rig.online}
+              {rig.last_seen ? t('Offline') + ' · ' + dateTime(rig.last_seen, settings.language) : t('Waiting for its first report')}
+            {:else if rig.mining}
+              {t('Mining')} · {t('Cores in use')} {rig.threads}
+            {:else}{t('Not mining')}{/if}
+            · {rig.kind === 'app' ? 'Orien Wallet' : 'orien ' + (rig.version ?? '')}{os ? ' · ' + (systems[os] ?? os) : ''}
+          </p>
+        </div>
+        {#if editId !== rig.id}
+          <div class="speed">{rig.mining ? hashrate(rig.tries_per_second) : '—'}
+            {#if perHour > 0}<p>{t('Shares an hour')} ≈ {perHour < .75 ? '<1' : Math.round(perHour).toLocaleString(settings.language)}</p>{/if}
+          </div>
+        {/if}
+      </div>
+    {:else}
+      <div class="empty">{miner.missingLocal ? t('Waiting for its first report') : t('No machines yet. Mine in Orien Wallet while signed in, or add a rig.')}</div>
+    {/each}
+    <p class="note">{t('Each machine’s rewards go to the address it mines for, at every checkpoint.')}</p>
+  {/if}
+{/if}
+
+<style>
+  .head, .machine, .pair, .command, .name, form, .warning { display: flex; align-items: center; gap: 12px; }
+  .head { justify-content: space-between; padding: 26px 0 18px; }
+  h2 { font-size: 17px; font-weight: 530; margin-bottom: 4px; }
+  p, .pair, .warning { font-size: 12.5px; color: var(--dim); line-height: 1.6; }
+  section { padding: 18px; background: var(--rail); border: 1px solid var(--stroke); border-radius: 8px; margin-bottom: 18px; }
+  .pair, form { flex-wrap: wrap; margin-bottom: 8px; gap: 8px; }
+  .pair b { color: var(--ink); font: 550 16px ui-monospace, Menlo, monospace; letter-spacing: .08em; margin-right: auto; }
+  .command { justify-content: space-between; margin: 10px 0; background: var(--background); padding: 6px 9px 6px 13px; border-radius: 5px; }
+  code { user-select: text; -webkit-user-select: text; font: 12px/1.65 ui-monospace, Menlo, monospace; color: var(--quiet); }
+  .machine { min-height: 78px; padding: 12px 0; border-bottom: 1px solid var(--divider); }
+  .machine i { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
+  .machine i.on { background: var(--good); }
+  .identity { flex: 1; min-width: 0; }
+  .name { gap: 5px; }
+  strong { font-weight: 540; }
+  .speed { text-align: right; font-size: 15px; }
+  .speed p { margin-top: 4px; }
+  input { border: 1px solid var(--stroke); padding: 6px 9px; width: min(270px,100%); border-radius: 5px; }
+  .note, .warning { margin-top: 20px; }
+  .head button { flex-shrink: 0; }
+  @media (max-width: 540px) { .speed { max-width: 36%; } }
+</style>

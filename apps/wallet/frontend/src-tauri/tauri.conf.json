@@ -41,6 +41,6 @@
     "category": "Finance",
     "copyright": "Orien",
     "icon": ["../../icons/icon.png", "../../icons/icon.icns", "../../icons/icon.ico"],
-    "macOS": { "minimumSystemVersion": "12.1" }
+    "macOS": { "minimumSystemVersion": "12.1", "entitlements": "../../Entitlements.plist" }
   }
 }

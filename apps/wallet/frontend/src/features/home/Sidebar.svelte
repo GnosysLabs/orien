@@ -2,6 +2,10 @@
   import BookUser from '@lucide/svelte/icons/book-user';
   import Wallet from '@lucide/svelte/icons/wallet';
   import Pickaxe from '@lucide/svelte/icons/pickaxe';
+  import Play from '@lucide/svelte/icons/play';
+  import Square from '@lucide/svelte/icons/square';
+  import type { MiningSession } from '../miner/session.svelte.ts';
+  import { hashrate } from '../../services/explorer.ts';
   import Layers from '@lucide/svelte/icons/layers';
   import Compass from '@lucide/svelte/icons/compass';
   import Message from '@lucide/svelte/icons/message-circle';
@@ -17,7 +21,8 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Destination } from './panels.ts';
 
-  let { snapshot, slim, panel, open, close, reset, controls }: {
+  let { snapshot, slim, panel, open, close, reset, controls, miner }: {
+    miner?: MiningSession;
     snapshot: Snapshot; controls?: WalletControls; slim: boolean; panel: Destination | null; open: (panel: Destination) => void;
     close: () => void; reset: () => void;
   } = $props();
@@ -28,6 +33,16 @@
   let expanded = $state(false);
   const account = $derived(snapshot.wallets?.find(w => w.address === snapshot.overview.address));
   const canSwitch = $derived(!!controls && !!account && !settings.hidden);
+  const quick = $derived(!slim && !settings.hidden && miner?.view &&
+    (miner.active || (miner.view.configured && !snapshot.overview.offline && !miner.stale)));
+  const rate = $derived(!miner ? snapshot.hashrate : miner.stale ? t('Not available')
+    : miner.total > 0 ? hashrate(miner.total) : miner.active ? t('Getting ready…') : undefined);
+
+  async function toggleMining() {
+    if (!miner?.view) return;
+    await miner.act(miner.active ? { kind: 'stop' } : { kind: 'start', threads: miner.view.threads });
+    if (miner.error) open('Mining');
+  }
   function closeMenu(focus: boolean) {
     expanded = false;
     if (focus) trigger?.focus({ preventScroll: true });
@@ -64,17 +79,25 @@
       {#each group.links as [label, Icon]}
         {@const future = label === 'Feed' || label === 'Apps'}
         {@const current = label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}
-        <button class="link" class:current aria-current={current ? 'page' : undefined}
-          aria-label={slim ? t(label) : undefined} disabled={future} title={future && !slim ? t('Not available') : undefined}
-          onclick={() => { if (label === 'Wallet') reset(); else if (!future) open(label); }}>
-          <Icon size={slim ? 18 : 16}/>
-          {#if !slim}
-            <span>{t(label)}</span>
-            {#if label === 'Mining' && snapshot.hashrate && !settings.hidden}
-              <small>{snapshot.hashrate}</small>
+        <div class:quick={label === 'Mining' && !!quick}>
+          <button class="link" class:current class:mining={label === 'Mining' && !!miner?.active && !settings.hidden} aria-current={current ? 'page' : undefined}
+            aria-label={slim ? t(label) : undefined} disabled={future} title={future && !slim ? t('Not available') : undefined}
+            onclick={() => { if (label === 'Wallet') reset(); else if (!future) open(label); }}>
+            <Icon size={slim ? 18 : 16}/>
+            {#if !slim}
+              <span>{t(label)}</span>
+              {#if label === 'Mining' && rate && !settings.hidden}
+                <small title={rate}>{rate}</small>
+              {/if}
             {/if}
+          </button>
+          {#if label === 'Mining' && quick && miner}
+            {@const title = t(miner.active ? 'Stop mining' : 'Start mining')}
+            <button class="icon" {title} aria-label={title} disabled={!!miner.pending} onclick={toggleMining}>
+              {#if miner.active}<Square size={12}/>{:else}<Play size={13}/>{/if}
+            </button>
           {/if}
-        </button>
+        </div>
       {/each}
     {/each}
   </div>
@@ -101,7 +124,10 @@
   button:enabled:hover { background: var(--surface); }
   .current, .current:hover:enabled { background: var(--selected); }
   .current, .current span { color: var(--ink); font-weight: 530; }
-  small { font: 11px Menlo, monospace; }
+  .quick { display: flex; align-items: center; padding-right: 9px; }
+  .quick .link { flex: 1; min-width: 0; margin-right: 2px; gap: 7px; }
+  .mining :global(svg) { color: var(--good); }
+  small { font: 10.5px Menlo, monospace; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .connection { min-height: 49px; margin-top: 10px; padding: 0 24px; border-top: 1px solid var(--stroke); font-size: 12px; }
   i { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
   i.online { background: #38b989; }

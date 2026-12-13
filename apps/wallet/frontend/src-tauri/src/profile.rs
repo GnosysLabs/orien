@@ -221,6 +221,17 @@ impl Profile {
         }
     }
 
+    // Prefer the newest verified checkpoint, without ever writing to the 1.x cache.
+    pub fn mining_client(&self, cache: &Path) -> Client {
+        let client = self.client();
+        if let Some(head) = Head::load(cache, &self.genesis)
+            && head.epoch > client.epoch()
+        {
+            return Client::resume(&self.genesis, head);
+        }
+        client
+    }
+
     // Other balances are requested only while opening the switcher.
     pub fn balances(self) -> Result<BTreeMap<String, String>> {
         let client = self.client();
