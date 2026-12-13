@@ -128,6 +128,23 @@ few statements, and after four rounds the votes no longer ask. A payment
 only the left-out validator had recorded is carried to the next epoch, as
 for any validator absent from a close.
 
+**A statement at hand goes in.** Whether a validator earns must not hang on
+whether the one whose turn it was to propose had finished fetching its
+log. So, in the first four rounds of a close:
+
+- A proposer holding the statement of a validator it can reach waits for
+  that statement's log to come in rather than build the checkpoint without
+  it. Should the log never come, the round runs out and the next proposer
+  tries.
+- A voter gives no vote to a newly proposed checkpoint that leaves out the
+  statement of a validator it holds and can reach. More than a third of
+  the vote refusing sends the close to the next round and the next
+  proposer, who by then has the log.
+
+(Before orien 1.11.1, a proposer waited a moment past quorum and then went
+ahead with what it had: in epoch 676 that left out the only staked
+validator's statement, and the hour's staking share went to miners.)
+
 Nothing about this is written into statements or checkpoints: their layout
 is unchanged, and what a checkpoint was built from already says who was
 left out. The Market server's own reachability check still only decides
