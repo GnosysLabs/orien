@@ -451,7 +451,10 @@
     display: flex; align-items: center; gap: 3px; padding: 0 10px;
     flex-wrap: wrap; white-space: nowrap; height: 36px; line-height: 36px; overflow: hidden;
   }
-  .classic .art { display: grid; place-items: center; color: var(--accent); background: var(--rail); }
+  .classic .art {
+    display: grid; place-items: center; color: var(--accent);
+    background: var(--canvas-light), var(--rail-light) var(--rail);
+  }
   .name :global(svg) { color: var(--accent); }
   .swatches { margin-left: auto; display: flex; }
   .swatches i { width: 10px; height: 10px; border-radius: 50%; margin-left: -2px; background: var(--selected); }

@@ -24,6 +24,7 @@
   --selected: #282a2d;
   --good: #77d1af;
   --accent: #a59bdd;
+  --glow: #323044;
 }
 
 .orien[data-theme="obsidian"] {
@@ -37,6 +38,7 @@
   --line: #262629;
   --good: #a6e3c6;
   --accent: #d2d2de;
+  --glow: #25262c;
 }
 
 .orien[data-theme="alpenglow"] {
@@ -320,9 +322,13 @@
 }
 
 /* Keep the canvas tint separate from solid backgrounds used by menus and sheets. */
-.orien[data-theme]:not([data-theme="minimal"], [data-theme="obsidian"]) {
-  background-image: radial-gradient(ellipse 72% 58% at 94% -12%, var(--glow), transparent 100%);
+.orien[data-theme] {
+  --canvas-light: radial-gradient(ellipse 72% 58% at 94% -12%, var(--glow), transparent 100%);
   --rail-light: linear-gradient(154deg, var(--glow), transparent 38%);
+  background-image: var(--canvas-light);
+}
+
+.orien[data-theme]:not([data-theme="minimal"], [data-theme="obsidian"]) {
   --brand: linear-gradient(115deg, var(--accent), var(--secondary), var(--accent));
   --active-ink: var(--accent);
   --status: var(--good);
