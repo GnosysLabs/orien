@@ -141,7 +141,7 @@
       {#if viewer && items.length === 1 && filter === 'All' && !term}
         <p class="empty">{t('Nothing here yet.')}<button class="action" onclick={start}>{t('New message')}</button></p>
       {:else if !viewer && !term}
-        <p class="empty">Sign in through Wallet 1.x to open private chats.
+        <p class="empty">Sign in to Orien Network to open private chats.
           <button class="action" onclick={signIn}>{t('Sign in')}</button>
         </p>
       {/if}

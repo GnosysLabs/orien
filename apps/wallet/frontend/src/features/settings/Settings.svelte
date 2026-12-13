@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import type { Label } from '../../labels.ts';
+  import type { Snapshot, WalletControls } from '../../services/wallet.ts';
+  import Wallets from './Wallets.svelte';
+  import Wallet from '@lucide/svelte/icons/wallet';
   import LinkDevice from './LinkDevice.svelte';
   import SettingsIcon from '@lucide/svelte/icons/settings';
   import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
@@ -34,16 +37,18 @@
   import brave from '../../../../ui/browsers/brave.png';
   import pkg from '../../../package.json';
 
-  let { menu, banner, service, community, section = $bindable(), onProfileSaved }: {
+  let { menu, banner, snapshot, controls, refreshWallet, service, community, section = $bindable(), onProfileSaved }: {
+    snapshot: Snapshot; controls?: WalletControls; refreshWallet: () => Promise<void> | undefined;
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     service?: SettingsService; community?: CommunityClient; section?: string; onProfileSaved?: () => void;
   } = $props();
   const { settings, t } = display();
 
-  type Page = 'profile' | 'link' | 'appearance' | 'language' | 'privacy' | 'notify' | 'referrals' | 'computer'
+  type Page = 'profile' | 'wallets' | 'link' | 'appearance' | 'language' | 'privacy' | 'notify' | 'referrals' | 'computer'
     | 'extensions' | 'developers' | 'guide' | 'report' | 'about';
   const sections: { id: Page; title: Label; icon: typeof Palette }[] = [
     { id: 'profile', title: 'Edit Profile', icon: UserRound },
+    { id: 'wallets', title: 'Wallets', icon: Wallet },
     { id: 'link', title: 'Link a new device', icon: MonitorSmartphone },
     { id: 'appearance', title: 'Appearance', icon: Palette },
     { id: 'language', title: 'Language', icon: Globe },
@@ -66,6 +71,7 @@
   const current = $derived(sections.find(s => s.id === page)!);
 
   let main = $state<HTMLElement>();
+  let walletPanel = $state<Wallets>();
   let reload = $state(0);
   let problem = $state('');
   let device = $state.raw<Device>();
@@ -143,6 +149,7 @@
 
   export function refresh() {
     problem = '';
+    if (page === 'wallets') { void walletPanel?.refresh(); void refreshWallet(); }
     if (page === 'profile' || page === 'referrals') reload++;
     if (page === 'language') void loadTranslation();
     void loadDevice();
@@ -265,6 +272,16 @@
         {/if}
         {#if page === 'profile'}
           {#if service}{#key reload}<ProfileEditor {service} picture={community?.picture} onSaved={onProfileSaved}/>{/key}{/if}
+
+        {:else if page === 'wallets'}
+          {#if settings.hidden}
+            <p class="lede">Turn off Hide balances to manage wallets.</p>
+          {:else if controls?.manager}
+            <Wallets bind:this={walletPanel} manager={controls.manager} {snapshot} {service} {refreshWallet}
+              choose={address => controls?.choose(address)} onChanged={onProfileSaved}/>
+          {:else}
+            <p class="lede">Open the Mac app to manage and verify wallets.</p>
+          {/if}
 
         {:else if page === 'link'}
           {#if service}<LinkDevice {service}/>{/if}

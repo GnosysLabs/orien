@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useWalletSettings } from '../settings/navigation.ts';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
   import Languages from '@lucide/svelte/icons/languages';
@@ -18,6 +19,7 @@
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; client?: Messenger; exit: () => void;
     mailbox: Mailbox; owner: string;
   } = $props();
+  const manageWallets = useWalletSettings();
   const { t, settings } = display();
   let inbox = $state.raw<Inbox>();
   let selected = $state.raw<ThreadRow>();
@@ -458,7 +460,7 @@
       {#if !narrow || !selected}
         <Chats bind:this={chats} {items} {viewer} {client} {picture} choose={row => choose(row)}
           profile={person => panel = { kind: 'profile', person }} {drafts} {unread} {translated} muted={mailbox.muted} failure={expired} current={key}
-          signIn={() => act({ kind: 'wallet' }).catch(() => issue = 'Open Wallet 1.x to continue.')}
+          signIn={manageWallets}
           create={inbox.groupsOff ? undefined : () => panel = { kind: 'create' }}/>
       {/if}
       {#if active && page}

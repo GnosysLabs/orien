@@ -60,6 +60,9 @@ pub(crate) struct WalletSummary {
     pub address: String,
     pub name: String,
     pub icon: Option<String>,
+    pub shared: bool,
+    #[serde(rename = "solanaAddress")]
+    pub solana_address: Option<String>,
     #[serde(skip)]
     next: u64,
     #[serde(skip)]
@@ -127,12 +130,16 @@ impl Snapshot {
 }
 
 impl Profile {
-    pub fn open(root: &Path, owner: Option<&str>) -> Result<Self> {
+    pub fn shared_file() -> Result<PathBuf> {
         let home = std::env::var_os("ORIEN_HOME")
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".orien")))
             .ok_or("profile")?;
-        Self::from_paths(root, &home.join("wallet"), owner)
+        Ok(home.join("wallet"))
+    }
+
+    pub fn open(root: &Path, owner: Option<&str>) -> Result<Self> {
+        Self::from_paths(root, &Self::shared_file()?, owner)
     }
 
     fn from_paths(root: &Path, shared: &Path, owner: Option<&str>) -> Result<Self> {
@@ -201,12 +208,19 @@ impl Profile {
                 .map(|icon| icon.emoji.clone())
                 .filter(|icon| !icon.is_empty());
             wallets.push(WalletSummary {
+                shared: path == shared,
+                solana_address: Self::cached_address(root, &address),
                 address,
                 name,
                 icon,
                 next,
                 file: path.to_owned(),
             });
+        }
+        if owner.is_none() && wallets.is_empty() && settings.current.is_none()
+            && settings.wallets.is_empty() && settings.wallet.is_none() && !shared.exists()
+        {
+            return Err("empty");
         }
         // An explicit selection is scoped to the currently unlocked 2.0 view.
         // Never fall back to a different account if one disappears.
@@ -267,10 +281,11 @@ impl Profile {
     }
 
     pub fn solana_address(&self) -> Option<String> {
-        let path = self
-            .root
-            .join("solana-devnet-addresses-v1")
-            .join(self.address.to_string());
+        Self::cached_address(&self.root, &self.address.to_string())
+    }
+
+    fn cached_address(root: &Path, address: &str) -> Option<String> {
+        let path = root.join("solana-devnet-addresses-v1").join(address);
         let raw = fs::read_to_string(path).ok()?;
         let key = orien_swap::solana::address(raw.trim()).ok()?;
         orien_swap::solana::is_wallet_key(&key).then(|| orien_swap::solana::text(&key))

@@ -3,6 +3,8 @@
   import Lock from '@lucide/svelte/icons/lock-keyhole';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import Mark from '../components/Mark.svelte';
+  import AddWallet from '../features/settings/AddWallet.svelte';
+  import type { WalletManager } from '../services/management.ts';
   import Workspace from '../features/home/Workspace.svelte';
   import AccountMenu from '../features/account/AccountMenu.svelte';
   import { Account } from '../features/account/account.svelte.ts';
@@ -27,6 +29,7 @@
   const { settings, t } = view;
   let generation = $state(0);
   let unlocking = $state(false);
+  let firstWallet = $state(false);
   let profile = $state.raw<Profile>();
   let tokens = $state.raw<Solana>();
   let currency = $state<Unit>('ORN');
@@ -59,6 +62,7 @@
   function lock() {
     ++revision;
     generation = 0;
+    firstWallet = false;
     profile = undefined;
     tokens = undefined;
     currency = 'ORN';
@@ -98,7 +102,8 @@
       profile = initial;
       void refresh();
     } catch (error) {
-      failure(error);
+      if (generation && error === 'empty') firstWallet = true;
+      else failure(error);
     } finally { unlocking = false; }
   }
 
@@ -108,7 +113,7 @@
   }
 
   async function network<T>(command: 'apps_request' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
-    | 'validator_page_read' | 'validator_page_save' | 'validator_picture_remove' | 'settings_request',
+    | 'validator_page_read' | 'validator_page_save' | 'validator_picture_remove' | 'settings_request' | 'wallet_request',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
     const version = revision;
@@ -130,7 +135,31 @@
     ? { action: 'commission', percent: order.percent }
     : { action: order.action, validator: order.validator, amount: order.amount };
 
+  const manager: WalletManager = {
+    add: (name, restore) => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'add', name, restore } }),
+    list: () => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'list' } }),
+    quote: (address, account) => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'quote', address, account } }),
+    change: request => network('wallet_request', { owner: profile?.overview.address, request }),
+  };
+
+  async function startWallet(name: string, restore: boolean) {
+    if (!bridge || !firstWallet || !generation) throw 'locked';
+    const id = generation;
+    try {
+      const owner = await bridge.core.invoke<string>('wallet_request', {
+        generation: id, owner: null, request: { kind: 'add', name, restore },
+      });
+      if (generation !== id) return;
+      firstWallet = false;
+      await controls.choose(owner);
+    } catch (error) {
+      if (generation === id && error === 'locked') lock();
+      throw error;
+    }
+  }
+
   const controls: WalletControls = {
+    manager,
     settings: {
       request: request => network('settings_request', { request }),
     },
@@ -214,7 +243,7 @@
       }
     },
     async choose(owner) {
-      if (!bridge || !profile || owner === profile.overview.address) return;
+      if (!bridge || !generation || owner === profile?.overview.address) return;
       const version = ++revision;
       // Unmount previous wallet data and its QR before beginning the next read.
       profile = undefined;
@@ -335,13 +364,21 @@
             title="Refresh (⌘R)" onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>
           <button class="icon" title="Lock (⌘L)" aria-label="Lock" onclick={lock}><Lock size={15}/></button>
           {#if account}
-            <AccountMenu {account}
+            <AccountMenu {account} onWallets={() => workspace?.manageWallets()}
               onView={name => workspace?.showProfile(name)} onEdit={() => workspace?.editProfile()}
               onSignedOut={() => { workspace?.refreshPage(); }}/>
           {/if}
         </div>
       {/snippet}
     </Workspace>
+  {:else if firstWallet}
+    <div class="drag" data-tauri-drag-region></div>
+    <div class="locked">
+      <Mark size={42}/>
+      <h1>Orien Wallet</h1>
+      <div class="setup"><AddWallet save={startWallet}/></div>
+      <button class="icon" onclick={lock}><Lock size={14}/>Lock</button>
+    </div>
   {:else if generation}
     <div class="empty" role="status">{t('Loading…')}</div>
   {:else}
@@ -361,6 +398,7 @@
 </div>
 
 <style>
+  .setup { width: min(400px, 90vw); margin: 24px auto; text-align: left; }
   .desktop { position: relative; }
   .drag { position: absolute; inset: 0 0 auto; height: 50px; }
   .locked { display: grid; justify-items: center; align-content: center; height: 100%; text-align: center; }

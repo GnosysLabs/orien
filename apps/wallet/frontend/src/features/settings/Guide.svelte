@@ -20,6 +20,12 @@
       'Click the wallet’s name at the top of the sidebar.',
       'Pick another wallet. With more than four, search by name or address.',
     ] },
+    { group: 'Your wallet', title: 'Manage and verify wallets', steps: [
+      'Open the wallet switcher and choose <b>Manage wallets</b>, or go to <b>Settings → Wallets</b>.',
+      'Create or restore a wallet, or edit a wallet’s name and icon. Forgetting a wallet leaves its file on this Mac.',
+      'To link both public addresses, sign in to Orien Network and click <b>Verify wallet</b>. Review the ORN payment and fee, then approve on your Mac.',
+      'If you leave before Solana verification finishes, return and choose <b>Finish verification</b>.',
+    ] },
     { group: 'Your wallet', title: 'Find a payment', steps: [
       'Open <b>Wallet</b> and choose the currency at the top.',
       'Under <b>Activity</b>, filter by direction, type or date.',

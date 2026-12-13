@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { useWalletSettings } from './navigation.ts';
   import SignIn from './SignIn.svelte';
   import { onMount } from 'svelte';
   import { settingsProblem, type Referrals, type SettingsService } from '../../services/settings.ts';
 
   let { service, onSignedIn }: { service: SettingsService; onSignedIn?: () => void } = $props();
+  const manageWallets = useWalletSettings();
   let signedOut = $state(false);
   let tab = $state<'invite' | 'code'>('invite');
   let data = $state<Referrals | null>(null);
@@ -44,7 +46,7 @@
   const claimText = $derived(!claim ? '' : claim.status === 'paid' ? 'Your referral reward has been paid.'
     : claim.status === 'qualified' ? 'You’ve qualified. Your reward is awaiting payout.'
     : claim.status === 'closed' ? 'This referral closed before a reward was reserved.'
-    : !claim.verified ? 'Code accepted. Link a wallet in Wallet 1.x to start counting your mining hours.'
+    : !claim.verified ? 'Code accepted. Verify a wallet to start counting your mining hours.'
     : claim.hours >= (data?.hours_required ?? 0) ? 'Mining requirement met. Reward reservation is pending.'
     : 'Code accepted. Mine with your linked wallet to make progress.');
   const expired = $derived(data?.open === true && !claim && data.can_claim === false);
@@ -68,7 +70,8 @@
       {#if data.link}<button class="action" onclick={() => copy(data?.link, 'link')}>{copied === 'link' ? 'Copied' : 'Copy invite link'}</button>{/if}
     </div>
   {:else if data?.open && !data.can_invite && !status}
-    <p class="dim">Link a wallet in Wallet 1.x to get your invite code.</p>
+    <p class="dim">Verify a wallet to get your invite code.</p>
+    <button class="action" onclick={manageWallets}>Verify wallet</button>
   {/if}
   {#if data?.active}
     <div class="stats">
@@ -103,6 +106,7 @@
       <progress max={data?.hours_required ?? 0} value={claim.hours}></progress>
     {/if}
     {#if claimText}<p class="dim">{claimText}</p>{/if}
+    {#if claim && !claim.verified && claim.status !== 'closed'}<button class="action" onclick={manageWallets}>Verify wallet</button>{/if}
     {#if data.open && !claim}
     <ol>
       <li>Sign in to your Orien Network account.</li>

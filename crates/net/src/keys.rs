@@ -288,6 +288,11 @@ impl Wallet {
     /// The wallet for account `account` of the recovery phrase holding
     /// `master`. Account 1 is the wallet itself; others are separate accounts.
     pub fn from_master(path: &Path, master: [u8; 32], account: u32) -> Result<Wallet> {
+        Self::from_master_with_password(path, master, account, None)
+    }
+
+    /// Seal the wallet before its first write when a password is supplied.
+    pub fn from_master_with_password(path: &Path, master: [u8; 32], account: u32, password: Option<&str>) -> Result<Wallet> {
         if path.exists() {
             bail!("{} already exists; refusing to overwrite a wallet", path.display());
         }
@@ -296,7 +301,7 @@ impl Wallet {
         }
         let seed = phrase::account_seed(&master, account);
         let spares = wallet_spares(&seed);
-        let wallet = Wallet {
+        let mut wallet = Wallet {
             path: path.to_owned(),
             seed,
             master: Some(master),
@@ -310,7 +315,7 @@ impl Wallet {
             used_spares: BTreeMap::new(),
             fees: Fees::NONE,
         };
-        wallet.save()?;
+        wallet.set_password(password)?;
         Ok(wallet)
     }
 

@@ -254,7 +254,7 @@ pub(crate) fn available(file: &Path) -> Result<()> {
         ))
         .is_empty()
         {
-            return Err("Quit Orien Wallet 1.x before sending or saving a contact here.".into());
+            return Err("Quit Orien Wallet 1.x before making changes here.".into());
         }
     }
     if session_path(file).exists() {
@@ -266,9 +266,13 @@ pub(crate) fn available(file: &Path) -> Result<()> {
 // Wallet files are atomically replaced, so lock a stable directory instead.
 // Do not queue another payment while waiting for approval or finality.
 pub(crate) fn writer(profile: &Profile) -> Result<fs::File> {
-    available(&profile.file)?;
-    fs::create_dir_all(&profile.root).map_err(|_| "Could not open the wallet folder.")?;
-    let lock = fs::File::open(&profile.root).map_err(|_| "Could not open the wallet folder.")?;
+    lock_directory(&profile.root, &profile.file)
+}
+
+pub(crate) fn lock_directory(root: &Path, file: &Path) -> Result<fs::File> {
+    available(file)?;
+    fs::create_dir_all(root).map_err(|_| "Could not open the wallet folder.")?;
+    let lock = fs::File::open(root).map_err(|_| "Could not open the wallet folder.")?;
     lock.try_lock().map_err(|_| BUSY)?;
     Ok(lock)
 }
@@ -281,7 +285,7 @@ pub(crate) fn verify_file<T: serde::de::DeserializeOwned>(path: &Path) -> Result
     }
 }
 
-fn record(profile: &Profile, owner: &str, sent: &send::Sent, reference: &str) -> bool {
+pub(crate) fn record(profile: &Profile, owner: &str, sent: &send::Sent, reference: &str) -> bool {
     if available(&profile.file).is_err()
         || verify_file::<std::collections::BTreeMap<String, activity::Account>>(
             &profile.root.join("activity.json"),

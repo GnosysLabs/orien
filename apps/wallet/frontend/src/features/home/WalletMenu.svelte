@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { useWalletSettings } from '../settings/navigation.ts';
+  import Settings from '@lucide/svelte/icons/settings';
   import Check from '@lucide/svelte/icons/check';
   import Search from '@lucide/svelte/icons/search';
   import Mark from '../../components/Mark.svelte';
@@ -12,6 +14,7 @@
     trigger: HTMLButtonElement; slim: boolean;
   } = $props();
   const { t } = display();
+  const manage = useWalletSettings();
   let menu: HTMLDivElement;
   let query = $state('');
   let balances = $state.raw<Record<string, string>>({});
@@ -93,9 +96,17 @@
       <p>{t('No results')}</p>
     {/each}
   </div>
+  {#if controls.manager}
+    <div class="footer">
+      <button onclick={() => { close(false); manage(); }}><span class="glyph"><Settings size={16}/></span>Manage wallets</button>
+    </div>
+  {/if}
 </div>
 
 <style>
+  .footer { margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--stroke); }
+  .footer button { grid-template-columns: 24px 1fr; }
+  .footer .glyph { color: var(--dim); }
   .menu {
     position: absolute; top: 102px; left: 12px; z-index: 5; width: min(348px, calc(100vw - 24px));
     padding: 6px; background: var(--panel); color: var(--ink); border: 1px solid var(--stroke);

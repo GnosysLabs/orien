@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useWalletSettings } from '../settings/navigation.ts';
   import { autoGrow } from '../../components/autoGrow.ts';
   import { onMount, tick } from 'svelte';
   import X from '@lucide/svelte/icons/x';
@@ -16,6 +17,7 @@
 
   let { dialog }: { dialog: Dialog } = $props();
   const { t } = display();
+  const manageWallets = useWalletSettings();
   const f = feed();
   const title = $derived({
     photo:t('Photos'), emoji:t('React'), gif:t('Add a GIF'), delete:t('Delete'), tip:t('Tip'), share:t('Share'),
@@ -127,8 +129,8 @@
       {#if !people.length}<p class="notice">{t('Nothing here yet.')}</p>{/if}
     {:catch e}<p role="alert">{problem(e)}</p>{/await}
   {:else if dialog.kind === 'join'}
-    <p>{f.you ? 'Link a wallet to your Orien Network profile in Wallet 1.x, then refresh here.' : 'Sign in to Orien Network in Wallet 1.x, then refresh here.'}</p>
-    <button class="action primary" onclick={() => { close(); void f.refresh(); }}>{t('Refresh')}</button>
+    <p>{f.you ? 'Verify a wallet on your Orien Network profile to continue.' : 'Sign in to Orien Network and verify a wallet to continue.'}</p>
+    <button class="action primary" onclick={() => { close(); manageWallets(); }}>{f.you ? 'Verify wallet' : t('Sign in')}</button>
   {:else if dialog.kind === 'moderate'}
     {@const person = dialog.person}
     {@const post = dialog.post}

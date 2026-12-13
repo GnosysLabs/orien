@@ -359,8 +359,12 @@ mod tests {
 }
 
 // Passwords never travel through the webview, including in Live builds.
-#[cfg(target_os = "macos")]
 pub fn wallet_password(app: &AppHandle, detail: String) -> Result<String> {
+    secure_input(app, "Wallet password", detail)
+}
+
+#[cfg(target_os = "macos")]
+pub fn secure_input(app: &AppHandle, title: &'static str, detail: String) -> Result<String> {
     use objc2::MainThreadOnly;
     use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSSecureTextField};
     use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
@@ -371,7 +375,7 @@ pub fn wallet_password(app: &AppHandle, detail: String) -> Result<String> {
             return;
         };
         let prompt = NSAlert::new(mtm);
-        prompt.setMessageText(&NSString::from_str("Wallet password"));
+        prompt.setMessageText(&NSString::from_str(title));
         prompt.setInformativeText(&NSString::from_str(&detail));
         let input = NSSecureTextField::initWithFrame(
             NSSecureTextField::alloc(mtm),
@@ -395,6 +399,6 @@ pub fn wallet_password(app: &AppHandle, detail: String) -> Result<String> {
 }
 
 #[cfg(not(target_os = "macos"))]
-pub fn wallet_password(_: &AppHandle, _: String) -> Result<String> {
+pub fn secure_input(_: &AppHandle, _: &'static str, _: String) -> Result<String> {
     Err("unavailable")
 }

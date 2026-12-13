@@ -5,6 +5,7 @@ import type { ExplorerRead } from './explorer.ts';
 import type { Miner } from './miner.ts';
 import type { Payments, PaymentState } from './payments.ts';
 import type { Stakes } from './staking.ts';
+import type { WalletManager } from './management.ts';
 import type { SettingsService } from './settings.ts';
 
 // Subset of Overview and ActivityView in apps/wallet/src/lib.rs. Amounts
@@ -50,6 +51,8 @@ export interface WalletSummary {
   address: string;
   name: string;
   icon?: string | null;
+  shared?: boolean;
+  solanaAddress?: string | null;
 }
 
 export interface WalletControls {
@@ -61,6 +64,7 @@ export interface WalletControls {
   messages?: Messenger;
   staking?: Stakes;
   settings?: SettingsService;
+  manager?: WalletManager;
   choose(address: string): void;
   balances(): Promise<Record<string, string>>;
 }

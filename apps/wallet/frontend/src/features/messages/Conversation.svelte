@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useWalletSettings } from '../settings/navigation.ts';
   import { onMount, tick } from 'svelte';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
@@ -25,6 +26,7 @@
     active: ThreadRow; viewer: number | null; page: Thread; picture: Messenger['picture'];
     loadingOlder: boolean; older: () => void; draft: Draft; send: () => void;
   } = $props();
+  const manageWallets = useWalletSettings();
   const { t, settings } = display();
   const room = $derived(active.chat.kind === 'room');
   const group = $derived(active.chat.kind === 'group');
@@ -315,8 +317,8 @@
       <Composer bind:this={composer} {active} bind:draft {viewer} {client} {picture} {act} {open} {due}
         send={() => { closeSearch(); bottom(); send(); }}/>
     {:else if !viewer || (room && !page.you?.banned)}
-      <p>{!viewer ? 'Sign in to Orien Network in Wallet 1.x, then refresh Messages.' : 'Link a wallet in Wallet 1.x to write here.'}
-        <button class="action" onclick={() => act({ kind: 'wallet' }).catch(() => issue = 'Open Wallet 1.x to continue.')}>{t(viewer ? 'Link a wallet' : 'Sign in')}</button>
+      <p>{!viewer ? 'Sign in to Orien Network to write here.' : 'Verify a wallet to write here.'}
+        <button class="action" onclick={manageWallets}>{t(viewer ? 'Link a wallet' : 'Sign in')}</button>
         <button class="action" onclick={() => reload()}>{t('Try again')}</button>
       </p>
     {:else if room}<p>{t('Banned from the group chat')}</p>

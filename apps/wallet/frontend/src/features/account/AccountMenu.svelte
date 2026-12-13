@@ -2,6 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import LogOut from '@lucide/svelte/icons/log-out';
   import User from '@lucide/svelte/icons/user-round';
+  import Wallet from '@lucide/svelte/icons/wallet';
   import Pencil from '@lucide/svelte/icons/pencil';
   import { menuKey, popup } from '../../components/popup.ts';
   import Avatar from '../messages/Avatar.svelte';
@@ -9,8 +10,8 @@
   import type { Account } from './account.svelte.ts';
 
   // The signed-in Orien Network account, on every screen's top bar.
-  let { account, onView, onEdit, onSignedOut }: {
-    account: Account; onView(name: string): void; onEdit(): void; onSignedOut(): void;
+  let { account, onView, onEdit, onWallets, onSignedOut }: {
+    account: Account; onView(name: string): void; onEdit(): void; onWallets(): void; onSignedOut(): void;
   } = $props();
   onDestroy(setupRobots());
 
@@ -43,6 +44,7 @@
         {#if failure}<div class="who bad" role="alert">Couldn’t sign out. Try again.</div>{/if}
         <button role="menuitem" onclick={() => { open = false; onView(you!.name); }}><span>View Profile</span><User size={15}/></button>
         <button role="menuitem" onclick={() => { open = false; onEdit(); }}><span>Edit Profile</span><Pencil size={15}/></button>
+        <button role="menuitem" onclick={() => { open = false; onWallets(); }}><span>Manage wallets</span><Wallet size={15}/></button>
         <button role="menuitem" class="bad" disabled={account.leaving} onclick={signOut}><span>Sign Out</span><LogOut size={15}/></button>
       </div>
     {/if}

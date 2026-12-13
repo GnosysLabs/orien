@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useWalletSettings } from '../settings/navigation.ts';
   import Badge from '@lucide/svelte/icons/badge-check';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import { display } from '../../preferences.svelte.ts';
@@ -11,6 +12,7 @@
   import People from './People.svelte';
 
   let { profile, social, details = false, mini = false }: { profile: Profile; social?: Social; details?: boolean; mini?: boolean } = $props();
+  const manageWallets = useWalletSettings();
   const f = feed();
   const { t } = display();
   const p = $derived(profile.account);
@@ -57,6 +59,7 @@
         {/if}
         <button class="icon" aria-label={t('More')} onclick={() => f.dialog = {kind:'moderate', person:p}}><Ellipsis size={16}/></button>
       {:else}
+        <button class="action" onclick={manageWallets}>Manage wallets</button>
         <button class="action" onclick={() => f.dialog = {kind:'blocked'}}>{t('Manage blocks')}</button>
       {/if}
     </div>

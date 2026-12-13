@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
+  import { provideWalletSettings } from '../settings/navigation.ts';
   import Bell from '@lucide/svelte/icons/bell';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
@@ -81,6 +82,8 @@
     if (community) { if (page !== 'Feed') open('Feed'); community.profile(name); }
     else { pendingProfile = name; open('Feed'); }
   }
+  export function manageWallets() { settingsSection = 'wallets'; open('Settings'); }
+  provideWalletSettings(manageWallets);
   export function editProfile() { settingsSection = 'profile'; open('Settings'); }
   export function refreshPage() {
     if (settingsPanel) { settingsPanel.refresh(); return true; }
@@ -288,7 +291,7 @@
     <div class="page" inert={overlay}>
       {#if page === 'Settings'}
         <Settings bind:this={settingsPanel} {menu} {banner} service={controls?.settings} community={controls?.community}
-          bind:section={settingsSection} onProfileSaved={profileSaved}/>
+          {snapshot} {controls} {refreshWallet} bind:section={settingsSection} onProfileSaved={profileSaved}/>
       {:else if page === 'Apps' && controls?.apps}
         <Apps bind:this={apps} {menu} {banner} client={controls.apps} exit={leavePage}/>
       {:else if page === 'Mining'}
