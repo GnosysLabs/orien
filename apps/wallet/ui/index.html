@@ -1970,7 +1970,7 @@
   .rm-msg.quoted :is(.rm-face, .rm-at) { grid-row: 2 / span 9; }
   .rm-quote svg { flex: none; width: 12px; height: 12px; }
   .rm-quote b { flex: none; color: var(--dim); font-weight: 600; }
-  .rm-quote span:not(.rays-reply) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rm-quote > span:not(.ry-note) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rm-main .cm-media { max-width: 420px; margin-top: 6px; border-radius: 14px; }
   .rm-reacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .rm-reacts .cm-chip { height: 26px; padding: 0 8px; gap: 5px; font-size: 12.5px; }
@@ -5112,7 +5112,6 @@
   .rays-chip { -webkit-app-region: no-drag; display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px 5px 7px; font-weight: 600; color: var(--ink); }
   .rays-chip:hover { background: var(--surface-hover); }
   body:has(#lock-veil:not([hidden])) :is(#rays-veil, #rays-fx, #rays-canvas, #rays-toasts, #rays-pay) { visibility: hidden; }
-  body:is(.phone,.ipad) #rays-toasts { top: calc(var(--safe-top) + 56px); }
   @media (max-width: 960px) {
     body:not(.phone) .status span:not(:empty) { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 3px 8px; }
   }
@@ -5152,42 +5151,39 @@
   .rays-row .rays-ico { width: 30px; height: 30px; display: grid; place-items: center; flex: none; }
   .rays-row .rays-ico .rays-sun { width: 22px; height: 22px; }
   .rays-empty { padding: 20px; text-align: center; color: var(--dim); font-size: 14px; }
-  #rays-toasts { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 28px); z-index: 950; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
   #rays-fx { position: fixed; inset: 0; pointer-events: none; z-index: 960; overflow: hidden; }
   #rays-fx > * { position: absolute; left: 0; top: 0; }
   #rays-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 961; }
-  .rays-light { z-index: 2; opacity: 0; }
-  .rays-light svg { position: absolute; overflow: visible; filter: drop-shadow(0 0 4px #ffab60b0); }
-  .rays-light i, .rays-dawn { position: absolute; border-radius: 50%; }
-  .rays-light i { width: 10px; height: 10px; margin: -5px; background: #fffde9;
-    box-shadow: 0 0 5px 2px #fff1ba, 0 0 14px 5px #ffad55c9, 0 0 27px 9px #ff8b594d; }
-  .rays-light i::after { content: ""; position: absolute; inset: -9px; background: #fffff2;
-    clip-path: polygon(50% 0, 56% 43%, 100% 50%, 56% 57%, 50% 100%, 44% 57%, 0 50%, 44% 43%); }
-  .rays-dawn { z-index: 1; width: 104px; height: 104px; margin: -52px; pointer-events: none;
-    background: radial-gradient(circle,#fffada 0%,#ffd58899 9%,#ffac523b 29%,#ff985000 70%); }
-  .rays-gift, .rays-toast {
-    color: var(--ink); background: var(--surface);
-    border: 1px solid var(--line); border-radius: 22px;
-    background-image: linear-gradient(110deg, var(--surface), var(--ground) 90%);
-    border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
-    box-shadow: inset 0 1px rgba(var(--tint), .07), 0 3px 12px rgba(var(--shade), var(--shade-a));
-    display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 1.35;
+  /* Keep the acknowledgment in the line that already belongs to the author. */
+  .ry-note, .rays-toast {
+    display: inline-flex; align-items: center; align-self: center; gap: 4px; min-width: 0;
+    color: var(--rays-ink); font: 550 12.5px/1.5 system-ui; font-variant-numeric: tabular-nums;
+    white-space: nowrap; pointer-events: none;
   }
-  .rays-gift { box-sizing: border-box; max-width: calc(100vw - 24px); width: max-content;
-    padding: 6px 14px 6px 8px; font-weight: 500; overflow-wrap: anywhere; }
-  .rays-toast { box-sizing: border-box; padding: 9px 14px 9px 10px; align-self: center; max-width: 100%; overflow-wrap: anywhere; }
-  .rays-gift b, .rays-toast .amt { color: var(--rays-ink); font-weight: 650; font-variant-numeric: tabular-nums; }
-  .rays-toast .amt { margin-left: 4px; white-space: nowrap; }
-  .rays-gift .rays-sun, .rays-toast .rays-sun { width: 23px; height: 23px; }
-  .rm-msg .rays-reply {
-    flex: none; pointer-events: none; margin-block: -4px; padding: 0 9px 0 4px;
-    height: 25px; gap: 3px; font-size: 12px; color: var(--rays-ink);
-    white-space: nowrap; align-self: center;
+  .ry-note .rays-sun, .rays-toast .rays-sun { width: 17px; height: 17px; }
+  .ry-note > span, .rays-text { overflow: hidden; text-overflow: ellipsis; }
+  .ry-note + :is(time, .cm-when, .cm-rsub) { display: none; }
+  .cm-reply-head:has(.ry-note) > b, .rm-head:has(.ry-note) .rm-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cm-who > .ry-note, .cm-rname > .ry-note, .rm-main > .ry-note { display: flex; }
+  .rm-quote .ry-note { flex: none; max-width: 65%; font-size: 12px; line-height: 1; }
+  .rm-quote:has(.ry-note) b { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rm-quote:has(.ry-note) > span:last-child { flex: 1 1 0; }
+  /* Only events with no visible source use the space in the header. */
+  #rays-toasts { position: absolute; inset: calc(50% + 12px) auto auto 50%; transform: translateX(-50%);
+    display: flex; width: max-content; max-width: min(360px, 46vw); pointer-events: none; }
+  body:is(.phone,.windows) #rays-toasts { top: calc(50% + 10px); }
+  body.phone .rays-toast { font-size: 11px; gap: 3px; }
+  .rays-toast { gap: 6px; font-size: 12px; }
+  .rays-text { color: var(--ink); }
+  @media (max-width:1099px) {
+    header:has(#offline-right) #rays-toasts { top: calc(50% + 13px); }
   }
-  .rays-reply .rays-sun { width: 18px; height: 18px; }
-  .rays-reply strong { font-weight: 600; font-variant-numeric: tabular-nums; }
-  .rm-quote:has(.rays-reply) b { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rm-quote:has(.rays-reply) > span:last-child { flex: 1 1 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .ry-note, .rays-toast { animation: ry-read 4200ms var(--age, 0ms) both; }
+    .ry-note .rays-sun, .rays-toast .rays-sun { animation: ry-open 260ms var(--age, 0ms) ease-out both; }
+  }
+  @keyframes ry-read { 0%,100% { opacity: 0; } 4%,94% { opacity: 1; } }
+  @keyframes ry-open { from { transform: scale(.12,.7); } 65% { transform: scale(1.08,1); } to { transform: none; } }
   #ry-preview { display:flex; align-items:center; gap:6px; padding-right:10px; margin-right:4px; border-right:1px solid rgba(var(--tint), .28); }
   #ry-preview span { font:500 12px system-ui; color:var(--ink); }
   /* Keep the development controls clear of the same header used in the wallet. */
@@ -5252,7 +5248,7 @@
     <button class="pill icon hd-btn hd-left" id="hd-settings" aria-label="Settings"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     <button class="pill icon hd-btn" id="hd-referrals" aria-label="Referrals" title="Referrals"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/></svg></button>
     <button class="pill icon hd-btn" id="hd-articles" aria-label="Articles"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18h-5"/><path d="M18 14h-8"/><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><rect width="8" height="4" x="10" y="6" rx="1"/></svg><span class="dot" id="hd-articles-dot" hidden></span></button>
-    <div class="wm-wrap"><h1 class="wordmark" id="wm-home" role="button" tabindex="0" title="Home" aria-label="Home"><span class="mark brand"></span><span class="word brand">ORIEN</span></h1>
+    <div class="wm-wrap"><div id="rays-toasts" aria-live="polite"></div><h1 class="wordmark" id="wm-home" role="button" tabindex="0" title="Home" aria-label="Home"><span class="mark brand"></span><span class="word brand">ORIEN</span></h1>
       <button class="status" id="status" hidden><i></i><span id="status-text"></span></button></div>
     <div class="hd-end">
       <button class="pill icon hd-btn hd-right" id="hd-notices" aria-label="Notifications" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg><span class="dot" id="hd-notices-dot" hidden></span></button>
@@ -7200,7 +7196,6 @@
   </ul></details>
   <div class="rays-list" id="rays-list"></div>
 </div></div>
-<div id="rays-toasts" aria-live="polite"></div>
 <div id="rays-fx" aria-hidden="true"></div>
 <canvas id="rays-canvas" aria-hidden="true"></canvas>
 <div id="rays-pay" hidden>
@@ -23613,7 +23608,7 @@
     seen: new Set(JSON.parse(localStorage.getItem("rays-seen") || "[]")),
     fresh: !localStorage.getItem("rays-seen"),
     paidSeen: new Set(JSON.parse(localStorage.getItem("rays-paid-seen") || "[]")),
-    byPost: new Map(), origin: null,
+    byPost: new Map(),
   };
   const ryCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ryChimeOn = () => localStorage.getItem("rays-chime") !== "off";
@@ -23769,65 +23764,6 @@
     beams.forEach((l, i) => l.animate([{ transform: "translateY(6px) scaleY(.3)", opacity: 0 }, { transform: "translateY(-4px) scaleY(1.2)", opacity: 1, offset: 0.3 }, { transform: "translateY(-22px) scaleY(.4)", opacity: 0 }], { duration: 700, delay: i * 12, easing: "cubic-bezier(.15,.8,.3,1)", fill: "forwards" }));
     setTimeout(() => g.remove(), 900);
   }
-  // A single point of sunlight. Trace its last 180 ms along the same curve
-  // on every display so a fast screen doesn't shorten the tail.
-  function ryLight(a, b, ms = 780, beside = false, anchor = null) {
-    if (ryCalm()) return Promise.resolve();
-    const dx = b.x - a.x, dy = b.y - a.y, distance = Math.hypot(dx, dy);
-    const bend = beside ? 23 : Math.min(76, 20 + distance * .18);
-    const bow = Math.min(a.y,b.y) < bend + 60 ? Math.min(bend,42) : -bend;
-    const point = t => {
-      const u = .5 - .5 * Math.cos(Math.PI * Math.max(0,t));
-      const arc = 4 * u * (1-u);
-      return [a.x + dx * u + arc * (Math.abs(dx) < 45 ? 16 : 0),
-        a.y + dy * u + arc * bow * (Math.abs(dx) < 45 ? .32 : 1)];
-    };
-    const light = ryAdd("div","rays-light");
-    light.innerHTML = '<svg width="1" height="1" aria-hidden="true"><path fill="#ffaf70" opacity=".36"/><path fill="#ffe4a0"/><path fill="#fffbe0"/></svg><i></i>';
-    const paths = light.querySelectorAll("path"), core = light.querySelector("i");
-    return new Promise(resolve => {
-      const start = performance.now();
-      function frame(now) {
-        const t = Math.min(1, Math.max(0, (now-start)/ms)), [x,y] = point(t);
-        // A new message or a scroll can move the quote during the flight.
-        if (anchor) {
-          if (!anchor.isConnected) { light.remove(); resolve(); return; }
-          const at = ryPt(anchor);
-          light.style.transform = `translate(${at.x-b.x}px,${at.y-b.y}px)`;
-        }
-        const size = Math.sin(t * Math.PI);
-        core.style.transform = `translate(${x}px,${y}px) scale(${.7+size*.38}) rotate(${t*85}deg)`;
-        light.style.opacity = Math.min(1, t*10, (1-t)*8);
-        const edges = [[],[],[]];
-        for (let i=0; i<=18; i++) {
-          const k = i/18, u = t - k * 180/ms;
-          const [px,py] = point(u), [nx,ny] = point(Math.min(1,u+.002));
-          const len = Math.hypot(nx-px,ny-py) || 1;
-          const width = (1-k) * (.45 + size*.65) / len;
-          for (const [j,w] of [3.6,1.35,.55].entries()) {
-            const ox = (ny-py)*width*w, oy = (px-nx)*width*w;
-            edges[j].push([px+ox,py+oy]);
-            edges[j].unshift([px-ox,py-oy]);
-          }
-        }
-        paths.forEach((path,i)=>path.setAttribute("d","M"+edges[i].join("L")+"Z"));
-        if (t<1) requestAnimationFrame(frame);
-        else { light.remove(); resolve(); }
-      }
-      requestAnimationFrame(frame);
-    });
-  }
-  function ryDawn(p) {
-    if (ryCalm()) return;
-    const bloom = ryAdd("div","rays-dawn");
-    bloom.style.left = p.x+"px"; bloom.style.top = p.y+"px";
-    const a = bloom.animate([
-      { opacity:0, transform:"scale(.2)" },
-      { opacity:1, transform:"scale(.72)", offset:.22 },
-      { opacity:0, transform:"scale(1.35)" }
-    ],{duration:920,easing:"ease-out"});
-    a.onfinish = () => bloom.remove();
-  }
   function ryPulse(svg) {
     if (!svg) return;
     if (ryCalm()) return;
@@ -23835,28 +23771,24 @@
   }
   function ryBump(el) { if (el && !ryCalm()) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 380, easing: "cubic-bezier(.3,1.6,.5,1)" }); }
 
-  // ---- Toasts: several within 3 seconds merge into one. ----
-  function ryDrop(o) { const a = o.el.animate([{ opacity: 1 }, { opacity: 0, transform: ryCalm() ? "none" : "translateY(-8px)" }], { duration: 260, fill: "forwards" }); a.onfinish = () => o.el.remove(); }
+  const ryAmount = n => `${ryShort(n)} ${n === 1 ? "Ray" : "Rays"}`;
+  const ryGiven = n => `${ryAmount(n)} from you`;
   function ryToast(text, amt, who) {
     const now = Date.now(), last = ry.last;
-    if (last && who && last.who && now - last.t < 3000 && last.el.isConnected) {
-      last.amt += amt; last.t = now; last.who.add(who);
-      const n = last.who.size;
-      last.el.querySelector(".rays-text").textContent = n === 1 ? text : `${n} people gave you Rays`;
-      last.el.querySelector(".amt").textContent = `+${ryShort(last.amt)}`;
-      ryBump(last.el); clearTimeout(last.k); last.k = setTimeout(() => ryDrop(last), 3600);
-      return;
+    const people = who ? new Set([who]) : null;
+    if (people && last?.people && now - last.t < 3000) {
+      amt += last.amt;
+      for (const name of last.people) people.add(name);
+      text = people.size === 1 ? `From ${who}` : `From ${people.size} people`;
     }
-    const el = document.createElement("div"); el.className = "rays-toast";
-    el.innerHTML = `${rySun()}<span class="rays-text"></span><span class="amt" data-no-i18n></span>`;
+    clearTimeout(last?.timer);
+    const el = document.createElement("div");
+    el.className = "rays-toast";
+    el.innerHTML = `${rySun()}<span class="rays-text"></span><span data-no-i18n></span>`;
     el.querySelector(".rays-text").textContent = text;
-    el.querySelector(".amt").textContent = amt ? `+${ryShort(amt)}` : "";
-    $("rays-toasts").prepend(el);
-    el.animate(ryCalm() ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: "translateY(-14px) scale(.96)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 320, easing: "cubic-bezier(.2,.9,.3,1.2)" });
-    ryPulse(el.querySelector("svg"));
-    const o = { el, t: now, amt, who: who ? new Set([who]) : null };
-    o.k = setTimeout(() => ryDrop(o), 3600);
-    ry.last = o;
+    el.lastElementChild.textContent = amt ? "+" + ryAmount(amt) : "";
+    $("rays-toasts").replaceChildren(el);
+    ry.last = { t: now, amt, people, timer: setTimeout(() => el.remove(), 4200) };
   }
 
   // ---- What's on screen: the chip, the card, the sheet. ----
@@ -23935,36 +23867,17 @@
   $("rays-veil").addEventListener("click", (e) => { if (e.target === $("rays-veil")) ryClose(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rays-veil").hidden) ryClose(); });
 
-  // ---- Earning: light reaches the sun as the counter begins to roll. ----
-  const ryTarget = () => [$("rays-chip").querySelector("svg"), $("rays-card-sun")].find((el) => ryOnScreen(el));
-  function rySource(e) {
-    if (ry.origin && Date.now() - ry.origin.t < 4000 && (e.kind === "post" || e.kind === "reply")) return ry.origin.p;
-    if (RY_POST_KINDS.has(e.kind)) {
-      const tag = [...document.querySelectorAll(`[data-ry-post="${e.target}"]`)].find(ryOnScreen);
-      const card = tag || [...document.querySelectorAll(`[data-post="${e.target}"]`)].find(ryOnScreen);
-      if (card) return ryPt(card, tag ? 0.2 : 0.5, tag ? 0.5 : 0.3);
-    }
-    const toast = $("rays-toasts").firstElementChild;
-    return toast ? ryPt(toast, .92, 1) : null;
-  }
-  async function ryReceive(from,to) {
-    if (!from || !to || ryCalm()) return;
-    const dest = ryPt(to);
-    await ryLight(from,dest);
-  }
   async function ryEarn(e) {
     const who = e.from && e.from.name;
-    ryToast(e.kind === "streak" ? "7-day streak" : rySay(e), e.rays, e.kind === "streak" ? null : who);
+    if (!ryInline(e, who ? `from ${who}` : "")) ryToast(rySay(e), e.rays, who);
     ryChime(e.kind === "streak" ? "big" : false);
     if (e.kind === "streak") await ryStreak();
-    await ryReceive(rySource(e),ryTarget());
     const wasFull = ry.today >= ((ry.s && ry.s.daily_cap) || 30);
     ry.shown += e.rays;
     if (e.kind !== "streak") ry.today += e.rays;
     if (RY_POST_KINDS.has(e.kind)) ry.byPost.set(e.target, (ry.byPost.get(e.target) || 0) + e.rays);
     ryPaint();
     for (const id of ["rays-chip-num", "rays-card-num"]) ryShine($(id));
-    ryPulse($("rays-chip") && $("rays-chip").querySelector("svg")); ryPulse($("rays-card-sun")); ryBump($("rays-chip"));
     if (!wasFull && ry.today >= ((ry.s && ry.s.daily_cap) || 30)) ryFullSun();
   }
   async function ryFullSun() {
@@ -23999,80 +23912,81 @@
   // Back after a while, or many at once: one toast and a count up.
   async function ryAway(total) {
     ryToast(`+${ryShort(total)} Rays while you were away`, 0, null);
-    await ryReceive(rySource({kind:"away"}),ryTarget());
     const start = ry.shown, steps = ryCalm() ? 1 : 14;
     for (let i = 1; i <= steps; i++) { ry.shown = start + total * i / steps; ryPaint(); await ryWait(55); }
-    ryPulse($("rays-chip").querySelector("svg")); ryBump($("rays-chip")); ryChime(false);
+    ryChime(false);
   }
 
-  // Make room beside the action when possible. Keep the name still while
-  // the light settles, even if the feed repaints underneath us.
-  function ryGiftLabel(p, amount, name, el) {
-    const label = ryAdd("div", "rays-gift");
-    label.innerHTML = rySun() + '<span><b data-no-i18n></b> for <span data-no-i18n></span></span>';
-    label.querySelector("b").textContent = `+${ryShort(amount)} ${amount===1?"Ray":"Rays"}`;
-    label.querySelector("span span").textContent = name;
-    const w = label.offsetWidth, h = label.offsetHeight;
-    const foot = el?.closest(".cm-foot"), last = foot && [...foot.children].reverse().find(ryOnScreen);
-    const end = last ? last.getBoundingClientRect().right + 16 : p.x + 56;
-    const beside = last && end > p.x && end - p.x < 255 && end + w < foot.getBoundingClientRect().right;
-    const x = Math.max(12, Math.min(beside ? end : p.x - w/2, innerWidth-w-12));
-    const occupied = [...ryFx.querySelectorAll(".rays-gift")].filter(e=>e!==label)
-      .map(e=>e.getBoundingClientRect()).filter(r=>x<r.right && x+w>r.left);
-    const above = p.y-h-28, below = p.y+28;
-    const slots = occupied.flatMap(r=>[r.top-h-6,r.bottom+6]);
-    const y = [...(beside?[p.y-h/2]:[]),above,below,...slots].find(top =>
-      top>=12 && top+h<=innerHeight-12 && occupied.every(r=>top+h<=r.top-4 || top>=r.bottom+4));
-    label.style.left = x+"px";
-    label.style.top = (y ?? Math.max(12,Math.min(above,innerHeight-h-12)))+"px";
-    const sun = label.querySelector("svg"), b = ryPt(sun), calm = ryCalm();
-    const travel = calm ? 0 : beside ? 560 : 430;
-    if (!calm) {
-      ryDawn(p);
-      ryLight(p,b,travel,beside).then(() => ryPulse(sun));
-      label.animate([{clipPath:"inset(0 100% 0 0 round 22px)"},{clipPath:"inset(0 0 0 0 round 22px)"}],
-        {delay:travel-135,duration:360,easing:"cubic-bezier(.16,.8,.28,1)",fill:"backwards"});
+  // A receipt belongs to the row. A feed refresh may replace its markup
+  // while it's visible, so reattach it without replaying the opening.
+  const ryNotes = new Map();
+  function ryNote(root, selector, place, label) {
+    const key = root.id + ":" + selector;
+    const note = document.createElement("span");
+    note.className = "ry-note";
+    note.setAttribute("data-no-i18n", "");
+    note.setAttribute("role", "status");
+    note.innerHTML = rySun() + "<span></span>";
+    note.lastChild.textContent = label;
+    const start = performance.now();
+    function mount() {
+      const at = root.querySelector(selector);
+      if (!at) return;
+      note.style.setProperty("--age", (start - performance.now()) + "ms");
+      at[place](note);
     }
-    ryFadeGift(label, Math.max(0,travel-135));
+    ryNotes.get(key)?.();
+    mount();
+    if (!note.isConnected) return false;
+    const observer = new MutationObserver(() => { if (!note.isConnected) mount(); });
+    observer.observe(root, { childList: true, subtree: true });
+    const timer = setTimeout(clear, 4200);
+    function clear() {
+      observer.disconnect();
+      clearTimeout(timer);
+      note.remove();
+      ryNotes.delete(key);
+    }
+    ryNotes.set(key, clear);
+    return true;
   }
-  function ryFadeGift(label, delay) {
-    const fade = label.animate([
-      {opacity:0}, {opacity:1,offset:.055}, {opacity:1,offset:.88}, {opacity:0}
-    ],{delay,duration:4050,fill:"both"});
-    fade.onfinish = () => label.remove();
+  function ryVisible(el) {
+    if (!ryOnScreen(el)) return false;
+    const frame = el.closest("#ch-log, .screen")?.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return !frame || (r.top >= frame.top && r.bottom <= frame.bottom);
   }
-  // Chat awards target the original message, but the quote inside the newly
-  // sent reply is visible even when the original is far up the conversation.
+  function ryInline(e, detail = "", scope = document) {
+    const inChat = e.kind === "chat_reaction" || e.kind === "chat_reply";
+    if (!inChat && !RY_POST_KINDS.has(e.kind)) return false;
+    const row = inChat ? `.rm-msg[data-rm="${e.target}"]` : `[data-post="${e.target}"]`;
+    const time = inChat ? ".rm-head time" : ":is(.cm-who, .cm-reply-head) > .cm-when";
+    const actions = inChat ? ".rm-reacts" : ".cm-foot";
+    for (const el of scope.querySelectorAll(row)) {
+      const root = el.closest("#ch-log, #cm-feed, #cm-thread-post, #sl-feed, .screen");
+      if (!root) continue;
+      const at = el.querySelector(time);
+      // A second action can arrive while the timestamp is still hidden.
+      const prior = at?.previousElementSibling;
+      const received = detail ? `${ryAmount(e.rays)} ${detail}` : "+" + ryAmount(e.rays);
+      if (ryVisible(at) || (prior?.matches(".ry-note") && ryVisible(prior))) {
+        return ryNote(root, row + " " + time, "before", e.to ? ryGiven(e.rays) : received);
+      }
+      // A grouped chat message has no byline and its first reaction
+      // can be confirmed before the reactions row has rendered.
+      const anchor = inChat && !el.querySelector(actions) ? ".rm-main" : actions;
+      if (ryVisible(el.querySelector(anchor))) {
+        const label = e.to ? `${ryAmount(e.rays)} for ${e.to}` : received;
+        return ryNote(root, row + " " + anchor, "append", label);
+      }
+    }
+    return false;
+  }
   function ryReplyGift(row, amount) {
-    const quote = row.querySelector(".rm-quote");
-    const name = quote?.querySelector("b") || row.querySelector(".rm-name");
-    if (!name || !ryOnScreen(name)) return;
-    const log = $("ch-log").getBoundingClientRect(), target = name.getBoundingClientRect();
-    if (target.bottom < log.top || target.top > log.bottom) return;
-    row.querySelector(".rays-reply")?.remove();
-    const chip = document.createElement("span");
-    chip.className = "rays-gift rays-reply";
-    chip.dataset.noI18n = "";
-    chip.innerHTML = rySun() + '<strong></strong>';
-    chip.querySelector("strong").textContent = `+${ryShort(amount)} ${amount===1?"Ray":"Rays"}`;
-    name.after(chip);
-    const sun = chip.querySelector("svg");
-    if (!ryCalm()) {
-      const body = row.querySelector(".rm-body") || row.querySelector(".rm-main");
-      const words = document.createRange();
-      words.selectNodeContents(body);
-      const line = words.getClientRects()[0] || body.getBoundingClientRect();
-      const from = { x: Math.min(line.right + 8, log.right - 16), y: (line.top+line.bottom)/2 };
-      const to = ryPt(sun);
-      ryDawn(from);
-      ryLight(from,to,510,true,sun).then(() => {
-        if (!chip.isConnected) return;
-        ryPulse(sun);
-      });
-      name.animate([{color:"var(--rays-ink)"},{color:"var(--ink)"},{color:"var(--dim)"}],
-        {delay:360,duration:2000});
-    }
-    ryFadeGift(chip,ryCalm() ? 0 : 365);
+    const id = row.dataset.rm;
+    const quote = row.querySelector(".rm-quote b");
+    const at = quote ? ".rm-quote b" : ".rm-head time";
+    ryNote($("ch-log"), `.rm-msg[data-rm="${id}"] ${at}`, quote ? "after" : "before", ryGiven(amount));
     ryChime(true);
   }
 
@@ -24085,24 +23999,22 @@
   }
 
   function ryGave(el) {
-    if (!ry.s || !ry.s.active || !el) return;
-    const p = ryOnScreen(el) ? ryPt(el) : { x:innerWidth/2, y:innerHeight*.55 };
-    const postId = el.closest("[data-post]")?.dataset.post;
-    ry.origin = { p, t: Date.now() };
-    const before = new Set((ry.s.gave || []).map((g) => g.id));
+    if (!ry.s?.active || !el) return;
+    const scope = el.closest(".screen") || document;
+    const before = new Set((ry.s.gave || []).map(g => g.id));
     ryLoad().then(() => {
-      const fresh = ((ry.s && ry.s.gave) || []).filter((g) => g.kind !== "chat_reply" && !before.has(g.id));
+      const fresh = (ry.s?.gave || []).filter(g => g.kind !== "chat_reply" && !before.has(g.id));
       if (!fresh.length) return;
-      const gifts = new Map();
-      for (const g of fresh) gifts.set(g.to, (gifts.get(g.to) || 0) + g.rays);
-      // The feed can rerender while /me/rays is in flight.
-      let anchor = el;
-      if (postId && !ryOnScreen(el)) {
-        const row = [...document.querySelectorAll(`[data-post="${postId}"] .cm-foot`)].find(ryOnScreen);
-        anchor = row?.querySelector("[data-repost], [data-pick]");
+      for (const g of fresh) {
+        if (g.kind === "got_follow") {
+          const name = `.cm-row:has([data-user="${CSS.escape(g.to)}"]) .cm-rname`;
+          const sub = name + " .cm-rsub";
+          if (el.id === "sl-follow" && ryNote($("seller"), "#sl-name", "append", ryGiven(g.rays))) continue;
+          if (scope.querySelector(sub) && ryNote(scope, sub, "before", ryGiven(g.rays))) continue;
+          if (scope.querySelector(name) && ryNote(scope, name, "append", ryGiven(g.rays))) continue;
+        }
+        if (!ryInline(g, "", scope)) ryToast(`${ryAmount(g.rays)} for ${g.to}`, 0, null);
       }
-      const source = el.dataset.repost && anchor ? ryPt(anchor) : p;
-      for (const [name,amount] of gifts) ryGiftLabel(source, amount, name, anchor);
       ryChime(true);
     });
   }
@@ -24133,20 +24045,18 @@
           || rows.find(r => r.querySelector(".rm-name") && visible(r));
         if (sample) return ryReplyGift(sample, .5);
       }
-      const button = [...document.querySelectorAll("#cm-feed [data-repost], #ch-log [data-rm-react]")]
-        .find(b => ryOnScreen(b) && ryPt(b).y > 145 && ryPt(b).y < innerHeight-60);
-      const p = button ? ryPt(button) : { x:innerWidth*.5, y:innerHeight*.55 };
-      ryGiftLabel(p,3,"Lumi",button);
+      const button = [...document.querySelectorAll("#cm-feed [data-repost]")].find(ryVisible);
+      const target = button?.dataset.repost;
+      const to = button?.closest(".cm-card")?.querySelector(".cm-name")?.textContent || "Lumi";
+      if (!target || !ryInline({kind:"got_repost", target, rays:3, to})) ryToast(`3 Rays for ${to}`, 0, null);
       ryChime(true);
     };
-    $("ry-try-earn").onclick = async () => {
-      ryToast("Lumi reposted your post",3,null);
-      ryChime(false);
-      const to = ryTarget();
-      if (to) {
-        await ryReceive(rySource({kind:"got_repost",target:-1}),to);
-        ryPulse(to); ryBump($("rays-chip"));
+    $("ry-try-earn").onclick = () => {
+      const tag = [...document.querySelectorAll("[data-ry-post]")].find(ryVisible);
+      if (!tag || !ryInline({kind:"got_repost", target:tag.dataset.ryPost, rays:3}, "from Lumi")) {
+        ryToast("Lumi reposted your post", 3, "Lumi");
       }
+      ryChime(false);
     };
   }
 
