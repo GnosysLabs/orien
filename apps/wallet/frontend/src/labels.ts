@@ -1,6 +1,6 @@
 // Only UI copy is translated. Names, addresses and quantities never enter the dictionary.
 export const labels = [
-  'Wallet', 'Contacts', 'Swap', 'Mining', 'Staking', 'Explorer', 'Community',
+  'Wallet', 'Contacts', 'Mining', 'Staking', 'Explorer', 'Community',
   'Messages', 'Feed', 'Settings', 'Send', 'Receive', 'Confirmed', 'More', 'Total',
   'Notifications', 'Recents', 'No results', 'Open the explorer', 'Message',
   'Close', 'Back', 'Dark', 'Light', 'Sort by', 'Not available', 'Your wallet',

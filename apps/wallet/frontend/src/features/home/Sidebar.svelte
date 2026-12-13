@@ -1,7 +1,6 @@
 <script lang="ts">
   import BookUser from '@lucide/svelte/icons/book-user';
   import Wallet from '@lucide/svelte/icons/wallet';
-  import Swap from '@lucide/svelte/icons/arrow-right-left';
   import Pickaxe from '@lucide/svelte/icons/pickaxe';
   import Layers from '@lucide/svelte/icons/layers';
   import Compass from '@lucide/svelte/icons/compass';
@@ -25,7 +24,7 @@
   const status = $derived(snapshot.overview.quorum ? 'Connected' : snapshot.overview.balance === null ? 'Catching up' : 'Connecting');
   const name = $derived(!settings.hidden && snapshot.walletName || t('Your wallet'));
   const groups = [
-    { title: null, links: [['Wallet', Wallet], ['Contacts', BookUser], ['Swap', Swap]] },
+    { title: null, links: [['Wallet', Wallet], ['Contacts', BookUser]] },
     { title: 'Network', links: [['Mining', Pickaxe], ['Staking', Layers], ['Explorer', Compass]] },
     { title: 'Community', links: [['Messages', Message], ['Feed', Users], ['Apps', Blocks]] },
   ] as const;
@@ -42,7 +41,7 @@
     {#each groups as group}
       {#if group.title}<h2>{t(group.title)}</h2>{/if}
       {#each group.links as [label, Icon]}
-        {@const future = label === 'Messages' || label === 'Feed' || label === 'Apps' || label === 'Swap'}
+        {@const future = label === 'Messages' || label === 'Feed' || label === 'Apps'}
         <button class="link" class:current={label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}
           disabled={future} title={future ? t('Not available') : undefined}
           onclick={() => { if (label === 'Wallet') reset(); else if (!future) open(label); }}>

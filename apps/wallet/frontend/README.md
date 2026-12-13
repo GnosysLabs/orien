@@ -36,7 +36,7 @@ The activity list fills the available width. The sidebar collapses below 1100 px
 - Choose a theme or language in Settings. Only display preferences persist under `orien-v2-minimal-display`.
 - Use the sample selector to try an incoming payment, an empty account, catch-up and a failed read. Choose ORN, SOL or USDC in the currency tabs to see example balances and activity. When a tab has focus, the left and right arrows switch currencies. Home and End select the first and last tabs. Names, hashrate, confirmation status and totals in the sample are synthetic.
 
-The standalone page blocks network access with its own content security policy. Send, Receive, Swap and community actions are disabled. The sidebar offers activity summaries for mining and staking, recent parties under Contacts and network status under Explorer. Those sections still need their full workflows.
+The standalone page blocks network access with its own content security policy. Send, Receive and community actions are disabled. The sidebar offers activity summaries for mining and staking, recent parties under Contacts and network status under Explorer. Those sections still need their full workflows.
 
 ## Native integration boundary
 
