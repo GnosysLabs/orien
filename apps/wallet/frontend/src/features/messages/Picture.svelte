@@ -8,9 +8,12 @@
   let src = $state('');
   let failed = $state(false);
   onMount(() => {
+    // Start fetching just outside the chat viewport so a scroll doesn't
+    // have to stop on an empty avatar or photo.
+    const log = box.closest('[role="log"]');
     const observer = new IntersectionObserver(([entry]) => {
       if (entry?.isIntersecting) { visible = true; observer.disconnect(); }
-    });
+    }, log ? { root: log, rootMargin: '300px 0px' } : undefined);
     observer.observe(box);
     return () => observer.disconnect();
   });

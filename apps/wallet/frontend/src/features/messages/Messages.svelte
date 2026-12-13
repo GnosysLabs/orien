@@ -28,6 +28,7 @@
   let busy = $state(false);
   let loading = $state(false);
   let loadingOlder = $state(false);
+  let olderFailed = $state(false);
   let seen = $state<Record<string, number>>({});
   let chats = $state<Chats>();
   let conversation = $state<Conversation>();
@@ -90,7 +91,7 @@
     pictures.clear();
     cache.clear();
     clearRobots();
-    busy = loading = loadingOlder = false;
+    busy = loading = loadingOlder = olderFailed = false;
     issue = problem(error);
     return true;
   }
@@ -195,10 +196,12 @@
 
   async function loadThread(older = false, changedId?: number) {
     if (!client || !selected || selected.chat.kind === 'person') return;
+    const before = older ? page?.messages[0]?.id : undefined;
+    if (older && (loading || loadingOlder || !before || !page?.more || selected.chat.kind === 'direct')) return;
+    if (older) olderFailed = false;
     const id = ++threadVersion;
     loadingOlder = older;
     loading = !older;
-    const before = older ? page?.messages[0]?.id : undefined;
     const cursor = !older && key === 'room' && page?.version != null
       ? { after: page.messages.at(-1)?.id ?? 0, changes: page.version } : undefined;
     const open = !older && !document.hidden && document.hasFocus();
@@ -221,6 +224,7 @@
       issue = '';
     } catch (error) {
       if (id !== threadVersion || disposed || expired(error)) return;
+      if (older && error !== 'not-found') { olderFailed = true; return; }
       if (error === 'not-found') { cache.delete(key); page = undefined; }
       issue = problem(error);
     } finally {
@@ -234,7 +238,7 @@
     if (row && selected && key === chatKey(row.chat) && page) { conversation?.focus(); return; }
     ++threadVersion;
     if (drafts[key] && !drafts[key]!.sending) resetEdit(drafts[key]!);
-    loading = loadingOlder = false;
+    loading = loadingOlder = olderFailed = false;
     issue = '';
     selected = row;
     page = undefined;
@@ -465,7 +469,7 @@
       {/if}
       {#if active && page}
         {#key key}
-          <Conversation bind:this={conversation} {active} {viewer} {page} {picture} {loadingOlder} {act} {client}
+          <Conversation bind:this={conversation} {active} {viewer} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
             thinking={key === 'room' && !!botWait} {translated} {send} {narrow} back={() => choose()}
             open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else panel = value; }}
             muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}

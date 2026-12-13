@@ -1,6 +1,7 @@
 <script lang="ts">
   import { useWalletSettings } from '../settings/navigation.ts';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
+  import { readingPosition } from './scroll.ts';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
   import Reply from '@lucide/svelte/icons/reply';
@@ -18,13 +19,13 @@
   import Wins from './Wins.svelte';
   import { emojiCount } from './model.ts';
 
-  let { active, viewer, page, picture, loadingOlder, older, draft = $bindable(), send,
+  let { active, viewer, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
     muted, mute, back, open, narrow, thinking, client, act, reload, translated }: {
     thinking: boolean; muted: boolean; mute: () => void; back: () => void; narrow: boolean; client: Messenger; act: Act;
     reload: (id?: number) => Promise<void>; open: (panel: Panel) => void;
     translated: (chat: Chat, message: Message) => string | null | undefined;
     active: ThreadRow; viewer: number | null; page: Thread; picture: Messenger['picture'];
-    loadingOlder: boolean; older: () => void; draft: Draft; send: () => void;
+    loading: boolean; loadingOlder: boolean; olderFailed: boolean; older: () => Promise<void>; draft: Draft; send: () => void;
   } = $props();
   const manageWallets = useWalletSettings();
   const { t, settings } = display();
@@ -57,24 +58,37 @@
   let finding = $state(false);
   let term = $state('');
   let pinned = $state(true);
-  let shown = $state(100);
+  // Mount older rows in small groups, independently of the server's page size.
+  const batch = 20;
   const query = $derived(term.trim().toLowerCase());
   const mine = (message: Message) => message.mine ?? (!!viewer && message.sender === viewer);
   const author = (message: Message) => mine(message) ? t('You') : message.author?.name ?? active.name;
   const results = $derived(query ? page.messages.filter(m =>
     [author(m), messageText(m, t), m.reply_to?.body].some(s => s?.toLowerCase().includes(query))) : page.messages);
-  const visible = $derived(results.slice(-shown));
+  // Keep a stable first ID, so incoming messages never push older rows out.
+  let firstId = $derived.by(() => {
+    void query;
+    return untrack(() => (results.at(-100) ?? results[0])?.id);
+  });
+  const start = $derived(firstId == null ? 0 : Math.max(0, results.findIndex(m => m.id >= firstId!)));
+  const visible = $derived(start ? results.slice(start) : results);
   // Wheel wins in a row, with no chat between, share one card.
   const entries = $derived.by(() => {
     const out: { id: number; message?: Message; run?: Message[]; prior?: Message; date: string; newDay: boolean }[] = [];
-    let before: Message | undefined;
+    let midnight = 0, nextDay = 0;
+    let date = '';
     for (const message of visible) {
-      const date = day(message.created), newDay = !before || date !== day(before.created);
+      const newDay = message.created < midnight || message.created >= nextDay;
+      if (newDay) {
+        const at = new Date(message.created * 1000);
+        date = day(at);
+        midnight = at.setHours(0, 0, 0, 0) / 1000;
+        nextDay = at.setHours(24, 0, 0, 0) / 1000;
+      }
       const tail = out.at(-1);
       if (message.wheel && tail?.run && !newDay) tail.run.push(message);
       else if (message.wheel) out.push({ id: message.id, run: [message], date, newDay });
       else out.push({ id: message.id, message, prior: tail?.message, date, newDay });
-      before = message;
     }
     return out;
   });
@@ -118,10 +132,11 @@
     const index = page.messages.findIndex(m => m.id === id);
     if (index === -1) { issue = 'This message is outside the loaded history.'; return; }
     closeSearch();
-    shown = Math.max(shown, page.messages.length - index);
+    if (index < start) firstId = page.messages[Math.max(0, index - 5)]?.id;
     await tick();
     const row = log?.querySelector('[data-id="' + id + '"]');
     row?.scrollIntoView({ block: 'center' });
+    scrolled();
     row?.animate([{ background: 'var(--selected)' }, { background: 'transparent' }], 1300);
   }
   function details() {
@@ -130,56 +145,79 @@
     else if (active.peer) open({ kind: 'profile', person: { name: active.name, id: active.peer, picture: active.picture } });
   }
 
+  let measureShift: ReturnType<typeof readingPosition>;
+  let waiting = $state(false);
+
   function bottom() {
+    pinned = true;
+    measureShift = undefined;
     if (log) log.scrollTop = log.scrollHeight;
   }
-  let first: number | undefined;
-  let previousQuery = '';
-  $effect.pre(() => {
-    const box = log;
-    if (!box) return;
-    const oldest = visible[0]?.id;
-    const prepend = first !== undefined && oldest !== undefined && oldest < first && query === previousQuery;
-    const reset = first === undefined || previousQuery !== query;
-    first = oldest;
-    previousQuery = query;
-    const top = box.scrollTop;
-    const height = box.scrollHeight;
-    const stick = height - top - box.clientHeight < 64;
-    void tick().then(() => {
-      if (!box.isConnected) return;
-      if (prepend) box.scrollTop = top + box.scrollHeight - height;
-      else if (reset || stick) bottom();
-    });
-  });
-  // Photos, GIFs and avatars load after the first paint and make the list
-  // taller. Opening a chat stays glued to the newest message through that,
-  // and so does a chat already at the bottom; scrolling up lets go.
+
+  async function earlier(retry = false) {
+    if (!start) {
+      if (loadingOlder || (olderFailed && !retry) || (!room && !group) || !page.more || !page.messages.length) return;
+      // Don't replace an in-flight live update with a history request.
+      if (loading) { waiting = true; return; }
+      await older();
+      await tick();
+      if (!log || !nearTop(log) || !start) return;
+    }
+    firstId = results[Math.max(0, start - batch)]?.id;
+    // Commit the offset before the next trackpad scroll event can arrive.
+    await tick();
+    if (log && !pinned) keepPlace(log);
+  }
+
+  function keepPlace(box: HTMLDivElement) {
+    const delta = measureShift?.() ?? 0;
+    if (delta) box.scrollTop += delta;
+    measureShift = readingPosition(box);
+  }
+
+  function nearTop(box: HTMLElement) {
+    return box.scrollTop < Math.max(300, box.clientHeight);
+  }
+
+  function scrolled() {
+    if (!log || !log.clientHeight) return;
+    if (!pinned) keepPlace(log);
+    pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    if (pinned) measureShift = undefined;
+    else if (!measureShift) measureShift = readingPosition(log);
+    if (!pinned && nearTop(log)) void earlier();
+    else waiting = false;
+  }
+
   $effect(() => {
-    const box = log;
-    if (!box) return;
-    const opened = Date.now();
-    let frame = 0, released = false;
-    const settle = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => { if (!released && Date.now() - opened < 1500 || pinned) bottom(); });
-    };
-    const lift = () => { released = true; };
-    box.addEventListener('load', settle, true);
-    box.addEventListener('wheel', lift, { passive: true });
-    box.addEventListener('touchmove', lift, { passive: true });
-    const watch = new MutationObserver(settle);
-    watch.observe(box, { childList: true, subtree: true });
-    settle();
-    return () => {
-      cancelAnimationFrame(frame); watch.disconnect();
-      box.removeEventListener('load', settle, true);
-      box.removeEventListener('wheel', lift);
-      box.removeEventListener('touchmove', lift);
-    };
+    if (waiting && !loading) {
+      waiting = false;
+      untrack(() => { if (log && nearTop(log)) void earlier(); });
+    }
   });
-  function day(seconds: number) {
-    const date = new Date(seconds * 1000);
+
+  // Changing the search starts at the newest match. Polling and paging don't.
+  $effect(() => {
+    void query;
+    waiting = false;
+    bottom();
+  });
+
+  function follow(box: HTMLDivElement) {
+    const list = box.firstElementChild as HTMLElement;
+    // ResizeObserver runs before paint. Compensate only for changes above
+    // the reader, including late media and translations, not new messages below.
+    const observer = new ResizeObserver(() => {
+      if (!box.clientHeight) return;
+      if (pinned) bottom();
+      else keepPlace(box);
+      if (!query && box.scrollHeight <= box.clientHeight + 80) void earlier();
+    });
+    observer.observe(list);
+    observer.observe(box);
+    return { destroy: () => observer.disconnect() };
+  }
+  function day(date: Date) {
     const now = new Date();
     if (date.toDateString() === now.toDateString()) return t('Today');
     now.setDate(now.getDate() - 1);
@@ -234,79 +272,78 @@
       <button class="icon" aria-label={t('Close')} onclick={closeSearch}><X size={14}/></button>
     </div>
   {/if}
-  <div class="transcript" bind:this={log} role="log" aria-label={active.name}
-    onscroll={e => { const box = e.currentTarget; pinned = box.scrollHeight - box.scrollTop - box.clientHeight < 64; }}>
-    {#if shown < results.length || page.more}
-      <button class="action more" disabled={loadingOlder}
-        onclick={() => { if (shown < results.length) shown += 100; else { shown += 60; older(); } }}>
-        {t(loadingOlder ? 'Loading…' : 'Show more')}
-      </button>
-    {/if}
-    {#each entries as entry (entry.id)}
-      {#if entry.newDay}<div class="day">{entry.date}</div>{/if}
-      {#if entry.run}
-        <Wins run={entry.run} {picture} {open}/>
-      {:else if entry.message}
-      {@const message = entry.message}
-      {@const prior = entry.prior}
-      {@const own = mine(message)}
-      {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
-      {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
-      {@const hasByline = !own && (room || group)}
-      {#if message.kind === 'system'}
-        <p class="system">{message.body}</p>
+  <div class="transcript" bind:this={log} use:follow role="log" aria-label={active.name} aria-busy={loadingOlder}
+    onscroll={scrolled} onwheel={event => { if (event.deltaY < 0 && event.currentTarget.scrollTop <= 0) void earlier(); }}>
+    <div class="history">
+      {#if olderFailed && !start}
+        <button class="action retry" onclick={() => earlier(true)}>{t('Try again')}</button>
+      {/if}
+      {#each entries as entry (entry.id)}
+        {#if entry.newDay}<div class="day">{entry.date}</div>{/if}
+        {#if entry.run}
+          <Wins run={entry.run} {picture} {open}/>
+        {:else if entry.message}
+        {@const message = entry.message}
+        {@const prior = entry.prior}
+        {@const own = mine(message)}
+        {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
+        {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
+        {@const hasByline = !own && (room || group)}
+        {#if message.kind === 'system'}
+          <p class="system" data-id={message.id}>{message.body}</p>
+        {:else}
+          <article data-id={message.id} class:own class:same class:named={message.mentions?.some(person => person.id === viewer)}>
+            {#if hasByline}
+              <div class="face">{#if !same && message.author}
+                {@const person = message.author}
+                <button disabled={person.bot} aria-label={person.name} onclick={() => open({ kind: 'profile', person })}>
+                  <Avatar name={person.name} kind={person.bot ? 'room' : 'direct'} file={person.picture} size={28} load={picture}/>
+                </button>
+              {/if}</div>
+            {/if}
+            <div class="content">
+              {#if hasByline && !same}
+                <div class="byline">
+                  <b>{author(message)}{message.author?.moderator ? ' · ' + t('Moderator') : message.author?.banned ? ' · ' + t('Banned') : message.author?.bot ? ' · Bot' : ''}</b>
+                  {@render timestamp(message)}
+                </div>
+              {/if}
+              <div class="bubble" class:removed={message.kind === 'deleted'} class:big={big > 0}>
+                {#if message.reply_to}
+                  {@const quote = message.reply_to}
+                  <button class="quote" onclick={() => jump(quote.id)}><strong>{quote.author_name}</strong><span>{quote.body}</span></button>
+                {/if}
+                <Content {message} {picture} {open} translation={translated(active.chat, message)}/>
+                {#if !hasByline}
+                  {@render timestamp(message)}
+                {:else if same && message.edited}
+                  <span class="edited">{t('Edited')}</span>
+                {/if}
+              </div>
+              {#if message.reactions?.length || message.earned}
+                <div class="reactions">
+                  {#each message.reactions ?? [] as reaction}
+                    <button class:mine={reaction.me || reaction.mine} title={reaction.names?.join(', ')}
+                      aria-pressed={!!(reaction.me || reaction.mine)} disabled={!allowed || reacting}
+                      onclick={() => react(message.id, reaction.emoji)}>{reaction.emoji} {reaction.count}</button>
+                  {/each}
+                  {#if message.earned}<small>☀ +{message.earned} {message.earned === 1 ? 'Ray' : 'Rays'}</small>{/if}
+                </div>
+              {/if}
+            </div>
+            {#if message.kind !== 'deleted' && message.kind !== 'paid' && message.kind !== 'request' && viewer && (allowed || room)}
+              <div class="tools">
+                {#if allowed}<button class="icon" disabled={draft.sending} aria-label={t('Reply') + ' · ' + author(message)} title={t('Reply')} onclick={() => reply(message)}><Reply size={15}/></button>{/if}
+                <button class="icon" aria-label={t('More') + ' · ' + author(message)} title={t('More')} onclick={() => open({ kind: 'message', message })}><More size={15}/></button>
+              </div>
+            {/if}
+          </article>
+        {/if}
+        {/if}
       {:else}
-        <article data-id={message.id} class:own class:same class:named={message.mentions?.some(person => person.id === viewer)}>
-          {#if hasByline}
-            <div class="face">{#if !same && message.author}
-              {@const person = message.author}
-              <button disabled={person.bot} aria-label={person.name} onclick={() => open({ kind: 'profile', person })}>
-                <Avatar name={person.name} kind={person.bot ? 'room' : 'direct'} file={person.picture} size={28} load={picture}/>
-              </button>
-            {/if}</div>
-          {/if}
-          <div class="content">
-            {#if hasByline && !same}
-              <div class="byline">
-                <b>{author(message)}{message.author?.moderator ? ' · ' + t('Moderator') : message.author?.banned ? ' · ' + t('Banned') : message.author?.bot ? ' · Bot' : ''}</b>
-                {@render timestamp(message)}
-              </div>
-            {/if}
-            <div class="bubble" class:removed={message.kind === 'deleted'} class:big={big > 0}>
-              {#if message.reply_to}
-                {@const quote = message.reply_to}
-                <button class="quote" onclick={() => jump(quote.id)}><strong>{quote.author_name}</strong><span>{quote.body}</span></button>
-              {/if}
-              <Content {message} {picture} {open} translation={translated(active.chat, message)}/>
-              {#if !hasByline}
-                {@render timestamp(message)}
-              {:else if same && message.edited}
-                <span class="edited">{t('Edited')}</span>
-              {/if}
-            </div>
-            {#if message.reactions?.length || message.earned}
-              <div class="reactions">
-                {#each message.reactions ?? [] as reaction}
-                  <button class:mine={reaction.me || reaction.mine} title={reaction.names?.join(', ')}
-                    aria-pressed={!!(reaction.me || reaction.mine)} disabled={!allowed || reacting}
-                    onclick={() => react(message.id, reaction.emoji)}>{reaction.emoji} {reaction.count}</button>
-                {/each}
-                {#if message.earned}<small>☀ +{message.earned} {message.earned === 1 ? 'Ray' : 'Rays'}</small>{/if}
-              </div>
-            {/if}
-          </div>
-          {#if message.kind !== 'deleted' && message.kind !== 'paid' && message.kind !== 'request' && viewer && (allowed || room)}
-            <div class="tools">
-              {#if allowed}<button class="icon" disabled={draft.sending} aria-label={t('Reply') + ' · ' + author(message)} title={t('Reply')} onclick={() => reply(message)}><Reply size={15}/></button>{/if}
-              <button class="icon" aria-label={t('More') + ' · ' + author(message)} title={t('More')} onclick={() => open({ kind: 'message', message })}><More size={15}/></button>
-            </div>
-          {/if}
-        </article>
-      {/if}
-      {/if}
-    {:else}
-      <div class="empty">{query ? t('No results') : t('Nothing here yet.')}</div>
-    {/each}
+        <div class="empty">{query ? t('No results') : t('Nothing here yet.')}</div>
+      {/each}
+    </div>
   </div>
   <footer>
     {#if !pinned}<button class="action down" title={t('Newest first')} aria-label={t('Newest first')} onclick={bottom}><Down size={15}/></button>{/if}
@@ -340,7 +377,8 @@
   .find { font-size: 12px; color: var(--dim); min-height: 41px; padding: 0 22px; border-bottom: 1px solid var(--stroke); }
   input, input:focus-visible { flex: 1; color: var(--ink); outline: none; min-width: 0; }
   .transcript { flex: 1; min-height: 0; overflow: auto; overflow-anchor: none; padding: 0 clamp(18px, 2.2vw, 46px) 8px; }
-  .more { display: block; margin: 14px auto; }
+  .history { display: flow-root; }
+  .retry { display: block; margin: 14px auto; }
   .day, .system { justify-content: center; font-size: 11.5px; color: var(--dim); text-align: center; margin: 20px 0 12px; }
   .day::before, .day::after { content: ''; height: 1px; background: var(--divider); flex: 1; }
   article { margin-top: 15px; gap: 9px; align-items: end; }

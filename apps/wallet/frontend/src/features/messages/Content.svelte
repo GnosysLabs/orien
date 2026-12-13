@@ -55,7 +55,12 @@
     <button class="card" disabled={post.gone} onclick={() => open({ kind: 'post', id: post.id })}>
       <small>{t('Community')} · {post.author?.name ?? 'Orien Network'}</small>
       {post.gone ? t('Not available') : post.body || message.body}
-      {#if post.pictures?.[0]}<span class="photo"><Picture file={post.pictures[0].name} load={picture} label={t('Photos')}/></span>{/if}
+      {#if post.pictures?.[0]}
+        {@const photo = post.pictures[0]}
+        <span class="photo" style:aspect-ratio={photo.width + ' / ' + photo.height}>
+          <Picture file={photo.name} load={picture} label={t('Photos')}/>
+        </span>
+      {/if}
       <small>{post.replies ?? 0} replies · {post.reposts ?? 0} reposts</small>
     </button>
   {/if}

@@ -22,6 +22,15 @@ test('paging keeps older messages without duplicating edits or retaining removed
   assert.equal(refreshed.more, false);
 });
 
+test('automatic history paging stops when the server repeats the boundary or returns no rows', () => {
+  const m = (id: number): Message => ({ id, created: id, body: 'test' });
+  const current = { messages: [m(6), m(7)], more: true, version: 3 };
+  for (const messages of [[], [m(6), m(7)]]) {
+    const next = mergeThread(current, { messages, changed: [], more: true }, true);
+    assert.deepEqual(next, { ...current, more: false });
+  }
+});
+
 test('a direct message and a group with the same id are independent', async () => {
   const client = sampleMessenger();
   const direct = { kind: 'direct', id: 2 } as const;

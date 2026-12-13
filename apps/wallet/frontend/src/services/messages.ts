@@ -184,7 +184,7 @@ export function messageText(message: Message, t: (key: Label) => string): string
 // Keep older pages only if there is no gap between the two reads.
 export function mergeThread(previous: Thread | undefined, page: Thread, older = false): Thread {
   if (!previous) return page;
-  if (page.changed) {
+  if (!older && page.changed) {
     const changes = new Map(page.changed.map(change => [change.id, change]));
     const kept = previous.messages.flatMap(message => {
       const update = changes.get(message.id);
@@ -196,7 +196,9 @@ export function mergeThread(previous: Thread | undefined, page: Thread, older = 
   }
   if (older) {
     const first = previous.messages[0]?.id ?? Infinity;
-    return { ...previous, more: page.more, messages: [...page.messages.filter(m => m.id < first), ...previous.messages] };
+    const earlier = page.messages.filter(m => m.id < first);
+    // Stop if a repeated or empty page didn't advance the history cursor.
+    return { ...previous, more: earlier.length > 0 && page.more, messages: [...earlier, ...previous.messages] };
   }
   const first = page.messages[0]?.id;
   if (page.more && first && previous.messages.some(m => m.id === first)) {
