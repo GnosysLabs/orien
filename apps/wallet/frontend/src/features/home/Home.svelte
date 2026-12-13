@@ -9,9 +9,11 @@
   const { t } = display();
   let wallet = $state.raw<WalletState>({ status: 'loading' });
   let observer: ReturnType<typeof observeWallet> | undefined;
+  let viewer = $state<number>();
 
   onMount(() => {
     observer = observeWallet(source, state => wallet = state);
+    void source.controls?.community?.request(null, { kind: 'board' }).then(board => viewer = board.you?.id).catch(() => {});
     return () => observer?.dispose();
   });
 
@@ -20,7 +22,7 @@
 
 {#if wallet.status === 'ready'}
   {#key wallet.snapshot.overview.address}
-    <Workspace controls={source.controls} snapshot={wallet.snapshot} {banner} refreshWallet={refresh} />
+    <Workspace {viewer} controls={source.controls} snapshot={wallet.snapshot} {banner} refreshWallet={refresh} />
   {/key}
 {:else}
   <div class="empty" role="status">

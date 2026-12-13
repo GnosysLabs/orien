@@ -34,7 +34,7 @@
 .community .group .photos { grid-template-columns: repeat(3, minmax(0,1fr)); }
 .community .group .photos > * { grid-area: auto; aspect-ratio: 1; }
 .community .group .photos img { object-fit: cover; }
-.community .sun { color: #db9a3c; font-size: 12px; }
+.community .line.sun { gap: 3px; color: #db9a3c; font-size: 12px; }
 @media (max-width: 740px) {
   .community .tiny { min-height: 32px; }
 }

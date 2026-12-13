@@ -358,7 +358,7 @@
 <div class="orien desktop" data-theme={settings.theme} lang={settings.language}>
   {#if profile}
     {@const account = controls.community && new Account(controls.community)}
-    <Workspace bind:this={workspace} {controls} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}
+    <Workspace bind:this={workspace} {controls} viewer={account?.you?.id} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}
       refreshWallet={() => refresh(true)} profileSaved={() => account?.refresh()}>
       {#snippet banner(pageBusy?: boolean)}
         {@const busy = pageBusy ?? (refreshing || loadingTokens)}

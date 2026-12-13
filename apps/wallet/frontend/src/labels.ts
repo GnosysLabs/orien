@@ -54,6 +54,7 @@ export const labels = [
   'Your wallets', 'Search wallets', 'Your address', 'Send only SOL or USDC on Solana to this address.',
   'Wallet', 'Contacts', 'Add contact', 'Mining', 'Staking', 'Explorer', 'Community',
   'Messages', 'Social', 'Exchanges', 'Independent exchange', 'Settings', 'Send', 'Receive', 'Confirmed', 'More', 'Total',
+  'Nothing yet. Replies, reactions and messages show up here.',
   'Notifications', 'Recents', 'No results', 'Open the explorer', 'Message',
   'Open', 'Close', 'Back', 'Light', 'Sort by', 'Not available', 'Your wallet',
   'Clear', 'Copy', 'Copied', 'Copy address', 'Currency', 'Connected to the network',

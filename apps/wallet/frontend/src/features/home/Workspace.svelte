@@ -12,6 +12,7 @@
   import { indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
   import Apps from '../apps/Apps.svelte';
   import Community from '../community/Community.svelte';
+  import Notices from '../community/Notices.svelte';
   import { tipWallet } from '../community/tips.ts';
   import { FeedMemory } from '../community/feed.svelte.ts';
   import { Mailbox, provideMessages, type MessageTarget } from '../messages/mailbox.svelte.ts';
@@ -27,7 +28,8 @@
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
 
-  let { snapshot, banner, onCurrency, controls, refreshWallet, profileSaved }: {
+  let { snapshot, banner, onCurrency, controls, refreshWallet, profileSaved, viewer }: {
+    viewer?: number;
     refreshWallet: () => Promise<void> | undefined; profileSaved?: () => void;
     controls?: WalletControls;
     snapshot: Snapshot; banner?: Snippet<[boolean?, boolean?]>; onCurrency?: (unit: Unit) => void;
@@ -336,7 +338,12 @@
     }}/>
     <div class="spacer" data-tauri-drag-region></div>
     {@render banner?.()}
-    <button class="icon" disabled={sending} aria-label={t('Notifications')} onclick={() => open('Notifications')}><Bell size={16}/></button>
+    {#if controls?.community && viewer}
+      {#key viewer}
+        <Notices client={controls.community} {viewer} picture={profiles.picture} disabled={sending}
+          message={openMessages} profile={showProfile} post={id => { open('Community'); sharedPost = id; }}/>
+      {/key}
+    {/if}
   </header>
 
   <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + asset.unit} inert={overlay}>

@@ -178,7 +178,7 @@
         {/if}
       {/if}
     {:else if panel.kind === 'here'}
-      <h3>{t('Here now')} · {page?.here?.count ?? 0}</h3>
+      <h3>{t('Here now')} · {Math.max(page?.here?.count ?? 0, page?.here?.people?.length ?? 0)}</h3>
       {#each page?.here?.people ?? [] as p}
         <button class="person" onclick={() => showPerson(p)}><Avatar name={p.name} file={p.picture} load={picture}/>{p.name}{p.moderator ? ' · ' + t('Moderator') : ''}</button>
       {:else}<small>{t('Nothing here yet.')}</small>{/each}

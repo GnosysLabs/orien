@@ -3,7 +3,7 @@ import { rewards, chime, enabled } from './rewards.ts';
 import {
   append, cursor, freshPosts, problem, ready, visible, video,
   type Board, type CommunityClient, type CommunityRequest, type Draft, type Filter,
-  type List, type MessageTarget, type NewPost, type Notice, type Page, type Person,
+  type List, type MessageTarget, type NewPost, type Page, type Person,
   type Post, type Profile, type Query, type Rays, type Results, type Social, type Tag,
 } from '../../services/community.ts';
 import type { Tip } from './tips.ts';
@@ -16,7 +16,7 @@ export type Dialog =
   | { kind: 'moderate'; person: Person; post?: Post }
   | { kind: 'list'; person: Person; which: List }
   | { kind: 'card'; name: string }
-  | { kind: 'rays' | 'notices' | 'blocked' | 'join' };
+  | { kind: 'rays' | 'blocked' | 'join' };
 type ReplyState = { open: boolean; items: Post[]; busy?: boolean; error?: string; answer?: number; serial?: number };
 type View = {
   query: Query; id?: number; posts: Post[]; more: boolean; scroll: number;
@@ -48,7 +48,6 @@ export class FeedState {
   board = $state<Board>();
   tags = $state<Tag[]>([]);
   people = $state<Person[]>([]);
-  notices = $state<Notice[]>([]);
   rays = $state<Rays>();
   sound = $state(enabled());
   railIssue = $state('');
@@ -114,7 +113,7 @@ export class FeedState {
     this.translating = false;
     this.attempted.clear();
     this.pending = {};
-    this.tags = []; this.notices = []; this.people = []; this.fresh = [];
+    this.tags = []; this.people = []; this.fresh = [];
     this.busy = this.older = this.explore = false;
     this.status = this.railIssue = '';
     this.memory.reset();
@@ -217,10 +216,7 @@ export class FeedState {
     }));
     void collect(this.call({ kind: 'tags' }).then(r => { if (token === this.rail) this.tags = r.tags; }));
     void collect(this.call({ kind: 'suggested' }).then(r => { if (token === this.rail) this.people = r.people; }));
-    if (this.you) {
-      void collect(this.call({ kind: 'notices' }).then(r => { if (token === this.rail) this.notices = r.notices; }));
-      void this.updateRays();
-    }
+    if (this.you) void this.updateRays();
   }
 
   async updateRays() {
@@ -367,10 +363,7 @@ export class FeedState {
     if (this.disposed || document.hidden || !document.hasFocus() || this.busy || this.older || this.polling || !this.board) return;
     this.polling = true;
     const serial = this.route;
-    if (this.you) {
-      void this.updateRays();
-      if (this.dialog?.kind !== 'notices') void this.call({ kind: 'notices' }).then(r => this.notices = r.notices).catch(() => {});
-    }
+    if (this.you) void this.updateRays();
     try {
       if (this.view.id || this.view.query.about || this.explore) return;
       const page = await this.call({ kind: 'feed', ...this.view.query });

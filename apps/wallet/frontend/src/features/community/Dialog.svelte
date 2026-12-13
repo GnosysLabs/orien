@@ -10,7 +10,6 @@
   import Profile from './Profile.svelte';
   import Quote from './Quote.svelte';
   import People from './People.svelte';
-  import Notices from './Notices.svelte';
   import Rays from './Rays.svelte';
   import Emoji from './Emoji.svelte';
   import Gifs from './Gifs.svelte';
@@ -21,7 +20,7 @@
   const f = feed();
   const title = $derived({
     photo:t('Photos'), emoji:t('React'), gif:t('Add a GIF'), delete:t('Delete'), tip:t('Tip'), share:t('Share'),
-    repost:t('Repost'), moderate:t('More'), rays:'Rays', blocked:t('Manage blocks'), notices:t('Notifications'),
+    repost:t('Repost'), moderate:t('More'), rays:'Rays', blocked:t('Manage blocks'),
     join:t(f.you ? 'Link a wallet' : 'Sign in'), card:t('Community'),
     list:dialog.kind === 'list' && dialog.which === 'following' ? t('Following') : t('Followers'),
   }[dialog.kind]);
@@ -111,8 +110,6 @@
     <Gifs draft={dialog.draft}/>
   {:else if dialog.kind === 'rays'}
     <Rays/>
-  {:else if dialog.kind === 'notices'}
-    <Notices/>
   {:else if dialog.kind === 'card'}
     {#await profile(dialog.name)}
       <p class="notice">{t('Loading…')}</p>

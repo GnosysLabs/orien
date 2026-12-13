@@ -63,7 +63,7 @@ export type Search = { people: Face[]; tags: Tag[]; posts: Post[] };
 export type Notice = {
   kind: string; time: number; text?: string; unseen?: boolean; people?: Face[]; others?: number;
   emojis?: string[]; reply?: boolean; post?: number; post_kind?: string;
-  conversation?: number; message?: number; name?: string; orn?: number;
+  conversation?: number; message?: number; listing?: string; name?: string; picture?: string | null; orn?: number;
 };
 export type Rays = {
   active: boolean; reason?: string; streak: boolean[]; today: number; daily_cap: number;

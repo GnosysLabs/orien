@@ -2,7 +2,7 @@
   import { onMount, untrack, type Snippet } from 'svelte';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
-  import Bell from '@lucide/svelte/icons/bell';
+  import Notices from './Notices.svelte';
   import Languages from '@lucide/svelte/icons/languages';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import Users from '@lucide/svelte/icons/users-round';
@@ -83,9 +83,9 @@
       <button class="icon" aria-label="Translate posts" title="Translate posts" aria-pressed={f.translating}
         disabled={f.pending.translate} onclick={() => f.toggleTranslation()}><Languages size={16}/></button>
       {#if f.you}
-        <button class="icon bell" aria-label={t('Notifications')} title={t('Notifications')} onclick={() => f.dialog = { kind: 'notices' }}>
-          <Bell size={16}/>{#if f.notices.some(n => n.unseen)}<i></i>{/if}
-        </button>
+        {#key f.you.id}
+          <Notices {client} viewer={f.you.id} picture={f.picture} {message} profile={name => f.profile(name)} post={id => f.post(id)}/>
+        {/key}
       {/if}
     {/if}
     {#if client.offline || !banner}
@@ -224,8 +224,6 @@
   header { min-height: 50px; padding: 0 20px 0 var(--traffic, 26px); border-bottom: 1px solid var(--stroke); }
   h1 { font-size: 13px; font-weight: 540; }
   .drag { flex: 1; align-self: stretch; }
-  .bell { position: relative; }
-  i { position: absolute; right: 4px; top: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
   .region { margin-left: var(--inset, 0px); flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .layout { display: grid; position: relative; flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) clamp(280px, 25vw, 340px); }
   .narrow { grid-template-columns: minmax(0, 1fr); }

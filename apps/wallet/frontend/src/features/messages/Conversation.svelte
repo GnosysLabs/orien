@@ -32,6 +32,13 @@
   const { t, settings } = display();
   const room = $derived(active.chat.kind === 'room');
   const group = $derived(active.chat.kind === 'group');
+  let headingWidth = $state(0);
+  const here = $derived(page.here?.people ?? []);
+  const count = $derived(Math.max(page.here?.count ?? 0, here.length));
+  const limit = $derived(headingWidth >= 640 ? 6 : headingWidth >= 540 ? 3 : 2);
+  // A single extra face takes the same space as a +1 button.
+  const faces = $derived(here.slice(0, count === limit + 1 ? count : limit));
+  const showCount = $derived(headingWidth >= 540 && faces.length > 0);
   const allowed = $derived(!!viewer && !active.blocked && !page.conversation?.blocked &&
     (!room || (!!page.you?.verified && !page.you.banned)));
   const clock = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
@@ -251,18 +258,33 @@
   if (tapped != null && (!(e.target instanceof Element) || !e.target.closest('article[data-id="' + tapped + '"]'))) tapped = undefined;
 }}/>
 <section aria-label={active.name}>
-  <div class="heading">
+  <div class="heading" bind:clientWidth={headingWidth}>
     {#if narrow}<button class="icon" aria-label={t('Back')} onclick={back}><Back size={17}/></button>{/if}
     <button class="who" onclick={details}>
       <Avatar name={active.name} kind={active.chat.kind} file={active.picture} load={picture}/>
       <span>
         <strong>{page.group?.name ?? active.name}</strong>
-        <small>{room ? t('Public') + ' · ' + (page.here?.count ? page.here.count + ' here' : 'Orien Network') : group
+        <small>{room ? t('Public') + ' · ' + (count && !showCount ? count + ' here' : 'Orien Network') : group
           ? (page.group?.count ?? active.count) + ' ' + t('Members').toLocaleLowerCase(settings.language)
           : active.listing || t('Direct message')}</small>
       </span>
     </button>
     {#if room}
+      {#if faces.length}
+        {#if showCount}
+          <button class="here-count" onclick={details}>{count} here</button>
+        {/if}
+        <div class="here-faces">
+          {#each faces as person (person.id)}
+            <button title={person.name} aria-label={person.name} onclick={() => open({ kind: 'profile', person })}>
+              <Avatar name={person.name} file={person.picture} load={picture} size={26}/>
+            </button>
+          {/each}
+          {#if count > faces.length}
+            <button class="more" aria-label={count + ' here'} onclick={details}>+{count - faces.length}</button>
+          {/if}
+        </div>
+      {/if}
       {@const label = t(muted ? 'Unmute the group chat' : 'Mute the group chat')}
       <button class="icon" title={label} aria-label={label} onclick={mute}>
         {#if muted}<BellOff size={16}/>{:else}<Bell size={16}/>{/if}
@@ -364,7 +386,7 @@
                       aria-pressed={!!(reaction.me || reaction.mine)} disabled={!allowed || updating}
                       onclick={() => change({ kind: 'react', chat: active.chat, id: message.id, emoji: reaction.emoji })}>{reaction.emoji} {reaction.count}</button>
                   {/each}
-                  {#if message.earned}<small><Ray size={14}/> +{message.earned} {message.earned === 1 ? 'Ray' : 'Rays'}</small>{/if}
+                  {#if message.earned}<small><Ray size={14}/>+{message.earned} {message.earned === 1 ? 'Ray' : 'Rays'}</small>{/if}
                 </div>
               {/if}
             </div>
@@ -400,6 +422,14 @@
   .heading { padding: 0 22px; min-height: 65px; border-bottom: 1px solid var(--stroke); }
   .who { flex: 1; min-width: 0; text-align: left; }
   .who > span { min-width: 0; }
+  .here-count, .here-faces { display: flex; align-items: center; flex: none; }
+  .here-count { gap: 6px; color: var(--dim); font-size: 12px; }
+  .here-count::before { content: ''; width: 7px; height: 7px; background: #4fc27f; border-radius: 50%; }
+  .here-count:hover { color: var(--ink); }
+  .here-faces button { position: relative; border-radius: 50%; border: 2px solid var(--background); background: var(--surface); }
+  .here-faces button + button { margin-left: -8px; }
+  .here-faces button:is(:hover, :focus-visible) { z-index: 1; transform: translateY(-2px); }
+  .here-faces .more { height: 30px; min-width: 30px; padding: 0 5px; border-radius: 15px; font-size: 11px; }
   .notice { font-size: 12px; padding: 9px 18px; justify-content: center; background: var(--panel); color: var(--quiet); }
   .typing { display: block; margin: 0 0 7px; }
   .who strong, .who small, .quote span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -450,6 +480,7 @@
     .direct .content, .direct.own .content { max-width: 84%; }
   }
   .reactions { margin-top: 4px; gap: 4px; flex-wrap: wrap; }
+  .reactions small { display: inline-flex; align-items: center; gap: 3px; }
   .own .reactions { justify-content: end; }
   .reactions button { font-size: 11px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 12px; color: var(--quiet); padding: 2px 7px; }
   .reactions .mine { border-color: var(--accent); }

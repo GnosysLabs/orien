@@ -24,7 +24,14 @@ export function sampleCommunity(
   const payments: number[] = [];
   const miners = people.map((p,i) => ({ name:p.name, rank:i+1, mined:String((5900 - i*763)*1e9), streak:45-i*5 }));
   const tags = [{tag:'mining',posts:3},{tag:'sunrise',posts:2},{tag:'explorer',posts:1}];
-  const notices: Notice[] = [{kind:'reply',post:98,time:now-120,people:[people[0]!],unseen:true,text:'That’s a great milestone.'}];
+  const notices: Notice[] = [
+    {kind:'reply',post:98,time:now-120,people:[people[0]!],unseen:true,text:'That’s a great milestone.'},
+    {kind:'room_reply',message:16,time:now-240,people:[people[0]!],unseen:true,text:'Nice. I’m going to try mine after work.'},
+    {kind:'message',conversation:2,time:now-660,people:[people[0]!],text:'Six works for me. See you there!'},
+    {kind:'react',post:98,time:now-1800,people:people.slice(1,3),others:2,emojis:['❤️','🎉']},
+    {kind:'follow',time:now-7200,people:[people[3]!]},
+    {kind:'network',post:88,time:now-90000,post_kind:'milestone'},
+  ];
   let translation = true;
   let next = 200;
   let earned = 4;
@@ -110,7 +117,7 @@ export function sampleCommunity(
       case 'block':
         if (r.block) { blocked.add(r.id); following.delete(r.id); } else blocked.delete(r.id);
         return {blocked:r.block};
-      case 'notices': return {notices};
+      case 'notices': return {notices:notices.map(n => ({...n}))};
       case 'sign_out': signedOut = true; return {};
       case 'seen': notices.forEach(n => n.unseen=false); return {};
       case 'rays': return {
