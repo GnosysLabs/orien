@@ -12,7 +12,6 @@
   import Users from '@lucide/svelte/icons/users-round';
   import Blocks from '@lucide/svelte/icons/blocks';
   import Settings from '@lucide/svelte/icons/settings';
-  import Wifi from '@lucide/svelte/icons/wifi';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import Chevrons from '@lucide/svelte/icons/chevrons-up-down';
   import Mark from '../../components/Mark.svelte';
@@ -106,8 +105,8 @@
   <button class="link" class:current={panel === 'Settings'} aria-label={slim ? t('Settings') : undefined} onclick={() => open('Settings')}>
     <Settings size={slim ? 18 : 16}/>{#if !slim}<span>{t('Settings')}</span>{/if}
   </button>
-  <button class="connection" aria-label={slim ? t(status) : undefined} onclick={() => open('Explorer')}>
-    <i class:online={snapshot.overview.quorum}></i>{#if !slim}<span>{t(status)}</span>{/if}<Wifi size={slim ? 17 : 15}/>
+  <button class="connection" aria-label={'Orien · ' + t(status)} onclick={() => open('Explorer')}>
+    <span class="sun brand"></span>{#if !slim}<span class="word brand">Orien</span>{/if}<i class:online={snapshot.overview.quorum}></i>
   </button>
 </nav>
 
@@ -134,6 +133,14 @@
   .mining :global(svg) { color: var(--good); }
   small { font: 10.5px Menlo, monospace; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .connection { min-height: 49px; margin-top: 10px; padding: 0 24px; border-top: 1px solid var(--stroke); font-size: 12px; }
+  @font-face { font-family: Jost; src: url('../../../../ui/fonts/Jost.ttf') format('truetype'); font-weight: 100 900; }
+  @keyframes drift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+  .brand { background-image: linear-gradient(115deg, #f4b6d4 0%, #b8c7ff 20%, #d3b6ff 38%, #a6ead6 56%, #f9dda4 74%, #f4b6d4 100%); background-size: 300% 300%; animation: drift 12s ease-in-out infinite; }
+  .sun { width: 18px; height: 18px; flex: none; -webkit-mask: url('../../../../ui/mark.svg') center / 130% no-repeat; mask: url('../../../../ui/mark.svg') center / 130% no-repeat; }
+  .word { font: 500 15px/1 Jost, system-ui, sans-serif; text-transform: uppercase; letter-spacing: .14em; -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .connection { gap: 9px; }
+  .connection i { margin-left: 4px; }
+  @media (prefers-reduced-motion: reduce) { .brand { animation: none; } }
   i { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
   i.online { background: #38b989; }
   .emoji { flex: none; width: 21px; font-size: 18px; line-height: 21px; text-align: center; }
