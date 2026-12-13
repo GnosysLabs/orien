@@ -18246,11 +18246,16 @@
       : reason;
     $("wh-odds").textContent = `Prizes ${s.prizes[0].orn} to ${s.prizes[s.prizes.length - 1].orn} ORN, paid to your linked wallet. ${s.remaining} of today’s ${s.daily_budget} ORN left.`;
   }
+  // The red dots on + and on Lucky wheel: on while a spin is waiting (or +
+  // has never been opened), off the moment the last one is used.
+  function whDot() {
+    $("rm-plus-wheel").classList.toggle("due", wh.due);
+    $("rm-plus").classList.toggle("new", wh.due || !localStorage.getItem("rm-plus-seen"));
+  }
   async function whCheck() {
     try { wh.status = await mk("GET", "/me/wheel"); } catch { return; }
     wh.due = !!wh.status.can_spin;
-    $("rm-plus-wheel").classList.toggle("due", wh.due);
-    if (wh.due) $("rm-plus").classList.add("new");
+    whDot();
     if (!$("wh-veil").hidden && !wh.busy) whPaint();
   }
   async function whOpen() {
@@ -18284,8 +18289,8 @@
       box.classList.remove("spinning"); box.classList.add("won");
       document.querySelector(`.wh-slice[data-slot="${s.today.slot}"]`)?.classList.add("win");
       whBurst(s.today.slot >= s.prizes.length - 2);
-      wh.status = s; wh.due = false;
-      $("rm-plus-wheel").classList.remove("due");
+      wh.status = s; wh.due = !!s.can_spin;
+      whDot();
       feel("success");
       if (chat.room) roomPoll();
     } catch (err) {
