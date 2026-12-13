@@ -1,4 +1,7 @@
-type Popup = { trigger: HTMLButtonElement; close: () => void; align?: 'start' | 'end' };
+type Popup = {
+  trigger: HTMLButtonElement; close: () => void; align?: 'start' | 'end';
+  position?: (panel: HTMLElement, trigger: HTMLButtonElement) => void;
+};
 
 export function menuKey(event: KeyboardEvent & { currentTarget: HTMLButtonElement }) {
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -8,9 +11,10 @@ export function menuKey(event: KeyboardEvent & { currentTarget: HTMLButtonElemen
 }
 
 // Keep popups in the wallet's theme and outside the scrolling panel's clipping area.
-export function popup(panel: HTMLElement, { trigger, close, align = 'start' }: Popup) {
+export function popup(panel: HTMLElement, { trigger, close, align = 'start', position }: Popup) {
   const menu = panel.getAttribute('role') === 'menu';
   function place() {
+    if (position) return position(panel, trigger);
     const rect = trigger.getBoundingClientRect();
     const edge = 8, gap = 5;
     const above = rect.top - gap - edge;
@@ -58,6 +62,7 @@ export function popup(panel: HTMLElement, { trigger, close, align = 'start' }: P
   document.addEventListener('keydown', keys, true);
   document.addEventListener('scroll', scroll, true);
   window.addEventListener('resize', place);
+  if (position) window.visualViewport?.addEventListener('resize', place);
   window.addEventListener('blur', close);
   return {
     destroy() {
@@ -67,6 +72,7 @@ export function popup(panel: HTMLElement, { trigger, close, align = 'start' }: P
       document.removeEventListener('keydown', keys, true);
       document.removeEventListener('scroll', scroll, true);
       window.removeEventListener('resize', place);
+      if (position) window.visualViewport?.removeEventListener('resize', place);
       window.removeEventListener('blur', close);
     },
   };

@@ -2,33 +2,18 @@
   import { tick } from 'svelte';
   import { display } from '../../preferences.svelte.ts';
   import type { Post } from '../../services/community.ts';
-  import data from '../../../../ui/vendor/emoji.js?raw';
+  import { emojiPicker, sections } from '../../components/emoji.ts';
   import { feed } from './feed.svelte.ts';
 
   let { post }: { post: Post } = $props();
-  type Item = [string, string, string];
-  type Category = [string, Item[]];
   const { t } = display();
   const f = feed();
-  const key = 'orien.emoji.used';
-  const sections: Record<string,string> = {
-    often:'Frequently used', people:'Smileys & People', nature:'Animals & Nature', foods:'Food & Drink',
-    activity:'Activity', places:'Travel & Places', objects:'Objects', symbols:'Symbols', flags:'Flags',
-  };
-  // Read just the bundled JSON from the legacy data file. No script injection.
-  const categories: Category[] = JSON.parse(data.slice(data.indexOf('window.ORIEN_EMOJI = ') + 'window.ORIEN_EMOJI = '.length, data.lastIndexOf(';')));
-  const all = categories.flatMap(([, list]) => list);
-  let used: Record<string,number> = {};
-  try { used = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch { /* Optional history. */ }
-  const often = all.filter(([emoji]) => used[emoji]).sort(([a],[b]) => used[b]! - used[a]!).slice(0,18);
-  const groups: Category[] = [['often', often.length ? often : f.reactions.map(e => all.find(([emoji]) => emoji === e) ?? [e,e,''])], ...categories];
+  const { groups, search, remember } = emojiPicker(f.reactions);
   let query = $state('');
   let grid: HTMLDivElement;
-  const terms = $derived(query.trim().toLowerCase().split(/\s+/).filter(Boolean));
-  const shown = $derived<Category[]>(terms.length ? [['search', all.filter(([emoji,,words]) => terms.every(q => emoji === q || words.includes(q)))]] : groups);
+  const shown = $derived(search(query));
   function pick(emoji: string) {
-    used[emoji] = (used[emoji] ?? 0) + 1;
-    try { localStorage.setItem(key,JSON.stringify(used)); } catch { /* Private browsing */ }
+    remember(emoji);
     f.react(post, emoji);
   }
   async function jump(i: number) {

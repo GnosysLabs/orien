@@ -4,9 +4,8 @@
   import X from '@lucide/svelte/icons/x';
   import Plus from '@lucide/svelte/icons/plus';
   import Photo from '@lucide/svelte/icons/image';
-  import Reply from '@lucide/svelte/icons/reply';
   import { display } from '../../preferences.svelte.ts';
-  import { submitOnEnter, type Act, type Draft, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
+  import { submitOnEnter, type Act, type Draft, type Message, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
   import { resetEdit, validDraft, type Panel } from './model.ts';
   import Avatar from './Avatar.svelte';
   import Picture from './Picture.svelte';
@@ -32,6 +31,20 @@
   let idle: ReturnType<typeof setTimeout>;
 
   export function focus() { compose?.focus(); }
+  export async function edit(message: Message) {
+    if (draft.sending) return;
+    stop();
+    plus = false;
+    mention = undefined;
+    resetEdit(draft);
+    draft.edit = { id: message.id, original: draft.body };
+    draft.reply = undefined;
+    draft.body = message.body;
+    draft.issue = '';
+    await tick();
+    focus();
+    compose?.setSelectionRange(message.body.length, message.body.length);
+  }
   export function escape() {
     if (mention) mention = undefined;
     else if (plus) plus = false;
@@ -160,8 +173,8 @@
 <div class="composer">
   {#if draft.issue}<p role="alert">{draft.issue}</p>{/if}
   {#if draft.reply || draft.edit}
-    <div class="quote"><Reply size={14}/>
-      <span>{draft.edit ? t('Edit') : t('Replying to') + ' ' + draft.reply!.author + ' · ' + draft.reply!.body}</span>
+    <div class="quote">
+      <span title={draft.reply?.body}>{#if draft.edit}<b>{t('Editing your message')}</b>{:else}{t('Replying to')} <b>{draft.reply!.author}</b>{/if}</span>
       <button class="icon" disabled={draft.sending} aria-label={t('Cancel')} onclick={() => { if (draft.edit) resetEdit(draft); else draft.reply = undefined; }}><X size={14}/></button>
     </div>
   {/if}
@@ -214,7 +227,7 @@
         }
       }}></textarea>
     {#if count > limit - 100}<small class:over={count > limit}>{count}/{limit}</small>{/if}
-    <button class="send" aria-label={t(draft.edit ? 'Save' : 'Send')} title={t('Send') + ' (↵)'} aria-busy={!!draft.sending}
+    <button class="send" aria-label={t(draft.edit ? 'Save' : 'Send')} title={t(draft.edit ? 'Save' : 'Send') + ' (↵)'} aria-busy={!!draft.sending}
       disabled={!ready} onpointerdown={event => event.preventDefault()} onclick={submit}>
       {#if draft.sending}…{:else}<Up size={17}/>{/if}
     </button>
@@ -233,7 +246,8 @@
   .mentions { position: absolute; bottom: 100%; z-index: 1; overflow: auto; max-height: 215px; background: var(--panel); padding: 6px; border: 1px solid var(--stroke); border-radius: 10px; }
   .mentions button { width: 100%; padding: 7px 12px; font-size: 12px; border-radius: 6px; }
   .mentions button:hover, .highlight { background: var(--selected); }
-  .quote { color: var(--dim); min-height: 39px; font-size: 12px; }
+  .quote { padding: 4px 6px 4px 14px; margin-bottom: 8px; border-radius: 12px; background: var(--surface); color: var(--dim); font-size: 12.5px; }
+  .quote b { color: var(--ink); font-weight: 600; }
   .quote span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .editor { align-items: end; padding: 8px 9px; background: var(--panel); border: 1px solid var(--stroke); border-radius: 13px; }
   .editor:focus-within { border-color: var(--accent); }

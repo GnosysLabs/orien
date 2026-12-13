@@ -4,7 +4,7 @@
   import { readingPosition } from './scroll.ts';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
-  import Reply from '@lucide/svelte/icons/reply';
+  import MessageTools from './MessageTools.svelte';
   import More from '@lucide/svelte/icons/ellipsis';
   import Back from '@lucide/svelte/icons/chevron-left';
   import Bell from '@lucide/svelte/icons/bell';
@@ -12,19 +12,19 @@
   import Down from '@lucide/svelte/icons/arrow-down';
   import { display } from '../../preferences.svelte.ts';
   import { problem, resetEdit, type Panel } from './model.ts';
-  import { messageText, type Act, type Chat, type Envelope, type Draft, type Message, type Messenger, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { messageText, type Act, type Action, type Chat, type Envelope, type Draft, type Message, type Messenger, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import Composer from './Composer.svelte';
   import Content from './Content.svelte';
   import Wins from './Wins.svelte';
   import { emojiCount } from './model.ts';
 
-  let { active, viewer, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
+  let { active, viewer, quick, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
     muted, mute, back, open, narrow, thinking, client, act, reload, translated }: {
     thinking: boolean; muted: boolean; mute: () => void; back: () => void; narrow: boolean; client: Messenger; act: Act;
     reload: (id?: number) => Promise<void>; open: (panel: Panel) => void;
     translated: (chat: Chat, message: Message) => string | null | undefined;
-    active: ThreadRow; viewer: number | null; page: Thread; picture: Messenger['picture'];
+    active: ThreadRow; viewer: number | null; quick?: string[]; page: Thread; picture: Messenger['picture'];
     loading: boolean; loadingOlder: boolean; olderFailed: boolean; older: () => Promise<void>; draft: Draft; send: () => void;
   } = $props();
   const manageWallets = useWalletSettings();
@@ -39,7 +39,8 @@
   let issue = $state('');
   let due = $state(false);
   let available = $state.raw<Envelope[]>([]);
-  let reacting = $state(false);
+  let updating = $state(false);
+  let tapped = $state<number>();
   const typing = $derived(Array.isArray(page.typing) ? page.typing.filter(p => p.id !== viewer).map(p => p.name).join(', ') :
     page.typing ? active.name : '');
   onMount(() => {
@@ -61,7 +62,7 @@
   // Mount older rows in small groups, independently of the server's page size.
   const batch = 20;
   const query = $derived(term.trim().toLowerCase());
-  const mine = (message: Message) => message.mine ?? (!!viewer && message.sender === viewer);
+  const mine = (message: Message) => message.mine ?? (!!viewer && (message.sender ?? message.author?.id) === viewer);
   const author = (message: Message) => mine(message) ? t('You') : message.author?.name ?? active.name;
   const results = $derived(query ? page.messages.filter(m =>
     [author(m), messageText(m, t), m.reply_to?.body].some(s => s?.toLowerCase().includes(query))) : page.messages);
@@ -105,27 +106,41 @@
     finding = false;
   }
   export function escape() {
-    if (finding) closeSearch();
+    if (tapped != null) tapped = undefined;
+    else if (finding) closeSearch();
     else return composer?.escape() ?? false;
     return true;
   }
 
   function reply(message: Message) {
     if (draft.sending) return;
+    tapped = undefined;
     resetEdit(draft);
-    draft.reply = { id: message.id, author: author(message), body: messageText(message, t) };
+    draft.reply = { id: message.id, author: mine(message) ? t('yourself') : author(message), body: messageText(message, t) };
     composer?.focus();
   }
 
-  async function react(id: number, emoji: string) {
-    if (reacting) return;
-    reacting = true;
+  async function change(action: Extract<Action, { kind: 'react' | 'remove' | 'ban' }>) {
+    if (updating) return;
+    tapped = undefined;
+    updating = true;
     issue = '';
     try {
-      await act({ kind: 'react', chat: active.chat, id, emoji });
-      await reload(id);
+      await act(action);
+      if (action.kind === 'remove') {
+        if (draft.edit?.id === action.id) resetEdit(draft);
+        if (draft.reply?.id === action.id) draft.reply = undefined;
+      }
+      await reload(action.kind === 'ban' ? undefined : action.id);
     } catch (error) { issue = problem(error); }
-    finally { reacting = false; }
+    finally { updating = false; }
+  }
+
+  function tap(event: PointerEvent) {
+    if (event.pointerType === 'mouse' || !(event.target instanceof Element) || event.target.closest('button, a, [role="dialog"]')) return;
+    const row = event.target.closest<HTMLElement>('article[data-id]');
+    const id = row ? Number(row.dataset.id) : undefined;
+    tapped = tapped === id ? undefined : id;
   }
 
   export async function jump(id: number) {
@@ -231,6 +246,9 @@
   </time>
 {/snippet}
 
+<svelte:window onpointerdown={e => {
+  if (tapped != null && (!(e.target instanceof Element) || !e.target.closest('article[data-id="' + tapped + '"]'))) tapped = undefined;
+}}/>
 <section aria-label={active.name}>
   <div class="heading">
     {#if narrow}<button class="icon" aria-label={t('Back')} onclick={back}><Back size={17}/></button>{/if}
@@ -273,7 +291,7 @@
     </div>
   {/if}
   <div class="transcript" bind:this={log} use:follow role="log" aria-label={active.name} aria-busy={loadingOlder}
-    onscroll={scrolled} onwheel={event => { if (event.deltaY < 0 && event.currentTarget.scrollTop <= 0) void earlier(); }}>
+    onpointerup={tap} onscroll={scrolled} onwheel={event => { if (event.deltaY < 0 && event.currentTarget.scrollTop <= 0) void earlier(); }}>
     <div class="history">
       {#if olderFailed && !start}
         <button class="action retry" onclick={() => earlier(true)}>{t('Try again')}</button>
@@ -289,10 +307,11 @@
         {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
         {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
         {@const hasByline = !own && (room || group)}
+        {@const showTools = viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
         {#if message.kind === 'system'}
           <p class="system" data-id={message.id}>{message.body}</p>
         {:else}
-          <article data-id={message.id} class:own class:same class:named={message.mentions?.some(person => person.id === viewer)}>
+          <article data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={message.mentions?.some(person => person.id === viewer)}>
             {#if hasByline}
               <div class="face">{#if !same && message.author}
                 {@const person = message.author}
@@ -301,42 +320,51 @@
                 </button>
               {/if}</div>
             {/if}
+            {#snippet tools()}
+              {#if showTools}
+                <MessageTools {message} {own} {room} {group} {allowed} {quick}
+                  moderator={!!page.you?.moderator} admin={!!page.group?.admin} sending={!!draft.sending} busy={updating}
+                  reply={() => reply(message)} edit={() => { tapped = undefined; void composer?.edit(message); }}
+                  react={emoji => change({ kind: 'react', chat: active.chat, id: message.id, emoji })}
+                  remove={() => change({ kind: 'remove', chat: active.chat, id: message.id })}
+                  report={() => { tapped = undefined; open({ kind: 'report', id: message.id }); }}
+                  ban={(id, on) => change({ kind: 'ban', id, on })}/>
+              {/if}
+            {/snippet}
             <div class="content">
               {#if hasByline && !same}
                 <div class="byline">
                   <b>{author(message)}{message.author?.moderator ? ' · ' + t('Moderator') : message.author?.banned ? ' · ' + t('Banned') : message.author?.bot ? ' · Bot' : ''}</b>
                   {@render timestamp(message)}
+                  {@render tools()}
                 </div>
               {/if}
-              <div class="bubble" class:removed={message.kind === 'deleted'} class:big={big > 0}>
-                {#if message.reply_to}
-                  {@const quote = message.reply_to}
-                  <button class="quote" onclick={() => jump(quote.id)}><strong>{quote.author_name}</strong><span>{quote.body}</span></button>
-                {/if}
-                <Content {message} {picture} {open} translation={translated(active.chat, message)}/>
-                {#if !hasByline}
-                  {@render timestamp(message)}
-                {:else if same && message.edited}
-                  <span class="edited">{t('Edited')}</span>
-                {/if}
+              <div class="message-line">
+                <div class="bubble" class:removed={message.kind === 'deleted'} class:big={big > 0}>
+                  {#if message.reply_to}
+                    {@const quote = message.reply_to}
+                    <button class="quote" onclick={() => jump(quote.id)}><strong>{quote.author_name}</strong><span>{quote.body}</span></button>
+                  {/if}
+                  <Content {message} {picture} {open} translation={translated(active.chat, message)}/>
+                  {#if !hasByline}
+                    {@render timestamp(message)}
+                  {:else if same && message.edited}
+                    <span class="edited">{t('Edited')}</span>
+                  {/if}
+                </div>
+                {#if !hasByline || same}{@render tools()}{/if}
               </div>
               {#if message.reactions?.length || message.earned}
                 <div class="reactions">
                   {#each message.reactions ?? [] as reaction}
                     <button class:mine={reaction.me || reaction.mine} title={reaction.names?.join(', ')}
-                      aria-pressed={!!(reaction.me || reaction.mine)} disabled={!allowed || reacting}
-                      onclick={() => react(message.id, reaction.emoji)}>{reaction.emoji} {reaction.count}</button>
+                      aria-pressed={!!(reaction.me || reaction.mine)} disabled={!allowed || updating}
+                      onclick={() => change({ kind: 'react', chat: active.chat, id: message.id, emoji: reaction.emoji })}>{reaction.emoji} {reaction.count}</button>
                   {/each}
                   {#if message.earned}<small>☀ +{message.earned} {message.earned === 1 ? 'Ray' : 'Rays'}</small>{/if}
                 </div>
               {/if}
             </div>
-            {#if message.kind !== 'deleted' && message.kind !== 'paid' && message.kind !== 'request' && viewer && (allowed || room)}
-              <div class="tools">
-                {#if allowed}<button class="icon" disabled={draft.sending} aria-label={t('Reply') + ' · ' + author(message)} title={t('Reply')} onclick={() => reply(message)}><Reply size={15}/></button>{/if}
-                <button class="icon" aria-label={t('More') + ' · ' + author(message)} title={t('More')} onclick={() => open({ kind: 'message', message })}><More size={15}/></button>
-              </div>
-            {/if}
           </article>
         {/if}
         {/if}
@@ -352,7 +380,7 @@
     {:else if typing && allowed}<small class="typing">{typing} {typing.includes(', ') ? 'are' : 'is'} typing…</small>{/if}
     {#if allowed && viewer}
       <Composer bind:this={composer} {active} bind:draft {viewer} {client} {picture} {act} {open} {due}
-        send={() => { closeSearch(); bottom(); send(); }}/>
+        send={() => { if (!draft.edit) { closeSearch(); bottom(); } send(); }}/>
     {:else if !viewer || (room && !page.you?.banned)}
       <p>{!viewer ? 'Sign in to Orien Network to write here.' : 'Verify a wallet to write here.'}
         <button class="action" onclick={manageWallets}>{t(viewer ? 'Link a wallet' : 'Sign in')}</button>
@@ -381,13 +409,16 @@
   .retry { display: block; margin: 14px auto; }
   .day, .system { justify-content: center; font-size: 11.5px; color: var(--dim); text-align: center; margin: 20px 0 12px; }
   .day::before, .day::after { content: ''; height: 1px; background: var(--divider); flex: 1; }
-  article { margin-top: 15px; gap: 9px; align-items: end; }
+  article { position: relative; margin-top: 15px; gap: 9px; align-items: end; }
   article.same { margin-top: 4px; }
   .face { align-self: start; width: 28px; padding-top: 2px; flex: none; }
   .content { max-width: min(76%, 740px); min-width: 0; }
-  .byline { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin: 0 0 5px 3px; font-size: 12px; }
+  .byline { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; margin: 0 0 5px 3px; font-size: 12px; }
   .byline b { color: var(--quiet); font-weight: 550; }
-  .byline + .bubble { width: fit-content; max-width: 100%; }
+  .direct .message-line { position: relative; }
+  .direct .content { max-width: min(76%, 740px, calc(100% - 78px)); }
+  .direct.own .content { max-width: min(76%, 740px, calc(100% - 142px)); }
+  .byline + .message-line .bubble { width: fit-content; max-width: 100%; }
   .bubble { background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px;
     font-size: 13.5px; line-height: 1.5; color: var(--ink); letter-spacing: -.006em; }
   .own { flex-direction: row-reverse; }
@@ -405,9 +436,9 @@
   time, .edited { display: inline-block; font-size: 10.5px; color: var(--dim); white-space: nowrap; }
   .bubble time, .edited { margin-left: 9px; }
   .own time { color: var(--quiet); }
-  .tools { display: flex; opacity: 0; }
-  article:hover .tools, .tools:focus-within { opacity: 1; }
-  @media (hover: none) { .tools { opacity: 1; } }
+  @media (hover: none) {
+    .direct .content, .direct.own .content { max-width: 84%; }
+  }
   .reactions { margin-top: 4px; gap: 4px; flex-wrap: wrap; }
   .own .reactions { justify-content: end; }
   .reactions button { font-size: 11px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 12px; color: var(--quiet); padding: 2px 7px; }
@@ -417,7 +448,6 @@
   .down { position: absolute; right: 23px; bottom: calc(100% + 4px); background: var(--panel); padding: 0; border-radius: 50%; }
   @media (max-width: 800px) {
     .heading { padding: 0 8px; gap: 4px; }
-    .tools { flex-direction: column; }
     footer { padding: 10px; }
     .transcript { padding: 0 10px 8px; }
     .content { max-width: calc(100% - 92px); }

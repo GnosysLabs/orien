@@ -2,7 +2,7 @@ import { chatKey, type Chat, type Draft, type EnvelopeConfig, type Message, type
 
 export type Panel =
   | { kind: 'create' | 'members' | 'details' | 'here' | 'bans' | 'gifs' | 'gift' | 'wheel' }
-  | { kind: 'message'; message: Message }
+  | { kind: 'report'; id: number }
   | { kind: 'profile'; person: Person }
   | { kind: 'link'; url: string }
   | { kind: 'post' | 'envelope'; id: number }

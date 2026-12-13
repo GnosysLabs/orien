@@ -46,13 +46,9 @@
     if (confirm && armed !== confirm) { armed = confirm; return; }
     void run(async () => {
       await act(action);
-      if (action.kind === 'remove' && draft) {
-        if (draft.edit?.id === action.id) resetEdit(draft);
-        if (draft.reply?.id === action.id) draft.reply = undefined;
-      }
       if (action.kind === 'block' && draft) { draft.reply = undefined; resetEdit(draft); }
       close();
-      await changed(remove, undefined, action.kind === 'remove' || action.kind === 'react' ? action.id : undefined);
+      await changed(remove);
     });
   }
 
@@ -88,16 +84,6 @@
     }
   }
   function showPerson(person: Person) { open({ kind: 'profile', person }); }
-  function edit(id: number, body: string) {
-    if (!draft || draft.sending) return;
-    resetEdit(draft);
-    draft.edit = { id, original: draft.body };
-    draft.reply = undefined;
-    draft.body = body;
-    draft.issue = '';
-    close();
-    void tick().then(focus);
-  }
 </script>
 
 <svelte:window onkeydown={keyboard}/>
@@ -111,11 +97,11 @@
     {#if issue}<p role="alert">{issue}</p>{/if}
     {#if reported}
       <p role="status">Report sent. Thanks for letting us know.</p>
-    {:else if reporting}
+    {:else if reporting || panel.kind === 'report'}
       <h3>{t('Report')}</h3>
       <textarea use:autoGrow={reason} aria-label={t('Report')} rows="4" maxlength="1000" disabled={busy} bind:value={reason} placeholder="What happened?"></textarea>
       <button class="action primary" disabled={busy || !reason.trim()} onclick={() => run(async () => {
-        if (panel.kind === 'message') await act({ kind: 'report', target: 'room', id: panel.message.id, reason });
+        if (panel.kind === 'report') await act({ kind: 'report', target: 'room', id: panel.id, reason });
         else await act({ kind: 'report', target: 'account', id: panel.kind === 'profile' ? panel.person.id : direct!.with, reason });
         reported = true;
       })}>{t('Send report')}</button>
@@ -171,31 +157,6 @@
       {#each bans as ban}
         <div class="line">{ban.name}<button class="action" disabled={busy} onclick={() => update({ kind: 'ban', id: ban.account, on: false })}>{t('Unban')}</button></div>
       {:else}<small>{t('Nothing here yet.')}</small>{/each}
-    {:else if panel.kind === 'message' && active}
-      {@const m = panel.message}
-      {@const mine = m.mine ?? (m.sender === viewer)}
-      {@const person = m.author}
-      {@const can = !room || (page?.you?.verified && !page.you.banned)}
-      {#if can}
-        <h3>{t('React')}</h3>
-        <Picker {act} {picture} {busy} react={emoji => update({ kind: 'react', chat: active!.chat, id: m.id, emoji })}/>
-        {#if mine && m.body && !m.envelope && !m.wheel && !m.post && !m.rays && (room || m.kind === 'text')}
-          <button class="action" disabled={busy || draft?.sending} onclick={() => edit(m.id, m.body)}>{t('Edit')}</button>
-        {/if}
-        {#if (mine || page?.you?.moderator || page?.group?.admin) && !m.envelope && !m.wheel}
-          <button class="action" disabled={busy} onclick={() => update({ kind: 'remove', chat: active!.chat, id: m.id }, 'delete')}>
-            {armed === 'delete' ? 'Delete this message for everyone?' : t('Delete')}
-          </button>
-        {/if}
-      {/if}
-      {#if !mine && room}
-        <button class="action" disabled={busy} onclick={() => reporting = true}>{t('Report')}</button>
-        {#if page?.you?.moderator && person && !person.moderator && !person.bot}
-          <button class="action" disabled={busy} onclick={() => update({ kind: 'ban', id: person.id, on: !person.banned }, person.banned ? '' : 'ban')}>
-            {armed === 'ban' ? 'Confirm ban' : t(person.banned ? 'Unban' : 'Ban')} · {person.name}
-          </button>
-        {/if}
-      {/if}
     {:else if panel.kind === 'photo'}
       {@const files = panel.files}
       {@const index = panel.index}
@@ -226,7 +187,7 @@
         {/if}
       {/each}
     {:else if panel.kind === 'gifs' && draft}
-      <Picker {act} {picture} {busy} gif={item => {
+      <Picker {act} {picture} gif={item => {
         draft!.gif = item;
         draft!.photos = [];
         close();

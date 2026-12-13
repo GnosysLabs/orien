@@ -57,6 +57,7 @@ export interface Group extends Summary { name: string; count: number }
 
 export interface Thread {
   messages: Message[];
+  reactions?: string[];
   more?: boolean;
   you?: (Person & { verified: boolean; banned: boolean }) | null;
   me?: number;
