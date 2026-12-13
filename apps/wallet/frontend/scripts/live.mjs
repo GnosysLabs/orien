@@ -3,7 +3,9 @@ import { createServer } from 'vite';
 import config from '../src-tauri/tauri.conf.json' with { type: 'json' };
 
 const port = Number(process.argv[2]);
-const csp = config.app.security.csp.replace('connect-src ', `connect-src 'self' ws://127.0.0.1:${port} `);
+const csp = config.app.security.csp
+  .replace('frame-src https://orien.network/embed/youtube/', 'frame-src https://www.youtube-nocookie.com/embed/')
+  .replace('connect-src ', `connect-src 'self' ws://127.0.0.1:${port} `);
 const server = await createServer({
   mode: 'desktop',
   logLevel: 'error',

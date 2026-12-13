@@ -214,6 +214,9 @@
       removePicture: () => network('validator_picture_remove', { owner: profile?.overview.address }),
     },
     messages: {
+      // The Orien wrapper accepts the bundled Tauri origin. Live has an HTTP
+      // referrer of its own and needs a host that allows the player subframe.
+      youtube: location.protocol !== 'http:' ? 'orien' : import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true' ? 'direct' : undefined,
       inbox: viewer => readMessages(viewer, { kind: 'inbox' }),
       status: () => readMessages(null, { kind: 'status' }),
       thread: (viewer, chat, before, cursor, open) => readMessages(viewer, { kind: 'thread', chat, before, cursor, open }),

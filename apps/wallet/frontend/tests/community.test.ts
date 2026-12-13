@@ -31,6 +31,11 @@ test('only names in the server mention list become profile links', () => {
   assert.deepEqual(parts.flatMap(p => p.url ?? []), ['https://example.org/@Mira#tag']);
   assert.equal(video('https://youtu.be/abcdefghijk?t=50'), 'abcdefghijk');
   assert.equal(video('https://bad.example/watch?v=abcdefghijk'), undefined);
+  assert.equal(video('Watch https://m.youtube.com/watch?list=1&v=ABcD-e_f123&t=5'), 'ABcD-e_f123');
+  for (const path of ['live', 'embed', 'shorts']) {
+    assert.equal(video('https://www.youtube.com/' + path + '/ABcD-e_f123?feature=share'), 'ABcD-e_f123');
+  }
+  assert.equal(video('https://youtu.be/abcdefghijkX'), undefined);
   assert(klipy('https://static1.klipy.com/media/file.gif'));
   assert(!klipy('https://static.klipy.com.example.org/file.gif'));
   assert.equal(shareText(post(1, { author: { id: 2, name: 'alex' } })), '“Words”\nalex on Orien\nhttps://orien.network/u/alex/');

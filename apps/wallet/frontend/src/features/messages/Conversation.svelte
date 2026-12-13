@@ -370,7 +370,7 @@
                     {@const quote = message.reply_to}
                     <button class="quote" onclick={() => jump(quote.id)}><strong>{quote.author_name}</strong><span>{quote.body}</span></button>
                   {/if}
-                  <Content {message} {picture} {open} translation={translated(active.chat, message)}/>
+                  <Content {message} {picture} {open} youtube={client.youtube} translation={translated(active.chat, message)}/>
                   {#if !hasByline}
                     {@render timestamp(message)}
                   {:else if same && message.edited}

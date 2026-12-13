@@ -140,6 +140,8 @@ interface Results {
 export type Result<K> = K extends keyof Results ? Results[K] : unknown;
 export type Act = <A extends Action>(action: A) => Promise<Result<A['kind']>>;
 export interface Messenger {
+  // No remote frames in the offline preview.
+  youtube?: 'orien' | 'direct';
   inbox(viewer: number | null): Promise<Inbox>;
   status(): Promise<Status>;
   thread(viewer: number | null, chat: Chat, before?: number, cursor?: Cursor, open?: boolean): Promise<Thread>;

@@ -125,7 +125,7 @@ export const visible = (p: Post) => !p.hidden && p.kind !== 'swap';
 export const units = (value?: string | number) => (Number(value || 0) / 1e9).toLocaleString(undefined, { maximumFractionDigits: 2 });
 export const klipy = (url?: string) => !!url && /^https:\/\/static\d*\.klipy\.com\//.test(url);
 export function video(body: string) {
-  return body.match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^\s]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/)?.[1];
+  return body.match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^\s]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/i)?.[1];
 }
 export function shareText(p: Post) {
   const author = p.kind === 'post' && p.author?.name;

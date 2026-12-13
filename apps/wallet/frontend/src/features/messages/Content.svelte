@@ -4,12 +4,14 @@
   import Globe from '@lucide/svelte/icons/globe';
   import { display } from '../../preferences.svelte.ts';
   import { orn } from '../../services/explorer.ts';
+  import { video } from '../../services/community.ts';
   import { messageText, type Message, type Messenger } from '../../services/messages.ts';
   import { emojiCount, type Panel } from './model.ts';
   import Picture from './Picture.svelte';
   import Media from './Media.svelte';
 
-  let { message, translation, picture, open }: {
+  let { message, translation, picture, open, youtube }: {
+    youtube: Messenger['youtube'];
     message: Message; translation?: string | null; picture: Messenger['picture']; open: (panel: Panel) => void;
   } = $props();
   const { t } = display();
@@ -18,9 +20,20 @@
   const envelope = $derived(message.envelope);
   const gif = $derived(message.gif);
   const text = $derived(translation && !original ? translation : message.body);
+  // Always parse the original. Translation and chat updates must not restart a player.
+  const videoId = $derived(youtube && !message.post_only ? video(message.body ?? '') : undefined);
   const words = $derived(text?.split(/(https?:\/\/[^\s<>"']+|@[A-Za-z0-9_]{1,20})/gi) ?? []);
   const big = $derived(!message.reply_to && (!message.kind || message.kind === 'text') ? emojiCount(message.body) : 0);
 </script>
+
+{#snippet player(id: string)}
+  <div class="video">
+    <iframe title="YouTube video" loading="lazy"
+      src={youtube === 'direct' ? 'https://www.youtube-nocookie.com/embed/' + id + '?rel=0' : 'https://orien.network/embed/youtube/?v=' + id}
+      sandbox="allow-scripts allow-same-origin" allow="encrypted-media; picture-in-picture; fullscreen"
+      allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+{/snippet}
 
 {#if message.kind === 'deleted'}
   {t('message removed')}
@@ -51,14 +64,17 @@
     {#if translation}
       <button class="translate" onclick={() => original = !original}><Globe size={11}/>{#if original}<span>{t('Show translation')}</span>{:else}<span>{t('Translated')}</span><span class="dot">·</span><span>{t('Show original')}</span>{/if}</button>
     {/if}
+    {#if videoId}{@render player(videoId)}{/if}
   {:else if !gif && !photos && !message.post}{messageText(message, t)}{/if}
   {#if message.post}
     {@const post = message.post}
+    {@const sharedVideo = youtube && !post.gone && post.body && video(post.body)}
     <div class="card post">
       <button disabled={post.gone} onclick={() => open({ kind: 'post', id: post.id })}>
         <small>{t('Community')} · {post.author?.name ?? 'Orien Network'}</small>
         {post.gone ? t('Not available') : post.body || message.body}
       </button>
+      {#if sharedVideo && sharedVideo !== videoId}{@render player(sharedVideo)}{/if}
       {#if !post.gone && (post.pictures?.length || post.gif)}
         <Media pictures={post.pictures} gif={post.gif} {picture} {open}/>
       {/if}
@@ -67,7 +83,7 @@
   {/if}
   {#if photos || gif}
     <Media pictures={message.pictures} {gif} {picture} {open}/>
-  {:else if message.link?.url && /^https?:\/\//i.test(message.link.url)}
+  {:else if !videoId && message.link?.url && /^https?:\/\//i.test(message.link.url)}
     {@const link = message.link}
     <button class="card" onclick={() => open({ kind: 'link', url: link.url })}>
       {#if link.image?.name}
@@ -99,7 +115,11 @@
   .photo { display: block; width: min(310px, 44vw); max-width: 100%; max-height: 290px; min-height: 64px; margin: 4px 0; border-radius: 8px; overflow: hidden; }
   .card { display: grid; gap: 5px; text-align: left; padding: 11px; margin: 5px 0; background: var(--panel); border-radius: 8px; }
   .card:hover { outline: 1px solid var(--accent); }
-  .post { position: relative; width: min(420px, 100%); }
+  .video { position: relative; width: 460px; max-width: 100%; aspect-ratio: 16 / 9; margin-top: 8px;
+    overflow: hidden; border-radius: 12px; background: #000; }
+  .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .post { position: relative; width: min(420px, 100%); grid-template-columns: minmax(0, 1fr); }
+  .post .video { margin-top: 0; }
   .post button { text-align: left; }
   .post button::after { content: ''; position: absolute; inset: 0; }
   .body ~ :global(.media), .translate + :global(.media) { margin-top: 6px; }
