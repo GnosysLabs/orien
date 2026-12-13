@@ -308,6 +308,7 @@
         {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
         {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
         {@const hasByline = !own && (room || group)}
+        {@const media = message.kind !== 'deleted' && (!!message.pictures?.length || !!message.gif)}
         {@const showTools = viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
         {#if message.kind === 'system'}
           <p class="system" data-id={message.id}>{message.body}</p>
@@ -332,7 +333,7 @@
                   ban={(id, on) => change({ kind: 'ban', id, on })}/>
               {/if}
             {/snippet}
-            <div class="content">
+            <div class="content" class:media class:privateMedia={media && !room && !group} class:gif={!!message.gif}>
               {#if hasByline && !same}
                 <div class="byline">
                   <b>{author(message)}{message.author?.moderator ? ' · ' + t('Moderator') : message.author?.banned ? ' · ' + t('Banned') : message.author?.bot ? ' · Bot' : ''}</b>
@@ -419,7 +420,7 @@
   .direct .message-line { position: relative; }
   .direct .content { max-width: min(76%, 740px, calc(100% - 78px)); }
   .direct.own .content { max-width: min(76%, 740px, calc(100% - 142px)); }
-  .byline + .message-line .bubble { width: fit-content; max-width: 100%; }
+  .content:not(.media) .byline + .message-line .bubble { width: fit-content; max-width: 100%; }
   .bubble { background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px;
     font-size: 13.5px; line-height: 1.5; color: var(--ink); letter-spacing: -.006em; }
   .own { flex-direction: row-reverse; }
@@ -429,6 +430,13 @@
   .own .bubble.big::before { display: none; }
   .bubble.big time { display: block; margin: 2px 0 0; }
   .own .bubble.big { text-align: right; }
+  .content.media { width: 420px; max-width: 100%; }
+  .content.privateMedia { width: min(300px, 74%); }
+  .content.privateMedia.gif { width: min(240px, 70%); }
+  .media .bubble { width: 100%; padding: 0; background: none; }
+  .media .bubble::before { display: none; }
+  .media .bubble time { display: block; margin: 2px 0 0; font-size: 11px; color: var(--dim); }
+  .own .media time { text-align: right; }
   .named .bubble { outline: 1px solid var(--accent); }
   .removed { color: var(--dim); font-style: italic; }
   .bubble strong { display: block; margin-top: 3px; font-weight: 570; }

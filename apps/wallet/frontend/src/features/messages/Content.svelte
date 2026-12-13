@@ -7,13 +7,14 @@
   import { messageText, type Message, type Messenger } from '../../services/messages.ts';
   import { emojiCount, type Panel } from './model.ts';
   import Picture from './Picture.svelte';
+  import Media from './Media.svelte';
 
   let { message, translation, picture, open }: {
     message: Message; translation?: string | null; picture: Messenger['picture']; open: (panel: Panel) => void;
   } = $props();
   const { t } = display();
   let original = $state(false);
-  const files = $derived((message.pictures ?? []).map(p => p.name));
+  const photos = $derived(message.pictures?.length);
   const envelope = $derived(message.envelope);
   const gif = $derived(message.gif);
   const text = $derived(translation && !original ? translation : message.body);
@@ -42,7 +43,7 @@
 {:else if message.kind === 'request' || message.kind === 'paid'}
   <span>{messageText(message, t)}{message.amount != null ? ' · ' + orn(message.amount) + ' ORN' : ''}</span>
 {:else}
-  {#if text && !message.post_only && !(message.kind === 'gif' && gif) && !(message.kind === 'photo' && files.length)}
+  {#if text && !message.post_only && !(message.kind === 'gif' && gif) && !(message.kind === 'photo' && photos)}
     <span class="body" class:e1={big === 1} class:e2={big === 2} class:e3={big === 3} dir="auto">{#each words as word}
       {@const person = word.startsWith('@') && message.mentions?.find(p => p.name.toLowerCase() === word.slice(1).toLowerCase())}
       {#if person}<button class="link" onclick={() => open({ kind: 'profile', person })}>{word}</button>{:else if /^https?:\/\//i.test(word)}<button class="link" onclick={() => open({ kind: 'link', url: word })}>{word}</button>{:else}{word}{/if}
@@ -50,31 +51,23 @@
     {#if translation}
       <button class="translate" onclick={() => original = !original}><Globe size={11}/>{#if original}<span>{t('Show translation')}</span>{:else}<span>{t('Translated')}</span><span class="dot">·</span><span>{t('Show original')}</span>{/if}</button>
     {/if}
-  {:else if !gif && !files.length && !message.post}{messageText(message, t)}{/if}
+  {:else if !gif && !photos && !message.post}{messageText(message, t)}{/if}
   {#if message.post}
     {@const post = message.post}
-    <button class="card" disabled={post.gone} onclick={() => open({ kind: 'post', id: post.id })}>
-      <small>{t('Community')} · {post.author?.name ?? 'Orien Network'}</small>
-      {post.gone ? t('Not available') : post.body || message.body}
-      {#if post.pictures?.[0]}
-        {@const photo = post.pictures[0]}
-        <span class="photo" style:aspect-ratio={photo.width + ' / ' + photo.height}>
-          <Picture file={photo.name} load={picture} label={t('Photos')}/>
-        </span>
+    <div class="card post">
+      <button disabled={post.gone} onclick={() => open({ kind: 'post', id: post.id })}>
+        <small>{t('Community')} · {post.author?.name ?? 'Orien Network'}</small>
+        {post.gone ? t('Not available') : post.body || message.body}
+      </button>
+      {#if !post.gone && (post.pictures?.length || post.gif)}
+        <Media pictures={post.pictures} gif={post.gif} {picture} {open}/>
       {/if}
       <small>{post.replies ?? 0} replies · {post.reposts ?? 0} reposts</small>
-    </button>
+    </div>
   {/if}
-  {#each message.pictures ?? [] as file, i}
-    <button class="photo" style:aspect-ratio={file.width + ' / ' + file.height} aria-label={t('Photos')}
-      onclick={() => open({ kind: 'photo', files, index: i })}><Picture file={file.name} load={picture} label={t('Photos')}/></button>
-  {/each}
-  {#if gif}
-    <button class="photo" style:aspect-ratio={gif.width + ' / ' + gif.height} aria-label="GIF"
-      onclick={() => open({ kind: 'photo', files: [gif.url], index: 0 })}><Picture file={gif.url} load={picture} label="GIF"/></button>
-    <small>KLIPY</small>
-  {/if}
-  {#if message.link?.url && /^https?:\/\//i.test(message.link.url)}
+  {#if photos || gif}
+    <Media pictures={message.pictures} {gif} {picture} {open}/>
+  {:else if message.link?.url && /^https?:\/\//i.test(message.link.url)}
     {@const link = message.link}
     <button class="card" onclick={() => open({ kind: 'link', url: link.url })}>
       {#if link.image?.name}
@@ -106,6 +99,10 @@
   .photo { display: block; width: min(310px, 44vw); max-width: 100%; max-height: 290px; min-height: 64px; margin: 4px 0; border-radius: 8px; overflow: hidden; }
   .card { display: grid; gap: 5px; text-align: left; padding: 11px; margin: 5px 0; background: var(--panel); border-radius: 8px; }
   .card:hover { outline: 1px solid var(--accent); }
+  .post { position: relative; width: min(420px, 100%); }
+  .post button { text-align: left; }
+  .post button::after { content: ''; position: absolute; inset: 0; }
+  .body ~ :global(.media), .translate + :global(.media) { margin-top: 6px; }
   .wheel-card { display: flex; align-items: center; gap: 12px; width: min(260px, 100%); margin: 6px 0 2px; padding: 12px 16px 12px 12px; border: 0; border-radius: 16px;
     background: linear-gradient(135deg, #f2c94c, #d4932a); color: #3a2604; font: inherit; text-align: left; cursor: pointer; }
   .wheel-card.jackpot { background: linear-gradient(135deg, #2a1d06, #0d0904); color: #ffd75e; box-shadow: inset 0 0 0 1.5px #f2c94c, 0 0 18px rgba(242,201,76,.3); }

@@ -2,6 +2,8 @@
   import { autoGrow } from '../../components/autoGrow.ts';
   import { onMount, tick } from 'svelte';
   import X from '@lucide/svelte/icons/x';
+  import Left from '@lucide/svelte/icons/chevron-left';
+  import Right from '@lucide/svelte/icons/chevron-right';
   import { display } from '../../preferences.svelte.ts';
   import { orn } from '../../services/explorer.ts';
   import type { Act, Action, Draft, Messenger, Person, Result, Thread, ThreadRow } from '../../services/messages.ts';
@@ -19,7 +21,7 @@
     draft?: Draft; focus: () => void;
   } = $props();
   const { t } = display();
-  let dialog: HTMLDivElement;
+  let dialog = $state<HTMLDivElement>();
   let busy = $state(false);
   let issue = $state('');
   let armed = $state('');
@@ -30,6 +32,7 @@
   let bans = $state.raw<Result<'bans'>['bans']>();
   let post = $state.raw<Result<'post'>>();
   let listing = $state.raw<Result<'listing'>['listing']>();
+  let index = $derived(panel.kind === 'photo' ? panel.index : 0);
   const direct = $derived(page?.conversation);
   const room = $derived(active?.chat.kind === 'room');
 
@@ -63,17 +66,27 @@
   }
   onMount(() => {
     const previous = document.activeElement;
-    if (!['gift','envelope','wheel'].includes(panel.kind)) initialize();
-    (dialog.querySelector('input') ?? dialog).focus();
+    if (!['gift','envelope','wheel','photo'].includes(panel.kind)) initialize();
+    (dialog?.querySelector('input') ?? dialog)?.focus();
     return () => { if (previous instanceof HTMLElement) previous.focus({ preventScroll: true }); };
   });
 
+  function step(delta: number) {
+    if (panel.kind !== 'photo') return;
+    const length = panel.files.length;
+    index = (index + delta + length) % length;
+  }
+
   function keyboard(event: KeyboardEvent) {
+    if (panel.kind === 'photo' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      event.preventDefault();
+      step(event.key === 'ArrowLeft' ? -1 : 1);
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       if (!busy) close();
     }
-    if (event.key === 'Tab') {
+    if (event.key === 'Tab' && dialog) {
       const buttons = dialog.querySelectorAll<HTMLElement>('button:enabled, input:enabled, textarea:enabled');
       const first = buttons[0], last = buttons[buttons.length - 1];
       if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
@@ -87,9 +100,26 @@
 </script>
 
 <svelte:window onkeydown={keyboard}/>
+{#if panel.kind === 'photo'}
+  <div class="overlay viewer" role="dialog" aria-modal="true" aria-label={t('Photos')} bind:this={dialog} tabindex="-1">
+    <button class="zoom" aria-label={t('Close')} onclick={close}>
+      {#await picture?.(panel.files[index]!)}
+        {t('Loading…')}
+      {:then src}
+        {#if src}<img {src} alt={t('Photos') + ' ' + (index + 1)}/>{:else}{t('Not available')}{/if}
+      {:catch}
+        {t('Not available')}
+      {/await}
+    </button>
+    {#if panel.files.length > 1}
+      <button class="previous" aria-label="Previous photo" onclick={() => step(-1)}><Left size={20}/></button>
+      <button class="next" aria-label="Next photo" onclick={() => step(1)}><Right size={20}/></button>
+    {/if}
+  </div>
+{:else}
 <div class="overlay">
   <button class="veil" tabindex="-1" aria-label={t('Cancel')} disabled={busy} onclick={close}></button>
-  <div role="dialog" aria-modal="true" aria-label={t('Messages')} bind:this={dialog} tabindex="-1" class="dialog" class:large={panel.kind === 'photo'} class:wide={panel.kind === 'wheel'}>
+  <div role="dialog" aria-modal="true" aria-label={t('Messages')} bind:this={dialog} tabindex="-1" class="dialog" class:wide={panel.kind === 'wheel'}>
     <div class="bar"><small>{t('Messages')}</small>
       <button class="icon" disabled={busy} aria-label={t('Close')} onclick={close}><X size={16}/></button>
     </div>
@@ -157,17 +187,6 @@
       {#each bans as ban}
         <div class="line">{ban.name}<button class="action" disabled={busy} onclick={() => update({ kind: 'ban', id: ban.account, on: false })}>{t('Unban')}</button></div>
       {:else}<small>{t('Nothing here yet.')}</small>{/each}
-    {:else if panel.kind === 'photo'}
-      {@const files = panel.files}
-      {@const index = panel.index}
-      <div class="media"><Picture file={files[index]!} label={t('Photos')} load={picture}/></div>
-      {#if files.length > 1}
-        <div class="line">{#each files as file, i}
-          <button class="thumbnail" aria-label={t('Photos') + ' ' + (i+1)} aria-pressed={index === i} onclick={() => open({ kind: 'photo', files, index: i })}>
-            <Picture {file} load={picture}/>
-          </button>
-        {/each}</div>
-      {/if}
     {:else if panel.kind === 'link'}
       {@const url = panel.url}
       <h3>Open external link?</h3>
@@ -198,17 +217,27 @@
     {/if}
   </div>
 </div>
+{/if}
 
 <style>
   .overlay { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; }
   .veil { position: absolute; inset: 0; background: #0007; width: 100%; height: 100%; }
   .dialog { position: relative; outline: none; background: var(--panel); padding: 15px 20px 21px; width: min(430px, 94vw); max-height: 86vh;
     border-radius: 15px; border: 1px solid var(--stroke); box-shadow: 0 18px 58px #0004; overflow: auto; display: grid; grid-template-columns: minmax(0,1fr); gap: 11px; font-size: 13px; }
-  .large { width: min(86vw, 860px); }
+  .viewer { color: white; background: rgba(0,0,0,.85); }
+  .viewer .zoom { width: 100%; height: 100%; position: absolute; inset: 0; cursor: zoom-out; }
+  .zoom img { display: block; margin: auto; max-width: calc(100vw - 64px); max-height: calc(100vh - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    border-radius: 14px; object-fit: contain; }
+  .previous, .next { position: absolute; width: 36px; height: 36px; border-radius: 50%; background: #0007; display: grid; place-items: center; }
+  .previous { left: 14px; }
+  .next { right: 14px; }
+  .viewer :is(.previous, .next):is(:hover, :focus-visible) { background: #444; }
+  @media (prefers-reduced-motion: no-preference) {
+    .viewer { animation: reveal .2s ease; }
+  }
+  @keyframes reveal { from { opacity: 0; } }
   .wide { width: min(720px, 94vw); padding: 15px 28px 26px; }
-  .media { height: 58vh; --fit: contain; }
   .thumbnail { height: 58px; width: 58px; border-radius: 6px; overflow: hidden; }
-  .thumbnail[aria-pressed=true] { outline: 2px solid var(--accent); }
   .bar, .dialog :global(.line), .dialog :global(.person) { display: flex; align-items: center; gap: 7px; }
   .bar { justify-content: space-between; }
   .dialog :global(.line) { flex-wrap: wrap; }

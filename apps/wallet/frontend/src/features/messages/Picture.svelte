@@ -2,7 +2,13 @@
   import { onMount, type Snippet } from 'svelte';
   import type { Messenger } from '../../services/messages.ts';
 
-  let { file, load, label = '', fallback }: { file: string; load?: Messenger['picture']; label?: string; fallback?: Snippet } = $props();
+  let { file, load, label = '', fallback, dimensions }: {
+    file: string; load?: Messenger['picture']; label?: string; fallback?: Snippet;
+    dimensions?: { width?: number; height?: number };
+  } = $props();
+  // Reserve a single attachment's space before its pixels arrive. Older
+  // photos without dimensions can still use their intrinsic size on load.
+  const ratio = $derived(dimensions?.width && dimensions.height ? dimensions.width + ' / ' + dimensions.height : '4 / 3');
   let box: HTMLSpanElement;
   let visible = $state(false);
   let src = $state('');
@@ -28,13 +34,14 @@
   });
 </script>
 
-<span bind:this={box}>
+<span bind:this={box} class:natural={!!dimensions} style:aspect-ratio={dimensions && !src ? ratio : undefined}>
   {#if failed}{#if fallback}{@render fallback()}{:else}<small>{label} · unavailable</small>{/if}
-  {:else if src}<img {src} alt={label} onerror={() => failed = true}/>{/if}
+  {:else if src}<img {src} width={dimensions?.width} height={dimensions?.height} alt={label} onerror={() => failed = true}/>{/if}
 </span>
 
 <style>
   span, img { display: block; width: 100%; height: 100%; }
   img { object-fit: var(--fit, cover); }
+  .natural, .natural img { height: auto; max-height: var(--media-height, none); }
   small { display: grid; place-items: center; height: 100%; color: var(--dim); }
 </style>
