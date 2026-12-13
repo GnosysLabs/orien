@@ -1970,7 +1970,7 @@
   .rm-msg.quoted :is(.rm-face, .rm-at) { grid-row: 2 / span 9; }
   .rm-quote svg { flex: none; width: 12px; height: 12px; }
   .rm-quote b { flex: none; color: var(--dim); font-weight: 600; }
-  .rm-quote span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rm-quote span:not(.rays-reply) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rm-main .cm-media { max-width: 420px; margin-top: 6px; border-radius: 14px; }
   .rm-reacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .rm-reacts .cm-chip { height: 26px; padding: 0 8px; gap: 5px; font-size: 12.5px; }
@@ -5167,8 +5167,15 @@
   .rays-gift b, .rays-toast .amt { color: var(--rays-ink); font-weight: 650; font-variant-numeric: tabular-nums; }
   .rays-toast .amt { margin-left: 4px; white-space: nowrap; }
   .rays-gift .rays-sun, .rays-toast .rays-sun { width: 23px; height: 23px; filter: drop-shadow(0 0 5px #ffc3578c); }
-  :is(.rays-gift, .rays-toast, .rays-chip, .rays-earn) .rays-sun .rays { fill: var(--rays-sunlight); }
-  :is(.rays-gift, .rays-toast) .rays-sun > circle:last-child { fill: var(--rays-sunlight); }
+  .rm-msg .rays-reply {
+    flex: none; pointer-events: none; margin-block: -4px; padding: 0 9px 0 4px;
+    height: 25px; gap: 3px; font-size: 12px; color: var(--rays-ink);
+    white-space: nowrap; align-self: center;
+  }
+  .rays-reply .rays-sun { width: 18px; height: 18px; }
+  .rays-reply strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .rm-quote:has(.rays-reply) b { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rm-quote:has(.rays-reply) > span:last-child { flex: 1 1 0; }
   #ry-preview { display:flex; align-items:center; gap:6px; padding-right:10px; margin-right:4px; border-right:1px solid rgba(var(--tint), .28); }
   #ry-preview span { font:500 12px system-ui; color:var(--ink); }
   @media (max-width:960px) {
@@ -5197,11 +5204,9 @@
   .rays-week { display: flex; gap: 12px; align-items: center; background: linear-gradient(135deg, var(--surface), var(--ground)); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-top: 4px; }
   .rays-week svg { width: 76px; height: 76px; flex: none; overflow: visible; }
   .rays-week b { display: block; }
-  .rays-sun .rays, .rays-sun .halo { transform-box: view-box; transform-origin: 0 0; }
+  .rays-sun .rays, .rays-sun .halo { transform-box: view-box; transform-origin: center; }
   .rays-week { width: 100%; text-align: left; color: var(--ink); font: inherit; cursor: pointer; }
   .rays-week small { display: block; color: var(--dim); font-size: 13px; margin-top: 3px; }
-  .rays-week .rays-spin { animation: rays-spin 24s linear infinite; }
-  @keyframes rays-spin { to { transform: rotate(360deg); } }
   .rays-chip .rays-odo { min-width: 2ch; }
   .rays-card .rays-unit { font-size: 15px; color: var(--dim); }
   .rays-sheet-top { display: flex; align-items: center; gap: 12px; padding: 4px 18px 12px; }
@@ -5210,7 +5215,7 @@
   .rays-sheet-top .rays-sub { margin-top: 3px; }
   .rays-head .rays-x { background: none; border: 0; color: var(--dim); padding: 4px; display: grid; place-items: center; border-radius: 99px; }
   .rays-head .rays-x:hover { background: var(--surface-hover); color: var(--ink); }
-  @media (prefers-reduced-motion: reduce) { .rays-week .rays-spin, .rays-fill { animation: none; } .rays-shine { animation: none; color: #f9dda4; } }
+  @media (prefers-reduced-motion: reduce) { .rays-fill { animation: none; } .rays-shine { animation: none; color: #f9dda4; } }
   .rays-defs { position: absolute; width: 0; height: 0; }
 </style>
 </head>
@@ -5777,7 +5782,7 @@
 
     <!-- Orien Market: work and things offered for ORN. -->
     <section class="screen" id="community" hidden>
-      <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2 id="cm-title">Community</h2><button class="rays-chip" id="rays-chip" hidden aria-label="Your Rays" title="Your Rays"><svg class="rays-sun" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="13" fill="url(#rays-glow)" class="halo"/><g class="rays" fill="#f9dda4"><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5"/><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5" transform="rotate(45)"/><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5" transform="rotate(90)"/><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5" transform="rotate(135)"/><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5" transform="rotate(180)"/><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5" transform="rotate(225)"/><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5" transform="rotate(270)"/><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5" transform="rotate(315)"/></g><circle r="7" fill="url(#rays-pg)"/></svg><span class="rays-odo" id="rays-chip-num" data-no-i18n></span></button></div>
+      <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2 id="cm-title">Community</h2><button class="rays-chip" id="rays-chip" hidden aria-label="Your Rays" title="Your Rays"><svg class="rays-sun" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="16" fill="url(#rays-glow)" class="halo"/><use class="rays" href="#rays-emblem"/></svg><span class="rays-odo" id="rays-chip-num" data-no-i18n></span></button></div>
       <div class="tabs cm-tabs" role="tablist"><button class="tab on" data-cm-tab="community" role="tab">Feed</button><button class="tab cm-miners-tab" data-cm-tab="miners" role="tab">Explore</button></div>
       <div class="cm-layout">
         <div class="cm-main">
@@ -7159,7 +7164,7 @@
 <!-- Rays: the activity sheet, toasts, sparkles and Sunday's payout scene. -->
 <div id="rays-veil" hidden><div id="rays-sheet" role="dialog" aria-modal="true" aria-labelledby="rays-title">
   <div class="rays-head"><b id="rays-title">Rays</b><button class="rays-x" id="rays-close" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-  <div class="rays-sheet-top"><svg class="rays-sun" id="rays-sheet-sun" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="13" fill="url(#rays-glow)" class="halo"/><g class="rays" fill="#f9dda4"><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5"/><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5" transform="rotate(45)"/><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5" transform="rotate(90)"/><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5" transform="rotate(135)"/><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5" transform="rotate(180)"/><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5" transform="rotate(225)"/><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5" transform="rotate(270)"/><rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5" transform="rotate(315)"/></g><circle r="7" fill="url(#rays-pg)"/></svg><div class="mw0"><div><b id="rays-sheet-num" data-no-i18n>0</b> <span class="rays-sub">Rays</span></div><div class="rays-sub" id="rays-sheet-sub"></div></div></div>
+  <div class="rays-sheet-top"><svg class="rays-sun" id="rays-sheet-sun" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="16" fill="url(#rays-glow)" class="halo"/><use class="rays" href="#rays-emblem"/></svg><div class="mw0"><div><b id="rays-sheet-num" data-no-i18n>0</b> <span class="rays-sub">Rays</span></div><div class="rays-sub" id="rays-sheet-sub"></div></div></div>
   <details class="rays-how" id="rays-how"><summary>How Rays work</summary><ul>
     <li>Earn Rays when people repost (3), reply to (2) or react to (0.5) your posts, and when someone follows you (1).</li>
     <li>Your own posts (1, three a day) and replies to others (0.5, ten a day) earn a little too.</li>
@@ -7196,6 +7201,14 @@
   <div class="btns" id="rays-pay-btns" hidden><button class="pill" id="rays-pay-share">Share my week</button><button class="pill pearl" id="rays-pay-done">Done</button></div>
 </div>
 <svg width="0" height="0" class="rays-defs" aria-hidden="true"><defs>
+  <!-- The same tapered glint and ascending trail as the moving Ray. -->
+  <g id="rays-emblem">
+    <path fill="var(--rays-sunlight)" d="M0-17C1.9-6.1 3.9-3.1 12 0 3.9 2.6 2 6 0 16-2 6-4 2.6-12 0-4-3.1-1.9-6.1 0-17Z"/>
+    <path fill="#ffaf48" opacity=".72" d="M0 0 12 0C3.9 2.6 2 6 0 16ZM0 0-12 0C-4-3.1-1.9-6.1 0-17Z"/>
+    <path fill="#fff9d7" d="M0-9Q.9-1.4 6 0 1 1.3 0 8-1 1.3-6 0-1-1.4 0-9"/>
+    <path fill="var(--rays-ink)" d="M-6-5C-14-1-20 5-18 9-15 15 10 4 17-7 7 2-13 9-15 6-16 4-11-1-6-5Z"/>
+    <circle cx="13.3" cy="-9.8" r="2.2" fill="var(--rays-sunlight)"/>
+  </g>
   <linearGradient id="rays-pg" x1="0" y1="0" x2="1" y2=".4"><stop offset="0" stop-color="#f4b6d4"/><stop offset=".25" stop-color="#b8c7ff"/><stop offset=".45" stop-color="#d3b6ff"/><stop offset=".68" stop-color="#a6ead6"/><stop offset=".88" stop-color="#f9dda4"/><stop offset="1" stop-color="#f4b6d4"/></linearGradient>
   <radialGradient id="rays-glow"><stop offset="0" stop-color="#f9dda4" stop-opacity=".55"/><stop offset="1" stop-color="#f9dda4" stop-opacity="0"/></radialGradient>
 </defs></svg>
@@ -19863,10 +19876,13 @@
   }
   // Live: the latest fifty again, so new messages, reactions and removals
   // all show; anything older stays as it was.
-  let roomPolling = false;
-  async function roomPoll() {
-    if (!chat.room || roomPolling) return;
-    roomPolling = true;
+  let roomPolling = null;
+  function roomPoll() {
+    if (!chat.room) return;
+    if (!roomPolling) roomPolling = roomPollOnce().finally(() => { roomPolling = null; });
+    return roomPolling;
+  }
+  async function roomPollOnce() {
     try {
       // Only what's new, and what changed since last time (reactions,
       // removals), by the room's version.
@@ -19884,7 +19900,7 @@
       room.last = room.msgs[room.msgs.length - 1] || null;
       roomPaint(false);
       envOpenFetch();
-    } catch {} finally { roomPolling = false; }
+    } catch {}
   }
   // Only new messages come with each look, so a person's earlier messages
   // keep the picture they had when first loaded: someone who just set one
@@ -20870,9 +20886,10 @@
         for (const ph of room.photos) names.push(ph.name || (ph.name = (await invoke("community_picture", { path: ph.path })).name));
         msg.pictures = names;
       } else if (room.gif) msg.gif = { id: room.gif.id, url: room.gif.url, preview: room.gif.preview, width: room.gif.width, height: room.gif.height };
+      const before = msg.reply_to && ry.s?.active ? new Set(ry.s.gave?.map(g => g.id)) : null;
       const sent = await mk("POST", "/room/messages", msg);
       typingState.where = null;
-      if (msg.reply_to) ryGave($("ch-send"));
+      const receipt = before && sent?.id && ryLoad();
       mentionClose();
       if (sent && sent.bot === "thinking") room.botWait = { id: sent.id, at: Date.now() };
       else if (sent && sent.bot === "busy") setTimeout(() => problem("ch-problem", "OrienBot has answered you a lot just now. Try again in a few minutes."), 0);
@@ -20881,7 +20898,11 @@
       room.photos = []; room.gif = null; roomAttachPaint();
       drafts.delete("room");
       await roomPoll();
+      // A poll already in progress can predate the send.
+      if (receipt && room.newest < sent.id) await roomPoll();
+      if (!chat.room) return;
       $("ch-log").scrollTop = $("ch-log").scrollHeight;
+      if (receipt) receipt.then(() => ryReplyReceipt(sent.id, msg.reply_to, before));
     } catch (e) { problem("ch-problem", mkProblem(e)); }
     finally { $("ch-send").disabled = false; $("ch-text").focus(); }
   }
@@ -23559,9 +23580,7 @@
 
   // ---- Rays: points for what you do in the Community and the group chat,
   // paid in ORN every Sunday. Reduced motion keeps the amounts still.
-  const RY_SUN = '<circle r="13" fill="url(#rays-glow)" class="halo"/><g class="rays" fill="#f9dda4">'
-    + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="-1.5" y="-16.5" width="3" height="6" rx="1.5" transform="rotate(${a})"/>`).join("")
-    + '</g><circle r="7" fill="url(#rays-pg)"/>';
+  const RY_SUN = $("rays-chip").querySelector("svg").innerHTML;
   const RY_RING = 116.3;
   const rySun = (id, ring) => `<svg class="rays-sun"${id ? ` id="${id}"` : ""} viewBox="-20 -20 40 40" aria-hidden="true">${ring ? `<circle class="rays-ring" r="18.5" fill="none" stroke="url(#rays-pg)" stroke-width="2" stroke-dasharray="${RY_RING}" stroke-dashoffset="${RY_RING}" transform="rotate(-90)"/>` : ""}${RY_SUN}</svg>`;
   const ry = {
@@ -23727,7 +23746,7 @@
   }
   // A single point of sunlight. Trace its last 180 ms along the same curve
   // on every display so a fast screen doesn't shorten the tail.
-  function ryLight(a, b, ms = 780, beside = false) {
+  function ryLight(a, b, ms = 780, beside = false, anchor = null) {
     if (ryCalm()) return Promise.resolve();
     const dx = b.x - a.x, dy = b.y - a.y, distance = Math.hypot(dx, dy);
     const bend = beside ? 23 : Math.min(76, 20 + distance * .18);
@@ -23745,6 +23764,12 @@
       const start = performance.now();
       function frame(now) {
         const t = Math.min(1, Math.max(0, (now-start)/ms)), [x,y] = point(t);
+        // A new message or a scroll can move the quote during the flight.
+        if (anchor) {
+          if (!anchor.isConnected) { light.remove(); resolve(); return; }
+          const at = ryPt(anchor);
+          light.style.transform = `translate(${at.x-b.x}px,${at.y-b.y}px)`;
+        }
         const size = Math.sin(t * Math.PI);
         core.style.transform = `translate(${x}px,${y}px) scale(${.7+size*.38}) rotate(${t*85}deg)`;
         light.style.opacity = Math.min(1, t*10, (1-t)*8);
@@ -23782,7 +23807,7 @@
     if (!svg) return;
     const r = svg.querySelector(".rays"), h = svg.querySelector(".halo");
     if (ryCalm() || !r) { svg.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 300 }); return; }
-    r.animate([{ transform: "rotate(0) scale(1)" }, { transform: "rotate(90deg) scale(1.35)", offset: 0.4 }, { transform: "rotate(180deg) scale(1)" }], { duration: 900, easing: "cubic-bezier(.2,.8,.2,1)" });
+    r.animate([{ transform: "rotate(0) scale(1)" }, { transform: "rotate(-12deg) scale(1.22)", offset: 0.4 }, { transform: "rotate(0deg) scale(1)" }], { duration: 900, easing: "cubic-bezier(.2,.8,.2,1)" });
     h.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(2.4)", opacity: 0.9, offset: 0.3 }, { transform: "scale(1)", opacity: 1 }], { duration: 900, easing: "ease-out" });
   }
   function ryBump(el) { if (el && !ryCalm()) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 380, easing: "cubic-bezier(.3,1.6,.5,1)" }); }
@@ -23988,11 +24013,58 @@
       label.animate([{clipPath:"inset(0 100% 0 0 round 22px)"},{clipPath:"inset(0 0 0 0 round 22px)"}],
         {delay:travel-135,duration:360,easing:"cubic-bezier(.16,.8,.28,1)",fill:"backwards"});
     }
+    ryFadeGift(label, Math.max(0,travel-135));
+  }
+  function ryFadeGift(label, delay) {
     const fade = label.animate([
       {opacity:0}, {opacity:1,offset:.055}, {opacity:1,offset:.88}, {opacity:0}
-    ],{delay:Math.max(0,travel-135),duration:4050,fill:"both"});
+    ],{delay,duration:4050,fill:"both"});
     fade.onfinish = () => label.remove();
   }
+  // Chat awards target the original message, but the quote inside the newly
+  // sent reply is visible even when the original is far up the conversation.
+  function ryReplyGift(row, amount) {
+    const quote = row.querySelector(".rm-quote");
+    const name = quote?.querySelector("b") || row.querySelector(".rm-name");
+    if (!name || !ryOnScreen(name)) return;
+    const log = $("ch-log").getBoundingClientRect(), target = name.getBoundingClientRect();
+    if (target.bottom < log.top || target.top > log.bottom) return;
+    row.querySelector(".rays-reply")?.remove();
+    const chip = document.createElement("span");
+    chip.className = "rays-gift rays-reply";
+    chip.dataset.noI18n = "";
+    chip.innerHTML = rySun() + '<strong></strong>';
+    chip.querySelector("strong").textContent = `+${ryShort(amount)} ${amount===1?"Ray":"Rays"}`;
+    name.after(chip);
+    const sun = chip.querySelector("svg");
+    if (!ryCalm()) {
+      const body = row.querySelector(".rm-body") || row.querySelector(".rm-main");
+      const words = document.createRange();
+      words.selectNodeContents(body);
+      const line = words.getClientRects()[0] || body.getBoundingClientRect();
+      const from = { x: Math.min(line.right + 8, log.right - 16), y: (line.top+line.bottom)/2 };
+      const to = ryPt(sun);
+      ryDawn(from);
+      ryLight(from,to,510,true,sun).then(() => {
+        if (!chip.isConnected) return;
+        ryPulse(sun);
+        ryDawn(ryPt(sun));
+      });
+      name.animate([{color:"var(--rays-ink)"},{color:"var(--ink)"},{color:"var(--dim)"}],
+        {delay:360,duration:2000});
+    }
+    ryFadeGift(chip,ryCalm() ? 0 : 365);
+    ryChime(true);
+  }
+
+  function ryReplyReceipt(sentId, originalId, before) {
+    if (!chat.room || !ry.s?.active) return;
+    const gift = ry.s.gave?.find(g => g.kind === "chat_reply" && g.target === originalId && !before.has(g.id));
+    if (!gift) return;
+    const row = $("ch-log").querySelector(`[data-rm="${sentId}"]`);
+    if (row?.querySelector(`[data-rm-jump="${originalId}"]`)) ryReplyGift(row,gift.rays);
+  }
+
   function ryGave(el) {
     if (!ry.s || !ry.s.active || !el) return;
     const p = ryOnScreen(el) ? ryPt(el) : { x:innerWidth/2, y:innerHeight*.55 };
@@ -24000,7 +24072,7 @@
     ry.origin = { p, t: Date.now() };
     const before = new Set((ry.s.gave || []).map((g) => g.id));
     ryLoad().then(() => {
-      const fresh = ((ry.s && ry.s.gave) || []).filter((g) => !before.has(g.id));
+      const fresh = ((ry.s && ry.s.gave) || []).filter((g) => g.kind !== "chat_reply" && !before.has(g.id));
       if (!fresh.length) return;
       const gifts = new Map();
       for (const g of fresh) gifts.set(g.to, (gifts.get(g.to) || 0) + g.rays);
@@ -24032,6 +24104,16 @@
     group.innerHTML = '<span>Preview</span><button id="ry-try-give" title="Preview giving Rays">Give</button><button id="ry-try-earn" title="Preview receiving Rays">Receive</button>';
     tools.prepend(group);
     $("ry-try-give").onclick = () => {
+      if (chat.room) {
+        const rows = [...$("ch-log").querySelectorAll(".rm-msg")].reverse();
+        const visible = row => {
+          const rect = row.getBoundingClientRect(), box = $("ch-log").getBoundingClientRect();
+          return rect.top >= box.top && rect.bottom <= box.bottom;
+        };
+        const sample = rows.find(r => r.querySelector(".rm-quote") && visible(r))
+          || rows.find(r => r.querySelector(".rm-name") && visible(r));
+        if (sample) return ryReplyGift(sample, .5);
+      }
       const button = [...document.querySelectorAll("#cm-feed [data-repost], #ch-log [data-rm-react]")]
         .find(b => ryOnScreen(b) && ryPt(b).y > 145 && ryPt(b).y < innerHeight-60);
       const p = button ? ryPt(button) : { x:innerWidth*.5, y:innerHeight*.55 };
@@ -24108,9 +24190,7 @@
   // ---- OrienBot's weekly card in the group chat. ----
   function ryWeekCard(w) {
     const top = w.top || [], cols = ["#a6ead6", "#f4b6d4", "#b8c7ff"];
-    let h = '<g class="rays-spin"><circle r="40" fill="url(#rays-glow)"/>';
-    for (let i = 0; i < 12; i++) h += `<rect x="-2" y="-34" width="4" height="12" rx="2" fill="url(#rays-pg)" transform="rotate(${i * 30})" opacity="${i % 4 === 0 ? 0 : 1}"/>`;
-    h += '</g><circle r="16" fill="url(#rays-pg)"/>';
+    let h = '<use href="#rays-emblem" transform="scale(1.8)"/>';
     top.slice(0, 3).forEach((t, i) => {
       const a = (i * 120 - 90) * Math.PI / 180;
       h += `<g transform="translate(${(Math.cos(a) * 42).toFixed(1)} ${(Math.sin(a) * 42).toFixed(1)})"><circle r="12" fill="${cols[i]}" stroke="#2a2b31" stroke-width="2"/><text y="4.5" text-anchor="middle" font-size="12" font-weight="700" fill="#1b1c1f">${esc((t.name || "?").slice(0, 1).toUpperCase())}</text></g>`;
