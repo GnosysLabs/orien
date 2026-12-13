@@ -37,7 +37,7 @@
   // Validators others can stake behind come first, then the biggest.
   const size = (v: { own_stake: string; staked_behind: string }) => BigInt(v.own_stake || '0') + BigInt(v.staked_behind || '0');
   const list = $derived([...(session.dir?.validators ?? [])].sort((a, b) =>
-    Number(b.stakeable) - Number(a.stakeable) || (size(b) > size(a) ? -1 : size(b) < size(a) ? 1 : 0)));
+    Number(b.stakeable) - Number(a.stakeable) || (size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0)));
   const empty = $derived(!!now && !now.behind.length && !now.returning.length && !now.own_stake);
   const hidden = $derived(settings.hidden);
   const mask = (text: string) => hidden ? '••••' : text;
@@ -157,9 +157,9 @@
   .figs div + div { padding-left: clamp(16px, 2.4vw, 42px); border-left: 1px solid var(--stroke); }
   .figs span { display: block; color: var(--dim); font-size: 12px; }
   .figs b { display: block; margin-top: 4px; font-size: clamp(21px, 2vw, 28px); font-weight: 505; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
-  .cards { display: grid; gap: 12px; padding: 20px 0 6px; max-width: 760px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; padding: 20px 0 6px; }
   h2 { margin: 24px 0 8px; font-size: 13px; font-weight: 560; }
-  .back { list-style: none; margin: 0; padding: 0; max-width: 760px; }
+  .back { list-style: none; margin: 0; padding: 0; }
   .back li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--divider); }
   .back li div { flex: 1; display: grid; }
   .ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--selected); color: var(--quiet); }

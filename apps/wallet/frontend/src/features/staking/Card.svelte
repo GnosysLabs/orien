@@ -31,31 +31,30 @@
 
 <article class:off={listed ? !listed.stakeable : false}>
   <div class="who">
-    <Avatar name={who.name} file={who.picture} load={picture} size={44}/>
+    <Avatar name={who.name} file={who.picture} load={picture} size={74}/>
     <div class="name">
       <b>{who.name}</b>
-      <small class="bio" class:open bind:this={words}>{who.bio || (who.named ? '' : '')}</small>
-      {#if who.bio && (tall || open)}<button class="more" onclick={() => open = !open}>{open ? 'Show less' : 'Show more'}</button>{/if}
-      {#if !who.bio && who.operator}<small>Run by {who.operator}</small>{/if}
+      {#if who.bio}
+        <small class="bio" class:open bind:this={words}>{who.bio}</small>
+        {#if tall || open}<button class="more" onclick={() => open = !open}>{open ? 'Show less' : 'Show more'}</button>{/if}
+      {:else if who.operator}<small>Run by {who.operator}</small>{/if}
     </div>
     {#if amount}<div class="amount"><b>{brief(amount)}</b><small>ORN</small></div>{/if}
   </div>
   {#if listed || net}
-    <dl>
-      <div><dt>Commission</dt><dd>{listed && !listed.commission_set ? 'Not set' : (rate ?? '—') + '%'}</dd></div>
-      {#if listed}<div><dt>Staked</dt><dd>{brief(grouped(size))}</dd></div><div><dt>Backers</dt><dd>{listed.backers}</dd></div>{/if}
-      {#if earned > 0n}<div><dt>Earned</dt><dd>{brief(grouped(earned))}</dd></div>{/if}
-    </dl>
+    <div class="nums">
+      <span>Commission <b>{listed && !listed.commission_set ? 'Not set' : (rate ?? '—') + '%'}</b></span>
+      {#if listed}<span>Staked <b>{brief(grouped(size))}</b></span><span>Backers <b>{listed.backers}</b></span>{/if}
+      {#if earned > 0n}<span>Earned <b>{brief(grouped(earned))}</b></span>{/if}
+      {#if who.website}<span class="web">Website <button class="link" title={who.website} onclick={() => openLink?.(who.website!)}>{site(who.website)}</button></span>{/if}
+    </div>
   {/if}
-  {#if who.website}
-    <p class="site">Website <button class="link" title={who.website} onclick={() => openLink?.(who.website!)}>{site(who.website)}</button></p>
-  {/if}
-  {#if fresh}<p class="note"><Clock size={14}/><span>{brief(fresh)} ORN of this starts earning next hour.</span></p>{/if}
-  {#if net?.raise}<p class="note warn"><CircleAlert size={14}/><span>Its commission rises to {net.raise.percent}% {when(net.raise.hours)}</span></p>{/if}
+  {#if fresh}<p class="note"><Clock size={15}/><span>{brief(fresh)} ORN of this starts earning next hour.</span></p>{/if}
+  {#if net?.raise}<p class="note warn"><CircleAlert size={15}/><span>Its commission rises to {net.raise.percent}% {when(net.raise.hours)}</span></p>{/if}
   {#if reasons.length}
-    {#each reasons as reason}<p class="note warn"><CircleAlert size={14}/><span>{reason}</span></p>{/each}
+    <ul>{#each reasons as reason}<li><CircleAlert size={15}/><span>{reason}</span></li>{/each}</ul>
   {:else if listed}
-    <p class="note good"><CircleCheck size={14}/><span>Passes every check</span></p>
+    <p class="note good"><CircleCheck size={15}/><span>Passes every check</span></p>
   {/if}
   {#if acts || own}
     <div class="acts">{#if own}<button class="action" onclick={own}>Manage</button>{/if}{@render acts?.()}</div>
@@ -63,29 +62,32 @@
 </article>
 
 <style>
-  article { display: grid; gap: 12px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 10px; }
-  article.off { opacity: .72; }
-  .who { display: flex; align-items: flex-start; gap: 12px; }
-  .name { min-width: 0; flex: 1; display: grid; gap: 2px; justify-items: start; }
-  .name b { font-size: 14px; font-weight: 560; letter-spacing: -.01em; }
-  .bio { color: var(--dim); font-size: 12.5px; line-height: 1.45; display: -webkit-box; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
-  .bio.open { line-clamp: unset; -webkit-line-clamp: unset; }
-  .bio:empty { display: none; }
-  .more, .link { color: var(--accent); font-size: 12px; }
-  .more:hover, .link:hover { text-decoration: underline; }
-  .amount { text-align: right; flex: none; }
-  .amount b { display: block; font-size: 18px; font-weight: 520; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-  small { color: var(--dim); font-size: 12px; }
-  dl { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
-  dt { color: var(--dim); font-size: 11.5px; }
-  dd { margin: 2px 0 0; font-size: 13.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
-  .site { margin: 0; color: var(--dim); font-size: 12px; }
-  .note { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--quiet); font-size: 12.5px; line-height: 1.45; }
-  .note :global(svg) { flex: none; margin-top: 2px; color: var(--dim); }
-  .note.good { color: var(--good); }
-  .note.good :global(svg) { color: var(--good); }
-  .warn :global(svg) { color: var(--quiet); }
-  .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  article { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 18px; }
+  article.off > :is(.who, .nums) { opacity: .55; }
+  .who { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+  .name { min-width: 0; flex: 1; padding-top: 2px; }
+  .name b { display: block; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name small { display: block; margin-top: 2px; color: var(--dim); font-size: 12.5px; line-height: 1.4; }
+  .bio { display: -webkit-box !important; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
+  .bio.open { display: block !important; line-clamp: unset; -webkit-line-clamp: unset; }
+  .more { display: block; margin-top: 3px; color: var(--ink); font-size: 12px; font-weight: 600; }
+  .amount { flex: none; text-align: right; }
+  .amount b { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .amount small { display: block; color: var(--dim); font-size: 12px; }
+  .nums { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12.5px; color: var(--dim); }
+  .nums > span { display: inline-flex; gap: 5px; white-space: nowrap; }
+  .nums b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .web { min-width: 0; max-width: 100%; }
+  .link { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--stroke); text-underline-offset: 3px; }
+  .link:hover { text-decoration-color: currentColor; }
+  ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+  li, .note { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--dim); }
+  li :global(svg), .note :global(svg) { flex: none; margin-top: 1px; }
+  li :global(svg), .warn :global(svg) { color: #f2c57c; }
+  .good { margin-top: auto; align-items: center; }
+  .good :global(svg) { color: var(--good); }
+  .acts { display: flex; gap: 8px; margin-top: auto; }
+  .acts :global(.action) { flex: 1; height: 36px; justify-content: center; }
   .acts :global(.primary) { background: var(--ink); color: var(--background); }
   .acts :global(.primary:enabled:hover) { background: var(--accent); color: var(--background); }
 </style>
