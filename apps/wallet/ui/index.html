@@ -19192,6 +19192,8 @@
     mp.answer = answer; mp.social = got.social; mp.noSocial = !got.social;
     if (a.id) mp.who.id = a.id;
     if (a.name) mp.who.name = a.name;
+    // Their face in the group chat follows what the card just learned.
+    if (a.id && a.name && room.msgs.length) setTimeout(() => { roomFreshFaces([{ id: a.id, name: a.name, picture: a.picture }]); if (chat.room) roomPaint(false, true); }, 0);
     // Tips and the address go where Send would: their Market wallet when
     // it's verified, else the first wallet they verified.
     const verified = (answer.wallets || []).map((x) => String(x.address || "").toLowerCase()).filter((x) => /^[0-9a-f]{64}$/.test(x));
@@ -19482,10 +19484,25 @@
       }
       const fresh = (a.messages || []).filter((m) => m.id > room.newest);
       if (fresh.length) { room.msgs = room.msgs.concat(fresh); room.newest = fresh[fresh.length - 1].id; }
+      roomFreshFaces(fresh.map((m) => m.author).concat((room.here && room.here.people) || []));
       room.last = room.msgs[room.msgs.length - 1] || null;
       roomPaint(false);
       envOpenFetch();
     } catch {} finally { roomPolling = false; }
+  }
+  // Only new messages come with each look, so a person's earlier messages
+  // keep the picture they had when first loaded: someone who just set one
+  // (or changed it) showed the old face on those. The newest word on each
+  // person goes on all their messages.
+  function roomFreshFaces(people) {
+    const by = new Map();
+    for (const p of people) if (p && p.id && p.name && !p.bot) by.set(String(p.id), p);
+    if (!by.size) return;
+    for (const m of room.msgs) {
+      const a = m.author, p = a && by.get(String(a.id));
+      if (!p || (a.picture === p.picture && a.name === p.name)) continue;
+      m.author = { ...a, name: p.name, picture: p.picture ?? null };
+    }
   }
   async function roomOlder() {
     if (!room.more || room.loadingOlder || !room.msgs.length) return;
@@ -19569,7 +19586,7 @@
   }
   function roomPaint(toBottom, keepPlace) {
     if (!chat.room) return;
-    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.link && m.link.url, envKey(m.envelope)]), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
+    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.picture, m.author && m.author.name, m.link && m.link.url, envKey(m.envelope)]), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
     roomTranslate();
     envBar();
     if (key === room.key && !toBottom) return;
