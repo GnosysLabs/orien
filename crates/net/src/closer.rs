@@ -711,17 +711,36 @@ impl Closer {
             // Only in a close's first rounds: should the validators ever see
             // each other so differently that no checkpoint pleases enough
             // of them, the close still ends.
+            let reach_ok = reached.len() == proposal.checkpoint.merged.len()
+                || !self.quorum(self.weight_of(reached.into_iter()));
+            // Nor does one that leaves out a statement this validator holds
+            // from a validator it can reach. Whether a validator earns for
+            // the hour must not hang on whether the one whose turn it was had
+            // finished fetching its log: the next proposer will have.
+            let left_out: Vec<u16> = self
+                .first
+                .keys()
+                .filter(|validator| !env.unreached.contains(*validator))
+                .filter(|validator| !proposal.checkpoint.merged.iter().any(|(merged, _)| merged == *validator))
+                .copied()
+                .collect();
             let welcome = !env.committee.delegating()
                 || proposal.round >= REACH_ROUNDS
-                || reached.len() == proposal.checkpoint.merged.len()
-                || !self.quorum(self.weight_of(reached.into_iter()));
+                || (reach_ok && left_out.is_empty());
             self.note(format!(
                 "round {}: proposal of validator {} checked: {}{}{}",
                 proposal.round,
                 signed.proof.validator + 1,
                 if valid { "valid" } else { "NOT valid" },
                 if timely { "" } else { ", its time too far from this clock" },
-                if welcome { "" } else { ", built from the statement of a validator not reached at its address" },
+                match (welcome, reach_ok) {
+                    (true, _) => String::new(),
+                    (false, false) => ", built from the statement of a validator not reached at its address".to_string(),
+                    (false, true) => format!(
+                        ", the statement of validator {} left out",
+                        left_out.iter().map(|validator| (validator + 1).to_string()).collect::<Vec<_>>().join(", ")
+                    ),
+                },
             ));
             let timely = timely && welcome;
             self.valid.insert(digest, valid);
@@ -752,6 +771,19 @@ impl Closer {
             .map(|(validator, digest)| (*validator, *digest))
             .collect();
         if !self.quorum(self.weight_of(merged.iter().map(|(validator, _)| validator))) {
+            return;
+        }
+        // Once validators earn by being in the checkpoint, every statement
+        // at hand from a validator that can be reached goes in: in a close's
+        // first rounds, wait for its log rather than leave it out (the
+        // others would not vote for that, see `judge`). Should the log
+        // never come, the round runs out and the next proposer tries.
+        if env.committee.delegating()
+            && round < REACH_ROUNDS
+            && self.first.iter().any(|(validator, digest)| {
+                !self.complete.contains(digest) && !env.unreached.contains(validator)
+            })
+        {
             return;
         }
         // Enough is not all. Wait a moment for the rest, so that payments
@@ -1052,6 +1084,9 @@ mod tests {
         random: u64,
         /// The validators each one has not been able to reach.
         unreached: Vec<BTreeSet<u16>>,
+        /// (who, whose, until): `who` cannot fetch `whose` log before the
+        /// clock reaches `until`.
+        slow_logs: Vec<(usize, usize, Duration)>,
     }
 
     impl Drop for Sim {
@@ -1100,6 +1135,7 @@ mod tests {
                 steps: 0,
                 random: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
                 unreached: vec![BTreeSet::new(); validators],
+                slow_logs: Vec::new(),
                 committee,
             };
             // Each account makes one payment, and each validator has heard
@@ -1330,6 +1366,10 @@ mod tests {
                 let now = self.base + self.clock;
                 for wanted in self.nodes[v].closer.as_mut().unwrap().wanted(now) {
                     let owner = wanted.validator as usize;
+                    let clock = self.clock;
+                    if self.slow_logs.iter().any(|(who, whose, until)| *who == v && *whose == owner && clock < *until) {
+                        continue;
+                    }
                     let log = self.nodes[owner].closer.as_ref().unwrap().log(&wanted.statement, 0, usize::MAX);
                     let Some(log) = log.map(<[Hash32]>::to_vec) else { continue };
                     let mut missing = Vec::new();
@@ -1469,6 +1509,35 @@ mod tests {
             }
         }
         assert!(kept_before > 0, "before the upgrade nothing may change");
+    }
+
+    #[test]
+    fn a_statement_whose_log_comes_late_is_not_left_out_once_coins_are_staked_behind_validators() {
+        let mut left_out_before = 0;
+        for seed in 1..=20 {
+            for delegating in [true, false] {
+                let mut sim = Sim::new("late", 4, 8, seed);
+                if delegating {
+                    sim.committee = sim.committee.with_delegation_from(0);
+                }
+                // Validator 3's statement reaches everyone at once, but the
+                // others take a while to fetch its log. The three without it
+                // are enough to close with.
+                for v in 0..3 {
+                    sim.slow_logs.push((v, 3, Duration::from_millis(400)));
+                }
+                sim.run(|_| {});
+                sim.assert_consistent();
+                let checkpoint = sim.assert_agreed();
+                let has = checkpoint.merged.iter().any(|(validator, _)| *validator == 3);
+                if delegating {
+                    assert!(has, "seed {seed}: its statement was left out");
+                } else if !has {
+                    left_out_before += 1;
+                }
+            }
+        }
+        assert!(left_out_before > 0, "before the upgrade a late log was left out");
     }
 
     #[test]

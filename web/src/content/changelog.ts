@@ -27,6 +27,29 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-13',
+    products: ['network', 'orien', 'validators'],
+    version: '1.11.1',
+    title: 'No more skipped staking rewards',
+    unreleased: true,
+    changes: [
+      'A checkpoint is no longer built without a staked validator whose statement has already arrived. The validator whose turn it is waits for that validator’s records, and the others vote against a checkpoint that leaves it out, so the next one tries.',
+      'Before, the validator building a checkpoint could go ahead before the records came in, and that hour’s staking rewards went to miners. It happened at the checkpoint of 13 December 02:24 UTC.',
+      'Validators that update themselves need do nothing.',
+    ],
+  },
+  {
+    date: '2026-12-13',
+    products: ['wallet'],
+    version: '1.12.26',
+    title: 'Right numbers for validator owners',
+    changes: [
+      'Staking: a validator owner’s Earned counts what their validator earns (commission and their own stake’s share), on Your staking, on its card and under Your validator.',
+      'Staking: on your own validator the card shows Your stake, and Your validator shows this hour’s stakes and backers at once, plus what it has earned.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-13',
     products: ['wallet'],
     version: '1.12.25',
     title: 'Reposts, tidied',
