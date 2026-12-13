@@ -437,7 +437,7 @@
   .col :global(.field) { min-width: 0; width: 100%; background: var(--background); border: 1px solid var(--stroke); border-radius: 6px; padding: 9px 10px; font: inherit; color: var(--ink); }
   .col :global(.field:focus) { border-color: var(--accent); outline: none; }
   .col :global(.action.primary) { background: var(--ink); color: var(--background); }
-  .themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 28px; }
+  .themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 14px; margin-bottom: 28px; }
   .theme.orien[data-theme] {
     height: auto; padding: 0; border-radius: 10px; text-align: left;
     background: var(--background); color: var(--ink); border: 1px solid var(--stroke);
@@ -446,7 +446,11 @@
   .theme.orien[data-theme]:hover { border-color: var(--accent); }
   .theme:focus-visible, .theme[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 2px; }
   .art { display: block; width: 100%; aspect-ratio: 1.56; max-height: 115px; background: var(--scene) center / cover; }
-  .name { display: flex; align-items: center; gap: 4px; padding: 0 10px; min-height: 36px; }
+  /* Let the swatches wrap out of view when the theme name needs the space. */
+  .name {
+    display: flex; align-items: center; gap: 3px; padding: 0 10px;
+    flex-wrap: wrap; white-space: nowrap; height: 36px; line-height: 36px; overflow: hidden;
+  }
   .classic .art { display: grid; place-items: center; color: var(--accent); background: var(--rail); }
   .name :global(svg) { color: var(--accent); }
   .swatches { margin-left: auto; display: flex; }

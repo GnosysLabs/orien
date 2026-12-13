@@ -219,24 +219,24 @@
   --glow: #1b2844;
 }
 
-.orien[data-theme="tokyo"] {
+.orien[data-theme="san-francisco"] {
   color-scheme: dark;
-  --scene: url('../assets/themes/tokyo.svg');
-  --background: #15091a;
-  --rail: #260d2a;
-  --panel: #1b0c24;
-  --surface: #391337;
-  --selected: #511647;
-  --stroke: #642550;
-  --divider: #391531;
-  --ink: #fff3fc;
-  --quiet: #ffd6f5;
-  --dim: #e6acca;
-  --accent: #ff84c6;
-  --secondary: #5deaff;
-  --good: #71efcf;
-  --danger: #ffaca2;
-  --glow: #451339;
+  --scene: url('../assets/themes/san-francisco.svg');
+  --background: #0b1923;
+  --rail: #112938;
+  --panel: #0e212e;
+  --surface: #1b3446;
+  --selected: #253e52;
+  --stroke: #39566b;
+  --divider: #213848;
+  --ink: #fff6e8;
+  --quiet: #dce7ed;
+  --dim: #abc4d3;
+  --accent: #ff9975;
+  --secondary: #ffcd80;
+  --good: #76e7c8;
+  --danger: #ffaaaa;
+  --glow: #223d51;
 }
 
 .orien[data-theme="koi"] {

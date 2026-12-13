@@ -71,7 +71,7 @@ export const labels = [
   'Unstaked', 'Back from staking', "Not in the network's history",
   'Time', 'Amount', 'Fee', 'Address', 'Theme', 'Language', 'Appearance',
   'Obsidian', 'Alpenglow', 'Lagoon', 'Nebula', 'Canopy', 'Gilded', 'Sakura', 'Riviera', 'Groove',
-  'Moonrise', 'Tokyo', 'Koi', 'Mesa', 'Citrus', 'Drift',
+  'Moonrise', 'San Francisco', 'Koi', 'Mesa', 'Citrus', 'Drift',
 ] as const;
 
 export type Label = (typeof labels)[number];

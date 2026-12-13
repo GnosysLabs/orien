@@ -5,7 +5,7 @@ import { filters, type Filter } from './features/activity/activity.ts';
 declare const __ORIEN_PACKS__: Record<string, Pack>;
 export const packs = __ORIEN_PACKS__;
 export const themes = {
-  minimal: 'Dark', obsidian: 'Obsidian', moonrise: 'Moonrise', tokyo: 'Tokyo',
+  minimal: 'Dark', obsidian: 'Obsidian', moonrise: 'Moonrise', 'san-francisco': 'San Francisco',
   alpenglow: 'Alpenglow', lagoon: 'Lagoon', nebula: 'Nebula', canopy: 'Canopy',
   gilded: 'Gilded', koi: 'Koi', mesa: 'Mesa', groove: 'Groove',
   sakura: 'Sakura', riviera: 'Riviera', citrus: 'Citrus', drift: 'Drift',
@@ -24,11 +24,11 @@ export class Display {
   settings: Preferences = $state({ language: 'en', theme: 'minimal', hidden: false, filter: 'All', collapsed: false });
   expanded = $state(false);
 
-  constructor(initial: Partial<Preferences>) {
+  constructor(initial: Partial<Omit<Preferences, 'theme'>> & { theme?: Theme | 'tokyo' }) {
     this.settings.hidden = initial.hidden === true;
     this.settings.collapsed = initial.collapsed === true;
     if (initial.language) this.settings.language = initial.language;
-    if (initial.theme) this.settings.theme = initial.theme;
+    if (initial.theme) this.settings.theme = initial.theme === 'tokyo' ? 'san-francisco' : initial.theme;
     if (initial.filter && filters.includes(initial.filter)) this.settings.filter = initial.filter;
     if (!Object.prototype.hasOwnProperty.call(packs, this.settings.language)) this.settings.language = 'en';
     if (!Object.prototype.hasOwnProperty.call(themes, this.settings.theme)) this.settings.theme = 'minimal';
