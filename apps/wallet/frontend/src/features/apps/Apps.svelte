@@ -152,8 +152,37 @@
     finally { pending = undefined; confirming = false; }
   }
 
-  function picture(app: App) {
-    return 'icon_data' in app ? app.icon_data : asset(app.icon);
+  // Share the same request between a card and its detail page. Keep the
+  // cache scoped to Apps, and let failed requests retry on the next visit.
+  const images = new Map<string, Promise<string>>();
+  function loadImage(node: HTMLImageElement, path: string) {
+    const source = asset(path);
+    if (!source) return;
+    let active = true;
+    async function load() {
+      if (!source || !active) return;
+      let pending = images.get(source.path);
+      if (!pending) {
+        pending = client.artwork(source.path);
+        images.set(source.path, pending);
+        if (images.size > 32) images.delete(images.keys().next().value!);
+      }
+      try {
+        const data = await pending;
+        if (active) node.src = data;
+      } catch {
+        // Older Live hosts can still use the public catalog URL.
+        if (images.get(source.path) === pending) images.delete(source.path);
+        if (active) node.src = source.url;
+      }
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      void load();
+    }, { rootMargin: '200px' });
+    observer.observe(node);
+    return { destroy() { active = false; observer.disconnect(); } };
   }
   function permission(key: string) {
     switch (key) {
@@ -166,13 +195,22 @@
   }
 </script>
 
+{#snippet artwork(path: string, alt = '')}
+  {#key path}
+    <img {alt} use:loadImage={path} referrerpolicy="no-referrer" decoding="async"
+      onerror={e => e.currentTarget.setAttribute('hidden', '')}/>
+  {/key}
+{/snippet}
+
 {#snippet icon(app: App)}
+  {@const local = mine.get(app.id)?.icon_data}
+  {@const remote = store.get(app.id)?.icon}
   <span class="art">
     <Blocks size={22}/>
-    {#if picture(app)}
-      {#key picture(app)}
-        <img alt="" src={picture(app) ?? undefined} referrerpolicy="no-referrer" onerror={e => e.currentTarget.setAttribute('hidden', '')}/>
-      {/key}
+    {#if local && (!discover || !remote)}
+      <img alt="" src={local}/>
+    {:else if remote}
+      {@render artwork(remote)}
     {/if}
   </span>
 {/snippet}
@@ -244,7 +282,7 @@
           {#if listing?.screenshots?.length}
             <div class="shots" aria-label={t('Screenshots')}>
               {#each listing.screenshots as shot, i}
-                {#if asset(shot)}<img src={asset(shot)} loading="lazy" alt={app.name + ' ' + (i + 1)} referrerpolicy="no-referrer"/>{/if}
+                {@render artwork(shot, app.name + ' ' + (i + 1))}
               {/each}
             </div>
           {/if}
@@ -291,18 +329,12 @@
             {#each results as app (app.id)}
               <div class="item">
                 {#if discover && 'screenshots' in app}
-                  {@const cover = asset(app.screenshots?.[0])}
                   <div class="cover" aria-hidden="true">
                     <Blocks size={32}/>
-                    {#if cover}
-                      {#key cover}
-                        <img src={cover} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"
-                          onerror={e => e.currentTarget.setAttribute('hidden', '')}/>
-                      {/key}
-                    {/if}
+                    {#if app.screenshots?.[0]}{@render artwork(app.screenshots[0])}{/if}
                   </div>
                 {/if}
-                <button class="identity" disabled={!discover && !!pending} onclick={() => discover ? inspect(app.id) : act('open', app.id)}>
+                <button class="identity" aria-label={t('About') + ' ' + app.name} onclick={() => inspect(app.id)}>
                   {@render icon(app)}
                   <span class="grow">
                     <strong>{app.name}</strong>
@@ -312,10 +344,8 @@
                       <span class="sub">{app.version ? 'v' + app.version : app.id}</span>
                     {/if}
                   </span>
+                  {#if !discover}<span class="icon"><Info size={15}/></span>{/if}
                 </button>
-                {#if !discover}
-                  <button class="icon" title={t('About')} aria-label={t('About') + ' ' + app.name} onclick={() => inspect(app.id)}><Info size={15}/></button>
-                {/if}
                 {@render actions(app)}
               </div>
             {/each}
@@ -370,6 +400,7 @@
   .item { min-width: 0; min-height: 96px; border-bottom: 1px solid var(--divider); }
   .identity { text-align: left; flex: 1; gap: 14px; min-width: 0; padding: 14px 0; }
   .art { display: grid; place-items: center; width: 54px; height: 54px; flex: none; border-radius: 12px; overflow: hidden; position: relative; background: var(--surface); color: var(--dim); }
+  .cover img:not([src]), .art img:not([src]) { opacity: 0; }
   .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--panel); }
   strong, .sub { display: block; }
   strong { font-size: 14px; font-weight: 550; }
@@ -399,6 +430,7 @@
   h2 { font-size: 22px; font-weight: 590; letter-spacing: -.025em; }
   h3 { font-size: 14px; font-weight: 550; margin: 0 0 10px; }
   .shots { display: flex; overflow-x: auto; gap: 14px; margin-bottom: 26px; scroll-snap-type: x proximity; }
+  .shots img:not([src]) { aspect-ratio: 16 / 9; color: transparent; }
   .shots img { flex: none; object-fit: contain; max-width: 100%; height: clamp(185px, 29vh, 340px); border-radius: 8px; background: var(--panel); scroll-snap-align: start; }
   .details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 30%); gap: 7%; padding-top: 24px; border-top: 1px solid var(--stroke); }
   article p { color: var(--quiet); font-size: 13px; line-height: 1.6; }

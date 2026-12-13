@@ -137,6 +137,7 @@
     apps: {
       library: () => network('apps_request', { request: { kind: 'installed' } }),
       discover: () => network('apps_request', { request: { kind: 'discover' } }),
+      artwork: path => network('apps_request', { request: { kind: 'artwork', path } }),
       sync: () => network('apps_request', { request: { kind: 'sync' } }),
       folder: () => network('apps_request', { request: { kind: 'folder' } }),
       manage: (kind, id) => network('apps_request', { request: { kind, id } }),

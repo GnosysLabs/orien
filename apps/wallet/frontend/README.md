@@ -80,7 +80,7 @@ Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools inst
 
 ### Apps
 
-- In the desktop build, open Apps to see the shared library on this Mac. Choose a title in My Apps or its Open button to launch a resizable window. Opening it again brings that window forward. Other apps can stay open alongside it.
+- In the desktop build, open Apps to see the shared library on this Mac. Choose an app’s icon or name to view its page, including apps you’ve already installed. Choose Open to launch a resizable window. Opening it again brings that window forward. Other apps can stay open alongside it.
 - Discover lists published apps, details, permissions and updates. The native host checks the package hash and approval signature. Close an app before updating or removing it. Removing an app can delete its local data.
 - If account sync is enabled, opening Apps, refreshing, adding or removing reconciles the library with Orien Network. Apps use local storage when offline. A successful pull enables save sync for that window. Development copies stay local.
 - With Developer Mode enabled, use In development → Load a folder. Select the directory containing `orien-app.json` and `index.html`. Removing a development copy leaves its source folder intact.

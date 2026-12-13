@@ -27,15 +27,18 @@ export type Action = 'open' | 'add' | 'remove';
 export interface AppsClient {
   library(): Promise<{ apps: Installed[]; developer: boolean }>;
   discover(): Promise<Listing[]>;
+  artwork(path: string): Promise<string>;
   sync(): Promise<boolean>;
   folder(): Promise<string | null>;
   manage(kind: Action, id: string): Promise<void>;
 }
 
 export function asset(path?: string) {
+  const origin = 'https://orien.network';
+  if (path?.startsWith(origin + '/')) path = path.slice(origin.length);
   if (!path?.startsWith('/api/market/apps/')) return;
-  const url = new URL(path, 'https://orien.network');
-  if (url.pathname.startsWith('/api/market/apps/')) return url.href;
+  const url = new URL(path, origin);
+  if (url.pathname.startsWith('/api/market/apps/')) return { path, url: url.href };
 }
 
 export function issue(error: unknown): string {

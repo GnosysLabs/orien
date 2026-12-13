@@ -159,46 +159,49 @@ pub async fn chat_picture(app: AppHandle, generation: u64, name: String) -> Resu
     } else {
         return Err("invalid");
     };
-    let data = tauri::async_runtime::spawn_blocking(move || {
-        const LIMIT: u64 = 8 * 1024 * 1024;
-        let agent = ureq::AgentBuilder::new()
-            .redirects(0)
-            .timeout(Duration::from_secs(12))
-            .user_agent(concat!("orien-wallet/", env!("CARGO_PKG_VERSION")))
-            .build();
-        let response = agent.get(&url).call().map_err(|_| "unavailable")?;
-        if response.status() != 200 {
-            return Err("unavailable");
-        }
-        let mut bytes = Vec::new();
-        response
-            .into_reader()
-            .take(LIMIT + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|_| "unavailable")?;
-        if bytes.len() as u64 > LIMIT {
-            return Err("invalid");
-        }
-        let kind = if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
-            "jpeg"
-        } else if bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]) {
-            "png"
-        } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(&b"WEBP"[..]) {
-            "webp"
-        } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
-            "gif"
-        } else {
-            return Err("invalid");
-        };
-        Ok(format!(
-            "data:image/{kind};base64,{}",
-            STANDARD.encode(bytes)
-        ))
-    })
-    .await
-    .map_err(|_| "unavailable")?;
+    let data = tauri::async_runtime::spawn_blocking(move || public_picture(&url))
+        .await
+        .map_err(|_| "unavailable")?;
     check_session(app, generation)?;
     data
+}
+
+// Callers select an allowed public endpoint. No account cookie or redirects.
+pub(crate) fn public_picture(url: &str) -> Result<String> {
+    const LIMIT: u64 = 8 * 1024 * 1024;
+    let agent = ureq::AgentBuilder::new()
+        .redirects(0)
+        .timeout(Duration::from_secs(12))
+        .user_agent(concat!("orien-wallet/", env!("CARGO_PKG_VERSION")))
+        .build();
+    let response = agent.get(url).call().map_err(|_| "unavailable")?;
+    if response.status() != 200 {
+        return Err("unavailable");
+    }
+    let mut bytes = Vec::new();
+    response
+        .into_reader()
+        .take(LIMIT + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "unavailable")?;
+    if bytes.len() as u64 > LIMIT {
+        return Err("invalid");
+    }
+    let kind = if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        "jpeg"
+    } else if bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]) {
+        "png"
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(&b"WEBP"[..]) {
+        "webp"
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        "gif"
+    } else {
+        return Err("invalid");
+    };
+    Ok(format!(
+        "data:image/{kind};base64,{}",
+        STANDARD.encode(bytes)
+    ))
 }
 
 #[cfg(test)]

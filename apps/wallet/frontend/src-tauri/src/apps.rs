@@ -44,6 +44,7 @@ pub enum Request {
     Installed,
     Sync,
     Discover,
+    Artwork { path: String },
     Open { id: String },
     Add { id: String },
     Remove { id: String },
@@ -78,6 +79,10 @@ pub async fn apps_request(
 fn run(app: &AppHandle, generation: u64, request: Request) -> Result<Value, String> {
     let root = apps_dir(app)?;
     let picked = match &request {
+        Request::Artwork { path } => {
+            let url = artwork_url(path).ok_or("Invalid app artwork.")?;
+            return Ok(Value::String(crate::messages::media::public_picture(&url)?));
+        }
         Request::Discover => {
             return crate::board::apps_catalog(None)
                 .map(|catalog| catalog["apps"].clone())
@@ -115,7 +120,7 @@ fn run(app: &AppHandle, generation: u64, request: Request) -> Result<Value, Stri
                 json!({"apps":installed(app.clone())?, "developer": preferences(app).is_some_and(|p| p.developer_mode)}),
             );
         }
-        Request::Discover | Request::Sync => unreachable!(),
+        Request::Discover | Request::Artwork { .. } | Request::Sync => unreachable!(),
         Request::Folder => {
             let path = picked.ok_or("Choose a folder first.")?;
             let m = manifest(&path)
@@ -157,6 +162,40 @@ fn run(app: &AppHandle, generation: u64, request: Request) -> Result<Value, Stri
         }
     }
     Ok(Value::Null)
+}
+
+// Accept only the Market's versioned public assets, including nested screenshots.
+// Pass path components to URL separately so a filename cannot change the route.
+fn artwork_url(path: &str) -> Option<String> {
+    let tail = path.strip_prefix("/api/market/apps/")?;
+    let mut parts = tail.splitn(4, '/');
+    let id = clean_id(parts.next()?)?;
+    let version = parts.next()?;
+    if id.ends_with(DEV)
+        || parts.next()? != "asset"
+        || version.split('.').count() != 3
+        || !version
+            .split('.')
+            .all(|part| (1..=6).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return None;
+    }
+    let name = parts.next()?;
+    if name.len() > 200
+        || name.contains('\\')
+        || name.chars().any(char::is_control)
+        || name
+            .split('/')
+            .any(|part| part.is_empty() || part.starts_with('.'))
+    {
+        return None;
+    }
+    let mut url = tauri::Url::parse(crate::board::base()).ok()?;
+    url.path_segments_mut()
+        .ok()?
+        .extend(["api", "market", "apps", id, version, "asset"])
+        .extend(name.split('/'));
+    Some(url.into())
 }
 
 // Keep the shared profile's installation history for account reconciliation.
