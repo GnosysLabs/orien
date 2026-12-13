@@ -36,13 +36,19 @@ Run `pnpm build:live` once, then open `src-tauri/target/release/bundle/macos/Ori
 
 The Live bundle starts its own Vite server on `127.0.0.1:14202` in desktop mode. Quitting the app stops the server. If the port is busy or the checkout or Node executable is unavailable, the bundled interface opens with a notice. Keep the checkout and its installed dependencies in place. This app is local to the development Mac.
 
-Saving a Svelte component or CSS updates the open window. Replacing a component can reset its own state. A full page reload returns to the lock screen and clears in-memory drafts. Rebuild Live after changes to Rust, Tauri settings or the launcher. The regular `pnpm build:mac` app always uses embedded assets.
+Saving a Svelte component or CSS updates the open window. Replacing a component can reset its own state. A full page reload clears in-memory drafts and returns to setup on an empty installation or to the lock screen for an existing profile. Rebuild Live after changes to Rust, Tauri settings or the launcher. The regular `pnpm build:mac` app always uses embedded assets.
+
+## First wallet
+
+A fresh installation opens Create wallet and Restore wallet directly. The native setup prompts collect the new wallet password and handle recovery words. The session stays closed until the encrypted wallet is saved. Existing profile data or a shared CLI wallet keeps the normal unlock path.
+
+The Windows setup dialogs are embedded in the executable. Before a Windows release, verify creation, cancellation, restore and returning-user unlock on Windows. Wallet setup does not enable Windows payments.
 
 ## Mac app
 
 Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools installed. The script creates and verifies `src-tauri/target/release/bundle/macos/Orien Wallet 2.0.app` for the current Mac. Installation and launch are manual. The app has its own bundle ID, `network.orien.wallet2.preview`, and its own window state and display preferences. The first window opens at 1200 × 768, limited to the available desktop. Subsequent launches restore the saved window size and position.
 
-- By default, click Unlock to authenticate with macOS. Turning off the startup prompt requires Mac authentication. Cmd+L and the one-minute away lock always require authentication to reopen. Unlocking grants no payment approval.
+- For an existing profile, click Unlock to authenticate with macOS by default. Turning off the startup prompt requires Mac authentication. Cmd+L and the one-minute away lock always require authentication to reopen. Unlocking grants no payment approval.
 - Each unlock starts at the current 1.x account. Click the wallet name or its icon to choose another saved wallet. The switcher shows the saved names, icons and ORN balances. It requests other balances only when opened. With more than four wallets, search by name or address. Hidden balances conceal the switcher.
 - The 2.0 selection lasts until lock. Rust accepts only a public address present in the local wallet list and uses the same `Wallet::peek` lookup as 1.x. For older unsealed wallets this may derive the address locally. No wallet file, path or signing key goes to the webview. Switching discards the previous view and invalidates pending results. No selection is written to 1.x.
 - Select Receive to see the wallet, network, full address, QR and copy action. The QR is generated locally with `uqr` and contains only the plain address. ORN uses the selected Orien address. SOL and USDC use the selected wallet's cached Solana public address. If the latter is missing or invalid, the app withholds the QR and copy action.

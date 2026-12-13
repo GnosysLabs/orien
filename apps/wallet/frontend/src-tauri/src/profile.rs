@@ -133,7 +133,11 @@ impl Profile {
     pub fn shared_file() -> Result<PathBuf> {
         let home = std::env::var_os("ORIEN_HOME")
             .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".orien")))
+            .or_else(|| {
+                std::env::var_os("HOME")
+                    .or_else(|| std::env::var_os("USERPROFILE"))
+                    .map(|h| PathBuf::from(h).join(".orien"))
+            })
             .ok_or("profile")?;
         Ok(home.join("wallet"))
     }

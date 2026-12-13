@@ -398,7 +398,29 @@ pub fn secure_input(app: &AppHandle, title: &'static str, detail: String) -> Res
         .ok_or("cancelled")
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+pub fn secure_input(app: &AppHandle, title: &'static str, detail: String) -> Result<String> {
+    windows_dialog(app, title, detail, false)
+}
+
+#[cfg(windows)]
+pub fn windows_dialog(
+    app: &AppHandle,
+    title: &'static str,
+    detail: String,
+    backup: bool,
+) -> Result<String> {
+    let window = app.get_webview_window("main").ok_or("unavailable")?;
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    app.run_on_main_thread(move || {
+        let Ok(hwnd) = window.hwnd() else { return };
+        let _ = tx.send(crate::windows_prompt::show(hwnd.0, title, detail, backup));
+    })
+    .map_err(|_| "unavailable")?;
+    rx.recv().ok().flatten().ok_or("cancelled")
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 pub fn secure_input(_: &AppHandle, _: &'static str, _: String) -> Result<String> {
     Err("unavailable")
 }

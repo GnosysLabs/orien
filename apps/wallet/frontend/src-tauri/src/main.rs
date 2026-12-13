@@ -61,6 +61,8 @@ mod solana;
 mod stake;
 mod transfers;
 mod wallets;
+#[cfg(windows)]
+mod windows_prompt;
 #[allow(dead_code)]
 #[path = "../../../src/staking.rs"]
 mod staking;
@@ -214,11 +216,7 @@ async fn read<T: Send + 'static>(
     task: impl FnOnce(profile::Profile) -> Result<T> + Send + 'static,
 ) -> Result<T> {
     check_session(app.clone(), generation)?;
-    let root = app
-        .path()
-        .data_dir()
-        .map_err(|_| "profile")?
-        .join("network.orien.wallet");
+    let root = device::root(&app)?;
     let result = tauri::async_runtime::spawn_blocking(move || {
         let profile = profile::Profile::open(&root, owner.as_deref())?;
         let selected = profile.address;
@@ -325,6 +323,8 @@ fn main() {
             apps::apps_request,
             unlock,
             auto_unlock,
+            wallets::setup::needs_setup,
+            wallets::setup::create_first_wallet,
             lock,
             check_session,
             list_exchanges,

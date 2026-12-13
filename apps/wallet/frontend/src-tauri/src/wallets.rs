@@ -1,5 +1,6 @@
 //! The webview selects registered wallets by public address. Recovery material
 //! and wallet passwords stay in native dialogs, including in the Live build.
+pub mod setup;
 mod verification;
 
 use crate::{authenticate, biometric, check_session, contacts, device, payments, profile::Profile};
@@ -204,9 +205,30 @@ fn add(
     };
     known()?;
     let action = if restore { "restore" } else { "create" };
-    authenticate(&format!("{action} a wallet on this Mac")).map_err(|_| "Cancelled.")?;
-    let input = |title, detail: &str| -> Result<String, String> {
+    authenticate(&format!("{action} a wallet on this computer")).map_err(|_| "Cancelled.")?;
+    create(app, &root, name, restore, |pending| {
         check_session(app.clone(), generation)?;
+        if let Some((_, address)) = pending {
+            if known()?.iter().any(|w| w.address == address) {
+                return Err("That wallet is already on this computer.".into());
+            }
+        }
+        payments::available(&file)
+    })
+    .map(Value::String)
+}
+
+// Both flows use the same native prompts and encrypted storage. The caller
+// holds the writer lock and supplies the checks for its kind of access.
+fn create(
+    app: &AppHandle,
+    root: &Path,
+    name: &str,
+    restore: bool,
+    check: impl Fn(Option<(&Path, &str)>) -> Result<(), String>,
+) -> Result<String, String> {
+    let input = |title, detail: &str| -> Result<String, String> {
+        check(None)?;
         device::secure_input(app, title, detail.into()).map_err(|_| "Cancelled.".into())
     };
     let master = if restore {
@@ -220,19 +242,18 @@ fn add(
     };
     let password = input(
         "Set wallet password",
-        "Choose a password for this wallet on this Mac. You’ll need it to approve transactions.",
+        "Choose a password for this wallet. You’ll need it to approve transactions.",
     )?;
     if password.trim().is_empty()
         || password != input("Confirm wallet password", "Enter the same password again.")?
     {
         return Err("The passwords didn’t match. Start again.".into());
     }
-    check_session(app.clone(), generation)?;
+    check(None)?;
     if !restore {
         show_backup(app, &master)?;
     }
-    check_session(app.clone(), generation)?;
-    payments::available(&file)?;
+    check(None)?;
     let dir = root.join("wallets");
     fs::create_dir_all(&dir).map_err(|_| "Could not open the wallet folder.")?;
     #[cfg(unix)]
@@ -249,20 +270,16 @@ fn add(
         .map_err(|_| "Could not create the encrypted wallet.")?;
     let address = wallet.address().to_string();
     let commit = || -> Result<(), String> {
-        if known()?.iter().any(|w| w.address == address) {
-            return Err("That wallet is already on this Mac.".into());
-        }
-        payments::available(&file)?;
-        check_session(app.clone(), generation)?;
-        register(&root, &path, Some(name))
+        check(Some((&path, &address)))?;
+        register(root, &path, Some(name))
     };
     if let Err(error) = commit() {
         // Only discard the new, unregistered file created by this invocation.
         let _ = fs::remove_file(&path);
         return Err(error);
     }
-    let _ = cache_address(&root, &wallet);
-    Ok(json!(address))
+    let _ = cache_address(root, &wallet);
+    Ok(address)
 }
 
 fn cache_address(root: &Path, wallet: &Wallet) -> Result<solana::Keypair, String> {
@@ -280,33 +297,52 @@ fn cache_address(root: &Path, wallet: &Wallet) -> Result<solana::Keypair, String
     Ok(key)
 }
 
-#[cfg(target_os = "macos")]
-fn show_backup(app: &AppHandle, master: &[u8; 32]) -> Result<(), String> {
-    use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn};
-    use objc2_foundation::{MainThreadMarker, NSString};
+#[cfg(any(target_os = "macos", windows))]
+fn backup_text(master: &[u8; 32]) -> String {
     let words = phrase::to_words(master)
         .chunks(4)
         .enumerate()
         .map(|(i, chunk)| format!("{:02}    {}", i * 4 + 1, chunk.join("   ")))
         .collect::<Vec<_>>()
         .join("\n");
+    format!(
+        "Read each line from left to right. Store these words offline. Anyone with them can spend your funds.\n\n{words}"
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn show_backup(app: &AppHandle, master: &[u8; 32]) -> Result<(), String> {
+    use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn};
+    use objc2_foundation::{MainThreadMarker, NSString};
+    let detail = backup_text(master);
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
     app.run_on_main_thread(move || {
-        let Some(mtm)=MainThreadMarker::new() else { return };
-        let alert=NSAlert::new(mtm);
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        let alert = NSAlert::new(mtm);
         alert.setMessageText(&NSString::from_str("Write down your 24 recovery words"));
-        alert.setInformativeText(&NSString::from_str(&format!("Read each line from left to right. Store these words offline. Anyone with them can spend your funds.\n\n{words}")));
+        alert.setInformativeText(&NSString::from_str(&detail));
         alert.addButtonWithTitle(&NSString::from_str("I saved my words"));
         alert.addButtonWithTitle(&NSString::from_str("Cancel"));
-        let _=tx.send(alert.runModal()==NSAlertFirstButtonReturn);
-    }).map_err(|_| "Could not show the recovery words.")?;
+        let _ = tx.send(alert.runModal() == NSAlertFirstButtonReturn);
+    })
+    .map_err(|_| "Could not show the recovery words.")?;
     if rx.recv() != Ok(true) {
         return Err("Cancelled.".into());
     }
     Ok(())
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+fn show_backup(app: &AppHandle, master: &[u8; 32]) -> Result<(), String> {
+    let detail = backup_text(master).replace('\n', "\r\n");
+    device::windows_dialog(app, "Write down your 24 recovery words", detail, true)
+        .map(|_| ())
+        .map_err(|_| "Cancelled.".into())
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn show_backup(_: &AppHandle, _: &[u8; 32]) -> Result<(), String> {
     Err("unavailable".into())
 }

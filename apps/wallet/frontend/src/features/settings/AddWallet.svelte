@@ -41,8 +41,8 @@
         required disabled={busy} bind:value={name}/>
     </label>
     <p>{mode === 'restore'
-      ? 'Enter your 24 Orien recovery words in the Mac dialog. This restores the first account.'
-      : 'Choose a password and write down your 24 recovery words in the Mac dialogs.'}</p>
+      ? 'Enter your 24 Orien recovery words when prompted. This restores the first account.'
+      : 'Choose a wallet password, then write down your 24 recovery words.'}</p>
     {#if issue}<p role="alert">{issue}</p>{/if}
     <div>
       <button class="action primary" disabled={disabled || busy || !name.trim()}>{busy ? 'Working…' : 'Continue'}</button>

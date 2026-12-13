@@ -1,0 +1,118 @@
+//! Native Windows setup dialogs. Passwords and recovery words never enter
+//! the webview. Resource and control numbers are defined in setup.rc.
+use std::{cell::RefCell, ptr};
+use windows_sys::Win32::{
+    Foundation::{HWND, LPARAM, WPARAM},
+    System::LibraryLoader::GetModuleHandleW,
+    UI::WindowsAndMessaging::{
+        DialogBoxParamW, EndDialog, GetDlgItem, GetDlgItemTextW, GetWindowTextLengthW, IDCANCEL,
+        IDOK, SetDlgItemTextW, SetWindowTextW, WM_CLOSE, WM_COMMAND, WM_INITDIALOG,
+    },
+};
+
+const INPUT: usize = 201;
+const BACKUP: usize = 202;
+const DETAIL: i32 = 301;
+const FIELD: i32 = 302;
+
+struct Prompt {
+    title: &'static str,
+    detail: String,
+    backup: bool,
+    answer: Option<String>,
+}
+
+// DialogBox runs a nested loop on the owning thread. Keep one prompt there
+// and reject re-entry instead of passing pointers through window messages.
+thread_local! {
+    static ACTIVE: RefCell<Option<Prompt>> = const { RefCell::new(None) };
+}
+
+pub fn show(parent: HWND, title: &'static str, detail: String, backup: bool) -> Option<String> {
+    let resource = if backup { BACKUP } else { INPUT };
+    ACTIVE.with(|cell| {
+        let mut active = cell.try_borrow_mut().ok()?;
+        if active.is_some() {
+            return None;
+        }
+        *active = Some(Prompt {
+            title,
+            detail,
+            backup,
+            answer: None,
+        });
+        Some(())
+    })?;
+    // SAFETY: parent is the wallet HWND on this thread. A low-word integer
+    // resource ID is the Win32 MAKEINTRESOURCE representation.
+    let result = unsafe {
+        DialogBoxParamW(
+            GetModuleHandleW(ptr::null()),
+            resource as *const u16,
+            parent,
+            Some(dialog),
+            0,
+        )
+    };
+    let prompt = ACTIVE.take()?;
+    if result != IDOK as isize {
+        return None;
+    }
+    prompt.answer
+}
+
+fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain([0]).collect()
+}
+
+unsafe extern "system" fn dialog(hwnd: HWND, message: u32, w: WPARAM, _: LPARAM) -> isize {
+    ACTIVE.with(|cell| {
+        let Ok(mut active) = cell.try_borrow_mut() else {
+            return 0;
+        };
+        let Some(prompt) = active.as_mut() else {
+            return 0;
+        };
+        // SAFETY: the dialog and child controls live for the callback. Strings
+        // are terminated UTF-16 and all buffers outlive their synchronous calls.
+        unsafe {
+            match message {
+                WM_INITDIALOG => {
+                    let mut detail = wide(&prompt.detail);
+                    let ok = SetWindowTextW(hwnd, wide(prompt.title).as_ptr()) != 0
+                        && SetDlgItemTextW(hwnd, DETAIL, detail.as_ptr()) != 0;
+                    detail.fill(0);
+                    if !ok {
+                        EndDialog(hwnd, IDCANCEL as isize);
+                    }
+                }
+                WM_COMMAND if w as u16 == IDOK as u16 => {
+                    if prompt.backup {
+                        prompt.answer = Some(String::new());
+                    } else {
+                        let len = GetWindowTextLengthW(GetDlgItem(hwnd, FIELD));
+                        if !(1..=32767).contains(&len) {
+                            return 1;
+                        }
+                        let mut buf = vec![0u16; len as usize + 1];
+                        let count = GetDlgItemTextW(hwnd, FIELD, buf.as_mut_ptr(), len + 1);
+                        if count == len as u32 {
+                            prompt.answer = String::from_utf16(&buf[..len as usize]).ok();
+                        }
+                        buf.fill(0);
+                        SetDlgItemTextW(hwnd, FIELD, [0u16].as_ptr());
+                    }
+                    EndDialog(hwnd, IDOK as isize);
+                }
+                WM_CLOSE => {
+                    EndDialog(hwnd, IDCANCEL as isize);
+                }
+                WM_COMMAND if w as u16 == IDCANCEL as u16 => {
+                    EndDialog(hwnd, IDCANCEL as isize);
+                }
+                _ => return 0,
+            }
+        }
+        1
+    })
+}

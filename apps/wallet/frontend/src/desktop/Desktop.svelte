@@ -28,6 +28,7 @@
   const view = setDisplay(new Display(preferences()));
   const { settings, t } = view;
   let generation = $state(0);
+  let starting = $state(true);
   let unlocking = $state(false);
   let firstWallet = $state(false);
   let profile = $state.raw<Profile>();
@@ -77,11 +78,21 @@
     lock();
     switch (error) {
       case 'locked': issue = 'Locked. Unlock to continue.'; break;
-      case 'missing': issue = 'The selected Orien wallet could not be found on this Mac.'; break;
+      case 'missing': issue = 'The selected Orien wallet could not be found on this computer.'; break;
       case 'changed': issue = 'Your active wallet changed. Unlock to reload it.'; break;
       case 'history': issue = 'Local history could not be read. Your files are unchanged.'; break;
       default: issue = 'Couldn’t read your Orien profile. Try again.';
     }
+  }
+
+  async function launch() {
+    try {
+      if (bridge && await bridge.core.invoke<boolean>('needs_setup').catch(() => false)) {
+        firstWallet = true;
+      } else {
+        await unlock(true);
+      }
+    } finally { starting = false; }
   }
 
   async function unlock(automatic = false) {
@@ -143,17 +154,27 @@
   };
 
   async function startWallet(name: string, restore: boolean) {
-    if (!bridge || !firstWallet || !generation) throw 'locked';
-    const id = generation;
+    if (!bridge || !firstWallet) throw 'locked';
+    const version = revision;
     try {
-      const owner = await bridge.core.invoke<string>('wallet_request', {
-        generation: id, owner: null, request: { kind: 'add', name, restore },
-      });
-      if (generation !== id) return;
+      // A returning user can also reach this form after unlocking an empty legacy profile.
+      let owner: string;
+      if (generation) {
+        owner = await bridge.core.invoke<string>('wallet_request', {
+          generation, owner: null, request: { kind: 'add', name, restore },
+        });
+      } else {
+        const created = await bridge.core.invoke<{ generation: number; address: string }>(
+          'create_first_wallet', { name, restore });
+        if (version !== revision) return;
+        generation = created.generation;
+        owner = created.address;
+      }
+      if (version !== revision) return;
       firstWallet = false;
       await controls.choose(owner);
     } catch (error) {
-      if (generation === id && error === 'locked') lock();
+      if (version === revision && (error === 'locked' || error === 'changed')) failure(error);
       throw error;
     }
   }
@@ -348,7 +369,7 @@
   }
 
   onMount(() => {
-    void unlock(true);
+    void launch();
     const timeout = setInterval(() => {
       if (away && Date.now() - away >= 60_000) lock();
     }, 1000);
@@ -385,7 +406,7 @@
       <h1>Orien Wallet</h1>
       <div class="setup"><AddWallet first save={startWallet}/></div>
     </div>
-  {:else if generation}
+  {:else if starting || generation}
     <div class="empty" role="status">{t('Loading…')}</div>
   {:else}
     <div class="drag" data-tauri-drag-region></div>
@@ -398,7 +419,7 @@
       <button class="action unlock" onclick={() => unlock()} disabled={unlocking || !bridge}>
         <Lock size={15}/>{unlocking ? 'Opening…' : 'Unlock'}
       </button>
-      {#if !bridge || issue}<p role="status">{bridge ? issue : 'Open Orien Wallet 2.0 on your Mac.'}</p>{/if}
+      {#if !bridge || issue}<p role="status">{bridge ? issue : 'Open the Orien Wallet 2.0 desktop app.'}</p>{/if}
     </div>
   {/if}
 </div>
