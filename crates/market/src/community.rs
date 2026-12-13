@@ -694,7 +694,53 @@ impl Store {
             ),
         };
         let key = replies_to.unwrap_or(before.unwrap_or(i64::MAX));
-        self.posts_where(viewer, &filter, order, key, about, Some(kinds), true)
+        // Reposts, in apps that show them: each post once, where it was last
+        // shared (a new repost brings it back to the top), with who reposted
+        // it. Not on a person's page, where their own reposts show as theirs,
+        // nor in Network or a #tag, which plain reposts never reach.
+        let shows_reposts = kinds.split(',').any(|k| k.trim() == "repost");
+        let once = replies_to.is_none() && about.is_none() && shows_reposts && tag.is_none() && only != Some("network");
+        let reposter = format!(
+            "r.removed = 0 AND r.body = '' AND r.parent IS NULL AND r.repost IS NOT NULL
+             AND r.author NOT IN (SELECT account FROM suspended)
+             AND r.author NOT IN (SELECT blocker FROM blocks WHERE blocked = ?2 UNION SELECT blocked FROM blocks WHERE blocker = ?2){}",
+            if only == Some("following") { " AND (r.author = ?2 OR r.author IN (SELECT followed FROM follows WHERE follower = ?2))" } else { "" }
+        );
+        let filter = if once {
+            format!(
+                "{filter} AND NOT EXISTS (SELECT 1 FROM posts r WHERE {reposter}
+                   AND r.repost = (CASE WHEN p.body = '' AND p.repost IS NOT NULL THEN p.repost ELSE p.id END)
+                   AND (r.created, r.id) > (p.created, p.id))"
+            )
+        } else {
+            filter
+        };
+        let mut posts = self.posts_where(viewer, &filter, order, key, about, Some(kinds), true)?;
+        if once {
+            for post in &mut posts {
+                if post["hidden"].as_bool() == Some(true) || post["reposts"].as_i64().unwrap_or(0) == 0 {
+                    continue;
+                }
+                let Some(id) = post["id"].as_i64() else { continue };
+                post["reposters"] = self.reposters(viewer, id, &reposter)?;
+            }
+        }
+        Ok(posts)
+    }
+
+    /// Who reposted `post`, newest first: up to three faces and how many in all.
+    fn reposters(&self, viewer: Option<i64>, post: i64, reposter: &str) -> Result<Value> {
+        let pick = format!("FROM posts r JOIN accounts a ON a.id = r.author WHERE {reposter} AND r.repost = ?1");
+        let count: i64 = self.db.query_row(&format!("SELECT COUNT(DISTINCT r.author) {pick}"), params![post, viewer.unwrap_or(-1)], |row| row.get(0))?;
+        let mut query = self.db.prepare(&format!(
+            "SELECT a.id, a.name, a.picture, r.author = ?2 {pick} GROUP BY a.id ORDER BY MAX(r.created) DESC LIMIT 3"
+        ))?;
+        let people: Vec<Value> = query
+            .query_map(params![post, viewer.unwrap_or(-1)], |row| {
+                Ok(json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)?, "picture": row.get::<_, Option<String>>(2)?, "you": row.get::<_, bool>(3)? }))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(json!({ "people": people, "count": count }))
     }
 
     /// Posts and replies whose words hold `text`, newest first, as `viewer`

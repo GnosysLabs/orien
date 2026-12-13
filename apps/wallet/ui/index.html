@@ -3979,6 +3979,9 @@
   .cm-board .cm-rows-end { height: 8px; }
   .cm-reposted { display: flex; align-items: center; gap: 6px; margin: -2px 0 10px; font-size: 12.5px; font-weight: 600; color: var(--dim); }
   .cm-reposted svg { width: 14px; height: 14px; }
+  .cm-reposted.many { gap: 8px; }
+  .cm-reposted.many .sl-faces .face { width: 22px; height: 22px; font-size: 9px; }
+  .cm-reposted.many b { color: var(--ink); font-weight: 600; cursor: pointer; }
   .cm-chip.on.rp { color: var(--good); border-color: rgba(166, 227, 198, 0.35); }
   .cm-quote { display: block; width: 100%; margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(var(--tint), 0.02); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
   @media (hover: hover) { .cm-quote:hover { background: rgba(var(--tint), 0.05); } }
@@ -17172,6 +17175,16 @@
   let cmSearchPosts = [];
   const cmShort = (text, n) => { const t = String(text || "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
   function cmRepostedBy(post) {
+    // Everyone who reposted it, as faces and names, from a server that
+    // shows each post once; else the one repost this row is.
+    const rp = post.reposters;
+    if (rp && (rp.people || []).length) {
+      const people = rp.people, others = Math.max(0, (rp.count || people.length) - people.length);
+      const name = (p) => p.you ? "You" : `<b data-user="${esc(p.name)}">${esc(p.name)}</b>`;
+      const names = people.map(name);
+      const list = others ? `${names.join(", ")} and ${others} ${others === 1 ? "other" : "others"}` : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+      return `<div class="cm-reposted many">${CM_REPOST_ICON}<span class="sl-faces">${people.map((p) => `<span data-user="${esc(p.name)}">${cmPerson(p.name, p.picture)}</span>`).join("")}</span><span>Reposted by ${list}</span></div>`;
+    }
     const by = post.reposted_by || {};
     const who = post.reposted_mine ? "You reposted" : `${esc(by.name || "")} reposted`;
     return `<div class="cm-reposted"${by.name && !post.reposted_mine ? ` data-user="${esc(by.name)}"` : ""}>${CM_REPOST_ICON}<span>${who}</span></div>`;
