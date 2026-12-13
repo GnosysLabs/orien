@@ -56,14 +56,14 @@ struct Icon {
 }
 
 #[derive(Clone, Serialize)]
-struct WalletSummary {
-    address: String,
-    name: String,
-    icon: Option<String>,
+pub(crate) struct WalletSummary {
+    pub address: String,
+    pub name: String,
+    pub icon: Option<String>,
     #[serde(skip)]
     next: u64,
     #[serde(skip)]
-    file: PathBuf,
+    pub file: PathBuf,
 }
 
 pub struct Profile {
@@ -71,7 +71,7 @@ pub struct Profile {
     pub address: AccountId,
     name: String,
     next: u64,
-    wallets: Vec<WalletSummary>,
+    pub wallets: Vec<WalletSummary>,
     pub genesis: Genesis,
     pub file: PathBuf,
 }
@@ -118,6 +118,12 @@ pub struct Row {
     pub time: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub finalized: Option<bool>,
+}
+
+impl Snapshot {
+    pub fn owner(&self) -> String {
+        self.overview.address.clone()
+    }
 }
 
 impl Profile {

@@ -18,14 +18,15 @@
   import Explorer from '../explorer/Explorer.svelte';
   import Mining from '../miner/Mining.svelte';
   import Staking from '../staking/Staking.svelte';
+  import Settings from '../settings/Settings.svelte';
   import { MiningSession } from '../miner/session.svelte.ts';
   import type { Destination, Panel } from './panels.ts';
   import Sidebar from './Sidebar.svelte';
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
 
-  let { snapshot, banner, onCurrency, controls, refreshWallet }: {
-    refreshWallet: () => Promise<void> | undefined;
+  let { snapshot, banner, onCurrency, controls, refreshWallet, profileSaved }: {
+    refreshWallet: () => Promise<void> | undefined; profileSaved?: () => void;
     controls?: WalletControls;
     snapshot: Snapshot; banner?: Snippet<[boolean?, boolean?]>; onCurrency?: (unit: Unit) => void;
   } = $props();
@@ -40,7 +41,7 @@
   $effect(() => { if (!compact) drawer = false; });
   let main = $state<HTMLElement>();
   let apps = $state<Apps>();
-  let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Feed' | 'Staking'>();
+  let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Feed' | 'Staking' | 'Settings'>();
   let staking = $state<Staking>();
   let community = $state<Community>();
   // A profile asked for from another page, shown once the feed is up.
@@ -73,7 +74,16 @@
   let sending = $state(false);
   let savedScroll = 0;
 
+  let settingsPanel = $state<Settings>();
+  let settingsSection = $state<string>();
+  export function showProfile(name: string) {
+    if (!controls?.community) return;
+    if (community) { if (page !== 'Feed') open('Feed'); community.profile(name); }
+    else { pendingProfile = name; open('Feed'); }
+  }
+  export function editProfile() { settingsSection = 'profile'; open('Settings'); }
   export function refreshPage() {
+    if (settingsPanel) { settingsPanel.refresh(); return true; }
     const active = apps ?? community ?? messages ?? explorer ?? mining ?? staking;
     if (!active) return false;
     void active.refresh();
@@ -169,7 +179,7 @@
       return;
     }
     drawer = false;
-    if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Feed' || (next === 'Staking' && controls?.staking)) {
+    if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Feed' || next === 'Settings' || (next === 'Staking' && controls?.staking)) {
       if (next === page) {
         if (next === 'Apps') apps?.home();
         else if (next === 'Explorer') explorer?.home();
@@ -275,7 +285,10 @@
 
   {#if page}
     <div class="page" inert={overlay}>
-      {#if page === 'Apps' && controls?.apps}
+      {#if page === 'Settings'}
+        <Settings bind:this={settingsPanel} {menu} {banner} service={controls?.settings} community={controls?.community}
+          bind:section={settingsSection} onProfileSaved={profileSaved}/>
+      {:else if page === 'Apps' && controls?.apps}
         <Apps bind:this={apps} {menu} {banner} client={controls.apps} exit={leavePage}/>
       {:else if page === 'Mining'}
         <Mining bind:this={mining} {menu} {banner} {snapshot} {miner} read={controls?.explore}
@@ -353,7 +366,6 @@
   .slim .rail { grid-row-start: 2; }
   .slim header { grid-column-start: 1; padding-left: 15px; }
   .details { --right: 344px; }
-  .toggle[aria-expanded="true"] { background: var(--selected); color: var(--ink); }
   .rail { grid-area: 1 / 1 / -1 / 2; min-height: 0; }
   .rail.overlay { position: absolute; width: min(250px, 90vw); height: 100%; z-index: 3; }
   .backdrop { position: absolute; inset: 0; background: #0006; z-index: 2; }

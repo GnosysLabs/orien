@@ -9,6 +9,7 @@ export function sampleCommunity(
   mode: 'guest' | 'unverified' | 'verified' = 'verified',
 ): CommunityClient {
   const now = Math.floor(Date.now()/1000);
+  let signedOut = false;
   const me: Person = { id: 1, name: 'rowan', verified: mode === 'verified', created: now - 3800000 };
   const names = ['mira', 'alex_m', 'river', 'jules', 'jonah', 'liam', 'lena'];
   const people: Person[] = names.map((name,i) => ({
@@ -79,7 +80,7 @@ export function sampleCommunity(
   }
   function result(r: CommunityRequest): unknown {
     switch (r.kind) {
-      case 'board': return {you:mode === 'guest' ? null : {...me, social:social(1), stats:mode === 'verified' ? {rank:41,mined:'11250000000',streak:4} : null},board:{miners}};
+      case 'board': return {you:mode === 'guest' || signedOut ? null : {...me, social:social(1), stats:mode === 'verified' ? {rank:41,mined:'11250000000',streak:4} : null},board:{miners}};
       case 'feed': {
         const rows = (r.only === 'network' ? stories : posts).filter(p =>
           (!p.author || shown(p.author)) && (!r.before || cursor(p) < r.before) &&
@@ -110,6 +111,7 @@ export function sampleCommunity(
         if (r.block) { blocked.add(r.id); following.delete(r.id); } else blocked.delete(r.id);
         return {blocked:r.block};
       case 'notices': return {notices};
+      case 'sign_out': signedOut = true; return {};
       case 'seen': notices.forEach(n => n.unseen=false); return {};
       case 'rays': return {
         active:mode==='verified',balance:13,pending:earned,today:earned,daily_cap:30,rate:10,payout_min:50,estimate:'0',

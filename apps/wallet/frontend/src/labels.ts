@@ -2,6 +2,11 @@
 export const labels = [
   'My Apps', 'Discover', 'In development', 'Load a folder', 'Explore Discover', 'Screenshots',
   'Add', 'Update', 'Permissions', 'Servers', 'Read a folder you choose', 'Search apps',
+  'Edit Profile', 'Link a new device', 'Privacy and security', 'Referrals', 'Browser Extensions',
+  'Developers', 'User Guide', 'Report a Problem', 'Rays chime', 'Lock with Touch ID',
+  'Keep apps in your account', 'ORN received', 'Open at login', 'Keep running when closed',
+  'Update automatically', 'Keep this computer awake', 'Developer Mode', 'How to build an app',
+  'Version', 'Official Website', 'Social Links', 'Privacy policy', 'Terms of service', 'Check for updates',
   'This computer', 'Your rigs', 'Stop mining', 'Start mining', 'Stopped', 'Getting ready…', 'Starting…',
   'Getting ready (about a minute)', 'Your speed', 'Last 30 minutes', '30 min ago', 'now', 'Last reward',
   'Start mining to see your speed here.', 'none yet', 'Your share', 'any moment', 'Processor', 'Memory',

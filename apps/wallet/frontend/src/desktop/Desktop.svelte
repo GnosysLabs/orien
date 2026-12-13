@@ -4,6 +4,7 @@
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import Mark from '../components/Mark.svelte';
   import Workspace from '../features/home/Workspace.svelte';
+  import AccountMenu from '../features/account/AccountMenu.svelte';
   import { Display, setDisplay, type Preferences } from '../preferences.svelte.ts';
   import type { MessageQuery } from '../services/messages.ts';
   import type { Order } from '../services/staking.ts';
@@ -78,12 +79,14 @@
     }
   }
 
-  async function unlock() {
+  async function unlock(automatic = false) {
     if (!bridge || unlocking || generation) return;
     unlocking = true;
     issue = '';
     try {
-      const id = await bridge.core.invoke<number>('unlock');
+      const id = automatic ? await bridge.core.invoke<number | null>('auto_unlock').catch(() => null)
+        : await bridge.core.invoke<number>('unlock');
+      if (!id) return;
       generation = id;
       const initial = await bridge.core.invoke<Profile>('read_profile', { generation: id, owner: null, online: false });
       if (generation !== id) return;
@@ -99,12 +102,13 @@
   }
 
   let workspace = $state<Workspace>();
+  let accountTick = $state(0);
   function manualRefresh() {
     if (!workspace?.refreshPage()) void refresh();
   }
 
   async function network<T>(command: 'apps_request' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
-    | 'validator_page_read' | 'validator_page_save' | 'validator_picture_remove',
+    | 'validator_page_read' | 'validator_page_save' | 'validator_picture_remove' | 'settings_request',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
     const version = revision;
@@ -127,6 +131,9 @@
     : { action: order.action, validator: order.validator, amount: order.amount };
 
   const controls: WalletControls = {
+    settings: {
+      request: request => network('settings_request', { request }),
+    },
     apps: {
       library: () => network('apps_request', { request: { kind: 'installed' } }),
       discover: () => network('apps_request', { request: { kind: 'discover' } }),
@@ -295,6 +302,7 @@
   }
 
   onMount(() => {
+    void unlock(true);
     const timeout = setInterval(() => {
       if (away && Date.now() - away >= 60_000) lock();
     }, 1000);
@@ -307,7 +315,7 @@
 <div class="orien desktop" data-theme={settings.theme} lang={settings.language}>
   {#if profile}
     <Workspace bind:this={workspace} {controls} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}
-      refreshWallet={() => refresh(true)}>
+      refreshWallet={() => refresh(true)} profileSaved={() => accountTick++}>
       {#snippet banner(pageBusy?: boolean, messages?: boolean)}
         {@const busy = pageBusy ?? (refreshing || loadingTokens)}
         <div class="tools">
@@ -316,6 +324,11 @@
           <button class="icon" disabled={busy} aria-label="Refresh"
             title="Refresh (⌘R)" onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>
           <button class="icon" title="Lock (⌘L)" aria-label="Lock" onclick={lock}><Lock size={15}/></button>
+          {#if controls.community}
+            <AccountMenu client={controls.community} refresh={accountTick}
+              onView={name => workspace?.showProfile(name)} onEdit={() => workspace?.editProfile()}
+              onSignedOut={() => { workspace?.refreshPage(); }}/>
+          {/if}
         </div>
       {/snippet}
     </Workspace>
@@ -329,7 +342,7 @@
       {#if import.meta.env.PROD && import.meta.env.VITE_ORIEN_LIVE === 'true'}
         <p>Live updates unavailable. Using the bundled interface.</p>
       {/if}
-      <button class="action" onclick={unlock} disabled={unlocking || !bridge}>
+      <button class="action" onclick={() => unlock()} disabled={unlocking || !bridge}>
         <Lock size={15}/>{unlocking ? 'Opening…' : 'Unlock'}
       </button>
       {#if !bridge || issue}<p role="status">{bridge ? issue : 'Open Orien Wallet 2.0 on your Mac.'}</p>{/if}
@@ -342,7 +355,7 @@
   .drag { position: absolute; inset: 0 0 auto; height: 50px; }
   .locked { display: grid; justify-items: center; align-content: center; height: 100%; text-align: center; }
   h1 { margin-top: 20px; font-size: 25px; font-weight: 545; letter-spacing: -.045em; }
-  h1 span, p, .tools { color: var(--dim); }
+  p, .tools { color: var(--dim); }
   p { font-size: 13px; line-height: 1.55; max-width: 285px; margin-top: 9px; }
   .locked button { background: var(--ink); color: var(--background); min-height: 35px; padding-inline: 23px; margin: 24px 0 10px; }
   .locked button:hover:enabled { background: var(--quiet); color: var(--background); }

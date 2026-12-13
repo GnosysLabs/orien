@@ -4,10 +4,16 @@
 mod activity;
 mod apps;
 use apps::profile_dir as folder;
+mod alerts;
 #[allow(dead_code)]
 #[path = "../../../src/biometric.rs"]
 mod biometric;
 mod community;
+mod device;
+mod linking;
+#[allow(dead_code)]
+#[path = "../../../src/pair.rs"]
+mod pair;
 mod board {
     use serde_json::Value;
     use std::time::Duration;
@@ -46,6 +52,7 @@ mod rigs;
 #[allow(dead_code)]
 #[path = "../../../src/send.rs"]
 mod send;
+mod settings;
 mod solana;
 mod stake;
 #[allow(dead_code)]
@@ -70,6 +77,7 @@ struct Session {
 
 impl Session {
     fn lock(&mut self) {
+        linking::invalidate();
         self.generation += 1;
         self.open = false;
         self.away = None;
@@ -134,22 +142,36 @@ fn authenticate(reason: &str) -> Result<()> {
 
 #[tauri::command]
 async fn unlock(app: AppHandle) -> Result<u64> {
+    open_session(app, false).await?.ok_or(LOCKED)
+}
+
+#[tauri::command]
+async fn auto_unlock(app: AppHandle) -> Result<Option<u64>> {
+    open_session(app, true).await
+}
+
+async fn open_session(app: AppHandle, automatic: bool) -> Result<Option<u64>> {
     let generation = {
         let mut state = session(&app);
+        if automatic && (state.generation != 0 || !device::skip_launch_lock(&app)) {
+            return Ok(None);
+        }
         state.lock();
         state.generation
     };
-    tauri::async_runtime::spawn_blocking(|| {
-        authenticate("access your wallet and messages in Orien Wallet 2.0")
-    })
-    .await
-    .map_err(|_| LOCKED)??;
+    if !automatic {
+        tauri::async_runtime::spawn_blocking(|| {
+            authenticate("access your wallet and messages in Orien Wallet 2.0")
+        })
+        .await
+        .map_err(|_| LOCKED)??;
+    }
     let mut state = session(&app);
     if generation != state.generation {
         return Err(LOCKED);
     }
     state.open = true;
-    Ok(generation)
+    Ok(Some(generation))
 }
 
 #[tauri::command]
@@ -197,10 +219,12 @@ async fn read_profile(
     owner: Option<String>,
     online: bool,
 ) -> Result<profile::Snapshot> {
-    read(app, generation, owner, move |profile| {
+    let snapshot = read(app, generation, owner, move |profile| {
         profile.snapshot(online)
     })
-    .await
+    .await?;
+    alerts::select(snapshot.owner());
+    Ok(snapshot)
 }
 
 #[tauri::command]
@@ -230,6 +254,12 @@ fn main() {
         .register_asynchronous_uri_scheme_protocol(apps::SCHEME, |ctx, request, responder| {
             apps::serve(ctx.app_handle(), ctx.webview_label(), request, responder)
         })
+        .plugin(tauri_plugin_autostart::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .setup(|app| {
+            device::start(app.handle());
+            Ok(())
+        })
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_filter(|label| label == "main")
@@ -242,6 +272,17 @@ fn main() {
             }
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 apps::close_all(window.app_handle());
+            }
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && device::background()
+            {
+                if window.hide().is_ok() {
+                    api.prevent_close();
+                    let mut state = session(window.app_handle());
+                    if state.open {
+                        state.away.get_or_insert_with(SystemTime::now);
+                    }
+                }
             }
             if let tauri::WindowEvent::Focused(focused) = event {
                 let mut state = session(window.app_handle());
@@ -256,6 +297,7 @@ fn main() {
         .invoke_handler(apps::wallet_only(tauri::generate_handler![
             apps::apps_request,
             unlock,
+            auto_unlock,
             lock,
             check_session,
             payments::payment_quote,
@@ -271,6 +313,7 @@ fn main() {
             stake::validator_page_save,
             stake::validator_picture_remove,
             community::community_request,
+            settings::settings_request,
             explorer::read_explorer,
             miner::miner,
             rigs::rigs,
@@ -282,8 +325,14 @@ fn main() {
             wallet_balances,
             read_solana
         ]))
-        .run(context)
-        .expect("Could not start Orien Wallet 2.0");
+        .build(context)
+        .expect("Could not start Orien Wallet 2.0")
+        .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                device::show(app);
+            }
+        });
 }
 
 #[cfg(test)]

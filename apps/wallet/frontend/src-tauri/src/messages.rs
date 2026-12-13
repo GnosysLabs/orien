@@ -346,10 +346,7 @@ fn exact_units(value: &mut Value) {
 
 pub(super) fn still_current(app: &AppHandle, generation: u64, network: &Network) -> Result<()> {
     check_session(app.clone(), generation)?;
-    if login(app)? != network.cookie {
-        return Err("account-changed");
-    }
-    Ok(())
+    network.check_login(app)
 }
 
 #[tauri::command]

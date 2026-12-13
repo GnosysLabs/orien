@@ -193,6 +193,7 @@ pub enum Request {
     Open {
         url: String,
     },
+    SignOut {},
 }
 
 fn feed_path(
@@ -226,6 +227,21 @@ fn feed_path(
     Ok(path)
 }
 
+// Ends the Network session for this Mac. Like 1.x, tell the server, then forget the
+// cookie. The cookie lives in the 1.x profile, so the 1.x wallet is signed out too.
+fn sign_out(app: &AppHandle, network: &Network) -> Result<Value> {
+    if !network.signed_in() {
+        return Ok(Value::Null);
+    }
+    let _ = network.request("POST", "signout").send_json(json!({}));
+    crate::device::patch(&crate::device::root(app)?.join("board.json"), |saved| {
+        network.check_login(app)?;
+        saved["cookie"] = Value::Null;
+        Ok(())
+    })?;
+    Ok(Value::Null)
+}
+
 fn open_link(url: &str) -> Result<Value> {
     if url.len() > 2048 || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err("invalid");
@@ -251,7 +267,7 @@ fn open_link(url: &str) -> Result<Value> {
     }
 }
 
-fn image_bytes(data: &str) -> Result<Vec<u8>> {
+pub(crate) fn image_bytes(data: &str) -> Result<Vec<u8>> {
     const MAX: usize = 8 << 20;
     let (kind, payload) = data.split_once(',').ok_or("invalid")?;
     if payload.len() > MAX.div_ceil(3) * 4 {
@@ -341,6 +357,7 @@ impl Request {
         match self {
             Board {} => return network.get("community/board"),
             Open { url } => return open_link(&url),
+            SignOut {} => return sign_out(app, network),
             _ => {}
         }
         // Do not allow a stale unlocked page to act as a different 1.x user.
@@ -489,8 +506,12 @@ pub async fn community_request(
     tauri::async_runtime::spawn_blocking(move || {
         check_session(app.clone(), generation)?;
         let network = Network::new(&app)?;
+        // Signing out changes the saved session on purpose.
+        let sign_out = matches!(request, Request::SignOut {});
         let answer = request.run(&app, generation, viewer, &network);
-        still_current(&app, generation, &network)?;
+        if !sign_out {
+            still_current(&app, generation, &network)?;
+        }
         answer
     })
     .await

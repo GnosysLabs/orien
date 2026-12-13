@@ -1,0 +1,431 @@
+<script lang="ts">
+  import { onMount, type Snippet } from 'svelte';
+  import type { Label } from '../../labels.ts';
+  import LinkDevice from './LinkDevice.svelte';
+  import SettingsIcon from '@lucide/svelte/icons/settings';
+  import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
+  import Palette from '@lucide/svelte/icons/palette';
+  import Globe from '@lucide/svelte/icons/globe';
+  import Lock from '@lucide/svelte/icons/lock';
+  import Bell from '@lucide/svelte/icons/bell';
+  import HandHeart from '@lucide/svelte/icons/hand-heart';
+  import Monitor from '@lucide/svelte/icons/monitor';
+  import Puzzle from '@lucide/svelte/icons/puzzle';
+  import Code from '@lucide/svelte/icons/code-xml';
+  import BookOpen from '@lucide/svelte/icons/book-open';
+  import Bug from '@lucide/svelte/icons/bug';
+  import Info from '@lucide/svelte/icons/info';
+  import ExternalLink from '@lucide/svelte/icons/external-link';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import Check from '@lucide/svelte/icons/check';
+  import { display, packs, themes } from '../../preferences.svelte.ts';
+  import { enabled as chimeOn, chime as playChime } from '../community/rewards.ts';
+  import type { CommunityClient } from '../../services/community.ts';
+  import { settingsProblem, type Device, type DeviceKey, type SettingsService } from '../../services/settings.ts';
+  import Referrals from './Referrals.svelte';
+  import Report from './Report.svelte';
+  import Guide from './Guide.svelte';
+  import ProfileEditor from './ProfileEditor.svelte';
+  import UserRound from '@lucide/svelte/icons/user-round';
+  import pkg from '../../../package.json';
+
+  let { menu, banner, service, community, section = $bindable(), onProfileSaved }: {
+    menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
+    service?: SettingsService; community?: CommunityClient; section?: string; onProfileSaved?: () => void;
+  } = $props();
+  const { settings, t } = display();
+
+  type Page = 'profile' | 'link' | 'appearance' | 'language' | 'privacy' | 'notify' | 'referrals' | 'computer'
+    | 'extensions' | 'developers' | 'guide' | 'report' | 'about';
+  const sections: { id: Page; title: Label; icon: typeof Palette }[] = [
+    { id: 'profile', title: 'Edit Profile', icon: UserRound },
+    { id: 'link', title: 'Link a new device', icon: MonitorSmartphone },
+    { id: 'appearance', title: 'Appearance', icon: Palette },
+    { id: 'language', title: 'Language', icon: Globe },
+    { id: 'privacy', title: 'Privacy and security', icon: Lock },
+    { id: 'notify', title: 'Notifications', icon: Bell },
+    { id: 'referrals', title: 'Referrals', icon: HandHeart },
+    { id: 'computer', title: 'This computer', icon: Monitor },
+    { id: 'extensions', title: 'Browser Extensions', icon: Puzzle },
+    { id: 'developers', title: 'Developers', icon: Code },
+    { id: 'guide', title: 'User Guide', icon: BookOpen },
+    { id: 'report', title: 'Report a Problem', icon: Bug },
+    { id: 'about', title: 'About', icon: Info },
+  ];
+  let page = $state<Page>('appearance');
+  $effect(() => {
+    if (section && sections.some(s => s.id === section)) { choose(section as Page); section = undefined; }
+  });
+  let social = $state(false);
+  let guideOpen = $state(false);
+  const current = $derived(sections.find(s => s.id === page)!);
+
+  let main = $state<HTMLElement>();
+  let reload = $state(0);
+  let problem = $state('');
+  let device = $state.raw<Device>();
+  let loading = $state(false);
+  let deviceError = $state('');
+  let changing = $state<DeviceKey>();
+  let checking = $state(false);
+  let chime = $state(chimeOn());
+  let translate = $state<boolean | null>(null);
+  let viewer = $state<number | null>(null);
+  let translateBusy = $state(false);
+  let translationError = $state('');
+
+  function setChime(on: boolean) {
+    problem = '';
+    try {
+      localStorage.setItem('rays-chime', on ? 'on' : 'off');
+      chime = on;
+      if (on) playChime(true);
+    } catch { problem = settingsProblem('storage'); }
+  }
+
+  async function loadDevice() {
+    if (!service || loading || changing || checking) return;
+    loading = true; deviceError = '';
+    try { device = await service.request({ kind: 'device' }); }
+    catch (e) { deviceError = settingsProblem(e); }
+    finally { loading = false; }
+  }
+  onMount(() => { void loadDevice(); });
+
+  async function changeDevice(key: DeviceKey, on: boolean) {
+    if (!service || !device || changing || loading) return;
+    changing = key; deviceError = '';
+    try {
+      device = await service.request({ kind: 'set', key, on });
+      if (device[key] !== on) deviceError = 'This setting didn’t change. Please try again.';
+    } catch (e) { deviceError = settingsProblem(e); }
+    finally { changing = undefined; }
+  }
+
+  async function update(install: boolean) {
+    if (!service || !device || checking || loading || changing) return;
+    checking = true; deviceError = '';
+    try {
+      const result = await service.request({ kind: 'update', install });
+      device = { ...device, update: result };
+    } catch (e) { deviceError = settingsProblem(e); }
+    finally { checking = false; }
+  }
+
+  async function loadTranslation() {
+    if (!community || translateBusy) return;
+    translateBusy = true; translationError = ''; translate = viewer = null;
+    try {
+      const board = await community.request(null, { kind: 'board' });
+      viewer = board.you?.id ?? null;
+      translate = viewer ? (await community.request(viewer, { kind: 'preference' })).on
+        : localStorage.getItem('translate') !== 'off';
+    } catch (e) { translationError = settingsProblem(e); }
+    finally { translateBusy = false; }
+  }
+
+  async function setTranslate(on: boolean) {
+    if (!community || translateBusy) return;
+    translateBusy = true; translationError = '';
+    try {
+      if (viewer) await community.request(viewer, { kind: 'set_translation', on });
+      try { localStorage.setItem('translate', on ? 'on' : 'off'); }
+      catch { if (!viewer) throw 'storage'; }
+      translate = on;
+    } catch (e) { translationError = settingsProblem(e); }
+    finally { translateBusy = false; }
+  }
+
+  export function refresh() {
+    problem = '';
+    if (page === 'profile' || page === 'referrals') reload++;
+    if (page === 'language') void loadTranslation();
+    void loadDevice();
+  }
+
+  function choose(id: Page) {
+    page = id; social = false; guideOpen = false; problem = fallback = '';
+    if (main) main.scrollTop = 0;
+    if (id === 'language') void loadTranslation();
+    if (device && ['privacy', 'computer', 'developers', 'notify', 'about'].includes(id)) void loadDevice();
+  }
+
+  async function go(url: string) {
+    problem = '';
+    try {
+      if (community && service) await community.request(null, { kind: 'open', url });
+      else {
+        const link = document.createElement('a');
+        link.href = url; link.rel = 'noopener noreferrer'; link.target = '_blank'; link.click();
+      }
+    } catch { problem = 'Couldn’t open this link in your browser. Try again.'; }
+  }
+
+  let fallback = $state('');
+  async function extension(name: string, url: string) {
+    problem = fallback = '';
+    if (!service) return go(url);
+    try { await service.request({ kind: 'extension', browser: name }); }
+    catch (e) {
+      if (e === 'browser') { problem = 'Couldn’t open ' + name + ' on this Mac.'; fallback = url; }
+      else problem = settingsProblem(e);
+    }
+  }
+
+  const STORE = 'https://chromewebstore.google.com/detail/orien-wallet/oogifphigefggbdlcomcohbjfbgomcmn';
+  const browsers = [
+    { name: 'Chrome', note: 'Opens the Chrome Web Store: click Add to Chrome', url: STORE, color: '#4285f4' },
+    { name: 'Firefox', note: 'Opens Firefox’s add-on store: click Add to Firefox', url: 'https://addons.mozilla.org/firefox/addon/orien-wallet/', color: '#ff7139' },
+    { name: 'Edge', note: 'Opens the Chrome Web Store: allow other stores, then add it', url: STORE, color: '#0c8ad6' },
+    { name: 'Brave', note: 'Opens the Chrome Web Store: click Add to Brave', url: STORE, color: '#fb542b' },
+  ];
+  const socials = [
+    { name: 'Discord', url: 'https://discord.gg/5FFRZAw3u9', color: '#5865f2' },
+    { name: 'X', url: 'https://x.com/OrienNetwork', color: '#000' },
+    { name: 'YouTube', url: 'https://www.youtube.com/@OrienNetwork', color: '#ff0000' },
+  ];
+</script>
+
+{#snippet toggle(title: Label, note: string, on: boolean, change: (on: boolean) => void, disabled = false)}
+  <label class="row" class:off={disabled}>
+    <span class="txt"><b>{t(title)}</b><small>{note}</small></span>
+    <input type="checkbox" class="switch" checked={on} {disabled} onchange={e => {
+      const next = e.currentTarget.checked;
+      e.currentTarget.checked = on;
+      change(next);
+    }}/>
+  </label>
+{/snippet}
+
+{#snippet preference(key: DeviceKey, title: Label, note: string)}
+  {#if device && device[key] !== null}
+    {@render toggle(title, changing === key ? 'Saving…' : note, !!device[key], on => changeDevice(key, on), !!changing || loading || checking)}
+  {:else if device && key === 'login'}
+    <p class="problem" role="alert">{settingsProblem('login')}</p>
+  {/if}
+{/snippet}
+
+{#snippet updates()}
+  {#if device}
+    <div class="row">
+      <span class="txt"><b>{t('Version')} {device.version}{device.live ? ' Live' : ''}</b>
+        <small role="status">
+          {#if checking}Checking for a signed update…
+          {:else if device.update?.installed}Version {device.update.version} installed. Quit and reopen the app to use it.
+          {:else if device.update?.version}Version {device.update.version} is available.{device.live ? ' Live builds update from the source folder.' : ''}
+          {:else if device.update?.current}You’re up to date.
+          {:else if device.update?.failed}The last update check failed. Try again.
+          {/if}
+        </small>
+      </span>
+      {#if !device.update?.installed}
+        {@const install = !!device.update?.version && !device.live}
+        <button class="action" disabled={checking || loading || !!changing} onclick={() => update(install)}>{install ? 'Install update' : t('Check for updates')}</button>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+<div class="settings">
+  <header data-tauri-drag-region>
+    {@render menu()}
+    <h1><SettingsIcon size={17}/>{t('Settings')}</h1>
+    <div class="drag" data-tauri-drag-region></div>
+    {@render banner?.()}
+  </header>
+  <div class="split">
+    <nav aria-label="Settings">
+      {#each sections as s}
+        <button aria-label={t(s.title)} title={t(s.title)} class:on={page === s.id} aria-current={page === s.id ? 'page' : undefined} onclick={() => choose(s.id)}>
+          <s.icon size={16}/><span>{t(s.title)}</span>
+        </button>
+      {/each}
+    </nav>
+    <main bind:this={main}>
+      <div class="col">
+        <div class="head">
+          {#if social || guideOpen}
+            <button class="icon" aria-label="Back" onclick={() => { social = false; guideOpen = false; }}><ChevronLeft size={16}/></button>
+          {/if}
+          <h2>{t(social ? 'Social Links' : current.title)}</h2>
+        </div>
+
+        {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+        {#if !service && ['profile', 'link', 'privacy', 'notify', 'referrals', 'computer', 'developers', 'report'].includes(page)}
+          <p class="lede">Open the Mac app to use this setting. This preview only contains sample data.</p>
+        {:else if service && ['privacy', 'notify', 'computer', 'developers', 'about'].includes(page)}
+          {#if deviceError}
+            <p class="problem" role="alert">{deviceError}</p><button class="action retry" onclick={loadDevice}>Reload settings</button>
+          {:else if !device && loading}<p class="lede">Reading this Mac’s settings…</p>{/if}
+        {/if}
+        {#if page === 'profile'}
+          {#if service}{#key reload}<ProfileEditor {service} picture={community?.picture} onSaved={onProfileSaved}/>{/key}{/if}
+
+        {:else if page === 'link'}
+          {#if service}<LinkDevice {service}/>{/if}
+
+        {:else if page === 'appearance'}
+          <p class="lede">Choose a theme for this Mac.</p>
+          <div class="themes">
+            {#each Object.entries(themes) as [key, name]}
+              <button class="theme" aria-pressed={settings.theme === key} onclick={() => settings.theme = key as keyof typeof themes}>
+                <span class="mini orien" data-theme={key}>
+                  <span class="bar"></span><span class="card"><i></i><i></i></span><span class="dot"></span>
+                </span>
+                <span class="name">{t(name)}{#if settings.theme === key}<Check size={13}/>{/if}</span>
+              </button>
+            {/each}
+          </div>
+          <div class="group">
+            {@render toggle('Rays chime', 'A soft bell when you earn or give Rays', chime, setChime)}
+          </div>
+
+        {:else if page === 'language'}
+          <div class="group">
+            {@render toggle('Translate messages', viewer ? 'Translate messages and posts into your selected language across your Network account.' : 'Translate public posts on this device. Sign in under Edit Profile to sync with Messages.',
+              !!translate, setTranslate, !community || translate === null || translateBusy)}
+            {#if translationError}<p class="problem" role="alert">{translationError}</p><button class="action" onclick={loadTranslation}>Retry</button>{/if}
+          </div>
+          <div class="group">
+            {#each Object.entries(packs) as [code, pack]}
+              <button class="row" aria-pressed={settings.language === code} onclick={() => settings.language = code} lang={code}>
+                <span class="txt"><b>{pack.name}</b></span>
+                {#if settings.language === code}<Check size={15}/>{/if}
+              </button>
+            {/each}
+          </div>
+
+        {:else if page === 'privacy' && device}
+          <div class="group">
+            {@render preference('lock', 'Lock with Touch ID', 'Require Touch ID or your Mac password at startup. Manual locks and the one-minute away lock always require authentication.')}
+            {@render preference('sync', 'Keep apps in your account', 'Sync supported mini-app data with your Orien Network account. Apps loaded from local folders stay on this Mac.')}
+          </div>
+
+        {:else if page === 'notify' && device}
+          <p class="lede">Get Mac alerts while Orien Wallet is running. Alerts hide names, amounts and message text.</p>
+          <div class="group">
+            {@render preference('received', 'ORN received', 'Incoming ORN payments to the selected wallet')}
+            {@render preference('mining', 'Mining rewards', 'New mining rewards for the selected wallet')}
+            {@render preference('messages', 'Messages', 'New unread direct and group messages on Orien Network')}
+            {@render preference('community', 'Community', 'New replies, reactions and other Network activity')}
+          </div>
+
+        {:else if page === 'referrals'}
+          {#if service}{#key reload}<Referrals {service} onSignedIn={onProfileSaved}/>{/key}{/if}
+
+        {:else if page === 'computer' && device}
+          <div class="group">
+            {@render preference('login', 'Open at login', 'Start this copy of Orien Wallet when you log in to your Mac')}
+            {@render preference('background', 'Keep running when closed', 'Closing the window keeps the wallet in the menu bar. Choose Quit there to stop it.')}
+            {@render preference('updates', device.live ? 'Check for updates' : 'Update automatically', device.live ? 'Check for new versions at startup. Live builds always use your local code.' : 'Check for signed Wallet 2 updates at startup and install them for your next launch.')}
+            {@render preference('awake', 'Keep this computer awake', 'Prevent idle sleep while the wallet is running. The screen can still turn off.')}
+            {@render updates()}
+          </div>
+
+        {:else if page === 'extensions'}
+          {#if problem && fallback}<button class="action retry" onclick={() => go(fallback)}>Open store in default browser</button>{/if}
+          <p class="lede">Choose your browser to open its extension store. The extension needs Wallet 1.x running on this Mac to connect.</p>
+          <div class="group">
+            {#each browsers as b}
+              <button class="row" onclick={() => extension(b.name, b.url)}>
+                <span class="badge" style:background={b.color}>{b.name[0]}</span>
+                <span class="txt"><b>{b.name}</b><small>{b.note}</small></span><ExternalLink size={14}/>
+              </button>
+            {/each}
+          </div>
+
+        {:else if page === 'developers'}
+          <p class="lede">Build and try mini apps on this Mac. Developer Mode is shared with Wallet 1.x.</p>
+          <div class="group">
+            {@render preference('developer', 'Developer Mode', 'Allow loading local mini-app folders in Apps. Only open projects you trust.')}
+            <button class="row" onclick={() => go('https://orien.network/developers/apps/')}>
+              <span class="txt"><b>{t('How to build an app')}</b></span><ExternalLink size={14}/>
+            </button>
+          </div>
+
+        {:else if page === 'guide'}
+          <Guide bind:open={guideOpen}/>
+
+        {:else if page === 'report'}
+          {#if service}<Report {service}/>{/if}
+
+        {:else if page === 'about' && social}
+          <div class="group">
+            {#each socials as s}
+              <button class="row" onclick={() => go(s.url)}>
+                <span class="badge" style:background={s.color}>{s.name[0]}</span>
+                <span class="txt"><b>{s.name}</b></span><ExternalLink size={14}/>
+              </button>
+            {/each}
+          </div>
+
+        {:else if page === 'about'}
+          <div class="group">
+            {#if service}{@render updates()}{:else}<div class="row">{t('Version')} {pkg.version} Preview</div>{/if}
+            <button class="row" onclick={() => go('https://orien.network/')}><span class="txt"><b>{t('Official Website')}</b></span><ExternalLink size={14}/></button>
+            <button class="row" onclick={() => social = true}><span class="txt"><b>{t('Social Links')}</b></span><ChevronRight size={15}/></button>
+            <button class="row" onclick={() => go('https://orien.network/privacy/')}><span class="txt"><b>{t('Privacy policy')}</b></span><ExternalLink size={14}/></button>
+            <button class="row" onclick={() => go('https://orien.network/terms/')}><span class="txt"><b>{t('Terms of service')}</b></span><ExternalLink size={14}/></button>
+          </div>
+          <p class="credit">Robot avatars: <button class="link" onclick={() => go('https://bottts.com/')}>Bottts</button> by Pablo Stanley, drawn with <button class="link" onclick={() => go('https://www.dicebear.com/styles/bottts-neutral/')}>DiceBear</button>.</p>
+        {/if}
+      </div>
+    </main>
+  </div>
+</div>
+
+<style>
+  .settings { height: 100%; display: grid; grid-template-rows: 50px minmax(0, 1fr); font-size: 13px; }
+  header, h1 { display: flex; align-items: center; gap: 9px; }
+  header { border-bottom: 1px solid var(--stroke); padding: 0 20px 0 var(--traffic, 26px); color: var(--dim); }
+  .drag { flex: 1; align-self: stretch; }
+  h1 { color: var(--ink); font-weight: 540; font-size: 13px; }
+  .split { margin-left: var(--inset, 0px); display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 0; }
+  nav { overflow-y: auto; padding: 14px 10px; border-right: 1px solid var(--stroke); display: flex; flex-direction: column; gap: 1px; }
+  nav button { display: flex; align-items: center; gap: 11px; min-height: 34px; flex: none; padding: 7px 10px; border-radius: 6px; color: var(--dim); text-align: left; }
+  nav button :global(svg) { flex: none; }
+  nav button:hover { color: var(--ink); background: var(--surface); }
+  nav button.on { color: var(--ink); background: var(--selected); font-weight: 530; }
+  main { overflow-y: auto; padding: 26px clamp(22px, 4vw, 56px) 40px; }
+  .col { max-width: 640px; }
+  .head { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; min-height: 30px; }
+  h2 { font-size: 20px; font-weight: 600; letter-spacing: -.02em; margin: 0; }
+  .lede { color: var(--dim); line-height: 1.55; margin: 0 0 18px; max-width: 62ch; }
+  .group { border-top: 1px solid var(--stroke); margin-bottom: 26px; }
+  .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 10px 2px; text-align: left; color: var(--dim); border-bottom: 1px solid var(--stroke); }
+  button.row:hover { color: var(--ink); }
+  .row.off { opacity: .55; }
+  .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .txt b { color: var(--ink); font-weight: 510; font-size: 13.5px; }
+  .txt small { font-size: 12px; color: var(--dim); line-height: 1.45; }
+  .badge { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: #fff; font-weight: 700; font-size: 13px; }
+  .switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 34px; height: 20px; border-radius: 99px; background: var(--stroke); cursor: pointer; transition: background .15s; margin: 0; }
+  .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px #0004; }
+  .switch:checked { background: var(--accent); }
+  .switch:checked::after { transform: translateX(14px); }
+  .switch:disabled { cursor: default; }
+  .problem { color: var(--danger, #e5675d); line-height: 1.5; }
+  .retry { margin-bottom: 14px; }
+  .col :global(.field) { min-width: 0; width: 100%; background: var(--background); border: 1px solid var(--stroke); border-radius: 6px; padding: 9px 10px; font: inherit; color: var(--ink); }
+  .col :global(.field:focus) { border-color: var(--accent); outline: none; }
+  .col :global(.action.primary) { background: var(--ink); color: var(--background); }
+  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 14px; margin-bottom: 28px; }
+  .theme { display: flex; flex-direction: column; gap: 7px; align-items: stretch; text-align: left; color: var(--dim); }
+  .theme:hover, .theme[aria-pressed=true] { color: var(--ink); }
+  .mini { position: relative; display: block; height: 72px; border-radius: 9px; background: var(--background); border: 1px solid var(--stroke); overflow: hidden; }
+  .theme[aria-pressed=true] .mini { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mini .bar { position: absolute; inset: 0 auto 0 0; width: 26%; background: var(--rail); border-right: 1px solid var(--stroke); }
+  .mini .card { position: absolute; left: 34%; right: 10%; top: 16px; display: flex; flex-direction: column; gap: 6px; }
+  .mini .card i { display: block; height: 7px; border-radius: 4px; background: var(--surface); }
+  .mini .card i:first-child { width: 60%; background: var(--ink); opacity: .85; }
+  .mini .dot { position: absolute; right: 10%; bottom: 12px; width: 22px; height: 8px; border-radius: 4px; background: var(--accent); }
+  .name { display: flex; align-items: center; gap: 5px; font-size: 12.5px; }
+  .credit { color: var(--dim); font-size: 12px; line-height: 1.5; }
+  .link { display: inline; color: var(--accent); }
+  @media (max-width: 760px) {
+    .split { grid-template-columns: 56px minmax(0, 1fr); }
+    nav span { display: none; }
+    nav button { justify-content: center; padding: 0; }
+  }
+</style>

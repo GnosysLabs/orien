@@ -94,7 +94,8 @@ export type CommunityRequest =
   | { kind: 'block'; id: number; block: boolean }
   | { kind: 'report'; id: number; target: 'account' | 'post'; reason: string }
   | { kind: 'tip'; id: number; from: string; seq: number }
-  | { kind: 'open'; url: string };
+  | { kind: 'open'; url: string }
+  | { kind: 'sign_out' };
 
 export type Results = {
   board: Board; feed: Page; thread: Thread; search: Search; tags: { tags: Tag[] };
@@ -105,7 +106,7 @@ export type Results = {
   translate: { translations: Record<number, string | null> }; set_translation: unknown;
   gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number };
   delete: { removed: boolean }; vote: Poll; react: { on: boolean }; repost: { reposted: boolean };
-  share: { id: number }; follow: Social; block: { blocked: boolean }; report: unknown; tip: Tips; open: unknown;
+  share: { id: number }; follow: Social; block: { blocked: boolean }; report: unknown; tip: Tips; open: unknown; sign_out: unknown;
 };
 export interface CommunityClient {
   request<R extends CommunityRequest>(viewer: number | null, request: R): Promise<Results[R['kind']]>;
