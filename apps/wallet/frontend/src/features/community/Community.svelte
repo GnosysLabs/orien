@@ -13,6 +13,7 @@
   import type { Tip } from './tips.ts';
   import { FeedState, setFeed, type FeedMemory } from './feed.svelte.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import Picture from '../messages/Picture.svelte';
   import Search from './Search.svelte';
   import Rail from './Rail.svelte';
   import Composer from './Composer.svelte';
@@ -110,8 +111,23 @@
       {#key f.you?.id}
       <div class="layout" class:narrow>
         <main bind:this={f.scroller} onscroll={scroll} hidden={side}>
+          {#if v.profile}
+            {@const person = v.profile.account}
+            <div class="identity" class:hasBanner={!!person.banner}>
+              {#if person.banner}
+                {@const file = person.banner}
+                <button class="cover" aria-label="View full banner" onclick={() => f.dialog = {kind:'photo', file}}>
+                  <Picture {file} load={f.picture}/>
+                </button>
+              {/if}
+              <div class="portrait">
+                <Avatar name={person.name} file={person.picture} size={person.banner ? 76 : 52} load={f.picture}/>
+              </div>
+              <h2>{person.name}</h2>
+            </div>
+          {/if}
           <div class="stream">
-            {#if v.profile}<Profile profile={v.profile} social={v.social}/>{/if}
+            {#if narrow && v.profile}<Profile profile={v.profile} social={v.social}/>{/if}
             {#if !v.id}
               <div class="tabs">
                 {#each filters as only}
@@ -180,8 +196,12 @@
         </main>
         {#if !narrow || side}
           <aside>
-            {#if v.profile}<Profile profile={v.profile} social={v.social} details/>
-            {:else}<Rail/>{/if}
+            {#if v.profile}
+              <Profile profile={v.profile} social={v.social}/>
+              <Profile profile={v.profile} social={v.social} details/>
+            {:else if !v.query.about}
+              <Rail/>
+            {/if}
           </aside>
         {/if}
         {#if up && !side}
@@ -212,6 +232,20 @@
   main, aside { overflow-y: auto; overscroll-behavior: contain; min-width: 0; }
   .stream { margin: auto; max-width: 720px; padding: 0 26px 60px; }
   aside { padding: 0 22px 32px; border-left: 1px solid var(--stroke); background: var(--panel); }
+  .identity {
+    position: relative; display: flex; align-items: center; gap: 14px;
+    padding: 22px 26px 8px; background: var(--background);
+  }
+  .identity h2 { min-width: 0; font-size: 20px; letter-spacing: -.025em; }
+  .hasBanner {
+    width: 100%; aspect-ratio: 3 / 1; min-height: 128px; max-height: 280px;
+    padding-block: 18px; gap: 18px; background: var(--panel); border-bottom: 1px solid var(--stroke);
+  }
+  .cover { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; cursor: zoom-in; }
+  .cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #08090cbe, #08090c70 42%, transparent 90%); }
+  .hasBanner .portrait, .hasBanner h2 { position: relative; pointer-events: none; }
+  .hasBanner .portrait { border-radius: 50%; box-shadow: 0 0 0 3px #ffffff24; }
+  .hasBanner h2 { color: white; font-size: 26px; text-shadow: 0 1px 6px #000a; }
   .join { justify-content: space-between; }
   .tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--stroke); }
   .tabs button { padding: 14px 3px 12px; font-weight: 520; font-size: 13px; color: var(--dim); border-bottom: 2px solid transparent; }

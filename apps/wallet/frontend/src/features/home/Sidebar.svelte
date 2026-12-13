@@ -174,6 +174,8 @@
   }
   hr { margin: 12px auto; border: 0; border-top: 1px solid var(--stroke); width: 24px; }
   .slim .connection { margin-top: 7px; }
+  .slim .mark { width: 24px; height: 24px; }
+  .slim .ah-beat { inset: 0 0 auto auto; margin: 0; width: 6px; height: 6px; }
   .slim button::after {
     content: attr(aria-label); position: absolute; left: 56px; top: 50%; transform: translateY(-50%);
     visibility: hidden; pointer-events: none; width: max-content; max-width: 240px;

@@ -31,14 +31,16 @@
 </script>
 
 {#if !details}
-  <div class="hero">
-    {#if p.banner}<div class="banner"><Picture file={p.banner} load={f.picture}/></div>{/if}
-    <div class="line wrap">
-      <Avatar name={p.name} file={p.picture} size={52} load={f.picture}/>
-      <div class="grow">
-        <h2>{p.name}</h2>
-        {#if p.created}<small>Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>{/if}
-      </div>
+  <div class="hero" class:mini>
+    {#if mini && p.banner}<div class="banner"><Picture file={p.banner} load={f.picture}/></div>{/if}
+    <div class="line wrap" class:actions={!mini}>
+      {#if mini}
+        <Avatar name={p.name} file={p.picture} size={52} load={f.picture}/>
+        <div class="grow">
+          <h2>{p.name}</h2>
+          {#if p.created}<small>Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>{/if}
+        </div>
+      {/if}
       {#if p.id !== f.you?.id}
         {#if social}
           <button class="action" disabled={f.pending['follow'+p.id]} onclick={() => f.follow(p,!social?.you_follow,social)}>
@@ -59,6 +61,9 @@
       {/if}
     </div>
     {#if p.bio}<p dir="auto">{p.bio}</p>{/if}
+    {#if !mini && p.created}
+      <small class="joined">Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>
+    {/if}
     <People person={p} counts={social}/>
     {#if p.contact}
       <div class="line wrap muted">
@@ -131,6 +136,10 @@
 
 <style>
   .hero { padding: 20px 0 4px; }
+  .hero:not(.mini) { border-bottom: 1px solid var(--divider); padding-bottom: 14px; }
+  .hero .actions { gap: 5px; }
+  .actions .action { min-height: 30px; font-size: 12px; padding: 0 8px; }
+  .joined { display: block; margin-top: 9px; }
   .banner { height: 105px; border-radius: 9px; overflow: hidden; margin-bottom: 14px; }
   .hero h2 { font-size: 19px; }
   p { margin-top: 15px; white-space: pre-wrap; font-size: 13px; }
