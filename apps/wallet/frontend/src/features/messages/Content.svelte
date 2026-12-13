@@ -3,7 +3,7 @@
   import { display } from '../../preferences.svelte.ts';
   import { orn } from '../../services/explorer.ts';
   import { messageText, type Message, type Messenger } from '../../services/messages.ts';
-  import type { Panel } from './model.ts';
+  import { emojiCount, type Panel } from './model.ts';
   import Picture from './Picture.svelte';
 
   let { message, translation, picture, open }: {
@@ -16,7 +16,7 @@
   const gif = $derived(message.gif);
   const text = $derived(translation && !original ? translation : message.body);
   const words = $derived(text?.split(/(https?:\/\/[^\s<>"']+|@[A-Za-z0-9_]{1,20})/gi) ?? []);
-  const large = $derived(/^(?:\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*\s*){1,3}$/u.test(text));
+  const big = $derived(!message.reply_to && (!message.kind || message.kind === 'text') ? emojiCount(message.body) : 0);
 </script>
 
 {#if message.kind === 'deleted'}
@@ -41,7 +41,7 @@
   <span>{messageText(message, t)}{message.amount != null ? ' · ' + orn(message.amount) + ' ORN' : ''}</span>
 {:else}
   {#if text && !message.post_only && !(message.kind === 'gif' && gif) && !(message.kind === 'photo' && files.length)}
-    <span class="body" class:large dir="auto">{#each words as word}
+    <span class="body" class:e1={big === 1} class:e2={big === 2} class:e3={big === 3} dir="auto">{#each words as word}
       {@const person = word.startsWith('@') && message.mentions?.find(p => p.name.toLowerCase() === word.slice(1).toLowerCase())}
       {#if person}<button class="link" onclick={() => open({ kind: 'profile', person })}>{word}</button>{:else if /^https?:\/\//i.test(word)}<button class="link" onclick={() => open({ kind: 'link', url: word })}>{word}</button>{:else}{word}{/if}
     {/each}</span>
@@ -83,7 +83,9 @@
 
 <style>
   .body { white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
-  .large { font-size: 34px; }
+  .e1 { font-size: 52px; line-height: 1.15; letter-spacing: .04em; }
+  .e2 { font-size: 42px; line-height: 1.15; letter-spacing: .04em; }
+  .e3 { font-size: 34px; line-height: 1.15; letter-spacing: .04em; }
   .link, .translate { color: var(--accent); text-align: left; }
   .link:hover, .translate:hover { text-decoration: underline; }
   .translate { display: block; font-size: 11px; margin-top: 5px; }

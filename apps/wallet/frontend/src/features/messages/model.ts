@@ -95,3 +95,14 @@ export function giftTotal(amount: string, shares: number, config: EnvelopeConfig
 export function translationKey(chat: Chat, message: Message, language: string) {
   return [chatKey(chat), message.id, message.edited, language].join('/');
 }
+
+const graphemes = (Intl as unknown as { Segmenter?: new () => { segment(text: string): Iterable<{ segment: string }> } }).Segmenter
+  ? new (Intl as unknown as { Segmenter: new () => { segment(text: string): Iterable<{ segment: string }> } }).Segmenter() : undefined;
+const emoji = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[#*0-9]️?⃣)/u;
+/** 1 to 3 when the text is only that many emoji, otherwise 0. */
+export function emojiCount(text?: string | null): number {
+  const clean = String(text ?? '').replace(/\s+/g, '');
+  if (!clean || clean.length > 60 || !graphemes) return 0;
+  const parts = [...graphemes.segment(clean)].map(part => part.segment);
+  return parts.length <= 3 && parts.every(part => emoji.test(part)) ? parts.length : 0;
+}

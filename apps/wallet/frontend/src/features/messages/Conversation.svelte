@@ -15,6 +15,7 @@
   import Composer from './Composer.svelte';
   import Content from './Content.svelte';
   import Wins from './Wins.svelte';
+  import { emojiCount } from './model.ts';
 
   let { active, viewer, page, picture, loadingOlder, older, draft = $bindable(), send,
     muted, mute, back, open, narrow, thinking, client, act, reload, translated }: {
@@ -215,6 +216,7 @@
       {@const message = entry.message}
       {@const prior = entry.prior}
       {@const own = mine(message)}
+      {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
       {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
       {#if message.kind === 'system'}
         <p class="system">{message.body}</p>
@@ -230,7 +232,7 @@
           {/if}
           <div class="content">
             {#if !same && !own && (room || group)}<b>{author(message)}{message.author?.moderator ? ' · ' + t('Moderator') : message.author?.banned ? ' · ' + t('Banned') : message.author?.bot ? ' · Bot' : ''}</b>{/if}
-            <div class="bubble" class:removed={message.kind === 'deleted'}>
+            <div class="bubble" class:removed={message.kind === 'deleted'} class:big={big > 0}>
               {#if message.reply_to}
                 {@const quote = message.reply_to}
                 <button class="quote" onclick={() => jump(quote.id)}><strong>{quote.author_name}</strong><span>{quote.body}</span></button>
@@ -309,6 +311,10 @@
   .own { flex-direction: row-reverse; }
   .own .bubble { border-radius: 15px 15px 5px; background: var(--selected); position: relative; isolation: isolate; }
   .own .bubble::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }
+  .bubble.big, .own .bubble.big { background: none; padding: 0 2px; }
+  .own .bubble.big::before { display: none; }
+  .bubble.big time { display: block; margin: 2px 0 0; }
+  .own .bubble.big { text-align: right; }
   .named .bubble { outline: 1px solid var(--accent); }
   .removed { color: var(--dim); font-style: italic; }
   .bubble strong { display: block; margin-top: 3px; font-weight: 570; }
