@@ -40,6 +40,17 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-13',
     products: ['wallet'],
+    version: '1.12.26',
+    title: 'Right numbers for validator owners',
+    changes: [
+      'Staking: a validator owner’s Earned counts what their validator earns (commission and their own stake’s share), on Your staking, on its card and under Your validator.',
+      'Staking: on your own validator the card shows Your stake, and Your validator shows this hour’s stakes and backers at once, plus what it has earned.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-13',
+    products: ['wallet'],
     version: '1.12.25',
     title: 'Reposts, tidied',
     changes: [
