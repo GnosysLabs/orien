@@ -9635,7 +9635,6 @@
   }
   // The Theme Store's small pictures, needed as soon as the theme cards are drawn.
   const SHARE_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg>';
-  const DOWN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>';
   const TS_FLAG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></svg>';
   // A small copy of Home as big windows show it: balance, the round buttons
   // and Activity on the left; Mining and Network on the right.
@@ -9731,7 +9730,7 @@
     return `<div class="ts-card" data-ts="${t.id}">
       <button class="ts-stage${tsBuiltin(t) ? " builtin" : ""}"${tsBuiltin(t) ? ` data-theme="${tsBuiltin(t)}"` : ""} data-ts-try="${t.id}" aria-label="Try ${esc(t.name)}">${TS_MINI}</button>
       <div class="ts-info"><div class="ts-meta"><div class="ts-name">${esc(t.name)}</div><div class="ts-by">by <b>${esc(a.name || "someone")}</b></div></div>
-      <div class="ts-stats"><span title="Downloads">${DOWN_ICON}${Number(t.downloads) || 0}</span>${tips}</div></div>
+      ${tips ? `<div class="ts-stats">${tips}</div>` : ""}</div>
       <div class="ts-acts">${ts.trying && String(ts.trying.id) === String(t.id) ? `<button class="pill ts-undo" data-ts-undo="${t.id}">Undo</button>` : `<button class="pill" data-ts-try="${t.id}">Try</button>`}<button class="pill ${worn ? "ts-on" : "pearl"} ts-get" data-ts-get="${t.id}">${worn ? "In use" : "Use"}</button><span class="ts-side">${side}</span></div>
     </div>`;
   }
@@ -9928,7 +9927,7 @@
       invoke("set_app_theme", { theme: t.builtin }).catch(() => {});
       paintThemeCards();
       feel("success");
-      cmCall("POST", `/themes/${t.id}/download`).then((d) => { if (d && typeof d.downloads === "number") { t.downloads = d.downloads; tsMark(t); } }).catch(() => {});
+      cmCall("POST", `/themes/${t.id}/download`).catch(() => {}); // counted for Popular, never shown
       tsMarkAll();
       return;
     }
@@ -9952,7 +9951,7 @@
       invoke("set_app_theme", { theme: id }).catch(() => {});
       paintThemeCards();
       feel("success");
-      cmCall("POST", `/themes/${t.id}/download`).then((d) => { if (d && typeof d.downloads === "number") { t.downloads = d.downloads; tsMark(t); } }).catch(() => {});
+      cmCall("POST", `/themes/${t.id}/download`).catch(() => {}); // counted for Popular, never shown
     } catch (e) { problem("ts-problem", String(e).replace(/^Error: /, "")); }
     tsMarkAll();
   }
