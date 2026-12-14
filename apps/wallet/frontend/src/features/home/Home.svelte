@@ -3,6 +3,8 @@
   import WifiOff from '@lucide/svelte/icons/wifi-off';
   import { observeWallet, type WalletSource, type WalletState } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
+  import { phone } from '../../platform.ts';
+  import PhoneApp from '../phone/PhoneApp.svelte';
   import Workspace from './Workspace.svelte';
 
   let { source, banner }: { source: WalletSource; banner?: Snippet } = $props();
@@ -22,7 +24,11 @@
 
 {#if wallet.status === 'ready'}
   {#key wallet.snapshot.overview.address}
-    <Workspace {viewer} controls={source.controls} snapshot={wallet.snapshot} {banner} refreshWallet={refresh} />
+    {#if phone}
+      <PhoneApp {viewer} controls={source.controls} snapshot={wallet.snapshot} {banner} refreshWallet={refresh} />
+    {:else}
+      <Workspace {viewer} controls={source.controls} snapshot={wallet.snapshot} {banner} refreshWallet={refresh} />
+    {/if}
   {/key}
 {:else}
   <div class="empty" role="status">

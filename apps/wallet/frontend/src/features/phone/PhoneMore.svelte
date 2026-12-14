@@ -6,6 +6,9 @@
   import Settings from '@lucide/svelte/icons/settings';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Chevrons from '@lucide/svelte/icons/chevrons-up-down';
+  import Eye from '@lucide/svelte/icons/eye';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
+  import Wallet from '@lucide/svelte/icons/wallet';
   import Mark from '../../components/Mark.svelte';
   import WalletMenu from '../home/WalletMenu.svelte';
   import type { MiningSession } from '../miner/session.svelte.ts';
@@ -27,13 +30,14 @@
     : snapshot.overview.balance === null ? 'Catching up' : 'Connecting');
   // Rigs mining for this person, from the Market (the iPhone itself never mines).
   const rate = $derived(!settings.hidden && miner && miner.total > 0 ? hashrate(miner.total) : undefined);
+  const staked = $derived(!settings.hidden ? snapshot.overview.staked : null);
   let trigger = $state<HTMLButtonElement>();
   let switching = $state(false);
   const rows = $derived([
-    ['Contacts', BookUser, true],
-    ['Mining', Pickaxe, !!controls?.miner],
-    ['Staking', ShieldUser, !!controls?.staking],
-    ['Settings', Settings, true],
+    ['Contacts', BookUser, true, undefined],
+    ['Staking', ShieldUser, !!controls?.staking, staked],
+    ['Mining', Pickaxe, !!controls?.miner, rate],
+    ['Settings', Settings, true, undefined],
   ] as const);
 </script>
 
@@ -54,18 +58,29 @@
       </button>
     </section>
     <section>
-      {#each rows as [label, Icon, on]}
+      {#each rows as [label, Icon, on, detail]}
         {#if on}
           <button class="row" onclick={() => open(label)}>
             <span class="glyph"><Icon size={19}/></span>
             <span class="label">{t(label)}</span>
-            {#if label === 'Mining' && rate}<small class="rate">{rate}</small>{/if}
+            {#if detail}<small class="rate">{detail}</small>{/if}
             <ChevronRight size={16}/>
           </button>
         {/if}
       {/each}
+      <div class="row plain">
+        <span class="glyph">{#if settings.hidden}<EyeOff size={19}/>{:else}<Eye size={19}/>{/if}</span>
+        <span class="label">{t('Hide balance')}</span>
+        <input class="switch" type="checkbox" checked={!settings.hidden}
+          aria-label={t('Hide balance')} onchange={e => settings.hidden = !e.currentTarget.checked}/>
+      </div>
     </section>
     <section>
+      <button class="row" onclick={() => open('Your wallet')}>
+        <span class="glyph"><Wallet size={19}/></span>
+        <span class="label">{t('Your wallet')}</span>
+        <ChevronRight size={16}/>
+      </button>
       <button class="row status" onclick={() => open('Explorer')}>
         <span class="glyph"><i class:ok={snapshot.overview.quorum}></i></span>
         <span class="label">Orien Network<small>{t(status)}</small></span>
@@ -79,20 +94,21 @@
 </div>
 
 <style>
-  .more { height: 100%; display: grid; grid-template-rows: 50px minmax(0, 1fr); }
-  header { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 var(--traffic, 18px); border-bottom: 1px solid var(--stroke); color: var(--dim); font-size: 13px; }
+  .more { height: 100%; display: grid; grid-template-rows: 50px minmax(0, 1fr); padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  header { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 var(--traffic, 16px); border-bottom: 1px solid var(--stroke); color: var(--dim); font-size: 13px; }
   h1 { color: var(--ink); font-size: 17px; font-weight: 560; letter-spacing: -.02em; }
   .spacer { flex: 1; }
   main { overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px 24px; }
   /* Inset groups, as iOS's Settings; inside one, hairlines start at the text. */
-  section { background: var(--surface); border-radius: 12px; overflow: hidden; }
-  section + section { margin-top: 24px; }
+  section { background: var(--surface); border-radius: 14px; overflow: hidden; }
+  section + section { margin-top: 20px; }
   .row {
     width: 100%; display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 14px;
     text-align: left; color: var(--dim); -webkit-tap-highlight-color: transparent; position: relative;
   }
   .row + .row::before { content: ''; position: absolute; top: 0; right: 0; left: 54px; border-top: 1px solid var(--stroke); }
   .row:active { background: var(--selected); }
+  .row.plain { cursor: default; }
   .glyph { width: 26px; flex: none; display: grid; place-items: center; font-size: 21px; color: var(--quiet); }
   .label { flex: 1; min-width: 0; color: var(--ink); font-size: 15.5px; font-weight: 470; display: flex; flex-direction: column; gap: 2px; }
   .label strong { font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
