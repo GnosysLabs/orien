@@ -473,5 +473,6 @@
   "buy {0} ORN from a sell offer": "{0} ORN van een verkoopaanbod te kopen",
   "finish your swap on the swap board": "je ruil op het ruilbord af te ronden",
   "Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.": "Niet op het swapbord tot je het hier goedkeurt, zodat deze wallet de ORN zelf vastzet als iemand het aanneemt.",
-  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "De wallet van de verkoper zette zijn ORN niet op tijd vast, dus deze aankoop is verlopen en er is niets gekocht. SOL die ervoor verstuurd is, is teruggekomen in deze wallet."
+  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "De wallet van de verkoper zette zijn ORN niet op tijd vast, dus deze aankoop is verlopen en er is niets gekocht. SOL die ervoor verstuurd is, is teruggekomen in deze wallet.",
+  "{0} Approve this buy here so this wallet pays for it.": "{0} Keur deze aankoop hier goed zodat deze wallet ervoor betaalt."
 }

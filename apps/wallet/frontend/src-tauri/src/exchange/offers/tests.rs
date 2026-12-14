@@ -793,7 +793,7 @@ fn a_wallet_short_of_sol_keeps_the_qr_and_says_how_much_to_add() {
         Ok(())
     })
     .unwrap();
-    let rows = with_lists(&dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": "held", "orn": 5, "lamports": 5, "created": 100 } }]), &[]))).unwrap();
+    let rows = with_lists(&dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": "held", "orn": 5, "lamports": 5, "created": 100 } }]), &[9]))).unwrap();
     let row = rows.iter().find(|v| v.role == "buy").unwrap();
     assert!(!row.from_wallet && row.short_by.is_some() && row.pay_address.is_some());
 }
@@ -1003,7 +1003,7 @@ fn a_take_that_would_leave_less_than_solanas_minimum_sends_everything() {
 
 /// The buyer's rows for a taken offer, as the board's `state` has it.
 fn buyer_rows(dir: &Path, owner: &str, state: &str) -> Vec<View> {
-    with_lists(dir, |lists| Ok(views("mainnet", owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": state, "orn": 5, "lamports": 5, "created": 100 } }]), &[])))
+    with_lists(dir, |lists| Ok(views("mainnet", owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": state, "orn": 5, "lamports": 5, "created": 100 } }]), &[9])))
         .unwrap()
         .into_iter()
         .filter(|v| v.role == "buy")
@@ -1427,6 +1427,7 @@ fn an_open_offer_posted_before_this_app_keeps_its_approval() {
     let wallet_file = dir.join("test.wallet");
     approval::approve(&dir, 108, 472, &wallet_file, None).unwrap();
     approval::approve(&dir, 999, 5, &wallet_file, None).unwrap();
+    approval::as_if_old(&wallet_file);
     let board = Board { mine: Mutex::new(json!([{ "selling": true, "wallet": owner, "payout": solana::text(&[3; 32]), "offer": { "id": 108, "coin": "sol", "state": "open", "side": "sell", "orn": 472, "lamports": 20 * MIN_LAMPORTS, "created": 100 } }])) };
     let chain = Chain::new();
     let sol = chain.connect();
@@ -1622,4 +1623,62 @@ fn an_offer_that_was_posted_is_never_said_to_have_failed_for_its_approval() {
     assert_eq!(id, 77);
     let links = with_lists(&dir, |lists| Ok(lists.links.links.clone())).unwrap();
     assert!(links.iter().any(|l| l.offer == 77), "kept, so it is shown and asks for approval");
+}
+
+#[test]
+fn a_part_taken_is_paid_with_the_approval_given_for_the_offer_it_came_from() {
+    // Part 41 taken from offer 40: the approval given before taking (for
+    // 40) pays it until the part's own is kept, and isn't trimmed while
+    // the part runs.
+    let dir = folder("part-parent-approval");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let wallet_file = dir.join("test.wallet");
+    let mut link = take_link(&dir, &w, &owner, &[4; 32], None);
+    link.offer = 41;
+    link.extra.insert("parent".into(), json!(40));
+    approval::approve(&dir, 40, 5, &wallet_file, None).unwrap();
+    assert_eq!(parent_of(&link), Some(40));
+    assert_eq!(take_approval(&dir, &link), Some(None));
+    with_lists(&dir, |lists| {
+        lists.links.links.push(link);
+        Ok(())
+    })
+    .unwrap();
+    approval::as_if_old(&wallet_file);
+    // Held for this wallet on the board, the seller not locked yet.
+    let board = Board { mine: Mutex::new(json!([{ "selling": false, "offer": { "id": 41, "parent": 40, "coin": "sol", "state": "held", "orn": 5, "lamports": 5, "created": 100 } }])) };
+    let chain = Chain::new();
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    step(&env, &Fake::new(false), &owner, &wallet_file, None, None).unwrap();
+    let still = with_lists(&dir, |lists| Ok(lists.links.links.iter().any(|l| l.offer == 41 && !l.finished))).unwrap();
+    assert!(still, "the part is still running");
+    assert!(approval::approved(&dir, 40, 5, &wallet_file).is_some(), "kept while its part runs");
+}
+
+#[test]
+fn a_take_with_no_approval_kept_asks_for_it_and_finish_keeps_it() {
+    let dir = folder("take-unapproved");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let wallet_file = dir.join("test.wallet");
+    let (link, _) = own_take(&dir, &w, &owner);
+    with_lists(&dir, |lists| {
+        lists.links.links.push(link);
+        Ok(())
+    })
+    .unwrap();
+    // No approval kept for it: nothing would pay it, so it asks.
+    let rows = with_lists(&dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": "swapping", "orn": 5, "lamports": 5, "created": 100 } }]), &[]))).unwrap();
+    let row = rows.iter().find(|v| v.role == "buy" && !v.finished).unwrap();
+    assert!(row.needs_approval, "an Approve button, never \"nothing to do\"");
+    assert!(row.stage_text.as_deref().unwrap().contains("Approve this buy here"), "{:?}", row.stage_text);
+    // Finish keeps its approval, so the steps pay it.
+    let board = Board { mine: Mutex::new(json!([])) };
+    let chain = Chain::new();
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    approve_open(&env, &owner, &wallet_file, 9, None).unwrap();
+    assert!(approval::approved(&dir, 9, 5, &wallet_file).is_some());
 }

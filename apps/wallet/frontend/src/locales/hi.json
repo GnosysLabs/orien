@@ -473,5 +473,6 @@
   "buy {0} ORN from a sell offer": "बिक्री ऑफ़र से {0} ORN खरीदने",
   "finish your swap on the swap board": "स्वैप बोर्ड पर अपना स्वैप पूरा करने",
   "Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.": "जब तक आप इसे यहाँ स्वीकृत नहीं करते, यह स्वैप बोर्ड से बाहर है, ताकि कोई इसे ले तो यह वॉलेट ORN खुद लॉक कर दे।",
-  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "विक्रेता के वॉलेट ने समय पर अपने ORN लॉक नहीं किए, इसलिए यह खरीद समाप्त हो गई और कुछ नहीं खरीदा गया। इसके लिए भेजा गया SOL इस वॉलेट में वापस आ गया।"
+  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "विक्रेता के वॉलेट ने समय पर अपने ORN लॉक नहीं किए, इसलिए यह खरीद समाप्त हो गई और कुछ नहीं खरीदा गया। इसके लिए भेजा गया SOL इस वॉलेट में वापस आ गया।",
+  "{0} Approve this buy here so this wallet pays for it.": "{0} इस खरीद को यहाँ स्वीकृत करें ताकि यह वॉलेट इसका भुगतान करे।"
 }

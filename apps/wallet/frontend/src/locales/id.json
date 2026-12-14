@@ -473,5 +473,6 @@
   "buy {0} ORN from a sell offer": "membeli {0} ORN dari penawaran jual",
   "finish your swap on the swap board": "menyelesaikan penukaran Anda di papan tukar",
   "Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.": "Tidak ada di papan swap sampai kamu menyetujuinya di sini, agar dompet ini mengunci ORN sendiri saat ada yang mengambilnya.",
-  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "Dompet penjual tidak mengunci ORN-nya tepat waktu, jadi pengambilan ini kedaluwarsa dan tidak ada yang dibeli. SOL yang dikirim untuknya sudah kembali ke dompet ini."
+  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "Dompet penjual tidak mengunci ORN-nya tepat waktu, jadi pengambilan ini kedaluwarsa dan tidak ada yang dibeli. SOL yang dikirim untuknya sudah kembali ke dompet ini.",
+  "{0} Approve this buy here so this wallet pays for it.": "{0} Setujui pembelian ini di sini agar dompet ini membayarnya."
 }

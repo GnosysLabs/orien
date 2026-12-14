@@ -67,6 +67,12 @@ fn load(dir: &Path) -> BTreeMap<String, Approved> {
         let Some(approved) = all.remove(&old) else { continue };
         let Ok(offer) = old.parse::<i64>() else { continue };
         let new = slot(offer, &approved.wallet);
+        // Already given again in its slot (since): that one is newer. The
+        // old entry only goes, its password never copied over the new one.
+        if all.contains_key(&new) {
+            moved.push((old, String::new()));
+            continue;
+        }
         // The Keychain item moves first, and the old one goes only once the
         // copy reads back the same. Unreadable now (a locked Keychain): the
         // approval stays as it was, to be moved on a later try.
@@ -107,7 +113,11 @@ fn load(dir: &Path) -> BTreeMap<String, Approved> {
         let _writing = WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let _ = change(dir, |entries| {
             for (old, new) in &moved {
-                if let Some(value) = entries.remove(old) {
+                // Never over a slot written since it was read.
+                if let Some(value) = entries.remove(old)
+                    && !new.is_empty()
+                    && !entries.contains_key(new)
+                {
                     entries.insert(new.clone(), value);
                 }
             }
@@ -224,7 +234,11 @@ fn drop_cached(offer: &str) {
 static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Each approval given in this run, by slot, with its number in `GIVEN_SEQ`.
-static GIVEN: std::sync::Mutex<BTreeMap<String, u64>> = std::sync::Mutex::new(BTreeMap::new());
+static GIVEN: std::sync::Mutex<BTreeMap<String, (u64, std::time::Instant)>> = std::sync::Mutex::new(BTreeMap::new());
+
+/// How long an approval given in this run is never trimmed, whatever a
+/// step read: what it is for (a take's link) may land just after the read.
+const FRESH: std::time::Duration = std::time::Duration::from_secs(120);
 static GIVEN_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Where the approvals given so far end: a step that reads what is live
@@ -240,7 +254,7 @@ pub fn approve(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option
     let _writing = WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let key = slot(offer, wallet);
     let seq = GIVEN_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
-    GIVEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(key.clone(), seq);
+    GIVEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(key.clone(), (seq, std::time::Instant::now()));
     #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
     let kept = {
         if let Some(password) = password {
@@ -305,15 +319,33 @@ fn forget_slot(dir: &Path, key: &str) {
 
 /// Erases every approval but those for offers in `live`.
 pub fn keep_only(dir: &Path, live: &[i64]) {
-    keep_only_since(dir, live, u64::MAX);
+    trim(dir, live, u64::MAX, std::time::Duration::ZERO);
 }
 
 /// As `keep_only`, sparing approvals given after `since` (from `mark`):
-/// `live` was read before them, so their offers can't be in it yet.
+/// `live` was read before them, so their offers can't be in it yet. Nor
+/// one given in the last two minutes: a take approved just before the
+/// mark may have its link written just after the step read the links.
 pub fn keep_only_since(dir: &Path, live: &[i64], since: u64) {
+    trim(dir, live, since, FRESH);
+}
+
+/// Tests: the approvals given for `wallet` count as given long ago.
+#[cfg(test)]
+pub fn as_if_old(wallet: &Path) {
+    let end = slot(0, wallet).split_once('@').map(|(_, h)| format!("@{h}")).unwrap_or_default();
+    let long_ago = std::time::Instant::now().checked_sub(FRESH * 2).unwrap_or_else(std::time::Instant::now);
+    for (key, (_, at)) in GIVEN.lock().unwrap_or_else(|p| p.into_inner()).iter_mut() {
+        if key.ends_with(&end) {
+            *at = long_ago;
+        }
+    }
+}
+
+fn trim(dir: &Path, live: &[i64], since: u64, fresh: std::time::Duration) {
     let given = GIVEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
     for key in load(dir).into_keys().filter(|key| offer_of(key).is_none_or(|offer| !live.contains(&offer))) {
-        if given.get(&key).is_some_and(|&seq| seq > since) {
+        if given.get(&key).is_some_and(|&(seq, at)| seq > since || at.elapsed() < fresh) {
             continue;
         }
         forget_slot(dir, &key);
@@ -355,13 +387,22 @@ mod tests {
         // ...a take is approved meanwhile, before its offer is anywhere a
         // step can see it...
         let _ = approve(&dir, 4, 5, &wallet, None);
-        // ...and the step trims with what it read: only the old one goes.
+        // ...and the step trims with what it read: only the old one goes
+        // (both given long enough ago not to count as just given).
+        as_if_old(&wallet);
         keep_only_since(&dir, &[], since);
         assert_eq!(approved(&dir, 3, 5, &wallet), None);
         assert_eq!(approved(&dir, 4, 5, &wallet), Some(None), "given after the step read, so kept");
+        // Given just before a step's mark (its take's link not yet written
+        // when the step read): kept, being fresh.
+        let _ = approve(&dir, 5, 5, &wallet, None);
+        keep_only_since(&dir, &[4], mark());
+        assert_eq!(approved(&dir, 5, 5, &wallet), Some(None), "just given, so kept");
+        forget(&dir, 5, Some(&wallet));
         // The next step, which sees it live, keeps it; once ended it goes.
         keep_only_since(&dir, &[4], mark());
         assert_eq!(approved(&dir, 4, 5, &wallet), Some(None));
+        as_if_old(&wallet);
         keep_only_since(&dir, &[], mark());
         assert_eq!(approved(&dir, 4, 5, &wallet), None);
         // Given and erased from two threads at once: none is lost.
@@ -481,6 +522,23 @@ mod tests {
         assert!(back.get(slot(12, &a)).is_some() && back.get("12").is_none(), "{back}");
         assert_eq!(approved(&dir, 12, 50, &a), Some(None));
         assert_eq!(approved(&dir, 13, 5, &a), Some(None));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_old_entry_never_moves_over_an_approval_given_since() {
+        let dir = std::env::temp_dir().join(format!("approval-move-over-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let a = dir.join("a.wallet");
+        approve(&dir, 12, 80, &a, None).unwrap();
+        let mut entries = raw(&dir).unwrap();
+        entries.insert("12".into(), serde_json::json!({ "orn": 50, "wallet": a }));
+        fs::write(file(&dir), serde_json::to_vec(&entries).unwrap()).unwrap();
+        assert_eq!(approved(&dir, 12, 80, &a), Some(None), "the newer one stands");
+        let back: serde_json::Value = serde_json::from_slice(&fs::read(file(&dir)).unwrap()).unwrap();
+        assert_eq!(back[slot(12, &a)]["orn"], 80);
+        assert!(back.get("12").is_none(), "{back}");
         let _ = fs::remove_dir_all(&dir);
     }
 }

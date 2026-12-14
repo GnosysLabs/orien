@@ -473,5 +473,6 @@
   "buy {0} ORN from a sell offer": "comprar {0} ORN de una oferta de venta",
   "finish your swap on the swap board": "finalizar tu intercambio en el tablero de intercambios",
   "Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.": "Fuera del tablero de intercambios hasta que lo apruebes aquí, para que esta billetera bloquee los ORN por sí sola cuando alguien lo tome.",
-  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "La billetera del vendedor no bloqueó sus ORN a tiempo, así que esta compra caducó y no se compró nada. El SOL enviado para ella volvió a esta billetera."
+  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "La billetera del vendedor no bloqueó sus ORN a tiempo, así que esta compra caducó y no se compró nada. El SOL enviado para ella volvió a esta billetera.",
+  "{0} Approve this buy here so this wallet pays for it.": "{0} Aprueba esta compra aquí para que esta billetera la pague."
 }

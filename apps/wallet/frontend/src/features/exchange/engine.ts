@@ -113,6 +113,7 @@ export const engineTexts = [
   '{0} Your SOL is paid from this wallet; nothing to do.',
   '{0} Paying from your wallet; nothing to do.',
   '{0} Then this wallet pays by itself; nothing to do.',
+  '{0} Approve this buy here so this wallet pays for it.',
   // orien_swap: why a swap stopped
   'no reply came; the ORN came back',
   "your payout address can't be paid: {0}",
