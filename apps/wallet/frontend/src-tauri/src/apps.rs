@@ -16,7 +16,7 @@ pub(crate) fn profile_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .path()
         .data_dir()
         .map_err(|_| "profile")?
-        .join("network.orien.wallet"))
+        .join(crate::profile::FOLDER))
 }
 
 // The app window and its webview have the same label in 2.0.

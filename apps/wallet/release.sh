@@ -67,6 +67,8 @@
 # the notarized app too.
 
 set -euo pipefail
+# Never ship a test build: it keeps its own profile and Keychain items.
+unset ORIEN_TEST_ID
 cd "$(dirname "$0")"
 APP=$(pwd)
 ROOT=$(cd ../.. && pwd)

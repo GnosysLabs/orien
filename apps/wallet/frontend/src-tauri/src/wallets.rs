@@ -180,7 +180,7 @@ fn run(
             let key = biometric::name(file);
             #[cfg(target_os = "macos")]
             let _ = security_framework::passwords::delete_generic_password(
-                "network.orien.wallet.vault",
+                &crate::profile::keychain("network.orien.wallet.vault"),
                 &key,
             );
             let vault = profile.root.join("vault-keys.json");

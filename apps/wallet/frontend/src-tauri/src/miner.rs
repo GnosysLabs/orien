@@ -177,7 +177,7 @@ fn run(app: &AppHandle, generation: u64, owner: &str, action: Action) -> Result<
         .path()
         .data_dir()
         .map_err(|_| "profile")?
-        .join("network.orien.wallet");
+        .join(crate::profile::FOLDER);
     let saved = Settings::load(&dir, &old);
     let unreadable = saved.is_err();
     let mut settings = saved.unwrap_or_default();

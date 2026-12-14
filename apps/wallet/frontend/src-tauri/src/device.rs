@@ -30,7 +30,7 @@ pub fn root(app: &AppHandle) -> Result<PathBuf> {
         .path()
         .data_dir()
         .map_err(|_| "profile")?
-        .join("network.orien.wallet"))
+        .join(crate::profile::FOLDER))
 }
 
 fn path(app: &AppHandle) -> Result<PathBuf> {

@@ -1,4 +1,8 @@
-// Local arm64 / Intel build for this Mac. Never install, publish or launch it.
+// Local arm64 / Intel build for this Mac. Never install or publish it.
+// `--test` makes a fully separate test copy (Orien Wallet Test,
+// network.orien.wallet.test): its own profile folder, command-line wallet and
+// Keychain items, so launching it never touches the installed wallet. Use
+// only --test builds for click-through checks.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -8,13 +12,16 @@ if (process.platform !== 'darwin') throw new Error('Build the Mac app on macOS.'
 const root = fileURLToPath(new URL('../src-tauri/', import.meta.url));
 const target = resolve(root, 'target');
 const live = process.argv.includes('--live');
-const productName = live ? 'Orien Wallet 2.0 Live' : 'Orien Wallet 2.0';
-const identifier = live ? 'network.orien.wallet2.live' : 'network.orien.wallet2.preview';
+const test = process.argv.includes('--test');
+if (live && test) throw new Error('Pick --live or --test, not both.');
+const productName = test ? 'Orien Wallet Test' : live ? 'Orien Wallet 2.0 Live' : 'Orien Wallet 2.0';
+const identifier = test ? 'network.orien.wallet.test' : live ? 'network.orien.wallet2.live' : 'network.orien.wallet2.preview';
 const bundle = resolve(target, 'release/bundle/macos', productName + '.app');
 const env = { ...process.env, CARGO_TARGET_DIR: target };
 for (const key of Object.keys(env)) {
-  if (key.startsWith('APPLE_') || key.startsWith('TAURI_SIGNING_')) delete env[key];
+  if (key.startsWith('APPLE_') || key.startsWith('TAURI_SIGNING_') || key === 'ORIEN_TEST_ID') delete env[key];
 }
+if (test) env.ORIEN_TEST_ID = identifier;
 function run(tool, args) {
   execFileSync(tool, args, { cwd: root, stdio: 'inherit', env });
 }
