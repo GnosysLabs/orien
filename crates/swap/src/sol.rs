@@ -479,6 +479,16 @@ impl SolSwap {
                 return Ok(());
             }
         }
+        // That number went to something that is no lock at all (a payment
+        // or a claim signed just before this swap counted its number): the
+        // account is past it, and the validators agree nothing waits there.
+        // This swap's own lock would still be waiting (its secret is only
+        // ever shown after it), so it can't be this swap's.
+        let next = orien.next_seq()?;
+        if next > self.lock_from && orien.still_waiting(&lock)? == Some(false) && self.lock.is_none() {
+            self.lock_from = next;
+            return Ok(());
+        }
         // A payout address that can't be paid would make the SOL unclaimable:
         // stop before any ORN are locked.
         if payable(sol, &solana::address(&self.payout)?)?.is_none() {

@@ -439,6 +439,25 @@ fn a_whole_swap_pays_both_sides_and_sends_the_leftovers_home() {
 }
 
 #[test]
+fn a_seller_whose_lock_number_went_to_another_payment_locks_as_the_next() {
+    let w = world();
+    let mut seller =
+        SolSwap::sell(&w.seller, "test", w.buyer.me, ORN, PRICE, &solana::text(&w.payout.pubkey()), &w.fee_secret).unwrap();
+    // A claim signed a moment before took the number the swap counted on.
+    let counted = seller.lock_from;
+    w.ledger.borrow_mut().next_seq.insert(w.seller.me, counted + 1);
+    for _ in 0..3 {
+        let _ = seller.step(&w.sol, &w.seller);
+    }
+    assert_eq!(seller.stage, SolStage::WaitingForReply, "{:?}", seller.stage);
+    assert_eq!(seller.lock.unwrap().seq, counted + 1);
+    let mut buyer = w.take(&mut seller);
+    w.pay(&buyer.pay_address().unwrap(), buyer.to_pay);
+    w.step(&mut seller, &mut buyer, 6);
+    assert_eq!((buyer.stage.clone(), seller.stage.clone()), (SolStage::Done, SolStage::Done));
+}
+
+#[test]
 fn a_short_payment_waits_for_the_rest() {
     let w = world();
     let mut seller = w.sell();
