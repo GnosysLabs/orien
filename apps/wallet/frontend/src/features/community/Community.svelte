@@ -13,6 +13,9 @@
   import type { Tip } from './tips.ts';
   import { FeedState, setFeed, type FeedMemory } from './feed.svelte.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import Emblem from '../looks/Emblem.svelte';
+  import { emblemOf, named } from '../looks/looks.ts';
+  import Shop from './Shop.svelte';
   import Picture from '../messages/Picture.svelte';
   import Search from './Search.svelte';
   import Rail from './Rail.svelte';
@@ -77,7 +80,7 @@
     {#if f.nested}
       <button class="icon" aria-label={t('Back')} onclick={() => f.back()}><ArrowLeft size={16}/></button>
     {/if}
-    <h1><Users size={17}/>{v.id ? t('Post') : t('Community')}</h1>
+    <h1><Users size={17}/>{f.shopping ? 'Rays shop' : v.id ? t('Post') : t('Community')}</h1>
     <div class="drag" data-tauri-drag-region></div>
     {#if f.board}
       {#key f.you?.id}<Search bind:this={search}/>{/key}
@@ -103,6 +106,9 @@
   {#if f.status}<div class="toast" role="status">{f.status}</div>{/if}
   <div class="region" bind:clientWidth={width}>
     {#if f.board}
+      {#if f.shopping}
+        {#key f.you?.id}<Shop {narrow}/>{/key}
+      {:else}
       {#if narrow && !v.query.about && !v.id}
         <div class="tabs mobile">
           <button aria-pressed={!side} onclick={() => f.explore = false}>{t('Community')}</button>
@@ -122,9 +128,9 @@
                 </button>
               {/if}
               <div class="portrait">
-                <Avatar name={person.name} file={person.picture} size={person.banner ? 76 : 52} load={f.picture}/>
+                <Avatar name={person.name} file={person.picture} look={person.look} size={person.banner ? 76 : 52} load={f.picture}/>
               </div>
-              <h2>{person.name}</h2>
+              <h2><span use:named={person.look?.name}>{person.name}</span>{#if emblemOf(person.look)}<Emblem item={emblemOf(person.look)!} size={person.banner ? 30 : 24}/>{/if}</h2>
             </div>
           {/if}
           <div class="stream">
@@ -210,6 +216,7 @@
         {/if}
       </div>
       {/key}
+      {/if}
     {:else if !f.issue}
       <div class="empty" role="status">{t('Loading…')}</div>
     {/if}
@@ -238,7 +245,8 @@
     position: relative; display: flex; align-items: center; gap: 14px;
     padding: 22px 26px 8px; background: var(--background);
   }
-  .identity h2 { min-width: 0; font-size: 20px; letter-spacing: -.025em; }
+  .identity h2 { min-width: 0; font-size: 20px; letter-spacing: -.025em; display: flex; align-items: center; gap: 10px; }
+  .hasBanner h2 :global(.look-gradient) { filter: drop-shadow(0 1px 4px #000a); }
   .hasBanner {
     width: 100%; aspect-ratio: 3 / 1; min-height: 128px; max-height: 280px;
     padding-block: 18px; gap: 18px; background: var(--panel); border-bottom: 1px solid var(--stroke);

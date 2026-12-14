@@ -7,6 +7,8 @@
   import { units, type Profile, type Social } from '../../services/community.ts';
   import { orn, shortAddress } from '../../services/explorer.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import Emblem from '../looks/Emblem.svelte';
+  import { emblemOf, named } from '../looks/looks.ts';
   import Picture from '../messages/Picture.svelte';
   import CopyButton from '../../components/CopyButton.svelte';
   import { feed } from './feed.svelte.ts';
@@ -38,10 +40,10 @@
     {#if mini}
       <div class="top">
         <div class="banner">{#if p.banner}<Picture file={p.banner} load={f.picture}/>{/if}</div>
-        <div class="face"><Avatar name={p.name} file={p.picture} size={64} load={f.picture}/></div>
+        <div class="face"><Avatar name={p.name} file={p.picture} look={p.look} size={64} load={f.picture}/></div>
       </div>
       <div class="who">
-        <h2>{p.name}</h2>
+        <h2><span use:named={p.look?.name}>{p.name}</span>{#if emblemOf(p.look)}<Emblem item={emblemOf(p.look)!} size={21}/>{/if}</h2>
         {#if p.created}<small>Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>{/if}
       </div>
     {/if}
@@ -59,6 +61,9 @@
         {/if}
         {#if profile.takes_messages !== false}
           <button class="action" onclick={() => { if (f.verify(false)) f.actions.message({person:p}); }}>{t('Message')}</button>
+        {/if}
+        {#if !mini && f.rays?.active}
+          <button class="action" title="Buy {p.name} something from the Rays shop" onclick={() => f.openShop(p)}>Gift</button>
         {/if}
         <button class="icon" aria-label={t('More')} onclick={() => f.dialog = {kind:'moderate', person:p}}><Ellipsis size={16}/></button>
       {:else}
@@ -151,7 +156,7 @@
   .banner { height: 96px; overflow: hidden; background: linear-gradient(135deg, var(--selected), var(--panel)); }
   .face { position: absolute; left: 16px; bottom: 0; border-radius: 50%; box-shadow: 0 0 0 4px var(--rail); line-height: 0; }
   .who { margin: 8px 0 12px; min-width: 0; }
-  .who h2 { overflow-wrap: anywhere; }
+  .who h2 { overflow-wrap: anywhere; display: flex; align-items: center; gap: 7px; }
   .who small { display: block; margin-top: 2px; }
   .minibar { gap: 6px; }
   .minibar .action { min-height: 30px; font-size: 12px; padding: 0 12px; }

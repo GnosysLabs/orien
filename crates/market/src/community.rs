@@ -864,6 +864,7 @@ impl Store {
             for who in ["author", "subject"] {
                 if let Some(account) = post[who]["id"].as_i64() {
                     post[who]["badges"] = json!(self.badges(account)?);
+                    post[who]["look"] = self.look(account)?;
                 }
             }
             let id = post["id"].as_i64().unwrap_or(0);
@@ -1560,7 +1561,8 @@ impl Community {
             let (id, name, picture, verified) = row?;
             let rank = self.stats_of(id).map(|stats| stats.rank);
             let badges = store.badges(id).unwrap_or_default();
-            found.push(json!({ "name": name, "picture": picture, "verified": verified, "rank": rank, "badges": badges }));
+            let look = store.look(id).unwrap_or(Value::Null);
+            found.push(json!({ "name": name, "picture": picture, "verified": verified, "rank": rank, "badges": badges, "look": look }));
         }
         Ok(found)
     }
@@ -1666,7 +1668,8 @@ async fn board_answer(State(app): State<Arc<App>>, headers: HeaderMap) -> Result
             let verified = !store.verified_wallets(account)?.is_empty();
             let stats = board.as_ref().and_then(|b| b.accounts.get(&account).cloned());
             let social = store.social_of(None, account)?;
-            name.map(|(name, picture)| json!({ "id": account, "name": name, "picture": picture, "verified": verified, "stats": stats, "social": social }))
+            let look = store.look(account)?;
+            name.map(|(name, picture)| json!({ "id": account, "name": name, "picture": picture, "verified": verified, "stats": stats, "social": social, "look": look }))
         }
         None => None,
     };

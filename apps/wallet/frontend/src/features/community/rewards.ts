@@ -37,7 +37,7 @@ export function rewards(previous: Rays | undefined, next: Rays) {
     localStorage.setItem('rays-paid-seen',JSON.stringify([...paid].slice(-30)));
   } catch { /* Use in-memory totals when storage is disabled. */ }
   if (payout && !previous?.payouts.some(p => p.id === payout.id)) {
-    return (payout.status === 'paid' ? 'Paid ' : 'Paying ') + payout.orn + ' ORN for ' + payout.rays + ' Rays';
+    return (payout.status === 'paid' ? 'Cashed out ' : 'Cashing out ') + payout.orn + ' ORN for ' + payout.rays + ' Rays';
   }
   if ((events || previous) && received > 0) return '+' + received.toLocaleString() + ' Rays';
   if (gave) return gave.rays + ' Rays for ' + gave.to;

@@ -136,6 +136,18 @@ pub enum Request {
     Notices {},
     Seen {},
     Rays {},
+    Shop {},
+    Buy {
+        item: String,
+        to: Option<Id>,
+    },
+    Wear {
+        slot: String,
+        item: Option<String>,
+    },
+    CashOut {
+        rays: u32,
+    },
     Preference {},
     Translate {
         lang: String,
@@ -194,6 +206,13 @@ pub enum Request {
         url: String,
     },
     SignOut {},
+}
+
+fn shop_item(id: &str) -> bool {
+    (1..=40).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
 fn feed_path(
@@ -360,7 +379,7 @@ impl Request {
         if viewer.is_some()
             || matches!(
                 self,
-                Blocked {} | Notices {} | Rays {} | Preference {} | Gifs { .. }
+                Blocked {} | Notices {} | Rays {} | Shop {} | Preference {} | Gifs { .. }
             )
         {
             network.require(viewer)?;
@@ -394,6 +413,7 @@ impl Request {
             Blocked {} => return network.get("me/blocked"),
             Notices {} => return network.get("notices?room=1&reacts=1&mentions=1&social=1"),
             Rays {} => return network.get("me/rays"),
+            Shop {} => return network.get("me/shop"),
             Preference {} => return network.get("translation"),
             Translate { lang, ids }
                 if !ids.is_empty()
@@ -411,6 +431,23 @@ impl Request {
             Gifs { term, page } => return gifs(network, &term, page),
             _ if viewer.is_none() => return Err("signed-out"),
             Seen {} => ("POST", "notices/seen".into(), json!({})),
+            // Only shop item ids and slots, never art or prices: the server prices everything.
+            Buy { item, to } if shop_item(&item) => {
+                ("POST", "me/shop/buy".into(), json!({"item":item,"to":to}))
+            }
+            Wear { slot, item }
+                if matches!(slot.as_str(), "name" | "frame" | "bubble" | "emblem")
+                    && item.as_deref().is_none_or(shop_item) =>
+            {
+                (
+                    "POST",
+                    "me/shop/wear".into(),
+                    json!({"slot":slot,"item":item}),
+                )
+            }
+            CashOut { rays } if (1..=100_000).contains(&rays) => {
+                ("POST", "me/rays/cashout".into(), json!({"rays":rays}))
+            }
             SetTranslation { on } => ("POST", "translation".into(), json!({"on":on})),
             Upload { data } => {
                 let bytes = image_bytes(&data)?;
@@ -540,6 +577,8 @@ mod tests {
             serde_json::from_value::<Request>(json!({"kind":"feed","only":"people","path":"me"}))
                 .is_err()
         );
+        assert!(shop_item("frame-eclipse") && !shop_item("../me") && !shop_item(""));
+        assert!(serde_json::from_value::<Request>(json!({"kind":"cash_out","rays":-5})).is_err());
         assert!(on_klipy("https://static2.klipy.com/g.gif"));
         assert!(!on_klipy("https://static.klipy.com.other.com/g.gif"));
         assert!(image_bytes("file:///tmp/example").is_err());
