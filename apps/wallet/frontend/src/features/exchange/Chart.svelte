@@ -47,7 +47,9 @@
     return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
   };
   const when = (time: number) => new Date(time * 1000).toLocaleString(settings.language, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+  // A label over the first candles would be cut by the edge, so it is left out.
   const tick = (time: number, kind: number) => {
+    if (list[2] && time <= localTime(list[2].t, new Date().getTimezoneOffset())) return "";
     const at = new Date(time * 1000);
     if (kind === 2) return at.toLocaleDateString(settings.language, { month: 'short', day: 'numeric', timeZone: 'UTC' });
     if (kind !== 3) return null;
@@ -58,7 +60,7 @@
   let fitting = false;
   // All the candles, with a little room before the first so its date shows.
   function fit() {
-    if (list.length) chart?.timeScale().setVisibleLogicalRange({ from: -1.5, to: list.length + 2 });
+    if (list.length) chart?.timeScale().setVisibleLogicalRange({ from: -0.5, to: list.length + 2 });
   }
   function build() {
     if (!canvas || chart) return;
@@ -75,7 +77,7 @@
     });
     candleSeries = chart.addSeries(CandlestickSeries, {
       borderVisible: false,
-      priceFormat: { type: 'custom', minMove: 1e-9, formatter: (p: number) => price(p) },
+      priceFormat: { type: 'custom', minMove: 1e-9, formatter: (p: number) => (p < 0 ? '' : price(p)) },
       autoscaleInfoProvider: () => {
         const range = chartRange(list);
         return range ? { priceRange: { minValue: range.min, maxValue: range.max } } : null;
@@ -107,7 +109,7 @@
     });
     candleSeries.applyOptions({
       upColor: mix(col.good, col.dim, 0.18), downColor: mix(col.bad, col.dim, 0.35), wickUpColor: mix(col.good, col.dim, 0.18), wickDownColor: mix(col.bad, col.dim, 0.35),
-      priceFormat: { type: 'custom', minMove: 1e-9, formatter: (p: number) => price(p) },
+      priceFormat: { type: 'custom', minMove: 1e-9, formatter: (p: number) => (p < 0 ? '' : price(p)) },
     });
     const end = list[list.length - 1];
     const next = JSON.stringify([session.frame, list.length, end?.t, end?.c, shownMoney, session.rates[shownMoney === 'sol' ? 'usd' : shownMoney]]);
