@@ -1,6 +1,8 @@
 <script lang="ts">
   import Ray from '../../components/Ray.svelte';
+  import Store from '@lucide/svelte/icons/store';
   import Trophy from '@lucide/svelte/icons/trophy';
+  import Wallet from '@lucide/svelte/icons/wallet';
   import { display } from '../../preferences.svelte.ts';
   import { units } from '../../services/community.ts';
   import { shortAddress } from '../../services/explorer.ts';
@@ -46,8 +48,8 @@
     <div class="line muted streak">Streak {#each rays.streak as lit}<i class:lit></i>{/each}</div>
     {#if rays.today >= rays.daily_cap}<p>Full sun today. Back tomorrow.</p>{/if}
     <div class="line spend">
-      <button class="action tiny" onclick={() => f.openShop()}>Shop</button>
-      <button class="action tiny" onclick={() => f.dialog = {kind:'rays', cash:true}}>Cash out</button>
+      <button class="action tiny" onclick={() => f.openShop()}><Store size={14}/>Shop</button>
+      <button class="action tiny" onclick={() => f.dialog = {kind:'rays', cash:true}}><Wallet size={14}/>Cash out</button>
     </div>
   </section>
 {/if}
@@ -88,7 +90,8 @@
 <style>
   progress { height: 6px; accent-color: #db9a3c; }
   .streak { margin-top: 9px; }
-  .spend { margin-top: 13px; gap: 6px; }
+  .spend { margin-top: 13px; gap: 6px; justify-content: center; }
+  .spend .action { gap: 6px; }
   i { width: 8px; height: 8px; border-radius: 50%; background: var(--selected); }
   i.lit { background: #db9a3c; }
 </style>
