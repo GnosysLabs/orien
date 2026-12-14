@@ -1051,9 +1051,10 @@ pub fn post_offer(env: &Env, owner: &str, wallet_file: &Path, orn: u64, lamports
             }
             Ok(())
         })?;
-        // Posted either way: an approval that couldn't be kept is said, and
-        // the offer asks for it on the Orders list.
-        approve(id, had + orn)?;
+        // Posted either way: an approval that couldn't be kept never fails
+        // the post (a retry would post again); the offer asks for it on
+        // the Orders list.
+        let _ = approve(id, had + orn);
         return Ok(id);
     }
     let posted = env.market.board_post("swaps", json!({ "coin": "sol", "orn": orn, "lamports": lamports, "payout": payout, "wallet": owner, "swap_version": 5 }))?;
@@ -1062,7 +1063,7 @@ pub fn post_offer(env: &Env, owner: &str, wallet_file: &Path, orn: u64, lamports
         add_link(lists, link(id));
         Ok(())
     })?;
-    approve(id, orn)?;
+    let _ = approve(id, orn);
     Ok(id)
 }
 
@@ -1257,7 +1258,10 @@ pub fn take_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64, orn: u
                 auto: Default::default(),
                 pending: false,
                 cancelled: None,
-                extra: Default::default(),
+                // A part taken is an offer of its own: the offer it came
+                // from is kept, whose approval (given before taking) pays it
+                // until the part's own is kept.
+                extra: if id == offer { Default::default() } else { serde_json::Map::from_iter([("parent".to_string(), json!(offer))]) },
             },
         );
         Ok(())
@@ -1634,7 +1638,7 @@ fn pay_takes(env: &Env, owner: &str, lists: &mut Lists, mine: &Value, approved: 
         link.to_pay = to_pay;
         let secret = match approved {
             Some(ok) => Some(ok.own_secret),
-            None => approval::approved(env.dir, link.offer, link.orn, &link.wallet).and_then(|password| grants.get(&password).map(|g| g.own_secret)),
+            None => take_approval(env.dir, link).and_then(|password| grants.get(&password).map(|g| g.own_secret)),
         };
         if let Some(secret) = secret
             && let Err(error) = auto_pay(env.sol, &secret, link)
@@ -1642,6 +1646,17 @@ fn pay_takes(env: &Env, owner: &str, lists: &mut Lists, mine: &Value, approved: 
             eprintln!("swap board SOL offer {}: {error}", link.offer);
         }
     }
+}
+
+/// The offer a taken part came from, if it is a part.
+pub fn parent_of(link: &Link) -> Option<i64> {
+    link.extra.get("parent").and_then(|p| p.as_i64())
+}
+
+/// What unlocks the wallet to pay `link`, a take: its own approval, or
+/// the one given for the offer it was taken from (before taking).
+fn take_approval(dir: &Path, link: &Link) -> Option<Option<String>> {
+    approval::approved(dir, link.offer, link.orn, &link.wallet).or_else(|| parent_of(link).and_then(|p| approval::approved(dir, p, link.orn, &link.wallet)))
 }
 
 /// What a step made of the offers.
@@ -1699,6 +1714,9 @@ pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, appro
         let whole = lists.unknown.0.is_empty() && lists.unknown.1.is_empty();
         if let (true, Some(orders), true) = (mine.is_array(), orders, whole) {
             let mut live: Vec<i64> = lists.links.links.iter().filter(|l| !l.finished).map(|l| l.offer).collect();
+            // A part still running keeps the approval of the offer it came
+            // from, which pays it while its own isn't kept.
+            live.extend(lists.links.links.iter().filter(|l| !l.finished).filter_map(parent_of));
             // Every offer of this wallet's still on the board, as 1.x kept
             // them: one posted before this app (or elsewhere) has no link
             // until it is taken, and wiping its approval left each part
@@ -1739,6 +1757,8 @@ pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, appro
             })
             .map(|l| l.offer)
             .chain(own_open(&items, owner).filter(|(id, orn)| approval::approved(env.dir, *id, *orn, wallet_file).is_some()).map(|(id, _)| id))
+            // Takes this wallet can pay by itself.
+            .chain(lists.links.links.iter().filter(|l| !l.selling && l.owner == owner && !l.finished && l.taken.is_some() && take_approval(env.dir, l).is_some()).map(|l| l.offer))
             .collect();
         // Said once the lists are let go: the Market may be slow to answer.
         let ready = device(&mut lists.links).ok().map(|device| (device, items.clone(), approved_offers.clone()));
@@ -1959,6 +1979,14 @@ pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine
         v.short_by = short.then(|| show_sol(link.auto.short_by));
         v.problem = link.auto.failed.clone().or(v.problem.take());
         let seller = if v.stage == "pay" { "The seller's ORN are locked." } else { "Waiting for the seller's wallet to lock their ORN." };
+        // Its approval couldn't be kept here: nothing would pay it, so the
+        // person is asked (Finish pays it and keeps the approval).
+        if link.auto.paid.is_none() && !approved_offers.contains(&link.offer) {
+            v.needs_approval = true;
+            v.from_wallet = false;
+            v.stage_text = Some(format!("{seller} Approve this buy here so this wallet pays for it."));
+            continue;
+        }
         v.stage_text = Some(if short {
             format!("This wallet's Solana balance is {} SOL short. Add it to this wallet's Solana address and this app pays by itself.", show_sol(link.auto.short_by))
         } else if link.auto.paid.is_some() {
@@ -2065,6 +2093,14 @@ pub fn approve_open(env: &Env, owner: &str, wallet_file: &Path, offer: i64, pass
     let mine = fetch_mine(env.market)?;
     let items = mine.as_array().cloned().unwrap_or_default();
     if let Some((_, orn)) = own_open(&items, owner).find(|(id, _)| *id == offer) {
+        approval::approve(env.dir, offer, orn, wallet_file, password)?;
+    }
+    // A take of this wallet's whose approval wasn't kept: kept now, so the
+    // steps pay it.
+    let take = with_lists(env.dir, |lists| {
+        Ok(lists.links.links.iter().find(|l| l.offer == offer && l.owner == owner && !l.selling && !l.finished && l.taken.is_some()).map(|l| l.orn))
+    })?;
+    if let Some(orn) = take {
         approval::approve(env.dir, offer, orn, wallet_file, password)?;
     }
     Ok(())

@@ -649,5 +649,8 @@
   "repost taken back": "repost retiré",
   "unfollowed": "abonnement retiré",
   "message removed": "message supprimé",
-  "answer removed": "réponse supprimée"
+  "answer removed": "réponse supprimée",
+  "Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.": "Retiré du tableau d'échange jusqu'à ce que tu l'approuves ici, pour que ce portefeuille verrouille les ORN tout seul quand quelqu'un le prend.",
+  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "Le portefeuille du vendeur n'a pas verrouillé ses ORN à temps, donc cette prise a expiré et rien n'a été acheté. Le SOL envoyé pour elle est revenu dans ce portefeuille.",
+  "{0} Approve this buy here so this wallet pays for it.": "{0} Approuve cet achat ici pour que ce portefeuille le paie."
 }
