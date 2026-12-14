@@ -172,5 +172,7 @@
   "Hide password": "Masquer le mot de passe",
   "I saved my words": "J’ai noté mes mots",
   "{0} of 24 words": "{0} mots sur 24",
-  "Recovery words": "Mots de récupération"
+  "Recovery words": "Mots de récupération",
+  "From their Orien Network profile, with all their wallets.": "Depuis son profil Orien Network, avec tous ses portefeuilles.",
+  "{0} wallets": "{0} portefeuilles"
 }

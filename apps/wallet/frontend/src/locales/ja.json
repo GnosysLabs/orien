@@ -172,5 +172,7 @@
   "Hide password": "パスワードを隠す",
   "I saved my words": "単語を控えました",
   "{0} of 24 words": "24語中{0}語",
-  "Recovery words": "リカバリーワード"
+  "Recovery words": "リカバリーワード",
+  "From their Orien Network profile, with all their wallets.": "相手の Orien Network プロフィールから、すべてのウォレットと一緒に。",
+  "{0} wallets": "{0} 個のウォレット"
 }

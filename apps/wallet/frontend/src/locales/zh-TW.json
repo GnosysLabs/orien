@@ -172,5 +172,7 @@
   "Hide password": "隱藏密碼",
   "I saved my words": "我已記下這些詞",
   "{0} of 24 words": "24 個詞中的 {0} 個",
-  "Recovery words": "復原詞"
+  "Recovery words": "復原詞",
+  "From their Orien Network profile, with all their wallets.": "來自對方的 Orien Network 個人檔案，包含其所有錢包。",
+  "{0} wallets": "{0} 個錢包"
 }
