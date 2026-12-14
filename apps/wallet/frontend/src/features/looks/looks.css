@@ -17,6 +17,9 @@
 .look-hex, .look-hex > * { clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
 .look-notch, .look-notch > * { clip-path: polygon(22% 0, 100% 0, 100% 78%, 78% 100%, 0 100%, 0 22%); }
 .look-hex, .look-notch { background: var(--look-tone); }
+/* A shaped frame replaces the round picture, so a round ring around it (a
+   look-seat, like the cut-out on a banner) is dropped too. */
+.look-seat:has(.look-hex, .look-notch) { border-radius: 0 !important; box-shadow: none !important; }
 .look-orbit, .look-prism { background: #ffffff24; }
 .look-orbit::before, .look-prism::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
   background: conic-gradient(transparent 0 45%, var(--look-tone) 88%, #fff 93%, transparent 94%); animation: look-spin 2.6s linear infinite; }

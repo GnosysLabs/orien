@@ -207,7 +207,7 @@
           </section>
           <section class="mini">
             <div class="cover">{#if who.banner}<Picture file={who.banner} load={f.picture}/>{/if}</div>
-            <div class="face"><Avatar name={who.name} file={who.picture} look={preview} load={f.picture} size={58}/></div>
+            <div class="face look-seat"><Avatar name={who.name} file={who.picture} look={preview} load={f.picture} size={58}/></div>
             <h2><span use:named={preview.name}>{who.name}</span>{#if sign}<Emblem item={sign} size={20}/>{/if}</h2>
             {#if sign}<small>{sign.label} · {sign.dates}</small>{/if}
           </section>

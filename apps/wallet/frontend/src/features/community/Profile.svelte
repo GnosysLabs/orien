@@ -40,7 +40,7 @@
     {#if mini}
       <div class="top">
         <div class="banner">{#if p.banner}<Picture file={p.banner} load={f.picture}/>{/if}</div>
-        <div class="face"><Avatar name={p.name} file={p.picture} look={p.look} size={64} load={f.picture}/></div>
+        <div class="face look-seat"><Avatar name={p.name} file={p.picture} look={p.look} size={64} load={f.picture}/></div>
       </div>
       <div class="who">
         <h2><span use:named={p.look?.name}>{p.name}</span>{#if emblemOf(p.look)}<Emblem item={emblemOf(p.look)!} size={21}/>{/if}</h2>
