@@ -255,5 +255,6 @@
   "L": "L",
   "C": "C",
   "Vol": "거래량",
-  "Other exchanges": "다른 거래소"
+  "Other exchanges": "다른 거래소",
+  "There are no buy orders on the book yet. A sale fills buy orders that people have posted, so someone has to place a buy first.": "호가창에 아직 매수 주문이 없습니다. 판매는 다른 사람이 올린 매수 주문을 체결하므로, 먼저 누군가 매수 주문을 내야 합니다."
 }

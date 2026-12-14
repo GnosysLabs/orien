@@ -255,5 +255,6 @@
   "L": "L",
   "C": "C",
   "Vol": "Vol",
-  "Other exchanges": "Bursa lain"
+  "Other exchanges": "Bursa lain",
+  "There are no buy orders on the book yet. A sale fills buy orders that people have posted, so someone has to place a buy first.": "Belum ada order beli di buku pesanan. Penjualan memenuhi order beli yang dipasang orang lain, jadi seseorang harus membuat order beli lebih dulu."
 }

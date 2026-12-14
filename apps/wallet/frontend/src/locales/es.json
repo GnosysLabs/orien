@@ -255,5 +255,6 @@
   "L": "L",
   "C": "C",
   "Vol": "Vol",
-  "Other exchanges": "Otros exchanges"
+  "Other exchanges": "Otros exchanges",
+  "There are no buy orders on the book yet. A sale fills buy orders that people have posted, so someone has to place a buy first.": "Todavía no hay órdenes de compra en el libro. Una venta completa órdenes de compra que otras personas han publicado, así que alguien tiene que crear una compra primero."
 }

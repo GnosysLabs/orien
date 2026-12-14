@@ -247,6 +247,17 @@ pub struct BookPart {
     pub lock_from: Option<String>,
     pub lock_seq: Option<u64>,
     pub created: u64,
+    /// The seller's standing sell order this part was bought from, if it
+    /// was: the Market reserved it for that seller only.
+    pub listing: Option<i64>,
+    /// For the seller of a part bought from their sell order, to find the
+    /// buyer's order on Solana (never in any other answer).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order_pubkey: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub buyer_orien: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub buyer_name: Option<String>,
 }
 
 const ORDER: &str = "SELECT o.id, o.buyer, a.name, a.picture,
@@ -275,7 +286,7 @@ fn order_row(r: &rusqlite::Row) -> rusqlite::Result<BookOrder> {
     })
 }
 
-const PART: &str = "SELECT id, order_id, idx, hash, seller, seller_sol, orn, lamports, state, lock_from, lock_seq, created FROM book_parts";
+const PART: &str = "SELECT id, order_id, idx, hash, seller, seller_sol, orn, lamports, state, lock_from, lock_seq, created, listing FROM book_parts";
 
 fn part_row(r: &rusqlite::Row) -> rusqlite::Result<BookPart> {
     Ok(BookPart {
@@ -291,6 +302,10 @@ fn part_row(r: &rusqlite::Row) -> rusqlite::Result<BookPart> {
         lock_from: r.get(9)?,
         lock_seq: r.get::<_, Option<i64>>(10)?.map(|n| n as u64),
         created: r.get::<_, i64>(11)? as u64,
+        listing: r.get(12)?,
+        order_pubkey: None,
+        buyer_orien: None,
+        buyer_name: None,
     })
 }
 
@@ -340,6 +355,32 @@ impl Store {
         if !has {
             self.db.execute("ALTER TABLE book_parts ADD COLUMN late_alerted INTEGER", [])?;
         }
+        // The seller's standing sell order a part was bought from.
+        let has: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('book_parts') WHERE name = 'listing'", [], |r| r.get(0))?;
+        if !has {
+            self.db.execute("ALTER TABLE book_parts ADD COLUMN listing INTEGER", [])?;
+        }
+        self.db.execute_batch(
+            "-- What each buy order taken from a standing sell order took from it, so a
+             -- part that lapses puts it back. taking: the order is made, its part is not
+             -- yet; live: the part is reserved for the seller; done; lapsed; failed.
+             CREATE TABLE IF NOT EXISTS listing_takes (
+                 order_id INTEGER PRIMARY KEY REFERENCES book_orders(id) ON DELETE CASCADE,
+                 listing INTEGER NOT NULL,
+                 orn INTEGER NOT NULL,
+                 lamports INTEGER NOT NULL,
+                 part INTEGER,
+                 state TEXT NOT NULL,
+                 created INTEGER NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS listing_takes_state ON listing_takes(state, created);
+             -- Sellers who left a part to lapse: none of their sell orders is listed
+             -- until they refresh.
+             CREATE TABLE IF NOT EXISTS listing_holds (
+                 account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                 at INTEGER NOT NULL
+             );",
+        )?;
         Ok(())
     }
 
@@ -409,8 +450,156 @@ impl Store {
         let mut stmt = self.db.prepare(&format!("{ORDER} WHERE o.buyer = ?1 ORDER BY o.updated DESC LIMIT 50"))?;
         let orders = stmt.query_map([account], order_row)?.collect::<rusqlite::Result<_>>()?;
         let mut stmt = self.db.prepare(&format!("{PART} WHERE seller = ?1 ORDER BY updated DESC LIMIT 50"))?;
-        let parts = stmt.query_map([account], part_row)?.collect::<rusqlite::Result<_>>()?;
+        let mut parts: Vec<BookPart> = stmt.query_map([account], part_row)?.collect::<rusqlite::Result<_>>()?;
+        // A part bought from the seller's own sell order says which buy order it
+        // is on Solana and who bought; any other part says no more than before.
+        for part in parts.iter_mut().filter(|p| p.listing.is_some()) {
+            if let Some(order) = self.book_order(part.order)? {
+                part.order_pubkey = Some(order.order_pubkey);
+                part.buyer_orien = Some(order.buyer_orien);
+                part.buyer_name = Some(order.buyer_name);
+            }
+        }
         Ok((orders, parts))
+    }
+
+    // ---- Standing sell orders ----------------------------------------------
+
+    /// Takes `orn` for `paid` lamports out of sell order `listing` for buy
+    /// order `order`, in one step that cannot oversell: the order is only
+    /// taken from if it still holds exactly `had` (ORN, lamports).
+    fn claim_listing(&self, order: i64, listing: i64, orn: u64, paid: u64, had: (u64, u64)) -> Result<()> {
+        let tx = self.db.unchecked_transaction()?;
+        let at = now();
+        let changed = tx.execute(
+            "UPDATE swap_offers SET orn = orn - ?2, sats = sats - ?3,
+                 state = CASE WHEN orn - ?2 = 0 THEN 'sold' ELSE state END, updated = ?4
+             WHERE id = ?1 AND state = 'open' AND book = 1 AND orn = ?5 AND sats = ?6",
+            params![listing, orn as i64, paid as i64, at, had.0 as i64, had.1 as i64],
+        )?;
+        if changed == 0 {
+            bail!("someone took from this sell order a moment ago");
+        }
+        tx.execute(
+            "INSERT INTO listing_takes (order_id, listing, orn, lamports, part, state, created) VALUES (?1, ?2, ?3, ?4, NULL, 'taking', ?5)",
+            params![order, listing, orn as i64, paid as i64, at],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Gives a take back to its sell order (if it is still there to be given
+    /// back to), and with `pause` stops listing that seller until they refresh.
+    fn restore_listing(&self, order: i64, state: &str, pause: bool) -> Result<Option<(i64, i64)>> {
+        let take: Option<(i64, i64, i64, String)> = self
+            .db
+            .query_row("SELECT listing, orn, lamports, state FROM listing_takes WHERE order_id = ?1", [order], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .optional()?;
+        let Some((listing, orn, lamports, was)) = take else { return Ok(None) };
+        if !matches!(was.as_str(), "taking" | "live") {
+            return Ok(None);
+        }
+        let tx = self.db.unchecked_transaction()?;
+        tx.execute(
+            "UPDATE listing_takes SET state = ?2 WHERE order_id = ?1 AND state IN ('taking', 'live')",
+            params![order, state],
+        )?;
+        // A withdrawn sell order stays withdrawn.
+        tx.execute(
+            "UPDATE swap_offers SET orn = orn + ?2, sats = sats + ?3, state = 'open', updated = ?4
+             WHERE id = ?1 AND book = 1 AND state IN ('open', 'sold')",
+            params![listing, orn, lamports, now()],
+        )?;
+        let seller: Option<i64> = tx.query_row("SELECT seller FROM swap_offers WHERE id = ?1", [listing], |r| r.get(0)).optional()?;
+        if pause && let Some(seller) = seller {
+            tx.execute("INSERT OR IGNORE INTO listing_holds (account, at) VALUES (?1, ?2)", params![seller, now()])?;
+        }
+        tx.commit()?;
+        Ok(seller.map(|seller| (seller, listing)))
+    }
+
+    /// Whether the seller's sell orders are off the book after a lapse.
+    pub fn listings_paused(&self, account: i64) -> Result<bool> {
+        Ok(self.db.query_row("SELECT EXISTS (SELECT 1 FROM listing_holds WHERE account = ?1)", [account], |r| r.get(0))?)
+    }
+
+    /// The seller puts their sell orders back on the book after a lapse.
+    pub fn refresh_listings(&self, account: i64) -> Result<bool> {
+        Ok(self.db.execute("DELETE FROM listing_holds WHERE account = ?1", [account])? > 0)
+    }
+
+    /// Takes from sell orders that one buyer has under way.
+    fn takes_under_way(&self, buyer: i64) -> Result<i64> {
+        Ok(self.db.query_row(
+            "SELECT COUNT(*) FROM listing_takes t JOIN book_orders o ON o.id = t.order_id WHERE o.buyer = ?1 AND t.state IN ('taking', 'live')",
+            [buyer],
+            |r| r.get(0),
+        )?)
+    }
+
+    /// The order and part of a take from a sell order already made for this
+    /// Solana order (the buyer's wallet asking again after a crash).
+    fn take_of_pubkey(&self, buyer: i64, order_pubkey: &str) -> Result<Option<(BookOrder, Option<BookPart>, String)>> {
+        let row: Option<(i64, Option<i64>, String)> = self
+            .db
+            .query_row(
+                "SELECT o.id, t.part, t.state FROM book_orders o JOIN listing_takes t ON t.order_id = o.id WHERE o.order_pubkey = ?1 AND o.buyer = ?2",
+                params![order_pubkey, buyer],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?;
+        let Some((id, part, state)) = row else { return Ok(None) };
+        let order = self.book_order(id)?.ok_or_else(|| anyhow!("just read"))?;
+        let part = match part {
+            Some(part) => self.book_part(part)?,
+            None => None,
+        };
+        Ok(Some((order, part, state)))
+    }
+
+    fn live_take(&self, order: i64, part: i64) -> Result<()> {
+        self.db.execute("UPDATE listing_takes SET part = ?2, state = 'live' WHERE order_id = ?1 AND state = 'taking'", params![order, part])?;
+        Ok(())
+    }
+
+    /// Settles what the takes from sell orders came to, from their parts:
+    /// a part paid is done; one that lapsed gives its ORN back to the sell
+    /// order, and, when its seller never locked, takes that seller off the
+    /// book until they refresh; a take whose part was never made (a crash)
+    /// is given back too. Returns the sellers to tell: (account, listing, orn).
+    pub fn finish_listing_takes(&self) -> Result<Vec<(i64, i64, u64)>> {
+        let rows: Vec<(i64, Option<String>, Option<i64>, String, i64, i64)> = {
+            let mut stmt = self.db.prepare(
+                "SELECT t.order_id, p.state, p.lock_seq, t.state, t.created, t.orn
+                 FROM listing_takes t LEFT JOIN book_parts p ON p.id = t.part
+                 WHERE t.state IN ('taking', 'live')",
+            )?;
+            stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?.collect::<rusqlite::Result<_>>()?
+        };
+        let mut told = Vec::new();
+        for (order, part_state, lock_seq, state, created, orn) in rows {
+            match (state.as_str(), part_state.as_deref()) {
+                ("live", Some("done")) => {
+                    self.db.execute("UPDATE listing_takes SET state = 'done' WHERE order_id = ?1", [order])?;
+                }
+                ("live", Some("released" | "failed")) => {
+                    // Their lock never came: that seller lapsed. Their lock did
+                    // come and Solana's time ran out first: not their fault.
+                    let at_fault = lock_seq.is_none();
+                    if let Some((seller, listing)) = self.restore_listing(order, "lapsed", at_fault)?
+                        && at_fault
+                    {
+                        told.push((seller, listing, orn as u64));
+                    }
+                }
+                ("taking", None) if now() > created as u64 + 600 => {
+                    self.restore_listing(order, "failed", false)?;
+                    self.close_book_order(order, "cancelled")?;
+                }
+                _ => {}
+            }
+        }
+        Ok(told)
     }
 
     pub fn book_part(&self, id: i64) -> Result<Option<BookPart>> {
@@ -445,12 +634,12 @@ impl Store {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn insert_book_part(&self, order: i64, index: usize, hash: &[u8; 32], seller: i64, seller_sol: &str, orn: u64, lamports: u64) -> Result<BookPart> {
+    fn insert_book_part(&self, order: i64, index: usize, hash: &[u8; 32], seller: i64, seller_sol: &str, orn: u64, lamports: u64, listing: Option<i64>) -> Result<BookPart> {
         let at = now();
         self.db.execute(
-            "INSERT INTO book_parts (order_id, idx, hash, seller, seller_sol, orn, lamports, state, created, updated)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'reserved', ?8, ?8)",
-            params![order, index as i64, hex::encode(hash), seller, seller_sol, orn as i64, lamports as i64, at],
+            "INSERT INTO book_parts (order_id, idx, hash, seller, seller_sol, orn, lamports, state, created, updated, listing)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'reserved', ?8, ?8, ?9)",
+            params![order, index as i64, hex::encode(hash), seller, seller_sol, orn as i64, lamports as i64, at, listing],
         )?;
         self.book_part(self.db.last_insert_rowid())?.ok_or_else(|| anyhow!("just written"))
     }
@@ -538,6 +727,11 @@ static RESERVING: Mutex<()> = Mutex::new(());
 /// on Solana under a secret not used before. Returns the part, whose hash
 /// the seller's ORN lock must use. Blocking: call from a blocking task.
 pub fn reserve(app: &crate::api::App, chain: &dyn BookChain, id: i64, seller: i64, seller_sol: &Pubkey, orn: u64) -> Result<BookPart> {
+    reserve_for(app, chain, id, seller, seller_sol, orn, None)
+}
+
+/// [`reserve`], for a part bought from `listing` (a standing sell order).
+pub fn reserve_for(app: &crate::api::App, chain: &dyn BookChain, id: i64, seller: i64, seller_sol: &Pubkey, orn: u64, listing: Option<i64>) -> Result<BookPart> {
     let _one = RESERVING.lock().unwrap_or_else(|p| p.into_inner());
     let order = app.store_lock().book_order(id)?.ok_or_else(|| anyhow!("there is no such order"))?;
     if order.state != "open" {
@@ -564,12 +758,104 @@ pub fn reserve(app: &crate::api::App, chain: &dyn BookChain, id: i64, seller: i6
     let secrets = app.store_lock().book_secrets(id)?;
     let index = app.store_lock().book_free_index(id, acct.used)?.ok_or_else(|| anyhow!("that order has no parts left to give"))?;
     let hash = secrets.hash(index);
-    let part = app.store_lock().insert_book_part(id, index, &hash, seller, &solana::text(seller_sol), orn, lamports)?;
+    let part = app.store_lock().insert_book_part(id, index, &hash, seller, &solana::text(seller_sol), orn, lamports, listing)?;
     if let Err(e) = chain.fill(&order_pk, index, &hash, &secrets.proof(index), seller_sol, orn, acct.terms.max_fill_window) {
         app.store_lock().set_book_part(part.id, "failed")?;
         return Err(e.context("Solana didn't take the part"));
     }
     Ok(part)
+}
+
+/// Serializes takes from standing sell orders, so two buyers never take the
+/// same ORN twice (the sell order is also changed only if it is unchanged).
+static TAKING: Mutex<()> = Mutex::new(());
+
+/// Most takes from sell orders one buyer may have under way.
+pub const MAX_TAKES: i64 = 5;
+
+/// A buyer's new buy order (already on Solana, secrets given) bought from
+/// sell order `listing`: the sell order gives up exactly the order's ORN,
+/// and this server reserves that part, on Solana, for that sell order's
+/// seller only and at the seller's own payout address. Each refusal begins
+/// "listing:", so a wallet knows to cancel its order. On any failure
+/// nothing is taken and the order is closed here (the buyer's wallet
+/// cancels it on Solana). Blocking.
+#[allow(clippy::too_many_arguments)]
+pub fn take_listing(
+    app: &crate::api::App,
+    chain: &dyn BookChain,
+    buyer: i64,
+    order_pubkey: &str,
+    acct: &BookAccount,
+    secrets: &[[u8; 32]],
+    filler: &Pubkey,
+    listing_id: i64,
+    seller_holds: Option<u64>,
+) -> Result<(BookOrder, BookPart)> {
+    let refuse = |why: &str| anyhow!("listing: {why}");
+    let _one = TAKING.lock().unwrap_or_else(|p| p.into_inner());
+    // The wallet asking again after a crash gets what was made, never a second take.
+    if let Some((order, part, state)) = app.store_lock().take_of_pubkey(buyer, order_pubkey)? {
+        return match (state.as_str(), part) {
+            ("live" | "done", Some(part)) => Ok((order, part)),
+            _ => Err(refuse("that take did not go through")),
+        };
+    }
+    let (offer, payout, wallet, taking) = {
+        let store = app.store_lock();
+        (store.swap_offer(listing_id)?, store.offer_payout(listing_id)?, store.offer_wallet(listing_id)?, store.takes_under_way(buyer)?)
+    };
+    let offer = offer.ok_or_else(|| refuse("that sell order is gone"))?;
+    if !offer.book || offer.side != "sell" || offer.coin != "sol" || offer.state != "open" {
+        return Err(refuse("that sell order is gone"));
+    }
+    if offer.paused {
+        return Err(refuse("that seller's orders are paused"));
+    }
+    if offer.seller == buyer {
+        return Err(refuse("this is your own sell order"));
+    }
+    // Only the seller's wallet, open and approved, can lock the ORN: a seller
+    // who isn't there would only hold the buyer's SOL up.
+    if !offer.seller_online {
+        return Err(refuse("the seller's Orien Wallet isn't open right now. Try again later"));
+    }
+    let (Some(payout), Some(_wallet)) = (payout, wallet) else { return Err(refuse("that sell order is damaged")) };
+    if let Some(held) = seller_holds
+        && held < acct.terms.orn_total
+    {
+        return Err(refuse("the seller's wallet no longer holds enough ORN"));
+    }
+    if taking >= MAX_TAKES {
+        return Err(refuse("you have 5 takes under way already: let one finish"));
+    }
+    let seller_sol = solana::address(&payout).map_err(|_| refuse("that sell order is damaged"))?;
+    let orn = acct.terms.orn_total;
+    if orn > offer.orn {
+        return Err(refuse("that sell order has less left than you asked for"));
+    }
+    let paid = book::listing_take(offer.lamports, offer.orn, orn).map_err(|why| refuse(why))?;
+    if acct.terms.lamports_total < paid {
+        return Err(refuse("your order pays less than that sell order's price"));
+    }
+    // The order is registered, then taken from the sell order, then reserved.
+    let order = app.store_lock().post_book_order(buyer, order_pubkey, acct, secrets, filler, app.max_order())?;
+    if let Err(e) = app.store_lock().claim_listing(order.id, listing_id, orn, paid, (offer.orn, offer.lamports)) {
+        app.store_lock().close_book_order(order.id, "cancelled")?;
+        return Err(refuse(&e.to_string()));
+    }
+    match reserve_for(app, chain, order.id, offer.seller, &seller_sol, orn, Some(listing_id)) {
+        Ok(part) => {
+            app.store_lock().live_take(order.id, part.id)?;
+            let order = app.store_lock().book_order(order.id)?.ok_or_else(|| anyhow!("just written"))?;
+            Ok((order, part))
+        }
+        Err(e) => {
+            app.store_lock().restore_listing(order.id, "failed", false)?;
+            app.store_lock().close_book_order(order.id, "cancelled")?;
+            Err(refuse(&format!("{e}")))
+        }
+    }
 }
 
 /// Checks a seller's report that they locked part `part`'s ORN: the part is
@@ -713,6 +999,19 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
             }
         }
     }
+    // What the takes from standing sell orders came to; sellers who let a part lapse are told.
+    for (seller, listing, orn) in app.store_lock().finish_listing_takes()? {
+        app.tell(crate::push::Event {
+            account: seller,
+            address: None,
+            body: format!(
+                "You didn't deliver {} ORN in time, so the buyer's SOL went back and your sell orders are paused. Open the exchange to put them back on the book.",
+                crate::store::orn(orn)
+            ),
+            kind: "swap",
+            open: serde_json::json!({ "swap": listing }),
+        });
+    }
     Ok(settled)
 }
 
@@ -776,7 +1075,7 @@ mod stuck_tests {
         };
         let part = BookPart {
             id: 9, order: 7, index: 3, hash: String::new(), seller: 2, seller_sol: String::new(), orn: 5_000_000_000, lamports: 250_000_000,
-            state: "filled".into(), lock_from: None, lock_seq: None, created: 0,
+            state: "filled".into(), lock_from: None, lock_seq: None, created: 0, listing: None, order_pubkey: None, buyer_orien: None, buyer_name: None,
         };
         let text = stuck_part_text(&order, &part, 1000, 1000 + 600);
         assert!(text.contains("#7") && text.contains("part #9") && text.contains("10 min") && text.contains("filled") && text.contains("0.2500 SOL") && text.contains("OrdPk"), "{text}");

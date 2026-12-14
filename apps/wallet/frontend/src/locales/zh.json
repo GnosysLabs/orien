@@ -255,5 +255,6 @@
   "L": "L",
   "C": "C",
   "Vol": "量",
-  "Other exchanges": "其他交易所"
+  "Other exchanges": "其他交易所",
+  "There are no buy orders on the book yet. A sale fills buy orders that people have posted, so someone has to place a buy first.": "订单簿目前还没有买单。卖出会成交其他人挂出的买单，所以需要先有人挂出买单。"
 }

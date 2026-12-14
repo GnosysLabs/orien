@@ -100,6 +100,7 @@
     }
     if (ornHeld > 0 && ornAmount > ornHeld + 1e-9) return { text: t('More than this wallet has'), warn: true };
     if (!plan.length) {
+      if (book && !best) return { text: t('There are no buy orders on the book yet. A sale fills buy orders that people have posted, so someone has to place a buy first.'), warn: true };
       if (sizeNote) return { text: sizeNote, warn: true };
       return { text: kind === 'limit' && best ? t('No buy order meets this price yet. A sale only fills buy orders already on the book.') : t('No buy order fits this amount'), warn: true };
     }

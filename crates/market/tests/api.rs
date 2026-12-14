@@ -1697,6 +1697,152 @@ async fn book_orders_fill_in_parts_settle_each_part_and_never_leak_secrets() {
     assert_eq!(history["swaps"].as_array().unwrap().len(), 2);
 }
 
+#[tokio::test]
+async fn a_standing_sell_order_is_taken_by_buy_orders_reserved_for_its_seller_only_and_pauses_on_a_lapse() {
+    use orien_market::books::{FakeBookChain, settle_once};
+    use orien_swap::book::{BookAccount, BookTerms, MIN_PART, Secrets};
+    use orien_swap::solana;
+
+    const ORN: u64 = 1_000_000_000;
+    const SOL: u64 = 1_000_000_000;
+    let now_unix = 1_800_000_000i64;
+    let payments = Arc::new(Fake::default());
+    *payments.epoch.lock().unwrap() = 300;
+    let filler = [0x99u8; 32];
+    let chain = Arc::new(FakeBookChain::new(now_unix, filler));
+    let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), payments.clone(), MARKET)
+        .unwrap()
+        .with_prices(Prices::fixed_for_tests(65_000.0))
+        .with_book_chain(chain.clone())
+        .with_max_order_lamports(5 * SOL);
+    let market = Market { app: Arc::new(app) };
+    let maya = sign_in_for_tests(&market.app, "Maya"); // sells
+    let sam = sign_in_for_tests(&market.app, "Sam"); // buys
+    let wallet = verified_wallet(&market, &maya).await;
+    let seller_sol = [0x33u8; 32];
+    let payout = solana::text(&seller_sol);
+
+    // An order on Solana as the buyer's wallet makes it: `orn` ORN for `lamports`.
+    let order_on_chain = |key: u8, orn: u64, lamports: u64| {
+        let secrets: Vec<[u8; 32]> = (0..64u8).map(|i| [i ^ key; 32]).collect();
+        let tree = Secrets::from_secrets(&secrets).unwrap();
+        let acct = BookAccount {
+            terms: BookTerms {
+                root: tree.root(),
+                buyer: [key; 32],
+                authority: [key; 32],
+                filler,
+                buyer_orien: [0xabu8; 32],
+                orn_total: orn,
+                lamports_total: lamports,
+                expiry: now_unix + 7 * 24 * 3600,
+                max_fill_window: 4 * 3600,
+                min_part: MIN_PART,
+            },
+            orn_left: orn,
+            lamports_left: lamports,
+            used: 0,
+            parts: Vec::new(),
+        };
+        chain.orders.lock().unwrap().insert([key; 32], acct);
+        json!({ "order_pubkey": solana::text(&[key; 32]), "secrets": secrets.iter().map(hex::encode).collect::<Vec<_>>() })
+    };
+    let with_listing = |mut body: Value, id: i64| {
+        body["listing"] = json!(id);
+        body
+    };
+
+    // 1,000 ORN for 0.5 SOL. Only the seller's own verified wallet, a SOL address and the price rules.
+    let post = |orn: u64, lamports: u64, payout: &str, wallet: &str| json!({ "swap_version": 5, "book": true, "coin": "sol", "orn": orn, "lamports": lamports, "payout": payout, "wallet": wallet });
+    let (status, _) = market.ask("POST", "/api/market/swaps", Some(&maya), Some(post(1000 * ORN, SOL / 2, "not a sol address", &wallet))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = market.ask("POST", "/api/market/swaps", Some(&maya), Some(post(1000 * ORN, MIN_PART - 1, &payout, &wallet))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "under 0.01 SOL");
+    let (status, _) = market.ask("POST", "/api/market/swaps", Some(&maya), Some(post(1000 * ORN, SOL / 2, &payout, &"cd".repeat(32)))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "not her verified wallet");
+    let (status, body) = market.ask("POST", "/api/market/swaps", Some(&maya), Some(post(1000 * ORN, SOL / 2, &payout, &wallet))).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let listing = body["offer"]["id"].as_i64().unwrap();
+    assert_eq!(body["offer"]["book"], true);
+
+    // It is on the book's asks, not on the old swap board, and no swap can take it.
+    let (_, asks) = market.ask("GET", "/api/market/books/asks", None, None).await;
+    assert_eq!((asks["asks"].as_array().unwrap().len(), asks["asks"][0]["orn"].as_u64()), (1, Some(1000 * ORN)));
+    let (_, old) = market.ask("GET", "/api/market/swaps?coins=sol&sides=sell", None, None).await;
+    assert!(old["offers"].as_array().unwrap().is_empty(), "the old board never shows it");
+    let (status, _) = market.ask("POST", &format!("/api/market/swaps/{listing}/take"), Some(&sam), Some(json!({ "orn": 100 * ORN }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "not takeable as a swap");
+
+    // The seller's wallet isn't open: nobody can lock the ORN, so the take is refused and nothing moves.
+    let body = order_on_chain(0x11, 400 * ORN, SOL / 5);
+    let (status, refused) = market.ask("POST", "/api/market/books", Some(&sam), Some(with_listing(body.clone(), listing))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(refused["error"].as_str().unwrap().starts_with("listing:"), "{refused}");
+    assert!(refused["error"].as_str().unwrap().contains("isn't open"), "{refused}");
+    // Her wallet asks (as it does every few seconds): she is open.
+    let (_, mine) = market.ask("GET", "/api/market/books/mine", Some(&maya), None).await;
+    assert_eq!(mine["paused"], false);
+
+    // Takes that break the rules are refused with nothing taken: more than is left,
+    // paying under the price, a part that leaves under 0.01 SOL, her own order.
+    for (key, orn, lamports) in [(0x12u8, 1001 * ORN, SOL), (0x13, 400 * ORN, SOL / 5 - 1), (0x14, 999 * ORN + ORN / 2, SOL / 2 - MIN_PART / 2)] {
+        let body = order_on_chain(key, orn, lamports);
+        let (status, refused) = market.ask("POST", "/api/market/books", Some(&sam), Some(with_listing(body, listing))).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
+        assert!(refused["error"].as_str().unwrap().starts_with("listing:"));
+    }
+    let (status, refused) = market.ask("POST", "/api/market/books", Some(&maya), Some(with_listing(order_on_chain(0x15, 400 * ORN, SOL / 5), listing))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
+    let (_, asks) = market.ask("GET", "/api/market/books/asks", None, None).await;
+    assert_eq!(asks["asks"][0]["orn"].as_u64(), Some(1000 * ORN), "nothing was taken");
+
+    // Sam takes 400: the part is reserved for Maya, paid to her payout address, and the sell order keeps 600.
+    let (status, taken) = market.ask("POST", "/api/market/books", Some(&sam), Some(with_listing(body.clone(), listing))).await;
+    assert_eq!(status, StatusCode::CREATED, "{taken}");
+    let part_id = taken["part"]["id"].as_i64().unwrap();
+    {
+        let part = store_for_tests(&market.app, |s| s.book_part(part_id).unwrap().unwrap());
+        assert_eq!((part.orn, part.lamports, part.state.as_str(), part.seller_sol.as_str()), (400 * ORN, SOL / 5, "reserved", payout.as_str()));
+        assert_eq!(part.listing, Some(listing));
+    }
+    let (_, asks) = market.ask("GET", "/api/market/books/asks", None, None).await;
+    assert_eq!((asks["asks"][0]["orn"].as_u64(), asks["asks"][0]["lamports"].as_u64()), (Some(600 * ORN), Some(3 * SOL / 10)), "partial take");
+    assert_eq!(chain.orders.lock().unwrap()[&[0x11u8; 32]].orn_left, 0, "the whole order is one part");
+    // A retry after a crash gets the same part, never a second take.
+    let (status, again) = market.ask("POST", "/api/market/books", Some(&sam), Some(with_listing(body, listing))).await;
+    assert_eq!(status, StatusCode::CREATED, "{again}");
+    assert_eq!(again["part"]["id"].as_i64(), Some(part_id));
+    let (_, asks) = market.ask("GET", "/api/market/books/asks", None, None).await;
+    assert_eq!(asks["asks"][0]["orn"].as_u64(), Some(600 * ORN));
+    // Maya's wallet finds the part, with what it needs to deliver it. Sam's list never shows it as his sale.
+    let (_, mine) = market.ask("GET", "/api/market/books/mine", Some(&maya), None).await;
+    let theirs = mine["parts"].as_array().unwrap().iter().find(|p| p["id"].as_i64() == Some(part_id)).unwrap();
+    assert_eq!((theirs["listing"].as_i64(), theirs["order_pubkey"].as_str().map(str::to_string)), (Some(listing), Some(solana::text(&[0x11u8; 32]))));
+    assert!(theirs["buyer_orien"].is_string());
+
+    // She never locks: the part lapses, the buyer's SOL is released, the ORN go back on the order,
+    // and she is off the book until she refreshes.
+    *chain.clock.lock().unwrap() = now_unix + 4 * 3600 + 1;
+    let _ = settle_once(&market.app).unwrap();
+    let _ = settle_once(&market.app).unwrap();
+    assert_eq!(chain.released.lock().unwrap().len(), 1);
+    let (listed_orn, hold) = store_for_tests(&market.app, |s| (s.swap_offer(listing).unwrap().unwrap().orn, s.listings_paused(s.swap_offer(listing).unwrap().unwrap().seller).unwrap()));
+    assert_eq!((listed_orn, hold), (1000 * ORN, true), "ORN back on the sell order, seller paused");
+    let (_, asks) = market.ask("GET", "/api/market/books/asks", None, None).await;
+    assert!(asks["asks"].as_array().unwrap().is_empty(), "paused: not listed");
+    let (_, mine) = market.ask("GET", "/api/market/books/mine", Some(&maya), None).await;
+    assert_eq!(mine["paused"], true);
+    let (status, _) = market.ask("POST", "/api/market/books/refresh", Some(&maya), Some(json!({}))).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, asks) = market.ask("GET", "/api/market/books/asks", None, None).await;
+    assert_eq!(asks["asks"][0]["orn"].as_u64(), Some(1000 * ORN), "listed again");
+    // Withdrawing needs nothing on Solana.
+    let (status, _) = market.ask("POST", &format!("/api/market/swaps/{listing}/close"), Some(&maya), Some(json!({}))).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, asks) = market.ask("GET", "/api/market/books/asks", None, None).await;
+    assert!(asks["asks"].as_array().unwrap().is_empty());
+}
+
 /// A small PNG, as base64, standing in for a screenshot.
 fn screenshot() -> String {
     use base64::Engine;

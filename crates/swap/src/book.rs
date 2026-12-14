@@ -16,6 +16,31 @@ pub const SLOTS: usize = 4;
 /// The smallest part, in lamports: 0.01 SOL, as for any SOL swap.
 pub const MIN_PART: u64 = crate::sol::MIN_LAMPORTS;
 
+/// What `part` ORN cost out of a standing sell order of `whole` ORN for
+/// `price` lamports: its share of the price, to the nearest lamport (the one
+/// rule the Market and every wallet use). None when `part` is nothing or
+/// more than `whole`.
+pub fn listing_share(price: u64, whole: u64, part: u64) -> Option<u64> {
+    if whole == 0 || part == 0 || part > whole {
+        return None;
+    }
+    Some(((price as u128 * part as u128 + whole as u128 / 2) / whole as u128) as u64)
+}
+
+/// Whether a buy order of `part` ORN may be taken from a sell order of
+/// `whole` ORN for `price` lamports, and what it costs: at least
+/// [`MIN_PART`] (0.01 SOL), and either all of it or leaving at least that.
+pub fn listing_take(price: u64, whole: u64, part: u64) -> Result<u64, &'static str> {
+    let paid = listing_share(price, whole, part).ok_or("that is more than this sell order has")?;
+    if paid < MIN_PART {
+        return Err("take at least 0.01 SOL worth of this sell order");
+    }
+    if part < whole && price - paid < MIN_PART {
+        return Err("take all of this sell order, or leave at least 0.01 SOL worth of it");
+    }
+    Ok(paid)
+}
+
 /// orien-book on Solana devnet, for testing.
 pub const DEVNET_BOOK_PROGRAM: &str = "5CjV4BhYX4kEydMEmKgX75fiAo8etX4mUxQfyheM6tDP";
 /// orien-book on Solana mainnet: none until it's deployed and made final.
@@ -281,6 +306,22 @@ pub fn expire(program: &Pubkey, order: &Pubkey, buyer: &Pubkey) -> Instruction {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_take_from_a_sell_order_costs_its_share_and_keeps_both_sides_at_least_a_minimum() {
+        const ORN: u64 = 1_000_000_000;
+        // 100 ORN for 1 SOL.
+        let (whole, price) = (100 * ORN, 1_000_000_000);
+        assert_eq!(listing_take(price, whole, 10 * ORN), Ok(100_000_000));
+        assert_eq!(listing_take(price, whole, whole), Ok(price), "all of it");
+        assert!(listing_take(price, whole, ORN / 2).is_err(), "under 0.01 SOL");
+        assert!(listing_take(price, whole, 99_900_000_000).is_err(), "leaves under 0.01 SOL");
+        assert!(listing_take(price, whole, whole + 1).is_err());
+        assert!(listing_take(price, whole, 0).is_err());
+        // Rounds to the nearest lamport: the parts of one order never add up to more than it.
+        assert_eq!(listing_share(10, 3, 1), Some(3));
+        assert_eq!(listing_share(10, 3, 2), Some(7));
+    }
 
     #[test]
     fn every_proof_leads_to_the_root_and_only_its_own() {

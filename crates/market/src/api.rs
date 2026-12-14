@@ -262,6 +262,10 @@ impl App {
         self.book_chain.clone()
     }
 
+    pub(crate) fn max_order(&self) -> u64 {
+        self.max_order_lamports
+    }
+
     pub(crate) fn order_chain(&self) -> Option<Arc<dyn crate::orders::OrderChain>> {
         self.order_chain.clone()
     }
@@ -576,6 +580,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/orders/{id}/sync", post(sync_funded_order))
         .route("/api/market/books", post(post_book_order))
         .route("/api/market/books/mine", get(my_book_orders))
+        .route("/api/market/books/asks", get(book_asks))
+        .route("/api/market/books/refresh", post(refresh_listings))
         .route("/api/market/books/{id}/reserve", post(reserve_book_part))
         .route("/api/market/books/parts/{id}/fill", post(fill_book_part))
         .route("/api/market/reports", post(report))
@@ -1207,6 +1213,10 @@ struct NewSwap {
     /// sells part of an order when someone buys part.
     #[serde(default)]
     swap_version: u32,
+    /// A standing sell order on the exchange's book (SOL only): taken by a
+    /// buyer's own buy order, with no Solana or ORN step when posted.
+    #[serde(default)]
+    book: bool,
 }
 
 #[derive(Deserialize)]
@@ -1506,6 +1516,28 @@ async fn post_swap(State(app): State<Arc<App>>, headers: HeaderMap, Json(request
     };
     if !verified {
         return Err(Failure::Refused("Verify this wallet on your Orien Network profile before offering a swap from it.".into()));
+    }
+    if request.book {
+        if app.book_chain.is_none() {
+            return Err(Failure::Refused("Sell orders on the book are not enabled on this server yet.".into()));
+        }
+        if coin != "sol" {
+            return Err(Failure::Refused("A sell order on the book is for SOL.".into()));
+        }
+        let (Some(payout), Some(wallet)) = (request.payout.as_deref(), request.wallet.as_deref()) else {
+            return Err(Failure::Refused("A sell order needs a SOL address to be paid at and the wallet the ORN are in.".into()));
+        };
+        let payout = orien_swap::solana::address(payout.trim()).map(|a| orien_swap::solana::text(&a)).map_err(|_| Failure::Refused("That is not a SOL address.".into()))?;
+        if price < orien_swap::sol::MIN_LAMPORTS {
+            return Err(Failure::Refused("The smallest sell order is 0.01 SOL.".into()));
+        }
+        let wallet = store::orien_address(wallet).map_err(refused)?;
+        let spendable = spendable_of(&app, vec![wallet.clone()], true).await;
+        if short_of(&spendable, &Some(wallet.clone()), request.orn) {
+            return Err(Failure::Refused("Your wallet doesn't hold that many ORN.".into()));
+        }
+        let offer = app.store.lock().unwrap().post_book_listing(account, request.orn, price, &payout, &wallet).map_err(refused)?;
+        return Ok((StatusCode::CREATED, Json(json!({ "offer": offer }))).into_response());
     }
     let offer = app
         .store
@@ -2089,6 +2121,10 @@ async fn sync_funded_order(State(app): State<Arc<App>>, headers: HeaderMap, Path
 #[derive(Deserialize)]
 struct NewBookOrder {
     order_pubkey: String,
+    /// Bought from this standing sell order (its id): this server reserves
+    /// the whole order as one part for that sell order's seller only.
+    #[serde(default)]
+    listing: Option<i64>,
     /// The order's 64 secrets, each 64 hex characters, in order. Kept only in
     /// SQLite, never returned or logged; each used only after its part's
     /// seller's ORN lock is checked on Orien.
@@ -2122,6 +2158,32 @@ async fn post_book_order(State(app): State<Arc<App>>, headers: HeaderMap, Json(r
     if on_chain.terms.expiry <= chain_now + crate::orders::MIN_ORDER_LIFE_SECONDS {
         return Err(Failure::Refused("That order expires too soon.".into()));
     }
+    if let Some(listing) = request.listing {
+        // Bought from a standing sell order. The seller's wallet must still hold the ORN.
+        let wallet = app.store.lock().unwrap().offer_wallet(listing)?;
+        let held = match wallet {
+            Some(wallet) => spendable_of(&app, vec![wallet.clone()], true).await.get(&wallet).copied(),
+            None => None,
+        };
+        let worker = app.clone();
+        let chain = app.book_chain.clone().expect("checked above");
+        let taken = tokio::task::spawn_blocking(move || {
+            crate::books::take_listing(&worker, chain.as_ref(), buyer, &order_pubkey, &on_chain, &secrets, &filler, listing, held)
+        })
+        .await
+        .map_err(|e| Failure::Broken(e.into()))?;
+        let (order, part) = taken.map_err(refused)?;
+        // The seller's wallet is told: only it can lock the ORN, and not for long.
+        let (seller, orn) = (part.seller, crate::store::orn(part.orn));
+        app.tell(crate::push::Event {
+            account: seller,
+            address: None,
+            body: format!("{} bought {orn} ORN from your sell order. Open Orien Wallet and approve within 30 minutes to deliver it.", order.buyer_name),
+            kind: "swap",
+            open: json!({ "swap": listing }),
+        });
+        return Ok((StatusCode::CREATED, Json(json!({ "order": order, "part": { "id": part.id, "state": part.state } }))).into_response());
+    }
     let order = app
         .store
         .lock()
@@ -2131,10 +2193,40 @@ async fn post_book_order(State(app): State<Arc<App>>, headers: HeaderMap, Json(r
     Ok((StatusCode::CREATED, Json(json!({ "order": order }))).into_response())
 }
 
+/// Open standing sell orders for the exchange's book, cheapest first. Those
+/// of a seller who left a part lapse, or whose wallet no longer holds the
+/// ORN, are left out.
+async fn book_asks(State(app): State<Arc<App>>) -> Answer {
+    let (offers, wallets) = {
+        let store = app.store.lock().unwrap();
+        let offers = store.open_book_listings()?;
+        let wallets: Vec<Option<String>> = offers.iter().map(|o| store.offer_wallet(o.id)).collect::<anyhow::Result<_>>()?;
+        (offers, wallets)
+    };
+    let mut asked: Vec<String> = wallets.iter().flatten().cloned().collect();
+    asked.sort();
+    asked.dedup();
+    let spendable = spendable_of(&app, asked, false).await;
+    let asks: Vec<_> = offers.into_iter().zip(wallets).filter(|(o, w)| !short_of(&spendable, w, o.orn)).map(|(o, _)| o).collect();
+    Ok(Json(json!({ "asks": asks })).into_response())
+}
+
+/// The seller puts their sell orders back on the book after a part lapsed.
+async fn refresh_listings(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
+    exchange_open(&app, &headers)?;
+    let account = app.signed_in(&headers)?;
+    app.store.lock().unwrap().refresh_listings(account)?;
+    Ok(Json(json!({})).into_response())
+}
+
 async fn my_book_orders(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let account = app.signed_in(&headers)?;
+    // Orien Wallet asks this every few seconds while open: a seller whose
+    // wallet is there can deliver a part bought from their sell order.
+    app.store.lock().unwrap().saw_app(account)?;
     let (orders, parts) = app.store.lock().unwrap().my_books(account)?;
-    Ok(Json(json!({ "orders": orders, "parts": parts })).into_response())
+    let paused = app.store.lock().unwrap().listings_paused(account)?;
+    Ok(Json(json!({ "orders": orders, "parts": parts, "paused": paused })).into_response())
 }
 
 #[derive(Deserialize)]
@@ -2869,6 +2961,26 @@ fn rand_bytes() -> [u8; 16] {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes).expect("the system makes random numbers");
     bytes
+}
+
+#[cfg(test)]
+mod standing_sell_gate_tests {
+    /// Every endpoint that starts something new for a standing sell order
+    /// asks the exchange's closed switch first. (The switch is a file under
+    /// /var/lib, so the check is on the code: cancelling stays open.)
+    #[test]
+    fn the_new_endpoints_ask_the_closed_switch_first() {
+        let source = include_str!("api.rs");
+        for handler in ["async fn post_swap(", "async fn post_book_order(", "async fn refresh_listings("] {
+            let start = source.find(handler).unwrap_or_else(|| panic!("{handler} is gone"));
+            let body = &source[start..];
+            let first_lines: String = body.lines().take(3).collect::<Vec<_>>().join("\n");
+            assert!(first_lines.contains("exchange_open(&app, &headers)?;"), "{handler} must start with the gate");
+        }
+        // Withdrawing is never gated.
+        let start = source.find("async fn close_swap(").unwrap();
+        assert!(!source[start..].lines().take(4).any(|l| l.contains("exchange_open")));
+    }
 }
 
 #[cfg(test)]

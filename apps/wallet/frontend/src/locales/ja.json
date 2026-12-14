@@ -255,5 +255,6 @@
   "L": "L",
   "C": "C",
   "Vol": "出来高",
-  "Other exchanges": "他の取引所"
+  "Other exchanges": "他の取引所",
+  "There are no buy orders on the book yet. A sale fills buy orders that people have posted, so someone has to place a buy first.": "板にはまだ買い注文がありません。売りは他の人が出した買い注文に対して約定するため、まず誰かが買い注文を出す必要があります。"
 }

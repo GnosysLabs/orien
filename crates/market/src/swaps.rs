@@ -65,6 +65,13 @@ pub struct SwapOffer {
     /// For a part someone bought of an order: that order. The seller's
     /// wallet sells it on the order's approval.
     pub parent: Option<i64>,
+    /// A standing sell order on the exchange's book (`orien-book`): taken by
+    /// a buyer's own buy order, never by a swap. Offers from before the
+    /// exchange (swaps through `orien-lock`) are not.
+    pub book: bool,
+    /// For a book sell order: its seller left a part to lapse, so none of
+    /// their orders are listed until they refresh.
+    pub paused: bool,
 }
 
 /// An offer as one of its two sides sees it, with what their wallet needs.
@@ -99,7 +106,8 @@ const OFFER: &str = "SELECT o.id, o.seller, a.name, a.picture,
         o.orn, o.sats, o.state, o.created, o.coin,
         EXISTS (SELECT 1 FROM app_seen s WHERE s.account = o.seller
                 AND s.at > CAST(strftime('%s', 'now') AS INTEGER) - 120),
-        o.side, o.parent
+        o.side, o.parent, o.book,
+        EXISTS (SELECT 1 FROM listing_holds h WHERE h.account = o.seller)
      FROM swap_offers o JOIN accounts a ON a.id = o.seller";
 
 fn offer_row(row: &rusqlite::Row) -> rusqlite::Result<SwapOffer> {
@@ -119,6 +127,8 @@ fn offer_row(row: &rusqlite::Row) -> rusqlite::Result<SwapOffer> {
         seller_online: row.get(10)?,
         side: row.get(11)?,
         parent: row.get(12)?,
+        book: row.get::<_, i64>(13)? != 0,
+        paused: row.get::<_, i64>(14)? != 0,
     })
 }
 
@@ -185,6 +195,11 @@ impl Store {
         let has_parent = self.db.prepare("SELECT 1 FROM pragma_table_info('swap_offers') WHERE name = 'parent'")?.exists([])?;
         if !has_parent {
             self.db.execute("ALTER TABLE swap_offers ADD COLUMN parent INTEGER", [])?;
+        }
+        // Added for the exchange's standing sell orders (1 = on the book).
+        let has_book = self.db.prepare("SELECT 1 FROM pragma_table_info('swap_offers') WHERE name = 'book'")?.exists([])?;
+        if !has_book {
+            self.db.execute("ALTER TABLE swap_offers ADD COLUMN book INTEGER NOT NULL DEFAULT 0", [])?;
         }
         Ok(())
     }
@@ -390,6 +405,19 @@ impl Store {
     /// "btc", in satoshis), with where the seller is paid and which wallet
     /// sells. A SOL offer needs its payout: the buyer's lock names it.
     pub fn post_offer(&self, seller: i64, coin: &str, orn: u64, price: u64, payout: Option<&str>, wallet: Option<&str>) -> Result<SwapOffer> {
+        self.post_offer_as(seller, coin, orn, price, payout, wallet, false)
+    }
+
+    /// A standing sell order for the exchange's book: `orn` for `lamports`,
+    /// paid at `payout` (a SOL address), ORN from `wallet`. No coins move
+    /// when it is posted; a buyer's own buy order, opened on Solana, takes
+    /// parts of it (see `books::take_listing`).
+    pub fn post_book_listing(&self, seller: i64, orn: u64, lamports: u64, payout: &str, wallet: &str) -> Result<SwapOffer> {
+        self.post_offer_as(seller, "sol", orn, lamports, Some(payout), Some(wallet), true)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn post_offer_as(&self, seller: i64, coin: &str, orn: u64, price: u64, payout: Option<&str>, wallet: Option<&str>, book: bool) -> Result<SwapOffer> {
         let sats = price;
         let payout = match coin {
             "btc" => {
@@ -415,6 +443,9 @@ impl Store {
         if orn == 0 {
             bail!("offer more than nothing");
         }
+        if book && (coin != "sol" || wallet.is_none()) {
+            bail!("a sell order on the book is for SOL, from one of your wallets");
+        }
         let open: i64 = self.db.query_row(
             "SELECT COUNT(*) FROM swap_offers WHERE seller = ?1 AND state IN ('open', 'held', 'swapping') AND parent IS NULL",
             [seller],
@@ -425,8 +456,8 @@ impl Store {
         }
         let at = now();
         self.db.execute(
-            "INSERT INTO swap_offers (seller, orn, sats, state, created, updated, payout, wallet, coin) VALUES (?1, ?2, ?3, 'open', ?4, ?4, ?5, ?6, ?7)",
-            params![seller, orn as i64, sats as i64, at, payout, wallet, coin],
+            "INSERT INTO swap_offers (seller, orn, sats, state, created, updated, payout, wallet, coin, book) VALUES (?1, ?2, ?3, 'open', ?4, ?4, ?5, ?6, ?7, ?8)",
+            params![seller, orn as i64, sats as i64, at, payout, wallet, coin, book as i64],
         )?;
         Ok(self.swap_offer(self.db.last_insert_rowid())?.expect("just written"))
     }
@@ -518,9 +549,28 @@ impl Store {
         let offers: Vec<SwapOffer> = statement.query_map([], offer_row)?.collect::<rusqlite::Result<_>>()?;
         Ok(offers
             .into_iter()
-            .filter(|o| coins.contains(&o.coin.as_str()) && sides.contains(&o.side.as_str()))
+            .filter(|o| !o.book && coins.contains(&o.coin.as_str()) && sides.contains(&o.side.as_str()))
             .take(200)
             .collect())
+    }
+
+    /// Open sell orders on the exchange's book, cheapest per ORN first.
+    /// Those of a seller who left a part lapse stay off until they refresh.
+    pub fn open_book_listings(&self) -> Result<Vec<SwapOffer>> {
+        self.lapse_swaps()?;
+        let sql = format!(
+            "{OFFER} WHERE o.state = 'open' AND o.book = 1 AND o.side = 'sell' AND o.orn > 0
+                AND NOT EXISTS (SELECT 1 FROM listing_holds h WHERE h.account = o.seller)
+             ORDER BY CAST(o.sats AS REAL) / o.orn, o.created
+             LIMIT 200"
+        );
+        let mut statement = self.db.prepare(&sql)?;
+        Ok(statement.query_map([], offer_row)?.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Where a sell order is paid (its SOL address), if it says.
+    pub fn offer_payout(&self, id: i64) -> Result<Option<String>> {
+        Ok(self.db.query_row("SELECT payout FROM swap_offers WHERE id = ?1", [id], |r| r.get(0)).optional()?.flatten())
     }
 
     /// Takes a sell offer off the board. The offer is held for `buyer` while
@@ -560,6 +610,9 @@ impl Store {
         let Some(offer) = self.swap_offer(id)? else { bail!("there is no such offer") };
         if offer.side != "sell" {
             bail!("this is a buy offer, not a sell offer");
+        }
+        if offer.book {
+            bail!("this sell order is bought in the Orien exchange, with a buy order of your own, not by a swap");
         }
         if offer.seller == buyer {
             bail!("this is your own offer");
@@ -662,17 +715,19 @@ impl Store {
     /// An open SOL sell order of `seller`'s, as (orn, lamports, wallet,
     /// payout), if it's one they can add to or merge.
     fn mergeable(&self, seller: i64, id: i64) -> Result<(u64, u64, Option<String>, Option<String>)> {
-        let row: Option<(i64, i64, Option<String>, Option<String>)> = self
+        let row: Option<(i64, i64, Option<String>, Option<String>, i64)> = self
             .db
             .query_row(
-                "SELECT orn, sats, wallet, payout FROM swap_offers
+                "SELECT orn, sats, wallet, payout, book FROM swap_offers
                  WHERE id = ?1 AND seller = ?2 AND state = 'open' AND side = 'sell' AND coin = 'sol' AND parent IS NULL",
                 params![id, seller],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
             )
             .optional()?;
-        let (orn, lamports, wallet, payout) = row.ok_or_else(|| anyhow::anyhow!("that order isn't one of your open sell orders any more"))?;
-        Ok((orn as u64, lamports as u64, wallet, payout))
+        let (orn, lamports, wallet, payout, book) = row.ok_or_else(|| anyhow::anyhow!("that order isn't one of your open sell orders any more"))?;
+        // A book order and a swap order are never mixed: they are taken differently.
+        // (The payout slot carries the kind, so the callers' comparison of it catches a mismatch.)
+        Ok((orn as u64, lamports as u64, wallet, payout.map(|p| if book != 0 { format!("book:{p}") } else { p })))
     }
 
     /// Adds `orn` units for `lamports` to one of `seller`'s open SOL sell

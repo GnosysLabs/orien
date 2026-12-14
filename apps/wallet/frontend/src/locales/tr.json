@@ -255,5 +255,6 @@
   "L": "L",
   "C": "C",
   "Vol": "Hac",
-  "Other exchanges": "Diğer borsalar"
+  "Other exchanges": "Diğer borsalar",
+  "There are no buy orders on the book yet. A sale fills buy orders that people have posted, so someone has to place a buy first.": "Emir defterinde henüz alış emri yok. Satış, başkalarının verdiği alış emirlerini karşılar; bu yüzden önce birinin alış emri vermesi gerekir."
 }

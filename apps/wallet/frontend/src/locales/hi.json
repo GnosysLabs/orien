@@ -255,5 +255,6 @@
   "L": "L",
   "C": "C",
   "Vol": "वॉल्यूम",
-  "Other exchanges": "अन्य एक्सचेंज"
+  "Other exchanges": "अन्य एक्सचेंज",
+  "There are no buy orders on the book yet. A sale fills buy orders that people have posted, so someone has to place a buy first.": "ऑर्डर बुक में अभी कोई खरीद ऑर्डर नहीं है। बिक्री उन खरीद ऑर्डर को पूरा करती है जो लोगों ने लगाए हैं, इसलिए पहले किसी को खरीद ऑर्डर लगाना होगा।"
 }
