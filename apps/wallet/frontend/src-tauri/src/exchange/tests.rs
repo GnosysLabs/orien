@@ -26,6 +26,8 @@ struct State {
     /// Addresses some transaction touched, as Solana's history keeps them.
     touched: std::collections::HashSet<String>,
     time: i64,
+    /// Per transaction: the balances it left, as Solana records them.
+    after: HashMap<String, Vec<(String, u64)>>,
 }
 
 #[derive(Clone, Default)]
@@ -147,6 +149,13 @@ fn serve(mut stream: std::net::TcpStream, state: Arc<Mutex<State>>) {
             let who = params[0].as_str().unwrap_or("");
             if state.touched.contains(who) { serde_json::json!([{ "signature": "x", "err": null }]) } else { serde_json::json!([]) }
         }
+        "getTransaction" => match state.after.get(params[0].as_str().unwrap_or("")) {
+            Some(left) => serde_json::json!({
+                "transaction": { "message": { "accountKeys": left.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>() } },
+                "meta": { "postBalances": left.iter().map(|(_, v)| *v).collect::<Vec<_>>() }
+            }),
+            None => Value::Null,
+        },
         "getSignatureStatuses" => serde_json::json!({ "value": [{ "confirmationStatus": "finalized", "err": null }] }),
         "sendTransaction" => {
             use base64::Engine;
@@ -163,6 +172,8 @@ fn serve(mut stream: std::net::TcpStream, state: Arc<Mutex<State>>) {
                 return;
             }
             let sig = solana::signature_of(&tx);
+            let left: Vec<(String, u64)> = state.balances.iter().map(|(k, v)| (k.clone(), *v)).collect();
+            state.after.insert(sig.clone(), left);
             state.sent.push(tx);
             serde_json::json!(sig)
         }
@@ -269,15 +280,20 @@ struct FakeOrien {
     gone: Mutex<bool>,
     /// A lock this wallet signed that isn't final yet.
     pending: Mutex<Option<(u64, [u8; 32])>>,
+    /// How far into its epoch Orien is.
+    into: Mutex<Option<u64>>,
 }
 
 impl FakeOrien {
     fn new(signs: bool) -> FakeOrien {
-        FakeOrien { me: Hash32([5; 32]), signs, locks: Mutex::new(Vec::new()), claimed: Mutex::new(None), next: Mutex::new(7), gone: Mutex::new(false), pending: Mutex::new(None) }
+        FakeOrien { me: Hash32([5; 32]), signs, locks: Mutex::new(Vec::new()), claimed: Mutex::new(None), next: Mutex::new(7), gone: Mutex::new(false), pending: Mutex::new(None), into: Mutex::new(None) }
     }
 }
 
 impl Orien for FakeOrien {
+    fn seconds_into_epoch(&self) -> Option<u64> {
+        *self.into.lock().unwrap()
+    }
     fn network(&self) -> String {
         "test".into()
     }
@@ -794,11 +810,19 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
     assert!(view(&held).needs_approval);
     assert!(approving.locks.lock().unwrap().is_empty());
 
-    // Approved: locks once, reports it.
+    // Approved, but Orien's epoch is about to close: not signed now (it
+    // would reach Orien in the next epoch), a few minutes later instead.
     let signing = FakeOrien::new(true);
+    *signing.into.lock().unwrap() = Some(3_300);
+    step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
+    assert!(signing.locks.lock().unwrap().is_empty());
+    assert_eq!(only(&dir).problem, None);
+    // Then: locks once, three epochs on (one more than Orien's least), and reports it.
+    *signing.into.lock().unwrap() = Some(60);
     step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
     assert_eq!(only(&dir).stage, OrderStage::ReportingFill);
     assert_eq!(signing.locks.lock().unwrap().len(), 1);
+    assert_eq!(only(&dir).lock_until, 13);
     // The report went through but its answer was lost: the Market has it
     // already and refuses it again. Not stuck: what the Market says counts.
     *market.report_error.lock().unwrap() = Some("That part is no longer waiting for your ORN.".into());
@@ -1461,4 +1485,10 @@ fn a_landed_payment_still_untouched_is_topped_up_by_the_difference_once() {
     let sol = chain.connect();
     pay_once(&sol, &own, &to, 41_000_000, &mut paid, true).unwrap();
     assert_eq!(chain.sent(), 2);
+    // Nor on a node that still shows the amount before the top-up: what
+    // Solana recorded for the payment itself counts.
+    chain.pay(&to, 40_000_000);
+    let sol = chain.connect();
+    pay_once(&sol, &own, &to, 41_000_000, &mut paid, true).unwrap();
+    assert_eq!(chain.sent(), 2, "never paid twice on a stale balance");
 }

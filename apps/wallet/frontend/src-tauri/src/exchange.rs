@@ -47,10 +47,15 @@ const MIN_FILL_SAFETY_SECONDS: i64 = 1_800;
 /// the seller's ORN lock (`BOOK_ORN_EPOCHS`) by `BOOK_CLAIM_MARGIN`: the
 /// buyer holds the secrets, so while the ORN can still be claimed with one,
 /// the seller must still be able to claim the SOL with it.
-const BOOK_FILL_WINDOW: i64 = 4 * 3_600;
+const BOOK_FILL_WINDOW: i64 = 5 * 3_600;
 /// How long a seller's ORN stay locked for a part, in epochs: it ends at the
-/// start of the epoch after next, one to two hours on.
-const BOOK_ORN_EPOCHS: u64 = 2;
+/// start of the third epoch on, two to three hours later. One more than
+/// Orien's least (two), so a lock signed as an epoch closes, or under a
+/// clock a little ahead, is never refused: refused, it would stay this
+/// wallet's pending order and hold up every later payment.
+const BOOK_ORN_EPOCHS: u64 = 3;
+/// No book lock is signed this close to an epoch's end (seconds).
+const NO_LOCK_BEFORE_EPOCH_END: u64 = 600;
 /// Time left to claim the SOL after the ORN lock has ended at the latest.
 const BOOK_CLAIM_MARGIN: i64 = 1_800;
 /// How long a part must last, from now, for a seller to lock ORN for it:
@@ -662,6 +667,13 @@ pub fn sale_approval(id: &str) -> i64 {
     -(1_i64 << 40) - (hash & 0xff_ffff_ffff) as i64
 }
 
+/// Why a buy order can't be cancelled while a part is held.
+pub fn part_held(minutes: i64) -> String {
+    format!("A seller is filling part of this order, or gave that part up. Its SOL comes back when the part's time runs out, in {minutes} min; cancel after that.")
+}
+/// A buy order no seller can fill any more.
+pub const TOO_SHORT: &str = "Sellers can't fill this order any more: it has too little time left for a sale. Cancel it to get the SOL back, and place a new one if you like.";
+
 /// How a failed payment from the wallet starts.
 pub const PAY_FAILED: &str = "Couldn't send the SOL just now";
 
@@ -684,14 +696,20 @@ pub fn pay_once(sol: &Solana, own: &[u8; 32], to: &Pubkey, to_pay: u64, paid: &m
         if sol.transaction_status(signature).ok().flatten().is_some_and(|s| s.error.is_none()) {
             // It landed. Once the order or the lock is made, the address
             // keeps a little (rent, fees) that would look like a short
-            // payment: never paid again from here then. Untouched, the
-            // address holds what was paid: the rise is paid.
-            // Nothing seen there yet, though it landed: a Solana node behind
-            // the others. Asked again later, never paid twice on its word.
-            if !untouched || arrived == 0 {
+            // payment: never paid again from here then. Untouched, what it
+            // left there is read from Solana's record of the payment itself,
+            // never from a balance a service behind the others reports: only
+            // a payment that really left it short is topped up.
+            let left = match sol.balance_after(signature, to) {
+                Ok(Some(left)) => left,
+                _ => return Ok(0),
+            };
+            if !untouched || left >= to_pay {
                 return Ok(0);
             }
             *paid = None;
+            let need = to_pay - left;
+            return send_short(sol, &key, to, need, paid);
         } else {
             // Sent already: wait for it while it can still land. Once it
             // can't, it is forgotten, so the order can be cancelled or paid.
@@ -701,7 +719,12 @@ pub fn pay_once(sol: &Solana, own: &[u8; 32], to: &Pubkey, to_pay: u64, paid: &m
             }
         }
     }
-    let need = to_pay - arrived;
+    send_short(sol, &key, to, to_pay - arrived, paid)
+}
+
+/// Sends `need` to `to` from `key`, keeping the payment in `paid` before it
+/// goes. Returns how much more the wallet needs, if short.
+fn send_short(sol: &Solana, key: &Keypair, to: &Pubkey, need: u64, paid: &mut Option<(String, u64)>) -> Result<u64> {
     let balance = sol.balance(&key.pubkey()).map_err(|e| e.to_string())?;
     if balance < need + FEE {
         return Ok(need + FEE - balance);
@@ -920,8 +943,11 @@ fn book_cancel(sol: &Solana, order: &KeptOrder) -> Result<Option<String>> {
         return Ok(None);
     };
     let t = sol.time().map_err(|e| e.to_string())?;
-    if acct.parts.iter().any(|p| t < p.deadline) {
-        return Err("A seller is filling part of this order right now. It settles when they finish, or when that part's time runs out; cancel after that.".into());
+    if let Some(last) = acct.parts.iter().map(|p| p.deadline).filter(|d| t < *d).max() {
+        // Filled or given up, a part's SOL stays held until its time runs
+        // out: Solana gives it back only then.
+        let minutes = (last - t + 59) / 60;
+        return Err(part_held(minutes));
     }
     let mut ixs: Vec<_> = acct.parts.iter().map(|p| books::release(&program, &order_pk, p.slot)).collect();
     ixs.push(books::cancel(&program, &order_pk, &auth.pubkey(), &buyer_pk));
@@ -1138,6 +1164,11 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                     let busy: u64 = acct.parts.iter().map(|p| p.orn).sum();
                     order.orn_left = Some(acct.orn_left + busy);
                     order.stage = if acct.parts.iter().any(|p| t < p.deadline) { OrderStage::Settling } else { OrderStage::Open };
+                    // Placed by an older build, or near its end: sellers are
+                    // no longer offered it, so say so on the order.
+                    if acct.orn_left > 0 && acct.terms.expiry.min(t + acct.terms.max_fill_window) < t + book_part_needs(orien) {
+                        return Err(TOO_SHORT.into());
+                    }
                     Ok(())
                 }
                 None => {
@@ -1265,6 +1296,12 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
             // every try. A lock of this sale's already signed keeps its own.
             let epoch = orien.latest_epoch().map_err(|e| e.to_string())?;
             if !own_pending {
+                // Not as an epoch closes: signed now, it would reach Orien
+                // in the next one. A few minutes' wait, within the part's
+                // half hour to sign.
+                if orien.seconds_into_epoch().is_some_and(|into| into + NO_LOCK_BEFORE_EPOCH_END >= orien.epoch_seconds()) {
+                    return Ok(());
+                }
                 order.lock_until = epoch + BOOK_ORN_EPOCHS;
             }
             let lock_ends_by = t + order.lock_until.saturating_sub(epoch) as i64 * orien.epoch_seconds() as i64;

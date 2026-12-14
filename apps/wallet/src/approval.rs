@@ -55,10 +55,26 @@ fn load(dir: &Path) -> BTreeMap<String, Approved> {
         let Some(approved) = all.remove(&old) else { continue };
         let Ok(offer) = old.parse::<i64>() else { continue };
         let new = slot(offer, &approved.wallet);
+        // The Keychain item moves first, and the old one goes only once the
+        // copy reads back the same. Unreadable now (a locked Keychain): the
+        // approval stays as it was, to be moved on a later try.
         #[cfg(any(target_os = "macos", target_os = "ios"))]
-        if let Ok(password) = security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, &old) {
-            let _ = security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, &new, &password);
-            let _ = security_framework::passwords::delete_generic_password(KEYCHAIN_SERVICE, &old);
+        match security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, &old) {
+            Ok(password) => {
+                let copied = security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, &new, &password).is_ok()
+                    && security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, &new).is_ok_and(|back| back == password);
+                if !copied {
+                    all.insert(old, approved);
+                    continue;
+                }
+                let _ = security_framework::passwords::delete_generic_password(KEYCHAIN_SERVICE, &old);
+            }
+            // Nothing kept there (a wallet with no lock): only the entry moves.
+            Err(error) if error.code() == -25300 => {}
+            Err(_) => {
+                all.insert(old, approved);
+                continue;
+            }
         }
         all.insert(new, approved);
         changed = true;
@@ -66,9 +82,11 @@ fn load(dir: &Path) -> BTreeMap<String, Approved> {
     // Kept in the file by an earlier iPhone copy: moved into the Keychain.
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     for (key, approved) in all.iter_mut() {
-        if let Some(password) = approved.password.take() {
-            let _ = security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, key, password.as_bytes());
-            changed = true;
+        if let Some(password) = approved.password.as_deref() {
+            if security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, key, password.as_bytes()).is_ok() {
+                approved.password = None;
+                changed = true;
+            }
         }
     }
     if changed {
@@ -184,10 +202,10 @@ pub fn any_for(dir: &Path, wallet: &Path) -> Option<Option<String>> {
     self::approved(dir, offer_of(&key)?, approved.orn, wallet)
 }
 
-/// Erases `offer`'s approvals (of each wallet).
-pub fn forget(dir: &Path, offer: i64) {
+/// Erases `offer`'s approval for `wallet`; for every wallet when None.
+pub fn forget(dir: &Path, offer: i64, wallet: Option<&Path>) {
     let all = load(dir);
-    for key in all.keys().filter(|key| offer_of(key) == Some(offer)) {
+    for key in all.keys().filter(|key| offer_of(key) == Some(offer) && wallet.is_none_or(|w| **key == slot(offer, w))) {
         forget_slot(dir, key);
     }
 }
@@ -243,6 +261,10 @@ mod tests {
         approve(&dir, 9, 100, &a, None);
         approve(&dir, 9, 200, &b, None);
         assert_eq!(approved(&dir, 9, 100, &a), Some(None), "not overwritten by the other wallet's");
+        assert_eq!(approved(&dir, 9, 200, &b), Some(None));
+        // Forgotten for one wallet: the other's stays.
+        forget(&dir, 9, Some(&a));
+        assert_eq!(approved(&dir, 9, 100, &a), None);
         assert_eq!(approved(&dir, 9, 200, &b), Some(None));
         // Kept by offer alone by an older build: still found, now by wallet.
         let old = format!(r#"{{"12": {{"orn": 50, "wallet": {}}}}}"#, serde_json::to_string(&a).unwrap());

@@ -146,6 +146,10 @@ pub trait Orien {
     /// The epoch it could be by now, by the clock as well: never earlier
     /// than the real one. For deciding how much time is left.
     fn latest_epoch(&self) -> Result<u64>;
+    /// How far into the current epoch Orien is, in seconds, when known.
+    fn seconds_into_epoch(&self) -> Option<u64> {
+        None
+    }
     /// How long an epoch lasts, in seconds.
     fn epoch_seconds(&self) -> u64;
     /// The order number this wallet signs next.

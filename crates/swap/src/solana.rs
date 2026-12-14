@@ -598,6 +598,23 @@ impl Solana {
         Ok(found.into_iter().any(|used| used))
     }
 
+    /// What `who` held right after transaction `signature`, from Solana's
+    /// own record of it: exact, unlike a balance read now from a service
+    /// that may be behind. None while no service has the transaction.
+    pub fn balance_after(&self, signature: &str, who: &Pubkey) -> Result<Option<u64>> {
+        let name = text(who);
+        let found = self.answers(|rpc| {
+            let tx = rpc.call(
+                "getTransaction",
+                json!([signature, { "encoding": "json", "commitment": "confirmed", "maxSupportedTransactionVersion": 0 }]),
+                Some(Duration::from_secs(3600)),
+            )?;
+            let keys = tx["transaction"]["message"]["accountKeys"].as_array().cloned().unwrap_or_default();
+            Ok(keys.iter().position(|k| k.as_str() == Some(name.as_str())).and_then(|i| tx["meta"]["postBalances"][i].as_u64()))
+        })?;
+        Ok(found.into_iter().flatten().max())
+    }
+
     /// The secret that claimed the lock at `lock`, read from the claim
     /// transaction, if one has. Checked against `hash`, so any one service
     /// that has it is enough.

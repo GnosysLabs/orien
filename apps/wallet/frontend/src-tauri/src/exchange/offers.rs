@@ -1127,10 +1127,21 @@ pub fn take_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64, orn: u
         Ok(())
     })?;
     let answer = env.market.board_post(&format!("swaps/{offer}/take"), json!({ "address": owner, "swap_version": 4, "orn": orn }));
-    // On an error the take may still have reached the board (its answer
-    // lost): the pending link stays, and the steps find it there or let it
-    // go after ten minutes.
-    let answer = answer?;
+    // Unreached, the take may still have gone through (its answer lost):
+    // the pending link stays, and the steps find it on the board or let it
+    // go after ten minutes. Refused, nothing was taken: it goes now.
+    let answer = match answer {
+        Ok(answer) => answer,
+        Err(error) => {
+            if !error.contains("can't be reached") {
+                let _ = with_lists(env.dir, |lists| {
+                    lists.links.links.retain(|l| !(l.pending && l.taken.as_ref().is_some_and(|t| t.index == index)));
+                    Ok(())
+                });
+            }
+            return Err(error);
+        }
+    };
     let part = &answer["swap"]["offer"];
     let id = part["id"].as_i64().unwrap_or(offer);
     let orn = part["orn"].as_u64().unwrap_or(orn);
@@ -1167,7 +1178,7 @@ pub fn take_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64, orn: u
 /// Takes down an open offer of this wallet's.
 pub const PAID_TAKE: &str = "Your SOL is already paid into this swap, so it can't be cancelled. It finishes by itself, or if the seller doesn't lock their ORN in time, the SOL comes back to this wallet by itself.";
 
-pub fn cancel_offer(env: &Env, owner: &str, offer: i64) -> Result<()> {
+pub fn cancel_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64) -> Result<()> {
     // A buyer's take that is not paid into a swap yet: dropped on the Market
     // (`release`) and here. Whatever sits at the one-time address goes back to
     // the refund address first; the link is only closed once that worked.
@@ -1218,7 +1229,7 @@ pub fn cancel_offer(env: &Env, owner: &str, offer: i64) -> Result<()> {
         });
     }
     env.market.board_post(&format!("swaps/{offer}/close"), json!({}))?;
-    approval::forget(env.dir, offer);
+    approval::forget(env.dir, offer, Some(wallet_file));
     with_lists(env.dir, |lists| {
         lists.links.links.retain(|l| !(l.offer == offer && l.owner == owner && l.swap.is_none()));
         Ok(())
@@ -1251,7 +1262,7 @@ fn merge_own_sales(env: &Env, owner: &str, wallet_file: &Path, lists: &mut Lists
                 if let Some(found) = &password {
                     approval::approve(env.dir, into, total, wallet_file, found.as_deref());
                 }
-                approval::forget(env.dir, from);
+                approval::forget(env.dir, from, Some(wallet_file));
                 lists.links.links.retain(|l| !(l.offer == from && l.owner == owner && l.swap.is_none()));
             }
         }
@@ -1409,7 +1420,7 @@ fn drive(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, lists: &
             // locked and nothing was paid: the offer comes down.
             (true, Some(index)) if state == "held" && item["offer_code"].is_null() && short_of_orn(lists.kept[index].problem.as_ref()) => {
                 if env.market.board_post(&format!("swaps/{id}/close"), json!({ "short": true })).is_ok() {
-                    approval::forget(env.dir, id);
+                    approval::forget(env.dir, id, Some(wallet_file));
                     lists.links.links[li].finished = true;
                     let gone = lists.kept[index].id.clone();
                     lists.links.links[li].swap = None;

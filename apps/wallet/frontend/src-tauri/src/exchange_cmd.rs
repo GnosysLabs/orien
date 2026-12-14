@@ -37,16 +37,22 @@ type Result<T> = std::result::Result<T, String>;
 
 struct Session(Network);
 
+/// Said when the Market couldn't be asked, or its answer was lost.
+pub const UNREACHED: &str = "Orien Network can't be reached. Check your internet connection.";
+
 fn answer(result: std::result::Result<ureq::Response, ureq::Error>) -> Result<Value> {
     match result {
         Ok(response) => serde_json::from_reader(response.into_reader().take(1024 * 1024))
             .map_err(|_| "Orien Network sent an answer this app can't read.".to_string()),
         Err(ureq::Error::Status(401, _)) => Err("signed-out".into()),
+        // A gateway's answer (502, 504…): whether the Market did it isn't
+        // known, so it reads as not reached, never as refused.
+        Err(ureq::Error::Status(code, _)) if code >= 500 => Err(UNREACHED.into()),
         Err(ureq::Error::Status(_, response)) => {
             let said = serde_json::from_reader::<_, Value>(response.into_reader().take(4096)).unwrap_or_default();
             Err(said["error"].as_str().map_or_else(|| "Orien Network refused that.".to_string(), str::to_owned))
         }
-        Err(_) => Err("Orien Network can't be reached. Check your internet connection.".into()),
+        Err(_) => Err(UNREACHED.into()),
     }
 }
 
@@ -185,6 +191,10 @@ impl Orien for Ledger<'_> {
     }
     fn epoch_seconds(&self) -> u64 {
         self.epoch_seconds
+    }
+    fn seconds_into_epoch(&self) -> Option<u64> {
+        self.client.follow();
+        Some(exchange::now().saturating_sub(self.client.head().time) % self.epoch_seconds.max(1))
     }
     fn next_seq(&self) -> anyhow::Result<u64> {
         let status = self.client.account(&self.me, 0);
@@ -1163,7 +1173,7 @@ pub async fn exchange_cancel(app: AppHandle, generation: u64, owner: String, id:
         // Never at the same time as the background steps move it along.
         let _held = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
             // Remembered only once it worked; the steps wait for this lock.
-            offers::cancel_offer(&ctx.env(), &owner, offer)?;
+            offers::cancel_offer(&ctx.env(), &owner, &ctx.profile.file, offer)?;
             exchange::news::withdrawn_here(&ctx.profile.root, &owner, offer);
             return Ok(());
         }
@@ -1389,7 +1399,7 @@ pub async fn exchange_cancel_offer(app: AppHandle, generation: u64, owner: Strin
         let ctx = context(app, generation, &owner)?;
         // Never at the same time as the background steps move it along.
         let _held = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
-        offers::cancel_offer(&ctx.env(), &owner, offer)?;
+        offers::cancel_offer(&ctx.env(), &owner, &ctx.profile.file, offer)?;
         exchange::news::withdrawn_here(&ctx.profile.root, &owner, offer);
         Ok(())
     })

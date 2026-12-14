@@ -520,7 +520,7 @@ fn a_taken_offer_goes_ahead_only_with_its_stored_approval() {
     // A different offer's approval, or another amount, covers nothing here.
     assert!(approval::approved(&dir, 8, 5, &wallet_file).is_none());
     assert!(approval::approved(&dir, 7, 6, &wallet_file).is_none());
-    approval::forget(&dir, 7);
+    approval::forget(&dir, 7, None);
 }
 
 /// An `Orien` that is a shared `Fake`, so the test can see what was signed.
@@ -603,11 +603,11 @@ fn a_buyers_take_is_cancellable_before_paying_and_returns_any_sol() {
     };
     let before = shown(&dir);
     assert!(before.iter().any(|v| v.role == "buy" && v.can_cancel));
-    cancel_offer(&env, &owner, 9).unwrap();
+    cancel_offer(&env, &owner, &dir.join("test.wallet"), 9).unwrap();
     assert_eq!(chain.balance(&refund), 50_000_000 - FEE);
     assert!(shown(&dir).is_empty());
     // Again: nothing more to do.
-    assert!(cancel_offer(&env, &owner, 9).is_ok());
+    assert!(cancel_offer(&env, &owner, &dir.join("test.wallet"), 9).is_ok());
 }
 
 #[test]
@@ -628,7 +628,7 @@ fn a_buyers_take_with_a_kept_swap_is_not_cancellable() {
     // No buyer's row offers Cancel for a link that has a swap; SOL stays put.
     let rows = with_lists(&dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([]), &[]))).unwrap();
     assert!(rows.iter().all(|v| !v.can_cancel));
-    let _ = cancel_offer(&env, &owner, 9);
+    let _ = cancel_offer(&env, &owner, &dir.join("test.wallet"), 9);
     assert_eq!(chain.balance(&refund), 0);
     assert_eq!(chain.balance(&one_time_of(&w, OFFER_BASE + 1)), 50_000_000);
 }
@@ -655,7 +655,7 @@ fn a_take_paid_from_the_wallet_or_already_locked_by_the_seller_is_not_cancellabl
             .unwrap()
     };
     assert!(rows("held").iter().all(|v| !v.can_cancel), "paid: no Cancel");
-    assert_eq!(cancel_offer(&env, &owner, 9).unwrap_err(), PAID_TAKE);
+    assert_eq!(cancel_offer(&env, &owner, &dir.join("test.wallet"), 9).unwrap_err(), PAID_TAKE);
     assert_eq!(chain.balance(&refund), 0, "the SOL stays for the swap");
     // Not paid, but the seller is locking: no Cancel either.
     with_lists(&dir, |lists| {
@@ -1159,8 +1159,8 @@ fn two_takes_from_one_seller_at_once_both_lock() {
     let seqs: Vec<u64> = signs.locks.lock().unwrap().iter().map(|(s, _)| *s).collect();
     assert_eq!(seqs, vec![7, 8], "both locked in one step, one number each");
     assert_eq!(load_kept(&dir).len(), 2);
-    approval::forget(&dir, 7);
-    approval::forget(&dir, 8);
+    approval::forget(&dir, 7, None);
+    approval::forget(&dir, 8, None);
 }
 
 /// The app stopped after the board took the offer and before its answer was
@@ -1294,4 +1294,45 @@ fn a_take_whose_answer_was_lost_is_never_taken_twice_and_counts_as_owed() {
     let refund = solana::text(&Keypair::from_secret(&w.solana_devnet_secret()).pubkey());
     let refused = take_offer(&env, &owner, &dir.join("test.wallet"), 40, 5, &refund, 7_000_000, &order_key).unwrap_err();
     assert_eq!(refused, TAKE_WAITING);
+}
+
+struct TakeAnswers(String);
+
+impl Market for TakeAnswers {
+    fn register_book_order(&self, _: &str, _: &[String]) -> Result<i64> {
+        Err("no".into())
+    }
+    fn my_book_orders(&self) -> Result<Value> {
+        Err("no".into())
+    }
+    fn reserve_book_part(&self, _: i64, _: &str, _: &str, _: u64) -> Result<Value> {
+        Err("no".into())
+    }
+    fn report_book_fill(&self, _: i64, _: &str, _: u64) -> Result<Value> {
+        Err("no".into())
+    }
+    fn board_post(&self, _: &str, _: Value) -> Result<Value> {
+        Err(self.0.clone())
+    }
+}
+
+#[test]
+fn a_refused_take_is_let_go_at_once_and_an_unanswered_one_waits() {
+    for (said, waits) in [("That offer is gone.", false), ("Orien Network can't be reached. Check your internet connection.", true)] {
+        let dir = folder(if waits { "take-unreached" } else { "take-refused" });
+        let w = wallet(&dir);
+        let owner = w.address().to_string();
+        let chain = Chain::new();
+        let own = Keypair::from_secret(&w.solana_devnet_secret()).pubkey();
+        chain.pay(&own, 1_000_000_000);
+        let sol = chain.connect_with(Some([7; 32]));
+        let board = TakeAnswers(said.into());
+        let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+        let order_key = |i: u32| w.order_key(i);
+        let error = take_offer(&env, &owner, &dir.join("test.wallet"), 40, 5, &solana::text(&own), 7_000_000, &order_key).unwrap_err();
+        assert_eq!(error, said);
+        let pending = with_lists(&dir, |lists| Ok(lists.links.links.iter().filter(|l| l.pending).count())).unwrap();
+        assert_eq!(pending == 1, waits, "{said}");
+        assert_eq!(owed(&dir, &owner, "mainnet") > 0, waits, "owed only while it may have gone through");
+    }
 }
