@@ -13,7 +13,7 @@
 </script>
 
 {#if item.slot === 'name' || item.slot === 'font' || item.slot === 'size'}
-  <span class="name" style:font-size="{Math.max(15, size / 2.3)}px"><span use:named={{ [item.slot]: item.id }}>{text ?? name}</span></span>
+  <span class="name" style:font-size="{Math.max(15, size / 2.3)}px"><span class="crop" use:named={{ [item.slot]: item.id }}>{text ?? name}</span></span>
 {:else if item.slot === 'frame'}
   <Avatar {name} file={picture} {load} {size} look={{ frame: item.id }}/>
 {:else if item.slot === 'bubble'}
@@ -26,7 +26,10 @@
 {/if}
 
 <style>
-  .name { font-weight: 600; letter-spacing: -.02em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The name itself crops, not the box around it, so a glowing name's room
+     (looks.css) keeps its light from being cut off at the box's edges. */
+  .name { display: flex; font-weight: 600; letter-spacing: -.02em; max-width: 100%; min-width: 0; }
+  .crop { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bubble { display: inline-block; max-width: 100%; padding: .6em .9em; border-radius: 4px 14px 14px; color: var(--ink);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .scene { position: relative; display: block; width: 100%; overflow: hidden;
