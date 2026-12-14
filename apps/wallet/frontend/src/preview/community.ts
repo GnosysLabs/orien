@@ -40,6 +40,7 @@ export function sampleCommunity(
   const following = new Set<number>(mode === 'guest' ? [] : [2]);
   const blocked = new Set<number>();
   const pictures = new Map([...photos.map((url,i) => ['sky'+i, url] as const), [ogLink.image.name, ogPicture] as const]);
+  if (photos.length) me.banner = 'sky' + (photos.length - 1);
   const payments: number[] = [];
   const miners = people.map((p,i) => ({ name:p.name, rank:i+1, mined:String((5900 - i*763)*1e9), streak:45-i*5 }));
   const tags = [{tag:'mining',posts:3},{tag:'sunrise',posts:2},{tag:'explorer',posts:1}];

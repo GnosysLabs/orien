@@ -17,6 +17,9 @@
 .look-hex, .look-hex > * { clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
 .look-notch, .look-notch > * { clip-path: polygon(22% 0, 100% 0, 100% 78%, 78% 100%, 0 100%, 0 22%); }
 .look-hex, .look-notch { background: var(--look-tone); }
+/* A shaped frame replaces the round picture, so a round ring around it (a
+   look-seat, like the cut-out on a banner) is dropped too. */
+.look-seat:has(.look-hex, .look-notch) { border-radius: 0 !important; box-shadow: none !important; }
 .look-orbit, .look-prism { background: #ffffff24; }
 .look-orbit::before, .look-prism::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
   background: conic-gradient(transparent 0 45%, var(--look-tone) 88%, #fff 93%, transparent 94%); animation: look-spin 2.6s linear infinite; }
@@ -24,11 +27,17 @@
 .look-prism { box-shadow: 0 0 calc(var(--s) * .3) calc(var(--s) * -.04) #a3adff99; }
 .look-eclipse { padding: max(2px, calc(var(--s) * .085)); background: #020a06;
   box-shadow: 0 0 0 1px #cfe9ff38, 0 0 calc(var(--s) * .7) calc(var(--s) * -.09) #aab4ffe6; }
+/* The light of an eclipse: a bright bead at the top of the ring, a crescent
+   that thins and fades away on both sides, and a soft corona behind it. Both
+   layers peak at the top and turn together. */
 .look-eclipse::before { content: ''; position: absolute; inset: calc(var(--s) * -.15); border-radius: 50%; z-index: -1;
-  background: conic-gradient(transparent 0 28%, #aab4ffbf 55%, #ffd27a 78%, #fff 86%, #ff6f91 93%, transparent);
+  background: conic-gradient(#fff, #ffd27a 6%, #ff6f9180 17%, transparent 33% 67%, #aab4ff99 83%, #ffd27a 94%, #fff);
   filter: blur(calc(var(--s) * .11)); animation: look-spin 7s linear infinite, look-pulse 2.6s ease-in-out infinite alternate; }
 .look-eclipse::after { content: ''; position: absolute; inset: 1px; border-radius: 50%;
-  background: conic-gradient(transparent 0 66%, #ffd27a 84%, #fff 87.5%, transparent 89%); animation: look-spin 7s linear infinite; }
+  background:
+    radial-gradient(circle at 50% calc(var(--s) * .045), #fff, #fffc calc(var(--s) * .03), #ffe7a800 calc(var(--s) * .1)),
+    conic-gradient(#fff, #ffe7a8 4%, #ffd27a99 11%, #ffd27a33 19%, #ffd27a00 28% 72%, #ffd27a33 81%, #ffd27a99 89%, #ffe7a8 96%, #fff);
+  filter: blur(max(.5px, calc(var(--s) * .01))); animation: look-spin 7s linear infinite; }
 .look-flare { box-shadow: 0 0 calc(var(--s) * .48) calc(var(--s) * -.065) #ff8a3db3; }
 .look-flare::after { content: ''; position: absolute; inset: 0; border-radius: 50%;
   background: conic-gradient(#ff6f91, #ffbd50, #ffe16b, #ff8a3d, #ff4f6d, #ff6f91); animation: look-spin 3.6s linear infinite reverse; }

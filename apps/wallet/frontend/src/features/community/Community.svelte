@@ -127,7 +127,7 @@
                   <Picture {file} load={f.picture}/>
                 </button>
               {/if}
-              <div class="portrait">
+              <div class="portrait look-seat">
                 <Avatar name={person.name} file={person.picture} look={person.look} size={person.banner ? 76 : 52} load={f.picture}/>
               </div>
               <h2><span use:named={person.look?.name}>{person.name}</span>{#if emblemOf(person.look)}<Emblem item={emblemOf(person.look)!} size={person.banner ? 30 : 24}/>{/if}</h2>

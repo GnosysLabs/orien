@@ -43,7 +43,16 @@
     return list;
   }, [] as { slot: Slot; group: string; price: number; items: Item[] }[]));
 
-  const who = $derived(gift ?? f.you);
+  // The board doesn't carry your banner, so the preview reads it from your profile.
+  let banner = $state<string | null>(null);
+  $effect(() => {
+    const you = f.you?.name;
+    if (!you) return;
+    let live = true;
+    f.call({ kind: 'profile', name: you }).then(p => { if (live) banner = p.account.banner ?? null; }, () => {});
+    return () => { live = false; };
+  });
+  const who = $derived(gift ?? (f.you ? { ...f.you, banner } : undefined));
   const base = $derived(gift ? gift.look ?? null : shop?.worn ?? null);
   const look = $derived(wear(base, trying));
   const preview = $derived(hovering ? wear(look, { [byId.get(hovering)!.slot]: hovering }) : look);
@@ -198,7 +207,7 @@
           </section>
           <section class="mini">
             <div class="cover">{#if who.banner}<Picture file={who.banner} load={f.picture}/>{/if}</div>
-            <div class="face"><Avatar name={who.name} file={who.picture} look={preview} load={f.picture} size={58}/></div>
+            <div class="face look-seat"><Avatar name={who.name} file={who.picture} look={preview} load={f.picture} size={58}/></div>
             <h2><span use:named={preview.name}>{who.name}</span>{#if sign}<Emblem item={sign} size={20}/>{/if}</h2>
             {#if sign}<small>{sign.label} · {sign.dates}</small>{/if}
           </section>
@@ -285,6 +294,8 @@
   .chat > div { min-width: 0; }
   .byline { font-size: 12px; font-weight: 550; color: var(--quiet); margin: 0 0 5px 3px; width: fit-content; }
   .bubble { width: fit-content; max-width: 100%; background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px; font-size: 13.5px; }
+  /* The skin being tried on wins over the plain bubble, as it does in chats. */
+  .bubble:global(.look-bubble) { background: var(--skin); box-shadow: var(--skin-edge, none); }
   .mini { padding-top: 0 !important; }
   .cover { height: 70px; margin-inline: calc(var(--gutter) * -1); overflow: hidden; background: linear-gradient(135deg, var(--selected), var(--panel)); }
   .face { margin-top: -29px; width: fit-content; border-radius: 50%; box-shadow: 0 0 0 4px var(--panel); line-height: 0; }
