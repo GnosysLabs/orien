@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Offer } from '../src/services/exchange.ts';
 import {
+  dayStats, pressure, stacked,
   age, bestBuy, bookRows, candles, change, chartRange, crosses, effective, localTime, menu, mergeTrades, money, offerPrice,
   parseRates, parseSales, parseTrades, priceIn, sellPlan, solFromTyped, spread, totalSol, typedFromSol, type Trade,
 } from '../src/services/market.ts';
@@ -130,4 +131,36 @@ test('how long ago reads as now, minutes, hours or a date', () => {
   assert.deepEqual(age(1000, 1000 + 125), { kind: 'minutes', n: 2 });
   assert.deepEqual(age(1000, 1000 + 7300), { kind: 'hours', n: 2 });
   assert.deepEqual(age(1000, 1000 + 90_000), { kind: 'date' });
+});
+
+test('the book stacks totals from the middle outward and sizes bars by the larger side', () => {
+  const row = (id: number, orn: number, sol: number) => ({ id, price: sol / orn, orn, sol, name: null, depth: 1 });
+  const book = { asks: [row(1, 10, 1), row(2, 10, 3)], bids: [row(3, 10, 1), row(4, 5, 1)] };
+  const { asks, bids } = stacked(book);
+  assert.deepEqual(asks.map(x => x.total), [1, 4]);
+  assert.deepEqual(bids.map(x => x.total), [1, 2]);
+  assert.deepEqual(asks.map(x => x.orn), [10, 20]);
+  assert.equal(asks[1]!.share, 1);
+  assert.equal(bids[1]!.share, 0.5);
+});
+
+test('buy and sell pressure add up to 100 and are empty without orders', () => {
+  const row = (orn: number) => ({ id: 1, price: 1, orn, sol: orn, name: null, depth: 1 });
+  assert.deepEqual(pressure({ asks: [row(8)], bids: [row(92)] }), { buy: 92, sell: 8 });
+  assert.deepEqual(pressure({ asks: [row(1)], bids: [row(2)] }), { buy: 67, sell: 33 });
+  assert.equal(pressure({ asks: [], bids: [] }), null);
+  assert.deepEqual(pressure({ asks: [row(5)], bids: [] }), { buy: 0, sell: 100 });
+});
+
+test('the last day: change, high, low and volume count only trades within 24 hours of the newest', () => {
+  const day = 86_400;
+  const at = (n: number, price: number, orn = 10) => ({ at: n, orn, sol: orn * price, price });
+  const stats = dayStats([at(3 * day, 1), at(10 * day, 2), at(10 * day + 100, 4), at(10 * day + 200, 3)]);
+  assert.equal(stats.high, 4);
+  assert.equal(stats.low, 2);
+  assert.equal(stats.orn, 30);
+  assert.equal(stats.sol, 90);
+  assert.equal(stats.change, 50);
+  assert.deepEqual(dayStats([]), { change: null, high: null, low: null, orn: 0, sol: 0 });
+  assert.equal(dayStats([at(5, 1)]).change, null);
 });

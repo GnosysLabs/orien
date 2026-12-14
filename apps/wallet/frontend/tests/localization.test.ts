@@ -13,7 +13,7 @@ test('wallet forms, staking and gift cards have no untranslated static copy', ()
     'settings/LinkDevice', 'settings/ProfileEditor', 'settings/Wallets', 'settings/AddWallet',
     'staking/Staking', 'staking/Card', 'staking/Sheet', 'staking/Own', 'messages/Envelope',
     'exchange/Exchange', 'exchange/Chart', 'exchange/OrderBook', 'exchange/Ticket', 'exchange/Trades', 'exchange/Orders',
-    'exchange/Detail', 'home/Exchanges',
+    'exchange/Detail', 'exchange/Others',
   ]) {
     const source = readFileSync(new URL('../src/features/' + name + '.svelte', import.meta.url), 'utf8');
     function visit(node: unknown) {

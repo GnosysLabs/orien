@@ -5,50 +5,36 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Dropdown from '../../components/Dropdown.svelte';
   import { display } from '../../preferences.svelte.ts';
-  import { isFinished } from '../../services/exchange.ts';
-  import { bookRows, effective, menu as moneyMenu, money as formatMoney, ornText, priceIn, rateOf, type Money, type Row, type Side } from '../../services/market.ts';
-  import type { Snapshot } from '../../services/wallet.ts';
+  import { dayStats, effective, menu as moneyMenu, ornText, priceIn, type Money, type Row, type Side } from '../../services/market.ts';
+  import type { Snapshot, WalletControls } from '../../services/wallet.ts';
   import Chart from './Chart.svelte';
   import Detail from './Detail.svelte';
   import OrderBook from './OrderBook.svelte';
   import Orders, { type Tab } from './Orders.svelte';
+  import Others from './Others.svelte';
   import type { ExchangeSession } from './session.svelte.ts';
   import Ticket from './Ticket.svelte';
   import Trades from './Trades.svelte';
 
-  let { session, snapshot, menu, banner, exit, refreshWallet }: {
-    session: ExchangeSession; snapshot: Snapshot; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
+  let { session, snapshot, menu, banner, exit, refreshWallet, others }: {
+    session: ExchangeSession; snapshot: Snapshot; others?: NonNullable<WalletControls['exchanges']>; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     exit: () => void; refreshWallet?: () => Promise<void> | undefined;
   } = $props();
   const { t, settings } = display();
   let ticket = $state<Ticket>();
-  let view = $state<'market' | 'orders'>('market');
-  let tab = $state<Tab>('history');
+  let tab = $state<Tab>('open');
+  let more = $state(false);
   /** The order whose page is open. */
   let detail = $state<string>();
 
-  const book = $derived(bookRows(session.book?.offers ?? [], session.sales));
   const shownMoney = $derived(effective(session.money, session.rates));
   const price = (sol: number) => priceIn(sol, shownMoney, session.rates, settings.language);
   const latest = $derived(session.trades[0]);
-  const ask = $derived(book.asks[0]?.price), bid = $derived(book.bids[0]?.price);
-  const hero = $derived(ask ?? bid ?? latest?.price);
-  const onOffer = $derived([...book.asks, ...book.bids].reduce((sum, r) => sum + r.orn, 0));
-  const solRate = $derived(rateOf(session.rates, shownMoney) ?? session.rates.usd ?? null);
-  const open = $derived(session.orders.filter(o => !isFinished(o)).length);
   const sol = $derived(snapshot.otherAssets?.find(a => a.unit === 'SOL')?.balance ?? null);
   const order = $derived(detail ? session.order(detail) : undefined);
-
-  // The last day of trades: the price against where it stood, and the ORN that changed hands.
-  const day = $derived.by(() => {
-    const cut = (latest?.at ?? 0) - 86_400;
-    const within = session.trades.filter(x => x.at >= cut);
-    const first = within[within.length - 1];
-    return {
-      change: latest && first && within.length > 1 ? (latest.price / first.price - 1) * 100 : null,
-      volume: within.reduce((sum, x) => sum + x.orn, 0),
-    };
-  });
+  // The last day of trades: where the price moved, its range and what changed hands.
+  const day = $derived(dayStats(session.trades));
+  const sign = (n: number) => (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
   const options = $derived(moneyMenu(session.rates).map(code => ({
     value: code, label: code === 'sol' ? 'SOL' : `${name(code)} · ${code.toUpperCase()}`,
   })));
@@ -75,7 +61,7 @@
   function made(ids: string[]) {
     void refreshWallet?.();
     if (ids.length === 1) detail = ids[0];
-    else { tab = 'sells'; view = 'orders'; }
+    else tab = 'open';
   }
 </script>
 
@@ -90,47 +76,44 @@
       <h1><ArrowLeftRight size={17}/>{t('Exchange')}</h1>
     {/if}
     <div class="drag" data-tauri-drag-region></div>
-    {#if !detail}
-      <Dropdown variant="compact" label={t('Currency')} value={shownMoney} options={options}
-        text={shownMoney === 'sol' ? 'SOL' : shownMoney.toUpperCase()} onchange={(value: Money) => session.setMoney(value)}/>
-    {/if}
     {@render banner?.(session.loading)}
   </header>
   <main aria-label={t('Exchange')}>
     {#if detail}
       <Detail {session} {order} back={() => detail = undefined}/>
     {:else}
-      <dl class="facts">
-        <div class="hero"><dt>{t('ORN price')}</dt><dd>{hero !== undefined ? price(hero) : '—'}</dd></div>
-        <div><dt>{t('Last trade')}</dt><dd>{latest ? price(latest.price) : '—'}</dd></div>
-        <div><dt>{t('Buy from')}</dt><dd>{ask !== undefined ? price(ask) : '—'}</dd></div>
-        <div><dt>{t('Sell from')}</dt><dd>{bid !== undefined ? price(bid) : '—'}</dd></div>
-        <div><dt>{t('24h change')}</dt><dd class:up={(day.change ?? 0) > 0} class:down={(day.change ?? 0) < 0}>{day.change === null ? '—' : (day.change >= 0 ? '+' : '') + day.change.toFixed(2) + '%'}</dd></div>
-        <div><dt>{t('24h volume')}</dt><dd>{day.volume ? ornText(day.volume, settings.language, 0) : '—'} <small>ORN</small></dd></div>
-      </dl>
-      <nav class="sections">
-        <button aria-pressed={view === 'market'} onclick={() => view = 'market'}>{t('Market')}</button>
-        <button aria-pressed={view === 'orders'} onclick={() => view = 'orders'}>{t('Your orders')}{#if open}<sup>{open}</sup>{/if}</button>
-        <span class="context">{t('On offer')} <b>{ornText(onOffer, settings.language, 0)} ORN</b>
-          {#if solRate}<i></i>{t('1 SOL')} <b>{formatMoney(solRate, shownMoney === 'sol' ? 'usd' : shownMoney, settings.language)}</b>{/if}</span>
-      </nav>
-      {#if view === 'market'}
-        <div class="trade">
-          <div class="left">
+      <div class="strip">
+        <dl class="facts">
+          <div class="hero"><dt>ORN/SOL</dt><dd>{latest ? price(latest.price) : '—'}</dd></div>
+          <div><dt>{t('24h change')}</dt><dd class:up={(day.change ?? 0) > 0} class:down={(day.change ?? 0) < 0}>{day.change === null ? '—' : sign(day.change)}</dd></div>
+          <div><dt>{t('24h high')}</dt><dd>{day.high !== null ? price(day.high) : '—'}</dd></div>
+          <div><dt>{t('24h low')}</dt><dd>{day.low !== null ? price(day.low) : '—'}</dd></div>
+          <div><dt>{t('24h volume')} <small>ORN</small></dt><dd>{day.orn ? ornText(day.orn, settings.language, 0) : '—'}</dd></div>
+          <div><dt>{t('24h volume')} <small>SOL</small></dt><dd>{day.sol ? ornText(day.sol, settings.language, 2) : '—'}</dd></div>
+        </dl>
+        <div class="tools">
+          <Dropdown variant="compact" label={t('Currency')} value={shownMoney} options={options}
+            text={shownMoney === 'sol' ? 'SOL' : shownMoney.toUpperCase()} onchange={(value: Money) => session.setMoney(value)}/>
+          {#if others}<button class="action" onclick={() => more = true}>{t('Other exchanges')}</button>{/if}
+        </div>
+      </div>
+      <div class="trade">
+        <div class="left">
+          <div class="upper">
             <div class="cell chart"><Chart {session}/></div>
             <div class="cell book"><OrderBook {session} {pick}/></div>
           </div>
-          <div class="right">
-            <div class="cell ticket"><Ticket bind:this={ticket} {session} orn={snapshot.overview.balance} {sol} own={snapshot.solanaAddress ?? null} done={made}/></div>
-            <div class="cell trades"><Trades {session}/></div>
-          </div>
+          <div class="cell panel"><Orders {session} bind:tab open={id => detail = id} orn={snapshot.overview.balance} {sol}/></div>
         </div>
-      {:else}
-        <Orders {session} bind:tab open={id => detail = id}/>
-      {/if}
+        <div class="right">
+          <div class="cell ticket"><Ticket bind:this={ticket} {session} orn={snapshot.overview.balance} {sol} own={snapshot.solanaAddress ?? null} done={made}/></div>
+          <div class="cell trades"><Trades {session}/></div>
+        </div>
+      </div>
       {#if session.problem && !session.book}<p class="problem" role="alert">{session.problem}</p>{/if}
     {/if}
   </main>
+  {#if more && others}<Others client={others} close={() => more = false}/>{/if}
 </div>
 
 <style>
@@ -144,46 +127,52 @@
   .drag { flex: 1; align-self: stretch; }
   main { min-height: 0; margin-left: var(--inset, 0px); display: flex; flex-direction: column; overflow: hidden; }
 
-  .facts { display: grid; grid-template-columns: 1.3fr repeat(5, minmax(0, 1fr)); margin: 0; padding: 16px 0 15px; border-bottom: 1px solid var(--stroke); flex: none; }
+  .strip { display: flex; align-items: stretch; flex: none; border-bottom: 1px solid var(--stroke); }
+  .facts { flex: 1; min-width: 0; display: grid; grid-template-columns: 1.4fr repeat(5, minmax(0, 1fr)); margin: 0; padding: 14px 0 13px; }
   .facts div { padding-left: clamp(14px, 1.8vw, 30px); min-width: 0; }
   .facts div:first-child { padding-left: var(--gx); }
   .facts div + div { border-left: 1px solid var(--stroke); }
-  dt { font-size: 12.5px; color: var(--dim); margin-bottom: 4px; white-space: nowrap; }
-  dd { margin: 0; font-size: clamp(17px, 1.5vw, 21px); font-weight: 505; line-height: 1.3; letter-spacing: -.03em; color: var(--ink); white-space: nowrap; }
-  .hero dd { font-size: clamp(22px, 2vw, 28px); letter-spacing: -.035em; }
-  dd small { color: var(--dim); font-size: 13px; font-weight: 430; letter-spacing: -.01em; }
+  dt { font-size: 12px; color: var(--dim); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  dd { margin: 0; font-size: clamp(15px, 1.25vw, 18px); font-weight: 505; line-height: 1.3; letter-spacing: -.03em; color: var(--ink); white-space: nowrap; }
+  dt small { font-size: inherit; color: var(--quiet); }
+  .hero dt { color: var(--ink); font-weight: 540; }
+  .hero dd { font-size: clamp(20px, 1.8vw, 26px); letter-spacing: -.035em; }
   dd.up { color: var(--good); }
   dd.down { color: var(--danger, #e5675d); }
+  .tools { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 var(--gx) 0 clamp(14px, 1.8vw, 30px); border-left: 1px solid var(--stroke); }
+  .tools .action { min-height: 30px; white-space: nowrap; }
 
-  .sections { display: flex; align-items: center; gap: 25px; padding: 0 var(--gx); border-bottom: 1px solid var(--stroke); color: var(--dim); flex: none; }
-  .sections button { position: relative; min-height: 45px; font-weight: 490; }
-  .sections button:hover, .sections button[aria-pressed=true] { color: var(--ink); }
-  .sections button[aria-pressed=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
-  sup { margin-left: 6px; font-size: 11px; color: var(--dim); vertical-align: baseline; }
-  .context { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 12px; white-space: nowrap; }
-  .context b { font-weight: 520; color: var(--ink); }
-  .context i { width: 1px; height: 12px; margin: 0 6px; background: var(--stroke); }
-
-  .trade { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(330px, 31%, 420px); }
+  .trade { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 73fr) minmax(300px, 27fr); }
   .left, .right { display: grid; min-height: 0; min-width: 0; }
-  .left { grid-template-rows: minmax(0, 1.05fr) minmax(0, 1fr); border-right: 1px solid var(--stroke); }
+  .left { grid-template-rows: minmax(0, 1fr) clamp(180px, 31%, 300px); border-right: 1px solid var(--stroke); }
+  .upper { display: grid; grid-template-columns: minmax(0, 48fr) minmax(238px, 25fr); min-height: 0; min-width: 0; border-bottom: 1px solid var(--stroke); }
   .right { grid-template-rows: auto minmax(0, 1fr); }
   .cell { min-height: 0; min-width: 0; overflow: hidden; }
-  .chart, .ticket { border-bottom: 1px solid var(--stroke); }
-  .ticket { overflow-y: auto; overscroll-behavior: contain; }
+  .chart { border-right: 1px solid var(--stroke); }
+  .ticket { overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--stroke); }
   .problem { margin: 0; padding: 12px var(--gx); color: var(--quiet); }
 
-  @container (max-width: 760px) {
+  @container (max-width: 1000px) {
+    .facts { grid-template-columns: 1.15fr repeat(5, minmax(0, 1fr)); }
+    .facts div { padding-left: 12px; }
+    .facts div:first-child { padding-left: var(--gx); }
+    dt { font-size: 11.5px; }
+    .tools { gap: 6px; padding: 0 14px 0 12px; }
+  }
+  @container (max-width: 820px) {
+    .facts div { padding-left: clamp(14px, 1.8vw, 30px); }
     main { overflow-y: auto; }
-    .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
+    .strip { flex-wrap: wrap; }
+    .facts { flex-basis: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
     .facts div:nth-child(4) { border-left: 0; padding-left: var(--gx); }
+    .tools { flex-basis: 100%; padding: 10px var(--gx); border-left: 0; border-top: 1px solid var(--stroke); }
     .trade { display: flex; flex-direction: column; flex: none; }
-    .left, .right { display: contents; }
-    .chart { order: 1; height: 320px; }
+    .left, .right, .upper { display: contents; }
+    .chart { order: 1; height: 320px; border-right: 0; border-bottom: 1px solid var(--stroke); }
     .ticket { order: 2; overflow: visible; }
-    .book { order: 3; height: 400px; border-bottom: 1px solid var(--stroke); }
-    .trades { order: 4; height: 420px; }
-    .context { display: none; }
+    .book { order: 3; height: 420px; border-bottom: 1px solid var(--stroke); }
+    .trades { order: 4; height: 380px; border-bottom: 1px solid var(--stroke); }
+    .panel { order: 5; height: 340px; }
   }
   @container (max-width: 480px) {
     .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }

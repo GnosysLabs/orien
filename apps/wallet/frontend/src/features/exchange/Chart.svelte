@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { CandlestickSeries, createChart, CrosshairMode, HistogramSeries, LineStyle, type IChartApi, type ISeriesApi, type UTCTimestamp } from 'lightweight-charts';
   import { display } from '../../preferences.svelte.ts';
-  import { candles, change, chartRange, effective, localTime, priceIn, type Frame } from '../../services/market.ts';
+  import { candles, chartRange, ornText, effective, localTime, priceIn, type Frame } from '../../services/market.ts';
   import type { ExchangeSession } from './session.svelte.ts';
 
   // Drawn by TradingView's Lightweight Charts (Apache 2.0), in the theme's
@@ -16,13 +16,14 @@
   let candleSeries: ISeriesApi<'Candlestick'> | undefined;
   let volumeSeries: ISeriesApi<'Histogram'> | undefined;
   let key = '';
-  let pointed = $state<number>();
+  let hover = $state<{ o: number; h: number; l: number; c: number; v: number }>();
 
   const list = $derived(candles(session.trades, session.frame));
   const shownMoney = $derived(effective(session.money, session.rates));
   const price = (sol: number) => priceIn(sol, shownMoney, session.rates, settings.language);
   const last = $derived(list[list.length - 1]);
-  const move = $derived(change(list));
+  const shown = $derived(hover ?? (last ? { o: last.o, h: last.h, l: last.l, c: last.c, v: last.v } : undefined));
+  const up = $derived(!!shown && shown.c >= shown.o);
   const hour12 = !!new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12;
   const frameNames: Frame[] = ['1h', '4h', '1d'];
   const label = (frame: Frame) => frame.toUpperCase();
@@ -86,10 +87,11 @@
     chart.timeScale().subscribeSizeChange(() => { if (fitting) fit(); });
     canvas.addEventListener('pointerdown', () => fitting = false);
     canvas.addEventListener('wheel', () => fitting = false, { passive: true });
-    // Pointing at a candle: its price beside the pair.
+    // Pointing at a candle: its open, high, low, close and volume in the header.
     chart.subscribeCrosshairMove(param => {
       const c = candleSeries && param.seriesData ? param.seriesData.get(candleSeries) : undefined;
-      pointed = c && 'close' in c ? Number(c.close) : undefined;
+      const v = volumeSeries && param.seriesData ? param.seriesData.get(volumeSeries) : undefined;
+      hover = c && 'open' in c && 'high' in c && 'low' in c && 'close' in c ? { o: Number(c.open), h: Number(c.high), l: Number(c.low), c: Number(c.close), v: v && 'value' in v ? Number(v.value) : 0 } : undefined;
     });
   }
 
@@ -131,16 +133,20 @@
 
 <section aria-label={t('ORN / SOL price chart')}>
   <header>
-    <strong>ORN / SOL</strong>
-    {#if last}
-      <b>{price(pointed ?? last.c)}</b>
-      <span class:up={move > 0} class:down={move < 0}>{move >= 0 ? '+' : ''}{move.toFixed(2)}%</span>
-    {/if}
     <div class="frames" role="group" aria-label={t('Candle length')}>
       {#each frameNames as frame}
         <button type="button" aria-pressed={session.frame === frame} onclick={() => session.setFrame(frame)}>{label(frame)}</button>
       {/each}
     </div>
+    {#if shown}
+      <dl class="read" class:up class:down={!up}>
+        <div><dt>{t('O')}</dt><dd>{price(shown.o)}</dd></div>
+        <div><dt>{t('H')}</dt><dd>{price(shown.h)}</dd></div>
+        <div><dt>{t('L')}</dt><dd>{price(shown.l)}</dd></div>
+        <div><dt>{t('C')}</dt><dd>{price(shown.c)}</dd></div>
+        <div class="vol"><dt>{t('Vol')}</dt><dd>{ornText(shown.v, settings.language, 0)}</dd></div>
+      </dl>
+    {/if}
   </header>
   <div class="body">
     <div class="canvas" bind:this={canvas} hidden={!list.length}></div>
@@ -150,15 +156,18 @@
 
 <style>
   section { display: flex; flex-direction: column; min-height: 0; height: 100%; font-variant-numeric: tabular-nums; }
-  header { display: flex; align-items: baseline; gap: 9px; padding: 14px var(--gx) 0; flex: none; font-size: 12px; color: var(--dim); }
-  strong { color: var(--ink); font-size: 13px; font-weight: 520; }
-  b { color: var(--quiet); font-weight: 500; }
-  .up { color: var(--good); }
-  .down { color: var(--danger, #e5675d); }
-  .frames { margin-left: auto; display: flex; gap: 14px; }
-  .frames button { font-size: 12px; font-weight: 490; color: var(--dim); }
+  header { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 22px; padding: 0 var(--gx); min-height: 42px; flex: none; border-bottom: 1px solid var(--divider); font-size: 12px; color: var(--dim); }
+  .frames { display: flex; gap: 16px; }
+  .frames button { position: relative; min-height: 42px; font-size: 12px; font-weight: 490; color: var(--dim); }
   .frames button:hover, .frames button[aria-pressed=true] { color: var(--ink); }
-  .frames button[aria-pressed=true] { font-weight: 560; }
+  .frames button[aria-pressed=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
+  .read { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; font-size: 11.5px; }
+  .read div { display: flex; gap: 5px; }
+  .read dt { color: var(--dim); }
+  .read dd { margin: 0; color: var(--quiet); }
+  .read.up dd { color: color-mix(in srgb, var(--good) 70%, var(--quiet)); }
+  .read.down dd { color: color-mix(in srgb, var(--danger, #e5675d) 70%, var(--quiet)); }
+  .read .vol dd { color: var(--quiet); }
   .body { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; padding: 4px 0 0 var(--gx); }
   .canvas { flex: 1; min-height: 0; position: relative; align-self: stretch; }
   .canvas[hidden] { display: none; }

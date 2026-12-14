@@ -27,7 +27,7 @@
   import Settings from '../settings/Settings.svelte';
   import { MiningSession } from '../miner/session.svelte.ts';
   import type { Destination, Panel } from './panels.ts';
-  import Exchanges from './Exchanges.svelte';
+  import Exchanges from '../exchange/Others.svelte';
   import Sidebar from './Sidebar.svelte';
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
@@ -202,8 +202,8 @@
       return;
     }
     drawer = false;
-    if (next === 'Exchange' && !exchangeSession) return;
-    if (next === 'Exchanges') {
+    // Without the built-in exchange, the independent ones are what there is to open.
+    if (next === 'Exchange' && !exchangeSession) {
       showExchanges = !!controls?.exchanges;
       return;
     }
@@ -295,8 +295,7 @@
 
 <svelte:window bind:innerWidth={width} onkeydown={keyboard}/>
 {#if showExchanges && controls?.exchanges}
-  <Exchanges client={controls.exchanges} close={() => showExchanges = false}
-    orien={exchangeSession ? () => { showExchanges = false; open('Exchange'); } : undefined}/>
+  <Exchanges client={controls.exchanges} close={() => showExchanges = false}/>
 {/if}
 <div class="workspace" inert={showExchanges} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:slim>
   {#if mailbox.notice && !sending}
@@ -306,7 +305,7 @@
   {#if split || drawer}
     {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
     <div class="rail" class:overlay inert={sending}>
-      <Sidebar messagesUnread={mailbox.unread} {snapshot} {slim} {controls} {miner} panel={page === 'Exchange' ? 'Exchanges' : page ?? shown} {open} reset={() => page ? leavePage() : reset()}
+      <Sidebar messagesUnread={mailbox.unread} {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
         close={() => { if (compact) drawer = false; else settings.collapsed = true; }}/>
     </div>
   {/if}
@@ -342,7 +341,7 @@
         {/key}
       {:else if page === 'Exchange' && exchangeSession}
         {#key exchangeSession}
-          <Exchange bind:this={exchange} {menu} {banner} session={exchangeSession} {snapshot} exit={leavePage} {refreshWallet}/>
+          <Exchange bind:this={exchange} {menu} {banner} session={exchangeSession} others={controls?.exchanges} {snapshot} exit={leavePage} {refreshWallet}/>
         {/key}
       {:else if page === 'Community' && controls?.community}
         <Community bind:this={community} {menu} {banner} client={controls.community} memory={feedMemory}

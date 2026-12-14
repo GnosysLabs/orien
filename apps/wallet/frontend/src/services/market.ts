@@ -207,6 +207,42 @@ export function bookRows(buys: readonly Offer[], sales: readonly Sale[]): Book {
     bids: bids.map(b => ({ id: b.o.id, price: b.price, orn: b.orn, sol: b.sol, name: b.o.name, depth: depthOf(b.orn, mostBid), offer: b.o })),
   };
 }
+/** A book row with what the orders up to and including it come to, counted from the middle outward. */
+export interface Stacked { row: Row; total: number; orn: number; share: number }
+/**
+ * The cumulative SOL and ORN of a side, nearest the middle first, each with
+ * its share (0 to 1) of the larger side's total, for the depth bars.
+ */
+export function stacked(book: Book): { asks: Stacked[]; bids: Stacked[] } {
+  const run = (rows: readonly Row[]) => {
+    let total = 0, orn = 0;
+    return rows.map(row => { total += row.sol; orn += row.orn; return { row, total, orn, share: 0 }; });
+  };
+  const asks = run(book.asks), bids = run(book.bids);
+  const most = Math.max(asks[asks.length - 1]?.total ?? 0, bids[bids.length - 1]?.total ?? 0);
+  for (const x of [...asks, ...bids]) x.share = most > 0 ? x.total / most : 0;
+  return { asks, bids };
+}
+/** Buy against sell pressure from the ORN waiting on each side, in whole percent that add up to 100. */
+export function pressure(book: Book): { buy: number; sell: number } | null {
+  const buy = book.bids.reduce((sum, r) => sum + r.orn, 0), sell = book.asks.reduce((sum, r) => sum + r.orn, 0);
+  if (!(buy + sell > 0)) return null;
+  const share = Math.round(buy / (buy + sell) * 100);
+  return { buy: share, sell: 100 - share };
+}
+/** The last day of trades up to the newest: where the price moved, its range and the volume. */
+export function dayStats(trades: readonly Trade[]): { change: number | null; high: number | null; low: number | null; orn: number; sol: number } {
+  const latest = trades.reduce<Trade | undefined>((a, b) => !a || b.at > a.at ? b : a, undefined);
+  if (!latest) return { change: null, high: null, low: null, orn: 0, sol: 0 };
+  const within = trades.filter(x => x.at >= latest.at - 86_400).sort((a, b) => a.at - b.at);
+  const first = within[0]!;
+  const prices = within.map(x => x.price);
+  return {
+    change: within.length > 1 ? (latest.price / first.price - 1) * 100 : null,
+    high: Math.max(...prices), low: Math.min(...prices),
+    orn: within.reduce((sum, x) => sum + x.orn, 0), sol: within.reduce((sum, x) => sum + x.sol, 0),
+  };
+}
 /** The gap between the cheapest sell order and the dearest buy order. */
 export function spread(book: Book): { amount: number; percent: number } | null {
   const ask = book.asks[0], bid = book.bids[0];
