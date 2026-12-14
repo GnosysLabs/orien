@@ -342,6 +342,10 @@ fn shop_refusal(reason: &str) -> Option<&'static str> {
         "not-sold"
     } else if reason.contains("can't shop right now") {
         "cant-shop"
+    } else if reason.contains("one of your verified wallets") {
+        "pay-wallet"
+    } else if reason.contains("already used for another order") {
+        "order-used"
     } else {
         return None;
     })
@@ -511,6 +515,14 @@ mod tests {
     fn shop_refusals_are_told_apart() {
         assert_eq!(shop_refusal("They already own this."), Some("they-own"));
         assert_eq!(shop_refusal("You already own this."), Some("you-own"));
+        assert_eq!(
+            shop_refusal("Pay from one of your verified wallets."),
+            Some("pay-wallet")
+        );
+        assert_eq!(
+            shop_refusal("That payment is already used for another order. Review the payment again."),
+            Some("order-used")
+        );
         assert_eq!(
             shop_refusal("That's the most gifts you can send today. Try again tomorrow."),
             Some("gift-limit")
