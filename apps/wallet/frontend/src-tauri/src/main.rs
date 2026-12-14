@@ -346,6 +346,12 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().args([login::QUIET]).build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
+            // A test build must run under its own bundle id, never the wallet's.
+            if let Some(id) = profile::TEST_ID
+                && (app.config().identifier != id || id == "network.orien.wallet")
+            {
+                return Err("This test build has the wrong bundle id.".into());
+            }
             device::start(app.handle());
             bridge::serve(app.handle().clone());
             if !tauri::is_dev() && app.config().identifier == "network.orien.wallet" {

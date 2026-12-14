@@ -140,14 +140,37 @@ impl Snapshot {
     }
 }
 
+/// Set only by `scripts/mac.mjs --test`. A test build then keeps its own
+/// profile folder, command-line wallet and Keychain items, so it can never
+/// read or prompt for the installed Orien Wallet's. Release builds leave it
+/// unset (release.sh refuses to run with it).
+pub const TEST_ID: Option<&str> = option_env!("ORIEN_TEST_ID");
+/// The profile folder name under the system data folder, shared with 1.x.
+pub const FOLDER: &str = match TEST_ID {
+    Some(id) => id,
+    None => "network.orien.wallet",
+};
+/// A Keychain service name, kept apart for test builds.
+pub fn keychain(service: &str) -> String {
+    match TEST_ID {
+        Some(id) => format!("{id}/{service}"),
+        None => service.to_owned(),
+    }
+}
+
 impl Profile {
     pub fn shared_file() -> Result<PathBuf> {
+        let cli = match TEST_ID {
+            Some(id) => format!(".{id}"),
+            None => ".orien".to_owned(),
+        };
         let home = std::env::var_os("ORIEN_HOME")
+            .filter(|_| TEST_ID.is_none())
             .map(PathBuf::from)
             .or_else(|| {
                 std::env::var_os("HOME")
                     .or_else(|| std::env::var_os("USERPROFILE"))
-                    .map(|h| PathBuf::from(h).join(".orien"))
+                    .map(|h| PathBuf::from(h).join(&cli))
             })
             .ok_or("profile")?;
         Ok(home.join("wallet"))

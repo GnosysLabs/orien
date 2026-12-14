@@ -252,7 +252,7 @@ pub(crate) fn current(app: &AppHandle, generation: u64, owner: &str) -> Result<P
         .path()
         .data_dir()
         .map_err(|_| "profile")?
-        .join("network.orien.wallet");
+        .join(crate::profile::FOLDER);
     Profile::open(&root, Some(owner))
         .map_err(|_| "The selected wallet is no longer available.".into())
 }

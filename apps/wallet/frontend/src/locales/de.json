@@ -231,5 +231,7 @@
   "Sell {0} ORN for {1} SOL": "Verkaufe {0} ORN für {1} SOL",
   "Found {0} SOL left from an old buy order and sent it back to {1}.": "{0} SOL aus einer alten Kaufbestellung gefunden und an {1} zurückgesendet.",
   "{0} min ago": "vor {0} Min.",
-  "{0} h ago": "vor {0} Std."
+  "{0} h ago": "vor {0} Std.",
+  "Recovery phrase": "Wiederherstellungsphrase",
+  "Waiting for approval…": "Warte auf Freigabe…"
 }

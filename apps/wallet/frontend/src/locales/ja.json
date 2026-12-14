@@ -231,5 +231,7 @@
   "Sell {0} ORN for {1} SOL": "{0} ORN を {1} SOL で売却",
   "Found {0} SOL left from an old buy order and sent it back to {1}.": "以前の購入注文の残りの {0} SOL が見つかり、{1} に返送しました。",
   "{0} min ago": "{0}分前",
-  "{0} h ago": "{0}時間前"
+  "{0} h ago": "{0}時間前",
+  "Recovery phrase": "リカバリーフレーズ",
+  "Waiting for approval…": "承認を待っています…"
 }

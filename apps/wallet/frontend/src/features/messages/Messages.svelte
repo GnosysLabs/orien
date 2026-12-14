@@ -32,6 +32,8 @@
   const cards = untrack(() => community && feedMemory
     ? setFeed(new FeedState(community, feedMemory, { message: target => void navigate(target), explorer: () => {}, tip: undefined }, settings.language)) : undefined);
   if (cards && viewProfile) cards.profile = name => viewProfile(name);
+  // Share the chats' pictures, so a face already in the list is instant on the card.
+  if (cards) cards.picture = name => picture(name);
   let inbox = $state.raw<Inbox>();
   let selected = $state.raw<ThreadRow>();
   let page = $state.raw<Thread>();

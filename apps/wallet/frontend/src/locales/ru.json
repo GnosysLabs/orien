@@ -231,5 +231,7 @@
   "Sell {0} ORN for {1} SOL": "Продать {0} ORN за {1} SOL",
   "Found {0} SOL left from an old buy order and sent it back to {1}.": "Найдено {0} SOL, оставшихся от старого ордера на покупку, и отправлено обратно на {1}.",
   "{0} min ago": "{0} мин назад",
-  "{0} h ago": "{0} ч назад"
+  "{0} h ago": "{0} ч назад",
+  "Recovery phrase": "Фраза восстановления",
+  "Waiting for approval…": "Ожидание подтверждения…"
 }

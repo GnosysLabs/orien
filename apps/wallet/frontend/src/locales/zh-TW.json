@@ -231,5 +231,7 @@
   "Sell {0} ORN for {1} SOL": "賣出 {0} ORN，得 {1} SOL",
   "Found {0} SOL left from an old buy order and sent it back to {1}.": "已找到舊買入訂單剩餘的 {0} SOL，並已退回至 {1}。",
   "{0} min ago": "{0} 分鐘前",
-  "{0} h ago": "{0} 小時前"
+  "{0} h ago": "{0} 小時前",
+  "Recovery phrase": "復原片語",
+  "Waiting for approval…": "等待核准…"
 }

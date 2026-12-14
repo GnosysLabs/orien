@@ -115,6 +115,16 @@
     } finally { busy = ''; }
   }
 
+  // The words appear only in a native window, after system approval.
+  async function recover(address: string) {
+    if (disabled) return;
+    issue = '';
+    busy = t('Waiting for approval…');
+    try { await manager.change({ kind: 'recovery', address }); }
+    catch (error) { if (error !== 'Cancelled.') issue = walletProblem(error, t); }
+    finally { busy = ''; }
+  }
+
   async function apply() {
     if (disabled || !selected || !mode) return;
     const address = selected;
@@ -198,6 +208,7 @@
         </div>
         <div class="line">
           <button class="action primary" disabled={!!busy || !name.trim()}>{t('Save')}</button>
+          <button class="action" type="button" disabled={!!busy} onclick={() => recover(address)}>{t('Recovery phrase')}</button>
           <button class="action" type="button" disabled={!!busy} onclick={reset}>{t('Cancel')}</button>
           {#if !current && !wallet?.shared}
             <button class="link danger end" type="button" disabled={!!busy} onclick={() => mode = 'forget'}>{t('Forget wallet')}</button>

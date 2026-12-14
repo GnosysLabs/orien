@@ -231,5 +231,7 @@
   "Sell {0} ORN for {1} SOL": "{0} ORN을 {1} SOL에 매도",
   "Found {0} SOL left from an old buy order and sent it back to {1}.": "이전 구매 주문에서 남은 {0} SOL을 찾아 {1}(으)로 돌려보냈습니다.",
   "{0} min ago": "{0}분 전",
-  "{0} h ago": "{0}시간 전"
+  "{0} h ago": "{0}시간 전",
+  "Recovery phrase": "복구 문구",
+  "Waiting for approval…": "승인을 기다리는 중…"
 }

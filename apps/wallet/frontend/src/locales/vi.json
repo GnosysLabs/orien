@@ -231,5 +231,7 @@
   "Sell {0} ORN for {1} SOL": "Bán {0} ORN lấy {1} SOL",
   "Found {0} SOL left from an old buy order and sent it back to {1}.": "Đã tìm thấy {0} SOL còn lại từ một lệnh mua cũ và gửi lại về {1}.",
   "{0} min ago": "{0} phút trước",
-  "{0} h ago": "{0} giờ trước"
+  "{0} h ago": "{0} giờ trước",
+  "Recovery phrase": "Cụm từ khôi phục",
+  "Waiting for approval…": "Đang chờ phê duyệt…"
 }

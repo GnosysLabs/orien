@@ -1,3 +1,14 @@
+<script lang="ts" module>
+  // Pictures already fetched this session, so a card that is drawn again (a
+  // return visit, a refresh, the list arriving) shows its picture at once
+  // instead of dropping back to the letter while it loads again.
+  const seen = new Map<string, string>();
+  function keep(file: string, url: string) {
+    if (seen.size >= 96 && !seen.has(file)) seen.delete(seen.keys().next().value!);
+    seen.set(file, url);
+  }
+</script>
+
 <script lang="ts">
   import UserAvatar from '../messages/Avatar.svelte';
   import type { Messenger } from '../../services/messages.ts';
@@ -5,18 +16,19 @@
   let { name, file, load, size = 40, personal = false }: {
     name: string; file?: string | null; load?: Messenger['picture']; size?: number; personal?: boolean;
   } = $props();
-  let src = $state<string>();
+  let loaded = $state<{ file: string; url: string }>();
+  const src = $derived(file ? (loaded?.file === file ? loaded.url : seen.get(file)) : undefined);
   $effect(() => {
-    src = undefined;
-    if (personal || !file || !load) return;
+    const wanted = file;
+    if (!wanted || !load || seen.has(wanted)) return;
     let live = true;
-    load(file).then(url => { if (live) src = url; }, () => {});
+    load(wanted).then(url => { keep(wanted, url); if (live) loaded = { file: wanted, url }; }, () => {});
     return () => { live = false; };
   });
   const letter = $derived((name.trim()[0] ?? '?').toUpperCase());
 </script>
 
-{#if personal}
+{#if personal && !src}
   <UserAvatar {name} {file} {load} {size}/>
 {:else}
   <span class="face" style:width="{size}px" style:height="{size}px" style:font-size="{Math.round(size * .42)}px">

@@ -231,5 +231,7 @@
   "Sell {0} ORN for {1} SOL": "{0} ORN बेचें, {1} SOL में",
   "Found {0} SOL left from an old buy order and sent it back to {1}.": "एक पुराने खरीद ऑर्डर से बचे {0} SOL मिले और {1} पर वापस भेज दिए गए।",
   "{0} min ago": "{0} मिनट पहले",
-  "{0} h ago": "{0} घंटे पहले"
+  "{0} h ago": "{0} घंटे पहले",
+  "Recovery phrase": "रिकवरी वाक्यांश",
+  "Waiting for approval…": "अनुमोदन की प्रतीक्षा…"
 }

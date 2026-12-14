@@ -231,5 +231,7 @@
   "Sell {0} ORN for {1} SOL": "{0} ORN'u {1} SOL karşılığında sat",
   "Found {0} SOL left from an old buy order and sent it back to {1}.": "Eski bir alım emrinden kalan {0} SOL bulundu ve {1} adresine geri gönderildi.",
   "{0} min ago": "{0} dk önce",
-  "{0} h ago": "{0} sa önce"
+  "{0} h ago": "{0} sa önce",
+  "Recovery phrase": "Kurtarma ifadesi",
+  "Waiting for approval…": "Onay bekleniyor…"
 }

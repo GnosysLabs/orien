@@ -19,7 +19,7 @@ pub(crate) fn login(app: &AppHandle) -> Result<Option<String>> {
         .path()
         .data_dir()
         .map_err(|_| "profile")?
-        .join("network.orien.wallet")
+        .join(crate::profile::FOLDER)
         .join("board.json");
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
@@ -140,13 +140,18 @@ impl Network {
     }
 
     pub(super) fn new(app: &AppHandle) -> Result<Self> {
-        let agent = ureq::AgentBuilder::new()
-            .redirects(0)
-            .timeout(Duration::from_secs(25))
-            .user_agent(concat!("orien-wallet/", env!("CARGO_PKG_VERSION")))
-            .build();
+        // One shared agent keeps connections to orien.network open between
+        // requests, so each call skips a fresh TCP and TLS handshake.
+        static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
+        let agent = AGENT.get_or_init(|| {
+            ureq::AgentBuilder::new()
+                .redirects(0)
+                .timeout(Duration::from_secs(25))
+                .user_agent(concat!("orien-wallet/", env!("CARGO_PKG_VERSION")))
+                .build()
+        });
         Ok(Self {
-            agent,
+            agent: agent.clone(),
             cookie: login(app)?,
         })
     }

@@ -39,6 +39,11 @@ pub enum Request {
     Forget {
         address: String,
     },
+    /// Shows the wallet's 24 recovery words in a native dialog, after the
+    /// same system approval that forgetting a wallet needs.
+    Recovery {
+        address: String,
+    },
     List,
     OrnApprovalStatus,
     OrnApproval {
@@ -118,6 +123,18 @@ fn run(
         payments::manage_approval(app, generation, &profile, enabled)?;
         return Ok(Value::Null);
     }
+    if let Request::Recovery { address } = &request {
+        let target = payments::current(app, generation, address)?;
+        payments::available(&target.file)?;
+        authenticate(&format!("show the recovery words of {address}")).map_err(|_| "Cancelled.")?;
+        check_session(app.clone(), generation)?;
+        let wallet = payments::open_wallet(app, generation, &target, "show its recovery words")?;
+        let words = wallet
+            .phrase()
+            .ok_or("This wallet was brought in from a file, so it has no recovery phrase.")?;
+        show_backup(app, &words)?;
+        return Ok(Value::Null);
+    }
     let address = match &request {
         Request::Rename { address, .. }
         | Request::Icon { address, .. }
@@ -163,7 +180,7 @@ fn run(
             let key = biometric::name(file);
             #[cfg(target_os = "macos")]
             let _ = security_framework::passwords::delete_generic_password(
-                "network.orien.wallet.vault",
+                &crate::profile::keychain("network.orien.wallet.vault"),
                 &key,
             );
             let vault = profile.root.join("vault-keys.json");
@@ -303,7 +320,7 @@ fn create(
     drop(confirmation);
     check(None)?;
     if !restore {
-        show_backup(app, &master)?;
+        show_backup(app, &phrase::to_words(&master))?;
     }
     check(None)?;
     let dir = root.join("wallets");
@@ -356,8 +373,8 @@ fn cache_address(root: &Path, wallet: &Wallet) -> Result<solana::Keypair, String
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux", windows))]
-fn backup_text(master: &[u8; 32]) -> String {
-    let words = phrase::to_words(master)
+fn backup_text(words: &[&str]) -> String {
+    let words = words
         .chunks(4)
         .enumerate()
         .map(|(i, chunk)| format!("{:02}    {}", i * 4 + 1, chunk.join("   ")))
@@ -369,10 +386,10 @@ fn backup_text(master: &[u8; 32]) -> String {
 }
 
 #[cfg(target_os = "macos")]
-fn show_backup(app: &AppHandle, master: &[u8; 32]) -> Result<(), String> {
+fn show_backup(app: &AppHandle, words: &[&str]) -> Result<(), String> {
     use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn};
     use objc2_foundation::{MainThreadMarker, NSString};
-    let detail = backup_text(master);
+    let detail = backup_text(words);
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
     app.run_on_main_thread(move || {
         let Some(mtm) = MainThreadMarker::new() else {
@@ -393,11 +410,11 @@ fn show_backup(app: &AppHandle, master: &[u8; 32]) -> Result<(), String> {
 }
 
 #[cfg(target_os = "linux")]
-fn show_backup(app: &AppHandle, master: &[u8; 32]) -> Result<(), String> {
+fn show_backup(app: &AppHandle, words: &[&str]) -> Result<(), String> {
     device::linux_dialog(
         app,
         "Write down your 24 recovery words",
-        backup_text(master),
+        backup_text(words),
         true,
     )
     .map(|_| ())
@@ -405,15 +422,15 @@ fn show_backup(app: &AppHandle, master: &[u8; 32]) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn show_backup(app: &AppHandle, master: &[u8; 32]) -> Result<(), String> {
-    let detail = backup_text(master).replace('\n', "\r\n");
+fn show_backup(app: &AppHandle, words: &[&str]) -> Result<(), String> {
+    let detail = backup_text(words).replace('\n', "\r\n");
     device::windows_dialog(app, "Write down your 24 recovery words", detail, true)
         .map(|_| ())
         .map_err(|_| "Cancelled.".into())
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-fn show_backup(_: &AppHandle, _: &[u8; 32]) -> Result<(), String> {
+fn show_backup(_: &AppHandle, _: &[&str]) -> Result<(), String> {
     Err("unavailable".into())
 }
 

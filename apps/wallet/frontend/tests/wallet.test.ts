@@ -196,3 +196,13 @@ test('a new payment keeps existing selection keys distinct, including identical 
   assert.notEqual(before[0]!.key, before[1]!.key);
   assert.deepEqual(after.slice(1), before);
 });
+
+import { ornText, shortAddress } from '../src/components/format.ts';
+test('modal amounts are grouped and trimmed for reading', () => {
+  assert.equal(ornText('4,483.489597359'), '4,483.4895');
+  assert.equal(ornText('4483.500000000'), '4,483.5');
+  assert.equal(ornText('12'), '12');
+  assert.equal(ornText('0.000012345678'), '0.000012');
+  assert.equal(ornText(null), '—');
+  assert.equal(shortAddress('5e6295f0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa356a42'), '5e6295…6a42');
+});

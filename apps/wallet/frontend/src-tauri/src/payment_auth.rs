@@ -95,13 +95,15 @@ mod store {
     };
     use zeroize::Zeroizing;
 
-    const SERVICE: &str = "network.orien.wallet2.orn";
+    fn service() -> String {
+        crate::profile::keychain("network.orien.wallet2.orn")
+    }
 
     pub(super) fn present(account: &str) -> crate::Result<bool> {
         use security_framework::item::{ItemClass, ItemSearchOptions};
         match ItemSearchOptions::new()
             .class(ItemClass::generic_password())
-            .service(SERVICE)
+            .service(&service())
             .account(account)
             .load_attributes(true)
             .skip_authenticated_items(true)
@@ -114,16 +116,16 @@ mod store {
     }
 
     pub(super) fn read(account: &str) -> Option<Zeroizing<String>> {
-        let bytes = Zeroizing::new(get_generic_password(SERVICE, account).ok()?);
+        let bytes = Zeroizing::new(get_generic_password(&service(), account).ok()?);
         Some(Zeroizing::new(std::str::from_utf8(&bytes).ok()?.to_owned()))
     }
 
     pub(super) fn save(account: &str, password: &str) -> bool {
-        set_generic_password(SERVICE, account, password.as_bytes()).is_ok()
+        set_generic_password(&service(), account, password.as_bytes()).is_ok()
     }
 
     pub(super) fn forget(account: &str) -> bool {
-        match delete_generic_password(SERVICE, account) {
+        match delete_generic_password(&service(), account) {
             Ok(()) => true,
             Err(e) => e.code() == -25300, // errSecItemNotFound
         }

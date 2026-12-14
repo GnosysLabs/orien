@@ -55,11 +55,13 @@
   <div class="who">
     <div class="face">
       {#if waiting}<Skeleton width="74px" height="74px" round/>
-      {:else if items}
-        <button bind:this={trigger} onkeydown={menuKey} class="pic" aria-label={who.name} aria-haspopup="menu" aria-expanded={menu} onclick={() => menu = !menu}>
+      {:else}
+        <!-- One element whether or not the menu is offered yet, so the picture isn't redrawn when the list arrives. -->
+        <button bind:this={trigger} onkeydown={menuKey} class="pic" disabled={!items} aria-label={who.name} aria-haspopup={items ? 'menu' : undefined}
+          aria-expanded={items ? menu : undefined} onclick={() => menu = !menu}>
           <Avatar name={who.name} file={who.picture} load={picture} size={74} personal={who.personal}/>
         </button>
-      {:else}<Avatar name={who.name} file={who.picture} load={picture} size={74} personal={who.personal}/>{/if}
+      {/if}
     </div>
     <div class="name">
       {#if waiting}
@@ -76,7 +78,7 @@
     </div>
     {#if amount}<div class="amount"><b>{brief(amount)}</b><small>ORN</small></div>{/if}
   </div>
-  {#if menu && trigger}
+  {#if menu && items && trigger}
     <div class="dropdown" role="menu" aria-label={who.name} use:popup={{ trigger, close: () => menu = false }}>
       {#if operator}
         <div class="op"><Avatar personal name={operator.name!} file={operator.picture} load={picture} size={30}/><div><small>{t('Run by')}</small><b>{operator.name}</b></div></div>
@@ -112,7 +114,8 @@
   .who { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
   .face { flex: none; }
   .pic { display: block; padding: 0; border-radius: 50%; }
-  .pic:hover { filter: brightness(1.1); }
+  .pic:enabled:hover { filter: brightness(1.1); }
+  .pic:disabled { opacity: 1; cursor: default; }
   .op { display: flex; align-items: center; gap: 9px; padding: 6px 8px 9px; margin-bottom: 4px; border-bottom: 1px solid var(--divider); }
   .op div { display: grid; min-width: 0; }
   .op small { color: var(--dim); font-size: 11.5px; }

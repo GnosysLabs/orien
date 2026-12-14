@@ -118,7 +118,11 @@ pub fn take_fresh(wallet: &Path) -> bool {
 }
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-const SERVICE: &str = "network.orien.wallet";
+// A 2.0 test build (scripts/mac.mjs --test) keeps its own Keychain items.
+const SERVICE: &str = match option_env!("ORIEN_TEST_ID") {
+    Some(id) => id,
+    None => "network.orien.wallet",
+};
 
 /// The name a wallet's password is kept under in the Keychain. On an
 /// iPhone, relative to the app's home folder, which the phone moves when
