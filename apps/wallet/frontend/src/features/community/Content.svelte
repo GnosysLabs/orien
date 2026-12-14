@@ -17,6 +17,8 @@
     if (f.client.offline) { f.toast('Links stay offline in the preview.'); return; }
     void f.run('link', async () => { await f.call({ kind: 'open', url }); });
   }
+  // A lone photo or GIF is drawn in its own shape, so no bars sit beside it.
+  const shape = (media: { width?: number; height?: number }) => media.width && media.height ? media.width / media.height : 4 / 3;
   function site(url: string) {
     try { return new URL(url).hostname.replace(/^www\./,''); } catch { return ''; }
   }
@@ -48,10 +50,9 @@
     sandbox="allow-scripts allow-same-origin allow-presentation" allow="encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 {/if}
 {#if photos.length}
-  <div class="photos">
+  <div class="photos" class:single={photos.length === 1} style:--ratio={photos.length === 1 ? shape(photos[0]!) : undefined}>
     {#each photos as photo}
-      <button style:aspect-ratio={photos.length === 1 && photo.width && photo.height ? photo.width + '/' + photo.height : undefined}
-        aria-label="Open photo" onclick={() => f.dialog = { kind:'photo', file:photo.name }}>
+      <button aria-label="Open photo" onclick={() => f.dialog = { kind:'photo', file:photo.name }}>
         <Picture file={photo.name} load={f.picture} label={t('Photos')}>
           {#snippet fallback()}<span class="muted">{t('Not available')}</span>{/snippet}
         </Picture>
@@ -59,7 +60,7 @@
     {/each}
   </div>
 {:else if post.gif && (klipy(post.gif.url) || (f.client.offline && post.gif.url.startsWith('data:image/')))}
-  <img class="gif" src={post.gif.url} loading="lazy" alt="GIF"/>
+  <img class="gif" src={post.gif.url} loading="lazy" alt="GIF" width={post.gif.width} height={post.gif.height} style:--ratio={shape(post.gif)}/>
 {:else if poll}
   {@const closed = poll.closed || poll.ends <= f.now}
   {@const results = closed || poll.voted != null || post.mine}
@@ -95,8 +96,9 @@
 <style>
   p { white-space: pre-wrap; line-height: 1.55; margin: 8px 0 0; user-select: text; }
   p button { display: inline; text-align: left; max-width: 100%; overflow-wrap: anywhere; }
-  .gif, iframe, .preview { display: block; width: 100%; margin-top: 10px; border-radius: 9px; border: 0; }
-  .gif { max-height: 380px; object-fit: contain; background: var(--surface); }
+  .gif, iframe, .preview { display: block; width: 100%; margin-top: 10px; border-radius: 12px; border: 0; }
+  /* Its own shape, the same as a lone photo (.photos.single in community.css). */
+  .gif { width: min(100%, 520px, calc(440px * var(--ratio))); height: auto; aspect-ratio: var(--ratio); object-fit: cover; background: var(--surface); }
   iframe { aspect-ratio: 16/9; }
   /* Capped so a link never grows into a poster in a wide window. */
   .preview { display: flex; align-items: center; max-width: 520px; text-align: left; border: 1px solid var(--stroke); overflow: hidden; }

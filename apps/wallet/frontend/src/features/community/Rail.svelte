@@ -1,16 +1,19 @@
 <script lang="ts">
   import Ray from '../../components/Ray.svelte';
+  import Store from '@lucide/svelte/icons/store';
   import Trophy from '@lucide/svelte/icons/trophy';
+  import Wallet from '@lucide/svelte/icons/wallet';
   import { display } from '../../preferences.svelte.ts';
   import { units } from '../../services/community.ts';
   import { shortAddress } from '../../services/explorer.ts';
   import Avatar from '../messages/Avatar.svelte';
   import { named } from '../looks/looks.ts';
+  import Sign from '../looks/Sign.svelte';
   import { feed } from './feed.svelte.ts';
   import People from './People.svelte';
 
   const f = feed();
-  const { t } = display();
+  const { t, tr, format } = display();
   const miners = $derived(f.board?.board?.miners ?? []);
   const rays = $derived(f.rays);
 </script>
@@ -20,7 +23,7 @@
     {@const you = f.you}
     <button class="line name" onclick={() => f.profile(you.name)}>
       <Avatar name={you.name} file={you.picture} look={you.look} load={f.picture} size={38}/>
-      <div><strong use:named={you.look?.name}>{you.name}</strong><div class="muted">{you.verified ? t('Your profile') : 'No linked wallet yet'}</div></div>
+      <div><strong use:named={you.look}>{you.name}</strong><Sign look={you.look}/><div class="muted">{you.verified ? t('Your profile') : 'No linked wallet yet'}</div></div>
     </button>
     <People person={you} counts={you.social}/>
     {#if you.stats}
@@ -39,15 +42,16 @@
   {@const balance = Math.round((rays.balance + rays.pending) * 100) / 100}
   <section class="group">
     <button class="line name" onclick={() => f.dialog = {kind:'rays'}}>
-      <Ray size={22}/><h2>{balance} Rays</h2>
+      <Ray size={22}/><h2>{format('{0} Rays', balance)}</h2>
     </button>
-    <p>{rays.reason || (rays.pending ? `${rays.balance.toLocaleString()} ready · ${rays.pending.toLocaleString()} on hold` : `${rays.balance.toLocaleString()} ready to spend or cash out`)}</p>
+    <p>{rays.reason ? tr(rays.reason) : rays.pending ? format('{0} ready · {1} on hold', rays.balance, rays.pending)
+      : format('{0} ready to spend or cash out', rays.balance)}</p>
     <div class="line muted">{t('Today')}<progress class="grow" max={rays.daily_cap} value={rays.today}></progress>{rays.today} / {rays.daily_cap}</div>
-    <div class="line muted streak">Streak {#each rays.streak as lit}<i class:lit></i>{/each}</div>
-    {#if rays.today >= rays.daily_cap}<p>Full sun today. Back tomorrow.</p>{/if}
+    <div class="line muted streak">{t('Streak')} {#each rays.streak as lit}<i class:lit></i>{/each}</div>
+    {#if rays.today >= rays.daily_cap}<p>{t('Full sun today. Back tomorrow.')}</p>{/if}
     <div class="line spend">
-      <button class="action tiny" onclick={() => f.openShop()}>Shop</button>
-      <button class="action tiny" onclick={() => f.dialog = {kind:'rays', cash:true}}>Cash out</button>
+      <button class="action tiny" onclick={() => f.openShop()}><Store size={14}/>{t('Shop')}</button>
+      <button class="action tiny" onclick={() => f.dialog = {kind:'rays', cash:true}}><Wallet size={14}/>{t('Cash out')}</button>
     </div>
   </section>
 {/if}
@@ -88,7 +92,8 @@
 <style>
   progress { height: 6px; accent-color: #db9a3c; }
   .streak { margin-top: 9px; }
-  .spend { margin-top: 13px; gap: 6px; }
+  .spend { margin-top: 13px; gap: 6px; justify-content: center; }
+  .spend .action { gap: 6px; }
   i { width: 8px; height: 8px; border-radius: 50%; background: var(--selected); }
   i.lit { background: #db9a3c; }
 </style>

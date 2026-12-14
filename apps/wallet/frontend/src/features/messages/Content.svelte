@@ -119,7 +119,8 @@
   .e2 { font-size: 42px; line-height: 1.15; letter-spacing: .04em; }
   .e3 { font-size: 34px; line-height: 1.15; letter-spacing: .04em; }
   .link { color: var(--accent); text-align: left; }
-  .link:hover { text-decoration: underline; }
+  .link:hover { opacity: .75; }
+  .link:focus-visible { background: var(--selected); border-radius: 4px; }
   .translate { display: flex; align-items: center; gap: 5px; width: fit-content; height: 22px; margin-top: 6px; padding: 0 9px; white-space: nowrap;
     border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 999px; background: none; color: inherit; opacity: .75; font: inherit; font-size: 11.5px; cursor: pointer; }
   .translate :global(svg) { flex: none; }

@@ -136,7 +136,8 @@
   .nums b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
   .web { min-width: 0; max-width: 100%; }
   .link { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--stroke); text-underline-offset: 3px; }
-  .link:hover { text-decoration-color: currentColor; }
+  .link:hover { color: var(--accent); }
+  .link:focus-visible { background: var(--selected); border-radius: 4px; }
   ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
   li, .note { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--dim); }
   li :global(svg), .note :global(svg) { flex: none; margin-top: 1px; }

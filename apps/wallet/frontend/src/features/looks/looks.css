@@ -1,34 +1,143 @@
 /* Rays shop looks, shared by Community, Messages and the shop itself. */
 
-/* Names: colour and gradient come inline from looks.ts; shimmer moves them. */
+/* An angle that can be animated, for borders and lights that turn. Where it
+   isn't supported they simply hold still. */
+@property --look-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes look-turn { to { --look-a: 1turn; } }
+@keyframes look-spin { to { transform: rotate(1turn); } }
+@keyframes look-pulse { from { opacity: .55; } to { opacity: 1; } }
+@keyframes look-flicker {
+  0%, 17%, 21%, 24%, 52%, 56%, 100% { opacity: 1; }
+  19%, 22.5%, 54% { opacity: .4; }
+}
+
+/* ---------- Names ---------- */
+/* Colour and gradient come inline from looks.ts; shimmer moves them. */
 .look-shimmer { background-size: 300% 100% !important; animation: look-slide 5s linear infinite; }
 @keyframes look-slide { to { background-position: 300% 0; } }
 .orien:is([data-theme="sakura"], [data-theme="riviera"], [data-theme="groove"], [data-theme="citrus"], [data-theme="drift"]) .look-name {
   filter: brightness(.62) saturate(1.5);
 }
+/* Metal and Starlight: a glint glides over a polished gradient and back.
+   It turns just past each end, so it never jumps back to the start. */
+.look-fx-metal, .look-fx-starlight { background-size: 250% 100%, 100% 100% !important; animation: look-glint 3.2s ease-in-out infinite alternate; }
+@keyframes look-glint { from { background-position: 93% 0, 0 0; } to { background-position: 7% 0, 0 0; } }
+.look-fx-starlight { animation: look-glint 2.8s ease-in-out infinite alternate, look-twinkle-glow 1.6s ease-in-out infinite alternate; }
+@keyframes look-twinkle-glow { from { filter: drop-shadow(0 0 .08em #fff6); } to { filter: drop-shadow(0 0 .32em #ffe7a8) drop-shadow(0 0 .1em #fff); } }
+/* Neon: a glowing tube that sometimes flickers. */
+.look-fx-neon { text-shadow: 0 0 .06em #fff8, 0 0 .22em var(--look-tone), 0 0 .55em var(--look-tone), 0 0 1em color-mix(in srgb, var(--look-tone) 60%, transparent);
+  animation: look-flicker 5s linear infinite; }
+/* Glitch: red and cyan copies that jump. */
+.look-fx-glitch { animation: look-glitch 2.4s steps(1) infinite; text-shadow: -.06em 0 #ff2a6dcc, .06em 0 #05d9e8cc; }
+@keyframes look-glitch {
+  0%, 100% { text-shadow: -.06em 0 #ff2a6dcc, .06em 0 #05d9e8cc; }
+  8% { text-shadow: -.18em .04em #ff2a6d, .14em -.05em #05d9e8; }
+  10% { text-shadow: .12em 0 #ff2a6d, -.16em .03em #05d9e8; }
+  12% { text-shadow: -.06em 0 #ff2a6dcc, .06em 0 #05d9e8cc; }
+  58% { text-shadow: -.22em -.03em #ff2a6d, .2em .03em #05d9e8; }
+  60% { text-shadow: -.06em 0 #ff2a6dcc, .06em 0 #05d9e8cc; }
+}
+/* Inferno: flames rising through the letters. */
+.look-fx-inferno { background-size: 100% 300% !important; animation: look-rise 1.6s linear infinite, look-burn 1.1s ease-in-out infinite alternate; }
+@keyframes look-rise { from { background-position: 0 0; } to { background-position: 0 150%; } }
+@keyframes look-burn { from { filter: drop-shadow(0 0 .12em #ff6a2baa); } to { filter: drop-shadow(0 -.06em .3em #ff8a3d) drop-shadow(0 0 .08em #ffd166); } }
+/* Plasma: colours flow and the glow changes hue. */
+.look-fx-plasma { background-size: 300% 100% !important; animation: look-slide 3s linear infinite, look-plasma 6s linear infinite; }
+@keyframes look-plasma { 0%, 100% { filter: drop-shadow(0 0 .25em #8a7dffcc) hue-rotate(-30deg); } 50% { filter: drop-shadow(0 0 .35em #ff4fd8cc) hue-rotate(30deg); } }
+/* Holo: pastel foil that catches the light. */
+.look-fx-holo { background-size: 300% 300% !important; animation: look-holo 4s ease-in-out infinite alternate; filter: drop-shadow(0 0 .14em #c9f7ff88); }
+@keyframes look-holo { from { background-position: 0 0; } to { background-position: 100% 100%; } }
+/* Glowing names light up past their letters, but a name that crops when it
+   is long (overflow hidden, for the ellipsis) cuts anything outside its box,
+   which left the glow as a hard-edged rectangle. So a glowing name keeps a
+   ring of room for its light, handed back with a negative margin so nothing
+   moves; gradients stay laid over the letters (content-box). Pointer events
+   pass through to whatever holds the name, so that room never takes a click
+   or a hover from the row above or the picture beside it. */
+.look-fx-neon, .look-fx-glitch, .look-fx-inferno, .look-fx-plasma, .look-fx-holo, .look-fx-starlight {
+  --look-room: .5em; padding: var(--look-room); margin: calc(var(--look-room) * -1); background-origin: content-box; pointer-events: none; }
+.look-fx-neon { --look-room: 1.1em; }
 
-/* Frames: the outer box keeps the avatar's size, the face sits inside it.
+/* Fonts for names, loaded only when someone wears one. One file each, so
+   every weight maps to it rather than being faked. */
+@font-face { font-family: 'Orien Orbitron'; src: url('../../assets/fonts/orbitron.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Orien Audiowide'; src: url('../../assets/fonts/audiowide.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Orien Michroma'; src: url('../../assets/fonts/michroma.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Orien Unbounded'; src: url('../../assets/fonts/unbounded.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Orien Press Start'; src: url('../../assets/fonts/press-start-2p.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Orien VT323'; src: url('../../assets/fonts/vt323.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Orien Bungee'; src: url('../../assets/fonts/bungee.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Orien Righteous'; src: url('../../assets/fonts/righteous.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Orien Space Mono'; src: url('../../assets/fonts/space-mono.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Orien Pacifico'; src: url('../../assets/fonts/pacifico.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Orien Caveat'; src: url('../../assets/fonts/caveat.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Orien Sedgwick'; src: url('../../assets/fonts/sedgwick.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Orien Playfair'; src: url('../../assets/fonts/playfair-italic.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Orien Cinzel'; src: url('../../assets/fonts/cinzel.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Orien Fraktur'; src: url('../../assets/fonts/fraktur.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Orien Rubik Glitch'; src: url('../../assets/fonts/rubik-glitch.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+
+/* ---------- Frames ---------- */
+/* The outer box keeps the avatar's size, the face sits inside it.
    --s is the avatar size, so every frame scales with it. */
 .look-frame { position: relative; flex: none; display: inline-grid; grid-template: 100% / 100%; box-sizing: border-box;
   border-radius: 50%; padding: max(1.5px, calc(var(--s) * .065)); isolation: isolate; }
 .look-frame > * { position: relative; z-index: 1; width: 100% !important; height: 100% !important; }
+.look-frame::before, .look-frame::after { pointer-events: none; }
 .look-ring { padding: max(1.5px, calc(var(--s) * .05)); background: var(--look-tone); }
-.look-hex, .look-hex > *, .look-notch, .look-notch > * { border-radius: 0 !important; }
-.look-hex, .look-hex > * { clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
+
+/* Shaped frames replace the round picture. A round ring around it (a
+   look-seat, like the cut-out on a banner) is dropped too. */
+.look-shaped, .look-shaped > *, .look-hex, .look-hex > *, .look-notch, .look-notch > * { border-radius: 0 !important; }
+.look-shaped { background: var(--look-tone); }
+.look-seat:has(.look-shaped, .look-hex, .look-notch) { border-radius: 0 !important; box-shadow: none !important; }
+.look-hex, .look-hex > *, .look-hexprism, .look-hexprism > * { clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
 .look-notch, .look-notch > * { clip-path: polygon(22% 0, 100% 0, 100% 78%, 78% 100%, 0 100%, 0 22%); }
 .look-hex, .look-notch { background: var(--look-tone); }
+.look-octagon, .look-octagon > * { clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+.look-diamond { padding: max(2px, calc(var(--s) * .1)); }
+.look-diamond, .look-diamond > * { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.look-shield { padding: max(2px, calc(var(--s) * .08)); }
+.look-shield, .look-shield > * { clip-path: polygon(50% 0, 100% 11%, 100% 52%, 50% 100%, 0 52%, 0 11%); }
+.look-seal { padding: max(2px, calc(var(--s) * .09)); }
+.look-seal, .look-seal > * { clip-path: polygon(50% 0%, 61.1% 8.5%, 75% 6.7%, 80.4% 19.6%, 93.3% 25%, 91.5% 38.9%, 100% 50%, 91.5% 61.1%, 93.3% 75%, 80.4% 80.4%, 75% 93.3%, 61.1% 91.5%, 50% 100%, 38.9% 91.5%, 25% 93.3%, 19.6% 80.4%, 6.7% 75%, 8.5% 61.1%, 0% 50%, 8.5% 38.9%, 6.7% 25%, 19.6% 19.6%, 25% 6.7%, 38.9% 8.5%); }
+/* Hex prism: a hexagon whose edge turns through every colour. */
+.look-hexprism { padding: max(2px, calc(var(--s) * .08)); background: #fff3; }
+.look-hexprism::before { content: ''; position: absolute; inset: -30%;
+  background: conic-gradient(#ff6f91, #ffbd50, #c6fa61, #44e0d8, #a3adff, #d9a1ff, #ff6f91); animation: look-spin 3s linear infinite; }
+
+/* Technical: a watch bezel, turning segments, a scope. */
+.look-bezel { padding: max(2px, calc(var(--s) * .11)); background: #0c1310; box-shadow: inset 0 0 0 max(1px, calc(var(--s) * .012)) #ffffff2e; }
+.look-bezel::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background:
+    conic-gradient(from -7deg, #ffbd50 0 14deg, transparent 0),
+    repeating-conic-gradient(from -1.2deg, var(--look-tone) 0 2.4deg, transparent 0 30deg),
+    repeating-conic-gradient(from -.6deg, color-mix(in srgb, var(--look-tone) 55%, transparent) 0 1.2deg, transparent 0 6deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 79%, #000 81%, #000 95%, transparent 97%);
+  mask: radial-gradient(closest-side, transparent 79%, #000 81%, #000 95%, transparent 97%); }
+.look-segments { padding: max(2px, calc(var(--s) * .1)); background: transparent; }
+.look-segments::before, .look-segments::after { content: ''; position: absolute; border-radius: 50%; }
+.look-segments::before { inset: 0; background: repeating-conic-gradient(from 4deg, var(--look-tone) 0 22deg, transparent 0 30deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 86%, #000 88%); mask: radial-gradient(closest-side, transparent 86%, #000 88%);
+  filter: drop-shadow(0 0 calc(var(--s) * .04) var(--look-tone)); animation: look-spin 12s linear infinite; }
+.look-segments::after { inset: calc(var(--s) * .058); background: repeating-conic-gradient(#fff 0 3deg, transparent 0 45deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 88%, #000 91%); mask: radial-gradient(closest-side, transparent 88%, #000 91%);
+  animation: look-spin 7s linear infinite reverse; }
+.look-crosshair { padding: max(2px, calc(var(--s) * .1)); background: transparent; }
+.look-crosshair::before { content: ''; position: absolute; inset: calc(var(--s) * .035); border-radius: 50%;
+  box-shadow: inset 0 0 0 max(1px, calc(var(--s) * .022)) var(--look-tone), 0 0 calc(var(--s) * .08) color-mix(in srgb, var(--look-tone) 45%, transparent); }
+.look-crosshair::after { content: ''; position: absolute; inset: calc(var(--s) * -.07); border-radius: 50%; z-index: 2;
+  background: repeating-conic-gradient(from -2deg, var(--look-tone) 0 4deg, transparent 0 90deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 66%, #000 67%, #000 98%, transparent);
+  mask: radial-gradient(closest-side, transparent 66%, #000 67%, #000 98%, transparent); animation: look-aim 6s ease-in-out infinite; }
+@keyframes look-aim { 0%, 70%, 100% { transform: rotate(0); } 80%, 90% { transform: rotate(45deg); } }
+
+/* Glow. */
 .look-orbit, .look-prism { background: #ffffff24; }
 .look-orbit::before, .look-prism::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
   background: conic-gradient(transparent 0 45%, var(--look-tone) 88%, #fff 93%, transparent 94%); animation: look-spin 2.6s linear infinite; }
 .look-prism::before { background: conic-gradient(#ff6f91, #ffbd50, #c6fa61, #44e0d8, #a3adff, #ff6f91); animation-duration: 4s; }
 .look-prism { box-shadow: 0 0 calc(var(--s) * .3) calc(var(--s) * -.04) #a3adff99; }
-.look-eclipse { padding: max(2px, calc(var(--s) * .085)); background: #020a06;
-  box-shadow: 0 0 0 1px #cfe9ff38, 0 0 calc(var(--s) * .7) calc(var(--s) * -.09) #aab4ffe6; }
-.look-eclipse::before { content: ''; position: absolute; inset: calc(var(--s) * -.15); border-radius: 50%; z-index: -1;
-  background: conic-gradient(transparent 0 28%, #aab4ffbf 55%, #ffd27a 78%, #fff 86%, #ff6f91 93%, transparent);
-  filter: blur(calc(var(--s) * .11)); animation: look-spin 7s linear infinite, look-pulse 2.6s ease-in-out infinite alternate; }
-.look-eclipse::after { content: ''; position: absolute; inset: 1px; border-radius: 50%;
-  background: conic-gradient(transparent 0 66%, #ffd27a 84%, #fff 87.5%, transparent 89%); animation: look-spin 7s linear infinite; }
 .look-flare { box-shadow: 0 0 calc(var(--s) * .48) calc(var(--s) * -.065) #ff8a3db3; }
 .look-flare::after { content: ''; position: absolute; inset: 0; border-radius: 50%;
   background: conic-gradient(#ff6f91, #ffbd50, #ffe16b, #ff8a3d, #ff4f6d, #ff6f91); animation: look-spin 3.6s linear infinite reverse; }
@@ -37,13 +146,169 @@
   -webkit-mask: radial-gradient(closest-side, transparent 74%, #000 80%, transparent 100%);
   mask: radial-gradient(closest-side, transparent 74%, #000 80%, transparent 100%);
   filter: drop-shadow(0 0 3px #ff8a3d); animation: look-spin 16s linear infinite; }
-@keyframes look-spin { to { transform: rotate(1turn); } }
-@keyframes look-pulse { from { opacity: .55; } to { opacity: 1; } }
+/* Aurora halo: soft curtains of green and violet light around the ring. */
+.look-aurora { padding: max(1.5px, calc(var(--s) * .06)); background: linear-gradient(160deg, #53eca6, #44e0d8 40%, #a3adff 75%, #d9a1ff); }
+.look-aurora::before { content: ''; position: absolute; inset: calc(var(--s) * -.24); border-radius: 50%; z-index: -1;
+  background: repeating-conic-gradient(#53eca6cc 0 9deg, #44e0d866 15deg, #a3adffaa 24deg, #d9a1ff55 30deg, transparent 38deg 45deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 64%, #000 72%, transparent 100%);
+  mask: radial-gradient(closest-side, transparent 64%, #000 72%, transparent 100%);
+  filter: blur(max(1px, calc(var(--s) * .035))); animation: look-spin 18s linear infinite, look-pulse 3.2s ease-in-out infinite alternate; }
+.look-aurora { animation: look-aurora-glow 2.4s ease-in-out infinite alternate; }
+@keyframes look-aurora-glow { from { box-shadow: 0 0 calc(var(--s) * .12) calc(var(--s) * -.04) #53eca688; } to { box-shadow: 0 0 calc(var(--s) * .3) calc(var(--s) * -.02) #a3adffaa; } }
+/* Frost crown: a crown of long and short ice rays. */
+.look-frost { padding: max(1.5px, calc(var(--s) * .065)); background: linear-gradient(160deg, #fff, #bff3ff 40%, #5fb8ff 75%, #e8fbff);
+  box-shadow: 0 0 calc(var(--s) * .3) calc(var(--s) * -.05) #7fd3ffcc; }
+.look-frost::before, .look-frost::after { content: ''; position: absolute; border-radius: 50%; z-index: -1; filter: drop-shadow(0 0 2px #bff3ff); }
+.look-frost::before { inset: calc(var(--s) * -.26);
+  background: repeating-conic-gradient(from -1.5deg, #f4fdff 0 3deg, transparent 0 30deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 65%, #000 67%, transparent 100%);
+  mask: radial-gradient(closest-side, transparent 65%, #000 67%, transparent 100%); animation: look-spin 40s linear infinite; }
+.look-frost::after { inset: calc(var(--s) * -.14);
+  background: repeating-conic-gradient(from 13.5deg, #9be3ff 0 3deg, transparent 0 15deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 77%, #000 80%, transparent 100%);
+  mask: radial-gradient(closest-side, transparent 77%, #000 80%, transparent 100%); animation: look-spin 40s linear infinite reverse, look-pulse 1.8s ease-in-out infinite alternate; }
+/* Neon tube: a bright core with a coloured glow, and a flicker. */
+.look-neon { padding: max(2px, calc(var(--s) * .1)); background: transparent; }
+.look-neon::before { content: ''; position: absolute; inset: calc(var(--s) * .025); border-radius: 50%;
+  border: max(1.5px, calc(var(--s) * .038)) solid color-mix(in srgb, var(--look-tone) 35%, #fff);
+  box-shadow: 0 0 calc(var(--s) * .05) var(--look-tone), 0 0 calc(var(--s) * .18) var(--look-tone), inset 0 0 calc(var(--s) * .1) var(--look-tone);
+  animation: look-flicker 4.6s linear infinite; }
+/* Toxic: a turning radiation trefoil and a breathing green glow. */
+.look-toxic { padding: max(2px, calc(var(--s) * .085)); background: #142410; }
+.look-toxic::after { content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-conic-gradient(var(--look-tone) 0 60deg, #1f3a12 0 120deg); animation: look-spin 9s linear infinite; }
+.look-toxic { animation: look-toxic-glow 1.9s ease-in-out infinite alternate; }
+@keyframes look-toxic-glow { from { box-shadow: 0 0 calc(var(--s) * .1) calc(var(--s) * -.03) #c6fa6166; } to { box-shadow: 0 0 calc(var(--s) * .34) calc(var(--s) * .01) #c6fa61cc; } }
+@keyframes look-breathe { from { transform: scale(.9); opacity: .45; } to { transform: scale(1.06); opacity: 1; } }
 
-/* Bubble skins set --skin (a background) and maybe --skin-edge (a shadow);
-   each place that draws a bubble applies them over its own colours. */
-.look-bubble { background: var(--skin); box-shadow: var(--skin-edge, none); }
+/* Animated. */
+.look-eclipse { padding: max(2px, calc(var(--s) * .085)); background: #020a06;
+  box-shadow: 0 0 0 1px #cfe9ff38, 0 0 calc(var(--s) * .7) calc(var(--s) * -.09) #aab4ffe6; }
+/* The light of an eclipse: a bright bead at the top of the ring, a crescent
+   that thins and fades away on both sides, and a soft corona behind it. Both
+   layers peak at the top and turn together. */
+.look-eclipse::before { content: ''; position: absolute; inset: calc(var(--s) * -.15); border-radius: 50%; z-index: -1;
+  background: conic-gradient(#fff, #ffd27a 6%, #ff6f9180 17%, transparent 33% 67%, #aab4ff99 83%, #ffd27a 94%, #fff);
+  filter: blur(calc(var(--s) * .11)); animation: look-spin 7s linear infinite, look-pulse 2.6s ease-in-out infinite alternate; }
+.look-eclipse::after { content: ''; position: absolute; inset: 1px; border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% calc(var(--s) * .045), #fff, #fffc calc(var(--s) * .03), #ffe7a800 calc(var(--s) * .1)),
+    conic-gradient(#fff, #ffe7a8 4%, #ffd27a99 11%, #ffd27a33 19%, #ffd27a00 28% 72%, #ffd27a33 81%, #ffd27a99 89%, #ffe7a8 96%, #fff);
+  filter: blur(max(.5px, calc(var(--s) * .01))); animation: look-spin 7s linear infinite; }
+/* Binary stars: two suns chase each other round the ring. */
+.look-binary { padding: max(1.5px, calc(var(--s) * .065)); background: #0b1424; box-shadow: inset 0 0 0 1px #bff3ff3a; }
+.look-binary::before, .look-binary::after { content: ''; position: absolute; border-radius: 50%; animation: look-spin 3.2s linear infinite; }
+.look-binary::before { inset: 0;
+  background: conic-gradient(transparent 0 26%, #bff3ffdd 49.5%, transparent 50% 76%, #ffe7a8dd 99.5%, transparent 100%);
+  -webkit-mask: radial-gradient(closest-side, transparent 80%, #000 83%); mask: radial-gradient(closest-side, transparent 80%, #000 83%); }
+.look-binary::after { inset: calc(var(--s) * -.06); z-index: 2;
+  background:
+    radial-gradient(circle at 50% calc(var(--s) * .095), #fff 0 calc(var(--s) * .04), #ffe7a8 calc(var(--s) * .055), #ffd27a00 calc(var(--s) * .14)),
+    radial-gradient(circle at 50% calc(100% - var(--s) * .095), #fff 0 calc(var(--s) * .034), #bff3ff calc(var(--s) * .05), #7cc7ff00 calc(var(--s) * .13)); }
+/* Pulsar: rings of light that keep leaving the face. */
+.look-pulsar { padding: max(1.5px, calc(var(--s) * .065)); background: linear-gradient(160deg, #f2fbff, #7cc7ff);
+  box-shadow: 0 0 calc(var(--s) * .22) calc(var(--s) * -.02) #7cc7ffaa; }
+.look-pulsar::before, .look-pulsar::after { content: ''; position: absolute; inset: 0; border-radius: 50%; z-index: -1;
+  border: max(1px, calc(var(--s) * .03)) solid #bff3ff; box-shadow: 0 0 calc(var(--s) * .08) #7cc7ff;
+  animation: look-ripple 2.4s cubic-bezier(.2, .6, .4, 1) infinite; }
+.look-pulsar::after { animation-delay: -1.2s; }
+@keyframes look-ripple { from { transform: scale(.96); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+/* Ringed planet: a tilted ring passes behind the face and in front of it. */
+.look-ringed { padding: max(1.5px, calc(var(--s) * .06)); background: linear-gradient(160deg, #fff3c4, #e8b45a 55%, #9a6418); }
+.look-ringed::before, .look-ringed::after { content: ''; position: absolute; left: -26%; right: -26%; top: 33%; height: 34%; border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 70%, #ffe7a8 72%, #ffd27a 80%, transparent 82% 85%, #e8b45acc 86%, #c98a1b99 93%, transparent 95%);
+  filter: drop-shadow(0 0 calc(var(--s) * .03) #ffd27a); animation: look-tilt 7s ease-in-out infinite alternate; }
+.look-ringed::before { z-index: -1; }
+.look-ringed::after { z-index: 2; clip-path: inset(50% 0 0 0); }
+@keyframes look-tilt { from { transform: rotate(-24deg); } to { transform: rotate(-12deg); } }
+/* Halo: a golden ring floating over the head. */
+.look-halo { padding: max(1.5px, calc(var(--s) * .055)); background: linear-gradient(160deg, #fff7d6, #ffd27a);
+  box-shadow: 0 0 calc(var(--s) * .3) calc(var(--s) * -.05) #ffe7a0cc; }
+.look-halo::after { content: ''; position: absolute; left: 16%; right: 16%; top: -15%; height: 20%; border-radius: 50%; z-index: 2;
+  border: max(1.5px, calc(var(--s) * .042)) solid #fff3c4;
+  box-shadow: 0 0 calc(var(--s) * .05) #ffd27a, 0 0 calc(var(--s) * .16) #ffd27acc, inset 0 0 calc(var(--s) * .05) #ffd27a;
+  animation: look-bob 2.6s ease-in-out infinite alternate; }
+@keyframes look-bob { from { transform: translateY(calc(var(--s) * .02)); } to { transform: translateY(calc(var(--s) * -.05)); } }
+/* Glitch ring: red and cyan copies jump out from behind it. */
+.look-glitch { padding: max(1.5px, calc(var(--s) * .06)); background: #f4f7ea; }
+.look-glitch::before, .look-glitch::after { content: ''; position: absolute; inset: 0; border-radius: 50%; z-index: -1; mix-blend-mode: screen; }
+.look-glitch::before { background: #ff2a6d; animation: look-jolt-a 2.3s steps(1) infinite; }
+.look-glitch::after { background: #05d9e8; animation: look-jolt-b 2.3s steps(1) infinite; }
+@keyframes look-jolt-a {
+  0%, 100% { transform: translate(-3%, 0); } 8% { transform: translate(-11%, 4%); } 10% { transform: translate(6%, -3%); }
+  12% { transform: translate(-3%, 0); } 54% { transform: translate(-9%, -2%); } 57% { transform: translate(-3%, 0); }
+}
+@keyframes look-jolt-b {
+  0%, 100% { transform: translate(3%, 0); } 8% { transform: translate(9%, -4%); } 10% { transform: translate(-7%, 2%); }
+  12% { transform: translate(3%, 0); } 54% { transform: translate(10%, 3%); } 57% { transform: translate(3%, 0); }
+}
+
+/* Legendary. */
+/* Black hole: a hot accretion disc wraps round the face, bright where it
+   comes towards you, under a ring of bent light. */
+.look-blackhole { padding: max(2px, calc(var(--s) * .07)); background: #000;
+  box-shadow: 0 0 0 max(1px, calc(var(--s) * .018)) #fff6dc, 0 calc(var(--s) * -.07) calc(var(--s) * .12) calc(var(--s) * -.02) #ffd27a,
+    0 calc(var(--s) * .07) calc(var(--s) * .12) calc(var(--s) * -.02) #ff8a3d, 0 0 calc(var(--s) * .45) calc(var(--s) * .02) #ff6a2b77; }
+.look-blackhole::before, .look-blackhole::after { content: ''; position: absolute; left: -36%; right: -36%; top: 37%; height: 26%; border-radius: 50%;
+  background:
+    conic-gradient(from var(--look-a), #fff8 0 4%, transparent 12% 45%, #fff5 52%, transparent 60%),
+    linear-gradient(90deg, #fff6d0, #ffb347 30%, #ff6a2b 60%, #7a1d0a),
+    #ff8a3d;
+  -webkit-mask: radial-gradient(closest-side, transparent 46%, #000 52%, #000 78%, transparent 100%);
+  mask: radial-gradient(closest-side, transparent 46%, #000 52%, #000 78%, transparent 100%);
+  transform: rotate(-8deg); filter: drop-shadow(0 0 calc(var(--s) * .06) #ff8a3d); animation: look-turn 2.2s linear infinite; }
+.look-blackhole::before { z-index: -1; }
+.look-blackhole::after { z-index: 2; clip-path: inset(50% 0 0 0); }
+/* Galaxy: spiral arms that turn at different speeds, full of stars. */
+.look-galaxy { padding: max(1.5px, calc(var(--s) * .055)); background: linear-gradient(160deg, #f3e8ff, #a36bff 50%, #3fd6ff);
+  box-shadow: 0 0 calc(var(--s) * .25) calc(var(--s) * -.04) #a36bffcc; }
+.look-galaxy::before, .look-galaxy::after { content: ''; position: absolute; border-radius: 50%; z-index: -1; }
+.look-galaxy::before { inset: calc(var(--s) * -.2);
+  background: conic-gradient(#a36bffdd, #ff6fb588 12%, transparent 25% 50%, #3fd6ffdd 50%, #a36bff88 62%, transparent 75%);
+  -webkit-mask: radial-gradient(closest-side, transparent 68%, #000 78%, transparent 96%);
+  mask: radial-gradient(closest-side, transparent 68%, #000 78%, transparent 96%);
+  filter: blur(max(1px, calc(var(--s) * .03))); animation: look-spin 8s linear infinite; }
+.look-galaxy::after { inset: calc(var(--s) * -.34);
+  background:
+    radial-gradient(circle at 18% 30%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 80% 22%, #fff 0 1px, transparent 1.6px),
+    radial-gradient(circle at 70% 84%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 12% 70%, #fffa 0 1px, transparent 1.6px),
+    radial-gradient(circle at 92% 58%, #fffa 0 1px, transparent 1.6px), radial-gradient(circle at 40% 6%, #fffa 0 1px, transparent 1.6px),
+    conic-gradient(from 40deg, #ff6fb5aa, #a36bff55 12%, transparent 22% 50%, #a36bffaa 50%, #3fd6ff55 62%, transparent 72%);
+  -webkit-mask: radial-gradient(closest-side, transparent 58%, #000 72%, transparent 100%);
+  mask: radial-gradient(closest-side, transparent 58%, #000 72%, transparent 100%); animation: look-spin 14s linear infinite; }
+/* Inferno: a ring of fire, flickering and licking upwards. */
+.look-inferno { padding: max(1.5px, calc(var(--s) * .06)); background: conic-gradient(#ffd166, #ff6a2b, #ff3d3d, #ffbd50, #ff6a2b, #ffd166);
+  box-shadow: 0 0 calc(var(--s) * .22) calc(var(--s) * -.02) #ff6a2bcc; }
+.look-inferno::before, .look-inferno::after { content: ''; position: absolute; border-radius: 50%; z-index: -1; }
+.look-inferno::before { inset: calc(var(--s) * -.22) calc(var(--s) * -.16) calc(var(--s) * -.1);
+  background: repeating-conic-gradient(#ffd166 0 6deg, #ff6a2b 10deg, transparent 15deg 19deg, #ff3d3d 24deg, transparent 30deg);
+  -webkit-mask: radial-gradient(closest-side, #000 60%, transparent 100%); mask: radial-gradient(closest-side, #000 60%, transparent 100%);
+  filter: blur(max(1px, calc(var(--s) * .035))); animation: look-spin 2.2s linear infinite, look-lick .45s ease-in-out infinite alternate; }
+.look-inferno::after { inset: calc(var(--s) * -.1); background: radial-gradient(closest-side, #ffd166 50%, #ff6a2b88 75%, transparent);
+  filter: blur(calc(var(--s) * .05)); animation: look-breathe .7s ease-in-out infinite alternate; }
+@keyframes look-lick { from { scale: 1 1; } to { scale: 1.04 1.12; } }
+/* Supernova: coloured rays burst out, and a shock ring follows. */
+.look-supernova { padding: max(1.5px, calc(var(--s) * .06)); background: #fff;
+  box-shadow: 0 0 calc(var(--s) * .12) #fff, 0 0 calc(var(--s) * .35) #a3adff, 0 0 calc(var(--s) * .7) calc(var(--s) * -.05) #ff6fb588; }
+.look-supernova::before, .look-supernova::after { content: ''; position: absolute; border-radius: 50%; z-index: -1; }
+.look-supernova::before { inset: calc(var(--s) * -.38);
+  background: conic-gradient(#ff6f91, #ffbd50, #c6fa61, #44e0d8, #a3adff, #d9a1ff, #ff6f91);
+  -webkit-mask: repeating-conic-gradient(#000 0 2.5deg, transparent 4deg 9deg), radial-gradient(closest-side, #000 35%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask: repeating-conic-gradient(#000 0 2.5deg, transparent 4deg 9deg), radial-gradient(closest-side, #000 35%, transparent 100%);
+  mask-composite: intersect; animation: look-spin 20s linear infinite, look-burst 1.8s ease-out infinite; }
+.look-supernova::after { inset: 0; border: max(1px, calc(var(--s) * .035)) solid #fff;
+  box-shadow: 0 0 calc(var(--s) * .1) #a3adff, inset 0 0 calc(var(--s) * .1) #ff6fb5; animation: look-ripple 1.8s ease-out infinite; }
+@keyframes look-burst { 0% { scale: .8; opacity: .4; } 25% { scale: 1.08; opacity: 1; } 100% { scale: 1; opacity: .55; } }
+
+/* ---------- Bubbles ---------- */
+/* Skins set --skin (a background) and maybe --skin-edge (a shadow); each
+   place that draws a bubble applies them over its own colours. Extra layers
+   sit behind the words. */
+.look-bubble { background: var(--skin); box-shadow: var(--skin-edge, none); position: relative; isolation: isolate; }
+.look-bubble::after { pointer-events: none; }
 .look-tint { --skin: color-mix(in oklab, var(--look-tone) 30%, var(--surface)); }
+.look-duo { --skin: linear-gradient(115deg, color-mix(in oklab, var(--look-tone) 34%, var(--surface)), color-mix(in oklab, var(--look-tone2) 34%, var(--surface))); }
 .look-edge { --skin: color-mix(in oklab, var(--look-tone) 7%, var(--panel));
   --skin-edge: inset 0 0 0 1px var(--look-tone), 0 0 22px -8px var(--look-tone); }
 .look-graph { --skin:
@@ -52,10 +317,93 @@
   color-mix(in oklab, var(--look-tone) 5%, var(--surface)); }
 .look-lines { --skin: repeating-linear-gradient(135deg, color-mix(in srgb, var(--look-tone) 26%, transparent) 0 1px, transparent 1px 8px),
   color-mix(in oklab, var(--look-tone) 5%, var(--surface)); }
+.look-dots { --skin: radial-gradient(color-mix(in srgb, var(--look-tone) 34%, transparent) 1.1px, transparent 1.6px) 0 0 / 9px 9px,
+  color-mix(in oklab, var(--look-tone) 6%, var(--surface)); }
+.look-scan { --skin: repeating-linear-gradient(0deg, color-mix(in srgb, var(--look-tone) 15%, transparent) 0 1px, transparent 1px 4px),
+  color-mix(in oklab, var(--look-tone) 9%, var(--surface)); --skin-edge: inset 0 0 14px -6px var(--look-tone); }
+.look-zigzag { --c: color-mix(in srgb, var(--look-tone) 16%, transparent); --skin:
+  linear-gradient(135deg, var(--c) 25%, transparent 25%) -7px 0 / 14px 14px,
+  linear-gradient(225deg, var(--c) 25%, transparent 25%) -7px 0 / 14px 14px,
+  linear-gradient(315deg, var(--c) 25%, transparent 25%) 0 0 / 14px 14px,
+  linear-gradient(45deg, var(--c) 25%, transparent 25%) 0 0 / 14px 14px,
+  color-mix(in oklab, var(--look-tone) 5%, var(--surface)); }
+.look-checker { --skin: conic-gradient(color-mix(in srgb, var(--look-tone) 13%, transparent) 25%, transparent 0 50%, color-mix(in srgb, var(--look-tone) 13%, transparent) 0 75%, transparent 0) 0 0 / 14px 14px,
+  color-mix(in oklab, var(--look-tone) 5%, var(--surface)); }
+/* Dark skins carry their own light words, on every theme. */
+.look-stars, .look-twinkle, .look-deepsky, .look-goldleaf, .look-rain { --ink: #f3f5ff; --dim: #f3f5ffa6; --quiet: #f3f5ffbf; --muted: #f3f5ffa6; color: #f3f5ff; }
+.look-stars { --skin:
+  radial-gradient(1px 1px at 12px 9px, #fff, transparent) 0 0 / 74px 52px, radial-gradient(1px 1px at 41px 31px, #fffb, transparent) 0 0 / 74px 52px,
+  radial-gradient(1.5px 1.5px at 58px 14px, #fff, transparent) 0 0 / 74px 52px, radial-gradient(1px 1px at 26px 41px, #fff9, transparent) 0 0 / 74px 52px,
+  radial-gradient(1px 1px at 66px 44px, #fffa, transparent) 0 0 / 74px 52px, #161c3f; }
 .look-sweep { --skin: linear-gradient(110deg, var(--surface) 38%, color-mix(in oklab, var(--look-tone) 42%, var(--surface)) 50%, var(--surface) 62%) 0 0 / 260% 100%;
-  animation: look-sweep 3.4s linear infinite; }
-@keyframes look-sweep { from { background-position: 140% 0; } to { background-position: -110% 0; } }
+  animation: look-sweep 3.4s ease-in-out infinite alternate; }
+/* A light that glides across and back, turning just past each edge so it
+   never restarts from one side. Used by Light sweep and Gold leaf. */
+@keyframes look-sweep { from { background-position: 90% 0; } to { background-position: 10% 0; } }
+.look-borealis { --skin: linear-gradient(115deg, #53eca64d, #44e0d84d, #a3adff59, #d9a1ff4d, #53eca64d) 0 0 / 400% 400%, var(--surface);
+  animation: look-drift 7s ease-in-out infinite alternate; }
+@keyframes look-drift { from { background-position: 0 50%, 0 0; } to { background-position: 100% 50%, 0 0; } }
+.look-neonedge { --skin: color-mix(in oklab, var(--look-tone) 8%, var(--surface)); animation: look-neon-edge 4.6s linear infinite; }
+@keyframes look-neon-edge {
+  0%, 17%, 21%, 24%, 52%, 56%, 100% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--look-tone) 40%, #fff), 0 0 10px -1px var(--look-tone), 0 0 24px -6px var(--look-tone), inset 0 0 12px -5px var(--look-tone); }
+  19%, 22.5%, 54% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--look-tone) 50%, transparent), 0 0 0 transparent, 0 0 0 transparent, inset 0 0 0 transparent; }
+}
+/* Rainbow edge: a border of every colour that keeps turning. */
+.look-rainbow { --skin: var(--surface); --skin-edge: 0 0 16px -7px #a3adff; }
+.look-rainbow::after, .look-holo::after { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: -1; padding: 1.5px;
+  background: conic-gradient(from var(--look-a), #ff6f91, #ffbd50, #c6fa61, #44e0d8, #a3adff, #d9a1ff, #ff6f91);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: look-turn 3s linear infinite; }
+/* Twinkle: a night sky with stars that come and go. */
+.look-twinkle { --skin:
+  radial-gradient(1px 1px at 12px 9px, #fff, transparent) 0 0 / 74px 52px, radial-gradient(1px 1px at 41px 31px, #fffb, transparent) 0 0 / 74px 52px,
+  radial-gradient(1px 1px at 66px 44px, #fffa, transparent) 0 0 / 74px 52px, #121a3d; }
+.look-twinkle::after, .look-deepsky::after { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: -1;
+  background: radial-gradient(1.5px 1.5px at 18% 30%, #fff, transparent), radial-gradient(2px 2px at 72% 62%, #fff, transparent),
+    radial-gradient(2px 2px at 88% 22%, #fff, transparent), radial-gradient(1.5px 1.5px at 44% 78%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 6% 80%, #fff, transparent), radial-gradient(1.5px 1.5px at 58% 12%, #fff, transparent);
+  animation: look-twinkle 2.2s ease-in-out infinite alternate; }
+.look-twinkle::before, .look-deepsky::before { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: -1;
+  background: radial-gradient(1.5px 1.5px at 30% 60%, #fff, transparent), radial-gradient(2px 2px at 64% 30%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 94% 70%, #fff, transparent), radial-gradient(1.5px 1.5px at 10% 20%, #fff, transparent);
+  animation: look-twinkle 1.7s ease-in-out -.8s infinite alternate; }
+@keyframes look-twinkle { from { opacity: .1; } to { opacity: 1; } }
+/* Data rain: the falling glyphs are drawn by Rain.svelte, on a canvas behind
+   the words. A soft dark halo keeps the words clear of the glyphs. */
+.look-rain { --skin: #06140c; --skin-edge: inset 0 0 0 1px #69efab38, 0 0 18px -9px #69efab;
+  text-shadow: 0 0 2px #06140c, 0 0 7px #06140ccc; }
+/* Lava: slow warm blobs. */
+.look-lava { --skin:
+  radial-gradient(circle at 20% 30%, #ff6a2b70, transparent 32%) 0 0 / 200% 200%,
+  radial-gradient(circle at 80% 70%, #ffd16655, transparent 30%) 0 0 / 200% 200%,
+  radial-gradient(circle at 55% 20%, #ff3d3d55, transparent 30%) 0 0 / 200% 200%,
+  color-mix(in oklab, #ff6a2b 14%, var(--surface));
+  animation: look-lava 9s ease-in-out infinite alternate; }
+@keyframes look-lava {
+  from { background-position: 0 0, 100% 100%, 50% 0, 0 0; }
+  to { background-position: 100% 60%, 0 30%, 20% 100%, 0 0; }
+}
+/* Deep sky: drifting nebula and stars. */
+.look-deepsky { --skin:
+  radial-gradient(ellipse at 15% 0%, #a36bff80, transparent 60%) 0 0 / 200% 200%,
+  radial-gradient(ellipse at 95% 100%, #3fd6ff66, transparent 55%) 0 0 / 200% 200%,
+  radial-gradient(ellipse at 60% 45%, #ff6fb540, transparent 50%) 0 0 / 200% 200%, #0e0b28;
+  --skin-edge: inset 0 0 0 1px #a36bff66, 0 0 22px -8px #a36bff; animation: look-nebula 8s ease-in-out infinite alternate; }
+@keyframes look-nebula { from { background-position: 0 0, 100% 100%, 50% 50%, 0 0; } to { background-position: 100% 60%, 0 20%, 0 100%, 0 0; } }
+/* Holo foil: pastel foil, a turning rainbow edge, and a sheen. The sheen
+   and the colours glide one way and back, like tilting a card. */
+.look-holo { --skin:
+  linear-gradient(110deg, transparent 35%, #ffffff30 50%, transparent 65%) 0 0 / 260% 100%,
+  linear-gradient(115deg, #ff9ad540, #7fd3ff40, #c6fa6138, #ffd27a40, #a36bff40, #ff9ad540) 0 0 / 300% 100%, var(--surface);
+  --skin-edge: 0 0 18px -7px #c9f7ff; animation: look-foil 3.6s ease-in-out infinite alternate; }
+@keyframes look-foil { from { background-position: 90% 0, 0 0, 0 0; } to { background-position: 10% 0, 100% 0, 0 0; } }
+/* Gold leaf: dark gold with a glint that glides across and back. */
+.look-goldleaf { --skin:
+  linear-gradient(110deg, transparent 40%, #fff3c455 50%, transparent 60%) 0 0 / 260% 100%,
+  linear-gradient(160deg, #6e4c12, #3d2a08 55%, #5c3f0f);
+  --skin-edge: inset 0 0 0 1px #ffd166b3, 0 0 18px -8px #ffd166; animation: look-sweep 3.6s ease-in-out infinite alternate; }
 
 @media (prefers-reduced-motion: reduce) {
-  .look-shimmer, .look-sweep, .look-frame, .look-frame::before, .look-frame::after { animation: none !important; }
+  .look-shimmer, [class*="look-fx-"], .look-bubble, .look-bubble::after, .look-bubble::before,
+  .look-frame, .look-frame::before, .look-frame::after { animation: none !important; }
 }

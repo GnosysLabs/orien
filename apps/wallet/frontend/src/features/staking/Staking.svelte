@@ -194,7 +194,8 @@
   .empty { padding: 40px 0; text-align: center; }
   .problem { margin: 18px 0 0; padding: 10px 12px; background: var(--surface); color: var(--quiet); border-radius: 6px; }
   .link { color: var(--accent); }
-  .link:hover { text-decoration: underline; }
+  .link:hover { opacity: .75; }
+  .link:focus-visible { background: var(--selected); border-radius: 4px; }
   .primary { background: var(--ink); color: var(--background); }
   .primary:enabled:hover { background: var(--accent); color: var(--background); }
   /* iPhone: the same side margin as the Wallet tab. */

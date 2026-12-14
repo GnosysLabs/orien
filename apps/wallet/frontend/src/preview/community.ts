@@ -1,7 +1,9 @@
 import { cursor, type CommunityClient, type CommunityRequest, type Face, type Notice, type Person,
-  type Look, type Post, type Results, type Shop, type Social } from '../services/community.ts';
+  type Look, type Post, type Results, type Shop, type ShopOrder, type Social } from '../services/community.ts';
+import { RAYS_WALLET } from '../features/community/shopPay.ts';
 import { items as catalog } from '../features/looks/looks.ts';
 import { ogLink, ogPicture } from './og.ts';
+import { squareGif, tallGif, wideGif } from './gif.ts';
 
 // Synthetic accounts, photos and receipts. This module never imports the
 // desktop entry and the standalone page still works under default-src 'none'.
@@ -19,9 +21,10 @@ export function sampleCommunity(
     bio:['Weekend miner', 'Documenting my first month on Orien', 'I like long walks and short block times'][i],
     badges:i === 0 ? ['verified', 'streak'] : ['verified'],
   }));
-  people[0]!.look = { name: 'name-aurora', frame: 'frame-eclipse', bubble: 'bubble-sweep', emblem: 'sign-leo' };
-  people[1]!.look = { name: 'name-dawn', frame: 'frame-sunlight', bubble: 'bubble-edge' };
+  people[0]!.look = { name: 'name-aurora', font: 'font-orbitron', frame: 'frame-eclipse', bubble: 'bubble-sweep', emblem: 'sign-leo', effect: 'effect-starfall' };
+  people[1]!.look = { name: 'name-neon-pink', font: 'font-pacifico', size: 'size-larger', frame: 'frame-halo', bubble: 'bubble-rainbow', emblem: 'sign-aquarius' };
   people[3]!.look = { name: 'name-lagoon', frame: 'frame-hexagon', bubble: 'bubble-lagoon' };
+  people[4]!.look = { name: 'name-gold-leaf', font: 'font-cinzel', frame: 'frame-black-hole', bubble: 'bubble-galaxy', emblem: 'planet-saturn', effect: 'effect-aurora' };
   const all = [me, ...people];
   // The Rays shop: rowan owns a couple of things and wears one.
   let ready = 214;
@@ -31,8 +34,14 @@ export function sampleCommunity(
   const shop = (): Shop => ({
     items: catalog.map(i => ({ id: i.id, slot: i.slot, price: i.price, owned: owned.has(i.id), ...(owned.get(i.id) ? { gift_from: owned.get(i.id) } : {}) })),
     worn: Object.values(worn).some(Boolean) ? worn : null, balance: ready, on_hold: earned, free: false, eligible: mode === 'verified',
+    // Main wallet and Savings are verified; Mining isn't, to show what that says.
+    orn: { to: RAYS_WALLET ?? null, per_ray: '1', wallets: mode === 'verified' ? ['sample-main-only', 'sample-savings-only'] : [] },
   });
-  const bought: { id: number; item: string; rays: number; at: number; to?: Face | null; from?: Face | null }[] = [
+  // Orders paid in ORN: the sample network shows each payment on the second look.
+  const orders = new Map<number, ShopOrder & { looks: number }>();
+  // What everyone else owns: what they wear, and gifts given to them here.
+  const given = new Map<number, Set<string>>(people.map(p => [p.id, new Set(Object.values(p.look ?? {}).filter((id): id is string => !!id))]));
+  const bought: { id: number; item: string; rays: number; orn?: string | null; at: number; to?: Face | null; from?: Face | null }[] = [
     { id: 2, item: 'sign-pisces', rays: 0, at: now - 30 * 3600, from: { name: 'mira' } },
     { id: 1, item: 'name-mint', rays: 60, at: now - 52 * 3600 },
   ];
@@ -40,6 +49,7 @@ export function sampleCommunity(
   const following = new Set<number>(mode === 'guest' ? [] : [2]);
   const blocked = new Set<number>();
   const pictures = new Map([...photos.map((url,i) => ['sky'+i, url] as const), [ogLink.image.name, ogPicture] as const]);
+  if (photos.length) me.banner = 'sky' + (photos.length - 1);
   const payments: number[] = [];
   const miners = people.map((p,i) => ({ name:p.name, rank:i+1, mined:String((5900 - i*763)*1e9), streak:45-i*5 }));
   const tags = [{tag:'mining',posts:3},{tag:'sunrise',posts:2},{tag:'explorer',posts:1}];
@@ -63,17 +73,21 @@ export function sampleCommunity(
     reactions:[{emoji:'🔥',count:3,me:false,names:['jules','river','alex_m']},{emoji:'👏',count:1,me:false,names:['liam']}],
   });
   const posts: Post[] = [
+    // Feed pages run by id, so a newer sample still has the higher id.
+    make(105,5,'ORN straight to the moon', {gif:squareGif, rays:2, created:now-240}),
     first,
     make(104,3,'Send this to anyone who wants to start mining https://orien.network/try/', {link:ogLink, created:now-700}),
     make(99,3,'Where do you check your mining rewards first?', {
       poll:{options:[{text:'Wallet activity',votes:6},{text:'Explorer',votes:3},{text:'Community',votes:2}],total:11,closed:false,ends:now+45000,voted:null},
     }),
-    make(98,1,'My first ORN arrived at sunrise. #sunrise', {replies:1,rays:3,pictures:photos.length ? [{name:'sky0',width:900,height:420}] : []}),
-    make(97,4,'The view from the other side of the world. #sunrise', {pictures:photos.length ? [{name:'sky1'}] : []}),
+    make(98,1,'My first ORN arrived at sunrise. #sunrise', {replies:1,rays:3,pictures:photos.length ? [{name:'sky0',width:640,height:359}] : []}),
+    make(97,4,'The view from the other side of the world. #sunrise', {pictures:photos.length ? [{name:'sky1',width:640,height:640}] : []}),
     make(96,5,'Looking up a checkpoint? Try https://explorer.orien.network/ #explorer', {link:{url:'https://explorer.orien.network/',title:'Orien Explorer',description:'Browse checkpoints and validators.'}}),
     make(95,6,'A whole week! #mining', {quote:first}),
     make(94,7,'Buenos días a todos los mineros. #mining'),
     make(93,8,'What’s everyone working on this weekend?'),
+    make(92,4,'Me waiting for the next checkpoint', {gif:tallGif}),
+    make(91,6,'Mining rig at full speed', {gif:wideGif}),
   ];
   const replies: Post[] = [
     make(101,3,'Glad it worked! What was your longest streak before that?',{parent:100}),
@@ -141,14 +155,53 @@ export function sampleCommunity(
       case 'sign_out': signedOut = true; return {};
       case 'seen': notices.forEach(n => n.unseen=false); return {};
       case 'shop': return shop();
+      case 'gift_for': return { owned: [...(given.get(r.id) ?? [])] };
       case 'buy': {
         const item = catalog.find(i => i.id === r.item);
-        if (!item || owned.has(item.id) || ready < item.price) throw 'refused';
+        const theirs = r.to ? given.get(r.to) ?? new Set<string>() : undefined;
+        if (!item) throw 'not-sold';
+        if (theirs ? theirs.has(item.id) : owned.has(item.id)) throw theirs ? 'they-own' : 'you-own';
+        if (ready < item.price) throw 'short';
         ready -= item.price;
-        if (!r.to) { owned.set(item.id, undefined); worn = { ...worn, [item.slot]: item.id }; me.look = worn; }
+        if (theirs) given.set(r.to!, theirs.add(item.id));
+        else { owned.set(item.id, undefined); worn = { ...worn, [item.slot]: item.id }; me.look = worn; }
         bought.unshift({ id: bought.length + 1, item: item.id, rays: item.price, at: Math.floor(Date.now() / 1000),
           to: r.to ? all.find(p => p.id === r.to) : null });
         return shop();
+      }
+      case 'shop_order': {
+        const picked = r.items.map(id => catalog.find(i => i.id === id));
+        if (!picked.length || picked.some(i => !i)) throw 'not-sold';
+        if (!shop().orn!.wallets.includes(r.from)) throw 'pay-wallet';
+        const theirs = r.to ? given.get(r.to) ?? new Set<string>() : undefined;
+        if (picked.some(i => theirs ? theirs.has(i!.id) : owned.has(i!.id))) throw theirs ? 'they-own' : 'you-own';
+        const old = [...orders.values()].find(o => o.from === r.from && o.seq === r.seq && o.status === 'waiting');
+        const total = picked.reduce((sum, i) => sum + i!.price, 0);
+        const person = r.to ? all.find(p => p.id === r.to) : undefined;
+        const order = {
+          id: old?.id ?? orders.size + 1, items: r.items, given: [], to: person ? { id: person.id, name: person.name } : null,
+          from: r.from, seq: r.seq, pay_to: RAYS_WALLET ?? null, amount: String(total * 1e9), orn: String(total),
+          status: 'waiting' as const, paid: null, refund: null, looks: 0,
+        };
+        orders.set(order.id, order);
+        return { order };
+      }
+      case 'shop_paid': {
+        const order = orders.get(r.id);
+        if (!order) throw 'not-found';
+        if (order.status === 'waiting' && ++order.looks >= 2) {
+          const theirs = order.to ? given.get(order.to.id) ?? new Set<string>() : undefined;
+          for (const id of order.items) {
+            const item = catalog.find(i => i.id === id)!;
+            if (theirs) given.set(order.to!.id, theirs.add(id));
+            else { owned.set(id, undefined); worn = { ...worn, [item.slot]: id }; me.look = worn; }
+            bought.unshift({ id: bought.length + 1, item: id, rays: 0, orn: String(item.price), at: Math.floor(Date.now() / 1000),
+              to: order.to ? all.find(p => p.id === order.to!.id) : null });
+          }
+          Object.assign(order, { status: 'done', given: order.items, paid: order.orn });
+        }
+        const { looks: _, ...shown } = order;
+        return { order: shown, shop: shop() };
       }
       case 'wear':
         if (r.item && !owned.has(r.item)) throw 'refused';
@@ -190,7 +243,7 @@ export function sampleCommunity(
         pictures.set(name,r.data);
         return {name};
       }
-      case 'gifs': return {gifs:photos.map((url,i) => ({id:String(i),url,preview:url,width:300,height:200})),next:null};
+      case 'gifs': return {gifs:[squareGif, tallGif, wideGif],next:null};
       case 'publish': {
         const {body, parent, reply_to, quote, pictures, poll, gif} = r.post;
         const post = make(++next,1,body,{created:Math.floor(Date.now()/1000),parent,reply_to,

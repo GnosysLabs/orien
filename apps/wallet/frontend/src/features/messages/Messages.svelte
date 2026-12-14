@@ -27,14 +27,14 @@
     mailbox: Mailbox; owner: string;
   } = $props();
   const manageWallets = useWalletSettings();
-  const { t, settings } = display();
+  const { t, format, settings } = display();
   // The small profile card on hover (and its tip, list and card dialogs) uses
   // the same Community loader; "View profile" goes to the Community page.
   const cards = untrack(() => community && feedMemory
     ? setFeed(new FeedState(community, feedMemory, { message: target => void navigate(target), explorer: () => {}, tip: undefined }, settings.language)) : undefined);
   if (cards && viewProfile) cards.profile = name => viewProfile(name);
   // Share the chats' pictures, so a face already in the list is instant on the card.
-  if (cards) cards.picture = name => picture(name);
+  if (cards) { cards.picture = name => picture(name); cards.say = format; }
   let inbox = $state.raw<Inbox>();
   let selected = $state.raw<ThreadRow>();
   let page = $state.raw<Thread>();
@@ -496,7 +496,7 @@
       {/if}
       {#if active && page}
         {#key key}
-          <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
+          <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} you={inbox.room.you} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
             thinking={key === 'room' && !!botWait} translated={threadTranslation} {send} {narrow} back={() => choose()}
             {translating} translate={toggleTranslation}
             open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else panel = value; }}

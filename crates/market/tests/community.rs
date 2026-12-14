@@ -680,13 +680,61 @@ async fn replies_and_answers_can_carry_a_gif_but_not_a_poll() {
 }
 
 #[tokio::test]
-async fn a_failing_screening_service_raises_an_alert_and_clears_it_when_back() {
+async fn a_failing_screening_service_is_noted_and_cleared_when_back() {
     let app = market();
     let alice = sign_in_for_tests(&app, "Alice");
     let (status, _) = ask(&app, "POST", "/api/market/community/posts", Some(&alice), Some(json!({ "body": "this check will fail" }))).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-    assert!(app.alerts().in_trouble("screening"));
+    assert!(app.alerts().failing("screening"));
+    // The alert itself waits for ten minutes of failures in a row (screened).
+    assert!(!app.alerts().in_trouble("screening"), "one failure says nothing yet");
     let (status, _) = ask(&app, "POST", "/api/market/community/posts", Some(&alice), Some(json!({ "body": "Hello, miners" }))).await;
     assert_eq!(status, StatusCode::OK);
-    assert!(!app.alerts().in_trouble("screening"), "a good check clears it");
+    assert!(!app.alerts().failing("screening"), "a good check clears it");
+}
+
+#[tokio::test]
+async fn shop_items_paid_in_orn_are_given_once_the_network_shows_the_payment() {
+    let payments = Arc::new(Fake::default());
+    let mut random = [0u8; 8];
+    getrandom::fill(&mut random).unwrap();
+    let folder = Folder::open(&std::env::temp_dir().join(format!("orien-community-test-{}", hex::encode(random)))).unwrap();
+    let app = Arc::new(
+        App::new(Store::in_memory().unwrap(), folder, "https://orien.network", true, Mailer::log_only(), Screener::off(), payments.clone(), "0000000000000000000000000000000000000000000000000000000000000abc")
+            .unwrap(),
+    );
+    // ORN in the shop goes to the Rays wallet, once the Rays watcher knows it.
+    let _ = orien_market::rays::WALLET.set("ab".repeat(32));
+    let rays = orien_market::rays::WALLET.get().unwrap().clone();
+    let maya = sign_in_for_tests(&app, "Maya");
+    let sam = sign_in_for_tests(&app, "Sam");
+    let maya_id = store_for_tests(&app, |s| s.account_id_for_tests("Maya"));
+    let mayas = store_for_tests(&app, |s| s.verified_wallets(maya_id).unwrap()[0].address.clone());
+    let account = |hex: &str| hex.parse::<orien_ledger::AccountId>().unwrap();
+
+    let (_, shop) = ask(&app, "GET", "/api/market/me/shop", Some(&maya), None).await;
+    assert_eq!((shop["orn"]["to"].clone(), shop["orn"]["wallets"].clone()), (json!(rays), json!([mayas])));
+
+    let order = json!({ "items": ["frame-eclipse"], "from": mayas, "seq": 3 });
+    assert_eq!(ask(&app, "POST", "/api/market/me/shop/orn", None, Some(order.clone())).await.0, StatusCode::UNAUTHORIZED);
+    let (status, made) = ask(&app, "POST", "/api/market/me/shop/orn", Some(&maya), Some(order)).await;
+    assert_eq!(status, StatusCode::OK, "{made}");
+    assert_eq!((made["order"]["orn"].as_str(), made["order"]["pay_to"].as_str()), (Some("400"), Some(rays.as_str())));
+    let path = format!("/api/market/me/shop/orn/{}", made["order"]["id"]);
+
+    // Not on the network yet; then paid to someone else: still waiting.
+    let (status, check) = ask(&app, "POST", &path, Some(&maya), None).await;
+    assert_eq!((status, check["order"]["status"].as_str()), (StatusCode::OK, Some("waiting")));
+    payments.orders.lock().unwrap().push((account(&"ee".repeat(32)), account(&mayas), 3, 400 * ORN));
+    assert_eq!(ask(&app, "POST", &path, Some(&maya), None).await.1["order"]["status"], "waiting");
+    // Paid to the Rays wallet: hers, and worn.
+    payments.orders.lock().unwrap().push((account(&rays), account(&mayas), 3, 400 * ORN));
+    let (_, done) = ask(&app, "POST", &path, Some(&maya), None).await;
+    assert_eq!((done["order"]["status"].as_str(), done["shop"]["worn"]["frame"].as_str()), (Some("done"), Some("frame-eclipse")));
+    assert_eq!(done["shop"]["balance"], 0.0, "no Rays spent");
+    // Nobody else sees the order.
+    assert_eq!(ask(&app, "POST", &path, Some(&sam), None).await.0, StatusCode::NOT_FOUND);
+    // A gift to someone, paid from someone else's wallet: refused.
+    let theirs = json!({ "items": ["sign-leo"], "to": maya_id, "from": mayas, "seq": 4 });
+    assert_eq!(ask(&app, "POST", "/api/market/me/shop/orn", Some(&sam), Some(theirs)).await.0, StatusCode::BAD_REQUEST);
 }

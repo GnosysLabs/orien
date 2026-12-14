@@ -16,7 +16,8 @@
   import { FeedState, setFeed, type FeedMemory } from './feed.svelte.ts';
   import Avatar from '../messages/Avatar.svelte';
   import Emblem from '../looks/Emblem.svelte';
-  import { emblemOf, named } from '../looks/looks.ts';
+  import Effect from '../looks/Effect.svelte';
+  import { effectOf, emblemOf, named } from '../looks/looks.ts';
   import Shop from './Shop.svelte';
   import Picture from '../messages/Picture.svelte';
   import Search from './Search.svelte';
@@ -33,9 +34,10 @@
     memory: FeedMemory; initialPost?: number; exit: () => void;
     message: (target: MessageTarget) => void; explore: (address: string) => void; tip?: Tip;
   } = $props();
-  const { settings, t } = display();
+  const { settings, t, tr, format } = display();
   const clearRobots = setupRobots();
   const f = setFeed(untrack(() => new FeedState(client, memory, { message, explorer: explore, tip }, settings.language)));
+  f.say = format;
   const v = $derived(f.view);
   let search = $state<Search>();
   let width = $state(900);
@@ -90,7 +92,7 @@
     {#if f.nested}
       <button class="icon" aria-label={t('Back')} onclick={() => f.back()}><ArrowLeft size={16}/></button>
     {/if}
-    <h1><Users size={17}/>{f.shopping ? 'Rays shop' : v.id ? t('Post') : t('Community')}</h1>
+    <h1><Users size={17}/>{f.shopping ? t('Rays shop') : v.id ? t('Post') : t('Community')}</h1>
     <div class="drag" data-tauri-drag-region></div>
     {#if f.board}
       {#if phone}
@@ -114,12 +116,12 @@
     {/if}
   </header>
   {#if f.issue && !f.dialog}
-    <div role="alert" class="notice">{f.issue}
+    <div role="alert" class="notice">{tr(f.issue)}
       <button class="action" disabled={f.busy} onclick={refresh}>{t('Try again')}</button>
       {#if f.board}<button class="icon" aria-label={t('Close')} onclick={() => f.issue = ''}><X size={14}/></button>{/if}
     </div>
   {/if}
-  {#if f.status}<div class="toast" role="status">{f.status}</div>{/if}
+  {#if f.status}<div class="toast" role="status">{tr(f.status)}</div>{/if}
   <div class="region" bind:clientWidth={width}>
     {#if f.board}
       {#if f.shopping}
@@ -143,10 +145,11 @@
                   <Picture {file} load={f.picture}/>
                 </button>
               {/if}
-              <div class="portrait">
+              <div class="portrait look-seat">
                 <Avatar name={person.name} file={person.picture} look={person.look} size={person.banner ? 76 : 52} load={f.picture}/>
               </div>
-              <h2><span use:named={person.look?.name}>{person.name}</span>{#if emblemOf(person.look)}<Emblem item={emblemOf(person.look)!} size={person.banner ? 30 : 24}/>{/if}</h2>
+              <h2><span use:named={person.look}>{person.name}</span>{#if emblemOf(person.look)}<Emblem item={emblemOf(person.look)!} size={person.banner ? 30 : 24}/>{/if}</h2>
+              {#if effectOf(person.look)}<Effect item={effectOf(person.look)!}/>{/if}
             </div>
           {/if}
           <div class="stream">

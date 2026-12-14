@@ -134,9 +134,9 @@ pub fn prefs(app: &AppHandle) -> Result<Prefs> {
 }
 
 pub fn skip_launch_lock(app: &AppHandle) -> bool {
-    // Windows opens straight to the wallet, as 1.x did. There is no system
-    // prompt to unlock with there; payments ask for the wallet password.
-    cfg!(windows) || prefs(app).is_ok_and(|p| p.skip_launch_lock)
+    // Windows and Linux open straight to the wallet, as 1.x did. There is no
+    // system prompt to unlock with there; payments ask for the wallet password.
+    cfg!(any(windows, target_os = "linux")) || prefs(app).is_ok_and(|p| p.skip_launch_lock)
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy)]
@@ -181,8 +181,8 @@ pub fn read(app: &AppHandle) -> Result<Value> {
     let shared = load(bytes(&root(app)?.join("settings.json"))?.as_deref())?;
     let mut result = json!(prefs);
     result["lock"] = json!(!prefs.skip_launch_lock);
-    // No "Lock on startup" row on Windows: nothing to unlock with there.
-    result["lockAvailable"] = json!(!cfg!(windows));
+    // No "Lock on startup" row on Windows or Linux: nothing to unlock with there.
+    result["lockAvailable"] = json!(!cfg!(any(windows, target_os = "linux")));
     result["developer"] = json!(shared["developer_mode"].as_bool().unwrap_or(false));
     result["sync"] = json!(!shared["apps_unsynced"].as_bool().unwrap_or(false));
     result["systemAlerts"] = json!(cfg!(any(target_os = "macos", target_os = "ios")));

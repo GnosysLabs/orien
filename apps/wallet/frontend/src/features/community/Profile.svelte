@@ -8,7 +8,8 @@
   import { orn, shortAddress } from '../../services/explorer.ts';
   import Avatar from '../messages/Avatar.svelte';
   import Emblem from '../looks/Emblem.svelte';
-  import { emblemOf, named } from '../looks/looks.ts';
+  import Effect from '../looks/Effect.svelte';
+  import { effectOf, emblemOf, named } from '../looks/looks.ts';
   import Picture from '../messages/Picture.svelte';
   import CopyButton from '../../components/CopyButton.svelte';
   import { feed } from './feed.svelte.ts';
@@ -17,7 +18,7 @@
   let { profile, social, details = false, mini = false }: { profile: Profile; social?: Social; details?: boolean; mini?: boolean } = $props();
   const manageWallets = useWalletSettings();
   const f = feed();
-  const { t } = display();
+  const { t, format } = display();
   const p = $derived(profile.account);
   const wallets = $derived(profile.wallets.filter(w => /^[0-9a-f]{64}$/i.test(w.address)));
   const verified = $derived(wallets.map(w => w.address.toLowerCase()));
@@ -40,10 +41,11 @@
     {#if mini}
       <div class="top">
         <div class="banner">{#if p.banner}<Picture file={p.banner} load={f.picture}/>{/if}</div>
-        <div class="face"><Avatar name={p.name} file={p.picture} look={p.look} size={64} load={f.picture}/></div>
+        <div class="face look-seat"><Avatar name={p.name} file={p.picture} look={p.look} size={64} load={f.picture}/></div>
+        {#if effectOf(p.look)}<Effect item={effectOf(p.look)!}/>{/if}
       </div>
       <div class="who">
-        <h2><span use:named={p.look?.name}>{p.name}</span>{#if emblemOf(p.look)}<Emblem item={emblemOf(p.look)!} size={21}/>{/if}</h2>
+        <h2><span use:named={p.look}>{p.name}</span>{#if emblemOf(p.look)}<Emblem item={emblemOf(p.look)!} size={21}/>{/if}</h2>
         {#if p.created}<small>Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>{/if}
       </div>
     {/if}
@@ -63,7 +65,7 @@
           <button class="action" onclick={() => { if (f.verify(false)) f.actions.message({person:p}); }}>{t('Message')}</button>
         {/if}
         {#if !mini && f.rays?.active}
-          <button class="action" title="Buy {p.name} something from the Rays shop" onclick={() => f.openShop(p)}>Gift</button>
+          <button class="action" title={format('Buy {0} something from the Rays shop', p.name)} onclick={() => f.openShop(p)}>{t('Gift')}</button>
         {/if}
         <button class="icon" aria-label={t('More')} onclick={() => f.dialog = {kind:'moderate', person:p}}><Ellipsis size={16}/></button>
       {:else}
