@@ -187,18 +187,59 @@ struct FakeMarket {
     mine: Mutex<Value>,
     /// Registering fails this many times first.
     fail_register: Mutex<u32>,
+    /// The listing each registration named.
+    register_listing: Mutex<Vec<Option<i64>>>,
+    /// Registering is refused with this.
+    refuse_register: Mutex<Option<String>>,
+    /// Sell orders posted: (orn, lamports, payout, wallet).
+    posted: Mutex<Vec<(u64, u64, String, String)>>,
+    /// Posting fails with this (before or after it reached the Market, see `post_lands`).
+    post_fail: Mutex<Option<String>>,
+    post_lands: Mutex<bool>,
+    withdrawn: Mutex<Vec<i64>>,
+    /// What `my_listings` answers with.
+    listings: Mutex<Value>,
+    refreshed: Mutex<u32>,
 }
 
 impl Market for FakeMarket {
-    fn register_book_order(&self, order_pubkey: &str, secrets: &[String]) -> Result<i64> {
+    fn register_book_order(&self, order_pubkey: &str, secrets: &[String], listing: Option<i64>) -> Result<i64> {
+        self.register_listing.lock().unwrap().push(listing);
         let mut fail = self.fail_register.lock().unwrap();
         if *fail > 0 {
             *fail -= 1;
             return Err("The Market can't be reached.".into());
         }
+        if let Some(refusal) = self.refuse_register.lock().unwrap().clone() {
+            return Err(refusal);
+        }
         let mut all = self.registered.lock().unwrap();
+        // The Market gives the same number to the same order asked twice.
+        if let Some(at) = all.iter().position(|(pk, _)| pk == order_pubkey) {
+            return Ok(41 + at as i64);
+        }
         all.push((order_pubkey.to_string(), secrets.len()));
         Ok(40 + all.len() as i64)
+    }
+    fn post_listing(&self, orn: u64, lamports: u64, payout: &str, wallet: &str) -> Result<i64> {
+        if *self.post_lands.lock().unwrap() || self.post_fail.lock().unwrap().is_none() {
+            self.posted.lock().unwrap().push((orn, lamports, payout.to_string(), wallet.to_string()));
+        }
+        if let Some(error) = self.post_fail.lock().unwrap().clone() {
+            return Err(error);
+        }
+        Ok(200 + self.posted.lock().unwrap().len() as i64)
+    }
+    fn withdraw_listing(&self, id: i64) -> Result<()> {
+        self.withdrawn.lock().unwrap().push(id);
+        Ok(())
+    }
+    fn my_listings(&self) -> Result<Value> {
+        Ok(self.listings.lock().unwrap().clone())
+    }
+    fn refresh_listings(&self) -> Result<()> {
+        *self.refreshed.lock().unwrap() += 1;
+        Ok(())
     }
     fn my_book_orders(&self) -> Result<Value> {
         Ok(self.mine.lock().unwrap().clone())
@@ -306,6 +347,7 @@ fn buy(env: &Env, w: &Wallet, owner: &str, refund: &[u8; 32], chain: &Chain) -> 
             filler: &b58(&[3; 32]),
             order_key: &keys,
             authority: w.solana_secret(),
+            listing: None,
         },
     )
     .unwrap()
@@ -820,6 +862,432 @@ fn amounts_are_read_and_shown_exactly() {
     assert_eq!(show_sol(2_000_000_000), "2");
 }
 
+// ---- Standing sell orders and buying from them --------------------------------------
+
+fn ask(id: i64, orn: u64, lamports: u64) -> Ask {
+    Ask { id, orn, lamports, mine: false, offline: false }
+}
+
+const ONE: u64 = 1_000_000_000;
+const SOLS: u64 = LAMPORTS_PER_SOL;
+
+#[test]
+fn a_buy_takes_the_cheapest_asks_first_and_respects_every_rule_of_the_market() {
+    // Prices per ORN, in SOL: a 0.002, b 0.001, c 0.003, d 0.0005 (offline), e 0.0001 (mine).
+    let mut asks = vec![ask(1, 100 * ONE, SOLS / 5), ask(2, 100 * ONE, SOLS / 10), ask(3, 100 * ONE, 3 * SOLS / 10), ask(4, 100 * ONE, SOLS / 20), ask(5, 100 * ONE, SOLS / 100)];
+    asks[3].offline = true;
+    asks[4].mine = true;
+    // 150 ORN: all 100 of the cheapest (b), then 50 of a.
+    let plan = plan_buy(&asks, Budget::Orn(150 * ONE), None);
+    assert_eq!(plan.takes, vec![Take { ask: 2, orn: 100 * ONE, lamports: SOLS / 10 }, Take { ask: 1, orn: 50 * ONE, lamports: SOLS / 10 }]);
+    assert_eq!((plan.rest_orn, plan.unfilled), (0, 0));
+    // 0.15 SOL: all of b (0.1), then 0.05 SOL of a (25 ORN).
+    let plan = plan_buy(&asks, Budget::Sol(150_000_000), None);
+    assert_eq!(plan.takes, vec![Take { ask: 2, orn: 100 * ONE, lamports: SOLS / 10 }, Take { ask: 1, orn: 25 * ONE, lamports: 50_000_000 }]);
+    // Asking for more than the book has leaves the rest unfilled, and a market buy rests nothing.
+    let plan = plan_buy(&asks, Budget::Orn(1000 * ONE), None);
+    assert_eq!(plan.takes.len(), 3);
+    assert_eq!((plan.rest_orn, plan.unfilled), (0, 700 * ONE));
+    // Leaving under 0.01 SOL of an ask is never done: of a 0.1 SOL ask, 99.5 ORN of 100 would leave 0.0005.
+    let plan = plan_buy(&[ask(1, 100 * ONE, SOLS / 10)], Budget::Orn(995 * ONE / 10), None);
+    assert_eq!(plan.takes.len(), 1);
+    let (orn, paid) = (plan.takes[0].orn, plan.takes[0].lamports);
+    assert!(orn < 995 * ONE / 10 && SOLS / 10 - paid >= MIN_PART && paid >= MIN_PART, "{orn} {paid}");
+    // Under 0.01 SOL of an ask is never taken.
+    assert!(plan_buy(&[ask(1, 100 * ONE, SOLS / 10)], Budget::Sol(MIN_PART - 1), None).takes.is_empty());
+    // No more than five asks a click, none of them more than a buy order may be.
+    let many: Vec<Ask> = (1..=8).map(|i| ask(i, 10 * ONE, SOLS / 10 + i as u64)).collect();
+    assert_eq!(plan_buy(&many, Budget::Orn(80 * ONE), None).takes.len(), MAX_TAKES);
+    let big = plan_buy(&[ask(1, 1000 * ONE, 20 * SOLS)], Budget::Orn(1000 * ONE), None);
+    assert_eq!(big.takes.len(), 1);
+    assert!(big.takes[0].lamports <= MAX_ORDER_LAMPORTS);
+}
+
+#[test]
+fn a_limit_buy_takes_asks_at_or_below_its_price_and_rests_the_remainder() {
+    let asks = vec![ask(1, 100 * ONE, SOLS / 10), ask(2, 100 * ONE, SOLS / 5), ask(3, 100 * ONE, SOLS / 2)];
+    // Limit 0.0015 SOL per ORN: only the first (0.001); 150 ORN wanted, 50 rest at the limit.
+    let limit = Limit { lamports: 1_500_000, orn: ONE };
+    let plan = plan_buy(&asks, Budget::Orn(150 * ONE), Some(limit));
+    assert_eq!(plan.takes, vec![Take { ask: 1, orn: 100 * ONE, lamports: SOLS / 10 }]);
+    assert_eq!((plan.rest_orn, plan.rest_lamports, plan.unfilled), (50 * ONE, 75_000_000, 0));
+    // Exactly at the limit counts.
+    let plan = plan_buy(&asks, Budget::Orn(100 * ONE), Some(Limit { lamports: 1_000_000, orn: ONE }));
+    assert_eq!((plan.takes.len(), plan.rest_orn), (1, 0));
+    // By SOL: 0.2 SOL, 0.1 spent on the ask, 0.1 rests as 66.6.. ORN at 0.0015.
+    let plan = plan_buy(&asks, Budget::Sol(SOLS / 5), Some(limit));
+    assert_eq!(plan.takes.len(), 1);
+    assert_eq!(plan.rest_lamports, SOLS / 10);
+    assert_eq!(plan.rest_orn, (SOLS / 10) * ONE / 1_500_000);
+    // Nothing at that price: it all rests, as a normal buy order.
+    let plan = plan_buy(&asks, Budget::Orn(200 * ONE), Some(Limit { lamports: 100_000, orn: ONE }));
+    assert_eq!((plan.takes.len(), plan.rest_orn, plan.rest_lamports), (0, 200 * ONE, 20_000_000));
+    // A rest under 0.01 SOL is not placed.
+    let plan = plan_buy(&asks, Budget::Orn(ONE / 10), Some(Limit { lamports: 100_000, orn: ONE }));
+    assert_eq!((plan.rest_orn, plan.unfilled), (0, ONE / 10));
+}
+
+/// A buy order placed as a take from sell order `listing`.
+fn take(env: &Env, w: &Wallet, owner: &str, refund: &[u8; 32], chain: &Chain, listing: Option<i64>) -> String {
+    chain.pay(refund, 1_000_000_000);
+    let keys = |i| w.order_key(i);
+    create_buy_order(
+        env,
+        &NewBuy {
+            owner,
+            wallet_file: Path::new("test.wallet"),
+            orn: ORN / 2,
+            lamports: 50_000_000,
+            refund: &b58(refund),
+            filler: &b58(&[3; 32]),
+            order_key: &keys,
+            authority: w.solana_secret(),
+            listing,
+        },
+    )
+    .unwrap()
+}
+
+#[test]
+fn takes_are_orders_with_derived_keys_a_journal_and_the_listing_they_came_from() {
+    let dir = folder("take-keys");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    take(&env, &w, &owner, &[1; 32], &chain, Some(5));
+    take(&env, &w, &owner, &[1; 32], &chain, Some(6));
+    take(&env, &w, &owner, &[1; 32], &chain, None);
+    let orders = load(&dir);
+    assert_eq!(orders.iter().map(|o| o.listing).collect::<Vec<_>>(), vec![Some(5), Some(6), None]);
+    assert_eq!(orders.iter().map(|o| o.key_index).collect::<Vec<_>>(), vec![Some(0), Some(1), Some(2)]);
+    // Not random: every key is what the phrase makes of that order's number, so a lost file loses nothing.
+    for order in &orders {
+        let derived = derive(w.order_key(order.key_index.unwrap()));
+        assert_eq!(order.one_time.as_deref(), Some(hex::encode(derived.one_time).as_str()));
+        assert_eq!(order.order_key.as_deref(), Some(hex::encode(derived.order).as_str()));
+    }
+    // And each key was journaled before its order was listed.
+    let journal = fs::read_to_string(journal(&dir)).unwrap();
+    assert_eq!(journal.lines().count(), 3);
+    // An old reader of the list still loads it (new fields are optional).
+    let mut text: Value = serde_json::from_slice(&fs::read(file(&dir)).unwrap()).unwrap();
+    for order in text.as_array_mut().unwrap() {
+        order.as_object_mut().unwrap().remove("listing");
+        order.as_object_mut().unwrap().remove("refused");
+    }
+    fs::write(file(&dir), serde_json::to_vec(&text).unwrap()).unwrap();
+    assert_eq!(load(&dir).len(), 3);
+}
+
+/// An order of this wallet that is open on Solana and waiting to be registered.
+fn registering(dir: &Path, chain: &Chain, market: &FakeMarket, listing: Option<i64>) -> (Wallet, String, KeptOrder) {
+    let w = wallet(dir);
+    let owner = w.address().to_string();
+    let sol = chain.connect();
+    let env = env(dir, &sol, market);
+    take(&env, &w, &owner, &[1; 32], chain, listing);
+    change(dir, |all| {
+        all[0].stage = OrderStage::Registering;
+        Ok(())
+    })
+    .unwrap();
+    let order = only(dir);
+    chain.set_book(&solana::address(&order.order_pubkey).unwrap(), book_bytes(&order, ORN / 2, &[]));
+    (w, owner, order)
+}
+
+#[test]
+fn a_take_registers_with_its_listing_and_a_crash_in_the_middle_registers_nothing_twice() {
+    let dir = folder("take-kill");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let (_w, owner, order) = registering(&dir, &chain, &market, Some(5));
+    let orien = FakeOrien::new(false);
+    let list = file(&dir);
+    let snapshot = fs::read(&list).unwrap();
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    step_all(&env, &orien, &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(only(&dir).stage, OrderStage::Open);
+    let first = only(&dir).server_id;
+    // The wallet is killed before that was saved: the list is as it was.
+    fs::write(&list, snapshot).unwrap();
+    assert_eq!(only(&dir).stage, OrderStage::Registering);
+    step_all(&env, &orien, &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(only(&dir).stage, OrderStage::Open);
+    assert_eq!(only(&dir).server_id, first, "the Market's same order, not a second one");
+    assert_eq!(market.registered.lock().unwrap().len(), 1);
+    assert_eq!(market.register_listing.lock().unwrap().as_slice(), &[Some(5), Some(5)]);
+    assert_eq!(order.listing, Some(5));
+}
+
+#[test]
+fn a_take_the_market_refuses_is_cancelled_and_the_sol_goes_back_with_the_reason() {
+    let dir = folder("take-refused");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let (_w, owner, order) = registering(&dir, &chain, &market, Some(5));
+    *market.refuse_register.lock().unwrap() = Some("listing: the seller's Orien Wallet isn't open right now. Try again later".into());
+    let orien = FakeOrien::new(false);
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    step_all(&env, &orien, &owner, Path::new("test.wallet")).unwrap();
+    // The cancel went to Solana; the order is closing, not open to anyone.
+    assert_eq!(only(&dir).stage, OrderStage::Cancelling);
+    assert!(chain.sent() >= 1);
+    // Solana shows it closed: cancelled, saying why.
+    chain.0.lock().unwrap().accounts.remove(&order.order_pubkey);
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    step_all(&env, &orien, &owner, Path::new("test.wallet")).unwrap();
+    let done = only(&dir);
+    match &done.stage {
+        OrderStage::Cancelled { why } => assert!(why.contains("isn't open right now") && why.contains("SOL returned"), "{why}"),
+        other => panic!("{other:?}"),
+    }
+    // A plain network failure is not a refusal: it is tried again.
+    let dir = folder("take-network");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let (_w, owner, _) = registering(&dir, &chain, &market, Some(5));
+    *market.fail_register.lock().unwrap() = 1;
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    step_all(&env, &orien, &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(only(&dir).stage, OrderStage::Registering);
+    assert_eq!(only(&dir).problem.as_deref(), Some("The Market can't be reached."));
+    step_all(&env, &orien, &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(only(&dir).stage, OrderStage::Open);
+}
+
+#[test]
+fn a_take_the_market_gave_up_on_is_cancelled_when_the_answer_was_lost() {
+    let dir = folder("take-gave-up");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let (_w, owner, order) = registering(&dir, &chain, &market, Some(5));
+    *market.fail_register.lock().unwrap() = 1;
+    *market.mine.lock().unwrap() = serde_json::json!({ "orders": [{ "id": 77, "order_pubkey": order.order_pubkey, "state": "cancelled" }], "parts": [] });
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(only(&dir).stage, OrderStage::Cancelling, "never adopted as an open order");
+}
+
+fn payable(chain: &Chain, key: &[u8; 32]) -> String {
+    chain.pay(key, 1);
+    b58(key)
+}
+
+#[test]
+fn posting_a_sell_order_moves_nothing_and_is_recorded_before_the_market_is_asked() {
+    let dir = folder("post");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    let payout = payable(&chain, &[22; 32]);
+    // Too small, or a bad address: refused before anything is written.
+    assert!(post_listing(&env, "me", 10 * ONE, MIN_PART - 1, &payout, "aa").is_err());
+    assert!(post_listing(&env, "me", 10 * ONE, SOLS, "nope", "aa").is_err());
+    assert!(load_listings(&dir).is_empty() && market.posted.lock().unwrap().is_empty());
+    // Posted: kept with the Market's number; no transaction, no lock.
+    let listing = post_listing(&env, "me", 10 * ONE, SOLS, &payout, "aa").unwrap();
+    assert_eq!((listing.state, listing.server_id), (ListingState::Open, Some(201)));
+    assert_eq!(chain.sent(), 0);
+    assert_eq!(market.posted.lock().unwrap().as_slice(), &[(10 * ONE, SOLS, payout.clone(), "aa".to_string())]);
+    // A refusal (not signed in, not verified) keeps nothing.
+    *market.post_fail.lock().unwrap() = Some("Verify this wallet on your Orien Network profile before offering a swap from it.".into());
+    assert!(post_listing(&env, "me", 10 * ONE, SOLS, &payout, "aa").is_err());
+    assert_eq!(load_listings(&dir).len(), 1);
+    // The answer lost on the way: it is kept, and found again by what it says.
+    *market.post_fail.lock().unwrap() = Some("Orien Network can't be reached. Check your internet connection.".into());
+    *market.post_lands.lock().unwrap() = true;
+    assert!(post_listing(&env, "me", 3 * ONE, SOLS / 2, &payout, "aa").is_err());
+    let lost = load_listings(&dir).into_iter().find(|l| l.orn == 3 * ONE).unwrap();
+    assert_eq!((lost.state, lost.server_id), (ListingState::Posting, None));
+    *market.listings.lock().unwrap() = serde_json::json!({ "swaps": [
+        { "selling": true, "payout": payout, "offer": { "id": 333, "orn": 3 * ONE, "lamports": SOLS / 2, "state": "open", "book": true, "paused": false, "seller_online": false } },
+        { "selling": true, "payout": payout, "offer": { "id": 201, "orn": 10 * ONE, "lamports": SOLS, "state": "open", "book": true, "paused": true, "seller_online": true } },
+    ] });
+    let seen = reconcile(&env, "me").unwrap();
+    let found = load_listings(&dir).into_iter().find(|l| l.orn == 3 * ONE).unwrap();
+    assert_eq!((found.state, found.server_id), (ListingState::Open, Some(333)));
+    let views = listing_views(&dir, "me", "mainnet", &seen);
+    let by_orn = |orn: &str| views.iter().find(|v| v.orn == orn).unwrap();
+    assert_eq!((by_orn("3").state, by_orn("3").offline), ("open", true), "the seller-offline marker");
+    assert_eq!(by_orn("10").state, "paused", "a lapsed part took it off the book");
+    // Withdrawn: the Market is told, nothing else is needed.
+    withdraw_listing(&env, &found.id).unwrap();
+    assert_eq!(market.withdrawn.lock().unwrap().as_slice(), &[333]);
+    assert_eq!(load_listings(&dir).into_iter().find(|l| l.id == found.id).unwrap().state, ListingState::Withdrawn);
+}
+
+#[test]
+fn sell_orders_are_never_written_over_by_an_old_copy() {
+    let dir = folder("post-threads");
+    let handles: Vec<_> = (0..8)
+        .map(|n| {
+            let dir = dir.clone();
+            std::thread::spawn(move || {
+                listings::change_listings(&dir, |all| {
+                    std::thread::sleep(Duration::from_millis(5));
+                    all.push(Listing { id: format!("l{n}"), owner: "me".into(), cluster: "mainnet".into(), server_id: Some(n), orn: 1, lamports: 1, payout: "p".into(), wallet: "w".into(), created: 0, state: ListingState::Open, why: None });
+                    Ok(())
+                })
+                .unwrap();
+                // And the orders list shares the lock: neither loses the other's change.
+                change(&dir, |_| Ok(())).unwrap();
+            })
+        })
+        .collect();
+    for h in handles {
+        h.join().unwrap();
+    }
+    assert_eq!(load_listings(&dir).len(), 8);
+}
+
+/// A listing of this wallet's, a buyer's order open on Solana, and a part of it reserved for this seller.
+struct Sale {
+    dir: PathBuf,
+    chain: Chain,
+    market: FakeMarket,
+    owner: String,
+    payout: String,
+    part_hash: [u8; 32],
+    sample: KeptOrder,
+    book_key: [u8; 32],
+    seller: [u8; 32],
+}
+
+fn sale(name: &str) -> Sale {
+    let dir = folder(name);
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let seller = [22u8; 32];
+    let payout = payable(&chain, &seller);
+    let buyer_orien = Hash32([0xab; 32]).to_string();
+    let sample = serde_json::from_value::<KeptOrder>(serde_json::json!({
+        "id": "x", "role": "Buyer", "stage": "Open", "cluster": "mainnet", "program": "x", "order_pubkey": "x",
+        "orn": ORN / 2, "lamports": 50_000_000u64, "hash": vec![0x11u8; 32], "buyer_orien": buyer_orien,
+        "buyer_sol": b58(&[1; 32]), "expiry": 0, "max_fill_window": 3600, "created": 0, "book": true })).unwrap();
+    chain.pay(&[1; 32], 1);
+    let book_key = [21u8; 32];
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    // 5 ORN for 0.1 SOL, up on the book.
+    post_listing(&env, &owner, ORN, 100_000_000, &payout, &owner).unwrap();
+    Sale { dir, chain, market, owner, payout, part_hash: [0x33; 32], sample, book_key, seller }
+}
+
+impl Sale {
+    /// The Market reserved a part (the whole of a 2.5 ORN buy order for 0.05 SOL) from listing 201.
+    fn reserved(&self, listing: i64, orn: u64, lamports: u64, payout: &str) {
+        *self.market.mine.lock().unwrap() = serde_json::json!({ "orders": [], "parts": [{
+            "id": 9, "order": 12, "index": 4, "hash": hex::encode(self.part_hash), "seller_sol": payout, "orn": orn, "lamports": lamports,
+            "state": "reserved", "listing": listing, "order_pubkey": b58(&self.book_key), "buyer_orien": self.sample.buyer_orien, "buyer_name": "Ada" }] });
+    }
+    fn on_chain(&self, deadline: i64) {
+        self.chain.set_book(&self.book_key, book_bytes(&self.sample, 0, &[(0, 4, self.part_hash, self.seller, ORN / 2, 50_000_000, deadline)]));
+    }
+    fn step(&self, orien: &FakeOrien) -> Vec<KeptOrder> {
+        let sol = self.chain.connect();
+        let env = Env { dir: &self.dir, sol: &sol, cluster: "mainnet", market: &self.market };
+        step_all(&env, orien, &self.owner, Path::new("test.wallet")).unwrap()
+    }
+}
+
+#[test]
+fn a_part_bought_from_my_sell_order_waits_for_my_approval_and_is_never_locked_without_it() {
+    let sale = sale("adopt");
+    sale.on_chain(1_800_000_000 + 3600);
+    sale.reserved(201, ORN / 2, 50_000_000, &sale.payout);
+    // Background stepping adopts it and stops at the approval, with nothing locked.
+    let background = FakeOrien::new(false);
+    let all = sale.step(&background);
+    let part = all.iter().find(|o| o.id == "part-9").expect("adopted");
+    assert_eq!((part.role, part.listing, part.stage.clone()), (OrderRole::Seller, Some(201), OrderStage::LockingOrn));
+    assert_eq!(part.problem.as_deref(), Some(APPROVAL));
+    assert!(view(part).needs_approval && view(part).listing == Some(201));
+    assert_eq!(part.seller_sol.as_deref(), Some(sale.payout.as_str()));
+    assert!(background.locks.lock().unwrap().is_empty(), "background stepping never signs");
+    // Stepping again adopts nothing new.
+    sale.step(&background);
+    assert_eq!(load(&sale.dir).len(), 1);
+    // The person approves (Finish): one lock, reported once.
+    let signing = FakeOrien::new(true);
+    sale.step(&signing);
+    assert_eq!(only(&sale.dir).stage, OrderStage::ReportingFill);
+    sale.step(&signing);
+    sale.step(&signing);
+    assert_eq!(signing.locks.lock().unwrap().len(), 1, "locked once");
+    assert_eq!(sale.market.reports.lock().unwrap().as_slice(), &[(9, 7)]);
+    // Settled by the Market.
+    sale.chain.set_book(&sale.book_key, book_bytes(&sale.sample, 0, &[]));
+    *sale.market.mine.lock().unwrap() = serde_json::json!({ "orders": [], "parts": [{ "id": 9, "state": "done", "listing": 201 }] });
+    sale.step(&signing);
+    assert_eq!(only(&sale.dir).stage, OrderStage::Done);
+    assert_eq!(signing.locks.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn only_parts_that_my_own_records_explain_are_taken_up() {
+    let sale = sale("adopt-not");
+    sale.on_chain(1_800_000_000 + 3600);
+    let background = FakeOrien::new(false);
+    let other = payable(&sale.chain, &[77; 32]);
+    // Paid to someone else's address; cheaper than my price; from a sell order that isn't mine;
+    // more ORN than I offered; not reserved any more.
+    sale.reserved(201, ORN / 2, 50_000_000, &other);
+    sale.step(&background);
+    sale.reserved(201, ORN / 2, 49_000_000, &sale.payout);
+    sale.step(&background);
+    sale.reserved(999, ORN / 2, 50_000_000, &sale.payout);
+    sale.step(&background);
+    sale.reserved(201, 2 * ORN, 400_000_000, &sale.payout);
+    sale.step(&background);
+    let mut mine = sale.market.mine.lock().unwrap().clone();
+    mine["parts"][0]["listing"] = serde_json::json!(201);
+    mine["parts"][0]["orn"] = serde_json::json!(ORN / 2);
+    mine["parts"][0]["lamports"] = serde_json::json!(50_000_000u64);
+    mine["parts"][0]["state"] = serde_json::json!("released");
+    *sale.market.mine.lock().unwrap() = mine;
+    sale.step(&background);
+    assert!(load(&sale.dir).is_empty(), "nothing taken up: {:?}", load(&sale.dir).iter().map(|o| &o.id).collect::<Vec<_>>());
+    // Better than my price is fine.
+    sale.reserved(201, ORN / 2, 51_000_000, &sale.payout);
+    sale.step(&background);
+    assert_eq!(load(&sale.dir).len(), 1);
+}
+
+#[test]
+fn a_part_the_seller_never_locks_lapses_and_nothing_is_locked_late() {
+    let sale = sale("adopt-lapse");
+    sale.reserved(201, ORN / 2, 50_000_000, &sale.payout);
+    // Reserved with 20 minutes left: too late to lock safely, so it is given up on, never locked.
+    sale.on_chain(1_800_000_000 + 1200);
+    let signing = FakeOrien::new(true);
+    sale.step(&signing);
+    assert!(matches!(only(&sale.dir).stage, OrderStage::Cancelled { .. }));
+    assert!(signing.locks.lock().unwrap().is_empty());
+    // A part that left Solana unlocked (released after its deadline) is a lapse too.
+    let sale = self::sale("adopt-lapse2");
+    sale.on_chain(1_800_000_000 + 3600);
+    sale.reserved(201, ORN / 2, 50_000_000, &sale.payout);
+    let background = FakeOrien::new(false);
+    sale.step(&background);
+    let mut data = book_bytes(&sale.sample, ORN / 2, &[]);
+    data[217..225].copy_from_slice(&(1u64 << 4).to_le_bytes());
+    sale.chain.set_book(&sale.book_key, data);
+    let mut mine = sale.market.mine.lock().unwrap().clone();
+    mine["parts"][0]["state"] = serde_json::json!("released");
+    *sale.market.mine.lock().unwrap() = mine;
+    sale.step(&background);
+    match &only(&sale.dir).stage {
+        OrderStage::Cancelled { why } => assert!(why.contains("lapsed"), "{why}"),
+        other => panic!("{other:?}"),
+    }
+    assert!(background.locks.lock().unwrap().is_empty());
+}
+
 // ---- Live on Solana devnet (by hand) -------------------------------------------------
 //
 //   ORIEN_DEVNET_FUNDER=~/.config/orien/solana-devnet.json \
@@ -852,6 +1320,10 @@ struct LiveState {
     orders: Vec<(i64, String, Vec<[u8; 32]>, bool)>,
     /// (part number, order account, index, seller, state)
     parts: Vec<(i64, String, u8, Pubkey, &'static str)>,
+    /// (number, orn, lamports, payout, wallet): sell orders posted.
+    listings: Vec<(i64, u64, u64, String, String)>,
+    /// Parts the Market reserved out of a sell order: (part, listing, order number, order account, index).
+    taken: Vec<(i64, i64, i64, String, u8)>,
 }
 
 struct Live<'a> {
@@ -888,11 +1360,53 @@ impl Live<'_> {
 }
 
 impl Market for Live<'_> {
-    fn register_book_order(&self, order_pubkey: &str, secrets: &[String]) -> Result<i64> {
-        let secrets = secrets.iter().map(|s| hex::decode(s).unwrap().try_into().unwrap()).collect();
+    fn post_listing(&self, orn: u64, lamports: u64, payout: &str, wallet: &str) -> Result<i64> {
         let mut state = self.state.lock().unwrap();
-        let id = 100 + state.orders.len() as i64;
-        state.orders.push((id, order_pubkey.to_string(), secrets, false));
+        let id = 900 + state.listings.len() as i64;
+        state.listings.push((id, orn, lamports, payout.to_string(), wallet.to_string()));
+        Ok(id)
+    }
+    fn withdraw_listing(&self, id: i64) -> Result<()> {
+        self.state.lock().unwrap().listings.retain(|l| l.0 != id);
+        Ok(())
+    }
+    fn my_listings(&self) -> Result<Value> {
+        let state = self.state.lock().unwrap();
+        let swaps: Vec<Value> = state
+            .listings
+            .iter()
+            .map(|l| serde_json::json!({ "selling": true, "payout": l.3, "offer": { "id": l.0, "orn": l.1, "lamports": l.2, "state": "open", "book": true, "paused": false, "seller_online": true } }))
+            .collect();
+        Ok(serde_json::json!({ "swaps": swaps }))
+    }
+    fn refresh_listings(&self) -> Result<()> {
+        Ok(())
+    }
+    fn register_book_order(&self, order_pubkey: &str, secrets: &[String], listing: Option<i64>) -> Result<i64> {
+        let secrets = secrets.iter().map(|s| hex::decode(s).unwrap().try_into().unwrap()).collect();
+        let id = {
+            let mut state = self.state.lock().unwrap();
+            if let Some(known) = state.orders.iter().find(|o| o.1 == order_pubkey) {
+                return Ok(known.0);
+            }
+            let id = 100 + state.orders.len() as i64;
+            state.orders.push((id, order_pubkey.to_string(), secrets, false));
+            id
+        };
+        // Bought from a sell order: the Market takes the ORN from it and reserves
+        // the whole order, on Solana, for that sell order's seller.
+        if let Some(listing) = listing {
+            let (payout, wallet) = {
+                let state = self.state.lock().unwrap();
+                let l = state.listings.iter().find(|l| l.0 == listing).ok_or("listing: that sell order is gone")?;
+                (l.3.clone(), l.4.clone())
+            };
+            let acct = self.book(order_pubkey).ok_or("listing: that order is not on Solana")?;
+            let part = self.reserve_book_part(id, &payout, &wallet, acct.terms.orn_total).inspect_err(|e| eprintln!("  the Market could not reserve the take: {e}"))?;
+            let mut state = self.state.lock().unwrap();
+            state.listings.retain(|l| l.0 != listing);
+            state.taken.push((part["id"].as_i64().unwrap(), listing, id, order_pubkey.to_string(), part["index"].as_u64().unwrap() as u8));
+        }
         Ok(id)
     }
     fn my_book_orders(&self) -> Result<Value> {
@@ -906,7 +1420,33 @@ impl Market for Live<'_> {
                 serde_json::json!({ "id": id, "order_pubkey": pk, "state": word })
             })
             .collect();
-        let parts: Vec<Value> = state.parts.iter().map(|p| serde_json::json!({ "id": p.0, "state": p.4 })).collect();
+        let parts: Vec<Value> = state
+            .parts
+            .iter()
+            .map(|p| {
+                let mut part = serde_json::json!({ "id": p.0, "state": p.4 });
+                if let Some(t) = state.taken.iter().find(|t| t.0 == p.0) {
+                    // As the Market tells the seller of a part bought from their sell order.
+                    let acct = self.book(&p.1);
+                    let secrets = &state.orders.iter().find(|o| o.1 == p.1).unwrap().2;
+                    let tree = LiveSecrets::from_secrets(secrets).unwrap();
+                    let payout = state.listings.iter().find(|l| l.0 == t.1).map(|l| l.3.clone());
+                    part["listing"] = t.1.into();
+                    part["order"] = t.2.into();
+                    part["index"] = p.2.into();
+                    part["hash"] = hex::encode(tree.hash(p.2 as usize)).into();
+                    part["order_pubkey"] = p.1.clone().into();
+                    part["seller_sol"] = solana::text(&p.3).into();
+                    if let Some(acct) = acct {
+                        part["buyer_orien"] = hex::encode(acct.terms.buyer_orien).into();
+                        part["orn"] = acct.terms.orn_total.into();
+                        part["lamports"] = acct.terms.lamports_total.into();
+                    }
+                    let _ = payout;
+                }
+                part
+            })
+            .collect();
         Ok(serde_json::json!({ "orders": orders, "parts": parts }))
     }
     fn reserve_book_part(&self, id: i64, seller_sol: &str, _wallet: &str, orn: u64) -> Result<Value> {
@@ -1004,7 +1544,7 @@ fn devnet_end_to_end() {
     let new_order = |lamports: u64| {
         let id = create_buy_order(
             &env,
-            &NewBuy { owner: &owner, wallet_file: Path::new("test.wallet"), orn: ORN, lamports, refund: &solana::text(&refund.pubkey()), filler: &solana::text(&live.filler.pubkey()), order_key: &keys, authority: w.solana_secret() },
+            &NewBuy { owner: &owner, wallet_file: Path::new("test.wallet"), orn: ORN, lamports, refund: &solana::text(&refund.pubkey()), filler: &solana::text(&live.filler.pubkey()), order_key: &keys, authority: w.solana_secret(), listing: None },
         )
         .unwrap();
         let kept = load(&dir).into_iter().find(|o| o.id == id).unwrap();
@@ -1106,8 +1646,72 @@ fn devnet_end_to_end() {
     live_wait("the found SOL at the refund address", || balance(&refund) > before + 50_000_000);
     assert_eq!(balance_of(&sol, &one_time), 0);
 
+
+    println!("8. a sell order is taken by a buy order and its part delivered by the seller's wallet");
+    *live.window.lock().unwrap() = 3000;
+    let lister = Keypair::random();
+    let lister_dir = folder("devnet-lister");
+    let lister_env = Env { dir: &lister_dir, sol: &sol, cluster: "devnet", market: &live };
+    let lister_orien = FakeOrien::new(true);
+    let listing = post_listing(&lister_env, "lister", ORN, 50_000_000, &solana::text(&lister.pubkey()), "lister-wallet").unwrap();
+    let listing_id = listing.server_id.unwrap();
+    assert_eq!(live.state.lock().unwrap().listings.len(), 1, "posted, with no transaction");
+    let take_order = |listing: Option<i64>| {
+        let id = create_buy_order(
+            &env,
+            &NewBuy { owner: &owner, wallet_file: Path::new("test.wallet"), orn: ORN, lamports: 50_000_000, refund: &solana::text(&refund.pubkey()), filler: &solana::text(&live.filler.pubkey()), order_key: &keys, authority: w.solana_secret(), listing },
+        )
+        .unwrap();
+        let kept = load(&dir).into_iter().find(|o| o.id == id).unwrap();
+        pay(&key_from_hex(kept.one_time.as_deref().unwrap()).unwrap().pubkey(), kept.to_pay);
+        (id, kept)
+    };
+    let (take_id, take_kept) = take_order(Some(listing_id));
+    live_drive(&env, &buyer_orien, &owner, &take_id, "buyer (take)", |s| matches!(s, OrderStage::Open | OrderStage::Settling));
+    assert!(live.state.lock().unwrap().listings.is_empty(), "the Market took the ORN out of the sell order");
+    let lister_part = {
+        let mut found = None;
+        live_wait("the seller's wallet finds its part", || {
+            step_all(&lister_env, &FakeOrien::new(false), "lister", Path::new("test.wallet")).unwrap();
+            found = load(&lister_dir).into_iter().next();
+            found.is_some()
+        });
+        found.unwrap()
+    };
+    assert_eq!((lister_part.role, lister_part.listing), (OrderRole::Seller, Some(listing_id)));
+    live_drive(&lister_env, &lister_orien, "lister", &lister_part.id, "seller (listing)", |s| *s == OrderStage::Done);
+    live_wait("the lister paid", || balance(&lister) == 50_000_000);
+    live_drive(&env, &buyer_orien, &owner, &take_id, "buyer (take)", |s| *s == OrderStage::Done);
+    println!("  the lister was paid {} lamports at its payout address", balance(&lister));
+    let _ = take_kept;
+
+    println!("9. a take whose seller doesn't deliver in time lapses and nothing is locked late");
+    *live.window.lock().unwrap() = 5;
+    let late_dir = folder("devnet-lister-late");
+    let late_env = Env { dir: &late_dir, sol: &sol, cluster: "devnet", market: &live };
+    post_listing(&late_env, "lister2", ORN, 50_000_000, &solana::text(&payouts[1].pubkey()), "lister-wallet").unwrap();
+    let late_id = live.state.lock().unwrap().listings.last().unwrap().0;
+    let (late_take, late_kept) = take_order(Some(late_id));
+    live_drive(&env, &buyer_orien, &owner, &late_take, "buyer (late take)", |s| matches!(s, OrderStage::Open | OrderStage::Settling));
+    let late_orien = FakeOrien::new(true);
+    live_wait("the seller's wallet finds the late part", || {
+        step_all(&late_env, &FakeOrien::new(false), "lister2", Path::new("test.wallet")).unwrap();
+        !load(&late_dir).is_empty()
+    });
+    let late_part = load(&late_dir).into_iter().next().unwrap();
+    live_drive(&late_env, &late_orien, "lister2", &late_part.id, "seller (late)", |s| matches!(s, OrderStage::Cancelled { .. }));
+    assert!(late_orien.locks.lock().unwrap().is_empty(), "never locked late");
+    sleep(Duration::from_secs(20));
+    let late_index = live.state.lock().unwrap().taken.last().unwrap().4;
+    live.release(&late_kept.order_pubkey, late_index);
+    live_wait("the lapsed take's SOL back in the order", || live.book(&late_kept.order_pubkey).is_some_and(|a| a.parts.is_empty() && a.orn_left == ORN));
+    cancel_buy_order(&env, &late_take).unwrap();
+    live.cancelled(&late_kept.order_pubkey);
+    live_drive(&env, &buyer_orien, &owner, &late_take, "buyer (late take)", |s| matches!(s, OrderStage::Cancelled { .. }));
+    assert_eq!(balance(&payouts[1]), 0, "the lapsed seller was not paid");
+
     // What is left goes back to the funder.
-    for key in payouts.iter().chain([&refund, &live.filler]) {
+    for key in payouts.iter().chain([&refund, &live.filler, &lister]) {
         let _ = send_back(&sol, key, &funder.pubkey());
     }
     println!("done; the funder has its SOL back");

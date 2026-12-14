@@ -116,7 +116,18 @@ pub fn book_program_id(cluster: &str) -> Result<Pubkey> {
 /// Orien Network session; the tests pretend.
 pub trait Market: Sync {
     /// Registers a part-filling order with its 64 secrets; the Market's number for it.
-    fn register_book_order(&self, order_pubkey: &str, secrets: &[String]) -> Result<i64>;
+    /// With `listing`, the order was bought from that standing sell order: the
+    /// Market takes the ORN from it and reserves the part for its seller. A
+    /// refusal of that kind begins "listing:" and is final.
+    fn register_book_order(&self, order_pubkey: &str, secrets: &[String], listing: Option<i64>) -> Result<i64>;
+    /// Posts a standing sell order (nothing on Solana or Orien); the Market's number for it.
+    fn post_listing(&self, orn: u64, lamports: u64, payout: &str, wallet: &str) -> Result<i64>;
+    /// Withdraws one of this account's standing sell orders.
+    fn withdraw_listing(&self, id: i64) -> Result<()>;
+    /// This account's swaps and sell orders, as the Market lists them (`swaps/mine`).
+    fn my_listings(&self) -> Result<Value>;
+    /// Puts this account's sell orders back on the book after a part lapsed.
+    fn refresh_listings(&self) -> Result<()>;
     /// This account's part-filling orders (as buyer) and parts (as seller).
     fn my_book_orders(&self) -> Result<Value>;
     /// Reserves `orn` of order `id` for this seller on Solana; the part.
@@ -233,6 +244,15 @@ pub struct KeptOrder {
     pub part_id: Option<i64>,
     #[serde(default)]
     pub index: Option<u8>,
+
+    // Standing sell orders (added in 2.0; 1.x ignores these)
+    /// Buyer: bought from this standing sell order (the Market's number).
+    /// Seller: this part was bought from my sell order with that number.
+    #[serde(default)]
+    pub listing: Option<i64>,
+    /// Buyer: the Market refused the take with this, so the order is being cancelled.
+    #[serde(default)]
+    pub refused: Option<String>,
 }
 
 impl KeptOrder {
@@ -428,6 +448,8 @@ pub struct NewBuy<'a> {
     pub order_key: &'a (dyn Fn(u32) -> [u8; 32] + Sync),
     /// The wallet's Solana key, which cancels the order.
     pub authority: [u8; 32],
+    /// Bought from this standing sell order (the Market's number).
+    pub listing: Option<i64>,
 }
 
 /// Whether `refund` can be paid SOL back.
@@ -513,6 +535,8 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
         self_pay: false,
         part_id: None,
         index: None,
+        listing: new.listing,
+        refused: None,
     };
     // The key is journaled first, then the order listed. Whatever happens
     // between the two, SOL sent to its address can be had back.
@@ -636,6 +660,8 @@ pub fn fill_book_order(
         self_pay: false,
         part_id: Some(part_id),
         index,
+        listing: None,
+        refused: None,
     };
     change(env.dir, |all| {
         all.retain(|o| o.id != id);
@@ -728,12 +754,29 @@ fn sweep_one_time(order: &mut KeptOrder, sol: &Solana) {
 
 /// What a part-filling order the buyer stopped (or that expired) came to.
 fn book_stopped(order: &KeptOrder, why: &str) -> OrderStage {
+    if let Some(refused) = &order.refused {
+        return OrderStage::Cancelled { why: format!("{}; SOL returned to your wallet", refused.trim_start_matches("listing:").trim()) };
+    }
     let bought = order.orn - order.orn_left.unwrap_or(order.orn);
     if bought > 0 {
         OrderStage::Cancelled { why: format!("{why} after {} ORN were bought; the rest of your SOL went back to your wallet", money::show(bought as i128)) }
     } else {
         OrderStage::Cancelled { why: format!("{why}; SOL returned to your wallet") }
     }
+}
+
+/// A take the Market refused: the order goes the way of a cancelled one,
+/// with the Market's words kept to say why.
+fn refuse_take(sol: &Solana, order: &mut KeptOrder, error: &str) -> Result<()> {
+    order.refused = Some(error.to_string());
+    match book_cancel(sol, order)? {
+        Some(sig) => {
+            order.sent = Some((sig, sol.time().unwrap_or(0)));
+            order.stage = OrderStage::Cancelling;
+        }
+        None => order.stage = book_stopped(order, "cancelled"),
+    }
+    Ok(())
 }
 
 fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> {
@@ -817,14 +860,27 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
             sweep_one_time(order, sol);
             let seed = order.secret.ok_or("missing order secret")?;
             let secrets: Vec<String> = book_secrets(&seed).iter().map(hex::encode).collect();
-            let server_id = match env.market.register_book_order(&order.order_pubkey, &secrets) {
+            let server_id = match env.market.register_book_order(&order.order_pubkey, &secrets, order.listing) {
                 Ok(id) => id,
+                Err(error) if order.listing.is_some() && error.starts_with("listing:") => {
+                    // The Market took nothing from the sell order: this order is
+                    // not a take any more. Cancelled on Solana, the SOL goes back.
+                    return refuse_take(sol, order, &error);
+                }
                 Err(error) => {
                     // Registered already, the answer lost with a crash: take its number.
                     let known = env.market.my_book_orders().ok().and_then(|mine| {
-                        mine["orders"].as_array()?.iter().find(|o| o["order_pubkey"].as_str() == Some(order.order_pubkey.as_str()))?["id"].as_i64()
+                        let found = mine["orders"].as_array()?.iter().find(|o| o["order_pubkey"].as_str() == Some(order.order_pubkey.as_str()))?.clone();
+                        Some((found["id"].as_i64()?, found["state"].as_str().map(str::to_string)))
                     });
-                    known.ok_or(error)?
+                    match known {
+                        // A take the Market gave up on closed its order: that is a refusal too.
+                        Some((_, Some(state))) if order.listing.is_some() && state == "cancelled" => {
+                            return refuse_take(sol, order, "listing: that take did not go through");
+                        }
+                        Some((id, _)) => id,
+                        None => return Err(error),
+                    }
                 }
             };
             order.server_id = Some(server_id);
@@ -1000,6 +1056,9 @@ fn step_one(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> {
 /// so an order placed or cancelled meanwhile waits its turn rather than
 /// being written over.
 pub fn step_all(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path) -> Result<Vec<KeptOrder>> {
+    // Parts bought from this wallet's standing sell orders become sales to
+    // finish (never signing here); a Market that can't be reached changes nothing.
+    let _ = listings::adopt_parts(env, orien, owner, wallet_file);
     let ids: Vec<String> = load(env.dir).into_iter().filter(|o| !o.finished() && o.belongs_to(owner, wallet_file)).map(|o| o.id).collect();
     for id in ids {
         change(env.dir, |all| {
@@ -1240,6 +1299,8 @@ pub struct View {
     pub finished: bool,
     pub other: Option<String>,
     pub sent_sig: Option<String>,
+    /// Bought from a standing sell order (a buy), or bought from mine (a sale): its number.
+    pub listing: Option<i64>,
 }
 
 pub fn view(o: &KeptOrder) -> View {
@@ -1286,8 +1347,12 @@ pub fn view(o: &KeptOrder) -> View {
         finished: o.finished(),
         other: o.other_name.clone(),
         sent_sig: o.sent.as_ref().map(|(sig, _)| sig.clone()),
+        listing: o.listing,
     }
 }
+
+mod listings;
+pub use listings::*;
 
 #[cfg(test)]
 mod tests;

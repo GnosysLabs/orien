@@ -49,9 +49,28 @@ fn answer(result: std::result::Result<ureq::Response, ureq::Error>) -> Result<Va
 }
 
 impl Market for Session {
-    fn register_book_order(&self, order_pubkey: &str, secrets: &[String]) -> Result<i64> {
-        let said = answer(self.0.request("POST", "books").send_json(json!({ "order_pubkey": order_pubkey, "secrets": secrets })))?;
+    fn register_book_order(&self, order_pubkey: &str, secrets: &[String], listing: Option<i64>) -> Result<i64> {
+        let mut body = json!({ "order_pubkey": order_pubkey, "secrets": secrets });
+        if let Some(listing) = listing {
+            body["listing"] = json!(listing);
+        }
+        let said = answer(self.0.request("POST", "books").send_json(body))?;
         said["order"]["id"].as_i64().ok_or_else(|| "The Market did not return the order ID.".into())
+    }
+    fn post_listing(&self, orn: u64, lamports: u64, payout: &str, wallet: &str) -> Result<i64> {
+        let said = answer(self.0.request("POST", "swaps").send_json(json!({
+            "swap_version": 5, "book": true, "coin": "sol", "orn": orn, "lamports": lamports, "payout": payout, "wallet": wallet
+        })))?;
+        said["offer"]["id"].as_i64().ok_or_else(|| "The Market did not return the sell order's number.".into())
+    }
+    fn withdraw_listing(&self, id: i64) -> Result<()> {
+        answer(self.0.request("POST", &format!("swaps/{id}/close")).send_json(json!({}))).map(|_| ())
+    }
+    fn my_listings(&self) -> Result<Value> {
+        answer(self.0.request("GET", "swaps/mine").call())
+    }
+    fn refresh_listings(&self) -> Result<()> {
+        answer(self.0.request("POST", "books/refresh").send_json(json!({}))).map(|_| ())
     }
     fn my_book_orders(&self) -> Result<Value> {
         answer(self.0.request("GET", "books/mine").call())
@@ -305,11 +324,55 @@ pub struct Book {
     min_part_sol: String,
     filler_ready: bool,
     offers: Vec<Offer>,
+    /// Standing sell orders, cheapest first.
+    asks: Vec<AskView>,
     #[serde(skip)]
     filler: Option<String>,
 }
 
-fn read_book(session: &Session, owner: &str) -> Result<Book> {
+/// A standing sell order on the book.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AskView {
+    id: i64,
+    seller_name: Option<String>,
+    seller_done: i64,
+    /// ORN and SOL it has left, and SOL for one ORN.
+    orn: String,
+    sol: String,
+    price: String,
+    /// One of this wallet's own.
+    mine: bool,
+    /// Its seller's wallet isn't open now: it can't be bought from until it is.
+    offline: bool,
+}
+
+/// The asks, cheapest first, and the same as plain numbers for planning.
+fn read_asks(session: &Session, dir: &std::path::Path, owner: &str) -> Result<(Vec<AskView>, Vec<exchange::Ask>)> {
+    let list = answer(session.0.request("GET", "books/asks").call())?;
+    let own: Vec<i64> = exchange::load_listings(dir).into_iter().filter(|l| l.owner == owner).filter_map(|l| l.server_id).collect();
+    let mut views = Vec::new();
+    let mut plain = Vec::new();
+    for o in list["asks"].as_array().cloned().unwrap_or_default() {
+        let (Some(id), Some(orn), Some(lamports)) = (o["id"].as_i64(), o["orn"].as_u64(), o["lamports"].as_u64()) else { continue };
+        let mine = own.contains(&id);
+        let offline = !o["seller_online"].as_bool().unwrap_or(false);
+        views.push(AskView {
+            id,
+            seller_name: o["seller_name"].as_str().map(str::to_string),
+            seller_done: o["seller_done"].as_i64().unwrap_or(0),
+            orn: money::show(orn as i128),
+            sol: exchange::show_sol(lamports),
+            price: per_orn(lamports, orn),
+            mine,
+            offline,
+        });
+        plain.push(exchange::Ask { id, orn, lamports, mine, offline });
+    }
+    Ok((views, plain))
+}
+
+fn read_book(session: &Session, dir: &std::path::Path, owner: &str) -> Result<Book> {
     let list = answer(session.0.request("GET", "swaps?coins=sol&sides=buy").call())?;
     let offers = list["offers"]
         .as_array()
@@ -344,6 +407,8 @@ fn read_book(session: &Session, owner: &str) -> Result<Book> {
         min_part_sol: exchange::show_sol(orien_swap::book::MIN_PART),
         filler_ready: filler.is_some(),
         offers,
+        // The asks are a second page: the buy orders still show if it can't be read.
+        asks: read_asks(session, dir, owner).map(|(views, _)| views).unwrap_or_default(),
         filler,
     })
 }
@@ -353,7 +418,10 @@ fn read_book(session: &Session, owner: &str) -> Result<Book> {
 pub async fn exchange_book(app: AppHandle, generation: u64, owner: String) -> Result<Book> {
     run(app, generation, move |app| {
         payments::current(app, generation, &owner)?;
-        read_book(&Session(Network::new(app).map_err(str::to_string)?), &owner)
+        {
+            let ctx = context(app, generation, &owner)?;
+            read_book(&ctx.market, &ctx.profile.root, &owner)
+        }
     })
     .await
 }
@@ -365,6 +433,10 @@ pub async fn exchange_book(app: AppHandle, generation: u64, owner: String) -> Re
 pub struct Mine {
     signed_in: bool,
     orders: Vec<View>,
+    /// This wallet's standing sell orders.
+    listings: Vec<exchange::ListingView>,
+    /// A part bought from one of them lapsed: none are listed until `exchange_refresh_sell`.
+    sell_paused: bool,
     /// SOL the background scan sent back, told once.
     recovered: Option<exchange::Recovered>,
 }
@@ -387,7 +459,12 @@ pub async fn exchange_mine(app: AppHandle, generation: u64, owner: String) -> Re
             scan_quietly(&ctx, &owner, generation, &wallet);
         }
         let recovered = exchange::take_recovered(&ctx.profile.root, &owner);
-        Ok(Mine { signed_in: ctx.market.0.signed_in(), orders: mine(&ctx, &owner, all), recovered })
+        // The Market's view of the sell orders (also tells it this wallet is open, so buyers can take from them).
+        let has_listings = exchange::load_listings(&ctx.profile.root).iter().any(|l| l.owner == owner);
+        let seen = if has_listings { exchange::reconcile(&env, &owner).unwrap_or_default() } else { Vec::new() };
+        let sell_paused = seen.iter().any(|s| s.paused);
+        let listings = exchange::listing_views(&ctx.profile.root, &owner, ctx.cluster, &seen);
+        Ok(Mine { signed_in: ctx.market.0.signed_in(), orders: mine(&ctx, &owner, all), listings, sell_paused, recovered })
     })
     .await
 }
@@ -400,7 +477,7 @@ pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: S
         let ctx = context(app, generation, &owner)?;
         let orn = money::read(&orn)?;
         let lamports = exchange::read_sol(&sol)?;
-        let book = read_book(&ctx.market, &owner)?;
+        let book = read_book(&ctx.market, &ctx.profile.root, &owner)?;
         if !ctx.market.0.signed_in() {
             return Err("signed-out".into());
         }
@@ -425,6 +502,7 @@ pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: S
                 filler: &filler,
                 order_key: &keys,
                 authority: wallet.solana_secret(),
+                listing: None,
             },
         )?;
         Ok(json!({ "id": id }))
@@ -533,6 +611,232 @@ pub async fn exchange_finish(app: AppHandle, generation: u64, owner: String, id:
     .await
 }
 
+
+// ---- Standing sell orders ---------------------------------------------------------------
+
+/// Posts a standing sell order: `orn` for `sol` in all, paid at `payout` (a
+/// SOL address of yours). Nothing is sent on Solana and no ORN are locked;
+/// the wallet only checks it holds the ORN. Approved like a payment. When a
+/// buyer takes some, the part waits in `exchange_mine` as a sale that needs
+/// `exchange_finish` (your approval) within about half an hour.
+#[tauri::command]
+pub async fn exchange_post_sell(app: AppHandle, generation: u64, owner: String, orn: String, sol: String, payout: String, password: Option<String>) -> Result<exchange::ListingView> {
+    run(app, generation, move |app| {
+        let ctx = context(app, generation, &owner)?;
+        if !ctx.market.0.signed_in() {
+            return Err("signed-out".into());
+        }
+        let units = money::read(&orn)?;
+        let lamports = exchange::read_sol(&sol)?;
+        let held = ctx.profile.client().account(&ctx.profile.address, 0).spendable;
+        if held.is_some_and(|h| h < units as i128) {
+            return Err("Your wallet doesn't hold that many ORN.".into());
+        }
+        let _writer = payments::writer(&ctx.profile)?;
+        let wallet = open_wallet(
+            app,
+            generation,
+            &ctx.profile,
+            &format!("offer {} ORN for {} SOL on the book", money::show(units as i128), exchange::show_sol(lamports)),
+            password,
+        )?;
+        scan_quietly(&ctx, &owner, generation, &wallet);
+        let env = ctx.env();
+        let listing = exchange::post_listing(&env, &owner, units, lamports, &payout, &ctx.profile.address.to_string())?;
+        let seen = exchange::reconcile(&env, &owner).unwrap_or_default();
+        exchange::listing_views(&ctx.profile.root, &owner, ctx.cluster, &seen)
+            .into_iter()
+            .find(|v| v.id == listing.id)
+            .ok_or_else(|| "Could not find that sell order.".to_string())
+    })
+    .await
+}
+
+/// Withdraws a sell order (`id` is the one `exchange_mine` lists). Nothing
+/// to undo on Solana or Orien; no approval, like cancelling a buy order.
+#[tauri::command]
+pub async fn exchange_withdraw_sell(app: AppHandle, generation: u64, owner: String, id: String) -> Result<()> {
+    run(app, generation, move |app| {
+        let ctx = context(app, generation, &owner)?;
+        let belongs = exchange::load_listings(&ctx.profile.root).iter().any(|l| l.id == id && l.owner == owner);
+        if !belongs {
+            return Err("Could not find that sell order.".into());
+        }
+        exchange::withdraw_listing(&ctx.env(), &id)
+    })
+    .await
+}
+
+/// Lists this wallet's sell orders again after a part lapsed (they were
+/// taken off the book). Needs the wallet open, which it is.
+#[tauri::command]
+pub async fn exchange_refresh_sell(app: AppHandle, generation: u64, owner: String) -> Result<()> {
+    run(app, generation, move |app| {
+        let ctx = context(app, generation, &owner)?;
+        ctx.market.refresh_listings()
+    })
+    .await
+}
+
+/// What a buy would do, for the person to see before approving. Nothing is placed.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanView {
+    /// One buy order each, cheapest first.
+    takes: Vec<TakeView>,
+    /// A limit buy's rest, placed as a normal buy order.
+    rest_orn: Option<String>,
+    rest_sol: Option<String>,
+    total_orn: String,
+    total_sol: String,
+    /// Budget left that nothing on the book matched (ORN, or SOL if the budget was SOL).
+    unfilled: Option<String>,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct TakeView {
+    ask_id: i64,
+    seller_name: Option<String>,
+    orn: String,
+    sol: String,
+}
+
+fn make_plan(ctx: &Context, owner: &str, by: &str, amount: &str, limit: Option<&str>) -> Result<(exchange::Plan, PlanView)> {
+    let budget = match by {
+        "orn" => exchange::Budget::Orn(money::read(amount)?),
+        "sol" => exchange::Budget::Sol(exchange::read_sol(amount)?),
+        _ => return Err("Buy by ORN or by SOL.".into()),
+    };
+    let limit = match limit.map(str::trim).filter(|l| !l.is_empty()) {
+        Some(price) => {
+            let lamports = exchange::read_sol(price)?;
+            if lamports == 0 {
+                return Err("Enter a price above zero.".into());
+            }
+            Some(exchange::Limit { lamports, orn: 1_000_000_000 })
+        }
+        None => None,
+    };
+    let (views, asks) = read_asks(&ctx.market, &ctx.profile.root, owner)?;
+    let plan = exchange::plan_buy(&asks, budget, limit);
+    let name = |id: i64| views.iter().find(|v| v.id == id).and_then(|v| v.seller_name.clone());
+    let takes: Vec<TakeView> = plan
+        .takes
+        .iter()
+        .map(|t| TakeView { ask_id: t.ask, seller_name: name(t.ask), orn: money::show(t.orn as i128), sol: exchange::show_sol(t.lamports) })
+        .collect();
+    let total_orn: u64 = plan.takes.iter().map(|t| t.orn).sum::<u64>() + plan.rest_orn;
+    let total_sol: u64 = plan.takes.iter().map(|t| t.lamports).sum::<u64>() + plan.rest_lamports;
+    let view = PlanView {
+        takes,
+        rest_orn: (plan.rest_orn > 0).then(|| money::show(plan.rest_orn as i128)),
+        rest_sol: (plan.rest_orn > 0).then(|| exchange::show_sol(plan.rest_lamports)),
+        total_orn: money::show(total_orn as i128),
+        total_sol: exchange::show_sol(total_sol),
+        unfilled: (plan.unfilled > 0).then(|| match budget {
+            exchange::Budget::Orn(_) => money::show(plan.unfilled as i128),
+            exchange::Budget::Sol(_) => exchange::show_sol(plan.unfilled),
+        }),
+    };
+    Ok((plan, view))
+}
+
+/// What buying `amount` (ORN when `by` is "orn", SOL when "sol") would do:
+/// Buy Market (no `limit`) takes the cheapest asks; with a `limit` (SOL per
+/// ORN) only asks at or below it, and the rest becomes a normal buy order.
+#[tauri::command]
+pub async fn exchange_plan(app: AppHandle, generation: u64, owner: String, by: String, amount: String, limit: Option<String>) -> Result<PlanView> {
+    run(app, generation, move |app| {
+        let ctx = context(app, generation, &owner)?;
+        Ok(make_plan(&ctx, &owner, &by, &amount, limit.as_deref())?.1)
+    })
+    .await
+}
+
+/// The buy orders a take placed, each paid from its own pay screen.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TakeResult {
+    /// Ids as `exchange_mine` lists them; the first are the takes, then the rest.
+    ids: Vec<String>,
+    plan: PlanView,
+    /// Set if placing stopped early (the ones in `ids` stand; place the others again).
+    problem: Option<String>,
+}
+
+/// Buys from the book: plans as `exchange_plan` does (up to five asks a
+/// click, each its own buy order from your one approval), places each as an
+/// order bought from that sell order, and the rest of a limit buy as a normal
+/// one. Each order's SOL is paid, and its sale delivered by the seller's
+/// wallet, as for any buy order; a take the Market refuses cancels itself
+/// and the SOL goes back.
+#[tauri::command]
+pub async fn exchange_take(
+    app: AppHandle,
+    generation: u64,
+    owner: String,
+    by: String,
+    amount: String,
+    limit: Option<String>,
+    refund: String,
+    password: Option<String>,
+) -> Result<TakeResult> {
+    run(app, generation, move |app| {
+        let ctx = context(app, generation, &owner)?;
+        if !ctx.market.0.signed_in() {
+            return Err("signed-out".into());
+        }
+        let book = read_book(&ctx.market, &ctx.profile.root, &owner)?;
+        let filler = book.filler.ok_or("The Market has no order book open right now.")?;
+        let (plan, view) = make_plan(&ctx, &owner, &by, &amount, limit.as_deref())?;
+        if plan.takes.is_empty() && plan.rest_orn == 0 {
+            return Err("Nothing on the book matches that right now.".into());
+        }
+        let wallet = open_wallet(
+            app,
+            generation,
+            &ctx.profile,
+            &format!("buy {} ORN for {} SOL", view.total_orn, view.total_sol),
+            password,
+        )?;
+        scan_quietly(&ctx, &owner, generation, &wallet);
+        let keys = |i: u32| wallet.order_key(i);
+        let env = ctx.env();
+        let mut ids = Vec::new();
+        let mut problem = None;
+        let wanted = plan.takes.iter().map(|t| (Some(t.ask), t.orn, t.lamports)).chain((plan.rest_orn > 0).then_some((None, plan.rest_orn, plan.rest_lamports)));
+        for (listing, orn, lamports) in wanted {
+            let placed = exchange::create_buy_order(
+                &env,
+                &NewBuy {
+                    owner: &owner,
+                    wallet_file: &ctx.profile.file,
+                    orn,
+                    lamports,
+                    refund: &refund,
+                    filler: &filler,
+                    order_key: &keys,
+                    authority: wallet.solana_secret(),
+                    listing,
+                },
+            );
+            match placed {
+                Ok(id) => ids.push(id),
+                Err(error) => {
+                    problem = Some(error);
+                    break;
+                }
+            }
+        }
+        if ids.is_empty() {
+            return Err(problem.unwrap_or_else(|| "Could not place that buy.".into()));
+        }
+        Ok(TakeResult { ids, plan: view, problem })
+    })
+    .await
+}
+
 /// Cancels an order. The buyer's SOL comes back by itself once Solana has it closed.
 #[tauri::command]
 pub async fn exchange_cancel(app: AppHandle, generation: u64, owner: String, id: String) -> Result<()> {
@@ -554,7 +858,7 @@ pub async fn exchange_cancel(app: AppHandle, generation: u64, owner: String, id:
 pub async fn exchange_market(app: AppHandle, generation: u64, path: String) -> Result<Value> {
     let page = path.split('?').next().unwrap_or_default();
     let query = path.split_once('?').map_or("", |(_, q)| q);
-    let allowed = matches!(page, "swaps" | "swaps/history" | "swaps/mine" | "books/mine");
+    let allowed = matches!(page, "swaps" | "swaps/history" | "swaps/mine" | "books/mine" | "books/asks");
     if !allowed || path.len() > 300 || !query.chars().all(|c| c.is_ascii_alphanumeric() || "=&,._-".contains(c)) {
         return Err("That page isn't available here.".into());
     }
