@@ -6,7 +6,7 @@
 //! "Find my funds". Everything else (reading the book, stepping orders,
 //! cancelling, returning leftovers from the journal) needs no approval.
 use crate::{
-    authenticate, biometric, check_session,
+    approval, authenticate, biometric, check_session,
     exchange::{self, APPROVAL, Env, KeptOrder, Market, NewBuy, OrderRole, OrderStage, View, offers},
     messages::Network,
     money, payments,
@@ -219,6 +219,26 @@ fn open_wallet(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str
     opened(profile, password)
 }
 
+/// The password that opened the wallet just now, to keep with an approval:
+/// the one typed, else the one Touch ID keeps, else none (no lock).
+fn unlock_password(profile: &Profile, typed: Option<String>) -> Option<String> {
+    let typed = typed.filter(|p| !p.is_empty());
+    typed.or_else(|| if biometric::enabled(&profile.file) { biometric::kept_password(&profile.file) } else { None })
+}
+
+/// Opens the wallet for an offer's stored approval: a signing copy for
+/// Orien and a second one to read keys from. Only for the offer it was kept for.
+fn open_granted<'a>(ctx: &'a Context, client: &'a Client, password: Option<&str>) -> Option<offers::Granted<'a>> {
+    let open = || Wallet::open(&ctx.profile.file, password).ok().filter(|w| w.address() == ctx.profile.address);
+    let (signing, reader) = (open()?, open()?);
+    let fee_secret = reader.solana_secret();
+    Some(offers::Granted {
+        orien: Box::new(Ledger::new(client, &ctx.profile, Some(Signing::Here(signing)))),
+        order_key: Box::new(move |i| reader.order_key(i)),
+        fee_secret,
+    })
+}
+
 /// Opens the wallet with the password given (or the one Touch ID keeps),
 /// after the person has approved. Also to read its keys a second time.
 fn opened(profile: &Profile, password: Option<String>) -> Result<Wallet> {
@@ -402,7 +422,7 @@ pub async fn exchange_mine(app: AppHandle, generation: u64, owner: String) -> Re
         let mut orders = mine(&ctx, &owner, all);
         // Sell offers and SOL swaps move along too; nothing here signs.
         if ctx.market.0.signed_in()
-            && let Ok(stepped) = offers::step(&env, &ledger, &owner, &ctx.profile.file, None)
+            && let Ok(stepped) = offers::step(&env, &ledger, &owner, &ctx.profile.file, None, Some(&|password: Option<&str>| open_granted(&ctx, &client, password)))
         {
             orders.extend(stepped.views);
             orders.sort_by_key(|o| std::cmp::Reverse(o.created));
@@ -674,6 +694,7 @@ pub async fn exchange_post_offer(app: AppHandle, generation: u64, owner: String,
         }
         let (units, lamports) = (money::read(&orn)?, exchange::read_sol(&sol)?);
         let _writer = payments::writer(&ctx.profile)?;
+        let password_used = password.clone();
         let wallet = open_wallet(
             app,
             generation,
@@ -682,7 +703,11 @@ pub async fn exchange_post_offer(app: AppHandle, generation: u64, owner: String,
             password,
         )?;
         scan_quietly(&ctx, &owner, generation, &wallet);
-        offers::post_offer(&ctx.env(), &owner, &ctx.profile.file, units, lamports, &payout).map(|_| ())
+        // Approved here once, as in 1.x: later steps of this offer (locking
+        // the ORN when someone takes it) go ahead with this approval.
+        let kept_password = unlock_password(&ctx.profile, password_used);
+        let approve = |offer: i64, total: u64| approval::approve(&ctx.profile.root, offer, total, &ctx.profile.file, kept_password.as_deref());
+        offers::post_offer(&ctx.env(), &owner, &ctx.profile.file, units, lamports, &payout, &approve).map(|_| ())
     })
     .await
 }
@@ -710,10 +735,13 @@ pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String,
         }
         let units = money::read(&orn)?;
         let _writer = payments::writer(&ctx.profile)?;
+        let password_used = password.clone();
         let wallet = open_wallet(app, generation, &ctx.profile, &format!("buy {} ORN from a sell offer", money::show(units as i128)), password)?;
         scan_quietly(&ctx, &owner, generation, &wallet);
         let keys = |i: u32| wallet.order_key(i);
         let started = offers::take_offer(&ctx.env(), &owner, &ctx.profile.file, offer, units, &refund, &keys)?;
+        // Approved at taking, as in 1.x: claiming the ORN later needs no prompt.
+        approval::approve(&ctx.profile.root, started.offer, started.orn, &ctx.profile.file, unlock_password(&ctx.profile, password_used).as_deref());
         Ok(TakeStarted {
             id: offers::offer_id(started.offer),
             pay_address: started.pay_address,
@@ -757,7 +785,7 @@ pub async fn exchange_finish_offer(app: AppHandle, generation: u64, owner: Strin
         let env = ctx.env();
         let started = std::time::Instant::now();
         for round in 0.. {
-            let stepped = offers::step(&env, &ledger, &owner, &ctx.profile.file, Some(&approved))?;
+            let stepped = offers::step(&env, &ledger, &owner, &ctx.profile.file, Some(&approved), None)?;
             let view = stepped.views.into_iter().find(|v| v.offer == Some(offer)).ok_or("Could not find that swap.")?;
             let past = !view.needs_approval && !matches!(view.stage, "locking" | "claim" | "approve") && round >= 1;
             let stuck = view.problem.is_some() && started.elapsed() > Duration::from_secs(10);

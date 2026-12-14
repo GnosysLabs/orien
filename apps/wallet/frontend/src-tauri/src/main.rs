@@ -9,6 +9,9 @@ use apps as miniapps;
 use apps::profile_dir as folder;
 mod alerts;
 #[allow(dead_code)]
+#[path = "../../../src/approval.rs"]
+mod approval;
+#[allow(dead_code)]
 #[path = "../../../src/biometric.rs"]
 mod biometric;
 mod bridge;

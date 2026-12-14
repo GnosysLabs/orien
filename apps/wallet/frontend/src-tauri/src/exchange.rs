@@ -1089,6 +1089,29 @@ pub struct Found {
 /// order named (from the list or the journal), or else to `fallback`. An
 /// order still being paid or opened is left alone.
 pub fn find_funds(env: &Env, owner: &str, order_key: &(dyn Fn(u32) -> [u8; 32] + Sync), count: u32, fallback: Option<&str>) -> Result<Found> {
+    let bought = find_buy_funds(env, owner, order_key, count, fallback);
+    // The one-time addresses of taken sell offers too (see `offers::find_funds`).
+    let taken = offers::find_funds(env, owner, order_key, fallback.map(str::trim).and_then(|f| solana::address(f).ok()).as_ref());
+    match (bought, taken) {
+        (Ok(mut found), Ok(more)) => {
+            let sum = |a: &str, b: &str| show_sol(read_sol(a).unwrap_or(0) + read_sol(b).unwrap_or(0));
+            found.found_sol = sum(&found.found_sol, &more.found_sol);
+            found.returned_sol = sum(&found.returned_sol, &more.returned_sol);
+            found.failed += more.failed;
+            found.to = more.to.or(found.to);
+            found.signatures.extend(more.signatures);
+            Ok(found)
+        }
+        (Ok(found), Err(_)) => Ok(found),
+        (Err(error), Ok(more)) if more.returned_sol != "0" => {
+            let _ = error;
+            Ok(more)
+        }
+        (Err(error), _) => Err(error),
+    }
+}
+
+fn find_buy_funds(env: &Env, owner: &str, order_key: &(dyn Fn(u32) -> [u8; 32] + Sync), count: u32, fallback: Option<&str>) -> Result<Found> {
     let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let list = load(env.dir);
     let journal = journaled(env.dir);

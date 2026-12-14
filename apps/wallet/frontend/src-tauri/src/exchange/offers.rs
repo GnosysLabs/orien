@@ -17,13 +17,18 @@
 //!    wallet. Locking or claiming ORN, and starting a seller's swap (which
 //!    makes its secret), only happen inside a command the person approved
 //!    (`Approved`). A swap that needs one waits with `APPROVAL`.
-//! 3. No stored approvals, and no automatic payment from the wallet's own
-//!    SOL: the buyer pays from the QR code or link, as for a buy order.
+//! 3. Approvals are 1.x's (`approval.rs`, `offer-approvals.json`): given when
+//!    an offer is posted (seller) or taken (buyer), they let later steps of
+//!    that offer, and only that offer, sign in the background through an
+//!    `Opener`, which opens the wallet with the kept password. There is no
+//!    automatic payment from the wallet's own SOL: the buyer pays from the
+//!    QR code or link, as for a buy order.
 //!
 //! Every step checks Solana and Orien first and then acts, as `SolSwap`
 //! does, so running one again after a crash is harmless.
 
 use super::*;
+use crate::approval;
 use orien_swap::sol::{Sol, SolOffer, SolReply, SolStage, SolSwap};
 use orien_swap::swap::Role;
 use serde_json::json;
@@ -61,6 +66,39 @@ pub struct Approved<'a> {
     pub order_key: &'a (dyn Fn(u32) -> [u8; 32] + Sync),
     /// The wallet's own Solana key, the seller's fee key.
     pub fee_secret: [u8; 32],
+}
+
+/// What an offer's stored approval opens: signing on Orien, the keys, and
+/// the wallet's Solana fee key, made by the caller from the wallet.
+pub struct Granted<'a> {
+    pub orien: Box<dyn Orien + 'a>,
+    pub order_key: Box<dyn Fn(u32) -> [u8; 32] + Sync + 'a>,
+    pub fee_secret: [u8; 32],
+}
+
+/// Opens the wallet with a stored approval's password (None: no lock).
+pub type Opener<'a> = dyn Fn(Option<&str>) -> Option<Granted<'a>> + 'a;
+
+/// What approves offer `id` (`orn` units from `wallet`): its own approval
+/// or, for a part someone bought of an offer, the offer's, which covers any
+/// part of it. The part then keeps one of its own for its later steps.
+fn approval_for(dir: &Path, id: i64, item: &Value, orn: u64, wallet: &Path) -> Option<Option<String>> {
+    if let Some(found) = approval::approved(dir, id, orn, wallet) {
+        return Some(found);
+    }
+    let parent = item["offer"]["parent"].as_i64()?;
+    let found = approval::approved(dir, parent, orn, wallet)?;
+    approval::approve(dir, id, orn, wallet, found.as_deref());
+    Some(found)
+}
+
+/// Whether a swap's next step signs on Orien.
+fn needs_signing(kept: &Kept) -> bool {
+    match (&kept.swap.role, &kept.swap.stage) {
+        (Role::Seller, SolStage::Preparing | SolStage::WaitingForSol | SolStage::Claiming) => true,
+        (Role::Buyer, SolStage::ClaimingOrn) => true,
+        _ => false,
+    }
 }
 
 // ---- What is kept ---------------------------------------------------------------
@@ -292,6 +330,98 @@ pub fn allocate_take(env: &Env, owner: &str, lists: &Lists, refund: &str, offer:
         index += 1;
     }
     Err("Could not find a free offer number. Try again.".into())
+}
+
+// ---- Finding SOL left behind ------------------------------------------------------
+
+/// How many numbers past the newest known one the scan also looks at.
+pub const PROBE: u32 = 20;
+
+/// Checks every one-time address this wallet made for taking sell offers
+/// (each journaled number, each kept link, and the next [`PROBE`] numbers
+/// past them, and from the first number if nothing is known) and sends SOL
+/// left there back to the refund address the take named (else the newest,
+/// else `fallback`). Signs nothing but the plain transfer from the one-time
+/// address, which its key (from the 24 words) allows; a take still being
+/// paid or run is left alone. Safe to run again: an empty address sends nothing.
+pub fn find_funds(env: &Env, owner: &str, order_key: &(dyn Fn(u32) -> [u8; 32] + Sync), fallback: Option<&Pubkey>) -> Result<Found> {
+    with_lists(env.dir, |lists| {
+        let used = journal(env.dir);
+        let mine: Vec<&Used> = used.iter().filter(|j| j.owner == owner && j.cluster == env.cluster).collect();
+        let taken: Vec<&Link> = lists.links.links.iter().filter(|l| l.owner == owner && l.cluster == env.cluster).collect();
+        let mut indexes: std::collections::BTreeSet<u32> = mine.iter().filter(|j| j.kind == "buy").map(|j| j.index).collect();
+        indexes.extend(taken.iter().filter_map(|l| l.taken.as_ref().map(|t| t.index)));
+        let known = mine
+            .iter()
+            .map(|j| j.index)
+            .chain(taken.iter().filter_map(|l| l.taken.as_ref().map(|t| t.index)))
+            .chain(lists.kept.iter().filter(|k| k.owner.as_deref() == Some(owner)).filter_map(|k| k.key_index))
+            .max();
+        indexes.extend(OFFER_BASE..OFFER_BASE + PROBE);
+        if let Some(known) = known {
+            indexes.extend(known.saturating_add(1)..=known.saturating_add(PROBE));
+        }
+        // Takes still going: their one-time address is the swap's to use.
+        let mut busy: Vec<Pubkey> = taken
+            .iter()
+            .filter(|l| !l.selling && !l.finished)
+            .filter_map(|l| l.taken.as_ref())
+            .filter_map(|t| key_from_hex(&t.one_time).ok().map(|k| k.pubkey()))
+            .collect();
+        busy.extend(
+            lists
+                .kept
+                .iter()
+                .filter(|k| k.swap.role == Role::Buyer && !k.swap.finished() && k.belongs_to(owner, Path::new("")))
+                .filter_map(|k| k.swap.pay_address().ok())
+                .filter_map(|a| solana::address(&a).ok()),
+        );
+        let refund_of = |index: u32| -> Option<Pubkey> {
+            let newest = || {
+                mine.iter()
+                    .filter(|j| j.kind == "buy")
+                    .filter_map(|j| j.refund.as_ref().map(|r| (j.created, r)))
+                    .chain(taken.iter().filter(|l| !l.selling).map(|l| (l.created, &l.address)))
+                    .max_by_key(|(created, _)| *created)
+                    .and_then(|(_, r)| solana::address(r).ok())
+            };
+            mine.iter()
+                .rev()
+                .find(|j| j.index == index && j.refund.is_some())
+                .and_then(|j| j.refund.as_deref().and_then(|r| solana::address(r).ok()))
+                .or_else(newest)
+                .or(fallback.copied())
+        };
+        let list: Vec<u32> = indexes.into_iter().collect();
+        let mut found = Found::default();
+        let (mut total, mut returned) = (0u64, 0u64);
+        for chunk in list.chunks(100) {
+            let keys: Vec<(u32, Keypair)> = chunk.iter().map(|&i| (i, Keypair::from_secret(&offer_keys(order_key(i)).one_time))).collect();
+            let held = env.sol.balances(&keys.iter().map(|(_, k)| k.pubkey()).collect::<Vec<_>>()).map_err(|e| e.to_string())?;
+            found.scanned += chunk.len() as u32;
+            for ((index, key), balance) in keys.iter().zip(held) {
+                if balance <= FEE || busy.contains(&key.pubkey()) {
+                    continue;
+                }
+                total += balance;
+                let Some(to) = refund_of(*index) else {
+                    found.failed += 1;
+                    continue;
+                };
+                match send_back(env.sol, key, &to) {
+                    Ok(Some(sent)) => {
+                        returned += sent;
+                        found.to = Some(solana::text(&to));
+                    }
+                    Ok(None) => {}
+                    Err(_) => found.failed += 1,
+                }
+            }
+        }
+        found.found_sol = show_sol(total);
+        found.returned_sol = show_sol(returned);
+        Ok(found)
+    })
 }
 
 // ---- Prices, parts --------------------------------------------------------------
@@ -563,7 +693,7 @@ fn add_link(lists: &mut Lists, link: Link) {
 /// `payout`. If this wallet already sells at this price to this address, the
 /// ORN go into that offer (one swap for a buyer); else a new one. Needs no
 /// signing: the ORN are locked when someone takes it, which the person approves.
-pub fn post_offer(env: &Env, owner: &str, wallet_file: &Path, orn: u64, lamports: u64, payout: &str) -> Result<i64> {
+pub fn post_offer(env: &Env, owner: &str, wallet_file: &Path, orn: u64, lamports: u64, payout: &str, approve: &dyn Fn(i64, u64)) -> Result<i64> {
     let payout = payout.trim();
     if let Some(problem) = payout_problem(env.sol, payout) {
         return Err(problem);
@@ -590,7 +720,7 @@ pub fn post_offer(env: &Env, owner: &str, wallet_file: &Path, orn: u64, lamports
         created: now(),
     };
     if let Ok(mine) = fetch_mine(env.market)
-        && let Some(&(id, _, _)) = own_sales(&mine, owner, payout).iter().find(|&&(_, o, l)| same_price(o, l, orn, lamports))
+        && let Some(&(id, had, _)) = own_sales(&mine, owner, payout).iter().find(|&&(_, o, l)| same_price(o, l, orn, lamports))
         && env.market.board_post(&format!("swaps/{id}/add"), json!({ "orn": orn, "lamports": lamports })).is_ok()
     {
         with_lists(env.dir, |lists| {
@@ -599,6 +729,7 @@ pub fn post_offer(env: &Env, owner: &str, wallet_file: &Path, orn: u64, lamports
             }
             Ok(())
         })?;
+        approve(id, had + orn);
         return Ok(id);
     }
     let posted = env.market.board_post("swaps", json!({ "coin": "sol", "orn": orn, "lamports": lamports, "payout": payout, "wallet": owner, "swap_version": 5 }))?;
@@ -607,6 +738,7 @@ pub fn post_offer(env: &Env, owner: &str, wallet_file: &Path, orn: u64, lamports
         add_link(lists, link(id));
         Ok(())
     })?;
+    approve(id, orn);
     Ok(id)
 }
 
@@ -664,6 +796,7 @@ pub fn take_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64, orn: u
 /// Takes down an open offer of this wallet's.
 pub fn cancel_offer(env: &Env, owner: &str, offer: i64) -> Result<()> {
     env.market.board_post(&format!("swaps/{offer}/close"), json!({}))?;
+    approval::forget(env.dir, offer);
     with_lists(env.dir, |lists| {
         lists.links.links.retain(|l| !(l.offer == offer && l.owner == owner && l.swap.is_none()));
         Ok(())
@@ -672,7 +805,7 @@ pub fn cancel_offer(env: &Env, owner: &str, offer: i64) -> Result<()> {
 
 /// Makes this wallet's open SOL sell orders at one price, paid to one
 /// address, one order: the newer ones go into the oldest.
-fn merge_own_sales(env: &Env, owner: &str, lists: &mut Lists, mine: &Value) -> bool {
+fn merge_own_sales(env: &Env, owner: &str, wallet_file: &Path, lists: &mut Lists, mine: &Value) -> bool {
     let mut groups: Vec<String> = mine.as_array().into_iter().flatten().filter_map(|i| Some(i["payout"].as_str()?.to_string())).collect();
     groups.sort();
     groups.dedup();
@@ -683,11 +816,21 @@ fn merge_own_sales(env: &Env, owner: &str, lists: &mut Lists, mine: &Value) -> b
             sales.remove(0);
             let (same, rest): (Vec<_>, Vec<_>) = sales.into_iter().partition(|&(_, o, l)| same_price(into_orn, into_lamports, o, l));
             sales = rest;
-            for (from, _, _) in same {
-                if env.market.board_post(&format!("swaps/{into}/merge"), json!({ "from": from })).is_ok() {
-                    merged = true;
-                    lists.links.links.retain(|l| !(l.offer == from && l.owner == owner && l.swap.is_none()));
+            let mut total = into_orn;
+            let password = approval::approved(env.dir, into, into_orn, wallet_file);
+            for (from, from_orn, _) in same {
+                // Approved offers go into approved ones only, as in 1.x.
+                if password.is_some() != approval::approved(env.dir, from, from_orn, wallet_file).is_some() {
+                    continue;
                 }
+                let Ok(grown) = env.market.board_post(&format!("swaps/{into}/merge"), json!({ "from": from })) else { continue };
+                merged = true;
+                total = grown["offer"]["orn"].as_u64().unwrap_or(total + from_orn);
+                if let Some(found) = &password {
+                    approval::approve(env.dir, into, total, wallet_file, found.as_deref());
+                }
+                approval::forget(env.dir, from);
+                lists.links.links.retain(|l| !(l.offer == from && l.owner == owner && l.swap.is_none()));
             }
         }
     }
@@ -706,7 +849,7 @@ fn runs(env: &Env, id: i64, device: &str) -> bool {
 
 /// Moves this wallet's board offers along, as 1.x's `drive_sol` did, with
 /// `mine`, the board's list. Starting a seller's swap needs `approved`.
-fn drive(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, lists: &mut Lists, mine: &Value, approved: Option<&Approved>) -> Result<()> {
+fn drive(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, lists: &mut Lists, mine: &Value, approved: Option<&Approved>, opener: Option<&Opener<'_>>) -> Result<()> {
     let device = device(&mut lists.links)?;
     for item in mine.as_array().into_iter().flatten() {
         if item["offer"]["coin"].as_str() != Some("sol") {
@@ -773,31 +916,49 @@ fn drive(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, lists: &
         let result: Result<()> = match (selling, ki) {
             // Seller: someone took the offer. Starting the swap makes its
             // secret from the wallet, so it waits for the person's approval.
-            (true, None) if state == "held" => match approved {
-                Some(ok) if runs(env, id, &device) => {
-                    let lamports = item["offer"]["lamports"].as_u64().unwrap_or(0);
-                    let buyer = item["taker_wallet"].as_str().unwrap_or_default();
-                    let started = orien.next_seq().map_err(|e| e.to_string()).and_then(|seq| {
-                        let index = allocate_sale(env.dir, owner, env.cluster, lists, seq, Some(id))?;
-                        let keys = offer_keys((ok.order_key)(index));
-                        let mut kept = make_sale(orien, env.cluster, buyer, orn, lamports, &address, &ok.fee_secret, keys.secret)?;
-                        kept.board = Some(id);
-                        kept.owner = Some(owner.into());
-                        kept.wallet = Some(wallet_file.to_path_buf());
-                        kept.key_index = Some(index);
-                        Ok(kept)
-                    });
-                    started.map(|kept| {
-                        lists.links.links[li].swap = Some(kept.id.clone());
-                        lists.kept.push(kept);
-                    })
+            (true, None) if state == "held" => {
+                // Approved by the person now, or when the offer was posted.
+                let stored = if approved.is_none() { approval_for(env.dir, id, item, orn, wallet_file) } else { None };
+                if (approved.is_some() || stored.is_some()) && runs(env, id, &device) {
+                    let granted = match (&stored, opener) {
+                        (Some(password), Some(open)) => open(password.as_deref()),
+                        _ => None,
+                    };
+                    let grant: Option<(&dyn Orien, &(dyn Fn(u32) -> [u8; 32] + Sync), [u8; 32])> = match (approved, &granted) {
+                        (Some(ok), _) => Some((orien, ok.order_key, ok.fee_secret)),
+                        (None, Some(g)) => Some((g.orien.as_ref(), g.order_key.as_ref(), g.fee_secret)),
+                        _ => None,
+                    };
+                    match grant {
+                        Some((signer, order_key, fee_secret)) => {
+                            let lamports = item["offer"]["lamports"].as_u64().unwrap_or(0);
+                            let buyer = item["taker_wallet"].as_str().unwrap_or_default();
+                            let started = signer.next_seq().map_err(|e| e.to_string()).and_then(|seq| {
+                                let index = allocate_sale(env.dir, owner, env.cluster, lists, seq, Some(id))?;
+                                let keys = offer_keys(order_key(index));
+                                let mut kept = make_sale(signer, env.cluster, buyer, orn, lamports, &address, &fee_secret, keys.secret)?;
+                                kept.board = Some(id);
+                                kept.owner = Some(owner.into());
+                                kept.wallet = Some(wallet_file.to_path_buf());
+                                kept.key_index = Some(index);
+                                Ok(kept)
+                            });
+                            started.map(|kept| {
+                                lists.links.links[li].swap = Some(kept.id.clone());
+                                lists.kept.push(kept);
+                            })
+                        }
+                        None => Err("This wallet could not be opened with the approval kept for this offer. Approve it again.".to_string()),
+                    }
+                } else {
+                    Ok(())
                 }
-                _ => Ok(()),
-            },
+            }
             // Seller: the wallet no longer holds the ORN to lock. Nothing is
             // locked and nothing was paid: the offer comes down.
             (true, Some(index)) if state == "held" && item["offer_code"].is_null() && short_of_orn(lists.kept[index].problem.as_ref()) => {
                 if env.market.board_post(&format!("swaps/{id}/close"), json!({ "short": true })).is_ok() {
+                    approval::forget(env.dir, id);
                     lists.links.links[li].finished = true;
                     let gone = lists.kept[index].id.clone();
                     lists.links.links[li].swap = None;
@@ -891,23 +1052,37 @@ pub struct Stepped {
 /// Moves this wallet's sell offers and SOL swaps along. Checks the board
 /// and Solana and acts; signs on Orien only with `orien` allowed to, which
 /// only a command the person approved gives. Returns what the Orders list shows.
-pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, approved: Option<&Approved>) -> Result<Stepped> {
+pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, approved: Option<&Approved>, opener: Option<&Opener<'_>>) -> Result<Stepped> {
     let board = fetch_mine(env.market);
     let board_problem = board.as_ref().err().cloned();
     let mine = board.unwrap_or(Value::Null);
     let views = with_lists(env.dir, |lists| {
         if mine.is_array() {
-            if merge_own_sales(env, owner, lists, &mine) {
+            if merge_own_sales(env, owner, wallet_file, lists, &mine) {
                 // The merged offers are gone from the board; the next step reads it again.
             }
-            drive(env, orien, owner, wallet_file, lists, &mine, approved)?;
+            drive(env, orien, owner, wallet_file, lists, &mine, approved, opener)?;
         }
         for index in 0..lists.kept.len() {
             let kept = &mut lists.kept[index];
             if kept.swap.finished() || !kept.belongs_to(owner, wallet_file) || kept.swap.cluster != env.cluster {
                 continue;
             }
-            advance(orien, env.sol, kept);
+            // Approved when posted or taken: the stored approval signs this step.
+            let stored = if approved.is_none() && needs_signing(kept) { kept.board.and_then(|b| approval::approved(env.dir, b, kept.swap.orn, wallet_file)) } else { None };
+            match (stored, opener) {
+                (Some(password), Some(open)) => match open(password.as_deref()) {
+                    Some(granted) => advance(granted.orien.as_ref(), env.sol, kept),
+                    None => advance(orien, env.sol, kept),
+                },
+                _ => advance(orien, env.sol, kept),
+            }
+        }
+        // An offer that ended keeps no approval.
+        for link in lists.links.links.iter().filter(|l| l.owner == owner && l.finished) {
+            if approval::approved(env.dir, link.offer, 0, &link.wallet).is_some() {
+                approval::forget(env.dir, link.offer);
+            }
         }
         Ok(views(env.cluster, owner, wallet_file, lists, &mine))
     })?;

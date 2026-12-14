@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 const SYSTEM: &str = "11111111111111111111111111111111";
 const PROGRAM: [u8; 32] = [7; 32];
 
-fn b58(key: &[u8; 32]) -> String {
+pub(crate) fn b58(key: &[u8; 32]) -> String {
     solana::text(key)
 }
 
@@ -27,24 +27,24 @@ struct State {
 }
 
 #[derive(Clone, Default)]
-struct Chain(Arc<Mutex<State>>);
+pub(crate) struct Chain(Arc<Mutex<State>>);
 
 impl Chain {
-    fn new() -> Chain {
+    pub(crate) fn new() -> Chain {
         let chain = Chain::default();
         chain.0.lock().unwrap().time = 1_800_000_000;
         chain
     }
 
-    fn pay(&self, to: &[u8; 32], lamports: u64) {
+    pub(crate) fn pay(&self, to: &[u8; 32], lamports: u64) {
         *self.0.lock().unwrap().balances.entry(b58(to)).or_default() += lamports;
     }
 
-    fn balance(&self, of: &[u8; 32]) -> u64 {
+    pub(crate) fn balance(&self, of: &[u8; 32]) -> u64 {
         self.0.lock().unwrap().balances.get(&b58(of)).copied().unwrap_or(0)
     }
 
-    fn sent(&self) -> usize {
+    pub(crate) fn sent(&self) -> usize {
         self.0.lock().unwrap().sent.len()
     }
 
@@ -54,7 +54,7 @@ impl Chain {
 
     /// The same chain through a new connection, as after a restart: the
     /// services' short memory of answers is per address of the server.
-    fn connect(&self) -> Solana {
+    pub(crate) fn connect(&self) -> Solana {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let state = self.0.clone();

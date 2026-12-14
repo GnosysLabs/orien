@@ -291,3 +291,239 @@ fn an_offer_id_reads_back() {
     assert_eq!(offer_of(&offer_id(42)), Some(42));
     assert_eq!(offer_of("abcd"), None);
 }
+
+// ---- Finding SOL left behind by takes -------------------------------------------------
+
+use crate::exchange::tests::{Chain, b58};
+
+/// A Market that only knows the swap board: `mine` is what `swaps/mine` says.
+struct Board {
+    mine: Mutex<Value>,
+}
+
+impl Market for Board {
+    fn register_book_order(&self, _: &str, _: &[String]) -> Result<i64> {
+        Err("no".into())
+    }
+    fn my_book_orders(&self) -> Result<Value> {
+        Err("no".into())
+    }
+    fn reserve_book_part(&self, _: i64, _: &str, _: &str, _: u64) -> Result<Value> {
+        Err("no".into())
+    }
+    fn report_book_fill(&self, _: i64, _: &str, _: u64) -> Result<Value> {
+        Err("no".into())
+    }
+    fn board_get(&self, path: &str) -> Result<Value> {
+        match path {
+            "swaps/mine" => Ok(json!({ "swaps": self.mine.lock().unwrap().clone() })),
+            _ => Err("no".into()),
+        }
+    }
+    fn board_post(&self, path: &str, _: Value) -> Result<Value> {
+        Ok(if path.ends_with("/run") { json!({ "run": true }) } else { json!({}) })
+    }
+}
+
+fn one_time_of(w: &Wallet, index: u32) -> [u8; 32] {
+    Keypair::from_secret(&offer_keys(w.order_key(index)).one_time).pubkey()
+}
+
+fn used(owner: &str, index: u32, refund: &[u8; 32], created: u64) -> Used {
+    Used { owner: owner.into(), cluster: "mainnet".into(), index, kind: "buy".into(), offer: Some(9), address: None, refund: Some(b58(refund)), created }
+}
+
+/// exchange-offers.json is gone but the journal is not: SOL at a take's
+/// one-time address (journaled or in the next few numbers) goes back, once.
+#[test]
+fn find_my_funds_returns_sol_left_at_a_taken_offers_address() {
+    let dir = folder("find-take");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (chain, board) = (Chain::new(), Board { mine: Mutex::new(json!([])) });
+    let (refund, other) = ([4u8; 32], [6u8; 32]);
+    chain.pay(&refund, 1);
+    chain.pay(&other, 1);
+    // Journaled takes: one to `refund`, a newer one to `other` that left nothing.
+    write_used(&dir, &used(&owner, OFFER_BASE + 3, &refund, 100)).unwrap();
+    write_used(&dir, &used(&owner, OFFER_BASE + 4, &other, 200)).unwrap();
+    chain.pay(&one_time_of(&w, OFFER_BASE + 3), 200_000_000);
+    // A take whose journal line never landed: just past the journal, so the newest refund address.
+    chain.pay(&one_time_of(&w, OFFER_BASE + 10), 100_000_000);
+    // Far past anything this wallet used: not looked at.
+    chain.pay(&one_time_of(&w, OFFER_BASE + 60), 100_000_000);
+    let keys = |i| w.order_key(i);
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    let found = crate::exchange::find_funds(&env, &owner, &keys, 10, None).unwrap();
+    assert_eq!(found.returned_sol, show_sol(300_000_000 - 2 * FEE));
+    assert_eq!(chain.balance(&refund), 1 + 200_000_000 - FEE);
+    assert_eq!(chain.balance(&other), 1 + 100_000_000 - FEE);
+    assert_eq!(chain.balance(&one_time_of(&w, OFFER_BASE + 3)), 0);
+    assert_eq!(chain.balance(&one_time_of(&w, OFFER_BASE + 60)), 100_000_000);
+    // Again: nothing left, nothing sent.
+    let before = chain.sent();
+    let sol = chain.connect();
+    let env = Env { sol: &sol, ..env };
+    assert_eq!(crate::exchange::find_funds(&env, &owner, &keys, 10, None).unwrap().returned_sol, "0");
+    assert_eq!(chain.sent(), before);
+}
+
+/// A take still being paid keeps its SOL, and with no journal or list at
+/// all the first numbers are still looked at and go to the given address.
+#[test]
+fn find_my_funds_leaves_a_take_that_is_still_going() {
+    let dir = folder("find-take-busy");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (chain, board) = (Chain::new(), Board { mine: Mutex::new(json!([])) });
+    let (refund, fallback) = ([4u8; 32], [8u8; 32]);
+    chain.pay(&fallback, 1);
+    write_used(&dir, &used(&owner, OFFER_BASE + 1, &refund, 100)).unwrap();
+    let busy = offer_keys(w.order_key(OFFER_BASE + 1));
+    with_lists(&dir, |lists| {
+        lists.links.links.push(Link {
+            offer: 9,
+            selling: false,
+            address: b58(&refund),
+            owner: owner.clone(),
+            cluster: "mainnet".into(),
+            wallet: dir.join("test.wallet"),
+            swap: None,
+            finished: false,
+            taken: Some(Taken { index: OFFER_BASE + 1, one_time: hex32(&busy.one_time), lock: hex32(&busy.lock) }),
+            orn: 5,
+            lamports: 5,
+            to_pay: 5,
+            created: 100,
+        });
+        Ok(())
+    })
+    .unwrap();
+    chain.pay(&one_time_of(&w, OFFER_BASE + 1), 50_000_000);
+    let keys = |i| w.order_key(i);
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    assert_eq!(crate::exchange::find_funds(&env, &owner, &keys, 10, None).unwrap().returned_sol, "0");
+    assert_eq!(chain.balance(&one_time_of(&w, OFFER_BASE + 1)), 50_000_000);
+    // Same wallet, nothing kept anywhere: an address in the first numbers still goes to the fallback.
+    let other_dir = folder("find-take-lost");
+    chain.pay(&one_time_of(&w, OFFER_BASE + 5), 70_000_000);
+    let sol = chain.connect();
+    let env = Env { dir: &other_dir, sol: &sol, cluster: "mainnet", market: &board };
+    let found = crate::exchange::find_funds(&env, &owner, &keys, 10, Some(&solana::text(&fallback))).unwrap();
+    // (Both: with no list kept, the earlier take's address is no longer known to be busy.)
+    assert_eq!(found.returned_sol, show_sol(120_000_000 - 2 * FEE));
+    assert_eq!(chain.balance(&fallback), 1 + 120_000_000 - 2 * FEE);
+}
+
+// ---- Approval given when an offer is posted ---------------------------------------------
+
+fn held_offer(owner: &str, buyer: &Hash32) -> Value {
+    json!({
+        "offer": { "id": 7, "coin": "sol", "state": "held", "side": "sell", "orn": 5, "lamports": 2 * MIN_LAMPORTS, "created": 100 },
+        "selling": true, "wallet": owner, "payout": solana::text(&[4; 32]),
+        "taker_wallet": buyer.to_string(), "offer_code": null, "finished": false
+    })
+}
+
+fn sale_link(owner: &str, dir: &Path) -> Link {
+    Link {
+        offer: 7,
+        selling: true,
+        address: solana::text(&[4; 32]),
+        owner: owner.into(),
+        cluster: "mainnet".into(),
+        wallet: dir.join("test.wallet"),
+        swap: None,
+        finished: false,
+        taken: None,
+        orn: 5,
+        lamports: 2 * MIN_LAMPORTS,
+        to_pay: 0,
+        created: 100,
+    }
+}
+
+/// A taken offer with a stored approval locks its ORN in the background
+/// stepping, once; without one it stops at "approve", signing nothing.
+#[test]
+fn a_taken_offer_goes_ahead_only_with_its_stored_approval() {
+    let dir = folder("approved");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let wallet_file = dir.join("test.wallet");
+    let (chain, buyer) = (Chain::new(), Hash32([9; 32]));
+    let board = Board { mine: Mutex::new(json!([held_offer(&owner, &buyer)])) };
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    with_lists(&dir, |lists| {
+        lists.links.links.push(sale_link(&owner, &dir));
+        Ok(())
+    })
+    .unwrap();
+    let blind = Fake::new(false);
+    let signs = Arc::new(Fake::new(true));
+    let granting = signs.clone();
+    let keys = |i: u32| w.order_key(i);
+    let opener = move |_: Option<&str>| -> Option<Granted<'_>> {
+        Some(Granted { orien: Box::new(ArcOrien(granting.clone())), order_key: Box::new(keys), fee_secret: [1; 32] })
+    };
+    let stage = |stepped: Stepped| stepped.views.into_iter().find(|v| v.offer == Some(7)).map(|v| (v.stage, v.needs_approval));
+    // No approval stored: it waits at "approve", again and again.
+    for _ in 0..3 {
+        let stepped = step(&env, &blind, &owner, &wallet_file, None, Some(&opener)).unwrap();
+        assert_eq!(stage(stepped), Some(("approve", true)));
+    }
+    assert!(signs.locks.lock().unwrap().is_empty());
+    assert!(load_kept(&dir).is_empty());
+    // Approved when posted: the next background step locks the ORN, once.
+    approval::approve(&dir, 7, 5, &wallet_file, None);
+    for _ in 0..4 {
+        step(&env, &blind, &owner, &wallet_file, None, Some(&opener)).unwrap();
+    }
+    assert_eq!(signs.locks.lock().unwrap().len(), 1, "one lock, with no finish call");
+    let kept = load_kept(&dir);
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].swap.stage, SolStage::WaitingForReply);
+    // A different offer's approval, or another amount, covers nothing here.
+    assert!(approval::approved(&dir, 8, 5, &wallet_file).is_none());
+    assert!(approval::approved(&dir, 7, 6, &wallet_file).is_none());
+    approval::forget(&dir, 7);
+}
+
+/// An `Orien` that is a shared `Fake`, so the test can see what was signed.
+struct ArcOrien(Arc<Fake>);
+
+impl Orien for ArcOrien {
+    fn network(&self) -> String {
+        self.0.network()
+    }
+    fn me(&self) -> Hash32 {
+        self.0.me()
+    }
+    fn epoch(&self) -> anyhow::Result<u64> {
+        self.0.epoch()
+    }
+    fn latest_epoch(&self) -> anyhow::Result<u64> {
+        self.0.latest_epoch()
+    }
+    fn epoch_seconds(&self) -> u64 {
+        self.0.epoch_seconds()
+    }
+    fn next_seq(&self) -> anyhow::Result<u64> {
+        self.0.next_seq()
+    }
+    fn proven(&self, lock: &LockRef) -> anyhow::Result<LockState> {
+        self.0.proven(lock)
+    }
+    fn lock(&self, seq: u64, to: &Hash32, amount: u64, hash: [u8; 32], until: u64) -> anyhow::Result<LockRef> {
+        self.0.lock(seq, to, amount, hash, until)
+    }
+    fn claim(&self, lock: &LockRef, to: &Hash32, amount: u64, secret: [u8; 32]) -> anyhow::Result<()> {
+        self.0.claim(lock, to, amount, secret)
+    }
+    fn still_waiting(&self, lock: &LockRef) -> anyhow::Result<Option<bool>> {
+        self.0.still_waiting(lock)
+    }
+}
