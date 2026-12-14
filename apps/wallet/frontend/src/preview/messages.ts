@@ -6,11 +6,11 @@ import { chatKey, type Action, type Chat, type Envelope, type Group, type Result
 // Entirely in memory. The preview has no native messaging commands or network access.
 export function sampleMessenger(): Messenger & { sharePost(post: Post, body: string): number } {
   const copy = <T,>(value: T): T => value == null ? value : JSON.parse(JSON.stringify(value));
-  const me = { id: 1, name: 'rowan', verified: true, banned: false, moderator: true, admin: true, look: { name: 'name-mint', frame: 'frame-mint' } };
+  const me = { id: 1, name: 'rowan', verified: true, banned: false, moderator: true, admin: true, look: { name: 'name-mint', frame: 'frame-mint', emblem: 'sign-sagittarius' } };
   const people: Person[] = ['mira', 'alex_m', 'river', 'jules', 'jonah', 'liam', 'lena'].map((name, index) => ({ name, id: index + 2 }));
   // A few looks from the Rays shop, so chats show frames, name colours and bubbles.
   people[0]!.look = { name: 'name-aurora', frame: 'frame-eclipse', bubble: 'bubble-sweep', emblem: 'sign-leo' };
-  people[1]!.look = { name: 'name-dawn', frame: 'frame-sunlight', bubble: 'bubble-edge' };
+  people[1]!.look = { name: 'name-dawn', frame: 'frame-sunlight', bubble: 'bubble-edge', emblem: 'sign-aquarius' };
   people[3]!.look = { name: 'name-lagoon', frame: 'frame-hexagon', bubble: 'bubble-lagoon' };
   let next = 10;
   const now = Math.floor(Date.now() / 1000);

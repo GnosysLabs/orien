@@ -8,6 +8,7 @@
   import { shortAddress } from '../../services/explorer.ts';
   import Avatar from '../messages/Avatar.svelte';
   import { named } from '../looks/looks.ts';
+  import Sign from '../looks/Sign.svelte';
   import { feed } from './feed.svelte.ts';
   import People from './People.svelte';
 
@@ -22,7 +23,7 @@
     {@const you = f.you}
     <button class="line name" onclick={() => f.profile(you.name)}>
       <Avatar name={you.name} file={you.picture} look={you.look} load={f.picture} size={38}/>
-      <div><strong use:named={you.look?.name}>{you.name}</strong><div class="muted">{you.verified ? t('Your profile') : 'No linked wallet yet'}</div></div>
+      <div><strong use:named={you.look?.name}>{you.name}</strong><Sign look={you.look}/><div class="muted">{you.verified ? t('Your profile') : 'No linked wallet yet'}</div></div>
     </button>
     <People person={you} counts={you.social}/>
     {#if you.stats}

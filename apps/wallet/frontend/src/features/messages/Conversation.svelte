@@ -17,6 +17,7 @@
   import { messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import { bubbleOf, named } from '../looks/looks.ts';
+  import Sign from '../looks/Sign.svelte';
   import Composer from './Composer.svelte';
   import Content from './Content.svelte';
   import Wins from './Wins.svelte';
@@ -291,7 +292,7 @@
     <button class="who" onclick={details}>
       <Avatar name={active.name} kind={active.chat.kind} file={active.picture} load={picture}/>
       <span>
-        <strong>{page.group?.name ?? active.name}</strong>
+        <strong>{page.group?.name ?? active.name}{#if active.peer}<Sign look={page.looks?.[String(active.peer)]} size={16}/>{/if}</strong>
         <small>{room ? t('Public') + ' · ' + (count && !showCount ? count + ' here' : 'Orien Network') : group
           ? (page.group?.count ?? active.count) + ' ' + t('Members').toLocaleLowerCase(settings.language)
           : active.listing || t('Direct message')}</small>
@@ -390,7 +391,7 @@
             <div class="content" class:media class:privateMedia class:privateGif={privateMedia && !!message.gif}>
               {#if hasByline && !same}
                 <div class="byline">
-                  <b><span use:named={person?.look?.name}>{own ? person?.name ?? author(message) : author(message)}</span>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : ''}</b>
+                  <b><span use:named={person?.look?.name}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : ''}</b>
                   {@render timestamp(message)}
                   {@render tools()}
                 </div>

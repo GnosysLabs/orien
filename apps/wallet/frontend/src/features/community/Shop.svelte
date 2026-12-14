@@ -13,6 +13,7 @@
   import Picture from '../messages/Picture.svelte';
   import Emblem from '../looks/Emblem.svelte';
   import Sample from '../looks/Sample.svelte';
+  import Sign from '../looks/Sign.svelte';
   import { bubbleOf, byId, emblemOf, items, named, slotName, slots, wear, type Item } from '../looks/looks.ts';
   import { feed } from './feed.svelte.ts';
   import { chime } from './rewards.ts';
@@ -192,7 +193,7 @@
           <section class="post">
             <div class="line">
               <Avatar name={who.name} file={who.picture} {look} load={f.picture} size={35}/>
-              <span class="name crop" use:named={look.name}>{who.name}</span>
+              <span class="name signed"><span class="crop" use:named={look.name}>{who.name}</span><Sign {look} size={16}/></span>
               <time class="muted">now</time>
             </div>
             <p>Seven days of mining without missing a checkpoint. ☀️</p>
@@ -200,7 +201,7 @@
           <section class="chat">
             <Avatar name={who.name} file={who.picture} {look} load={f.picture} size={28}/>
             <div>
-              <div class="byline" use:named={look.name}>{who.name}</div>
+              <div class="byline"><span use:named={look.name}>{who.name}</span><Sign {look}/></div>
               <div class="bubble {bubble?.class ?? ''}" style={bubble?.style}>gm everyone, look what I found in the shop</div>
             </div>
           </section>
@@ -288,6 +289,7 @@
   .stage section { padding-block: 16px; border-bottom: 1px solid var(--divider); }
   .post .line { display: flex; align-items: center; gap: 9px; }
   .post .name { font-size: 13.5px; font-weight: 550; }
+  .signed { display: inline-flex; align-items: center; min-width: 0; }
   .post p { margin: 6px 0 0 44px; font-size: 13.5px; line-height: 1.45; }
   .chat { display: flex; gap: 9px; align-items: flex-start; }
   .chat > div { min-width: 0; }
