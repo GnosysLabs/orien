@@ -294,6 +294,25 @@ fn stepping_a_sale_again_never_locks_twice_and_never_signs_without_approval() {
 }
 
 #[test]
+fn a_paid_seller_opens_the_wallet_to_deliver_the_buyers_orn_a_few_minutes_on() {
+    let dir = folder("deliver");
+    let w = wallet(&dir);
+    let secret = sale_secret(w.order_key(OFFER_BASE), &[7; 32]);
+    let mut kept = make_sale(&Fake::new(false), "mainnet", &Hash32([9; 32]).to_string(), 5, 2 * MIN_LAMPORTS, &solana::text(&[4; 32]), &[1; 32], secret).unwrap();
+    assert!(needs_signing(&kept), "locking signs");
+    kept.swap.stage = SolStage::WaitingForSecret;
+    assert!(!needs_signing(&kept), "waiting only reads");
+    // Paid just now: delivered a few minutes on, not yet.
+    kept.swap.stage = SolStage::Done;
+    kept.swap.paid_at = Some(crate::exchange::now() as i64);
+    assert!(!needs_signing(&kept));
+    kept.swap.paid_at = Some(crate::exchange::now() as i64 - orien_swap::sol::DELIVER_AFTER_SECONDS - 1);
+    assert!(needs_signing(&kept), "delivering the ORN signs");
+    kept.swap.orn_delivered = true;
+    assert!(!needs_signing(&kept), "once");
+}
+
+#[test]
 fn an_offer_id_reads_back() {
     assert_eq!(offer_of(&offer_id(42)), Some(42));
     assert_eq!(offer_of("abcd"), None);
@@ -362,7 +381,7 @@ fn find_my_funds_returns_sol_left_at_a_taken_offers_address() {
     let keys = |i| w.order_key(i);
     let sol = chain.connect();
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
-    let found = crate::exchange::find_funds(&env, &owner, &keys, 10, None).unwrap();
+    let found = crate::exchange::find_funds(&env, &owner, &keys, 10, None, None).unwrap();
     assert_eq!(found.returned_sol, show_sol(300_000_000 - 2 * FEE));
     assert_eq!(chain.balance(&refund), 1 + 200_000_000 - FEE);
     assert_eq!(chain.balance(&other), 1 + 100_000_000 - FEE);
@@ -372,7 +391,7 @@ fn find_my_funds_returns_sol_left_at_a_taken_offers_address() {
     let before = chain.sent();
     let sol = chain.connect();
     let env = Env { sol: &sol, ..env };
-    assert_eq!(crate::exchange::find_funds(&env, &owner, &keys, 10, None).unwrap().returned_sol, "0");
+    assert_eq!(crate::exchange::find_funds(&env, &owner, &keys, 10, None, None).unwrap().returned_sol, "0");
     assert_eq!(chain.sent(), before);
 }
 
@@ -413,14 +432,14 @@ fn find_my_funds_leaves_a_take_that_is_still_going() {
     let keys = |i| w.order_key(i);
     let sol = chain.connect();
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
-    assert_eq!(crate::exchange::find_funds(&env, &owner, &keys, 10, None).unwrap().returned_sol, "0");
+    assert_eq!(crate::exchange::find_funds(&env, &owner, &keys, 10, None, None).unwrap().returned_sol, "0");
     assert_eq!(chain.balance(&one_time_of(&w, OFFER_BASE + 1)), 50_000_000);
     // Same wallet, nothing kept anywhere: an address in the first numbers still goes to the fallback.
     let other_dir = folder("find-take-lost");
     chain.pay(&one_time_of(&w, OFFER_BASE + 5), 70_000_000);
     let sol = chain.connect();
     let env = Env { dir: &other_dir, sol: &sol, cluster: "mainnet", market: &board };
-    let found = crate::exchange::find_funds(&env, &owner, &keys, 10, Some(&solana::text(&fallback))).unwrap();
+    let found = crate::exchange::find_funds(&env, &owner, &keys, 10, Some(&solana::text(&fallback)), None).unwrap();
     // (Both: with no list kept, the earlier take's address is no longer known to be busy.)
     assert_eq!(found.returned_sol, show_sol(120_000_000 - 2 * FEE));
     assert_eq!(chain.balance(&fallback), 1 + 120_000_000 - 2 * FEE);
@@ -814,8 +833,28 @@ fn find_my_funds_asks_for_a_run_out_lock_back_without_the_list() {
     let sol = chain.connect_with(Some([7; 32]));
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
     let order_key = |i: u32| w.order_key(i);
-    let found = find_funds(&env, &owner, &order_key, Some(&[4u8; 32])).unwrap();
+    let found = find_funds(&env, &owner, &order_key, Some(&[4u8; 32]), None).unwrap();
     assert_eq!(found.signatures.len(), 1);
+
+    // The one-time address can't pay Solana's fee: the wallet's own Solana
+    // balance pays it, as in the background steps.
+    let dir = folder("lock-find-payer");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let chain = Chain::new();
+    let keys = offer_keys(w.order_key(OFFER_BASE + 1));
+    let (one_time, lock) = (Keypair::from_secret(&keys.one_time).pubkey(), Keypair::from_secret(&keys.lock).pubkey());
+    chain.pay(&lock, 5_000_000);
+    chain.set_book(&lock, lock_bytes([1; 32], [2; 32], one_time, 1_800_000_000 - 10));
+    let own = [23u8; 32];
+    chain.pay(&Keypair::from_secret(&own).pubkey(), 1_000_000);
+    let sol = chain.connect_with(Some([7; 32]));
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    let order_key = |i: u32| w.order_key(i);
+    let found = find_funds(&env, &owner, &order_key, Some(&[4u8; 32]), None).unwrap();
+    assert_eq!((found.signatures.len(), found.failed), (0, 1), "without the wallet's key: not sent");
+    let found = find_funds(&env, &owner, &order_key, Some(&[4u8; 32]), Some(own)).unwrap();
+    assert_eq!(found.signatures.len(), 1, "fee paid from the wallet's own balance");
 }
 
 #[test]
@@ -1145,10 +1184,87 @@ fn a_take_cut_off_by_a_crash_is_found_again_on_the_board() {
     let chain = Chain::new();
     let sol = chain.connect();
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    // The take was approved (before the board heard of it): it's paid with
+    // that approval, now for the part.
+    approval::approve(&dir, 40, 5, &dir.join("test.wallet"), None);
     step(&env, &Fake::new(false), &owner, &dir.join("test.wallet"), None, None).unwrap();
     let links = with_lists(&dir, |lists| Ok(lists.links.links.clone())).unwrap();
     assert_eq!(links.len(), 1);
     assert!(!links[0].pending);
     assert_eq!((links[0].offer, links[0].lamports), (41, 2 * MIN_LAMPORTS));
     assert!(links[0].to_pay >= 2 * MIN_LAMPORTS);
+    assert!(approval::approved(&dir, 41, 5, &dir.join("test.wallet")).is_some());
+}
+
+#[test]
+fn a_take_found_on_the_board_without_its_approval_is_given_back() {
+    let dir = folder("orphan-take-unapproved");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (mut link, _) = own_take(&dir, &w, &owner);
+    link.offer = 40;
+    link.pending = true;
+    with_lists(&dir, |lists| {
+        lists.links.links.push(link);
+        Ok(())
+    })
+    .unwrap();
+    let board = Posts { mine: json!([{ "selling": false, "offer": { "id": 41, "parent": 40, "coin": "sol", "state": "held", "side": "sell", "orn": 5, "lamports": 2 * MIN_LAMPORTS, "created": 100 } }]), posted: Mutex::new(Vec::new()) };
+    let chain = Chain::new();
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    step(&env, &Fake::new(false), &owner, &dir.join("test.wallet"), None, None).unwrap();
+    assert!(board.posted.lock().unwrap().iter().any(|p| p == "swaps/41/release"), "{:?}", board.posted.lock().unwrap());
+    let links = with_lists(&dir, |lists| Ok(lists.links.links.clone())).unwrap();
+    assert!(links[0].finished, "not paid, not left holding the seller's ORN");
+}
+
+struct Posts {
+    mine: Value,
+    posted: Mutex<Vec<String>>,
+}
+
+impl Market for Posts {
+    fn register_book_order(&self, _: &str, _: &[String]) -> Result<i64> {
+        Err("no".into())
+    }
+    fn my_book_orders(&self) -> Result<Value> {
+        Err("no".into())
+    }
+    fn reserve_book_part(&self, _: i64, _: &str, _: &str, _: u64) -> Result<Value> {
+        Err("no".into())
+    }
+    fn report_book_fill(&self, _: i64, _: &str, _: u64) -> Result<Value> {
+        Err("no".into())
+    }
+    fn board_get(&self, path: &str) -> Result<Value> {
+        Board { mine: Mutex::new(self.mine.clone()) }.board_get(path)
+    }
+    fn board_post(&self, path: &str, _: Value) -> Result<Value> {
+        self.posted.lock().unwrap().push(path.to_string());
+        Ok(json!({}))
+    }
+}
+
+#[test]
+fn a_take_number_used_once_and_emptied_never_comes_up_again() {
+    // Journal lost: the first number's one-time address was paid and emptied
+    // before. Its keys (and lock secret) are never handed out again.
+    let dir = folder("take-reuse");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let chain = Chain::new();
+    let sol = chain.connect_with(Some([7; 32]));
+    let board = Board { mine: Mutex::new(json!([])) };
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    let order_key = |i: u32| w.order_key(i);
+    let first = with_lists(&dir, |lists| allocate_take(&env, &owner, lists, &solana::text(&[4; 32]), 1, &order_key)).unwrap().0;
+    let other = folder("take-reuse-restored");
+    let used_at = Keypair::from_secret(&offer_keys(w.order_key(first)).one_time).pubkey();
+    chain.pay(&used_at, 1_000_000);
+    chain.empty(&used_at);
+    let sol = chain.connect_with(Some([7; 32]));
+    let env = Env { dir: &other, sol: &sol, cluster: "mainnet", market: &board };
+    let again = with_lists(&other, |lists| allocate_take(&env, &owner, lists, &solana::text(&[4; 32]), 2, &order_key)).unwrap().0;
+    assert_ne!(again, first);
 }

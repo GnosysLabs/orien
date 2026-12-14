@@ -298,7 +298,7 @@
   "Posted · waiting for a buyer. It can be taken while Orien Wallet is running.": "게시됨 · 구매자를 기다리는 중. 이 지갑이 열려 있는 동안 수락할 수 있습니다.",
   "Cancel order": "주문 취소",
   "Paying from your wallet": "지갑에서 결제 중",
-  "Several offers were taken and paid from your wallet.": "여러 오퍼를 받아 지갑에서 결제했습니다.",
+  "Several offers were taken. Your wallet pays each one from its Solana balance once the seller's ORN are locked for you.": "여러 오퍼를 받았습니다. 판매자의 ORN이 나를 위해 잠기면 지갑이 각각 Solana 잔액에서 결제합니다.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "이 지갑이 자체 Solana 잔액에서 SOL을 보냅니다. 복사하거나 보낼 것이 없습니다.",
   "Add {0} SOL to this wallet's Solana address": "이 지갑의 Solana 주소에 {0} SOL 추가",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "거래소를 쓰려면 최신 Orien Wallet이 필요합니다. 먼저 업데이트하세요. 잠깐이면 되고, 앱이 저절로 다시 열립니다.",
@@ -382,6 +382,10 @@
   "The seller has already locked the ORN for you, so this can't be cancelled now. It finishes by itself, or your SOL comes back.": "판매자가 이미 ORN을 잠갔기 때문에 지금은 취소할 수 없습니다. 자동으로 끝나거나 SOL이 돌아옵니다.",
   "The seller's wallet has already locked the ORN for you, so this take can't be cancelled now. It finishes by itself.": "판매자의 지갑이 이미 ORN을 잠갔기 때문에 지금은 이 구매를 취소할 수 없습니다. 자동으로 끝납니다.",
   "the buyer didn't go on; your ORN come back when the lock ends": "구매자가 진행하지 않았습니다. 잠금이 끝나면 ORN이 돌아옵니다",
+  "the buyer didn't go on; none of your ORN were locked": "구매자가 진행하지 않았습니다. ORN은 잠기지 않았습니다",
+  "that part's time on Solana is shorter than your ORN lock would be": "그 부분의 Solana 상 시간이 ORN 잠금 시간보다 짧습니다",
+  "The Market hasn't paid this part's SOL yet. Your wallet can claim it itself, but its Solana address {0} needs 0.00001 SOL for the fee first.": "마켓이 이 부분의 SOL을 아직 지급하지 않았습니다. 지갑이 직접 받을 수 있지만, 먼저 Solana 주소 {0}에 수수료용 0.00001 SOL이 필요합니다.",
+  "Couldn't reach Orien Network to cancel this. Try again in a moment.": "Orien Network에 연결할 수 없어 취소하지 못했습니다. 잠시 후 다시 시도하세요.",
   "This sale's secret was used before; it will start again with a new one.": "이 판매의 비밀값은 이미 사용되었습니다. 새 비밀값으로 다시 시작합니다.",
   "This wallet could not be opened with the approval kept for this offer. Approve it again.": "이 오퍼에 저장된 승인으로 지갑을 열 수 없습니다. 다시 승인하세요.",
   "Paid: {0} SOL is on its way to your SOL address.": "지불 완료: {0} SOL이 내 SOL 주소로 가는 중입니다.",
@@ -444,5 +448,12 @@
   "Your order stopped. {0}": "주문이 중지되었습니다. {0}",
   "Bought {0} ORN for {1} SOL. They're in your wallet.": "{0} ORN을 {1} SOL에 샀습니다. 지갑에 들어왔습니다.",
   "Cancelled": "취소됨",
-  "Cancelling…": "취소 중…"
+  "Cancelling…": "취소 중…",
+  "Unlock your wallet to {0}.": "{0} 위해 지갑 잠금을 해제하세요.",
+  "place a buy order for {0} ORN at {1} SOL": "{0} ORN을 {1} SOL에 매수하는 주문을 등록하기",
+  "sell {0} ORN into a buy order": "{0} ORN을 매수 주문에 매도하기",
+  "lock {0} ORN for the buyer to finish your sale": "구매자가 판매를 마칠 수 있도록 {0} ORN을 잠그기",
+  "offer {0} ORN for {1} SOL": "{1} SOL에 {0} ORN 오퍼를 올리기",
+  "buy {0} ORN from a sell offer": "매도 오퍼에서 {0} ORN을 매수하기",
+  "finish your swap on the swap board": "스왑 보드에서 스왑을 완료하기"
 }

@@ -253,12 +253,23 @@ test('Cancel asks once, says "Cancelling…" while it runs and "Cancelled" at on
   finish();
   assert.equal(await running, null);
   assert.equal(cancelButton(state, 'b1', 'Cancel'), null, 'no button once cancelled');
-  assert.equal(cancelStatus(state, 'b1', 'open'), 'Cancelled', 'said before the list catches up');
+  assert.equal(cancelStatus(state, 'b1', 'open'), 'Cancelling…', 'said before the list catches up');
+  assert.equal(cancelStatus(state, 'b1', 'cancelling'), 'Cancelling…', 'not Cancelled while Solana finishes it');
   assert.equal(cancelStatus(state, 'b1', 'cancelled'), null, 'the list says it itself');
+  assert.equal(cancelStatus(state, 'b1', 'done'), null, 'filled first: the list says so');
   // A failure says why and leaves the order as it was.
   await tapCancel(state, 'b2', async () => {}, set);
   const why = await tapCancel(state, 'b2', async () => { throw new Error('A seller is filling part of this order right now.'); }, set);
   assert.match(why ?? '', /filling/);
   assert.deepEqual(cancelButton(state, 'b2', 'Cancel'), { label: 'Cancel', disabled: false });
   assert.equal(cancelStatus(state, 'b2', 'open'), null);
+});
+
+test('a re-buy ceiling reads shown amounts with thousands commas', () => {
+  const ceiling = ceilingOf([
+    { offer: 1, orn: '1,500', sol: '3', seller: 'a' },
+    { offer: 2, orn: '2,000', sol: '5', seller: 'b' },
+  ]);
+  assert.ok(Math.abs(ceiling - 0.0025) < 1e-12, String(ceiling));
+  assert.equal(ceilingOf([{ offer: 1, orn: '0', sol: '1', seller: 'a' }]), 1e9, 'never divides by nothing');
 });

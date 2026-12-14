@@ -387,6 +387,45 @@ impl Wallet {
         })
     }
 
+    /// Re-reads what the wallet's file records of its orders (the next
+    /// number, the unfinished order, which keys signed what), as another
+    /// copy of this wallet may have signed since this one was opened. What
+    /// this copy knows of used keys is kept too, so no key ever signs twice.
+    pub fn reload(&mut self) -> Result<()> {
+        let text = fs::read_to_string(&self.path).with_context(|| format!("cannot read wallet {}", self.path.display()))?;
+        let file: WalletFile = serde_json::from_str(&text).with_context(|| format!("{} is not a wallet file", self.path.display()))?;
+        let digest = |text: &String| -> Result<Hash32> { text.parse().map_err(|_| anyhow!("{} records a damaged digest", self.path.display())) };
+        for (seq, text) in &file.used {
+            let on_file = digest(text)?;
+            if let Some(known) = self.used.get(seq)
+                && *known != on_file
+            {
+                bail!("{} records a different order for key {seq} than this copy signed", self.path.display());
+            }
+            self.used.insert(*seq, on_file);
+        }
+        for (leaf, text) in &file.used_spares {
+            let on_file = digest(text)?;
+            if let Some(known) = self.used_spares.get(leaf)
+                && *known != on_file
+            {
+                bail!("{} records a different order for spare key {leaf} than this copy signed", self.path.display());
+            }
+            self.used_spares.insert(*leaf, on_file);
+        }
+        if file.next_seq >= self.next_seq {
+            self.pending = match file.pending {
+                Some(text) => {
+                    let bytes = hex::decode(text).context("wallet holds a corrupt pending payment")?;
+                    Some(borsh::from_slice(&bytes).context("wallet holds a corrupt pending payment")?)
+                }
+                None => None,
+            };
+            self.next_seq = file.next_seq;
+        }
+        Ok(())
+    }
+
     fn save(&self) -> Result<()> {
         let pending = match &self.pending {
             Some(order) => Some(hex::encode(borsh::to_vec(order)?)),
@@ -813,6 +852,26 @@ mod tests {
         let mut paid = Wallet::create(&dir.join("paid.wallet")).unwrap();
         paid.sign_order(0, payee, 5, Some(&Signer::Spare(signin::BINDING_SPARE)), &network).unwrap();
         assert!(paid.sign_in(1, 0, "https://example.com", "n", 1_000, 1_300).is_err());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_copy_opened_earlier_signs_from_what_the_file_says_now() {
+        let dir = std::env::temp_dir().join(format!("orien-keys-reload-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("w.wallet");
+        let (network, payee) = (Hash32([7; 32]), Hash32([9; 32]));
+        let mut early = Wallet::create(&path).unwrap();
+        // Another copy signs order 0 after `early` was opened.
+        let mut other = Wallet::load(&path).unwrap();
+        let first = other.sign_order(0, payee, 5, None, &network).unwrap();
+        assert!(early.pending().is_none());
+        early.reload().unwrap();
+        assert_eq!(early.pending().map(|p| p.order.seq), Some(0), "sees the other copy's order");
+        // Key 0 can't sign anything else now, from either copy.
+        assert!(early.sign_order(0, payee, 6, None, &network).is_err());
+        assert_eq!(early.sign_order(0, payee, 5, None, &network).unwrap().order, first.order, "the same order again is fine");
         let _ = fs::remove_dir_all(&dir);
     }
 

@@ -487,7 +487,7 @@ export const labels = [
   "No sell offer fits this amount",
   "Took {0} of {1} offers so far. {2}",
   "Several offers were taken. Add SOL to this wallet's Solana address and it pays the rest by itself.",
-  "Several offers were taken and paid from your wallet.",
+  "Several offers were taken. Your wallet pays each one from its Solana balance once the seller's ORN are locked for you.",
   "Paying from your wallet",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.",
   "Add {0} SOL to this wallet's Solana address",

@@ -298,7 +298,7 @@
   "Posted · waiting for a buyer. It can be taken while Orien Wallet is running.": "Yayınlandı · alıcı bekleniyor. Bu cüzdan açık olduğu sürece kabul edilebilir.",
   "Cancel order": "Emri iptal et",
   "Paying from your wallet": "Cüzdanınızdan ödeniyor",
-  "Several offers were taken and paid from your wallet.": "Birden çok teklif alındı ve cüzdanınızdan ödendi.",
+  "Several offers were taken. Your wallet pays each one from its Solana balance once the seller's ORN are locked for you.": "Birden çok teklif alındı. Satıcının ORN'leri sizin için kilitlendiğinde cüzdanınız her birini Solana bakiyesinden öder.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Bu cüzdan SOL'u kendi Solana bakiyesinden gönderir. Kopyalanacak veya gönderilecek bir şey yok.",
   "Add {0} SOL to this wallet's Solana address": "Bu cüzdanın Solana adresine {0} SOL ekleyin",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Borsa, en yeni Orien Wallet'ı gerektirir. Önce güncelleyin: bir dakika sürer ve uygulama kendiliğinden yeniden açılır.",
@@ -382,6 +382,10 @@
   "The seller has already locked the ORN for you, so this can't be cancelled now. It finishes by itself, or your SOL comes back.": "Satıcı ORN'leri sizin için zaten kilitledi, bu yüzden bu artık iptal edilemez. Kendiliğinden tamamlanır ya da SOL'unuz geri gelir.",
   "The seller's wallet has already locked the ORN for you, so this take can't be cancelled now. It finishes by itself.": "Satıcının cüzdanı ORN'leri sizin için zaten kilitledi, bu yüzden bu alım artık iptal edilemez. Kendiliğinden tamamlanır.",
   "the buyer didn't go on; your ORN come back when the lock ends": "alıcı devam etmedi; kilit bitince ORN'leriniz geri gelir",
+  "the buyer didn't go on; none of your ORN were locked": "alıcı devam etmedi; ORN'lerinizin hiçbiri kilitlenmedi",
+  "that part's time on Solana is shorter than your ORN lock would be": "o bölümün Solana'daki süresi ORN kilidinizden kısa",
+  "The Market hasn't paid this part's SOL yet. Your wallet can claim it itself, but its Solana address {0} needs 0.00001 SOL for the fee first.": "Pazar bu bölümün SOL'unu henüz ödemedi. Cüzdanınız bunu kendisi alabilir, ancak önce Solana adresi {0} için ücret olarak 0,00001 SOL gerekir.",
+  "Couldn't reach Orien Network to cancel this. Try again in a moment.": "Orien Network'e ulaşılamadığı için iptal edilemedi. Biraz sonra tekrar deneyin.",
   "This sale's secret was used before; it will start again with a new one.": "Bu satışın gizli anahtarı daha önce kullanıldı; yenisiyle yeniden başlayacak.",
   "This wallet could not be opened with the approval kept for this offer. Approve it again.": "Bu cüzdan, bu teklif için saklanan onayla açılamadı. Tekrar onaylayın.",
   "Paid: {0} SOL is on its way to your SOL address.": "Ödendi: {0} SOL, SOL adresinize doğru yolda.",
@@ -444,5 +448,12 @@
   "Your order stopped. {0}": "Emriniz durdu. {0}",
   "Bought {0} ORN for {1} SOL. They're in your wallet.": "{0} ORN, {1} SOL karşılığında alındı. Cüzdanınızda.",
   "Cancelled": "İptal edildi",
-  "Cancelling…": "İptal ediliyor…"
+  "Cancelling…": "İptal ediliyor…",
+  "Unlock your wallet to {0}.": "{0} için cüzdanınızın kilidini açın.",
+  "place a buy order for {0} ORN at {1} SOL": "{0} ORN için {1} SOL fiyatından alış emri vermek",
+  "sell {0} ORN into a buy order": "{0} ORN'yi bir alış emrine satmak",
+  "lock {0} ORN for the buyer to finish your sale": "satışınızı tamamlaması adına alıcı için {0} ORN'yi kilitlemek",
+  "offer {0} ORN for {1} SOL": "{0} ORN'yi {1} SOL karşılığında teklif etmek",
+  "buy {0} ORN from a sell offer": "bir satış teklifinden {0} ORN satın almak",
+  "finish your swap on the swap board": "takasınızı takas panosunda tamamlamak"
 }

@@ -298,7 +298,7 @@
   "Posted · waiting for a buyer. It can be taken while Orien Wallet is running.": "Geplaatst · wacht op een koper. Het kan worden aangenomen zolang deze wallet open is.",
   "Cancel order": "Order annuleren",
   "Paying from your wallet": "Betalen vanuit je wallet",
-  "Several offers were taken and paid from your wallet.": "Meerdere aanbiedingen zijn genomen en betaald vanuit je wallet.",
+  "Several offers were taken. Your wallet pays each one from its Solana balance once the seller's ORN are locked for you.": "Meerdere aanbiedingen zijn genomen. Je wallet betaalt elk daarvan uit zijn Solana-saldo zodra de ORN van de verkoper voor jou zijn vastgezet.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Deze wallet verstuurt de SOL uit zijn eigen Solana-saldo. Je hoeft niets te kopiëren of te versturen.",
   "Add {0} SOL to this wallet's Solana address": "Voeg {0} SOL toe aan het Solana-adres van deze wallet",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "De Exchange heeft de nieuwste Orien Wallet nodig. Werk eerst bij: het duurt even, en de app opent vanzelf weer.",
@@ -382,6 +382,10 @@
   "The seller has already locked the ORN for you, so this can't be cancelled now. It finishes by itself, or your SOL comes back.": "De verkoper heeft de ORN al voor je vergrendeld, dus dit kan nu niet worden geannuleerd. Het rondt zichzelf af, of je SOL komt terug.",
   "The seller's wallet has already locked the ORN for you, so this take can't be cancelled now. It finishes by itself.": "De wallet van de verkoper heeft de ORN al voor je vergrendeld, dus deze aankoop kan nu niet worden geannuleerd. Hij rondt zichzelf af.",
   "the buyer didn't go on; your ORN come back when the lock ends": "de koper ging niet verder; je ORN komen terug als de vergrendeling afloopt",
+  "the buyer didn't go on; none of your ORN were locked": "de koper ging niet verder; geen van je ORN is vastgezet",
+  "that part's time on Solana is shorter than your ORN lock would be": "de tijd van dat deel op Solana is korter dan je ORN-vergrendeling zou zijn",
+  "The Market hasn't paid this part's SOL yet. Your wallet can claim it itself, but its Solana address {0} needs 0.00001 SOL for the fee first.": "De Markt heeft de SOL van dit deel nog niet betaald. Je wallet kan die zelf opeisen, maar het Solana-adres {0} heeft eerst 0,00001 SOL nodig voor de kosten.",
+  "Couldn't reach Orien Network to cancel this. Try again in a moment.": "Kon Orien Network niet bereiken om dit te annuleren. Probeer het zo meteen opnieuw.",
   "This sale's secret was used before; it will start again with a new one.": "Het geheim van deze verkoop is al eerder gebruikt; hij begint opnieuw met een nieuw geheim.",
   "This wallet could not be opened with the approval kept for this offer. Approve it again.": "Deze wallet kon niet worden geopend met de goedkeuring die voor dit aanbod is bewaard. Keur het opnieuw goed.",
   "Paid: {0} SOL is on its way to your SOL address.": "Betaald: {0} SOL is onderweg naar je SOL-adres.",
@@ -444,5 +448,12 @@
   "Your order stopped. {0}": "Je order is gestopt. {0}",
   "Bought {0} ORN for {1} SOL. They're in your wallet.": "{0} ORN gekocht voor {1} SOL. Ze staan in je wallet.",
   "Cancelled": "Geannuleerd",
-  "Cancelling…": "Annuleren…"
+  "Cancelling…": "Annuleren…",
+  "Unlock your wallet to {0}.": "Ontgrendel je wallet om {0}.",
+  "place a buy order for {0} ORN at {1} SOL": "een kooporder voor {0} ORN te plaatsen tegen {1} SOL",
+  "sell {0} ORN into a buy order": "{0} ORN aan een kooporder te verkopen",
+  "lock {0} ORN for the buyer to finish your sale": "{0} ORN voor de koper vast te zetten zodat je verkoop wordt afgerond",
+  "offer {0} ORN for {1} SOL": "{0} ORN aan te bieden voor {1} SOL",
+  "buy {0} ORN from a sell offer": "{0} ORN van een verkoopaanbod te kopen",
+  "finish your swap on the swap board": "je ruil op het ruilbord af te ronden"
 }

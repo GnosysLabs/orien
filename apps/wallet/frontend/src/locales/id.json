@@ -298,7 +298,7 @@
   "Posted · waiting for a buyer. It can be taken while Orien Wallet is running.": "Diposting · menunggu pembeli. Bisa diambil selama dompet ini terbuka.",
   "Cancel order": "Batalkan order",
   "Paying from your wallet": "Membayar dari dompet Anda",
-  "Several offers were taken and paid from your wallet.": "Beberapa penawaran diambil dan dibayar dari dompet Anda.",
+  "Several offers were taken. Your wallet pays each one from its Solana balance once the seller's ORN are locked for you.": "Beberapa penawaran diambil. Dompet Anda membayar masing-masing dari saldo Solana-nya setelah ORN penjual terkunci untuk Anda.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Dompet ini mengirim SOL dari saldo Solana-nya sendiri. Tidak ada yang perlu disalin atau dikirim.",
   "Add {0} SOL to this wallet's Solana address": "Tambahkan {0} SOL ke alamat Solana dompet ini",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Bursa memerlukan Orien Wallet terbaru. Perbarui dulu: hanya sebentar, dan aplikasi terbuka lagi dengan sendirinya.",
@@ -382,6 +382,10 @@
   "The seller has already locked the ORN for you, so this can't be cancelled now. It finishes by itself, or your SOL comes back.": "Penjual sudah mengunci ORN untuk Anda, jadi ini tidak bisa dibatalkan sekarang. Ini akan selesai sendiri, atau SOL Anda kembali.",
   "The seller's wallet has already locked the ORN for you, so this take can't be cancelled now. It finishes by itself.": "Dompet penjual sudah mengunci ORN untuk Anda, jadi pengambilan ini tidak bisa dibatalkan sekarang. Ini akan selesai sendiri.",
   "the buyer didn't go on; your ORN come back when the lock ends": "pembeli tidak melanjutkan; ORN Anda kembali saat kunci berakhir",
+  "the buyer didn't go on; none of your ORN were locked": "pembeli tidak melanjutkan; tidak ada ORN Anda yang dikunci",
+  "that part's time on Solana is shorter than your ORN lock would be": "waktu bagian itu di Solana lebih singkat daripada kunci ORN Anda",
+  "The Market hasn't paid this part's SOL yet. Your wallet can claim it itself, but its Solana address {0} needs 0.00001 SOL for the fee first.": "Pasar belum membayar SOL bagian ini. Dompet Anda dapat mengambilnya sendiri, tetapi alamat Solana-nya {0} perlu 0,00001 SOL dahulu untuk biayanya.",
+  "Couldn't reach Orien Network to cancel this. Try again in a moment.": "Tidak dapat menjangkau Orien Network untuk membatalkan ini. Coba lagi sebentar lagi.",
   "This sale's secret was used before; it will start again with a new one.": "Rahasia penjualan ini sudah pernah dipakai; penjualan akan dimulai lagi dengan rahasia baru.",
   "This wallet could not be opened with the approval kept for this offer. Approve it again.": "Dompet ini tidak dapat dibuka dengan persetujuan yang disimpan untuk penawaran ini. Setujui lagi.",
   "Paid: {0} SOL is on its way to your SOL address.": "Dibayar: {0} SOL sedang menuju alamat SOL Anda.",
@@ -444,5 +448,12 @@
   "Your order stopped. {0}": "Order Anda berhenti. {0}",
   "Bought {0} ORN for {1} SOL. They're in your wallet.": "Membeli {0} ORN seharga {1} SOL. Sudah ada di dompet Anda.",
   "Cancelled": "Dibatalkan",
-  "Cancelling…": "Membatalkan…"
+  "Cancelling…": "Membatalkan…",
+  "Unlock your wallet to {0}.": "Buka kunci dompet untuk {0}.",
+  "place a buy order for {0} ORN at {1} SOL": "membuat pesanan beli {0} ORN dengan harga {1} SOL",
+  "sell {0} ORN into a buy order": "menjual {0} ORN ke pesanan beli",
+  "lock {0} ORN for the buyer to finish your sale": "mengunci {0} ORN agar pembeli menyelesaikan penjualan Anda",
+  "offer {0} ORN for {1} SOL": "menawarkan {0} ORN seharga {1} SOL",
+  "buy {0} ORN from a sell offer": "membeli {0} ORN dari penawaran jual",
+  "finish your swap on the swap board": "menyelesaikan penukaran Anda di papan tukar"
 }

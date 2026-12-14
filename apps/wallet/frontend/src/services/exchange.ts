@@ -250,7 +250,9 @@ export function newBatch(): string {
 }
 /** The dearest price per ORN, in SOL, among `parts`: a re-buy never pays more. */
 export function ceilingOf(parts: readonly BuyPart[]): number {
-  return Math.max(0, ...parts.map(p => Number(p.sol) / Math.max(Number(p.orn), 1e-12)));
+  // Shown amounts carry thousands commas ("1,500"): read as typed money, not Number().
+  const units = (text: string) => Number(toUnits(text) ?? 0n);
+  return Math.max(0, ...parts.map(p => units(p.sol) / Math.max(units(p.orn), 1)));
 }
 /** A swap over a standing sell offer. */
 export const isOfferSwap = (order: Pick<Order, 'kind'>) => order.kind === 'offer';

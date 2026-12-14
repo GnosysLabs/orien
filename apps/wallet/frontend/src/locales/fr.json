@@ -298,7 +298,7 @@
   "Posted · waiting for a buyer. It can be taken while Orien Wallet is running.": "Publiée · en attente d’un acheteur. Elle peut être prise tant que ce portefeuille est ouvert.",
   "Cancel order": "Annuler l’ordre",
   "Paying from your wallet": "Paiement depuis votre wallet",
-  "Several offers were taken and paid from your wallet.": "Plusieurs offres ont été acceptées et payées depuis votre wallet.",
+  "Several offers were taken. Your wallet pays each one from its Solana balance once the seller's ORN are locked for you.": "Plusieurs offres ont été acceptées. Votre portefeuille paie chacune depuis son solde Solana dès que les ORN du vendeur sont verrouillés pour vous.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Ce wallet envoie le SOL depuis son propre solde Solana. Rien à copier ni à envoyer.",
   "Add {0} SOL to this wallet's Solana address": "Ajoute {0} SOL à l'adresse Solana de ce wallet",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "L'Exchange a besoin de la dernière version d'Orien Wallet. Mets à jour d'abord : cela prend un instant, et l'app se rouvre toute seule.",
@@ -382,6 +382,10 @@
   "The seller has already locked the ORN for you, so this can't be cancelled now. It finishes by itself, or your SOL comes back.": "Le vendeur a déjà verrouillé les ORN pour vous, cela ne peut donc plus être annulé. Cela se termine tout seul, ou vos SOL reviennent.",
   "The seller's wallet has already locked the ORN for you, so this take can't be cancelled now. It finishes by itself.": "Le portefeuille du vendeur a déjà verrouillé les ORN pour vous, cette prise ne peut donc plus être annulée. Elle se termine toute seule.",
   "the buyer didn't go on; your ORN come back when the lock ends": "l’acheteur n’a pas continué ; vos ORN reviennent à la fin du verrouillage",
+  "the buyer didn't go on; none of your ORN were locked": "l'acheteur n'a pas continué ; aucun de vos ORN n'a été verrouillé",
+  "that part's time on Solana is shorter than your ORN lock would be": "la durée de cette partie sur Solana est plus courte que le verrouillage de vos ORN",
+  "The Market hasn't paid this part's SOL yet. Your wallet can claim it itself, but its Solana address {0} needs 0.00001 SOL for the fee first.": "Le Marché n'a pas encore payé les SOL de cette partie. Votre portefeuille peut les réclamer lui-même, mais son adresse Solana {0} a d'abord besoin de 0,00001 SOL pour les frais.",
+  "Couldn't reach Orien Network to cancel this. Try again in a moment.": "Impossible de joindre Orien Network pour annuler. Réessayez dans un instant.",
   "This sale's secret was used before; it will start again with a new one.": "Le secret de cette vente a déjà servi ; elle va recommencer avec un nouveau.",
   "This wallet could not be opened with the approval kept for this offer. Approve it again.": "Impossible d’ouvrir ce portefeuille avec l’approbation gardée pour cette offre. Approuvez-la de nouveau.",
   "Paid: {0} SOL is on its way to your SOL address.": "Payé : {0} SOL sont en route vers votre adresse SOL.",
@@ -444,5 +448,12 @@
   "Your order stopped. {0}": "Votre ordre s’est arrêté. {0}",
   "Bought {0} ORN for {1} SOL. They're in your wallet.": "{0} ORN achetés pour {1} SOL. Ils sont dans votre portefeuille.",
   "Cancelled": "Annulé",
-  "Cancelling…": "Annulation…"
+  "Cancelling…": "Annulation…",
+  "Unlock your wallet to {0}.": "Déverrouillez le portefeuille pour {0}.",
+  "place a buy order for {0} ORN at {1} SOL": "passer un ordre d'achat de {0} ORN à {1} SOL",
+  "sell {0} ORN into a buy order": "vendre {0} ORN à un ordre d'achat",
+  "lock {0} ORN for the buyer to finish your sale": "verrouiller {0} ORN pour que l'acheteur termine votre vente",
+  "offer {0} ORN for {1} SOL": "proposer {0} ORN pour {1} SOL",
+  "buy {0} ORN from a sell offer": "acheter {0} ORN à une offre de vente",
+  "finish your swap on the swap board": "terminer votre échange sur le tableau des échanges"
 }

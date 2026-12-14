@@ -44,6 +44,7 @@
   // paying (it pays as soon as the offer is taken).
   const paying = $derived(!!order && buying && (order.stage === 'pay' || (offer && order.stage === 'waiting' && (order.fromWallet || !!order.shortBy))));
   const stopped = $derived(order?.stage === 'cancelled' || (!!order && cancelling.done.includes(order.id)));
+  const said = $derived(order ? cancelStatus(cancelling, order.id, order.stage) : null);
   const button = $derived(order?.canCancel && !stopped ? cancelButton(cancelling, order.id, 'Cancel') : null);
   // A take whose SOL is going back: the ORN never arrive, so no step is under way.
   const halted = $derived(stopped || order?.stage === 'refunding');
@@ -118,7 +119,7 @@
           {/each}
         </ol>
         <p class="status" class:good={live || order.stage === 'done'} role="status">
-          {#if cancelStatus(cancelling, order.id, order.stage)}{t('Cancelled')}
+          {#if said}{t(said)}
           {:else if stopped}{t('Stopped')}
           {:else if order.stage === 'done'}{t('✓ Complete')}
           {:else if live}{t('✓ Live on the order book (safe to leave)')}

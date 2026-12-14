@@ -172,6 +172,12 @@ pub trait Orien {
     fn sol_key(&self) -> Option<[u8; 32]> {
         None
     }
+    /// The lock this wallet signed and hasn't seen final yet, as its order
+    /// number and hash: a swap whose own lock that is finishes it at that
+    /// number rather than moving on and locking a second time.
+    fn pending_lock(&self) -> Option<(u64, [u8; 32])> {
+        None
+    }
 }
 
 /// What the seller sends the buyer.

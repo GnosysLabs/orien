@@ -298,7 +298,7 @@
   "Posted · waiting for a buyer. It can be taken while Orien Wallet is running.": "投稿済み · 買い手を待っています。このウォレットが開いている間、受けることができます。",
   "Cancel order": "注文をキャンセル",
   "Paying from your wallet": "ウォレットから支払い中",
-  "Several offers were taken and paid from your wallet.": "複数のオファーを受け、ウォレットから支払いました。",
+  "Several offers were taken. Your wallet pays each one from its Solana balance once the seller's ORN are locked for you.": "複数のオファーを取りました。売り手の ORN があなた向けにロックされると、ウォレットがそれぞれの代金を Solana 残高から支払います。",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "このウォレットが自身のSolana残高からSOLを送ります。コピーも送金も不要です。",
   "Add {0} SOL to this wallet's Solana address": "このウォレットの Solana アドレスに {0} SOL を追加",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "取引所には最新の Orien Wallet が必要です。先にアップデートしてください。すぐに終わり、アプリは自動で再び開きます。",
@@ -382,6 +382,10 @@
   "The seller has already locked the ORN for you, so this can't be cancelled now. It finishes by itself, or your SOL comes back.": "売り手はすでにあなたのために ORN をロックしたため、今はキャンセルできません。自動で完了するか、SOL が戻ります。",
   "The seller's wallet has already locked the ORN for you, so this take can't be cancelled now. It finishes by itself.": "売り手のウォレットはすでにあなたのために ORN をロックしたため、この購入は今はキャンセルできません。自動で完了します。",
   "the buyer didn't go on; your ORN come back when the lock ends": "買い手が続行しませんでした。ロックが終わると ORN が戻ります",
+  "the buyer didn't go on; none of your ORN were locked": "買い手が続行しませんでした。ORN はロックされていません",
+  "that part's time on Solana is shorter than your ORN lock would be": "その分の Solana 上の期間が、ORN のロック期間より短いです",
+  "The Market hasn't paid this part's SOL yet. Your wallet can claim it itself, but its Solana address {0} needs 0.00001 SOL for the fee first.": "マーケットはこの分の SOL をまだ支払っていません。ウォレット自身で受け取れますが、先に Solana アドレス {0} に手数料用の 0.00001 SOL が必要です。",
+  "Couldn't reach Orien Network to cancel this. Try again in a moment.": "Orien Network に接続できず、キャンセルできませんでした。少し待ってからもう一度お試しください。",
   "This sale's secret was used before; it will start again with a new one.": "この売却のシークレットは使用済みです。新しいシークレットで最初からやり直します。",
   "This wallet could not be opened with the approval kept for this offer. Approve it again.": "このオファー用に保存された承認でウォレットを開けませんでした。もう一度承認してください。",
   "Paid: {0} SOL is on its way to your SOL address.": "支払い済み: {0} SOL があなたの SOL アドレスに送られています。",
@@ -444,5 +448,12 @@
   "Your order stopped. {0}": "注文が停止しました。{0}",
   "Bought {0} ORN for {1} SOL. They're in your wallet.": "{0} ORN を {1} SOL で購入しました。ウォレットに入っています。",
   "Cancelled": "キャンセル済み",
-  "Cancelling…": "キャンセル中…"
+  "Cancelling…": "キャンセル中…",
+  "Unlock your wallet to {0}.": "{0}には、ウォレットのロックを解除してください。",
+  "place a buy order for {0} ORN at {1} SOL": "{0} ORN の買い注文を {1} SOL で出す",
+  "sell {0} ORN into a buy order": "{0} ORN を買い注文に売る",
+  "lock {0} ORN for the buyer to finish your sale": "売りを完了させるため、買い手向けに {0} ORN をロックする",
+  "offer {0} ORN for {1} SOL": "{0} ORN を {1} SOL で売りに出す",
+  "buy {0} ORN from a sell offer": "売り注文から {0} ORN を買う",
+  "finish your swap on the swap board": "スワップボードでスワップを完了する"
 }

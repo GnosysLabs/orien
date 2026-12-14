@@ -298,7 +298,7 @@
   "Posted · waiting for a buyer. It can be taken while Orien Wallet is running.": "已发布 · 等待买家。只要此钱包保持打开，就可以被接单。",
   "Cancel order": "取消订单",
   "Paying from your wallet": "正在从你的钱包付款",
-  "Several offers were taken and paid from your wallet.": "已接受多个报价，并从你的钱包付款。",
+  "Several offers were taken. Your wallet pays each one from its Solana balance once the seller's ORN are locked for you.": "已接受多个报价。卖家的 ORN 为你锁定后，你的钱包会从其 Solana 余额逐笔付款。",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "本钱包用自己的 Solana 余额发送 SOL，无需复制或转账。",
   "Add {0} SOL to this wallet's Solana address": "向此钱包的 Solana 地址添加 {0} SOL",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "交易所需要最新版 Orien Wallet。请先更新：只需片刻，应用会自动重新打开。",
@@ -382,6 +382,10 @@
   "The seller has already locked the ORN for you, so this can't be cancelled now. It finishes by itself, or your SOL comes back.": "卖家已为你锁定 ORN，因此现在无法取消。它会自动完成，或者你的 SOL 会退回。",
   "The seller's wallet has already locked the ORN for you, so this take can't be cancelled now. It finishes by itself.": "卖家的钱包已为你锁定 ORN，因此现在无法取消这次购买。它会自动完成。",
   "the buyer didn't go on; your ORN come back when the lock ends": "买家没有继续；锁定结束后你的 ORN 会退回",
+  "the buyer didn't go on; none of your ORN were locked": "买家没有继续；你的 ORN 都没有被锁定",
+  "that part's time on Solana is shorter than your ORN lock would be": "该部分在 Solana 上的时间比你的 ORN 锁定时间短",
+  "The Market hasn't paid this part's SOL yet. Your wallet can claim it itself, but its Solana address {0} needs 0.00001 SOL for the fee first.": "市场尚未支付这部分的 SOL。你的钱包可以自行领取，但它的 Solana 地址 {0} 需要先有 0.00001 SOL 支付手续费。",
+  "Couldn't reach Orien Network to cancel this. Try again in a moment.": "无法连接到 Orien Network 以取消此项。请稍后再试。",
   "This sale's secret was used before; it will start again with a new one.": "此次出售的密钥之前已被使用；将用新密钥重新开始。",
   "This wallet could not be opened with the approval kept for this offer. Approve it again.": "无法用为此报价保存的授权打开此钱包。请重新批准。",
   "Paid: {0} SOL is on its way to your SOL address.": "已付款：{0} SOL 正在发往你的 SOL 地址。",
@@ -444,5 +448,12 @@
   "Your order stopped. {0}": "你的订单已停止。{0}",
   "Bought {0} ORN for {1} SOL. They're in your wallet.": "已以 {1} SOL 买入 {0} ORN。它们已在你的钱包中。",
   "Cancelled": "已取消",
-  "Cancelling…": "正在取消…"
+  "Cancelling…": "正在取消…",
+  "Unlock your wallet to {0}.": "请解锁钱包以{0}。",
+  "place a buy order for {0} ORN at {1} SOL": "以 {1} SOL 提交 {0} ORN 的买单",
+  "sell {0} ORN into a buy order": "将 {0} ORN 卖入买单",
+  "lock {0} ORN for the buyer to finish your sale": "为买家锁定 {0} ORN 以完成你的出售",
+  "offer {0} ORN for {1} SOL": "以 {1} SOL 报价出售 {0} ORN",
+  "buy {0} ORN from a sell offer": "从卖出报价买入 {0} ORN",
+  "finish your swap on the swap board": "在交换看板上完成你的兑换"
 }

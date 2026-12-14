@@ -298,7 +298,7 @@
   "Posted · waiting for a buyer. It can be taken while Orien Wallet is running.": "Размещено · ждём покупателя. Её можно принять, пока этот кошелёк открыт.",
   "Cancel order": "Отменить ордер",
   "Paying from your wallet": "Оплата из вашего кошелька",
-  "Several offers were taken and paid from your wallet.": "Несколько предложений приняты и оплачены из вашего кошелька.",
+  "Several offers were taken. Your wallet pays each one from its Solana balance once the seller's ORN are locked for you.": "Несколько предложений приняты. Ваш кошелёк оплатит каждое со своего баланса Solana, когда ORN продавца будут заблокированы для вас.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Этот кошелёк отправляет SOL со своего баланса Solana. Копировать и отправлять ничего не нужно.",
   "Add {0} SOL to this wallet's Solana address": "Пополните Solana-адрес этого кошелька на {0} SOL",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Для биржи нужна последняя версия Orien Wallet. Сначала обновите: это займёт мгновение, и приложение откроется само.",
@@ -382,6 +382,10 @@
   "The seller has already locked the ORN for you, so this can't be cancelled now. It finishes by itself, or your SOL comes back.": "Продавец уже заблокировал ORN для вас, поэтому отменить это уже нельзя. Обмен завершится сам, или ваши SOL вернутся.",
   "The seller's wallet has already locked the ORN for you, so this take can't be cancelled now. It finishes by itself.": "Кошелёк продавца уже заблокировал ORN для вас, поэтому эту покупку уже нельзя отменить. Она завершится сама.",
   "the buyer didn't go on; your ORN come back when the lock ends": "покупатель не продолжил; ваши ORN вернутся, когда закончится блокировка",
+  "the buyer didn't go on; none of your ORN were locked": "покупатель не продолжил; ни один из ваших ORN не был заблокирован",
+  "that part's time on Solana is shorter than your ORN lock would be": "время этой части в Solana короче, чем была бы блокировка ваших ORN",
+  "The Market hasn't paid this part's SOL yet. Your wallet can claim it itself, but its Solana address {0} needs 0.00001 SOL for the fee first.": "Маркет ещё не оплатил SOL за эту часть. Ваш кошелёк может забрать их сам, но сначала его адресу Solana {0} нужно 0,00001 SOL на комиссию.",
+  "Couldn't reach Orien Network to cancel this. Try again in a moment.": "Не удалось связаться с Orien Network, чтобы отменить это. Попробуйте ещё раз через минуту.",
   "This sale's secret was used before; it will start again with a new one.": "Секрет этой продажи уже использовался; она начнётся заново с новым.",
   "This wallet could not be opened with the approval kept for this offer. Approve it again.": "Не удалось открыть этот кошелёк с одобрением, сохранённым для этого предложения. Одобрите его снова.",
   "Paid: {0} SOL is on its way to your SOL address.": "Оплачено: {0} SOL уже в пути на ваш адрес SOL.",
@@ -444,5 +448,12 @@
   "Your order stopped. {0}": "Ваша заявка остановлена. {0}",
   "Bought {0} ORN for {1} SOL. They're in your wallet.": "Куплено {0} ORN за {1} SOL. Они в вашем кошельке.",
   "Cancelled": "Отменено",
-  "Cancelling…": "Отмена…"
+  "Cancelling…": "Отмена…",
+  "Unlock your wallet to {0}.": "Разблокируйте кошелёк, чтобы {0}.",
+  "place a buy order for {0} ORN at {1} SOL": "разместить ордер на покупку {0} ORN по цене {1} SOL",
+  "sell {0} ORN into a buy order": "продать {0} ORN по ордеру на покупку",
+  "lock {0} ORN for the buyer to finish your sale": "заблокировать {0} ORN, чтобы покупатель завершил вашу продажу",
+  "offer {0} ORN for {1} SOL": "предложить {0} ORN за {1} SOL",
+  "buy {0} ORN from a sell offer": "купить {0} ORN по предложению о продаже",
+  "finish your swap on the swap board": "завершить обмен на доске обменов"
 }

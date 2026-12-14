@@ -220,6 +220,8 @@ struct FakeMarket {
     mine: Mutex<Value>,
     /// Registering fails this many times first.
     fail_register: Mutex<u32>,
+    /// What reporting a fill answers, when it fails.
+    report_error: Mutex<Option<String>>,
 }
 
 impl Market for FakeMarket {
@@ -241,7 +243,10 @@ impl Market for FakeMarket {
     }
     fn report_book_fill(&self, part: i64, _lock_from: &str, lock_seq: u64) -> Result<Value> {
         self.reports.lock().unwrap().push((part, lock_seq));
-        Ok(Value::Null)
+        match self.report_error.lock().unwrap().clone() {
+            Some(error) => Err(error),
+            None => Ok(Value::Null),
+        }
     }
 }
 
@@ -256,11 +261,13 @@ struct FakeOrien {
     /// nothing waits at an earlier one.
     next: Mutex<u64>,
     gone: Mutex<bool>,
+    /// A lock this wallet signed that isn't final yet.
+    pending: Mutex<Option<(u64, [u8; 32])>>,
 }
 
 impl FakeOrien {
     fn new(signs: bool) -> FakeOrien {
-        FakeOrien { me: Hash32([5; 32]), signs, locks: Mutex::new(Vec::new()), claimed: Mutex::new(None), next: Mutex::new(7), gone: Mutex::new(false) }
+        FakeOrien { me: Hash32([5; 32]), signs, locks: Mutex::new(Vec::new()), claimed: Mutex::new(None), next: Mutex::new(7), gone: Mutex::new(false), pending: Mutex::new(None) }
     }
 }
 
@@ -305,6 +312,9 @@ impl Orien for FakeOrien {
     }
     fn sol_key(&self) -> Option<[u8; 32]> {
         self.signs.then_some([22; 32])
+    }
+    fn pending_lock(&self) -> Option<(u64, [u8; 32])> {
+        *self.pending.lock().unwrap()
     }
 }
 
@@ -595,10 +605,10 @@ fn find_my_funds_needs_nothing_but_the_wallet() {
     let refund = [4u8; 32];
     chain.pay(&refund, 1);
     // No file tells where to send it, and none was given.
-    assert_eq!(find_funds(&env, &owner, &keys, SCAN, None).unwrap_err(), "refund: needed");
+    assert_eq!(find_funds(&env, &owner, &keys, SCAN, None, None).unwrap_err(), "refund: needed");
     let sol = chain.connect();
     let env = Env { sol: &sol, ..env };
-    let found = find_funds(&env, &owner, &keys, SCAN, Some(&b58(&refund))).unwrap();
+    let found = find_funds(&env, &owner, &keys, SCAN, Some(&b58(&refund)), None).unwrap();
     assert_eq!(found.scanned, 200);
     assert_eq!(found.found_sol, show_sol(300_000_000));
     assert_eq!(found.returned_sol, show_sol(300_000_000 - 2 * FEE));
@@ -608,7 +618,7 @@ fn find_my_funds_needs_nothing_but_the_wallet() {
     // Nothing left to find the second time.
     let sol = chain.connect();
     let env = Env { sol: &sol, ..env };
-    assert_eq!(find_funds(&env, &owner, &keys, SCAN, Some(&b58(&refund))).unwrap().returned_sol, "0");
+    assert_eq!(find_funds(&env, &owner, &keys, SCAN, Some(&b58(&refund)), None).unwrap().returned_sol, "0");
 }
 
 /// An order still being paid keeps its SOL: the scan must not take it back mid-order.
@@ -626,9 +636,28 @@ fn find_my_funds_leaves_an_order_that_is_still_being_paid() {
     let keys = |i| w.order_key(i);
     let sol = chain.connect();
     let env = Env { sol: &sol, ..env };
-    let found = find_funds(&env, &owner, &keys, 10, None).unwrap();
+    let found = find_funds(&env, &owner, &keys, 10, None, None).unwrap();
     assert_eq!(found.returned_sol, "0");
     assert_eq!(chain.balance(&hex_key(&order)), 50_000_000);
+}
+
+#[test]
+fn find_my_funds_reaches_a_number_a_restored_wallet_jumped_to() {
+    // Files lost, a long history on Solana: a new order went to 1023, the
+    // tenth jump (0, 1, 3, 7… 1023), far past any run of empty addresses.
+    let dir = folder("find-jumped");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let keys = |i: u32| w.order_key(i);
+    let at = Keypair::from_secret(&keys(1023)).pubkey();
+    chain.pay(&at, 50_000_000);
+    let refund = [5u8; 32];
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    let found = find_funds(&env, &owner, &keys, SCAN, Some(&b58(&refund)), None).unwrap();
+    assert_ne!(found.returned_sol, "0");
+    assert_eq!(chain.balance(&at), 0);
 }
 
 // ---- The list ----------------------------------------------------------------------------
@@ -732,16 +761,24 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
     let seller_key = solana::address(&b58(&seller_pay)).unwrap();
     chain.set_book(
         &book_key,
-        book_bytes(&sample, ORN / 2, &[(0, 4, part_hash, seller_key, ORN / 2, 50_000_000, 1_800_000_000 + 7200)]),
+        book_bytes(&sample, ORN / 2, &[(0, 4, part_hash, seller_key, ORN / 2, 50_000_000, 1_800_000_000 + 4 * 3600)]),
     );
     let sol = chain.connect();
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
-    // Its number went to a payment signed just before (no lock at all): a
-    // new number, never a lock at a number already used.
+    // Its own lock was signed at 7 and isn't final yet: the account is past
+    // 7 and nothing waits there, but it is finished at 7, never signed again.
     *approving.next.lock().unwrap() = 9;
     *approving.gone.lock().unwrap() = true;
+    *approving.pending.lock().unwrap() = Some((7, part_hash));
+    step_all(&env, &approving, &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(only(&dir).lock_from, 7, "its own pending lock keeps its number");
+    // Another lock pending there (another sale's hash) doesn't hold it.
+    *approving.pending.lock().unwrap() = Some((7, [0x44; 32]));
+    // Its number went to a payment signed just before (no lock at all): a
+    // new number, never a lock at a number already used.
     step_all(&env, &approving, &owner, Path::new("test.wallet")).unwrap();
     assert_eq!(only(&dir).lock_from, 9);
+    *approving.pending.lock().unwrap() = None;
     *approving.gone.lock().unwrap() = false;
     // Without approval it stops before locking a single ORN, and says so.
     step_all(&env, &approving, &owner, Path::new("test.wallet")).unwrap();
@@ -756,14 +793,39 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
     step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
     assert_eq!(only(&dir).stage, OrderStage::ReportingFill);
     assert_eq!(signing.locks.lock().unwrap().len(), 1);
+    // The report went through but its answer was lost: the Market has it
+    // already and refuses it again. Not stuck: what the Market says counts.
+    *market.report_error.lock().unwrap() = Some("That part is no longer waiting for your ORN.".into());
+    *market.mine.lock().unwrap() = serde_json::json!({ "orders": [], "parts": [{ "id": 9, "state": "filled" }] });
     step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
     assert_eq!(market.reports.lock().unwrap().as_slice(), &[(9, 9)]);
     assert!(only(&dir).reported);
+    assert_eq!(only(&dir).problem, None);
+    *market.report_error.lock().unwrap() = None;
 
     // The buyer's ORN are claimed (the secret is out) and the SOL still
-    // waits on Solana: the seller claims it itself, once.
+    // waits on Solana: the Market pays it within moments, so at first the
+    // wallet only waits.
     let before = chain.sent();
     *signing.claimed.lock().unwrap() = Some([0x44; 32]);
+    *approving.claimed.lock().unwrap() = Some([0x44; 32]);
+    approving.locks.lock().unwrap().push(9);
+    step_all(&env, &approving, &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!((chain.sent(), only(&dir).problem.clone()), (before, None));
+    // Two minutes on, still not paid: the seller claims it itself, which
+    // needs the wallet open (the background steps ask for the approval).
+    chain.0.lock().unwrap().time += 121;
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    step_all(&env, &approving, &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(only(&dir).problem.as_deref(), Some(APPROVAL));
+    // Open, but its Solana address can't pay the fee: says so.
+    step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
+    assert!(only(&dir).problem.as_deref().is_some_and(|p| p.contains("0.00001 SOL")), "{:?}", only(&dir).problem);
+    assert_eq!(chain.sent(), before);
+    chain.pay(&Keypair::from_secret(&[22; 32]).pubkey(), 1_000_000);
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
     step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
     assert_eq!(chain.sent(), before + 1, "the seller's own claim");
     step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
@@ -807,6 +869,24 @@ fn a_part_whose_time_is_nearly_up_is_never_locked() {
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
     step_all(&env, &orien, &owner, Path::new("test.wallet")).unwrap();
     assert!(matches!(only(&dir).stage, OrderStage::Cancelled { .. }));
+    assert!(orien.locks.lock().unwrap().is_empty());
+
+    // An hour left (an order made with a one-hour window): enough to settle,
+    // but the ORN lock (two epochs) could outlast it, so the buyer could take
+    // the ORN after the SOL went back. Never locked.
+    let dir = folder("sell-short-window");
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    chain.set_book(&book_key, book_bytes(&sample, ORN, &[]));
+    let orien = FakeOrien::new(true);
+    fill_book_order(&env, &orien, &owner, Path::new("test.wallet"), 12, &b58(&book_key), ORN / 2, &buyer_orien, None, &b58(&seller_pay)).unwrap();
+    chain.set_book(&book_key, book_bytes(&sample, ORN / 2, &[(0, 1, part_hash, seller_pay, ORN / 2, 50_000_000, 1_800_000_000 + 3600)]));
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    step_all(&env, &orien, &owner, Path::new("test.wallet")).unwrap();
+    match only(&dir).stage {
+        OrderStage::Cancelled { why } => assert!(why.contains("shorter than your ORN lock"), "{why}"),
+        other => panic!("{other:?}"),
+    }
     assert!(orien.locks.lock().unwrap().is_empty());
 }
 
@@ -960,17 +1040,17 @@ fn the_background_scan_runs_when_due_returns_the_sol_and_tells_once() {
     let refund = [1u8; 32];
     chain.pay(&refund, 1_000_000_000);
     // Nothing stranded: quiet, and it is not asked again for hours.
-    assert!(auto_scan(&env, &owner, &keys, Some(&b58(&refund)), true).unwrap().is_none());
+    assert!(auto_scan(&env, &owner, &keys, Some(&b58(&refund)), None, true).unwrap().is_none());
     assert!(take_recovered(&dir, &owner).is_none());
     // SOL lands at an old address (index 7) after a lost list.
     chain.pay(&Keypair::from_secret(&w.order_key(7)).pubkey(), 40_000_000);
     let sol = chain.connect();
     let env = Env { sol: &sol, ..env };
     // Too soon: left alone.
-    assert!(auto_scan(&env, &owner, &keys, Some(&b58(&refund)), false).unwrap().is_none());
+    assert!(auto_scan(&env, &owner, &keys, Some(&b58(&refund)), None, false).unwrap().is_none());
     assert_eq!(chain.balance(&Keypair::from_secret(&w.order_key(7)).pubkey()), 40_000_000);
     // Unlocked again (first since unlock): found and sent back.
-    let found = auto_scan(&env, &owner, &keys, Some(&b58(&refund)), true).unwrap().unwrap();
+    let found = auto_scan(&env, &owner, &keys, Some(&b58(&refund)), None, true).unwrap().unwrap();
     assert_eq!(found.returned_sol, show_sol(40_000_000 - FEE));
     assert_eq!(chain.balance(&refund), 1_000_000_000 + 40_000_000 - FEE);
     // Told once.
@@ -990,7 +1070,7 @@ fn a_scan_stops_after_a_run_of_empty_addresses() {
     let keys = |i| w.order_key(i);
     // Far past the gap: not looked at (a scan of 300 stops after the first hundred).
     chain.pay(&Keypair::from_secret(&w.order_key(250)).pubkey(), 40_000_000);
-    let found = find_funds(&env, &owner, &keys, SCAN, Some(&b58(&[1; 32]))).unwrap();
+    let found = find_funds(&env, &owner, &keys, SCAN, Some(&b58(&[1; 32])), None).unwrap();
     assert_eq!(found.scanned, 100);
     assert_eq!(found.returned_sol, "0");
     // Within reach of the last address in use: found.
@@ -998,7 +1078,7 @@ fn a_scan_stops_after_a_run_of_empty_addresses() {
     chain.pay(&Keypair::from_secret(&w.order_key(90)).pubkey(), 40_000_000);
     let sol = chain.connect();
     let env = Env { sol: &sol, ..env };
-    let found = find_funds(&env, &owner, &keys, SCAN, Some(&b58(&[1; 32]))).unwrap();
+    let found = find_funds(&env, &owner, &keys, SCAN, Some(&b58(&[1; 32])), None).unwrap();
     assert!(found.scanned >= 200, "{}", found.scanned);
     assert_eq!(found.returned_sol, show_sol(2 * (40_000_000 - FEE)));
 }
@@ -1294,7 +1374,7 @@ fn devnet_end_to_end() {
     fs::remove_file(&list).unwrap();
     let _ = fs::remove_file(dir.join("funded-orders-keys.jsonl"));
     let before = balance(&refund);
-    let found = find_funds(&env, &owner, &keys, SCAN, Some(&solana::text(&refund.pubkey()))).unwrap();
+    let found = find_funds(&env, &owner, &keys, SCAN, Some(&solana::text(&refund.pubkey())), None).unwrap();
     println!("  scanned {} addresses, found {} SOL, returned {} SOL to {:?}", found.scanned, found.found_sol, found.returned_sol, found.to);
     live_wait("the found SOL at the refund address", || balance(&refund) > before + 50_000_000);
     assert_eq!(balance_of(&sol, &one_time), 0);
@@ -1314,7 +1394,7 @@ fn balance_of(sol: &Solana, key: &Pubkey) -> u64 {
 /// the swap's lock); when what's needed went up while it still sits there,
 /// only the difference is sent.
 #[test]
-fn a_landed_payment_is_topped_up_only_while_it_still_sits_there() {
+fn a_landed_payment_is_never_paid_again() {
     let chain = Chain::new();
     let own = [61u8; 32];
     let to_key = [62u8; 32];
@@ -1326,14 +1406,14 @@ fn a_landed_payment_is_topped_up_only_while_it_still_sits_there() {
     assert_eq!(pay_once(&sol, &own, &to, 40_000_000, &mut paid).unwrap(), 0);
     assert_eq!(chain.sent(), 1);
     assert_eq!(chain.balance(&to), 40_000_000);
-    // What's needed went up, and the payment is still there: the difference only.
-    let sol = chain.connect();
-    pay_once(&sol, &own, &to, 45_000_000, &mut paid).unwrap();
-    assert_eq!(chain.sent(), 2);
-    assert_eq!(chain.balance(&to), 45_000_000);
-    // It moved on into the lock: never paid again, whatever is asked.
+    // The lock was made and a little stayed behind (rent, fees): that
+    // looks like a short payment, and is never paid again.
     chain.empty(&to);
+    chain.pay(&to, 2_000_000);
     let sol = chain.connect();
+    pay_once(&sol, &own, &to, 40_000_000, &mut paid).unwrap();
+    assert_eq!(chain.sent(), 1, "never twice");
+    // Nor when more is needed than was paid: the order asks for it instead.
     pay_once(&sol, &own, &to, 60_000_000, &mut paid).unwrap();
-    assert_eq!(chain.sent(), 2, "never twice");
+    assert_eq!(chain.sent(), 1, "never twice");
 }

@@ -99,6 +99,10 @@ struct Ledger<'a> {
     /// the same number in between. None: the command running this already
     /// holds it.
     root: Option<std::path::PathBuf>,
+    /// How long to wait for that lock, in quarter seconds: a command the
+    /// person is watching waits ten seconds; background steps, which hold
+    /// a list meanwhile, a second, then try next round.
+    waits: u32,
     /// The open wallet's own Solana key, for fees of claims it sends itself.
     sol_key: Option<Zeroizing<[u8; 32]>>,
 }
@@ -116,6 +120,7 @@ impl<'a> Ledger<'a> {
                 _ => None,
             },
             signing: signing.map(Mutex::new),
+            waits: 40,
             root: Some(profile.root.clone()),
         }
     }
@@ -132,7 +137,7 @@ impl<'a> Ledger<'a> {
         // for it, then leave this one for the next round.
         let mut held = None;
         if let Some(root) = &self.root {
-            for _ in 0..40 {
+            for _ in 0..self.waits {
                 match crate::payments::lock_profile(root) {
                     Ok(lock) => {
                         held = Some(lock);
@@ -145,6 +150,10 @@ impl<'a> Ledger<'a> {
                 anyhow::bail!("this wallet is busy with another payment; trying again shortly");
             }
         }
+        // Opened before the lock was ours: another payment may have signed
+        // since. Signed from what the file says now (the lock is held here,
+        // or by the command running this).
+        wallet.reload()?;
         let sent = send::send_order_at(self.client, &mut wallet, self.fees, kind.clone(), to, amount, at).map_err(anyhow::Error::msg)?;
         // That finished an earlier payment instead: now send this one.
         if sent.earlier {
@@ -217,6 +226,14 @@ impl Orien for Ledger<'_> {
     }
     fn sol_key(&self) -> Option<[u8; 32]> {
         self.sol_key.as_deref().copied()
+    }
+    fn pending_lock(&self) -> Option<(u64, [u8; 32])> {
+        let signing = self.signing.as_ref()?.lock().unwrap_or_else(|e| e.into_inner());
+        let signed = signing.pending()?;
+        match signed.order.kind {
+            Kind::Lock { hash, .. } => Some((signed.order.seq, hash)),
+            _ => None,
+        }
     }
     fn claim(&self, lock: &LockRef, payee: &Hash32, amount: u64, secret: [u8; 32]) -> anyhow::Result<()> {
         self.send(Kind::Claim { from: lock.from, seq: lock.seq, secret }, *payee, amount, None)?;
@@ -297,6 +314,8 @@ fn unlocked_in(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str
 }
 
 fn unlocked_now(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str, password: Option<String>) -> Result<(Wallet, Option<Zeroizing<String>>)> {
+    // In the person's language, as the alerts are (`exchange_alert_language`).
+    let prompt = &alert_text(prompt);
     authenticate(prompt).map_err(|_| "Approval cancelled.".to_string())?;
     check_session(app.clone(), generation)?;
     let owner = profile.address.to_string();
@@ -313,7 +332,7 @@ fn unlocked_now(app: &AppHandle, generation: u64, profile: &Profile, prompt: &st
             }
             // Nothing remembered (or what was is out of date): ask here, in
             // the native prompt, which carries the remember choice.
-            let (entered, remember) = match crate::device::payment_password(app, format!("Unlock your wallet to {prompt}.")) {
+            let (entered, remember) = match crate::device::payment_password(app, alert_text(&format!("Unlock your wallet to {prompt}."))) {
                 Ok(answer) => answer,
                 Err(e) if e == "unavailable" => return Err(open_error(open).into()),
                 Err(_) => return Err("Approval cancelled.".into()),
@@ -348,7 +367,7 @@ fn open_granted<'a>(ctx: &'a Context, client: &'a Client, password: Option<&str>
     let fee_secret = reader.solana_secret();
     let own_secret = reader.solana_devnet_secret();
     Some(offers::Granted {
-        orien: Box::new(Ledger::new(client, &ctx.profile, Some(Signing::Here(signing)))),
+        orien: Box::new(Ledger { waits: 4, ..Ledger::new(client, &ctx.profile, Some(Signing::Here(signing))) }),
         order_key: Box::new(move |i| reader.order_key(i)),
         fee_secret,
         own_secret,
@@ -397,8 +416,8 @@ fn scan_quietly(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet) {
         }
     };
     let keys = |i: u32| wallet.order_key(i);
-    let own = ctx.profile.solana_address();
-    let _ = exchange::auto_scan(&ctx.env(), owner, &keys, own.as_deref(), first);
+    let (own, secret) = own_sol(&ctx.profile, wallet);
+    let _ = exchange::auto_scan(&ctx.env(), owner, &keys, Some(&own), Some(secret), first);
 }
 
 async fn run<T: Send + 'static>(app: AppHandle, generation: u64, work: impl FnOnce(&AppHandle) -> Result<T> + Send + 'static) -> Result<T> {
@@ -679,7 +698,10 @@ fn step_with(app: &AppHandle, ctx: Context, generation: u64, owner: &str) -> Res
     // with the approval kept when it was placed.
     for order in all.iter().filter(|o| o.self_pay && o.stage == OrderStage::Funding && o.belongs_to(&owner, &ctx.profile.file)) {
         let password = match order.key_index {
-            Some(index) => approval::approved(&ctx.profile.root, exchange::order_approval(index, &ctx.profile.file), 0, &ctx.profile.file),
+            // Kept by its number alone before exchange.16 (`-1 - index`):
+            // still found, filed under this wallet either way.
+            Some(index) => approval::approved(&ctx.profile.root, exchange::order_approval(index, &ctx.profile.file), 0, &ctx.profile.file)
+                .or_else(|| approval::approved(&ctx.profile.root, -1 - i64::from(index), 0, &ctx.profile.file)),
             None => None,
         };
         let password = password.or_else(|| Wallet::open(&ctx.profile.file, None).ok().map(|_| None));
@@ -706,7 +728,11 @@ fn step_with(app: &AppHandle, ctx: Context, generation: u64, owner: &str) -> Res
             && let Ok(wallet) = Wallet::open(&ctx.profile.file, password.as_deref())
             && wallet.address() == ctx.profile.address
         {
-            let signing = Ledger::new(&client, &ctx.profile, Some(Signing::Here(wallet)));
+            // The wallet's signing lock first, outside the order list: a
+            // busy wallet (another payment signing) waits for the next round
+            // rather than hold the list for seconds.
+            let Ok(_writer) = crate::payments::lock_profile(&ctx.profile.root) else { break };
+            let signing = Ledger::under_writer(&client, &ctx.profile, Signing::Here(wallet));
             let _ = exchange::step_all(&env, &signing, &owner, &ctx.profile.file);
             locked = true;
             break;
@@ -1321,6 +1347,10 @@ pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String,
             }
         }
         let keys = |i: u32| wallet.order_key(i);
+        // Approved before the board hears of it: if the take goes through
+        // but this command fails after, the step that finds it on the board
+        // pays it with this approval (or gives it back without one).
+        approval::approve(&ctx.profile.root, offer, units, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
         let started = offers::take_offer(&ctx.env(), &owner, &ctx.profile.file, offer, units, &refund, &keys)?;
         // Approved at taking, as in 1.x: claiming the ORN later needs no prompt.
         approval::approve(&ctx.profile.root, started.offer, started.orn, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));

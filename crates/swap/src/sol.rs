@@ -485,7 +485,8 @@ impl SolSwap {
         // This swap's own lock would still be waiting (its secret is only
         // ever shown after it), so it can't be this swap's.
         let next = orien.next_seq()?;
-        if next > self.lock_from && orien.still_waiting(&lock)? == Some(false) && self.lock.is_none() {
+        let own_pending = orien.pending_lock() == Some((self.lock_from, self.hash));
+        if next > self.lock_from && !own_pending && orien.still_waiting(&lock)? == Some(false) && self.lock.is_none() {
             self.lock_from = next;
             return Ok(());
         }
@@ -667,13 +668,15 @@ impl SolSwap {
                 Ok(())
             }
             Ok(Some(_)) => Ok(()),
-            // Refused, or lost: back to waiting for the money, which checks
-            // whether the lock is there after all before locking again.
-            Err(_) => {
+            // Refused: back to waiting for the money, which checks whether
+            // the lock is there after all before locking again.
+            Err(error) if solana::refused(&error) => {
                 self.stage = SolStage::WaitingForPayment;
                 Ok(())
             }
-            Ok(None) => {
+            // Solana couldn't be asked: not known either way, so as if
+            // not seen yet.
+            Err(_) | Ok(None) => {
                 if sol.time()? >= sent_at + RESEND_SECONDS {
                     self.stage = SolStage::WaitingForPayment;
                 }

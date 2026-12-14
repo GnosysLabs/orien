@@ -298,7 +298,7 @@
   "Posted · waiting for a buyer. It can be taken while Orien Wallet is running.": "पोस्ट की गई · खरीदार का इंतज़ार। यह वॉलेट खुला रहने तक इसे लिया जा सकता है।",
   "Cancel order": "ऑर्डर रद्द करें",
   "Paying from your wallet": "आपके वॉलेट से भुगतान हो रहा है",
-  "Several offers were taken and paid from your wallet.": "कई ऑफ़र लिए गए और आपके वॉलेट से चुकाए गए।",
+  "Several offers were taken. Your wallet pays each one from its Solana balance once the seller's ORN are locked for you.": "कई ऑफ़र लिए गए। विक्रेता के ORN आपके लिए लॉक होते ही आपका वॉलेट हर एक का भुगतान अपने Solana बैलेंस से करता है।",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "यह वॉलेट अपने Solana बैलेंस से SOL भेजता है। कुछ कॉपी या भेजना नहीं है।",
   "Add {0} SOL to this wallet's Solana address": "इस वॉलेट के Solana पते पर {0} SOL जोड़ें",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "एक्सचेंज के लिए सबसे नया Orien Wallet चाहिए। पहले अपडेट करें: इसमें बस एक पल लगता है, और ऐप अपने आप फिर से खुल जाता है।",
@@ -382,6 +382,10 @@
   "The seller has already locked the ORN for you, so this can't be cancelled now. It finishes by itself, or your SOL comes back.": "विक्रेता ने आपके लिए ORN पहले ही लॉक कर दिए हैं, इसलिए इसे अब रद्द नहीं किया जा सकता। यह अपने आप पूरा होगा, या आपके SOL वापस आ जाएँगे।",
   "The seller's wallet has already locked the ORN for you, so this take can't be cancelled now. It finishes by itself.": "विक्रेता के वॉलेट ने आपके लिए ORN पहले ही लॉक कर दिए हैं, इसलिए इसे अब रद्द नहीं किया जा सकता। यह अपने आप पूरा होगा।",
   "the buyer didn't go on; your ORN come back when the lock ends": "खरीदार आगे नहीं बढ़ा; लॉक खत्म होने पर आपके ORN वापस आ जाएँगे",
+  "the buyer didn't go on; none of your ORN were locked": "खरीदार आगे नहीं बढ़ा; आपके कोई ORN लॉक नहीं हुए",
+  "that part's time on Solana is shorter than your ORN lock would be": "Solana पर उस हिस्से का समय आपके ORN लॉक से छोटा है",
+  "The Market hasn't paid this part's SOL yet. Your wallet can claim it itself, but its Solana address {0} needs 0.00001 SOL for the fee first.": "मार्केट ने इस हिस्से का SOL अभी नहीं चुकाया है। आपका वॉलेट उसे खुद क्लेम कर सकता है, पर पहले उसके Solana पते {0} को शुल्क के लिए 0.00001 SOL चाहिए।",
+  "Couldn't reach Orien Network to cancel this. Try again in a moment.": "इसे रद्द करने के लिए Orien Network तक पहुँचा नहीं जा सका। थोड़ी देर में फिर कोशिश करें।",
   "This sale's secret was used before; it will start again with a new one.": "इस बिक्री का सीक्रेट पहले इस्तेमाल हो चुका है; यह नए सीक्रेट के साथ फिर शुरू होगी।",
   "This wallet could not be opened with the approval kept for this offer. Approve it again.": "इस प्रस्ताव के लिए रखी गई मंज़ूरी से यह वॉलेट नहीं खुल सका। फिर से मंज़ूरी दें।",
   "Paid: {0} SOL is on its way to your SOL address.": "भुगतान हुआ: {0} SOL आपके SOL पते पर आ रहे हैं।",
@@ -444,5 +448,12 @@
   "Your order stopped. {0}": "आपका ऑर्डर रुक गया। {0}",
   "Bought {0} ORN for {1} SOL. They're in your wallet.": "{0} ORN, {1} SOL में खरीदे गए। ये आपके वॉलेट में हैं।",
   "Cancelled": "रद्द किया गया",
-  "Cancelling…": "रद्द हो रहा है…"
+  "Cancelling…": "रद्द हो रहा है…",
+  "Unlock your wallet to {0}.": "{0} के लिए वॉलेट अनलॉक करें।",
+  "place a buy order for {0} ORN at {1} SOL": "{1} SOL पर {0} ORN का खरीद ऑर्डर देने",
+  "sell {0} ORN into a buy order": "खरीद ऑर्डर में {0} ORN बेचने",
+  "lock {0} ORN for the buyer to finish your sale": "खरीदार को आपकी बिक्री पूरी करने देने हेतु {0} ORN लॉक करने",
+  "offer {0} ORN for {1} SOL": "{1} SOL के लिए {0} ORN का ऑफ़र देने",
+  "buy {0} ORN from a sell offer": "बिक्री ऑफ़र से {0} ORN खरीदने",
+  "finish your swap on the swap board": "स्वैप बोर्ड पर अपना स्वैप पूरा करने"
 }

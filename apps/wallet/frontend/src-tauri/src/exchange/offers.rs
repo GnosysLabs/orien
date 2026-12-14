@@ -132,6 +132,11 @@ fn needs_signing(kept: &Kept) -> bool {
         // isn't opened for them (each opening costs a second of work).
         (Role::Seller, SolStage::Preparing) => true,
         (Role::Buyer, SolStage::ClaimingOrn) => true,
+        // Paid: the seller claims the ORN for the buyer a few minutes on, so
+        // they arrive even with the buyer's wallet closed (1.x).
+        (Role::Seller, SolStage::Done) => {
+            !kept.swap.orn_delivered && kept.swap.paid_at.is_some_and(|paid| super::now() as i64 >= paid + orien_swap::sol::DELIVER_AFTER_SECONDS)
+        }
         _ => false,
     }
 }
@@ -383,8 +388,13 @@ pub fn allocate_take(env: &Env, owner: &str, lists: &Lists, refund: &str, offer:
     for _ in 0..64 {
         let keys = offer_keys(order_key(index));
         let (one_time, lock) = (Keypair::from_secret(&keys.one_time).pubkey(), Keypair::from_secret(&keys.lock).pubkey());
-        let busy = env.sol.balance(&one_time).map_err(|e| format!("Could not reach Solana: {e}"))? > 0
-            || env.sol.lock(&lock).map_err(|e| format!("Could not reach Solana: {e}"))?.is_some();
+        let reach = |e: anyhow::Error| format!("Could not reach Solana: {e}");
+        // Used once and emptied since (a lost journal): its history stays,
+        // and its keys (and lock secret) must never come up again.
+        let busy = env.sol.balance(&one_time).map_err(reach)? > 0
+            || env.sol.lock(&lock).map_err(reach)?.is_some()
+            || env.sol.ever_used(&one_time).map_err(reach)?
+            || env.sol.ever_used(&lock).map_err(reach)?;
         if !busy {
             write_used(
                 env.dir,
@@ -421,7 +431,9 @@ pub const PROBE: u32 = 20;
 /// else `fallback`). Signs nothing but the plain transfer from the one-time
 /// address, which its key (from the 24 words) allows; a take still being
 /// paid or run is left alone. Safe to run again: an empty address sends nothing.
-pub fn find_funds(env: &Env, owner: &str, order_key: &(dyn Fn(u32) -> [u8; 32] + Sync), fallback: Option<&Pubkey>) -> Result<Found> {
+/// `payer`: this wallet's own Solana key, for the fee of a lock whose
+/// one-time address holds too little to pay it.
+pub fn find_funds(env: &Env, owner: &str, order_key: &(dyn Fn(u32) -> [u8; 32] + Sync), fallback: Option<&Pubkey>, payer: Option<[u8; 32]>) -> Result<Found> {
     with_lists(env.dir, |lists| {
         let used = journal(env.dir);
         let mine: Vec<&Used> = used.iter().filter(|j| j.owner == owner && j.cluster == env.cluster).collect();
@@ -482,7 +494,7 @@ pub fn find_funds(env: &Env, owner: &str, order_key: &(dyn Fn(u32) -> [u8; 32] +
                     let taken = Taken { index, one_time: hex32(&keys.one_time), lock: hex32(&keys.lock) };
                     if balance > 0 && !busy.contains(&Keypair::from_secret(&keys.one_time).pubkey()) {
                         let mut sent = None;
-                        match reclaim_lock(env.sol, &taken, refund_of(index).as_ref(), &mut sent, &mut || None) {
+                        match reclaim_lock(env.sol, &taken, refund_of(index).as_ref(), &mut sent, &mut || payer) {
                             Ok(true) => found.signatures.extend(sent.map(|(signature, _)| signature)),
                             Ok(false) => {}
                             Err(_) => found.failed += 1,
@@ -854,6 +866,24 @@ fn adopt_pending(env: &Env, owner: &str, lists: &mut Lists, mine: &Value) {
         });
         match found {
             Some(item) => {
+                let id = item["offer"]["id"].as_i64().unwrap_or(asked);
+                let orn = item["offer"]["orn"].as_u64().unwrap_or(link.orn);
+                // Paid with the approval given for the take. Without one
+                // (it never got that far), it goes back on the board rather
+                // than leave the seller's ORN locked for a take nobody pays.
+                match approval::approved(env.dir, id, orn, &link.wallet).or_else(|| approval::approved(env.dir, asked, orn, &link.wallet)) {
+                    Some(password) => approval::approve(env.dir, id, orn, &link.wallet, password.as_deref()),
+                    None => {
+                        let state = item["offer"]["state"].as_str();
+                        if state == Some("held") && env.market.board_post(&format!("swaps/{id}/release"), json!({})).is_ok() {
+                            lists.links.links[li].finished = true;
+                            continue;
+                        }
+                        if state == Some("held") {
+                            continue; // asked again next step
+                        }
+                    }
+                }
                 let lamports = item["offer"]["lamports"].as_u64().unwrap_or(0);
                 let link = &mut lists.links.links[li];
                 link.offer = item["offer"]["id"].as_i64().unwrap_or(asked);
@@ -1063,20 +1093,11 @@ pub fn take_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64, orn: u
         });
         Ok(())
     })?;
-    let drop_pending = || {
-        let _ = with_lists(env.dir, |lists| {
-            lists.links.links.retain(|l| !(l.pending && l.taken.as_ref().is_some_and(|t| t.index == index)));
-            Ok(())
-        });
-    };
     let answer = env.market.board_post(&format!("swaps/{offer}/take"), json!({ "address": owner, "swap_version": 4, "orn": orn }));
-    let answer = match answer {
-        Ok(a) => a,
-        Err(e) => {
-            drop_pending();
-            return Err(e);
-        }
-    };
+    // On an error the take may still have reached the board (its answer
+    // lost): the pending link stays, and the steps find it there or let it
+    // go after ten minutes.
+    let answer = answer?;
     let part = &answer["swap"]["offer"];
     let id = part["id"].as_i64().unwrap_or(offer);
     let orn = part["orn"].as_u64().unwrap_or(orn);
@@ -1139,10 +1160,17 @@ pub fn cancel_offer(env: &Env, owner: &str, offer: i64) -> Result<()> {
         // The Market lets the seller go first, so their wallet doesn't lock
         // ORN for nobody and the buyer isn't counted for walking away.
         // Refused once the seller's ORN are locked: then the swap goes on.
-        if let Err(error) = env.market.board_post(&format!("swaps/{offer}/release"), json!({}))
-            && error.contains("already locking")
-        {
-            return Err("The seller's wallet has already locked the ORN for you, so this take can't be cancelled now. It finishes by itself.".into());
+        if let Err(error) = env.market.board_post(&format!("swaps/{offer}/release"), json!({})) {
+            if error.contains("already locking") {
+                return Err("The seller's wallet has already locked the ORN for you, so this take can't be cancelled now. It finishes by itself.".into());
+            }
+            // Not heard: the take would stay held on the Market, and the
+            // seller might still lock for it. Asked again rather than cancelled
+            // here alone. (A Market without `release` refuses it: then the
+            // take is let go as before, and the hold lapses by itself.)
+            if error.contains("can't be reached") {
+                return Err("Couldn't reach Orien Network to cancel this. Try again in a moment.".into());
+            }
         }
         if let Some(taken) = &link.taken {
             let from = key_from_hex(&taken.one_time)?;
@@ -1264,13 +1292,24 @@ fn drive(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, lists: &
         {
             let taker = item["taker_wallet"].as_str().unwrap_or_default();
             let same_buyer = lists.kept[index].swap.buyer.to_string() == taker;
-            if state == "open" && lists.kept[index].swap.lock.is_none() {
+            // Whether this swap's ORN may be locked already: recorded, or
+            // signed and not final, or something waiting at its number (a
+            // lock whose answer was lost). Then it is never dropped (the
+            // board may also have been read before the take): it goes on,
+            // and ends by itself if the buyer has really gone.
+            let swap = &lists.kept[index].swap;
+            let at = LockRef { from: orien.me(), seq: swap.lock_from };
+            let maybe_locked = swap.lock.is_some()
+                || orien.pending_lock() == Some((swap.lock_from, swap.hash))
+                || orien.still_waiting(&at).map_or(true, |w| w != Some(false));
+            if state == "open" && !maybe_locked {
                 let gone = lists.kept[index].id.clone();
                 lists.kept.retain(|k| k.id != gone);
                 lists.links.links[li].swap = None;
                 ki = None;
             } else if state == "held" && !same_buyer {
-                lists.kept[index].swap.stage = SolStage::Cancelled { why: "the buyer didn't go on; your ORN come back when the lock ends".into() };
+                let why = if maybe_locked { "the buyer didn't go on; your ORN come back when the lock ends" } else { "the buyer didn't go on; none of your ORN were locked" };
+                lists.kept[index].swap.stage = SolStage::Cancelled { why: why.into() };
                 lists.links.links[li].swap = None;
                 ki = None;
             }
@@ -1520,9 +1559,12 @@ pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, appro
                 super::load(env.dir)
                     .iter()
                     .filter(|o| !o.finished())
-                    .filter_map(|o| match o.role {
-                        OrderRole::Buyer => o.key_index.zip(o.wallet.as_deref()).map(|(i, w)| super::order_approval(i, w)),
-                        OrderRole::Seller => Some(super::sale_approval(&o.id)),
+                    .flat_map(|o| match o.role {
+                        // Its approval as kept now, and as kept before exchange.16.
+                        OrderRole::Buyer => o.key_index.map_or(vec![], |i| {
+                            o.wallet.as_deref().map(|w| super::order_approval(i, w)).into_iter().chain([-1 - i64::from(i)]).collect()
+                        }),
+                        OrderRole::Seller => vec![super::sale_approval(&o.id)],
                     }),
             );
             approval::keep_only(env.dir, &live);

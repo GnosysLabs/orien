@@ -73,6 +73,10 @@ export const engineTexts = [
   "The seller has already locked the ORN for you, so this can't be cancelled now. It finishes by itself, or your SOL comes back.",
   "The seller's wallet has already locked the ORN for you, so this take can't be cancelled now. It finishes by itself.",
   "the buyer didn't go on; your ORN come back when the lock ends",
+  "the buyer didn't go on; none of your ORN were locked",
+  "that part's time on Solana is shorter than your ORN lock would be",
+  "The Market hasn't paid this part's SOL yet. Your wallet can claim it itself, but its Solana address {0} needs 0.00001 SOL for the fee first.",
+  "Couldn't reach Orien Network to cancel this. Try again in a moment.",
   "This sale's secret was used before; it will start again with a new one.",
   'This wallet could not be opened with the approval kept for this offer. Approve it again.',
   'Locking your ORN for the buyer.',
@@ -148,6 +152,14 @@ export const engineTexts = [
   'Your order stopped.',
   'Your order stopped. {0}',
   "Bought {0} ORN for {1} SOL. They're in your wallet.",
+  // exchange_cmd.rs: the Mac and Windows approval prompts
+  'Unlock your wallet to {0}.',
+  'place a buy order for {0} ORN at {1} SOL',
+  'sell {0} ORN into a buy order',
+  'lock {0} ORN for the buyer to finish your sale',
+  'offer {0} ORN for {1} SOL',
+  'buy {0} ORN from a sell offer',
+  'finish your swap on the swap board',
 ] as const;
 
 type Labels = Pack['labels'];

@@ -562,7 +562,7 @@ impl Solana {
     pub fn landed(&self, signature: &str) -> Result<Option<Landed>> {
         let Some(status) = self.transaction_status(signature)? else { return Ok(None) };
         if let Some(error) = status.error {
-            bail!("Solana refused the transaction: {error}");
+            bail!("{REFUSED}: {error}");
         }
         Ok(Some(status.level))
     }
@@ -790,6 +790,14 @@ pub fn claim(program: &Pubkey, lock: &Pubkey, terms: &Lock, secret: &[u8; 32]) -
 }
 
 /// orien-lock: everything back to the buyer, after the deadline.
+const REFUSED: &str = "Solana refused the transaction";
+
+/// Whether a `landed` error says Solana refused the transaction, rather
+/// than that Solana couldn't be asked: only then is it known not to land.
+pub fn refused(error: &anyhow::Error) -> bool {
+    error.to_string().starts_with(REFUSED)
+}
+
 pub fn refund(program: &Pubkey, lock: &Pubkey, terms: &Lock) -> Instruction {
     Instruction { program: *program, accounts: vec![(*lock, false, true), (terms.buyer, false, true)], data: vec![2] }
 }

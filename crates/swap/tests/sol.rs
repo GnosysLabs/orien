@@ -24,6 +24,8 @@ struct Ledger {
     revealed: HashMap<(Hash32, u64), [u8; 32]>,
     balances: HashMap<Hash32, u64>,
     next_seq: HashMap<Hash32, u64>,
+    /// A lock each wallet signed that isn't final yet.
+    pending: HashMap<Hash32, (u64, [u8; 32])>,
 }
 
 impl Ledger {
@@ -81,6 +83,9 @@ impl Orien for Side {
     }
     fn still_waiting(&self, lock: &LockRef) -> Result<Option<bool>> {
         Ok(Some(self.ledger.borrow().escrows.contains_key(&(lock.from, lock.seq))))
+    }
+    fn pending_lock(&self) -> Option<(u64, [u8; 32])> {
+        self.ledger.borrow().pending.get(&self.me).copied()
     }
     fn claim(&self, lock: &LockRef, payee: &Hash32, amount: u64, secret: [u8; 32]) -> Result<()> {
         let mut l = self.ledger.borrow_mut();
@@ -455,6 +460,23 @@ fn a_seller_whose_lock_number_went_to_another_payment_locks_as_the_next() {
     w.pay(&buyer.pay_address().unwrap(), buyer.to_pay);
     w.step(&mut seller, &mut buyer, 6);
     assert_eq!((buyer.stage.clone(), seller.stage.clone()), (SolStage::Done, SolStage::Done));
+}
+
+#[test]
+fn a_seller_whose_own_lock_is_not_final_yet_never_locks_twice() {
+    let w = world();
+    let mut seller =
+        SolSwap::sell(&w.seller, "test", w.buyer.me, ORN, PRICE, &solana::text(&w.payout.pubkey()), &w.fee_secret).unwrap();
+    // Its own lock was signed at its number and isn't final: the account
+    // counts past it and nothing waits there yet.
+    let counted = seller.lock_from;
+    w.ledger.borrow_mut().next_seq.insert(w.seller.me, counted + 1);
+    w.ledger.borrow_mut().pending.insert(w.seller.me, (counted, seller.hash));
+    for _ in 0..3 {
+        let _ = seller.step(&w.sol, &w.seller);
+    }
+    assert_eq!(seller.lock_from, counted, "finished at its own number");
+    assert!(!w.ledger.borrow().escrows.contains_key(&(w.seller.me, counted + 1)), "no second lock");
 }
 
 #[test]

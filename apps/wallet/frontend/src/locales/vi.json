@@ -298,7 +298,7 @@
   "Posted · waiting for a buyer. It can be taken while Orien Wallet is running.": "Đã đăng · đang chờ người mua. Có thể nhận lệnh khi ví này đang mở.",
   "Cancel order": "Hủy lệnh",
   "Paying from your wallet": "Đang thanh toán từ ví của bạn",
-  "Several offers were taken and paid from your wallet.": "Nhiều ưu đãi đã được nhận và thanh toán từ ví của bạn.",
+  "Several offers were taken. Your wallet pays each one from its Solana balance once the seller's ORN are locked for you.": "Nhiều lời chào đã được nhận. Ví của bạn thanh toán từng lời bằng số dư Solana của nó sau khi ORN của người bán được khóa cho bạn.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Ví này gửi SOL từ số dư Solana của chính nó. Không cần sao chép hay gửi gì.",
   "Add {0} SOL to this wallet's Solana address": "Thêm {0} SOL vào địa chỉ Solana của ví này",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Sàn giao dịch cần Orien Wallet mới nhất. Hãy cập nhật trước: chỉ mất một lát, và ứng dụng sẽ tự mở lại.",
@@ -382,6 +382,10 @@
   "The seller has already locked the ORN for you, so this can't be cancelled now. It finishes by itself, or your SOL comes back.": "Người bán đã khóa ORN cho bạn nên giờ không thể hủy. Giao dịch sẽ tự hoàn tất, hoặc SOL của bạn sẽ trở lại.",
   "The seller's wallet has already locked the ORN for you, so this take can't be cancelled now. It finishes by itself.": "Ví của người bán đã khóa ORN cho bạn nên giao dịch nhận này giờ không thể hủy. Nó sẽ tự hoàn tất.",
   "the buyer didn't go on; your ORN come back when the lock ends": "người mua không tiếp tục; ORN của bạn sẽ trở lại khi khóa kết thúc",
+  "the buyer didn't go on; none of your ORN were locked": "người mua không tiếp tục; không có ORN nào của bạn bị khóa",
+  "that part's time on Solana is shorter than your ORN lock would be": "thời gian của phần đó trên Solana ngắn hơn thời gian khóa ORN của bạn",
+  "The Market hasn't paid this part's SOL yet. Your wallet can claim it itself, but its Solana address {0} needs 0.00001 SOL for the fee first.": "Chợ chưa thanh toán SOL của phần này. Ví của bạn có thể tự nhận, nhưng địa chỉ Solana {0} của ví cần 0,00001 SOL trước để trả phí.",
+  "Couldn't reach Orien Network to cancel this. Try again in a moment.": "Không kết nối được Orien Network để hủy việc này. Hãy thử lại sau giây lát.",
   "This sale's secret was used before; it will start again with a new one.": "Bí mật của giao dịch bán này đã được dùng trước đó; giao dịch sẽ bắt đầu lại với bí mật mới.",
   "This wallet could not be opened with the approval kept for this offer. Approve it again.": "Không thể mở ví này bằng phê duyệt đã lưu cho lời chào bán này. Hãy phê duyệt lại.",
   "Paid: {0} SOL is on its way to your SOL address.": "Đã trả: {0} SOL đang được gửi đến địa chỉ SOL của bạn.",
@@ -444,5 +448,12 @@
   "Your order stopped. {0}": "Lệnh của bạn đã dừng. {0}",
   "Bought {0} ORN for {1} SOL. They're in your wallet.": "Đã mua {0} ORN với {1} SOL. ORN đã ở trong ví của bạn.",
   "Cancelled": "Đã hủy",
-  "Cancelling…": "Đang hủy…"
+  "Cancelling…": "Đang hủy…",
+  "Unlock your wallet to {0}.": "Mở khóa ví để {0}.",
+  "place a buy order for {0} ORN at {1} SOL": "đặt lệnh mua {0} ORN với giá {1} SOL",
+  "sell {0} ORN into a buy order": "bán {0} ORN vào một lệnh mua",
+  "lock {0} ORN for the buyer to finish your sale": "khóa {0} ORN để người mua hoàn tất giao dịch bán của bạn",
+  "offer {0} ORN for {1} SOL": "chào bán {0} ORN với giá {1} SOL",
+  "buy {0} ORN from a sell offer": "mua {0} ORN từ một lời chào bán",
+  "finish your swap on the swap board": "hoàn tất hoán đổi của bạn trên bảng hoán đổi"
 }

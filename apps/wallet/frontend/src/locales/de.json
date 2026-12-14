@@ -298,7 +298,7 @@
   "Posted · waiting for a buyer. It can be taken while Orien Wallet is running.": "Eingestellt · wartet auf einen Käufer. Es kann angenommen werden, solange diese Wallet offen ist.",
   "Cancel order": "Auftrag abbrechen",
   "Paying from your wallet": "Zahlung aus deiner Wallet",
-  "Several offers were taken and paid from your wallet.": "Mehrere Angebote wurden angenommen und aus deiner Wallet bezahlt.",
+  "Several offers were taken. Your wallet pays each one from its Solana balance once the seller's ORN are locked for you.": "Mehrere Angebote wurden angenommen. Deine Wallet bezahlt jedes aus ihrem Solana-Guthaben, sobald die ORN des Verkäufers für dich gesperrt sind.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Diese Wallet sendet das SOL aus ihrem eigenen Solana-Guthaben. Du musst nichts kopieren oder senden.",
   "Add {0} SOL to this wallet's Solana address": "Füge {0} SOL zur Solana-Adresse dieser Wallet hinzu",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Die Börse braucht die neueste Orien Wallet. Aktualisiere zuerst: Es dauert nur einen Moment, und die App öffnet sich von selbst wieder.",
@@ -382,6 +382,10 @@
   "The seller has already locked the ORN for you, so this can't be cancelled now. It finishes by itself, or your SOL comes back.": "Der Verkäufer hat die ORN bereits für dich gesperrt, daher kann das jetzt nicht storniert werden. Es wird von selbst abgeschlossen, oder dein SOL kommt zurück.",
   "The seller's wallet has already locked the ORN for you, so this take can't be cancelled now. It finishes by itself.": "Die Wallet des Verkäufers hat die ORN bereits für dich gesperrt, daher kann diese Annahme jetzt nicht storniert werden. Sie wird von selbst abgeschlossen.",
   "the buyer didn't go on; your ORN come back when the lock ends": "der Käufer hat nicht weitergemacht; deine ORN kommen zurück, wenn die Sperre endet",
+  "the buyer didn't go on; none of your ORN were locked": "der Käufer hat nicht weitergemacht; keine deiner ORN wurden gesperrt",
+  "that part's time on Solana is shorter than your ORN lock would be": "die Zeit dieses Teils auf Solana ist kürzer als deine ORN-Sperre wäre",
+  "The Market hasn't paid this part's SOL yet. Your wallet can claim it itself, but its Solana address {0} needs 0.00001 SOL for the fee first.": "Der Markt hat die SOL für diesen Teil noch nicht bezahlt. Deine Wallet kann sie selbst abholen, aber ihre Solana-Adresse {0} braucht zuerst 0,00001 SOL für die Gebühr.",
+  "Couldn't reach Orien Network to cancel this. Try again in a moment.": "Orien Network war nicht erreichbar, um das abzubrechen. Versuche es gleich noch einmal.",
   "This sale's secret was used before; it will start again with a new one.": "Das Geheimnis dieses Verkaufs wurde schon verwendet; er startet neu mit einem neuen.",
   "This wallet could not be opened with the approval kept for this offer. Approve it again.": "Diese Wallet konnte mit der für dieses Angebot gespeicherten Freigabe nicht geöffnet werden. Gib es erneut frei.",
   "Paid: {0} SOL is on its way to your SOL address.": "Bezahlt: {0} SOL sind unterwegs zu deiner SOL-Adresse.",
@@ -444,5 +448,12 @@
   "Your order stopped. {0}": "Deine Order wurde gestoppt. {0}",
   "Bought {0} ORN for {1} SOL. They're in your wallet.": "{0} ORN für {1} SOL gekauft. Sie sind in deiner Wallet.",
   "Cancelled": "Storniert",
-  "Cancelling…": "Wird storniert…"
+  "Cancelling…": "Wird storniert…",
+  "Unlock your wallet to {0}.": "Entsperre deine Wallet, um {0}.",
+  "place a buy order for {0} ORN at {1} SOL": "eine Kauforder über {0} ORN zu {1} SOL zu erstellen",
+  "sell {0} ORN into a buy order": "{0} ORN in eine Kauforder zu verkaufen",
+  "lock {0} ORN for the buyer to finish your sale": "{0} ORN für den Käufer zu sperren, damit dein Verkauf abgeschlossen wird",
+  "offer {0} ORN for {1} SOL": "{0} ORN für {1} SOL anzubieten",
+  "buy {0} ORN from a sell offer": "{0} ORN aus einem Verkaufsangebot zu kaufen",
+  "finish your swap on the swap board": "deinen Swap auf der Tauschbörse abzuschließen"
 }
