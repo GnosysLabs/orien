@@ -1399,3 +1399,23 @@ fn an_old_offer_never_approved_here_asks_once_and_then_runs_alone() {
     assert!(!seen.views.iter().find(|v| v.offer == Some(108)).unwrap().needs_approval);
     assert!(approval::approved(&dir, 108, 28, &wallet_file).is_some(), "a part of it starts alone");
 }
+
+#[test]
+fn an_old_offer_is_off_the_board_until_approved_here() {
+    let dir = folder("old-offer-ready");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let wallet_file = dir.join("test.wallet");
+    let mine = json!([{ "selling": true, "wallet": owner, "payout": solana::text(&[3; 32]), "offer": { "id": 208, "coin": "sol", "state": "open", "side": "sell", "orn": 472, "lamports": 20 * MIN_LAMPORTS, "created": 100 } }]);
+    let board = Posts { mine, posted: Mutex::new(Vec::new()) };
+    let chain = Chain::new();
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    step(&env, &Fake::new(false), &owner, &wallet_file, None, None).unwrap();
+    step(&env, &Fake::new(false), &owner, &wallet_file, None, None).unwrap();
+    let readies = |b: &Posts| b.posted.lock().unwrap().iter().filter(|p| *p == "swaps/208/ready").count();
+    assert_eq!(readies(&board), 1, "not takeable while nobody here can lock for it; said once");
+    approve_open(&env, &owner, &wallet_file, 208, None).unwrap();
+    step(&env, &Fake::new(false), &owner, &wallet_file, None, None).unwrap();
+    assert_eq!(readies(&board), 2, "back on the board once approved");
+}

@@ -1669,6 +1669,7 @@ pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, appro
             .map(|l| l.offer)
             .chain(own_open(&items, owner).filter(|(id, orn)| approval::approved(env.dir, *id, *orn, wallet_file).is_some()).map(|(id, _)| id))
             .collect();
+        tell_ready(env, &items, owner, &approved_offers);
         Ok(views(env.cluster, owner, wallet_file, lists, &mine, &approved_offers))
     })?;
     Ok(Stepped { views, board_problem })
@@ -1906,7 +1907,8 @@ pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine
         v.can_cancel = true;
         v.offer = Some(id);
         v.payout = item["payout"].as_str().map(str::to_string);
-        v.offline = item["offer"]["seller_online"].as_bool() == Some(false);
+        // Off the board for want of approval, not because the wallet is away.
+        v.offline = !v.needs_approval && item["offer"]["seller_online"].as_bool() == Some(false);
         out.push(v);
     }
     out.sort_by_key(|v| std::cmp::Reverse(v.created));
@@ -1921,6 +1923,25 @@ fn own_open<'a>(items: &'a [Value], owner: &'a str) -> impl Iterator<Item = (i64
         .iter()
         .filter(move |i| i["selling"].as_bool() == Some(true) && i["wallet"].as_str() == Some(owner) && i["offer"]["coin"] == "sol" && i["offer"]["state"] == "open")
         .filter_map(|i| Some((i["offer"]["id"].as_i64()?, i["offer"]["orn"].as_u64()?)))
+}
+
+/// Tells the Market which of this wallet's open offers it can lock for by
+/// itself. One it can't (posted before this app, never approved here) is
+/// off the board until approved: a buyer who took it would wait for the
+/// person. Said when it changes (and once per run), not every step.
+fn tell_ready(env: &Env, items: &[Value], owner: &str, approved: &[i64]) {
+    static TOLD: std::sync::Mutex<std::collections::BTreeMap<i64, bool>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+    for (id, _) in own_open(items, owner) {
+        let ready = approved.contains(&id);
+        let mut told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
+        if told.get(&id) == Some(&ready) {
+            continue;
+        }
+        // A Market without `ready` (older) refuses it: nothing changes.
+        if env.market.board_post(&format!("swaps/{id}/ready"), json!({ "ready": ready })).is_ok() || ready {
+            told.insert(id, ready);
+        }
+    }
 }
 
 /// Approves `offer`, one of this wallet's open on the board (posted before
