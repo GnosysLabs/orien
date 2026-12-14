@@ -471,5 +471,7 @@
   "lock {0} ORN for the buyer to finish your sale": "{0} ORN für den Käufer zu sperren, damit dein Verkauf abgeschlossen wird",
   "offer {0} ORN for {1} SOL": "{0} ORN für {1} SOL anzubieten",
   "buy {0} ORN from a sell offer": "{0} ORN aus einem Verkaufsangebot zu kaufen",
-  "finish your swap on the swap board": "deinen Swap auf der Tauschbörse abzuschließen"
+  "finish your swap on the swap board": "deinen Swap auf der Tauschbörse abzuschließen",
+  "Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.": "Nicht auf dem Swap-Board, bis du es hier freigibst, damit diese Wallet die ORN selbst sperrt, wenn jemand das Angebot annimmt.",
+  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "Die Wallet des Verkäufers hat ihre ORN nicht rechtzeitig gesperrt, daher ist diese Annahme verfallen und es wurde nichts gekauft. Dafür gesendete SOL sind an diese Wallet zurückgegangen."
 }

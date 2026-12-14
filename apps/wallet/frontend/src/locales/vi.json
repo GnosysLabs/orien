@@ -471,5 +471,7 @@
   "lock {0} ORN for the buyer to finish your sale": "khóa {0} ORN để người mua hoàn tất giao dịch bán của bạn",
   "offer {0} ORN for {1} SOL": "chào bán {0} ORN với giá {1} SOL",
   "buy {0} ORN from a sell offer": "mua {0} ORN từ một lời chào bán",
-  "finish your swap on the swap board": "hoàn tất hoán đổi của bạn trên bảng hoán đổi"
+  "finish your swap on the swap board": "hoàn tất hoán đổi của bạn trên bảng hoán đổi",
+  "Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.": "Không có trên bảng hoán đổi cho đến khi bạn duyệt ở đây, để ví này tự khóa ORN khi có người nhận.",
+  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "Ví của người bán không khóa ORN kịp thời, nên giao dịch này đã hết hạn và không mua gì cả. SOL đã gửi cho nó đã quay về ví này."
 }

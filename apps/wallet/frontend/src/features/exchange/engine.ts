@@ -99,6 +99,8 @@ export const engineTexts = [
   'Stopped: {0}.',
   'On the swap board. A buyer can take it while Orien Wallet is running.',
   "This wallet doesn't hold enough ORN for the offer, so it is off the board until it does.",
+  "Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.",
+  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.",
   'A buyer took your offer. Locking your ORN for them; nothing to do.',
   'A buyer took your offer. Finish to lock the ORN for them.',
   'Cancelled. No SOL was paid.',

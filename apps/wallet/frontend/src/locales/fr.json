@@ -471,5 +471,7 @@
   "lock {0} ORN for the buyer to finish your sale": "verrouiller {0} ORN pour que l'acheteur termine votre vente",
   "offer {0} ORN for {1} SOL": "proposer {0} ORN pour {1} SOL",
   "buy {0} ORN from a sell offer": "acheter {0} ORN à une offre de vente",
-  "finish your swap on the swap board": "terminer votre échange sur le tableau des échanges"
+  "finish your swap on the swap board": "terminer votre échange sur le tableau des échanges",
+  "Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.": "Retiré du tableau d'échange jusqu'à ce que tu l'approuves ici, pour que ce portefeuille verrouille les ORN tout seul quand quelqu'un le prend.",
+  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "Le portefeuille du vendeur n'a pas verrouillé ses ORN à temps, donc cette prise a expiré et rien n'a été acheté. Le SOL envoyé pour elle est revenu dans ce portefeuille."
 }

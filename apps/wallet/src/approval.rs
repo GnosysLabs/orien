@@ -49,13 +49,18 @@ fn offer_of(slot: &str) -> Option<i64> {
 
 fn load(dir: &Path) -> BTreeMap<String, Approved> {
     // Entry by entry: one this build can't read (a newer build's) is left
-    // out here and kept in the file by `save`.
+    // out here and kept in the file, since writes change only their own
+    // entries. A file not readable now reads as none here, and is never
+    // written from that read.
     let mut all: BTreeMap<String, Approved> = raw(dir)
         .unwrap_or_default()
         .into_iter()
         .filter_map(|(key, value)| Some((key, serde_json::from_value::<Approved>(value).ok()?)))
         .collect();
-    let mut changed = false;
+    // What moved, to be written back below: (old slot, new slot).
+    let mut moved: Vec<(String, String)> = Vec::new();
+    #[allow(unused_mut)]
+    let mut cleared: Vec<String> = Vec::new();
     // Kept by offer alone before (2.0.4-exchange.2 and older): moved to the
     // offer's and wallet's slot, the Keychain item with it.
     for old in all.keys().filter(|key| !key.contains('@')).cloned().collect::<Vec<_>>() {
@@ -83,8 +88,8 @@ fn load(dir: &Path) -> BTreeMap<String, Approved> {
                 continue;
             }
         }
-        all.insert(new, approved);
-        changed = true;
+        all.insert(new.clone(), approved);
+        moved.push((old, new));
     }
     // Kept in the file by an earlier iPhone copy: moved into the Keychain.
     #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
@@ -92,12 +97,26 @@ fn load(dir: &Path) -> BTreeMap<String, Approved> {
         if let Some(password) = approved.password.as_deref() {
             if security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, key, password.as_bytes()).is_ok() {
                 approved.password = None;
-                changed = true;
+                cleared.push(key.clone());
             }
         }
     }
-    if changed {
-        let _ = save(dir, &all);
+    // Written back under the write lock, which no caller of `load` holds,
+    // changing only the entries moved here.
+    if !moved.is_empty() || !cleared.is_empty() {
+        let _writing = WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _ = change(dir, |entries| {
+            for (old, new) in &moved {
+                if let Some(value) = entries.remove(old) {
+                    entries.insert(new.clone(), value);
+                }
+            }
+            for key in &cleared {
+                if let Some(serde_json::Value::Object(entry)) = entries.get_mut(key) {
+                    entry.insert("password".into(), serde_json::Value::Null);
+                }
+            }
+        });
     }
     all
 }
@@ -117,40 +136,33 @@ fn raw(dir: &Path) -> Option<serde_json::Map<String, serde_json::Value>> {
 /// Said when an approval couldn't be kept.
 pub const NOT_SAVED: &str = "Orien Wallet couldn't save this approval because its approvals file can't be read just now. Try again in a moment.";
 
-fn save(dir: &Path, all: &BTreeMap<String, Approved>) -> Result<(), String> {
-    // A file that can't be read is left as it is: wiping it would lose
-    // every approval in it. Not readable just now (held by another
-    // program): asked again for a second, then said.
-    let mut tries = 0;
-    let before = loop {
-        match raw(dir) {
-            Some(before) => break before,
-            None if tries < 10 => {
-                tries += 1;
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-            None => return Err(NOT_SAVED.into()),
+/// Up to a second for a file another program holds just now.
+fn retried<T>(mut work: impl FnMut() -> Option<T>) -> Option<T> {
+    for _ in 0..10 {
+        if let Some(done) = work() {
+            return Some(done);
         }
-    };
-    let mut entries = serde_json::Map::new();
-    for (key, value) in before {
-        if serde_json::from_value::<Approved>(value.clone()).is_err() {
-            entries.insert(key, value);
-        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    for (key, approved) in all {
-        if let Ok(value) = serde_json::to_value(approved) {
-            entries.insert(key.clone(), value);
-        }
-    }
+    work()
+}
+
+/// Reads the file, applies `edit` to its entries and writes them back, all
+/// from that one read: entries `edit` doesn't touch (other approvals, a
+/// newer build's) are written back as read. Not readable: nothing is
+/// written. The caller holds `WRITING`.
+fn change(dir: &Path, edit: impl FnOnce(&mut serde_json::Map<String, serde_json::Value>)) -> Result<(), String> {
+    let mut entries = retried(|| raw(dir)).ok_or(NOT_SAVED)?;
+    edit(&mut entries);
     if entries.is_empty() {
-        let _ = fs::remove_file(file(dir));
-        Ok(())
-    } else {
-        let text = serde_json::to_vec_pretty(&entries).map_err(|e| e.to_string())?;
-        // Readable by this user only (0600).
-        write_replacing(&file(dir), &text, true).map_err(|_| NOT_SAVED.to_string())
+        return match fs::remove_file(file(dir)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(NOT_SAVED.into()),
+            _ => Ok(()),
+        };
     }
+    let text = serde_json::to_vec_pretty(&entries).map_err(|e| e.to_string())?;
+    // Readable by this user only (0600).
+    retried(|| write_replacing(&file(dir), &text, true).ok()).ok_or_else(|| NOT_SAVED.to_string())
 }
 
 /// Keychain reads of this run, so a step or poll asks the Keychain once per
@@ -226,7 +238,6 @@ pub fn mark() -> u64 {
 /// `password` (None for a wallet with no lock).
 pub fn approve(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option<&str>) -> Result<(), String> {
     let _writing = WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let mut all = load(dir);
     let key = slot(offer, wallet);
     let seq = GIVEN_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
     GIVEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(key.clone(), seq);
@@ -240,8 +251,11 @@ pub fn approve(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option
     };
     #[cfg(any(test, not(any(target_os = "macos", target_os = "ios"))))]
     let kept = password.map(str::to_string);
-    all.insert(key, Approved { orn, wallet: wallet.to_path_buf(), password: kept });
-    save(dir, &all)
+    let value = serde_json::to_value(Approved { orn, wallet: wallet.to_path_buf(), password: kept }).map_err(|e| e.to_string())?;
+    // Only this approval's own entry changes.
+    change(dir, |entries| {
+        entries.insert(key, value);
+    })
 }
 
 /// What unlocks the wallet for `offer`'s swap, if it was approved for
@@ -279,10 +293,9 @@ pub fn forget(dir: &Path, offer: i64, wallet: Option<&Path>) {
 
 fn forget_slot(dir: &Path, key: &str) {
     let _writing = WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let mut all = load(dir);
-    if all.remove(key).is_some() {
-        let _ = save(dir, &all);
-    }
+    let _ = change(dir, |entries| {
+        entries.remove(key);
+    });
     #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
     {
         let _ = security_framework::passwords::delete_generic_password(KEYCHAIN_SERVICE, key);
@@ -421,5 +434,53 @@ mod tests {
         keep_only(&dir, &[]);
         assert!(file(&dir).is_dir(), "left alone");
         assert!(raw(&dir).is_none());
+    }
+
+    #[test]
+    fn an_approval_changes_only_its_own_entry_even_when_the_file_was_busy_a_moment() {
+        // The file is held by another program while the approval is given,
+        // then readable again: the approval lands and every other one stays.
+        let dir = std::env::temp_dir().join(format!("approval-busy-moment-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a.wallet"), dir.join("b.wallet"));
+        approve(&dir, 1, 10, &a, None).unwrap();
+        approve(&dir, 2, 20, &b, None).unwrap();
+        let kept = fs::read(file(&dir)).unwrap();
+        fs::remove_file(file(&dir)).unwrap();
+        fs::create_dir_all(file(&dir)).unwrap();
+        let path = file(&dir);
+        let back = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            fs::remove_dir(&path).unwrap();
+            fs::write(&path, kept).unwrap();
+        });
+        approve(&dir, 3, 30, &a, None).unwrap();
+        back.join().unwrap();
+        assert_eq!(approved(&dir, 1, 10, &a), Some(None), "never wiped by the busy read");
+        assert_eq!(approved(&dir, 2, 20, &b), Some(None));
+        assert_eq!(approved(&dir, 3, 30, &a), Some(None));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_old_entry_moves_to_its_slot_and_is_never_lost_by_an_approval_meanwhile() {
+        let dir = std::env::temp_dir().join(format!("approval-move-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let a = dir.join("a.wallet");
+        let old = format!(r#"{{"12": {{"orn": 50, "wallet": {}}}}}"#, serde_json::to_string(&a).unwrap());
+        fs::write(file(&dir), &old).unwrap();
+        // An approval given first changes only its own entry: the old one stays.
+        approve(&dir, 13, 5, &a, None).unwrap();
+        let back: serde_json::Value = serde_json::from_slice(&fs::read(file(&dir)).unwrap()).unwrap();
+        assert!(back.get("12").is_some(), "{back}");
+        // Read: moved to its slot in the file, the other approval kept.
+        assert_eq!(approved(&dir, 12, 50, &a), Some(None));
+        let back: serde_json::Value = serde_json::from_slice(&fs::read(file(&dir)).unwrap()).unwrap();
+        assert!(back.get(slot(12, &a)).is_some() && back.get("12").is_none(), "{back}");
+        assert_eq!(approved(&dir, 12, 50, &a), Some(None));
+        assert_eq!(approved(&dir, 13, 5, &a), Some(None));
+        let _ = fs::remove_dir_all(&dir);
     }
 }

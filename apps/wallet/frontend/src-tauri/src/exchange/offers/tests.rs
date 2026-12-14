@@ -534,7 +534,7 @@ fn a_taken_offer_goes_ahead_only_with_its_stored_approval() {
     assert!(signs.locks.lock().unwrap().is_empty());
     assert!(load_kept(&dir).is_empty());
     // Approved when posted: the next background step locks the ORN, once.
-    approval::approve(&dir, 7, 5, &wallet_file, None);
+    approval::approve(&dir, 7, 5, &wallet_file, None).unwrap();
     for _ in 0..4 {
         step(&env, &blind, &owner, &wallet_file, None, Some(&opener)).unwrap();
     }
@@ -1222,7 +1222,7 @@ fn two_takes_from_one_seller_at_once_both_lock() {
     })
     .unwrap();
     // Approved when posted, for the whole offer before it was split.
-    approval::approve(&dir, 7, 10, &wallet_file, None);
+    approval::approve(&dir, 7, 10, &wallet_file, None).unwrap();
     let signs = Arc::new(Fake::new(true));
     let granting = signs.clone();
     let keys = |i: u32| w.order_key(i);
@@ -1262,7 +1262,7 @@ fn a_take_cut_off_by_a_crash_is_found_again_on_the_board() {
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
     // The take was approved (before the board heard of it): it's paid with
     // that approval, now for the part.
-    approval::approve(&dir, 40, 5, &dir.join("test.wallet"), None);
+    approval::approve(&dir, 40, 5, &dir.join("test.wallet"), None).unwrap();
     step(&env, &Fake::new(false), &owner, &dir.join("test.wallet"), None, None).unwrap();
     let links = with_lists(&dir, |lists| Ok(lists.links.links.clone())).unwrap();
     assert_eq!(links.len(), 1);
@@ -1425,8 +1425,8 @@ fn an_open_offer_posted_before_this_app_keeps_its_approval() {
     let w = wallet(&dir);
     let owner = w.address().to_string();
     let wallet_file = dir.join("test.wallet");
-    approval::approve(&dir, 108, 472, &wallet_file, None);
-    approval::approve(&dir, 999, 5, &wallet_file, None);
+    approval::approve(&dir, 108, 472, &wallet_file, None).unwrap();
+    approval::approve(&dir, 999, 5, &wallet_file, None).unwrap();
     let board = Board { mine: Mutex::new(json!([{ "selling": true, "wallet": owner, "payout": solana::text(&[3; 32]), "offer": { "id": 108, "coin": "sol", "state": "open", "side": "sell", "orn": 472, "lamports": 20 * MIN_LAMPORTS, "created": 100 } }])) };
     let chain = Chain::new();
     let sol = chain.connect();
@@ -1547,7 +1547,7 @@ fn a_ready_that_didnt_get_through_is_said_again_at_the_next_step() {
     let w = wallet(&dir);
     let owner = w.address().to_string();
     let wallet_file = dir.join("test.wallet");
-    approval::approve(&dir, 308, 472, &wallet_file, None);
+    approval::approve(&dir, 308, 472, &wallet_file, None).unwrap();
     let mine = json!([{ "selling": true, "wallet": owner, "payout": solana::text(&[3; 32]), "offer": { "id": 308, "coin": "sol", "state": "open", "side": "sell", "orn": 472, "lamports": 20 * MIN_LAMPORTS, "created": 100 } }]);
     let board = Readies { mine, said: Mutex::new(Vec::new()), down: Mutex::new(true) };
     let chain = Chain::new();
@@ -1579,4 +1579,47 @@ fn another_wallets_open_offer_is_off_the_board_from_this_device() {
     let said = board.said.lock().unwrap().clone();
     assert_eq!(said, vec![("swaps/408/ready".to_string(), said[0].1.clone())]);
     assert_eq!(said[0].1["ready"], false);
+}
+
+struct Posting;
+
+impl Market for Posting {
+    fn register_book_order(&self, _: &str, _: &[String]) -> Result<i64> {
+        Err("no".into())
+    }
+    fn my_book_orders(&self) -> Result<Value> {
+        Err("no".into())
+    }
+    fn reserve_book_part(&self, _: i64, _: &str, _: &str, _: u64) -> Result<Value> {
+        Err("no".into())
+    }
+    fn report_book_fill(&self, _: i64, _: &str, _: u64) -> Result<Value> {
+        Err("no".into())
+    }
+    fn board_get(&self, path: &str) -> Result<Value> {
+        Board { mine: Mutex::new(json!([])) }.board_get(path)
+    }
+    fn board_post(&self, path: &str, _: Value) -> Result<Value> {
+        assert_eq!(path, "swaps");
+        Ok(json!({ "offer": { "id": 77 } }))
+    }
+}
+
+#[test]
+fn an_offer_that_was_posted_is_never_said_to_have_failed_for_its_approval() {
+    // The approvals file couldn't be written: the offer is on the board
+    // all the same, so it is posted (a retry would post a second one) and
+    // kept, asking for its approval on the Orders list.
+    let dir = folder("post-unsaved");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let chain = Chain::new();
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &Posting };
+    let refused = |_: i64, _: u64| -> Result<()> { Err(crate::approval::NOT_SAVED.into()) };
+    let payout = solana::text(&Keypair::from_secret(&w.solana_devnet_secret()).pubkey());
+    let id = post_offer(&env, &owner, &dir.join("test.wallet"), 5, 10_000_000, &payout, &refused).unwrap();
+    assert_eq!(id, 77);
+    let links = with_lists(&dir, |lists| Ok(lists.links.links.clone())).unwrap();
+    assert!(links.iter().any(|l| l.offer == 77), "kept, so it is shown and asks for approval");
 }

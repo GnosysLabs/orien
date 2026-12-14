@@ -471,5 +471,7 @@
   "lock {0} ORN for the buyer to finish your sale": "為買家鎖定 {0} ORN 以完成你的出售",
   "offer {0} ORN for {1} SOL": "以 {1} SOL 報價出售 {0} ORN",
   "buy {0} ORN from a sell offer": "從賣出報價買入 {0} ORN",
-  "finish your swap on the swap board": "在交換看板上完成你的兌換"
+  "finish your swap on the swap board": "在交換看板上完成你的兌換",
+  "Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.": "在你於此核准之前，它不會出現在交換看板上，核准後有人接單時此錢包會自動鎖定 ORN。",
+  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "賣方的錢包沒有及時鎖定 ORN，因此這筆接單已失效，未買到任何東西。為此送出的 SOL 已退回此錢包。"
 }

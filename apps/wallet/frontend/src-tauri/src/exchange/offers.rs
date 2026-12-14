@@ -1051,9 +1051,10 @@ pub fn post_offer(env: &Env, owner: &str, wallet_file: &Path, orn: u64, lamports
             }
             Ok(())
         })?;
-        // Posted either way: an approval that couldn't be kept is said, and
-        // the offer asks for it on the Orders list.
-        approve(id, had + orn)?;
+        // Posted either way: an approval that couldn't be kept never fails
+        // the post (a retry would post again); the offer asks for it on
+        // the Orders list.
+        let _ = approve(id, had + orn);
         return Ok(id);
     }
     let posted = env.market.board_post("swaps", json!({ "coin": "sol", "orn": orn, "lamports": lamports, "payout": payout, "wallet": owner, "swap_version": 5 }))?;
@@ -1062,7 +1063,7 @@ pub fn post_offer(env: &Env, owner: &str, wallet_file: &Path, orn: u64, lamports
         add_link(lists, link(id));
         Ok(())
     })?;
-    approve(id, orn)?;
+    let _ = approve(id, orn);
     Ok(id)
 }
 
