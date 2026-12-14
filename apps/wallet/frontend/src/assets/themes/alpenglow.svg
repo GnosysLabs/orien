@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 320 260">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#372049"/><stop offset=".25" stop-color="#a13e74"/>
+      <stop offset=".48" stop-color="#ff765e"/><stop offset=".65" stop-color="#ffd184"/>
+    </linearGradient>
+    <radialGradient id="sunlight">
+      <stop stop-color="#fff7a7"/><stop offset=".42" stop-color="#ffbb4b" stop-opacity=".64"/>
+      <stop offset="1" stop-color="#ff6849" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ridge" x2="0" y2="1">
+      <stop stop-color="#752052"/><stop offset="1" stop-color="#fb6567"/>
+    </linearGradient>
+    <path id="fir" d="M0 0l-2-14-12 3 9-10-6 1 8-11-6 2 7-11-4 1 6-16 6 16-4-1 7 11-6-2 8 11-6-1 9 10-12-3z"/>
+    <g id="grove">
+      <use xlink:href="#fir"/><use xlink:href="#fir" transform="translate(12 0) scale(.68)"/>
+      <use xlink:href="#fir" transform="translate(20 -5) scale(.8)"/>
+      <use xlink:href="#fir" transform="translate(34 -4) scale(1.19)"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h320v260H0z"/>
+  <circle fill="url(#sunlight)" cx="197" cy="122" r="126"/>
+  <circle fill="#fff8bc" cx="197" cy="122" r="37"/>
+  <path fill="#ffddb0" opacity=".46" d="M-9 60l88 5-88 1zm59 16l21-2 64 3H48zm190 11 80-10v7zm-12 29 85-6-15 5zM61 113l38-3 56 2z"/>
+  <path fill="#ffd3bd" d="M153 51l1 4 4 1-4 1-1 4-1-4-4-1 4-1zm105-13 1 6 5 1-5 1-1 5-1-5-5-1 5-1z"/>
+  <path fill="#de5163" d="M0 129l46-16 28 14 24-4 24 9 40-7 28 11 30-15 13 2 28-19 7 2 16-11 36 27v107H0z"/>
+  <path fill="url(#ridge)" d="M0 94l24-12 14 10 10 2 35 26 14 2 26 18 30 5 34 14 21-5 25-21 9-1 42-23 23-22 13 6v138H0z"/>
+  <path fill="#ff936f" opacity=".76" d="M24 82l14 10 10 2 35 26-22-9-19-13-2 6zM307 87l-23 22-29 16 22-17-6 1z"/>
+  <path fill="#6d224e" d="M0 143l40-7 57 23 35 3 47 13 34-9 60-25 27 1 20-9v122H0z"/>
+  <path fill="#461a42" d="M0 149q134 60 196 43l95-38 29 8v98H0z"/>
+  <g fill="#28152e">
+    <use xlink:href="#grove" transform="translate(35 206) scale(-1.25 1.25)"/>
+    <use xlink:href="#grove" transform="translate(67 212) scale(-.78 .78)"/>
+    <use xlink:href="#grove" transform="translate(103 224) scale(-.75 .75)"/>
+    <use xlink:href="#grove" transform="translate(240 214) scale(.78)"/>
+    <use xlink:href="#grove" transform="translate(277 202) scale(1.15)"/>
+    <path d="M0 175q175 71 320 1v84H0z"/>
+  </g>
+</svg>

@@ -1,0 +1,184 @@
+<script lang="ts">
+  import { tick } from 'svelte';
+  import Search from '@lucide/svelte/icons/search';
+  import New from '@lucide/svelte/icons/square-pen';
+  import Group from '@lucide/svelte/icons/users-round';
+  import BellOff from '@lucide/svelte/icons/bell-off';
+  import { personRow } from './model.ts';
+  import X from '@lucide/svelte/icons/x';
+  import { display } from '../../preferences.svelte.ts';
+  import { chatKey, messageText, type Chat, type Message, type Draft, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
+  import Avatar from './Avatar.svelte';
+  import UserLabel from './UserLabel.svelte';
+
+  let { client, items, current, viewer, picture, choose, drafts, unread, translated, muted, profile, create, failure, signIn }: {
+    client: Messenger; items: ThreadRow[]; current: string; viewer: number | null;
+    picture: Messenger['picture']; choose: (row: ThreadRow) => void;
+    drafts: Record<string, Draft>; unread: (row: ThreadRow) => boolean; muted: boolean;
+    translated: (chat: Chat, message: Message) => string | null | undefined;
+    signIn: () => void; profile: (person: Person) => void; create?: () => void; failure: (error: unknown) => void;
+  } = $props();
+  const { t, settings } = display();
+  let query = $state('');
+  let creating = $state(false);
+  let input: HTMLInputElement;
+  let people = $state.raw<Person[]>([]);
+  let looking = $state(false);
+  let problem = $state(false);
+  const tabs = ['All', 'Unread', 'Groups'] as const;
+  let filter = $state<(typeof tabs)[number]>('All');
+  const term = $derived(query.trim().replace(/^@/, '').toLowerCase());
+  const shown = $derived(items.filter(item =>
+    (filter === 'All' || (filter === 'Unread' ? unread(item) : ['group', 'room'].includes(item.chat.kind))) &&
+    (!term || [item.name, item.listing, item.last?.body].some(field => field?.toLowerCase().includes(term)))));
+  const time = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
+  const date = $derived(new Intl.DateTimeFormat(settings.language, { month: 'short', day: 'numeric' }));
+
+  function when(seconds: number) {
+    const value = new Date(seconds * 1000);
+    return value.toDateString() === new Date().toDateString() ? time.format(value) : date.format(value);
+  }
+  export function search() { input.focus(); input.select(); }
+  export function escape() {
+    if (!creating && !query && filter === 'All') return false;
+    creating = false;
+    filter = 'All';
+    query = '';
+    return true;
+  }
+  function start() {
+    creating = !creating;
+    query = '';
+    filter = 'All';
+    void tick().then(search);
+  }
+  function pick(person: Person) {
+    escape();
+    choose(personRow(items, person));
+  }
+
+  $effect(() => {
+    const account = viewer;
+    const name = term;
+    people = [];
+    problem = false;
+    looking = false;
+    if (!creating || !account || !/^[a-z0-9_]{0,20}$/.test(name)) return;
+    looking = true;
+    let stopped = false;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await client.people(account, name);
+        if (!stopped) people = result.people.filter(p => p.id !== account);
+      } catch (error) {
+        if (stopped) return;
+        if (error === 'signed-out' || error === 'account-changed' || error === 'locked') failure(error);
+        else problem = true;
+      } finally {
+        if (!stopped) looking = false;
+      }
+    }, 320);
+    return () => { stopped = true; clearTimeout(timer); };
+  });
+</script>
+
+<section aria-label={t('Messages')}>
+  <div class="search">
+    <div class="field">
+      <Search size={14}/>
+      <input bind:this={input} bind:value={query} aria-label={t(creating ? 'Find members' : 'Search')}
+        placeholder={t(creating ? 'Find members' : 'Search')} autocomplete="off" spellcheck="false"/>
+      {#if query}<button class="icon" aria-label={t('Clear')} onclick={() => { query = ''; input.focus(); }}><X size={13}/></button>{/if}
+    </div>
+    {#if viewer}
+      {#if create && !creating}
+        <button class="icon" title={t('New group')} aria-label={t('New group')} onclick={create}><Group size={16}/></button>
+      {/if}
+      <button class="icon" aria-label={t(creating ? 'Close' : 'New message')} title={t(creating ? 'Close' : 'New message')} onclick={start}>
+        {#if creating}<X size={16}/>{:else}<New size={16}/>{/if}
+      </button>
+    {/if}
+  </div>
+  {#if creating}
+    <h2>{t('New message')}</h2>
+    <div class="list">
+      {#each people as person (person.id)}
+        <button class="row" onclick={() => pick(person)}><Avatar name={person.name} file={person.picture} load={picture}/><strong>{person.name}</strong></button>
+      {:else}
+        <p class="empty">{t(looking ? 'Loading…' : problem ? 'Not available' : !term ? 'Find members' : 'No results')}</p>
+      {/each}
+    </div>
+  {:else}
+    {#if viewer}
+      <div class="tabs">{#each tabs as tab}
+        <button aria-pressed={filter === tab} onclick={() => filter = tab}>{t(tab)}</button>
+      {/each}</div>
+    {/if}
+    <div class="list">
+      {#each shown as item (chatKey(item.chat))}
+        {@const key = chatKey(item.chat)}
+        {@const draft = drafts[key]?.body.trim()}
+        <div class="chat">
+          {#if item.peer && !item.blocked}
+            <button class="face" aria-label={'@' + item.name} data-mp-name={item.name} onclick={() => profile({ id: item.peer!, name: item.name, picture: item.picture })}>
+              <Avatar name={item.name} file={item.picture} load={picture} size={36}/>
+            </button>
+          {/if}
+          <button class="row" class:offset={item.peer && !item.blocked} aria-current={key === current ? 'true' : undefined} onclick={() => choose(item)}>
+          {#if !item.peer || item.blocked}<Avatar name={item.name} kind={item.chat.kind} file={item.picture} load={picture} size={36}/>{/if}
+          <span class="info">
+            <span><strong>{item.name}</strong>{#if muted && item.chat.kind === 'room'}<BellOff size={12}/>{/if}{#if item.updated}<time>{when(item.updated)}</time>{/if}</span>
+            {#if item.listing}<small>{item.listing}</small>{/if}
+            <span>
+              <small>{#if draft && key !== current}<New size={11}/> {draft}
+                {:else if item.last}
+                  {#if item.last.author && !item.last.mine && item.chat.kind !== 'direct'}<UserLabel person={item.last.author} load={picture} size={15}/> · {/if}{translated(item.chat, item.last) || messageText(item.last, t)}
+                {:else}{t(item.chat.kind === 'room' ? 'Public' : 'Message')}{/if}</small>
+              {#if unread(item)}<i aria-label={t('Unread')}></i>{/if}
+            </span>
+          </span>
+          </button>
+        </div>
+      {:else}<p class="empty">{t('No results')}</p>{/each}
+      {#if viewer && items.length === 1 && filter === 'All' && !term}
+        <p class="empty">{t('Nothing here yet.')}<button class="action" onclick={start}>{t('New message')}</button></p>
+      {:else if !viewer && !term}
+        <p class="empty">Sign in to Orien Network to open private chats.
+          <button class="action" onclick={signIn}>{t('Sign in')}</button>
+        </p>
+      {/if}
+    </div>
+  {/if}
+</section>
+
+<style>
+  section { min-width: 0; min-height: 0; border-right: 1px solid var(--stroke); display: flex; flex-direction: column; background: var(--panel); }
+  .search, .field, .tabs, .row, .info > span { display: flex; align-items: center; gap: 9px; }
+  .search { padding: 16px 12px 12px 16px; }
+  .field { min-height: 33px; color: var(--dim); border: 1px solid var(--stroke); border-radius: 7px; flex: 1; min-width: 0; padding: 0 4px 0 10px; }
+  .field:focus-within { border-color: var(--accent); }
+  input, input:focus-visible { min-width: 0; flex: 1; color: var(--ink); font-size: 12.5px; outline: none; }
+  .tabs, h2 { padding: 0 17px 8px; gap: 4px; }
+  h2 { color: var(--dim); font-size: 12px; font-weight: 500; }
+  .tabs button { min-height: 26px; padding: 0 9px; border-radius: 6px; font-size: 12px; color: var(--dim); }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button[aria-pressed=true] { background: var(--selected); color: var(--ink); }
+  .list { overflow: auto; padding: 2px 9px 12px; }
+  .row { gap: 11px; width: 100%; padding: 13px 10px; border-radius: 7px; text-align: left; margin-bottom: 2px; }
+  .chat { position: relative; }
+  .face { position: absolute; top: calc(50% - 19px); left: 10px; border-radius: 50%; }
+  .face:hover { outline: 1px solid var(--accent); outline-offset: 2px; }
+  .row.offset { padding-left: 57px; min-height: 62px; }
+  .row:hover { background: var(--surface); }
+  .row[aria-current] { background: var(--selected); }
+  .row[aria-current] :global(span[aria-hidden=true]:not(.room)) { background: var(--surface); }
+  .info { min-width: 0; flex: 1; }
+  .info > span { justify-content: space-between; gap: 5px; }
+  .info > span + span { margin-top: 4px; }
+  strong, small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  strong { font-size: 13px; font-weight: 520; }
+  time, small { font-size: 12px; color: var(--dim); }
+  small :global(svg) { display: inline; vertical-align: -1px; }
+  time { font-size: 11px; flex: none; }
+  i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+</style>

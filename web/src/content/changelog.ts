@@ -26,6 +26,21 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-14',
+    products: ['wallet', 'marketplace'],
+    version: '2.0.0',
+    title: 'Orien Wallet 2.0',
+    changes: [
+      'A new Orien Wallet for Mac, Windows and Linux, with a redesigned look. It updates your current wallet in place: same wallet, same address, and mining carries on after the update.',
+      'Browser extensions for Safari, Chrome and Firefox keep working with the new wallet.',
+      'Linux can now send ORN, with a polkit prompt to approve each payment.',
+      'Community: replies to a reply get their own Reply button, one level deep and tagged with an @mention. Repost and Quote open as a small popover at the button.',
+      'A mini profile card appears when you hover a name or picture in Community, group chat and DMs. Hover a reaction to see it enlarged, with who reacted.',
+      'Staking shows a loading placeholder instead of a bare address while a validator loads, and remembers validators you have seen.',
+      'Phones stay on 1.x for now.',
+    ],
+  },
+  {
     date: '2026-12-13',
     products: ['network', 'orien', 'validators'],
     version: '1.11.3',

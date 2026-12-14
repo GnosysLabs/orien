@@ -1,0 +1,71 @@
+[package]
+# Same program name as 1.x, so an update replaces the program in place (and the
+# login entry, which names the program, keeps working on Windows and Linux).
+name = "orien-wallet"
+version = "2.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Orien Wallet 2.0 desktop preview"
+
+# Independent entry point and bundle. Do not initialize the 1.x app or its services.
+[workspace]
+
+[features]
+# Only the local Live app runs a Vite child process.
+live = []
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+spake2 = "0.4"
+chacha20poly1305 = "0.10"
+blake3 = "1"
+zeroize = "1"
+tauri-plugin-window-state = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+orien-crypto = { path = "../../../../crates/crypto" }
+robius-authentication = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+borsh = "1.5"
+hex = "0.4"
+ureq = { version = "2", features = ["json"] }
+orien-ledger = { path = "../../../../crates/ledger", default-features = false }
+orien-net = { path = "../../../../crates/net", features = ["randomx"] }
+getrandom = "0.3"
+# Shared Solana RPC, history and transfer instructions.
+orien-swap = { path = "../../../../crates/swap" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+objc2-user-notifications = { version = "0.3", features = ["UNUserNotificationCenter", "UNNotificationContent", "UNNotificationRequest", "UNNotificationSound", "UNNotificationSettings", "block2"] }
+security-framework = "3"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSRunningApplication", "NSAlert", "NSApplication", "NSWindow", "NSButton", "NSCell", "NSControl", "NSView", "NSResponder", "NSSecureTextField", "NSTextField"] }
+objc2-foundation = { version = "0.3", features = ["NSProcessInfo", "NSString", "NSBundle", "NSError", "NSAppleEventManager", "NSAppleEventDescriptor", "objc2-core-services", "block2"] }
+objc2-service-management = { version = "0.3", features = ["SMAppService", "SMErrors"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+zbus = { version = "5", features = ["blocking-api"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authentication_Identity", "Win32_Security_Cryptography", "Win32_Security_Credentials", "Win32_UI_Controls", "Win32_Security_Authorization", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+# Match 1.x's fix for allocation failure during VM creation.
+[patch.crates-io]
+randomx-rs = { path = "../../../../third_party/randomx-rs" }
+
+# Do not strip. On this toolchain, stripping leaves a misaligned LINKEDIT
+# string pool in build-time proc macros (serde_derive, zerofrom_derive, ...),
+# which a clean build then cannot load. Wallet 1.x does not strip either.
+[profile.release]
+strip = "none"

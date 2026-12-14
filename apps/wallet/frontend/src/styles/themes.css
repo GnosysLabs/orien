@@ -1,0 +1,328 @@
+.orien {
+  /* Appearance previews can be nested inside a different theme. */
+  --secondary: var(--dim);
+  --background: var(--ground-deep);
+  --rail: var(--ground);
+  --panel: var(--ground);
+  --stroke: var(--line);
+  --selected: var(--surface-hover);
+  --quiet: var(--dim);
+  --divider: var(--line);
+}
+
+.orien[data-theme="obsidian"] {
+  color-scheme: dark;
+  --ground: #0b0b0c;
+  --ground-deep: #000000;
+  --surface: #151517;
+  --surface-hover: #1d1d20;
+  --ink: #f3f3f5;
+  --dim: #9b9ba2;
+  --line: #262629;
+  --good: #a6e3c6;
+  --accent: #d2d2de;
+  --glow: #25262c;
+}
+
+.orien[data-theme="alpenglow"] {
+  color-scheme: dark;
+  --scene: url('../assets/themes/alpenglow.svg');
+  --background: #190f20;
+  --rail: #2e162d;
+  --panel: #221124;
+  --surface: #372039;
+  --selected: #55213e;
+  --stroke: #56314a;
+  --divider: #392135;
+  --ink: #fff1ed;
+  --quiet: #f1d0d6;
+  --dim: #d9aabe;
+  --accent: #ffae74;
+  --secondary: #fa6390;
+  --good: #6ee4bb;
+  --danger: #ff8b97;
+  --glow: #482034;
+}
+
+.orien[data-theme="lagoon"] {
+  color-scheme: dark;
+  --scene: url('../assets/themes/lagoon.svg');
+  --background: #021922;
+  --rail: #062a38;
+  --panel: #06212d;
+  --surface: #0a3343;
+  --selected: #084957;
+  --stroke: #165060;
+  --divider: #0d3643;
+  --ink: #e5fdff;
+  --quiet: #b8eff1;
+  --dim: #8dc7ce;
+  --accent: #44f2dc;
+  --secondary: #54acff;
+  --good: #82f5b8;
+  --danger: #ff9590;
+  --glow: #064351;
+}
+
+.orien[data-theme="nebula"] {
+  color-scheme: dark;
+  --scene: url('../assets/themes/nebula.svg');
+  --background: #100d27;
+  --rail: #1d1643;
+  --panel: #15112f;
+  --surface: #2b2057;
+  --selected: #422778;
+  --stroke: #493778;
+  --divider: #302553;
+  --ink: #f8f4ff;
+  --quiet: #ddd4ff;
+  --dim: #beb2ed;
+  --accent: #c4a2ff;
+  --secondary: #ff80e5;
+  --good: #5df2d6;
+  --danger: #ff93aa;
+  --glow: #391869;
+}
+
+.orien[data-theme="canopy"] {
+  color-scheme: dark;
+  --scene: url('../assets/themes/canopy.svg');
+  --background: #081c15;
+  --rail: #102d20;
+  --panel: #0b241a;
+  --surface: #193c29;
+  --selected: #2a5024;
+  --stroke: #355738;
+  --divider: #203c2d;
+  --ink: #f8ffe2;
+  --quiet: #d1e9c8;
+  --dim: #accaab;
+  --accent: #c6fa61;
+  --secondary: #53eca6;
+  --good: #69efab;
+  --danger: #ffab94;
+  --glow: #28421a;
+}
+
+.orien[data-theme="gilded"] {
+  color-scheme: dark;
+  --scene: url('../assets/themes/gilded.svg');
+  --background: #17110d;
+  --rail: #271c12;
+  --panel: #21170f;
+  --surface: #342619;
+  --selected: #49351e;
+  --stroke: #55402a;
+  --divider: #382a1d;
+  --ink: #fff5e4;
+  --quiet: #f0dac0;
+  --dim: #cfb28b;
+  --accent: #ffd078;
+  --secondary: #ee9550;
+  --good: #93e7ab;
+  --danger: #ff9476;
+  --glow: #432811;
+}
+
+.orien[data-theme="sakura"] {
+  color-scheme: light;
+  --scene: url('../assets/themes/sakura.svg');
+  --background: #fff6f9;
+  --rail: #ffe1ec;
+  --panel: #ffedf3;
+  --surface: #ffe7f0;
+  --selected: #ffc6dc;
+  --stroke: #efb6ce;
+  --divider: #f3d7e3;
+  --ink: #421631;
+  --quiet: #69304c;
+  --dim: #8e4263;
+  --accent: #aa104d;
+  --secondary: #da4841;
+  --good: #006243;
+  --danger: #b21b2a;
+  --glow: #ffdfd8;
+}
+
+.orien[data-theme="riviera"] {
+  color-scheme: light;
+  --scene: url('../assets/themes/riviera.svg');
+  --background: #f1f8ff;
+  --rail: #d9ebff;
+  --panel: #e8f3ff;
+  --surface: #dceeff;
+  --selected: #b8d7ff;
+  --stroke: #a9c9ef;
+  --divider: #d1e1f4;
+  --ink: #072553;
+  --quiet: #203f70;
+  --dim: #395982;
+  --accent: #074bc2;
+  --secondary: #037890;
+  --good: #006447;
+  --danger: #a52426;
+  --glow: #c9ebff;
+}
+
+.orien[data-theme="groove"] {
+  color-scheme: light;
+  --scene: url('../assets/themes/groove.svg');
+  --background: #fff8e6;
+  --rail: #ffeac4;
+  --panel: #fff1d3;
+  --surface: #ffe9c8;
+  --selected: #ffce9a;
+  --stroke: #e7b883;
+  --divider: #f2dcc0;
+  --ink: #431d19;
+  --quiet: #733927;
+  --dim: #88492e;
+  --accent: #ad290b;
+  --secondary: #9d2146;
+  --good: #006446;
+  --danger: #aa1f3d;
+  --glow: #ffdfa9;
+}
+
+.orien[data-theme="moonrise"] {
+  color-scheme: dark;
+  --scene: url('../assets/themes/moonrise.svg');
+  --background: #070a10;
+  --rail: #0e1420;
+  --panel: #0b101a;
+  --surface: #182232;
+  --selected: #243349;
+  --stroke: #34435a;
+  --divider: #1c2636;
+  --ink: #f6f9ff;
+  --quiet: #d8e3f6;
+  --dim: #a9bbd8;
+  --accent: #d1e5ff;
+  --secondary: #83a4ec;
+  --good: #87e4c4;
+  --danger: #ff9d9d;
+  --glow: #1b2844;
+}
+
+.orien[data-theme="san-francisco"] {
+  color-scheme: dark;
+  --scene: url('../assets/themes/san-francisco.svg');
+  --background: #0b1923;
+  --rail: #112938;
+  --panel: #0e212e;
+  --surface: #1b3446;
+  --selected: #253e52;
+  --stroke: #39566b;
+  --divider: #213848;
+  --ink: #fff6e8;
+  --quiet: #dce7ed;
+  --dim: #abc4d3;
+  --accent: #ff9975;
+  --secondary: #ffcd80;
+  --good: #76e7c8;
+  --danger: #ffaaaa;
+  --glow: #223d51;
+}
+
+.orien[data-theme="koi"] {
+  color-scheme: dark;
+  --scene: url('../assets/themes/koi.svg');
+  --background: #081516;
+  --rail: #102727;
+  --panel: #0d2020;
+  --surface: #173434;
+  --selected: #28413e;
+  --stroke: #3a514d;
+  --divider: #203736;
+  --ink: #fffaec;
+  --quiet: #e8ebd6;
+  --dim: #afc9c6;
+  --accent: #ff8862;
+  --secondary: #ffcc85;
+  --good: #79eaca;
+  --danger: #ffa5ac;
+  --glow: #253a32;
+}
+
+.orien[data-theme="mesa"] {
+  color-scheme: dark;
+  --scene: url('../assets/themes/mesa.svg');
+  --background: #210e0b;
+  --rail: #391b15;
+  --panel: #2e1612;
+  --surface: #46261e;
+  --selected: #593127;
+  --stroke: #6c4031;
+  --divider: #47261c;
+  --ink: #fff2d6;
+  --quiet: #ffdbbb;
+  --dim: #e8b798;
+  --accent: #65e8d9;
+  --secondary: #ff9652;
+  --good: #aff0b1;
+  --danger: #ffa5a4;
+  --glow: #572614;
+}
+
+.orien[data-theme="citrus"] {
+  color-scheme: light;
+  --scene: url('../assets/themes/citrus.svg');
+  --background: #fdffe9;
+  --rail: #f1f6c4;
+  --panel: #f7fbdb;
+  --surface: #e9f5c7;
+  --selected: #d6e999;
+  --stroke: #bed18d;
+  --divider: #e0e8bc;
+  --ink: #143321;
+  --quiet: #274d2c;
+  --dim: #466236;
+  --accent: #145832;
+  --secondary: #af5703;
+  --good: #006044;
+  --danger: #a32b1a;
+  --glow: #fff0ac;
+}
+
+.orien[data-theme="drift"] {
+  color-scheme: light;
+  --scene: url('../assets/themes/drift.svg');
+  --background: #faf7ff;
+  --rail: #eee5ff;
+  --panel: #f4efff;
+  --surface: #ece4ff;
+  --selected: #dbcbff;
+  --stroke: #cdb9f6;
+  --divider: #e6ddf5;
+  --ink: #2b194a;
+  --quiet: #473476;
+  --dim: #634b8a;
+  --accent: #5c2aba;
+  --secondary: #b23077;
+  --good: #006044;
+  --danger: #aa2350;
+  --glow: #f6dcff;
+}
+
+/* Keep the canvas tint separate from solid backgrounds used by menus and sheets. */
+.orien[data-theme] {
+  --canvas-light: radial-gradient(ellipse 72% 58% at 94% -12%, var(--glow), transparent 100%);
+  --rail-light: linear-gradient(154deg, var(--glow), transparent 38%);
+  background-image: var(--canvas-light);
+}
+
+.orien[data-theme]:not([data-theme="obsidian"]) {
+  --brand: linear-gradient(115deg, var(--accent), var(--secondary), var(--accent));
+  --active-ink: var(--accent);
+  --status: var(--good);
+}
+
+.orien[data-theme]:not([data-theme="obsidian"]) .action.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--background);
+}
+
+.orien[data-theme]:not([data-theme="obsidian"]) .action.primary:enabled:hover {
+  background: var(--ink);
+}

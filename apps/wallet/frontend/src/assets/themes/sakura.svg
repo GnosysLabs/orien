@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 320 260">
+  <defs>
+    <linearGradient id="petal" x1=".5" x2=".5" y2="1">
+      <stop stop-color="#fffcf9"/><stop offset=".5" stop-color="#ffb6d2"/><stop offset="1" stop-color="#e51e68"/>
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#ffe9f1"/><stop offset="1" stop-color="#ffb0cb"/>
+    </linearGradient>
+    <g id="p">
+      <path d="M0 0C-13-6-20-30-5-34L0-29 5-34C22-30 13-7 0 0" fill="url(#petal)"/>
+      <path d="M0-5L-2-17M4-7L5-14" fill="none" stroke="#d71f60"/>
+      <circle cx="-2" cy="-17" r="1.6" fill="#ffcf50"/><circle cx="5" cy="-14" r="1.6" fill="#ffcf50"/>
+    </g>
+    <g id="flower">
+      <use xlink:href="#p"/><use xlink:href="#p" transform="rotate(72)"/>
+      <use xlink:href="#p" transform="rotate(144)"/><use xlink:href="#p" transform="rotate(216)"/>
+      <use xlink:href="#p" transform="rotate(288)"/><circle r="4" fill="#fbb137"/>
+    </g>
+    <g id="cluster">
+      <path fill="#ca205a" d="M-10 4Q-41 27-48 8Q-53-6-10 4M2 3Q9-52 28-42T2 3M4 1Q36-34 43-18T4 1"/>
+      <use xlink:href="#flower" transform="translate(21 -16) scale(.7)"/>
+      <use xlink:href="#flower" transform="translate(-18 -10) rotate(-29) scale(.87)"/>
+      <use xlink:href="#flower" transform="translate(6 12) rotate(19) scale(.92)"/>
+    </g>
+    <path id="drift" d="M0 0C14-17 23-10 24-6L19-5 22-1Q18 6 0 0" fill="#ed5384"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h320v260H0z"/>
+  <circle cx="208" cy="121" r="61" fill="#ff807b"/>
+  <path fill="#ffcadb" d="M0 174l85-42 91 39 40-14 32 3 72-30v130H0z"/>
+  <path fill="#f18bb1" d="M0 165q101-15 181 29t139-25v91H0z"/>
+  <path fill="#ffd9e4" d="M131 143l76-3 58 3zm88 8 86-6-32 6z"/>
+  <path fill="#61223e" d="M-4 202L42 184 61 152 111 127 132 87 181 68 220 24 176 59 120 80 102 117 62 131 69 102 108 57 60 98 48 135 25 170 -4 173Z"/>
+  <path stroke="#75243f" stroke-width="4" fill="none" d="M-9 96l35 13 36 22m43-10 43-8 29-18m-56-13-15-36-46-21M296 260l-7-44 37-77m-40 78-24-35-16-11"/>
+  <use xlink:href="#cluster" transform="translate(10 107) rotate(-34)"/>
+  <use xlink:href="#cluster" transform="translate(71 86) scale(1.08)"/>
+  <use xlink:href="#cluster" transform="translate(94 51) scale(.68)"/>
+  <use xlink:href="#cluster" transform="translate(154 70) scale(.71)"/>
+  <use xlink:href="#flower" transform="translate(178 95) scale(.47)"/>
+  <use xlink:href="#flower" transform="translate(141 112) scale(.72)"/>
+  <use xlink:href="#flower" transform="translate(34 154) rotate(24)"/>
+  <use xlink:href="#cluster" transform="translate(311 168) scale(.87)"/>
+  <use xlink:href="#cluster" transform="translate(262 198) rotate(28) scale(.78)"/>
+  <use xlink:href="#drift" transform="translate(202 195) rotate(-49) scale(.6)"/>
+  <use xlink:href="#drift" transform="translate(100 196) rotate(29) scale(.82)"/>
+  <use xlink:href="#drift" transform="translate(165 162) rotate(15) scale(.48)"/>
+  <use xlink:href="#drift" transform="translate(69 162) rotate(-48) scale(.54)"/>
+</svg>

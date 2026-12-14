@@ -1,0 +1,473 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import WindowControls, { type DesktopWindow } from './WindowControls.svelte';
+  import Lock from '@lucide/svelte/icons/lock-keyhole';
+  import Refresh from '@lucide/svelte/icons/refresh-cw';
+  import Mark from '../components/Mark.svelte';
+  import AddWallet from '../features/settings/AddWallet.svelte';
+  import type { WalletManager } from '../services/management.ts';
+  import Workspace from '../features/home/Workspace.svelte';
+  import AccountMenu from '../features/account/AccountMenu.svelte';
+  import { Account } from '../features/account/account.svelte.ts';
+  import { Display, setDisplay, type Preferences } from '../preferences.svelte.ts';
+  import type { MessageQuery } from '../services/messages.ts';
+  import type { Order } from '../services/staking.ts';
+  import type { Asset, Snapshot, Unit, WalletControls } from '../services/wallet.ts';
+  import '../styles/base.css';
+
+  type Profile = Snapshot & {
+    hidden: boolean; language?: string; historyLocal: boolean;
+  };
+  type Solana = { owner: string; address: string; assets: Asset[] };
+  type Bridge = {
+    core: { invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> };
+    window?: { getCurrentWindow(): DesktopWindow };
+  };
+  const bridge = (window as Window & { __TAURI__?: Bridge }).__TAURI__;
+  const mainWindow = bridge?.window?.getCurrentWindow();
+  let frameless = $state(false);
+  const displayKey = 'orien-wallet-2-appearance';
+  function preferences(): Partial<Preferences> {
+    try { return JSON.parse(localStorage.getItem(displayKey) ?? '{}') ?? {}; }
+    catch { return {}; }
+  }
+  const view = setDisplay(new Display(preferences()));
+  const { settings, t } = view;
+  let generation = $state(0);
+  let starting = $state(true);
+  let unlocking = $state(false);
+  let needsLinuxAuth = $state(false);
+  let installingAuth = $state(false);
+  let firstWallet = $state(false);
+  let profile = $state.raw<Profile>();
+  let tokens = $state.raw<Solana>();
+  let currency = $state<Unit>('ORN');
+  let refreshing = $state(false);
+  let loadingTokens = $state(false);
+  let issue = $state('');
+  // Generation protects the unlock session. Revision also retires requests on A → B → A.
+  let revision = 0;
+
+  $effect(() => {
+    if (!profile) return;
+    const { theme, hiddenArtwork, language, hidden, filter, collapsed } = settings;
+    try { localStorage.setItem(displayKey, JSON.stringify({ theme, hiddenArtwork, language, hidden, filter, collapsed })); }
+    catch { /* Appearance is optional. Wallet data never goes into local storage. */ }
+  });
+
+  const otherAssets = $derived.by((): Asset[] => {
+    if (profile && tokens?.owner === profile.overview.address) {
+      return tokens.assets.map(asset => ({
+        ...asset, notice: asset.balance === null ? 'Balance unavailable. Refresh to try again.'
+          : asset.incomplete ? 'Some recent activity is unavailable.' : undefined,
+      }));
+    }
+    const notice = !profile?.solanaAddress ? 'Choose Send to set up this wallet’s Solana address.'
+      : loadingTokens ? t('Loading…') : t('Not available');
+    return (['SOL', 'USDC'] as const).map(unit => ({ unit, balance: null, entries: [], notice }));
+  });
+
+  function lock() {
+    ++revision;
+    generation = 0;
+    firstWallet = false;
+    profile = undefined;
+    tokens = undefined;
+    currency = 'ORN';
+    view.expanded = false;
+    issue = '';
+    refreshing = loadingTokens = false;
+    void bridge?.core.invoke('lock').catch(() => {});
+  }
+
+  function failure(error: unknown) {
+    lock();
+    switch (error) {
+      case 'locked': issue = 'Locked. Unlock to continue.'; break;
+      case 'linux-auth':
+        needsLinuxAuth = true;
+        issue = 'Linux needs administrator approval once to set up the system unlock prompt.';
+        break;
+      case 'linux-auth-install': issue = 'Linux couldn’t read the unlock configuration. Ask an administrator to repair the Orien Wallet installation.'; break;
+      case 'missing': issue = 'The selected Orien wallet could not be found on this computer.'; break;
+      case 'changed': issue = 'Your active wallet changed. Unlock to reload it.'; break;
+      case 'history': issue = 'Local history could not be read. Your files are unchanged.'; break;
+      default: issue = 'Couldn’t read your Orien profile. Try again.';
+    }
+  }
+
+  async function installLinuxAuth() {
+    if (!bridge || !needsLinuxAuth || installingAuth || unlocking || generation) return;
+    installingAuth = true;
+    issue = 'Approve the installation in the Linux system prompt.';
+    try {
+      await bridge.core.invoke('install_linux_auth');
+      needsLinuxAuth = false;
+      issue = 'Setup complete. Choose Unlock to sign in.';
+    } catch (error) {
+      issue = error === 'linux-auth-cancelled'
+        ? 'Setup cancelled. Your wallet is still locked.'
+        : 'Linux couldn’t set up authentication. Try again or ask an administrator to install the Orien Wallet package.';
+    } finally { installingAuth = false; }
+  }
+
+  async function launch() {
+    try {
+      if (bridge && await bridge.core.invoke<boolean>('needs_setup').catch(() => false)) {
+        firstWallet = true;
+      } else {
+        await unlock(true);
+      }
+    } finally { starting = false; }
+  }
+
+  async function unlock(automatic = false) {
+    if (!bridge || unlocking || generation) return;
+    unlocking = true;
+    issue = '';
+    try {
+      const id = automatic ? await bridge.core.invoke<number | null>('auto_unlock').catch(error => {
+        if (error === 'linux-auth' || error === 'linux-auth-install') throw error;
+        return null;
+      })
+        : await bridge.core.invoke<number>('unlock');
+      if (!id) return;
+      generation = id;
+      const initial = await bridge.core.invoke<Profile>('read_profile', { generation: id, owner: null, online: false });
+      if (generation !== id) return;
+      const saved = preferences();
+      const prefs = new Display({ ...saved, language: saved.language || initial.language,
+        hidden: initial.hidden || !!saved.hidden });
+      Object.assign(settings, prefs.settings);
+      profile = initial;
+      void refresh();
+    } catch (error) {
+      if (generation && error === 'empty') firstWallet = true;
+      else failure(error);
+    } finally { unlocking = false; }
+  }
+
+  let workspace = $state<Workspace>();
+  function manualRefresh() {
+    if (!workspace?.refreshPage()) void refresh();
+  }
+
+  async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'apps_request' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
+    | 'validator_page_read' | 'validator_page_save' | 'validator_picture_remove' | 'settings_request' | 'wallet_request',
+    args: Record<string, unknown>): Promise<T> {
+    if (!bridge || !profile) throw 'locked';
+    const version = revision;
+    try {
+      const result = await bridge.core.invoke<T>(command, { generation, ...args });
+      if (version !== revision) throw 'locked';
+      return result;
+    } catch (error) {
+      if (version === revision && error === 'locked') lock();
+      throw error;
+    }
+  }
+
+  function readMessages<T>(viewer: number | null, query: MessageQuery) {
+    return network<T>('read_messages', { viewer, query });
+  }
+
+  const stakeArgs = (order: Order) => order.action === 'commission'
+    ? { action: 'commission', percent: order.percent }
+    : { action: order.action, validator: order.validator, amount: order.amount };
+
+  const manager: WalletManager = {
+    ornApproval: owner => network('wallet_request', { owner, request: { kind: 'orn_approval_status' } }),
+    manageOrnApproval: (owner, enabled) => network('wallet_request', { owner, request: { kind: 'orn_approval', enabled } }),
+    add: (name, restore) => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'add', name, restore } }),
+    list: () => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'list' } }),
+    quote: (address, account) => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'quote', address, account } }),
+    change: request => network('wallet_request', { owner: profile?.overview.address, request }),
+  };
+
+  async function startWallet(name: string, restore: boolean) {
+    if (!bridge || !firstWallet) throw 'locked';
+    const version = revision;
+    try {
+      // A returning user can also reach this form after unlocking an empty legacy profile.
+      let owner: string;
+      if (generation) {
+        owner = await bridge.core.invoke<string>('wallet_request', {
+          generation, owner: null, request: { kind: 'add', name, restore },
+        });
+      } else {
+        const created = await bridge.core.invoke<{ generation: number; address: string }>(
+          'create_first_wallet', { name, restore });
+        if (version !== revision) return;
+        generation = created.generation;
+        owner = created.address;
+      }
+      if (version !== revision) return;
+      firstWallet = false;
+      await controls.choose(owner);
+    } catch (error) {
+      if (version === revision && (error === 'locked' || error === 'changed')) failure(error);
+      throw error;
+    }
+  }
+
+  const controls: WalletControls = {
+    manager,
+    settings: {
+      request: request => network('settings_request', { request }),
+    },
+    exchanges: {
+      list: () => network('list_exchanges', {}),
+      open: id => network('open_exchange', { id }),
+    },
+    apps: {
+      library: () => network('apps_request', { request: { kind: 'installed' } }),
+      discover: () => network('apps_request', { request: { kind: 'discover' } }),
+      artwork: path => network('apps_request', { request: { kind: 'artwork', path } }),
+      sync: () => network('apps_request', { request: { kind: 'sync' } }),
+      reorder: ids => network('apps_request', { request: { kind: 'reorder', ids } }),
+      folder: () => network('apps_request', { request: { kind: 'folder' } }),
+      manage: (kind, id) => network('apps_request', { request: { kind, id } }),
+    },
+    community: {
+      request: (viewer, request) => network('community_request', { viewer, request }),
+      refreshAfterTip: () => { void refresh(true); },
+      picture: name => network('chat_picture', { name }),
+    },
+    miner: {
+      command: action => network('miner', { action, owner: profile?.overview.address }),
+      list: pairing => network('rigs', { action: { kind: 'list', pairing } }),
+      edit: (viewer, change) => network('rigs', { action: { ...change, viewer } }),
+    },
+    payments: {
+      transfers: {
+        setup: owner => payment('transfer', { owner, request: { kind: 'setup' } }),
+        quote: (owner, asset, to, amount) => payment('transfer', { owner, request: { kind: 'quote', asset, to, amount } }),
+        send: (owner, id) => payment('transfer', { owner, request: { kind: 'send', id } }),
+        receipt: owner => payment('transfer', { owner, request: { kind: 'receipt' } }),
+      },
+      quote: (amount, balance) => payment('payment_quote', { amount, balance }),
+      search: (term, unit) => payment('find_recipients', { term, solana: unit !== 'ORN' }),
+      pictures: addresses => payment('recipient_pictures', { addresses }),
+      picture: name => network('chat_picture', { name }),
+      submit: (owner, review) => payment('submit_payment', { owner, review }),
+      save: (owner, address, name) => payment('save_recipient', { owner, address, name }),
+    },
+    staking: {
+      now: () => network('staking_now', { owner: profile?.overview.address }),
+      validators: () => network('staking_validators', {}),
+      check: order => network('staking_check', { owner: profile?.overview.address, ...stakeArgs(order) }),
+      send: (order, password) => network('staking_send', { owner: profile?.overview.address, ...stakeArgs(order), password }),
+      page: async () => {
+        try { return await network('validator_page_read', { owner: profile?.overview.address }); }
+        catch (error) { if (error === 'signed-out') return null; throw error; }
+      },
+      save: (_account, page) => network('validator_page_save', { owner: profile?.overview.address, ...page }),
+      removePicture: () => network('validator_picture_remove', { owner: profile?.overview.address }),
+    },
+    messages: {
+      // The Orien wrapper accepts the bundled Tauri origin. Live has an HTTP
+      // referrer of its own and needs a host that allows the player subframe.
+      youtube: location.protocol !== 'http:' ? 'orien' : import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true' ? 'direct' : undefined,
+      inbox: viewer => readMessages(viewer, { kind: 'inbox' }),
+      status: () => readMessages(null, { kind: 'status' }),
+      thread: (viewer, chat, before, cursor, open) => readMessages(viewer, { kind: 'thread', chat, before, cursor, open }),
+      people: (viewer, term, room) => readMessages(viewer, { kind: 'people', term, room }),
+      action: (viewer, action) => network('message_action', { viewer, action }),
+      send: request => network('send_text', { ...request, replyTo: request.replyTo ?? null }),
+      picture: name => network('chat_picture', { name }),
+    },
+    async explore(query) {
+      if (!bridge || !profile) throw 'locked';
+      const version = revision;
+      try {
+        const result = await bridge.core.invoke('read_explorer', { generation, query });
+        if (version !== revision) throw 'locked';
+        return result;
+      } catch (error) {
+        if (version === revision && error === 'locked') lock();
+        throw error;
+      }
+    },
+    async balances() {
+      if (!bridge || !profile || settings.hidden) return {};
+      const version = revision;
+      try {
+        const balances = await bridge.core.invoke<Record<string, string>>('wallet_balances',
+          { generation, owner: profile.overview.address });
+        return version === revision ? balances : {};
+      } catch (error) {
+        if (version === revision && error === 'locked') lock();
+        return {};
+      }
+    },
+    async choose(owner) {
+      if (!bridge || !generation || owner === profile?.overview.address) return;
+      const version = ++revision;
+      // Unmount previous wallet data and its QR before beginning the next read.
+      profile = undefined;
+      tokens = undefined;
+      refreshing = loadingTokens = false;
+      currency = 'ORN';
+      view.expanded = false;
+      try {
+        const next = await bridge.core.invoke<Profile>('read_profile', { generation, owner, online: false });
+        if (version !== revision) return;
+        if (next.overview.address !== owner) return failure('changed');
+        profile = next;
+        void refresh();
+      } catch (error) { if (version === revision) failure(error); }
+    },
+  };
+
+  async function payment<T>(command: 'transfer' | 'find_recipients' | 'recipient_pictures' | 'payment_quote' | 'submit_payment' | 'save_recipient',
+    args: Record<string, unknown>): Promise<T> {
+    if (!bridge || !profile || settings.hidden || (args.owner && args.owner !== profile.overview.address)) throw 'locked';
+    const version = revision;
+    try {
+      const result = await bridge.core.invoke<T>(command, { generation, ...args });
+      if (version !== revision) throw 'locked';
+      return result;
+    } catch (error) {
+      if (version === revision && error === 'locked') lock();
+      throw error;
+    }
+  }
+
+  let readId = 0;
+  async function refresh(force = false) {
+    if (!bridge || !profile || (refreshing && !force)) return;
+    const request = ++readId;
+    const id = generation;
+    const version = revision;
+    const owner = profile.overview.address;
+    refreshing = true;
+    if (currency !== 'ORN') void readTokens();
+    try {
+      const result = await bridge.core.invoke<Profile>('read_profile', { generation: id, owner, online: true });
+      if (version !== revision || request !== readId) return;
+      if (result.overview.address !== owner) return failure('changed');
+      const newAddress = result.solanaAddress !== profile.solanaAddress;
+      if (newAddress) tokens = undefined;
+      profile = result;
+      if (newAddress && currency !== 'ORN') void readTokens();
+    } catch (error) { if (version === revision && request === readId) failure(error); }
+    finally { if (version === revision && request === readId) refreshing = false; }
+  }
+
+  async function readTokens() {
+    if (!bridge || !profile?.solanaAddress || loadingTokens) return;
+    const id = generation;
+    const version = revision;
+    loadingTokens = true;
+    try {
+      const result = await bridge.core.invoke<Solana>('read_solana', { generation: id, owner: profile.overview.address });
+      if (version !== revision) return;
+      if (result.owner !== profile?.overview.address) return failure('changed');
+      if (result.address !== profile.solanaAddress) return failure('changed');
+      tokens = result;
+    } catch (error) {
+      if (version !== revision) return;
+      tokens = undefined;
+      if (error === 'locked' || error === 'changed') failure(error);
+    } finally { if (version === revision) loadingTokens = false; }
+  }
+
+  function selectCurrency(unit: Unit) {
+    currency = unit;
+    if (unit !== 'ORN' && !tokens) void readTokens();
+  }
+
+  async function onFocus() {
+    if (!generation || !bridge) return;
+    const id = generation;
+    try { await bridge.core.invoke('check_session', { generation: id }); }
+    catch { if (id === generation) lock(); }
+  }
+
+  function shortcut(event: KeyboardEvent) {
+    if (!generation || !(event.metaKey || event.ctrlKey)) return;
+    switch (event.key.toLowerCase()) {
+      case 'l': event.preventDefault(); lock(); break;
+      case 'r': event.preventDefault(); manualRefresh(); break;
+    }
+  }
+
+  onMount(() => {
+    void mainWindow?.isDecorated().then(decorated => { frameless = !decorated; });
+    void launch();
+    const poll = setInterval(() => { if (document.hasFocus() && !document.hidden) void refresh(); }, 60_000);
+    return () => clearInterval(poll);
+  });
+</script>
+
+<svelte:window onfocus={onFocus} onkeydown={shortcut}/>
+<div class="orien desktop" class:frameless data-theme={settings.theme} lang={settings.language}>
+  {#if frameless && mainWindow}<WindowControls window={mainWindow}/>{/if}
+  {#if !profile}<div class="drag" data-tauri-drag-region></div>{/if}
+  {#if profile}
+    {@const account = controls.community && new Account(controls.community)}
+    <Workspace bind:this={workspace} {controls} viewer={account?.you?.id} identity={account?.you} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}
+      refreshWallet={() => refresh(true)} profileSaved={() => account?.refresh()}>
+      {#snippet banner(pageBusy?: boolean)}
+        {@const busy = pageBusy ?? (refreshing || loadingTokens)}
+        <div class="tools">
+          {#if pageBusy === undefined && profile?.historyLocal && !refreshing && currency === 'ORN'}<span>{t('Local history')}</span>{/if}
+          <button class="icon" disabled={busy} aria-label={t('Refresh')}
+            title={t('Refresh') + (frameless ? ' (Ctrl+R)' : ' (⌘R)')} onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>
+          <button class="icon" title={t('Lock')} aria-label={t('Lock')} onclick={lock}><Lock size={15}/></button>
+          {#if account}
+            <AccountMenu {account} onWallets={() => workspace?.manageWallets()}
+              onView={name => workspace?.showProfile(name)} onEdit={() => workspace?.editProfile()}
+              onSignedOut={() => { workspace?.refreshPage(); }}/>
+          {/if}
+        </div>
+      {/snippet}
+    </Workspace>
+  {:else if firstWallet}
+    <div class="locked">
+      <Mark size={42}/>
+      <h1>Orien Wallet</h1>
+      <div class="setup"><AddWallet first save={startWallet}/></div>
+    </div>
+  {:else if starting || generation}
+    <div class="empty" role="status">{t('Loading…')}</div>
+  {:else}
+    <div class="locked">
+      <Mark size={42}/>
+      <h1>Orien Wallet</h1>
+      {#if import.meta.env.PROD && import.meta.env.VITE_ORIEN_LIVE === 'true'}
+        <p>Live updates unavailable. Using the bundled interface.</p>
+      {/if}
+      {#if needsLinuxAuth}
+        <button class="action unlock" onclick={installLinuxAuth} disabled={installingAuth}>
+          <Lock size={15}/>{installingAuth ? 'Setting up…' : 'Set up Linux unlock'}
+        </button>
+      {:else}
+        <button class="action unlock" onclick={() => unlock()} disabled={unlocking || !bridge}>
+          <Lock size={15}/>{unlocking ? 'Opening…' : 'Unlock'}
+        </button>
+      {/if}
+      {#if !bridge || issue}<p role="status">{bridge ? issue : 'Open the Orien Wallet 2.0 desktop app.'}</p>{/if}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .setup { width: min(340px, 90vw); margin: 28px auto 0; text-align: left; }
+  .desktop { position: relative; }
+  .frameless { --window-button: 42px; }
+  .desktop.frameless :global(header[data-tauri-drag-region]) { padding-right: calc(3 * var(--window-button) + 14px); }
+  @media (max-width: 1100px) { .frameless { --window-button: 36px; } }
+  .drag { position: absolute; inset: 0 0 auto; height: 50px; }
+  .locked { display: grid; justify-items: center; align-content: center; height: 100%; text-align: center; }
+  h1 { margin-top: 20px; font-size: 25px; font-weight: 545; letter-spacing: -.045em; }
+  p, .tools { color: var(--dim); }
+  p { font-size: 13px; line-height: 1.55; max-width: 285px; margin-top: 9px; }
+  .unlock { background: var(--ink); color: var(--background); min-height: 35px; padding-inline: 23px; margin: 24px 0 10px; }
+  .unlock:hover:enabled { background: var(--quiet); color: var(--background); }
+  .tools { display: flex; align-items: center; font-size: 12px; gap: 3px; }
+  .tools span { margin-right: 9px; white-space: nowrap; }
+  .tools :global(.turn) { animation: turn 1.3s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .tools :global(.turn) { animation: none; } }
+</style>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 320 260">
+  <defs>
+    <linearGradient id="air" x2=".2" y2="1">
+      <stop stop-color="#102e25"/><stop offset=".55" stop-color="#33834c"/><stop offset="1" stop-color="#091f1a"/>
+    </linearGradient>
+    <linearGradient id="lime" x1=".4" y1=".1" x2=".5" y2="1">
+      <stop stop-color="#edff79"/><stop offset=".5" stop-color="#98de39"/><stop offset="1" stop-color="#107644"/>
+    </linearGradient>
+    <linearGradient id="jade" x1=".32" y1=".05" x2=".58" y2="1">
+      <stop stop-color="#5df5a1"/><stop offset="1" stop-color="#03624c"/>
+    </linearGradient>
+    <g id="leaf">
+      <path d="M0 0Q-58-16-53-66Q-50-57-22-57Q-66-71-43-113Q-39-95-16-94Q-44-109-28-150Q-7-174 0-193Q8-176 28-150Q41-117 14-110Q36-110 41-125Q60-91 21-75Q45-76 51-87Q72-26 0 0Z"/>
+      <path fill="#004937" opacity=".26" d="M0 0Q-58-16-53-66Q-50-57-22-57Q-66-71-43-113Q-39-95-16-94Q-44-109-28-150Q-7-174 0-193Q-10-84 0 0"/>
+      <g fill="none" stroke="#fbffb3" opacity=".6">
+        <path d="M3 35Q-12-92 0-186" stroke-width="2"/>
+        <path d="M-3-23Q-32-34-47-53M-4-48Q21-52 44-68M-4-63Q-23-68-40-86M-5-82Q19-88 35-101M-4-99Q-19-107-29-128M-4-117Q9-123 24-142M-3-40Q35-40 52-61M-3-32Q23-32 42-45"/>
+      </g>
+      <g fill="#fbffe5" opacity=".74">
+        <ellipse cx="12" cy="-61" rx="4" ry="3" transform="rotate(2)"/><circle cx="21" cy="-59" r="1.6"/>
+        <circle cx="-13" cy="-79" r="2.4"/>
+      </g>
+    </g>
+  </defs>
+  <path fill="url(#air)" d="M0 0h320v260H0z"/>
+  <g fill="#0b4733">
+    <use xlink:href="#leaf" transform="translate(137 191) rotate(-46)"/>
+    <use xlink:href="#leaf" transform="translate(210 152) rotate(13) scale(.91)"/>
+    <use xlink:href="#leaf" transform="translate(43 175) rotate(2)"/>
+  </g>
+  <use xlink:href="#leaf" fill="url(#jade)" transform="translate(64 213) rotate(-26)"/>
+  <use xlink:href="#leaf" fill="url(#lime)" transform="translate(93 240) rotate(19) scale(1.12)"/>
+  <use xlink:href="#leaf" fill="url(#jade)" transform="translate(162 219) rotate(42) scale(1.16)"/>
+  <use xlink:href="#leaf" fill="#0b5535" transform="translate(167 279) rotate(-7) scale(.81)"/>
+  <use xlink:href="#leaf" fill="url(#lime)" transform="translate(227 268) rotate(54) scale(.86)"/>
+  <use xlink:href="#leaf" fill="#14432d" transform="translate(92 276) rotate(-41) scale(.81)"/>
+  <use xlink:href="#leaf" fill="#0a3a2c" transform="translate(170 310) rotate(28) scale(.91)"/>
+</svg>

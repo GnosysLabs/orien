@@ -1,0 +1,201 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { chatKey, mergeThread, submitOnEnter, type Message } from '../src/services/messages.ts';
+import { canTranslate, deliver, giftTotal, personRow, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
+import type { Draft } from '../src/services/messages.ts';
+import { currentEnvelope, matchesReceipt, reviewEnvelope } from '../src/features/messages/envelope.ts';
+import { sampleSnapshot } from '../src/preview/sample.ts';
+import { sampleQuote } from '../src/preview/payments.ts';
+import { sampleMessenger } from '../src/preview/messages.ts';
+
+test('Enter sends only outside composition, and Shift+Enter inserts a line', () => {
+  const event = { key: 'Enter', shiftKey: false, isComposing: false, keyCode: 13 };
+  assert(submitOnEnter(event));
+  assert(!submitOnEnter({ ...event, shiftKey: true }));
+  assert(!submitOnEnter({ ...event, isComposing: true }));
+  assert(!submitOnEnter({ ...event, keyCode: 229 }));
+});
+
+test('reply translations follow edits and include quoted messages outside loaded history once', () => {
+  const chat = { kind: 'room' } as const;
+  const target = { id: 2, created: 10, edited: 15, body: '你好' };
+  const reply = (id: number, source: number): Message => ({
+    id, created: 20 + id, body: 'Thanks!', reply_to: { id: source, author_name: 'Mira', body: '你好' },
+  });
+  const sources = translationSources([target, reply(3, 1), reply(4, 1), reply(5, 2)]);
+  assert.deepEqual([...sources.keys()], [5, 2, 4, 1, 3]);
+  assert.equal(translationKey(chat, sources.get(2)!, 'en'), translationKey(chat, target, 'en'));
+  const quote = sources.get(1)!;
+  assert(canTranslate(quote));
+  assert(!canTranslate({ ...quote, kind: 'deleted' }));
+  const key = translationKey(chat, quote, 'en');
+  assert.notEqual(key, translationKey(chat, { ...quote, body: '再见' }, 'en'));
+  assert.notEqual(key, translationKey(chat, quote, 'fr'));
+  assert.notEqual(key, translationKey({ kind: 'direct', id: 7 }, quote, 'en'));
+});
+
+test('paging keeps older messages without duplicating edits or retaining removed rows', () => {
+  const m = (id: number, body = 'test'): Message => ({ id, body, created: id });
+  const current = { messages: [m(2), m(3), m(4)], more: true };
+  const first = mergeThread(current, { messages: [m(1), m(2)], more: false }, true);
+  const refreshed = mergeThread(first, { messages: [m(2), m(4, 'edited'), m(5)], more: true });
+  assert.deepEqual(refreshed.messages, [m(1), m(2), m(4, 'edited'), m(5)]);
+  assert.equal(refreshed.more, false);
+});
+
+test('automatic history paging stops when the server repeats the boundary or returns no rows', () => {
+  const m = (id: number): Message => ({ id, created: id, body: 'test' });
+  const current = { messages: [m(6), m(7)], more: true, version: 3 };
+  for (const messages of [[], [m(6), m(7)]]) {
+    const next = mergeThread(current, { messages, changed: [], more: true }, true);
+    assert.deepEqual(next, { ...current, more: false });
+  }
+});
+
+test('a direct message and a group with the same id are independent', async () => {
+  const client = sampleMessenger();
+  const direct = { kind: 'direct', id: 2 } as const;
+  const group = { kind: 'group', id: 2 } as const;
+  assert.notEqual(chatKey(direct), chatKey(group));
+  const before = await client.thread(1, group);
+  const quote = (await client.thread(1, direct)).messages[0]!;
+  const receipt = await client.send({ chat: direct, viewer: 1, body: 'Offline reply', replyTo: quote.id });
+  const reply = (await client.thread(1, direct)).messages.at(-1);
+  assert.equal(receipt.id, reply?.id);
+  assert.equal(reply?.reply_to?.body, quote.body);
+  assert.deepEqual(await client.thread(1, group), before);
+});
+
+test('room deltas keep older history, replace changed rows and remove moderated messages', () => {
+  const m = (id: number, body = 'before'): Message => ({ id, body, created: id });
+  const merged = mergeThread({ messages: [m(1), m(2), m(3)], more: true, version: 1 },
+    { messages: [m(4)], more: false, changed: [m(2, 'edited'), { id: 3, removed: true }], version: 2 });
+  assert.deepEqual(merged.messages, [m(1), m(2, 'edited'), m(4)]);
+  assert.equal(merged.more, true);
+  assert.equal(merged.version, 2);
+});
+
+test('inbox and peek leave unread intact and opening a thread clears it on the server', async () => {
+  const client = sampleMessenger();
+  const direct = { kind: 'direct', id: 2 } as const;
+  assert.equal((await client.status()).privateUnread, 2);
+  await client.thread(1, direct);
+  assert.equal((await client.inbox(1)).conversations[0]!.unread, true);
+  await client.thread(1, direct, undefined, undefined, true);
+  assert.equal((await client.status()).privateUnread, 1);
+  await client.action(1, { kind: 'read', id: 45 });
+  await client.action(1, { kind: 'read', id: 17 });
+  assert.equal((await client.status()).roomRead, 45);
+});
+
+test('validation counts Unicode code points, rejects controls and permits media-only drafts', () => {
+  assert(validDraft({ body: '🎉'.repeat(500) }, true));
+  assert(!validDraft({ body: '🎉'.repeat(501) }, true));
+  assert(!validDraft({ body: 'x'.repeat(2001) }, false));
+  assert(!validDraft({ body: 'a\u0000b' }, false));
+  assert(!validDraft({ body: ' ' }, false));
+  assert(validDraft({ body: '', photos: [{ data: 'local' }] }, false));
+  assert(!validDraft({ body: 'hello', sending: true }, false));
+});
+
+test('partial delivery consumes a private reply once and retries only the attachment', async () => {
+  const client = sampleMessenger();
+  const chat = { kind: 'direct', id: 2 } as const;
+  const history = (await client.thread(1, chat)).messages;
+  const draft: Draft = { body: 'caption', reply: { id: history[0]!.id, author: 'Me', body: 'hello' },
+    photos: [{ data: 'sample-photo' }] };
+  const send = client.send;
+  client.send = async request => {
+    if (request.pictures?.length) throw 'unconfirmed';
+    return send(request);
+  };
+  const submit = () => deliver(client, 1, chat, draft, () => true, () => {});
+  await assert.rejects(submit(), e => e === 'unconfirmed');
+  assert.equal(draft.body, '');
+  assert.equal(draft.reply, undefined);
+  assert(draft.photos?.[0]?.uploaded);
+  client.send = send;
+  await submit();
+  const recent = (await client.thread(1, chat)).messages.slice(history.length);
+  assert.deepEqual(recent.map(m => m.kind), ['text', 'photo']);
+  assert.equal(recent[0]?.reply_to?.id, history[0]!.id);
+  assert.equal(recent[1]?.reply_to, undefined);
+});
+
+test('new direct chat cannot reuse a listing and first send transitions to the returned thread', async () => {
+  const client = sampleMessenger();
+  const person = { id: 8, name: 'lena' };
+  const row = personRow([{ chat: { kind: 'direct', id: 2 }, name: 'lena', peer: 8, listing: 'Print' }], person);
+  assert.equal(row.chat.kind, 'person');
+  const changes: string[] = [];
+  await deliver(client, 1, row.chat, { body: 'test', photos: [{ data: 'picture' }] }, () => true,
+    chat => changes.push(chatKey(chat)));
+  assert.deepEqual(changes, ['direct:8', 'direct:8']);
+  await client.action(1, { kind: 'block', id: 8, on: true });
+  await assert.rejects(client.send({ viewer: 1, chat: { kind: 'direct', id: 8 }, body: 'blocked' }), e => e === 'blocked');
+  await client.action(1, { kind: 'clear', id: 8 });
+  assert(!(await client.inbox(1)).conversations.some(c => c.id === 8));
+});
+
+test('group administration and message actions round-trip through the preview client', async () => {
+  const client = sampleMessenger();
+  const { id } = await client.action(1, { kind: 'create', name: 'Group', members: ['mira'] });
+  const chat = { kind: 'group', id } as const;
+  await client.action(1, { kind: 'add', id, name: 'river' });
+  await client.action(1, { kind: 'admin', id, member: 4, on: true });
+  await client.action(1, { kind: 'rename', id, name: 'Sunday' });
+  const page = await client.thread(1, chat);
+  assert.equal(page.group?.name, 'Sunday');
+  assert(page.members?.find(p => p.name === 'river')?.admin);
+  const sent = await client.send({ viewer: 1, chat, body: 'first' });
+  await client.action(1, { kind: 'edit', chat, id: sent.id, body: 'second' });
+  await client.action(1, { kind: 'react', chat, id: sent.id, emoji: '👍' });
+  const edited = (await client.thread(1, chat)).messages.at(-1)!;
+  assert.equal(edited.body, 'second');
+  assert.equal(edited.reactions?.[0]?.me, true);
+  await client.action(1, { kind: 'remove', chat, id: sent.id });
+  assert.equal((await client.thread(1, chat)).messages.at(-1)?.kind, 'deleted');
+  await client.action(1, { kind: 'kick', id, member: 1 });
+  assert(!(await client.inbox(1)).groups.some(g => g.id === id));
+});
+
+test('envelope totals use exact units, round allowance up and enforce share limits', () => {
+  const config = { min_orn: '1000000000', min_share: '100000000', max_shares: 100,
+    hours: 24, allowance_per_mille: 1, address: 'sample' };
+  assert.equal(toUnits('9007199.254740993'), '9007199254740993');
+  assert.equal(toUnits('0.0000000001'), undefined);
+  assert.equal(giftTotal('1.000000001', 1, config), '1001000002');
+  assert.equal(giftTotal('1', 11, config), undefined);
+  assert.equal(giftTotal('5', 0, config), undefined);
+});
+
+test('envelope review binds the original gift, payout allowance and payment receipt', async () => {
+  const snapshot = sampleSnapshot('Sample data');
+  const owner = snapshot.overview.address = 'ab'.repeat(32);
+  snapshot.overview.balance = '100';
+  snapshot.payment = { approval: 'device', sequence: '9007199254740993', most: '99' };
+  const payments = { quote: async (amount: string, balance: string | null) => sampleQuote(amount, balance) };
+  const config = { address: 'cd'.repeat(32), min_orn: '1000000000', min_share: '100000000',
+    max_shares: 100, hours: 24, allowance_per_mille: 1 };
+  const order = await reviewEnvelope(snapshot, payments, { kind: 'room' }, config, '50', 5);
+  assert.equal(order.gift.orn, '50000000000');
+  assert.equal(order.gift.shares, 5);
+  assert.equal(order.review.amount, '50.05');
+  assert.equal(order.allowance, '0.05');
+  assert.equal(order.total, '50.10005');
+  assert.equal(order.review.resume, null);
+  const receipt = { ...order.review, total: order.total, reference: owner + '/9007199254740993', seconds: 1 };
+  assert(matchesReceipt(order, receipt));
+  assert(!matchesReceipt(order, { ...receipt, reference: owner + '/9007199254740992' }));
+  assert(!matchesReceipt(order, { ...receipt, amount: '50' }));
+  assert(currentEnvelope(order, snapshot, config));
+  assert(!currentEnvelope(order, snapshot, { ...config, address: 'ef'.repeat(32) }));
+  assert(!currentEnvelope(order, snapshot, { ...config, allowance_per_mille: 0 }));
+  assert.equal(giftTotal('50', 5, { ...config, allowance_per_mille: -1 }), undefined);
+  const dm = { kind: 'direct' as const, id: 42 };
+  await assert.rejects(reviewEnvelope(snapshot, payments, dm, config, '50', 5));
+  assert.equal((await reviewEnvelope(snapshot, payments, dm, config, '50', 1)).gift.shares, 1);
+  snapshot.payment.pending = { ...receipt, digest: 'unfinished' };
+  assert(!currentEnvelope(order, snapshot, config));
+  await assert.rejects(reviewEnvelope(snapshot, payments, dm, config, '50', 1));
+});

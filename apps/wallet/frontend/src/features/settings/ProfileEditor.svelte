@@ -1,0 +1,175 @@
+<script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
+  import { autoGrow } from '../../components/autoGrow.ts';
+  import Dropdown from '../../components/Dropdown.svelte';
+  import SignIn from './SignIn.svelte';
+  import { onMount, onDestroy } from 'svelte';
+  import Camera from '@lucide/svelte/icons/camera';
+  import Avatar from '../messages/Avatar.svelte';
+  import { setupRobots } from '../../services/robots.ts';
+  import { settingsProblem, type Me, type ProfileFields, type SettingsService } from '../../services/settings.ts';
+
+  const { t } = display();
+  let { service, picture, onSaved }: {
+    service: SettingsService; picture?: (name: string) => Promise<string>; onSaved?: () => void;
+  } = $props();
+  onDestroy(setupRobots());
+  let signedOut = $state(false);
+
+  let me = $state<Me | null>(null);
+  let loading = $state(true);
+  let problem = $state('');
+  let saved = $state(false);
+  let busy = $state<'' | 'picture' | 'banner'>('');
+  let form = $state<ProfileFields>({ name: '', bio: '', telegram: '', x: '', discord: '', messages_from: 'everyone' });
+  let bannerSrc = $state('');
+
+  function fill(m: Me, keepDraft = false) {
+    me = m;
+    if (!keepDraft) form = { name: m.name ?? '', bio: m.bio ?? '', telegram: m.contact?.telegram ?? '', x: m.contact?.x ?? '',
+      discord: m.contact?.discord ?? '', messages_from: m.messages_from ?? 'everyone' };
+    bannerSrc = '';
+    if (m.banner && picture) picture(m.banner).then(v => {
+      if (me?.banner === m.banner) bannerSrc = v;
+    }).catch(() => { if (me?.banner === m.banner) problem = t('Couldn’t load the banner. Try refreshing your profile.'); });
+  }
+  async function load() {
+    loading = true; problem = ''; signedOut = false;
+    try { fill(await service.request({ kind: 'me' })); }
+    catch (e) { signedOut = e === 'signed-out'; problem = t(settingsProblem(e)); }
+    finally { loading = false; }
+  }
+  onMount(() => { void load(); });
+
+  const nameOk = $derived(/^[A-Za-z0-9_]{3,20}$/.test(form.name.trim()));
+  const changed = $derived(!!me && (form.name.trim() !== (me.name ?? '') || form.bio.trim() !== (me.bio ?? '')
+    || form.telegram.trim() !== (me.contact?.telegram ?? '') || form.x.trim() !== (me.contact?.x ?? '')
+    || form.discord.trim() !== (me.contact?.discord ?? '') || form.messages_from !== (me.messages_from ?? 'everyone')));
+
+  let saving = $state(false);
+  async function save(event: Event) {
+    event.preventDefault();
+    if (!nameOk || !changed || !me || busy || saving) return;
+    saving = true; problem = ''; saved = false;
+    try {
+      fill(await service.request({ kind: 'save_profile', viewer: me.id, profile: { ...form } }));
+      saved = true; onSaved?.();
+      setTimeout(() => { saved = false; }, 1800);
+    } catch (e) {
+      problem = e === 'refused' ? t('Orien Network didn’t accept that. The username may be taken.') : t(settingsProblem(e));
+    } finally { saving = false; }
+  }
+
+  let input = $state<HTMLInputElement>();
+  let target: 'picture' | 'banner' = 'picture';
+  function pick(which: 'picture' | 'banner') { target = which; input?.click(); }
+  async function chosen() {
+    const file = input?.files?.[0];
+    if (input) input.value = '';
+    if (!file || !me || busy || saving) return;
+    saved = false;
+    if (file.size > 8 << 20) { problem = t('That picture is too big. Pick one under 8 MB.'); return; }
+    if (!/^image\/(jpeg|png|gif|webp)$/.test(file.type)) { problem = t('Pick a JPEG, PNG, GIF or WebP picture.'); return; }
+    busy = target; problem = '';
+    try {
+      const data = await new Promise<string>((done, fail) => {
+        const reader = new FileReader();
+        reader.onload = () => done(String(reader.result));
+        reader.onerror = () => fail('invalid');
+        reader.readAsDataURL(file);
+      });
+      fill(await service.request({ kind: 'picture', viewer: me.id, data, banner: target === 'banner' }), true);
+      onSaved?.();
+    } catch (e) { problem = e === 'refused' ? t('That picture couldn’t be used.') : t(settingsProblem(e)); }
+    finally { busy = ''; }
+  }
+  async function removeBanner() {
+    if (!me || busy || saving) return;
+    busy = 'banner'; problem = ''; saved = false;
+    try { fill(await service.request({ kind: 'remove_banner', viewer: me.id }), true); onSaved?.(); }
+    catch (e) { problem = t(settingsProblem(e)); }
+    finally { busy = ''; }
+  }
+</script>
+
+<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden bind:this={input} onchange={chosen}/>
+{#if loading && !me}<p class="dim">{t('Loading your profile…')}</p>
+{:else if signedOut}
+  <SignIn {service} onSignedIn={() => { onSaved?.(); void load(); }}/>
+{:else if !me}
+  <p class="problem" role="alert">{problem}</p>
+  <button class="action" onclick={load}>{t('Try again')}</button>
+{:else}
+  <div class="faces">
+    <button class="banner" aria-label={t('Change banner')} disabled={!!busy || saving} onclick={() => pick('banner')}>
+      {#if bannerSrc}<img src={bannerSrc} alt=""/>{/if}
+      <span class="cam">{busy === 'banner' ? '…' : ''}<Camera size={15}/></span>
+    </button>
+    <button class="face" aria-label={t('Change picture')} disabled={!!busy || saving} onclick={() => pick('picture')}>
+      {#key me.picture}<Avatar name={me.name} file={me.picture} load={picture} size={76}/>{/key}
+      <span class="cam"><Camera size={14}/></span>
+    </button>
+    {#if me.banner}<button class="link remove" disabled={!!busy || saving} onclick={removeBanner}>{t('Remove banner')}</button>{/if}
+  </div>
+
+  <form onsubmit={save}>
+    <fieldset disabled={saving}>
+    <label>{t('Username')}
+      <input class="field" maxlength="20" spellcheck="false" autocomplete="off" autocapitalize="off" bind:value={form.name}/>
+      <small class:bad={!nameOk}>{t('3 to 20 letters, numbers or _')}</small>
+    </label>
+    <label>{t('About you')}
+      <textarea use:autoGrow={form.bio} class="field" rows="4" maxlength="1000" bind:value={form.bio}></textarea>
+    </label>
+    <h3>{t('Socials')}</h3>
+    <p class="dim">{t('Show your accounts on your profile, if you like. Everyone can see them.')}</p>
+    <div class="socials">
+      <label>Telegram<input class="field" maxlength="64" placeholder={t('Username')} spellcheck="false" bind:value={form.telegram}/></label>
+      <label>X<input class="field" maxlength="64" placeholder={t('Username')} spellcheck="false" bind:value={form.x}/></label>
+      <label>Discord<input class="field" maxlength="64" placeholder={t('Username')} spellcheck="false" bind:value={form.discord}/></label>
+    </div>
+    <div class="privacy">
+      <span>{t('Who can message you')}</span>
+      <Dropdown label={t('Who can message you')} value={form.messages_from} onchange={value => form.messages_from = value}
+        options={[
+          { value: 'everyone', label: t('Everyone') },
+          { value: 'talked', label: t("People you've talked with") },
+          { value: 'nobody', label: t('No one') },
+        ]}/>
+    </div>
+    </fieldset>
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+    <div class="go">
+      <button class="action primary" disabled={!nameOk || !changed || saving || !!busy}>{t(saving ? 'Saving…' : 'Save changes')}</button>
+      {#if saved && !changed}<span class="dim" role="status">{t('Saved')}</span>{/if}
+    </div>
+  </form>
+{/if}
+
+<style>
+  .dim { color: var(--dim); line-height: 1.5; margin: 0 0 12px; }
+  .problem { color: var(--danger, #e5675d); }
+  .faces { display: grid; grid-template-columns: auto 1fr; gap: 12px 18px; align-items: center; margin-bottom: 18px; }
+  .banner { grid-column: 1 / -1; position: relative; display: block; width: 100%; aspect-ratio: 3 / 1; border-radius: 6px; overflow: hidden; border: 1px solid var(--stroke);
+    background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), var(--surface)); }
+  .banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cam { position: absolute; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #000a; color: #fff; }
+  .banner .cam { top: 10px; right: 10px; }
+  .face { position: relative; border-radius: 50%; padding: 0; border: 3px solid var(--background); background: var(--background); }
+  .face :global(span) { border-radius: 50%; overflow: hidden; }
+  .face .cam { right: -4px; bottom: -2px; width: 26px; height: 26px; }
+  .remove { justify-self: end; color: var(--dim); font-size: 12px; }
+  .remove:hover { color: var(--ink); }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  form, fieldset { display: flex; flex-direction: column; gap: 16px; }
+  label, .privacy { display: flex; flex-direction: column; gap: 7px; font-weight: 520; color: var(--ink); }
+  label small { font-weight: 400; color: var(--dim); font-size: 12px; }
+  label small.bad { color: var(--danger, #e5675d); }
+  h3 { margin: 10px 0 -8px; font-size: 14px; font-weight: 580; }
+  .socials { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .field { min-width: 0; width: 100%; color: var(--ink); background: var(--background); padding: 8px 10px; border: 1px solid var(--stroke); border-radius: 6px; font: inherit; font-weight: 400; }
+  .field:focus { outline: none; border-color: var(--accent); }
+  .privacy { max-width: 280px; }
+  .go { display: flex; align-items: center; gap: 12px; }
+  @media (max-width: 720px) { .socials { grid-template-columns: 1fr; } }
+</style>

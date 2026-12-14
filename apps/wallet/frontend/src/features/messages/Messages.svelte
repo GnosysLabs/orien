@@ -1,0 +1,536 @@
+<script lang="ts">
+  import { useWalletSettings } from '../settings/navigation.ts';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
+  import MessageCircle from '@lucide/svelte/icons/message-circle';
+  import Languages from '@lucide/svelte/icons/languages';
+  import { setupRobots } from '../../services/robots.ts';
+  import { display } from '../../preferences.svelte.ts';
+  import { chatKey, mergeThread, rows, type Act, type Chat, type Inbox,
+    type Messenger, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { canTranslate, deliver, personRow, problem, resetEdit, translationKey, translationSources,
+    validDraft, type Panel, type TranslationSource } from './model.ts';
+  import type { Mailbox, MessageTarget } from './mailbox.svelte.ts';
+  import Chats from './Chats.svelte';
+  import Conversation from './Conversation.svelte';
+  import Options from './Options.svelte';
+  import HoverCard from '../community/HoverCard.svelte';
+  import Dialog from '../community/Dialog.svelte';
+  import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
+  import type { CommunityClient } from '../../services/community.ts';
+
+  let { menu, banner, client, exit, mailbox, owner, openPost, names = {}, community, feedMemory, viewProfile }: {
+    community?: CommunityClient; feedMemory?: FeedMemory; viewProfile?: (name: string) => void;
+    names?: Record<string, string>;
+    openPost?: (id: number) => void;
+    menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; client?: Messenger; exit: () => void;
+    mailbox: Mailbox; owner: string;
+  } = $props();
+  const manageWallets = useWalletSettings();
+  const { t, settings } = display();
+  // The small profile card on hover (and its tip, list and card dialogs) uses
+  // the same Community loader; "View profile" goes to the Community page.
+  const cards = untrack(() => community && feedMemory
+    ? setFeed(new FeedState(community, feedMemory, { message: target => void navigate(target), explorer: () => {}, tip: undefined }, settings.language)) : undefined);
+  if (cards && viewProfile) cards.profile = name => viewProfile(name);
+  let inbox = $state.raw<Inbox>();
+  let selected = $state.raw<ThreadRow>();
+  let page = $state.raw<Thread>();
+  let issue = $state('');
+  let busy = $state(false);
+  let loading = $state(false);
+  let loadingOlder = $state(false);
+  let olderFailed = $state(false);
+  let seen = $state<Record<string, number>>({});
+  let chats = $state<Chats>();
+  let conversation = $state<Conversation>();
+  let panel = $state.raw<Panel>();
+  let width = $state(window.innerWidth);
+  let translating = $state(false);
+  let botWait = $state<number>();
+  let botExpiry: ReturnType<typeof setTimeout>;
+  let warm = false;
+  let translations = $state<Record<string, string | null>>({});
+  const narrow = $derived(width <= 700);
+  const drafts = $derived(mailbox.drafts);
+  const items = $derived(inbox ? rows(inbox, t('Orien Group Chat')) : []);
+  const key = $derived(selected ? chatKey(selected.chat) : '');
+  const active = $derived(items.find(row => chatKey(row.chat) === key) ?? selected);
+  const viewer = $derived(inbox?.me ?? null);
+  const unread = (row: ThreadRow) => row.chat.kind === 'room'
+    ? !mailbox.muted && !row.last?.mine && (row.last?.id ?? 0) > mailbox.read
+    : !!row.unread && (!row.last || (seen[chatKey(row.chat)] ?? 0) < row.last.id);
+  $effect(() => { if (inbox) mailbox.unread = !!viewer && items.some(unread); });
+
+  let inboxVersion = 0;
+  let threadVersion = 0;
+  let session = 0;
+  let navigation = 0;
+  let disposed = false;
+  let syncingRead = false;
+  let serverRead = 0;
+  const clearRobots = setupRobots();
+  const pictures = new Map<string, Promise<string>>();
+  const cache = new Map<string, Thread>();
+  const attempted = new Map<string, number>();
+  function picture(name: string) {
+    const known = mailbox.gifs.cachedImage(name) ?? pictures.get(name);
+    if (known) return known;
+    if (!client?.picture || disposed) return Promise.reject();
+    const request = client.picture(name);
+    if (pictures.size >= 48) pictures.delete(pictures.keys().next().value!);
+    pictures.set(name, request);
+    void request.catch(() => { if (pictures.get(name) === request) pictures.delete(name); });
+    return request;
+  }
+
+  function expired(error: unknown) {
+    if (!['signed-out', 'account-changed', 'locked'].includes(String(error))) return false;
+    if (disposed) return true;
+    ++session; ++navigation;
+    clearTimeout(botExpiry);
+    botWait = undefined;
+    ++inboxVersion;
+    ++threadVersion;
+    inbox = selected = page = panel = undefined;
+    mailbox.account(undefined);
+    mailbox.target = undefined;
+    seen = {};
+    translating = syncingRead = false;
+    serverRead = 0;
+    translations = {};
+    attempted.clear();
+    pictures.clear();
+    cache.clear();
+    clearRobots();
+    busy = loading = loadingOlder = olderFailed = false;
+    issue = problem(error);
+    return true;
+  }
+  const act: Act = async action => {
+    if (disposed || !client || !inbox) throw 'locked';
+    const version = session;
+    try {
+      const result = await client.action(viewer, action);
+      if (disposed || version !== session) throw 'locked';
+      return result;
+    } catch (error) {
+      if (version === session) expired(error);
+      throw error;
+    }
+  };
+
+  function readRoom(id: number) {
+    mailbox.save(id);
+    if (syncingRead || !viewer || id <= serverRead) return;
+    syncingRead = true;
+    const version = session;
+    void act({ kind: 'read', id }).then(() => serverRead = Math.max(id, serverRead))
+      .catch(() => {}).finally(() => { if (version === session) syncingRead = false; });
+  }
+  function markSeen() {
+    if (!page || !selected || document.hidden || !document.hasFocus()) return;
+    const last = page.messages.at(-1);
+    if (!last) return;
+    seen[key] = last.id;
+    if (key === 'room') readRoom(last.id);
+    if (selected.chat.kind === 'direct' && selected.chat.id === mailbox.latest?.conversation) {
+      mailbox.latest = mailbox.notice = undefined;
+    }
+  }
+
+  const sources = $derived(translationSources(page?.messages ?? []));
+
+  function translated(chat: Chat, source: TranslationSource) {
+    return translating && canTranslate(source) ? translations[translationKey(chat, source, settings.language)] : undefined;
+  }
+
+  function threadTranslation(id: number) {
+    if (!translating) return;
+    const source = sources.get(id);
+    return active && source ? translated(active.chat, source) : undefined;
+  }
+
+  // Read one recent direct thread at a time. Peeking never clears its unread mark.
+  async function preload() {
+    if (warm || !viewer || !client || !inbox) return;
+    const id = session;
+    warm = true;
+    try {
+      for (const item of inbox.conversations.slice(0, 12)) {
+        if (disposed || document.hidden || id !== session) break;
+        const chat = { kind: 'direct', id: item.id } as const;
+        const name = chatKey(chat);
+        if (cache.has(name) || name === key) continue;
+        const preview = await client.thread(viewer, chat);
+        if (!disposed && id === session && name !== key && !cache.has(name)
+          && inbox?.conversations.some(c => c.id === item.id)) cache.set(name, preview);
+      }
+    } catch (error) { if (id === session) expired(error); }
+    finally { warm = false; }
+  }
+
+  // Translate message IDs, never drafts. A failed translation leaves the original visible.
+  $effect(() => {
+    if (!translating || !inbox) return;
+    const lang = settings.language;
+    const tasks: [Chat, Iterable<TranslationSource>][] = [];
+    if (active && page) tasks.push([active.chat, sources.values()]);
+    for (const item of items.slice(0, 21)) {
+      if (item.last && chatKey(item.chat) !== key) tasks.push([item.chat, [item.last]]);
+    }
+    untrack(() => {
+      const requests: (() => Promise<void>)[] = [];
+      for (const [chat, messages] of tasks) {
+        if (chat.kind !== 'room' && chat.kind !== 'direct') continue;
+        const pending: TranslationSource[] = [];
+        for (const m of messages) {
+          if (!canTranslate(m)) continue;
+          const k = translationKey(chat, m, lang);
+          if (k in translations || Date.now() - (attempted.get(k) ?? 0) <= 60_000) continue;
+          pending.push(m);
+          if (pending.length === 25) break;
+        }
+        if (!pending.length) continue;
+        for (const m of pending) attempted.set(translationKey(chat, m, lang), Date.now());
+        requests.push(async () => {
+          try {
+            const result = await act({ kind: 'translate', chat, ids: pending.map(m => m.id), lang });
+            for (const m of pending) translations[translationKey(chat, m, lang)] = result.translations[m.id] ?? null;
+          } catch { /* Either participant can turn off translation. */ }
+        });
+      }
+      const version = session;
+      async function translate() {
+        while (!disposed && session === version && translating && requests.length) await requests.shift()!();
+      }
+      for (let i = 0; i < 4; i++) void translate();
+    });
+  });
+
+  async function toggleTranslation() {
+    const on = !translating;
+    try {
+      if (viewer) await act({ kind: 'preference', on });
+      translating = on;
+      if (!on) { translations = {}; attempted.clear(); }
+    } catch (error) { if (!expired(error)) issue = problem(error); }
+  }
+
+  async function loadThread(older = false, changedId?: number) {
+    if (!client || !selected || selected.chat.kind === 'person') return;
+    const before = older ? page?.messages[0]?.id : undefined;
+    if (older && (loading || loadingOlder || !before || !page?.more || selected.chat.kind === 'direct')) return;
+    if (older) olderFailed = false;
+    const id = ++threadVersion;
+    loadingOlder = older;
+    loading = !older;
+    const cursor = !older && key === 'room' && page?.version != null
+      ? { after: page.messages.at(-1)?.id ?? 0, changes: page.version } : undefined;
+    const open = !older && !document.hidden && document.hasFocus();
+    try {
+      const chat = selected.chat;
+      const next = await client.thread(viewer, chat, before, cursor, open);
+      if (id !== threadVersion || disposed) return;
+      // Group pages have no change cursor. Refresh an older message after a
+      // local edit, reaction or removal without losing the reader's position.
+      if (chat.kind === 'group' && changedId && page && next.messages[0] && changedId < next.messages[0].id) {
+        const olderPage = await client.thread(viewer, chat, changedId + 1);
+        if (id !== threadVersion || disposed) return;
+        const updates = new Map(olderPage.messages.map(m => [m.id, m]));
+        page = { ...page, messages: page.messages.map(m => updates.get(m.id) ?? m) };
+      }
+      page = mergeThread(page, next, older);
+      if (key === 'room' && botWait && page.messages.some(m => m.author?.bot && m.reply_to?.id === botWait)) botWait = undefined;
+      cache.set(key, page);
+      if (open) markSeen();
+      issue = '';
+    } catch (error) {
+      if (id !== threadVersion || disposed || expired(error)) return;
+      if (older && error !== 'not-found') { olderFailed = true; return; }
+      if (error === 'not-found') { cache.delete(key); page = undefined; }
+      issue = problem(error);
+    } finally {
+      if (id === threadVersion) loading = loadingOlder = false;
+    }
+  }
+
+  function choose(row?: ThreadRow) {
+    ++navigation;
+    panel = undefined;
+    if (row && selected && key === chatKey(row.chat) && page) { conversation?.focus(); return; }
+    ++threadVersion;
+    if (drafts[key] && !drafts[key]!.sending) resetEdit(drafts[key]!);
+    loading = loadingOlder = olderFailed = false;
+    issue = '';
+    selected = row;
+    page = undefined;
+    if (!row) return;
+    drafts[key] ??= { body: '' };
+    if (row.chat.kind === 'person') page = { messages: [] };
+    else {
+      page = cache.get(key) ?? (key === 'room' ? inbox?.room : undefined);
+      if (key === 'room') markSeen();
+      void loadThread();
+    }
+    void tick().then(() => { if (!narrow) conversation?.focus(); });
+  }
+
+  export async function navigate(target: MessageTarget) {
+    if (!inbox) { mailbox.target = target; return; }
+    const id = ++navigation;
+    try {
+      if (!viewer && !('room' in target)) {
+        mailbox.target = target;
+        choose(items[0]);
+        issue = 'Sign in to Orien Network to open private chats.';
+        return;
+      }
+      if ('address' in target || 'person' in target) {
+        const person = 'person' in target ? target.person : await act({ kind: 'contact', address: target.address });
+        if (id !== navigation || disposed) return;
+        if (!person.id || !person.name || person.id === viewer) { issue = 'Choose another Orien Network member.'; return; }
+        choose(personRow(items, person));
+        return;
+      }
+      const row = 'conversation' in target ? items.find(item => item.chat.kind === 'direct' && item.chat.id === target.conversation)
+        : 'group' in target ? items.find(item => item.chat.kind === 'group' && item.chat.id === target.group)
+        : target.room ? items[0] : items.find(unread) ?? items[0];
+      if (!row) { issue = problem('not-found'); return; }
+      choose(row);
+      if ('room' in target && target.room) {
+        await tick();
+        void conversation?.jump(target.room);
+      }
+    } catch (error) {
+      if (!disposed && id === navigation) issue = error === 'not-found' ? 'No Orien Network profile found for this address.' : problem(error);
+    }
+  }
+
+  export function home() {
+    if (narrow) choose();
+    else chats?.search();
+  }
+
+  export async function refresh(force = true) {
+    if (!client || disposed || busy) return;
+    const id = ++inboxVersion;
+    const prior = viewer;
+    const first = !inbox;
+    busy = true;
+    try {
+      const next = await client.inbox(prior);
+      if (disposed || id !== inboxVersion) return;
+      if (inbox && prior !== next.me && prior != null) { expired('account-changed'); return; }
+      if (!Array.isArray(next.conversations) || !Array.isArray(next.groups) || !Array.isArray(next.room.messages)) throw 'unavailable';
+      if (!first && prior !== next.me) {
+        ++session;
+        choose();
+        translations = {};
+        attempted.clear();
+        cache.clear();
+      }
+      mailbox.account(next.me);
+      inbox = next;
+      const present = new Set(items.map(row => chatKey(row.chat)));
+      for (const name of new Set([...cache.keys(), ...Object.keys(drafts)])) {
+        if (!name.startsWith('person:') && !present.has(name)) {
+          cache.delete(name);
+          delete drafts[name];
+          delete seen[name];
+        }
+      }
+      serverRead = Math.max(serverRead, next.roomRead ?? 0);
+      mailbox.save(serverRead);
+      const last = next.room.messages.at(-1);
+      if (last?.mine) readRoom(last.id);
+      const recent = next.conversations.filter(c => c.unread && c.last).sort((a, b) => b.last!.id - a.last!.id)[0];
+      mailbox.notify(recent ? { conversation: recent.id, message: recent.last!.id } : undefined,
+        active?.chat.kind === 'direct' ? active.chat.id : undefined);
+      if (first || prior !== viewer) {
+        if (viewer) void act({ kind: 'translation' }).then(result => translating = result.on).catch(() => {});
+        else translating = true;
+      }
+      issue = '';
+      if (first) void preload();
+      if (mailbox.target && (first || viewer)) {
+        const target = mailbox.target;
+        mailbox.target = undefined;
+        await navigate(target);
+      } else if (selected && selected.chat.kind !== 'person' && !items.some(row => chatKey(row.chat) === key)) {
+        forget();
+        issue = 'This conversation is no longer available.';
+      } else if (!selected && !first && prior !== viewer) choose(items[0]);
+      else if (force && selected && !loadingOlder) await loadThread();
+    } catch (e) {
+      if (id === inboxVersion && !expired(e)) issue = problem(e);
+    } finally {
+      if (id === inboxVersion) busy = false;
+    }
+  }
+
+  function forget() {
+    cache.delete(key);
+    delete drafts[key];
+    choose();
+  }
+
+  async function changed(remove = false, created?: ThreadRow, changedId?: number) {
+    ++inboxVersion;
+    busy = false;
+    if (remove) forget();
+    if (created) choose(created);
+    if (changedId != null) await Promise.all([refresh(false), loadThread(false, changedId)]);
+    else await refresh(!created);
+  }
+
+  async function send() {
+    const draft = drafts[key];
+    const target = active;
+    if (!client || !viewer || !target || !page || !draft || !validDraft(draft, key === 'room') ||
+      target.blocked || page.conversation?.blocked || (key === 'room' && (!page.you?.verified || page.you.banned))) return;
+    const edited = draft.edit?.id;
+    let sentKey = key;
+    const version = session;
+    const current = () => !disposed && session === version && drafts[sentKey] === draft;
+    draft.sending = true;
+    draft.issue = '';
+    try {
+      await deliver(client, viewer, target.chat, draft, current, (chat, bot, id) => {
+        if (!current()) return;
+        if (bot === 'thinking') {
+          botWait = id;
+          clearTimeout(botExpiry);
+          botExpiry = setTimeout(() => botWait = undefined, 60_000);
+        }
+        if (bot === 'busy') draft.issue = 'OrienBot is busy. Try again in a few minutes.';
+        if (chatKey(chat) !== sentKey) {
+          if (key === sentKey) selected = { ...target, chat };
+          delete drafts[sentKey];
+          sentKey = chatKey(chat);
+          drafts[sentKey] = draft;
+        }
+      });
+    } catch (error) {
+      if (current() && !expired(error)) draft.issue = problem(error);
+    } finally {
+      draft.sending = false;
+      if (current()) {
+        ++inboxVersion;
+        busy = false;
+        if (key === sentKey) void loadThread(false, edited);
+        void refresh(false);
+      }
+    }
+  }
+
+  export function keyboard(event: KeyboardEvent) {
+    if (panel) return;
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      if (narrow) choose();
+      void tick().then(() => chats?.search());
+    } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
+      event.preventDefault();
+      if (conversation) void conversation.find();
+      else chats?.search();
+    } else if (event.key === 'Escape') {
+      if (!conversation?.escape() && !chats?.escape()) {
+        if (narrow && selected) choose();
+        else exit();
+      }
+    }
+  }
+
+  onMount(() => {
+    void refresh();
+    const poll = () => {
+      if (document.hidden || !document.hasFocus() || !inbox || loading || loadingOlder || drafts[key]?.sending) return;
+      void loadThread();
+    };
+    const threadTimer = setInterval(poll, 4000);
+    const inboxTimer = setInterval(() => {
+      if (!document.hidden && document.hasFocus() && inbox && !drafts[key]?.sending) void refresh(false);
+    }, 10_000);
+    window.addEventListener('focus', poll);
+    return () => {
+      disposed = true;
+      mailbox.gifs.leaveView();
+      mailbox.target = undefined;
+      ++threadVersion; ++inboxVersion;
+      pictures.clear();
+      clearRobots();
+      clearTimeout(botExpiry);
+      clearInterval(threadTimer);
+      clearInterval(inboxTimer);
+      window.removeEventListener('focus', poll);
+    };
+  });
+</script>
+
+<svelte:window bind:innerWidth={width}/>
+<div class="messages">
+  <header data-tauri-drag-region>
+    {@render menu()}
+    <h1><MessageCircle size={17}/>{t('Messages')}</h1>
+    <div class="drag" data-tauri-drag-region></div>
+    {#if inbox}
+      <button class="icon" title={t('Translate messages')} aria-label={t('Translate messages')}
+        aria-pressed={translating} onclick={toggleTranslation}><Languages size={16}/></button>
+    {/if}
+    {@render banner?.(busy || loading, true)}
+  </header>
+  {#if issue}
+    <div class="warning" role="status">{issue} <button class="action" disabled={busy} onclick={() => refresh()}>{t('Try again')}</button></div>
+  {/if}
+  {#if inbox && client}
+    <main>
+      {#if !narrow || !selected}
+        <Chats bind:this={chats} {items} {viewer} {client} {picture} choose={row => choose(row)}
+          profile={person => panel = { kind: 'profile', person }} {drafts} {unread} {translated} muted={mailbox.muted} failure={expired} current={key}
+          signIn={manageWallets}
+          create={inbox.groupsOff ? undefined : () => panel = { kind: 'create' }}/>
+      {/if}
+      {#if active && page}
+        {#key key}
+          <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
+            thinking={key === 'room' && !!botWait} translated={threadTranslation} {send} {narrow} back={() => choose()}
+            open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else panel = value; }}
+            muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}
+            older={() => loadThread(true)} bind:draft={drafts[key]!} reload={id => changed(false, undefined, id)}/>
+        {/key}
+      {:else if !narrow || selected}
+        <div class="empty">
+          {#if selected}{t(loading ? 'Loading…' : 'Not available')}
+          {:else}<MessageCircle size={30}/>{t('Pick a conversation to read it.')}{/if}
+          {#if narrow}<button class="action" onclick={() => choose()}>{t('Back')}</button>{/if}
+        </div>
+      {/if}
+    </main>
+    {#if cards}<HoverCard/>{#if cards.dialog}{#key cards.dialog}<Dialog dialog={cards.dialog}/>{/key}{/if}{/if}
+    {#if panel}
+      {#key panel}
+        <Options {names} {panel} {active} {page} {owner} {viewer} {client} {act} {picture} {changed}
+          close={() => panel = undefined} open={value => panel = value}
+          compose={person => choose(personRow(items, person))} draft={drafts[key]}
+          focus={() => conversation?.focus()}/>
+      {/key}
+    {/if}
+  {:else if !issue}
+    <div class="empty" role="status">{t(client ? 'Loading…' : 'Not available')}</div>
+  {/if}
+</div>
+
+<style>
+  .messages { height: 100%; display: flex; flex-direction: column; }
+  header, h1, .warning { display: flex; align-items: center; gap: 10px; }
+  header { min-height: 50px; padding: 0 20px 0 var(--traffic, 26px); border-bottom: 1px solid var(--stroke); }
+  .drag { flex: 1; align-self: stretch; }
+  h1 { font-size: 13px; font-weight: 540; }
+  .warning { color: var(--dim); font-size: 12px; padding: 10px; justify-content: center; border-bottom: 1px solid var(--stroke); }
+  .messages > :is(.warning, main, .empty) { margin-left: var(--inset, 0px); }
+  main { display: grid; grid-template-columns: clamp(260px, 24vw, 350px) minmax(0, 1fr); flex: 1; min-height: 0; }
+  @media (max-width: 700px) {
+    main { grid-template-columns: minmax(0, 1fr); }
+    header { padding: 0 10px; gap: 5px; }
+  }
+</style>

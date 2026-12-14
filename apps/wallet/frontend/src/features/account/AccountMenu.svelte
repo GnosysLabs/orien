@@ -1,0 +1,71 @@
+<script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
+  import { onDestroy, onMount } from 'svelte';
+  import LogOut from '@lucide/svelte/icons/log-out';
+  import User from '@lucide/svelte/icons/user-round';
+  import Wallet from '@lucide/svelte/icons/wallet';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import { menuKey, popup } from '../../components/popup.ts';
+  import Avatar from '../messages/Avatar.svelte';
+  import { setupRobots } from '../../services/robots.ts';
+  import type { Account } from './account.svelte.ts';
+
+  // The signed-in Orien Network account, on every screen's top bar.
+  let { account, onView, onEdit, onWallets, onSignedOut }: {
+    account: Account; onView(name: string): void; onEdit(): void; onWallets(): void; onSignedOut(): void;
+  } = $props();
+  const { t } = display();
+  onDestroy(setupRobots());
+
+  const you = $derived(account.you);
+  let open = $state(false);
+  let failure = $state(false);
+  let trigger = $state<HTMLButtonElement>();
+
+  onMount(() => {
+    if (account.you === undefined && !account.loading) void account.refresh();
+    const poll = setInterval(() => { if (!document.hidden) void account.refresh(); }, 120_000);
+    return () => clearInterval(poll);
+  });
+  async function signOut() {
+    failure = false;
+    try { await account.signOut(); open = false; onSignedOut(); }
+    catch { failure = true; }
+  }
+</script>
+
+{#if you}
+  {#snippet avatar(size: number)}
+    {#if you.src}<img src={you.src} width={size} height={size} alt=""/>
+    {:else}<Avatar name={you.name} {size}/>{/if}
+  {/snippet}
+  <div class="wrap">
+    <button bind:this={trigger} onkeydown={menuKey} class="icon me" aria-label={t('Your profile')} title={you.name} aria-haspopup="menu" aria-expanded={open} onclick={() => { open = !open; if (open) void account.refresh(); }}>
+      {@render avatar(24)}
+    </button>
+    {#if open && trigger}
+      <div class="dropdown" role="menu" aria-label={t('Your profile')} use:popup={{ trigger, close: () => open = false, align: 'end' }}>
+        <div class="who">{@render avatar(30)}<b>{you.name}</b></div>
+        {#if failure}<div class="who bad" role="alert">{t('Couldn’t sign out. Try again.')}</div>{/if}
+        <button role="menuitem" onclick={() => { open = false; onView(you!.name); }}><span>{t('View Profile')}</span><User size={15}/></button>
+        <button role="menuitem" onclick={() => { open = false; onEdit(); }}><span>{t('Edit Profile')}</span><Pencil size={15}/></button>
+        <button role="menuitem" onclick={() => { open = false; onWallets(); }}><span>{t('Manage wallets')}</span><Wallet size={15}/></button>
+        <button role="menuitem" class="bad" disabled={account.leaving} onclick={signOut}><span>{t('Sign Out')}</span><LogOut size={15}/></button>
+      </div>
+    {/if}
+  </div>
+{:else if you === null}
+  <button class="action" onclick={onEdit}>{t('Sign in')}</button>
+{:else}
+  <span class="icon" style:visibility="hidden" aria-hidden="true"></span>
+{/if}
+
+<style>
+  .wrap { display: flex; }
+  .me { padding: 0; border-radius: 50%; overflow: hidden; }
+  img { border-radius: 50%; object-fit: cover; }
+  .who { display: flex; align-items: center; gap: 9px; padding: 7px 10px 8px; border-bottom: 1px solid var(--stroke); margin-bottom: 4px; color: var(--ink); font-size: 13px; }
+  .dropdown button { justify-content: space-between; }
+  .dropdown button :global(svg) { color: var(--dim); }
+  .bad, .bad :global(svg) { color: var(--danger, #e5675d) !important; }
+</style>

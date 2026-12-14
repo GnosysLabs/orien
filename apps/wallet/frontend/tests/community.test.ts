@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { append, arrange, cursor, freshPosts, klipy, linked, ready, shareText, video,
+  visible, type Draft, type Post } from '../src/services/community.ts';
+import { confirmed, current, reviewTip, tipWallet } from '../src/features/community/tips.ts';
+import { sampleCommunity } from '../src/preview/community.ts';
+import { sampleMessenger } from '../src/preview/messages.ts';
+
+const post = (id: number, fields: Partial<Post> = {}): Post =>
+  ({ id, kind: 'post', created: id, body: 'Words', ...fields });
+
+test('reposts and hidden rows advance the feed cursor independently of the rendered post', () => {
+  const existing = [post(10, { feed_id: 99 }), post(7)];
+  const next = append(existing, { posts: [post(7), post(10), post(4, { hidden: true })], more: true });
+  assert.deepEqual(next.posts.map(cursor), [99, 7, 10, 4]);
+  assert.deepEqual(next.posts.filter(visible).map(p => p.id), [10, 7, 10]);
+  assert.equal(append(next.posts, { posts: [post(4)], more: true }).more, false);
+  const newRows = freshPosts(existing, { posts: [
+    post(104, { mine: true }), post(103, { hidden: true }), post(102, { kind: 'swap' }),
+    post(5, { feed_id: 101, mine: true, reposted_by: { id: 2, name: 'alex' } }), post(100), post(99),
+  ], more: false });
+  assert.deepEqual(newRows.map(cursor), [101, 100]);
+});
+
+test('only names in the server mention list become profile links', () => {
+  const body = 'Hi @Mira @fake a@Mira #Good_tag #123 https://example.org/@Mira#tag).';
+  const parts = linked(body, ['mira']);
+  assert.equal(parts.map(p => p.text).join(''), body);
+  assert.deepEqual(parts.flatMap(p => p.name ?? []), ['Mira']);
+  assert.deepEqual(parts.flatMap(p => p.tag ?? []), ['good_tag']);
+  assert.deepEqual(parts.flatMap(p => p.url ?? []), ['https://example.org/@Mira#tag']);
+  assert.equal(video('https://youtu.be/abcdefghijk?t=50'), 'abcdefghijk');
+  assert.equal(video('https://bad.example/watch?v=abcdefghijk'), undefined);
+  assert.equal(video('Watch https://m.youtube.com/watch?list=1&v=ABcD-e_f123&t=5'), 'ABcD-e_f123');
+  for (const path of ['live', 'embed', 'shorts']) {
+    assert.equal(video('https://www.youtube.com/' + path + '/ABcD-e_f123?feature=share'), 'ABcD-e_f123');
+  }
+  assert.equal(video('https://youtu.be/abcdefghijkX'), undefined);
+  assert(klipy('https://static1.klipy.com/media/file.gif'));
+  assert(!klipy('https://static.klipy.com.example.org/file.gif'));
+  assert.equal(shareText(post(1, { author: { id: 2, name: 'alex' } })), '“Words”\nalex on Orien\nhttps://orien.network/u/alex/');
+});
+
+test('one level of nested answers, including replies whose parents are gone', () => {
+  const rows = arrange([post(1), post(2, { reply_to: 1 }), post(3, { reply_to: 42 }), post(4, { reply_to: 1 })]);
+  assert.deepEqual(rows.map(r => [r.root.id, r.children.map(p => p.id)]), [[1, [2,4]], [3, []]]);
+});
+
+test('poll and quote validation, character limits and in-flight drafts', () => {
+  const draft: Draft = { body: '  ', photos: [] };
+  assert(!ready(draft, 500));
+  draft.photos.push({ data: 'preview' });
+  assert(ready(draft, 500));
+  draft.quote = post(1);
+  assert(!ready(draft, 500));
+  draft.body = '🌅';
+  assert(ready(draft, 1));
+  draft.photos = [];
+  draft.poll = { options: ['one', ' '], hours: 24 };
+  assert(!ready(draft, 500));
+  draft.poll.options[1] = 'two';
+  assert(ready(draft, 500));
+  draft.sending = true;
+  assert(!ready(draft, 500));
+});
+
+test('tips require a current, fresh order and a matching confirmed Send receipt', async () => {
+  const owner = 'a'.repeat(64), to = 'b'.repeat(64);
+  const controls = {
+    choose() {}, async balances() { return {}; },
+    payments: {
+      async quote() { return { amount:'5', fee:'0.1', total:'5.1', after:'14.9', problem:null }; },
+      async submit(): Promise<never> { throw new Error('Unexpected submission'); },
+      async save(): Promise<never> { throw new Error('Unexpected contact write'); },
+    },
+  };
+  const snapshot = {
+    overview: { address:owner, balance:'20', staked:null, answered:1, validators:1, epoch:1, quorum:true },
+    entries: [], payment: { sequence:'7', approval:'device' as const, most:null },
+  };
+  assert.equal(tipWallet(undefined, snapshot), undefined);
+  const wallet = tipWallet(controls, snapshot)!;
+  const order = await reviewTip(wallet, to, '5');
+  assert(current(wallet, order, to));
+  assert(!current({ ...wallet, balance:'10' }, order, to));
+  assert(!current({ ...wallet, state:{ ...wallet.state, sequence:'8' } }, order, to));
+  assert(!current(wallet, order, owner));
+  const pending = { to, amount:'5', fee:'0.1', total:'5.1', digest:'sample-pending' };
+  await assert.rejects(reviewTip({ ...wallet, state:{...wallet.state, pending} }, to, '5'));
+  const receipt = { to, reference:owner + '/7', fee:'0.1', amount:'5' };
+  assert.deepEqual(confirmed(order, receipt), { from:owner, seq:7 });
+  for (const change of [{to:owner}, {reference:owner + '/8'}, {fee:'0.3'}, {amount:'15'}]) {
+    assert.throws(() => confirmed(order, {...receipt, ...change}));
+  }
+});
+
+test('offline posting, reacting, answering, sharing, voting, following and blocking stay isolated', async () => {
+  const messages = sampleMessenger();
+  const client = sampleCommunity(messages.sharePost);
+  const read = client.request.bind(client);
+  const first = await read(1, { kind:'feed', only:'people' });
+  const second = await read(1, { kind:'feed', only:'people', before:cursor(first.posts.at(-1)!) });
+  assert(first.more && second.posts.length && !second.posts.some(p => first.posts.some(q => q.id === p.id)));
+  const poll = first.posts.find(p => p.poll)!;
+  const vote = await read(1, { kind:'vote',id:poll.id,option:0 });
+  assert.equal(vote.voted, 0);
+  assert.equal(vote.total, poll.poll!.total + 1);
+  const {id} = await read(1, {kind:'publish',post:{body:'new post'}});
+  const reply = await read(1, {kind:'publish',post:{parent:id,body:'new reply'}});
+  await read(1, {kind:'publish',post:{parent:id,reply_to:reply.id,body:'nested'}});
+  await read(1, {kind:'react',id:reply.id,emoji:'🔥'});
+  const thread = await read(1, {kind:'thread',id});
+  assert.equal(thread.replies[0]?.reactions?.[0]?.me, true);
+  assert.equal(arrange(thread.replies)[0]?.children[0]?.body, 'nested');
+  await read(1, {kind:'share',id,body:'A post'});
+  const shared = (await messages.thread(1,{kind:'room'})).messages.at(-1)?.post;
+  assert(shared && !shared.gone && shared.id === id);
+  await read(1, {kind:'follow',id:3,on:true});
+  assert((await read(1, {kind:'feed',only:'following'})).posts.some(p => p.author?.id === 3));
+  await read(1, {kind:'block',id:3,block:true});
+  assert(!(await read(1, {kind:'feed',only:'people'})).posts.some(p => p.author?.id === 3));
+  await read(1, {kind:'delete',id});
+  await assert.rejects(read(1, {kind:'thread',id}));
+  await assert.rejects(read(99, {kind:'board'}));
+  assert.equal((await sampleCommunity(messages.sharePost, [], 'guest').request(null,{kind:'board'})).you,null);
+});

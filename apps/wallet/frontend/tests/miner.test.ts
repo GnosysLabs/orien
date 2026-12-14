@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { sampleMiner } from '../src/preview/miner.ts';
+import { checkFleet, checkView, estimate, machines, record, speed, validCode, validThreads } from '../src/services/miner.ts';
+
+test('start is explicit, tuning stays put and a wallet switch cannot redirect a job', async () => {
+  let now = 0;
+  let owner = 'sample-one';
+  const miner = sampleMiner(() => owner, true, false, () => now);
+  const initial = checkView(await miner.command({ kind: 'status' }));
+  assert.equal(initial.status.running, false);
+  assert.equal(initial.configured, false);
+  assert.deepEqual((await miner.list!(false)).rigs, []);
+  for (const threads of [0, -1, 1.3, 13, NaN, Infinity]) {
+    assert.equal(validThreads(threads, 12), false);
+    await assert.rejects(miner.command({ kind: 'start', threads }));
+  }
+  assert.equal((await miner.command({ kind: 'set', threads: 3 })).threads, 3);
+  const starting = await miner.command({ kind: 'start', threads: 3 });
+  assert.equal(starting.status.preparing, true);
+  assert.equal(speed(starting.status), 0);
+  owner = 'sample-two';
+  now = 65000;
+  const live = checkView(await miner.command({ kind: 'set', threads: 6 }));
+  assert.equal(live.status.address, 'sample-one');
+  assert.equal(live.seconds, 65);
+  assert.equal(live.status.threads, 6);
+  assert(speed(live.status) > 0);
+  assert(live.status.taken <= live.status.found);
+  await assert.rejects(miner.command({ kind: 'start', threads: 1 }));
+  const stopped = await miner.command({ kind: 'stop' });
+  assert.equal(stopped.status.running, false);
+  assert.equal(stopped.threads, 6);
+  assert.equal((await miner.command({ kind: 'start', threads: 6 })).status.address, owner);
+  assert.throws(() => checkView({ ...live, threads: 0 }));
+  assert.throws(() => checkView({ ...live, status: { ...live.status, address: null } }));
+});
+
+test('benchmark waits, follows its current count, restores on cancel and tunes on completion', async () => {
+  let time = 0;
+  const miner = sampleMiner(() => 'sample-wallet', true, false, () => time);
+  const first = await miner.command({ kind: 'benchmark', start: true, threads: 5 });
+  assert.equal(first.status.bench?.step, 0);
+  time = 6000;
+  const second = checkView(await miner.command({ kind: 'status' }));
+  assert.equal(second.status.bench?.step, 2);
+  assert.equal(second.status.threads, 4);
+  const cancelled = await miner.command({ kind: 'cancel' });
+  assert(cancelled.status.running);
+  assert.equal(cancelled.status.threads, 5);
+  assert.equal(cancelled.sweet, null);
+  await miner.command({ kind: 'benchmark', start: false, threads: 5 });
+  time += 16000;
+  const result = checkView(await miner.command({ kind: 'status' }));
+  assert.equal(result.status.bench, null);
+  assert.equal(result.sweet?.threads, 8);
+  assert.equal(result.threads, 8);
+  assert.equal(result.status.threads, 8);
+});
+
+test('speed history drops old points, suppresses duplicate polls and stops counting during preparation', async () => {
+  const { status } = await sampleMiner(() => 'sample', false, false).command({ kind: 'status' });
+  const samples = record([], status, 0);
+  assert.deepEqual(record(samples, status, 3999), samples);
+  const waiting = record(samples, { ...status, preparing: true }, 4000);
+  assert.equal(waiting[1]?.speed, 0);
+  const stopped = record(waiting, { ...status, running: false }, 1800001);
+  assert.deepEqual(stopped, [{ time: 4000, speed: 0 }, { time: 1800001, speed: 0 }]);
+  assert.equal(estimate(0), undefined);
+  assert.deepEqual(estimate(1.5), { value: 2, unit: 'shares' });
+  assert.deepEqual(estimate(.75), { value: 1, unit: 'shares' });
+  assert.deepEqual(estimate(.2), { value: 5, unit: 'h' });
+  assert.deepEqual(estimate(1 / 48), { value: 2, unit: 'd' });
+});
+
+test('rig updates age out, use the live machine and avoid counting duplicate wallet and CLI reports', async () => {
+  const now = 1_800_000_000_000;
+  const miner = sampleMiner(() => 'sample', false, false, () => now);
+  const fleet = checkFleet(await miner.list!(false));
+  const { status } = await miner.command({ kind: 'status' });
+  const [local, remote] = fleet.rigs;
+  assert(local && remote);
+  const old = machines(fleet, status, now + 25000);
+  assert.equal(old.filter(r => r.mining).length, 1);
+  assert.equal(old.find(r => r.mining)?.tries_per_second, status.tries_per_second);
+  const both = [{ ...local, machine: 'same' }, { ...remote, machine: 'same' }];
+  assert.deepEqual(machines({ ...fleet, rigs: both }, { ...status, running: false }, now).map(r => r.id), [remote.id]);
+  const namesakes = [remote, { ...remote, id: 'other-id' }];
+  assert.equal(machines({ ...fleet, rigs: namesakes }, status, now).length, 2);
+  assert.throws(() => checkFleet({ ...fleet, rigs: [remote, remote] }));
+});
+
+test('pairing requires a signed-in viewer, safe code and explicit reveal', async () => {
+  const miner = sampleMiner(() => 'sample', false, false);
+  const initial = await miner.list!(false);
+  assert.equal(initial.code, undefined);
+  const code = (await miner.list!(true)).code;
+  assert(validCode(code));
+  assert(!validCode('AAAA-BBBB && whoami'));
+  await assert.rejects(miner.edit!(2, { kind: 'rotate' }));
+  await miner.edit!(1, { kind: 'rotate' });
+  assert.notEqual((await miner.list!(true)).code, code);
+  await miner.edit!(1, { kind: 'rename', id: 'rig', name: 'Studio 2' });
+  assert((await miner.list!(false)).rigs.some(r => r.name === 'Studio 2'));
+  await assert.rejects(miner.edit!(1, { kind: 'remove', id: 'local' }));
+  await miner.edit!(1, { kind: 'remove', id: 'rig' });
+  assert(!(await miner.list!(false)).rigs.some(r => r.id === 'rig'));
+  const unavailable = sampleMiner(() => 'sample', false, true);
+  await assert.rejects(unavailable.list!(true));
+  await assert.rejects(unavailable.command({ kind: 'start', threads: 2 }));
+  assert.equal((await unavailable.command({ kind: 'status' })).status.running, false);
+});

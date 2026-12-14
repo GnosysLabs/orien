@@ -1,0 +1,203 @@
+// Public Network data only. A request has one specific result, and the
+// desktop resolves the signed-in viewer separately from the selected wallet.
+export type Filter = 'people' | 'following' | 'network';
+export type List = 'followers' | 'following';
+export type Face = { name: string; picture?: string | null; banner?: string | null; badges?: string[] };
+export type Person = Face & {
+  id: number; bio?: string; you?: boolean; you_follow?: boolean; tip_to?: string | null;
+  verified?: boolean; wallet_verified?: boolean; created?: number;
+  contact?: { x?: string; telegram?: string; discord?: string };
+};
+export type Stats = { rank: number; mined: string; streak: number };
+export type Miner = Stats & { name?: string | null; address?: string; picture?: string | null };
+export type Social = {
+  followers: number; following: number; posts: number; you_follow: boolean; follows_you?: boolean;
+  known?: { people: Person[]; count: number }; photos?: Photo[]; similar?: Person[];
+};
+export type Operator = {
+  account: string; own_stake: string; staked_behind: string; stakeable: boolean; backers: number;
+  commission_set: boolean; commission_percent: string;
+};
+export type Profile = {
+  account: Person & { wallet?: string | null }; wallets: { address: string; name?: string }[]; mining?: Stats | null;
+  takes_messages?: boolean; blocked?: boolean;
+};
+export type Viewer = Person & { verified: boolean; stats?: Stats | null; social: Social };
+export type Board = { you: Viewer | null; board: { miners: Miner[] } | null };
+export type Tag = { tag: string; posts: number };
+export type Photo = { name: string; width?: number; height?: number };
+export type Gif = { id: string; url: string; preview: string; width: number; height: number };
+export type Poll = {
+  options: { text: string; votes: number | null }[]; total: number;
+  ends: number; closed: boolean; voted: number | null;
+};
+export type Reaction = { emoji: string; count: number; me: boolean; names?: string[] };
+export type Tips = { count: number; orn: number | string };
+export type Story = {
+  miners?: number | (Partial<Face> & { address?: string })[]; count?: number; epoch?: number;
+  from?: number; before?: number; orn?: number; hours?: number; day?: string; share?: number;
+  seats?: number; miner?: Partial<Face> & { address?: string }; mined?: string; total?: string;
+};
+export type Post = {
+  id: number; kind: string; created: number; body: string; feed_id?: number;
+  hidden?: boolean; author?: Person | null; subject?: Person | null; data?: Story;
+  parent?: number | null; reply_to?: number | null; replies?: number; mine?: boolean;
+  mentions?: string[]; pictures?: Photo[]; gif?: Gif; poll?: Poll;
+  link?: { url: string; image?: Photo; title?: string; description?: string; site?: string };
+  quote?: Quote; reposted?: boolean; reposts?: number; reposted_by?: Person; reposted_mine?: boolean;
+  reposters?: { count: number; people: Person[] }; reactions?: Reaction[]; tips?: Tips; rays?: number;
+};
+export type Quote = (Post & { gone?: false }) | { gone: true };
+export type NewPost = {
+  body: string; parent?: number; reply_to?: number; quote?: number; pictures?: string[]; gif?: Gif;
+  poll?: { hours: number; options: string[] };
+};
+export type Draft = {
+  body: string; photos: { data: string; name?: string }[]; gif?: Gif;
+  poll?: NewPost['poll']; quote?: Post; sending?: boolean; error?: string;
+};
+export type Query = { only: Filter; tag?: string; about?: string };
+export type Page = { posts: Post[]; more: boolean; max?: number; reactions?: string[] };
+export type Thread = { post: Post | null; replies: Post[] };
+export type Search = { people: Face[]; tags: Tag[]; posts: Post[] };
+export type Notice = {
+  kind: string; time: number; text?: string; unseen?: boolean; people?: Face[]; others?: number;
+  emojis?: string[]; reply?: boolean; post?: number; post_kind?: string;
+  conversation?: number; message?: number; listing?: string; name?: string; picture?: string | null; orn?: number;
+};
+export type Rays = {
+  active: boolean; reason?: string; streak: boolean[]; today: number; daily_cap: number;
+  balance: number; pending: number; payout_min: number; rate: number; estimate: string;
+  events: { id: number; kind: string; from?: Face; rays: number; target: number; at: number; status: string; reason?: string }[];
+  payouts: { id: number; at: number; rays: number; orn: string; status: string }[];
+  gave?: { id: number; rays: number; to: string }[];
+};
+
+export type MessageTarget = { person: Person } | { conversation: number } | { room: number };
+
+export type CommunityRequest =
+  | { kind: 'board' | 'tags' | 'suggested' | 'blocked' | 'notices' | 'seen' | 'rays' | 'preference' | 'validators' }
+  | ({ kind: 'feed'; before?: number } & Query)
+  | { kind: 'thread' | 'social' | 'delete' | 'repost'; id: number }
+  | { kind: 'search' | 'members'; term: string }
+  | { kind: 'profile'; name: string }
+  | { kind: 'list'; id: number; which: List }
+  | { kind: 'translate'; lang: string; ids: number[] }
+  | { kind: 'set_translation'; on: boolean }
+  | { kind: 'gifs'; term: string; page: number }
+  | { kind: 'upload'; data: string }
+  | { kind: 'publish'; post: NewPost }
+  | { kind: 'vote'; id: number; option: number }
+  | { kind: 'react'; id: number; emoji: string }
+  | { kind: 'share'; id: number; body: string }
+  | { kind: 'follow'; id: number; on: boolean }
+  | { kind: 'block'; id: number; block: boolean }
+  | { kind: 'report'; id: number; target: 'account' | 'post'; reason: string }
+  | { kind: 'tip'; id: number; from: string; seq: number }
+  | { kind: 'open'; url: string }
+  | { kind: 'sign_out' };
+
+export type Results = {
+  board: Board; feed: Page; thread: Thread; search: Search; tags: { tags: Tag[] };
+  validators: { validators: Operator[] };
+  suggested: { people: Person[] }; members: { members: Face[] }; profile: Profile;
+  social: Social; list: { people: Person[] }; blocked: { blocked: Person[] };
+  notices: { notices: Notice[] }; seen: unknown; rays: Rays; preference: { on: boolean };
+  translate: { translations: Record<number, string | null> }; set_translation: unknown;
+  gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number };
+  delete: { removed: boolean }; vote: Poll; react: { on: boolean }; repost: { reposted: boolean };
+  share: { id: number }; follow: Social; block: { blocked: boolean }; report: unknown; tip: Tips; open: unknown; sign_out: unknown;
+};
+export interface CommunityClient {
+  request<R extends CommunityRequest>(viewer: number | null, request: R): Promise<Results[R['kind']]>;
+  picture(name: string): Promise<string>;
+  offline?: boolean;
+  simulateTip?(amount: string): Promise<{ from: string; seq: number }>;
+  refreshAfterTip?(): void;
+}
+
+export const headlines: Record<string, string> = {
+  record: 'New record', welcome: 'Welcome', milestone: 'Milestone', streak: 'On a streak',
+  top_day: 'Top miner of the day', supply: 'ORN mined', validator: 'New validator',
+};
+export const cursor = (p: Post) => p.feed_id || p.id;
+export const visible = (p: Post) => !p.hidden && p.kind !== 'swap';
+export const units = (value?: string | number) => (Number(value || 0) / 1e9).toLocaleString(undefined, { maximumFractionDigits: 2 });
+export const klipy = (url?: string) => !!url && /^https:\/\/static\d*\.klipy\.com\//.test(url);
+export function video(body: string) {
+  return body.match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^\s]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/i)?.[1];
+}
+export function shareText(p: Post) {
+  const author = p.kind === 'post' && p.author?.name;
+  const url = author ? 'https://orien.network/u/' + encodeURIComponent(author) + '/' : 'https://orien.network/community/';
+  const words = (author ? p.body : headlines[p.kind] || 'Orien Network').replace(/\s+/g, ' ').trim();
+  const short = words.length > 240 ? words.slice(0, 239) + '…' : words;
+  return (short ? '“' + short + '”\n' : '') + (author || 'Orien Network') + ' on Orien\n' + url;
+}
+
+// Keep punctuation and non-mentions literal. Render as Svelte text, never HTML.
+export function linked(text: string, mentions: string[] = []) {
+  const parts: { text: string; tag?: string; name?: string; url?: string }[] = [];
+  const known = new Set(mentions.map(n => n.toLowerCase()));
+  let start = 0;
+  for (const hit of text.matchAll(/https?:\/\/[^\s<>"']+|[@#][a-zA-Z0-9_]{1,30}/g)) {
+    const i = hit.index!;
+    const word = hit[0].replace(/[.,;:!?)\]}]+$/, '');
+    const name = word.slice(1);
+    const url = word.startsWith('http');
+    if (!url && i && /[a-zA-Z0-9_@#]/.test(text[i - 1]!)) continue;
+    if (word.startsWith('@') && !known.has(name.toLowerCase())) continue;
+    if (word.startsWith('#') && !/^[a-zA-Z]/.test(name)) continue;
+    if (i > start) parts.push({ text: text.slice(start, i) });
+    parts.push({ text: word, ...(url ? { url: word } : word[0] === '@' ? { name } : { tag: name.toLowerCase() }) });
+    start = i + word.length;
+  }
+  if (start < text.length) parts.push({ text: text.slice(start) });
+  return parts;
+}
+
+export function ready(d: Draft, max: number) {
+  const body = d.body.trim();
+  if (d.sending || Array.from(body).length > max || (!body && (d.quote || d.poll))) return false;
+  if (d.poll && (!d.poll.options[0]?.trim() || !d.poll.options[1]?.trim())) return false;
+  return !!(body || d.photos.length || d.gif);
+}
+
+export function arrange(replies: Post[]) {
+  const present = replies.filter(visible);
+  const ids = new Set(present.map(r => r.id));
+  const roots = present.filter(r => !r.reply_to || !ids.has(r.reply_to));
+  return roots.map(root => ({ root, children: present.filter(r => r.reply_to === root.id) }));
+}
+
+// A repost has a different pagination cursor from its original. Even hidden
+// rows advance the cursor. Never let duplicate rows create duplicate keys.
+export function append(existing: Post[], page: Page) {
+  if (!Array.isArray(page.posts)) throw 'unavailable';
+  const seen = new Set(existing.map(cursor));
+  const posts = [...existing];
+  for (const p of page.posts) {
+    if (!Number.isSafeInteger(cursor(p)) || seen.has(cursor(p))) continue;
+    seen.add(cursor(p));
+    posts.push(p);
+  }
+  return { posts, more: page.more && posts.length > existing.length };
+}
+
+export function freshPosts(current: Post[], page: Page) {
+  const top = current.reduce((n, p) => Math.max(n, cursor(p)), 0);
+  return page.posts.filter(p => visible(p) && cursor(p) > top && (!p.mine || p.reposted_by));
+}
+
+export function problem(e: unknown) {
+  switch (e) {
+    case 'not-found': return 'This post or profile is no longer available.';
+    case 'recovery': return 'This looks like a recovery phrase. Keep those words private.';
+    case 'slow-down': return 'Too many requests. Try again in a moment.';
+    case 'unconfirmed': return 'The result is uncertain. Refresh before trying again.';
+    case 'refused': return 'Orien Network declined this request. Check your account and the content.';
+    case 'invalid': return 'Check the text or attachment and try again.';
+    case 'signed-out': case 'account-changed': return 'Your Orien Network sign-in changed. Reload Community.';
+    default: return 'Couldn’t reach Orien Network. Try again.';
+  }
+}

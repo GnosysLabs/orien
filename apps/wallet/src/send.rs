@@ -38,7 +38,7 @@ pub struct Sent {
 
 /// True when a checkpoint cancelled the number `signed` was made under and
 /// retired the key that signed it.
-fn retired(status: &AccountStatus, signed: &SignedOrder) -> bool {
+pub(crate) fn retired(status: &AccountStatus, signed: &SignedOrder) -> bool {
     match &status.signer {
         Some(Signer::Spare(leaf)) if signed.order.seq == status.seq => {
             !matches!(&signed.signature, Signature::Spare(signature) if signature.leaf == *leaf)
@@ -124,6 +124,22 @@ pub fn send_order_at(
     amount: u64,
     at: Option<u64>,
 ) -> Result<Sent, String> {
+    send_order_checked(client, wallet, fees, kind, to, amount, at, |_, _| Ok(()))
+}
+
+/// Let callers with a separate review step reject stale approvals before
+/// either finishing an existing order or signing a new one.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn send_order_checked(
+    client: &Client,
+    wallet: &mut Signing,
+    fees: Fees,
+    kind: Kind,
+    to: AccountId,
+    amount: u64,
+    at: Option<u64>,
+    check: impl FnOnce(&AccountStatus, &[Unfinished]) -> Result<(), String>,
+) -> Result<Sent, String> {
     let claiming = matches!(kind, Kind::Claim { .. });
     let network = *client.committee().network();
     // The network's own accounts cannot be paid. Refuse before signing, so
@@ -146,6 +162,11 @@ pub fn send_order_at(
     }
     let seq = status.seq;
 
+    // Inspect the current live orders before mutating even stale local state.
+    // unfinished already excludes retired orders and earlier sequence numbers.
+    let unfinished = unfinished(client, wallet, &status);
+    check(&status, &unfinished)?;
+
     // A payment a checkpoint cancelled: let go of it.
     if let Some(pending) = wallet.pending().filter(|pending| retired(&status, pending)).cloned() {
         wallet.forget(pending.order.seq).map_err(|error| error.to_string())?;
@@ -155,7 +176,6 @@ pub fn send_order_at(
         wallet.confirm(earlier.order.seq).map_err(|error| error.to_string())?;
     }
 
-    let unfinished = unfinished(client, wallet, &status);
     // Votes for a payment this wallet cannot account for mean its key for
     // this number may be in use elsewhere. Signing now could reuse it.
     if status.locks.iter().any(|lock| !unfinished.iter().any(|payment| payment.digest == *lock)) {

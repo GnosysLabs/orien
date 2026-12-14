@@ -1,0 +1,443 @@
+<script lang="ts">
+  import type { Identity } from '../account/account.svelte.ts';
+  import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
+  import { provideWalletSettings } from '../settings/navigation.ts';
+  import Bell from '@lucide/svelte/icons/bell';
+  import PanelLeft from '@lucide/svelte/icons/panel-left';
+  import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
+  import { display } from '../../preferences.svelte.ts';
+  import CurrencyTabs from './CurrencyTabs.svelte';
+  import Activity from '../activity/Activity.svelte';
+  import { ActivityProfiles, provideProfiles } from '../activity/profiles.ts';
+  import { setupRobots } from '../../services/robots.ts';
+  import { indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
+  import Apps from '../apps/Apps.svelte';
+  import Community from '../community/Community.svelte';
+  import Notices from '../community/Notices.svelte';
+  import { tipWallet } from '../community/tips.ts';
+  import { FeedMemory } from '../community/feed.svelte.ts';
+  import { Mailbox, provideMessages, type MessageTarget } from '../messages/mailbox.svelte.ts';
+  import Messages from '../messages/Messages.svelte';
+  import Explorer from '../explorer/Explorer.svelte';
+  import Mining from '../miner/Mining.svelte';
+  import Staking from '../staking/Staking.svelte';
+  import { StakingSession } from '../staking/session.svelte.ts';
+  import Settings from '../settings/Settings.svelte';
+  import { MiningSession } from '../miner/session.svelte.ts';
+  import type { Destination, Panel } from './panels.ts';
+  import Exchanges from './Exchanges.svelte';
+  import Sidebar from './Sidebar.svelte';
+  import BalanceCard from './BalanceCard.svelte';
+  import Inspector from './Inspector.svelte';
+  import EmojiZoom from '../../components/EmojiZoom.svelte';
+
+  let { snapshot, banner, onCurrency, controls, refreshWallet, profileSaved, viewer, identity }: {
+    identity?: Identity | null;
+    viewer?: number;
+    refreshWallet: () => Promise<void> | undefined; profileSaved?: () => void;
+    controls?: WalletControls;
+    snapshot: Snapshot; banner?: Snippet<[boolean?, boolean?]>; onCurrency?: (unit: Unit) => void;
+  } = $props();
+  const { t, settings } = display();
+  const panelId = $props.id();
+  let width = $state(window.innerWidth);
+  let drawer = $state(false);
+  let showExchanges = $state(false);
+  const compact = $derived(width < 1100);
+  const split = $derived(width >= 940);
+  const slim = $derived(split && (compact ? !drawer : settings.collapsed));
+  const overlay = $derived(compact && drawer);
+  $effect(() => { if (!compact) drawer = false; });
+  let main = $state<HTMLElement>();
+  let apps = $state<Apps>();
+  let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Staking' | 'Settings'>();
+  let staking = $state<Staking>();
+  let community = $state<Community>();
+  // A profile asked for from another page, shown once the feed is up.
+  let pendingProfile = $state<string>();
+  $effect(() => { if (community && pendingProfile) { community.profile(pendingProfile); pendingProfile = undefined; } });
+  const feedMemory = new FeedMemory();
+  let sharedPost = $state<number>();
+  let mining = $state<Mining>();
+  let miningVisit = $state(0);
+  const miner = untrack(() => controls?.miner ? new MiningSession(controls.miner) : undefined);
+  onMount(() => miner?.watch(() => page === 'Mining', () => settings.hidden));
+  let messages = $state<Messages>();
+  const mailbox = new Mailbox();
+  function openMessages(target: MessageTarget) {
+    if (sending) return;
+    mailbox.notice = undefined;
+    if (messages) void messages.navigate(target);
+    else { mailbox.target = target; open('Messages'); }
+  }
+  provideMessages({
+    mailbox, open: openMessages, enabled: () => !!controls?.messages,
+    wallet: () => ({ snapshot, payments: settings.hidden ? undefined : controls?.payments }),
+    refreshWallet: () => refreshWallet(),
+  });
+  $effect(() => {
+    if (!mailbox.notice) return;
+    const timer = setTimeout(() => mailbox.notice = undefined, 7000);
+    return () => clearTimeout(timer);
+  });
+  $effect(() => {
+    if (page !== 'Messages' && controls?.messages) return mailbox.watch(controls.messages);
+  });
+  let explorer = $state<Explorer>();
+  let recipient = $state('');
+  let sending = $state(false);
+  let savedScroll = 0;
+
+  let settingsPanel = $state<Settings>();
+  let settingsSection = $state<string>();
+  export function showProfile(name: string) {
+    if (!controls?.community) return;
+    if (community) { if (page !== 'Community') open('Community'); community.profile(name); }
+    else { pendingProfile = name; open('Community'); }
+  }
+  export function manageWallets() { settingsSection = 'wallets'; open('Settings'); }
+  provideWalletSettings(manageWallets);
+  export function editProfile() { settingsSection = 'profile'; open('Settings'); }
+  export function refreshPage() {
+    if (settingsPanel) { settingsPanel.refresh(); return true; }
+    const active = apps ?? community ?? messages ?? explorer ?? mining ?? staking;
+    if (!active) return false;
+    void active.refresh();
+    // Mining also needs a fresh wallet snapshot for rewards and connectivity.
+    return active !== mining;
+  }
+
+  async function leavePage() {
+    page = undefined;
+    drawer = false;
+    await tick();
+    if (main) main.scrollTop = savedScroll;
+  }
+  let party = $state<string>();
+  let period = $state<Period>('All time');
+  let tokenFilter = $state<Filter>('All');
+  let unit = $state<Unit>('ORN');
+  const choices = $derived<Asset[]>([
+    { unit: 'ORN', balance: snapshot.overview.balance, entries: snapshot.entries },
+    ...(snapshot.otherAssets ?? []),
+  ]);
+  const asset = $derived(choices.find(a => a.unit === unit) ?? choices[0]!);
+  const canSend = $derived(!!controls?.payments && !!snapshot.payment &&
+    (asset.unit === 'ORN' || !!controls.payments.transfers));
+  onDestroy(setupRobots());
+  const owner = $derived(snapshot.overview.address);
+  const stakingSession = $derived(controls?.staking && new StakingSession(controls.staking, () => snapshot.entries, owner));
+  const profiles = $derived(new ActivityProfiles(owner, controls));
+  provideProfiles(() => profiles);
+  const rows = $derived(indexActivity(asset.entries, snapshot.contacts));
+  const filter = $derived(asset.unit === 'ORN' ? settings.filter : tokenFilter);
+  const filtered = $derived.by(() => {
+    if (settings.hidden) return [];
+    const start = startOfPeriod(period);
+    return rows.filter(row => row.time >= start && matches(row, filter)
+      && (!party || row.counterparty === party));
+  });
+
+  function setFilter(next: Filter) {
+    if (asset.unit === 'ORN') settings.filter = next;
+    else tokenFilter = next;
+  }
+
+  function clearFilters() {
+    setFilter('All');
+    period = 'All time';
+    party = undefined;
+  }
+
+  function showParty(address: string) {
+    clearFilters();
+    party = address;
+    panel = null;
+    if (main) main.scrollTop = 0;
+  }
+
+  // Show an example of the split view only in the stand-alone preview.
+  const first = untrack(() => import.meta.env.MODE !== 'desktop' && banner && split ? filtered.find(r => r.direction === 'sent')?.key : undefined);
+  let key = $state(first);
+  let panel = $state<Panel | null>(first ? 'Payment details' : null);
+  const selected = $derived.by(() => {
+    const entry = filtered.find(row => row.key === key);
+    return entry && profiles.identify(entry);
+  });
+  const shown = $derived(panel === 'Payment details' && !selected ? null : panel);
+
+  let toggle = $state<HTMLButtonElement>();
+  let inspector = $state<HTMLDivElement>();
+
+  function closeInspector() {
+    if (!shown || sending) return;
+    panel = null;
+    if (inspector?.contains(document.activeElement)) {
+      toggle?.focus({ preventScroll: true });
+    }
+  }
+
+  function reset(next: Unit = 'ORN') {
+    if (sending) return;
+    recipient = '';
+    unit = next;
+    onCurrency?.(next);
+    drawer = false;
+    key = undefined;
+    panel = null;
+    period = 'All time';
+    tokenFilter = 'All';
+    party = undefined;
+    if (main) main.scrollTop = 0;
+  }
+
+  function open(next: Destination) {
+    if (sending) return;
+    if (next === 'Send') {
+      if (canSend) sendTo('');
+      return;
+    }
+    drawer = false;
+    if (next === 'Exchanges') {
+      showExchanges = !!controls?.exchanges;
+      return;
+    }
+    if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Settings' || (next === 'Staking' && controls?.staking)) {
+      if (next === page) {
+        if (next === 'Mining') ++miningVisit;
+        else if (next === 'Apps') apps?.home();
+        else if (next === 'Explorer') explorer?.home();
+        else if (next === 'Messages') messages?.home();
+        else if (next === 'Community') community?.home();
+        return;
+      }
+      sharedPost = undefined;
+      if (!page) savedScroll = main?.scrollTop ?? 0;
+      page = next;
+      return;
+    }
+    if (page) void leavePage();
+    if (next === 'Payment details') {
+      const row = selected ?? filtered[0];
+      if (row) select(row);
+      return;
+    }
+    if (next === 'Staking' || next === 'Your wallet') {
+      if (asset.unit !== 'ORN') reset();
+    }
+    panel = next;
+  }
+
+  function sendTo(address: string) {
+    if (sending || !controls?.payments || !snapshot.payment) return;
+    drawer = false;
+    if (page === 'Explorer' && unit !== 'ORN') reset();
+    if (page) void leavePage();
+    if (address) profiles.lookupPeople([address]);
+    recipient = address;
+    panel = 'Send';
+  }
+
+  function showReceipt(reference: string, address: string) {
+    const row = rows.find(r => r.direction === 'sent' && r.reference === reference);
+    if (row) select(row);
+    else showParty(address);
+  }
+
+  function select(row: Row) {
+    if (sending) return;
+    if (!filtered.some(entry => entry.key === row.key)) clearFilters();
+    key = row.key;
+    panel = 'Payment details';
+  }
+
+  function togglePrivacy() {
+    reset(asset.unit);
+    settings.hidden = !settings.hidden;
+  }
+
+  function showMiningRewards() {
+    savedScroll = 0;
+    void leavePage();
+    reset();
+    clearFilters();
+    setFilter('Mining');
+  }
+
+  function keyboard(event: KeyboardEvent) {
+    if (sending || showExchanges) return;
+    if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
+    if (page) {
+      if (overlay && event.key === 'Escape') drawer = false;
+      else if (!overlay) (apps ?? community ?? messages ?? explorer ?? mining ?? staking)?.keyboard(event);
+      return;
+    }
+    if (event.key === 'Escape') {
+      if (compact && drawer) drawer = false;
+      else if (shown) closeInspector();
+      else if (party) party = undefined;
+    } else if (split && (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+      event.target instanceof HTMLButtonElement && main?.contains(event.target) && event.target.hasAttribute('data-payment')) {
+      const buttons = Array.from(main.querySelectorAll<HTMLButtonElement>('[data-payment]'));
+      const next = buttons[buttons.indexOf(event.target) + (event.key === 'ArrowDown' ? 1 : -1)];
+      event.preventDefault();
+      next?.focus();
+      next?.click();
+    }
+  }
+</script>
+
+<svelte:window bind:innerWidth={width} onkeydown={keyboard}/>
+{#if showExchanges && controls?.exchanges}
+  <Exchanges client={controls.exchanges} close={() => showExchanges = false}/>
+{/if}
+<div class="workspace" inert={showExchanges} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:slim>
+  {#if mailbox.notice && !sending}
+    {@const notice = mailbox.notice}
+    <button class="action message-alert" onclick={() => openMessages(notice)}><Bell size={14}/>{t('New message')}</button>
+  {/if}
+  {#if split || drawer}
+    {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
+    <div class="rail" class:overlay inert={sending}>
+      <Sidebar messagesUnread={mailbox.unread} {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
+        close={() => { if (compact) drawer = false; else settings.collapsed = true; }}/>
+    </div>
+  {/if}
+
+  {#snippet menu()}
+    {#if slim || !split}
+      <button class="icon" disabled={sending} aria-label={t('Open') + ' · ' + t('Wallet')} aria-expanded="false"
+        title={t('Open') + ' · ' + t('Wallet')} onclick={() => { if (compact) drawer = true; else settings.collapsed = false; }}><PanelLeft size={17}/></button>
+    {/if}
+  {/snippet}
+
+  {#if page === 'Mining'}
+    <div class="page" inert={overlay}>
+      {#key miningVisit}
+        <Mining bind:this={mining} {menu} {banner} {snapshot} {miner} read={controls?.explore}
+          exit={leavePage} rewards={showMiningRewards}/>
+      {/key}
+    </div>
+  {:else if page}
+    <div class="page" inert={overlay}>
+      {#if page === 'Settings'}
+        <Settings bind:this={settingsPanel} {identity} {menu} {banner} service={controls?.settings} community={controls?.community}
+          {snapshot} {controls} {refreshWallet} bind:section={settingsSection} onProfileSaved={profileSaved}/>
+      {:else if page === 'Apps' && controls?.apps}
+        <Apps bind:this={apps} {menu} {banner} client={controls.apps} exit={leavePage}/>
+      {:else if page === 'Staking' && controls && stakingSession}
+        {#key stakingSession}
+          <Staking bind:this={staking} {menu} {banner} session={stakingSession} {snapshot} picture={controls.community?.picture ?? controls.messages?.picture}
+            exit={leavePage} {refreshWallet} message={controls.messages ? openMessages : undefined}
+            profile={controls.community ? name => { pendingProfile = name; open('Community'); } : undefined}
+            explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}
+            openLink={controls.community ? url => controls.community!.request(null, { kind: 'open', url }) : undefined}/>
+        {/key}
+      {:else if page === 'Community' && controls?.community}
+        <Community bind:this={community} {menu} {banner} client={controls.community} memory={feedMemory}
+          initialPost={sharedPost} exit={leavePage} tip={() => tipWallet(controls, snapshot)} message={openMessages}
+          explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}/>
+      {:else if page === 'Messages'}
+        <Messages bind:this={messages} {mailbox} community={controls?.community} feedMemory={feedMemory} viewProfile={showProfile} owner={snapshot.overview.address} names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))} {menu} {banner} client={controls?.messages} exit={leavePage}
+          openPost={controls?.community ? id => { open('Community'); sharedPost = id; } : undefined}/>
+      {:else}
+        <Explorer bind:this={explorer} {menu} {banner} read={controls?.explore} picture={profiles.picture}
+          contacts={settings.hidden ? undefined : snapshot.contacts} exit={leavePage}
+          sendTo={!settings.hidden && controls?.payments && snapshot.payment ? sendTo : undefined}/>
+      {/if}
+    </div>
+  {:else}
+  <header data-tauri-drag-region inert={overlay}>
+    {@render menu()}
+    <CurrencyTabs {choices} active={asset.unit} {panelId} change={next => {
+      if (sending) return;
+      const restorePanel = shown;
+      reset(next);
+      if (restorePanel === 'Receive' || restorePanel === 'Contacts') open(restorePanel);
+    }}/>
+    <div class="spacer" data-tauri-drag-region></div>
+    {@render banner?.()}
+    {#if controls?.community && viewer}
+      {#key viewer}
+        <Notices client={controls.community} {viewer} picture={profiles.picture} disabled={sending}
+          message={openMessages} profile={showProfile} post={id => { open('Community'); sharedPost = id; }}/>
+      {/key}
+    {/if}
+  </header>
+
+  <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + asset.unit} inert={overlay}>
+    <main bind:this={main} class:hidden={!split && !!shown} inert={sending}>
+      <BalanceCard {asset} staked={snapshot.overview.staked} {open} {togglePrivacy} {canSend}
+        pending={asset.unit === 'ORN' && canSend && !!snapshot.payment?.pending}/>
+      {#if !settings.hidden && asset.notice}
+        <p class="notice" role="status">{asset.notice}</p>
+      {/if}
+      {#key asset.unit}
+        <Activity {profiles} unit={asset.unit} entries={filtered} unavailable={!!asset.notice || !!asset.incomplete} {select} bind:period {filter} {setFilter} {clearFilters}
+          {party} partyName={party ? snapshot.contacts?.[party] : undefined} clearParty={() => party = undefined}
+          selected={shown === 'Payment details' ? selected?.key : undefined}/>
+      {/key}
+    </main>
+    {#if shown}
+      <div class="inspector" bind:this={inspector}>
+        {#key shown}
+          <Inspector {profiles} panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {showParty} close={closeInspector}
+            payments={controls?.payments} {recipient} sendTo={canSend ? sendTo : undefined} {showReceipt} {refreshWallet} bind:sending/>
+        {/key}
+      </div>
+    {/if}
+  </div>
+  {/if}
+  <EmojiZoom/>
+</div>
+
+<style>
+  .workspace {
+    --left: 0px; --right: 0px;
+    height: 100%; display: grid; position: relative;
+    grid-template: 50px minmax(0, 1fr) / var(--left) minmax(0, 1fr) var(--right);
+  }
+  .message-alert { position: absolute; right: 18px; top: 55px; z-index: 2; background: var(--panel); box-shadow: 0 8px 30px #0004; }
+  .wide { --left: 224px; }
+  .page { grid-area: 1 / 2 / -1 / -1; min-width: 0; min-height: 0; }
+  .slim .page { grid-column-start: 1; --inset: var(--left); }
+  :global(.desktop:not(.frameless)) .workspace:not(.wide) .page { --traffic: 96px; }
+  .slim { --left: 60px; }
+  .slim .rail { grid-row-start: 2; }
+  .slim header { grid-column-start: 1; padding-left: var(--left); --tab-leading-inset: 0px; }
+  .slim header > .icon {
+    position: absolute; left: calc(var(--left) / 2); transform: translateX(-50%);
+  }
+  .details { --right: 344px; }
+  .rail { grid-area: 1 / 1 / -1 / 2; min-height: 0; }
+  .rail.overlay { position: absolute; width: min(250px, 90vw); height: 100%; z-index: 3; }
+  .backdrop { position: absolute; inset: 0; background: #0006; z-index: 2; }
+  [role="tabpanel"] {
+    grid-area: 2 / 2 / 3 / -1; display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(--right);
+  }
+  main { grid-area: 1 / 1; overflow-y: auto; padding: 0 34px 36px; }
+  .hidden { display: none; }
+  .notice { margin-top: 16px; color: var(--dim); font-size: 13px; }
+  .inspector { grid-area: 1 / 1; min-height: 0; }
+  .details .inspector { grid-area: 1 / 2; }
+  header { display: flex; align-items: center; gap: 8px; grid-area: 1 / 2 / 2 / -1; border-bottom: 1px solid var(--stroke); padding: 0 20px 0 26px; color: var(--dim); font-size: 13px; }
+  /* Keep the toggle in the flow after the native Mac window controls. */
+  :global(.desktop:not(.frameless)) .workspace:not(.wide) header { padding-left: 96px; --tab-leading-inset: 3px; }
+  :global(.desktop:not(.frameless)) .slim header > .icon { position: static; transform: none; }
+  .spacer { flex: 1; align-self: stretch; }
+  @media (max-width: 1190px) {
+    main { padding-inline: 23px; }
+    header { padding-inline: 13px; gap: 4px; }
+    .details { --right: 310px; }
+  }
+  @media (max-width: 740px) {
+    header { padding-inline: 6px; gap: 1px; }
+    main { padding-inline: 18px; }
+  }
+  @media (max-width: 660px) {
+    .workspace { grid-template-rows: 90px minmax(0, 1fr); }
+    header { flex-wrap: wrap; row-gap: 0; }
+    .spacer { flex: none; margin-left: auto; }
+  }
+</style>

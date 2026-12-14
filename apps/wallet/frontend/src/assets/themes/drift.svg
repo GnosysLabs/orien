@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 320 260">
+  <defs>
+    <linearGradient id="sky" x2=".15" y2="1">
+      <stop stop-color="#876ada"/><stop offset=".4" stop-color="#bea0ff"/>
+      <stop offset=".74" stop-color="#ffb6cf"/><stop offset="1" stop-color="#ffddaf"/>
+    </linearGradient>
+    <linearGradient id="cloud" x2="0" y2="1">
+      <stop stop-color="#fff6e5"/><stop offset="1" stop-color="#f8c5ff"/>
+    </linearGradient>
+    <linearGradient id="silk" x2="1" y2=".4">
+      <stop stop-color="#fff8c5" stop-opacity=".85"/><stop offset=".46" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".78" stop-color="#4f1589" stop-opacity=".1"/><stop offset="1" stop-color="#4f1589" stop-opacity=".72"/>
+    </linearGradient>
+    <path id="envelope" d="M0-62C-77-62-88 13-12 73H12C88 13 77-62 0-62Z"/>
+    <g id="balloon">
+      <path d="M-11 72l5 18h12l5-18m-15 2 2 15m6-15-2 15" stroke="#593767" fill="none" stroke-width="1.5"/>
+      <path d="M-8 86H8L6 98H-6z" fill="#682b61"/><path d="M-8 87H6" stroke="#ff9846" stroke-width="3"/>
+      <use xlink:href="#envelope" fill="#fff2bc"/>
+      <path fill="currentColor" d="M0-62C-77-62-88 13-12 73H-8C-65-9-51-60 0-62C-44-55-32 22-5 73H5C32 22 44-55 0-62C51-60 65-9 8 73H12C88 13 77-62 0-62Z"/>
+      <path fill="#fff7db" d="M0-62C-10-50-10 17 0 69C10 17 10-50 0-62Z"/>
+      <use xlink:href="#envelope" fill="url(#silk)"/>
+      <path d="M-17 68h34l-5 7h-24z" fill="currentColor"/>
+      <path d="M-61-1q15 29 26 5 12 28 24 2Q0 31 11 6q12 26 24-2Q47 28 61-1" fill="none" stroke="#fff" stroke-width="2"/>
+    </g>
+    <path id="puff" d="M0 0Q14-21 39-14Q53-52 83-37Q124-92 160-34Q196-38 200-14Q228-20 242 0Z"/>
+  </defs>
+  <path d="M0 0h320v260H0z" fill="url(#sky)"/>
+  <g fill="#f6dcff" opacity=".72">
+    <use xlink:href="#puff" transform="translate(-36 103) scale(.7 .52)"/>
+    <use xlink:href="#puff" transform="translate(193 95) scale(.93 .64)"/>
+  </g>
+  <g color="#7255dc">
+    <use xlink:href="#balloon" transform="translate(60 130) scale(.42) rotate(-10)"/>
+    <use xlink:href="#balloon" transform="translate(277 116) scale(.58) rotate(6)"/>
+  </g>
+  <use xlink:href="#balloon" transform="translate(113 149) scale(.23)" color="#e45186"/>
+  <use xlink:href="#balloon" transform="translate(166 99) rotate(7) scale(1.05)" color="#ee3982"/>
+  <g fill="url(#cloud)">
+    <use xlink:href="#puff" x="-74" y="211"/>
+    <use xlink:href="#puff" transform="translate(180 198) scale(.93 .84)"/>
+    <use xlink:href="#puff" transform="translate(68 221) scale(.88 .47)"/>
+  </g>
+  <path fill="#b8a1f3" d="M-16 202q30-47 93-19 22-3 46 27 62 0 87 16 50-47 110-44v78H0z"/>
+  <path fill="#8c75d6" d="M0 186q41-11 74 21 38-4 65 27 65-35 121-23 18-22 60-15v64H0z"/>
+  <path d="M76 58l2 7 6 2-6 1-2 7-2-7-6-1 6-2zm149 75 1 5 5 1-5 1-1 5-1-5-5-1 5-1z" fill="#fff"/>
+</svg>

@@ -1,0 +1,113 @@
+<script lang="ts">
+  import Check from '@lucide/svelte/icons/check';
+  import { display } from '../../preferences.svelte.ts';
+  import { linked, video, klipy, type Post } from '../../services/community.ts';
+  import Picture from '../messages/Picture.svelte';
+  import Quote from './Quote.svelte';
+  import { feed } from './feed.svelte.ts';
+
+  let { post }: { post: Post } = $props();
+  const f = feed();
+  const { t } = display();
+  const id = $derived(video(post.body));
+  const photos = $derived(post.pictures?.slice(0, 4) ?? []);
+  const poll = $derived(post.poll);
+  const link = $derived(post.link);
+  function open(url: string) {
+    if (f.client.offline) { f.toast('Links stay offline in the preview.'); return; }
+    void f.run('link', async () => { await f.call({ kind: 'open', url }); });
+  }
+  function site(url: string) {
+    try { return new URL(url).hostname.replace(/^www\./,''); } catch { return ''; }
+  }
+  function left(ends: number) {
+    const secs = ends - f.now;
+    const [step, unit] = secs >= 86400 ? [86400, 'day'] as const : secs >= 3600 ? [3600, 'hour'] as const : [60, 'minute'] as const;
+    const n = Math.max(1, Math.round(secs / step));
+    return n + ' ' + unit + (n === 1 ? '' : 's') + ' left';
+  }
+  function vote(option: number) {
+    if (!f.verify(false)) return;
+    void f.run('vote' + post.id, async () => {
+      const result = await f.call({ kind: 'vote', id: post.id, option });
+      f.patch(post.id, { poll: result });
+    });
+  }
+</script>
+
+{#if post.body}
+  <p dir="auto">{#each linked(f.text(post), post.mentions) as part}{#if part.url}<button class="link" title={part.url} onclick={() => open(part.url!)}>{part.text}</button>{:else if part.tag}<button class="link" onclick={() => f.tag(part.tag!)}>{part.text}</button>{:else if part.name}<button class="link" onclick={() => f.dialog = {kind:'card', name:part.name!}}>{part.text}</button>{:else}{part.text}{/if}{/each}</p>
+  {#if f.translating && f.translations[post.id]}
+    <button class="link muted" onclick={() => f.originals[post.id] = !f.originals[post.id]}>
+      {t(f.originals[post.id] ? 'Show translation' : 'Show original')}
+    </button>
+  {/if}
+{/if}
+{#if id && !f.client.offline}
+  <iframe src={'https://orien.network/embed/youtube/?v=' + id} title="YouTube video" loading="lazy"
+    sandbox="allow-scripts allow-same-origin allow-presentation" allow="encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+{/if}
+{#if photos.length}
+  <div class="photos">
+    {#each photos as photo}
+      <button style:aspect-ratio={photos.length === 1 && photo.width && photo.height ? photo.width + '/' + photo.height : undefined}
+        aria-label="Open photo" onclick={() => f.dialog = { kind:'photo', file:photo.name }}>
+        <Picture file={photo.name} load={f.picture} label={t('Photos')}>
+          {#snippet fallback()}<span class="muted">{t('Not available')}</span>{/snippet}
+        </Picture>
+      </button>
+    {/each}
+  </div>
+{:else if post.gif && (klipy(post.gif.url) || (f.client.offline && post.gif.url.startsWith('data:image/')))}
+  <img class="gif" src={post.gif.url} loading="lazy" alt="GIF"/>
+{:else if poll}
+  {@const closed = poll.closed || poll.ends <= f.now}
+  {@const results = closed || poll.voted != null || post.mine}
+  <div class="poll">
+    {#each poll.options as option, i}
+      {#if results}
+        {@const percent = poll.total ? Math.round(100 * (option.votes ?? 0) / poll.total) : 0}
+        <div class="result line" class:mine={poll.voted === i}>
+          <i style:width={percent + '%'}></i>
+          <span class="grow">{option.text}</span>{#if poll.voted === i}<Check size={15}/>{/if}
+          <b>{percent}%</b>
+        </div>
+      {:else}
+        <button class="action" disabled={f.pending['vote'+post.id]} onclick={() => vote(i)}>{option.text}</button>
+      {/if}
+    {/each}
+    <small>{poll.total.toLocaleString()} {poll.total === 1 ? 'vote' : 'votes'} · {closed ? t('Final results') : left(poll.ends)}</small>
+  </div>
+{:else if link && /^https?:\/\//.test(link.url)}
+  {@const wide = link.image?.width && link.image.height && link.image.width >= 400 && link.image.width / link.image.height >= 1.3}
+  <button class="preview" class:wide={!!wide} title={link.url} onclick={() => open(link.url)}>
+    {#if link.image?.name}<span class="image"><Picture file={link.image.name} load={f.picture}/></span>{/if}
+    <span class="words"><small>{link.site || site(link.url)}</small>
+      {#if link.title}<strong>{link.title}</strong>{/if}
+      {#if link.description}<span>{link.description}</span>{/if}
+    </span>
+  </button>
+{/if}
+{#if post.quote}
+  <Quote post={post.quote} picture={f.picture} text={!post.quote.gone ? f.text(post.quote) : undefined} open={id => f.post(id)}/>
+{/if}
+
+<style>
+  p { white-space: pre-wrap; line-height: 1.55; margin: 8px 0 0; user-select: text; }
+  p button { display: inline; text-align: left; max-width: 100%; overflow-wrap: anywhere; }
+  .gif, iframe, .preview { display: block; width: 100%; margin-top: 10px; border-radius: 9px; border: 0; }
+  .gif { max-height: 380px; object-fit: contain; background: var(--surface); }
+  iframe { aspect-ratio: 16/9; }
+  .preview { display: flex; align-items: center; text-align: left; border: 1px solid var(--stroke); overflow: hidden; }
+  .preview:hover { background: var(--surface); }
+  .image { display: block; width: 110px; height: 100px; flex: none; }
+  .wide { flex-direction: column; align-items: stretch; }
+  .wide .image { width: 100%; height: 180px; }
+  .words { display: grid; gap: 4px; padding: 12px; font-size: 13px; }
+  .words span { color: var(--quiet); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .poll { display: grid; gap: 6px; margin-top: 12px; }
+  .poll button { justify-content: start; }
+  .result { position: relative; padding: 7px 10px; background: var(--surface); isolation: isolate; border-radius: 5px; overflow: hidden; font-size: 13px; }
+  i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--selected); z-index: -1; }
+  .mine i { background: var(--accent); opacity: .25; }
+</style>

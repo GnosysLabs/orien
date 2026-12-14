@@ -1,0 +1,75 @@
+<script lang="ts">
+  import Eye from '@lucide/svelte/icons/eye';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
+  import Layers from '@lucide/svelte/icons/layers';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+  import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
+  import type { Asset } from '../../services/wallet.ts';
+  import { formatAmount } from '../../services/amount.ts';
+  import { display } from '../../preferences.svelte.ts';
+  import type { Panel } from './panels.ts';
+
+  let { asset, staked, open, togglePrivacy, canSend, pending }: {
+    canSend: boolean; pending: boolean;
+    asset: Asset; staked: string | null;
+    open: (panel: Panel) => void; togglePrivacy: () => void;
+  } = $props();
+  const view = display();
+  const { t, settings } = view;
+  const balance = $derived(settings.hidden ? '••••••' : asset.balance === null ? '—' :
+    formatAmount(asset.balance, view.expanded || asset.unit !== 'ORN'));
+  const toggle = $derived(t(settings.hidden ? 'Show balance' : 'Hide balance'));
+  const precision = $derived(t(view.expanded ? 'Tap for the shorter balance' : 'Tap to see every decimal'));
+</script>
+
+<section aria-label={t('Balance')}>
+  <div>
+    <h1>{t('Available balance')}
+      <button class="icon" aria-label={toggle} title={toggle} onclick={togglePrivacy}>
+        {#if settings.hidden}<EyeOff size={15} />{:else}<Eye size={15} />{/if}
+      </button>
+    </h1>
+    <button class="amount" class:long={balance.length > 13}
+      disabled={settings.hidden || asset.balance === null || asset.unit !== 'ORN'}
+      title={settings.hidden || asset.balance === null || asset.unit !== 'ORN' ? undefined : precision}
+      aria-pressed={view.expanded} onclick={() => view.expanded = !view.expanded}>
+      {balance.split('.')[0]}{#if balance.includes('.')}<span>.{balance.split('.')[1]}</span>{/if}<small>{asset.unit}</small>
+    </button>
+    {#if !settings.hidden && asset.unit === 'ORN' && staked}
+      <button class="stake" onclick={() => open('Staking')}>
+        <Layers size={14}/>{view.expanded ? formatAmount(staked, true) : staked} {t('ORN staked')}<ChevronRight size={13}/>
+      </button>
+    {/if}
+  </div>
+  <div class="actions">
+    <button disabled={!canSend} title={canSend ? t('Send') + ' ' + asset.unit : t('Not available')} class="action primary"
+      onclick={() => open('Send')}><ArrowUpRight size={16}/>{t('Send')}{#if pending && !settings.hidden} · {t('Pending')}{/if}</button>
+    <button class="action" onclick={() => open('Receive')}><ArrowDownLeft size={16}/>{t('Receive')}</button>
+  </div>
+</section>
+
+<style>
+  section { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 33px 0 30px; border-bottom: 1px solid var(--stroke); }
+  section > div { min-width: 0; max-width: 100%; }
+  h1, .stake, .actions { display: flex; align-items: center; }
+  h1 { color: var(--dim); font-size: 13px; font-weight: 450; }
+  h1 .icon { margin-block: -7px; }
+  .amount { display: block; text-align: left; max-width: 100%; font-size: 37px; font-weight: 500; line-height: 1.2; letter-spacing: -.038em; font-variant-numeric: tabular-nums; margin: 6px 0 10px; }
+  .amount:disabled { opacity: 1; cursor: default; }
+  .amount span { color: var(--quiet); }
+  .amount.long { font-size: 28px; }
+  small { font-size: 18px; letter-spacing: -.018em; color: var(--dim); font-weight: 480; margin-left: 9px; }
+  .stake { font-size: 12.5px; gap: 6px; color: var(--dim); }
+  .stake:hover { color: var(--ink); }
+  .actions { gap: 8px; flex-wrap: wrap; }
+  .primary { background: var(--ink); color: var(--background); font-weight: 570; }
+  .primary:enabled:hover { background: var(--quiet); color: var(--background); }
+  .actions :disabled { opacity: .84; }
+  @media (max-width: 740px) {
+    section { padding: 22px 0; gap: 8px; }
+    .amount { font-size: 32px; }
+    .amount.long { font-size: 23px; }
+    .actions { margin-top: 8px; }
+  }
+</style>

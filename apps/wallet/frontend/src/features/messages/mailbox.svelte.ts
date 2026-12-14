@@ -1,0 +1,100 @@
+import { createContext } from 'svelte';
+import { GifCache } from '../../services/gifs.ts';
+import type { Snapshot, WalletControls } from '../../services/wallet.ts';
+import type { Action, Draft, Messenger, Notice, Person, Status } from '../../services/messages.ts';
+
+export type MessageTarget = { address: string } | { person: Person } | { conversation: number } | { group: number } | { room: number };
+export const [useMessages, provideMessages] = createContext<{
+  enabled: () => boolean; open: (target: MessageTarget) => void; mailbox: Mailbox;
+  wallet: () => { snapshot: Snapshot; payments?: WalletControls['payments'] };
+  refreshWallet: () => Promise<void> | undefined;
+}>();
+
+// One unlocked workspace, including visits to other pages. Only read position
+// and mute preference persist. Never serialize drafts, pictures or chat text.
+export class Mailbox {
+  viewer = $state<number | null>();
+  gifs = new GifCache();
+  read = $state(0);
+  muted = $state(false);
+  unread = $state(false);
+  drafts = $state<Record<string, Draft>>({});
+  // Keep the receipt across dialog closes and tab changes. A retry can
+  // only post the original chat action, never request a second payment.
+  envelopes = $state<Record<string, Extract<Action, { kind: 'gift' }>>>({});
+  funding = $state(false);
+  target?: MessageTarget;
+  notice = $state.raw<Notice>();
+  latest = $state.raw<Notice>();
+  private heard?: number;
+  private revision = 0;
+
+  private key() { return 'orien-messages-v2-' + (this.viewer ?? 'guest'); }
+
+  account(viewer: number | null | undefined) {
+    if (viewer === this.viewer) return;
+    this.viewer = viewer;
+    this.gifs = new GifCache();
+    this.unread = this.muted = false;
+    this.read = 0;
+    this.drafts = {};
+    this.envelopes = {};
+    this.latest = this.notice = undefined;
+    this.heard = undefined;
+    if (viewer === undefined) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(this.key()) ?? '{}');
+      if (Number.isSafeInteger(saved.read) && saved.read > 0) this.read = saved.read;
+      this.muted = saved.muted === true;
+      if (Number.isSafeInteger(saved.heard)) this.heard = saved.heard;
+    } catch { /* Optional on private browsers. */ }
+  }
+
+  save(read: number, muted = this.muted) {
+    if (read <= this.read && muted === this.muted) return;
+    this.read = Math.max(this.read, read);
+    this.muted = muted;
+    this.persist();
+  }
+
+  private persist() {
+    try {
+      localStorage.setItem(this.key(), JSON.stringify({ read: this.read, muted: this.muted, heard: this.heard }));
+    } catch { /* In-memory only. */ }
+  }
+
+  notify(latest?: Notice, active?: number) {
+    this.latest = latest;
+    if (!latest || latest.conversation === active) this.notice = undefined;
+    if (this.heard != null && (!latest || latest.message <= this.heard)) return;
+    if (this.heard != null && latest && latest.conversation !== active) this.notice = latest;
+    this.heard = latest?.message ?? 0;
+    this.persist();
+  }
+
+  update(status: Status) {
+    this.account(status.me);
+    this.save(status.roomRead);
+    this.notify(status.notice);
+    this.unread = !!status.me && (status.privateUnread > 0 ||
+      (!this.muted && !status.mine && (status.latest ?? 0) > this.read));
+  }
+
+  watch(client: Messenger) {
+    const id = ++this.revision;
+    let busy = false;
+    const poll = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        const status = await client.status();
+        if (id === this.revision) this.update(status);
+      } catch (error) {
+        if (id === this.revision && ['locked','signed-out','account-changed'].includes(String(error))) this.account(undefined);
+      } finally { busy = false; }
+    };
+    void poll();
+    const timer = setInterval(poll, 30_000);
+    return () => { this.revision++; clearInterval(timer); };
+  }
+}

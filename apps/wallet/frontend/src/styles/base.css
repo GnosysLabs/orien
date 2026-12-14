@@ -1,0 +1,70 @@
+@import './themes.css';
+
+.orien, .orien * { box-sizing: border-box; }
+.orien {
+  font: 14px/1.4 system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.012em;
+  color: var(--ink);
+  background: var(--background);
+  height: 100vh;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow-wrap: anywhere;
+  isolation: isolate;
+  overflow: clip;
+}
+:where(.orien) :where(button,input) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0; border: none; margin: 0;
+  background: none; color: inherit; font: inherit; letter-spacing: inherit;
+}
+:where(.orien) :where(button:enabled) { cursor: pointer; touch-action: manipulation; }
+:where(.orien) textarea { resize: none; }
+:where(.orien) input.switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 34px; height: 20px; border-radius: 99px; background: var(--stroke); cursor: pointer; transition: background .15s; margin: 0; }
+:where(.orien) input.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px #0004; }
+:where(.orien) input.switch:checked { background: var(--accent); }
+:where(.orien) input.switch:checked::after { transform: translateX(14px); }
+:where(.orien) input.switch:disabled { cursor: default; }
+:where(.orien) button:disabled { cursor: not-allowed; opacity: .62; }
+:where(.orien) svg { display: block; flex-shrink: 0; stroke-width: 1.65; }
+:where(.orien) :where(h1,h2,h3,p,dl,dd) { margin: 0; }
+/* Focus = the element's own hairline border changes colour. No rings. */
+.orien :focus, .orien :focus-visible, .orien :focus-within { outline: none; }
+.orien :where(input, textarea, [contenteditable]):focus,
+.orien :where(.field, label):focus-within { border-color: var(--accent); }
+:where(.orien) :where(.action,.select,.icon) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  font-size: 12.5px; font-weight: 490; border-radius: 6px;
+  min-height: 31px; min-width: 30px; padding: 0 12px;
+}
+:where(.orien) .action { border: 1px solid var(--stroke); }
+:where(.orien) :where(.icon,.select) { padding: 0 6px; color: var(--dim); }
+:where(.orien) .dropdown {
+  position: fixed; z-index: 60; display: flex; flex-direction: column;
+  width: max-content; max-width: calc(100vw - 16px); padding: 5px;
+  overflow-y: auto; overscroll-behavior: contain; text-align: left;
+  border-radius: 10px; border: 1px solid var(--stroke); background: var(--rail); color: var(--ink);
+  box-shadow: 0 10px 30px #0003, 0 2px 6px #0001;
+}
+:where(.orien) .dropdown[role="menu"] { min-width: 200px; }
+:where(.orien) .dropdown > button {
+  flex: none; display: flex; gap: 12px; align-items: center; min-height: 33px; text-align: left;
+  padding: 7px 10px; border-radius: 6px; font-size: 13px; font-weight: 440; color: var(--ink);
+}
+:where(.orien) .dropdown > :is(.highlight, button[role="menuitem"]:hover, button:focus-visible) { background: var(--selected); }
+:where(.orien) :where(.select:enabled:hover, .action:enabled:hover, .icon:enabled:hover) { color: var(--ink); background: var(--surface); }
+:where(.orien) .icon[aria-pressed=true] { color: var(--ink); background: var(--selected); }
+:where(.orien) .empty {
+  display: grid; justify-items: center; align-content: center; gap: 16px;
+  min-height: 210px; font-size: 13px; color: var(--dim);
+}
+@media (max-width: 740px) {
+  :where(.orien) :where(.action,.select,.icon) { min-height: 38px; min-width: 36px; }
+}
+
+/* Hide all visible scrollbars; scrolling still works. */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
+html, body { height: 100%; overflow: clip; overscroll-behavior: none; }

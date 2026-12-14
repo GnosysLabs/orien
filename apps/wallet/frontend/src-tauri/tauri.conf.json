@@ -1,0 +1,68 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Orien Wallet",
+  "identifier": "network.orien.wallet",
+  "version": "2.0.0",
+  "build": {
+    "beforeBuildCommand": "pnpm build:desktop",
+    "frontendDist": "../dist-desktop"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Orien Wallet",
+        "visible": false,
+        "backgroundThrottling": "disabled",
+        "width": 1200,
+        "height": 768,
+        "minWidth": 950,
+        "minHeight": 600,
+        "center": true,
+        "preventOverflow": true,
+        "resizable": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 20, "y": 18 },
+        "acceptFirstMouse": true,
+        "backgroundColor": "#000000",
+        "dragDropEnabled": false
+      }
+    ],
+    "withGlobalTauri": true,
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data: https://orien.network/api/market/apps/ https://*.klipy.com; media-src data:; font-src 'self' data:; frame-src https://orien.network/embed/youtube/; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+      "capabilities": [{
+        "identifier": "desktop",
+        "windows": ["main"],
+        "permissions": [
+          "core:window:allow-start-dragging",
+          "core:window:allow-internal-toggle-maximize",
+          "core:window:allow-is-decorated",
+          "core:window:allow-minimize",
+          "core:window:allow-is-maximized",
+          "core:window:allow-toggle-maximize",
+          "core:window:allow-close"
+        ]
+      }]
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEMwNTE1RTgyNDBEMzk1MzAKUldRd2xkTkFnbDVSd0QyVWk2cHJBemZyOTNDZ0tpUFdQaVRESS8vVWhqOVBDcklNb1VCNnBhc2YK",
+      "endpoints": [
+        "https://orien.network/wallet/latest.json?v={{current_version}}&os={{target}}"
+      ],
+      "windows": { "installMode": "quiet" }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg"],
+    "createUpdaterArtifacts": true,
+    "category": "Finance",
+    "shortDescription": "The Orien wallet",
+    "copyright": "Orien",
+    "icon": ["../../icons/32x32.png", "../../icons/128x128.png", "../../icons/128x128@2x.png", "../../icons/icon.icns", "../../icons/icon.ico"],
+    "macOS": { "minimumSystemVersion": "11.0", "entitlements": "../../Entitlements.plist" }
+  }
+}

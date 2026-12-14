@@ -1,0 +1,153 @@
+<script lang="ts">
+  import UserLabel from '../messages/UserLabel.svelte';
+  import { useWalletSettings } from '../settings/navigation.ts';
+  import Badge from '@lucide/svelte/icons/badge-check';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import { display } from '../../preferences.svelte.ts';
+  import { units, type Profile, type Social } from '../../services/community.ts';
+  import { orn, shortAddress } from '../../services/explorer.ts';
+  import Avatar from '../messages/Avatar.svelte';
+  import Picture from '../messages/Picture.svelte';
+  import CopyButton from '../../components/CopyButton.svelte';
+  import { feed } from './feed.svelte.ts';
+  import People from './People.svelte';
+
+  let { profile, social, details = false, mini = false }: { profile: Profile; social?: Social; details?: boolean; mini?: boolean } = $props();
+  const manageWallets = useWalletSettings();
+  const f = feed();
+  const { t } = display();
+  const p = $derived(profile.account);
+  const wallets = $derived(profile.wallets.filter(w => /^[0-9a-f]{64}$/i.test(w.address)));
+  const verified = $derived(wallets.map(w => w.address.toLowerCase()));
+  const recipient = $derived(verified.find(a => a === p.wallet?.toLowerCase()) ?? verified[0] ??
+    (f.client.offline ? p.tip_to : undefined));
+  const badges: Record<string, string> = {
+    verified: 'Proved ownership of a linked wallet.', team: 'Part of the team that builds Orien.',
+    validator: 'Runs a validator for Orien Network.', early: 'Linked a wallet in Orien’s first month.',
+    streak: 'Mined for a full week without a break.', holder: 'Holds at least 10,000 ORN in linked wallets.',
+    referrer: 'Invited someone who linked a wallet and mined.', bughunter: 'Reported a wallet issue that was fixed.',
+  };
+  function contact(base: string, handle: string) {
+    if (f.client.offline) return f.toast('Links stay offline in the preview.');
+    void f.run('contact', async () => { await f.call({kind:'open',url:base + encodeURIComponent(handle.replace(/^@/,''))}); });
+  }
+</script>
+
+{#if !details}
+  <div class="hero" class:mini>
+    {#if mini && p.banner}<div class="banner"><Picture file={p.banner} load={f.picture}/></div>{/if}
+    <div class="line wrap" class:actions={!mini}>
+      {#if mini}
+        <Avatar name={p.name} file={p.picture} size={52} load={f.picture}/>
+        <div class="grow">
+          <h2>{p.name}</h2>
+          {#if p.created}<small>Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>{/if}
+        </div>
+      {/if}
+      {#if p.id !== f.you?.id}
+        {#if social}
+          <button class="action" disabled={f.pending['follow'+p.id]} onclick={() => f.follow(p,!social?.you_follow,social)}>
+            {t(social.you_follow ? 'Following' : 'Follow')}
+          </button>
+        {/if}
+        {#if recipient}
+          <button class="action" onclick={() => {
+            if (recipient && f.verify(false)) f.dialog = { kind:'tip', name:p.name, picture:p.picture, to:recipient };
+          }}>{t('Tip')}</button>
+        {/if}
+        {#if profile.takes_messages !== false}
+          <button class="action" onclick={() => { if (f.verify(false)) f.actions.message({person:p}); }}>{t('Message')}</button>
+        {/if}
+        <button class="icon" aria-label={t('More')} onclick={() => f.dialog = {kind:'moderate', person:p}}><Ellipsis size={16}/></button>
+      {:else}
+        <button class="action" onclick={manageWallets}>Manage wallets</button>
+        <button class="action" onclick={() => f.dialog = {kind:'blocked'}}>{t('Manage blocks')}</button>
+      {/if}
+    </div>
+    {#if p.bio}<p dir="auto">{p.bio}</p>{/if}
+    {#if !mini && p.created}
+      <small class="joined">Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>
+    {/if}
+    <People person={p} counts={social}/>
+    {#if p.contact}
+      <div class="line wrap muted">
+        {#if p.contact.telegram}<button class="link" onclick={() => contact('https://t.me/',p.contact!.telegram!)}>Telegram · {p.contact.telegram}</button>{/if}
+        {#if p.contact.x}<button class="link" onclick={() => contact('https://x.com/',p.contact!.x!)}>X · {p.contact.x}</button>{/if}
+        {#if p.contact.discord}<span class="line">Discord · {p.contact.discord}<CopyButton text={p.contact.discord} label={t('Copy')}/></span>{/if}
+      </div>
+    {/if}
+    {#if mini}<button class="action full" onclick={() => f.profile(p.name)}>View profile</button>{/if}
+  </div>
+{:else}
+  {#if profile.mining}
+    {@const mining = profile.mining}
+    <section class="group"><h3>{t('Mining')}</h3>
+      <strong>#{mining.rank} · {units(mining.mined)} ORN</strong><p>{mining.streak} hours in a row</p>
+    </section>
+  {/if}
+  {#if social?.known?.people.length}
+    <section class="group"><h3>Followed by people you know</h3>
+      <button class="row mutual" onclick={() => f.dialog = {kind:'list',person:p,which:'followers'}}>
+        {#each social.known.people as person}<UserLabel {person} load={f.picture} size={22}/>{/each}
+        {#if social.known.count > social.known.people.length} and {social.known.count - social.known.people.length} others{/if}
+      </button>
+    </section>
+  {/if}
+  {#if p.badges?.length || wallets.length || p.wallet_verified}
+    <section class="group">
+      <h3>{t('Badges')}</h3>
+      {#each p.badges ?? ['verified'] as badge}
+        <div class="row"><Badge size={18}/><div><strong>{badge === 'verified' ? t('Linked wallet') : badge === 'bughunter' ? 'Bug hunter' : badge}</strong><br/><small>{badges[badge] ?? ''}</small></div></div>
+      {/each}
+    </section>
+  {/if}
+  {#if wallets.length}
+    {#await f.call({kind:'validators'}) then directory}
+      {@const operator = directory.validators.find(v => wallets.some(w => v.account.toLowerCase() === w.address.toLowerCase()))}
+      {#if operator}
+        <section class="group">
+          <h3>{t('Validator')}</h3>
+          <strong>{orn(String(BigInt(operator.own_stake) + BigInt(operator.staked_behind)))} {t('ORN staked')}</strong>
+          <p>{operator.commission_set === false ? '—' : operator.commission_percent + '%'} commission · {operator.backers} backers</p>
+          <p>{operator.stakeable ? 'Runs a validator for Orien Network.' : 'Not taking new stake right now.'}</p>
+        </section>
+      {/if}
+    {:catch}
+      <p class="muted">Validator details unavailable.</p>
+    {/await}
+    <section class="group"><h3>{t('Wallets')}</h3>
+      {#each wallets as w}
+        <button class="row" title={w.address} onclick={() => f.actions.explorer(w.address.toLowerCase())}>
+          <strong class="grow">{w.name || t('Wallet')}</strong><small>{shortAddress(w.address)}</small>
+        </button>
+      {/each}
+    </section>
+  {/if}
+  {#if social?.photos?.length}
+    <section class="group"><h3>{t('Photos')}</h3><div class="photos">
+      {#each social.photos.slice(0,6) as photo}
+        <button aria-label="Open photo" onclick={() => f.dialog = {kind:'photo',file:photo.name}}><Picture file={photo.name} load={f.picture}/></button>
+      {/each}
+    </div></section>
+  {/if}
+  {#if social?.similar?.length}
+    <section class="group"><h3>Similar people to follow</h3><People people={social.similar}/></section>
+  {/if}
+  {#if !profile.mining && !wallets.length && !p.badges?.length && !social?.similar?.length && !social?.photos?.length && !social?.known?.count}
+    <div class="empty">{t('Nothing here yet.')}</div>
+  {/if}
+{/if}
+
+<style>
+  .hero { padding: 20px 0 4px; }
+  .hero:not(.mini) { border-bottom: 1px solid var(--divider); padding-bottom: 14px; }
+  .hero .actions { gap: 5px; }
+  .actions .action { min-height: 30px; font-size: 12px; padding: 0 8px; }
+  .joined { display: block; margin-top: 9px; }
+  .banner { height: 105px; border-radius: 9px; overflow: hidden; margin-bottom: 14px; }
+  .hero h2 { font-size: 19px; }
+  p { margin-top: 15px; white-space: pre-wrap; font-size: 13px; }
+  .full { margin-top: 14px; }
+  .row.mutual { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: flex-start; }
+  .row strong { text-transform: capitalize; }
+</style>

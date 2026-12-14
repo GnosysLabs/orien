@@ -1,0 +1,569 @@
+//! The desktop shares the native Network session with Messages. Only these
+//! operations are exposed, never a general market API, local path or cookie.
+use crate::{
+    Result, check_session,
+    messages::{Network, decode, name_part, still_current, validate_text},
+};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{num::NonZeroU64 as Id, time::Duration};
+use tauri::AppHandle;
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gif {
+    id: String,
+    url: String,
+    preview: String,
+    width: u32,
+    height: u32,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Poll {
+    options: Vec<String>,
+    hours: u16,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Post {
+    body: String,
+    parent: Option<Id>,
+    reply_to: Option<Id>,
+    quote: Option<Id>,
+    #[serde(default)]
+    pictures: Vec<String>,
+    gif: Option<Gif>,
+    poll: Option<Poll>,
+}
+
+fn on_klipy(url: &str) -> bool {
+    url.len() <= 500
+        && url
+            .strip_prefix("https://static")
+            .and_then(|s| s.split_once('/'))
+            .and_then(|(host, _)| host.strip_suffix(".klipy.com"))
+            .is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+impl Post {
+    fn check(&self) -> Result<()> {
+        let photos = !self.pictures.is_empty();
+        if self.pictures.len() > 4
+            || self.pictures.iter().any(|s| {
+                s.is_empty()
+                    || s.len() > 100
+                    || !s
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+            })
+            || (photos && self.gif.is_some())
+            || (self.poll.is_some() && (photos || self.gif.is_some() || self.parent.is_some()))
+            || (self.quote.is_some() && self.parent.is_some())
+            || (self.reply_to.is_some() && self.parent.is_none())
+        {
+            return Err("invalid");
+        }
+        if let Some(g) = &self.gif {
+            if !on_klipy(&g.url)
+                || !on_klipy(&g.preview)
+                || g.id.len() > 40
+                || g.id.is_empty()
+                || !(1..=4000).contains(&g.width)
+                || !(1..=4000).contains(&g.height)
+            {
+                return Err("invalid");
+            }
+        }
+        let mut words = self.body.trim().to_string();
+        if !words.is_empty() || self.quote.is_some() || (!photos && self.gif.is_none()) {
+            validate_text(&words, 500)?;
+        }
+        if let Some(poll) = &self.poll {
+            if !matches!(poll.hours, 24 | 72 | 168) || !(2..=4).contains(&poll.options.len()) {
+                return Err("invalid");
+            }
+            for answer in &poll.options {
+                if answer.trim().is_empty() || answer.chars().count() > 25 {
+                    return Err("invalid");
+                }
+                words.push('\n');
+                words.push_str(answer);
+            }
+            // Also catch a phrase split across the body and poll choices.
+            validate_text(&words, 604)?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Request {
+    Board {},
+    Feed {
+        only: String,
+        before: Option<Id>,
+        tag: Option<String>,
+        about: Option<String>,
+    },
+    Thread {
+        id: Id,
+    },
+    Tags {},
+    Suggested {},
+    Validators {},
+    Search {
+        term: String,
+    },
+    Members {
+        term: String,
+    },
+    Profile {
+        name: String,
+    },
+    Social {
+        id: Id,
+    },
+    List {
+        id: Id,
+        which: String,
+    },
+    Blocked {},
+    Notices {},
+    Seen {},
+    Rays {},
+    Preference {},
+    Translate {
+        lang: String,
+        ids: Vec<Id>,
+    },
+    SetTranslation {
+        on: bool,
+    },
+    Gifs {
+        term: String,
+        page: u32,
+    },
+    Upload {
+        data: String,
+    },
+    Publish {
+        post: Post,
+    },
+    Delete {
+        id: Id,
+    },
+    Vote {
+        id: Id,
+        option: u8,
+    },
+    React {
+        id: Id,
+        emoji: String,
+    },
+    Repost {
+        id: Id,
+    },
+    Share {
+        id: Id,
+        body: String,
+    },
+    Follow {
+        id: Id,
+        on: bool,
+    },
+    Block {
+        id: Id,
+        block: bool,
+    },
+    Report {
+        id: Id,
+        target: String,
+        reason: String,
+    },
+    Tip {
+        id: Id,
+        from: String,
+        seq: u64,
+    },
+    Open {
+        url: String,
+    },
+    SignOut {},
+}
+
+fn feed_path(
+    only: &str,
+    before: Option<Id>,
+    tag: Option<String>,
+    about: Option<String>,
+) -> Result<String> {
+    if !matches!(only, "people" | "network" | "following") {
+        return Err("invalid");
+    }
+    let mut path = format!("community/feed?only={only}&kinds=swap,supply,validator,repost");
+    if let Some(id) = before {
+        path.push_str(&format!("&before={id}"));
+    }
+    if let Some(tag) = tag {
+        if tag.is_empty()
+            || tag.len() > 30
+            || !tag.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        {
+            return Err("invalid");
+        }
+        path.push_str(&format!("&tag={tag}"));
+    }
+    if let Some(name) = about {
+        if !name_part(&name) {
+            return Err("invalid");
+        }
+        path.push_str(&format!("&about={name}"));
+    }
+    Ok(path)
+}
+
+// Ends the Network session for this Mac. Like 1.x, tell the server, then forget the
+// cookie. The cookie lives in the 1.x profile, so the 1.x wallet is signed out too.
+fn sign_out(app: &AppHandle, network: &Network) -> Result<Value> {
+    if !network.signed_in() {
+        return Ok(Value::Null);
+    }
+    let _ = network.request("POST", "signout").send_json(json!({}));
+    crate::device::patch(&crate::device::root(app)?.join("board.json"), |saved| {
+        network.check_login(app)?;
+        saved["cookie"] = Value::Null;
+        Ok(())
+    })?;
+    Ok(Value::Null)
+}
+
+fn web_target(url: &str) -> Result<tauri::Url> {
+    if url.len() > 2048 || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("invalid");
+    }
+    let target = tauri::Url::parse(url).map_err(|_| "invalid")?;
+    if !matches!(target.scheme(), "https" | "http")
+        || target.host().is_none()
+        || !target.username().is_empty()
+        || target.password().is_some()
+    {
+        return Err("invalid");
+    }
+    Ok(target)
+}
+
+pub(crate) fn open_link(url: &str) -> Result<Value> {
+    let target = web_target(url)?;
+    tauri_plugin_opener::open_url(target.as_str(), None::<&str>)
+        .map(|()| Value::Null)
+        .map_err(|_| "unavailable")
+}
+
+pub(crate) fn image_bytes(data: &str) -> Result<Vec<u8>> {
+    const MAX: usize = 8 << 20;
+    let (kind, payload) = data.split_once(',').ok_or("invalid")?;
+    if payload.len() > MAX.div_ceil(3) * 4 {
+        return Err("invalid");
+    }
+    let bytes = STANDARD.decode(payload).map_err(|_| "invalid")?;
+    let image = match kind {
+        "data:image/jpeg;base64" => bytes.starts_with(&[255, 216, 255]),
+        "data:image/png;base64" => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+        "data:image/gif;base64" => bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a"),
+        "data:image/webp;base64" => bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP"),
+        _ => false,
+    };
+    if !image || bytes.len() > MAX {
+        return Err("invalid");
+    }
+    Ok(bytes)
+}
+
+// KLIPY requires device-side search. Never send it the Orien session or
+// return the provider key to the webview.
+fn gifs(network: &Network, term: &str, page: u32) -> Result<Value> {
+    if page == 0 || term.len() > 500 {
+        return Err("invalid");
+    }
+    if !term.is_empty() {
+        validate_text(term, 100)?;
+    }
+    let auth = network.get("community/gifs/key")?;
+    let key = auth["key"]
+        .as_str()
+        .filter(|key| {
+            !key.is_empty()
+                && key
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+        })
+        .ok_or("unavailable")?;
+    let action = if term.is_empty() {
+        "trending"
+    } else {
+        "search"
+    };
+    let agent = ureq::AgentBuilder::new()
+        .redirects(0)
+        .timeout(Duration::from_secs(15))
+        .build();
+    let mut req = agent
+        .get(&format!("https://api.klipy.com/api/v1/{key}/gifs/{action}"))
+        .query("page", &page.to_string())
+        .query("per_page", "24")
+        .query("customer_id", auth["customer_id"].as_str().unwrap_or(""))
+        .query("content_filter", "high");
+    if !term.is_empty() {
+        req = req.query("q", term);
+    }
+    let result = req.call().map_err(|e| match e {
+        ureq::Error::Status(429, _) => "slow-down",
+        _ => "unavailable",
+    })?;
+    let answer = decode(Ok(result), false)?;
+    let data = &answer["data"];
+    let gifs: Vec<Value> = data["data"].as_array().ok_or("unavailable")?.iter().filter_map(|item| {
+        let pick = |size: &str| ["webp", "gif"].iter().map(|f| &item["file"][size][*f])
+            .find(|f| f["url"].as_str().is_some_and(on_klipy));
+        let file = pick("md").or_else(|| pick("hd"))?;
+        let preview = pick("sm").unwrap_or(file);
+        let id = item["id"].as_u64().map(|n| n.to_string()).or_else(|| item["id"].as_str().or_else(|| item["slug"].as_str()).map(str::to_owned))?;
+        Some(json!({"id":id,"url":file["url"],"preview":preview["url"],"width":file["width"],"height":file["height"]}))
+    }).collect();
+    let more = data["has_next"]
+        .as_bool()
+        .or_else(|| answer["has_next"].as_bool())
+        .unwrap_or(gifs.len() >= 24);
+    Ok(json!({"gifs":gifs, "next":if more { page.checked_add(1) } else { None }}))
+}
+
+impl Request {
+    fn run(
+        self,
+        app: &AppHandle,
+        generation: u64,
+        viewer: Option<u64>,
+        network: &Network,
+    ) -> Result<Value> {
+        use Request::*;
+        match self {
+            Board {} => return network.get("community/board"),
+            SignOut {} => return sign_out(app, network),
+            _ => {}
+        }
+        // Do not allow a stale unlocked page to act as a different 1.x user.
+        if viewer.is_some()
+            || matches!(
+                self,
+                Blocked {} | Notices {} | Rays {} | Preference {} | Gifs { .. }
+            )
+        {
+            network.require(viewer)?;
+            still_current(app, generation, network)?;
+        }
+        let (method, path, body) = match self {
+            Feed {
+                only,
+                before,
+                tag,
+                about,
+            } => return network.get(&feed_path(&only, before, tag, about)?),
+            Thread { id } => return network.get(&format!("community/posts/{id}")),
+            Tags {} => return network.get("community/tags"),
+            Suggested {} => return network.get("community/suggested"),
+            Validators {} => return network.get("validators"),
+            Search { ref term } | Members { ref term } => {
+                validate_text(term, 100)?;
+                let path = if matches!(self, Members { .. }) {
+                    "community/members"
+                } else {
+                    "community/search"
+                };
+                return decode(network.request("GET", path).query("q", term).call(), false);
+            }
+            Profile { name } if name_part(&name) => return network.get(&format!("users/{name}")),
+            Social { id } => return network.get(&format!("community/people/{id}")),
+            List { id, which } if matches!(which.as_str(), "followers" | "following") => {
+                return network.get(&format!("community/people/{id}/{which}"));
+            }
+            Blocked {} => return network.get("me/blocked"),
+            Notices {} => return network.get("notices?room=1&reacts=1&mentions=1&social=1"),
+            Rays {} => return network.get("me/rays"),
+            Preference {} => return network.get("translation"),
+            Translate { lang, ids }
+                if !ids.is_empty()
+                    && ids.len() <= 40
+                    && lang.len() <= 10
+                    && lang.bytes().all(|c| c.is_ascii_alphabetic() || c == b'-') =>
+            {
+                return decode(
+                    network
+                        .request("POST", "community/translate")
+                        .send_json(json!({"lang":lang,"ids":ids})),
+                    false,
+                );
+            }
+            Gifs { term, page } => return gifs(network, &term, page),
+            _ if viewer.is_none() => return Err("signed-out"),
+            Seen {} => ("POST", "notices/seen".into(), json!({})),
+            SetTranslation { on } => ("POST", "translation".into(), json!({"on":on})),
+            Upload { data } => {
+                let bytes = image_bytes(&data)?;
+                still_current(app, generation, network)?;
+                return decode(
+                    network
+                        .request("POST", "community/pictures")
+                        .send_bytes(&bytes),
+                    true,
+                );
+            }
+            Publish { post } => {
+                post.check()?;
+                ("POST", "community/posts".into(), json!(post))
+            }
+            Delete { id } => ("DELETE", format!("community/posts/{id}"), Value::Null),
+            Vote { id, option } if option < 4 => (
+                "POST",
+                format!("community/posts/{id}/vote"),
+                json!({"option":option}),
+            ),
+            React { id, emoji } if !emoji.is_empty() && emoji.len() <= 64 && !emoji.is_ascii() => (
+                "POST",
+                format!("community/posts/{id}/react"),
+                json!({"emoji":emoji}),
+            ),
+            Repost { id } => ("POST", format!("community/posts/{id}/repost"), json!({})),
+            Share { id, body } => {
+                if !body.is_empty() {
+                    validate_text(&body, 500)?;
+                }
+                (
+                    "POST",
+                    "room/messages".into(),
+                    json!({"post":id,"body":body}),
+                )
+            }
+            Follow { id, on } => (
+                if on { "POST" } else { "DELETE" },
+                format!("community/people/{id}/follow"),
+                json!({}),
+            ),
+            Block { id, block } => (
+                "POST",
+                format!("accounts/{id}/block"),
+                json!({"block":block}),
+            ),
+            Report { id, target, reason }
+                if matches!(target.as_str(), "account" | "post")
+                    && reason.chars().count() <= 1000 =>
+            {
+                validate_text(reason.trim(), 1000)?;
+                (
+                    "POST",
+                    "reports".into(),
+                    json!({"kind":target,"id":id,"reason":reason}),
+                )
+            }
+            // Only attribute an already confirmed payment. No signing here.
+            Tip { id, from, seq }
+                if from.len() == 64 && from.bytes().all(|c| c.is_ascii_hexdigit()) =>
+            {
+                (
+                    "POST",
+                    format!("community/posts/{id}/tips"),
+                    json!({"from":from,"seq":seq}),
+                )
+            }
+            _ => return Err("invalid"),
+        };
+        still_current(app, generation, network)?;
+        let request = network.request(method, &path);
+        let response = if method == "DELETE" {
+            request.call()
+        } else {
+            request.send_json(body)
+        };
+        decode(response, true)
+    }
+}
+
+#[tauri::command]
+pub async fn community_request(
+    app: AppHandle,
+    generation: u64,
+    viewer: Option<u64>,
+    request: Request,
+) -> Result<Value> {
+    tauri::async_runtime::spawn_blocking(move || {
+        check_session(app.clone(), generation)?;
+        // Browser links are local actions, even when the social profile is unavailable.
+        if let Request::Open { url } = request {
+            return open_link(&url);
+        }
+        let network = Network::new(&app)?;
+        // Signing out changes the saved session on purpose.
+        let sign_out = matches!(request, Request::SignOut {});
+        let answer = request.run(&app, generation, viewer, &network);
+        if !sign_out {
+            still_current(&app, generation, &network)?;
+        }
+        answer
+    })
+    .await
+    .map_err(|_| "unavailable")?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn routes_and_uploads_stay_scoped() {
+        assert_eq!(
+            feed_path(
+                "people",
+                Id::new(123),
+                Some("new_tag".into()),
+                Some("alice".into())
+            )
+            .unwrap(),
+            "community/feed?only=people&kinds=swap,supply,validator,repost&before=123&tag=new_tag&about=alice"
+        );
+        assert!(feed_path("people", None, Some("x&only=network".into()), None).is_err());
+        assert!(feed_path("network", None, None, Some("../me".into())).is_err());
+        assert!(serde_json::from_value::<Request>(json!({"kind":"delete","id":0})).is_err());
+        assert!(
+            serde_json::from_value::<Request>(json!({"kind":"feed","only":"people","path":"me"}))
+                .is_err()
+        );
+        assert!(on_klipy("https://static2.klipy.com/g.gif"));
+        assert!(!on_klipy("https://static.klipy.com.other.com/g.gif"));
+        assert!(image_bytes("file:///tmp/example").is_err());
+        assert!(image_bytes("data:image/jpeg;base64,YWJj").is_err());
+        assert!(web_target("https://orien.network/developers/validators/").is_ok());
+        assert!(web_target("https://validator.example/").is_ok());
+        assert!(web_target("https://user@validator.example/").is_err());
+        assert!(web_target("file:///tmp/example").is_err());
+    }
+
+    #[test]
+    fn post_guards_apply_to_replies_and_poll_text() {
+        let check = |v| serde_json::from_value::<Post>(v).unwrap().check();
+        assert!(check(json!({"body":"", "pictures":["a.jpg"],"parent":42})).is_ok());
+        assert!(check(json!({"body":"", "quote":2})).is_err());
+        assert!(
+            check(json!({"body":"text","parent":42,"poll":{"options":["a","b"],"hours":24}}))
+                .is_err()
+        );
+        assert_eq!(
+            check(
+                json!({"body":"abandon ".repeat(10),"poll":{"options":["abandon","abandon"],"hours":24}})
+            ),
+            Err("recovery")
+        );
+    }
+}

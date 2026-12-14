@@ -1,0 +1,1062 @@
+//! Wallet 2.0 ORN payments. A review is bound to one account and order number.
+//! Never treat a request to finish a payment as permission to sign a new one.
+use crate::{
+    activity, authenticate, biometric, check_session, contacts, messages, money,
+    payment_auth::{self, Remember},
+    profile::{GENESIS, Profile},
+    send,
+};
+use orien_ledger::{AccountId, FEES, FORFEITED, Kind, MINT, REWARDS, SignedOrder};
+use orien_net::{
+    client::{AccountStatus, Client, Unfinished},
+    keys::{OpenError, Wallet},
+    unlock::{Signing, session_path},
+};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::HashMap,
+    fs,
+    io::Read,
+    path::Path,
+    time::{Duration, Instant},
+};
+use tauri::{AppHandle, Manager};
+use zeroize::Zeroizing;
+
+type Result<T> = std::result::Result<T, String>;
+const CHANGED: &str = "The payment or balance changed. Check Activity and review again.";
+const CONFLICT: &str = "Another order is waiting. Check Activity and refresh before sending.";
+const BUSY: &str = "Another wallet operation is in progress. Wait for it to finish.";
+const MAC_BUNDLED: bool = cfg!(target_os = "macos") && !tauri::is_dev();
+// Only the packaged Windows ORN flow has native per-payment approval.
+const WINDOWS_ORN: bool = cfg!(all(windows, not(feature = "live"))) && !tauri::is_dev();
+// Linux asks for the wallet's password for each payment, in a native dialog.
+const LINUX_ORN: bool = cfg!(all(target_os = "linux", not(feature = "live"))) && !tauri::is_dev();
+pub(crate) const CAN_SEND_ORN: bool = MAC_BUNDLED || WINDOWS_ORN || LINUX_ORN;
+
+#[derive(Serialize)]
+pub struct State {
+    sequence: String,
+    most: Option<String>,
+    approval: &'static str,
+    pending: Option<Pending>,
+    blocked: Option<&'static str>,
+    notice: Option<&'static str>,
+    #[serde(skip)]
+    local: Option<SignedOrder>,
+}
+
+#[derive(Serialize)]
+struct Pending {
+    to: String,
+    amount: String,
+    fee: String,
+    total: String,
+    digest: String,
+}
+
+// Project just the public pending order.
+// Never forward the signed bytes, wallet path or any key material.
+#[derive(Deserialize)]
+struct Header {
+    pending: Option<String>,
+}
+
+fn approval() -> &'static str {
+    if CAN_SEND_ORN {
+        "device"
+    } else {
+        "unavailable"
+    }
+}
+
+impl State {
+    pub(crate) fn most(&self) -> Option<String> {
+        self.most.clone()
+    }
+
+    pub fn local(profile: &Profile, next: u64) -> Self {
+        let mut state = Self {
+            sequence: next.to_string(),
+            most: None,
+            approval: "unavailable",
+            pending: None,
+            blocked: None,
+            notice: None,
+            local: None,
+        };
+        match fs::File::open(&profile.file)
+            .ok()
+            .and_then(|f| serde_json::from_reader::<_, Header>(f).ok())
+        {
+            Some(header) => {
+                state.approval = approval();
+                if let Some(text) = header.pending {
+                    state.local = hex::decode(text)
+                        .ok()
+                        .and_then(|bytes| borsh::from_slice(&bytes).ok());
+                    if let Some(signed) = state.local.take() {
+                        state.show_pending(profile, &signed);
+                        state.local = Some(signed);
+                    } else {
+                        state.blocked = Some("Could not read this wallet’s pending order.");
+                    }
+                }
+            }
+            None => state.blocked = Some("Could not read the selected wallet."),
+        }
+        state
+    }
+
+    fn show_pending(&mut self, profile: &Profile, signed: &SignedOrder) {
+        let order = &signed.order;
+        if order.from != profile.address || order.kind != Kind::Payment {
+            self.blocked = Some("Finish the pending order in its original app before sending ORN.");
+            return;
+        }
+        self.pending = Some(Pending {
+            to: order.to.to_string(),
+            amount: money::show(order.amount.into()),
+            fee: money::show(order.max_fee.into()),
+            total: money::show(i128::from(order.amount) + i128::from(order.max_fee)),
+            digest: order.digest(&profile.genesis.id()).to_string(),
+        });
+    }
+
+    pub fn reconcile(&mut self, profile: &Profile, client: &Client, status: &AccountStatus) {
+        self.sequence = status.seq.to_string();
+        self.most = status
+            .spendable
+            .map(|b| money::show(money::most(&profile.genesis.fee, b).into()));
+        if let Some(order) = self.local.take() {
+            if order.order.seq < status.seq || send::retired(status, &order) {
+                self.pending = None;
+                self.blocked = None;
+                self.notice = Some(if order.order.seq < status.seq {
+                    "An earlier order has settled. Check Activity before making another payment."
+                } else {
+                    "The last checkpoint cancelled an earlier order. Check Activity before sending."
+                });
+            } else if order.order.seq != status.seq {
+                self.blocked = Some(CONFLICT);
+            }
+        }
+        if !status.locks.is_empty() {
+            // Only request pending bytes when validators report a lock.
+            if self.pending.is_none()
+                && self.blocked.is_none()
+                && let [one] = client.unfinished(&profile.address, status).as_slice()
+            {
+                self.show_pending(profile, &one.signed);
+            }
+            if status.locks.iter().any(|lock| {
+                self.pending
+                    .as_ref()
+                    .is_none_or(|p| p.digest != lock.to_string())
+            }) {
+                self.blocked = Some(CONFLICT);
+            }
+        }
+    }
+}
+
+#[tauri::command]
+pub fn payment_quote(
+    app: AppHandle,
+    generation: u64,
+    amount: String,
+    balance: Option<String>,
+) -> Result<money::Quote> {
+    check_session(app, generation)?;
+    // This is a display hint only. A spend always re-reads validator state.
+    let units = balance
+        .map(|text| orien_ledger::parse_coins(&text.replace(',', "")).map(i128::from))
+        .transpose()?;
+    Ok(money::quote(&money::fees(GENESIS), units, &amount))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Review {
+    to: String,
+    amount: String,
+    fee: String,
+    sequence: String,
+    balance: Option<String>,
+    resume: Option<String>,
+}
+
+impl Review {
+    fn validate(&self, owner: AccountId, fees: orien_ledger::Fees) -> Result<(AccountId, u64)> {
+        let to: AccountId = self.to.parse().map_err(|_| "Not an Orien address")?;
+        if to == owner || [MINT, REWARDS, FEES, FORFEITED].contains(&to) {
+            return Err("This address cannot receive this payment.".into());
+        }
+        let amount = money::read(&self.amount)?;
+        let fee = fees.on(&Kind::Payment, amount);
+        if self.amount != money::show(amount.into()) || self.fee != money::show(fee.into()) {
+            return Err(CHANGED.into());
+        }
+        if self.resume.is_none() {
+            let balance = self.balance.as_ref().ok_or(CHANGED)?;
+            let balance = orien_ledger::parse_coins(&balance.replace(',', ""))?;
+            if amount.checked_add(fee).is_none_or(|total| total > balance) {
+                return Err(CHANGED.into());
+            }
+        }
+        Ok((to, amount))
+    }
+
+    fn check(&self, status: &AccountStatus, unfinished: &[Unfinished]) -> Result<()> {
+        if self.sequence != status.seq.to_string() {
+            return Err(CHANGED.into());
+        }
+        match (self.resume.as_ref(), unfinished) {
+            (None, [])
+                if status.spendable.is_some()
+                    && status.spendable.map(money::show) == self.balance =>
+            {
+                Ok(())
+            }
+            (Some(id), [one])
+                if *id == one.digest.to_string()
+                    && one.signed.order.seq == status.seq
+                    && one.signed.order.kind == Kind::Payment
+                    && one.signed.order.to.to_string() == self.to
+                    && money::show(one.signed.order.amount.into()) == self.amount
+                    && money::show(one.signed.order.max_fee.into()) == self.fee =>
+            {
+                Ok(())
+            }
+            (_, []) => Err(CHANGED.into()),
+            _ => Err(CONFLICT.into()),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Receipt {
+    reference: String,
+    to: String,
+    amount: String,
+    fee: String,
+    total: String,
+    seconds: f64,
+    warning: Option<&'static str>,
+}
+
+pub(crate) fn current(app: &AppHandle, generation: u64, owner: &str) -> Result<Profile> {
+    check_session(app.clone(), generation)?;
+    let root = app
+        .path()
+        .data_dir()
+        .map_err(|_| "profile")?
+        .join("network.orien.wallet");
+    Profile::open(&root, Some(owner))
+        .map_err(|_| "The selected wallet is no longer available.".into())
+}
+
+// Keep the existing platform restriction for other writers, including
+// staking, transfers on other networks and changes to the wallet list.
+pub(crate) fn available(file: &Path) -> Result<()> {
+    if !CAN_SEND_ORN {
+        return Err("This action isn’t available in this build.".into());
+    }
+    payment_available(file)
+}
+
+fn payment_available(file: &Path) -> Result<()> {
+    if !CAN_SEND_ORN {
+        return Err("Sending ORN isn’t available in this build.".into());
+    }
+    if session_path(file)
+        .try_exists()
+        .map_err(|_| "Could not check for a command-line wallet session.")?
+    {
+        return Err("Lock the command-line wallet before sending here.".into());
+    }
+    Ok(())
+}
+
+pub(crate) fn writer(profile: &Profile) -> Result<fs::File> {
+    lock_directory(&profile.root, &profile.file)
+}
+
+pub(crate) fn lock_directory(root: &Path, file: &Path) -> Result<fs::File> {
+    available(file)?;
+    lock_profile(root)
+}
+
+// Wallet files are atomically replaced. Lock a stable object shared with
+// setup instead, and never queue another payment while awaiting approval.
+pub(crate) fn lock_profile(root: &Path) -> Result<fs::File> {
+    fs::create_dir_all(root).map_err(|_| "Could not open the wallet folder.")?;
+    #[cfg(any(windows, target_os = "linux"))]
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(root.join(".setup.lock"))
+        .map_err(|_| "Could not open the wallet folder.")?;
+    #[cfg(not(any(windows, target_os = "linux")))]
+    let lock = fs::File::open(root).map_err(|_| "Could not open the wallet folder.")?;
+    lock.try_lock().map_err(|_| BUSY)?;
+    Ok(lock)
+}
+
+pub(crate) fn verify_file<T: serde::de::DeserializeOwned>(path: &Path) -> Result<()> {
+    match fs::File::open(path) {
+        Ok(file) if serde_json::from_reader::<_, T>(&file).is_ok() => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        _ => Err("Could not read the local wallet records. No changes made.".into()),
+    }
+}
+
+pub(crate) fn record(profile: &Profile, owner: &str, sent: &send::Sent, reference: &str) -> bool {
+    if payment_available(&profile.file).is_err()
+        || verify_file::<std::collections::BTreeMap<String, activity::Account>>(
+            &profile.root.join("activity.json"),
+        )
+        .is_err()
+    {
+        return false;
+    }
+    let present = || {
+        activity::list(&profile.root, owner)
+            .iter()
+            .any(|e| e.order.as_deref() == Some(reference))
+    };
+    if present() {
+        return true;
+    }
+    activity::sent(
+        &profile.root,
+        owner,
+        sent.amount,
+        sent.fee,
+        &sent.to,
+        Some(sent.seq),
+    );
+    present()
+}
+
+// Callers authenticate the exact action before opening the wallet. Passwords
+// and the choice to remember one stay in native controls, including in Live.
+pub(crate) fn open_wallet(
+    app: &AppHandle,
+    generation: u64,
+    profile: &Profile,
+    prompt: &str,
+) -> Result<Wallet> {
+    unlock(app, generation, profile, prompt, false).map(|(wallet, _)| wallet)
+}
+
+type Enrollment = (Remember, Zeroizing<String>);
+
+fn unlock(
+    app: &AppHandle,
+    generation: u64,
+    profile: &Profile,
+    prompt: &str,
+    orn_payment: bool,
+) -> Result<(Wallet, Option<Enrollment>)> {
+    check_session(app.clone(), generation)?;
+    let owner = profile.address.to_string();
+    // Only the reviewed ORN path may use its own enrollment. Other actions
+    // retain the previous password policy, including legacy Mac opt-ins.
+    let saved = if orn_payment {
+        crate::session(app).check_payment(generation, &owner)?;
+        #[cfg(windows)]
+        let session_password = {
+            let state = crate::session(app);
+            state.check(generation)?;
+            state.payment_unlock.password(&owner, &profile.file)
+        };
+        #[cfg(not(windows))]
+        let session_password = None;
+        session_password.or_else(|| payment_auth::after_approval(app, &owner, &profile.file))
+    } else {
+        None
+    };
+    let saved = saved.or_else(|| {
+        if biometric::enabled(&profile.file) {
+            biometric::kept_password(&profile.file).map(Zeroizing::new)
+        } else {
+            None
+        }
+    });
+    check_session(app.clone(), generation)?;
+    // An empty ORN entry opts out of an existing 1.x Keychain enrollment.
+    let saved = saved.filter(|password| !password.is_empty());
+    let mut enrollment = None;
+    let wallet = match Wallet::open(&profile.file, saved.as_ref().map(|s| s.as_str())) {
+        Ok(wallet) => wallet,
+        Err(e) if e.downcast_ref::<OpenError>().is_some() => {
+            check_session(app.clone(), generation)?;
+            let detail = format!("Unlock your wallet to {prompt}.");
+            let (entered, remember) = if orn_payment {
+                crate::device::payment_password(app, detail)
+            } else {
+                crate::device::wallet_password(app, detail).map(|s| (s, Remember::Never))
+            }
+            .map_err(|_| "Payment approval cancelled.")?;
+            let entered = Zeroizing::new(entered);
+            check_session(app.clone(), generation)?;
+            let opened = Wallet::open(&profile.file, Some(&entered))
+                .map_err(|_| "Could not unlock this wallet. Check your password.")?;
+            if remember != Remember::Never && opened.has_password() {
+                enrollment = Some((remember, entered));
+            }
+            opened
+        }
+        Err(_) => return Err("Could not open the selected wallet.".into()),
+    };
+    if wallet.address() != profile.address {
+        return Err(CHANGED.into());
+    }
+    Ok((wallet, enrollment))
+}
+
+// An existing encrypted wallet can enroll without making a test payment.
+// The caller cannot pass a password or authorize a transfer with this command.
+pub(crate) fn manage_approval(
+    app: &AppHandle,
+    generation: u64,
+    profile: &Profile,
+    enabled: bool,
+) -> Result<()> {
+    let owner = profile.address.to_string();
+    let check = || -> Result<()> {
+        crate::session(app).check_payment(generation, &owner)?;
+        if current(app, generation, &owner)?.file != profile.file {
+            return Err(CHANGED.into());
+        }
+        payment_available(&profile.file)
+    };
+    let _writer = lock_profile(&profile.root)?;
+    check()?;
+    let action = if enabled {
+        "remember"
+    } else {
+        "stop remembering"
+    };
+    authenticate(&format!(
+        "{action} the wallet password on this computer for ORN payments from {owner}"
+    ))
+    .map_err(|_| "Cancelled.")?;
+    check()?;
+    if !enabled {
+        #[cfg(windows)]
+        crate::session(app).payment_unlock.clear();
+        return payment_auth::disable(app, &owner, &profile.file)
+            .then_some(())
+            .ok_or_else(|| "Could not remove the saved wallet password.".into());
+    }
+    let detail = if cfg!(windows) {
+        "Enter your wallet password once to save it in Windows Credential Manager. Other apps running as your Windows user could read this password."
+    } else {
+        "Enter your wallet password once to save it in Keychain. You’ll still approve each ORN payment with your Mac."
+    };
+    let password = Zeroizing::new(
+        crate::device::wallet_password(app, detail.into()).map_err(|_| "Cancelled.")?,
+    );
+    check()?;
+    let wallet = Wallet::open(&profile.file, Some(&password))
+        .map_err(|_| "Could not unlock this wallet. Check your password.")?;
+    if wallet.address() != profile.address {
+        return Err(CHANGED.into());
+    }
+    if !wallet.has_password() {
+        return Err("This wallet has no password to remember.".into());
+    }
+    drop(wallet);
+    check()?;
+    if !payment_auth::save(app, &owner, &profile.file, &password) {
+        return Err("Could not save the wallet password on this computer.".into());
+    }
+    #[cfg(windows)]
+    {
+        let mut state = crate::session(app);
+        state.check_payment(generation, &owner)?;
+        state.payment_unlock.clear();
+    }
+    Ok(())
+}
+
+// Only native lookup results can supply a Network identity. Never accept
+// display text from the webview as part of a payment approval.
+#[derive(Default)]
+pub(crate) struct NetworkNames(HashMap<String, (String, Instant)>);
+
+impl NetworkNames {
+    const LIFETIME: Duration = Duration::from_secs(300);
+
+    fn record(&mut self, address: &str, name: Option<&str>) {
+        self.0.remove(address);
+        if let Some(name) = name.filter(|n| {
+            (3..=20).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        }) {
+            if self.0.len() >= 1024 {
+                self.0.retain(|_, (_, at)| at.elapsed() < Self::LIFETIME);
+                if self.0.len() >= 1024 {
+                    self.0.clear();
+                }
+            }
+            self.0
+                .insert(address.to_owned(), (format!("@{name}"), Instant::now()));
+        }
+    }
+
+    fn get(&self, address: &str) -> Option<&str> {
+        let (name, at) = self.0.get(address)?;
+        (at.elapsed() < Self::LIFETIME).then_some(name)
+    }
+}
+
+fn approval_label(address: &str, label: Option<&str>) -> String {
+    // Match the address shown on Review. Keep both ends visible for
+    // contacts with similar names and users with multiple linked wallets.
+    let short = if address.is_ascii() && address.len() > 24 {
+        format!("{}…{}", &address[..8], &address[address.len() - 6..])
+    } else {
+        address.to_owned()
+    };
+    let Some(name) = label.map(str::trim).filter(|s| !s.is_empty()) else {
+        return short;
+    };
+    if name.chars().any(|c| {
+        c.is_control()
+            || matches!(c,
+        '\u{061c}' | '\u{200e}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+    }) {
+        return short;
+    }
+    let mut chars = name.chars();
+    let mut name: String = chars.by_ref().take(28).collect();
+    if chars.next().is_some() {
+        name.push('…');
+    }
+    format!("{name} ({short})")
+}
+
+pub(crate) fn payment_names(
+    app: &AppHandle,
+    profile: &Profile,
+    from: &str,
+    to: &str,
+) -> (String, String) {
+    static OFFICIAL: std::sync::LazyLock<HashMap<&str, &str>> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("../../src/services/official.json"))
+            .expect("bundled wallet names")
+    });
+    let contacts = contacts::list(&profile.root);
+    let contact = contacts.iter().find(|entry| {
+        entry.address == to || (contacts::is_orien(to) && entry.address.eq_ignore_ascii_case(to))
+    });
+    let wallet = |address: &str| {
+        profile
+            .wallets
+            .iter()
+            .find(|w| w.address == address || w.solana_address.as_deref() == Some(address))
+            .map(|w| w.name.as_str())
+    };
+    let state = crate::session(app);
+    let names = &state.payment_names;
+    let sender = names.get(from).or_else(|| wallet(from));
+    let recipient = OFFICIAL
+        .get(to)
+        .copied()
+        .or_else(|| wallet(to))
+        .or_else(|| contact.map(|c| c.name.as_str()))
+        .or_else(|| names.get(to));
+    (approval_label(from, sender), approval_label(to, recipient))
+}
+
+pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Review) -> Result<Receipt> {
+    crate::session(&task).check_payment(generation, &owner)?;
+    let profile = current(&task, generation, &owner)?;
+    payment_available(&profile.file)?;
+    let _writer = lock_profile(&profile.root)?;
+    let (to, amount) = review.validate(profile.address, profile.genesis.fee)?;
+    let action = if review.resume.is_some() {
+        "finish sending"
+    } else {
+        "send"
+    };
+    let (sender, recipient) = payment_names(&task, &profile, &owner, &to.to_string());
+    #[cfg(windows)]
+    let prompt = format!(
+        "Approve to {action} {} ORN plus a fee of {} ORN\nTo {recipient}\nFrom {sender}",
+        review.amount, review.fee
+    );
+    #[cfg(not(windows))]
+    let prompt = format!(
+        "{action} {} ORN from {sender} to {recipient} with a fee of {} ORN",
+        review.amount, review.fee
+    );
+    authenticate(&prompt).map_err(|_| "Payment approval cancelled.")?;
+    // The native Windows password field has a short caption. Authentication
+    // above identifies the validated order even for unsealed wallets.
+    #[cfg(windows)]
+    let prompt = format!("{action} {} ORN", review.amount);
+    check_session(task.clone(), generation)?;
+    let modified = || {
+        fs::metadata(&profile.file)
+            .and_then(|m| m.modified())
+            .map_err(|_| CHANGED)
+    };
+    let opened = modified()?;
+
+    let (wallet, enrollment) = unlock(&task, generation, &profile, &prompt, true)?;
+    let mut signing = Signing::Here(wallet);
+    let client = profile.client();
+    let sent = send::send_order_checked(
+        &client,
+        &mut signing,
+        profile.genesis.fee,
+        Kind::Payment,
+        to,
+        amount,
+        Some(review.sequence.parse().map_err(|_| CHANGED)?),
+        |status, pending| {
+            review.check(status, pending)?;
+            if current(&task, generation, &owner)?.file != profile.file || opened != modified()? {
+                return Err(CHANGED.into());
+            }
+            payment_available(&profile.file)?;
+            crate::session(&task).check_payment(generation, &owner)?;
+            Ok(())
+        },
+    )
+    .map_err(|error| {
+        // A signed but unconfirmed order remains in the wallet. The UI
+        // must refresh and offer Resume, never retry as a new payment.
+        if error.contains(profile.file.to_string_lossy().as_ref()) {
+            "Could not update the wallet. Check Activity and Pending before sending again.".into()
+        } else if signing.pending().is_some() && error.contains("Press Send again") {
+            "A signed order is still waiting. Refresh and check Pending before sending again."
+                .to_string()
+        } else {
+            error
+        }
+    })?;
+    let reference = format!("{owner}/{}", sent.seq);
+    let mut warning = (!record(&profile, &owner, &sent, &reference))
+        .then_some("Payment final. Refresh to load the network record.");
+    if let Some((choice, password)) = enrollment {
+        // Enrollment happens only after finality, for the very same file.
+        let still_selected = crate::session(&task)
+            .check_payment(generation, &owner)
+            .is_ok();
+        let kept = still_selected
+            && current(&task, generation, &owner).is_ok_and(|p| p.file == profile.file)
+            && match choice {
+                Remember::Never => false,
+                Remember::Device => payment_auth::save(&task, &owner, &profile.file, &password),
+                #[cfg(windows)]
+                Remember::Session => {
+                    let mut state = crate::session(&task);
+                    state.check(generation).is_ok()
+                        && state.payment_unlock.keep(&owner, &profile.file, &password)
+                }
+            };
+        if !kept {
+            warning =
+                Some("Payment final. Wallet password could not be saved for future approvals.");
+        }
+    }
+    Ok(Receipt {
+        reference,
+        to: sent.to,
+        amount: sent.amount_text,
+        fee: sent.fee_text,
+        total: money::show(i128::from(sent.amount) + i128::from(sent.fee)),
+        seconds: sent.seconds,
+        warning,
+    })
+}
+
+#[tauri::command]
+pub async fn submit_payment(
+    app: AppHandle,
+    generation: u64,
+    owner: String,
+    review: Review,
+) -> Result<Receipt> {
+    let task = app.clone();
+    let result =
+        tauri::async_runtime::spawn_blocking(move || submit(task, generation, owner, review))
+            .await
+            .map_err(|_| "Result unknown. Check Activity before sending again.")?;
+    check_session(app, generation)?;
+    result
+}
+
+#[tauri::command]
+pub async fn save_recipient(
+    app: AppHandle,
+    generation: u64,
+    owner: String,
+    address: String,
+    name: String,
+) -> Result<()> {
+    let task = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let profile = current(&task, generation, &owner)?;
+        let _writer = writer(&profile)?;
+        let address = address.trim();
+        if address.eq_ignore_ascii_case(&owner)
+            || profile.solana_address().as_deref() == Some(address)
+        {
+            return Err("That is this wallet’s own address.".into());
+        }
+        if !contacts::is_orien(address) && orien_swap::solana::address(address).is_err() {
+            return Err("Enter a valid Orien or Solana address.".into());
+        }
+        verify_file::<Vec<contacts::Contact>>(&profile.root.join("contacts.json"))?;
+        check_session(task, generation)?;
+        contacts::save(&profile.root, &name, address, None)
+    })
+    .await
+    .map_err(|_| "Could not save contact.")?;
+    check_session(app, generation)?;
+    result
+}
+
+#[derive(Serialize)]
+pub struct Recipient {
+    address: String,
+    name: String,
+    picture: Option<String>,
+}
+
+#[tauri::command]
+pub async fn find_recipients(
+    app: AppHandle,
+    generation: u64,
+    term: String,
+    solana: Option<bool>,
+) -> Result<Vec<Recipient>> {
+    check_session(app.clone(), generation)?;
+    if !(2..=20).contains(&term.len())
+        || !term.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    {
+        return Err("invalid".into());
+    }
+    let login = messages::login(&app)?;
+    let results = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<Recipient>> {
+        let agent = ureq::AgentBuilder::new()
+            .redirects(0)
+            .timeout(Duration::from_secs(10))
+            .build();
+        let mut get = agent
+            .get("https://orien.network/api/market/profiles")
+            .query("q", &term);
+        if let Some(cookie) = login {
+            get = get.set("Cookie", &format!("orien_market={cookie}"));
+        }
+        let response = get.call().map_err(|_| "unavailable")?;
+        let body: serde_json::Value =
+            serde_json::from_reader(response.into_reader().take(512 * 1024))
+                .map_err(|_| "unavailable")?;
+        let mut results = Vec::new();
+        for profile in body["profiles"].as_array().ok_or("unavailable")? {
+            let Some(person) = profile["name"].as_str() else {
+                continue;
+            };
+            for wallet in profile["wallets"].as_array().into_iter().flatten() {
+                // Only select the verified address for this rail. The same
+                // case-sensitive Solana wallet receives both SOL and USDC.
+                let address = if solana.unwrap_or(false) {
+                    wallet["solana_devnet"]
+                        .as_str()
+                        .filter(|s| {
+                            orien_swap::solana::address(s)
+                                .is_ok_and(|key| orien_swap::solana::is_wallet_key(&key))
+                        })
+                        .map(str::to_owned)
+                } else {
+                    wallet["address"]
+                        .as_str()
+                        .filter(|a| contacts::is_orien(a))
+                        .map(str::to_ascii_lowercase)
+                };
+                let Some(address) = address else { continue };
+                let name = wallet["name"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .map_or_else(|| person.to_owned(), |w| format!("{person} · {w}"));
+                results.push(Recipient {
+                    name,
+                    address,
+                    picture: profile["picture"].as_str().map(str::to_owned),
+                });
+            }
+        }
+        Ok(results)
+    })
+    .await
+    .map_err(|_| "unavailable")?;
+    let mut state = crate::session(&app);
+    state.check(generation)?;
+    let results = results?;
+    for recipient in &results {
+        state
+            .payment_names
+            .record(&recipient.address, recipient.name.split(" · ").next());
+    }
+    Ok(results)
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct RecipientProfile {
+    name: String,
+    wallet_name: Option<String>,
+    picture: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Lookup {
+    profiles: std::collections::HashMap<String, RecipientProfile>,
+}
+
+/// Only return the public fields needed for names and avatars, including
+/// accounts that use a generated avatar instead of an uploaded picture.
+#[tauri::command]
+pub async fn recipient_pictures(
+    app: AppHandle,
+    generation: u64,
+    addresses: Vec<String>,
+) -> Result<std::collections::HashMap<String, RecipientProfile>> {
+    check_session(app.clone(), generation)?;
+    let addresses: Vec<String> = addresses
+        .iter()
+        .map(|a| a.trim())
+        .filter_map(|a| {
+            if contacts::is_orien(a) {
+                Some(a.to_ascii_lowercase())
+            } else {
+                // SOL and USDC share case-sensitive Solana addresses.
+                orien_swap::solana::address(a).ok().map(|_| a.to_owned())
+            }
+        })
+        .take(100)
+        .collect();
+    if addresses.is_empty() {
+        return Ok(Default::default());
+    }
+    let login = messages::login(&app)?;
+    let requested = addresses.clone();
+    let found = tauri::async_runtime::spawn_blocking(move || -> Result<Lookup> {
+        let agent = ureq::AgentBuilder::new()
+            .redirects(0)
+            .timeout(Duration::from_secs(10))
+            .build();
+        let mut post = agent.post("https://orien.network/api/market/wallets/lookup");
+        if let Some(cookie) = login {
+            post = post.set("Cookie", &format!("orien_market={cookie}"));
+        }
+        let response = post
+            .send_json(serde_json::json!({ "addresses": addresses }))
+            .map_err(|_| "unavailable")?;
+        serde_json::from_reader(response.into_reader().take(512 * 1024))
+            .map_err(|_| "unavailable".into())
+    })
+    .await
+    .map_err(|_| "unavailable")?;
+    let mut state = crate::session(&app);
+    state.check(generation)?;
+    let profiles = found?.profiles;
+    for address in requested {
+        state
+            .payment_names
+            .record(&address, profiles.get(&address).map(|p| p.name.as_str()));
+    }
+    Ok(profiles)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use orien_crypto::{Hash32, ots};
+    use orien_ledger::{Order, Signature};
+
+    #[test]
+    fn approval_names_stay_bound_to_addresses() {
+        let address = "ab".repeat(32);
+        let mut names = NetworkNames::default();
+        names.record(&address, Some("Alice_8"));
+        assert_eq!(
+            approval_label(&address, names.get(&address)),
+            "@Alice_8 (abababab…ababab)"
+        );
+        assert_eq!(
+            approval_label(&address, Some("Alice Smith")),
+            "Alice Smith (abababab…ababab)"
+        );
+        assert_eq!(
+            approval_label(&address, Some("Alice\u{202e}fee")),
+            "abababab…ababab"
+        );
+        assert_eq!(names.get("different"), None);
+        names.record(&address, None);
+        assert_eq!(names.get(&address), None);
+        names.record(&address, Some("Alice\nTo Bob"));
+        assert_eq!(names.get(&address), None);
+    }
+
+    fn review() -> Review {
+        Review {
+            to: "cd".repeat(32),
+            amount: "5".into(),
+            fee: "0.005".into(),
+            sequence: "7".into(),
+            balance: Some("10".into()),
+            resume: None,
+        }
+    }
+
+    fn status() -> AccountStatus {
+        AccountStatus {
+            views: vec![],
+            seq: 7,
+            proven: None,
+            signer: None,
+            spendable: Some(10_000_000_000),
+            locks: vec![],
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_orn_uses_native_approval_only_in_the_packaged_app() {
+        let file = Path::new("synthetic.wallet");
+        let expected = if tauri::is_dev() || cfg!(feature = "live") {
+            "unavailable"
+        } else {
+            "device"
+        };
+        assert_eq!(approval(), expected);
+        assert!(available(file).is_err(), "unrelated writers stay disabled");
+    }
+
+    #[test]
+    fn profile_writer_does_not_queue_a_second_approval() {
+        let root = std::env::temp_dir().join(format!("orien-lock-{}", getrandom::u64().unwrap()));
+        let first = lock_profile(&root).unwrap();
+        assert_eq!(lock_profile(&root).unwrap_err(), BUSY);
+        drop(first);
+        drop(lock_profile(&root).unwrap());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn validates_canonical_review_and_rechecks_spendable_balance() {
+        let fees = money::fees(GENESIS);
+        let owner = Hash32([0xab; 32]);
+        assert!(review().validate(owner, fees).is_ok());
+        for bad in [
+            Review {
+                to: owner.to_string(),
+                ..review()
+            },
+            Review {
+                to: MINT.to_string(),
+                ..review()
+            },
+            Review {
+                amount: "0".into(),
+                ..review()
+            },
+            Review {
+                amount: "5.0000000001".into(),
+                ..review()
+            },
+            Review {
+                fee: "0".into(),
+                ..review()
+            },
+            Review {
+                balance: Some("5".into()),
+                ..review()
+            },
+        ] {
+            assert!(bad.validate(owner, fees).is_err());
+        }
+        assert!(review().check(&status(), &[]).is_ok());
+        assert!(
+            review()
+                .check(&AccountStatus { seq: 8, ..status() }, &[])
+                .is_err()
+        );
+        assert!(
+            review()
+                .check(
+                    &AccountStatus {
+                        spendable: None,
+                        ..status()
+                    },
+                    &[]
+                )
+                .is_err()
+        );
+        assert!(
+            review()
+                .check(
+                    &AccountStatus {
+                        spendable: Some(1),
+                        ..status()
+                    },
+                    &[]
+                )
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn resume_only_accepts_the_one_matching_order_and_never_signs_afresh() {
+        // Synthetic fields only. No wallet, key, actual signature or client.
+        let pending = Unfinished {
+            digest: Hash32([4; 32]),
+            stake: 1,
+            signed: SignedOrder {
+                order: Order {
+                    kind: Kind::Payment,
+                    from: Hash32([0xab; 32]),
+                    to: Hash32([0xcd; 32]),
+                    seq: 7,
+                    amount: 5_000_000_000,
+                    max_fee: 5_000_000,
+                    next_key: Hash32([0; 32]),
+                    spare: Hash32([0; 32]),
+                },
+                signature: Signature::Key(ots::Signature {
+                    pub_seed: [0; ots::N],
+                    chains: [[0; ots::N]; ots::CHAINS],
+                }),
+            },
+        };
+        let one = std::slice::from_ref(&pending);
+        let resume = Review {
+            resume: Some(pending.digest.to_string()),
+            ..review()
+        };
+        assert!(resume.check(&status(), one).is_ok());
+        assert!(review().check(&status(), one).is_err());
+        assert!(resume.check(&status(), &[]).is_err());
+        assert!(
+            resume
+                .check(&status(), &[pending.clone(), pending.clone()])
+                .is_err()
+        );
+        assert!(
+            Review {
+                to: "aa".repeat(32),
+                ..resume
+            }
+            .check(&status(), one)
+            .is_err()
+        );
+    }
+}

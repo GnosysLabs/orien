@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 320 260">
+  <defs>
+    <linearGradient id="sea" x2=".22" y2="1">
+      <stop stop-color="#07323f"/><stop offset=".36" stop-color="#075365"/>
+      <stop offset="1" stop-color="#001928"/>
+    </linearGradient>
+    <radialGradient id="aura">
+      <stop stop-color="#00ffe2" stop-opacity=".6"/><stop offset="1" stop-color="#00cedf" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bell" cx=".42" cy="1" r=".9">
+      <stop stop-color="#0670b6"/><stop offset=".5" stop-color="#04ddde"/>
+      <stop offset=".84" stop-color="#83ffe4"/><stop offset="1" stop-color="#eaffef"/>
+    </radialGradient>
+    <linearGradient id="lace" x2="0" y2="1">
+      <stop stop-color="#bbfff6"/><stop offset=".52" stop-color="#37dbed"/>
+      <stop offset="1" stop-color="#0985c0" stop-opacity=".1"/>
+    </linearGradient>
+    <g id="medusa" stroke-linecap="round">
+      <g fill="none" stroke="url(#lace)">
+        <path stroke-width="1.5" d="M-46-1C-67 44-11 53-49 95S-58 139-34 174M-12-3C-39 43 4 56-19 89s-7 63 4 85M39 0C5 44 52 59 16 103S23 155 9 170M58-5C43 30 69 61 36 90S31 136 42 146"/>
+        <path stroke-width="5" d="M-34 0C-50 22-6 41-23 55S-7 73-27 100M22 0C38 29-1 29 8 49s13 13-1 35 8 24-2 48"/>
+        <path stroke-width="11" opacity=".6" d="M-8 0Q10 10-3 24T-4 52T-6 86M31 0Q10 9 26 32T26 63T12 95"/>
+        <path d="M-61-3C-64 44-30 42-66 80s-27 63-8 78M-18 2C-2 50-63 58-16 121S-5 147-15 161M45-6C24 27 66 37 41 63S5 99 16 132M3 0C-17 24 31 37 0 70S12 86-4 155"/>
+      </g>
+      <ellipse rx="65" ry="12" fill="#0485ac" stroke="#1ef5ed"/>
+      <path fill="url(#bell)" d="M-65 0C-68-30-43-65 0-65S69-30 65 0Q55-9 48 0T30 0T10 0T-10 0T-30 0T-48 0Q-54-9-65 0"/>
+      <path stroke="#e2fff0" opacity=".65" stroke-width="1.4" fill="none" d="M-48-1q3-52 48-63Q-32-51-29 0M-10 0Q-10-55 0-64Q14-42 10 0M30 0Q37-45 0-64Q50-46 48 0"/>
+      <path fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="4" d="M-43-40q10-13 32-17"/>
+      <path stroke="#efffff" stroke-width="3" stroke-dasharray=".1 8" fill="none" d="M-61-8Q-4-25 58-8"/>
+      <path stroke="#96ffe9" stroke-width="2" fill="none" d="M-65 0Q-54-9-48 0T-30 0T-10 0T10 0T30 0T48 0Q55-9 65 0"/>
+    </g>
+    <g id="foam" fill="#83ffe9">
+      <circle r="1.6"/><circle cx="14" cy="-12" r="1"/><circle cx="7" cy="-28" r="2"/>
+      <circle cx="-12" cy="-18" r="3" stroke="#83ffe9" fill="none"/><circle cx="-8" cy="-55" r="1"/>
+    </g>
+  </defs>
+  <path fill="url(#sea)" d="M0 0h320v260H0z"/>
+  <path fill="#51ffed" opacity=".08" d="M170 0L-5 216 235 0zm99 0L76 255 311 0zm51 6L200 213 320 80z"/>
+  <circle fill="url(#aura)" cx="180" cy="96" r="133"/>
+  <use xlink:href="#medusa" transform="translate(52 154) scale(.49) rotate(-24)" opacity=".72"/>
+  <use xlink:href="#medusa" transform="translate(284 171) scale(.33) rotate(26)" opacity=".56"/>
+  <use xlink:href="#medusa" transform="translate(182 112) rotate(18)"/>
+  <use xlink:href="#foam" x="256" y="96"/><use xlink:href="#foam" x="71" y="101"/>
+  <use xlink:href="#foam" x="86" y="214"/><use xlink:href="#foam" x="239" y="208"/>
+  <use xlink:href="#foam" transform="translate(27 103) scale(.6)"/>
+  <use xlink:href="#foam" transform="translate(297 84) scale(.6)"/>
+</svg>

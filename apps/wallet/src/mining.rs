@@ -142,13 +142,30 @@ fn set(change: impl FnOnce(&mut Status)) {
 
 pub fn status() -> Status {
     let mut status = STATUS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone().unwrap_or_default();
+    // A worker that unwound before its final status update must not leave
+    // the UI or the benchmark waiting for a round that can never arrive.
+    if status.running && RUNNING.lock().unwrap_or_else(|p| p.into_inner()).as_ref().is_some_and(|r| r.thread.is_finished()) {
+        status.running = false;
+        status.problem = Some("Mining stopped unexpectedly.".into());
+    }
     status.cores = miner::cores();
     status
 }
 
 /// Starts mining for `account` on `threads` threads, stopping any mining
 /// already running first. `connect` makes the client it mines with.
+#[allow(dead_code)]
 pub fn start(account: AccountId, threads: usize, connect: impl FnOnce() -> Result<Client, String> + Send + 'static, genesis: PathBuf) {
+    start_with_activity(account, threads, connect, genesis, || ());
+}
+
+/// Hold host-specific resources for exactly the worker's lifetime, including
+/// preparation. They are dropped on connection failure, stop or unwind.
+pub fn start_with_activity<G>(
+    account: AccountId, threads: usize,
+    connect: impl FnOnce() -> Result<Client, String> + Send + 'static,
+    genesis: PathBuf, activity: impl FnOnce() -> G + Send + 'static,
+) {
     stop();
     let threads = threads.clamp(1, miner::cores());
     let stop = Arc::new(AtomicBool::new(false));
@@ -159,6 +176,7 @@ pub fn start(account: AccountId, threads: usize, connect: impl FnOnce() -> Resul
     let count = Arc::new(AtomicUsize::new(threads));
     let counted = count.clone();
     let thread = std::thread::spawn(move || {
+        let _activity = activity();
         let client = match connect() {
             Ok(client) => client,
             Err(error) => {
@@ -280,7 +298,6 @@ pub fn benchmark(back: usize, done: impl FnOnce(Sweet) + Send + 'static) -> bool
                 None => break,
             }
         }
-        set(|s| s.bench = None);
         match miner::sweet_of(&results).filter(|_| results.len() == counts.len()) {
             Some((threads, tries_per_second)) => {
                 set_threads(threads);
@@ -288,6 +305,9 @@ pub fn benchmark(back: usize, done: impl FnOnce(Sweet) + Send + 'static) -> bool
             }
             None => { set_threads(back); }
         }
+        // Don't re-enable the slider until the restored count or result
+        // (including the settings write) has finished being applied.
+        set(|s| s.bench = None);
     });
     true
 }

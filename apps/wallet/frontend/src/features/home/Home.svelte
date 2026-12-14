@@ -1,0 +1,40 @@
+<script lang="ts">
+  import { onMount, type Snippet } from 'svelte';
+  import WifiOff from '@lucide/svelte/icons/wifi-off';
+  import { observeWallet, type WalletSource, type WalletState } from '../../services/wallet.ts';
+  import { display } from '../../preferences.svelte.ts';
+  import Workspace from './Workspace.svelte';
+
+  let { source, banner }: { source: WalletSource; banner?: Snippet } = $props();
+  const { t } = display();
+  let wallet = $state.raw<WalletState>({ status: 'loading' });
+  let observer: ReturnType<typeof observeWallet> | undefined;
+  let viewer = $state<number>();
+
+  onMount(() => {
+    observer = observeWallet(source, state => wallet = state);
+    void source.controls?.community?.request(null, { kind: 'board' }).then(board => viewer = board.you?.id).catch(() => {});
+    return () => observer?.dispose();
+  });
+
+  export function refresh() { return observer?.refresh(); }
+</script>
+
+{#if wallet.status === 'ready'}
+  {#key wallet.snapshot.overview.address}
+    <Workspace {viewer} controls={source.controls} snapshot={wallet.snapshot} {banner} refreshWallet={refresh} />
+  {/key}
+{:else}
+  <div class="empty" role="status">
+    {@render banner?.()}
+    {#if wallet.status === 'loading'}
+      {t('Loading…')}
+    {:else}
+      <WifiOff size={23} />
+      {t('Offline')}
+      <button class="action" onclick={refresh}>{t('Try again')}</button>
+    {/if}
+  </div>
+{/if}
+
+<style>.empty { height: 100%; }</style>
