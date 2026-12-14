@@ -242,7 +242,7 @@ export const labels = [
   'Couldn’t sign out. Try again.', 'Find this address on Orien Network', 'Enter a valid {0} address.',
   'Already saved as {0}.',
   'Mining continues while locked. Signed-in computers report their speed and payout address to {0}.',
-  'Choose a theme for this computer.',
+  'Choose a theme for this computer.', 'Show artwork for {0}',
   'Translate messages and posts into your selected language across your Network account.',
   'Translate public posts on this device. Sign in under Edit Profile to sync with Messages.',
   'Require authentication when you open the app. You can lock the wallet manually at any time.',

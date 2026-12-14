@@ -14,6 +14,7 @@
   "Already saved as {0}.": "已儲存為 {0}。",
   "Search apps": "搜尋應用程式",
   "Mining continues while locked. Signed-in computers report their speed and payout address to {0}.": "錢包鎖定後仍會繼續挖礦。已登入的電腦會在「{0}」中顯示算力和收款地址。",
+  "Show artwork for {0}": "顯示 {0} 的插圖",
   "Choose a theme for this computer.": "為這台電腦選擇佈景主題。",
   "Translate messages and posts into your selected language across your Network account.": "將整個 Network 帳號中的訊息和貼文翻譯成所選語言。",
   "Translate public posts on this device. Sign in under Edit Profile to sync with Messages.": "在此裝置上翻譯公開貼文。在「編輯個人檔案」中登入即可與「訊息」同步。",

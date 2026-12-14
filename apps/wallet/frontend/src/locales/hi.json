@@ -14,6 +14,7 @@
   "Already saved as {0}.": "{0} के नाम से पहले ही सहेजा गया है।",
   "Search apps": "ऐप खोजें",
   "Mining continues while locked. Signed-in computers report their speed and payout address to {0}.": "वॉलेट लॉक होने पर भी माइनिंग जारी रहती है। साइन इन किए गए कंप्यूटरों की गति और भुगतान का पता «{0}» में दिखते हैं।",
+  "Show artwork for {0}": "{0} का चित्र दिखाएँ",
   "Choose a theme for this computer.": "इस कंप्यूटर के लिए थीम चुनें।",
   "Translate messages and posts into your selected language across your Network account.": "अपने Network खाते के संदेशों और पोस्ट का अपनी चुनी हुई भाषा में अनुवाद करें।",
   "Translate public posts on this device. Sign in under Edit Profile to sync with Messages.": "इस डिवाइस पर सार्वजनिक पोस्ट का अनुवाद करें। संदेशों के साथ सिंक करने के लिए प्रोफ़ाइल संपादन में साइन इन करें।",

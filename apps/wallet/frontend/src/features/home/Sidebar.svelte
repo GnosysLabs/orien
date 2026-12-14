@@ -27,7 +27,8 @@
     snapshot: Snapshot; controls?: WalletControls; slim: boolean; panel: Destination | null; open: (panel: Destination) => void;
     close: () => void; reset: () => void;
   } = $props();
-  const { t, settings } = display();
+  const view = display();
+  const { t, settings } = view;
   const status = $derived(snapshot.overview.offline ? 'Offline' : snapshot.overview.quorum ? 'Connected' : snapshot.overview.balance === null ? 'Catching up' : 'Connecting');
   const name = $derived(!settings.hidden && snapshot.walletName || t('Your wallet'));
   let trigger = $state<HTMLButtonElement>();
@@ -72,7 +73,7 @@
   {#if expanded && controls && canSwitch && trigger}
     <WalletMenu {snapshot} {controls} {trigger} {slim} close={closeMenu}/>
   {/if}
-  <div class="sections">
+  <div class="sections" class:artwork={view.showsArtwork()}>
     <div class="links">
       {#each groups as group}
         {#if group.title}
@@ -127,7 +128,7 @@
   .sections { flex: 1; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
   .links { flex: none; }
   /* Let the scene shrink to the exact space left by navigation, even in the icon rail. */
-  .sections::after {
+  .sections.artwork::after {
     content: ''; flex: 1; max-height: 260px; margin-top: auto; pointer-events: none;
     background: var(--scene, none) center / cover no-repeat;
     -webkit-mask-image: linear-gradient(transparent, #000 21%, #000 76%, transparent);

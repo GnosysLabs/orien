@@ -25,7 +25,8 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Check from '@lucide/svelte/icons/check';
   import Mark from '../../components/Mark.svelte';
-  import { display, packs, themes } from '../../preferences.svelte.ts';
+  import { display, packs, themes, type Theme } from '../../preferences.svelte.ts';
+  import ThemeArtwork from '../../components/ThemeArtwork.svelte';
   import { enabled as chimeOn, chime as playChime } from '../community/rewards.ts';
   import type { CommunityClient } from '../../services/community.ts';
   import { settingsProblem, type Device, type DeviceKey, type SettingsService } from '../../services/settings.ts';
@@ -46,7 +47,8 @@
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     service?: SettingsService; community?: CommunityClient; section?: string; onProfileSaved?: () => void;
   } = $props();
-  const { settings, t, format } = display();
+  const view = display();
+  const { settings, t, format } = view;
 
   type Page = 'profile' | 'wallets' | 'link' | 'appearance' | 'language' | 'privacy' | 'notify' | 'referrals' | 'computer'
     | 'extensions' | 'developers' | 'guide' | 'report' | 'about';
@@ -302,6 +304,7 @@
             <button class="icon" aria-label={t('Back')} onclick={() => { social = false; guideOpen = false; }}><ChevronLeft size={16}/></button>
           {/if}
           <h2>{t(social ? 'Social Links' : current.title)}</h2>
+          {#if page === 'appearance'}<ThemeArtwork/>{/if}
         </div>
 
         {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
@@ -332,13 +335,13 @@
           <p class="lede">{t('Choose a theme for this computer.')}</p>
           <div class="themes">
             {#each Object.entries(themes) as [key, name]}
-              {@const classic = key === 'obsidian'}
-              <button class="theme orien" class:classic data-theme={key} aria-pressed={settings.theme === key}
-                onclick={() => settings.theme = key as keyof typeof themes}>
-                <span class="art" aria-hidden="true">{#if classic}<Mark size={38}/>{/if}</span>
+              {@const theme = key as Theme}
+              <button class="theme orien" class:plain={!view.showsArtwork(theme)} data-theme={theme} aria-pressed={settings.theme === theme}
+                onclick={() => settings.theme = theme}>
+                <span class="art" aria-hidden="true">{#if theme === 'obsidian'}<Mark size={38}/>{/if}</span>
                 <span class="name">
                   {t(name)}
-                  {#if settings.theme === key}<Check size={14}/>{/if}
+                  {#if settings.theme === theme}<Check size={14}/>{/if}
                   <span class="swatches" aria-hidden="true"><i></i><i></i><i></i></span>
                 </span>
               </button>
@@ -476,7 +479,7 @@
   main { overflow-y: auto; padding: 26px clamp(22px, 4vw, 56px) 40px; }
   .col { max-width: 640px; }
   .head { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; min-height: 30px; }
-  h2 { font-size: 20px; font-weight: 600; letter-spacing: -.02em; margin: 0; }
+  h2 { margin-right: auto; font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
   .lede { color: var(--dim); line-height: 1.55; margin: 0 0 18px; max-width: 62ch; }
   .group { border-top: 1px solid var(--stroke); margin-bottom: 26px; }
   .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 10px 2px; text-align: left; color: var(--dim); border-bottom: 1px solid var(--stroke); }
@@ -488,11 +491,6 @@
   .txt small { font-size: 12px; color: var(--dim); line-height: 1.45; }
   .browser { flex: none; object-fit: contain; }
   .badge { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: #fff; font-weight: 700; font-size: 13px; }
-  .switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 34px; height: 20px; border-radius: 99px; background: var(--stroke); cursor: pointer; transition: background .15s; margin: 0; }
-  .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px #0004; }
-  .switch:checked { background: var(--accent); }
-  .switch:checked::after { transform: translateX(14px); }
-  .switch:disabled { cursor: default; }
   .problem { color: var(--danger, #e5675d); line-height: 1.5; }
   .retry { margin-bottom: 14px; }
   .col :global(.field) { min-width: 0; width: 100%; background: var(--background); border: 1px solid var(--stroke); border-radius: 6px; padding: 9px 10px; font: inherit; color: var(--ink); }
@@ -512,7 +510,7 @@
     display: flex; align-items: center; gap: 3px; padding: 0 10px;
     flex-wrap: wrap; white-space: nowrap; height: 36px; line-height: 36px; overflow: hidden;
   }
-  .classic .art {
+  .plain .art {
     display: grid; place-items: center; color: var(--accent);
     background: var(--canvas-light), var(--rail-light) var(--rail);
   }
