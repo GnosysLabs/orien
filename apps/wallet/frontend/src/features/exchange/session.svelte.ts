@@ -29,6 +29,13 @@ export class ExchangeSession {
   frame = $state<Frame>(isFrame(saved('ex-chart-tf')) ? saved('ex-chart-tf') as Frame : '1h');
   private poller: Poller;
   constructor(readonly service: OrienExchange) {
+    // Last time's prices and trades show at once, before the first answer arrives.
+    try {
+      const kept = JSON.parse(saved('ex-last') ?? 'null') as { trades?: Trade[]; sales?: Sale[]; rates?: Rates } | null;
+      if (kept && Array.isArray(kept.trades) && Array.isArray(kept.sales) && kept.rates && typeof kept.rates === 'object') {
+        this.trades = kept.trades; this.sales = kept.sales; this.rates = kept.rates; this.marketKnown = true;
+      }
+    } catch { /* nothing kept */ }
     this.poller = new Poller(() => this.read(), undefined, () => document.hidden);
   }
 
@@ -54,32 +61,37 @@ export class ExchangeSession {
   /** One read now, unless one is already running. */
   refresh() { return this.poller.tick(); }
 
-  // Orders first: reading them also moves each one along in the background.
+  // Each answer is shown the moment it arrives: the orders step through Solana and can be slow,
+  // and they must not hold back the book, the prices and the chart.
   private async read() {
     this.loading = true;
+    let failed: unknown = null;
+    let usd: number | null = null;
+    const rate = (page: { solana?: unknown } | null) => { this.rates = parseRates(page?.solana, usd); };
     try {
-      const [mine, book, sales, history] = await Promise.allSettled([
-        this.service.mine(), this.service.book(),
-        this.service.market('swaps?coins=sol&sides=sell'), this.service.market('swaps/history'),
+      await Promise.allSettled([
+        this.service.mine().then(
+          mine => { this.mine = mine; if (mine.recovered) this.recovered = mine.recovered; },
+          reason => { failed ??= reason; }),
+        this.service.book().then(
+          book => { this.book = book; usd = book.solUsd; if (!this.marketKnown && usd) this.rates = parseRates(null, usd); },
+          reason => { failed = reason; }),
+        this.service.market('swaps?coins=sol&sides=sell').then(
+          value => {
+            const page = value as { offers?: unknown; solana?: unknown } | null;
+            this.sales = parseSales(page?.offers);
+            rate(page);
+            this.marketKnown = true;
+          }, () => {}),
+        this.service.market('swaps/history').then(value => {
+          const page = value as { swaps?: unknown; more?: unknown } | null;
+          const first = !this.trades.length;
+          this.trades = mergeTrades(this.trades, parseTrades(page?.swaps));
+          if (first) this.more = !!page?.more;
+        }, () => {}),
       ]);
-      if (mine.status === 'fulfilled') { this.mine = mine.value; if (mine.value.recovered) this.recovered = mine.value.recovered; }
-      if (book.status === 'fulfilled') this.book = book.value;
-      const usd = book.status === 'fulfilled' ? book.value.solUsd : null;
-      if (sales.status === 'fulfilled') {
-        const page = sales.value as { offers?: unknown; solana?: unknown } | null;
-        this.sales = parseSales(page?.offers);
-        this.rates = parseRates(page?.solana, usd);
-        this.marketKnown = true;
-      } else if (usd) this.rates = parseRates(null, usd);
-      if (history.status === 'fulfilled') {
-        const page = history.value as { swaps?: unknown; more?: unknown } | null;
-        const fresh = parseTrades(page?.swaps);
-        const first = !this.trades.length;
-        this.trades = mergeTrades(this.trades, fresh);
-        if (first) this.more = !!page?.more;
-      }
+      if (this.marketKnown) save('ex-last', JSON.stringify({ trades: this.trades.slice(0, 400), sales: this.sales, rates: this.rates }));
       // The orders and the book matter most: say what failed of them.
-      const failed = mine.status === 'rejected' ? mine.reason : book.status === 'rejected' ? book.reason : null;
       this.problem = failed === null ? '' : errorText(failed);
     } finally { this.loading = false; }
   }
