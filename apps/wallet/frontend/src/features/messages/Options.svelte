@@ -3,6 +3,7 @@
   import { autoGrow } from '../../components/autoGrow.ts';
   import { onMount, tick } from 'svelte';
   import X from '@lucide/svelte/icons/x';
+  import Modal from '../../components/Modal.svelte';
   import Left from '@lucide/svelte/icons/chevron-left';
   import Right from '@lucide/svelte/icons/chevron-right';
   import { display } from '../../preferences.svelte.ts';
@@ -23,6 +24,7 @@
   } = $props();
   const { t } = display();
   let dialog = $state<HTMLDivElement>();
+  let frame = $state<HTMLDivElement>();
   let busy = $state(false);
   let issue = $state('');
   let armed = $state('');
@@ -37,6 +39,30 @@
   const direct = $derived(page?.conversation);
   const envelope = $derived(panel.kind === 'gift' || panel.kind === 'envelope');
   const room = $derived(active?.chat.kind === 'room');
+  const heading = $derived.by(() => {
+    if (reported) return t('Report');
+    if (reporting || panel.kind === 'report') return t('Report');
+    switch (panel.kind) {
+      case 'members': return t('Group members');
+      case 'create': return t('New group');
+      case 'details': return direct?.with_name ?? t('Messages');
+      case 'profile': return '@' + (profile?.account ?? panel.person).name;
+      case 'here': return t('Here now') + ' · ' + Math.max(page?.here?.count ?? 0, page?.here?.people?.length ?? 0);
+      case 'bans': return t('Banned from the group chat');
+      case 'link': return 'Open external link?';
+      case 'post': return t('Community');
+      case 'gifs': return t('Add a GIF');
+      case 'gift': case 'envelope': return t('Red envelope');
+      default: return t('Messages');
+    }
+  });
+  const detail = $derived.by(() => {
+    if (reported) return undefined;
+    if (reporting || panel.kind === 'report') return 'Tell us what happened. Reports go to the moderators.';
+    if (panel.kind === 'details') return t('Messages');
+    if (panel.kind === 'link') return 'You’re leaving Orien.';
+    return undefined;
+  });
 
   async function run(fn: () => Promise<void>) {
     if (busy) return;
@@ -69,7 +95,7 @@
   onMount(() => {
     const previous = document.activeElement;
     if (!['gift','envelope','wheel','photo'].includes(panel.kind)) initialize();
-    (dialog?.querySelector('input') ?? dialog)?.focus();
+    if (panel.kind === 'photo') dialog?.focus();
     return () => { if (previous instanceof HTMLElement) previous.focus({ preventScroll: true }); };
   });
 
@@ -80,6 +106,7 @@
   }
 
   function keyboard(event: KeyboardEvent) {
+    if (panel.kind !== 'photo') return; // Modal handles Esc, Tab and Enter for every other panel.
     if (panel.kind === 'photo' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       event.preventDefault();
       step(event.key === 'ArrowLeft' ? -1 : 1);
@@ -119,18 +146,14 @@
     {/if}
   </div>
 {:else}
-<div class="overlay">
-  <button class="veil" tabindex="-1" aria-label={t('Cancel')} disabled={busy} onclick={close}></button>
-  <div role="dialog" aria-modal="true" aria-label={t(envelope ? 'Red envelope' : 'Messages')} bind:this={dialog} tabindex="-1" class="dialog" class:envelope class:wide={panel.kind === 'wheel'}>
-    <div class="bar">{#if !envelope}<small>{t('Messages')}</small>{/if}
-      <button class="icon" disabled={busy} aria-label={t('Close')} onclick={close}><X size={16}/></button>
-    </div>
+{#snippet corner()}<div class="bar"><button class="icon" disabled={busy} aria-label={t('Close')} onclick={close}><X size={16}/></button></div>{/snippet}
+<Modal title={heading} subtitle={detail} {close} {busy} bare={envelope} size={envelope || panel.kind === 'wheel' ? 'xl' : 'md'} label={t(envelope ? 'Red envelope' : 'Messages')} header={envelope ? corner : undefined} bind:frame={frame}>
+  <div class="content" class:envelope>
     {#if busy}<small role="status">{t('Loading…')}</small>{/if}
-    {#if issue}<p role="alert">{issue}</p>{/if}
+    {#if issue}<p class="alert" role="alert">{issue}</p>{/if}
     {#if reported}
       <p role="status">Report sent. Thanks for letting us know.</p>
     {:else if reporting || panel.kind === 'report'}
-      <h3>{t('Report')}</h3>
       <textarea use:autoGrow={reason} aria-label={t('Report')} rows="4" maxlength="1000" disabled={busy} bind:value={reason} placeholder="What happened?"></textarea>
       <button class="action primary" disabled={busy || !reason.trim()} onclick={() => run(async () => {
         if (panel.kind === 'report') await act({ kind: 'report', target: 'room', id: panel.id, reason });
@@ -138,10 +161,8 @@
         reported = true;
       })}>{t('Send report')}</button>
     {:else if (panel.kind === 'members' || panel.kind === 'create') && viewer}
-      <h3>{t(panel.kind === 'create' ? 'New group' : 'Group members')}</h3>
       <Groups {page} {viewer} {client} {act} {picture} {run} {busy} {close} {changed} create={panel.kind === 'create'} profile={showPerson}/>
     {:else if panel.kind === 'details' && direct}
-      <h3><UserLabel person={{ name: direct.with_name, picture: direct.with_picture }} load={picture} size={32}/></h3>
       {#if direct.listing}
         <strong>{direct.listing_title} · {direct.price ? orn(direct.price) + ' ORN' : ''}</strong>
         {#if listing}
@@ -162,7 +183,7 @@
       </button>
     {:else if panel.kind === 'profile'}
       {@const p = profile?.account ?? panel.person}
-      <div class="line"><Avatar name={p.name} file={p.picture} load={picture} size={46}/><h3>@{p.name}</h3></div>
+      <div class="line"><Avatar name={p.name} file={p.picture} load={picture} size={56}/></div>
       {#if p.bio}<p>{p.bio}</p>{/if}
       {#if profile}
         <small>{profile.wallets?.length ? t('Linked wallet') + ' · ' : ''}{profile.swaps_done ?? 0} swaps</small>
@@ -180,22 +201,18 @@
         {/if}
       {/if}
     {:else if panel.kind === 'here'}
-      <h3>{t('Here now')} · {Math.max(page?.here?.count ?? 0, page?.here?.people?.length ?? 0)}</h3>
       {#each page?.here?.people ?? [] as p}
         <button class="person" onclick={() => showPerson(p)}><Avatar name={p.name} file={p.picture} load={picture}/>{p.name}{p.moderator ? ' · ' + t('Moderator') : ''}</button>
       {:else}<small>{t('Nothing here yet.')}</small>{/each}
     {:else if panel.kind === 'bans' && bans}
-      <h3>{t('Banned from the group chat')}</h3>
       {#each bans as ban}
         <div class="line"><UserLabel person={ban} load={picture} size={24}/><button class="action" disabled={busy} onclick={() => update({ kind: 'ban', id: ban.account, on: false })}>{t('Unban')}</button></div>
       {:else}<small>{t('Nothing here yet.')}</small>{/each}
     {:else if panel.kind === 'link'}
       {@const url = panel.url}
-      <h3>Open external link?</h3>
       <p dir="ltr">{url}</p>
       <button class="action primary" disabled={busy} onclick={() => update({ kind: 'link', url })}>{t('Open')}</button>
     {:else if panel.kind === 'post' && post}
-      <h3>{t('Community')} · {#if post.post.author}<UserLabel person={post.post.author} load={picture} size={24}/>{:else}Orien Network{/if}</h3>
       {#each [post.post, ...post.replies] as entry, i}
         <p>{#if i && entry.author}<strong><UserLabel person={entry.author} load={picture}/></strong> {/if}{entry.body ?? ''}</p>
         {@const files = entry.gif ? [entry.gif.url] : entry.pictures?.map(p => p.name) ?? []}
@@ -218,14 +235,11 @@
       <Rewards {names} {panel} {act} {active} {owner} {client} {viewer} {run} {busy} {close} {changed}/>
     {/if}
   </div>
-</div>
+</Modal>
 {/if}
 
 <style>
-  .overlay { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; }
-  .veil { position: absolute; inset: 0; background: #0007; width: 100%; height: 100%; }
-  .dialog { position: relative; outline: none; background: var(--panel); padding: 15px 20px 21px; width: min(430px, 94vw); max-height: 86vh;
-    border-radius: 15px; border: 1px solid var(--stroke); box-shadow: 0 18px 58px #0004; overflow: auto; display: grid; grid-template-columns: minmax(0,1fr); gap: 11px; font-size: 13px; }
+  .overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; }
   .viewer { color: white; background: rgba(0,0,0,.85); }
   .viewer .zoom { width: 100%; height: 100%; position: absolute; inset: 0; cursor: zoom-out; }
   .zoom img { display: block; margin: auto; max-width: calc(100vw - 64px); max-height: calc(100vh - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
@@ -238,18 +252,20 @@
     .viewer { animation: reveal .2s ease; }
   }
   @keyframes reveal { from { opacity: 0; } }
-  .dialog.envelope { width: min(660px, 94vw); padding: 34px 32px 30px; border-radius: 19px; }
-  .envelope .bar { position: absolute; top: 8px; right: 10px; }
-  .wide { width: min(720px, 94vw); padding: 15px 28px 26px; }
-  .thumbnail { height: 58px; width: 58px; border-radius: 6px; overflow: hidden; }
-  .bar, .dialog :global(.line), .dialog :global(.person) { display: flex; align-items: center; gap: 7px; }
-  .bar { justify-content: space-between; }
-  .dialog :global(.line) { flex-wrap: wrap; }
-  .dialog :global(.person) { flex: 1; border-radius: 6px; padding: 6px; text-align: left; width: 100%; }
-  .dialog :global(.person:hover) { background: var(--selected); }
-  .dialog :global(.primary) { background: var(--ink); color: var(--background); }
-  .dialog :global(.primary:enabled:hover) { background: var(--accent); color: var(--background); }
-  .dialog :global(small) { color: var(--dim); font-size: 12px; }
-  .dialog :global(p) { white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
-  .dialog :global(input), textarea { flex: 1; min-width: 0; width: 100%; padding: 9px; border: 1px solid var(--stroke); border-radius: 7px; background: var(--surface); color: var(--ink); font: inherit; }
+  .content { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .content.envelope { padding: 34px 32px 30px; gap: 11px; }
+  .bar { position: absolute; top: 10px; right: 12px; z-index: 1; }
+  .thumbnail { height: 58px; width: 58px; border-radius: 10px; overflow: hidden; }
+  .content :global(.line), .content :global(.person) { display: flex; align-items: center; gap: 8px; }
+  .content :global(.line) { flex-wrap: wrap; }
+  .content :global(.person) { flex: 1; border-radius: 12px; padding: 9px 10px; text-align: left; width: 100%; }
+  .content :global(.person:hover) { background: var(--selected); }
+  .content :global(small) { color: var(--dim); font-size: 12px; }
+  .content :global(p) { white-space: pre-wrap; user-select: text; -webkit-user-select: text; line-height: 1.55; }
+  .content :global(input), textarea { flex: 1; min-width: 0; width: 100%; padding: 12px 14px; border: 1px solid var(--stroke); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; line-height: 1.5; }
+  .content > :global(.action) { min-height: 46px; border-radius: 13px; font-size: 14px; font-weight: 540; justify-content: flex-start; padding: 0 16px; }
+  .content > :global(.action.primary) { justify-content: center; background: var(--ink); color: var(--background); border-color: transparent; font-weight: 580; }
+  .content :global(.primary) { background: var(--ink); color: var(--background); }
+  .content :global(.primary:enabled:hover) { background: var(--accent); color: var(--background); }
+  .alert { padding: 11px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke); }
 </style>
