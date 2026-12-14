@@ -28,6 +28,19 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-14',
     products: ['wallet', 'marketplace'],
+    version: '2.0.4',
+    title: 'Orien Wallet 2.0.4',
+    changes: [
+      'Buy Rays shop items with ORN as well as Rays, at 1 ORN for each Ray of the price. Gifts too. The ORN goes to the Orien Rays wallet, and Rays you earn stay the better deal.',
+      'Gifting marks the items someone already has as “They have this”, and the shop now says why something can’t be bought or given instead of just “declined”.',
+      'Mining on Windows keeps its full speed when the wallet is in the background or minimized.',
+      'Holo foil, Gold leaf, Chrome, Rose gold, Copper, Starlight and the sweep bubbles now glide smoothly back and forth, with no jump back to the start.',
+      'Data rain looks like real digital rain: glyphs fall at different depths and speeds instead of sitting in a grid.',
+    ],
+  },
+  {
+    date: '2026-12-14',
+    products: ['wallet', 'marketplace'],
     version: '2.0.3',
     title: 'Orien Wallet 2.0.3',
     changes: [

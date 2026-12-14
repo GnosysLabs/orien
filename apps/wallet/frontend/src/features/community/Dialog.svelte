@@ -24,7 +24,7 @@
   import Gifs from './Gifs.svelte';
 
   let { dialog }: { dialog: Dialog } = $props();
-  const { t } = display();
+  const { t, tr } = display();
   const manageWallets = useWalletSettings();
   const f = feed();
   const title = $derived({
@@ -129,7 +129,7 @@
 <Modal z={6} {title} {subtitle} {close} busy={pending} {popover} anchor={repostAnchor.rect} bare={lightbox || rewards || card}
   size={lightbox ? 'fit' : card ? 'sm' : 'md'}
   footer={footed ? foot : undefined} bind:frame={box}>
-  {#if f.issue}<div class="notice" role="alert">{f.issue}</div>{/if}
+  {#if f.issue}<div class="notice" role="alert">{tr(f.issue)}</div>{/if}
   {#if dialog.kind === 'photo'}
     {#await f.picture(dialog.file)}
       <p class="notice">{t('Loading…')}</p>

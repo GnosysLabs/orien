@@ -8,6 +8,7 @@ import {
   type Post, type Profile, type Query, type Rays, type Results, type Shop, type Slot, type Social, type Tag,
 } from '../../services/community.ts';
 import type { Tip } from './tips.ts';
+import type { Display } from '../../preferences.svelte.ts';
 
 export type Dialog =
   | { kind: 'photo'; file: string }
@@ -69,6 +70,8 @@ export class FeedState {
   pending = $state<Record<string, boolean>>({});
   issue = $state('');
   status = $state('');
+  /** Words for messages made here, in the person's language (Community sets it). */
+  say: Display['format'] = (key, ...values) => key.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)] ?? ''));
   fresh = $state<Post[]>([]);
   now = $state(currentTime());
   explore = $state(false);
@@ -238,7 +241,7 @@ export class FeedState {
       const previous = this.rays;
       this.rays = next;
       if (!next.active) return;
-      const message = rewards(previous, next);
+      const message = rewards(previous, next, this.say);
       if (message) { this.toast(message); chime(this.sound); }
     } catch { /* Rewards are optional when the network is unavailable. */ }
   }
@@ -260,13 +263,16 @@ export class FeedState {
     }
   }
 
-  /** Buys each item, for you (each is worn as it is bought) or as gifts. */
-  async buy(ids: string[], to?: Person) {
+  /** Buys each item, for you (each is worn as it is bought) or as gifts.
+   *  `sent` hears of each one done, so a stop partway leaves only the rest
+   *  to try again. */
+  async buy(ids: string[], to?: Person, sent?: (id: string) => void) {
     let done = 0;
     await this.run('shop', async () => {
       for (const item of ids) {
         this.shop = await this.call({ kind: 'buy', item, to: to?.id });
         done++;
+        sent?.(item);
       }
     });
     if (done) {
@@ -274,6 +280,23 @@ export class FeedState {
       void this.updateRays();
     }
     return done === ids.length;
+  }
+
+  /** Paying in ORN, step one: an order naming the payment about to be made. */
+  async orderInOrn(items: string[], to: Person | undefined, from: string, seq: number) {
+    return (await this.call({ kind: 'shop_order', items, to: to?.id, from, seq })).order;
+  }
+
+  /** After paying: asks whether the network shows the payment yet. Once it
+   *  does, the items are given and the shop shows them. */
+  async ornPaid(id: number) {
+    const { order, shop } = await this.call({ kind: 'shop_paid', id });
+    this.shop = shop;
+    if (order.status !== 'waiting') {
+      if (!order.to) this.restyle(shop.worn ?? null);
+      void this.updateRays();
+    }
+    return order;
   }
 
   /** Puts on (or with null, takes off) items already owned. */

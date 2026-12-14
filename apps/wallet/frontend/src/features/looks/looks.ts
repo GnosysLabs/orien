@@ -11,8 +11,8 @@ export type Item = {
   font?: string; scale?: number;
   /** Frame and bubble: the drawing and its colours. A shaped frame replaces the round face. */
   art?: string; tone?: string; tone2?: string; shaped?: boolean;
-  /** Emblem: the drawing, and the dates of a star sign. */
-  glyph?: string; dates?: string;
+  /** Emblem: the drawing, and the dates of a star sign (month, day, month, day). */
+  glyph?: string; dates?: [number, number, number, number];
   /** Profile effect. */
   effect?: string;
 };
@@ -43,7 +43,7 @@ const shape = (key: string, label: string, art: string, tone: string) => frame(k
 const bubble = (key: string, label: string, art: string, tone: string, group: string, price: number, tone2?: string): Item =>
   ({ id: 'bubble-' + key, slot: 'bubble', label, art, tone, tone2, group, price });
 const FIRE = '#ffab6b', EARTH = '#b9e07a', AIR = '#aab4ff', WATER = '#5fe3dc';
-const sign = (key: string, label: string, tone: string, dates: string): Item =>
+const sign = (key: string, label: string, tone: string, dates: Item['dates']): Item =>
   ({ id: 'sign-' + key, slot: 'emblem', label, glyph: key, tone, dates, group: 'Star signs', price: 100 });
 const emblem = (prefix: string, key: string, label: string, tone: string, group: string, price: number): Item =>
   ({ id: prefix + '-' + key, slot: 'emblem', label, glyph: key, tone, group, price });
@@ -141,12 +141,12 @@ export const items: Item[] = [
   bubble('galaxy', 'Galaxy', 'deepsky', '#a36bff', 'Legendary', 800), bubble('holo', 'Holo foil', 'holo', '#fff', 'Legendary', 800),
   bubble('gold-leaf', 'Gold leaf', 'goldleaf', '#ffd166', 'Legendary', 800),
 
-  sign('aries', 'Aries', FIRE, '21 Mar to 19 Apr'), sign('taurus', 'Taurus', EARTH, '20 Apr to 20 May'),
-  sign('gemini', 'Gemini', AIR, '21 May to 20 Jun'), sign('cancer', 'Cancer', WATER, '21 Jun to 22 Jul'),
-  sign('leo', 'Leo', FIRE, '23 Jul to 22 Aug'), sign('virgo', 'Virgo', EARTH, '23 Aug to 22 Sep'),
-  sign('libra', 'Libra', AIR, '23 Sep to 22 Oct'), sign('scorpio', 'Scorpio', WATER, '23 Oct to 21 Nov'),
-  sign('sagittarius', 'Sagittarius', FIRE, '22 Nov to 21 Dec'), sign('capricorn', 'Capricorn', EARTH, '22 Dec to 19 Jan'),
-  sign('aquarius', 'Aquarius', AIR, '20 Jan to 18 Feb'), sign('pisces', 'Pisces', WATER, '19 Feb to 20 Mar'),
+  sign('aries', 'Aries', FIRE, [3, 21, 4, 19]), sign('taurus', 'Taurus', EARTH, [4, 20, 5, 20]),
+  sign('gemini', 'Gemini', AIR, [5, 21, 6, 20]), sign('cancer', 'Cancer', WATER, [6, 21, 7, 22]),
+  sign('leo', 'Leo', FIRE, [7, 23, 8, 22]), sign('virgo', 'Virgo', EARTH, [8, 23, 9, 22]),
+  sign('libra', 'Libra', AIR, [9, 23, 10, 22]), sign('scorpio', 'Scorpio', WATER, [10, 23, 11, 21]),
+  sign('sagittarius', 'Sagittarius', FIRE, [11, 22, 12, 21]), sign('capricorn', 'Capricorn', EARTH, [12, 22, 1, 19]),
+  sign('aquarius', 'Aquarius', AIR, [1, 20, 2, 18]), sign('pisces', 'Pisces', WATER, [2, 19, 3, 20]),
   emblem('planet', 'sun', 'Sun', '#ffd166', 'Planets', 100), emblem('planet', 'moon', 'Moon', '#e6ecff', 'Planets', 100),
   emblem('planet', 'mercury', 'Mercury', '#c9d3dc', 'Planets', 100), emblem('planet', 'venus', 'Venus', '#ff94bd', 'Planets', 100),
   emblem('planet', 'mars', 'Mars', '#ff8170', 'Planets', 100), emblem('planet', 'jupiter', 'Jupiter', '#ffb38a', 'Planets', 100),
@@ -176,6 +176,20 @@ export const slots: Slot[] = tabs.flatMap(tab => tab.slots);
 export const slotName: Record<Slot, string> = {
   name: 'Name colour', font: 'Name font', size: 'Name size', frame: 'Frame', bubble: 'Bubble', emblem: 'Emblem', effect: 'Profile effect',
 };
+/** Every word above that people read. Each language pack has them all
+ *  (src/locales/looks); the shop shows them through display().lookName. */
+export const lookWords = [...new Set([
+  'All', ...tabs.map(tab => tab.label), ...Object.values(slotName), ...items.flatMap(item => [item.group, item.label]),
+])];
+
+/** A star sign's dates, written the way the language writes a day of the year. */
+export function signDates(item: Item, language: string, format: (key: '{0} to {1}', ...values: string[]) => string) {
+  if (!item.dates) return '';
+  const [m1, d1, m2, d2] = item.dates;
+  // English keeps the day first, as the shop always wrote it.
+  const day = new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return format('{0} to {1}', day.format(Date.UTC(2001, m1 - 1, d1)), day.format(Date.UTC(2001, m2 - 1, d2)));
+}
 
 const known = (id: string | null | undefined, slot: Slot) => {
   const item = id ? byId.get(id) : undefined;
@@ -216,7 +230,11 @@ export const frameOf = (look?: Look | null) => known(look?.frame, 'frame');
 /** The skin of someone's chat bubbles: classes and style for the bubble. */
 export function bubbleOf(look?: Look | null) {
   const item = known(look?.bubble, 'bubble');
-  return item ? { class: 'look-bubble look-' + item.art, style: '--look-tone:' + item.tone + (item.tone2 ? ';--look-tone2:' + item.tone2 : '') } : undefined;
+  return item ? {
+    class: 'look-bubble look-' + item.art, style: '--look-tone:' + item.tone + (item.tone2 ? ';--look-tone2:' + item.tone2 : ''),
+    /** Data rain is drawn on a canvas: put <Rain under/> inside the bubble. */
+    rain: item.art === 'rain',
+  } : undefined;
 }
 export const emblemOf = (look?: Look | null) => known(look?.emblem, 'emblem');
 export const effectOf = (look?: Look | null) => known(look?.effect, 'effect');

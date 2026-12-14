@@ -1,8 +1,11 @@
 <script lang="ts">
   // An emblem: a star sign, planet, element or solid drawn in a thin hexagon,
   // in its own colour. The living ones move.
+  import { display } from '../../preferences.svelte.ts';
   import type { Item } from './looks.ts';
   let { item, size = 22 }: { item: Item; size?: number } = $props();
+  const { lookName } = display();
+  const label = $derived(lookName(item.label));
   const glyphs: Record<string, string> = {
     aries: 'M12 17v-6.6M12 10.4c0-2.2-1.2-3.5-2.8-3.5-1.5 0-2.4 1.4-1.8 2.9M12 10.4c0-2.2 1.2-3.5 2.8-3.5 1.5 0 2.4 1.4 1.8 2.9',
     taurus: 'M7.2 7.2c.8 2.4 2.6 3.6 4.8 3.6s4-1.2 4.8-3.6M15.1 14a3.1 3.1 0 1 1-6.2 0 3.1 3.1 0 1 1 6.2 0',
@@ -44,9 +47,9 @@
   const living = $derived(item.id.startsWith('living-'));
 </script>
 
-<svg class="emblem" viewBox="0 0 24 24" width={size} height={size} role="img" aria-label={item.label}
+<svg class="emblem" viewBox="0 0 24 24" width={size} height={size} role="img" aria-label={label}
   style:color={item.tone} style:filter="drop-shadow(0 0 {Math.max(2, size / 5)}px {item.tone}66)">
-  <title>{item.label}</title>
+  <title>{label}</title>
   <path d="M12 1.6 21.2 6.9v10.2L12 22.4l-9.2-5.3V6.9z" fill="currentColor" fill-opacity=".09" stroke="currentColor" stroke-opacity=".5" stroke-width="1"/>
   <path d="M12 1.6v1.6M12 20.8v1.6" stroke="currentColor" stroke-opacity=".5" stroke-width="1"/>
   {#if !living}

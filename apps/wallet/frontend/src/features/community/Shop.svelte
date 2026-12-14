@@ -3,27 +3,37 @@
   // tabs and the preview shows them together on your post, a chat message
   // and your mini profile. Only a click tries an item on (hovering doesn't);
   // it stays on until another is picked or it's clicked again. Buying wears
-  // them; owned items wear for free.
+  // them; owned items wear for free. Items cost Rays, or the same number in
+  // ORN paid from a verified wallet (ShopPay); earned Rays are the better deal.
+  // Owned gathers what's yours by slot, with a plain choice first to take one off.
   import Gift from '@lucide/svelte/icons/gift';
   import X from '@lucide/svelte/icons/x';
   import Ray from '../../components/Ray.svelte';
+  import Mark from '../../components/Mark.svelte';
+  import { ornText } from '../../components/format.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { problem, type Person, type Slot } from '../../services/community.ts';
+  import { problem, type Person, type ShopOrder, type Slot } from '../../services/community.ts';
   import Avatar from '../messages/Avatar.svelte';
   import Picture from '../messages/Picture.svelte';
   import Emblem from '../looks/Emblem.svelte';
   import Sample from '../looks/Sample.svelte';
   import Effect from '../looks/Effect.svelte';
+  import Rain from '../looks/Rain.svelte';
   import Sign from '../looks/Sign.svelte';
-  import { bubbleOf, byId, effectOf, emblemOf, items, named, slotName, slots, tabs, wear, type Item } from '../looks/looks.ts';
+  import { bubbleOf, byId, effectOf, emblemOf, items, named, signDates, slotName, slots, tabs, wear, type Item } from '../looks/looks.ts';
   import { feed } from './feed.svelte.ts';
   import { chime } from './rewards.ts';
+  import ShopPay from './ShopPay.svelte';
+  import { ornIssue } from './shopPay.ts';
 
   let { narrow = false }: { narrow?: boolean } = $props();
   const f = feed();
-  const { t, settings } = display();
+  const { t, tr, format, join, lookName, settings } = display();
   const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
+  // The sample post's time, written as a real post's is.
+  const now = $derived(new Intl.RelativeTimeFormat(settings.language, { numeric: 'auto', style: 'short' }).format(0, 'second'));
 
+  const OWNED = 'Owned';
   let tab = $state('All');
   // What is being tried on, by slot: an item, or null for nothing there.
   let trying = $state<Partial<Record<Slot, string | null>>>({});
@@ -32,13 +42,21 @@
   let finding = $state(false);
   let notFound = $state('');
   let party = $state(0);
+  // Rays or ORN; unpicked, Rays unless they fall short and ORN can pay.
+  let method = $state<'rays' | 'orn' | null>(null);
+  // The ORN payment being reviewed: the items, and owned ones to put on after.
+  let paying = $state<{ items: (Item & { price: number })[]; gift?: Person; wearing: [Slot, string | null][] }>();
 
   const shop = $derived(f.shop);
   const gift = $derived(f.shopping?.gift);
   const sold = $derived(new Map(shop?.items.map(i => [i.id, i]) ?? []));
+  // The desktop app hands whole-unit fields over as text, so prices are read as numbers here.
+  const priceOf = (id: string) => Number(sold.get(id)?.price ?? 0);
   // Only what the server sells and this app can draw.
-  const catalog = $derived(items.filter(i => sold.has(i.id)).map(i => ({ ...i, price: sold.get(i.id)!.price })));
-  const shown = $derived(tab === 'All' ? catalog : catalog.filter(i => tabs.find(t => t.label === tab)?.slots.includes(i.slot)));
+  const catalog = $derived(items.filter(i => sold.has(i.id)).map(i => ({ ...i, price: priceOf(i.id) })));
+  // While gifting, Owned would mean theirs, so the tab steps aside until the gift is done.
+  const view = $derived(gift && tab === OWNED ? 'All' : tab);
+  const shown = $derived(view === 'All' ? catalog : catalog.filter(i => tabs.find(t => t.label === view)?.slots.includes(i.slot)));
   const groups = $derived(shown.reduce((list, item) => {
     const last = list[list.length - 1];
     if (last?.slot === item.slot && last.group === item.group) last.items.push(item);
@@ -48,8 +66,10 @@
   // A group's price, or its range when its items cost different amounts.
   function priced(group: { items: Item[] }) {
     const prices = group.items.map(i => i.price), low = Math.min(...prices), high = Math.max(...prices);
-    return (low === high ? low : `${low} to ${high}`) + ' Rays';
+    return low === high ? format('{0} Rays', low) : format('{0} to {1} Rays', low, high);
   }
+  const itemName = (id: string) => lookName(byId.get(id)?.label ?? '');
+  const dates = (item: Item) => signDates(item, settings.language, format);
 
   // The board doesn't carry your banner, so the preview reads it from your profile.
   let banner = $state<string | null>(null);
@@ -60,17 +80,44 @@
     f.call({ kind: 'profile', name: you }).then(p => { if (live) banner = p.account.banner ?? null; }, () => {});
     return () => { live = false; };
   });
+  // What the gift's receiver already has: those can't be given again.
+  let theirs = $state(new Set<string>());
+  async function loadTheirs(to: Person) {
+    try {
+      const { owned } = await f.call({ kind: 'gift_for', id: to.id });
+      if (f.shopping?.gift?.id === to.id) theirs = new Set(owned);
+    } catch { /* An older server can't say; the server still refuses a repeat. */ }
+  }
+  $effect(() => {
+    const to = gift;
+    theirs = new Set();
+    if (to) void loadTheirs(to);
+  });
+
   const who = $derived(gift ?? (f.you ? { ...f.you, banner } : undefined));
   const base = $derived(gift ? gift.look ?? null : shop?.worn ?? null);
   const look = $derived(wear(base, trying));
-  const owns = (id: string) => !gift && !!sold.get(id)?.owned;
+  const owns = (id: string) => gift ? theirs.has(id) : !!sold.get(id)?.owned;
+  // Owned, by slot. The free accounts own the whole shop, which the other tabs
+  // already show, so for them Owned is what they're wearing now.
+  const mine = $derived(catalog.filter(i => shop?.free ? (base?.[i.slot] ?? null) === i.id : !!sold.get(i.id)?.owned));
+  const wardrobe = $derived(slots.map(slot => ({ slot, items: mine.filter(i => i.slot === slot) })).filter(s => s.items.length));
+  const plain = $derived<Record<Slot, string>>({
+    name: t('Default colour'), font: t('Default font'), size: t('Regular size'), frame: t('No frame'),
+    bubble: t('Plain bubble'), emblem: t('No emblem'), effect: t('No effect'),
+  });
   const changes = $derived(slots
     .filter(slot => slot in trying && (look[slot] ?? null) !== (base?.[slot] ?? null))
     .map(slot => ({ slot, id: look[slot] ?? null })));
   const buying = $derived(changes.filter(c => c.id && !owns(c.id)).map(c => c.id!));
-  const cost = $derived(shop?.free ? 0 : buying.reduce((sum, id) => sum + (sold.get(id)?.price ?? 0), 0));
+  const cost = $derived(shop?.free ? 0 : buying.reduce((sum, id) => sum + priceOf(id), 0));
   const short = $derived(Math.max(0, Math.ceil(cost - (shop?.balance ?? 0))));
-  const blocked = $derived(!!shop && !shop.eligible && buying.length > 0);
+  const blocked = $derived(!!shop && !shop.free && !shop.eligible && buying.length > 0);
+  // Paying in ORN from the wallet open now: one ORN per Ray of the price.
+  const wallet = $derived(f.actions.tip?.());
+  const ornOff = $derived(ornIssue(shop, wallet, cost));
+  const payWith = $derived(method ?? ((short || blocked) && !ornOff ? 'orn' : 'rays'));
+  const choosing = $derived(!!shop && !shop.free && buying.length > 0);
 
   function pick(item: Item) {
     const now = look[item.slot] ?? null;
@@ -80,26 +127,63 @@
       else delete trying[item.slot];
     } else trying[item.slot] = item.id;
   }
+  /** Owned's plain choice: nothing in that slot, or back to what's worn when clicked again. */
+  function bare(slot: Slot) {
+    if (base?.[slot] && (look[slot] ?? null) !== null) trying[slot] = null;
+    else delete trying[slot];
+  }
   function status(item: Item) {
-    if (gift) return item.price + ' Rays';
+    if (gift) return theirs.has(item.id) ? t('They have this') : format('{0} Rays', item.price);
     const owned = sold.get(item.id);
-    if ((base?.[item.slot] ?? null) === item.id) return 'Wearing';
-    if (owned?.gift_from) return 'Gift from ' + owned.gift_from;
-    if (shop?.free) return 'Free';
-    return owned?.owned ? 'Owned' : item.price + ' Rays';
+    if ((base?.[item.slot] ?? null) === item.id) return t('Wearing');
+    if (owned?.gift_from) return format('Gift from {0}', owned.gift_from);
+    if (shop?.free) return t('Free');
+    return owned?.owned ? t('Owned') : format('{0} Rays', item.price);
   }
 
   async function confirm() {
-    if (!shop || f.pending.shop) return;
+    if (!shop || f.pending.shop || paying) return;
     const items = buying, wearing = changes.filter(c => !c.id || owns(c.id)).map(c => [c.slot, c.id] as [Slot, string | null]);
-    if (items.length && !(await f.buy(items, gift))) return;
+    // A gift sent is theirs now, so trying again sends only the rest.
+    const to = gift;
+    if (items.length && payWith === 'orn') {
+      if (ornOff) return;
+      paying = { items: catalog.filter(i => items.includes(i.id)), gift: to, wearing };
+      return;
+    }
+    if (items.length && !(await f.buy(items, to, id => { if (to) theirs = new Set([...theirs, id]); }))) {
+      if (to) void loadTheirs(to);
+      return;
+    }
     if (!gift && wearing.length && !(await f.wear(wearing))) return;
     trying = {};
     if (items.length) {
       party++;
       chime(f.sound);
-      f.toast(gift ? `Sent to ${gift.name}.` : items.length === 1 ? `${byId.get(items[0]!)?.label} is yours.` : 'They’re yours.');
-    } else f.toast(wearing.every(([, id]) => !id) ? 'Taken off.' : 'Wearing them now.');
+      f.toast(gift ? format('Sent to {0}.', gift.name) : items.length === 1 ? format('{0} is yours.', itemName(items[0]!)) : t('They’re yours.'));
+    } else f.toast(wearing.every(([, id]) => !id) ? t('Taken off.') : t('Wearing them now.'));
+  }
+
+  /** An ORN order the network has shown paid: what it gave, and any ORN on its way back. */
+  async function paidInOrn(order: ShopOrder, plan: NonNullable<typeof paying>) {
+    if (paying === plan) paying = undefined;
+    const to = plan.gift;
+    if (to && gift?.id === to.id) theirs = new Set([...theirs, ...order.given]);
+    if (order.status !== 'done') {
+      f.toast(order.refund?.orn ? format('That couldn’t be given, so {0} ORN is on its way back to your wallet.', order.refund.orn)
+        : t('That couldn’t be given, so its ORN is on its way back to your wallet.'));
+      if (to) void loadTheirs(to);
+      return;
+    }
+    if (!to && plan.wearing.length) await f.wear(plan.wearing);
+    trying = {};
+    party++;
+    chime(f.sound);
+    const missed = plan.items.length - order.given.length;
+    if (order.refund) {
+      f.toast(missed === 1 ? format('One item couldn’t be given, so {0} ORN is on its way back.', order.refund.orn)
+        : format('{0} items couldn’t be given, so {1} ORN is on its way back.', missed, order.refund.orn));
+    } else f.toast(to ? format('Sent to {0}.', to.name) : order.given.length === 1 ? format('{0} is yours.', itemName(order.given[0]!)) : t('They’re yours.'));
   }
 
   async function find() {
@@ -109,10 +193,10 @@
     notFound = '';
     try {
       const profile = await f.call({ kind: 'profile', name: wanted });
-      if (profile.account.id === f.you?.id) notFound = 'That’s you. Pick items without a gift to buy them for yourself.';
+      if (profile.account.id === f.you?.id) notFound = t('That’s you. Pick items without a gift to buy them for yourself.');
       else { f.shopping = { gift: profile.account as Person }; trying = {}; asking = false; name = ''; }
     } catch (e) {
-      notFound = e === 'not-found' ? `Nobody is called ${wanted}.` : problem(e);
+      notFound = e === 'not-found' ? format('Nobody is called {0}.', wanted) : tr(problem(e));
     } finally { finding = false; }
   }
   function stopGift() { f.shopping = {}; trying = {}; }
@@ -125,46 +209,97 @@
         <Ray size={28}/>
         {#if shop}
           <div>
-            <strong>{shop.free ? 'Everything is yours' : numbers.format(shop.balance) + ' Rays'}</strong>
-            <small>{shop.free ? 'Wear anything, and gift it for free.'
-              : shop.on_hold ? `ready to spend · ${numbers.format(shop.on_hold)} more on hold` : 'ready to spend'}</small>
+            <strong>{shop.free ? t('Everything is yours') : format('{0} Rays', numbers.format(shop.balance))}</strong>
+            <small>{shop.free ? t('Wear anything, and gift it for free.')
+              : shop.on_hold ? format('ready to spend · {0} more on hold', numbers.format(shop.on_hold)) : t('ready to spend')}</small>
           </div>
         {:else}
-          <div><strong>Rays shop</strong><small>{f.shopIssue || t('Loading…')}</small></div>
+          <div><strong>{t('Rays shop')}</strong><small>{f.shopIssue ? tr(f.shopIssue) : t('Loading…')}</small></div>
         {/if}
       </div>
+      {#if shop && !shop.free && wallet}
+        <!-- The same items for ORN, one per Ray, from the wallet open now. -->
+        <div class="balance orn">
+          <Mark size={22}/>
+          <div>
+            <strong>{settings.hidden || !wallet.balance ? 'ORN' : ornText(wallet.balance) + ' ORN'}</strong>
+            <small>{wallet.name ? format('in {0} · 1 ORN per Ray', wallet.name) : t('in this wallet · 1 ORN per Ray')}</small>
+          </div>
+        </div>
+      {/if}
       <div class="grow"></div>
       {#if gift}
         <div class="for">
-          <Gift size={15}/><span>For</span>
+          <Gift size={15}/><span>{t('For')}</span>
           <Avatar name={gift.name} file={gift.picture} look={gift.look} load={f.picture} size={24}/>
           <strong use:named={gift.look}>{gift.name}</strong>
-          <button class="icon" aria-label="Stop gifting" title="Stop gifting" onclick={stopGift}><X size={14}/></button>
+          <button class="icon" aria-label={t('Stop gifting')} title={t('Stop gifting')} onclick={stopGift}><X size={14}/></button>
         </div>
       {:else if asking}
         <form class="ask" onsubmit={e => { e.preventDefault(); void find(); }}>
           <!-- svelte-ignore a11y_autofocus (Opened on purpose to type a name.) -->
-          <input class="field" bind:value={name} placeholder="Their name" aria-label="Who the gift is for" autofocus maxlength="30"/>
-          <button class="action tiny" disabled={!name.trim() || finding}>{finding ? t('Loading…') : 'Next'}</button>
+          <input class="field" bind:value={name} placeholder={t('Their name')} aria-label={t('Who the gift is for')} autofocus maxlength="30"/>
+          <button class="action tiny" disabled={!name.trim() || finding}>{finding ? t('Loading…') : t('Next')}</button>
           <button type="button" class="icon" aria-label={t('Cancel')} onclick={() => { asking = false; notFound = ''; }}><X size={14}/></button>
         </form>
       {:else}
-        <button class="action tiny gifting" onclick={() => asking = true}><Gift size={14}/>Gift to someone</button>
+        <button class="action tiny gifting" onclick={() => asking = true}><Gift size={14}/>{t('Gift to someone')}</button>
       {/if}
     </div>
     {#if notFound}<div class="notice" role="alert">{notFound}</div>{/if}
     {#if f.shopIssue && !shop}
-      <div class="notice" role="alert">{f.shopIssue}<button class="action" onclick={() => f.loadShop()}>{t('Try again')}</button></div>
+      <div class="notice" role="alert">{tr(f.shopIssue)}<button class="action" onclick={() => f.loadShop()}>{t('Try again')}</button></div>
     {/if}
+    <!-- All and Owned span every slot; a hairline sets them apart from the sections. -->
     <div class="tabs" role="tablist">
-      {#each ['All', ...tabs.map(t => t.label)] as label}
-        <button role="tab" aria-selected={tab === label} onclick={() => tab = label}>{label}</button>
+      <button role="tab" aria-selected={view === 'All'} onclick={() => tab = 'All'}>{lookName('All')}</button>
+      {#if !gift}
+        <button role="tab" aria-selected={view === OWNED} onclick={() => tab = OWNED}>
+          {t('Owned')}{#if shop && !shop.free}<small>{numbers.format(mine.length)}</small>{/if}
+        </button>
+      {/if}
+      <span class="split" aria-hidden="true"></span>
+      {#each tabs.map(t => t.label) as label}
+        <button role="tab" aria-selected={view === label} onclick={() => tab = label}>{lookName(label)}</button>
       {/each}
     </div>
-    {#each groups as group (group.slot + group.group)}
+    {#if view === OWNED}
+      {#if shop?.free && wardrobe.length}
+        <p class="note">{t('Everything in the shop is yours, so this shows what you’re wearing. Pick from any tab to wear something else.')}</p>
+      {/if}
+      {#each wardrobe as { slot, items: held } (slot)}
+        {@const worn = base?.[slot] ?? null}
+        <h3 class="head">
+          <span>{lookName(slotName[slot])}</span>
+          {#if !shop?.free}<small>{format('{0} owned', held.length)}</small>{/if}
+        </h3>
+        <div class="grid">
+          <button class="cell" aria-pressed={!look[slot]} onclick={() => bare(slot)}>
+            <span class="sample">{#if who}<Sample {slot} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}</span>
+            <span class="label">{plain[slot]}</span>
+            <span class="state" class:have={!worn}>{worn ? t('Take off') : t('Wearing')}</span>
+          </button>
+          {#each held as item (item.id)}
+            {@const gifted = sold.get(item.id)?.gift_from}
+            <button class="cell" data-id={item.id} aria-pressed={(look[slot] ?? null) === item.id} onclick={() => pick(item)}>
+              <span class="sample">{#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}</span>
+              <span class="label">{lookName(item.label)}</span>
+              <span class="state" class:have={worn === item.id || !!gifted}>{worn === item.id ? t('Wearing') : gifted ? format('Gift from {0}', gifted) : lookName(item.group)}</span>
+            </button>
+          {/each}
+        </div>
+      {:else}
+        <div class="empty" role="status">
+          <p>{shop?.free ? t('Everything in the shop is yours. You’re not wearing anything from it yet.')
+            : shop ? t('Nothing here yet. What you buy, or are given, shows up here to wear any time.') : t('Loading…')}</p>
+          {#if shop}<button class="action tiny" onclick={() => tab = 'All'}>{t('Browse the shop')}</button>{/if}
+        </div>
+      {/each}
+    {/if}
+    {#each view === OWNED ? [] : groups as group (group.slot + group.group)}
       <h3 class="head">
-        <span>{tab === 'All' || tab === 'Names' ? slotName[group.slot] + ' · ' : ''}{group.group}</span>
-        <small>{shop?.free ? 'Free' : priced(group)}</small>
+        <span>{view === 'All' || view === 'Names' ? lookName(slotName[group.slot]) + ' · ' : ''}{lookName(group.group)}</span>
+        <small>{shop?.free ? t('Free') : priced(group)}</small>
       </h3>
       <div class="grid">
         {#each group.items as item (item.id)}
@@ -173,9 +308,9 @@
             <span class="sample">
               {#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}
             </span>
-            <span class="label">{item.label}</span>
-            {#if item.dates}<span class="state">{item.dates}</span>{/if}
-            <span class="state" class:have={!gift && (owns(item.id) || shop?.free)}>{status(item)}</span>
+            <span class="label">{lookName(item.label)}</span>
+            {#if item.dates}<span class="state">{dates(item)}</span>{/if}
+            <span class="state" class:have={owns(item.id) || (!gift && shop?.free)}>{status(item)}</span>
           </button>
         {/each}
       </div>
@@ -188,11 +323,11 @@
       {@const sign = emblemOf(look)}
       {@const effect = effectOf(look)}
       <div class="title">
-        <h3>{gift ? 'On ' + gift.name : 'Trying on'}</h3>
+        <h3>{gift ? format('On {0}', gift.name) : t('Trying on')}</h3>
         <div class="grow"></div>
-        {#if changes.length}<button class="link" onclick={() => trying = {}}>Reset</button>{/if}
+        {#if changes.length}<button class="link" onclick={() => trying = {}}>{t('Reset')}</button>{/if}
         {#if !gift && Object.values(base ?? {}).some(Boolean)}
-          <button class="link" onclick={() => trying = Object.fromEntries(slots.map(slot => [slot, null]))}>Take all off</button>
+          <button class="link" onclick={() => trying = Object.fromEntries(slots.map(slot => [slot, null]))}>{t('Take all off')}</button>
         {/if}
       </div>
       {#key party}
@@ -201,15 +336,15 @@
             <div class="line">
               <Avatar name={who.name} file={who.picture} {look} load={f.picture} size={35}/>
               <span class="name signed"><span class="crop" use:named={look}>{who.name}</span><Sign {look} size={16}/></span>
-              <time class="muted">now</time>
+              <time class="muted">{now}</time>
             </div>
-            <p>Seven days of mining without missing a checkpoint. ☀️</p>
+            <p>{t('Seven days of mining without missing a checkpoint. ☀️')}</p>
           </section>
           <section class="chat">
             <Avatar name={who.name} file={who.picture} {look} load={f.picture} size={28}/>
             <div>
               <div class="byline"><span use:named={look}>{who.name}</span><Sign {look}/></div>
-              <div class="bubble {bubble?.class ?? ''}" style={bubble?.style}>gm everyone, look what I found in the shop</div>
+              <div class="bubble {bubble?.class ?? ''}" style={bubble?.style}>{#if bubble?.rain}<Rain cell={10} under/>{/if}{t('gm everyone, look what I found in the shop')}</div>
             </div>
           </section>
           <section class="mini">
@@ -217,7 +352,7 @@
             <div class="cover">{#if who.banner}<Picture file={who.banner} load={f.picture}/>{/if}</div>
             <div class="face look-seat"><Avatar name={who.name} file={who.picture} {look} load={f.picture} size={58}/></div>
             <h2><span use:named={look}>{who.name}</span>{#if sign}<Emblem item={sign} size={20}/>{/if}</h2>
-            {#if sign}<small>{sign.label}{sign.dates ? ' · ' + sign.dates : ''}</small>{/if}
+            {#if sign}<small>{lookName(sign.label)}{sign.dates ? ' · ' + dates(sign) : ''}</small>{/if}
           </section>
           {#if party}<div class="burst" aria-hidden="true">{#each Array(10) as _, i}<i style:--a="{i * 36}deg"><Ray size={14}/></i>{/each}</div>{/if}
         </div>
@@ -226,34 +361,61 @@
         {#each changes as change (change.slot)}
           {@const item = change.id ? byId.get(change.id) : undefined}
           <div class="change">
-            <span class="slot">{slotName[change.slot]}</span>
-            <span class="grow crop">{item?.label ?? 'Nothing'}</span>
-            <span class="muted">{!item ? 'Take off' : owns(item.id) ? 'Owned' : shop?.free ? 'Free' : (sold.get(item.id)?.price ?? 0) + ' Rays'}</span>
+            <span class="slot">{lookName(slotName[change.slot])}</span>
+            <span class="grow crop">{item ? lookName(item.label) : plain[change.slot]}</span>
+            <span class="muted">{!item ? t('Take off') : owns(item.id) ? (gift ? t('They have this') : t('Owned')) : shop?.free ? t('Free')
+              : format(payWith === 'orn' ? '{0} ORN' : '{0} Rays', priceOf(item.id))}</span>
           </div>
         {:else}
-          <p class="hint">{gift ? `Pick something for ${gift.name}. It’s theirs to wear when they like.` : 'Pick items to try them on together. Nothing is bought until you say so.'}</p>
+          <p class="hint">{join(gift ? format('Pick something for {0}. It’s theirs to wear when they like.', gift.name)
+            : t('Pick items to try them on together. Nothing is bought until you say so.'), !!shop && !shop.free && t('Pay with Rays or ORN.'))}</p>
         {/each}
-        {#if blocked}
-          <p class="hint" role="alert">{f.rays?.reason ? 'To shop: ' + f.rays.reason + '.' : 'Your account can’t shop right now.'}</p>
+        {#if choosing && shop}
+          <div class="pay" role="radiogroup" aria-label={t('Pay with')}>
+            <button role="radio" aria-checked={payWith === 'rays'} onclick={() => method = 'rays'}>
+              <Ray size={18}/>
+              <span><b>{format('{0} Rays', numbers.format(cost))}</b><small class:off={blocked || !!short}>{blocked ? t('Can’t use Rays now')
+                : short ? format('{0} more needed', short) : format('{0} ready', numbers.format(shop.balance))}</small></span>
+            </button>
+            <button role="radio" aria-checked={payWith === 'orn'} onclick={() => method = 'orn'}>
+              <Mark size={18}/>
+              <span><b>{format('{0} ORN', numbers.format(cost))}</b><small class:off={!!ornOff}>{ornOff ? t('Not available')
+                : wallet?.name ? format('from {0}', wallet.name) : t('from this wallet')}</small></span>
+            </button>
+          </div>
+        {/if}
+        {#if choosing && payWith === 'orn'}
+          {#if ornOff}<p class="hint" role="alert">{tr(ornOff)}</p>{/if}
+        {:else if blocked}
+          <p class="hint" role="alert">{f.rays?.reason ? format('To shop: {0}.', tr(f.rays.reason)) : t('Your account can’t shop right now.')}</p>
         {:else if short && buying.length}
-          <p class="hint" role="alert">You need {short} more ready Rays.{shop?.on_hold ? ' New Rays are ready 3 days after you earn them.' : ''}</p>
+          <p class="hint" role="alert">{join(format('You need {0} more ready Rays.', short),
+            !!shop?.on_hold && t('New Rays are ready 3 days after you earn them.'), !ornOff && t('Or pay with ORN.'))}</p>
         {/if}
         {#if changes.length && (!gift || buying.length)}
-          <button class="action primary" disabled={!shop || !!short || blocked || f.pending.shop} onclick={confirm}>
+          {@const unit = choosing && payWith === 'orn' ? 'ORN' : 'Rays'}
+          <button class="action primary" disabled={!shop || f.pending.shop || !!paying || (unit === 'ORN' ? !!ornOff : !!short || blocked)} onclick={confirm}>
             {#if f.pending.shop}{t('Loading…')}
-            {:else if gift}Send as a gift · {shop?.free ? 'Free' : cost + ' Rays'}
-            {:else if buying.length}{shop?.free ? 'Wear these' : `Buy and wear · ${cost} Rays`}
-            {:else if changes.every(c => !c.id)}Take off
-            {:else}Wear these{/if}
+            {:else if gift}{shop?.free ? t('Send as a gift · Free') : format(unit === 'ORN' ? 'Send as a gift · {0} ORN' : 'Send as a gift · {0} Rays', numbers.format(cost))}
+            {:else if buying.length}{shop?.free ? t('Wear these') : format(unit === 'ORN' ? 'Buy and wear · {0} ORN' : 'Buy and wear · {0} Rays', numbers.format(cost))}
+            {:else if changes.every(c => !c.id)}{t('Take off')}
+            {:else}{t('Wear these')}{/if}
           </button>
         {/if}
-        {#if !gift && buying.length && !shop?.free && !short}
-          <small>{numbers.format((shop?.balance ?? 0) - cost)} Rays left after. Items are yours for good.</small>
+        {#if choosing && payWith === 'orn'}
+          {#if !ornOff}<small>{t('Plus the network fee. Rays you earn are the better deal.')}</small>{/if}
+        {:else if !gift && buying.length && !shop?.free && !short}
+          <small>{format('{0} Rays left after. Items are yours for good.', numbers.format((shop?.balance ?? 0) - cost))}</small>
         {/if}
       </div>
     {/if}
   </aside>
 </div>
+
+{#if paying}
+  {@const plan = paying}
+  <ShopPay items={plan.items} gift={plan.gift} close={() => { if (paying === plan) paying = undefined; }} done={order => paidInOrn(order, plan)}/>
+{/if}
 
 <style>
   .shop { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 380px); }
@@ -272,13 +434,26 @@
   .balance { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .balance strong { display: block; font-size: 21px; font-weight: 600; letter-spacing: -.035em; }
   .balance small { display: block; margin-top: 1px; }
+  /* A hairline from the band's top to its bottom between the two balances. */
+  .balance.orn { align-self: stretch; margin-block: -14px; padding: 14px 4px 14px 20px; border-left: 1px solid var(--divider); }
+  .balance.orn strong { font-size: 17px; }
   .for, .ask { display: flex; align-items: center; gap: 8px; font-size: 13px; }
   .for > span { color: var(--dim); }
   .ask .field { width: 160px; padding: 5px 9px; }
   .gifting { gap: 6px; }
-  .tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--stroke); position: sticky; top: 0; z-index: 2; background: var(--background); }
-  .tabs button { padding: 14px 2px 12px; font-weight: 520; font-size: 13px; color: var(--dim); border-bottom: 2px solid transparent; }
+  .tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--stroke); position: sticky; top: 0; z-index: 2; background: var(--background);
+    overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  /* Room after the last tab when the row scrolls sideways on a phone. */
+  .tabs::after { content: ''; flex: none; width: 1px; }
+  .tabs button { flex: none; padding: 14px 2px 12px; font-weight: 520; font-size: 13px; color: var(--dim); border-bottom: 2px solid transparent; }
   .tabs button[aria-selected=true] { color: var(--ink); border-color: var(--accent); }
+  .tabs small { margin-left: 6px; font-size: 11.5px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+  .split { flex: none; width: 1px; margin-block: 12px; background: var(--divider); }
+  .note, .empty { margin: 0; padding-block: 16px; font-size: 12.5px; color: var(--dim); line-height: 1.45; }
+  .note { margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); border-bottom: 1px solid var(--divider); }
+  .empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-block: 28px; }
+  .empty p { margin: 0; max-width: 420px; }
   .head { display: flex; align-items: baseline; justify-content: space-between; padding-block: 20px 9px; font-size: 12px; font-weight: 560;
     color: var(--quiet); border-bottom: 1px solid var(--divider); text-transform: none; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); padding-inline: 0; overflow: hidden; }
@@ -316,6 +491,17 @@
   .slot { width: 78px; flex: none; color: var(--dim); font-size: 12px; }
   .hint { margin: 0; font-size: 12.5px; color: var(--dim); line-height: 1.45; }
   .checkout .primary { margin-top: 4px; min-height: 38px; }
+  /* Pay with: two halves split by a hairline, the chosen one underlined like a tab. */
+  .pay { display: grid; grid-template-columns: 1fr 1fr; margin: 6px calc(var(--gutter) * -1) 0; border-block: 1px solid var(--divider); }
+  .pay button { display: flex; align-items: center; gap: 10px; padding: 11px var(--gutter); text-align: left; color: var(--quiet);
+    box-shadow: inset 0 -2px 0 transparent; min-width: 0; }
+  .pay button + button { border-left: 1px solid var(--divider); }
+  .pay button:hover { background: color-mix(in oklab, var(--surface) 55%, transparent); }
+  .pay button[aria-checked=true] { color: var(--ink); background: color-mix(in oklab, var(--accent) 7%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
+  .pay span { display: grid; min-width: 0; }
+  .pay b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pay small { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pay small.off { color: var(--quiet); opacity: .75; }
   .checkout small { text-align: center; }
   /* The purchase moment: a ring of Rays bursting from the preview. */
   .burst { position: absolute; left: 50%; top: 40%; pointer-events: none; }
@@ -329,6 +515,7 @@
   @media (prefers-reduced-motion: reduce) { .burst { display: none; } .party section { animation: none; } }
   @media (max-width: 740px) {
     main { --gutter: 15px; }
+    .tabs { gap: 14px; }
     .grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
   }
 </style>
