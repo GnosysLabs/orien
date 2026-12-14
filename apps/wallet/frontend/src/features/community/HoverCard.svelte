@@ -2,69 +2,101 @@
   import { onMount } from 'svelte';
   import { feed } from './feed.svelte.ts';
   import Profile from './Profile.svelte';
-  import { problem, type Profile as Account, type Social } from '../../services/community.ts';
+  import { type Profile as Account, type Social } from '../../services/community.ts';
 
   // Resting the mouse on a person's picture or name (anything marked
   // data-mp-name) opens their small profile beside it, as in 1.x. It stays
   // while the mouse is on the card or the mark, and a click still opens the card.
+  // Nothing shows until the profile, counts and pictures are all in, so the
+  // card never pops in half empty. Loading starts the moment the mouse lands.
   type Loaded = { profile: Account; social: Social };
   const f = feed();
   const known = new Map<string, Promise<Loaded>>();
-  let shown = $state<{ name: string; data?: Loaded; failed?: string; top: number; left: number }>();
+  let shown = $state<{ name: string; data: Loaded; top: number; left: number; placed?: boolean }>();
   let card = $state<HTMLDivElement>();
   let wait = 0, leave = 0, current = '';
+  let board: Promise<unknown> | undefined;
 
-  function load(name: string) {
+  // Outside the Community page (the chats) the feed has no board yet; read it once, early.
+  function ready() {
+    if (f.board) return Promise.resolve();
+    board ??= f.client.request(null, { kind: 'board' }).then(b => {
+      if (!b || !('you' in b)) throw 'unavailable';
+      f.board ??= b;
+    });
+    board.catch(() => board = undefined);
+    return board;
+  }
+  // Fetch a picture and wait until it can paint, but never hold the card long for one.
+  const settle = (file?: string | null) => file ? Promise.race([
+    f.picture(file).then(src => { const img = new Image(); img.src = src; return img.decode(); }).catch(() => {}),
+    new Promise(done => setTimeout(done, 1500)),
+  ]) : undefined;
+  function load(name: string, id?: number) {
     const key = name.toLowerCase();
     let found = known.get(key);
     if (!found) {
       found = (async () => {
-        // Outside the Community page (the chats) the feed has no board yet; read it once.
-        if (!f.board) { const board = await f.call({ kind: 'board' }); if (!board || !('you' in board)) throw 'unavailable'; f.board = board; }
+        await ready();
+        // When the face already carries the account id, read counts alongside the profile.
+        const early = id ? f.call({ kind: 'social', id }) : undefined;
+        early?.catch(() => {});
         const profile = await f.call({ kind: 'profile', name });
-        return { profile, social: await f.call({ kind: 'social', id: profile.account.id }) };
+        const pictures = Promise.all([settle(profile.account.picture), settle(profile.account.banner)]);
+        const social = early && profile.account.id === id ? await early : await f.call({ kind: 'social', id: profile.account.id });
+        await pictures;
+        return { profile, social };
       })();
       found.catch(() => known.delete(key));
       known.set(key, found);
-      setTimeout(() => known.delete(key), 120_000);
+      setTimeout(() => { if (known.get(key) === found) known.delete(key); }, 60_000);
     }
     return found;
   }
+  const idOf = (anchor: HTMLElement) => Number(anchor.dataset.mpId) || undefined;
   const mark = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-mp-name]') : null);
   function close() { clearTimeout(wait); clearTimeout(leave); shown = undefined; current = ''; }
   function open(anchor: HTMLElement) {
     const name = anchor.dataset.mpName!;
     current = name;
-    const rect = anchor.getBoundingClientRect();
-    shown = { name, top: rect.bottom + 6, left: rect.left };
-    load(name).then(data => { if (current === name && shown) { shown.data = data; place(rect); } },
-      e => { if (current === name && shown) shown.failed = problem(e); });
-    place(rect);
+    load(name, idOf(anchor)).then(data => {
+      // Only if the mouse is still there; a failed read simply shows nothing.
+      if (current !== name || !anchor.isConnected) return;
+      const rect = anchor.getBoundingClientRect();
+      shown = { name, data, top: rect.bottom + 6, left: rect.left };
+      place(rect);
+    }, () => { if (current === name) current = ''; });
   }
   function place(rect: DOMRect) {
+    // Measure while invisible, then show it in its final spot.
     queueMicrotask(() => requestAnimationFrame(() => {
       if (!shown || !card) return;
       const width = card.offsetWidth, height = card.offsetHeight, gap = 8;
       shown.left = Math.min(Math.max(gap, rect.left), innerWidth - width - gap);
       shown.top = rect.bottom + 6 + height > innerHeight - gap ? Math.max(gap, rect.top - height - 6) : rect.bottom + 6;
+      // One more frame lets the pictures (already fetched) take their place first.
+      const placing = shown;
+      requestAnimationFrame(() => { if (shown === placing) shown.placed = true; });
     }));
   }
   onMount(() => {
     // Only where a mouse can hover, and never on a narrow window (it taps instead).
     if (!matchMedia('(hover: hover)').matches) return;
+    void ready().catch(() => {});
     const over = (event: MouseEvent) => {
       if (card?.contains(event.target as Node)) { clearTimeout(leave); return; }
       const anchor = mark(event.target);
       if (!anchor || innerWidth < 560 || f.dialog) {
         clearTimeout(wait);
         if (shown) { clearTimeout(leave); leave = window.setTimeout(close, 260); }
+        else current = '';
         return;
       }
       clearTimeout(leave);
-      if (shown && shown.name === anchor.dataset.mpName) return;
+      if ((shown ?? current) && (shown?.name ?? current) === anchor.dataset.mpName) return;
       clearTimeout(wait);
       wait = window.setTimeout(() => open(anchor), shown ? 120 : 350);
-      void load(anchor.dataset.mpName!).catch(() => {});
+      void load(anchor.dataset.mpName!, idOf(anchor)).catch(() => {});
     };
     const dismiss = (event: Event) => { if (shown && !card?.contains(event.target as Node)) close(); };
     document.addEventListener('mouseover', over);
@@ -82,17 +114,15 @@
 </script>
 
 {#if shown}
-  <div class="hover" role="dialog" aria-label={shown.name} bind:this={card} style:top="{shown.top}px" style:left="{shown.left}px"
+  <div class="hover" role="dialog" aria-label={shown.name} bind:this={card} class:placed={shown.placed} style:top="{shown.top}px" style:left="{shown.left}px"
     onmouseleave={() => { clearTimeout(leave); leave = window.setTimeout(close, 260); }}>
-    {#if shown.data}<Profile {...shown.data} mini/>
-    {:else if shown.failed}<p role="alert">{shown.failed}</p>
-    {:else}<p role="status">…</p>{/if}
+    <Profile {...shown.data} mini/>
   </div>
 {/if}
 
 <style>
   .hover { position: fixed; z-index: 7; width: 320px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto;
     padding: 0; border: 1px solid var(--stroke); border-radius: 16px; background: var(--rail);
-    box-shadow: 0 14px 44px #0005; overscroll-behavior: contain; }
-  p { margin: 6px 0; color: var(--dim); font-size: 13px; }
+    box-shadow: 0 14px 44px #0005; overscroll-behavior: contain; visibility: hidden; opacity: 0; }
+  .placed { visibility: visible; opacity: 1; transition: opacity 0.12s ease-out; }
 </style>
