@@ -17,6 +17,7 @@
   import Emblem from '../looks/Emblem.svelte';
   import Sample from '../looks/Sample.svelte';
   import Effect from '../looks/Effect.svelte';
+  import Rain from '../looks/Rain.svelte';
   import Sign from '../looks/Sign.svelte';
   import { bubbleOf, byId, effectOf, emblemOf, items, named, slotName, slots, tabs, wear, type Item } from '../looks/looks.ts';
   import { feed } from './feed.svelte.ts';
@@ -278,7 +279,7 @@
             <Avatar name={who.name} file={who.picture} {look} load={f.picture} size={28}/>
             <div>
               <div class="byline"><span use:named={look}>{who.name}</span><Sign {look}/></div>
-              <div class="bubble {bubble?.class ?? ''}" style={bubble?.style}>gm everyone, look what I found in the shop</div>
+              <div class="bubble {bubble?.class ?? ''}" style={bubble?.style}>{#if bubble?.rain}<Rain cell={10} under/>{/if}gm everyone, look what I found in the shop</div>
             </div>
           </section>
           <section class="mini">
