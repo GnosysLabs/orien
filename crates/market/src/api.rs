@@ -567,6 +567,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/swaps/mine", get(my_swaps))
         .route("/api/market/swaps/{id}/take", post(take_swap))
         .route("/api/market/swaps/{id}/close", post(close_swap))
+        .route("/api/market/swaps/{id}/release", post(release_take))
         .route("/api/market/swaps/{id}/add", post(add_to_swap))
         .route("/api/market/swaps/{id}/merge", post(merge_swaps))
         .route("/api/market/swaps/{id}/offer", post(swap_offer_code))
@@ -1706,6 +1707,27 @@ struct Close {
     /// The seller's wallet could not lock a taken offer, being short of ORN.
     #[serde(default)]
     short: bool,
+}
+
+/// The buyer drops a sell offer they took, before the seller's wallet locks.
+async fn release_take(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+    let account = app.signed_in(&headers)?;
+    let seller = {
+        let store = app.store.lock().unwrap();
+        let seller = store.swap_offer(id)?.map(|o| o.seller);
+        store.release_take(account, id).map_err(refused)?;
+        seller
+    };
+    if let Some(seller) = seller {
+        app.tell(crate::push::Event {
+            account: seller,
+            address: None,
+            body: "The buyer cancelled before your ORN were locked. Nothing was locked or paid.".into(),
+            kind: "swap",
+            open: json!({ "swap": id }),
+        });
+    }
+    Ok(Json(json!({ "released": true })).into_response())
 }
 
 async fn close_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, body: Option<Json<Close>>) -> Answer {
