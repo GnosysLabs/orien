@@ -404,6 +404,7 @@
   "A buyer took your offer. Finish to lock the ORN for them.": "Ein Käufer hat dein Angebot angenommen. Schließe ab, um die ORN für ihn zu sperren.",
   "Orien Wallet can't read {0} ({1}). It was left exactly as it is and nothing in it was changed; the exchange steps that need it are stopped. Update Orien Wallet, or contact Orien support.": "Orien Wallet kann {0} nicht lesen ({1}). Die Datei wurde genau so gelassen, wie sie ist, und nichts darin wurde geändert; die Börsenschritte, die sie brauchen, sind angehalten. Aktualisiere Orien Wallet oder wende dich an den Orien-Support.",
   "Could not read {0}: {1}": "{0} konnte nicht gelesen werden: {1}",
+  "Orien Wallet couldn't save this approval because its approvals file can't be read just now. Try again in a moment.": "Orien Wallet konnte diese Freigabe nicht speichern, weil die Freigabedatei gerade nicht gelesen werden kann. Versuche es gleich noch einmal.",
   "Cancelled. No SOL was paid.": "Storniert. Es wurde kein SOL bezahlt.",
   "Cancelled. Your SOL was sent back to this wallet.": "Storniert. Dein SOL wurde an diese Wallet zurückgesendet.",
   "Posted before this app or on another computer. Approve it here so this wallet locks the ORN by itself when someone takes it.": "Vor dieser App oder auf einem anderen Computer eingestellt. Gib es hier frei, damit diese Wallet die ORN von selbst sperrt, wenn jemand es annimmt.",

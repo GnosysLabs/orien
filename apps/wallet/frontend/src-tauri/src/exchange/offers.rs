@@ -121,7 +121,7 @@ fn approval_for(dir: &Path, id: i64, item: &Value, orn: u64, wallet: &Path) -> O
     }
     let parent = item["offer"]["parent"].as_i64()?;
     let found = approval::approved(dir, parent, orn, wallet)?;
-    approval::approve(dir, id, orn, wallet, found.as_deref());
+    approval::approve(dir, id, orn, wallet, found.as_deref()).ok()?;
     Some(found)
 }
 
@@ -361,6 +361,19 @@ pub fn with_lists<R>(dir: &Path, work: impl FnOnce(&mut Lists) -> Result<R>) -> 
     result
 }
 
+/// Both lists read whole: an error when either can't be read or has
+/// entries this build can't read.
+pub fn whole(dir: &Path) -> Result<()> {
+    let lists = Lists::load(dir)?;
+    if !lists.unknown.0.is_empty() {
+        return Err(super::unreadable(&kept_file(dir), "entries from a newer Orien Wallet"));
+    }
+    if !lists.unknown.1.is_empty() {
+        return Err(super::unreadable(&links_file(dir), "entries from a newer Orien Wallet"));
+    }
+    Ok(())
+}
+
 /// One line per number ever used, only ever added to, and written before
 /// the number's keys are used.
 #[derive(Serialize, Deserialize, Clone)]
@@ -491,6 +504,7 @@ pub const PROBE: u32 = 20;
 /// `payer`: this wallet's own Solana key, for the fee of a lock whose
 /// one-time address holds too little to pay it.
 pub fn find_funds(env: &Env, owner: &str, order_key: &(dyn Fn(u32) -> [u8; 32] + Sync), fallback: Option<&Pubkey>, payer: Option<[u8; 32]>) -> Result<Found> {
+    super::whole(env.dir)?;
     with_lists(env.dir, |lists| {
         let used = journal(env.dir);
         let mine: Vec<&Used> = used.iter().filter(|j| j.owner == owner && j.cluster == env.cluster).collect();
@@ -956,7 +970,9 @@ fn adopt_pending(env: &Env, owner: &str, lists: &mut Lists, mine: &Value) {
                 // (it never got that far), it goes back on the board rather
                 // than leave the seller's ORN locked for a take nobody pays.
                 match approval::approved(env.dir, id, orn, &link.wallet).or_else(|| approval::approved(env.dir, asked, orn, &link.wallet)) {
-                    Some(password) => approval::approve(env.dir, id, orn, &link.wallet, password.as_deref()),
+                    Some(password) => {
+                        let _ = approval::approve(env.dir, id, orn, &link.wallet, password.as_deref());
+                    }
                     None => {
                         let state = item["offer"]["state"].as_str();
                         if state == Some("held") && env.market.board_post(&format!("swaps/{id}/release"), json!({})).is_ok() {
@@ -995,7 +1011,7 @@ fn add_link(lists: &mut Lists, link: Link) {
 /// `payout`. If this wallet already sells at this price to this address, the
 /// ORN go into that offer (one swap for a buyer); else a new one. Needs no
 /// signing: the ORN are locked when someone takes it, which the person approves.
-pub fn post_offer(env: &Env, owner: &str, wallet_file: &Path, orn: u64, lamports: u64, payout: &str, approve: &dyn Fn(i64, u64)) -> Result<i64> {
+pub fn post_offer(env: &Env, owner: &str, wallet_file: &Path, orn: u64, lamports: u64, payout: &str, approve: &dyn Fn(i64, u64) -> Result<()>) -> Result<i64> {
     let payout = payout.trim();
     if let Some(problem) = payout_problem(env.sol, payout) {
         return Err(problem);
@@ -1035,7 +1051,9 @@ pub fn post_offer(env: &Env, owner: &str, wallet_file: &Path, orn: u64, lamports
             }
             Ok(())
         })?;
-        approve(id, had + orn);
+        // Posted either way: an approval that couldn't be kept is said, and
+        // the offer asks for it on the Orders list.
+        approve(id, had + orn)?;
         return Ok(id);
     }
     let posted = env.market.board_post("swaps", json!({ "coin": "sol", "orn": orn, "lamports": lamports, "payout": payout, "wallet": owner, "swap_version": 5 }))?;
@@ -1044,7 +1062,7 @@ pub fn post_offer(env: &Env, owner: &str, wallet_file: &Path, orn: u64, lamports
         add_link(lists, link(id));
         Ok(())
     })?;
-    approve(id, orn);
+    approve(id, orn)?;
     Ok(id)
 }
 
@@ -1334,7 +1352,7 @@ fn merge_own_sales(env: &Env, owner: &str, wallet_file: &Path, lists: &mut Lists
                 merged = true;
                 total = grown["offer"]["orn"].as_u64().unwrap_or(total + from_orn);
                 if let Some(found) = &password {
-                    approval::approve(env.dir, into, total, wallet_file, found.as_deref());
+                    let _ = approval::approve(env.dir, into, total, wallet_file, found.as_deref());
                 }
                 approval::forget(env.dir, from, Some(wallet_file));
                 lists.links.links.retain(|l| !(l.offer == from && l.owner == owner && l.swap.is_none()));
@@ -1988,7 +2006,9 @@ fn own_open<'a>(items: &'a [Value], owner: &'a str) -> impl Iterator<Item = (i64
 /// approved here, and any offer of another wallet of the account, which
 /// this app doesn't step while that wallet isn't the one open.
 fn tell_ready(env: &Env, items: &[Value], owner: &str, approved: &[i64], device: &str) {
-    static TOLD: std::sync::Mutex<std::collections::BTreeMap<i64, (bool, u64)>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+    // By device and offer: one data folder is one device (and a test
+    // process runs many, each with its own Market numbering offers).
+    static TOLD: std::sync::Mutex<std::collections::BTreeMap<(String, i64), (bool, u64)>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
     let open = items.iter().filter(|i| i["selling"].as_bool() == Some(true) && i["offer"]["coin"] == "sol" && i["offer"]["side"] != "buy" && i["offer"]["state"] == "open");
     for item in open {
         let Some(id) = item["offer"]["id"].as_i64() else { continue };
@@ -1996,7 +2016,7 @@ fn tell_ready(env: &Env, items: &[Value], owner: &str, approved: &[i64], device:
         let at = now();
         {
             let told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
-            if told.get(&id).is_some_and(|&(said, when)| said == ready && at.saturating_sub(when) < 60) {
+            if told.get(&(device.to_string(), id)).is_some_and(|&(said, when)| said == ready && at.saturating_sub(when) < 60) {
                 continue;
             }
         }
@@ -2007,7 +2027,7 @@ fn tell_ready(env: &Env, items: &[Value], owner: &str, approved: &[i64], device:
             // approved offer off the board.
             Err(e) if e == crate::exchange_cmd::UNREACHED || e == "signed-out" => {}
             _ => {
-                TOLD.lock().unwrap_or_else(|e| e.into_inner()).insert(id, (ready, at));
+                TOLD.lock().unwrap_or_else(|e| e.into_inner()).insert((device.to_string(), id), (ready, at));
             }
         }
     }
@@ -2020,7 +2040,7 @@ pub fn approve_open(env: &Env, owner: &str, wallet_file: &Path, offer: i64, pass
     let mine = fetch_mine(env.market)?;
     let items = mine.as_array().cloned().unwrap_or_default();
     if let Some((_, orn)) = own_open(&items, owner).find(|(id, _)| *id == offer) {
-        approval::approve(env.dir, offer, orn, wallet_file, password);
+        approval::approve(env.dir, offer, orn, wallet_file, password)?;
     }
     Ok(())
 }

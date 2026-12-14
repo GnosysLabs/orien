@@ -404,6 +404,7 @@
   "A buyer took your offer. Finish to lock the ORN for them.": "Bir alıcı teklifinizi aldı. ORN'leri onun için kilitlemek üzere tamamlayın.",
   "Orien Wallet can't read {0} ({1}). It was left exactly as it is and nothing in it was changed; the exchange steps that need it are stopped. Update Orien Wallet, or contact Orien support.": "Orien Wallet {0} dosyasını okuyamıyor ({1}). Dosya olduğu gibi bırakıldı ve içinde hiçbir şey değiştirilmedi; ona ihtiyaç duyan borsa adımları durduruldu. Orien Wallet'ı güncelleyin veya Orien destek ile iletişime geçin.",
   "Could not read {0}: {1}": "{0} okunamadı: {1}",
+  "Orien Wallet couldn't save this approval because its approvals file can't be read just now. Try again in a moment.": "Onay dosyası şu anda okunamadığı için Orien Wallet bu onayı kaydedemedi. Birazdan tekrar deneyin.",
   "Cancelled. No SOL was paid.": "İptal edildi. Hiç SOL ödenmedi.",
   "Cancelled. Your SOL was sent back to this wallet.": "İptal edildi. SOL'unuz bu cüzdana geri gönderildi.",
   "Posted before this app or on another computer. Approve it here so this wallet locks the ORN by itself when someone takes it.": "Bu uygulamadan önce veya başka bir bilgisayarda yayınlandı. Biri aldığında bu cüzdanın ORN'leri kendiliğinden kilitlemesi için burada onaylayın.",

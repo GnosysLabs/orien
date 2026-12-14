@@ -32,7 +32,7 @@ MARKET_PORT=17277
 
 PIDS=()
 stop_all() {
-  [ -f "$DIR/market.pid" ] && PIDS+=($(cat "$DIR/market.pid"))
+  for f in "$DIR"/market-*.pid; do [ -f "$f" ] && PIDS+=($(cat "$f")); done
   for pid in "${PIDS[@]:-}"; do
     [ -n "$pid" ] && kill "$pid" 2>/dev/null || true
   done
@@ -109,39 +109,45 @@ solana-keygen new --no-bip39-passphrase --silent --force -o "$DIR/relayer.json" 
 RELAYER="$(solana-keygen pubkey "$DIR/relayer.json")"
 curl -s "$SOL" -H 'content-type: application/json' \
   -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"requestAirdrop\",\"params\":[\"$RELAYER\",10000000000]}" >/dev/null
-rm -f "$DIR/market.db"* "$DIR/market.pid" "$DIR/market.log"
-# Started by a script of its own, so a case can stop the Market and start it
+CASES="${*:-1 2 3 4 5 6 7 8 9 10 11 12}"
+rm -f "$DIR"/market*.db* "$DIR"/market*.pid "$DIR"/market*.log
+# A Market per case, so no case's buyer plans across another's offers, all
+# on the one Solana and Orien network. Each is started by a script of its
+# own (`market-start.sh N`), so a case can stop its Market and start it
 # again on the same database and port (a blip); its process id is kept in
-# market.pid, which the cleanup reads too.
+# market-N.pid, which the cleanup reads too.
 cat >"$DIR/market-start.sh" <<START
 #!/bin/bash
 cd "$DIR"
-HOME="$DIR/home" "$MARKET" --db "$DIR/market.db" --listen 127.0.0.1:$MARKET_PORT --origin http://127.0.0.1:$MARKET_PORT \\
+N=\$1; PORT=\$(( $MARKET_PORT + \$1 ))
+HOME="$DIR/home" "$MARKET" --db "$DIR/market-\$N.db" --listen 127.0.0.1:\$PORT --origin http://127.0.0.1:\$PORT \\
   --genesis "$GENESIS" --address "$CAROL" --support "" \\
-  --book-program $BOOK_ID --solana-rpc "$SOL" --solana-relayer-key "$DIR/relayer.json" >>"$DIR/market.log" 2>&1 &
-echo \$! >"$DIR/market.pid"
+  --book-program $BOOK_ID --solana-rpc "$SOL" --solana-relayer-key "$DIR/relayer.json" >>"$DIR/market-\$N.log" 2>&1 &
+echo \$! >"$DIR/market-\$N.pid"
 for _ in \$(seq 60); do
-  curl -s "http://127.0.0.1:$MARKET_PORT/api/market/swaps" >/dev/null && exit 0
+  curl -s "http://127.0.0.1:\$PORT/api/market/swaps" >/dev/null && exit 0
   sleep 0.5
 done
 exit 1
 START
 cat >"$DIR/market-stop.sh" <<STOP
 #!/bin/bash
-[ -f "$DIR/market.pid" ] && kill \$(cat "$DIR/market.pid") 2>/dev/null
+N=\$1; PORT=\$(( $MARKET_PORT + \$1 ))
+[ -f "$DIR/market-\$N.pid" ] && kill \$(cat "$DIR/market-\$N.pid") 2>/dev/null
 for _ in \$(seq 40); do
-  curl -s "http://127.0.0.1:$MARKET_PORT/api/market/swaps" >/dev/null || exit 0
+  curl -s "http://127.0.0.1:\$PORT/api/market/swaps" >/dev/null || exit 0
   sleep 0.25
 done
 STOP
 chmod +x "$DIR/market-start.sh" "$DIR/market-stop.sh"
-"$DIR/market-start.sh"
+STARTS=()
+for n in $CASES; do "$DIR/market-start.sh" "$n" & STARTS+=($!); done
+for pid in "${STARTS[@]}"; do wait "$pid"; done
 
 # --- The cases ---------------------------------------------------------------
 echo "== running the cases (the wallet engine, as the app runs it)"
 export E2E_DIR="$DIR" E2E_SOLANA="$SOL" E2E_GENESIS="$GENESIS" \
-  E2E_MARKET="http://127.0.0.1:$MARKET_PORT/api/market" E2E_MARKET_LOG="$DIR/market.log" \
-  E2E_ALICE="$DIR/orien/wallets/alice.wallet" E2E_CASES="${*:-}"
+  E2E_MARKET_PORT="$MARKET_PORT" E2E_ALICE="$DIR/orien/wallets/alice.wallet" E2E_CASES="$CASES"
 set +e
 (cd "$TAURI" && cargo test -q --bin orien-wallet exchange_cmd::e2e -- --ignored --nocapture --test-threads 1) 2>&1 | tee "$DIR/cases.log"
 STATUS=${PIPESTATUS[0]}
@@ -149,5 +155,5 @@ set -e
 echo
 echo "== results"
 sed -n '/^RESULTS/,/^END RESULTS/p' "$DIR/cases.log"
-echo "Logs: $DIR (solana.log, orien.log, market.log, cases.log)"
+echo "Logs: $DIR (solana.log, orien.log, market-N.log, cases.log)"
 exit $STATUS

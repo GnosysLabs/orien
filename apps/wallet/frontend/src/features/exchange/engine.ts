@@ -13,6 +13,7 @@ export const engineTexts = [
   'could not save the buy order: {0}',
   "Orien Wallet can't read {0} ({1}). It was left exactly as it is and nothing in it was changed; the exchange steps that need it are stopped. Update Orien Wallet, or contact Orien support.",
   'Could not read {0}: {1}',
+  "Orien Wallet couldn't save this approval because its approvals file can't be read just now. Try again in a moment.",
   'a saved Solana key is damaged',
   'Could not reach Solana: {0}',
   'no free buy order number',

@@ -1820,3 +1820,27 @@ fn a_newer_builds_fields_survive_an_older_builds_save() {
     let back: serde_json::Value = serde_json::from_slice(&fs::read(dir.join("exchange-offers.json")).unwrap()).unwrap();
     assert_eq!(back["links"][0]["new_field"][1], 2);
 }
+
+#[test]
+fn find_my_funds_sweeps_nothing_while_a_list_has_entries_it_cant_read() {
+    let dir = folder("find-unknown");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let keys = |i| w.order_key(i);
+    let at = Keypair::from_secret(&w.order_key(37)).pubkey();
+    chain.pay(&at, 200_000_000);
+    let refund = [4u8; 32];
+    chain.pay(&refund, 1);
+    // A newer build's swap the scan can't see may be using that address.
+    fs::write(dir.join("sol-swaps.json"), br#"[{"something":"new"}]"#).unwrap();
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    assert!(find_funds(&env, &owner, &keys, SCAN, Some(&b58(&refund)), None).err().unwrap().contains("can't read"));
+    assert_eq!(chain.balance(&at), 200_000_000, "left where it is");
+    // Gone: swept home as before.
+    fs::remove_file(dir.join("sol-swaps.json")).unwrap();
+    let sol = chain.connect();
+    let env = Env { sol: &sol, ..env };
+    assert_eq!(find_funds(&env, &owner, &keys, SCAN, Some(&b58(&refund)), None).unwrap().returned_sol, show_sol(200_000_000 - FEE));
+}

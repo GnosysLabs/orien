@@ -342,6 +342,19 @@ pub fn read_entries<T: serde::de::DeserializeOwned>(path: &Path) -> Result<(Vec<
     Ok((known, unknown))
 }
 
+/// Whether every list of this wallet's exchange is read whole: none
+/// unreadable, none with entries this build can't read. SOL left at a
+/// one-time address is only ever swept home when it is, since an entry it
+/// can't see may be using that address.
+pub fn whole(dir: &Path) -> Result<()> {
+    let path = file(dir);
+    let (_, unknown) = read_entries::<KeptOrder>(&path)?;
+    if !unknown.is_empty() {
+        return Err(unreadable(&path, "entries from a newer Orien Wallet"));
+    }
+    offers::whole(dir)
+}
+
 /// Said when a file of the exchange can't be read: it is left untouched.
 pub fn unreadable(path: &Path, why: &str) -> String {
     format!(
@@ -1679,6 +1692,7 @@ pub fn find_funds(env: &Env, owner: &str, order_key: &(dyn Fn(u32) -> [u8; 32] +
 
 fn find_buy_funds(env: &Env, owner: &str, order_key: &(dyn Fn(u32) -> [u8; 32] + Sync), count: u32, fallback: Option<&str>) -> Result<Found> {
     let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    whole(env.dir)?;
     let list = load(env.dir);
     let journal = journaled(env.dir);
     let fallback = fallback.map(str::trim).filter(|f| !f.is_empty()).map(|f| solana::address(f).map_err(|_| "That is not a SOL address.".to_string())).transpose()?;

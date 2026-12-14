@@ -97,7 +97,7 @@ fn load(dir: &Path) -> BTreeMap<String, Approved> {
         }
     }
     if changed {
-        save(dir, &all);
+        let _ = save(dir, &all);
     }
     all
 }
@@ -114,10 +114,24 @@ fn raw(dir: &Path) -> Option<serde_json::Map<String, serde_json::Value>> {
     }
 }
 
-fn save(dir: &Path, all: &BTreeMap<String, Approved>) {
+/// Said when an approval couldn't be kept.
+pub const NOT_SAVED: &str = "Orien Wallet couldn't save this approval because its approvals file can't be read just now. Try again in a moment.";
+
+fn save(dir: &Path, all: &BTreeMap<String, Approved>) -> Result<(), String> {
     // A file that can't be read is left as it is: wiping it would lose
-    // every approval in it.
-    let Some(before) = raw(dir) else { return };
+    // every approval in it. Not readable just now (held by another
+    // program): asked again for a second, then said.
+    let mut tries = 0;
+    let before = loop {
+        match raw(dir) {
+            Some(before) => break before,
+            None if tries < 10 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            None => return Err(NOT_SAVED.into()),
+        }
+    };
     let mut entries = serde_json::Map::new();
     for (key, value) in before {
         if serde_json::from_value::<Approved>(value.clone()).is_err() {
@@ -131,9 +145,11 @@ fn save(dir: &Path, all: &BTreeMap<String, Approved>) {
     }
     if entries.is_empty() {
         let _ = fs::remove_file(file(dir));
-    } else if let Ok(text) = serde_json::to_vec_pretty(&entries) {
+        Ok(())
+    } else {
+        let text = serde_json::to_vec_pretty(&entries).map_err(|e| e.to_string())?;
         // Readable by this user only (0600).
-        let _ = write_replacing(&file(dir), &text, true);
+        write_replacing(&file(dir), &text, true).map_err(|_| NOT_SAVED.to_string())
     }
 }
 
@@ -193,7 +209,7 @@ fn drop_cached(offer: &str) {
 
 /// Keeps the approval for `offer`: `orn` units from `wallet`, unlocked with
 /// `password` (None for a wallet with no lock).
-pub fn approve(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option<&str>) {
+pub fn approve(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option<&str>) -> Result<(), String> {
     let mut all = load(dir);
     let key = slot(offer, wallet);
     #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
@@ -207,7 +223,7 @@ pub fn approve(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option
     #[cfg(any(test, not(any(target_os = "macos", target_os = "ios"))))]
     let kept = password.map(str::to_string);
     all.insert(key, Approved { orn, wallet: wallet.to_path_buf(), password: kept });
-    save(dir, &all);
+    save(dir, &all)
 }
 
 /// What unlocks the wallet for `offer`'s swap, if it was approved for
@@ -246,7 +262,7 @@ pub fn forget(dir: &Path, offer: i64, wallet: Option<&Path>) {
 fn forget_slot(dir: &Path, key: &str) {
     let mut all = load(dir);
     if all.remove(key).is_some() {
-        save(dir, &all);
+        let _ = save(dir, &all);
     }
     #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
     {
@@ -272,7 +288,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let wallet = dir.join("w.wallet");
         // A wallet with no lock: nothing secret kept, on any system.
-        approve(&dir, 7, 5_000, &wallet, None);
+        let _ = approve(&dir, 7, 5_000, &wallet, None);
         assert_eq!(approved(&dir, 7, 5_000, &wallet), Some(None));
         assert_eq!(approved(&dir, 7, 5_001, &wallet), None, "another amount");
         assert_eq!(approved(&dir, 8, 5_000, &wallet), None, "another offer");
@@ -291,8 +307,8 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let (a, b) = (dir.join("a.wallet"), dir.join("b.wallet"));
-        approve(&dir, 9, 100, &a, None);
-        approve(&dir, 9, 200, &b, None);
+        let _ = approve(&dir, 9, 100, &a, None);
+        let _ = approve(&dir, 9, 200, &b, None);
         assert_eq!(approved(&dir, 9, 100, &a), Some(None), "not overwritten by the other wallet's");
         assert_eq!(approved(&dir, 9, 200, &b), Some(None));
         // Forgotten for one wallet: the other's stays.
@@ -316,13 +332,13 @@ mod tests {
         // A newer build's entry beside ours: kept through our saves.
         let newer = slot(5, &wallet);
         fs::write(file(&dir), format!(r#"{{"{newer}": {{"orn": "lots", "wallet": 3, "kind": "new"}}}}"#)).unwrap();
-        approve(&dir, 7, 10, &wallet, None);
+        let _ = approve(&dir, 7, 10, &wallet, None);
         keep_only(&dir, &[]);
         let back: serde_json::Value = serde_json::from_slice(&fs::read(file(&dir)).unwrap()).unwrap();
         assert_eq!(back[&newer]["kind"], "new", "a newer build's entry is never lost");
         // A file that isn't readable at all is left exactly as it is.
         fs::write(file(&dir), b"{ not json").unwrap();
-        approve(&dir, 8, 10, &wallet, None);
+        let _ = approve(&dir, 8, 10, &wallet, None);
         keep_only(&dir, &[]);
         assert_eq!(fs::read(file(&dir)).unwrap(), b"{ not json");
     }
@@ -334,7 +350,7 @@ mod tests {
         // Unreadable but there (as a file another program holds on Windows).
         fs::create_dir_all(file(&dir)).unwrap();
         let wallet = dir.join("w.wallet");
-        approve(&dir, 7, 10, &wallet, None);
+        assert_eq!(approve(&dir, 7, 10, &wallet, None).unwrap_err(), NOT_SAVED, "said, never lost quietly");
         keep_only(&dir, &[]);
         assert!(file(&dir).is_dir(), "left alone");
         assert!(raw(&dir).is_none());
