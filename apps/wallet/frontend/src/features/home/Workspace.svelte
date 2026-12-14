@@ -29,6 +29,7 @@
   import Sidebar from './Sidebar.svelte';
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
+  import EmojiZoom from '../../components/EmojiZoom.svelte';
 
   let { snapshot, banner, onCurrency, controls, refreshWallet, profileSaved, viewer, identity }: {
     identity?: Identity | null;
@@ -387,6 +388,7 @@
     {/if}
   </div>
   {/if}
+  <EmojiZoom/>
 </div>
 
 <style>

@@ -92,7 +92,7 @@
     {#each p.reactions ?? [] as reaction}
       {@const names = reaction.names ?? []}
       {@const who = [...names, ...(reaction.count > names.length && names.length ? [reaction.count - names.length + ' more'] : [])].join(', ')}
-      <button class="icon chip" title={who || reaction.emoji} use:hold={who} aria-pressed={reaction.me}
+      <button class="icon chip" aria-label={who ? reaction.emoji + ' · ' + who : reaction.emoji} data-zoom-emoji={reaction.emoji} data-zoom-who={who} use:hold={who} aria-pressed={reaction.me}
         disabled={f.pending['react'+p.id]} onclick={() => f.react(p,reaction.emoji)}>{reaction.emoji} {reaction.count}</button>
     {/each}
     <button class="icon" title={t('React')} aria-label={t('React')} disabled={f.pending['react'+p.id]}

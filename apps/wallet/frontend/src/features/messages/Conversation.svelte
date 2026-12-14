@@ -407,7 +407,7 @@
               {#if message.reactions?.length || message.earned}
                 <div class="reactions">
                   {#each message.reactions ?? [] as reaction}
-                    <button class:mine={reaction.me || reaction.mine} title={reaction.names?.join(', ')}
+                    <button class:mine={reaction.me || reaction.mine} aria-label={reaction.names?.length ? reaction.emoji + ' · ' + reaction.names.join(', ') : reaction.emoji} data-zoom-emoji={reaction.emoji} data-zoom-who={reaction.names?.join(', ') ?? ''}
                       aria-pressed={!!(reaction.me || reaction.mine)} disabled={!allowed || updating}
                       onclick={() => change({ kind: 'react', chat: active.chat, id: message.id, emoji: reaction.emoji })}>{reaction.emoji} {reaction.count}</button>
                   {/each}
