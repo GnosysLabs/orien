@@ -470,5 +470,6 @@
   "lock {0} ORN for the buyer to finish your sale": "khóa {0} ORN để người mua hoàn tất giao dịch bán của bạn",
   "offer {0} ORN for {1} SOL": "chào bán {0} ORN với giá {1} SOL",
   "buy {0} ORN from a sell offer": "mua {0} ORN từ một lời chào bán",
-  "finish your swap on the swap board": "hoàn tất hoán đổi của bạn trên bảng hoán đổi"
+  "finish your swap on the swap board": "hoàn tất hoán đổi của bạn trên bảng hoán đổi",
+  "Now open": "Mở cửa"
 }

@@ -20,6 +20,7 @@
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
   import type { Destination } from './panels.ts';
+  import { exchangeSign } from './news.svelte.ts';
 
   let { snapshot, slim, panel, open, close, reset, controls, miner, messagesUnread = false }: {
     miner?: MiningSession;
@@ -49,6 +50,9 @@
     expanded = false;
     if (focus) trigger?.focus({ preventScroll: true });
   }
+  // The built-in Orien Exchange is here: a little sign says so until it's been visited.
+  const sign = $derived(!!controls?.exchanges?.orien && exchangeSign.shows);
+  $effect(() => { if (sign) exchangeSign.shown(); });
   const groups = [
     { title: null, links: [['Wallet', Wallet], ['Contacts', BookUser], ['Exchange', ArrowLeftRight]] },
     { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Compass]] },
@@ -84,9 +88,10 @@
             || (label === 'Staking' && !controls?.staking) || (label === 'Apps' && !controls?.apps)}
           {@const current = label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}
           {@const unread = label === 'Messages' && messagesUnread}
+          {@const news = label === 'Exchange' && sign && !future}
           <div class:quick={label === 'Mining' && !!quick}>
-            <button class="link" class:current class:unread class:mining={label === 'Mining' && !!miner?.active && !settings.hidden} aria-current={current ? 'page' : undefined}
-              aria-label={unread ? t(label) + ' · ' + t('Unread') : slim ? t(label) : undefined} disabled={future}
+            <button class="link" class:current class:unread class:news class:mining={label === 'Mining' && !!miner?.active && !settings.hidden} aria-current={current ? 'page' : undefined}
+              aria-label={unread ? t(label) + ' · ' + t('Unread') : news && slim ? t(label) + ' · ' + t('Now open') : slim ? t(label) : undefined} disabled={future}
               title={slim ? t(label) : future ? t('Not available') : undefined}
               onclick={() => { if (label === 'Wallet') reset(); else if (!future) open(label); }}>
               <Icon size={slim ? 18 : 16}/>
@@ -95,6 +100,7 @@
                 {#if label === 'Mining' && rate && !settings.hidden}
                   <small title={rate}>{rate}</small>
                 {/if}
+                {#if news}<em class="sign"><i aria-hidden="true"></i>{t('Now open')}</em>{/if}
               {/if}
             </button>
             {#if label === 'Mining' && quick && miner}
@@ -146,6 +152,24 @@
   .unread { position: relative; }
   .unread::before { content: ''; position: absolute; top: 6px; left: 22px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--rail); }
   .link span { color: var(--quiet); }
+  /* "Now open": a small shop sign in the exchange's buy green, with a lamp that glows softly. */
+  .sign {
+    flex: none; display: inline-flex; align-items: center; gap: 5px; margin-right: -3px; padding: 0 7px 0 6px;
+    height: 18px; border-radius: 9px; font-size: 10.5px; font-style: normal; font-weight: 520; line-height: 1; letter-spacing: .01em; white-space: nowrap;
+    color: var(--good, #5fd3a1); background: color-mix(in srgb, var(--good, #5fd3a1) 12%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good, #5fd3a1) 30%, transparent);
+  }
+  .sign i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: lamp 2.8s ease-in-out infinite; }
+  @keyframes lamp {
+    0%, 100% { opacity: .55; box-shadow: 0 0 0 0 color-mix(in srgb, var(--good, #5fd3a1) 0%, transparent); }
+    50% { opacity: 1; box-shadow: 0 0 6px 1px color-mix(in srgb, var(--good, #5fd3a1) 60%, transparent); }
+  }
+  .news span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .slim .news::before {
+    content: ''; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--good, #5fd3a1); box-shadow: 0 0 0 2px var(--rail); animation: lamp 2.8s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) { .sign i, .slim .news::before { animation: none; opacity: 1; } }
   button:enabled:hover { background: var(--surface); }
   .current, .current:hover:enabled { background: var(--selected); }
   .current, .current span { color: var(--active-ink, var(--ink)); font-weight: 530; }

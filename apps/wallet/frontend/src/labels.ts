@@ -420,7 +420,7 @@ export const labels = [
   "On offer",
   "1 SOL",
   "ORN price",
-  "Exchange",
+  "Exchange", "Now open",
   "Your turn: send {0} SOL to fund",
   "{0} of {1} ORN bought · the rest live on order book",
   "Live on order book · settles automatically",

@@ -470,5 +470,6 @@
   "lock {0} ORN for the buyer to finish your sale": "bloquear {0} ORN para que el comprador termine tu venta",
   "offer {0} ORN for {1} SOL": "ofrecer {0} ORN por {1} SOL",
   "buy {0} ORN from a sell offer": "comprar {0} ORN de una oferta de venta",
-  "finish your swap on the swap board": "finalizar tu intercambio en el tablero de intercambios"
+  "finish your swap on the swap board": "finalizar tu intercambio en el tablero de intercambios",
+  "Now open": "Ya abierto"
 }

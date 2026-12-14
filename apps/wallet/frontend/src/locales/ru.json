@@ -470,5 +470,6 @@
   "lock {0} ORN for the buyer to finish your sale": "заблокировать {0} ORN, чтобы покупатель завершил вашу продажу",
   "offer {0} ORN for {1} SOL": "предложить {0} ORN за {1} SOL",
   "buy {0} ORN from a sell offer": "купить {0} ORN по предложению о продаже",
-  "finish your swap on the swap board": "завершить обмен на доске обменов"
+  "finish your swap on the swap board": "завершить обмен на доске обменов",
+  "Now open": "Уже открыто"
 }

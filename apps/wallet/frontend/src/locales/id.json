@@ -470,5 +470,6 @@
   "lock {0} ORN for the buyer to finish your sale": "mengunci {0} ORN agar pembeli menyelesaikan penjualan Anda",
   "offer {0} ORN for {1} SOL": "menawarkan {0} ORN seharga {1} SOL",
   "buy {0} ORN from a sell offer": "membeli {0} ORN dari penawaran jual",
-  "finish your swap on the swap board": "menyelesaikan penukaran Anda di papan tukar"
+  "finish your swap on the swap board": "menyelesaikan penukaran Anda di papan tukar",
+  "Now open": "Sudah dibuka"
 }

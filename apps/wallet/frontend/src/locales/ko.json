@@ -470,5 +470,6 @@
   "lock {0} ORN for the buyer to finish your sale": "구매자가 판매를 마칠 수 있도록 {0} ORN을 잠그기",
   "offer {0} ORN for {1} SOL": "{1} SOL에 {0} ORN 오퍼를 올리기",
   "buy {0} ORN from a sell offer": "매도 오퍼에서 {0} ORN을 매수하기",
-  "finish your swap on the swap board": "스왑 보드에서 스왑을 완료하기"
+  "finish your swap on the swap board": "스왑 보드에서 스왑을 완료하기",
+  "Now open": "지금 오픈"
 }

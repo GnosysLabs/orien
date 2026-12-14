@@ -470,5 +470,6 @@
   "lock {0} ORN for the buyer to finish your sale": "売りを完了させるため、買い手向けに {0} ORN をロックする",
   "offer {0} ORN for {1} SOL": "{0} ORN を {1} SOL で売りに出す",
   "buy {0} ORN from a sell offer": "売り注文から {0} ORN を買う",
-  "finish your swap on the swap board": "スワップボードでスワップを完了する"
+  "finish your swap on the swap board": "スワップボードでスワップを完了する",
+  "Now open": "オープン"
 }

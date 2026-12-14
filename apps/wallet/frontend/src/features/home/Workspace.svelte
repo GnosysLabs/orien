@@ -30,6 +30,7 @@
   import type { Destination, Panel } from './panels.ts';
   import Exchanges from '../exchange/Others.svelte';
   import Sidebar from './Sidebar.svelte';
+  import { exchangeSign } from './news.svelte.ts';
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
   import EmojiZoom from '../../components/EmojiZoom.svelte';
@@ -54,6 +55,8 @@
   let main = $state<HTMLElement>();
   let apps = $state<Apps>();
   let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Staking' | 'Exchange' | 'Settings'>();
+  // Opening the Exchange, from anywhere, takes down its "Now open" sign.
+  $effect(() => { if (page === 'Exchange') exchangeSign.seen(); });
   let exchange = $state<Exchange>();
   let staking = $state<Staking>();
   let community = $state<Community>();

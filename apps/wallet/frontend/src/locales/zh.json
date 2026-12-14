@@ -470,5 +470,6 @@
   "lock {0} ORN for the buyer to finish your sale": "为买家锁定 {0} ORN 以完成你的出售",
   "offer {0} ORN for {1} SOL": "以 {1} SOL 报价出售 {0} ORN",
   "buy {0} ORN from a sell offer": "从卖出报价买入 {0} ORN",
-  "finish your swap on the swap board": "在交换看板上完成你的兑换"
+  "finish your swap on the swap board": "在交换看板上完成你的兑换",
+  "Now open": "现已开放"
 }

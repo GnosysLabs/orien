@@ -470,5 +470,6 @@
   "lock {0} ORN for the buyer to finish your sale": "{0} ORN voor de koper vast te zetten zodat je verkoop wordt afgerond",
   "offer {0} ORN for {1} SOL": "{0} ORN aan te bieden voor {1} SOL",
   "buy {0} ORN from a sell offer": "{0} ORN van een verkoopaanbod te kopen",
-  "finish your swap on the swap board": "je ruil op het ruilbord af te ronden"
+  "finish your swap on the swap board": "je ruil op het ruilbord af te ronden",
+  "Now open": "Nu open"
 }

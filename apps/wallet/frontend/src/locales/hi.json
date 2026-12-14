@@ -470,5 +470,6 @@
   "lock {0} ORN for the buyer to finish your sale": "खरीदार को आपकी बिक्री पूरी करने देने हेतु {0} ORN लॉक करने",
   "offer {0} ORN for {1} SOL": "{1} SOL के लिए {0} ORN का ऑफ़र देने",
   "buy {0} ORN from a sell offer": "बिक्री ऑफ़र से {0} ORN खरीदने",
-  "finish your swap on the swap board": "स्वैप बोर्ड पर अपना स्वैप पूरा करने"
+  "finish your swap on the swap board": "स्वैप बोर्ड पर अपना स्वैप पूरा करने",
+  "Now open": "अब खुला है"
 }

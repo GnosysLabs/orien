@@ -470,5 +470,6 @@
   "lock {0} ORN for the buyer to finish your sale": "satışınızı tamamlaması adına alıcı için {0} ORN'yi kilitlemek",
   "offer {0} ORN for {1} SOL": "{0} ORN'yi {1} SOL karşılığında teklif etmek",
   "buy {0} ORN from a sell offer": "bir satış teklifinden {0} ORN satın almak",
-  "finish your swap on the swap board": "takasınızı takas panosunda tamamlamak"
+  "finish your swap on the swap board": "takasınızı takas panosunda tamamlamak",
+  "Now open": "Artık açık"
 }
