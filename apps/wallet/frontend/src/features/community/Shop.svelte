@@ -1,7 +1,9 @@
 <script lang="ts">
   // The Rays shop. Everything can be tried on first: pick items across the
   // tabs and the preview shows them together on your post, a chat message
-  // and your mini profile. Buying wears them; owned items wear for free.
+  // and your mini profile. Only a click tries an item on (hovering doesn't);
+  // it stays on until another is picked or it's clicked again. Buying wears
+  // them; owned items wear for free.
   import Gift from '@lucide/svelte/icons/gift';
   import X from '@lucide/svelte/icons/x';
   import Ray from '../../components/Ray.svelte';
@@ -12,6 +14,7 @@
   import Emblem from '../looks/Emblem.svelte';
   import Sample from '../looks/Sample.svelte';
   import Effect from '../looks/Effect.svelte';
+  import Sign from '../looks/Sign.svelte';
   import { bubbleOf, byId, effectOf, emblemOf, items, named, slotName, slots, tabs, wear, type Item } from '../looks/looks.ts';
   import { feed } from './feed.svelte.ts';
   import { chime } from './rewards.ts';
@@ -24,7 +27,6 @@
   let tab = $state('All');
   // What is being tried on, by slot: an item, or null for nothing there.
   let trying = $state<Partial<Record<Slot, string | null>>>({});
-  let hovering = $state<string>();
   let asking = $state(false);
   let name = $state('');
   let finding = $state(false);
@@ -61,7 +63,6 @@
   const who = $derived(gift ?? (f.you ? { ...f.you, banner } : undefined));
   const base = $derived(gift ? gift.look ?? null : shop?.worn ?? null);
   const look = $derived(wear(base, trying));
-  const preview = $derived(hovering ? wear(look, { [byId.get(hovering)!.slot]: hovering }) : look);
   const owns = (id: string) => !gift && !!sold.get(id)?.owned;
   const changes = $derived(slots
     .filter(slot => slot in trying && (look[slot] ?? null) !== (base?.[slot] ?? null))
@@ -168,8 +169,7 @@
       <div class="grid">
         {#each group.items as item (item.id)}
           {@const on = (look[item.slot] ?? null) === item.id}
-          <button class="cell" data-id={item.id} aria-pressed={on} onclick={() => pick(item)}
-            onpointerenter={() => hovering = item.id} onpointerleave={() => { if (hovering === item.id) hovering = undefined; }}>
+          <button class="cell" data-id={item.id} aria-pressed={on} onclick={() => pick(item)}>
             <span class="sample">
               {#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}
             </span>
@@ -184,9 +184,9 @@
 
   <aside>
     {#if who}
-      {@const bubble = bubbleOf(preview)}
-      {@const sign = emblemOf(preview)}
-      {@const effect = effectOf(preview)}
+      {@const bubble = bubbleOf(look)}
+      {@const sign = emblemOf(look)}
+      {@const effect = effectOf(look)}
       <div class="title">
         <h3>{gift ? 'On ' + gift.name : 'Trying on'}</h3>
         <div class="grow"></div>
@@ -199,24 +199,24 @@
         <div class="stage" class:party={party > 0}>
           <section class="post">
             <div class="line">
-              <Avatar name={who.name} file={who.picture} look={preview} load={f.picture} size={35}/>
-              <span class="name crop"><span use:named={preview}>{who.name}</span></span>
+              <Avatar name={who.name} file={who.picture} {look} load={f.picture} size={35}/>
+              <span class="name signed"><span class="crop" use:named={look}>{who.name}</span><Sign {look} size={16}/></span>
               <time class="muted">now</time>
             </div>
             <p>Seven days of mining without missing a checkpoint. ☀️</p>
           </section>
           <section class="chat">
-            <Avatar name={who.name} file={who.picture} look={preview} load={f.picture} size={28}/>
+            <Avatar name={who.name} file={who.picture} {look} load={f.picture} size={28}/>
             <div>
-              <div class="byline"><span use:named={preview}>{who.name}</span></div>
+              <div class="byline"><span use:named={look}>{who.name}</span><Sign {look}/></div>
               <div class="bubble {bubble?.class ?? ''}" style={bubble?.style}>gm everyone, look what I found in the shop</div>
             </div>
           </section>
           <section class="mini">
             {#if effect}<Effect item={effect}/>{/if}
             <div class="cover">{#if who.banner}<Picture file={who.banner} load={f.picture}/>{/if}</div>
-            <div class="face look-seat"><Avatar name={who.name} file={who.picture} look={preview} load={f.picture} size={58}/></div>
-            <h2><span use:named={preview}>{who.name}</span>{#if sign}<Emblem item={sign} size={20}/>{/if}</h2>
+            <div class="face look-seat"><Avatar name={who.name} file={who.picture} {look} load={f.picture} size={58}/></div>
+            <h2><span use:named={look}>{who.name}</span>{#if sign}<Emblem item={sign} size={20}/>{/if}</h2>
             {#if sign}<small>{sign.label}{sign.dates ? ' · ' + sign.dates : ''}</small>{/if}
           </section>
           {#if party}<div class="burst" aria-hidden="true">{#each Array(10) as _, i}<i style:--a="{i * 36}deg"><Ray size={14}/></i>{/each}</div>{/if}
@@ -297,6 +297,7 @@
   .stage section { padding-block: 16px; border-bottom: 1px solid var(--divider); }
   .post .line { display: flex; align-items: center; gap: 9px; }
   .post .name { font-size: 13.5px; font-weight: 550; }
+  .signed { display: inline-flex; align-items: center; min-width: 0; }
   .post p { margin: 6px 0 0 44px; font-size: 13.5px; line-height: 1.45; }
   .chat { display: flex; gap: 9px; align-items: flex-start; }
   .chat > div { min-width: 0; }

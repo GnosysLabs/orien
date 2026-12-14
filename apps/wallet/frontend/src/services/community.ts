@@ -55,7 +55,7 @@ export type NewPost = {
   poll?: { hours: number; options: string[] };
 };
 export type Draft = {
-  body: string; photos: { data: string; name?: string }[]; gif?: Gif;
+  body: string; photos: { data: string; name?: string; ratio?: number }[]; gif?: Gif;
   poll?: NewPost['poll']; quote?: Post; sending?: boolean; error?: string;
 };
 export type Query = { only: Filter; tag?: string; about?: string };

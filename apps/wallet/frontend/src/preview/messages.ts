@@ -1,15 +1,16 @@
 import type { Post } from '../services/community.ts';
 import { ogLink, ogPicture } from './og.ts';
+import { squareGif, tallGif } from './gif.ts';
 import { chatKey, type Action, type Chat, type Envelope, type Group, type Result, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
 
 // Entirely in memory. The preview has no native messaging commands or network access.
 export function sampleMessenger(): Messenger & { sharePost(post: Post, body: string): number } {
   const copy = <T,>(value: T): T => value == null ? value : JSON.parse(JSON.stringify(value));
-  const me = { id: 1, name: 'rowan', verified: true, banned: false, moderator: true, admin: true, look: { name: 'name-mint', frame: 'frame-mint' } };
+  const me = { id: 1, name: 'rowan', verified: true, banned: false, moderator: true, admin: true, look: { name: 'name-mint', frame: 'frame-mint', emblem: 'sign-sagittarius' } };
   const people: Person[] = ['mira', 'alex_m', 'river', 'jules', 'jonah', 'liam', 'lena'].map((name, index) => ({ name, id: index + 2 }));
   // A few looks from the Rays shop, so chats show frames, name colours and bubbles.
   people[0]!.look = { name: 'name-aurora', font: 'font-orbitron', frame: 'frame-eclipse', bubble: 'bubble-sweep', emblem: 'sign-leo' };
-  people[1]!.look = { name: 'name-neon-pink', font: 'font-pacifico', size: 'size-larger', frame: 'frame-halo', bubble: 'bubble-rainbow' };
+  people[1]!.look = { name: 'name-neon-pink', font: 'font-pacifico', size: 'size-larger', frame: 'frame-halo', bubble: 'bubble-rainbow', emblem: 'sign-aquarius' };
   people[3]!.look = { name: 'name-lagoon', frame: 'frame-hexagon', bubble: 'bubble-lagoon' };
   people[4]!.look = { name: 'name-gold-leaf', font: 'font-cinzel', frame: 'frame-black-hole', bubble: 'bubble-galaxy', emblem: 'planet-saturn' };
   let next = 10;
@@ -25,6 +26,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     message(me, 72, 'A couple of hours on the Mac mini.'),
     message(people[0]!, 4, 'Nice. I’m going to try mine after work.'),
     { ...message(people[1]!, 2, 'For anyone new: https://orien.network/try/'), link: ogLink },
+    { ...message(people[3]!, 1, ''), gif: tallGif },
+    { ...message(me, 1, ''), gif: squareGif },
   ] };
   room.messages[1]!.earned = 2;
   const inbox: Inbox = { roomRead: 0, name: me.name, me: me.id, room, conversations: [], groups: [] };
@@ -44,7 +47,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     pic(message(me, 9, 'Returning soon to Orien Wallet'), 'sample-2'),
     { ...pic(message(people[0]!, 6, 'This is the spot by the lake'), 'sample-3'), reply_to: { id: park.id, body: park.body, author_name: me.name } },
     pic(message(people[0]!, 5, ''), 'sample-4'),
-    { ...message(me, 3, 'Here’s the link for your brother https://orien.network/try/'), link: ogLink }], true);
+    { ...message(me, 3, 'Here’s the link for your brother https://orien.network/try/'), link: ogLink },
+    { ...message(people[0]!, 2, ''), kind: 'gif', gif: tallGif }], true);
   direct(people[1]!, [message(people[1]!, 90, 'I’ll send the notes this afternoon.')]);
   direct(people[2]!, [message(people[2]!, 1471, 'Coffee tomorrow?'), message(people[2]!, 1470, 'I’m free any time after ten.'),
     message(me, 1450, 'Sounds good. Usual place?'), message(me, 1449, 'I’ll bring the hardware wallet.')]);
@@ -221,6 +225,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     },
     async people(_, term) { return { people: copy(people.filter(p => p.name.includes(term.toLowerCase()))) }; },
     async picture(name) {
+      if (name.startsWith('data:image/')) return name;
       const image = images.get(name);
       if (!image) throw 'not-found';
       return image;
