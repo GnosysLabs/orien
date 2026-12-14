@@ -143,7 +143,17 @@ fn serve(mut stream: std::net::TcpStream, state: Arc<Mutex<State>>) {
         "sendTransaction" => {
             use base64::Engine;
             let tx = base64::engine::general_purpose::STANDARD.decode(params[0].as_str().unwrap_or("")).unwrap_or_default();
-            apply(&mut state, &tx);
+            // As Solana does: a payment may empty a wallet, but not leave it
+            // with some SOL below the minimum.
+            let before = state.balances.clone();
+            let senders = apply(&mut state, &tx);
+            let below = senders.iter().any(|k| state.balances.get(k).is_some_and(|b| *b > 0 && *b < 890_880));
+            if below {
+                state.balances = before;
+                let reply = serde_json::json!({ "jsonrpc": "2.0", "id": 1, "error": { "code": -32002, "message": "Transaction simulation failed: insufficient funds for rent" } }).to_string();
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len());
+                return;
+            }
             let sig = solana::signature_of(&tx);
             state.sent.push(tx);
             serde_json::json!(sig)
@@ -154,8 +164,10 @@ fn serve(mut stream: std::net::TcpStream, state: Arc<Mutex<State>>) {
     let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len());
 }
 
-/// Moves the lamports of any plain System transfers in a legacy transaction.
-fn apply(state: &mut State, tx: &[u8]) {
+/// Moves the lamports of any plain System transfers in a legacy transaction;
+/// returns who sent SOL.
+fn apply(state: &mut State, tx: &[u8]) -> Vec<String> {
+    let mut senders = Vec::new();
     let signers = tx[0] as usize;
     let m = &tx[1 + 64 * signers..];
     let keys = m[3] as usize;
@@ -178,11 +190,13 @@ fn apply(state: &mut State, tx: &[u8]) {
         if b58(&program) == SYSTEM && data.len() == 12 && data[..4] == 2u32.to_le_bytes() {
             let lamports = u64::from_le_bytes(data[4..12].try_into().unwrap());
             let (from, to) = (b58(&key(indexes[0])), b58(&key(indexes[1])));
-            let have = state.balances.entry(from).or_default();
+            let have = state.balances.entry(from.clone()).or_default();
             *have = have.checked_sub(lamports).expect("a transfer of SOL that isn't there");
             *state.balances.entry(to).or_default() += lamports;
+            senders.push(from);
         }
     }
+    senders
 }
 
 // ---- A pretend Market and Orien ------------------------------------------------

@@ -455,8 +455,8 @@ pub fn check_refund(sol: &Solana, refund: &str) -> Result<String> {
     let refund = refund.trim();
     let key = solana::address(refund).map_err(|_| "That is not a SOL address.".to_string())?;
     match orien_swap::sol::payable(sol, &key).map_err(|e| e.to_string())? {
-        None => Err("That address can't receive SOL. Use your own wallet's address, such as the one in Phantom.".into()),
-        Some(0) => Err("That SOL address has never held SOL. Give the address of the SOL wallet you'll pay from.".into()),
+        None => Err("This wallet's Solana address can't receive SOL just now. Try again in a moment.".into()),
+        Some(0) => Err("This wallet's Solana balance is empty. Add SOL to this wallet's Solana address, then try again.".into()),
         Some(_) => Ok(refund.into()),
     }
 }
@@ -612,8 +612,12 @@ pub fn pay_once(sol: &Solana, own: &[u8; 32], to: &Pubkey, to_pay: u64, paid: &m
     if balance < need + FEE {
         return Ok(need + FEE - balance);
     }
+    // Solana refuses a payment that leaves a wallet some SOL but less than
+    // its minimum. Then everything goes: what isn't needed comes back with
+    // the swap's leftovers.
+    let send = send_amount(balance, need, sol.rent(0).map_err(|e| e.to_string())?);
     let (blockhash, last) = sol.blockhash_lifetime().map_err(|e| e.to_string())?;
-    let wire = solana::transaction(&key, &[], &[solana::transfer(&key.pubkey(), to, need)], blockhash).map_err(|e| e.to_string())?;
+    let wire = solana::transaction(&key, &[], &[solana::transfer(&key.pubkey(), to, send)], blockhash).map_err(|e| e.to_string())?;
     // Kept before it is sent, so a crash after sending can't pay twice.
     *paid = Some((solana::signature_of(&wire), last));
     if let Err(error) = sol.send(&wire) {
@@ -621,6 +625,14 @@ pub fn pay_once(sol: &Solana, own: &[u8; 32], to: &Pubkey, to_pay: u64, paid: &m
         return Err(format!("Couldn't send the SOL just now ({error}). Trying again shortly."));
     }
     Ok(0)
+}
+
+/// How much to send for `need` from a wallet holding `balance`: all of it
+/// (less the fee) when paying `need` would leave less than Solana's
+/// `minimum` behind but more than nothing.
+pub fn send_amount(balance: u64, need: u64, minimum: u64) -> u64 {
+    let left = balance.saturating_sub(need + FEE);
+    if left > 0 && left < minimum { balance - FEE } else { need }
 }
 
 /// Pays buy order `id` from the wallet's own Solana balance (`own`), if it
@@ -675,7 +687,7 @@ pub fn payout_problem(sol: &Solana, payout: &str) -> Option<String> {
         return Some("That is not a SOL address.".into());
     };
     match orien_swap::sol::payable(sol, &key) {
-        Ok(None) => Some("That address can't receive SOL. Use your own wallet's address, such as the one in Phantom.".into()),
+        Ok(None) => Some("This wallet's Solana address can't receive SOL just now. Try again in a moment.".into()),
         _ => None,
     }
 }

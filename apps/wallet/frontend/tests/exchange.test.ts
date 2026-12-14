@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  amount, buyProblem, cheapestAsk, planSummary, takeParts, isFinished, Poller, recheckDelay, signInRecheck, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
+  amount, buyProblem, findOrder, cheapestAsk, planSummary, takeParts, isFinished, Poller, recheckDelay, signInRecheck, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
   type Order,
 } from '../src/services/exchange.ts';
 import { offerSales } from '../src/services/market.ts';
@@ -193,4 +193,14 @@ test('posting and withdrawing an offer shows in the list', async () => {
   assert.equal(mine.length, 2);
   await service.cancelOffer(mine[1]!.id, null);
   assert.equal((await service.offers()).filter(o => o.mine).length, 1);
+});
+
+test('a trade page follows a taken offer from its board id to its swap id', () => {
+  const taken = order({ id: 'offer-155', kind: 'offer', offer: 155, stage: 'waiting' });
+  const swap = order({ id: 'bcbd17', kind: 'offer', offer: 155, stage: 'pay' });
+  assert.equal(findOrder([taken], 'offer-155')?.id, 'offer-155');
+  assert.equal(findOrder([swap], 'offer-155')?.id, 'bcbd17');
+  assert.equal(findOrder([swap], 'bcbd17')?.id, 'bcbd17');
+  assert.equal(findOrder([order({ id: 'x', kind: 'book', offer: 155 })], 'offer-155'), undefined);
+  assert.equal(findOrder([], undefined), undefined);
 });

@@ -191,6 +191,9 @@ pub struct AutoPay {
     /// A refund of the buyer's lock sent after its deadline: signature and time sent.
     #[serde(default)]
     pub refund_sent: Option<(String, i64)>,
+    /// Why the last try to pay failed, shown until one works.
+    #[serde(default)]
+    pub failed: Option<String>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -625,7 +628,7 @@ pub fn make_sale(orien: &dyn Orien, cluster: &str, buyer: &str, orn: u64, lampor
 pub fn make_purchase(orien: &dyn Orien, sol: &dyn Sol, cluster: &str, offer: &str, refund: &str, taken: &Taken) -> Result<Kept> {
     let offer = SolOffer::read(offer.trim()).map_err(|e| e.to_string())?;
     if offer.payout == refund.trim() {
-        return Err("That SOL address is the seller's own. Give the address of a different SOL wallet, the one you'll pay from.".into());
+        return Err("This is a sell offer from this same wallet. A wallet can't buy from itself.".into());
     }
     let lock: [u8; 32] = hex::decode(&taken.lock).ok().and_then(|b| b.try_into().ok()).ok_or("a saved key is damaged")?;
     let (mut swap, mut reply): (SolSwap, SolReply) = SolSwap::buy(orien, sol, cluster, &offer, refund.trim()).map_err(|e| e.to_string())?;
@@ -679,7 +682,8 @@ pub fn estimate_to_pay(sol: &Solana, lamports: u64) -> Result<u64> {
 /// What taking one sell offer needs besides the SOL paid for the ORN: the
 /// lock's deposit, the fees and cushion, and the payment's own fee.
 pub fn take_extras(sol: &Solana) -> Result<u64> {
-    Ok(estimate_to_pay(sol, 0)? + FEE)
+    // Solana's minimum stays in the wallet, so paying never has to empty it.
+    Ok(estimate_to_pay(sol, 0)? + FEE + sol.rent(0).map_err(|e| e.to_string())?)
 }
 
 /// The most of `amount` lamports a market buy can spend on ORN when the
@@ -834,38 +838,17 @@ pub fn auto_pay(sol: &Solana, secret: &[u8; 32], link: &mut Link) -> Result<()> 
         return Ok(());
     }
     let to = key_from_hex(&taken.one_time)?.pubkey();
-    let arrived = sol.balance(&to).map_err(|e| e.to_string())?;
-    if arrived >= link.to_pay {
-        link.auto.short_by = 0;
-        return Ok(());
-    }
-    if let Some((signature, last)) = &link.auto.paid {
-        // Sent already: wait for it while it can still land.
-        if sol.transaction_status(signature).ok().flatten().is_some_and(|s| s.error.is_none()) {
-            return Ok(());
+    let mut paid = link.auto.paid.clone();
+    let result = crate::exchange::pay_once(sol, secret, &to, link.to_pay, &mut paid);
+    link.auto.paid = paid;
+    match &result {
+        Ok(short) => {
+            link.auto.short_by = *short;
+            link.auto.failed = None;
         }
-        match sol.finalized_block_height() {
-            Ok(height) if height > *last => {}
-            _ => return Ok(()),
-        }
+        Err(error) => link.auto.failed = Some(error.clone()),
     }
-    let need = link.to_pay - arrived;
-    let balance = sol.balance(&key.pubkey()).map_err(|e| e.to_string())?;
-    if balance < need + FEE {
-        link.auto.short_by = need + FEE - balance;
-        return Ok(());
-    }
-    link.auto.short_by = 0;
-    let (blockhash, last) = sol.blockhash_lifetime().map_err(|e| e.to_string())?;
-    let wire = solana::transaction(&key, &[], &[solana::transfer(&key.pubkey(), &to, need)], blockhash).map_err(|e| e.to_string())?;
-    let signature = solana::signature_of(&wire);
-    // Kept before it is sent, so a crash after sending can't pay twice.
-    link.auto.paid = Some((signature, last));
-    if let Err(error) = sol.send(&wire) {
-        link.auto.paid = None;
-        return Err(format!("Couldn't send the SOL just now ({error}). Trying again shortly."));
-    }
-    Ok(())
+    result.map(|_| ())
 }
 
 /// Gets a buyer's SOL back out of its orien-lock account once the lock's
@@ -1326,7 +1309,21 @@ pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, appro
                 approval::forget(env.dir, link.offer);
             }
         }
-        Ok(views(env.cluster, owner, wallet_file, lists, &mine))
+        let items = mine.as_array().cloned().unwrap_or_default();
+        let approved_offers: Vec<i64> = lists
+            .links
+            .links
+            .iter()
+            .filter(|l| l.selling && l.owner == owner && l.swap.is_none() && !l.finished)
+            .filter(|l| {
+                let item = items.iter().find(|i| i["offer"]["id"].as_i64() == Some(l.offer));
+                let orn = item.and_then(|i| i["offer"]["orn"].as_u64()).unwrap_or(l.orn);
+                approval::approved(env.dir, l.offer, orn, wallet_file).is_some()
+                    || item.and_then(|i| i["offer"]["parent"].as_i64()).is_some_and(|p| approval::approved(env.dir, p, orn, wallet_file).is_some())
+            })
+            .map(|l| l.offer)
+            .collect();
+        Ok(views(env.cluster, owner, wallet_file, lists, &mine, &approved_offers))
     })?;
     Ok(Stepped { views, board_problem })
 }
@@ -1433,7 +1430,7 @@ pub fn offer_of(id: &str) -> Option<i64> {
 }
 
 /// Every offer and SOL swap of this wallet, newest first.
-pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine: &Value) -> Vec<View> {
+pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine: &Value, approved_offers: &[i64]) -> Vec<View> {
     let mut out: Vec<View> = lists.kept.iter().filter(|k| k.swap.cluster == cluster && k.belongs_to(owner, wallet_file)).map(view).collect();
     let items = mine.as_array().cloned().unwrap_or_default();
     let board = |id: i64| items.iter().find(|i| i["offer"]["id"].as_i64() == Some(id));
@@ -1459,8 +1456,12 @@ pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine
                     v
                 }
                 "held" | "swapping" => {
-                    let mut v = blank(offer_id(link.offer), "sell", "approve", orn, lamports, created, "Someone took your offer. Approve to lock the ORN for them.".into());
-                    v.needs_approval = true;
+                    // Approved when posted: the wallet locks the ORN by itself.
+                    // Only an offer posted elsewhere (1.x, the website) asks.
+                    let approved = approved_offers.contains(&link.offer);
+                    let text = if approved { "A buyer took your offer. Locking your ORN for them; nothing to do." } else { "A buyer took your offer. Finish to lock the ORN for them." };
+                    let mut v = blank(offer_id(link.offer), "sell", if approved { "locking" } else { "approve" }, orn, lamports, created, text.into());
+                    v.needs_approval = !approved;
                     v.payout = Some(link.address.clone());
                     v
                 }
@@ -1469,31 +1470,13 @@ pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine
         } else {
             match state {
                 "held" | "swapping" => {
-                    let mut v = blank(
-                        offer_id(link.offer),
-                        "buy",
-                        "waiting",
-                        orn,
-                        lamports,
-                        created,
-                        if link.auto.paid.is_some() {
-                            "Waiting for the seller's wallet to lock their ORN. Your SOL is already paid from this wallet; nothing to do.".into()
-                        } else {
-                            "Waiting for the seller's wallet to lock their ORN. Send the SOL once it says so; sending now is safe, it waits at the address.".into()
-                        },
-                    );
+                    // The wallet pays from its own Solana balance; the text
+                    // is set with the other taken offers below.
+                    let mut v = blank(offer_id(link.offer), "buy", "waiting", orn, lamports, created, String::new());
                     v.refund = Some(link.address.clone());
                     // Cancellable only while nothing is paid and the seller
                     // hasn't started locking: then nobody is left waiting.
                     v.can_cancel = link.swap.is_none() && link.auto.paid.is_none() && state == "held";
-                    if let Some(taken) = &link.taken
-                        && let Ok(key) = key_from_hex(&taken.one_time)
-                    {
-                        let address = solana::text(&key.pubkey());
-                        v.pay_link = Some(pay_link(&address, link.to_pay));
-                        v.pay_address = Some(address);
-                        v.pay_amount = Some(show_sol(link.to_pay));
-                    }
                     v
                 }
                 _ => continue,
@@ -1502,16 +1485,31 @@ pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine
         v.offer = Some(link.offer);
         out.push(v);
     }
-    // A taken offer the wallet pays from its own Solana balance.
-    for v in out.iter_mut().filter(|v| v.role == "buy" && v.stage != "done") {
+    // A taken offer: the wallet pays from its own Solana balance. Its
+    // words and the pay box say exactly where that stands.
+    for v in out.iter_mut().filter(|v| v.role == "buy" && !v.finished) {
         let Some(link) = v.offer.and_then(|o| lists.links.links.iter().find(|l| l.offer == o && l.owner == owner && l.cluster == cluster && l.taken.is_some())) else { continue };
-        if link.auto.paid.is_some() || link.auto.short_by > 0 {
-            v.from_wallet = link.auto.short_by == 0;
-            v.short_by = (link.auto.short_by > 0).then(|| show_sol(link.auto.short_by));
-            if v.from_wallet && v.stage == "pay" {
-                v.stage_text = Some("Paying from your wallet. Nothing to send; this app does it by itself.".into());
-            }
+        if !matches!(v.stage, "waiting" | "pay") {
+            continue;
         }
+        let short = link.auto.short_by > 0;
+        v.from_wallet = !short;
+        v.short_by = short.then(|| show_sol(link.auto.short_by));
+        v.problem = link.auto.failed.clone().or(v.problem.take());
+        let seller = if v.stage == "pay" { "The seller's ORN are locked." } else { "Waiting for the seller's wallet to lock their ORN." };
+        v.stage_text = Some(if short {
+            format!("This wallet's Solana balance is {} SOL short. Add it to this wallet's Solana address and this app pays by itself.", show_sol(link.auto.short_by))
+        } else if link.auto.paid.is_some() {
+            format!("{seller} Your SOL is paid from this wallet; nothing to do.")
+        } else {
+            format!("{seller} Paying from your wallet; nothing to do.")
+        });
+        // Nothing to send by hand: the box shows what the wallet pays, or,
+        // when short, where to add SOL.
+        v.pay_amount = Some(show_sol(if short { link.auto.short_by } else { link.to_pay }));
+        v.pay_address = short.then(|| link.address.clone());
+        v.pay_link = short.then(|| pay_link(&link.address, link.auto.short_by));
+        v.arrived = None;
     }
     // Open offers posted from elsewhere (the website, 1.x), from this wallet.
     for item in &items {

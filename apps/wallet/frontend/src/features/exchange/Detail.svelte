@@ -25,6 +25,7 @@
   let password = $state('');
 
   const buying = $derived(order?.role === 'buy');
+  const offer = $derived(order?.kind === 'offer');
   const selling = $derived(order?.role === 'sell');
   const address = $derived(order?.payAddress && validAddress(order.payAddress, sample()) ? order.payAddress : null);
   const qr = $derived.by(() => {
@@ -36,11 +37,12 @@
       return { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), size: modules * Math.floor(176 / modules) };
     } catch { return null; }
   });
-  const paying = $derived(!!order && buying && order.stage === 'pay');
+  // Paying: a buy order waiting for its SOL, or a taken offer the wallet is
+  // paying (it pays as soon as the offer is taken).
+  const paying = $derived(!!order && buying && (order.stage === 'pay' || (offer && order.stage === 'waiting' && (order.fromWallet || !!order.shortBy))));
   const stopped = $derived(order?.stage === 'cancelled');
   // The checklist: where the order is in it, one line per thing that happens, so every
   // check is ticked as it happens. i < step: done; i === step: under way.
-  const offer = $derived(order?.kind === 'offer');
   const step = $derived.by(() => {
     if (!order) return 0;
     const at = (stages: Record<string, number>, otherwise: number) => stages[order.stage] ?? otherwise;
@@ -145,9 +147,21 @@
           <p class="big"><Mark unit="SOL" size={20}/><b>{shown(order.payAmount)}</b> <small>SOL</small></p>
           <p class="fine">{t('This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.')}</p>
         </aside>
+      {:else if paying && order.shortBy}
+        <aside class="pay">
+          <header><strong>{t('Add SOL to this wallet')}</strong>{#if order.payAmount}<CopyButton text={order.payAmount} label={t('Copy amount')}/>{/if}</header>
+          <p class="big"><Mark unit="SOL" size={20}/><b>{shown(order.payAmount)}</b> <small>SOL</small></p>
+          {#if qr && !qrFailed}
+            <img src={qr.src} alt={t('Payment address') + ' · SOL'} width={qr.size} height={qr.size} onerror={() => qrFailed = true}/>
+          {:else}<p class="fine" role="status">{t('QR code unavailable. Copy the address below.')}</p>{/if}
+          {#if address}
+            <div class="line"><small>{t("to this wallet's Solana address")}</small><CopyButton text={address} label={t('Copy address')}/></div>
+            <code dir="ltr">{address}</code>
+          {/if}
+          <p class="fine">{t("This wallet's Solana balance is short. Once the SOL arrives, this app pays by itself.")}{#if before}{' '}{format('Add it before {0}.', before)}{/if}</p>
+        </aside>
       {:else if paying}
         <aside class="pay">
-          {#if order.shortBy}<p class="problem" role="alert">{format("Add {0} SOL to this wallet's Solana address or send to the address below", shown(order.shortBy))}</p>{/if}
           <header><strong>{t('Send exactly this amount')}</strong>{#if order.payAmount}<CopyButton text={order.payAmount} label={t('Copy amount')}/>{/if}</header>
           <p class="big"><Mark unit="SOL" size={20}/><b>{shown(order.payAmount)}</b> <small>SOL</small></p>
           {#if qr && !qrFailed}

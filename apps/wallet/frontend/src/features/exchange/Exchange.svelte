@@ -6,6 +6,7 @@
   import Dropdown from '../../components/Dropdown.svelte';
   import { display } from '../../preferences.svelte.ts';
   import { dayStats, effective, menu as moneyMenu, ornText, priceIn, type Money, type Row, type Side } from '../../services/market.ts';
+  import type { Order } from '../../services/exchange.ts';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
   import Chart from './Chart.svelte';
   import Detail from './Detail.svelte';
@@ -31,7 +32,12 @@
   const price = (sol: number) => priceIn(sol, shownMoney, session.rates, settings.language);
   const latest = $derived(session.trades[0]);
   const sol = $derived(snapshot.otherAssets?.find(a => a.unit === 'SOL')?.balance ?? null);
-  const order = $derived(detail ? session.order(detail) : undefined);
+  // The page keeps showing the last thing it knew while a refresh is under way,
+  // so it never goes blank mid-trade.
+  let last = $state<{ for: string; order: Order }>();
+  const found = $derived(detail ? session.order(detail) : undefined);
+  $effect(() => { if (detail && found) last = { for: detail, order: found }; });
+  const order = $derived(found ?? (detail && last?.for === detail ? last.order : undefined));
   // The last day of trades: where the price moved, its range and what changed hands.
   const day = $derived(dayStats(session.trades));
   const sign = (n: number) => (n >= 0 ? '+' : '') + n.toFixed(2) + '%';

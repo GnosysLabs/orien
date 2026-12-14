@@ -73,6 +73,14 @@ export function sampleExchange(open = true): OrienExchange {
   const orders: Order[] = [
     { ...base, id: 'sample-buy-pay', role: 'buy', stage: 'pay', orn: '420', sol: '1.3052', created: now() - 600,
       payAddress: fake('paybuy'), payAmount: '1.3052', expiry: now() + 1500, canCancel: true },
+    { ...base, id: 'sample-take-paying', kind: 'offer', offer: 41, role: 'buy', stage: 'waiting', orn: '16.77', sol: '0.0335', fromWallet: true,
+      payAmount: '0.034994', created: now() - 60, canCancel: true, other: 'Northstar',
+      stageText: "Waiting for the seller's wallet to lock their ORN. Paying from your wallet; nothing to do." },
+    { ...base, id: 'sample-take-short', kind: 'offer', offer: 42, role: 'buy', stage: 'pay', orn: '40', sol: '0.08', shortBy: '0.012',
+      payAddress: fake('me'), payAmount: '0.012', created: now() - 120, other: 'Mira Lin',
+      stageText: "This wallet's Solana balance is 0.012 SOL short. Add it to this wallet's Solana address and this app pays by itself." },
+    { ...base, id: 'sample-offer-locking', kind: 'offer', offer: 43, role: 'sell', stage: 'locking', orn: '25', sol: '0.05', payout: fake('me'),
+      created: now() - 30, stageText: 'A buyer took your offer. Locking your ORN for them; nothing to do.' },
     { ...base, id: 'sample-buy-part', role: 'buy', stage: 'open', orn: '600', sol: '2.3', ornBought: '200', arrived: '2.3',
       created: now() - 3 * 3600, canCancel: true },
     { ...base, id: 'sample-buy-live', role: 'buy', stage: 'open', orn: '150', sol: '0.57', arrived: '0.57', created: now() - 5 * 3600, canCancel: true },
@@ -126,7 +134,8 @@ export function sampleExchange(open = true): OrienExchange {
       const id = 'sample-offer-' + (orders.length + 1);
       const payAddress = fake('payoffer' + id);
       orders.unshift({
-        ...base, id, kind: 'offer', role: 'buy', stage: 'pay', fromWallet: true, orn, sol, offer: offerId, payAddress, payAmount: String(+(Number(sol) * 1.02).toFixed(9)), payLink: 'solana:' + payAddress + '?amount=' + sol,
+        ...base, id, kind: 'offer', role: 'buy', stage: 'waiting', fromWallet: true, orn, sol, offer: offerId, payAmount: String(+(Number(sol) * 1.02).toFixed(9)),
+        stageText: "Waiting for the seller's wallet to lock their ORN. Paying from your wallet; nothing to do.",
         expiry: now() + 1800, created: now(), canCancel: true, other: found?.seller ?? null,
       });
       return { id, paidFromWallet: true, payAddress, payLink: 'solana:' + payAddress + '?amount=' + sol, sol, payAmount: String(+(Number(sol) * 1.02).toFixed(9)), orn };

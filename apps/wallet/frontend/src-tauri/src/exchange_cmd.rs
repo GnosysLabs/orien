@@ -984,11 +984,14 @@ pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String,
         if let Some((_, ask)) = read_offers(&ctx.market)?.into_iter().find(|(v, _)| v.id == offer) {
             let need = offers::estimate_to_pay(&ctx.sol, offers::cost_of(&ask, units.min(ask.orn)))? + FEE;
             let balance = ctx.sol.balance(&Keypair::from_secret(&own).pubkey()).map_err(|e| format!("Could not reach Solana: {e}"))?;
-            if balance < need {
+            // Solana keeps a minimum in any wallet it doesn't empty.
+            let minimum = ctx.sol.rent(0).map_err(|e| format!("Could not reach Solana: {e}"))?;
+            if balance.checked_sub(need).is_none_or(|left| left != 0 && left < minimum) {
                 return Err(format!(
-                    "This wallet's Solana balance is {} SOL, and buying this needs about {} SOL. Add SOL to this wallet's Solana address, then try again.",
+                    "This wallet's Solana balance is {} SOL, and buying this needs about {} SOL, with {} SOL left in the wallet as Solana requires. Add SOL to this wallet's Solana address, then try again.",
                     exchange::show_sol(balance),
-                    exchange::show_sol(need)
+                    exchange::show_sol(need),
+                    exchange::show_sol(minimum)
                 ));
             }
         }

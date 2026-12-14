@@ -278,7 +278,7 @@
   "Checking the sell offers…": "売り注文を確認しています…",
   "No sell offer fits this amount": "この数量に合う売り注文はありません",
   "Took {0} of {1} offers so far. {2}": "{1} 件中 {0} 件の注文を取りました。{2}",
-  "Several offers were taken. Pay each one under Open orders.": "複数の注文を取りました。「未約定の注文」でそれぞれ支払ってください。",
+  "Several offers were taken. Add SOL to this wallet's Solana address and it pays the rest by itself.": "複数のオファーを取りました。このウォレットの Solana アドレスに SOL を追加すると、残りは自動で支払われます。",
   "Offer {0} ORN for {1} SOL": "{0} ORN を {1} SOL で売り",
   "On the order book · waiting for a buyer": "板に掲載中 · 買い手を待っています",
   "Cancel swap": "スワップをキャンセル",
@@ -298,9 +298,13 @@
   "Paying from your wallet": "ウォレットから支払い中",
   "Several offers were taken and paid from your wallet.": "複数のオファーを受け、ウォレットから支払いました。",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "このウォレットが自身のSolana残高からSOLを送ります。コピーも送金も不要です。",
-  "Add {0} SOL to this wallet's Solana address or send to the address below": "このウォレットのSolanaアドレスに{0} SOLを追加するか、下のアドレスに送金してください",
+  "Add {0} SOL to this wallet's Solana address": "このウォレットの Solana アドレスに {0} SOL を追加",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "取引所には最新の Orien Wallet が必要です。先にアップデートしてください。すぐに終わり、アプリは自動で再び開きます。",
   "Update to Latest": "最新版にアップデート",
   "Update failed, try again": "アップデートに失敗しました。もう一度お試しください",
-  "A payment or swap is still going. Try again in a minute.": "支払いまたはスワップがまだ進行中です。1分後にもう一度お試しください。"
+  "A payment or swap is still going. Try again in a minute.": "支払いまたはスワップがまだ進行中です。1分後にもう一度お試しください。",
+  "Add SOL to this wallet": "このウォレットに SOL を追加",
+  "to this wallet's Solana address": "このウォレットの Solana アドレスへ",
+  "This wallet's Solana balance is short. Once the SOL arrives, this app pays by itself.": "このウォレットの Solana 残高が足りません。SOL が届くとアプリが自動で支払います。",
+  "Add it before {0}.": "{0} までに追加してください。"
 }

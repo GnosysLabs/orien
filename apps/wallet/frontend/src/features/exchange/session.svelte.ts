@@ -1,4 +1,4 @@
-import { errorText, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order, type SellOffer } from '../../services/exchange.ts';
+import { errorText, findOrder, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order, type SellOffer } from '../../services/exchange.ts';
 import { isFrame, isMoney, mergeTrades, parseRates, parseSales, parseTrades, type Frame, type Money, type Rates, type Sale, type Trade } from '../../services/market.ts';
 
 const saved = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -141,6 +141,6 @@ export class ExchangeSession {
   /** This wallet's own standing offers. */
   get myOffers(): SellOffer[] { return this.offers.filter(o => o.mine); }
   get orders(): Order[] { return this.mine?.orders ?? []; }
-  order = (id: string | undefined) => id ? this.orders.find(o => o.id === id) : undefined;
+  order = (id: string | undefined) => findOrder(this.orders, id);
   get signedIn() { return this.book ? this.book.signedIn : this.mine?.signedIn ?? true; }
 }

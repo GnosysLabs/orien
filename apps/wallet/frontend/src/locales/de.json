@@ -278,7 +278,7 @@
   "Checking the sell offers…": "Verkaufsangebote werden geprüft…",
   "No sell offer fits this amount": "Kein Verkaufsangebot passt zu dieser Menge",
   "Took {0} of {1} offers so far. {2}": "{0} von {1} Angeboten angenommen. {2}",
-  "Several offers were taken. Pay each one under Open orders.": "Mehrere Angebote wurden angenommen. Bezahle jedes unter „Offene Orders“.",
+  "Several offers were taken. Add SOL to this wallet's Solana address and it pays the rest by itself.": "Mehrere Angebote wurden angenommen. Füge SOL zur Solana-Adresse dieser Wallet hinzu, dann bezahlt sie den Rest selbst.",
   "Offer {0} ORN for {1} SOL": "Angebot: {0} ORN für {1} SOL",
   "On the order book · waiting for a buyer": "Im Orderbuch · wartet auf einen Käufer",
   "Cancel swap": "Tausch abbrechen",
@@ -298,9 +298,13 @@
   "Paying from your wallet": "Zahlung aus deiner Wallet",
   "Several offers were taken and paid from your wallet.": "Mehrere Angebote wurden angenommen und aus deiner Wallet bezahlt.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Diese Wallet sendet das SOL aus ihrem eigenen Solana-Guthaben. Du musst nichts kopieren oder senden.",
-  "Add {0} SOL to this wallet's Solana address or send to the address below": "Füge {0} SOL zur Solana-Adresse dieser Wallet hinzu oder sende an die Adresse unten",
+  "Add {0} SOL to this wallet's Solana address": "Füge {0} SOL zur Solana-Adresse dieser Wallet hinzu",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Die Börse braucht die neueste Orien Wallet. Aktualisiere zuerst: Es dauert nur einen Moment, und die App öffnet sich von selbst wieder.",
   "Update to Latest": "Auf neueste Version aktualisieren",
   "Update failed, try again": "Aktualisierung fehlgeschlagen, versuche es erneut",
-  "A payment or swap is still going. Try again in a minute.": "Eine Zahlung oder ein Tausch läuft noch. Versuche es in einer Minute erneut."
+  "A payment or swap is still going. Try again in a minute.": "Eine Zahlung oder ein Tausch läuft noch. Versuche es in einer Minute erneut.",
+  "Add SOL to this wallet": "SOL zu dieser Wallet hinzufügen",
+  "to this wallet's Solana address": "an die Solana-Adresse dieser Wallet",
+  "This wallet's Solana balance is short. Once the SOL arrives, this app pays by itself.": "Das Solana-Guthaben dieser Wallet reicht nicht. Sobald die SOL ankommen, bezahlt die App von selbst.",
+  "Add it before {0}.": "Füge sie vor {0} hinzu."
 }

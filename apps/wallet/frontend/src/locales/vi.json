@@ -278,7 +278,7 @@
   "Checking the sell offers…": "Đang kiểm tra các lệnh bán…",
   "No sell offer fits this amount": "Không có lệnh bán nào phù hợp với số lượng này",
   "Took {0} of {1} offers so far. {2}": "Đã nhận {0} trên {1} lệnh. {2}",
-  "Several offers were taken. Pay each one under Open orders.": "Đã nhận nhiều lệnh. Hãy thanh toán từng lệnh trong Lệnh đang mở.",
+  "Several offers were taken. Add SOL to this wallet's Solana address and it pays the rest by itself.": "Đã nhận nhiều lệnh. Thêm SOL vào địa chỉ Solana của ví này và phần còn lại sẽ tự thanh toán.",
   "Offer {0} ORN for {1} SOL": "Lệnh {0} ORN giá {1} SOL",
   "On the order book · waiting for a buyer": "Trên sổ lệnh · đang chờ người mua",
   "Cancel swap": "Hủy giao dịch hoán đổi",
@@ -298,9 +298,13 @@
   "Paying from your wallet": "Đang thanh toán từ ví của bạn",
   "Several offers were taken and paid from your wallet.": "Nhiều ưu đãi đã được nhận và thanh toán từ ví của bạn.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Ví này gửi SOL từ số dư Solana của chính nó. Không cần sao chép hay gửi gì.",
-  "Add {0} SOL to this wallet's Solana address or send to the address below": "Nạp thêm {0} SOL vào địa chỉ Solana của ví này hoặc gửi đến địa chỉ bên dưới",
+  "Add {0} SOL to this wallet's Solana address": "Thêm {0} SOL vào địa chỉ Solana của ví này",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Sàn giao dịch cần Orien Wallet mới nhất. Hãy cập nhật trước: chỉ mất một lát, và ứng dụng sẽ tự mở lại.",
   "Update to Latest": "Cập nhật bản mới nhất",
   "Update failed, try again": "Cập nhật thất bại, hãy thử lại",
-  "A payment or swap is still going. Try again in a minute.": "Một thanh toán hoặc hoán đổi vẫn đang diễn ra. Hãy thử lại sau một phút."
+  "A payment or swap is still going. Try again in a minute.": "Một thanh toán hoặc hoán đổi vẫn đang diễn ra. Hãy thử lại sau một phút.",
+  "Add SOL to this wallet": "Thêm SOL vào ví này",
+  "to this wallet's Solana address": "đến địa chỉ Solana của ví này",
+  "This wallet's Solana balance is short. Once the SOL arrives, this app pays by itself.": "Số dư Solana của ví này chưa đủ. Khi SOL đến, ứng dụng sẽ tự thanh toán.",
+  "Add it before {0}.": "Thêm trước {0}."
 }

@@ -278,7 +278,7 @@
   "Checking the sell offers…": "Проверяем предложения о продаже…",
   "No sell offer fits this amount": "Ни одно предложение о продаже не подходит под эту сумму",
   "Took {0} of {1} offers so far. {2}": "Принято предложений: {0} из {1}. {2}",
-  "Several offers were taken. Pay each one under Open orders.": "Принято несколько предложений. Оплатите каждое в разделе «Открытые ордера».",
+  "Several offers were taken. Add SOL to this wallet's Solana address and it pays the rest by itself.": "Взято несколько предложений. Пополните Solana-адрес этого кошелька SOL, и остальное оплатится само.",
   "Offer {0} ORN for {1} SOL": "Предложение: {0} ORN за {1} SOL",
   "On the order book · waiting for a buyer": "В стакане · ждёт покупателя",
   "Cancel swap": "Отменить обмен",
@@ -298,9 +298,13 @@
   "Paying from your wallet": "Оплата из вашего кошелька",
   "Several offers were taken and paid from your wallet.": "Несколько предложений приняты и оплачены из вашего кошелька.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Этот кошелёк отправляет SOL со своего баланса Solana. Копировать и отправлять ничего не нужно.",
-  "Add {0} SOL to this wallet's Solana address or send to the address below": "Пополните Solana-адрес этого кошелька на {0} SOL или отправьте на адрес ниже",
+  "Add {0} SOL to this wallet's Solana address": "Пополните Solana-адрес этого кошелька на {0} SOL",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Для биржи нужна последняя версия Orien Wallet. Сначала обновите: это займёт мгновение, и приложение откроется само.",
   "Update to Latest": "Обновить до последней",
   "Update failed, try again": "Не удалось обновить, попробуйте ещё раз",
-  "A payment or swap is still going. Try again in a minute.": "Платёж или обмен ещё идёт. Попробуйте через минуту."
+  "A payment or swap is still going. Try again in a minute.": "Платёж или обмен ещё идёт. Попробуйте через минуту.",
+  "Add SOL to this wallet": "Пополните этот кошелёк SOL",
+  "to this wallet's Solana address": "на Solana-адрес этого кошелька",
+  "This wallet's Solana balance is short. Once the SOL arrives, this app pays by itself.": "На Solana-балансе этого кошелька не хватает средств. Как только SOL поступят, приложение оплатит само.",
+  "Add it before {0}.": "Пополните до {0}."
 }

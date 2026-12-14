@@ -568,7 +568,7 @@ fn a_buyers_take_is_cancellable_before_paying_and_returns_any_sol() {
     let sol = chain.connect();
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
     let shown = |dir: &Path| {
-        with_lists(dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": "held", "orn": 5, "lamports": 5, "created": 100 } }]))))
+        with_lists(dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": "held", "orn": 5, "lamports": 5, "created": 100 } }]), &[])))
             .unwrap()
     };
     let before = shown(&dir);
@@ -596,7 +596,7 @@ fn a_buyers_take_with_a_kept_swap_is_not_cancellable() {
     let sol = chain.connect();
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
     // No buyer's row offers Cancel for a link that has a swap; SOL stays put.
-    let rows = with_lists(&dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([])))).unwrap();
+    let rows = with_lists(&dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([]), &[]))).unwrap();
     assert!(rows.iter().all(|v| !v.can_cancel));
     let _ = cancel_offer(&env, &owner, 9);
     assert_eq!(chain.balance(&refund), 0);
@@ -621,7 +621,7 @@ fn a_take_paid_from_the_wallet_or_already_locked_by_the_seller_is_not_cancellabl
     let sol = chain.connect();
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
     let rows = |state: &str| {
-        with_lists(&dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": state, "orn": 5, "lamports": 5, "created": 100 } }]))))
+        with_lists(&dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": state, "orn": 5, "lamports": 5, "created": 100 } }]), &[])))
             .unwrap()
     };
     assert!(rows("held").iter().all(|v| !v.can_cancel), "paid: no Cancel");
@@ -688,7 +688,7 @@ fn a_wallet_short_of_sol_keeps_the_qr_and_says_how_much_to_add() {
         Ok(())
     })
     .unwrap();
-    let rows = with_lists(&dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": "held", "orn": 5, "lamports": 5, "created": 100 } }])))).unwrap();
+    let rows = with_lists(&dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": "held", "orn": 5, "lamports": 5, "created": 100 } }]), &[]))).unwrap();
     let row = rows.iter().find(|v| v.role == "buy").unwrap();
     assert!(!row.from_wallet && row.short_by.is_some() && row.pay_address.is_some());
 }
@@ -830,4 +830,111 @@ fn a_market_buy_of_the_whole_balance_leaves_room_for_each_offers_fees() {
 
 fn plan_of(asks: &[Ask], lamports: u64) -> Plan {
     plan(asks, By::Sol, lamports, None)
+}
+
+#[test]
+fn a_take_that_would_leave_less_than_solanas_minimum_sends_everything() {
+    let dir = folder("take-rent");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (mut link, own) = own_take(&dir, &w, &owner);
+    let chain = Chain::new();
+    // Paying exactly would leave 100,000 lamports: under Solana's minimum.
+    chain.pay(&own, 50_000_000 + FEE + 100_000);
+    auto_pay(&chain.connect(), &w.solana_devnet_secret(), &mut link).unwrap();
+    assert_eq!(chain.sent(), 1, "paid, not refused by Solana");
+    assert_eq!(chain.balance(&one_time_of(&w, OFFER_BASE + 1)), 50_100_000);
+    assert_eq!(chain.balance(&own), 0);
+    assert!(link.auto.failed.is_none());
+    // With room to spare, only what is needed goes.
+    assert_eq!(crate::exchange::send_amount(60_000_000, 50_000_000, 890_880), 50_000_000);
+    assert_eq!(crate::exchange::send_amount(50_000_000 + FEE, 50_000_000, 890_880), 50_000_000);
+}
+
+/// The buyer's rows for a taken offer, as the board's `state` has it.
+fn buyer_rows(dir: &Path, owner: &str, state: &str) -> Vec<View> {
+    with_lists(dir, |lists| Ok(views("mainnet", owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": state, "orn": 5, "lamports": 5, "created": 100 } }]), &[])))
+        .unwrap()
+        .into_iter()
+        .filter(|v| v.role == "buy")
+        .collect()
+}
+
+const BY_HAND: [&str; 5] = ["Send the SOL", "Send exactly", "send it", "from your SOL wallet", "to the address below"];
+
+#[test]
+fn a_take_the_wallet_pays_never_asks_the_person_to_send_sol() {
+    let dir = folder("take-words");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (link, _) = own_take(&dir, &w, &owner);
+    with_lists(&dir, |lists| {
+        lists.links.links.push(link);
+        Ok(())
+    })
+    .unwrap();
+    for paid in [false, true] {
+        with_lists(&dir, |lists| {
+            lists.links.links[0].auto.paid = paid.then(|| ("sig".into(), 1));
+            Ok(())
+        })
+        .unwrap();
+        for state in ["held", "swapping"] {
+            let row = &buyer_rows(&dir, &owner, state)[0];
+            let text = row.stage_text.clone().unwrap_or_default();
+            assert!(row.from_wallet, "{state}: paid by the wallet");
+            assert!(row.pay_address.is_none() && row.pay_link.is_none(), "{state}: no address to pay by hand");
+            assert!(BY_HAND.iter().all(|w| !text.contains(w)), "{state}: {text}");
+            assert!(text.contains("nothing to do"), "{state}: {text}");
+            assert_eq!(text.contains("Your SOL is paid"), paid);
+        }
+    }
+    // Short: says how much to add to this wallet's own address.
+    with_lists(&dir, |lists| {
+        let l = &mut lists.links.links[0];
+        l.auto.paid = None;
+        l.auto.short_by = 1_000_000;
+        Ok(())
+    })
+    .unwrap();
+    let row = &buyer_rows(&dir, &owner, "held")[0];
+    assert!(!row.from_wallet && row.short_by.as_deref() == Some("0.001"));
+    assert_eq!(row.pay_address.as_deref(), Some(own_take(&dir, &w, &owner).0.address.as_str()));
+    assert!(row.stage_text.as_deref().unwrap_or_default().contains("Add it to this wallet's Solana address"));
+    // A failed try says why.
+    with_lists(&dir, |lists| {
+        let l = &mut lists.links.links[0];
+        l.auto.short_by = 0;
+        l.auto.failed = Some("Couldn't send the SOL just now (down). Trying again shortly.".into());
+        Ok(())
+    })
+    .unwrap();
+    assert!(buyer_rows(&dir, &owner, "held")[0].problem.as_deref().is_some_and(|p| p.starts_with("Couldn't send")));
+}
+
+#[test]
+fn a_sellers_taken_offer_locks_by_itself_when_approved_at_posting() {
+    let dir = folder("sell-held");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let mut link = take_link(&dir, &w, &owner, &[4u8; 32], None);
+    link.selling = true;
+    link.taken = None;
+    with_lists(&dir, |lists| {
+        lists.links.links.push(link);
+        Ok(())
+    })
+    .unwrap();
+    let row = |approved: &[i64]| {
+        with_lists(&dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": "held", "orn": 5, "lamports": 5, "created": 100 } }]), approved)))
+            .unwrap()
+            .into_iter()
+            .find(|v| v.role == "sell")
+            .unwrap()
+    };
+    let approved = row(&[9]);
+    assert!(!approved.needs_approval && approved.stage == "locking");
+    assert!(!approved.stage_text.unwrap().contains("Finish"));
+    let posted_elsewhere = row(&[]);
+    assert!(posted_elsewhere.needs_approval && posted_elsewhere.stage == "approve");
 }

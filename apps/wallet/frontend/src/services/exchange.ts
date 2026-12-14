@@ -250,3 +250,14 @@ export class Poller {
 export function errorText(error: unknown): string {
   return typeof error === 'string' ? error : error instanceof Error ? error.message : 'Something went wrong.';
 }
+
+/** The order a page follows, through every stage: a taken or posted offer is
+ *  listed as "offer-N" until its swap starts, then under the swap's own id. */
+export function findOrder(orders: Order[], id: string | undefined): Order | undefined {
+  if (!id) return undefined;
+  const exact = orders.find(o => o.id === id);
+  if (exact) return exact;
+  const board = /^offer-(\d+)$/.exec(id)?.[1];
+  if (board) return orders.find(o => o.kind === 'offer' && o.offer === Number(board));
+  return undefined;
+}

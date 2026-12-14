@@ -278,7 +278,7 @@
   "Checking the sell offers…": "बिक्री ऑफ़र जाँचे जा रहे हैं…",
   "No sell offer fits this amount": "कोई बिक्री ऑफ़र इस मात्रा से मेल नहीं खाता",
   "Took {0} of {1} offers so far. {2}": "{1} में से {0} ऑफ़र लिए गए। {2}",
-  "Several offers were taken. Pay each one under Open orders.": "कई ऑफ़र लिए गए। हर एक का भुगतान खुले ऑर्डर में करें।",
+  "Several offers were taken. Add SOL to this wallet's Solana address and it pays the rest by itself.": "कई ऑफ़र लिए गए। इस वॉलेट के Solana पते पर SOL जोड़ें, बाकी भुगतान यह अपने आप करेगा।",
   "Offer {0} ORN for {1} SOL": "{1} SOL के लिए {0} ORN का ऑफ़र",
   "On the order book · waiting for a buyer": "ऑर्डर बुक पर · खरीदार की प्रतीक्षा",
   "Cancel swap": "स्वैप रद्द करें",
@@ -298,9 +298,13 @@
   "Paying from your wallet": "आपके वॉलेट से भुगतान हो रहा है",
   "Several offers were taken and paid from your wallet.": "कई ऑफ़र लिए गए और आपके वॉलेट से चुकाए गए।",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "यह वॉलेट अपने Solana बैलेंस से SOL भेजता है। कुछ कॉपी या भेजना नहीं है।",
-  "Add {0} SOL to this wallet's Solana address or send to the address below": "इस वॉलेट के Solana पते में {0} SOL जोड़ें या नीचे दिए पते पर भेजें",
+  "Add {0} SOL to this wallet's Solana address": "इस वॉलेट के Solana पते पर {0} SOL जोड़ें",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "एक्सचेंज के लिए सबसे नया Orien Wallet चाहिए। पहले अपडेट करें: इसमें बस एक पल लगता है, और ऐप अपने आप फिर से खुल जाता है।",
   "Update to Latest": "नवीनतम में अपडेट करें",
   "Update failed, try again": "अपडेट विफल हुआ, फिर से कोशिश करें",
-  "A payment or swap is still going. Try again in a minute.": "कोई भुगतान या स्वैप अभी चल रहा है। एक मिनट में फिर कोशिश करें।"
+  "A payment or swap is still going. Try again in a minute.": "कोई भुगतान या स्वैप अभी चल रहा है। एक मिनट में फिर कोशिश करें।",
+  "Add SOL to this wallet": "इस वॉलेट में SOL जोड़ें",
+  "to this wallet's Solana address": "इस वॉलेट के Solana पते पर",
+  "This wallet's Solana balance is short. Once the SOL arrives, this app pays by itself.": "इस वॉलेट का Solana बैलेंस कम है। SOL आते ही ऐप अपने आप भुगतान करेगा।",
+  "Add it before {0}.": "{0} से पहले जोड़ें।"
 }

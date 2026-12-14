@@ -278,7 +278,7 @@
   "Checking the sell offers…": "Memeriksa penawaran jual…",
   "No sell offer fits this amount": "Tidak ada penawaran jual yang cocok dengan jumlah ini",
   "Took {0} of {1} offers so far. {2}": "{0} dari {1} penawaran diambil. {2}",
-  "Several offers were taken. Pay each one under Open orders.": "Beberapa penawaran diambil. Bayar masing-masing di Pesanan terbuka.",
+  "Several offers were taken. Add SOL to this wallet's Solana address and it pays the rest by itself.": "Beberapa penawaran diambil. Tambahkan SOL ke alamat Solana dompet ini dan sisanya dibayar otomatis.",
   "Offer {0} ORN for {1} SOL": "Penawaran {0} ORN seharga {1} SOL",
   "On the order book · waiting for a buyer": "Di buku pesanan · menunggu pembeli",
   "Cancel swap": "Batalkan swap",
@@ -298,9 +298,13 @@
   "Paying from your wallet": "Membayar dari dompet Anda",
   "Several offers were taken and paid from your wallet.": "Beberapa penawaran diambil dan dibayar dari dompet Anda.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Dompet ini mengirim SOL dari saldo Solana-nya sendiri. Tidak ada yang perlu disalin atau dikirim.",
-  "Add {0} SOL to this wallet's Solana address or send to the address below": "Tambahkan {0} SOL ke alamat Solana dompet ini atau kirim ke alamat di bawah",
+  "Add {0} SOL to this wallet's Solana address": "Tambahkan {0} SOL ke alamat Solana dompet ini",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Bursa memerlukan Orien Wallet terbaru. Perbarui dulu: hanya sebentar, dan aplikasi terbuka lagi dengan sendirinya.",
   "Update to Latest": "Perbarui ke terbaru",
   "Update failed, try again": "Pembaruan gagal, coba lagi",
-  "A payment or swap is still going. Try again in a minute.": "Pembayaran atau swap masih berjalan. Coba lagi sebentar lagi."
+  "A payment or swap is still going. Try again in a minute.": "Pembayaran atau swap masih berjalan. Coba lagi sebentar lagi.",
+  "Add SOL to this wallet": "Tambahkan SOL ke dompet ini",
+  "to this wallet's Solana address": "ke alamat Solana dompet ini",
+  "This wallet's Solana balance is short. Once the SOL arrives, this app pays by itself.": "Saldo Solana dompet ini kurang. Begitu SOL masuk, aplikasi membayar sendiri.",
+  "Add it before {0}.": "Tambahkan sebelum {0}."
 }

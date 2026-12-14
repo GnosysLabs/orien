@@ -278,7 +278,7 @@
   "Checking the sell offers…": "Satış teklifleri kontrol ediliyor…",
   "No sell offer fits this amount": "Bu miktara uyan satış teklifi yok",
   "Took {0} of {1} offers so far. {2}": "{1} tekliften {0} tanesi alındı. {2}",
-  "Several offers were taken. Pay each one under Open orders.": "Birden çok teklif alındı. Her birinin ödemesini Açık emirler bölümünde yap.",
+  "Several offers were taken. Add SOL to this wallet's Solana address and it pays the rest by itself.": "Birden fazla teklif alındı. Bu cüzdanın Solana adresine SOL ekleyin, gerisini kendisi öder.",
   "Offer {0} ORN for {1} SOL": "{0} ORN için {1} SOL teklifi",
   "On the order book · waiting for a buyer": "Emir defterinde · alıcı bekliyor",
   "Cancel swap": "Takası iptal et",
@@ -298,9 +298,13 @@
   "Paying from your wallet": "Cüzdanınızdan ödeniyor",
   "Several offers were taken and paid from your wallet.": "Birden çok teklif alındı ve cüzdanınızdan ödendi.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Bu cüzdan SOL'u kendi Solana bakiyesinden gönderir. Kopyalanacak veya gönderilecek bir şey yok.",
-  "Add {0} SOL to this wallet's Solana address or send to the address below": "Bu cüzdanın Solana adresine {0} SOL ekleyin veya aşağıdaki adrese gönderin",
+  "Add {0} SOL to this wallet's Solana address": "Bu cüzdanın Solana adresine {0} SOL ekleyin",
   "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Borsa, en yeni Orien Wallet'ı gerektirir. Önce güncelleyin: bir dakika sürer ve uygulama kendiliğinden yeniden açılır.",
   "Update to Latest": "En yeniye güncelle",
   "Update failed, try again": "Güncelleme başarısız, tekrar deneyin",
-  "A payment or swap is still going. Try again in a minute.": "Bir ödeme veya takas hâlâ sürüyor. Bir dakika sonra tekrar deneyin."
+  "A payment or swap is still going. Try again in a minute.": "Bir ödeme veya takas hâlâ sürüyor. Bir dakika sonra tekrar deneyin.",
+  "Add SOL to this wallet": "Bu cüzdana SOL ekleyin",
+  "to this wallet's Solana address": "bu cüzdanın Solana adresine",
+  "This wallet's Solana balance is short. Once the SOL arrives, this app pays by itself.": "Bu cüzdanın Solana bakiyesi yetersiz. SOL gelir gelmez uygulama kendisi öder.",
+  "Add it before {0}.": "{0} saatinden önce ekleyin."
 }

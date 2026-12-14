@@ -48,10 +48,13 @@ export function stageLine(order: Order, d: Display): string {
   const whole = Number(toUnits(order.orn) ?? 0n);
   if (order.stage === 'cancelled') return t('Stopped');
   if (order.kind === 'offer' && order.stage === 'open' && order.role !== 'buy') return t('Posted · waiting for a buyer. It can be taken while this wallet is open.');
-  if (order.kind === 'offer' && order.stageText && !(order.role === 'buy' && order.stage === 'pay')) return order.stageText;
+  if (order.kind === 'offer' && order.stageText) return order.stageText;
   if (order.role === 'buy') {
     switch (order.stage) {
-      case 'pay': if (order.fromWallet) return t('Paying from your wallet'); return format('Your turn: send {0} SOL to fund', shown(order.payAmount ?? order.sol));
+      case 'pay':
+        if (order.shortBy) return format("Add {0} SOL to this wallet's Solana address", shown(order.shortBy));
+        if (order.fromWallet) return t('Paying from your wallet');
+        return format('Your turn: send {0} SOL to fund', shown(order.payAmount ?? order.sol));
       case 'opening': case 'registering': return t('Locking on Solana');
       case 'open': return bought > 0 && bought < whole
         ? format('{0} of {1} ORN bought · the rest live on order book', shown(order.ornBought), shown(order.orn))
@@ -76,3 +79,4 @@ export function stageLine(order: Order, d: Display): string {
 export function offerTitle(offer: Pick<SellOffer, 'orn' | 'sol'>, d: Display): string {
   return d.format('Offer {0} ORN for {1} SOL', shown(offer.orn), solShort(offer.sol));
 }
+

@@ -255,7 +255,7 @@
           await session.untilKnown(taken[0]!.id);
           if (error) { const f = exchangeFailure(errorText(error), t); if (f.ask) asking = true; }
           if (error) issue = format('Took {0} of {1} offers so far. {2}', taken.length, parts.length, exchangeFailure(errorText(error), t).text);
-          else if (taken.length > 1) notice = taken.every(x => x.paidFromWallet) ? t('Several offers were taken and paid from your wallet.') : t('Several offers were taken. Pay each one under Open orders.');
+          else if (taken.length > 1) notice = taken.every(x => x.paidFromWallet) ? t('Several offers were taken and paid from your wallet.') : t("Several offers were taken. Add SOL to this wallet's Solana address and it pays the rest by itself.");
           void session.refresh();
           if (!error) done(taken.map(x => x.id));
         } else throw error;
