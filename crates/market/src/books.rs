@@ -37,6 +37,20 @@ const CLAIM_MARGIN_SECONDS: i64 = 600;
 const STUCK_GRACE_SECONDS: i64 = 120;
 
 /// Whether a part in `state` with `deadline` is stuck at time `t`, and not said yet.
+/// What became of a part whose ORN were claimed for the buyer, once it is
+/// gone from Solana: its SOL can only be claimed before its deadline and
+/// only released after it. `seen` is its deadline and when it was last
+/// seen there; `t` is Solana's time now. "unsure" when it was last seen
+/// before the deadline and is noticed gone after it.
+fn gone_after_orn_claimed(seen: Option<(i64, i64)>, t: i64) -> &'static str {
+    match seen {
+        None => "done", // seen before this was kept: as it was
+        Some((deadline, at)) if at >= deadline => "released",
+        Some((deadline, _)) if t < deadline => "done",
+        Some(_) => "unsure",
+    }
+}
+
 fn part_stuck(state: &str, deadline: i64, t: i64, alerted: bool) -> bool {
     !alerted && matches!(state, "reserved" | "filled") && t > deadline + STUCK_GRACE_SECONDS
 }
@@ -340,7 +354,28 @@ impl Store {
         if !has {
             self.db.execute("ALTER TABLE book_parts ADD COLUMN late_alerted INTEGER", [])?;
         }
+        // The part's deadline on Solana and when it was last seen there,
+        // so a part that is gone can be told claimed from released.
+        let has: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('book_parts') WHERE name = 'seen_deadline'", [], |r| r.get(0))?;
+        if !has {
+            self.db.execute("ALTER TABLE book_parts ADD COLUMN seen_deadline INTEGER", [])?;
+            self.db.execute("ALTER TABLE book_parts ADD COLUMN seen_at INTEGER", [])?;
+        }
         Ok(())
+    }
+
+    fn seen_book_part(&self, id: i64, deadline: i64, at: i64) -> Result<()> {
+        self.db.execute("UPDATE book_parts SET seen_deadline = ?2, seen_at = ?3 WHERE id = ?1", params![id, deadline, at])?;
+        Ok(())
+    }
+
+    fn book_part_seen(&self, id: i64) -> Result<Option<(i64, i64)>> {
+        Ok(self.db.query_row("SELECT seen_deadline, seen_at FROM book_parts WHERE id = ?1", [id], |r| {
+            Ok(match (r.get::<_, Option<i64>>(0)?, r.get::<_, Option<i64>>(1)?) {
+                (Some(d), Some(a)) => Some((d, a)),
+                _ => None,
+            })
+        })?)
     }
 
     fn book_part_late_alerted(&self, id: i64) -> Result<bool> {
@@ -621,7 +656,7 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
             // Closed: filled to the end, cancelled or expired.
             for part in &parts {
                 match part.state.as_str() {
-                    "orn_claimed" => app.store_lock().set_book_part(part.id, "done")?,
+                    "orn_claimed" => orn_claimed_gone(app, &order, part, t)?,
                     "reserved" | "filled" => app.store_lock().set_book_part(part.id, "released")?,
                     _ => {}
                 }
@@ -640,6 +675,9 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
         }
         for part in &parts {
             let on_chain = acct.parts.iter().find(|p| p.index == part.index);
+            if let Some(p) = on_chain {
+                app.store_lock().seen_book_part(part.id, p.deadline, t)?;
+            }
             match (part.state.as_str(), on_chain) {
                 // Never reached Solana: given up after a while.
                 ("reserved", None) if now() > part.created + FILL_LANDS_SECONDS && acct.used & (1u64 << part.index) == 0 => {
@@ -693,7 +731,7 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
                         notify(app, &order, part);
                     }
                 }
-                ("orn_claimed", None) => app.store_lock().set_book_part(part.id, "done")?,
+                ("orn_claimed", None) => orn_claimed_gone(app, &order, part, t)?,
                 _ => {}
             }
         }
@@ -714,6 +752,25 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
         }
     }
     Ok(settled)
+}
+
+/// A part whose ORN went to the buyer is gone from Solana: done if its SOL
+/// was claimed for the seller; if it went back to the buyer, the seller
+/// was not paid, and the founder is told at once.
+fn orn_claimed_gone(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPart, t: i64) -> Result<()> {
+    let seen = app.store_lock().book_part_seen(part.id)?;
+    match gone_after_orn_claimed(seen, t) {
+        "done" => app.store_lock().set_book_part(part.id, "done")?,
+        why => {
+            app.store_lock().set_book_part(part.id, "released")?;
+            let sure = if why == "unsure" { " (it may have been claimed just before; check Solana)" } else { "" };
+            app.alerts().event(format!(
+                "🔴 Buy order #{}: part {} ({} ORN) was claimed for the buyer but its {} lamports went back to the buyer, not to the seller {}{sure}",
+                order.id, part.id, crate::store::orn(part.orn), part.lamports, part.seller_sol
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn notify(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPart) {
@@ -763,6 +820,11 @@ mod stuck_tests {
         assert!(part_stuck("filled", d, d + 500, false));
         assert!(!part_stuck("filled", d, d + 500, true), "said already");
         assert!(!part_stuck("orn_claimed", d, d + 500, false));
+        // Gone from Solana after its ORN were claimed for the buyer.
+        assert_eq!(gone_after_orn_claimed(None, d + 10), "done", "kept before deadlines were");
+        assert_eq!(gone_after_orn_claimed(Some((d, d - 30)), d - 5), "done", "only a claim takes it before the deadline");
+        assert_eq!(gone_after_orn_claimed(Some((d, d + 3)), d + 9), "released", "still there after the deadline: released");
+        assert_eq!(gone_after_orn_claimed(Some((d, d - 2)), d + 4), "unsure");
         assert!(!part_stuck("done", d, d + 500, false));
         assert!(!part_stuck("reserved", d, d - 5, false), "before the deadline");
     }
