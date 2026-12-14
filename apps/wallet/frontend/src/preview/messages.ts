@@ -5,7 +5,7 @@ import { chatKey, type Action, type Chat, type Envelope, type Group, type Result
 // Entirely in memory. The preview has no native messaging commands or network access.
 export function sampleMessenger(): Messenger & { sharePost(post: Post, body: string): number } {
   const copy = <T,>(value: T): T => value == null ? value : JSON.parse(JSON.stringify(value));
-  const me = { id: 1, name: 'rowan', verified: true, banned: false, moderator: true, admin: true };
+  const me = { id: 1, name: 'rowan', verified: true, banned: false, moderator: true, admin: true, look: { name: 'name-mint', frame: 'frame-mint' } };
   const people: Person[] = ['mira', 'alex_m', 'river', 'jules', 'jonah', 'liam', 'lena'].map((name, index) => ({ name, id: index + 2 }));
   // A few looks from the Rays shop, so chats show frames, name colours and bubbles.
   people[0]!.look = { name: 'name-aurora', frame: 'frame-eclipse', bubble: 'bubble-sweep', emblem: 'sign-leo' };
@@ -33,7 +33,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     const conversation = { id: person.id, with: person.id, with_name: person.name, unread, blocked: false,
       updated: last?.created ?? now, last };
     inbox.conversations.push(conversation);
-    threads.set('direct:' + person.id, { messages, conversation, me: me.id });
+    // As the server does: a direct chat names only ids, with both sides' looks.
+    threads.set('direct:' + person.id, { messages: messages.map(m => ({ ...m, author: undefined })), conversation, me: me.id,
+      looks: { [me.id]: me.look, [person.id]: person.look ?? null } });
   }
   const pic = (m: Message, name: string) => ({ ...m, pictures: [{ name, width: 320, height: 200 }] });
   const park = message(me, 97, 'Want to meet at the park before dinner?');
@@ -43,7 +45,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     pic(message(people[0]!, 5, ''), 'sample-4'),
     { ...message(me, 3, 'Here’s the link for your brother https://orien.network/try/'), link: ogLink }], true);
   direct(people[1]!, [message(people[1]!, 90, 'I’ll send the notes this afternoon.')]);
-  direct(people[2]!, [message(people[2]!, 1470, 'Coffee tomorrow?'), message(me, 1450, 'Sounds good. Usual place?')]);
+  direct(people[2]!, [message(people[2]!, 1471, 'Coffee tomorrow?'), message(people[2]!, 1470, 'I’m free any time after ten.'),
+    message(me, 1450, 'Sounds good. Usual place?'), message(me, 1449, 'I’ll bring the hardware wallet.')]);
   direct(people[3]!, [message(people[3]!, 3280, 'Just got home. Thanks again!')]);
   const last = message(people[4]!, 45, 'The build is ready to try.');
   const group = { id: 2, name: 'Weekend projects', count: 4, last, updated: last.created, unread: true };
@@ -238,7 +241,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       }
       sent.mentions = people.filter(person => body.includes('@' + person.name));
       const quote = data.messages.find(m => m.id === replyTo);
-      if (quote) sent.reply_to = { id: quote.id, body: quote.body, author_name: quote.author!.name };
+      const writer = quote && (quote.author ?? [me, ...people].find(p => p.id === quote.sender));
+      if (quote) sent.reply_to = { id: quote.id, body: quote.body, author_name: writer?.name ?? '' };
+      if (chat.kind === 'direct') delete sent.author;
       append(chat, sent);
       return { id: sent.id, conversation: data.conversation?.id };
     },
