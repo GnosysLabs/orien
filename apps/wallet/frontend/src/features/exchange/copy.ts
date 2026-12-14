@@ -1,4 +1,5 @@
 import type { Display } from '../../preferences.svelte.ts';
+import { engineText } from './engine.ts';
 import { shown, type Order, type SellOffer } from '../../services/exchange.ts';
 import { effective, money, rateOf, type Money, type Rates } from '../../services/market.ts';
 import { toUnits } from '../../services/staking.ts';
@@ -9,13 +10,14 @@ export const sample = () => import.meta.env.MODE !== 'desktop';
 /** What the wallet answers when a newer Orien Wallet is out: swaps need the newest (as in 1.x). */
 export const NEEDS_UPDATE = 'The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.';
 
-export function exchangeFailure(error: string, t: Display['t']): { ask: boolean; text: string; update?: boolean } {
+export function exchangeFailure(error: string, d: Display): { ask: boolean; text: string; update?: boolean } {
+  const { t } = d;
   if (error === NEEDS_UPDATE || error.endsWith(NEEDS_UPDATE)) return { ask: false, update: true, text: t(NEEDS_UPDATE) };
   if (error === 'password: needed') return { ask: true, text: t('This wallet has a password. Type it to go on.') };
   if (error === 'password: wrong') return { ask: true, text: t("That is not this wallet's password.") };
   if (error === 'signed-out') return { ask: false, text: t('Sign in to Orien Network under Community to use the exchange.') };
   if (error === 'locked') return { ask: false, text: t('Unlock your wallet to continue.') };
-  return { ask: false, text: error };
+  return { ask: false, text: engineText(error, d) };
 }
 
 /** When to look again quickly: the order is moving. */
@@ -42,13 +44,44 @@ export function orderTitle(order: Order, d: Display): string {
 }
 
 /** Where an order stands, in a line. */
-export function stageLine(order: Order, d: Display): string {
+/** A swap over a sell offer, in a few words for the orders table (the full sentence is on its page). */
+function offerShort(order: Order, d: Display): string | null {
   const { t, format } = d;
+  if (order.role === 'buy') {
+    switch (order.stage) {
+      case 'waiting': return order.shortBy ? format("Add {0} SOL to this wallet's Solana address", shown(order.shortBy)) : t('Waiting for the seller');
+      case 'pay': return order.shortBy ? format("Add {0} SOL to this wallet's Solana address", shown(order.shortBy)) : t('Paying from your wallet');
+      case 'locking': return t('Locking your SOL');
+      case 'confirming': return t('Waiting for the seller');
+      case 'claim': return t('Claiming your ORN');
+      case 'refunding': return t('Sending your SOL back');
+      case 'done': return t('Done · ORN in your wallet');
+      default: return null;
+    }
+  }
+  switch (order.stage) {
+    case 'open': return t('On the swap board');
+    case 'approve': return t('Approve to finish your swap');
+    case 'locking': return t('Locking your ORN');
+    case 'reply': case 'paying': return t('Waiting for the buyer');
+    case 'claiming': return t('Taking the SOL');
+    case 'done': return t('Done · SOL in your Solana balance');
+    default: return null;
+  }
+}
+
+/** Where an order stands: in a few words with `short` (the orders table), else in full. */
+export function stageLine(order: Order, d: Display, short = false): string {
+  const { t, format } = d;
+  if (short && order.kind === 'offer' && order.stage !== 'cancelled') {
+    const brief = offerShort(order, d);
+    if (brief) return brief;
+  }
   const bought = order.ornBought ? Number(toUnits(order.ornBought) ?? 0n) : 0;
   const whole = Number(toUnits(order.orn) ?? 0n);
   if (order.stage === 'cancelled') return t('Stopped');
-  if (order.kind === 'offer' && order.stage === 'open' && order.role !== 'buy') return t('Posted · waiting for a buyer. It can be taken while this wallet is open.');
-  if (order.kind === 'offer' && order.stageText) return order.stageText;
+  if (order.kind === 'offer' && order.stage === 'open' && order.role !== 'buy') return t('Posted · waiting for a buyer. It can be taken while Orien Wallet is running.');
+  if (order.kind === 'offer' && order.stageText) return engineText(order.stageText, d);
   if (order.role === 'buy') {
     switch (order.stage) {
       case 'pay':
@@ -71,7 +104,7 @@ export function stageLine(order: Order, d: Display): string {
     case 'settling': return t('Filled · settling (~1 min)');
     case 'done': return t('Done · SOL in your Solana balance');
     case 'cancelling': return t('Cancelling · returning SOL');
-    default: return t('Locking your ORN');
+    default: return order.needsApproval ? t('Approve to finish your swap') : t('Locking your ORN');
   }
 }
 

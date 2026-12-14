@@ -88,8 +88,19 @@ fn notify(_: &str) {}
 /// The app icon's badge: how many exchange orders need the person (none: no badge).
 pub fn badge(app: &AppHandle, count: usize) {
     use tauri::Manager;
+    static LAST: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let before = LAST.swap(count, std::sync::atomic::Ordering::Relaxed);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.set_badge_count((count > 0).then_some(count as i64));
+        // Windows has no number on the taskbar button: it flashes instead
+        // when something new needs the person, and stops once nothing does.
+        if cfg!(windows) {
+            if count > before {
+                let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
+            } else if count == 0 && before > 0 {
+                let _ = window.request_user_attention(None);
+            }
+        }
     }
 }
 

@@ -62,7 +62,15 @@ fn why(v: &View) -> String {
 /// `board_read`: the swap board answered this time (without it an offer
 /// missing from the rows may only be unread). `first`: nothing was ever
 /// told here, so this look only learns.
+#[cfg(test)]
 pub fn news(told: &mut Told, rows: &[View], board_read: bool, first: bool, now: u64) -> Vec<String> {
+    news_in(told, rows, &BTreeMap::new(), board_read, first, now)
+}
+
+/// `news`, with `batches`: which market order (one approval, several
+/// offers) each row belongs to. Such an order is told once, when all its
+/// parts have finished, as 1.x's `swapGroup`.
+pub fn news_in(told: &mut Told, rows: &[View], batches: &BTreeMap<String, String>, board_read: bool, first: bool, now: u64) -> Vec<String> {
     let mut out = Vec::new();
     let mut say = |told: &mut Told, key: String, text: String| {
         // What still needs the person is said again every 10 minutes, as 1.x.
@@ -86,12 +94,20 @@ pub fn news(told: &mut Told, rows: &[View], board_read: bool, first: bool, now: 
         {
             let who = v.other.as_deref().unwrap_or("Someone");
             let taken = format!("{who} took your offer to sell {} ORN.", v.orn);
-            let text = if v.needs_approval {
-                format!("{taken} Open Orien Wallet and approve to lock your ORN for them.")
+            if v.needs_approval {
+                // Said again every 10 minutes while it waits for the person.
+                say(told, format!("approve:taken:{id}"), format!("{taken} Open Orien Wallet and approve to lock your ORN for them."));
+                told.said.entry(format!("taken:{id}")).or_insert(now);
             } else {
-                format!("{taken} Your wallet is locking the ORN for them.")
-            };
-            say(told, format!("taken:{id}"), text);
+                say(told, format!("taken:{id}"), format!("{taken} Your wallet is locking the ORN for them."));
+            }
+        }
+        // A part of a market order: told with the rest of it, below.
+        if batch_of(batches, v).is_some() && matches!(v.stage, "done" | "cancelled") {
+            if v.stage == "done" {
+                told.said.entry(format!("done:{}", v.id)).or_insert(now);
+            }
+            continue;
         }
         match v.stage {
             "done" => {
@@ -157,6 +173,26 @@ pub fn news(told: &mut Told, rows: &[View], board_read: bool, first: bool, now: 
         told.withdrawn_here.retain(|id| now_open.contains_key(id));
         told.open = now_open;
     }
+    // Market orders whose parts have all finished: one line each.
+    let mut groups: Vec<&String> = batches.values().collect();
+    groups.sort();
+    groups.dedup();
+    for batch in groups {
+        let parts: Vec<&View> = rows.iter().filter(|v| batch_of(batches, v) == Some(batch)).collect();
+        if parts.is_empty() || parts.iter().any(|v| !matches!(v.stage, "done" | "cancelled")) {
+            continue;
+        }
+        let done: Vec<&&View> = parts.iter().filter(|v| v.stage == "done").collect();
+        let (orn, sol) = done.iter().fold((0.0, 0.0), |(o, s), v| (o + number(&v.orn), s + number(&v.sol)));
+        let text = if done.is_empty() {
+            format!("Your order stopped.{}", why(parts[0]))
+        } else if parts[0].role == "sell" {
+            format!("Sold {} ORN for {} SOL. It's in your Solana balance.", amount(orn, 4), amount(sol, 6))
+        } else {
+            format!("Bought {} ORN for {} SOL. They're in your wallet.", amount(orn, 4), amount(sol, 6))
+        };
+        say(told, format!("group:{batch}"), text);
+    }
     if !bought.is_empty() && !first {
         let (orn, sol) = bought.iter().fold((0.0, 0.0), |(o, s), (a, b)| (o + a, s + b));
         out.push(format!("Bought {} ORN for {} SOL. They're in your wallet.", amount(orn, 4), amount(sol, 6)));
@@ -185,6 +221,39 @@ pub fn with_told<R>(dir: &Path, owner: &str, work: impl FnOnce(&mut Told, bool) 
         let _ = orien_net::store::write_replacing(&file(dir), text.as_bytes(), true);
     }
     result
+}
+
+/// The market order a row is part of: by its own id, or, for a swap over
+/// a taken offer, the offer's.
+fn batch_of<'a>(batches: &'a BTreeMap<String, String>, v: &View) -> Option<&'a String> {
+    batches.get(&v.id).or_else(|| v.offer.and_then(|o| batches.get(&super::offers::offer_id(o))))
+}
+
+fn batches_file(dir: &Path) -> PathBuf {
+    dir.join("exchange-batches.json")
+}
+
+/// Order `id` is a part of the market order `batch`.
+pub fn record_batch(dir: &Path, id: &str, batch: &str) {
+    let _held = FILE.lock().unwrap_or_else(|p| p.into_inner());
+    let mut all: BTreeMap<String, (String, u64)> = std::fs::read(batches_file(dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let now = super::now();
+    all.retain(|_, (_, at)| now.saturating_sub(*at) < 30 * 24 * 3600);
+    all.insert(id.to_string(), (batch.to_string(), now));
+    if let Ok(text) = serde_json::to_string(&all) {
+        let _ = orien_net::store::write_replacing(&batches_file(dir), text.as_bytes(), true);
+    }
+}
+
+/// Which market order each part belongs to. A batch of one isn't grouped.
+pub fn batches(dir: &Path) -> BTreeMap<String, String> {
+    let _held = FILE.lock().unwrap_or_else(|p| p.into_inner());
+    let all: BTreeMap<String, (String, u64)> = std::fs::read(batches_file(dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let mut count: BTreeMap<&str, usize> = BTreeMap::new();
+    for (batch, _) in all.values() {
+        *count.entry(batch).or_default() += 1;
+    }
+    all.iter().filter(|(_, (b, _))| count.get(b.as_str()).copied().unwrap_or(0) > 1).map(|(id, (b, _))| (id.clone(), b.clone())).collect()
 }
 
 /// The person took offer `id` down here: not told back to them.
@@ -230,6 +299,24 @@ mod tests {
             from_wallet: false,
             short_by: None,
         }
+    }
+
+    #[test]
+    fn a_market_order_is_told_once_when_all_its_parts_are_done() {
+        let mut told = Told::default();
+        let batches: BTreeMap<String, String> = [("part-1".to_string(), "b".to_string()), ("part-2".to_string(), "b".to_string()), ("offer-7".to_string(), "c".to_string()), ("offer-8".to_string(), "c".to_string())].into();
+        news_in(&mut told, &[], &batches, true, true, 100);
+        // Sells: one part done, one still going: nothing yet.
+        let (mut a, b) = (row("part-1", "book", "sell", "done", None), row("part-2", "book", "sell", "reporting", None));
+        a.finished = true;
+        assert!(news_in(&mut told, &[a.clone(), b], &batches, true, false, 110).is_empty());
+        let mut b = row("part-2", "book", "sell", "done", None);
+        b.finished = true;
+        assert_eq!(news_in(&mut told, &[a.clone(), b.clone()], &batches, true, false, 120), vec!["Sold 2,000 ORN for 1 SOL. It's in your Solana balance.".to_string()]);
+        assert!(news_in(&mut told, &[a, b], &batches, true, false, 130).is_empty(), "once");
+        // Buys, the swaps keeping their offers' numbers; one part stopped.
+        let (x, y) = (row("swap-1", "offer", "buy", "done", Some(7)), row("offer-8", "offer", "buy", "cancelled", Some(8)));
+        assert_eq!(news_in(&mut told, &[x, y], &batches, true, false, 140), vec!["Bought 1,000 ORN for 0.5 SOL. They're in your wallet.".to_string()]);
     }
 
     #[test]
@@ -311,8 +398,12 @@ mod tests {
         assert_ne!(sale_approval("a1"), sale_approval("a2"));
         assert_eq!(sale_approval("a1"), sale_approval("a1"));
         for id in ["a1", "a2", "x"] {
-            assert!(sale_approval(id) < order_approval(u32::MAX), "below every buy order's");
+            for wallet in ["a.wallet", "/x/b.wallet", ""] {
+                assert!(sale_approval(id) < order_approval(u32::MAX, std::path::Path::new(wallet)), "below every buy order's");
+            }
         }
+        // Two wallets' order 0 keep apart.
+        assert_ne!(order_approval(0, std::path::Path::new("a.wallet")), order_approval(0, std::path::Path::new("b.wallet")));
     }
 
     #[test]

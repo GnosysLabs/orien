@@ -456,6 +456,7 @@ fn main() {
             exchange_cmd::exchange_finish_offer,
             exchange_cmd::exchange_plan_buy,
             exchange_cmd::exchange_update,
+            exchange_cmd::exchange_alert_language,
             stake::staking_now,
             stake::staking_validators,
             stake::staking_check,

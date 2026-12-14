@@ -3,6 +3,8 @@
   import { display } from '../../preferences.svelte.ts';
   import { errorText, isFinished, type Order } from '../../services/exchange.ts';
   import { approx, exchangeFailure, offerTitle, orderTitle, stageLine } from './copy.ts';
+  import { engineText } from './engine.ts';
+  import { cancelButton, cancelStatus, idle, tapCancel } from './cancelling.ts';
   import type { ExchangeSession } from './session.svelte.ts';
 
   export type Tab = 'open' | 'history' | 'trades' | 'balances';
@@ -11,7 +13,6 @@
   let { session, tab = $bindable(), open, orn, sol }: { session: ExchangeSession; tab: Tab; open: (id: string) => void; orn: string | null; sol: string | null } = $props();
   const d = display();
   const { t, settings } = d;
-  let confirming = $state<string>();
   let problem = $state('');
   let busy = $state(false);
 
@@ -29,6 +30,8 @@
   ]);
   const list = $derived(tab === 'open' ? under : tab === 'history' ? finished : completed);
   let withdrawing = $state<number>();
+  /** Cancelled here: said at once, before the list catches up. */
+  let cancelling = $state(idle());
   let asking = $state(false);
   let password = $state('');
   const holdings = $derived([['ORN', orn], ['SOL', sol]].filter((x): x is [string, string] => x[1] !== null));
@@ -40,17 +43,16 @@
       await session.service.cancelOffer(id, asking ? password : null);
       withdrawing = undefined; password = ''; asking = false; void session.refresh();
     } catch (error) {
-      const failure = exchangeFailure(errorText(error), t);
+      const failure = exchangeFailure(errorText(error), d);
       if (failure.ask) asking = true;
       problem = failure.text;
     } finally { busy = false; }
   }
   async function cancel(order: Order) {
-    if (confirming !== order.id) { confirming = order.id; return; }
-    busy = true; problem = '';
-    try { await session.service.cancel(order.id); confirming = undefined; void session.refresh(); }
-    catch (error) { problem = exchangeFailure(errorText(error), t).text; }
-    finally { busy = false; }
+    problem = '';
+    const failed = await tapCancel(cancelling, order.id, () => session.service.cancel(order.id), next => cancelling = next);
+    if (failed !== null) problem = exchangeFailure(errorText(failed), d).text;
+    else if (cancelling.done.includes(order.id)) void session.refresh();
   }
 </script>
 
@@ -72,7 +74,7 @@
       <div class="line bal"><span class="title">{unit}</span><span class="r">{amount}</span></div>
     {:else}<p class="none">—</p>{/each}
   {:else if !session.mine}
-    <p class="none">{session.problem || ''}</p>
+    <p class="none">{engineText(session.problem, d)}</p>
   {:else if !session.mine.signedIn}
     <p class="none">{t('Sign in to Orien Network under Community to use the exchange.')}</p>
   {:else if !list.length && !offers.length}
@@ -90,13 +92,15 @@
       </div>
     {/each}
     {#each list as order (order.id)}
+      {@const said = cancelStatus(cancelling, order.id, order.stage)}
+      {@const button = order.canCancel ? cancelButton(cancelling, order.id, 'Cancel') : null}
       <div class="line" role="presentation" onclick={() => open(order.id)}>
         <button class="title" onclick={e => { e.stopPropagation(); open(order.id); }}>{orderTitle(order, d)}</button>
-        <span>{stageLine(order, d)}</span>
+        <span>{said ? t(said) : stageLine(order, d, true)}</span>
         <span class="r">{approx(order.sol, session.money, session.rates, settings.language)}</span>
-        {#if order.canCancel}
-          <button class="action" disabled={busy} onclick={e => { e.stopPropagation(); void cancel(order); }} onblur={() => confirming = undefined}>
-            {confirming === order.id ? t('Tap again to cancel') : t('Cancel')}</button>
+        {#if button}
+          <button class="action" disabled={busy || button.disabled} aria-busy={cancelling.working === order.id} onclick={e => { e.stopPropagation(); void cancel(order); }} onblur={() => { if (cancelling.working === undefined) cancelling = { ...cancelling, confirming: undefined }; }}>
+            {t(button.label)}</button>
         {:else}<span></span>{/if}
         <ChevronRight size={14}/>
       </div>
@@ -117,7 +121,7 @@
   .kinds button:hover, .kinds button[aria-pressed=true] { color: var(--ink); }
   .kinds button[aria-pressed=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
   sup { margin-left: 6px; font-size: 11px; color: var(--dim); vertical-align: baseline; }
-  .line { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(70px, .8fr) auto 16px; align-items: center; gap: 14px; min-height: 46px; padding: 6px var(--gx); border-bottom: 1px solid var(--divider); color: var(--dim); cursor: pointer; }
+  .line { display: grid; flex: none; grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(70px, .8fr) auto 16px; align-items: center; gap: 14px; min-height: 46px; padding: 10px var(--gx); line-height: 1.35; border-bottom: 1px solid var(--divider); color: var(--dim); cursor: pointer; }
   .line.bal { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); cursor: default; }
   .line.head { min-height: 33px; padding-block: 0; font-size: 11.5px; cursor: default; }
   .line:not(.head):not(.bal):hover { background: var(--surface); }

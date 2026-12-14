@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  amount, buyProblem, findOrder, cheapestAsk, planSummary, takeParts, isFinished, Poller, recheckDelay, signInRecheck, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
+  amount, buyProblem, ceilingOf, findOrder, cheapestAsk, planSummary, takeParts, isFinished, Poller, recheckDelay, signInRecheck, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
   type Order,
 } from '../src/services/exchange.ts';
 import { offerSales } from '../src/services/market.ts';
@@ -214,16 +214,19 @@ test('a market buy goes on past a part that fails and spends what it left on oth
       return { id: 'offer-' + offer, payAddress: '', payLink: '', sol: offer === 1 ? '0.1' : '0.2', payAmount: '', orn };
     },
   };
-  const part = (offer: number) => ({ offer, orn: '10', sol: '0.1', seller: '' });
-  let spentSeen = 0;
-  const { taken, error } = await takeParts(service, [part(1), part(2)], '', null, async (skip, spent) => {
-    spentSeen = spent;
+  const part = (offer: number, sol = '0.1') => ({ offer, orn: '10', sol, seller: '' });
+  let missedSeen = 0;
+  const { taken, error } = await takeParts(service, [part(1), part(2, '0.25')], '', null, async (skip, missed) => {
+    missedSeen = missed;
     return [part(2), part(3)].filter(p => !skip.has(p.offer));
   });
   assert.deepEqual(asked, [1, 2, 3]);
   assert.deepEqual(taken.map(t => t.id), ['offer-1', 'offer-3']);
-  assert.equal(spentSeen, 0.1);
+  // As 1.x: only what the failed part would have cost is spent again.
+  assert.equal(missedSeen, 0.25);
   assert.equal(error, undefined);
+  // Never above the dearest price planned.
+  assert.equal(ceilingOf([part(1, '0.1'), part(2, '0.3')]), 0.03);
 });
 
 test('a market buy stops at once when the wallet needs its password', async () => {
@@ -234,4 +237,28 @@ test('a market buy stops at once when the wallet needs its password', async () =
   assert.deepEqual(asked, [1]);
   assert.equal(taken.length, 0);
   assert.ok(error);
+});
+
+test('Cancel asks once, says "Cancelling…" while it runs and "Cancelled" at once', async () => {
+  const { idle, cancelButton, cancelStatus, tapCancel } = await import('../src/features/exchange/cancelling.ts');
+  let state = idle();
+  const set = (next: typeof state) => { state = next; };
+  assert.deepEqual(cancelButton(state, 'b1', 'Cancel'), { label: 'Cancel', disabled: false });
+  await tapCancel(state, 'b1', async () => { throw new Error('not yet'); }, set);
+  assert.equal(cancelButton(state, 'b1', 'Cancel')?.label, 'Tap again to cancel', 'the first tap only asks');
+  let finish!: () => void;
+  const running = tapCancel(state, 'b1', () => new Promise<void>(done => { finish = done; }), set);
+  assert.deepEqual(cancelButton(state, 'b1', 'Cancel'), { label: 'Cancelling…', disabled: true });
+  assert.equal(cancelButton(state, 'b2', 'Cancel')?.disabled, true, 'one at a time');
+  finish();
+  assert.equal(await running, null);
+  assert.equal(cancelButton(state, 'b1', 'Cancel'), null, 'no button once cancelled');
+  assert.equal(cancelStatus(state, 'b1', 'open'), 'Cancelled', 'said before the list catches up');
+  assert.equal(cancelStatus(state, 'b1', 'cancelled'), null, 'the list says it itself');
+  // A failure says why and leaves the order as it was.
+  await tapCancel(state, 'b2', async () => {}, set);
+  const why = await tapCancel(state, 'b2', async () => { throw new Error('A seller is filling part of this order right now.'); }, set);
+  assert.match(why ?? '', /filling/);
+  assert.deepEqual(cancelButton(state, 'b2', 'Cancel'), { label: 'Cancel', disabled: false });
+  assert.equal(cancelStatus(state, 'b2', 'open'), null);
 });

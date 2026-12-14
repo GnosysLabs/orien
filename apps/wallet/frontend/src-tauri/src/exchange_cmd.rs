@@ -94,6 +94,13 @@ struct Ledger<'a> {
     network: String,
     epoch_seconds: u64,
     signing: Option<Mutex<Signing>>,
+    /// The wallet's folder: its lock is held from reading the account to
+    /// sending, so no other copy (an ORN payment, another swap) signs at
+    /// the same number in between. None: the command running this already
+    /// holds it.
+    root: Option<std::path::PathBuf>,
+    /// The open wallet's own Solana key, for fees of claims it sends itself.
+    sol_key: Option<Zeroizing<[u8; 32]>>,
 }
 
 impl<'a> Ledger<'a> {
@@ -104,13 +111,40 @@ impl<'a> Ledger<'a> {
             fees: profile.genesis.fee,
             network: profile.genesis.id().to_string(),
             epoch_seconds: profile.genesis.epoch_seconds,
+            sol_key: match &signing {
+                Some(Signing::Here(wallet)) => Some(Zeroizing::new(wallet.solana_devnet_secret())),
+                _ => None,
+            },
             signing: signing.map(Mutex::new),
+            root: Some(profile.root.clone()),
         }
+    }
+
+    /// A `Ledger` for a command that holds the wallet's lock itself.
+    fn under_writer(client: &'a Client, profile: &Profile, signing: Signing) -> Ledger<'a> {
+        Ledger { root: None, ..Ledger::new(client, profile, Some(signing)) }
     }
 
     fn send(&self, kind: Kind, to: Hash32, amount: u64, at: Option<u64>) -> anyhow::Result<send::Sent> {
         let Some(signing) = &self.signing else { anyhow::bail!(APPROVAL) };
         let mut wallet = signing.lock().unwrap_or_else(|e| e.into_inner());
+        // Another payment or swap of this wallet is signing: wait a little
+        // for it, then leave this one for the next round.
+        let mut held = None;
+        if let Some(root) = &self.root {
+            for _ in 0..40 {
+                match crate::payments::lock_profile(root) {
+                    Ok(lock) => {
+                        held = Some(lock);
+                        break;
+                    }
+                    Err(_) => std::thread::sleep(std::time::Duration::from_millis(250)),
+                }
+            }
+            if held.is_none() {
+                anyhow::bail!("this wallet is busy with another payment; trying again shortly");
+            }
+        }
         let sent = send::send_order_at(self.client, &mut wallet, self.fees, kind.clone(), to, amount, at).map_err(anyhow::Error::msg)?;
         // That finished an earlier payment instead: now send this one.
         if sent.earlier {
@@ -181,6 +215,9 @@ impl Orien for Ledger<'_> {
             None
         })
     }
+    fn sol_key(&self) -> Option<[u8; 32]> {
+        self.sol_key.as_deref().copied()
+    }
     fn claim(&self, lock: &LockRef, payee: &Hash32, amount: u64, secret: [u8; 32]) -> anyhow::Result<()> {
         self.send(Kind::Claim { from: lock.from, seq: lock.seq, secret }, *payee, amount, None)?;
         Ok(())
@@ -209,26 +246,24 @@ fn context(app: &AppHandle, generation: u64, owner: &str) -> Result<Context> {
     Ok(Context { market: Session(Network::new(app).map_err(str::to_string)?), sol: exchange::solana_for(cluster), cluster, profile })
 }
 
-/// Opens the wallet to sign, with the same unlock policy as an ORN payment:
-/// the person approves with the system prompt (Touch ID),
-/// then the password comes from the first place that has it: typed, this
-/// session's, the device's, the 1.x Touch ID entry. Only when none has it
-/// and the wallet has a password does the native password prompt appear,
-/// with the same "remember" choice a send offers. Nothing is signed before this.
-fn open_wallet(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str, password: Option<String>) -> Result<Wallet> {
-    unlocked(app, generation, profile, prompt, password).map(|(wallet, _)| wallet)
-}
 
 /// One approval covers a whole market order (1.x): its parts, asked one
-/// after another, follow within this long of the first, for the same wallet
-/// in the same session. Kept only in memory, and only this briefly.
+/// after another with the same `batch` (made by the window for that one
+/// order), follow within this long of the last, for the same wallet in the
+/// same session. Anything else asks again. Kept only in memory, briefly.
 const ONE_ORDER: std::time::Duration = std::time::Duration::from_secs(60);
-static APPROVED: std::sync::Mutex<Option<(String, u64, std::time::Instant, Option<Zeroizing<String>>)>> = std::sync::Mutex::new(None);
+#[allow(clippy::type_complexity)]
+static APPROVED: std::sync::Mutex<Option<(String, u64, String, std::time::Instant, Option<Zeroizing<String>>)>> = std::sync::Mutex::new(None);
 
-fn approved_just_now(file: &str, generation: u64) -> Option<Option<Zeroizing<String>>> {
+fn approved_just_now(file: &str, generation: u64, batch: Option<&str>) -> Option<Option<Zeroizing<String>>> {
+    let batch = batch.filter(|b| !b.is_empty())?;
     let mut guard = APPROVED.lock().unwrap_or_else(|p| p.into_inner());
-    match guard.as_ref() {
-        Some((f, g, at, password)) if f == file && *g == generation && at.elapsed() < ONE_ORDER => Some(password.clone()),
+    match guard.as_mut() {
+        Some((f, g, b, at, password)) if f == file && *g == generation && b == batch && at.elapsed() < ONE_ORDER => {
+            // The next part keeps the window open as long as parts follow.
+            *at = std::time::Instant::now();
+            Some(password.clone())
+        }
         Some(_) => {
             *guard = None;
             None
@@ -238,20 +273,26 @@ fn approved_just_now(file: &str, generation: u64) -> Option<Option<Zeroizing<Str
 }
 
 /// Like `open_wallet`, and also the password that opened it (none for a
-/// wallet without one), to keep with an approval or to open a second copy.
+/// wallet without one). `batch` names the market order a part belongs to.
 fn unlocked(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str, password: Option<String>) -> Result<(Wallet, Option<Zeroizing<String>>)> {
+    unlocked_in(app, generation, profile, prompt, password, None)
+}
+
+fn unlocked_in(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str, password: Option<String>, batch: Option<&str>) -> Result<(Wallet, Option<Zeroizing<String>>)> {
     if cfg!(feature = "live") {
         return Err("Open the bundled Mac app to approve this.".into());
     }
     let file = profile.file.to_string_lossy().to_string();
-    if let Some(kept) = approved_just_now(&file, generation)
+    if let Some(kept) = approved_just_now(&file, generation, batch)
         && let Ok(wallet) = Wallet::open(&profile.file, kept.as_ref().map(|p| p.as_str()))
         && wallet.address() == profile.address
     {
         return Ok((wallet, kept));
     }
     let (wallet, used) = unlocked_now(app, generation, profile, prompt, password)?;
-    *APPROVED.lock().unwrap_or_else(|p| p.into_inner()) = Some((file, generation, std::time::Instant::now(), used.clone()));
+    *APPROVED.lock().unwrap_or_else(|p| p.into_inner()) = batch
+        .filter(|b| !b.is_empty())
+        .map(|b| (file, generation, b.to_string(), std::time::Instant::now(), used.clone()));
     Ok((wallet, used))
 }
 
@@ -439,7 +480,8 @@ fn read_book(session: &Session, owner: &str) -> Result<Book> {
                     let (left, left_sol) = (orn_units(&o["orn"]), orn_units(&o["lamports"]));
                     Offer {
                         id: o["id"].as_i64().unwrap_or(0),
-                        seller: o["seller"].as_str().unwrap_or_default().to_string(),
+                        // The Market sends the account number here.
+                        seller: o["seller"].as_i64().map(|n| n.to_string()).or_else(|| o["seller"].as_str().map(str::to_string)).unwrap_or_default(),
                         name: o["seller_name"].as_str().map(str::to_string),
                         orn: money::show(left as i128),
                         sol: exchange::show_sol(left_sol),
@@ -448,7 +490,8 @@ fn read_book(session: &Session, owner: &str) -> Result<Book> {
                         price: per_orn(left_sol, left),
                         order_pubkey: o["order_pubkey"].as_str().unwrap_or_default().to_string(),
                         expiry: o["expiry"].as_i64().unwrap_or(0),
-                        mine: o["seller"].as_str() == Some(owner),
+                        // This wallet's own buy order: the Orien address it buys to.
+                        mine: o["buyer_orien"].as_str() == Some(owner),
                     }
                 })
                 .collect()
@@ -564,8 +607,28 @@ pub async fn exchange_mine(app: AppHandle, generation: u64, owner: String) -> Re
 /// the person about it.
 fn step_mine(app: &AppHandle, generation: u64, owner: &str) -> Result<Mine> {
     let ctx = context(app, generation, owner)?;
-    *LAST_OWNER.lock().unwrap_or_else(|e| e.into_inner()) = Some(owner.to_string());
+    let mut last = LAST_OWNER.lock().unwrap_or_else(|e| e.into_inner());
+    if last.as_deref() != Some(owner) {
+        *last = Some(owner.to_string());
+        // Kept on disk too, so it goes on after the app is opened again,
+        // before anyone unlocks it.
+        let _ = std::fs::write(ctx.profile.root.join(LAST_OWNER_FILE), owner);
+    }
+    drop(last);
     step_with(app, ctx, generation, owner)
+}
+
+const LAST_OWNER_FILE: &str = "exchange-last-wallet";
+
+/// The wallet last open here, as kept on disk, read once after launch.
+fn last_owner(app: &AppHandle) -> Option<String> {
+    use tauri::Manager;
+    let mut last = LAST_OWNER.lock().unwrap_or_else(|e| e.into_inner());
+    if last.is_none() {
+        let root = app.path().data_dir().ok()?.join(crate::profile::FOLDER);
+        *last = std::fs::read_to_string(root.join(LAST_OWNER_FILE)).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    }
+    last.clone()
 }
 
 /// The wallet last open here, stepped on while the app is locked (1.x went
@@ -616,7 +679,7 @@ fn step_with(app: &AppHandle, ctx: Context, generation: u64, owner: &str) -> Res
     // with the approval kept when it was placed.
     for order in all.iter().filter(|o| o.self_pay && o.stage == OrderStage::Funding && o.belongs_to(&owner, &ctx.profile.file)) {
         let password = match order.key_index {
-            Some(index) => approval::approved(&ctx.profile.root, exchange::order_approval(index), 0, &ctx.profile.file),
+            Some(index) => approval::approved(&ctx.profile.root, exchange::order_approval(index, &ctx.profile.file), 0, &ctx.profile.file),
             None => None,
         };
         let password = password.or_else(|| Wallet::open(&ctx.profile.file, None).ok().map(|_| None));
@@ -668,11 +731,140 @@ fn step_with(app: &AppHandle, ctx: Context, generation: u64, owner: &str) -> Res
     Ok(Mine { signed_in, orders, recovered })
 }
 
+/// The engine's sentences in the person's language, as the window sent them
+/// (`exchange_alert_language`): English template, then its translation, the
+/// templates with the most fixed words first. Empty: English.
+static ALERT_TEXTS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+
+/// The window says which language the alerts are told in: each English
+/// template of the engine's sentences, and its translation.
+#[tauri::command]
+pub fn exchange_alert_language(texts: std::collections::HashMap<String, String>) {
+    let mut list: Vec<(String, String)> = texts.into_iter().filter(|(key, value)| !key.is_empty() && !value.trim().is_empty()).collect();
+    list.sort_by(|(a, _), (b, _)| fixed_len(b).cmp(&fixed_len(a)).then_with(|| a.cmp(b)));
+    *ALERT_TEXTS.lock().unwrap_or_else(|e| e.into_inner()) = list;
+}
+
+/// An alert in the person's language, or as it came when nothing matches.
+fn alert_text(text: &str) -> String {
+    let texts = ALERT_TEXTS.lock().unwrap_or_else(|e| e.into_inner());
+    translate(text, &texts, 0).unwrap_or_else(|| text.to_string())
+}
+
+/// A piece of a template: words as written, or slot `{n}`.
+enum Piece<'a> {
+    Words(&'a str),
+    Slot(usize),
+}
+
+fn pieces(template: &str) -> Vec<Piece<'_>> {
+    let mut out = Vec::new();
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        let close = rest[open..].find('}').map(|c| open + c);
+        let slot = close.and_then(|c| rest[open + 1..c].parse::<usize>().ok());
+        match (close, slot) {
+            (Some(close), Some(slot)) => {
+                if open > 0 {
+                    out.push(Piece::Words(&rest[..open]));
+                }
+                out.push(Piece::Slot(slot));
+                rest = &rest[close + 1..];
+            }
+            _ => {
+                out.push(Piece::Words(&rest[..open + 1]));
+                rest = &rest[open + 1..];
+            }
+        }
+    }
+    if !rest.is_empty() {
+        out.push(Piece::Words(rest));
+    }
+    out
+}
+
+fn fixed_len(template: &str) -> usize {
+    pieces(template).iter().map(|p| if let Piece::Words(w) = p { w.chars().count() } else { 0 }).sum()
+}
+
+/// `text` against `pieces`, each slot as short as it can be: the values by slot.
+fn fill<'t>(pieces: &[Piece], text: &'t str, values: &mut Vec<(usize, &'t str)>) -> bool {
+    match pieces.first() {
+        None => text.is_empty(),
+        Some(Piece::Words(words)) => text.strip_prefix(words).is_some_and(|rest| fill(&pieces[1..], rest, values)),
+        Some(Piece::Slot(slot)) => {
+            for (end, _) in text.char_indices().skip(1).chain([(text.len(), ' ')]) {
+                if end == 0 {
+                    continue;
+                }
+                values.push((*slot, &text[..end]));
+                if fill(&pieces[1..], &text[end..], values) {
+                    return true;
+                }
+                values.pop();
+            }
+            false
+        }
+    }
+}
+
+/// `text` in the language of `texts`: the same sentence, or its template
+/// with the values put back (each value itself translated when it is engine
+/// text, as a reason is), or a capitalised reason ending in a full stop.
+fn translate(text: &str, texts: &[(String, String)], depth: usize) -> Option<String> {
+    if let Some((_, said)) = texts.iter().find(|(key, _)| key == text) {
+        return Some(said.clone());
+    }
+    if depth > 3 {
+        return None;
+    }
+    for (key, said) in texts.iter().filter(|(key, _)| key.contains('{')) {
+        let mut values = Vec::new();
+        if !fill(&pieces(key), text, &mut values) {
+            continue;
+        }
+        let mut out = String::new();
+        for piece in pieces(said) {
+            match piece {
+                Piece::Words(words) => out.push_str(words),
+                Piece::Slot(slot) => {
+                    let value = values.iter().find(|(s, _)| *s == slot).map_or("", |(_, v)| *v);
+                    out.push_str(&translate(value, texts, depth + 1).unwrap_or_else(|| value.to_string()));
+                }
+            }
+        }
+        return Some(out);
+    }
+    // A reason the alert capitalised and ended with a full stop.
+    let mut chars = text.chars();
+    let first = chars.next()?;
+    let inner = chars.as_str().strip_suffix('.')?;
+    if !first.is_uppercase() {
+        return None;
+    }
+    let said = translate(&format!("{}{inner}", first.to_lowercase()), texts, depth + 1)?;
+    let mut chars = said.chars();
+    let mut out: String = chars.next().map(|c| c.to_uppercase().collect::<String>()).unwrap_or_default();
+    out.push_str(chars.as_str());
+    if !out.ends_with(['.', '。', '!', '?', '！', '？', '।']) {
+        let stop = if out.chars().any(|c| ('\u{0900}'..='\u{097f}').contains(&c)) {
+            '।'
+        } else if out.chars().any(|c| ('\u{3040}'..='\u{30ff}').contains(&c) || ('\u{4e00}'..='\u{9fff}').contains(&c)) {
+            '。'
+        } else {
+            '.'
+        };
+        out.push(stop);
+    }
+    Some(out)
+}
+
 /// Tells the person what changed (`exchange::news`), as system notifications.
 fn tell(app: &AppHandle, dir: &std::path::Path, owner: &str, orders: &[View], board_read: bool) {
-    let said = exchange::news::with_told(dir, owner, |told, first| exchange::news::news(told, orders, board_read, first, exchange::now()));
+    let batches = exchange::news::batches(dir);
+    let said = exchange::news::with_told(dir, owner, |told, first| exchange::news::news_in(told, orders, &batches, board_read, first, exchange::now()));
     for text in said {
-        crate::alerts::tell(app, &text);
+        crate::alerts::tell(app, &alert_text(&text));
     }
     // The Dock (or launcher) badge counts what needs the person, as 1.x.
     let waiting = orders.iter().filter(|v| !v.finished && (v.needs_approval || v.short_by.is_some())).count();
@@ -690,7 +882,7 @@ pub fn watch(app: AppHandle) {
         loop {
             // While locked too, for the wallet last open: its offers stay
             // online and taken ones are locked (1.x's `board_here`).
-            let here_owner = crate::unlocked_wallet(&here).map(|(_, o)| o).or_else(|| LAST_OWNER.lock().unwrap_or_else(|e| e.into_inner()).clone());
+            let here_owner = crate::unlocked_wallet(&here).map(|(_, o)| o).or_else(|| last_owner(&here));
             if here_owner.is_some()
                 && let Ok(network) = Network::new(&here)
                 && network.signed_in()
@@ -708,7 +900,7 @@ pub fn watch(app: AppHandle) {
             let gap = if busy { 3 } else { 15 };
             std::thread::sleep(Duration::from_secs(if busy { 3 } else { 5 }));
             let open = crate::unlocked_wallet(&app);
-            let last = LAST_OWNER.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let last = last_owner(&app);
             if open.is_none() && last.is_none() {
                 continue;
             }
@@ -808,7 +1000,7 @@ pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: S
         // Approved now for paying it from this wallet later, as for a take:
         // a payment that didn't go is tried again by the steps unattended.
         if let Some(index) = exchange::load(&ctx.profile.root).iter().find(|o| o.id == id).and_then(|o| o.key_index) {
-            approval::approve(&ctx.profile.root, exchange::order_approval(index), 0, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
+            approval::approve(&ctx.profile.root, exchange::order_approval(index, &ctx.profile.file), 0, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
         }
         Ok(json!({ "id": id }))
     })
@@ -821,7 +1013,7 @@ pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: S
 fn drive(ctx: &Context, owner: &str, wallet: Wallet, id: &str) -> Result<View> {
     let client = ctx.profile.client();
     client.follow();
-    let ledger = Ledger::new(&client, &ctx.profile, Some(Signing::Here(wallet)));
+    let ledger = Ledger::under_writer(&client, &ctx.profile, Signing::Here(wallet));
     let env = ctx.env();
     let started = std::time::Instant::now();
     loop {
@@ -846,6 +1038,7 @@ pub async fn exchange_sell(
     orn: String,
     _payout: String,
     password: Option<String>,
+    batch: Option<String>,
 ) -> Result<Value> {
     newest_wallet(&app).await?;
     run(app, generation, move |app| {
@@ -862,12 +1055,13 @@ pub async fn exchange_sell(
             .ok_or("That buy order is no longer open.")?
             .clone();
         let _writer = payments::writer(&ctx.profile)?;
-        let (wallet, used) = unlocked(
+        let (wallet, used) = unlocked_in(
             app,
             generation,
             &ctx.profile,
             &format!("sell {} ORN into a buy order", money::show(units as i128)),
             password,
+            batch.as_deref(),
         )?;
         scan_quietly(&ctx, &owner, generation, &wallet);
         // Paid to this wallet's own Solana address, as in 1.x.
@@ -892,6 +1086,9 @@ pub async fn exchange_sell(
         // Approved now for locking the ORN later too (1.x): a lock that
         // couldn't go in time is finished by the steps, with no click.
         approval::approve(&ctx.profile.root, exchange::sale_approval(&id), 0, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
+        if let Some(batch) = batch.as_deref().filter(|b| !b.is_empty()) {
+            exchange::news::record_batch(&ctx.profile.root, &id, batch);
+        }
         let shown = drive(&ctx, &owner, wallet, &id)?;
         Ok(json!({ "id": id, "order": shown }))
     })
@@ -932,8 +1129,10 @@ pub async fn exchange_cancel(app: AppHandle, generation: u64, owner: String, id:
         if let Some(offer) = offers::offer_of(&id) {
         // Never at the same time as the background steps move it along.
         let _held = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
+            // Remembered only once it worked; the steps wait for this lock.
+            offers::cancel_offer(&ctx.env(), &owner, offer)?;
             exchange::news::withdrawn_here(&ctx.profile.root, &owner, offer);
-            return offers::cancel_offer(&ctx.env(), &owner, offer);
+            return Ok(());
         }
         if offers::load_kept(&ctx.profile.root).iter().any(|k| k.id == id && k.belongs_to(&owner, &ctx.profile.file)) {
             return Err("A swap that is under way can't be cancelled. It ends by itself.".into());
@@ -1088,7 +1287,7 @@ pub struct TakeStarted {
 /// wallet to the address returned. Needs the wallet open (its keys make the
 /// address), so with a password it asks for one, like placing a buy order.
 #[tauri::command]
-pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String, offer: i64, orn: String, _refund: String, password: Option<String>) -> Result<TakeStarted> {
+pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String, offer: i64, orn: String, _refund: String, password: Option<String>, batch: Option<String>) -> Result<TakeStarted> {
     newest_wallet(&app).await?;
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
@@ -1097,19 +1296,24 @@ pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String,
         }
         let units = money::read(&orn)?;
         let _writer = payments::writer(&ctx.profile)?;
-        let (wallet, used) = unlocked(app, generation, &ctx.profile, &format!("buy {} ORN from a sell offer", money::show(units as i128)), password)?;
+        let (wallet, used) = unlocked_in(app, generation, &ctx.profile, &format!("buy {} ORN from a sell offer", money::show(units as i128)), password, batch.as_deref())?;
         scan_quietly(&ctx, &owner, generation, &wallet);
         // Paid from, and refunded to, this wallet's own Solana address (1.x).
         // Too little SOL there: said now, before the offer is held for nothing.
         let (refund, own) = own_sol(&ctx.profile, &wallet);
         if let Some((_, ask)) = read_offers(&ctx.market)?.into_iter().find(|(v, _)| v.id == offer) {
             let need = offers::estimate_to_pay(&ctx.sol, offers::cost_of(&ask, units.min(ask.orn)))? + FEE;
-            let balance = ctx.sol.balance(&Keypair::from_secret(&own).pubkey()).map_err(|e| format!("Could not reach Solana: {e}"))?;
+            // Less what it already owes the offers it took and orders it is paying.
+            let balance = ctx
+                .sol
+                .balance(&Keypair::from_secret(&own).pubkey())
+                .map_err(|e| format!("Could not reach Solana: {e}"))?
+                .saturating_sub(offers::owed(&ctx.profile.root, &owner, ctx.cluster));
             // Solana keeps a minimum in any wallet it doesn't empty.
             let minimum = ctx.sol.rent(0).map_err(|e| format!("Could not reach Solana: {e}"))?;
             if balance.checked_sub(need).is_none_or(|left| left != 0 && left < minimum) {
                 return Err(format!(
-                    "This wallet's Solana balance is {} SOL, and buying this needs about {} SOL, with {} SOL left in the wallet as Solana requires. Add SOL to this wallet's Solana address, then try again.",
+                    "This wallet's Solana balance has {} SOL free (after what your other buys still owe), and buying this needs about {} SOL, with {} SOL left in the wallet as Solana requires. Add SOL to this wallet's Solana address, then try again.",
                     exchange::show_sol(balance),
                     exchange::show_sol(need),
                     exchange::show_sol(minimum)
@@ -1120,6 +1324,9 @@ pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String,
         let started = offers::take_offer(&ctx.env(), &owner, &ctx.profile.file, offer, units, &refund, &keys)?;
         // Approved at taking, as in 1.x: claiming the ORN later needs no prompt.
         approval::approve(&ctx.profile.root, started.offer, started.orn, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
+        if let Some(batch) = batch.as_deref().filter(|b| !b.is_empty()) {
+            exchange::news::record_batch(&ctx.profile.root, &offers::offer_id(started.offer), batch);
+        }
         // Paid from this wallet's own Solana balance by the steps, as in
         // 1.x: once the seller's ORN are locked and checked.
         Ok(TakeStarted {
@@ -1143,8 +1350,9 @@ pub async fn exchange_cancel_offer(app: AppHandle, generation: u64, owner: Strin
         let ctx = context(app, generation, &owner)?;
         // Never at the same time as the background steps move it along.
         let _held = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
+        offers::cancel_offer(&ctx.env(), &owner, offer)?;
         exchange::news::withdrawn_here(&ctx.profile.root, &owner, offer);
-        offers::cancel_offer(&ctx.env(), &owner, offer)
+        Ok(())
     })
     .await
 }
@@ -1166,7 +1374,7 @@ pub async fn exchange_finish_offer(app: AppHandle, generation: u64, owner: Strin
         let approved = offers::Approved { order_key: &order_key, fee_secret: reader.solana_secret(), own_secret: reader.solana_devnet_secret() };
         let client = ctx.profile.client();
         client.follow();
-        let ledger = Ledger::new(&client, &ctx.profile, Some(Signing::Here(wallet)));
+        let ledger = Ledger::under_writer(&client, &ctx.profile, Signing::Here(wallet));
         let env = ctx.env();
         let started = std::time::Instant::now();
         for round in 0.. {
@@ -1220,16 +1428,21 @@ pub async fn exchange_plan_buy(app: AppHandle, generation: u64, owner: String, b
         let limit = limit.filter(|l| !l.trim().is_empty()).map(|l| exchange::read_sol(&l)).transpose()?;
         let list = read_offers(&Session(Network::new(app).map_err(str::to_string)?))?;
         let asks: Vec<offers::Ask> = list.iter().map(|(_, a)| a.clone()).collect();
-        // A buy by SOL spends at most what this wallet's own Solana balance
-        // can pay once each offer's deposit and fees are counted (1.x).
+        // A buy spends at most what this wallet's own Solana balance can pay
+        // once each offer's deposit and fees are counted (1.x), less what it
+        // already owes offers it took and orders it is paying.
         let own = profile.solana_address().and_then(|a| solana::address(&a).ok());
-        let balance = match (by, own, extras().0) {
-            (offers::By::Sol, Some(key), Some(each)) => exchange::solana_for(exchange::cluster()).balance(&key).ok().map(|b| (b, each)),
+        let cluster = exchange::cluster();
+        let balance = match (own, extras().0) {
+            (Some(key), Some(each)) => exchange::solana_for(cluster)
+                .balance(&key)
+                .ok()
+                .map(|b| (b.saturating_sub(offers::owed(&profile.root, &owner, cluster)), each)),
             _ => None,
         };
         let (plan, fitted) = match balance {
             Some((balance, each)) => {
-                let (plan, fitted) = offers::fit_plan(&asks, amount, limit, balance, each);
+                let (plan, fitted) = offers::fit_plan(&asks, by, amount, limit, balance, each);
                 if plan.parts.is_empty() && fitted {
                     return Err(format!(
                         "This wallet's Solana balance is {} SOL, and taking an offer needs about {} SOL besides the ORN. Add SOL to this wallet's Solana address, then try again.",
@@ -1265,8 +1478,58 @@ mod unlock_tests {
     use super::*;
 
     #[test]
+    fn one_approval_covers_only_the_parts_of_one_market_order() {
+        *APPROVED.lock().unwrap() = Some(("w".into(), 1, "order-a".into(), std::time::Instant::now(), None));
+        // Another order, no order, or another wallet: asked again.
+        assert!(approved_just_now("w", 1, Some("order-b")).is_none());
+        *APPROVED.lock().unwrap() = Some(("w".into(), 1, "order-a".into(), std::time::Instant::now(), None));
+        assert!(approved_just_now("w", 1, None).is_none());
+        assert!(approved_just_now("other", 1, Some("order-a")).is_none());
+        // The same order's next part: covered, and the window starts again.
+        *APPROVED.lock().unwrap() = Some(("w".into(), 1, "order-a".into(), std::time::Instant::now() - ONE_ORDER / 2 - ONE_ORDER / 4, None));
+        assert!(approved_just_now("w", 1, Some("order-a")).is_some());
+        assert!(APPROVED.lock().unwrap().as_ref().unwrap().3.elapsed() < ONE_ORDER / 4, "refreshed");
+        // Too late: asked again.
+        *APPROVED.lock().unwrap() = Some(("w".into(), 1, "order-a".into(), std::time::Instant::now() - ONE_ORDER, None));
+        assert!(approved_just_now("w", 1, Some("order-a")).is_none());
+    }
+
+    #[test]
     fn open_errors_ask_for_the_password() {
         assert_eq!(open_error(&OpenError::NeedsPassword), "password: needed");
         assert_eq!(open_error(&OpenError::WrongPassword), "password: wrong");
+    }
+
+    #[test]
+    fn alerts_are_told_in_the_chosen_language() {
+        let texts: Vec<(String, String)> = [
+            ("Sold {0} ORN for {1} SOL. It's in your Solana balance.", "{0} ORN für {1} SOL verkauft. Das SOL ist in deinem Solana-Guthaben."),
+            ("{0} took your offer to sell {1} ORN. Your wallet is locking the ORN for them.", "{0} hat dein Angebot über {1} ORN angenommen. Deine Wallet sperrt die ORN für ihn."),
+            ("Someone", "Jemand"),
+            ("Your buy order stopped. {0}", "Deine Kauforder wurde gestoppt. {0}"),
+            ("{0}; SOL returned to your wallet", "{0}; SOL an deine Wallet zurückgegeben"),
+            ("order expired", "Order abgelaufen"),
+            ("A swap stopped.", "Ein Tausch wurde gestoppt."),
+        ]
+        .into_iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect();
+        assert_eq!(translate("A swap stopped.", &texts, 0).as_deref(), Some("Ein Tausch wurde gestoppt."));
+        assert_eq!(
+            translate("Sold 1,250.5 ORN for 0.625 SOL. It's in your Solana balance.", &texts, 0).as_deref(),
+            Some("1,250.5 ORN für 0.625 SOL verkauft. Das SOL ist in deinem Solana-Guthaben.")
+        );
+        assert_eq!(
+            translate("Someone took your offer to sell 1,000 ORN. Your wallet is locking the ORN for them.", &texts, 0).as_deref(),
+            Some("Jemand hat dein Angebot über 1,000 ORN angenommen. Deine Wallet sperrt die ORN für ihn.")
+        );
+        assert_eq!(
+            translate("Your buy order stopped. Order expired; SOL returned to your wallet.", &texts, 0).as_deref(),
+            Some("Deine Kauforder wurde gestoppt. Order abgelaufen; SOL an deine Wallet zurückgegeben.")
+        );
+        // Not known: said in English, as it came.
+        assert_eq!(translate("Something new happened.", &texts, 0), None);
+        *ALERT_TEXTS.lock().unwrap() = Vec::new();
+        assert_eq!(alert_text("A swap stopped."), "A swap stopped.");
     }
 }

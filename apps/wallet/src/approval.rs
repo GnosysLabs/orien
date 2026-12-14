@@ -58,16 +58,33 @@ fn save(dir: &Path, all: &BTreeMap<i64, Approved>) {
 }
 
 /// Keychain reads of this run, so a step or poll asks the Keychain once per
-/// offer, not every time. None is cached too (nothing is kept there).
+/// offer, not every time. None is cached too (nothing is kept there). Kept
+/// ten minutes at most, and wiped from memory when dropped.
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-static READ: std::sync::Mutex<Option<BTreeMap<i64, Option<String>>>> = std::sync::Mutex::new(None);
+static READ: std::sync::Mutex<Option<BTreeMap<i64, (Option<Wiped>, std::time::Instant)>>> = std::sync::Mutex::new(None);
+
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+const KEPT_FOR: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// A password held in memory, overwritten with zeros when dropped.
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+struct Wiped(String);
+
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+impl Drop for Wiped {
+    fn drop(&mut self) {
+        // SAFETY: zero bytes are valid UTF-8, and the string is dropped next.
+        unsafe { self.0.as_bytes_mut() }.iter_mut().for_each(|b| unsafe { std::ptr::write_volatile(b, 0) });
+    }
+}
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 fn read_cached(offer: i64) -> Option<String> {
     let mut guard = READ.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let cache = guard.get_or_insert_with(BTreeMap::new);
-    if let Some(known) = cache.get(&offer) {
-        return known.clone();
+    cache.retain(|_, (_, at)| at.elapsed() < KEPT_FOR);
+    if let Some((known, _)) = cache.get(&offer) {
+        return known.as_ref().map(|w| w.0.clone());
     }
     // Only what the Keychain answered is kept: a read that failed (the
     // Keychain locked, a prompt dismissed) is asked again next time rather
@@ -75,12 +92,12 @@ fn read_cached(offer: i64) -> Option<String> {
     match security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, &offer.to_string()) {
         Ok(bytes) => {
             let password = String::from_utf8(bytes).ok();
-            cache.insert(offer, password.clone());
+            cache.insert(offer, (password.clone().map(Wiped), std::time::Instant::now()));
             password
         }
         Err(error) if error.code() == -25300 => {
             // errSecItemNotFound: there is none.
-            cache.insert(offer, None);
+            cache.insert(offer, (None, std::time::Instant::now()));
             None
         }
         Err(_) => None,

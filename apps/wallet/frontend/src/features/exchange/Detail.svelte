@@ -10,7 +10,9 @@
   import { errorText, pricePerOrn, shown, validAddress, type Order } from '../../services/exchange.ts';
   import { toUnits } from '../../services/staking.ts';
   import Loading from '../staking/Loading.svelte';
+  import { cancelButton, cancelStatus, idle, tapCancel } from './cancelling.ts';
   import { approx, exchangeFailure, moving, sample, stageLine } from './copy.ts';
+  import { engineText } from './engine.ts';
   import type { ExchangeSession } from './session.svelte.ts';
 
   // One order or sale: what it is, how far along, and what is asked of the person.
@@ -20,9 +22,10 @@
   let busy = $state(false);
   let issue = $state('');
   let qrFailed = $state(false);
-  let confirming = $state(false);
   let asking = $state(false);
   let password = $state('');
+  /** Cancelled from this page: said at once, before the list catches up. */
+  let cancelling = $state(idle());
 
   const buying = $derived(order?.role === 'buy');
   const offer = $derived(order?.kind === 'offer');
@@ -40,14 +43,17 @@
   // Paying: a buy order waiting for its SOL, or a taken offer the wallet is
   // paying (it pays as soon as the offer is taken).
   const paying = $derived(!!order && buying && (order.stage === 'pay' || (offer && order.stage === 'waiting' && (order.fromWallet || !!order.shortBy))));
-  const stopped = $derived(order?.stage === 'cancelled');
+  const stopped = $derived(order?.stage === 'cancelled' || (!!order && cancelling.done.includes(order.id)));
+  const button = $derived(order?.canCancel && !stopped ? cancelButton(cancelling, order.id, 'Cancel') : null);
+  // A take whose SOL is going back: the ORN never arrive, so no step is under way.
+  const halted = $derived(stopped || order?.stage === 'refunding');
   // The checklist: where the order is in it, one line per thing that happens, so every
   // check is ticked as it happens. i < step: done; i === step: under way.
   const step = $derived.by(() => {
     if (!order) return 0;
     const at = (stages: Record<string, number>, otherwise: number) => stages[order.stage] ?? otherwise;
     if (offer && selling) return at({ open: 0, approve: 1, locking: 1, reply: 2, paying: 2, claiming: 3, done: 4 }, 1);
-    if (offer) return at({ waiting: 0, pay: 1, locking: 1, confirming: 2, claim: 3, refunding: 3, done: 4 }, 0);
+    if (offer) return at({ waiting: 0, pay: 1, locking: 1, confirming: 2, claim: 3, refunding: 2, done: 4 }, 0);
     if (buying) return at({ pay: 0, opening: 1, registering: 1, open: 3, settling: 3, cancelling: 3, done: 4 }, 1);
     return at({ reserving: 0, locking: 1, settling: 2, reporting: 2, cancelling: 2, done: 4 }, 1);
   });
@@ -69,11 +75,11 @@
   });
   async function cancel() {
     if (!order) return;
-    if (!confirming) { confirming = true; return; }
-    busy = true; issue = '';
-    try { await session.service.cancel(order.id); void session.refresh(); confirming = false; }
-    catch (error) { issue = exchangeFailure(errorText(error), t).text; }
-    finally { busy = false; }
+    issue = '';
+    const id = order.id;
+    const failed = await tapCancel(cancelling, id, () => session.service.cancel(id), next => cancelling = next);
+    if (failed !== null) issue = exchangeFailure(errorText(failed), d).text;
+    else if (cancelling.done.includes(id)) void session.refresh();
   }
   async function finish() {
     if (!order) return;
@@ -82,7 +88,7 @@
       if (order.kind === 'offer') await session.service.finishOffer(order.id, asking ? password : null);
       else await session.service.finish(order.id, asking ? password : null); password = ''; asking = false; void session.refresh(); }
     catch (error) {
-      const failure = exchangeFailure(errorText(error), t);
+      const failure = exchangeFailure(errorText(error), d);
       if (failure.ask) asking = true;
       issue = failure.text;
     } finally { busy = false; }
@@ -105,26 +111,27 @@
         <header><strong>{t('Order progress')}</strong></header>
         <ol class="steps">
           {#each steps as label, i}
-            <li class:done={i < step} class:now={i === step && !stopped && !live}>
-              {#if i < step}<Check size={15}/>{:else if i === step && !stopped && !live}<LoaderCircle size={15} class="spin"/>{:else}<Circle size={15}/>{/if}
+            <li class:done={i < step} class:now={i === step && !halted && !live}>
+              {#if i < step}<Check size={15}/>{:else if i === step && !halted && !live}<LoaderCircle size={15} class="spin"/>{:else}<Circle size={15}/>{/if}
               <span>{label}</span>
             </li>
           {/each}
         </ol>
         <p class="status" class:good={live || order.stage === 'done'} role="status">
-          {#if stopped}{t('Stopped')}
+          {#if cancelStatus(cancelling, order.id, order.stage)}{t('Cancelled')}
+          {:else if stopped}{t('Stopped')}
           {:else if order.stage === 'done'}{t('✓ Complete')}
           {:else if live}{t('✓ Live on the order book (safe to leave)')}
           {:else}{stageLine(order, d)}{/if}
         </p>
-        {#if stopped && order.cancelledWhy}<p class="fine">{order.cancelledWhy}</p>{/if}
+        {#if stopped && order.cancelledWhy}<p class="fine">{engineText(order.cancelledWhy, d)}</p>{/if}
         {#if live && order.ornBought}<p class="fine">{format('{0} of {1} ORN bought', shown(order.ornBought), shown(order.orn))}</p>{/if}
         {#if buying && order.stage === 'opening'}
           <p class="fine">{t('Your payment arrived. Locking it on Solana so the order can go live.')}</p>
         {:else if live}
           <p class="fine">{format('{0} ORN for {1} SOL is on the order book. It fills by itself as people sell to it.', shown(order.orn), shown(order.sol))}</p>
         {/if}
-        {#if order.problem && !order.finished}<p class="problem" role="alert">{order.problem}</p>{/if}
+        {#if order.problem && !order.finished}<p class="problem" role="alert">{engineText(order.problem, d)}</p>{/if}
         {#if asking}
           <label class="field"><span>{t('Wallet password')}</span>
             <input type="password" bind:value={password} autocomplete="current-password" disabled={busy}
@@ -133,11 +140,11 @@
         {#if issue}<p class="problem" role="alert">{issue}</p>{/if}
         <div class="buttons">
           {#if order.needsApproval}<button class="action primary" disabled={busy} onclick={finish}>{t('Finish')}</button>{/if}
-          {#if order.canCancel}
-            <button class="action" disabled={busy} onclick={cancel} onblur={() => confirming = false}>
-              {confirming ? t('Tap again to cancel') : order.kind === 'offer' ? t('Cancel order') : live ? t('Cancel buy order & return SOL') : t('Cancel buy order')}</button>
+          {#if button}
+            <button class="action" disabled={busy || button.disabled} aria-busy={cancelling.working === order.id} onclick={cancel} onblur={() => { if (cancelling.working === undefined) cancelling = { ...cancelling, confirming: undefined }; }}>
+              {button.label !== 'Cancel' ? t(button.label) : order.kind === 'offer' ? t('Cancel order') : live ? t('Cancel buy order & return SOL') : t('Cancel buy order')}</button>
           {/if}
-          <button class="action" class:primary={order.finished || live} onclick={back}>{order.finished ? t('Done') : t('Back to Exchange')}</button>
+          <button class="action" class:primary={order.finished || live || stopped} onclick={back}>{order.finished || stopped ? t('Done') : t('Back to Exchange')}</button>
         </div>
       </section>
 

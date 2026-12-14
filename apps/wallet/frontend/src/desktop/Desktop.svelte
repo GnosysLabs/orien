@@ -11,6 +11,7 @@
   import AccountMenu from '../features/account/AccountMenu.svelte';
   import { Account } from '../features/account/account.svelte.ts';
   import { Display, setDisplay, type Preferences } from '../preferences.svelte.ts';
+  import { engineTranslations } from '../features/exchange/engine.ts';
   import type { MessageQuery } from '../services/messages.ts';
   import type { Order } from '../services/staking.ts';
   import type { Asset, Snapshot, Unit, WalletControls } from '../services/wallet.ts';
@@ -60,6 +61,12 @@
     const { theme, hiddenArtwork, language, hidden, filter, collapsed } = settings;
     try { localStorage.setItem(displayKey, JSON.stringify({ theme, hiddenArtwork, language, hidden, filter, collapsed })); }
     catch { /* Appearance is optional. Wallet data never goes into local storage. */ }
+  });
+
+  // The exchange's alerts are sent from Rust: they follow the chosen language too.
+  $effect(() => {
+    const texts = engineTranslations(view);
+    void bridge?.core.invoke('exchange_alert_language', { texts }).catch(() => {});
   });
 
   const otherAssets = $derived.by((): Asset[] => {
@@ -229,12 +236,12 @@
         book: () => network('exchange_book', { owner: profile?.overview.address }),
         mine: () => network('exchange_mine', { owner: profile?.overview.address }),
         buy: (orn, sol, refund, password) => network('exchange_buy', { owner: profile?.overview.address, orn, sol, refund, password }),
-        sell: (serverId, orn, payout, password) => network('exchange_sell', { owner: profile?.overview.address, serverId, orn, payout, password }),
+        sell: (serverId, orn, payout, password, batch) => network('exchange_sell', { owner: profile?.overview.address, serverId, orn, payout, password, batch: batch ?? null }),
         cancel: id => network('exchange_cancel', { owner: profile?.overview.address, id }),
         finish: (id, password) => network('exchange_finish', { owner: profile?.overview.address, id, password }),
         offers: () => network('exchange_offers', { owner: profile?.overview.address }),
         postOffer: (orn, sol, payout, password) => network('exchange_post_offer', { owner: profile?.overview.address, orn, sol, payout, password }),
-        takeOffer: (offer, orn, refund, password) => network('exchange_take_offer', { owner: profile?.overview.address, offer, orn, refund, password }),
+        takeOffer: (offer, orn, refund, password, batch) => network('exchange_take_offer', { owner: profile?.overview.address, offer, orn, refund, password, batch: batch ?? null }),
         cancelOffer: (offer, password) => network('exchange_cancel_offer', { owner: profile?.overview.address, offer, password }),
         finishOffer: (id, password) => network('exchange_finish_offer', { owner: profile?.overview.address, id, password }),
         planBuy: (by, amount, limit) => network('exchange_plan_buy', { owner: profile?.overview.address, by, amount, limit }),

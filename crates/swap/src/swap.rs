@@ -167,6 +167,11 @@ pub trait Orien {
     /// enough of them agree it waits, Some(false) when any shows it claimed
     /// or gone, None when that cannot be told yet.
     fn still_waiting(&self, lock: &LockRef) -> Result<Option<bool>>;
+    /// The wallet's own Solana key, when the wallet is open to sign: it pays
+    /// the fee of a claim the seller sends for itself.
+    fn sol_key(&self) -> Option<[u8; 32]> {
+        None
+    }
 }
 
 /// What the seller sends the buyer.

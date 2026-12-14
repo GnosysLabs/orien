@@ -250,11 +250,17 @@ struct FakeOrien {
     /// Whether this one may sign (the app approved).
     signs: bool,
     locks: Mutex<Vec<u64>>,
+    /// The secret shown on Orien once the buyer's ORN were claimed.
+    claimed: Mutex<Option<[u8; 32]>>,
+    /// The account's next order number, and whether the validators say
+    /// nothing waits at an earlier one.
+    next: Mutex<u64>,
+    gone: Mutex<bool>,
 }
 
 impl FakeOrien {
     fn new(signs: bool) -> FakeOrien {
-        FakeOrien { me: Hash32([5; 32]), signs, locks: Mutex::new(Vec::new()) }
+        FakeOrien { me: Hash32([5; 32]), signs, locks: Mutex::new(Vec::new()), claimed: Mutex::new(None), next: Mutex::new(7), gone: Mutex::new(false) }
     }
 }
 
@@ -275,12 +281,12 @@ impl Orien for FakeOrien {
         3600
     }
     fn next_seq(&self) -> anyhow::Result<u64> {
-        Ok(7)
+        Ok(*self.next.lock().unwrap())
     }
     fn proven(&self, lock: &LockRef) -> anyhow::Result<LockState> {
         if self.locks.lock().unwrap().contains(&lock.seq) {
             // The lock is there, as the part's own.
-            return Ok(LockState { epoch: 10, waiting: Some(Waiting { to: Hash32([0xab; 32]), amount: ORN, hash: [0x33; 32], until: 14 }), secret: None });
+            return Ok(LockState { epoch: 10, waiting: Some(Waiting { to: Hash32([0xab; 32]), amount: ORN, hash: [0x33; 32], until: 14 }), secret: *self.claimed.lock().unwrap() });
         }
         anyhow::bail!("the validators have not proven the locked ORN yet")
     }
@@ -295,7 +301,10 @@ impl Orien for FakeOrien {
         Ok(())
     }
     fn still_waiting(&self, _lock: &LockRef) -> anyhow::Result<Option<bool>> {
-        Ok(Some(true))
+        Ok(Some(!*self.gone.lock().unwrap()))
+    }
+    fn sol_key(&self) -> Option<[u8; 32]> {
+        self.signs.then_some([22; 32])
     }
 }
 
@@ -727,6 +736,13 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
     );
     let sol = chain.connect();
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    // Its number went to a payment signed just before (no lock at all): a
+    // new number, never a lock at a number already used.
+    *approving.next.lock().unwrap() = 9;
+    *approving.gone.lock().unwrap() = true;
+    step_all(&env, &approving, &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(only(&dir).lock_from, 9);
+    *approving.gone.lock().unwrap() = false;
     // Without approval it stops before locking a single ORN, and says so.
     step_all(&env, &approving, &owner, Path::new("test.wallet")).unwrap();
     let held = only(&dir);
@@ -741,8 +757,18 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
     assert_eq!(only(&dir).stage, OrderStage::ReportingFill);
     assert_eq!(signing.locks.lock().unwrap().len(), 1);
     step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
-    assert_eq!(market.reports.lock().unwrap().as_slice(), &[(9, 7)]);
+    assert_eq!(market.reports.lock().unwrap().as_slice(), &[(9, 9)]);
     assert!(only(&dir).reported);
+
+    // The buyer's ORN are claimed (the secret is out) and the SOL still
+    // waits on Solana: the seller claims it itself, once.
+    let before = chain.sent();
+    *signing.claimed.lock().unwrap() = Some([0x44; 32]);
+    step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(chain.sent(), before + 1, "the seller's own claim");
+    step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(chain.sent(), before + 1, "not again until it could have landed");
+    assert_eq!(only(&dir).stage, OrderStage::ReportingFill, "not Done while the SOL waits");
 
     // The part leaves Solana and the Market says it settled.
     chain.set_book(&book_key, book_bytes(&sample, ORN / 2, &[]));
@@ -808,8 +834,24 @@ fn a_buy_order_that_is_cancelled_while_unpaid_leaves_nothing_behind() {
     let sol = chain.connect();
     let env = Env { sol: &sol, ..env };
     step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+    assert!(!only(&dir).swept, "watched a while after a cancel, for a payment that lands late");
+    // A second payment landing late goes back too.
+    chain.pay(&hex_key(&order), 30_000_000);
+    let sol = chain.connect();
+    let env = Env { sol: &sol, ..env };
+    step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(chain.balance(&hex_key(&order)), 0);
+    // A quarter of an hour later, empty: done with it.
+    change(&dir, |all| {
+        all[0].cancelled_at = Some(now() - 901);
+        Ok(())
+    })
+    .unwrap();
+    let sol = chain.connect();
+    let env = Env { sol: &sol, ..env };
+    step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
     assert!(only(&dir).swept);
-    assert_eq!(chain.sent(), 1, "sent once");
+    assert_eq!(chain.sent(), 2, "each payment sent back once");
 }
 
 fn own_buy(env: &Env, w: &Wallet, owner: &str, refund: &str, lamports: u64) -> Result<String> {
@@ -1266,4 +1308,32 @@ fn devnet_end_to_end() {
 
 fn balance_of(sol: &Solana, key: &Pubkey) -> u64 {
     sol.balance(key).unwrap()
+}
+
+/// A payment that landed is never paid again once its SOL moved on (into
+/// the swap's lock); when what's needed went up while it still sits there,
+/// only the difference is sent.
+#[test]
+fn a_landed_payment_is_topped_up_only_while_it_still_sits_there() {
+    let chain = Chain::new();
+    let own = [61u8; 32];
+    let to_key = [62u8; 32];
+    let own_pub = Keypair::from_secret(&own).pubkey();
+    let to = Keypair::from_secret(&to_key).pubkey();
+    chain.pay(&own_pub, 500_000_000);
+    let sol = chain.connect();
+    let mut paid = None;
+    assert_eq!(pay_once(&sol, &own, &to, 40_000_000, &mut paid).unwrap(), 0);
+    assert_eq!(chain.sent(), 1);
+    assert_eq!(chain.balance(&to), 40_000_000);
+    // What's needed went up, and the payment is still there: the difference only.
+    let sol = chain.connect();
+    pay_once(&sol, &own, &to, 45_000_000, &mut paid).unwrap();
+    assert_eq!(chain.sent(), 2);
+    assert_eq!(chain.balance(&to), 45_000_000);
+    // It moved on into the lock: never paid again, whatever is asked.
+    chain.empty(&to);
+    let sol = chain.connect();
+    pay_once(&sol, &own, &to, 60_000_000, &mut paid).unwrap();
+    assert_eq!(chain.sent(), 2, "never twice");
 }

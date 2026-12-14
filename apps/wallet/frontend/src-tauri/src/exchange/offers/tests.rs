@@ -98,31 +98,29 @@ fn an_offers_keys_come_from_the_phrase_and_never_repeat() {
     let w = wallet(&dir);
     let (a, b) = (offer_keys(w.order_key(OFFER_BASE)), offer_keys(w.order_key(OFFER_BASE + 1)));
     let again = offer_keys(w.order_key(OFFER_BASE));
-    assert_eq!((a.secret, a.one_time, a.lock), (again.secret, again.one_time, again.lock), "stable");
-    assert_ne!(a.secret, b.secret);
+    assert_eq!((a.one_time, a.lock), (again.one_time, again.lock), "stable");
     assert_ne!(a.one_time, b.one_time);
     assert_ne!(a.lock, b.lock);
-    assert_ne!(a.secret, a.one_time);
     assert_ne!(a.one_time, a.lock);
     // Not the buy orders' keys either.
     assert_ne!(a.one_time, w.order_key(OFFER_BASE));
     assert_ne!(a.one_time, w.order_key(0));
     // Another wallet, other keys.
     let other = Wallet::create(&dir.join("other.wallet")).unwrap();
-    assert_ne!(offer_keys(other.order_key(OFFER_BASE)).secret, a.secret);
+    assert_ne!(offer_keys(other.order_key(OFFER_BASE)).one_time, a.one_time);
 }
 
 #[test]
 fn a_sale_gets_the_derived_secret_and_a_purchase_the_derived_addresses() {
     let dir = folder("made");
     let w = wallet(&dir);
-    let keys = offer_keys(w.order_key(OFFER_BASE + 3));
+    let secret = sale_secret(w.order_key(OFFER_BASE + 3), &[7; 32]);
     let orien = Fake::new(true);
-    let kept = make_sale(&orien, "mainnet", &Hash32([9; 32]).to_string(), 5, 2 * MIN_LAMPORTS, &solana::text(&[4; 32]), &[1; 32], keys.secret).unwrap();
-    assert_eq!(kept.swap.secret, Some(keys.secret));
-    assert_eq!(kept.swap.hash, orien_ledger::types::lock_hash(&keys.secret));
-    let again = make_sale(&orien, "mainnet", &Hash32([9; 32]).to_string(), 5, 2 * MIN_LAMPORTS, &solana::text(&[4; 32]), &[1; 32], keys.secret).unwrap();
-    assert_eq!(kept.id, again.id, "the same number is the same swap, never a random one");
+    let kept = make_sale(&orien, "mainnet", &Hash32([9; 32]).to_string(), 5, 2 * MIN_LAMPORTS, &solana::text(&[4; 32]), &[1; 32], secret).unwrap();
+    assert_eq!(kept.swap.secret, Some(secret));
+    assert_eq!(kept.swap.hash, orien_ledger::types::lock_hash(&secret));
+    let again = make_sale(&orien, "mainnet", &Hash32([9; 32]).to_string(), 5, 2 * MIN_LAMPORTS, &solana::text(&[4; 32]), &[1; 32], secret).unwrap();
+    assert_eq!(kept.id, again.id, "the same number and salt are the same swap, never a random one");
 }
 
 // ---- The journal and the lock ---------------------------------------------------------
@@ -136,7 +134,7 @@ fn numbers_are_journaled_and_never_come_up_twice_even_from_many_threads() {
             let (dir, seen) = (dir.clone(), seen.clone());
             std::thread::spawn(move || {
                 for _ in 0..5 {
-                    let index = with_lists(&dir, |lists| allocate_sale(&dir, "me", "mainnet", lists, 0, None)).unwrap();
+                    let index = with_lists(&dir, |lists| allocate_sale(&dir, "me", "mainnet", lists, 0, None)).unwrap().0;
                     seen.lock().unwrap().push(index);
                 }
             })
@@ -153,10 +151,15 @@ fn numbers_are_journaled_and_never_come_up_twice_even_from_many_threads() {
     // A lost list does not bring a number back: the journal remembers.
     let _ = fs::remove_file(links_file(&dir));
     let _ = fs::remove_file(kept_file(&dir));
-    let next = with_lists(&dir, |lists| allocate_sale(&dir, "me", "mainnet", lists, 0, None)).unwrap();
+    let (next, salt) = with_lists(&dir, |lists| allocate_sale(&dir, "me", "mainnet", lists, 0, None)).unwrap();
     assert_eq!(next, OFFER_BASE + 40);
+    // Each sale's salt is journaled before use, and new every time: one
+    // number used twice still never makes the same secret.
+    assert_eq!(journal(&dir).last().unwrap().salt.as_deref(), Some(hex::encode(salt).as_str()));
+    let (_, again) = with_lists(&dir, |lists| allocate_sale(&dir, "me", "mainnet", lists, 0, None)).unwrap();
+    assert_ne!(sale_secret([3; 32], &salt), sale_secret([3; 32], &again));
     // A seller never starts below its next Orien order number.
-    let far = with_lists(&dir, |lists| allocate_sale(&dir, "me", "mainnet", lists, 500, None)).unwrap();
+    let far = with_lists(&dir, |lists| allocate_sale(&dir, "me", "mainnet", lists, 500, None)).unwrap().0;
     assert_eq!(far, OFFER_BASE + 500);
 }
 
@@ -204,6 +207,10 @@ impl Orien for Fake {
     fn lock(&self, seq: u64, to: &Hash32, amount: u64, hash: [u8; 32], until: u64) -> anyhow::Result<LockRef> {
         if !self.signs {
             bail!(APPROVAL);
+        }
+        // As Orien does: one order number signs one thing.
+        if self.locks.lock().unwrap().iter().any(|(s, _)| *s == seq) {
+            bail!("order number {seq} is already used");
         }
         self.locks.lock().unwrap().push((seq, Waiting { to: *to, amount, hash, until }));
         Ok(LockRef { from: self.me, seq })
@@ -256,10 +263,10 @@ impl Sol for Empty {
 fn stepping_a_sale_again_never_locks_twice_and_never_signs_without_approval() {
     let dir = folder("restep");
     let w = wallet(&dir);
-    let keys = offer_keys(w.order_key(OFFER_BASE));
+    let secret = sale_secret(w.order_key(OFFER_BASE), &[7; 32]);
     let buyer = Hash32([9; 32]);
     let blind = Fake::new(false);
-    let mut kept = make_sale(&blind, "mainnet", &buyer.to_string(), 5, 2 * MIN_LAMPORTS, &solana::text(&[4; 32]), &[1; 32], keys.secret).unwrap();
+    let mut kept = make_sale(&blind, "mainnet", &buyer.to_string(), 5, 2 * MIN_LAMPORTS, &solana::text(&[4; 32]), &[1; 32], secret).unwrap();
     let before = serde_json::to_string(&kept.swap).unwrap();
     // Without the person's approval: it waits, again and again, unchanged.
     for _ in 0..3 {
@@ -277,7 +284,7 @@ fn stepping_a_sale_again_never_locks_twice_and_never_signs_without_approval() {
     assert_eq!(kept.problem, None);
     assert_eq!(kept.swap.stage, SolStage::WaitingForReply);
     assert_eq!(signs.locks.lock().unwrap().len(), 1, "one lock");
-    assert_eq!(signs.locks.lock().unwrap()[0].1.hash, orien_ledger::types::lock_hash(&keys.secret));
+    assert_eq!(signs.locks.lock().unwrap()[0].1.hash, orien_ledger::types::lock_hash(&secret));
     assert!(kept.offer.is_some(), "the offer code is made");
     // A copy saved and read back, as after a crash, steps on the same.
     let mut again: Kept = serde_json::from_str(&serde_json::to_string(&kept).unwrap()).unwrap();
@@ -330,7 +337,7 @@ fn one_time_of(w: &Wallet, index: u32) -> [u8; 32] {
 }
 
 fn used(owner: &str, index: u32, refund: &[u8; 32], created: u64) -> Used {
-    Used { owner: owner.into(), cluster: "mainnet".into(), index, kind: "buy".into(), offer: Some(9), address: None, refund: Some(b58(refund)), created }
+    Used { owner: owner.into(), cluster: "mainnet".into(), index, kind: "buy".into(), offer: Some(9), address: None, refund: Some(b58(refund)), salt: None, created }
 }
 
 /// exchange-offers.json is gone but the journal is not: SOL at a take's
@@ -397,6 +404,7 @@ fn find_my_funds_leaves_a_take_that_is_still_going() {
             to_pay: 5,
             created: 100,
             auto: Default::default(),
+            pending: false,
         });
         Ok(())
     })
@@ -444,6 +452,7 @@ fn sale_link(owner: &str, dir: &Path) -> Link {
         to_pay: 0,
         created: 100,
         auto: Default::default(),
+        pending: false,
     }
 }
 
@@ -549,6 +558,7 @@ fn take_link(dir: &Path, w: &Wallet, owner: &str, refund: &[u8; 32], swap: Optio
         to_pay: 5,
         created: 100,
         auto: Default::default(),
+        pending: false,
     }
 }
 
@@ -813,19 +823,44 @@ fn a_market_buy_of_the_whole_balance_leaves_room_for_each_offers_fees() {
     // As seen: 0.0259 SOL in the wallet, an offer far bigger than that.
     let asks = [ask(1, 100 * 100_000_000, 200_000_000, false), ask(2, 100 * 100_000_000, 300_000_000, false)];
     let (balance, extras) = (25_877_685, 1_449_815);
-    let (plan, fitted) = fit_plan(&asks, balance, None, balance, extras);
+    let (plan, fitted) = fit_plan(&asks, By::Sol, balance, None, balance, extras);
     assert!(fitted);
     assert!(!plan.parts.is_empty());
     assert!(plan.lamports + extras * plan.parts.len() as u64 <= balance);
     // Room enough: nothing changes.
-    let (same, fitted) = fit_plan(&asks, 10_000_000, None, balance, extras);
+    let (same, fitted) = fit_plan(&asks, By::Sol, 10_000_000, None, balance, extras);
     assert!(!fitted);
     assert_eq!(same.lamports, plan_of(&asks, 10_000_000).lamports);
     // Whatever is bought, the balance covers it with its fees.
     for balance in [11_000_000, 21_000_000, 40_000_000, 60_000_000] {
-        let (p, _) = fit_plan(&asks, balance, None, balance, extras);
+        let (p, _) = fit_plan(&asks, By::Sol, balance, None, balance, extras);
         assert!(p.lamports + extras * p.parts.len() as u64 <= balance, "{balance}");
+        // Bought by ORN amount: fitted the same way.
+        let (p, _) = fit_plan(&asks, By::Orn, 150 * 100_000_000, None, balance, extras);
+        assert!(p.lamports + extras * p.parts.len() as u64 <= balance, "orn {balance}");
     }
+}
+
+#[test]
+fn sol_owed_to_takes_not_paid_yet_is_not_spent_twice() {
+    let dir = folder("owed");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (mut link, _) = own_take(&dir, &w, &owner);
+    link.to_pay = 30_000_000;
+    with_lists(&dir, |lists| {
+        lists.links.links.push(link);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(owed(&dir, &owner, "mainnet"), 30_000_000);
+    // Paid: the SOL left the balance already, so it isn't owed any more.
+    with_lists(&dir, |lists| {
+        lists.links.links[0].auto.paid = Some(("sig".into(), 1));
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(owed(&dir, &owner, "mainnet"), 0);
 }
 
 fn plan_of(asks: &[Ask], lamports: u64) -> Plan {
@@ -1000,4 +1035,120 @@ fn a_cancelled_take_never_becomes_a_swap() {
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
     step(&env, &Fake::new(false), &owner, &dir.join("test.wallet"), None, None).unwrap();
     assert!(with_lists(&dir, |lists| Ok(lists.kept.is_empty() && lists.links.links[0].swap.is_none())).unwrap());
+}
+
+
+/// A wallet opened to sign, as the app's own: it knows what it signed but
+/// Orien hasn't made final yet, and goes on after it. A second copy opened
+/// separately doesn't (it reads Orien's last final number).
+struct Opened {
+    fake: Arc<Fake>,
+    last: Mutex<Option<u64>>,
+}
+
+impl Orien for Opened {
+    fn network(&self) -> String {
+        self.fake.network()
+    }
+    fn me(&self) -> Hash32 {
+        self.fake.me()
+    }
+    fn epoch(&self) -> anyhow::Result<u64> {
+        self.fake.epoch()
+    }
+    fn latest_epoch(&self) -> anyhow::Result<u64> {
+        self.fake.latest_epoch()
+    }
+    fn epoch_seconds(&self) -> u64 {
+        self.fake.epoch_seconds()
+    }
+    fn next_seq(&self) -> anyhow::Result<u64> {
+        // Nothing is final yet on Orien: 7, or after what this copy signed.
+        Ok(self.last.lock().unwrap().map_or(7, |s| s + 1))
+    }
+    fn proven(&self, lock: &LockRef) -> anyhow::Result<LockState> {
+        self.fake.proven(lock)
+    }
+    fn lock(&self, seq: u64, to: &Hash32, amount: u64, hash: [u8; 32], until: u64) -> anyhow::Result<LockRef> {
+        let done = self.fake.lock(seq, to, amount, hash, until)?;
+        *self.last.lock().unwrap() = Some(seq);
+        Ok(done)
+    }
+    fn claim(&self, lock: &LockRef, to: &Hash32, amount: u64, secret: [u8; 32]) -> anyhow::Result<()> {
+        self.fake.claim(lock, to, amount, secret)
+    }
+    fn still_waiting(&self, lock: &LockRef) -> anyhow::Result<Option<bool>> {
+        self.fake.still_waiting(lock)
+    }
+}
+
+/// Two parts of one offer taken at once (one market order): the seller's
+/// wallet locks both in the same step, with one order number each.
+#[test]
+fn two_takes_from_one_seller_at_once_both_lock() {
+    let dir = folder("two-takes");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let wallet_file = dir.join("test.wallet");
+    let (chain, buyer) = (Chain::new(), Hash32([9; 32]));
+    let mut first = held_offer(&owner, &buyer);
+    let mut second = held_offer(&owner, &buyer);
+    // The second is a part split from the first offer, as the Market makes
+    // one: no approval of its own, the offer's covers it.
+    first["offer"]["id"] = json!(7);
+    second["offer"]["id"] = json!(8);
+    second["offer"]["parent"] = json!(7);
+    let board = Board { mine: Mutex::new(json!([first, second])) };
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    with_lists(&dir, |lists| {
+        lists.links.links.push(sale_link(&owner, &dir));
+        Ok(())
+    })
+    .unwrap();
+    // Approved when posted, for the whole offer before it was split.
+    approval::approve(&dir, 7, 10, &wallet_file, None);
+    let signs = Arc::new(Fake::new(true));
+    let granting = signs.clone();
+    let keys = |i: u32| w.order_key(i);
+    // Each opening is a copy of its own, as the app's.
+    let opener = move |_: Option<&str>| -> Option<Granted<'_>> {
+        Some(Granted { orien: Box::new(Opened { fake: granting.clone(), last: Mutex::new(None) }), order_key: Box::new(keys), fee_secret: [1; 32], own_secret: [2; 32] })
+    };
+    step(&env, &Fake::new(false), &owner, &wallet_file, None, Some(&opener)).unwrap();
+    let seqs: Vec<u64> = signs.locks.lock().unwrap().iter().map(|(s, _)| *s).collect();
+    assert_eq!(seqs, vec![7, 8], "both locked in one step, one number each");
+    assert_eq!(load_kept(&dir).len(), 2);
+    approval::forget(&dir, 7);
+    approval::forget(&dir, 8);
+}
+
+/// The app stopped after the board took the offer and before its answer was
+/// saved: the take saved just before is found again on the board.
+#[test]
+fn a_take_cut_off_by_a_crash_is_found_again_on_the_board() {
+    let dir = folder("orphan-take");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (mut link, _) = own_take(&dir, &w, &owner);
+    link.offer = 40;
+    link.pending = true;
+    link.lamports = 0;
+    link.to_pay = 0;
+    with_lists(&dir, |lists| {
+        lists.links.links.push(link);
+        Ok(())
+    })
+    .unwrap();
+    // The board took a part of offer 40, as offer 41.
+    let board = Board { mine: Mutex::new(json!([{ "selling": false, "offer": { "id": 41, "parent": 40, "coin": "sol", "state": "held", "side": "sell", "orn": 5, "lamports": 2 * MIN_LAMPORTS, "created": 100 } }])) };
+    let chain = Chain::new();
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    step(&env, &Fake::new(false), &owner, &dir.join("test.wallet"), None, None).unwrap();
+    let links = with_lists(&dir, |lists| Ok(lists.links.links.clone())).unwrap();
+    assert_eq!(links.len(), 1);
+    assert!(!links[0].pending);
+    assert_eq!((links[0].offer, links[0].lamports), (41, 2 * MIN_LAMPORTS));
+    assert!(links[0].to_pay >= 2 * MIN_LAMPORTS);
 }

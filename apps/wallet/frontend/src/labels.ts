@@ -1,3 +1,5 @@
+import { engineTexts } from './features/exchange/engine.ts';
+
 // Only UI copy is translated. Names, addresses and quantities never enter the dictionary.
 export const labels = [
   'Finish setup on your new device. The originals remain on this computer.',
@@ -396,6 +398,13 @@ export const labels = [
   "Price / ORN",
   "No swaps completed yet. The next swap sets the price.",
   "Done · ORN in your wallet",
+  "Waiting for the seller",
+  "Waiting for the buyer",
+  "Locking your SOL",
+  "Claiming your ORN",
+  "Sending your SOL back",
+  "Taking the SOL",
+  "On the swap board",
   "Done · SOL in your Solana balance",
   "Back to Exchange",
   "Buying ORN",
@@ -496,8 +505,12 @@ export const labels = [
   "A buyer takes it",
   "Your ORN are locked for the buyer",
   "SOL arrives",
-  "Posted · waiting for a buyer. It can be taken while this wallet is open.",
+  "Posted · waiting for a buyer. It can be taken while Orien Wallet is running.",
   "Cancel order",
+  "Cancelled",
+  "Cancelling…",
+  // What the exchange engine says, matched back to its templates (engineText).
+  ...engineTexts,
 ] as const;
 
 // Product and theme names retain their spelling across languages.

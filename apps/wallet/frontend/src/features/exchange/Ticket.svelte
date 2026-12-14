@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { display } from '../../preferences.svelte.ts';
   import {
-    amount, buyProblem, cheapestAsk, errorText, planSummary, shown, sellQuote, takeParts, type BuyPlan,
+    amount, buyProblem, ceilingOf, cheapestAsk, errorText, newBatch, planSummary, shown, sellQuote, takeParts, type BuyPlan,
   } from '../../services/exchange.ts';
   import {
     bestBuy, bookUnit, crosses, effective, fillTotals, money as formatMoney, offerPrice, ornText, plainNumber, rateOf,
@@ -17,7 +17,8 @@
     /** An order was made: its page, or null when several were made at once. */
     done: (ids: string[]) => void;
   } = $props();
-  const { t, format, settings } = display();
+  const d = display();
+  const { t, format, settings } = d;
 
   let side = $state<Side>('buy');
   // Buying opens on a market order; selling on posting a sell order.
@@ -76,7 +77,8 @@
   const plan = $derived.by(() => {
     if (buying || !book || !ornUnits) return [];
     if (kind === 'market') return sellPlan(book.offers, ornUnits, min);
-    return takesBid ? sellPlan(book.offers, ornUnits, min, price => crosses('sell', priceSol, price, shownAs)) : [];
+    // At a buy order's price: sold into that one order only, as 1.x's exMatch.
+    return takesBid && best ? sellPlan([best], ornUnits, min) : [];
   });
   const planned = $derived(fillTotals(plan));
   const limitSol = $derived(totalSol(priceSol, ornAmount));
@@ -86,7 +88,11 @@
   const planKey = $derived.by(() => {
     if (!takes || !book?.signedIn) return '';
     if (kind === 'market') return spendSol > 0 ? 'sol|' + plainNumber(spendSol, 9) : '';
-    return ornUnits && ask ? 'orn|' + plain(ornUnits) + '|' + plainNumber(Math.max(priceSol, Number(ask.price)), 9) : '';
+    // At a sell offer's price: what's typed, from the cheapest offer only
+    // (all it has, at most), at its own price, as 1.x's exMatch.
+    if (!ornUnits || !ask) return '';
+    const most = toUnits(ask.orn) ?? 0n;
+    return 'orn|' + plain(ornUnits < most ? ornUnits : most) + '|' + ask.price;
   });
   $effect(() => {
     const key = planKey;
@@ -98,7 +104,7 @@
       const [by, value, limit] = key.split('|') as ['orn' | 'sol', string, string | undefined];
       session.service.planBuy(by, value, limit).then(
         found => { if (current) { buyPlan = found; planning = false; } },
-        error => { if (current) { planIssue = exchangeFailure(errorText(error), t).text; planning = false; } });
+        error => { if (current) { planIssue = exchangeFailure(errorText(error), d).text; planning = false; } });
     }, 300);
     return () => { current = false; clearTimeout(timer); };
   });
@@ -253,12 +259,13 @@
     try {
       if (buying && takes) {
         const parts = buyPlan!.parts;
-        // What a failed part left unspent is spent on the next offers (1.x), within the same limit.
-        const [by, value, limit] = planKey.split('|') as ['orn' | 'sol', string, string | undefined];
-        const again = async (skip: ReadonlySet<number>, spentSol: number) => {
-          const left = by === 'sol' ? Number(value) - spentSol : Number(value) - 0;
-          if (!(left > 0)) return [];
-          const next = await session.service.planBuy(by, plainNumber(left, 9), limit);
+        // What a failed part would have cost is spent on the next offers
+        // (1.x), never at a higher price than the dearest one planned.
+        const [by] = planKey.split('|') as ['orn' | 'sol', string, string | undefined];
+        const ceiling = ceilingOf(parts);
+        const again = async (skip: ReadonlySet<number>, missedSol: number) => {
+          if (!(missedSol > 0) || !(ceiling > 0)) return [];
+          const next = await session.service.planBuy('sol', plainNumber(missedSol, 9), plainNumber(ceiling * (1 + 1e-9), 9));
           return next.parts.filter(p => !skip.has(p.offer));
         };
         const { taken, error } = await takeParts(session.service, parts, own ?? '', asking ? password : null, by === 'sol' ? again : undefined);
@@ -266,8 +273,8 @@
           ornTyped = ''; spend = ''; password = '';
           session.paying = taken[0]!.id;
           await session.untilKnown(taken[0]!.id);
-          if (error) { const f = exchangeFailure(errorText(error), t); if (f.ask) asking = true; }
-          if (error) issue = format('Took {0} of {1} offers so far. {2}', taken.length, parts.length, exchangeFailure(errorText(error), t).text);
+          if (error) { const f = exchangeFailure(errorText(error), d); if (f.ask) asking = true; }
+          if (error) issue = format('Took {0} of {1} offers so far. {2}', taken.length, parts.length, exchangeFailure(errorText(error), d).text);
           else if (taken.length > 1) notice = taken.every(x => x.paidFromWallet) ? t('Several offers were taken and paid from your wallet.') : t("Several offers were taken. Add SOL to this wallet's Solana address and it pays the rest by itself.");
           void session.refresh();
           if (!error) done(taken.map(x => x.id));
@@ -290,24 +297,25 @@
         try {
           // On past a buy order that fails (taken by someone else first), as 1.x.
           let last: unknown;
+          const batch = newBatch();
           for (const f of plan) {
-            try { ids.push((await session.service.sell(f.offer.id, plain(f.orn), own ?? '', asking ? password : null)).id); }
-            catch (error) { last = error; if (exchangeFailure(errorText(error), t).ask || exchangeFailure(errorText(error), t).update) throw error; }
+            try { ids.push((await session.service.sell(f.offer.id, plain(f.orn), own ?? '', asking ? password : null, batch)).id); }
+            catch (error) { last = error; if (exchangeFailure(errorText(error), d).ask || exchangeFailure(errorText(error), d).update) throw error; }
           }
           if (last !== undefined) {
             if (!ids.length) throw last;
-            issue = format('Sold {0} of {1} so far. {2}', ids.length, plan.length, exchangeFailure(errorText(last), t).text);
+            issue = format('Sold {0} of {1} so far. {2}', ids.length, plan.length, exchangeFailure(errorText(last), d).text);
           }
         } catch (error) {
           if (!ids.length) throw error;
-          issue = format('Sold {0} of {1} so far. {2}', ids.length, plan.length, exchangeFailure(errorText(error), t).text);
+          issue = format('Sold {0} of {1} so far. {2}', ids.length, plan.length, exchangeFailure(errorText(error), d).text);
         }
         password = ''; ornTyped = '';
         void session.refresh();
         if (!issue) done(ids);
       }
     } catch (error) {
-      const failure = exchangeFailure(errorText(error), t);
+      const failure = exchangeFailure(errorText(error), d);
       if (failure.ask) asking = true;
       if (failure.update) outdated = true;
       issue = failure.text;

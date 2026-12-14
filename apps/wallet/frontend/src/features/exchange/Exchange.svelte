@@ -16,12 +16,14 @@
   import type { ExchangeSession } from './session.svelte.ts';
   import Ticket from './Ticket.svelte';
   import Trades from './Trades.svelte';
+  import { engineText } from './engine.ts';
 
   let { session, snapshot, menu, banner, exit, refreshWallet, others }: {
     session: ExchangeSession; snapshot: Snapshot; others?: NonNullable<WalletControls['exchanges']>; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     exit: () => void; refreshWallet?: () => Promise<void> | undefined;
   } = $props();
-  const { t, settings } = display();
+  const d = display();
+  const { t, settings } = d;
   let ticket = $state<Ticket>();
   let tab = $state<Tab>('open');
   let more = $state(false);
@@ -116,7 +118,7 @@
           <div class="cell trades"><Trades {session}/></div>
         </div>
       </div>
-      {#if session.problem && !session.book}<p class="problem" role="alert">{session.problem}</p>{/if}
+      {#if session.problem && !session.book}<p class="problem" role="alert">{engineText(session.problem, d)}</p>{/if}
     {/if}
   </main>
   {#if more && others}<Others client={others} close={() => more = false}/>{/if}

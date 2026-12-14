@@ -211,6 +211,10 @@ pub struct KeptOrder {
     pub arrived: u64,
     #[serde(default)]
     pub swept: bool,
+    /// Buyer: when an order still being paid was cancelled. SOL that lands
+    /// after it (a payment already on its way) goes back for a while yet.
+    #[serde(default)]
+    pub cancelled_at: Option<u64>,
     #[serde(default)]
     pub sent: Option<(String, i64)>,
 
@@ -427,10 +431,17 @@ fn next_index(env: &Env, owner: &str, program: &Pubkey, order_key: &(dyn Fn(u32)
         .filter_map(|o| o.key_index)
         .chain(journaled(env.dir).iter().filter(|j| j.owner.as_deref() == Some(owner)).filter_map(|j| j.key_index))
         .max();
-    for index in (known.map_or(0, |i| i + 1)..).take(64) {
+    // Any number Solana shows never used is safe. After a restore (lost
+    // files, many past orders) the jumps grow, 1, 2, 4, 8…, so a long
+    // history is passed in a few dozen checks, not one at a time.
+    let mut index = known.map_or(0, |i| i + 1);
+    let mut jump = 1u32;
+    for _ in 0..40 {
         if !used(env, program, &derive(order_key(index)))? {
             return Ok(index);
         }
+        index = index.checked_add(jump).ok_or("no free buy order number")?;
+        jump = jump.saturating_mul(2);
     }
     Err("Could not find a free buy order number. Use Find my funds, then try again.".into())
 }
@@ -536,6 +547,7 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
         to_pay: needed + CUSHION,
         arrived: 0,
         swept: false,
+        cancelled_at: None,
         sent: None,
         seller_sol: None,
         lock_from: 0,
@@ -599,8 +611,10 @@ pub fn short_for_order(balance: u64, lamports: u64, to_pay: u64, rent0: u64) -> 
 
 /// The approval kept for paying buy order number `index` from the wallet:
 /// negative, so it never meets a swap board offer's number.
-pub fn order_approval(index: u32) -> i64 {
-    -1 - index as i64
+/// By the wallet too: two wallets in this app each have an order number 0.
+pub fn order_approval(index: u32, wallet: &Path) -> i64 {
+    let hash = wallet.to_string_lossy().bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3));
+    -1 - (((hash & 0x7_ffff) << 20) | (index as u64 & 0xf_ffff)) as i64
 }
 
 /// The stored approval for one sale into a buy order: by the sale's own id,
@@ -623,14 +637,26 @@ pub fn pay_once(sol: &Solana, own: &[u8; 32], to: &Pubkey, to_pay: u64, paid: &m
     if arrived >= to_pay {
         return Ok(0);
     }
+    let mut arrived = arrived;
     if let Some((signature, last)) = paid.as_ref() {
-        // Sent already: wait for it while it can still land.
         if sol.transaction_status(signature).ok().flatten().is_some_and(|s| s.error.is_none()) {
-            return Ok(0);
-        }
-        match sol.finalized_block_height() {
-            Ok(height) if height > *last => {}
-            _ => return Ok(0),
+            // It landed. Read again, so the landed payment is counted.
+            arrived = sol.balance(to).map_err(|e| e.to_string())?;
+            // Nothing there: it moved on (into the swap's lock), so it is
+            // never paid again.
+            if arrived == 0 || arrived >= to_pay {
+                return Ok(0);
+            }
+            // Still there but less than needed now (what's needed went up
+            // since): send the difference.
+            *paid = None;
+        } else {
+            // Sent already: wait for it while it can still land. Once it
+            // can't, it is forgotten, so the order can be cancelled or paid.
+            match sol.finalized_block_height() {
+                Ok(height) if height > *last => *paid = None,
+                _ => return Ok(0),
+            }
         }
     }
     let need = to_pay - arrived;
@@ -806,6 +832,7 @@ pub fn fill_book_order(
         to_pay: 0,
         arrived: 0,
         swept: true,
+        cancelled_at: None,
         sent: None,
         seller_sol: Some(payout.to_string()),
         lock_from: next_seq,
@@ -842,7 +869,7 @@ fn book_cancel(sol: &Solana, order: &KeptOrder) -> Result<Option<String>> {
     };
     let t = sol.time().map_err(|e| e.to_string())?;
     if acct.parts.iter().any(|p| t < p.deadline) {
-        return Err("A seller is filling part of this order right now. It settles in about a minute; cancel after that.".into());
+        return Err("A seller is filling part of this order right now. It settles when they finish, or when that part's time runs out; cancel after that.".into());
     }
     let mut ixs: Vec<_> = acct.parts.iter().map(|p| books::release(&program, &order_pk, p.slot)).collect();
     ixs.push(books::cancel(&program, &order_pk, &auth.pubkey(), &buyer_pk));
@@ -861,8 +888,14 @@ pub fn cancel_buy_order(env: &Env, id: &str) -> Result<()> {
             return Err("Only the buyer can cancel a buy order.".into());
         }
         match order.stage {
+            // Not while this wallet's own payment to it can still land: it
+            // would arrive after the order is gone.
+            OrderStage::Funding if order.auto_paid.is_some() => {
+                Err("Your payment to this order is on its way. It can be cancelled once it lands or runs out, within a minute or two.".into())
+            }
             OrderStage::Funding => {
                 order.stage = OrderStage::Cancelled { why: "cancelled before funding; anything sent goes back to your SOL wallet".into() };
+                order.cancelled_at = Some(now());
                 order.problem = None;
                 Ok(())
             }
@@ -898,16 +931,21 @@ fn sweep_one_time(order: &mut KeptOrder, sol: &Solana) {
     let Ok(one_time) = key_from_hex(hex_key) else { return };
     let Ok(balance) = sol.balance(&one_time.pubkey()) else { return };
     if balance <= FEE {
-        order.swept = true;
+        // Cancelled while being paid: watched a quarter of an hour more,
+        // so a payment that lands late goes back at once, not hours later.
+        if !order.cancelled_at.is_some_and(|at| now() < at + 900) {
+            order.swept = true;
+        }
         return;
     }
     // Swept only once Solana shows the address empty (above): a send that
     // never lands is sent again a minute later, and SOL that arrives after
     // a cancel goes back too.
-    static SENT: std::sync::Mutex<Vec<(String, std::time::Instant)>> = std::sync::Mutex::new(Vec::new());
+    // Keyed by the amount too: a second payment landing is sent at once.
+    static SENT: std::sync::Mutex<Vec<(String, u64, std::time::Instant)>> = std::sync::Mutex::new(Vec::new());
     let mut sent = SENT.lock().unwrap_or_else(|p| p.into_inner());
-    sent.retain(|(_, at)| at.elapsed().as_secs() < 60);
-    if sent.iter().any(|(id, _)| *id == order.id) {
+    sent.retain(|(_, _, at)| at.elapsed().as_secs() < 60);
+    if sent.iter().any(|(id, amount, _)| *id == order.id && *amount == balance) {
         return;
     }
     let Ok(refund) = solana::address(&order.buyer_sol) else { return };
@@ -916,7 +954,7 @@ fn sweep_one_time(order: &mut KeptOrder, sol: &Solana) {
     if let Ok(tx) = solana::transaction(&one_time, &[], &[ix], bh)
         && sol.send(&tx).is_ok()
     {
-        sent.push((order.id.clone(), std::time::Instant::now()));
+        sent.push((order.id.clone(), balance, std::time::Instant::now()));
     }
 }
 
@@ -952,6 +990,12 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
             let topup = authority_topup(sol, &auth.pubkey())?;
             let needed = order.lamports + deposit + topup + FEE + rent0 + 2 * FEE;
             if balance < needed {
+                // What's needed went up since the order was made (the fee
+                // key spent its SOL): ask for the difference too, so the
+                // wallet pays it, or the person sees what's missing.
+                if needed + CUSHION > order.to_pay {
+                    order.to_pay = needed + CUSHION;
+                }
                 return Ok(());
             }
             let t = sol.time().map_err(|e| e.to_string())?;
@@ -1105,6 +1149,16 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                     return Ok(());
                 }
             }
+            // That number went to something that is no lock at all (a payment
+            // or a claim signed just before this sale counted its number): the
+            // account is past it, and the validators agree nothing waits there.
+            // This sale's own lock would still be waiting (its secret only
+            // shows after it), so it can't be this sale's.
+            let next = orien.next_seq().map_err(|e| e.to_string())?;
+            if next > order.lock_from && order.lock_seq.is_none() && orien.still_waiting(&lock_ref).map_err(|e| e.to_string())? == Some(false) {
+                order.lock_from = next;
+                return Ok(());
+            }
             let Some(acct) = sol.book(&program, &order_pk).map_err(|e| e.to_string())? else {
                 order.stage = OrderStage::Cancelled { why: "that buy order closed before your ORN were locked".into() };
                 return Ok(());
@@ -1149,23 +1203,46 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                 order.reported = true;
             }
             let index = order.index.ok_or("missing part number")?;
-            let busy = sol.book(&program, &order_pk).map_err(|e| e.to_string())?.is_some_and(|a| a.parts.iter().any(|p| p.index == index));
-            if !busy {
-                // Gone from Solana: paid or given back. The Market's word
-                // first (it settles the part), then the lock's own secret on
-                // Orien; neither yet (validators can lag): ask again next time.
-                let market = env.market.my_book_orders().ok().and_then(|mine| {
-                    mine["parts"].as_array()?.iter().find(|p| p["id"].as_i64() == Some(part_id))?["state"].as_str().map(str::to_string)
-                });
-                let claimed = orien.proven(&LockRef { from: orien.me(), seq }).is_ok_and(|s| s.secret.is_some());
-                match market.as_deref() {
-                    Some("done") => order.stage = OrderStage::Done,
-                    _ if claimed => order.stage = OrderStage::Done,
-                    Some("released" | "failed") => {
-                        order.stage = OrderStage::Cancelled { why: "the part lapsed before it settled; your ORN come back when the lock ends".into() }
+            let acct = sol.book(&program, &order_pk).map_err(|e| e.to_string())?;
+            let on_chain = acct.as_ref().and_then(|a| a.parts.iter().find(|p| p.index == index).map(|p| (p.slot, p.deadline, a.terms.buyer)));
+            let secret = orien.proven(&LockRef { from: orien.me(), seq }).ok().and_then(|s| s.secret);
+            if let Some((slot, deadline, buyer)) = on_chain {
+                // The buyer's ORN were claimed (the secret is out) and the
+                // SOL still waits: the seller claims it, not waiting for the
+                // Market, before anyone can give it back.
+                let t = sol.time().map_err(|e| e.to_string())?;
+                if let (Some(secret), Some(key)) = (secret, orien.sol_key())
+                    && t < deadline
+                    && order.sent.as_ref().is_none_or(|(_, at)| t >= at + RESEND_SECONDS)
+                {
+                    let seller = solana::address(order.seller_sol.as_deref().ok_or("missing seller SOL address")?).map_err(|e| e.to_string())?;
+                    let payer = Keypair::from_secret(&key);
+                    let bh = sol.blockhash().map_err(|e| e.to_string())?;
+                    let buyer = solana::Pubkey::from(buyer);
+                    let tx = solana::transaction(&payer, &[], &[books::claim(&program, &order_pk, slot, &seller, &buyer, &secret)], bh).map_err(|e| e.to_string())?;
+                    if let Ok(sig) = sol.send(&tx) {
+                        order.sent = Some((sig, t));
                     }
-                    _ => {}
                 }
+                return Ok(());
+            }
+            // Gone from Solana: paid or given back. Done only once paid: the
+            // Market says so, or this wallet's own claim landed. Neither yet
+            // (it can lag): ask again next time.
+            let market = env.market.my_book_orders().ok().and_then(|mine| {
+                mine["parts"].as_array()?.iter().find(|p| p["id"].as_i64() == Some(part_id))?["state"].as_str().map(str::to_string)
+            });
+            let own_claim = order.sent.as_ref().is_some_and(|(sig, _)| sol.transaction_status(sig).ok().flatten().is_some_and(|s| s.error.is_none()));
+            match market.as_deref() {
+                Some("done") => order.stage = OrderStage::Done,
+                _ if own_claim => order.stage = OrderStage::Done,
+                Some("released" | "failed") if secret.is_some() => {
+                    order.stage = OrderStage::Cancelled { why: "the part's time ran out before its SOL was claimed, so the SOL went back to the buyer".into() }
+                }
+                Some("released" | "failed") => {
+                    order.stage = OrderStage::Cancelled { why: "the part lapsed before it settled; your ORN come back when the lock ends".into() }
+                }
+                _ => {}
             }
             Ok(())
         }

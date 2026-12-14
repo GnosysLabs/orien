@@ -53,12 +53,13 @@ export interface OrienExchange {
   book(): Promise<Book>;
   mine(): Promise<Mine>;
   buy(orn: string, sol: string, refund: string, password: string | null): Promise<{ id: string }>;
-  sell(serverId: number, orn: string, payout: string, password: string | null): Promise<{ id: string }>;
+  /** `batch` names the market order a part belongs to: its parts share one approval. */
+  sell(serverId: number, orn: string, payout: string, password: string | null, batch?: string): Promise<{ id: string }>;
   cancel(id: string): Promise<void>;
   finish(id: string, password: string | null): Promise<Order>;
   offers(): Promise<SellOffer[]>;
   postOffer(orn: string, sol: string, payout: string, password: string | null): Promise<void>;
-  takeOffer(offer: number, orn: string, refund: string, password: string | null): Promise<Taken>;
+  takeOffer(offer: number, orn: string, refund: string, password: string | null, batch?: string): Promise<Taken>;
   cancelOffer(offer: number, password: string | null): Promise<void>;
   finishOffer(id: string, password: string | null): Promise<void>;
   planBuy(by: 'orn' | 'sol', amount: string, limit?: string): Promise<BuyPlan>;
@@ -212,29 +213,44 @@ const stopsAll = (error: unknown) => /password: (needed|wrong)|Approval cancelle
  * unspent is planned again over the other offers, up to two more rounds,
  * never over an offer that failed or was already taken.
  */
+/** Takes `parts` one after another. When some fail (someone else got there
+ *  first), `again` is asked, as 1.x, for offers costing what the failed ones
+ *  would have (`missedSol`), twice at most. */
 export async function takeParts(service: Pick<OrienExchange, 'takeOffer'>, parts: readonly BuyPart[], refund: string, password: string | null = null,
-  again?: (skip: ReadonlySet<number>, spentSol: number) => Promise<readonly BuyPart[]>): Promise<{ taken: Taken[]; error?: unknown }> {
+  again?: (skip: ReadonlySet<number>, missedSol: number) => Promise<readonly BuyPart[]>): Promise<{ taken: Taken[]; error?: unknown }> {
   const taken: Taken[] = [];
   const tried = new Set<number>();
+  // One approval for the whole order, and only for it.
+  const batch = newBatch();
   let error: unknown;
   let failed = false;
   let next = parts;
   for (let round = 0; round < 3 && next.length; round++) {
     failed = false;
+    let missed = 0;
     for (const part of next) {
       if (tried.has(part.offer)) continue;
       tried.add(part.offer);
-      try { taken.push(await service.takeOffer(part.offer, part.orn, refund, password)); }
+      try { taken.push(await service.takeOffer(part.offer, part.orn, refund, password, batch)); }
       catch (e) {
-        error = e; failed = true;
+        error = e; failed = true; missed += Number(part.sol);
         if (stopsAll(e)) return { taken, error };
       }
     }
-    if (!failed || !again) break;
-    const spent = taken.reduce((sum, t) => sum + Number(t.sol), 0);
-    try { next = await again(tried, spent); } catch { break; }
+    if (!failed || !again || !(missed > 0)) break;
+    try { next = await again(tried, missed); } catch { break; }
   }
   return failed ? { taken, error } : { taken };
+}
+/** A name for one market order, so its parts share one approval. */
+export function newBatch(): string {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+/** The dearest price per ORN, in SOL, among `parts`: a re-buy never pays more. */
+export function ceilingOf(parts: readonly BuyPart[]): number {
+  return Math.max(0, ...parts.map(p => Number(p.sol) / Math.max(Number(p.orn), 1e-12)));
 }
 /** A swap over a standing sell offer. */
 export const isOfferSwap = (order: Pick<Order, 'kind'>) => order.kind === 'offer';
