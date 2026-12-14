@@ -119,10 +119,10 @@
   </div>
 {/snippet}
 
-{#snippet comment(p: Post, root = false)}
+{#snippet comment(p: Post)}
   <div class="comment">
     {@render head(p,true)}
-    <div class="body"><Content post={p}/>{@render actions(p,root)}</div>
+    <div class="body"><Content post={p}/>{@render actions(p,true)}</div>
   </div>
 {/snippet}
 
@@ -148,12 +148,15 @@
       {#if thread.busy && !thread.items.length}<p class="notice" role="status">{t('Loading…')}</p>{/if}
       {#if thread.error}<div class="notice" role="alert">{thread.error}<button class="action" onclick={() => f.thread(post.id)}>{t('Try again')}</button></div>{/if}
       {#each arrange(thread.items) as row (row.root.id)}
-        {@render comment(row.root,true)}
-        {#if row.children.length || thread.answer === row.root.id}
+        {@render comment(row.root)}
+        {@const target = thread.answer === row.root.id ? row.root : row.children.find(c => c.id === thread.answer)}
+        {#if row.children.length || target}
           <div class="children">
             {#each row.children as child (child.id)}{@render comment(child)}{/each}
-            {#if thread.answer === row.root.id && f.you?.verified}
-              <Composer parent={post.id} reply={row.root.id} name={row.root.author?.name}/>
+            {#if target && f.you?.verified}
+              <!-- Replies to a reply stay one level down, under the top comment, with an @mention. -->
+              {#key target.id}<Composer parent={post.id} reply={row.root.id} to={target.id !== row.root.id ? target.id : undefined}
+                name={target.author?.name} mention={target.id !== row.root.id ? target.author?.name : undefined}/>{/key}
             {/if}
           </div>
         {/if}

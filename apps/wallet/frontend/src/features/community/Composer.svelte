@@ -10,10 +10,10 @@
   import Quote from './Quote.svelte';
   import GifImage from './GifImage.svelte';
 
-  let { parent, reply, name }: { parent?: number; reply?: number; name?: string } = $props();
+  let { parent, reply, name, to, mention }: { parent?: number; reply?: number; name?: string; to?: number; mention?: string } = $props();
   const f = feed();
   const { t } = display();
-  const key = untrack(() => parent ? parent + (reply ? ':' + reply : '') : 'main');
+  const key = untrack(() => parent ? parent + (reply ? ':' + reply + (to ? ':' + to : '') : '') : 'main');
   const draft = f.draft(key);
   const available = $derived(!draft.gif && !draft.poll && !draft.photos.length);
   const count = $derived(Array.from(draft.body).length);
@@ -26,7 +26,10 @@
   let seq = 0;
   let timer: ReturnType<typeof setTimeout>;
 
-  onMount(() => { if (reply) text.focus(); });
+  onMount(() => {
+    if (mention && !draft.body) draft.body = '@' + mention + ' ';
+    if (reply) { text.focus(); text.setSelectionRange(text.value.length, text.value.length); }
+  });
   onDestroy(() => { ++seq; clearTimeout(timer); });
   $effect(() => {
     const body = draft.body;
@@ -167,8 +170,8 @@
 </div>
 
 <style>
-  .compose { display: flex; gap: 12px; padding: 19px 0; border-bottom: 1px solid var(--stroke); }
-  .compose.reply { border: 0; padding: 14px 0 0; }
+  .compose { display: flex; gap: 12px; margin-inline: calc(var(--gutter, 0px) * -1); padding: 19px var(--gutter, 0px); border-bottom: 1px solid var(--stroke); }
+  .compose.reply { border: 0; margin-inline: 0; padding: 14px 0 0; }
   fieldset { padding: 0; border: none; margin: 0; position: relative; }
   textarea { display: block; margin: 0; resize: none; border: none; background: transparent; color: var(--ink); width: 100%;
     max-height: 240px; padding: 6px 0; font: inherit; line-height: 1.5; outline: none; }
