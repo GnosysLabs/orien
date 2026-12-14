@@ -404,6 +404,7 @@
   "A buyer took your offer. Finish to lock the ORN for them.": "買い手があなたのオファーを購入しました。完了して相手のために ORN をロックしてください。",
   "Orien Wallet can't read {0} ({1}). It was left exactly as it is and nothing in it was changed; the exchange steps that need it are stopped. Update Orien Wallet, or contact Orien support.": "Orien Wallet は {0} を読み取れません（{1}）。ファイルはそのまま残され、何も変更されていません。これを必要とする取引所の処理は停止しています。Orien Wallet を更新するか、Orien サポートにお問い合わせください。",
   "Could not read {0}: {1}": "{0} を読み取れませんでした: {1}",
+  "Orien Wallet couldn't save this approval because its approvals file can't be read just now. Try again in a moment.": "承認ファイルが今は読み取れないため、Orien Wallet はこの承認を保存できませんでした。少ししてからもう一度お試しください。",
   "Cancelled. No SOL was paid.": "キャンセル済み。SOL は支払われていません。",
   "Cancelled. Your SOL was sent back to this wallet.": "キャンセル済み。SOL はこのウォレットに返送されました。",
   "Posted before this app or on another computer. Approve it here so this wallet locks the ORN by itself when someone takes it.": "このアプリより前、または別のコンピューターで投稿されました。ここで承認すると、誰かが購入したときにこのウォレットが自動で ORN をロックします。",

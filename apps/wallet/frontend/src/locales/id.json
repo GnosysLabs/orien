@@ -404,6 +404,7 @@
   "A buyer took your offer. Finish to lock the ORN for them.": "Seorang pembeli mengambil penawaran Anda. Selesaikan untuk mengunci ORN untuknya.",
   "Orien Wallet can't read {0} ({1}). It was left exactly as it is and nothing in it was changed; the exchange steps that need it are stopped. Update Orien Wallet, or contact Orien support.": "Orien Wallet tidak dapat membaca {0} ({1}). File dibiarkan persis seperti adanya dan tidak ada yang diubah; langkah-langkah bursa yang membutuhkannya dihentikan. Perbarui Orien Wallet, atau hubungi dukungan Orien.",
   "Could not read {0}: {1}": "Tidak dapat membaca {0}: {1}",
+  "Orien Wallet couldn't save this approval because its approvals file can't be read just now. Try again in a moment.": "Orien Wallet tidak dapat menyimpan persetujuan ini karena file persetujuannya tidak dapat dibaca saat ini. Coba lagi sebentar lagi.",
   "Cancelled. No SOL was paid.": "Dibatalkan. Tidak ada SOL yang dibayar.",
   "Cancelled. Your SOL was sent back to this wallet.": "Dibatalkan. SOL Anda telah dikirim kembali ke dompet ini.",
   "Posted before this app or on another computer. Approve it here so this wallet locks the ORN by itself when someone takes it.": "Diposting sebelum aplikasi ini atau di komputer lain. Setujui di sini agar dompet ini mengunci ORN dengan sendirinya saat seseorang mengambilnya.",

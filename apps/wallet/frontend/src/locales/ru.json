@@ -404,6 +404,7 @@
   "A buyer took your offer. Finish to lock the ORN for them.": "Покупатель принял ваше предложение. Завершите, чтобы заблокировать для него ORN.",
   "Orien Wallet can't read {0} ({1}). It was left exactly as it is and nothing in it was changed; the exchange steps that need it are stopped. Update Orien Wallet, or contact Orien support.": "Orien Wallet не может прочитать {0} ({1}). Файл оставлен как есть, в нём ничего не изменено; шаги биржи, которым он нужен, остановлены. Обновите Orien Wallet или обратитесь в поддержку Orien.",
   "Could not read {0}: {1}": "Не удалось прочитать {0}: {1}",
+  "Orien Wallet couldn't save this approval because its approvals file can't be read just now. Try again in a moment.": "Orien Wallet не смог сохранить это одобрение: файл одобрений сейчас не читается. Попробуйте ещё раз через минуту.",
   "Cancelled. No SOL was paid.": "Отменено. SOL не были оплачены.",
   "Cancelled. Your SOL was sent back to this wallet.": "Отменено. Ваши SOL отправлены обратно в этот кошелёк.",
   "Posted before this app or on another computer. Approve it here so this wallet locks the ORN by itself when someone takes it.": "Размещено до этого приложения или на другом компьютере. Одобрите здесь, чтобы этот кошелёк сам заблокировал ORN, когда кто-то примет предложение.",

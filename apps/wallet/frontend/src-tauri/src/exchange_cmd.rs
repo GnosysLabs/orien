@@ -730,7 +730,13 @@ fn step_core(ctx: &Context, generation: u64, owner: &str) -> Result<Stepped> {
     let ledger = Ledger::new(&client, &ctx.profile, None);
     let env = ctx.env();
     exchange::rescue(&env);
-    let all = exchange::step_all(&env, &ledger, &owner, &ctx.profile.file)?;
+    // A buy-order file that can't be read is said, and the swap board's
+    // swaps still move (locks, claims, refunds); nothing is paid or swept
+    // until it can be read.
+    let (all, orders_problem) = match exchange::step_all(&env, &ledger, &owner, &ctx.profile.file) {
+        Ok(all) => (all, None),
+        Err(e) => (Vec::new(), Some(e)),
+    };
     // Look for stranded SOL now: a wallet with no password opens without
     // asking; one with a password opens with an approval the person gave
     // for an exchange action still going. It only ever sends SOL home, to
@@ -745,7 +751,8 @@ fn step_core(ctx: &Context, generation: u64, owner: &str) -> Result<Stepped> {
     } else {
         None
     };
-    if let Some(password) = password
+    if orders_problem.is_none()
+        && let Some(password) = password
         && let Ok(wallet) = Wallet::open(&ctx.profile.file, password.as_deref())
         && wallet.address() == ctx.profile.address
     {
@@ -816,7 +823,7 @@ fn step_core(ctx: &Context, generation: u64, owner: &str) -> Result<Stepped> {
             Err(e) => problem = Some(e),
         }
     }
-    Ok(Stepped { orders, signed_in, board_read, recovered, problem })
+    Ok(Stepped { orders, signed_in, board_read, recovered, problem: orders_problem.or(problem) })
 }
 
 /// The engine's sentences in the person's language, as the window sent them
@@ -1096,7 +1103,7 @@ fn buy_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet, used: 
     // Approved now for paying it from this wallet later, as for a take:
     // a payment that didn't go is tried again by the steps unattended.
     if let Some(index) = exchange::load(&ctx.profile.root).iter().find(|o| o.id == id).and_then(|o| o.key_index) {
-        approval::approve(&ctx.profile.root, exchange::order_approval(index, &ctx.profile.file), 0, &ctx.profile.file, used);
+        approval::approve(&ctx.profile.root, exchange::order_approval(index, &ctx.profile.file), 0, &ctx.profile.file, used)?;
     }
     Ok(json!({ "id": id }))
 }
@@ -1192,7 +1199,7 @@ fn sell_with(ctx: &Context, owner: &str, generation: u64, wallet: Wallet, used: 
     };
     // Approved now for locking the ORN later too (1.x): a lock that
     // couldn't go in time is finished by the steps, with no click.
-    approval::approve(&ctx.profile.root, exchange::sale_approval(&id), 0, &ctx.profile.file, used);
+    approval::approve(&ctx.profile.root, exchange::sale_approval(&id), 0, &ctx.profile.file, used)?;
     if let Some(batch) = batch.filter(|b| !b.is_empty()) {
         exchange::news::record_batch(&ctx.profile.root, &id, batch);
     }
@@ -1218,7 +1225,7 @@ pub async fn exchange_finish(app: AppHandle, generation: u64, owner: String, id:
             &format!("lock {} ORN for the buyer to finish your sale", money::show(order.orn as i128)),
             password,
         )?;
-        approval::approve(&ctx.profile.root, exchange::sale_approval(&id), 0, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
+        approval::approve(&ctx.profile.root, exchange::sale_approval(&id), 0, &ctx.profile.file, used.as_ref().map(|p| p.as_str()))?;
         scan_quietly(&ctx, &owner, generation, &wallet);
         drive(&ctx, &owner, wallet, &id)
     })
@@ -1443,10 +1450,10 @@ fn take_offer_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet,
     // Approved before the board hears of it: if the take goes through
     // but this command fails after, the step that finds it on the board
     // pays it with this approval (or gives it back without one).
-    approval::approve(&ctx.profile.root, offer, units, &ctx.profile.file, used);
+    approval::approve(&ctx.profile.root, offer, units, &ctx.profile.file, used)?;
     let started = offers::take_offer(&ctx.env(), owner, &ctx.profile.file, offer, units, &refund, expect, &keys)?;
     // Approved at taking, as in 1.x: claiming the ORN later needs no prompt.
-    approval::approve(&ctx.profile.root, started.offer, started.orn, &ctx.profile.file, used);
+    approval::approve(&ctx.profile.root, started.offer, started.orn, &ctx.profile.file, used)?;
     if let Some(batch) = batch.filter(|b| !b.is_empty()) {
         exchange::news::record_batch(&ctx.profile.root, &offers::offer_id(started.offer), batch);
     }
