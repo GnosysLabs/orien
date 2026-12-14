@@ -853,15 +853,17 @@ impl Store {
     }
 
     /// Closes an order gone from Solana, with what's left as its done parts
-    /// say. An open order takes `state`; a closed one is brought up to date
-    /// as its last parts are decided, and becomes done once fully bought.
+    /// say. While any part is undecided it waits as "closing"; it takes its
+    /// final state (done, expired or cancelled) only once every part is
+    /// decided. An order stored as expired or cancelled before "closing"
+    /// existed keeps its label but is still brought up to date.
     fn close_book_order(&self, id: i64, state: &str, orn_left: u64, lamports_left: u64) -> Result<()> {
         self.db.execute(
             "UPDATE book_orders SET
-                 state = CASE WHEN state = 'open' OR ?2 = 'done' THEN ?2 ELSE state END,
+                 state = CASE WHEN state IN ('open', 'closing') OR ?2 = 'done' THEN ?2 ELSE state END,
                  orn_left = ?3, lamports_left = ?4, updated = ?5
              WHERE id = ?1 AND state != 'done'
-               AND (state = 'open' OR ?2 = 'done' OR orn_left != ?3 OR lamports_left != ?4)",
+               AND ((state IN ('open', 'closing') AND state != ?2) OR ?2 = 'done' OR orn_left != ?3 OR lamports_left != ?4)",
             params![id, state, orn_left as i64, lamports_left as i64, now()],
         )?;
         Ok(())
@@ -869,7 +871,7 @@ impl Store {
 
     fn active_book_ids(&self) -> Result<Vec<i64>> {
         let mut stmt = self.db.prepare(
-            "SELECT id FROM book_orders WHERE state = 'open'
+            "SELECT id FROM book_orders WHERE state IN ('open', 'closing')
              UNION SELECT DISTINCT order_id FROM book_parts WHERE state IN ('reserved', 'filled', 'orn_claimed')",
         )?;
         let rows = stmt.query_map([], |r| r.get(0))?;
@@ -1174,15 +1176,19 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
     Ok(settled)
 }
 
-/// A closed order's state from its parts: done once every part is decided
-/// and the done parts bought all of it, else expired or cancelled; with the
-/// ORN and lamports bought, counted from the parts done.
+/// A closed order's state from its parts: "closing" while any part is
+/// undecided; then done if the done parts bought all of it, else expired or
+/// cancelled; with the ORN and lamports bought, counted from the parts done.
+/// "closing" is closed for trading (never on the board, never reserved) but
+/// still settled.
 fn closed_state(order: &BookOrder, parts: &[BookPart], t: i64) -> (&'static str, u64, u64) {
     let done = parts.iter().filter(|p| p.state == "done");
     let orn = done.clone().map(|p| p.orn).sum::<u64>().min(order.orn_total);
     let lamports = done.map(|p| p.lamports).sum::<u64>().min(order.lamports_total);
     let undecided = parts.iter().any(|p| matches!(p.state.as_str(), "reserved" | "filled" | "orn_claimed"));
-    let state = if !undecided && order.orn_total > 0 && orn == order.orn_total {
+    let state = if undecided {
+        "closing"
+    } else if order.orn_total > 0 && orn == order.orn_total {
         "done"
     } else if t >= order.expiry {
         "expired"
@@ -1533,6 +1539,42 @@ mod stuck_tests {
         assert!(fillable(Some(w), t + w, t, w), "just enough");
         assert!(fillable(None, t + w, t, w));
         assert!(!fillable(None, t + w - 1, t, w));
+    }
+
+    #[test]
+    fn an_order_closed_with_an_undecided_part_waits_as_closing_until_it_is_decided() {
+        let path = std::env::temp_dir().join(format!("orien-market-closing-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let store = crate::store::Store::open(&path).unwrap();
+        store.db.execute_batch(
+            "INSERT INTO accounts (id, name, handle, created) VALUES (1, 'B', 'b', 1), (2, 'S', 's', 1);
+             INSERT INTO book_orders (id, buyer, order_pubkey, secrets, buyer_orien, buyer_sol, orn_total, lamports_total, orn_left, lamports_left, expiry, state, created, updated)
+                 VALUES (7, 1, 'pk7', x'00', '', '', 2, 2, 2, 2, 1000, 'open', 1, 1);",
+        ).unwrap();
+        let close = |parts: &[BookPart], t: i64| {
+            let order = store.book_order(7).unwrap().unwrap();
+            let (state, orn, lamports) = closed_state(&order, parts, t);
+            store.close_book_order(7, state, order.orn_total - orn, order.lamports_total - lamports).unwrap();
+            let order = store.book_order(7).unwrap().unwrap();
+            (order.state, order.orn_left)
+        };
+        // Closed with a part undecided: closing, never offered or reserved,
+        // but still settled.
+        assert_eq!(close(&[part(0, "done"), part(1, "filled")], 10), ("closing".into(), 1));
+        assert!(store.open_book_orders().unwrap().is_empty());
+        assert!(store.active_book_ids().unwrap().contains(&7));
+        assert_eq!(close(&[part(0, "done"), part(1, "orn_claimed")], 2000), ("closing".into(), 1), "still waiting, even past expiry");
+        // Decided: done once everything was bought, and final.
+        assert_eq!(close(&[part(0, "done"), part(1, "done")], 2000), ("done".into(), 0));
+        assert!(!store.active_book_ids().unwrap().contains(&7));
+        assert_eq!(close(&[part(0, "done"), part(1, "filled")], 2000), ("done".into(), 0), "done never changes");
+        // Nothing bought: cancelled (or expired) once the part is decided.
+        store.db.execute("UPDATE book_orders SET state = 'open', orn_left = 2, lamports_left = 2 WHERE id = 7", []).unwrap();
+        assert_eq!(close(&[part(0, "reserved")], 10), ("closing".into(), 2));
+        assert_eq!(close(&[part(0, "released")], 10), ("cancelled".into(), 2));
+        assert_eq!(close(&[part(0, "released")], 2000), ("cancelled".into(), 2), "final: not relabelled expired");
+        drop(store);
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
