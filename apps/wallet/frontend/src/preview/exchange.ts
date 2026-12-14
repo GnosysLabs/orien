@@ -1,0 +1,137 @@
+import type { Book, Offer, OrienExchange, Order } from '../services/exchange.ts';
+
+// Synthetic market and orders for the stand-alone preview. Nothing is signed
+// or sent; an order advances each time the list is read, as the real one does.
+const now = () => Math.floor(Date.now() / 1000);
+const fake = (seed: string) => ('sample-' + seed).padEnd(44, 'x');
+const UNIT = 1e9;
+const rates = {
+  usd: 148.2, eur: 136.4, gbp: 116.9, cad: 204.1, aud: 225.3, jpy: 22_410, inr: 12_450, brl: 818, mxn: 2_720, chf: 131.2,
+  cny: 1_065, krw: 204_300, try: 6_410, ngn: 228_000, php: 8_650, idr: 2_360_000, zar: 2_660, sgd: 198.4, hkd: 1_155,
+};
+
+// Finished trades, one every few hours for about eleven days, the price
+// wandering around 0.0039 SOL for one ORN. The same each time.
+function trades() {
+  const out: { orn: number; coin: 'sol'; lamports: number; usd: number; at: number }[] = [];
+  const start = now() - 3600 * 0.5;
+  for (let i = 0; i < 96; i++) {
+    const at = start - i * 10_800 - (i * 977) % 2400;
+    const price = 0.0039 * (1 + 0.16 * Math.sin((95 - i) / 8.5 - 11.17) + 0.05 * Math.sin(i * 2.3));
+    const orn = 40 + Math.round(((i * 7919) % 460) / 10) * 10;
+    const lamports = Math.round(orn * price * UNIT);
+    out.push({ orn: orn * UNIT, coin: 'sol', lamports, usd: lamports / UNIT * rates.usd, at });
+  }
+  return out;
+}
+
+export function sampleExchange(open = true): OrienExchange {
+  const buyOrder = (id: number, name: string | null, orn: number, price: number, mine = false, total = orn): Offer => {
+    const sol = orn * price, solTotal = total * price;
+    return {
+      id, seller: fake('buyer' + id), name, orn: String(orn), sol: String(+sol.toFixed(9)), ornTotal: String(total),
+      solTotal: String(+solTotal.toFixed(9)), price: String(price), orderPubkey: fake('order' + id), expiry: now() + 86_400, mine,
+    };
+  };
+  const book: Book = {
+    open, signedIn: true, solUsd: rates.usd, maxOrderSol: '25', minPartSol: '0.01', fillerReady: true,
+    offers: [
+      buyOrder(1, 'Mira Lin', 800, 0.00383),
+      buyOrder(2, 'Northstar', 1500, 0.00379, false, 3000),
+      buyOrder(3, null, 300, 0.00376),
+      buyOrder(4, 'Kestrel', 1200, 0.00372),
+      buyOrder(5, 'Odile', 500, 0.00368),
+      buyOrder(6, null, 2600, 0.00361),
+      buyOrder(7, 'Basalt', 900, 0.00355),
+      buyOrder(8, 'Vesper', 400, 0.00349),
+      buyOrder(9, 'You', 250, 0.0034, true),
+    ],
+  };
+  const sells = [
+    [101, 'Halcyon', 300, 0.00396], [102, null, 120, 0.00399], [103, 'Tern', 800, 0.00403], [104, 'Linden', 450, 0.00408],
+    [105, 'Quill', 1_100, 0.00412], [106, null, 200, 0.00419], [107, 'Rook', 650, 0.00427], [108, 'Sable', 1_800, 0.00436],
+  ].map(([id, name, orn, price]) => ({
+    id, seller_name: name, orn: (orn as number) * UNIT, lamports: Math.round((orn as number) * (price as number) * UNIT),
+    coin: 'sol', side: 'sell', seller_online: true,
+  }));
+  const history = trades();
+
+  let sampleRecovered: { sol: string; to: string } | null = null;
+  const base = {
+    arrived: null, payAddress: null, payAmount: null, payLink: null, refund: fake('me'), payout: null, expiry: null,
+    cancelledWhy: null, problem: null, needsApproval: false, canCancel: false, finished: false, other: null, sentSig: null,
+    ornBought: null,
+  } satisfies Partial<Order>;
+  const orders: Order[] = [
+    { ...base, id: 'sample-buy-pay', role: 'buy', stage: 'pay', orn: '420', sol: '1.3052', created: now() - 600,
+      payAddress: fake('paybuy'), payAmount: '1.3052', expiry: now() + 1500, canCancel: true },
+    { ...base, id: 'sample-buy-part', role: 'buy', stage: 'open', orn: '600', sol: '2.3', ornBought: '200', arrived: '2.3',
+      created: now() - 3 * 3600, canCancel: true },
+    { ...base, id: 'sample-buy-live', role: 'buy', stage: 'open', orn: '150', sol: '0.57', arrived: '0.57', created: now() - 5 * 3600, canCancel: true },
+    { ...base, id: 'sample-sell-lock', role: 'sell', stage: 'locking', orn: '250', sol: '0.93', payout: fake('me'), created: now() - 240,
+      other: 'Northstar' },
+    { ...base, id: 'sample-sell-settle', role: 'sell', stage: 'settling', orn: '80', sol: '0.3', payout: fake('me'), created: now() - 1200, other: 'Mira Lin' },
+    { ...base, id: 'sample-buy-done', role: 'buy', stage: 'done', orn: '300', sol: '0.93', ornBought: '300', arrived: '0.93', finished: true,
+      created: now() - 86_400 },
+    { ...base, id: 'sample-sell-done', role: 'sell', stage: 'done', orn: '50', sol: '0.16', payout: fake('me'), finished: true, other: 'Mira Lin',
+      created: now() - 86_400 * 2 },
+    { ...base, id: 'sample-buy-stopped', role: 'buy', stage: 'cancelled', orn: '90', sol: '0.28', finished: true, created: now() - 86_400 * 3,
+      cancelledWhy: 'You cancelled it.' },
+  ];
+  const steps = new Map<string, number>();
+  const stages = ['pay', 'pay', 'opening', 'registering', 'open'] as const;
+  const advance = () => {
+    for (const order of orders) {
+      const n = steps.get(order.id);
+      if (n === undefined || order.role !== 'buy' || order.finished) continue;
+      const next = Math.min(n + 1, stages.length - 1);
+      steps.set(order.id, next);
+      order.stage = stages[next]!;
+      if (order.stage === 'opening') order.arrived = order.payAmount;
+      order.canCancel = order.stage === 'open' || order.stage === 'pay';
+    }
+  };
+  return {
+    async book() { return structuredClone(book); },
+    async mine() {
+      advance();
+      const recovered = sampleRecovered; sampleRecovered = null;
+      return { signedIn: true, orders: structuredClone(orders), recovered };
+    },
+    async market(path) {
+      const [page = '', query = ''] = path.split('?');
+      if (page === 'swaps') return { offers: sells, bitcoin: null, solana: { at: now(), ...rates }, max_order_lamports: 25 * UNIT };
+      if (page === 'swaps/history') {
+        const before = Number(/before=(\d+)/.exec(query)?.[1] ?? Infinity);
+        const older = history.filter(x => x.at < before);
+        return { last: history[0], swaps: older.slice(0, 30), more: older.length > 30 };
+      }
+      return { swaps: [] };
+    },
+    async buy(orn, sol, refund) {
+      const id = 'sample-buy-' + (orders.length + 1);
+      orders.unshift({
+        ...base, id, role: 'buy', stage: 'pay', orn, sol, payAddress: fake('pay' + id), payAmount: sol, refund,
+        expiry: now() + 1800, created: now(), canCancel: true,
+      });
+      steps.set(id, 0);
+      return { id };
+    },
+    async sell(serverId, orn, payout) {
+      const found = book.offers.find(o => o.id === serverId);
+      const id = 'sample-sell-' + (orders.length + 1);
+      const sol = found ? String(+(Number(orn) * Number(found.price)).toFixed(9)) : '0';
+      orders.unshift({ ...base, id, role: 'sell', stage: 'reporting', orn, sol, payout, created: now(), needsApproval: true, other: found?.name ?? null });
+      return { id };
+    },
+    async cancel(id) {
+      const order = orders.find(o => o.id === id);
+      if (order) { order.stage = 'cancelled'; order.finished = true; order.canCancel = false; order.cancelledWhy = 'You cancelled it.'; }
+    },
+    async finish(id) {
+      const order = orders.find(o => o.id === id)!;
+      order.stage = 'done'; order.finished = true; order.needsApproval = false;
+      return structuredClone(order);
+    },
+  };
+}

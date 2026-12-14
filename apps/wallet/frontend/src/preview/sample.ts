@@ -1,6 +1,7 @@
 import { sampleCommunity } from './community.ts';
 import { sampleMessenger } from './messages.ts';
 import { sampleStakes } from './staking.ts';
+import { sampleExchange } from './exchange.ts';
 import { sampleMiner } from './miner.ts';
 import { sampleExplorer } from './explorer.ts';
 import { samplePayments } from './payments.ts';
@@ -114,11 +115,13 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
       explore: sampleExplorer(),
       exchanges: {
         async list() {
-          return scenario === 'Validators offline' ? [] : [{
-            id: 'xendris', name: 'Xendris', logo: '', about: 'A spot exchange.', pairs: [{ pair: 'ORN/USDT' }],
-          }];
+          return scenario === 'Validators offline' ? [] : [
+            { id: 'xendris', name: 'Xendris', logo: '', about: 'A spot exchange.', pairs: [{ pair: 'ORN/USDT' }] },
+            { id: 'harbor', name: 'Harbor Exchange', logo: '', about: 'Spot trading for ORN against stablecoins.', pairs: [{ pair: 'ORN/USDC' }, { pair: 'ORN/USDT' }] },
+          ];
         },
         async open() { /* The offline preview never opens external sites. */ },
+        orien: sampleExchange(scenario !== 'Validators offline'),
       },
       messages,
       staking: sampleStakes(),

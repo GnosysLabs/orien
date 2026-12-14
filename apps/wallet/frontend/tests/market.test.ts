@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { Offer } from '../src/services/exchange.ts';
+import {
+  dayStats, pressure, shareOf, stacked,
+  age, bestBuy, bookRows, candles, change, chartRange, crosses, effective, localTime, menu, mergeTrades, money, offerPrice,
+  parseRates, parseSales, parseTrades, priceIn, sellPlan, solFromTyped, spread, totalSol, typedFromSol, type Trade,
+} from '../src/services/market.ts';
+
+const buy = (id: number, orn: string, sol: string, mine = false): Offer => ({
+  id, name: 'n' + id, orn, sol, ornTotal: orn, solTotal: sol, mine,
+} as unknown as Offer);
+const trade = (at: number, price: number, orn = 10): Trade => ({ at, orn, sol: orn * price, price });
+
+test('rates keep only known money and fall back to the book for dollars', () => {
+  assert.deepEqual(parseRates({ usd: 150, eur: 140, xyz: 3, gbp: 'x', jpy: -1 }), { usd: 150, eur: 140 });
+  assert.deepEqual(parseRates(null, 148), { usd: 148 });
+  assert.deepEqual(parseRates({ usd: 150 }, 148), { usd: 150 });
+  assert.equal(effective('eur', { usd: 150 }), 'sol');
+  assert.equal(effective('eur', { eur: 140 }), 'eur');
+  assert.deepEqual(menu({ usd: 1, eur: 2 }), ['usd', 'sol', 'eur']);
+});
+
+test('prices convert between SOL and the chosen currency and back', () => {
+  const rates = { usd: 150, jpy: 22_000 };
+  assert.equal(priceIn(0.004, 'usd', rates, 'en-US'), '$0.6');
+  assert.equal(priceIn(0.004, 'sol', rates, 'en-US'), '0.004 SOL');
+  assert.equal(priceIn(0.004, 'eur', rates, 'en-US'), '0.004 SOL');
+  assert.equal(money(12.345, 'usd', 'en-US'), '$12.35');
+  assert.equal(typedFromSol(0.004, 'usd', rates), '0.6');
+  assert.ok(Math.abs(solFromTyped('0.6', 'usd', rates) - 0.004) < 1e-12);
+  assert.ok(Math.abs(solFromTyped('1,500', 'jpy', rates) - 1500 / 22_000) < 1e-12);
+  assert.equal(solFromTyped('0.5', 'sol', rates), 0.5);
+  assert.ok(Number.isNaN(solFromTyped('abc', 'usd', rates)));
+  assert.ok(Number.isNaN(solFromTyped('1', 'eur', rates)));
+});
+
+test('trades come from SOL swaps only, newest first, and merge without repeats', () => {
+  const rows = parseTrades([
+    { orn: 2e9, coin: 'sol', lamports: 1e7, at: 100 },
+    { orn: 1e9, coin: 'btc', lamports: 1e7, at: 300 },
+    { orn: 1e9, coin: 'sol', lamports: 4e6, at: 200 },
+    { orn: 0, coin: 'sol', lamports: 4e6, at: 400 },
+  ]);
+  assert.deepEqual(rows.map(r => r.at), [200, 100]);
+  assert.equal(rows[1]!.price, 0.005);
+  const merged = mergeTrades(rows, [rows[0]!, { at: 300, orn: 1, sol: 0.004, price: 0.004 }]);
+  assert.deepEqual(merged.map(r => r.at), [300, 200, 100]);
+  assert.deepEqual(parseTrades('nope'), []);
+});
+
+test('candles open where the last one closed and skip quiet periods', () => {
+  const h = 3600;
+  const list = candles([trade(2 * h + 5, 0.006), trade(0 * h + 10, 0.004), trade(0 * h + 20, 0.005), trade(0 * h + 30, 0.0035), trade(2 * h + 50, 0.007)], '1h');
+  assert.equal(list.length, 2);
+  assert.deepEqual(list[0], { t: 0, o: 0.004, h: 0.005, l: 0.0035, c: 0.0035, v: 30 });
+  assert.deepEqual(list[1], { t: 2 * h, o: 0.0035, h: 0.007, l: 0.0035, c: 0.007, v: 20 });
+  assert.equal(candles([trade(0, 1), trade(4 * 3600, 2), trade(8 * 3600, 3)], '4h', 2).length, 2);
+  assert.equal(candles([trade(10, 1), trade(86_400 + 10, 2)], '1d').length, 2);
+  assert.equal(candles([trade(10, 1), trade(1000, 2)], '1d').length, 1);
+  assert.equal(change(list).toFixed(2), '75.00');
+  assert.equal(change([]), 0);
+  assert.equal(localTime(7200, 60), 3600);
+});
+
+test('the price scale ignores one odd wick', () => {
+  const list = [0.004, 0.0041, 0.0042, 0.004, 0.0041].map((p, i) => ({ t: i, o: p, h: p, l: p, c: p, v: 1 }));
+  list[2]!.h = 0.05;
+  const range = chartRange(list)!;
+  assert.ok(range.max < 0.005);
+  assert.equal(chartRange([]), null);
+  const flat = chartRange([{ t: 0, o: 1, h: 1, l: 1, c: 1, v: 1 }])!;
+  assert.ok(flat.min < 1 && flat.max > 1);
+});
+
+test('the book puts the cheapest sell and the dearest buy nearest the middle', () => {
+  const sales = parseSales([
+    { id: 1, coin: 'sol', side: 'sell', orn: 1000e9, lamports: 5e9, seller_online: true },
+    { id: 2, coin: 'sol', side: 'sell', orn: 500e9, lamports: 2e9, seller_online: true },
+    { id: 3, coin: 'sol', side: 'sell', orn: 500e9, lamports: 1e9, seller_online: false },
+    { id: 4, coin: 'btc', side: 'sell', orn: 500e9, lamports: 1e9 },
+  ]);
+  assert.deepEqual(sales.map(s => s.id), [1, 2]);
+  const book = bookRows([buy(10, '1000', '3'), buy(11, '500', '1.9'), buy(12, '2000', '9', true)], sales);
+  assert.deepEqual(book.asks.map(r => r.id), [2, 1]);
+  assert.deepEqual(book.bids.map(r => r.id), [11, 10]);
+  assert.equal(book.bids[1]!.depth, 10);
+  assert.equal(book.bids[0]!.depth, 5);
+  assert.ok(book.asks.every(r => r.depth >= 1 && r.depth <= 10));
+  const gap = spread(book)!;
+  assert.ok(Math.abs(gap.amount - (0.004 - 0.0038)) < 1e-12);
+  assert.ok(gap.percent > 0);
+  assert.equal(spread({ asks: [], bids: book.bids }), null);
+  assert.equal(offerPrice(buy(1, '0', '1')), 0);
+});
+
+test('a limit meets the other side at or better, in SOL and as typed in money', () => {
+  assert.equal(crosses('buy', 0.004, 0.004), true);
+  assert.equal(crosses('buy', 0.0039, 0.004), false);
+  assert.equal(crosses('sell', 0.004, 0.004), true);
+  assert.equal(crosses('sell', 0.0041, 0.004), false);
+  // The book shows $0.60 for 0.004 SOL at 150: typing 0.60 meets it, 0.59 does not.
+  assert.equal(crosses('buy', 0, 0.004, { typed: 0.6, rate: 150 }), true);
+  assert.equal(crosses('buy', 0, 0.004, { typed: 0.59, rate: 150 }), false);
+  assert.equal(crosses('sell', 0, 0.004, { typed: 0.6, rate: 150 }), true);
+  assert.equal(crosses('sell', 0, 0.004, { typed: 0.61, rate: 150 }), false);
+});
+
+test('a sale fills the dearest buy orders first and respects a limit', () => {
+  const offers = [buy(1, '1000', '3'), buy(2, '1000', '4'), buy(3, '1000', '5', true)];
+  const whole = sellPlan(offers, 1_500_000_000_000n, '0.001');
+  assert.deepEqual(whole.map(f => f.offer.id), [2, 1]);
+  assert.equal(whole[0]!.orn, 1_000_000_000_000n);
+  assert.equal(whole[1]!.orn, 500_000_000_000n);
+  const limited = sellPlan(offers, 1_500_000_000_000n, '0.001', price => price >= 0.004);
+  assert.deepEqual(limited.map(f => f.offer.id), [2]);
+  assert.equal(sellPlan(offers, 1_000_000_000n, '0.001', price => price >= 0.01).length, 0);
+  assert.equal(bestBuy(offers)!.id, 2);
+  assert.equal(bestBuy([buy(3, '1000', '5', true)]), null);
+});
+
+test('a limit order total is price times amount, exactly', () => {
+  assert.equal(totalSol(0.004, 250), '1');
+  assert.equal(totalSol(0.0039, 100), '0.39');
+  assert.equal(totalSol(0, 5), null);
+  assert.equal(totalSol(1, 0), null);
+});
+
+test('how long ago reads as now, minutes, hours or a date', () => {
+  assert.deepEqual(age(1000, 1030), { kind: 'now' });
+  assert.deepEqual(age(1000, 1000 + 125), { kind: 'minutes', n: 2 });
+  assert.deepEqual(age(1000, 1000 + 7300), { kind: 'hours', n: 2 });
+  assert.deepEqual(age(1000, 1000 + 90_000), { kind: 'date' });
+});
+
+test('the book stacks totals from the middle outward and sizes bars by the larger side', () => {
+  const row = (id: number, orn: number, sol: number) => ({ id, price: sol / orn, orn, sol, name: null, depth: 1 });
+  const book = { asks: [row(1, 10, 1), row(2, 10, 3)], bids: [row(3, 10, 1), row(4, 5, 1)] };
+  const { asks, bids } = stacked(book);
+  assert.deepEqual(asks.map(x => x.total), [1, 4]);
+  assert.deepEqual(bids.map(x => x.total), [1, 2]);
+  assert.deepEqual(asks.map(x => x.orn), [10, 20]);
+  assert.equal(asks[1]!.share, 1);
+  assert.equal(bids[1]!.share, 0.5);
+});
+
+test('buy and sell pressure add up to 100 and are empty without orders', () => {
+  const row = (orn: number) => ({ id: 1, price: 1, orn, sol: orn, name: null, depth: 1 });
+  assert.deepEqual(pressure({ asks: [row(8)], bids: [row(92)] }), { buy: 92, sell: 8 });
+  assert.deepEqual(pressure({ asks: [row(1)], bids: [row(2)] }), { buy: 67, sell: 33 });
+  assert.equal(pressure({ asks: [], bids: [] }), null);
+  assert.deepEqual(pressure({ asks: [row(5)], bids: [] }), { buy: 0, sell: 100 });
+});
+
+test('the last day: change, high, low and volume count only trades within 24 hours of the newest', () => {
+  const day = 86_400;
+  const at = (n: number, price: number, orn = 10) => ({ at: n, orn, sol: orn * price, price });
+  const stats = dayStats([at(3 * day, 1), at(10 * day, 2), at(10 * day + 100, 4), at(10 * day + 200, 3)]);
+  assert.equal(stats.high, 4);
+  assert.equal(stats.low, 2);
+  assert.equal(stats.orn, 30);
+  assert.equal(stats.sol, 90);
+  assert.equal(stats.change, 50);
+  assert.deepEqual(dayStats([]), { change: null, high: null, low: null, orn: 0, sol: 0 });
+  assert.equal(dayStats([at(5, 1)]).change, null);
+});
+
+test('a typed amount lights the quick share it equals, within one step of rounding, or none', () => {
+  assert.equal(shareOf(250, 1000, 1e-4), 25);
+  assert.equal(shareOf(249.9999, 1000, 1e-4), 25);
+  assert.equal(shareOf(1000, 1000, 1e-4), 100);
+  assert.equal(shareOf(333, 1000, 1e-4), null);
+  assert.equal(shareOf(0, 1000, 1e-4), null);
+  assert.equal(shareOf(NaN, 1000, 1e-4), null);
+  assert.equal(shareOf(5, 0, 1e-4), null);
+  assert.equal(shareOf(12.5, 25, 0.01), 50);
+  assert.equal(shareOf(12.49, 25, 0.01), 50);
+  assert.equal(shareOf(12.4, 25, 0.01), null);
+});

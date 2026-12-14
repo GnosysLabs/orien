@@ -32,6 +32,28 @@ const FILL_LANDS_SECONDS: u64 = 300;
 /// ORN are claimed for the buyer only with at least this long left to pay the
 /// seller on Solana: once the buyer has the ORN, the seller's SOL must follow.
 const CLAIM_MARGIN_SECONDS: i64 = 600;
+/// A part still reserved or filled this long after its deadline is stuck: the
+/// release that should have given it back isn't landing.
+const STUCK_GRACE_SECONDS: i64 = 120;
+
+/// Whether a part in `state` with `deadline` is stuck at time `t`, and not said yet.
+fn part_stuck(state: &str, deadline: i64, t: i64, alerted: bool) -> bool {
+    !alerted && matches!(state, "reserved" | "filled") && t > deadline + STUCK_GRACE_SECONDS
+}
+
+fn stuck_part_text(order: &BookOrder, part: &BookPart, deadline: i64, t: i64) -> String {
+    format!(
+        "Buy order #{} part #{} (slot {}) is stuck {} min past its deadline, still {}: {} ORN for {:.4} SOL, order {}.",
+        order.id,
+        part.id,
+        part.index,
+        (t - deadline) / 60,
+        part.state,
+        crate::store::orn(part.orn),
+        part.lamports as f64 / 1e9,
+        order.order_pubkey
+    )
+}
 
 /// How this server reads `orien-book` orders and sends its transactions.
 pub trait BookChain: Send + Sync {
@@ -313,6 +335,20 @@ impl Store {
              );
              CREATE INDEX IF NOT EXISTS book_parts_seller ON book_parts(seller, updated);",
         )?;
+        // When the founder was told this part is stuck past its deadline, so it's said once.
+        let has: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('book_parts') WHERE name = 'late_alerted'", [], |r| r.get(0))?;
+        if !has {
+            self.db.execute("ALTER TABLE book_parts ADD COLUMN late_alerted INTEGER", [])?;
+        }
+        Ok(())
+    }
+
+    fn book_part_late_alerted(&self, id: i64) -> Result<bool> {
+        Ok(self.db.query_row("SELECT late_alerted IS NOT NULL FROM book_parts WHERE id = ?1", [id], |r| r.get(0))?)
+    }
+
+    fn mark_book_part_late_alerted(&self, id: i64) -> Result<()> {
+        self.db.execute("UPDATE book_parts SET late_alerted = ?2 WHERE id = ?1", params![id, now() as i64])?;
         Ok(())
     }
 
@@ -661,6 +697,14 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
                 _ => {}
             }
         }
+        for part in &parts {
+            let Some(p) = acct.parts.iter().find(|p| p.index == part.index) else { continue };
+            let alerted = app.store_lock().book_part_late_alerted(part.id).unwrap_or(true);
+            if part_stuck(&part.state, p.deadline, t, alerted) {
+                app.alerts().event(format!("🔴 {}", stuck_part_text(&order, part, p.deadline, t)));
+                app.store_lock().mark_book_part_late_alerted(part.id)?;
+            }
+        }
         // Parts whose time ran out go back into the order.
         let claimed = |index: u8| parts.iter().any(|q| q.index == index && q.state == "orn_claimed");
         for p in acct.parts.iter().filter(|p| t >= p.deadline && !claimed(p.index)) {
@@ -705,4 +749,36 @@ pub fn watch(app: Arc<crate::api::App>) {
             .await;
         }
     });
+}
+
+#[cfg(test)]
+mod stuck_tests {
+    use super::*;
+
+    #[test]
+    fn a_part_is_stuck_only_past_deadline_and_grace_and_once() {
+        let d = 1000;
+        assert!(!part_stuck("reserved", d, d + STUCK_GRACE_SECONDS, false), "grace not over");
+        assert!(part_stuck("reserved", d, d + STUCK_GRACE_SECONDS + 1, false));
+        assert!(part_stuck("filled", d, d + 500, false));
+        assert!(!part_stuck("filled", d, d + 500, true), "said already");
+        assert!(!part_stuck("orn_claimed", d, d + 500, false));
+        assert!(!part_stuck("done", d, d + 500, false));
+        assert!(!part_stuck("reserved", d, d - 5, false), "before the deadline");
+    }
+
+    #[test]
+    fn the_text_names_order_part_amounts_age_and_state() {
+        let order = BookOrder {
+            id: 7, buyer: 1, buyer_name: "b".into(), buyer_picture: None, buyer_done: 0, order_pubkey: "OrdPk".into(),
+            buyer_orien: String::new(), buyer_sol: String::new(), orn_total: 0, lamports_total: 0, orn_left: 0, lamports_left: 0,
+            expiry: 0, state: "open".into(), created: 0,
+        };
+        let part = BookPart {
+            id: 9, order: 7, index: 3, hash: String::new(), seller: 2, seller_sol: String::new(), orn: 5_000_000_000, lamports: 250_000_000,
+            state: "filled".into(), lock_from: None, lock_seq: None, created: 0,
+        };
+        let text = stuck_part_text(&order, &part, 1000, 1000 + 600);
+        assert!(text.contains("#7") && text.contains("part #9") && text.contains("10 min") && text.contains("filled") && text.contains("0.2500 SOL") && text.contains("OrdPk"), "{text}");
+    }
 }
