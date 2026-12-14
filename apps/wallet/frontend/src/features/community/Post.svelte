@@ -14,6 +14,7 @@
   import { arrange, headlines, units, type Post } from '../../services/community.ts';
   import Avatar from '../messages/Avatar.svelte';
   import { named } from '../looks/looks.ts';
+  import Sign from '../looks/Sign.svelte';
   import { feed } from './feed.svelte.ts';
   import Composer from './Composer.svelte';
   import Story from './Story.svelte';
@@ -65,7 +66,7 @@
       <button aria-label={name} data-mp-name={name} data-mp-id={person.id} onclick={() => f.dialog = {kind:'card', name}}>
         <Avatar {name} file={person.picture} look={person.look} load={f.picture} size={small ? 26 : 35}/>
       </button>
-      <button class="name crop" data-mp-name={name} data-mp-id={person.id} onclick={() => f.profile(name)}><span use:named={person.look?.name}>{name}</span></button>
+      <button class="name signed" data-mp-name={name} data-mp-id={person.id} onclick={() => f.profile(name)}><span class="crop" use:named={person.look?.name}>{name}</span><Sign look={person.look} size={16}/></button>
     {:else}
       <Avatar {name} kind="room"/>
       <div><strong>{headlines[p.kind] || name}</strong><div class="muted">{name}</div></div>
@@ -181,6 +182,8 @@
   .actions { gap: 4px; margin-top: 10px; margin-left: -6px; }
   .actions .icon { font-size: 12px; min-height: 26px; gap: 5px; }
   .heading .muted { flex: none; }
+  /* The name crops before its star sign does. */
+  .signed { display: inline-flex; align-items: center; min-width: 0; }
   .comment .actions { margin-top: 5px; }
   .share { margin-left: auto; }
   .chip { border: 1px solid var(--stroke); padding-inline: 7px; border-radius: 99px; }

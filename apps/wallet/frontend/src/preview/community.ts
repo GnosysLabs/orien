@@ -21,7 +21,7 @@ export function sampleCommunity(
     badges:i === 0 ? ['verified', 'streak'] : ['verified'],
   }));
   people[0]!.look = { name: 'name-aurora', frame: 'frame-eclipse', bubble: 'bubble-sweep', emblem: 'sign-leo' };
-  people[1]!.look = { name: 'name-dawn', frame: 'frame-sunlight', bubble: 'bubble-edge' };
+  people[1]!.look = { name: 'name-dawn', frame: 'frame-sunlight', bubble: 'bubble-edge', emblem: 'sign-aquarius' };
   people[3]!.look = { name: 'name-lagoon', frame: 'frame-hexagon', bubble: 'bubble-lagoon' };
   const all = [me, ...people];
   // The Rays shop: rowan owns a couple of things and wears one.
