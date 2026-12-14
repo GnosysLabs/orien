@@ -583,7 +583,7 @@ impl Store {
             .enumerate()
             .map(|(i, c)| json!({ "id": c.0, "name": c.1, "picture": c.2, "orn": c.3, "at": c.4, "luckiest": luckiest == Some(i) }))
             .collect();
-        Ok(Some(json!({
+        let mut card = json!({
             "id": envelope.id,
             "sender": { "id": envelope.sender, "name": name, "picture": picture },
             "orn": envelope.total,
@@ -595,7 +595,11 @@ impl Store {
             "mine": mine,
             "yours": viewer == envelope.sender,
             "claims": claims,
-        })))
+        });
+        // What the sender and each taker wear, for their frames and names.
+        self.dress(&mut card["sender"])?;
+        self.dress(&mut card["claims"])?;
+        Ok(Some(card))
     }
 
     /// The card a group chat message carries, if it is an envelope.
