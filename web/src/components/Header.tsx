@@ -86,11 +86,11 @@ const ITEMS: NavItem[] = [
   ...(MARKETPLACE_LIVE
     ? [
         {
-          href: "/exchange/",
-          label: "Exchange",
-          short: "Exchange",
+          href: "#exchanges",
+          label: "Exchanges",
+          short: "Exchanges",
           icon: ArrowLeftRight,
-          match: (p: string) => p.startsWith("/exchange") || p.startsWith("/swap"),
+          match: () => false,
         },
       ]
     : []),
@@ -312,7 +312,7 @@ const COMMUNITY: MenuItem[] = [
     : []),
   ...(MARKETPLACE_LIVE
     ? [
-        { href: "/exchange/", label: "Exchange", detail: "Buy and sell ORN for SOL with anyone", icon: ArrowLeftRight },
+        { href: "#exchanges", label: "Exchanges", detail: "Where ORN is listed", icon: ArrowLeftRight },
       ]
     : []),
 ];
