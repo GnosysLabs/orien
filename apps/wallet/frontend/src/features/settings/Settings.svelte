@@ -346,7 +346,7 @@
           {#if service}<LinkDevice {service}/>{/if}
 
         {:else if page === 'appearance'}
-          <p class="lede">{t('Choose a theme for this computer.')}</p>
+          <p class="lede">{phone ? t('Choose a theme for this iPhone.' as Label) : t('Choose a theme for this computer.')}</p>
           <div class="themes">
             {#each Object.entries(themes) as [key, name]}
               {@const theme = key as Theme}

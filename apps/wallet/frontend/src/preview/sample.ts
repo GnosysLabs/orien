@@ -4,6 +4,7 @@ import { sampleStakes } from './staking.ts';
 import { sampleMiner } from './miner.ts';
 import { sampleExplorer } from './explorer.ts';
 import { samplePayments } from './payments.ts';
+import { sampleManager, sampleSettings } from './settings.ts';
 import type { ActivityEntry, Snapshot, WalletSource } from '../services/wallet.ts';
 
 export const scenarios = ['Sample data', 'Incoming payment', 'Pending payment', 'Interrupted send',
@@ -122,6 +123,8 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
       },
       messages,
       staking: sampleStakes(),
+      settings: sampleSettings(),
+      manager: sampleManager(),
       community,
       choose(address) {
         const found = wallets.find(w => w.address === address);

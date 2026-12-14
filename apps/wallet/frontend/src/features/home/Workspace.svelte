@@ -187,9 +187,15 @@
   let toggle = $state<HTMLButtonElement>();
   let inspector = $state<HTMLDivElement>();
 
+  // iPhone: Contacts opened from More goes back to More, and keeps More lit.
+  let paneFromMore = $state(false);
+  $effect(() => { if (panel !== 'Contacts') paneFromMore = false; });
+
   function closeInspector() {
     if (!shown || sending) return;
+    const toMore = paneFromMore;
     panel = null;
+    if (toMore) { page = 'More'; return; }
     if (inspector?.contains(document.activeElement)) {
       toggle?.focus({ preventScroll: true });
     }
@@ -231,9 +237,12 @@
       }
       sharedPost = undefined;
       if (!page) savedScroll = main?.scrollTop ?? 0;
+      // Contacts opened from More belongs to More: leaving it closes it.
+      if (paneFromMore) panel = null;
       page = next;
       return;
     }
+    const fromMorePage = phone && page === 'More';
     if (page) void leavePage();
     if (next === 'Payment details') {
       const row = selected ?? filtered[0];
@@ -244,6 +253,7 @@
       if (asset.unit !== 'ORN') reset();
     }
     panel = next;
+    paneFromMore = fromMorePage && next === 'Contacts';
   }
 
   function sendTo(address: string) {
@@ -285,7 +295,7 @@
   // Which tab of the iPhone's bar is lit: the pages reached from More keep
   // More lit, and Back on them returns there.
   const fromMore = ['Mining', 'Staking', 'Settings', 'Apps', 'More'] as const;
-  const tab = $derived<Tab>(!page ? 'Wallet' : (fromMore as readonly string[]).includes(page) ? 'More' : page as Tab);
+  const tab = $derived<Tab>(!page ? (paneFromMore && shown ? 'More' : 'Wallet') : (fromMore as readonly string[]).includes(page) ? 'More' : page as Tab);
   let switching = $state(false);
   let switcher = $state<HTMLButtonElement>();
   const account = $derived(snapshot.wallets?.find(w => w.address === snapshot.overview.address));
@@ -372,7 +382,7 @@
 {#if showExchanges && controls?.exchanges}
   <Exchanges client={controls.exchanges} close={() => showExchanges = false}/>
 {/if}
-<div class="workspace" bind:this={shell} inert={showExchanges} class:phone class:sending={phone && sending} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:slim>
+<div class="workspace" bind:this={shell} inert={showExchanges} class:phone class:sending={phone && sending} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:pane={phone && !page && !!shown} class:slim>
   {#if mailbox.notice && !sending}
     {@const notice = mailbox.notice}
     <button class="action message-alert" onclick={() => openMessages(notice)}><Bell size={14}/>{t('New message')}</button>
@@ -548,8 +558,11 @@
      none while typing, when the keyboard takes its place. */
   .phone { --tabbar: 49px; padding-bottom: calc(var(--tabbar) + 1px + env(safe-area-inset-bottom)); }
   .phone.sending, :global(.kb-up) .phone { padding-bottom: 0; }
-  /* On the iPhone a pane fills the screen, so it needs no edge of its own. */
-  .phone .inspector :global(aside) { border-left: none; --gutter: 16px; }
+  /* On the iPhone a pane (Send, Receive, a payment, Contacts) opens as its own
+     screen over the wallet, with its own bar, so it needs no edge of its own. */
+  .phone .inspector :global(aside) { border-left: none; --gutter: 16px; background: none; }
+  .pane > header { display: none; }
+  .pane [role="tabpanel"] { grid-row: 1 / -1; }
   .phone header { padding: 0 8px 0 12px; }
   .phone main { --gutter: 16px; }
   .phone .page { --traffic: 12px; }

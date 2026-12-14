@@ -71,4 +71,6 @@
   .problem { color: var(--danger, #e5675d); }
   :global(.phone) .action.primary { width: 100%; justify-content: center; margin-top: 4px; }
   :global(.phone) .where { gap: 8px; }
+  :global(.phone) .small { margin-top: 12px; }
+  :global(.phone) .field { border-radius: 10px; padding: 10px 12px; }
 </style>

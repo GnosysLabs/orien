@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { Label } from '../../labels.ts';
+  import { phone } from '../../platform.ts';
   import type { Identity } from '../account/account.svelte.ts';
   import { useProfiles } from '../activity/profiles.ts';
   import Avatar from '../messages/Avatar.svelte';
@@ -240,7 +242,7 @@
     {:else if active && (mode === 'forget' || mode === 'unlink')}
       <div class="detail">
         {#if mode === 'forget'}
-          <p>{t('Remove this wallet from the list on this computer? Its file and Network link will stay in place. Make sure you have a backup.')}</p>
+          <p>{phone ? t('Remove this wallet from the list on this iPhone? Its file and Network link will stay in place. Make sure you have a backup.' as Label) : t('Remove this wallet from the list on this computer? Its file and Network link will stay in place. Make sure you have a backup.')}</p>
         {:else if links}
           {@const [before, after] = t('Remove this wallet from {0}’s profile? Your local wallet and funds stay in place. Linking again may require a new payment.').split('{0}')}
           <p>{before}<UserLabel person={{ name: links.name, picture }} load={loadPicture} label={'@' + links.name} size={22}/>{after}</p>

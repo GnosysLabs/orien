@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  import type { Label } from '../labels.ts';
+  import { phone } from '../platform.ts';
   export type Prompt = {
     id: number;
     kind: 'password' | 'words' | 'backup';
@@ -103,7 +105,7 @@
           </div>
           {#if prompt.remember}
             <label class="remember">
-              <span>{t('Remember on this computer')}</span>
+              <span>{phone ? t('Remember on this iPhone' as Label) : t('Remember on this computer')}</span>
               <input type="checkbox" class="switch" bind:checked={remember} disabled={sending}/>
             </label>
           {/if}
