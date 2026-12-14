@@ -73,6 +73,10 @@ struct Args {
     /// Orien Wallet 1.8.0's shorter locks); 0 lets any wallet take
     #[arg(long, default_value_t = 0)]
     min_swap_version: u32,
+    /// Turn away exchange trades from Orien Wallet copies older than this
+    /// (X.Y.Z), as their User-Agent says; unset lets any client trade
+    #[arg(long)]
+    min_wallet_version: Option<String>,
     /// The Orien network's genesis file, for asking its validators.
     #[arg(long, default_value = "/var/lib/orien/genesis.json")]
     genesis: PathBuf,
@@ -399,6 +403,7 @@ async fn main() -> Result<()> {
     )?
     .with_traffic(orien_market::traffic::Traffic::open(traffic))
     .with_min_swap_version(args.min_swap_version)
+    .with_min_wallet_version(args.min_wallet_version.as_deref())
     .with_alerts(args.alerts.clone())
     .with_support(Some(args.support.clone()))
     .with_translator(translator)

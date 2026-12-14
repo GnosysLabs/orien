@@ -51,6 +51,9 @@ pub struct App {
     traffic: Arc<crate::traffic::Traffic>,
     /// The oldest swap rules a buyer's wallet may take offers with.
     min_swap_version: u32,
+    /// The oldest Orien Wallet that may trade on the exchange, as its
+    /// User-Agent (`orien-wallet/X.Y.Z`) says; None lets any client.
+    min_wallet: Option<[u64; 3]>,
     /// Market events waiting for the push watcher to tell phones about.
     events: Mutex<Vec<crate::push::Event>>,
     /// The last notice phones were told of; below zero until the first look.
@@ -137,6 +140,7 @@ impl App {
             app_reports_sent: Mutex::new(Vec::new()),
             traffic: Arc::new(crate::traffic::Traffic::in_memory()),
             min_swap_version: 0,
+            min_wallet: None,
             events: Mutex::new(Vec::new()),
             pushed_notice: std::sync::atomic::AtomicI64::new(-1),
             pairs: crate::pair::Mailboxes::default(),
@@ -239,6 +243,13 @@ impl App {
 
     pub(crate) fn klipy_key(&self) -> &str {
         &self.klipy_key
+    }
+
+    /// Turns away exchange trades from wallets older than `version`
+    /// (`X.Y.Z`); None or unreadable lets any client.
+    pub fn with_min_wallet_version(mut self, version: Option<&str>) -> App {
+        self.min_wallet = version.and_then(wallet_version);
+        self
     }
 
     pub fn with_min_swap_version(mut self, version: u32) -> App {
@@ -1371,7 +1382,33 @@ fn exchange_gate(path: &std::path::Path, who: impl FnOnce() -> Option<(i64, Stri
     }
 }
 
+/// Said to a wallet too old to trade: an older copy shows the Market's words.
+const UPDATE_MESSAGE: &str = "Update Orien Wallet to trade on the exchange.";
+
+/// `X.Y.Z` as numbers; anything after `-` or `+` (a test build's tag) is left out.
+fn wallet_version(text: &str) -> Option<[u64; 3]> {
+    let core = text.split(['-', '+', ' ']).next()?;
+    let mut parts = core.split('.').map(|p| p.parse::<u64>().ok());
+    let version = [parts.next()??, parts.next()??, parts.next()??];
+    parts.next().is_none().then_some(version)
+}
+
+/// Whether a client whose User-Agent is `agent` may trade, with `min` the
+/// oldest wallet allowed. Only Orien Wallet trades once a minimum is set.
+fn new_enough(min: Option<[u64; 3]>, agent: &str) -> bool {
+    let Some(min) = min else { return true };
+    agent
+        .split_whitespace()
+        .find_map(|part| part.strip_prefix("orien-wallet/"))
+        .and_then(wallet_version)
+        .is_some_and(|version| version >= min)
+}
+
 fn exchange_open(app: &App, headers: &HeaderMap) -> Result<(), Failure> {
+    let agent = headers.get("user-agent").and_then(|v| v.to_str().ok()).unwrap_or("");
+    if !new_enough(app.min_wallet, agent) {
+        return Err(Failure::Refused(UPDATE_MESSAGE.into()));
+    }
     exchange_gate(std::path::Path::new(EXCHANGE_CLOSED), || {
         let id = app.signed_in(headers).ok()?;
         let name = app.store.lock().unwrap().account(id).ok().flatten()?.name;
@@ -3010,6 +3047,24 @@ mod closed_tests {
         assert!(exchange_gate(&path, || Some((2, "x".into()))).is_err());
         assert!(exchange_gate(&path, || None).is_err());
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn only_a_new_enough_orien_wallet_trades_once_a_minimum_is_set() {
+        let min = wallet_version("2.0.5");
+        assert!(new_enough(None, "anything"), "no minimum: as before");
+        assert!(new_enough(min, "orien-wallet/2.0.5"));
+        assert!(new_enough(min, "orien-wallet/2.0.6"));
+        assert!(new_enough(min, "orien-wallet/2.1.0"));
+        assert!(new_enough(min, "orien-wallet/10.0.0"));
+        assert!(new_enough(min, "orien-wallet/2.0.5-exchange.3"));
+        assert!(!new_enough(min, "orien-wallet/2.0.4"));
+        assert!(!new_enough(min, "orien-wallet/1.12.27"), "1.x, phones included");
+        assert!(!new_enough(min, "orien-wallet"), "1.x's support calls say no version");
+        assert!(!new_enough(min, "ureq/2.12.1"));
+        assert!(!new_enough(min, ""));
+        assert_eq!(wallet_version("2.0"), None);
+        assert_eq!(wallet_version("2.0.5.1"), None);
     }
 
     #[test]
