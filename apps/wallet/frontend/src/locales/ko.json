@@ -347,6 +347,7 @@
   "The Market returned a damaged part.": "Market이 손상된 파트를 반환했습니다.",
   "A seller is filling part of this order, or gave that part up. Its SOL comes back when the part's time runs out, in {0} min; cancel after that.": "판매자가 이 주문의 일부를 체결하고 있거나 그 파트를 포기했습니다. 그 파트의 시간이 지나면 {0}분 후에 SOL이 돌아옵니다. 그 후에 취소하세요.",
   "Sellers can't fill this order any more: it has too little time left for a sale. Cancel it to get the SOL back, and place a new one if you like.": "판매자가 더 이상 이 주문을 체결할 수 없습니다: 판매에 필요한 시간이 너무 적게 남았습니다. 취소하여 SOL을 돌려받고, 원하면 새 주문을 내세요.",
+  "This wallet signed an ORN lock for a sale that reached Orien too late, so Orien refuses it, and Orien takes an account's payments strictly in order. Until that is sorted out, this wallet can't send ORN. Your ORN are safe: nothing has moved. Contact Orien support to free it (docs/locked-payments.md, \"A lock that reached Orien too late\").": "이 지갑은 Orien에 너무 늦게 도착한 판매를 위해 ORN 잠금에 서명했기 때문에 Orien이 이를 거부하며, Orien은 계정의 결제를 엄격하게 순서대로 처리합니다. 이 문제가 해결될 때까지 이 지갑은 ORN을 보낼 수 없습니다. ORN은 안전합니다: 아무것도 이동하지 않았습니다. 잠금을 풀려면 Orien 지원팀에 문의하세요 (docs/locked-payments.md, \"A lock that reached Orien too late\").",
   "Could not send cancel transaction: {0}": "취소 거래를 보낼 수 없습니다: {0}",
   "Could not find that buy order.": "해당 매수 주문을 찾을 수 없습니다.",
   "Only the buyer can cancel a buy order.": "매수 주문은 구매자만 취소할 수 있습니다.",

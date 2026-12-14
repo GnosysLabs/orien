@@ -234,6 +234,11 @@ pub struct KeptOrder {
     /// after it (a payment already on its way) goes back for a while yet.
     #[serde(default)]
     pub cancelled_at: Option<u64>,
+    /// Buyer, book order: when Solana (its time) first answered that the
+    /// order's account is gone, and when last. One answer isn't believed:
+    /// a service behind the others can say so of a live order.
+    #[serde(default)]
+    pub gone_seen: Option<(i64, i64)>,
     #[serde(default)]
     pub sent: Option<(String, i64)>,
 
@@ -590,6 +595,7 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
         arrived: 0,
         swept: false,
         cancelled_at: None,
+        gone_seen: None,
         sent: None,
         seller_sol: None,
         lock_from: 0,
@@ -665,6 +671,22 @@ pub fn order_approval(index: u32, wallet: &Path) -> i64 {
 pub fn sale_approval(id: &str) -> i64 {
     let hash = id.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3));
     -(1_i64 << 40) - (hash & 0xff_ffff_ffff) as i64
+}
+
+/// True once Solana has said `order`'s book account is gone on two reads
+/// at least 30 s apart (its own time), within five minutes of each other.
+/// Notes this read either way.
+fn gone_confirmed(order: &mut KeptOrder, t: i64) -> bool {
+    seen_gone(&mut order.gone_seen, t)
+}
+
+pub(crate) fn seen_gone(seen: &mut Option<(i64, i64)>, t: i64) -> bool {
+    let first = match *seen {
+        Some((first, last)) if t - last <= 300 => first,
+        _ => t,
+    };
+    *seen = Some((first, t));
+    t - first >= 30
 }
 
 /// Why a buy order can't be cancelled while a part is held.
@@ -907,6 +929,7 @@ pub fn fill_book_order(
         arrived: 0,
         swept: true,
         cancelled_at: None,
+        gone_seen: None,
         sent: None,
         seller_sol: Some(payout.to_string()),
         lock_from: next_seq,
@@ -1159,6 +1182,7 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
             sweep_one_time(order, sol);
             match sol.book(&program, &order_pk).map_err(|e| e.to_string())? {
                 Some(acct) => {
+                    order.gone_seen = None;
                     let t = sol.time().map_err(|e| e.to_string())?;
                     // ORN counted as bought once their part is claimed.
                     let busy: u64 = acct.parts.iter().map(|p| p.orn).sum();
@@ -1182,6 +1206,11 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                         found["state"].as_str().map(str::to_string)
                     });
                     let t = sol.time().unwrap_or(0);
+                    // Without the Market's word, Solana's alone: believed
+                    // only once two reads agree.
+                    if !matches!(state.as_deref(), Some("done" | "expired" | "cancelled")) && !gone_confirmed(order, t) {
+                        return Ok(());
+                    }
                     order.stage = match state.as_deref() {
                         Some("done") => {
                             order.orn_left = Some(0);
@@ -1201,11 +1230,16 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
         }
         (OrderRole::Buyer, OrderStage::Cancelling) => {
             sweep_one_time(order, sol);
+            let t = sol.time().map_err(|e| e.to_string())?;
             if sol.book(&program, &order_pk).map_err(|e| e.to_string())?.is_none() {
-                order.stage = book_stopped(order, "cancelled");
+                // Gone only once the cancel landed, or two reads agree.
+                let landed = order.sent.as_ref().is_some_and(|(sig, _)| sol.transaction_status(sig).ok().flatten().is_some_and(|s| s.error.is_none()));
+                if landed || gone_confirmed(order, t) {
+                    order.stage = book_stopped(order, "cancelled");
+                }
                 return Ok(());
             }
-            let t = sol.time().map_err(|e| e.to_string())?;
+            order.gone_seen = None;
             if order.sent.as_ref().is_none_or(|(_, sent_at)| t >= sent_at + RESEND_SECONDS)
                 && let Some(sig) = book_cancel(sol, order)?
             {

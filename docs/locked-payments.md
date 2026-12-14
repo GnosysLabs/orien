@@ -150,7 +150,9 @@ Orien Wallet guards against this:
 - It sets a book sale's lock to end 3 epochs on, one more than the least.
 - It never signs a lock in an epoch's last 10 minutes.
 
-A lock is then refused only if it lands about 2 epochs late. If one is, the
+A lock is then refused only if it reaches the validators 1 h 10 min or more
+after it was signed (1 h 10 min to 2 h, depending on where in its epoch it was
+signed): a computer asleep, or a network stalled. If one is, the
 wallet says so in plain words instead of retrying. The message names this
 section.
 

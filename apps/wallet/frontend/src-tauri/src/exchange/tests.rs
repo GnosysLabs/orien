@@ -1508,3 +1508,17 @@ fn a_landed_payment_still_untouched_is_topped_up_by_the_difference_once() {
     pay_once(&sol, &own, &to, 41_000_000, &mut paid, true).unwrap();
     assert_eq!(chain.sent(), 2, "never paid twice on a stale balance");
 }
+
+#[test]
+fn a_book_order_is_gone_only_on_two_reads_30_s_apart() {
+    let mut seen = None;
+    assert!(!seen_gone(&mut seen, 1_000), "one read isn't believed");
+    assert!(!seen_gone(&mut seen, 1_020), "20 s on: not yet");
+    assert!(seen_gone(&mut seen, 1_031), "30 s on: gone");
+    // A live read in between starts it again (the steps clear it).
+    let mut seen = None;
+    assert!(!seen_gone(&mut seen, 2_000));
+    // An old read, more than five minutes before, doesn't count.
+    assert!(!seen_gone(&mut seen, 2_400));
+    assert!(seen_gone(&mut seen, 2_430));
+}

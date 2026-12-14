@@ -347,6 +347,7 @@
   "The Market returned a damaged part.": "Market 傳回了損壞的部分。",
   "A seller is filling part of this order, or gave that part up. Its SOL comes back when the part's time runs out, in {0} min; cancel after that.": "有賣家正在成交此訂單的一部分，或已放棄該部分。該部分到期後（{0} 分鐘後）其 SOL 會退回；之後再取消。",
   "Sellers can't fill this order any more: it has too little time left for a sale. Cancel it to get the SOL back, and place a new one if you like.": "賣家已無法再成交此訂單：剩餘時間太短，不足以完成一筆出售。取消訂單即可取回 SOL，如有需要可重新下單。",
+  "This wallet signed an ORN lock for a sale that reached Orien too late, so Orien refuses it, and Orien takes an account's payments strictly in order. Until that is sorted out, this wallet can't send ORN. Your ORN are safe: nothing has moved. Contact Orien support to free it (docs/locked-payments.md, \"A lock that reached Orien too late\").": "此錢包為一筆太晚到達 Orien 的出售簽署了 ORN 鎖定，因此 Orien 拒絕了它，而 Orien 會嚴格按順序處理一個帳戶的付款。在此問題解決之前，此錢包無法傳送 ORN。你的 ORN 是安全的：沒有任何資金被移動。請聯絡 Orien 支援以解除(docs/locked-payments.md, \"A lock that reached Orien too late\")。",
   "Could not send cancel transaction: {0}": "無法傳送取消交易：{0}",
   "Could not find that buy order.": "找不到該買單。",
   "Only the buyer can cancel a buy order.": "只有買家可以取消買單。",

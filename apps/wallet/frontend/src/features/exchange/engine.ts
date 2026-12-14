@@ -37,6 +37,7 @@ export const engineTexts = [
   'The Market returned a damaged part.',
   "A seller is filling part of this order, or gave that part up. Its SOL comes back when the part's time runs out, in {0} min; cancel after that.",
   "Sellers can't fill this order any more: it has too little time left for a sale. Cancel it to get the SOL back, and place a new one if you like.",
+  "This wallet signed an ORN lock for a sale that reached Orien too late, so Orien refuses it, and Orien takes an account's payments strictly in order. Until that is sorted out, this wallet can't send ORN. Your ORN are safe: nothing has moved. Contact Orien support to free it (docs/locked-payments.md, \"A lock that reached Orien too late\").",
   'Could not send cancel transaction: {0}',
   'Could not find that buy order.',
   'Only the buyer can cancel a buy order.',

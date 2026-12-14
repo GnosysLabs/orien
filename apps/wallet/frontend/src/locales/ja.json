@@ -347,6 +347,7 @@
   "The Market returned a damaged part.": "Market が壊れたパートを返しました。",
   "A seller is filling part of this order, or gave that part up. Its SOL comes back when the part's time runs out, in {0} min; cancel after that.": "売り手がこの注文の一部を約定させているか、そのパートを手放しました。そのパートの期限が切れる{0}分後に SOL が戻ります。その後でキャンセルしてください。",
   "Sellers can't fill this order any more: it has too little time left for a sale. Cancel it to get the SOL back, and place a new one if you like.": "この注文は売却に必要な残り時間が足りないため、売り手はもう約定できません。キャンセルして SOL を取り戻し、必要なら新しい注文を出してください。",
+  "This wallet signed an ORN lock for a sale that reached Orien too late, so Orien refuses it, and Orien takes an account's payments strictly in order. Until that is sorted out, this wallet can't send ORN. Your ORN are safe: nothing has moved. Contact Orien support to free it (docs/locked-payments.md, \"A lock that reached Orien too late\").": "このウォレットは、Orien に届くのが遅すぎた売却のために ORN のロックに署名したため、Orien はそれを受け付けません。また Orien はアカウントの支払いを厳密に順番どおりに処理します。この問題が解決するまで、このウォレットからは ORN を送れません。ORN は安全で、何も移動していません。解除するには Orien サポートに連絡してください(docs/locked-payments.md, \"A lock that reached Orien too late\")。",
   "Could not send cancel transaction: {0}": "キャンセルの取引を送れませんでした: {0}",
   "Could not find that buy order.": "その買い注文が見つかりません。",
   "Only the buyer can cancel a buy order.": "買い注文をキャンセルできるのは買い手だけです。",
