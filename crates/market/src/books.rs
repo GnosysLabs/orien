@@ -43,6 +43,34 @@ const STUCK_GRACE_SECONDS: i64 = 120;
 const LAST_CLAIM_SECONDS: i64 = orien_swap::sol::LAST_CLAIM_SECONDS;
 /// A SOL claim not landed this long after it was sent is sent again.
 const CLAIM_RESEND_SECONDS: i64 = 90;
+/// An Orien epoch's length when Orien can't say: its usual hour.
+const DEFAULT_EPOCH_SECONDS: u64 = 3600;
+/// What the seller's wallet keeps between its ORN lock's end and the
+/// part's deadline, and the time it may take to finalize and sign the lock.
+const LOCK_MARGIN_SECONDS: i64 = 1800;
+const LOCK_SIGN_SECONDS: i64 = 1800;
+/// Said to a seller when an order can't give a part long enough.
+pub const TOO_LITTLE_TIME: &str = "This buy order doesn't have enough time left to sell into.";
+
+/// How long a part is held on Solana: the seller's wallet locks its ORN
+/// until the start of Orien epoch (latest + 2), and only if that leaves
+/// `LOCK_MARGIN_SECONDS` before the part's deadline, so two epochs, the
+/// margin and time to sign. As the wallet's rule.
+pub fn fill_window(epoch_seconds: Option<u64>) -> i64 {
+    let epoch = epoch_seconds.filter(|s| *s > 0).unwrap_or(DEFAULT_EPOCH_SECONDS) as i64;
+    2 * epoch + LOCK_MARGIN_SECONDS + LOCK_SIGN_SECONDS
+}
+
+/// Whether an order with `max_fill_window` (None: not known yet) and
+/// `expiry` can give a part `window` long at time `t`: its deadline,
+/// min(t + window, expiry), must then be t + window.
+pub fn fillable(max_fill_window: Option<i64>, expiry: i64, t: i64, window: i64) -> bool {
+    let room = match max_fill_window {
+        Some(w) => t.saturating_add(w).min(expiry),
+        None => expiry,
+    };
+    room >= t.saturating_add(window)
+}
 
 /// What to do with a part whose ORN were claimed for the buyer and that is
 /// still on Solana with `deadline`, at Solana time `t`. `sent` is when the
@@ -70,22 +98,52 @@ fn orn_claimed_step(sent: Option<(i64, Option<bool>)>, deadline: i64, t: i64) ->
 
 /// Whether a part in `state` may have its SOL released to the buyer: only
 /// if its secret was never used, so its ORN were not claimed for the buyer.
-fn releasable(state: Option<&str>) -> bool {
-    matches!(state, None | Some("reserved" | "filled" | "released" | "failed"))
+/// A filled part (lock reported) only once Orien said this round that its
+/// ORN were not claimed (`cleared`).
+fn releasable(state: Option<&str>, cleared: bool) -> bool {
+    match state {
+        None | Some("reserved" | "released" | "failed") => true,
+        Some("filled") => cleared,
+        _ => false,
+    }
 }
 
 /// The slots of `on_chain` parts whose time ran out at `t` and that may go
-/// back into the order: never one whose ORN were claimed for the buyer.
-fn release_slots(on_chain: &[book::Part], parts: &[BookPart], t: i64) -> Vec<u8> {
+/// back into the order: never one whose ORN were claimed for the buyer, nor
+/// a filled one Orien hasn't just cleared (part ids in `cleared`).
+fn release_slots(on_chain: &[book::Part], parts: &[BookPart], t: i64, cleared: &[i64]) -> Vec<u8> {
     on_chain
         .iter()
         .filter(|p| t >= p.deadline)
         .filter(|p| {
             let mine: Vec<&BookPart> = parts.iter().filter(|q| q.index == p.index).collect();
-            mine.is_empty() || mine.iter().all(|q| releasable(Some(&q.state)))
+            mine.is_empty() || mine.iter().all(|q| releasable(Some(&q.state), cleared.contains(&q.id)))
         })
         .map(|p| p.slot)
         .collect()
+}
+
+/// What Orien says of a filled part's ORN lock: `Some(true)` its secret is
+/// out (the lock was claimed), `Some(false)` proven not claimed, as of
+/// Orien epoch `.1`; None when Orien can't say.
+fn lock_revealed(lock: Result<Option<orien_net::client::ProvenLock>>) -> Option<(bool, u64)> {
+    let proven = lock.ok()??;
+    if proven.secret.is_some() {
+        return Some((true, proven.epoch));
+    }
+    proven.made.is_some().then_some((false, proven.epoch))
+}
+
+/// Whether Orien's word that a lock is not claimed, as of `epoch`, covers
+/// any ORN claim this server sent in epoch `attempt`: a claim sent in one
+/// epoch shows in the state only from the one after, or the one after that
+/// if it lands late.
+fn covers_attempt(epoch: u64, attempt: Option<i64>) -> bool {
+    match attempt {
+        None => true,
+        Some(a) if a < 0 => false, // sent when the epoch couldn't be read
+        Some(a) => epoch > a as u64 + 1,
+    }
 }
 
 /// What became of a part whose ORN were claimed for the buyer, once it is
@@ -320,6 +378,8 @@ pub struct BookOrder {
     /// open, done, cancelled or expired.
     pub state: String,
     pub created: u64,
+    /// The longest a part may be held, as Solana says; None if not known yet.
+    pub max_fill_window: Option<i64>,
 }
 
 /// A part of an order a seller is filling.
@@ -344,7 +404,7 @@ pub struct BookPart {
 const ORDER: &str = "SELECT o.id, o.buyer, a.name, a.picture,
         (SELECT COUNT(*) FROM swap_offers d WHERE d.state = 'done' AND (d.seller = o.buyer OR d.taker = o.buyer)),
         o.order_pubkey, o.buyer_orien, o.buyer_sol, o.orn_total, o.lamports_total, o.orn_left, o.lamports_left,
-        o.expiry, o.state, o.created
+        o.expiry, o.state, o.created, o.max_fill_window
      FROM book_orders o JOIN accounts a ON a.id = o.buyer";
 
 fn order_row(r: &rusqlite::Row) -> rusqlite::Result<BookOrder> {
@@ -364,6 +424,7 @@ fn order_row(r: &rusqlite::Row) -> rusqlite::Result<BookOrder> {
         expiry: r.get(12)?,
         state: r.get(13)?,
         created: r.get::<_, i64>(14)? as u64,
+        max_fill_window: r.get(15)?,
     })
 }
 
@@ -450,7 +511,72 @@ impl Store {
         if !has {
             self.db.execute("ALTER TABLE book_parts ADD COLUMN claim_at INTEGER", [])?;
         }
+        // The Orien epoch this server sent the part's ORN claim in (-1 when
+        // it couldn't be read), so the part is released only once Orien's
+        // word that its ORN were not claimed covers that claim.
+        let has: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('book_parts') WHERE name = 'orn_claim_epoch'", [], |r| r.get(0))?;
+        if !has {
+            self.db.execute("ALTER TABLE book_parts ADD COLUMN orn_claim_epoch INTEGER", [])?;
+        }
+        // The order's longest part, from Solana, to hide orders too short to sell into.
+        let has: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('book_orders') WHERE name = 'max_fill_window'", [], |r| r.get(0))?;
+        if !has {
+            self.db.execute("ALTER TABLE book_orders ADD COLUMN max_fill_window INTEGER", [])?;
+        }
+        // Every SOL claim sent for a part, so it counts done if any landed.
+        self.db.execute_batch(
+            "CREATE TABLE IF NOT EXISTS book_claims (
+                 part_id INTEGER NOT NULL REFERENCES book_parts(id) ON DELETE CASCADE,
+                 sig TEXT NOT NULL,
+                 at INTEGER NOT NULL,
+                 UNIQUE (part_id, sig)
+             );
+             INSERT OR IGNORE INTO book_claims (part_id, sig, at)
+                 SELECT id, claim_sig, COALESCE(claim_at, 0) FROM book_parts WHERE claim_sig IS NOT NULL;",
+        )?;
         Ok(())
+    }
+
+    fn book_part_orn_claim_sent(&self, id: i64, epoch: Option<u64>) -> Result<()> {
+        let epoch = epoch.map_or(-1, |e| e as i64);
+        self.db.execute("UPDATE book_parts SET orn_claim_epoch = COALESCE(orn_claim_epoch, ?2) WHERE id = ?1", params![id, epoch])?;
+        Ok(())
+    }
+
+    fn book_part_orn_claim_epoch(&self, id: i64) -> Result<Option<i64>> {
+        Ok(self.db.query_row("SELECT orn_claim_epoch FROM book_parts WHERE id = ?1", [id], |r| r.get(0))?)
+    }
+
+    /// Every SOL claim sent for a part.
+    fn book_part_claims(&self, id: i64) -> Result<Vec<String>> {
+        let mut stmt = self.db.prepare("SELECT sig FROM book_claims WHERE part_id = ?1 ORDER BY at")?;
+        let rows = stmt.query_map([id], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    fn set_book_window(&self, id: i64, window: i64) -> Result<()> {
+        self.db.execute("UPDATE book_orders SET max_fill_window = ?2 WHERE id = ?1 AND max_fill_window IS NOT ?2", params![id, window])?;
+        Ok(())
+    }
+
+    /// A seller gives up a part they reserved and never reported a lock
+    /// for: freed as a released part. On Solana it stays held until its
+    /// deadline (the program releases no part before), when the settler
+    /// gives it back to the order; its secret is never used.
+    pub fn abandon_book_part(&self, part: i64, seller: i64) -> Result<BookPart> {
+        let found = self.book_part(part)?.ok_or_else(|| anyhow!("there is no such part"))?;
+        if found.seller != seller {
+            bail!("that part is not yours");
+        }
+        let changed = self.db.execute(
+            "UPDATE book_parts SET state = 'released', updated = ?3, finished = COALESCE(finished, ?3)
+             WHERE id = ?1 AND seller = ?2 AND state = 'reserved' AND lock_from IS NULL",
+            params![part, seller, now()],
+        )?;
+        if changed == 0 {
+            bail!("that part can no longer be given up: its ORN lock was reported, or it is finished");
+        }
+        self.book_part(part)?.ok_or_else(|| anyhow!("just written"))
     }
 
     fn seen_book_part(&self, id: i64, deadline: i64, at: i64) -> Result<()> {
@@ -469,6 +595,7 @@ impl Store {
 
     fn book_part_claim_sent(&self, id: i64, signature: &str, at: i64) -> Result<()> {
         self.db.execute("UPDATE book_parts SET claim_sig = ?2, claim_at = ?3, updated = ?4 WHERE id = ?1", params![id, signature, at, now()])?;
+        self.db.execute("INSERT OR IGNORE INTO book_claims (part_id, sig, at) VALUES (?1, ?2, ?3)", params![id, signature, at])?;
         Ok(())
     }
 
@@ -516,8 +643,8 @@ impl Store {
         let blob: Vec<u8> = secrets.iter().flatten().copied().collect();
         let at = now();
         self.db.execute(
-            "INSERT INTO book_orders (buyer, order_pubkey, secrets, buyer_orien, buyer_sol, orn_total, lamports_total, orn_left, lamports_left, expiry, state, created, updated)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, ?7, ?8, 'open', ?9, ?9)",
+            "INSERT INTO book_orders (buyer, order_pubkey, secrets, buyer_orien, buyer_sol, orn_total, lamports_total, orn_left, lamports_left, expiry, state, created, updated, max_fill_window)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, ?7, ?8, 'open', ?9, ?9, ?10)",
             params![
                 buyer,
                 order_pubkey,
@@ -527,7 +654,8 @@ impl Store {
                 acct.terms.orn_total as i64,
                 acct.terms.lamports_total as i64,
                 acct.terms.expiry,
-                at
+                at,
+                acct.terms.max_fill_window
             ],
         )?;
         self.book_order(self.db.last_insert_rowid())?.ok_or_else(|| anyhow!("just written"))
@@ -692,8 +820,12 @@ pub fn reserve(app: &crate::api::App, chain: &dyn BookChain, id: i64, seller: i6
         bail!("that SOL address is the buyer's own: give your own SOL wallet");
     }
     let t = chain.now()?;
-    if t + 1800 >= acct.terms.expiry {
-        bail!("that order expires too soon to fill");
+    // Held just long enough for the seller's wallet to lock its ORN to the
+    // start of Orien epoch (latest + 2) with its margin, not the order's
+    // whole max_fill_window: the buyer can't cancel while a part is held.
+    let window = fill_window(app.payments().epoch_seconds());
+    if !fillable(Some(acct.terms.max_fill_window), acct.terms.expiry, t, window) {
+        bail!(TOO_LITTLE_TIME);
     }
     if acct.parts.len() >= book::SLOTS {
         bail!("that order is busy with other sellers; try again in a few minutes");
@@ -705,7 +837,7 @@ pub fn reserve(app: &crate::api::App, chain: &dyn BookChain, id: i64, seller: i6
     let index = app.store_lock().book_free_index(id, acct.used)?.ok_or_else(|| anyhow!("that order has no parts left to give"))?;
     let hash = secrets.hash(index);
     let part = app.store_lock().insert_book_part(id, index, &hash, seller, &solana::text(seller_sol), orn, lamports)?;
-    if let Err(e) = chain.fill(&order_pk, index, &hash, &secrets.proof(index), seller_sol, orn, acct.terms.max_fill_window) {
+    if let Err(e) = chain.fill(&order_pk, index, &hash, &secrets.proof(index), seller_sol, orn, window) {
         app.store_lock().set_book_part(part.id, "failed")?;
         return Err(e.context("Solana didn't take the part"));
     }
@@ -762,7 +894,8 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
             for part in &parts {
                 match part.state.as_str() {
                     "orn_claimed" => settled += usize::from(orn_claimed_gone(app, chain.as_ref(), &order, part, t)?),
-                    "reserved" | "filled" => app.store_lock().set_book_part(part.id, "released")?,
+                    "reserved" => app.store_lock().set_book_part(part.id, "released")?,
+                    "filled" => filled_gone(app, &order, part)?,
                     _ => {}
                 }
             }
@@ -772,12 +905,16 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
             continue;
         };
         app.store_lock().set_book_left(id, acct.orn_left, acct.lamports_left)?;
+        app.store_lock().set_book_window(id, acct.terms.max_fill_window)?;
         if t >= acct.terms.expiry {
             if let Err(e) = chain.expire(&order_pk, &buyer_pk) {
                 eprintln!("book order #{id}: cannot expire: {e}");
             }
             continue;
         }
+        // Filled parts past their deadline Orien says were not claimed:
+        // only these may be released this round.
+        let mut cleared: Vec<i64> = Vec::new();
         for part in &parts {
             let on_chain = acct.parts.iter().find(|p| p.index == part.index);
             if let Some(p) = on_chain {
@@ -789,9 +926,12 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
                     app.store_lock().set_book_part(part.id, "failed")?;
                 }
                 // Reached Solana and then gone without being claimed: released.
-                ("reserved" | "filled", None) if acct.used & (1u64 << part.index) != 0 => {
+                ("reserved", None) if acct.used & (1u64 << part.index) != 0 => {
                     app.store_lock().set_book_part(part.id, "released")?;
                 }
+                // A filled part gone without its SOL claimed for the seller:
+                // released, after checking on Orien that its secret isn't out.
+                ("filled", None) if acct.used & (1u64 << part.index) != 0 => filled_gone(app, &order, part)?,
                 ("filled", Some(p)) if t + CLAIM_MARGIN_SECONDS < p.deadline => {
                     let (Some(from), Some(seq)) = (part.lock_from.as_deref(), part.lock_seq) else { continue };
                     let Ok(from) = from.parse::<AccountId>() else { continue };
@@ -799,8 +939,8 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
                     let secret = app.store_lock().book_secret(id, part.index)?;
                     let hash: [u8; 32] = p.hash;
                     match verify_orien_lock(app.payments().as_ref(), &from, seq, &buyer_orien, part.orn, &hash, Some(&secret), 1) {
-                        Ok(true) => app.store_lock().set_book_part(part.id, "orn_claimed")?,
-                        Ok(false) => match app.payments().claim_lock(&from, seq, &buyer_orien, part.orn, secret) {
+                        Ok(true) => secret_out(app, &order, part, p.deadline, t)?,
+                        Ok(false) => match claim_orn(app, part, &from, seq, &buyer_orien, secret)? {
                             Ok(()) => {
                                 eprintln!("book order #{id}: claimed {} ORN on Orien for the buyer", crate::store::orn(part.orn));
                                 app.store_lock().set_book_part(part.id, "orn_claimed")?;
@@ -819,11 +959,36 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
                     // part stays orn_claimed until that claim has landed.
                     send_sol_claim(app, chain.as_ref(), &order, &order_pk, &acct.terms.buyer, part, p, &secret, t);
                 }
+                // Too late for this server to claim the ORN: still checked
+                // on Orien until the SOL can no longer be claimed, in case a
+                // claim of ours landed with its answer lost; and, once its
+                // time is out, released only if Orien says it wasn't claimed.
+                ("filled", Some(p)) => match filled_on_orien(app, part) {
+                    Some((true, _)) => {
+                        secret_out(app, &order, part, p.deadline, t)?;
+                        let secret = app.store_lock().book_secret(id, part.index)?;
+                        send_sol_claim(app, chain.as_ref(), &order, &order_pk, &acct.terms.buyer, part, p, &secret, t);
+                    }
+                    Some((false, epoch)) if t >= p.deadline => {
+                        let attempt = app.store_lock().book_part_orn_claim_epoch(part.id)?;
+                        if covers_attempt(epoch, attempt) {
+                            cleared.push(part.id);
+                        } else {
+                            eprintln!("book order #{id}: part {} waits for Orien to cover its ORN claim before release", part.id);
+                        }
+                    }
+                    Some(_) => {}
+                    None => eprintln!("book order #{id}: cannot read part {}'s ORN lock on Orien; not released this round", part.id),
+                },
                 // ORN claimed: done once the SOL claim has landed; sent again
                 // if it hasn't, while there's time for it to land.
                 ("orn_claimed", Some(p)) => {
                     let sent = app.store_lock().book_part_claim(part.id)?;
-                    let landed = sent.as_ref().map(|(sig, at)| (*at, chain.landed(sig).unwrap_or(None)));
+                    let landed = if any_claim_landed(app, chain.as_ref(), part.id)? {
+                        Some((0, Some(true)))
+                    } else {
+                        sent.as_ref().map(|(sig, at)| (*at, chain.landed(sig).unwrap_or(None)))
+                    };
                     match orn_claimed_step(landed, p.deadline, t) {
                         ClaimStep::Done => {
                             part_done(app, &order, part)?;
@@ -851,7 +1016,7 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
         // Parts whose time ran out go back into the order, never one whose
         // secret is out. Read again: this pass may have claimed some ORN.
         let parts = app.store_lock().book_parts_of(id)?;
-        for slot in release_slots(&acct.parts, &parts, t) {
+        for slot in release_slots(&acct.parts, &parts, t, &cleared) {
             if let Err(e) = chain.release(&order_pk, slot) {
                 eprintln!("book order #{id}: cannot release slot {slot}: {e}");
             }
@@ -890,10 +1055,7 @@ fn part_done(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPart) -> 
 /// deadline); if it went back to the buyer, the seller was not paid, and
 /// the founder is told at once. Whether it is done.
 fn orn_claimed_gone(app: &Arc<crate::api::App>, chain: &dyn BookChain, order: &BookOrder, part: &BookPart, t: i64) -> Result<bool> {
-    let sent = app.store_lock().book_part_claim(part.id)?;
-    if let Some((sig, _)) = sent
-        && chain.landed(&sig).unwrap_or(None) == Some(true)
-    {
+    if any_claim_landed(app, chain, part.id)? {
         part_done(app, order, part)?;
         return Ok(true);
     }
@@ -913,6 +1075,63 @@ fn orn_claimed_gone(app: &Arc<crate::api::App>, chain: &dyn BookChain, order: &B
         }
     }
     Ok(false)
+}
+
+/// Claims part `part`'s ORN on Orien for the buyer. The Orien epoch is
+/// kept first: the claim gives the secret to Orien even if its answer is lost.
+fn claim_orn(app: &Arc<crate::api::App>, part: &BookPart, from: &AccountId, seq: u64, buyer_orien: &AccountId, secret: [u8; 32]) -> Result<Result<()>> {
+    let epoch = app.payments().epoch().ok();
+    app.store_lock().book_part_orn_claim_sent(part.id, epoch)?;
+    Ok(app.payments().claim_lock(from, seq, buyer_orien, part.orn, secret))
+}
+
+/// Whether any SOL claim sent for part `id` landed: a lost answer, or one
+/// sent again, must not make a paid seller look unpaid.
+fn any_claim_landed(app: &Arc<crate::api::App>, chain: &dyn BookChain, id: i64) -> Result<bool> {
+    let sigs = app.store_lock().book_part_claims(id)?;
+    Ok(sigs.iter().any(|sig| chain.landed(sig).unwrap_or(None) == Some(true)))
+}
+
+/// What Orien says of filled part `part`'s ORN lock (see `lock_revealed`).
+fn filled_on_orien(app: &Arc<crate::api::App>, part: &BookPart) -> Option<(bool, u64)> {
+    let (Some(from), Some(seq)) = (part.lock_from.as_deref(), part.lock_seq) else { return None };
+    let from = from.parse::<AccountId>().ok()?;
+    lock_revealed(app.payments().proven_lock(&from, seq))
+}
+
+/// A filled part turns out to have its secret out on Orien: the buyer has
+/// the ORN, so the seller must have the SOL. Marked orn_claimed (its SOL
+/// claim follows, while there's time) and the founder is told at once.
+fn secret_out(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPart, deadline: i64, t: i64) -> Result<()> {
+    app.store_lock().set_book_part(part.id, "orn_claimed")?;
+    let late = if t + LAST_CLAIM_SECONDS >= deadline { " and it is too late to claim its SOL for the seller; check Solana" } else { "; claiming its SOL for the seller" };
+    app.alerts().event(format!(
+        "🔴 Buy order #{}: part {} ({} ORN, {} lamports) was still 'filled' but its ORN were claimed for the buyer on Orien{late}. Seller {}.",
+        order.id, part.id, crate::store::orn(part.orn), part.lamports, part.seller_sol
+    ));
+    Ok(())
+}
+
+/// A filled part is gone from Solana and never got its SOL claim: it was
+/// released to the buyer. Fine if Orien says its ORN were not claimed; if
+/// they were, the buyer has both and the founder is told. Kept filled
+/// while Orien can't be read, to look again.
+fn filled_gone(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPart) -> Result<()> {
+    match filled_on_orien(app, part) {
+        Some((false, _)) => app.store_lock().set_book_part(part.id, "released"),
+        Some((true, _)) => {
+            app.store_lock().set_book_part(part.id, "released")?;
+            app.alerts().event(format!(
+                "🔴 Buy order #{}: part {} ({} ORN) went back to the buyer on Solana, but its ORN were claimed for the buyer on Orien: seller {} is owed {} lamports.",
+                order.id, part.id, crate::store::orn(part.orn), part.seller_sol, part.lamports
+            ));
+            Ok(())
+        }
+        None => {
+            eprintln!("book order #{}: part {} is gone from Solana; cannot read its ORN lock on Orien yet", order.id, part.id);
+            Ok(())
+        }
+    }
 }
 
 fn notify(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPart) {
@@ -1013,12 +1232,47 @@ mod stuck_tests {
         let d = 1000;
         let chain = [on_chain(0, 1, d), on_chain(1, 2, d), on_chain(2, 3, d), on_chain(3, 4, d), on_chain(4, 5, d + 50), on_chain(5, 6, d)];
         let parts = [part(1, "filled"), part(2, "orn_claimed"), part(3, "done"), part(4, "claimed"), part(5, "reserved")];
-        // Slot 0: filled, ORN never claimed. Slot 4: time not out. Slot 5: not ours.
-        assert_eq!(release_slots(&chain, &parts, d), vec![0, 5]);
-        assert!(release_slots(&chain, &parts, d - 1).is_empty(), "before the deadline");
+        // Slot 0: filled, released only once Orien cleared it. Slot 4: time
+        // not out. Slot 5: not ours.
+        assert_eq!(release_slots(&chain, &parts, d, &[]), vec![5], "a filled part Orien hasn't cleared stays");
+        assert_eq!(release_slots(&chain, &parts, d, &[1]), vec![0, 5]);
+        assert!(release_slots(&chain, &parts, d - 1, &[1]).is_empty(), "before the deadline");
         for state in ["orn_claimed", "claimed", "done"] {
-            assert!(!releasable(Some(state)), "{state}");
+            assert!(!releasable(Some(state), true), "{state}");
         }
+        assert!(!releasable(Some("filled"), false));
+    }
+
+    #[test]
+    fn orien_says_revealed_cleared_or_nothing() {
+        use orien_net::client::ProvenLock;
+        let escrow = orien_ledger::Escrow { to: orien_crypto::Hash32([1; 32]), amount: 1, hash: [2; 32], until: 9 };
+        assert_eq!(lock_revealed(Ok(Some(ProvenLock { epoch: 5, made: None, secret: Some([3; 32]) }))), Some((true, 5)));
+        assert_eq!(lock_revealed(Ok(Some(ProvenLock { epoch: 5, made: Some(escrow.clone()), secret: Some([3; 32]) }))), Some((true, 5)));
+        assert_eq!(lock_revealed(Ok(Some(ProvenLock { epoch: 5, made: Some(escrow), secret: None }))), Some((false, 5)));
+        assert_eq!(lock_revealed(Ok(Some(ProvenLock { epoch: 5, made: None, secret: None }))), None);
+        assert_eq!(lock_revealed(Ok(None)), None, "nothing proven");
+        assert_eq!(lock_revealed(Err(anyhow!("no validator answers"))), None);
+        // An ORN claim this server sent shows on Orien two epochs later at worst.
+        assert!(covers_attempt(5, None));
+        assert!(!covers_attempt(5, Some(4)));
+        assert!(covers_attempt(6, Some(4)));
+        assert!(!covers_attempt(99, Some(-1)), "sent when the epoch was unknown: never on its own");
+    }
+
+    #[test]
+    fn a_part_is_held_two_epochs_and_an_hour_and_only_orders_that_can_hold_it_are_sold_into() {
+        assert_eq!(fill_window(Some(3600)), 3 * 3600);
+        assert_eq!(fill_window(None), 3 * 3600, "an hour when Orien can't say");
+        assert_eq!(fill_window(Some(600)), 2 * 600 + 3600);
+        let t = 1000;
+        let w = 3 * 3600;
+        assert!(fillable(Some(4 * 3600), t + 7 * 86400, t, w));
+        assert!(!fillable(Some(2 * 3600), t + 7 * 86400, t, w), "parts may not be held long enough");
+        assert!(!fillable(Some(4 * 3600), t + w - 1, t, w), "expires first");
+        assert!(fillable(Some(w), t + w, t, w), "just enough");
+        assert!(fillable(None, t + w, t, w));
+        assert!(!fillable(None, t + w - 1, t, w));
     }
 
     #[test]
@@ -1026,7 +1280,7 @@ mod stuck_tests {
         let order = BookOrder {
             id: 7, buyer: 1, buyer_name: "b".into(), buyer_picture: None, buyer_done: 0, order_pubkey: "OrdPk".into(),
             buyer_orien: String::new(), buyer_sol: String::new(), orn_total: 0, lamports_total: 0, orn_left: 0, lamports_left: 0,
-            expiry: 0, state: "open".into(), created: 0,
+            expiry: 0, state: "open".into(), created: 0, max_fill_window: None,
         };
         let part = BookPart {
             id: 9, order: 7, index: 3, hash: String::new(), seller: 2, seller_sol: String::new(), orn: 5_000_000_000, lamports: 250_000_000,

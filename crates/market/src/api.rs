@@ -583,6 +583,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/books/mine", get(my_book_orders))
         .route("/api/market/books/{id}/reserve", post(reserve_book_part))
         .route("/api/market/books/parts/{id}/fill", post(fill_book_part))
+        .route("/api/market/books/parts/{id}/abandon", post(abandon_book_part))
         .route("/api/market/reports", post(report))
         .route("/api/market/contact", post(contact))
         .route("/api/market/t", post(ping))
@@ -1442,7 +1443,10 @@ async fn open_swaps(State(app): State<Arc<App>>, Query(board): Query<Board>) -> 
     if want_buys && let Some(chain) = app.book_chain.as_ref() {
         let books = app.store.lock().unwrap().open_book_orders()?;
         let filler = chain.filler().map(|f| orien_swap::solana::text(&f));
-        for o in books {
+        // Only orders that can still hold a part long enough to sell into.
+        let window = crate::books::fill_window(app.payments.epoch_seconds());
+        let at = store::now() as i64;
+        for o in books.into_iter().filter(|o| crate::books::fillable(o.max_fill_window, o.expiry, at, window)) {
             offers.push(json!({
                 "id": o.id,
                 "seller": o.buyer,
@@ -2234,6 +2238,15 @@ async fn fill_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id
         price_finished_orders(&background).await;
     });
     Ok(Json(json!({ "part": filled })).into_response())
+}
+
+/// The seller's wallet gave up a part it reserved and never locked ORN for:
+/// the part is freed at once here (on Solana it goes back to the order at
+/// its deadline, when the settler releases it).
+async fn abandon_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+    let seller = app.signed_in(&headers)?;
+    let part = app.store.lock().unwrap().abandon_book_part(id, seller).map_err(refused)?;
+    Ok(Json(json!({ "part": part })).into_response())
 }
 
 #[derive(Deserialize)]

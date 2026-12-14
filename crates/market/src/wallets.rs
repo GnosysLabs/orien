@@ -137,6 +137,10 @@ pub trait Payments: Send + Sync {
     fn proven_lock(&self, _from: &AccountId, _seq: u64) -> Result<Option<orien_net::client::ProvenLock>> {
         Ok(None)
     }
+    /// How long an Orien epoch lasts, as genesis sets it. None when unknown.
+    fn epoch_seconds(&self) -> Option<u64> {
+        None
+    }
     /// Submits an open `Kind::Claim` on Orien using an ephemeral zero-balance
     /// signing key. Pays only the lock's recorded payee (`to`).
     fn claim_lock(&self, _from: &AccountId, _seq: u64, _to: &AccountId, _amount: u64, _secret: [u8; 32]) -> Result<()> {
@@ -299,6 +303,10 @@ impl Payments for Network {
 
     fn proven_lock(&self, from: &AccountId, seq: u64) -> Result<Option<orien_net::client::ProvenLock>> {
         Ok(self.client.proven_lock(from, seq))
+    }
+
+    fn epoch_seconds(&self) -> Option<u64> {
+        Some(self.epoch_seconds)
     }
 
     fn claim_lock(&self, from: &AccountId, seq: u64, to: &AccountId, amount: u64, secret: [u8; 32]) -> Result<()> {
@@ -552,6 +560,8 @@ pub struct Fake {
     pub members: Mutex<Vec<orien_ledger::Member>>,
     /// The validators that answer, by address, with the release each runs.
     pub answering: Mutex<Vec<(String, Option<String>)>>,
+    /// While set, no lock can be read from Orien.
+    pub locks_unreadable: Mutex<bool>,
 }
 
 impl Payments for Fake {
@@ -625,7 +635,14 @@ impl Payments for Fake {
         Ok(NetworkStatus { epoch: *self.epoch.lock().unwrap(), epoch_seconds: 3600, first_target: 1, ..NetworkStatus::default() })
     }
 
+    fn epoch_seconds(&self) -> Option<u64> {
+        Some(3600)
+    }
+
     fn proven_lock(&self, from: &AccountId, seq: u64) -> Result<Option<orien_net::client::ProvenLock>> {
+        if *self.locks_unreadable.lock().unwrap() {
+            anyhow::bail!("no validator answers");
+        }
         let epoch = *self.epoch.lock().unwrap();
         let claimed = self
             .claimed_locks
