@@ -292,7 +292,8 @@
   code { font: 11.5px/1.55 ui-monospace, Menlo, monospace; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; color: var(--ink); }
   .end { margin-left: auto; }
   .link { padding: 6px 0; }
-  .link:enabled:hover { color: var(--ink); text-decoration: underline; }
+  .link:enabled:hover, .link:focus-visible { color: var(--ink); }
+  .link:focus-visible { background: var(--selected); border-radius: 4px; }
   .detail { display: grid; gap: 12px; padding: 14px; background: var(--rail); border-radius: 7px; }
   .icons { gap: 4px; }
   .icons button { font-size: 16px; }

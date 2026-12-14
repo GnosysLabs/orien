@@ -10,7 +10,8 @@
 .community h2 { font-size: 15px; }
 .community h3 { font-size: 13px; }
 .community .name { font-size: 13.5px; font-weight: 550; text-align: left; }
-.community button.name:hover, .community .link:hover { text-decoration: underline; }
+.community .link:hover { opacity: .75; }
+.community :is(button.name, .link):focus-visible { background: var(--selected); border-radius: 4px; }
 .community .link { color: var(--accent); }
 .community .primary { background: var(--ink); color: var(--background); border: none; }
 .community .primary:enabled:hover { background: var(--quiet); color: var(--background); }
