@@ -98,7 +98,10 @@ const OFFER: &str = "SELECT o.id, o.seller, a.name, a.picture,
         (SELECT COUNT(*) FROM swap_offers d WHERE d.state = 'done' AND (d.seller = o.seller OR d.taker = o.seller)),
         o.orn, o.sats, o.state, o.created, o.coin,
         EXISTS (SELECT 1 FROM app_seen s WHERE s.account = o.seller
-                AND s.at > CAST(strftime('%s', 'now') AS INTEGER) - 120) AND COALESCE(o.not_ready, 0) = 0,
+                AND s.at > CAST(strftime('%s', 'now') AS INTEGER) - 120) AND NOT (EXISTS (SELECT 1 FROM swap_ready r WHERE r.offer = o.id AND r.ready = 0
+                    AND r.at > CAST(strftime('%s', 'now') AS INTEGER) - 120)
+                AND NOT EXISTS (SELECT 1 FROM swap_ready r WHERE r.offer = o.id AND r.ready = 1
+                    AND r.at > CAST(strftime('%s', 'now') AS INTEGER) - 120)),
         o.side, o.parent
      FROM swap_offers o JOIN accounts a ON a.id = o.seller";
 
@@ -186,13 +189,18 @@ impl Store {
         if !has_parent {
             self.db.execute("ALTER TABLE swap_offers ADD COLUMN parent INTEGER", [])?;
         }
-        // Added when an offer's own wallet can't lock for it unattended (an
-        // offer posted before that app, never approved there): off the
-        // board, as if its seller were away, until it is approved.
-        let has_ready = self.db.prepare("SELECT 1 FROM pragma_table_info('swap_offers') WHERE name = 'not_ready'")?.exists([])?;
-        if !has_ready {
-            self.db.execute("ALTER TABLE swap_offers ADD COLUMN not_ready INTEGER", [])?;
-        }
+        // What each of the seller's devices says of an open offer: whether
+        // it can lock for it unattended (an offer posted before that app,
+        // never approved there, can't).
+        self.db.execute_batch(
+            "CREATE TABLE IF NOT EXISTS swap_ready (
+                 offer INTEGER NOT NULL,
+                 device TEXT NOT NULL,
+                 ready INTEGER NOT NULL,
+                 at INTEGER NOT NULL,
+                 PRIMARY KEY (offer, device)
+             );",
+        )?;
         Ok(())
     }
 
@@ -923,21 +931,34 @@ impl Store {
     /// to ask runs it; a claim lapses if no offer code follows within
     /// RUN_SECONDS, since nothing is locked yet. Once the offer code is in,
     /// the runner is settled: only it knows the secret.
-    /// The seller's wallet says whether it can lock for open offer `id`
-    /// unattended. Not ready: off the board and not takeable until it is.
-    pub fn set_ready(&self, seller: i64, id: i64, ready: bool) -> Result<()> {
-        let changed = self.db.execute(
-            "UPDATE swap_offers SET not_ready = ?3 WHERE id = ?1 AND seller = ?2 AND side = 'sell'",
-            params![id, seller, if ready { None } else { Some(1) }],
-        )?;
-        if changed == 0 {
+    /// One of the seller's devices says whether it can lock for open offer
+    /// `id` unattended, every minute or so while it runs. The offer is off
+    /// the board and not takeable while a device seen in the last two
+    /// minutes says it can't and none says it can: a second computer with
+    /// the same wallet but no approval never hides one the first runs.
+    pub fn set_ready(&self, seller: i64, id: i64, device: &str, ready: bool) -> Result<()> {
+        let mine: bool = self
+            .db
+            .prepare("SELECT 1 FROM swap_offers WHERE id = ?1 AND seller = ?2 AND side = 'sell'")?
+            .exists(params![id, seller])?;
+        if !mine {
             bail!("that is not one of your offers");
         }
+        self.db.execute(
+            "INSERT INTO swap_ready (offer, device, ready, at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (offer, device) DO UPDATE SET ready = ?3, at = ?4",
+            params![id, device, ready as i64, now()],
+        )?;
         Ok(())
     }
 
-    fn not_ready(&self, id: i64) -> Result<bool> {
-        Ok(self.db.query_row("SELECT COALESCE(not_ready, 0) FROM swap_offers WHERE id = ?1", [id], |r| r.get::<_, i64>(0))? != 0)
+    /// Whether offer `id` is off the board for want of approval.
+    pub fn not_ready(&self, id: i64) -> Result<bool> {
+        let since = now().saturating_sub(120) as i64;
+        let said = |ready: i64| -> Result<bool> {
+            Ok(self.db.prepare("SELECT 1 FROM swap_ready WHERE offer = ?1 AND ready = ?2 AND at > ?3")?.exists(params![id, ready, since])?)
+        };
+        Ok(said(0)? && !said(1)?)
     }
 
     pub fn run_swap(&self, seller: i64, id: i64, device: &str) -> Result<bool> {
@@ -1213,13 +1234,24 @@ mod tests {
         let (store, maya, sam) = board();
         let id = store.post_swap(maya, 500_000_000_000, 1_000_000).unwrap().id;
         store.saw_app(maya).unwrap();
-        store.set_ready(maya, id, false).unwrap();
+        // Never said: as before (older wallets say nothing).
+        assert!(store.swap_offer(id).unwrap().unwrap().seller_online);
+        store.set_ready(maya, id, "laptop", false).unwrap();
         assert!(!store.swap_offer(id).unwrap().unwrap().seller_online, "shown as away: buyers skip it");
+        assert!(store.not_ready(id).unwrap());
         assert!(store.take_swap(sam, id, SAM_WALLET).is_err(), "and it can't be taken");
         assert!(store.take_swap_part(sam, id, SAM_WALLET, Some(1_000_000_000)).is_err(), "nor a part of it");
-        assert!(store.set_ready(sam, id, true).is_err(), "only its seller says");
-        store.set_ready(maya, id, true).unwrap();
-        assert!(store.swap_offer(id).unwrap().unwrap().seller_online);
+        assert!(store.set_ready(sam, id, "x", true).is_err(), "only its seller says");
+        // A second computer with the same wallet that can run it: on the board.
+        store.set_ready(maya, id, "desktop", true).unwrap();
+        assert!(store.swap_offer(id).unwrap().unwrap().seller_online, "any device that can run it is enough");
+        // That computer went quiet two minutes ago: off again.
+        store.db.execute("UPDATE swap_ready SET at = ?1 WHERE device = 'desktop'", [now() - 130]).unwrap();
+        assert!(store.not_ready(id).unwrap());
+        // A stale "can't" alone hides nothing.
+        store.db.execute("UPDATE swap_ready SET at = ?1", [now() - 130]).unwrap();
+        assert!(!store.not_ready(id).unwrap());
+        store.set_ready(maya, id, "laptop", true).unwrap();
         store.take_swap(sam, id, SAM_WALLET).unwrap();
     }
 

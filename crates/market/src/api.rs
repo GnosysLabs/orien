@@ -1669,6 +1669,9 @@ async fn take_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pa
     // Only the seller's wallet can lock the ORN: without it open, the buyer
     // would wait for nothing.
     if !online {
+        if app.store.lock().unwrap().not_ready(id).unwrap_or(false) {
+            return Err(Failure::Refused("The seller hasn't approved this offer in their Orien Wallet yet, so it can't be taken right now.".into()));
+        }
         return Err(Failure::Refused("The seller's Orien Wallet isn't open right now, so this swap can't start. Try again later.".into()));
     }
     if let Some(w) = &wallet {
@@ -1836,12 +1839,15 @@ fn bitcoin_amount(sats: u64) -> String {
 #[derive(Deserialize)]
 struct Ready {
     ready: bool,
+    /// The device saying it, as in `run`.
+    #[serde(default)]
+    device: String,
 }
 
 /// The seller's wallet says whether it can lock for an open offer by itself.
 async fn ready_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<Ready>) -> Answer {
     let seller = app.signed_in(&headers)?;
-    app.store.lock().unwrap().set_ready(seller, id, request.ready).map_err(refused)?;
+    app.store.lock().unwrap().set_ready(seller, id, &request.device, request.ready).map_err(refused)?;
     Ok(Json(json!({ "ok": true })).into_response())
 }
 
