@@ -81,11 +81,16 @@ PUBLISH=1
 ANDROID=0
 WINDOWS=""
 LINUX=""
+# --sign-later: build every copy now with no update key, and make the update
+# signatures afterwards with sign-release.sh (the only step needing the
+# password, asked once). Build only; publishing is separate.
+SIGN_LATER=0
 while [ $# -gt 0 ]; do
     case $1 in
         --minimum) MINIMUM=${2:?"--minimum needs a version"}; shift 2 ;;
         --no-publish) PUBLISH=0; shift ;;
         --no-android) ANDROID=0; shift ;;
+        --sign-later) SIGN_LATER=1; PUBLISH=0; shift ;;
         --android) echo "Android stays on 1.x: build it from the 1.x branch." >&2; exit 1 ;;
         --windows) WINDOWS=$(cd "$(dirname "${2:?--windows needs a file}")" && pwd)/$(basename "$2"); shift 2 ;;
         --linux) LINUX=$(cd "$(dirname "${2:?--linux needs a file}")" && pwd)/$(basename "$2"); shift 2 ;;
@@ -132,11 +137,18 @@ cargo = re.sub(r'(?m)^version = "[^"]*"', f'version = "{version}"', cargo, count
 open(tauri + "/Cargo.toml", "w").write(cargo)
 PY
 
-if [ -z "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}" ]; then
+if [ $SIGN_LATER = 1 ]; then
+    :
+elif [ -z "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}" ]; then
     read -r -s -p "Password for the update key: " TAURI_SIGNING_PRIVATE_KEY_PASSWORD
     echo
 fi
-export TAURI_SIGNING_PRIVATE_KEY=$KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+if [ $SIGN_LATER = 1 ]; then
+    unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+    TEST_CONFIG_NOKEY='{"bundle":{"createUpdaterArtifacts":false}}'
+else
+    export TAURI_SIGNING_PRIVATE_KEY=$KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+fi
 APPLE_SIGNING_IDENTITY=${APPLE_SIGNING_IDENTITY:-}
 # TEST_NO_APPLE=1: a local test build only (with --no-publish), signed ad hoc
 # with the same entitlements, never sent to Apple.
@@ -194,7 +206,7 @@ rustup target add $TARGET >/dev/null
 # Tauri signs the app here; notarizing is done below, with the keychain
 # login, so Tauri is not given Apple credentials of its own.
 (cd "$TAURI" && env -u ORIEN_GENESIS -u APPLE_ID -u APPLE_PASSWORD -u APPLE_API_KEY -u APPLE_API_ISSUER \
-    cargo tauri build --config "$SAFARI" ${TEST_CONFIG:+--config "$TEST_CONFIG"})
+    cargo tauri build --config "$SAFARI" ${TEST_CONFIG:+--config "$TEST_CONFIG"} ${TEST_CONFIG_NOKEY:+--config "$TEST_CONFIG_NOKEY"})
 
 BUNDLE=${CARGO_TARGET_DIR:-$TAURI/target}/release/bundle
 OUT=${TEST_RELEASE_DIR:-$APP/target/release-$VERSION}
@@ -216,8 +228,11 @@ fi
 # The update: the (now notarized) app, packed and signed with the update key.
 COPYFILE_DISABLE=1 tar -czf "$OUT/Orien-Wallet.app.tar.gz" -C "$BUNDLE/macos" "Orien Wallet.app"
 # The password comes from the environment, not the command line.
+SIGNATURE=""
+if [ $SIGN_LATER = 0 ]; then
 env -u TAURI_SIGNING_PRIVATE_KEY cargo tauri signer sign -f "$KEY" "$OUT/Orien-Wallet.app.tar.gz" >/dev/null
 SIGNATURE=$(cat "$OUT/Orien-Wallet.app.tar.gz.sig")
+fi
 FILES=(Orien-Wallet.dmg Orien-Wallet.app.tar.gz)
 
 # Android: Orien's Android release key signs it as it builds. Its
@@ -261,19 +276,27 @@ WINDOWS_SIGNATURE=""
 LINUX_SIGNATURE=""
 if [ -n "$WINDOWS" ]; then
     cp "$WINDOWS" "$OUT/Orien-Wallet-setup.exe"
+    if [ $SIGN_LATER = 0 ]; then
     env -u TAURI_SIGNING_PRIVATE_KEY cargo tauri signer sign -f "$KEY" "$OUT/Orien-Wallet-setup.exe" >/dev/null
     WINDOWS_SIGNATURE=$(cat "$OUT/Orien-Wallet-setup.exe.sig")
+    fi
     FILES+=(Orien-Wallet-setup.exe)
 fi
 if [ -n "$LINUX" ]; then
     cp "$LINUX" "$OUT/Orien-Wallet.AppImage"
     chmod a+rx "$OUT/Orien-Wallet.AppImage"
+    if [ $SIGN_LATER = 0 ]; then
     env -u TAURI_SIGNING_PRIVATE_KEY cargo tauri signer sign -f "$KEY" "$OUT/Orien-Wallet.AppImage" >/dev/null
     LINUX_SIGNATURE=$(cat "$OUT/Orien-Wallet.AppImage.sig")
+    fi
     FILES+=(Orien-Wallet.AppImage)
 fi
 (cd "$OUT" && shasum -a 256 "${FILES[@]}" > SHA256SUMS)
 
+ if [ $SIGN_LATER = 1 ]; then
+    (cd "$OUT" && shasum -a 256 "${FILES[@]}" > SHA256SUMS)
+    echo "Built in $OUT (not signed: run sign-release.sh $VERSION $OUT)"; cat "$OUT/SHA256SUMS"; exit 0
+fi
 python3 - "$VERSION" "$MINIMUM" "$SIGNATURE" "$BASE_URL" "$OUT/latest.json" "$WINDOWS_SIGNATURE" "$LINUX_SIGNATURE" "$ANDROID_SIGNATURE" <<'PY'
 import json, sys, datetime
 version, minimum, signature, base, out, windows, linux, android = sys.argv[1:]
