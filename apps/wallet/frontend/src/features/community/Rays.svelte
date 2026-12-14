@@ -1,21 +1,35 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Info from '@lucide/svelte/icons/info';
+  import Store from '@lucide/svelte/icons/store';
+  import Wallet from '@lucide/svelte/icons/wallet';
   import Volume from '@lucide/svelte/icons/volume-2';
   import Muted from '@lucide/svelte/icons/volume-x';
   import Ray from '../../components/Ray.svelte';
   import { display } from '../../preferences.svelte.ts';
   import type { Rays } from '../../services/community.ts';
+  import { shortAddress } from '../../services/explorer.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import Sample from '../looks/Sample.svelte';
+  import { byId } from '../looks/looks.ts';
   import { feed } from './feed.svelte.ts';
   import { chime } from './rewards.ts';
 
-  let { rays, dismiss }: { rays: Rays; dismiss: Snippet } = $props();
+  let { rays, dismiss, cash = false }: { rays: Rays; dismiss: Snippet; cash?: boolean } = $props();
   const f = feed();
   const { t, settings } = display();
   let history: HTMLDivElement;
   let explaining = $state(false);
+  // svelte-ignore state_referenced_locally (Opened on Cash out once; the person toggles it after.)
+  let cashing = $state(cash);
   const balance = $derived(rays.balance + rays.pending);
+  const room = $derived(rays.cash_out);
+  let amount = $state(0);
+  // Start at the most that can go, and keep within it.
+  $effect(() => { if (room) amount = Math.min(Math.max(amount || room.most, room.min), Math.max(room.most, room.min)); });
+  const hold = $derived(rays.hold_days ?? 3);
+  const days = $derived(new Intl.DateTimeFormat(settings.language, { weekday: 'short', hour: 'numeric', minute: '2-digit' }));
+  const at = (time?: number | null) => time ? days.format(new Date(time * 1000)) : '';
   const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
   const clock = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
   const labels: Record<string, string> = {
@@ -23,8 +37,19 @@
     got_follow: 'followed you', chat_reply: 'replied to you in chat', chat_reaction: 'reacted to your message',
     post: 'posted', reply: 'replied', streak: '7-day streak',
   };
-  const rows = $derived([...rays.events, ...rays.payouts].sort((a, b) => b.at - a.at)
-    .map(row => ({ row, date: new Date(row.at * 1000) })));
+  type Row =
+    | { type: 'event'; row: Rays['events'][number] }
+    | { type: 'payout'; row: Rays['payouts'][number] }
+    | { type: 'shop'; row: NonNullable<Rays['shop']>[number] };
+  const rows = $derived(([
+    ...rays.events.map(row => ({ type: 'event', row }) as Row),
+    ...rays.payouts.map(row => ({ type: 'payout', row }) as Row),
+    ...(rays.shop ?? []).map(row => ({ type: 'shop', row }) as Row),
+  ]).sort((a, b) => b.row.at - a.row.at).map(entry => ({ ...entry, date: new Date(entry.row.at * 1000) })));
+
+  async function cashOut() {
+    if (await f.cashOut(amount)) { cashing = false; f.toast(`${numbers.format(amount / rays.rate)} ORN is on its way to your wallet.`); }
+  }
 
   function day(date: Date) {
     const now = new Date(f.now * 1000);
@@ -55,53 +80,113 @@
     </button>
     {@render dismiss()}
   </div>
-  <p>{rays.reason || (balance < rays.payout_min
-    ? numbers.format(rays.payout_min - balance) + (rays.payout_min - balance === 1 ? ' Ray' : ' Rays') + ' to your next payout'
-    : rays.estimate + ' ORN estimated for Sunday')}</p>
+  <p>{rays.reason || (rays.pending
+    ? `${numbers.format(rays.balance)} ready · ${numbers.format(rays.pending)} on hold${rays.settles ? ' until ' + at(rays.settles) : ''}`
+    : `${numbers.format(rays.balance)} ready to spend or cash out`)}</p>
+  <div class="spend">
+    <button class="action" onclick={() => f.openShop()}><Store size={15}/>Shop</button>
+    <button class="action" aria-expanded={cashing} onclick={() => { cashing = !cashing; if (cashing) history.scrollTop = 0; }}><Wallet size={15}/>Cash out</button>
+  </div>
 </header>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need focus here to scroll the activity.) -->
 <div class="history" bind:this={history} role="region" aria-label={t('Activity')} tabindex="0">
+  {#if cashing && room}
+    <section class="cash">
+      <h3>Cash out</h3>
+      {#if !room.wallet}
+        <p>Link and verify a wallet to cash out. Rays go only to your verified wallet.</p>
+      {:else if room.next}
+        <p>You can cash out once a day. Next from {at(room.next)}.</p>
+      {:else if room.reopens}
+        <p>Everyone’s cash-out budget for the week is used up. It opens again {at(room.reopens)}.</p>
+      {:else if room.most < room.min}
+        <p>{room.week_used >= room.week_max ? `You’ve cashed out ${room.week_max} Rays in the last 7 days, the most there is.`
+          : `Cash out from ${room.min} ready Rays. You have ${numbers.format(Math.max(0, room.settled))}.`}</p>
+      {:else}
+        <div class="pick">
+          <input type="range" min={room.min} max={room.most} step="1" bind:value={amount} aria-label="Rays to cash out"
+            style:--level="{room.most > room.min ? (amount - room.min) / (room.most - room.min) * 100 : 100}%"/>
+          <span class="sum"><b>{amount}</b> Rays <span>{numbers.format(amount / rays.rate)} ORN</span></span>
+        </div>
+        <button class="action primary" disabled={f.pending.cash || amount < room.min || amount > room.most} onclick={cashOut}>
+          {f.pending.cash ? t('Sending…') : `Cash out ${amount} Rays`}
+        </button>
+        {#if f.issue}<p role="alert" class="issue">{f.issue}</p>{/if}
+      {/if}
+      <p class="rules">{[room.wallet ? 'To ' + shortAddress(room.wallet) : '',
+        `${numbers.format(room.week_used)} of ${room.week_max} Rays in the last 7 days`, `from ${room.min} Rays, once a day`].filter(Boolean).join(' · ')}</p>
+    </section>
+  {/if}
   {#if explaining}
     <section>
       <h3>How Rays work</h3>
       <p>Earn 3 Rays for a repost, 2 for a reply and 0.5 for a reaction on your posts. Group chat replies earn 0.5 and reactions earn 0.25.</p>
       <p>Posting earns 1 Ray, replying earns 0.5, a new follower earns 1 and a seven-day streak earns 5.</p>
-      <h3>Limits and payouts</h3>
+      <h3>Limits</h3>
       <p>Earn up to {rays.daily_cap} Rays daily, including up to 5 from chat and 3 per person. Up to 3 posts and 10 replies count. Deleted activity doesn’t count.</p>
-      <p>Payouts start at {rays.payout_min} Rays and run on Sundays at 00:00 UTC. {rays.rate} Rays equal 1 ORN.</p>
+      <h3>Spending and cashing out</h3>
+      <p>New Rays are on hold for {hold} days, then they’re ready. Spend ready Rays in the shop on name colours, frames, bubbles and star signs, or cash them out: {rays.rate} Rays equal 1 ORN.</p>
+      <p>Cash out from {room?.min ?? rays.payout_min} Rays, once a day, up to {room?.week_max ?? 250} Rays in any 7 days, to your verified wallet. Rays spent in the shop aren’t paid out.</p>
     </section>
   {/if}
-  {#each rows as { row, date }, i (('kind' in row ? 'event' : 'payout') + row.id)}
-    {@const mine = 'kind' in row && (row.kind === 'post' || row.kind === 'reply')}
-    {@const person = mine ? f.you : 'kind' in row ? row.from : null}
-    {@const dropped = row.status === 'dropped'}
+  {#each rows as entry, i (entry.type + entry.row.id)}
+    {@const date = entry.date}
     {#if date.toDateString() !== rows[i - 1]?.date.toDateString()}
       <h3 class="day">{day(date)}</h3>
     {/if}
-    <div class="event" class:dropped>
-      {#if person}
-        <Avatar name={person.name} file={person.picture} load={f.picture} size={36}/>
-      {:else}
-        <span class="symbol"><Ray size={21}/></span>
-      {/if}
-      <div class="description">
-        {#if 'kind' in row}
+    {#if entry.type === 'event'}
+      {@const row = entry.row}
+      {@const mine = row.kind === 'post' || row.kind === 'reply'}
+      {@const person = mine ? f.you : row.from}
+      {@const dropped = row.status === 'dropped'}
+      <div class="event" class:dropped>
+        {#if person}
+          <Avatar name={person.name} file={person.picture} look={person.look} load={f.picture} size={36}/>
+        {:else}
+          <span class="symbol"><Ray size={21}/></span>
+        {/if}
+        <div class="description">
           {#if mine}<b>{t('You')}</b>
           {:else if row.kind !== 'streak'}<b>{person?.name || 'Someone'}</b>{/if}
           {labels[row.kind] || row.kind}
-        {:else}
-          {row.status === 'paid' ? 'Paid' : 'Paying'} <b>{row.orn} ORN</b>
-        {/if}
-        <div class="meta">
-          <time datetime={date.toISOString()}>{clock.format(date)}</time>
-          {#if 'kind' in row && row.reason} · {row.reason}{/if}
+          <div class="meta">
+            <time datetime={date.toISOString()}>{clock.format(date)}</time>
+            {#if row.reason} · {row.reason}{:else if row.status === 'pending'} · on hold{/if}
+          </div>
         </div>
+        <span class="amount" class:earned={!dropped}>{dropped ? 'Dropped' : '+' + numbers.format(row.rays)}</span>
       </div>
-      <span class="amount" class:earned={'kind' in row && !dropped}>
-        {dropped ? 'Dropped' : ('kind' in row ? '+' : '−') + numbers.format(row.rays)}
-      </span>
-    </div>
+    {:else if entry.type === 'payout'}
+      {@const row = entry.row}
+      <div class="event">
+        <span class="symbol"><Wallet size={17}/></span>
+        <div class="description">
+          {row.status === 'paid' ? 'Cashed out' : 'Cashing out'} <b>{row.orn} ORN</b>
+          <div class="meta"><time datetime={date.toISOString()}>{clock.format(date)}</time></div>
+        </div>
+        <span class="amount">−{numbers.format(row.rays)}</span>
+      </div>
+    {:else}
+      {@const row = entry.row}
+      {@const item = byId.get(row.item)}
+      <div class="event">
+        {#if row.from}
+          <Avatar name={row.from.name} file={row.from.picture} load={f.picture} size={36}/>
+        {:else if item && f.you}
+          <span class="symbol sample"><Sample {item} name={f.you.name} picture={f.you.picture} load={f.picture} size={36} text="Aa"/></span>
+        {:else}
+          <span class="symbol"><Store size={17}/></span>
+        {/if}
+        <div class="description">
+          {#if row.from}<b>{row.from.name}</b> gave you {item?.label ?? 'an item'}
+          {:else if row.to}You gave <b>{row.to.name}</b> {item?.label ?? 'an item'}
+          {:else}Bought <b>{item?.label ?? 'an item'}</b>{/if}
+          <div class="meta"><time datetime={date.toISOString()}>{clock.format(date)}</time></div>
+        </div>
+        <span class="amount">{row.rays ? '−' + numbers.format(row.rays) : row.from ? 'Gift' : 'Free'}</span>
+      </div>
+    {/if}
   {:else}
     <p class="empty">{t('No rewards yet')}</p>
   {/each}
@@ -117,6 +202,21 @@
   .top .sound[aria-pressed=true] { color: var(--quiet); background: transparent; }
   .top .icon[aria-expanded=true], .top .sound[aria-pressed=true]:hover { background: var(--selected); color: var(--ink); }
   header p { margin: 6px 0 0 42px; color: var(--dim); font-size: 12.5px; }
+  .spend { display: flex; gap: 6px; margin: 14px 0 0 42px; }
+  .spend .action { gap: 6px; min-height: 30px; font-size: 12.5px; padding: 0 11px; }
+  .spend [aria-expanded=true] { background: var(--selected); color: var(--ink); }
+  .cash .pick { display: flex; align-items: center; gap: 14px; margin: 12px 0 10px; }
+  .cash input { flex: 1; min-width: 0; height: 22px; cursor: pointer;
+    background: linear-gradient(to right, #db9a3c var(--level), var(--selected) var(--level)) center / 100% 5px no-repeat; }
+  .cash input::-webkit-slider-thumb { appearance: none; background: var(--ink); height: 15px; width: 15px; border-radius: 50%; }
+  .cash input::-moz-range-thumb { border: 0; background: var(--ink); height: 15px; width: 15px; border-radius: 50%; }
+  .sum { flex: none; font-size: 13px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+  .sum b { font-size: 19px; color: var(--ink); font-weight: 600; }
+  .sum span { display: block; font-size: 11.5px; color: var(--dim); text-align: right; }
+  .cash .primary { width: 100%; }
+  .cash .rules { font-size: 11.5px; color: var(--dim); }
+  .cash .issue { color: var(--ink); }
+  .symbol.sample { overflow: hidden; font-size: 13px; }
   .history { min-height: 0; overflow-y: auto; contain: paint; overscroll-behavior: contain;
     --gutter: 24px; padding: 0 var(--gutter) 16px; }
   .history:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }

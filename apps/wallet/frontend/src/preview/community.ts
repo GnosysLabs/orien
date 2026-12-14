@@ -1,5 +1,6 @@
 import { cursor, type CommunityClient, type CommunityRequest, type Face, type Notice, type Person,
-  type Post, type Results, type Social } from '../services/community.ts';
+  type Look, type Post, type Results, type Shop, type Social } from '../services/community.ts';
+import { items as catalog } from '../features/looks/looks.ts';
 
 // Synthetic accounts, photos and receipts. This module never imports the
 // desktop entry and the standalone page still works under default-src 'none'.
@@ -17,7 +18,24 @@ export function sampleCommunity(
     bio:['Weekend miner', 'Documenting my first month on Orien', 'I like long walks and short block times'][i],
     badges:i === 0 ? ['verified', 'streak'] : ['verified'],
   }));
+  people[0]!.look = { name: 'name-aurora', frame: 'frame-eclipse', bubble: 'bubble-sweep', emblem: 'sign-leo' };
+  people[1]!.look = { name: 'name-dawn', frame: 'frame-sunlight', bubble: 'bubble-edge' };
+  people[3]!.look = { name: 'name-lagoon', frame: 'frame-hexagon', bubble: 'bubble-lagoon' };
   const all = [me, ...people];
+  // The Rays shop: rowan owns a couple of things and wears one.
+  let ready = 214;
+  const owned = new Map<string, string | undefined>([['name-mint', undefined], ['sign-pisces', 'mira']]);
+  let worn: Look = { name: 'name-mint' };
+  me.look = worn;
+  const shop = (): Shop => ({
+    items: catalog.map(i => ({ id: i.id, slot: i.slot, price: i.price, owned: owned.has(i.id), ...(owned.get(i.id) ? { gift_from: owned.get(i.id) } : {}) })),
+    worn: Object.values(worn).some(Boolean) ? worn : null, balance: ready, on_hold: earned, free: false, eligible: mode === 'verified',
+  });
+  const bought: { id: number; item: string; rays: number; at: number; to?: Face | null; from?: Face | null }[] = [
+    { id: 2, item: 'sign-pisces', rays: 0, at: now - 30 * 3600, from: { name: 'mira' } },
+    { id: 1, item: 'name-mint', rays: 60, at: now - 52 * 3600 },
+  ];
+  const cashed: { id: number; at: number; rays: number; orn: string; status: string }[] = [{ id: 1, at: now - 6 * 86400, rays: 60, orn: '6', status: 'paid' }];
   const following = new Set<number>(mode === 'guest' ? [] : [2]);
   const blocked = new Set<number>();
   const pictures = new Map(photos.map((url,i) => ['sky'+i, url]));
@@ -120,10 +138,34 @@ export function sampleCommunity(
       case 'notices': return {notices:notices.map(n => ({...n}))};
       case 'sign_out': signedOut = true; return {};
       case 'seen': notices.forEach(n => n.unseen=false); return {};
+      case 'shop': return shop();
+      case 'buy': {
+        const item = catalog.find(i => i.id === r.item);
+        if (!item || owned.has(item.id) || ready < item.price) throw 'refused';
+        ready -= item.price;
+        if (!r.to) { owned.set(item.id, undefined); worn = { ...worn, [item.slot]: item.id }; me.look = worn; }
+        bought.unshift({ id: bought.length + 1, item: item.id, rays: item.price, at: Math.floor(Date.now() / 1000),
+          to: r.to ? all.find(p => p.id === r.to) : null });
+        return shop();
+      }
+      case 'wear':
+        if (r.item && !owned.has(r.item)) throw 'refused';
+        worn = { ...worn, [r.slot]: r.item };
+        me.look = worn;
+        return shop();
+      case 'cash_out':
+        if (r.rays < 50 || r.rays > ready) throw 'refused';
+        ready -= r.rays;
+        cashed.unshift({ id: cashed.length + 1, at: Math.floor(Date.now() / 1000), rays: r.rays, orn: String(r.rays / 10), status: 'paying' });
+        return result({ kind: 'rays' });
       case 'rays': return {
-        active:mode==='verified',balance:13,pending:earned,today:earned,daily_cap:30,rate:10,payout_min:50,estimate:'0',
+        active:mode==='verified',eligible:mode==='verified',balance:ready,pending:earned,today:earned,daily_cap:30,rate:10,payout_min:50,estimate:'0',
+        settles:now+40*3600,hold_days:3,spendable:ready,shop:bought,
+        cash_out:{min:50,most:cashed[0]!.at > now - 86400 ? 0 : Math.min(250 - cashed.filter(c => c.at > now - 7*86400).reduce((s,c) => s + c.rays, 0), Math.floor(ready)),
+          settled:ready,week_max:250,week_used:cashed.filter(c => c.at > now - 7*86400).reduce((s,c) => s + c.rays, 0),
+          next:cashed[0]!.at > now - 86400 ? cashed[0]!.at + 86400 : null,budget_left:'812',reopens:null,wallet:'7f3a9c21e04b5d6f8a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7'},
         streak:[true,true,true,true,false,false,false],
-        payouts:[{id:1,at:now-14*86400,rays:60,orn:'6',status:'paid'}],
+        payouts:cashed,
         events:[
           {kind:'got_reply',from:people[0],id:8,rays:2,target:98,at:now-120,status:'pending'},
           {kind:'chat_reaction',from:people[1],id:7,rays:0.25,target:13,at:now-1500,status:'pending'},

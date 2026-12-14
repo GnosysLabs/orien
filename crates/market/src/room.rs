@@ -644,7 +644,7 @@ impl Store {
         let count = rows.len();
         let mut people = Vec::new();
         for (id, name, picture, verified, moderator) in rows.into_iter().take(HERE_SHOWN) {
-            let mut who = json!({ "id": id, "name": name, "picture": picture, "verified": verified, "badges": self.badges(id).unwrap_or_default() });
+            let mut who = json!({ "id": id, "name": name, "picture": picture, "verified": verified, "badges": self.badges(id).unwrap_or_default(), "look": self.look(id).unwrap_or(Value::Null) });
             if moderator {
                 who["moderator"] = json!(true);
             }
@@ -924,7 +924,8 @@ impl Store {
                 reaction["names"] = json!(names.remove(&emoji).unwrap_or_default());
             }
             let badges = self.badges(author).unwrap_or_default();
-            let mut who = json!({ "id": author, "name": name, "picture": picture, "verified": verified, "badges": badges });
+            let look = self.look(author).unwrap_or(Value::Null);
+            let mut who = json!({ "id": author, "name": name, "picture": picture, "verified": verified, "badges": badges, "look": look });
             if Some(author) == bot {
                 who["bot"] = json!(true);
             }

@@ -6,6 +6,10 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const copy = <T,>(value: T): T => value == null ? value : JSON.parse(JSON.stringify(value));
   const me = { id: 1, name: 'rowan', verified: true, banned: false, moderator: true, admin: true };
   const people: Person[] = ['mira', 'alex_m', 'river', 'jules', 'jonah', 'liam', 'lena'].map((name, index) => ({ name, id: index + 2 }));
+  // A few looks from the Rays shop, so chats show frames, name colours and bubbles.
+  people[0]!.look = { name: 'name-aurora', frame: 'frame-eclipse', bubble: 'bubble-sweep', emblem: 'sign-leo' };
+  people[1]!.look = { name: 'name-dawn', frame: 'frame-sunlight', bubble: 'bubble-edge' };
+  people[3]!.look = { name: 'name-lagoon', frame: 'frame-hexagon', bubble: 'bubble-lagoon' };
   let next = 10;
   const now = Math.floor(Date.now() / 1000);
   function message(author: Person, minutes: number, body: string): Message {

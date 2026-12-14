@@ -68,7 +68,7 @@
     <span><b>{jackpot ? 'JACKPOT! ' : ''}Won {message.wheel.orn} ORN</b><small>on the lucky wheel. Spin yours</small></span>
   </button>
 {:else if message.rays}
-  <strong><Ray size={17}/> {message.rays.people} people earned {message.rays.orn} ORN in Rays this week.</strong>
+  <strong><Ray size={17}/> {message.rays.people} people earned {message.rays.rays != null ? message.rays.rays + ' Rays' : message.rays.orn + ' ORN in Rays'} this week.</strong>
   <small class="winners">
     {#each message.rays.top ?? [] as person}<UserLabel {person} load={picture}/>{/each}
   </small>

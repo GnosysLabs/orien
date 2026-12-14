@@ -1,8 +1,8 @@
-import type { Photo as PostPhoto } from './community.ts';
+import type { Look, Photo as PostPhoto } from './community.ts';
 import type { Label } from '../labels.ts';
 
 export type Person = { id: number; name: string; picture?: string | null;
-  admin?: boolean; banned?: boolean; moderator?: boolean; bot?: boolean; verified?: boolean; bio?: string };
+  admin?: boolean; banned?: boolean; moderator?: boolean; bot?: boolean; verified?: boolean; bio?: string; look?: Look | null };
 export type Chat =
   | { kind: 'room' }
   | { kind: 'direct' | 'group'; id: number }
@@ -41,7 +41,7 @@ export interface Message {
   link?: { url: string; title?: string; description?: string; site?: string; image?: Photo };
   mentions?: Person[];
   wheel?: { orn: string; turn: number; slot?: number } | null;
-  rays?: { people: number; orn: string; top?: Person[] } | null;
+  rays?: { people: number; orn: string; rays?: number; top?: Person[] } | null;
   earned?: number;
   post?: SharedPost;
   post_only?: boolean;
@@ -68,6 +68,8 @@ export interface Thread {
   version?: number;
   changed?: (Message | { id: number; removed: true })[];
   conversation?: Conversation;
+  /** In a direct chat, what each side wears from the Rays shop, by account id. */
+  looks?: Record<string, Look | null>;
 }
 export interface Inbox {
   me: number | null;

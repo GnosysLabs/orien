@@ -4,8 +4,8 @@ import { rewards, chime, enabled } from './rewards.ts';
 import {
   append, cursor, freshPosts, problem, ready, visible, video,
   type Board, type CommunityClient, type CommunityRequest, type Draft, type Filter,
-  type List, type MessageTarget, type NewPost, type Page, type Person,
-  type Post, type Profile, type Query, type Rays, type Results, type Social, type Tag,
+  type List, type Look, type MessageTarget, type NewPost, type Page, type Person,
+  type Post, type Profile, type Query, type Rays, type Results, type Shop, type Slot, type Social, type Tag,
 } from '../../services/community.ts';
 import type { Tip } from './tips.ts';
 
@@ -17,7 +17,8 @@ export type Dialog =
   | { kind: 'moderate'; person: Person; post?: Post }
   | { kind: 'list'; person: Person; which: List }
   | { kind: 'card'; name: string }
-  | { kind: 'rays' | 'blocked' | 'join' };
+  | { kind: 'rays'; cash?: boolean }
+  | { kind: 'blocked' | 'join' };
 type ReplyState = { open: boolean; items: Post[]; busy?: boolean; error?: string; answer?: number; serial?: number };
 type View = {
   query: Query; id?: number; posts: Post[]; more: boolean; scroll: number;
@@ -52,6 +53,10 @@ export class FeedState {
   tags = $state<Tag[]>([]);
   people = $state<Person[]>([]);
   rays = $state<Rays>();
+  // The Rays shop, open over the feed until closed. A gift is bought for someone else.
+  shop = $state<Shop>();
+  shopping = $state<{ gift?: Person } | null>(null);
+  shopIssue = $state('');
   sound = $state(enabled());
   railIssue = $state('');
   reactions = $state(['⛏️', '🔥', '❤️', '👏', '😂']);
@@ -89,7 +94,7 @@ export class FeedState {
   private lang: string;
   get you() { return this.board?.you; }
   get posts() { return this.view.posts.filter(visible); }
-  get nested() { return !!(this.view.id || this.view.query.about || this.view.query.tag); }
+  get nested() { return !!(this.shopping || this.view.id || this.view.query.about || this.view.query.tag); }
 
   constructor(client: CommunityClient, memory: FeedMemory, actions: Actions, lang: string) {
     this.client = client;
@@ -105,7 +110,8 @@ export class FeedState {
     clearTimeout(this.previewTimer);
     clearTimeout(this.feedback);
     this.pictures.clear();
-    this.board = this.rays = this.dialog = undefined;
+    this.board = this.rays = this.dialog = this.shop = undefined;
+    this.shopping = null;
     this.history = [];
     this.view = newView({ only: 'people' });
     this.replies = {};
@@ -235,6 +241,77 @@ export class FeedState {
       const message = rewards(previous, next);
       if (message) { this.toast(message); chime(this.sound); }
     } catch { /* Rewards are optional when the network is unavailable. */ }
+  }
+
+  openShop(gift?: Person) {
+    if (!this.verify()) return;
+    this.dialog = undefined;
+    this.explore = false;
+    this.shopping = { gift };
+    void this.loadShop();
+  }
+
+  async loadShop() {
+    this.shopIssue = '';
+    try { this.shop = await this.call({ kind: 'shop' }); }
+    catch (e) { this.shopIssue = problem(e); }
+  }
+
+  /** Buys each item, for you (each is worn as it is bought) or as gifts. */
+  async buy(ids: string[], to?: Person) {
+    let done = 0;
+    await this.run('shop', async () => {
+      for (const item of ids) {
+        this.shop = await this.call({ kind: 'buy', item, to: to?.id });
+        done++;
+      }
+    });
+    if (done) {
+      if (!to) this.restyle(this.shop?.worn ?? null);
+      void this.updateRays();
+    }
+    return done === ids.length;
+  }
+
+  /** Puts on (or with null, takes off) items already owned. */
+  async wear(changes: [Slot, string | null][]) {
+    let done = 0;
+    await this.run('shop', async () => {
+      for (const [slot, item] of changes) {
+        this.shop = await this.call({ kind: 'wear', slot, item });
+        done++;
+      }
+    });
+    if (done) this.restyle(this.shop?.worn ?? null);
+    return done === changes.length;
+  }
+
+  // Your new look shows at once on what is already loaded.
+  private restyle(look: Look | null) {
+    const id = this.you?.id;
+    if (!id || !this.board?.you) return;
+    this.board.you.look = look;
+    const paint = (p?: Post | { gone: true } | null) => {
+      if (!p || 'gone' in p && p.gone) return;
+      const post = p as Post;
+      for (const who of [post.author, post.reposted_by, post.subject]) if (who?.id === id) who.look = look;
+      paint(post.quote);
+    };
+    for (const v of [this.view, ...this.history]) {
+      v.posts.forEach(paint);
+      if (v.profile?.account.id === id) v.profile.account.look = look;
+    }
+    for (const thread of Object.values(this.replies)) thread.items.forEach(paint);
+  }
+
+  async cashOut(rays: number) {
+    let ok = false;
+    await this.run('cash', async () => {
+      this.rays = await this.call({ kind: 'cash_out', rays });
+      ok = true;
+    });
+    if (ok) chime(this.sound);
+    return ok;
   }
 
   async translationSetting() {
@@ -382,6 +459,7 @@ export class FeedState {
 
   private visit(view: View, save = true) {
     this.dialog = undefined;
+    this.shopping = null;
     this.explore = false;
     if (save) {
       this.view.scroll = this.scroller?.scrollTop ?? 0;
@@ -412,6 +490,7 @@ export class FeedState {
   back() {
     if (this.dialog) { this.dialog = undefined; return true; }
     if (this.explore) { this.explore = false; return true; }
+    if (this.shopping) { this.shopping = null; return true; }
     const view = this.history.pop();
     if (!view) return false;
     ++this.route;

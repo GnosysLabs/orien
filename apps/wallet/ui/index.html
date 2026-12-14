@@ -23918,6 +23918,8 @@
   const ryOwed = (s) => Math.round(((s.balance || 0) + (s.pending || 0)) * 100) / 100;
   function ryAbout(s, owed) {
     if (!s.eligible) return "";
+    // Since the Rays shop, nothing is paid on Sundays: Rays are ready after a hold, then spent or cashed out on desktop.
+    if (s.cash_out) return s.pending ? `${ryShort(s.balance)} ready · ${ryShort(s.pending)} on hold` : `${ryShort(s.balance)} ready to spend or cash out`;
     if (owed >= s.payout_min) return `about ${ryShort(Math.floor(owed) / s.rate)} ORN on Sunday`;
     return `${ryShort(Math.max(0, s.payout_min - owed))} Rays to payout`;
   }
@@ -24253,7 +24255,7 @@
       const a = (i * 120 - 90) * Math.PI / 180;
       h += `<g transform="translate(${(Math.cos(a) * 42).toFixed(1)} ${(Math.sin(a) * 42).toFixed(1)})"><circle r="12" fill="${cols[i]}" stroke="#2a2b31" stroke-width="2"/><text y="4.5" text-anchor="middle" font-size="12" font-weight="700" fill="#1b1c1f">${esc((t.name || "?").slice(0, 1).toUpperCase())}</text></g>`;
     });
-    return `<button class="rays-week" data-rays-week><svg viewBox="-60 -60 120 120" aria-hidden="true">${h}</svg><span><b>This week ${w.people} people earned ${esc(w.orn)} ORN in Rays.</b>${top.length ? `<small><span>Top:</span> <span data-no-i18n>${top.map((t) => esc(t.name)).join(", ")}</span></small>` : ""}</span></button>`;
+    return `<button class="rays-week" data-rays-week><svg viewBox="-60 -60 120 120" aria-hidden="true">${h}</svg><span><b>${w.rays != null ? `This week ${w.people} people earned ${esc(String(w.rays))} Rays.` : `This week ${w.people} people earned ${esc(w.orn)} ORN in Rays.`}</b>${top.length ? `<small><span>Top:</span> <span data-no-i18n>${top.map((t) => esc(t.name)).join(", ")}</span></small>` : ""}</span></button>`;
   }
   document.addEventListener("click", (e) => { if (e.target.closest("[data-rays-week]")) { e.stopPropagation(); if (ry.s && ry.s.active) ryOpen(true); } }, true);
 
