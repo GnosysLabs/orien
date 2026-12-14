@@ -98,7 +98,7 @@ const OFFER: &str = "SELECT o.id, o.seller, a.name, a.picture,
         (SELECT COUNT(*) FROM swap_offers d WHERE d.state = 'done' AND (d.seller = o.seller OR d.taker = o.seller)),
         o.orn, o.sats, o.state, o.created, o.coin,
         EXISTS (SELECT 1 FROM app_seen s WHERE s.account = o.seller
-                AND s.at > CAST(strftime('%s', 'now') AS INTEGER) - 120),
+                AND s.at > CAST(strftime('%s', 'now') AS INTEGER) - 120) AND COALESCE(o.not_ready, 0) = 0,
         o.side, o.parent
      FROM swap_offers o JOIN accounts a ON a.id = o.seller";
 
@@ -185,6 +185,13 @@ impl Store {
         let has_parent = self.db.prepare("SELECT 1 FROM pragma_table_info('swap_offers') WHERE name = 'parent'")?.exists([])?;
         if !has_parent {
             self.db.execute("ALTER TABLE swap_offers ADD COLUMN parent INTEGER", [])?;
+        }
+        // Added when an offer's own wallet can't lock for it unattended (an
+        // offer posted before that app, never approved there): off the
+        // board, as if its seller were away, until it is approved.
+        let has_ready = self.db.prepare("SELECT 1 FROM pragma_table_info('swap_offers') WHERE name = 'not_ready'")?.exists([])?;
+        if !has_ready {
+            self.db.execute("ALTER TABLE swap_offers ADD COLUMN not_ready INTEGER", [])?;
         }
         Ok(())
     }
@@ -564,6 +571,9 @@ impl Store {
         if offer.seller == buyer {
             bail!("this is your own offer");
         }
+        if self.not_ready(id)? {
+            bail!("the seller's Orien Wallet hasn't approved this offer yet, so it can't be taken right now");
+        }
         let at = now();
         if let Some(part) = orn.filter(|part| *part < offer.orn) {
             return self.take_part(buyer, &offer, part, &address, at);
@@ -913,6 +923,23 @@ impl Store {
     /// to ask runs it; a claim lapses if no offer code follows within
     /// RUN_SECONDS, since nothing is locked yet. Once the offer code is in,
     /// the runner is settled: only it knows the secret.
+    /// The seller's wallet says whether it can lock for open offer `id`
+    /// unattended. Not ready: off the board and not takeable until it is.
+    pub fn set_ready(&self, seller: i64, id: i64, ready: bool) -> Result<()> {
+        let changed = self.db.execute(
+            "UPDATE swap_offers SET not_ready = ?3 WHERE id = ?1 AND seller = ?2 AND side = 'sell'",
+            params![id, seller, if ready { None } else { Some(1) }],
+        )?;
+        if changed == 0 {
+            bail!("that is not one of your offers");
+        }
+        Ok(())
+    }
+
+    fn not_ready(&self, id: i64) -> Result<bool> {
+        Ok(self.db.query_row("SELECT COALESCE(not_ready, 0) FROM swap_offers WHERE id = ?1", [id], |r| r.get::<_, i64>(0))? != 0)
+    }
+
     pub fn run_swap(&self, seller: i64, id: i64, device: &str) -> Result<bool> {
         let device = device.trim();
         if device.is_empty() || device.len() > 100 {
@@ -1179,6 +1206,21 @@ mod tests {
         store.lapse_swaps().unwrap();
         assert_eq!(store.swap_offer(id).unwrap().unwrap().state, "cancelled");
         assert_eq!(store.swaps_done(maya).unwrap(), 0);
+    }
+
+    #[test]
+    fn an_offer_its_wallet_cant_run_unattended_is_off_the_board_until_approved() {
+        let (store, maya, sam) = board();
+        let id = store.post_swap(maya, 500_000_000_000, 1_000_000).unwrap().id;
+        store.saw_app(maya).unwrap();
+        store.set_ready(maya, id, false).unwrap();
+        assert!(!store.swap_offer(id).unwrap().unwrap().seller_online, "shown as away: buyers skip it");
+        assert!(store.take_swap(sam, id, SAM_WALLET).is_err(), "and it can't be taken");
+        assert!(store.take_swap_part(sam, id, SAM_WALLET, Some(1_000_000_000)).is_err(), "nor a part of it");
+        assert!(store.set_ready(sam, id, true).is_err(), "only its seller says");
+        store.set_ready(maya, id, true).unwrap();
+        assert!(store.swap_offer(id).unwrap().unwrap().seller_online);
+        store.take_swap(sam, id, SAM_WALLET).unwrap();
     }
 
     #[test]

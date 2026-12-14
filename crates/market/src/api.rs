@@ -575,6 +575,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/swaps/{id}/merge", post(merge_swaps))
         .route("/api/market/swaps/{id}/offer", post(swap_offer_code))
         .route("/api/market/swaps/{id}/run", post(run_swap))
+        .route("/api/market/swaps/{id}/ready", post(ready_swap))
         .route("/api/market/swaps/{id}/reply", post(swap_reply_code))
         .route("/api/market/swaps/{id}/finish", post(finish_swap))
         .route("/api/market/orders", post(post_funded_order))
@@ -1827,6 +1828,18 @@ fn trimmed(units: u64, places: u32) -> String {
 fn bitcoin_amount(sats: u64) -> String {
     let (whole, fraction) = (sats / 100_000_000, sats % 100_000_000);
     if fraction == 0 { whole.to_string() } else { format!("{whole}.{}", format!("{fraction:08}").trim_end_matches('0')) }
+}
+
+#[derive(Deserialize)]
+struct Ready {
+    ready: bool,
+}
+
+/// The seller's wallet says whether it can lock for an open offer by itself.
+async fn ready_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<Ready>) -> Answer {
+    let seller = app.signed_in(&headers)?;
+    app.store.lock().unwrap().set_ready(seller, id, request.ready).map_err(refused)?;
+    Ok(Json(json!({ "ok": true })).into_response())
 }
 
 /// One of the seller's devices asks to run a taken offer: whether it may.
