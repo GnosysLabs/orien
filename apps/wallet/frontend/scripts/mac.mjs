@@ -18,11 +18,14 @@ for (const key of Object.keys(env)) {
 function run(tool, args) {
   execFileSync(tool, args, { cwd: root, stdio: 'inherit', env });
 }
-const args = ['tauri', 'build', '--ci', '--bundles', 'app', '--no-sign'];
+// The shipped config is Orien Wallet itself (network.orien.wallet). Local
+// builds keep their own name and ID so they never replace or log out the
+// installed wallet.
+const args = ['tauri', 'build', '--ci', '--bundles', 'app', '--no-sign', '--config', JSON.stringify({ productName, identifier, bundle: { createUpdaterArtifacts: false } })];
 if (live) {
   env.ORIEN_LIVE_NODE = execFileSync('which', ['node'], { encoding: 'utf8' }).trim();
   env.VITE_ORIEN_LIVE = 'true';
-  args.push('--features', 'live', '--config', JSON.stringify({ productName, identifier }));
+  args.push('--features', 'live');
 }
 run('cargo', [...args, '--', '--locked']);
 const plist = resolve(bundle, 'Contents/Info.plist');

@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# Builds, signs and publishes a new version of Orien Wallet: the desktop app,
-# and the Android app (an APK from orien.network, not the Play Store).
+# Builds, signs and publishes a new version of Orien Wallet: the desktop app
+# (Wallet 2.0, built from frontend/src-tauri; it replaces 1.x in place, with
+# the same name, bundle ID, update key and update file). Android and iPhone
+# stay on 1.x: build those from the 1.x branch, and this script leaves
+# "android-aarch64" out of latest.json (an Android copy would otherwise be
+# offered a 2.x version it cannot install).
 #
 # Usage, from anywhere:
 #   bash apps/wallet/release.sh 0.2.0                 build and publish
 #   bash apps/wallet/release.sh 0.2.0 --minimum 0.2.0 also tell older copies
 #                                                      they no longer work
 #   bash apps/wallet/release.sh 0.2.0 --no-publish    build only, to check
-#   bash apps/wallet/release.sh 0.2.0 --no-android    leave Android out
+#   bash apps/wallet/release.sh 0.2.0 --no-android    (the default; Android is not built here)
 #   bash apps/wallet/release.sh 0.2.0 --windows SETUP.exe --linux APP.AppImage
 #                                     also publish Windows and Linux copies of
 #                                     the same version, built on those systems
@@ -66,12 +70,15 @@ set -euo pipefail
 cd "$(dirname "$0")"
 APP=$(pwd)
 ROOT=$(cd ../.. && pwd)
+# Wallet 2.0 is its own Tauri crate: tauri.conf.json, Cargo.toml and the
+# build output (target/) are here, not in apps/wallet.
+TAURI=$APP/frontend/src-tauri
 
 VERSION=${1:?"say which version, such as: bash apps/wallet/release.sh 0.2.0"}
 shift
 MINIMUM=""
 PUBLISH=1
-ANDROID=1
+ANDROID=0
 WINDOWS=""
 LINUX=""
 while [ $# -gt 0 ]; do
@@ -79,6 +86,7 @@ while [ $# -gt 0 ]; do
         --minimum) MINIMUM=${2:?"--minimum needs a version"}; shift 2 ;;
         --no-publish) PUBLISH=0; shift ;;
         --no-android) ANDROID=0; shift ;;
+        --android) echo "Android stays on 1.x: build it from the 1.x branch." >&2; exit 1 ;;
         --windows) WINDOWS=$(cd "$(dirname "${2:?--windows needs a file}")" && pwd)/$(basename "$2"); shift 2 ;;
         --linux) LINUX=$(cd "$(dirname "${2:?--linux needs a file}")" && pwd)/$(basename "$2"); shift 2 ;;
         *) echo "unknown option: $1" >&2; exit 1 ;;
@@ -92,29 +100,36 @@ done
 
 HOST=root@cyphers-vps
 WEB_ROOT=/var/www/orien.network
-BASE_URL=https://orien.network/wallet
+BASE_URL=${TEST_BASE_URL:-https://orien.network/wallet}
 SSH="ssh -o BatchMode=yes -o ConnectTimeout=10"
 TARGET=aarch64-apple-darwin
 
 KEY=${ORIEN_UPDATE_KEY:-$HOME/.orien-release/wallet-update.key}
 [ -f "$KEY" ] || { echo "no update key at $KEY" >&2; exit 1; }
+# TEST_CONFIG, TEST_RELEASE_DIR, TEST_BASE_URL and TEST_NO_APPLE are for local
+# update tests only, never with publishing.
+if [ $PUBLISH = 1 ] && [ -n "${TEST_CONFIG:-}${TEST_RELEASE_DIR:-}${TEST_BASE_URL:-}${TEST_NO_APPLE:-}" ]; then
+    echo "The TEST_ settings are for --no-publish builds only." >&2
+    exit 1
+fi
 if [ $PUBLISH = 1 ] && [ -n "$(git -C "$ROOT" status --porcelain -- apps/wallet)" ]; then
     echo "apps/wallet has uncommitted changes; commit them first, so every release is in git" >&2
     exit 1
 fi
 
 echo "Setting the version to $VERSION"
-python3 - "$VERSION" <<'PY'
+python3 - "$VERSION" "$TAURI" <<'PY'
 import json, re, sys
-version = sys.argv[1]
-config = json.load(open("tauri.conf.json"))
-config["version"] = version
-with open("tauri.conf.json", "w") as f:
-    json.dump(config, f, indent=2)
-    f.write("\n")
-cargo = open("Cargo.toml").read()
+version, tauri = sys.argv[1:]
+# One edit that keeps the file as it is written (no reformatting).
+path = tauri + "/tauri.conf.json"
+text = open(path).read()
+text = re.sub(r'(?m)^(\s*"version":\s*)"[^"]*"', lambda m: m.group(1) + f'"{version}"', text, count=1)
+open(path, "w").write(text)
+json.load(open(path))
+cargo = open(tauri + "/Cargo.toml").read()
 cargo = re.sub(r'(?m)^version = "[^"]*"', f'version = "{version}"', cargo, count=1)
-open("Cargo.toml", "w").write(cargo)
+open(tauri + "/Cargo.toml", "w").write(cargo)
 PY
 
 if [ -z "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}" ]; then
@@ -122,7 +137,10 @@ if [ -z "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}" ]; then
     echo
 fi
 export TAURI_SIGNING_PRIVATE_KEY=$KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
-if [ -z "${APPLE_SIGNING_IDENTITY:-}" ]; then
+APPLE_SIGNING_IDENTITY=${APPLE_SIGNING_IDENTITY:-}
+# TEST_NO_APPLE=1: a local test build only (with --no-publish), signed ad hoc
+# with the same entitlements, never sent to Apple.
+if [ -z "$APPLE_SIGNING_IDENTITY" ] && [ -z "${TEST_NO_APPLE:-}" ]; then
     # The company's certificate first (Gnosys Labs LLC, since 2026-11-17),
     # then any other Developer ID one.
     APPLE_SIGNING_IDENTITY=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | awk '/Gnosys Labs/ { print; found = 1; exit } { rest[NR] = $0 } END { if (!found && NR) print rest[1] }')
@@ -160,19 +178,27 @@ echo "Building the Safari extension"
 (cd "$APP/safari" && rm -rf build OrienSafari.xcodeproj && xcodegen -q \
     && xcodebuild -quiet -project OrienSafari.xcodeproj -target OrienWalletSafari -configuration Release SYMROOT=build \
         ${APPLE_SIGNING_IDENTITY:+CODE_SIGN_IDENTITY="$APPLE_SIGNING_IDENTITY"})
-SAFARI='{"bundle":{"macOS":{"files":{"PlugIns/Orien Wallet Safari.appex":"safari/build/Release/Orien Wallet Safari.appex"}}}}'
+# (Paths in this file are relative to the folder of tauri.conf.json.)
+SAFARI='{"bundle":{"macOS":{"files":{"PlugIns/Orien Wallet Safari.appex":"../../safari/build/Release/Orien Wallet Safari.appex"}}}}'
 
 echo "Building Orien $VERSION for Macs with Apple chips"
 rustup target add $TARGET >/dev/null
 # Built for the live network: the genesis file in web/public/network.
+# No --target: 2.0's Cargo.toml strips symbols, which with an explicit target
+# also strips build-time proc macros ("can't find crate for zerofrom_derive").
+# This Mac builds for itself, which is the Apple chip the update is for.
 # Tauri signs the app here; notarizing is done below, with the keychain
 # login, so Tauri is not given Apple credentials of its own.
-env -u ORIEN_GENESIS -u APPLE_ID -u APPLE_PASSWORD -u APPLE_API_KEY -u APPLE_API_ISSUER \
-    cargo tauri build --target $TARGET --config "$SAFARI"
+(cd "$TAURI" && env -u ORIEN_GENESIS -u APPLE_ID -u APPLE_PASSWORD -u APPLE_API_KEY -u APPLE_API_ISSUER \
+    cargo tauri build --config "$SAFARI" ${TEST_CONFIG:+--config "$TEST_CONFIG"})
 
-BUNDLE=$APP/target/$TARGET/release/bundle
-OUT=$APP/target/release-$VERSION
+BUNDLE=${CARGO_TARGET_DIR:-$TAURI/target}/release/bundle
+OUT=${TEST_RELEASE_DIR:-$APP/target/release-$VERSION}
 rm -rf "$OUT" && mkdir -p "$OUT"
+if [ -n "${TEST_NO_APPLE:-}" ]; then
+    # Same RandomX JIT entitlement as a real build.
+    codesign --force --deep --sign - --timestamp=none --entitlements "$APP/Entitlements.plist" "$BUNDLE/macos/Orien Wallet.app"
+fi
 cp "$BUNDLE"/dmg/"Orien Wallet_$VERSION"_*.dmg "$OUT/Orien-Wallet.dmg"
 if [ -n "$APPLE_SIGNING_IDENTITY" ]; then
     echo "Sending to Apple for notarization (usually a few minutes)"
@@ -328,6 +354,6 @@ else
     echo "Note: the bot's User Guide could not be updated; run: bash discord-bot/deploy.sh" >&2
 fi
 
-git -C "$ROOT" add apps/wallet/tauri.conf.json apps/wallet/Cargo.toml apps/wallet/Cargo.lock
+git -C "$ROOT" add apps/wallet/frontend/src-tauri/tauri.conf.json apps/wallet/frontend/src-tauri/Cargo.toml apps/wallet/frontend/src-tauri/Cargo.lock
 git -C "$ROOT" commit -q -m "Wallet app $VERSION" || true
 echo "Published Orien $VERSION: $BASE_URL/latest.json"

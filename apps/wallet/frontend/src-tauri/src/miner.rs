@@ -40,7 +40,8 @@ struct Settings {
 
 impl Settings {
     fn load(dir: &Path, old: &Path) -> Result<Self> {
-        // Inherit 1.x tuning on first use, never its update/resume flag.
+        // Inherit 1.x tuning on first use. The update/resume flag is handled
+        // apart (`resume`), never read here.
         for file in [dir.join("mining.json"), old.join("settings.json")] {
             match fs::read(file) {
                 Ok(bytes) => return serde_json::from_slice(&bytes).map_err(|_| "settings"),
@@ -118,20 +119,24 @@ fn valid_threads(threads: usize) -> Result<()> {
 
 fn start(
     app: &AppHandle,
-    generation: u64,
+    generation: Option<u64>,
     dir: &Path,
     old: &Path,
-    owner: &str,
+    owner: Option<&str>,
     threads: usize,
     settings: &Settings,
 ) -> Result<()> {
     valid_threads(threads)?;
-    let profile = Profile::open(old, Some(owner))?;
+    let profile = Profile::open(old, owner)?;
     let cache = head_file(dir);
     let client = profile.mining_client(&cache);
-    check_session(app.clone(), generation)?;
+    if let Some(generation) = generation {
+        check_session(app.clone(), generation)?;
+    }
     settings.save(dir)?;
-    check_session(app.clone(), generation)?;
+    if let Some(generation) = generation {
+        check_session(app.clone(), generation)?;
+    }
     mining::start_with_activity(
         profile.address,
         threads,
@@ -199,7 +204,7 @@ fn run(app: &AppHandle, generation: u64, owner: &str, action: Action) -> Result<
             }
             valid_threads(threads)?;
             settings.mining_threads = Some(threads);
-            start(app, generation, &dir, &old, owner, threads, &settings)?;
+            start(app, Some(generation), &dir, &old, Some(owner), threads, &settings)?;
             *since = Some(Instant::now());
         }
         Action::Benchmark {
@@ -230,10 +235,10 @@ fn run(app: &AppHandle, generation: u64, owner: &str, action: Action) -> Result<
             mining::stop();
             start(
                 app,
-                generation,
+                Some(generation),
                 &dir,
                 &old,
-                owner,
+                Some(owner),
                 before.threads,
                 &settings,
             )?;
@@ -308,6 +313,86 @@ pub async fn miner(app: AppHandle, generation: u64, owner: String, action: Actio
     })
     .await
     .map_err(|_| "unavailable")?
+}
+
+// An update restarts the app. Wallet 1.x notes "mining was running" in the
+// shared settings.json just before it installs one, and starts it again once,
+// on the same threads. Use the same file and key, so 1.x and 2.x hand over to
+// each other, and a rollback still finds the flag.
+const RESUME: &str = "resume_mining";
+
+fn shared(app: &AppHandle) -> Result<PathBuf> {
+    Ok(crate::device::root(app)?.join("settings.json"))
+}
+
+/// Notes that mining is running, just before an update installs.
+pub fn remember_for_update(app: &AppHandle) {
+    let status = mining::status();
+    if !status.running {
+        return;
+    }
+    let threads = status.threads.max(1);
+    if let Ok(path) = shared(app) {
+        let _ = crate::device::patch(&path, |settings| {
+            settings[RESUME] = serde_json::json!(threads);
+            Ok(())
+        });
+    }
+}
+
+/// An update that didn't install: nothing to start again.
+pub fn forget_resume(app: &AppHandle) {
+    take_resume(app);
+}
+
+fn take_resume(app: &AppHandle) -> Option<usize> {
+    let path = shared(app).ok()?;
+    // Never create or rewrite the shared file when there is nothing to take.
+    let text = fs::read_to_string(&path).ok()?;
+    if !text.contains(RESUME) {
+        return None;
+    }
+    let mut found = None;
+    crate::device::patch(&path, |settings| {
+        found = settings
+            .as_object_mut()
+            .and_then(|object| object.remove(RESUME))
+            .and_then(|threads| threads.as_u64())
+            .map(|threads| threads as usize);
+        Ok(())
+    })
+    .ok()?;
+    found
+}
+
+/// Starts mining again at launch if an update stopped it, once, with no
+/// unlock: mining only needs the public payout account.
+pub fn resume(app: &AppHandle) {
+    let Some(threads) = take_resume(app) else {
+        return;
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Ok(dir) = app.path().app_data_dir() else {
+            return;
+        };
+        let Ok(old) = crate::device::root(&app) else {
+            return;
+        };
+        let Ok(mut since) = COMMAND.try_lock() else {
+            return;
+        };
+        if mining::status().running {
+            return;
+        }
+        let threads = threads.clamp(1, miner::cores());
+        let settings = Settings::load(&dir, &old).unwrap_or_default();
+        STARTING.fetch_add(1, Ordering::Relaxed);
+        let _starting = Starting;
+        if start(&app, None, &dir, &old, None, threads, &settings).is_ok() {
+            *since = Some(Instant::now());
+        }
+    });
 }
 
 #[cfg(test)]

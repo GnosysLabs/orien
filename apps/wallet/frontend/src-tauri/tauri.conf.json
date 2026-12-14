@@ -1,7 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Orien Wallet 2.0",
-  "identifier": "network.orien.wallet2.preview",
+  "productName": "Orien Wallet",
+  "identifier": "network.orien.wallet",
+  "version": "2.0.0",
   "build": {
     "beforeBuildCommand": "pnpm build:desktop",
     "frontendDist": "../dist-desktop"
@@ -9,7 +10,8 @@
   "app": {
     "windows": [
       {
-        "title": "Orien Wallet 2.0",
+        "title": "Orien Wallet",
+        "visible": false,
         "backgroundThrottling": "disabled",
         "width": 1200,
         "height": 768,
@@ -49,15 +51,18 @@
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEMwNTE1RTgyNDBEMzk1MzAKUldRd2xkTkFnbDVSd0QyVWk2cHJBemZyOTNDZ0tpUFdQaVRESS8vVWhqOVBDcklNb1VCNnBhc2YK",
       "endpoints": [
         "https://orien.network/wallet/latest.json?v={{current_version}}&os={{target}}"
-      ]
+      ],
+      "windows": { "installMode": "quiet" }
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["app"],
+    "targets": ["app", "dmg"],
+    "createUpdaterArtifacts": true,
     "category": "Finance",
+    "shortDescription": "The Orien wallet",
     "copyright": "Orien",
-    "icon": ["../../icons/icon.png", "../../icons/icon.icns", "../../icons/icon.ico"],
+    "icon": ["../../icons/32x32.png", "../../icons/128x128.png", "../../icons/128x128@2x.png", "../../icons/icon.icns", "../../icons/icon.ico"],
     "macOS": { "minimumSystemVersion": "12.1", "entitlements": "../../Entitlements.plist" }
   }
 }

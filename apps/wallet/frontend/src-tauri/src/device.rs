@@ -18,7 +18,6 @@ use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
-use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_updater::UpdaterExt;
 
 static WRITING: Mutex<()> = Mutex::new(());
@@ -99,7 +98,7 @@ pub struct Prefs {
     // Missing in older previews. Only an explicit opt-out quits on close.
     background: Option<bool>,
     awake: bool,
-    updates: bool,
+    updates: Option<bool>,
     pub received: bool,
     pub mining: bool,
     pub messages: bool,
@@ -112,8 +111,20 @@ impl Prefs {
     }
 }
 
+// Wallet 1.x kept two of these as marker files. Until this installation has
+// chosen, follow them, so an updated copy behaves as the person had it.
 pub fn prefs(app: &AppHandle) -> Result<Prefs> {
-    serde_json::from_value(load(bytes(&path(app)?)?.as_deref())?).map_err(|_| "storage")
+    let mut prefs: Prefs =
+        serde_json::from_value(load(bytes(&path(app)?)?.as_deref())?).map_err(|_| "storage")?;
+    if let Ok(dir) = root(app) {
+        if prefs.updates.is_none() {
+            prefs.updates = Some(!dir.join("updates-by-hand").exists());
+        }
+        if prefs.background.is_none() && dir.join("closing-quits").exists() {
+            prefs.background = Some(false);
+        }
+    }
+    Ok(prefs)
 }
 
 pub fn skip_launch_lock(app: &AppHandle) -> bool {
@@ -165,7 +176,7 @@ pub fn read(app: &AppHandle) -> Result<Value> {
     result["developer"] = json!(shared["developer_mode"].as_bool().unwrap_or(false));
     result["sync"] = json!(!shared["apps_unsynced"].as_bool().unwrap_or(false));
     result["systemAlerts"] = json!(cfg!(target_os = "macos"));
-    result["login"] = json!(app.autolaunch().is_enabled().ok());
+    result["login"] = json!(crate::login::enabled(app));
     result["background"] = json!(background());
     result["awake"] = json!(AWAKE.lock().map_err(|_| "awake")?.is_some());
     result["version"] = json!(app.package_info().version.to_string());
@@ -184,14 +195,8 @@ pub fn set(app: &AppHandle, generation: u64, key: Key, on: bool) -> Result<Value
     check_session(app.clone(), generation)?;
     match key {
         Key::Login => {
-            let launch = app.autolaunch();
-            if on {
-                launch.enable()
-            } else {
-                launch.disable()
-            }
-            .map_err(|_| "login")?;
-            if launch.is_enabled().ok() != Some(on) {
+            crate::login::set(app, on).map_err(|_| "login")?;
+            if crate::login::enabled(app) != Some(on) {
                 return Err("login");
             }
         }
@@ -301,12 +306,11 @@ pub async fn update(app: AppHandle, install: bool, generation: Option<u64>) -> R
 }
 
 async fn check_update(app: &AppHandle, install: bool, generation: Option<u64>) -> Result<Value> {
+    // Any newer release, 1.x or 2.x: the update key and the endpoint are the
+    // same ones Wallet 1.x uses.
     let updater = app
         .updater_builder()
         .timeout(std::time::Duration::from_secs(30))
-        .version_comparator(|current, release| {
-            release.version.major == current.major && release.version > current
-        })
         .build()
         .map_err(|_| "update")?;
     let Some(update) = updater.check().await.map_err(|_| "update")? else {
@@ -319,12 +323,160 @@ async fn check_update(app: &AppHandle, install: bool, generation: Option<u64>) -
             .map_err(|_| "update")?;
         if let Some(generation) = generation {
             check_session(app.clone(), generation)?;
-        } else if !prefs(app)?.updates {
+        } else if !prefs(app)?.updates.unwrap_or(true) {
             return Err("cancelled");
         }
-        update.install(data).map_err(|_| "update")?;
+        // Installing ends this copy (at once on Windows, where the installer
+        // opens the new one). Note what must come back first.
+        let quiet = generation.is_none();
+        let dir = root(app)?;
+        remember_window(app);
+        crate::miner::remember_for_update(app);
+        if quiet {
+            let _ = fs::write(dir.join("reopen-as"), window_now(app));
+        }
+        if update.install(data).is_err() {
+            crate::miner::forget_resume(app);
+            let _ = fs::remove_file(dir.join("reopen-as"));
+            return Err("update");
+        }
+        relaunch(app, quiet);
     }
     Ok(json!({"version":update.version, "installed":install}))
+}
+
+fn remember_window(app: &AppHandle) {
+    use tauri_plugin_window_state::{AppHandleExt, StateFlags};
+    if app
+        .get_webview_window("main")
+        .is_some_and(|w| w.is_fullscreen().unwrap_or(false))
+    {
+        return;
+    }
+    let _ = app.save_window_state(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED);
+}
+
+// How the window was when an update installed by itself, so the new copy
+// comes back the same way: "hidden" (closed to the menu bar or tray),
+// "minimized", or "behind" (open, under other windows).
+fn window_now(app: &AppHandle) -> &'static str {
+    let Some(window) = app.get_webview_window("main") else {
+        return "hidden";
+    };
+    if !window.is_visible().unwrap_or(false) {
+        "hidden"
+    } else if window.is_minimized().unwrap_or(false) {
+        "minimized"
+    } else {
+        "behind"
+    }
+}
+
+fn reopen_as(app: &AppHandle) -> Option<String> {
+    let file = root(app).ok()?.join("reopen-as");
+    let how = fs::read_to_string(&file).ok();
+    let _ = fs::remove_file(file);
+    how
+}
+
+// The same hand-over as 1.x: Tauri's own restart starts a second copy while
+// this one still runs, which on a Mac gets a Dock icon of its own and on Linux
+// finds this copy and quits. So close first, and open the new copy after.
+fn relaunch(app: &AppHandle, quiet: bool) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        #[cfg(target_os = "macos")]
+        let script = {
+            let Ok(binary) = tauri::process::current_binary(&app.env()) else {
+                app.restart()
+            };
+            // .../Orien Wallet.app/Contents/MacOS/orien-wallet
+            let Some(bundle) = binary
+                .ancestors()
+                .nth(3)
+                .filter(|b| b.extension().is_some_and(|e| e == "app"))
+                .map(Path::to_path_buf)
+            else {
+                app.restart()
+            };
+            let script = format!(
+                "while kill -0 {} 2>/dev/null; do sleep 0.2; done; i=0; while [ $i -lt 8 ]; do sleep 1; pgrep -qf \"$0/Contents/MacOS/\" && exit 0; /usr/bin/open {}\"$0\"; i=$((i+1)); sleep 2; done",
+                std::process::id(),
+                if quiet { "-g " } else { "" }
+            );
+            (script, bundle)
+        };
+        #[cfg(not(target_os = "macos"))]
+        let script = {
+            let program = std::env::var_os("APPIMAGE")
+                .map(PathBuf::from)
+                .or_else(|| tauri::process::current_binary(&app.env()).ok());
+            let Some(program) = program else {
+                app.restart()
+            };
+            let _ = quiet;
+            (
+                format!(
+                    "while kill -0 {} 2>/dev/null; do sleep 0.2; done; exec \"$0\"",
+                    std::process::id()
+                ),
+                program,
+            )
+        };
+        let (script, target) = script;
+        // In a process group of its own: the system ends every process in an
+        // app's group when it quits, which would take this waiter with it.
+        let started = std::process::Command::new("/bin/sh")
+            .arg("-c")
+            .arg(script)
+            .arg(target)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .process_group(0)
+            .spawn();
+        if started.is_ok() {
+            std::process::exit(0);
+        }
+    }
+    app.restart()
+}
+
+// Where the window should go at launch. Started at login, or back from an
+// update that installed by itself while the person was away: out of sight (or
+// minimized, or behind), never in front.
+fn show_window(app: &AppHandle) {
+    let how = reopen_as(app);
+    let tray = app.tray_by_id("wallet").is_some();
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    match how.as_deref() {
+        Some("hidden") if tray => return,
+        Some("minimized") => {
+            let _ = window.show();
+            let _ = window.minimize();
+            return;
+        }
+        Some("behind") => {
+            let _ = window.show();
+            return;
+        }
+        _ => (),
+    }
+    if how.is_none() && tray && crate::login::started_at_login() {
+        return;
+    }
+    show(app);
+}
+
+fn is_away(app: &AppHandle) -> bool {
+    app.get_webview_window("main").is_none_or(|w| {
+        !w.is_visible().unwrap_or(false)
+            || w.is_minimized().unwrap_or(false)
+            || !w.is_focused().unwrap_or(false)
+    })
 }
 
 pub fn start(app: &AppHandle) {
@@ -336,13 +488,35 @@ pub fn start(app: &AppHandle) {
     if let Err(error) = install_tray(app) {
         eprintln!("Tray unavailable, minimizing on close instead: {error}");
     }
-    if options.updates {
+    crate::login::first_run(app);
+    show_window(app);
+    // An update that restarted the app stopped the miner: start it again, once.
+    crate::miner::resume(app);
+    {
         let handle = app.clone();
         tauri::async_runtime::spawn(async move {
-            let _ = update(handle, true, None).await;
+            // Right at launch, then every few hours; a later check installs
+            // only while the window is left alone.
+            let mut first = true;
+            loop {
+                if prefs(&handle).map_or(true, |p| p.updates.unwrap_or(true))
+                    && (first || is_away(&handle))
+                {
+                    let _ = update(handle.clone(), true, None).await;
+                }
+                first = false;
+                tokio_sleep(6 * 60 * 60).await;
+            }
         });
     }
     alerts::start(app.clone());
+}
+
+async fn tokio_sleep(seconds: u64) {
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        std::thread::sleep(std::time::Duration::from_secs(seconds))
+    })
+    .await;
 }
 
 #[cfg(test)]

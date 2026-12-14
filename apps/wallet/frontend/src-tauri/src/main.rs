@@ -16,6 +16,7 @@ mod browser;
 mod community;
 mod device;
 mod linking;
+mod login;
 #[cfg(target_os = "linux")]
 mod linux_auth;
 #[allow(dead_code)]
@@ -329,7 +330,7 @@ fn main() {
         .register_asynchronous_uri_scheme_protocol(apps::SCHEME, |ctx, request, responder| {
             apps::serve(ctx.app_handle(), ctx.webview_label(), request, responder)
         })
-        .plugin(tauri_plugin_autostart::Builder::new().build())
+        .plugin(tauri_plugin_autostart::Builder::new().args([login::QUIET]).build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             device::start(app.handle());
