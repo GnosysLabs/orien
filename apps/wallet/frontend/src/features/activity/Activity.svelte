@@ -11,6 +11,7 @@
   import { compact, directions, filters, groupDays, periods, type Filter, type Period, type Row } from './activity.ts';
   import type { ActivityProfiles } from './profiles.ts';
   import ActivityRow from './ActivityRow.svelte';
+  import { phone } from '../../platform.ts';
 
   let { entries, profiles, unit, selected, select, filter, setFilter, period = $bindable(),
     party, partyName, clearParty, clearFilters, unavailable = false }: {
@@ -54,6 +55,7 @@
     <Dropdown variant="compact" label={t('Date')} icon={Calendar} value={period} onchange={value => period = value}
       filtered={period !== 'All time'} options={periods.map(value => ({ value, label: t(value) }))}/>
     <Dropdown variant="compact" label={t('Sort by')} icon={Sort} value={oldest} onchange={value => oldest = value}
+      bare={phone} filtered={phone && oldest}
       options={[{ value: false, label: t('Newest first') }, { value: true, label: t('Oldest first') }]}/>
     {#if active && !settings.hidden}
       <button class="clear" onclick={clearFilters} aria-label={t('Clear') + ' · ' + t('Filter')}>{t('Clear')}</button>
@@ -103,16 +105,14 @@
   h3 span { font-weight: 420; color: var(--dim); }
   .more { display: block; margin: 16px auto; }
   .controls { display: contents; }
-  /* iPhone: the title, then the filters as one row of chips that scrolls sideways. */
+  /* iPhone: the title, then the filters as one row of chips that fits the
+     width (sort is just its icon). Never a sideways scroll. */
   :global(.phone) header { padding: 20px 0 12px; gap: 10px; }
   :global(.phone) h2 { width: 100%; font-size: 1.25rem; font-weight: 650; letter-spacing: -.02em; }
   :global(.phone) h2 span { font-size: .875rem; }
-  :global(.phone) .controls {
-    display: flex; gap: 8px; width: auto; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none;
-    margin-inline: calc(var(--gutter, 0px) * -1); padding: 2px var(--gutter, 0px);
-  }
-  :global(.phone) .controls::-webkit-scrollbar { display: none; }
-  :global(.phone) .controls :global(.select) { flex: none; min-height: 36px; padding: 0 12px; border-radius: 18px; font-size: 13px; }
-  :global(.phone) .clear { flex: none; min-height: 36px; padding: 0 10px; font-size: 13px; color: var(--accent); }
+  :global(.phone) .controls { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 100%; min-width: 0; }
+  :global(.phone) .controls :global(.select) { flex: none; max-width: 100%; min-height: 36px; padding: 0 12px; border-radius: 18px; font-size: .875rem; }
+  :global(.phone) .controls :global(.select.bare) { width: 36px; padding: 0; }
+  :global(.phone) .clear { flex: none; min-height: 36px; padding: 0 10px; font-size: .875rem; color: var(--accent); }
   :global(.phone) h3 { min-height: 34px; font-size: 12.5px; }
 </style>
