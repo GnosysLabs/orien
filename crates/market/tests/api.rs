@@ -2125,14 +2125,19 @@ impl Book {
     /// is recorded as reported, without settling: the part's id, its
     /// index and its deadline on Solana.
     async fn filled_part(&self, seq: u64, until: u64) -> (i64, u8, i64) {
-        let (status, res) = self.reserve(&self.maya, 0x33, 400 * BOOK_ORN).await;
+        self.filled_part_of(400 * BOOK_ORN, seq, until).await
+    }
+
+    /// As `filled_part`, for `orn` ORN.
+    async fn filled_part_of(&self, orn: u64, seq: u64, until: u64) -> (i64, u8, i64) {
+        let (status, res) = self.reserve(&self.maya, 0x33, orn).await;
         assert_eq!(status, StatusCode::OK, "{res}");
         let part = res["part"]["id"].as_i64().unwrap();
         let seller = res["part"]["seller"].as_i64().unwrap();
         let index = res["part"]["index"].as_u64().unwrap() as u8;
         let hash: [u8; 32] = hex::decode(res["part"]["hash"].as_str().unwrap()).unwrap().try_into().unwrap();
         let seller_orien = orien_crypto::Hash32([0xcdu8; 32]);
-        self.payments.locks.lock().unwrap().push((seller_orien, seq, orien_ledger::Escrow { to: orien_crypto::Hash32(self.buyer_orien), amount: 400 * BOOK_ORN, hash, until }));
+        self.payments.locks.lock().unwrap().push((seller_orien, seq, orien_ledger::Escrow { to: orien_crypto::Hash32(self.buyer_orien), amount: orn, hash, until }));
         store_for_tests(&self.market.app, |s| s.book_part_locked(part, seller, &hex::encode([0xcdu8; 32]), seq, Some(until)).unwrap());
         (part, index, self.deadline(index))
     }
@@ -2395,4 +2400,64 @@ async fn a_part_counts_done_when_any_of_its_sol_claims_landed() {
     book.set_clock(deadline + 10);
     let _ = settle_once(&book.market.app).unwrap();
     assert_eq!(book.state(part), "done", "paid, so no alarm and not released");
+}
+
+#[tokio::test]
+async fn an_order_closed_with_an_undecided_last_part_becomes_done_once_that_part_proves_done() {
+    use orien_market::books::{BookChain, settle_once};
+    let book = book_with_window(4 * 3600).await;
+    // Maya sells all 1000 ORN. The server's ORN claim lands, its answer lost.
+    let (part, index, _) = book.filled_part_of(1000 * BOOK_ORN, 8, 310).await;
+    *book.payments.orn_claim_answers_lost.lock().unwrap() = true;
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "filled");
+    // Her wallet claims the SOL itself: the order is fully bought and gone.
+    let slot = book.chain.orders.lock().unwrap()[&book.order_pk].parts.iter().find(|p| p.index == index).unwrap().slot;
+    book.chain.claim(&book.order_pk, slot, &[0x33u8; 32], &[0x22u8; 32], &book.secrets[index as usize]).unwrap();
+    assert!(!book.chain.orders.lock().unwrap().contains_key(&book.order_pk));
+    // Closed while Orien can't be read: the part is undecided, so cancelled.
+    *book.payments.locks_unreadable.lock().unwrap() = true;
+    let _ = settle_once(&book.market.app).unwrap();
+    *book.chain.clock.lock().unwrap() += 30;
+    let _ = settle_once(&book.market.app).unwrap();
+    let order = || store_for_tests(&book.market.app, |s| s.book_order(book.order_id).unwrap().unwrap());
+    assert_eq!(book.state(part), "filled");
+    assert_eq!((order().state.as_str(), order().orn_left), ("cancelled", 1000 * BOOK_ORN), "nothing proven bought yet");
+    // Orien shows the secret out: the part is done, and so is the order.
+    *book.payments.locks_unreadable.lock().unwrap() = false;
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "done");
+    let (status, mine) = book.market.ask("GET", "/api/market/books/mine", Some(&book_buyer(&book)), None).await;
+    assert_eq!(status, StatusCode::OK);
+    let o = mine["orders"].as_array().unwrap().iter().find(|o| o["id"] == book.order_id).unwrap().clone();
+    assert_eq!((o["state"].as_str(), o["orn_left"].as_u64(), o["lamports_left"].as_u64()), (Some("done"), Some(0), Some(0)), "{o}");
+    // Later passes change nothing.
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(order().state, "done");
+}
+
+/// A session for the buyer of `book`'s order.
+fn book_buyer(book: &Book) -> String {
+    let buyer = store_for_tests(&book.market.app, |s| s.book_order(book.order_id).unwrap().unwrap().buyer);
+    store_for_tests(&book.market.app, |s| s.start_session(buyer).unwrap())
+}
+
+#[tokio::test]
+async fn a_stored_take_is_answered_as_taken_even_when_lookups_after_it_fail() {
+    let market = Market::new();
+    let maya = sign_in_for_tests(&market.app, "Maya");
+    let sam = sign_in_for_tests(&market.app, "Sam");
+    let payout = "99zcMPAgZwXxoLDwor424zro9BGMATTsMk8djqov2qKf";
+    let wallet = verified_wallet(&market, &maya).await;
+    let (status, body) = market.ask("POST", "/api/market/swaps", Some(&maya), Some(json!({ "swap_version": 5, "coin": "sol", "orn": 5_000_000_000u64, "lamports": 200_000_000u64, "payout": payout, "wallet": wallet }))).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let id = body["offer"]["id"].as_i64().unwrap();
+    market.ask("GET", "/api/market/swaps/mine", Some(&maya), None).await;
+    market.app.fail_lookups_after_take_for_tests(true);
+    let (status, body) = market.ask("POST", &format!("/api/market/swaps/{id}/take"), Some(&sam), Some(json!({ "address": "bb".repeat(32), "swap_version": 3 }))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["swap"]["offer"]["id"], id, "{body}");
+    // The take stands: the seller's wallet sees it taken.
+    let (_, mine) = market.ask("GET", "/api/market/swaps/mine", Some(&maya), None).await;
+    assert!(mine["swaps"].as_array().unwrap().iter().any(|s| s["offer"]["id"] == id && s["taker_name"] == "Sam"), "{mine}");
 }
