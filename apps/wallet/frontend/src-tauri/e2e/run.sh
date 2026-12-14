@@ -2,7 +2,8 @@
 # End-to-end run of Orien Wallet 2.0's exchange on test coins only:
 # a local solana-test-validator (with orien-lock and orien-book), a local
 # Orien devnet and a local Market, all started here and stopped at the end.
-# Nothing touches mainnet, orien.network, ~/.orien or the Keychain.
+# Nothing is sent to mainnet (only the programs are read from it), and
+# nothing touches orien.network, ~/.orien or the Keychain.
 #
 #   apps/wallet/frontend/src-tauri/e2e/run.sh [case numbers...]   (default: all)
 #
@@ -18,14 +19,20 @@ mkdir -p "$DIR"
 DIR="$(cd "$DIR" && pwd)"
 export CARGO_INCREMENTAL=0
 
-LOCK_ID=99zcMPAgZwXxoLDwor424zro9BGMATTsMk8djqov2qKf   # DEVNET_LOCK_PROGRAM
-BOOK_ID=5CjV4BhYX4kEydMEmKgX75fiAo8etX4mUxQfyheM6tDP   # DEVNET_BOOK_PROGRAM
+# The programs as deployed on mainnet, at their mainnet ids: read (never
+# written) from mainnet with `solana program dump`, so the run uses the very
+# bytes buyers and sellers use. E2E_BUILT=1 builds them from this repo instead
+# (they matched the dumps byte for byte on 2026-12-14).
+LOCK_ID=DAeXj31NAoSgno7SiFX7t4tWoMDBtpN9rn8c2X7WNtYE    # MAINNET_LOCK_PROGRAM
+BOOK_ID=91kXkHE87VAvHr52oKrXcMyycSc1jkyYrSgWLMAuMCdD    # MAINNET_BOOK_PROGRAM
+ORDER_ID=2HnMh1nAs5cShirEhk726KjBiQr4sxxMNv2qapjdYKN9   # orien-order, as the Market lists it
 SOL_PORT=18899
 ORIEN_PORT=17101
 MARKET_PORT=17277
 
 PIDS=()
 stop_all() {
+  [ -f "$DIR/market.pid" ] && PIDS+=($(cat "$DIR/market.pid"))
   for pid in "${PIDS[@]:-}"; do
     [ -n "$pid" ] && kill "$pid" 2>/dev/null || true
   done
@@ -40,14 +47,24 @@ trap stop_all EXIT
 
 echo "== working in $DIR"
 
-# --- Programs: built from this repo ------------------------------------------
-if [ ! -f "$DIR/sbf/out/orien_lock.so" ] || [ ! -f "$DIR/sbf/out/orien_book.so" ]; then
-  echo "== building orien-lock and orien-book"
-  for p in orien-lock orien-book; do
-    (cd "$REPO/programs/$p" && CARGO_TARGET_DIR="$DIR/sbf/target" cargo-build-sbf --sbf-out-dir "$DIR/sbf/out" >"$DIR/sbf-$p.log" 2>&1)
+# --- Programs -------------------------------------------------------------------
+PROGRAMS="$DIR/mainnet"
+if [ "${E2E_BUILT:-}" = 1 ]; then
+  PROGRAMS="$DIR/sbf/out"
+  if [ ! -f "$PROGRAMS/orien_lock.so" ] || [ ! -f "$PROGRAMS/orien_book.so" ] || [ ! -f "$PROGRAMS/orien_order.so" ]; then
+    echo "== building orien-lock, orien-book and orien-order"
+    for p in orien-lock orien-book orien-order; do
+      (cd "$REPO/programs/$p" && CARGO_TARGET_DIR="$DIR/sbf/target" cargo-build-sbf --sbf-out-dir "$PROGRAMS" >"$DIR/sbf-$p.log" 2>&1)
+    done
+    rm -rf "$DIR/sbf/target"
+  fi
+else
+  mkdir -p "$PROGRAMS"
+  for p in lock:$LOCK_ID book:$BOOK_ID order:$ORDER_ID; do
+    [ -f "$PROGRAMS/orien_${p%%:*}.so" ] || solana program dump -u https://api.mainnet-beta.solana.com "${p#*:}" "$PROGRAMS/orien_${p%%:*}.so" >/dev/null
   done
-  rm -rf "$DIR/sbf/target"
 fi
+shasum -a 256 "$PROGRAMS"/orien_*.so
 
 echo "== building orien and orien-market"
 (cd "$REPO" && cargo build -q -p orien-cli -p orien-market)
@@ -58,8 +75,9 @@ MARKET="$REPO/target/debug/orien-market"
 echo "== starting solana-test-validator"
 solana-test-validator --ledger "$DIR/ledger" --rpc-port $SOL_PORT --faucet-port 19900 \
   --bind-address 127.0.0.1 --quiet --reset \
-  --bpf-program $LOCK_ID "$DIR/sbf/out/orien_lock.so" \
-  --bpf-program $BOOK_ID "$DIR/sbf/out/orien_book.so" >"$DIR/solana.log" 2>&1 &
+  --bpf-program $LOCK_ID "$PROGRAMS/orien_lock.so" \
+  --bpf-program $BOOK_ID "$PROGRAMS/orien_book.so" \
+  --bpf-program $ORDER_ID "$PROGRAMS/orien_order.so" >"$DIR/solana.log" 2>&1 &
 PIDS+=($!)
 SOL="http://127.0.0.1:$SOL_PORT"
 for _ in $(seq 60); do
@@ -91,15 +109,33 @@ solana-keygen new --no-bip39-passphrase --silent --force -o "$DIR/relayer.json" 
 RELAYER="$(solana-keygen pubkey "$DIR/relayer.json")"
 curl -s "$SOL" -H 'content-type: application/json' \
   -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"requestAirdrop\",\"params\":[\"$RELAYER\",10000000000]}" >/dev/null
-rm -f "$DIR/market.db"*
-(cd "$DIR" && HOME="$DIR/home" exec "$MARKET" --db "$DIR/market.db" --listen 127.0.0.1:$MARKET_PORT --origin http://127.0.0.1:$MARKET_PORT \
-  --genesis "$GENESIS" --address "$CAROL" --support "" \
-  --book-program $BOOK_ID --solana-rpc "$SOL" --solana-relayer-key "$DIR/relayer.json" >"$DIR/market.log" 2>&1) &
-PIDS+=($!)
-for _ in $(seq 60); do
-  curl -s "http://127.0.0.1:$MARKET_PORT/api/market/swaps" >/dev/null && break
-  sleep 1
+rm -f "$DIR/market.db"* "$DIR/market.pid" "$DIR/market.log"
+# Started by a script of its own, so a case can stop the Market and start it
+# again on the same database and port (a blip); its process id is kept in
+# market.pid, which the cleanup reads too.
+cat >"$DIR/market-start.sh" <<START
+#!/bin/bash
+cd "$DIR"
+HOME="$DIR/home" "$MARKET" --db "$DIR/market.db" --listen 127.0.0.1:$MARKET_PORT --origin http://127.0.0.1:$MARKET_PORT \\
+  --genesis "$GENESIS" --address "$CAROL" --support "" \\
+  --book-program $BOOK_ID --solana-rpc "$SOL" --solana-relayer-key "$DIR/relayer.json" >>"$DIR/market.log" 2>&1 &
+echo \$! >"$DIR/market.pid"
+for _ in \$(seq 60); do
+  curl -s "http://127.0.0.1:$MARKET_PORT/api/market/swaps" >/dev/null && exit 0
+  sleep 0.5
 done
+exit 1
+START
+cat >"$DIR/market-stop.sh" <<STOP
+#!/bin/bash
+[ -f "$DIR/market.pid" ] && kill \$(cat "$DIR/market.pid") 2>/dev/null
+for _ in \$(seq 40); do
+  curl -s "http://127.0.0.1:$MARKET_PORT/api/market/swaps" >/dev/null || exit 0
+  sleep 0.25
+done
+STOP
+chmod +x "$DIR/market-start.sh" "$DIR/market-stop.sh"
+"$DIR/market-start.sh"
 
 # --- The cases ---------------------------------------------------------------
 echo "== running the cases (the wallet engine, as the app runs it)"

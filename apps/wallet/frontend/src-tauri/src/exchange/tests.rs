@@ -878,6 +878,12 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
     .unwrap();
     step_all(&env, &blind, &owner, Path::new("test.wallet")).unwrap();
     assert_eq!(only(&dir).stage, OrderStage::ReportingFill, "not sold on the Market's word alone");
+    // The validators agree the secret is out, though no checkpoint proves
+    // it yet (claimed this epoch): sold now, not an hour later.
+    let live = FakeOrien::new(false);
+    *live.gone.lock().unwrap() = true;
+    step_all(&env, &live, &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(only(&dir).stage, OrderStage::Done, "done once the validators agree the ORN were claimed");
     change(&dir, |all| {
         all[0].sent = sent.clone();
         Ok(())

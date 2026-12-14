@@ -1473,6 +1473,12 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
             // (it can lag): ask again next time.
             let market = market_part_state(env, part_id);
             let own_claim = order.sent.as_ref().is_some_and(|(sig, _)| sol.transaction_status(sig).ok().flatten().is_some_and(|s| s.error.is_none()));
+            // A secret let out this epoch is proven only at the next
+            // checkpoint (up to an hour on): until then the validators
+            // agreeing it is out counts, as for a swap on the board.
+            let secret = secret.or_else(|| {
+                (market.as_deref() == Some("done") && matches!(orien.still_waiting(&LockRef { from: orien.me(), seq }), Ok(Some(false)))).then_some([0; 32])
+            });
             match market.as_deref() {
                 // Sold only once the buyer's ORN were claimed (the secret is
                 // out on Orien): the Market's word alone could be a mistake,
