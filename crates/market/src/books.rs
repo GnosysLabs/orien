@@ -33,10 +33,61 @@ const FILL_LANDS_SECONDS: u64 = 300;
 /// seller on Solana: once the buyer has the ORN, the seller's SOL must follow.
 const CLAIM_MARGIN_SECONDS: i64 = 600;
 /// A part still reserved or filled this long after its deadline is stuck: the
-/// release that should have given it back isn't landing.
+/// release that should have given it back isn't landing. One still
+/// orn_claimed is stuck too: the seller's SOL claim never landed, and the
+/// buyer can now take that SOL back.
 const STUCK_GRACE_SECONDS: i64 = 120;
+/// No SOL claim is sent with less than this left before the part's deadline:
+/// one landing after it fails, and the part's SOL is then released to the
+/// buyer. As the wallet's `LAST_CLAIM_SECONDS`.
+const LAST_CLAIM_SECONDS: i64 = orien_swap::sol::LAST_CLAIM_SECONDS;
+/// A SOL claim not landed this long after it was sent is sent again.
+const CLAIM_RESEND_SECONDS: i64 = 90;
 
-/// Whether a part in `state` with `deadline` is stuck at time `t`, and not said yet.
+/// What to do with a part whose ORN were claimed for the buyer and that is
+/// still on Solana with `deadline`, at Solana time `t`. `sent` is when the
+/// last SOL claim was sent and whether it has landed: `Some(true)` landed
+/// without error, `Some(false)` landed with one, `None` not seen yet.
+#[derive(Debug, PartialEq, Eq)]
+enum ClaimStep {
+    /// The seller's SOL claim landed: the part is done.
+    Done,
+    /// Send the SOL claim (again).
+    Send,
+    /// Wait for the claim sent to land, or nothing more can be sent.
+    Wait,
+}
+
+fn orn_claimed_step(sent: Option<(i64, Option<bool>)>, deadline: i64, t: i64) -> ClaimStep {
+    let may_send = t + LAST_CLAIM_SECONDS < deadline;
+    match sent {
+        Some((_, Some(true))) => ClaimStep::Done,
+        Some((at, None)) if t < at + CLAIM_RESEND_SECONDS => ClaimStep::Wait,
+        _ if may_send => ClaimStep::Send,
+        _ => ClaimStep::Wait,
+    }
+}
+
+/// Whether a part in `state` may have its SOL released to the buyer: only
+/// if its secret was never used, so its ORN were not claimed for the buyer.
+fn releasable(state: Option<&str>) -> bool {
+    matches!(state, None | Some("reserved" | "filled" | "released" | "failed"))
+}
+
+/// The slots of `on_chain` parts whose time ran out at `t` and that may go
+/// back into the order: never one whose ORN were claimed for the buyer.
+fn release_slots(on_chain: &[book::Part], parts: &[BookPart], t: i64) -> Vec<u8> {
+    on_chain
+        .iter()
+        .filter(|p| t >= p.deadline)
+        .filter(|p| {
+            let mine: Vec<&BookPart> = parts.iter().filter(|q| q.index == p.index).collect();
+            mine.is_empty() || mine.iter().all(|q| releasable(Some(&q.state)))
+        })
+        .map(|p| p.slot)
+        .collect()
+}
+
 /// What became of a part whose ORN were claimed for the buyer, once it is
 /// gone from Solana: its SOL can only be claimed before its deadline and
 /// only released after it. `seen` is its deadline and when it was last
@@ -51,8 +102,9 @@ fn gone_after_orn_claimed(seen: Option<(i64, i64)>, t: i64) -> &'static str {
     }
 }
 
+/// Whether a part in `state` with `deadline` is stuck at time `t`, and not said yet.
 fn part_stuck(state: &str, deadline: i64, t: i64, alerted: bool) -> bool {
-    !alerted && matches!(state, "reserved" | "filled") && t > deadline + STUCK_GRACE_SECONDS
+    !alerted && matches!(state, "reserved" | "filled" | "orn_claimed") && t > deadline + STUCK_GRACE_SECONDS
 }
 
 fn stuck_part_text(order: &BookOrder, part: &BookPart, deadline: i64, t: i64) -> String {
@@ -79,6 +131,9 @@ pub trait BookChain: Send + Sync {
     #[allow(clippy::too_many_arguments)]
     fn fill(&self, order: &Pubkey, index: usize, hash: &[u8; 32], proof: &[[u8; 32]; book::DEPTH], seller: &Pubkey, orn: u64, window: i64) -> Result<String>;
     fn claim(&self, order: &Pubkey, slot: u8, seller: &Pubkey, buyer: &Pubkey, secret: &[u8; 32]) -> Result<String>;
+    /// Whether a sent transaction landed: `Some(true)` confirmed without
+    /// error, `Some(false)` landed with an error, `None` not (yet) seen.
+    fn landed(&self, signature: &str) -> Result<Option<bool>>;
     fn release(&self, order: &Pubkey, slot: u8) -> Result<String>;
     fn expire(&self, order: &Pubkey, buyer: &Pubkey) -> Result<String>;
 }
@@ -122,6 +177,13 @@ impl BookChain for LiveBookChain {
     fn claim(&self, order: &Pubkey, slot: u8, seller: &Pubkey, buyer: &Pubkey, secret: &[u8; 32]) -> Result<String> {
         self.send(&[book::claim(&self.program, order, slot, seller, buyer, secret)])
     }
+    fn landed(&self, signature: &str) -> Result<Option<bool>> {
+        Ok(match self.solana.transaction_status(signature)? {
+            None => None,
+            Some(status) if status.error.is_some() => Some(false),
+            Some(status) => matches!(status.level, solana::Landed::Confirmed | solana::Landed::Finalized).then_some(true),
+        })
+    }
     fn release(&self, order: &Pubkey, slot: u8) -> Result<String> {
         self.send(&[book::release(&self.program, order, slot)])
     }
@@ -140,6 +202,10 @@ pub struct FakeBookChain {
     pub paid: Mutex<Vec<(Pubkey, Pubkey, u64)>>,
     pub released: Mutex<Vec<(Pubkey, u8)>>,
     pub expired: Mutex<Vec<Pubkey>>,
+    /// While set, SOL claims are taken but never land.
+    pub lose_claims: Mutex<bool>,
+    /// Claims sent, by signature, and whether each landed.
+    pub claims: Mutex<Vec<(String, bool)>>,
 }
 
 impl FakeBookChain {
@@ -152,6 +218,8 @@ impl FakeBookChain {
             paid: Mutex::default(),
             released: Mutex::default(),
             expired: Mutex::default(),
+            lose_claims: Mutex::default(),
+            claims: Mutex::default(),
         }
     }
 }
@@ -197,12 +265,22 @@ impl BookChain for FakeBookChain {
         if &part.seller != seller || &acct.terms.buyer != buyer || book::secret_hash(secret) != part.hash || t >= part.deadline {
             bail!("refused");
         }
+        let mut claims = self.claims.lock().unwrap();
+        let signature = format!("fake-claim-{slot}-{}", claims.len());
+        if *self.lose_claims.lock().unwrap() {
+            claims.push((signature.clone(), false));
+            return Ok(signature);
+        }
+        claims.push((signature.clone(), true));
         acct.parts.remove(at);
         self.paid.lock().unwrap().push((*order, *seller, part.lamports));
         if acct.orn_left == 0 && acct.parts.is_empty() {
             map.remove(order);
         }
-        Ok(format!("fake-claim-{slot}"))
+        Ok(signature)
+    }
+    fn landed(&self, signature: &str) -> Result<Option<bool>> {
+        Ok(self.claims.lock().unwrap().iter().find(|c| c.0 == signature).and_then(|c| c.1.then_some(true)))
     }
     fn release(&self, order: &Pubkey, slot: u8) -> Result<String> {
         let t = *self.clock.lock().unwrap();
@@ -361,6 +439,17 @@ impl Store {
             self.db.execute("ALTER TABLE book_parts ADD COLUMN seen_deadline INTEGER", [])?;
             self.db.execute("ALTER TABLE book_parts ADD COLUMN seen_at INTEGER", [])?;
         }
+        // The last SOL claim sent for the seller and when (Solana time), so a
+        // part is done only once that claim has landed, and it is sent again
+        // if it hasn't.
+        let has: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('book_parts') WHERE name = 'claim_sig'", [], |r| r.get(0))?;
+        if !has {
+            self.db.execute("ALTER TABLE book_parts ADD COLUMN claim_sig TEXT", [])?;
+        }
+        let has: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('book_parts') WHERE name = 'claim_at'", [], |r| r.get(0))?;
+        if !has {
+            self.db.execute("ALTER TABLE book_parts ADD COLUMN claim_at INTEGER", [])?;
+        }
         Ok(())
     }
 
@@ -373,6 +462,22 @@ impl Store {
         Ok(self.db.query_row("SELECT seen_deadline, seen_at FROM book_parts WHERE id = ?1", [id], |r| {
             Ok(match (r.get::<_, Option<i64>>(0)?, r.get::<_, Option<i64>>(1)?) {
                 (Some(d), Some(a)) => Some((d, a)),
+                _ => None,
+            })
+        })?)
+    }
+
+    fn book_part_claim_sent(&self, id: i64, signature: &str, at: i64) -> Result<()> {
+        self.db.execute("UPDATE book_parts SET claim_sig = ?2, claim_at = ?3, updated = ?4 WHERE id = ?1", params![id, signature, at, now()])?;
+        Ok(())
+    }
+
+    /// The last SOL claim sent for a part and when, if any.
+    fn book_part_claim(&self, id: i64) -> Result<Option<(String, i64)>> {
+        Ok(self.db.query_row("SELECT claim_sig, claim_at FROM book_parts WHERE id = ?1", [id], |r| {
+            Ok(match (r.get::<_, Option<String>>(0)?, r.get::<_, Option<i64>>(1)?) {
+                (Some(s), Some(a)) => Some((s, a)),
+                (Some(s), None) => Some((s, 0)),
                 _ => None,
             })
         })?)
@@ -656,7 +761,7 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
             // Closed: filled to the end, cancelled or expired.
             for part in &parts {
                 match part.state.as_str() {
-                    "orn_claimed" => orn_claimed_gone(app, &order, part, t)?,
+                    "orn_claimed" => settled += usize::from(orn_claimed_gone(app, chain.as_ref(), &order, part, t)?),
                     "reserved" | "filled" => app.store_lock().set_book_part(part.id, "released")?,
                     _ => {}
                 }
@@ -710,28 +815,28 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
                             continue;
                         }
                     }
-                    // The ORN are the buyer's: the seller's SOL at once.
-                    match chain.claim(&order_pk, p.slot, &p.seller, &acct.terms.buyer, &secret) {
-                        Ok(sig) => {
-                            eprintln!("book order #{id}: paid part {} to {} ({sig})", part.id, solana::text(&p.seller));
-                            app.store_lock().set_book_part(part.id, "done")?;
+                    // The ORN are the buyer's: the seller's SOL at once. The
+                    // part stays orn_claimed until that claim has landed.
+                    send_sol_claim(app, chain.as_ref(), &order, &order_pk, &acct.terms.buyer, part, p, &secret, t);
+                }
+                // ORN claimed: done once the SOL claim has landed; sent again
+                // if it hasn't, while there's time for it to land.
+                ("orn_claimed", Some(p)) => {
+                    let sent = app.store_lock().book_part_claim(part.id)?;
+                    let landed = sent.as_ref().map(|(sig, at)| (*at, chain.landed(sig).unwrap_or(None)));
+                    match orn_claimed_step(landed, p.deadline, t) {
+                        ClaimStep::Done => {
+                            part_done(app, &order, part)?;
                             settled += 1;
-                            notify(app, &order, part);
                         }
-                        Err(e) => eprintln!("book order #{id}: SOL claim failed, trying again: {e}"),
+                        ClaimStep::Send => {
+                            let secret = app.store_lock().book_secret(id, part.index)?;
+                            send_sol_claim(app, chain.as_ref(), &order, &order_pk, &acct.terms.buyer, part, p, &secret, t);
+                        }
+                        ClaimStep::Wait => {}
                     }
                 }
-                // ORN claimed, SOL not yet: try the SOL again.
-                ("orn_claimed", Some(p)) if t < p.deadline => {
-                    let secret = app.store_lock().book_secret(id, part.index)?;
-                    if let Ok(sig) = chain.claim(&order_pk, p.slot, &p.seller, &acct.terms.buyer, &secret) {
-                        eprintln!("book order #{id}: paid part {} ({sig})", part.id);
-                        app.store_lock().set_book_part(part.id, "done")?;
-                        settled += 1;
-                        notify(app, &order, part);
-                    }
-                }
-                ("orn_claimed", None) => orn_claimed_gone(app, &order, part, t)?,
+                ("orn_claimed", None) => settled += usize::from(orn_claimed_gone(app, chain.as_ref(), &order, part, t)?),
                 _ => {}
             }
         }
@@ -743,24 +848,61 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
                 app.store_lock().mark_book_part_late_alerted(part.id)?;
             }
         }
-        // Parts whose time ran out go back into the order.
-        let claimed = |index: u8| parts.iter().any(|q| q.index == index && q.state == "orn_claimed");
-        for p in acct.parts.iter().filter(|p| t >= p.deadline && !claimed(p.index)) {
-            if let Err(e) = chain.release(&order_pk, p.slot) {
-                eprintln!("book order #{id}: cannot release slot {}: {e}", p.slot);
+        // Parts whose time ran out go back into the order, never one whose
+        // secret is out. Read again: this pass may have claimed some ORN.
+        let parts = app.store_lock().book_parts_of(id)?;
+        for slot in release_slots(&acct.parts, &parts, t) {
+            if let Err(e) = chain.release(&order_pk, slot) {
+                eprintln!("book order #{id}: cannot release slot {slot}: {e}");
             }
         }
     }
     Ok(settled)
 }
 
+/// Sends the SOL claim that pays `part`'s seller and keeps its signature;
+/// the part is done only once it lands. Never with too little time left.
+#[allow(clippy::too_many_arguments)]
+fn send_sol_claim(app: &Arc<crate::api::App>, chain: &dyn BookChain, order: &BookOrder, order_pk: &Pubkey, buyer: &Pubkey, part: &BookPart, p: &book::Part, secret: &[u8; 32], t: i64) {
+    if t + LAST_CLAIM_SECONDS >= p.deadline {
+        return;
+    }
+    match chain.claim(order_pk, p.slot, &p.seller, buyer, secret) {
+        Ok(sig) => {
+            eprintln!("book order #{}: sent the SOL claim for part {} to {} ({sig})", order.id, part.id, solana::text(&p.seller));
+            if let Err(e) = app.store_lock().book_part_claim_sent(part.id, &sig, t) {
+                eprintln!("book order #{}: cannot keep the claim of part {}: {e}", order.id, part.id);
+            }
+        }
+        Err(e) => eprintln!("book order #{}: SOL claim failed, trying again: {e}", order.id),
+    }
+}
+
+/// The seller's SOL claim landed: the part is done, and both are told.
+fn part_done(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPart) -> Result<()> {
+    app.store_lock().set_book_part(part.id, "done")?;
+    notify(app, order, part);
+    Ok(())
+}
+
 /// A part whose ORN went to the buyer is gone from Solana: done if its SOL
-/// was claimed for the seller; if it went back to the buyer, the seller
-/// was not paid, and the founder is told at once.
-fn orn_claimed_gone(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPart, t: i64) -> Result<()> {
+/// was claimed for the seller (its claim landed, or it went before its
+/// deadline); if it went back to the buyer, the seller was not paid, and
+/// the founder is told at once. Whether it is done.
+fn orn_claimed_gone(app: &Arc<crate::api::App>, chain: &dyn BookChain, order: &BookOrder, part: &BookPart, t: i64) -> Result<bool> {
+    let sent = app.store_lock().book_part_claim(part.id)?;
+    if let Some((sig, _)) = sent
+        && chain.landed(&sig).unwrap_or(None) == Some(true)
+    {
+        part_done(app, order, part)?;
+        return Ok(true);
+    }
     let seen = app.store_lock().book_part_seen(part.id)?;
     match gone_after_orn_claimed(seen, t) {
-        "done" => app.store_lock().set_book_part(part.id, "done")?,
+        "done" => {
+            part_done(app, order, part)?;
+            return Ok(true);
+        }
         why => {
             app.store_lock().set_book_part(part.id, "released")?;
             let sure = if why == "unsure" { " (it may have been claimed just before; check Solana)" } else { "" };
@@ -770,7 +912,7 @@ fn orn_claimed_gone(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPa
             ));
         }
     }
-    Ok(())
+    Ok(false)
 }
 
 fn notify(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPart) {
@@ -819,7 +961,7 @@ mod stuck_tests {
         assert!(part_stuck("reserved", d, d + STUCK_GRACE_SECONDS + 1, false));
         assert!(part_stuck("filled", d, d + 500, false));
         assert!(!part_stuck("filled", d, d + 500, true), "said already");
-        assert!(!part_stuck("orn_claimed", d, d + 500, false));
+        assert!(part_stuck("orn_claimed", d, d + 500, false), "its SOL claim never landed");
         // Gone from Solana after its ORN were claimed for the buyer.
         assert_eq!(gone_after_orn_claimed(None, d + 10), "done", "kept before deadlines were");
         assert_eq!(gone_after_orn_claimed(Some((d, d - 30)), d - 5), "done", "only a claim takes it before the deadline");
@@ -827,6 +969,56 @@ mod stuck_tests {
         assert_eq!(gone_after_orn_claimed(Some((d, d - 2)), d + 4), "unsure");
         assert!(!part_stuck("done", d, d + 500, false));
         assert!(!part_stuck("reserved", d, d - 5, false), "before the deadline");
+    }
+
+    fn part(index: u8, state: &str) -> BookPart {
+        BookPart {
+            id: index as i64, order: 7, index, hash: String::new(), seller: 2, seller_sol: String::new(), orn: 1, lamports: 1,
+            state: state.into(), lock_from: None, lock_seq: None, created: 0,
+        }
+    }
+
+    fn on_chain(slot: u8, index: u8, deadline: i64) -> book::Part {
+        book::Part { slot, index, hash: [0; 32], seller: [0; 32], orn: 1, lamports: 1, deadline }
+    }
+
+    #[test]
+    fn a_sol_claim_sent_but_not_landed_is_not_done_and_is_sent_again_while_there_is_time() {
+        let d = 10_000;
+        let t = d - 1000;
+        // Nothing sent yet: send it.
+        assert_eq!(orn_claimed_step(None, d, t), ClaimStep::Send);
+        // Sent, not seen on Solana yet: not done, wait.
+        assert_eq!(orn_claimed_step(Some((t, None)), d, t + 10), ClaimStep::Wait);
+        // Still not landed after the resend interval: sent again.
+        assert_eq!(orn_claimed_step(Some((t, None)), d, t + CLAIM_RESEND_SECONDS), ClaimStep::Send);
+        // Landed with an error: sent again.
+        assert_eq!(orn_claimed_step(Some((t, Some(false))), d, t + 10), ClaimStep::Send);
+        // Too close to the deadline to land in time: never sent.
+        assert_eq!(orn_claimed_step(None, d, d - LAST_CLAIM_SECONDS), ClaimStep::Wait);
+        assert_eq!(orn_claimed_step(Some((t, None)), d, d - LAST_CLAIM_SECONDS), ClaimStep::Wait);
+        assert_eq!(orn_claimed_step(Some((t, Some(false))), d, d + 5), ClaimStep::Wait);
+        assert_eq!(orn_claimed_step(None, d, d - LAST_CLAIM_SECONDS - 1), ClaimStep::Send);
+    }
+
+    #[test]
+    fn a_sol_claim_is_done_once_it_has_landed() {
+        let d = 10_000;
+        assert_eq!(orn_claimed_step(Some((d - 1000, Some(true))), d, d - 990), ClaimStep::Done);
+        assert_eq!(orn_claimed_step(Some((d - 1000, Some(true))), d, d + 60), ClaimStep::Done, "landed in time, seen late");
+    }
+
+    #[test]
+    fn a_part_whose_secret_is_out_is_never_released() {
+        let d = 1000;
+        let chain = [on_chain(0, 1, d), on_chain(1, 2, d), on_chain(2, 3, d), on_chain(3, 4, d), on_chain(4, 5, d + 50), on_chain(5, 6, d)];
+        let parts = [part(1, "filled"), part(2, "orn_claimed"), part(3, "done"), part(4, "claimed"), part(5, "reserved")];
+        // Slot 0: filled, ORN never claimed. Slot 4: time not out. Slot 5: not ours.
+        assert_eq!(release_slots(&chain, &parts, d), vec![0, 5]);
+        assert!(release_slots(&chain, &parts, d - 1).is_empty(), "before the deadline");
+        for state in ["orn_claimed", "claimed", "done"] {
+            assert!(!releasable(Some(state)), "{state}");
+        }
     }
 
     #[test]

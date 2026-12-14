@@ -1646,9 +1646,23 @@ async fn book_orders_fill_in_parts_settle_each_part_and_never_leak_secrets() {
     payments.locks.lock().unwrap().push((seller_orien_id, 8, orien_ledger::Escrow { to: buyer_orien_id, amount: 400 * ORN, hash, until: 305 }));
     let (status, body) = market.ask("POST", &format!("/api/market/books/parts/{part}/fill"), Some(&maya), Some(fill)).await;
     assert_eq!(status, StatusCode::OK, "{body}");
+    // The first SOL claim never lands: the part isn't done, and the claim
+    // is sent again after a while.
+    *chain.lose_claims.lock().unwrap() = true;
     let _ = settle_once(&market.app).unwrap();
     assert_eq!(payments.claimed_locks.lock().unwrap().len(), 1);
+    assert!(chain.paid.lock().unwrap().is_empty());
+    assert_eq!(store_for_tests(&market.app, |s| s.book_part(part).unwrap().unwrap().state), "orn_claimed");
+    *chain.lose_claims.lock().unwrap() = false;
+    let _ = settle_once(&market.app).unwrap();
+    assert_eq!(chain.claims.lock().unwrap().len(), 1, "not sent again at once");
+    *chain.clock.lock().unwrap() += 90;
+    let _ = settle_once(&market.app).unwrap();
     assert_eq!(chain.paid.lock().unwrap().as_slice(), &[(order_pk, seller_sol, SOL / 5)]);
+    assert_eq!(store_for_tests(&market.app, |s| s.book_part(part).unwrap().unwrap().state), "orn_claimed", "done only once it landed");
+    let _ = settle_once(&market.app).unwrap();
+    assert_eq!(store_for_tests(&market.app, |s| s.book_part(part).unwrap().unwrap().state), "done");
+    assert_eq!(payments.claimed_locks.lock().unwrap().len(), 1);
 
     // Ivy takes 200 and never locks: after the part's time it goes back.
     let (status, res) = market
@@ -1656,7 +1670,7 @@ async fn book_orders_fill_in_parts_settle_each_part_and_never_leak_secrets() {
         .await;
     assert_eq!(status, StatusCode::OK, "{res}");
     let ivy_part = res["part"]["id"].as_i64().unwrap();
-    *chain.clock.lock().unwrap() = now_unix + 4 * 3600 + 1;
+    *chain.clock.lock().unwrap() += 4 * 3600 + 1;
     let _ = settle_once(&market.app).unwrap();
     let _ = settle_once(&market.app).unwrap();
     assert_eq!(chain.released.lock().unwrap().len(), 1);
