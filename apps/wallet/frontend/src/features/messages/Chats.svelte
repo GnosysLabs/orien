@@ -120,7 +120,7 @@
         {@const draft = drafts[key]?.body.trim()}
         <div class="chat">
           {#if item.peer && !item.blocked}
-            <button class="face" aria-label={'@' + item.name} onclick={() => profile({ id: item.peer!, name: item.name, picture: item.picture })}>
+            <button class="face" aria-label={'@' + item.name} data-mp-name={item.name} onclick={() => profile({ id: item.peer!, name: item.name, picture: item.picture })}>
               <Avatar name={item.name} file={item.picture} load={picture} size={36}/>
             </button>
           {/if}

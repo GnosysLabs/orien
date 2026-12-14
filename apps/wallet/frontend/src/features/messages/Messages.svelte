@@ -13,8 +13,13 @@
   import Chats from './Chats.svelte';
   import Conversation from './Conversation.svelte';
   import Options from './Options.svelte';
+  import HoverCard from '../community/HoverCard.svelte';
+  import Dialog from '../community/Dialog.svelte';
+  import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
+  import type { CommunityClient } from '../../services/community.ts';
 
-  let { menu, banner, client, exit, mailbox, owner, openPost, names = {} }: {
+  let { menu, banner, client, exit, mailbox, owner, openPost, names = {}, community, feedMemory, viewProfile }: {
+    community?: CommunityClient; feedMemory?: FeedMemory; viewProfile?: (name: string) => void;
     names?: Record<string, string>;
     openPost?: (id: number) => void;
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; client?: Messenger; exit: () => void;
@@ -22,6 +27,11 @@
   } = $props();
   const manageWallets = useWalletSettings();
   const { t, settings } = display();
+  // The small profile card on hover (and its tip, list and card dialogs) uses
+  // the same Community loader; "View profile" goes to the Community page.
+  const cards = untrack(() => community && feedMemory
+    ? setFeed(new FeedState(community, feedMemory, { message: target => void navigate(target), explorer: () => {}, tip: undefined }, settings.language)) : undefined);
+  if (cards && viewProfile) cards.profile = name => viewProfile(name);
   let inbox = $state.raw<Inbox>();
   let selected = $state.raw<ThreadRow>();
   let page = $state.raw<Thread>();
@@ -496,6 +506,7 @@
         </div>
       {/if}
     </main>
+    {#if cards}<HoverCard/>{#if cards.dialog}{#key cards.dialog}<Dialog dialog={cards.dialog}/>{/key}{/if}{/if}
     {#if panel}
       {#key panel}
         <Options {names} {panel} {active} {page} {owner} {viewer} {client} {act} {picture} {changed}

@@ -19,6 +19,8 @@
     let found = known.get(key);
     if (!found) {
       found = (async () => {
+        // Outside the Community page (the chats) the feed has no board yet; read it once.
+        if (!f.board) { const board = await f.call({ kind: 'board' }); if (!board || !('you' in board)) throw 'unavailable'; f.board = board; }
         const profile = await f.call({ kind: 'profile', name });
         return { profile, social: await f.call({ kind: 'social', id: profile.account.id }) };
       })();

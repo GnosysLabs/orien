@@ -296,7 +296,7 @@
         {/if}
         <div class="here-faces">
           {#each faces as person (person.id)}
-            <button title={person.name} aria-label={person.name} onclick={() => open({ kind: 'profile', person })}>
+            <button title={person.name} aria-label={person.name} data-mp-name={person.bot ? undefined : person.name} onclick={() => open({ kind: 'profile', person })}>
               <Avatar name={person.name} file={person.picture} load={picture} size={26}/>
             </button>
           {/each}
@@ -361,7 +361,7 @@
             {#if hasByline}
               <div class="face">{#if !same && message.author}
                 {@const person = message.author}
-                <button disabled={person.bot} aria-label={person.name} onclick={() => open({ kind: 'profile', person })}>
+                <button disabled={person.bot} aria-label={person.name} data-mp-name={person.bot ? undefined : person.name} onclick={() => open({ kind: 'profile', person })}>
                   <Avatar name={person.name} kind={person.bot ? 'room' : 'direct'} file={person.picture} size={28} load={picture}/>
                 </button>
               {/if}</div>
