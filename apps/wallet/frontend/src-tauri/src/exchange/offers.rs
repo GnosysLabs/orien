@@ -1701,7 +1701,9 @@ pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, appro
             .map(|l| l.offer)
             .chain(own_open(&items, owner).filter(|(id, orn)| approval::approved(env.dir, *id, *orn, wallet_file).is_some()).map(|(id, _)| id))
             .collect();
-        tell_ready(env, &items, owner, &approved_offers);
+        if let Ok(device) = device(&mut lists.links) {
+            tell_ready(env, &items, owner, &approved_offers, &device);
+        }
         Ok(views(env.cluster, owner, wallet_file, lists, &mine, &approved_offers))
     })?;
     Ok(Stepped { views, board_problem })
@@ -1957,21 +1959,35 @@ fn own_open<'a>(items: &'a [Value], owner: &'a str) -> impl Iterator<Item = (i64
         .filter_map(|i| Some((i["offer"]["id"].as_i64()?, i["offer"]["orn"].as_u64()?)))
 }
 
-/// Tells the Market which of this wallet's open offers it can lock for by
-/// itself. One it can't (posted before this app, never approved here) is
-/// off the board until approved: a buyer who took it would wait for the
-/// person. Said when it changes (and once per run), not every step.
-fn tell_ready(env: &Env, items: &[Value], owner: &str, approved: &[i64]) {
-    static TOLD: std::sync::Mutex<std::collections::BTreeMap<i64, bool>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
-    for (id, _) in own_open(items, owner) {
-        let ready = approved.contains(&id);
-        let mut told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
-        if told.get(&id) == Some(&ready) {
-            continue;
+/// Tells the Market, as this device, which of this account's open offers
+/// it can lock for by itself, again every minute while it runs. One it
+/// can't is off the board while no device of the seller's says it can: a
+/// buyer who took it would wait for the person. Those are an offer of this
+/// wallet's posted before this app (or on another computer) and never
+/// approved here, and any offer of another wallet of the account, which
+/// this app doesn't step while that wallet isn't the one open.
+fn tell_ready(env: &Env, items: &[Value], owner: &str, approved: &[i64], device: &str) {
+    static TOLD: std::sync::Mutex<std::collections::BTreeMap<i64, (bool, u64)>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+    let open = items.iter().filter(|i| i["selling"].as_bool() == Some(true) && i["offer"]["coin"] == "sol" && i["offer"]["side"] != "buy" && i["offer"]["state"] == "open");
+    for item in open {
+        let Some(id) = item["offer"]["id"].as_i64() else { continue };
+        let ready = item["wallet"].as_str() == Some(owner) && approved.contains(&id);
+        let at = now();
+        {
+            let told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
+            if told.get(&id).is_some_and(|&(said, when)| said == ready && at.saturating_sub(when) < 60) {
+                continue;
+            }
         }
-        // A Market without `ready` (older) refuses it: nothing changes.
-        if env.market.board_post(&format!("swaps/{id}/ready"), json!({ "ready": ready })).is_ok() || ready {
-            told.insert(id, ready);
+        match env.market.board_post(&format!("swaps/{id}/ready"), json!({ "ready": ready, "device": device })) {
+            // Said, or refused by a Market that answered (an older one has
+            // no `ready`): asked again in a minute either way. Not reached:
+            // asked again at the next step, so a blip never leaves an
+            // approved offer off the board.
+            Err(e) if e == crate::exchange_cmd::UNREACHED || e == "signed-out" => {}
+            _ => {
+                TOLD.lock().unwrap_or_else(|e| e.into_inner()).insert(id, (ready, at));
+            }
         }
     }
 }

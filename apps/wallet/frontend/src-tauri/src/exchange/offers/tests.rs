@@ -1428,3 +1428,76 @@ fn an_old_offer_is_off_the_board_until_approved_here() {
     step(&env, &Fake::new(false), &owner, &wallet_file, None, None).unwrap();
     assert_eq!(readies(&board), 2, "back on the board once approved");
 }
+
+/// A board that records what was said of each offer's readiness, and can
+/// be unreachable.
+struct Readies {
+    mine: Value,
+    said: Mutex<Vec<(String, Value)>>,
+    down: Mutex<bool>,
+}
+
+impl Market for Readies {
+    fn register_book_order(&self, _: &str, _: &[String]) -> Result<i64> {
+        Err("no".into())
+    }
+    fn my_book_orders(&self) -> Result<Value> {
+        Err("no".into())
+    }
+    fn reserve_book_part(&self, _: i64, _: &str, _: &str, _: u64) -> Result<Value> {
+        Err("no".into())
+    }
+    fn report_book_fill(&self, _: i64, _: &str, _: u64) -> Result<Value> {
+        Err("no".into())
+    }
+    fn board_get(&self, path: &str) -> Result<Value> {
+        Board { mine: Mutex::new(self.mine.clone()) }.board_get(path)
+    }
+    fn board_post(&self, path: &str, body: Value) -> Result<Value> {
+        if *self.down.lock().unwrap() {
+            return Err(crate::exchange_cmd::UNREACHED.into());
+        }
+        self.said.lock().unwrap().push((path.to_string(), body));
+        Ok(json!({}))
+    }
+}
+
+#[test]
+fn a_ready_that_didnt_get_through_is_said_again_at_the_next_step() {
+    let dir = folder("ready-blip");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let wallet_file = dir.join("test.wallet");
+    approval::approve(&dir, 308, 472, &wallet_file, None);
+    let mine = json!([{ "selling": true, "wallet": owner, "payout": solana::text(&[3; 32]), "offer": { "id": 308, "coin": "sol", "state": "open", "side": "sell", "orn": 472, "lamports": 20 * MIN_LAMPORTS, "created": 100 } }]);
+    let board = Readies { mine, said: Mutex::new(Vec::new()), down: Mutex::new(true) };
+    let chain = Chain::new();
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    step(&env, &Fake::new(false), &owner, &wallet_file, None, None).unwrap();
+    *board.down.lock().unwrap() = false;
+    step(&env, &Fake::new(false), &owner, &wallet_file, None, None).unwrap();
+    let said = board.said.lock().unwrap().clone();
+    assert_eq!(said.len(), 1, "said once it could be: {said:?}");
+    assert_eq!(said[0].1["ready"], true);
+    assert!(said[0].1["device"].as_str().is_some_and(|d| !d.is_empty()), "as this device");
+}
+
+#[test]
+fn another_wallets_open_offer_is_off_the_board_from_this_device() {
+    // The account's other wallet isn't the one open here, so this app
+    // doesn't step it: a take of its offer would wait for nobody.
+    let dir = folder("ready-other-wallet");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let wallet_file = dir.join("test.wallet");
+    let mine = json!([{ "selling": true, "wallet": Hash32([0x77; 32]).to_string(), "payout": solana::text(&[3; 32]), "offer": { "id": 408, "coin": "sol", "state": "open", "side": "sell", "orn": 5, "lamports": 2 * MIN_LAMPORTS, "created": 100 } }]);
+    let board = Readies { mine, said: Mutex::new(Vec::new()), down: Mutex::new(false) };
+    let chain = Chain::new();
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    step(&env, &Fake::new(false), &owner, &wallet_file, None, None).unwrap();
+    let said = board.said.lock().unwrap().clone();
+    assert_eq!(said, vec![("swaps/408/ready".to_string(), said[0].1.clone())]);
+    assert_eq!(said[0].1["ready"], false);
+}
