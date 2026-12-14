@@ -184,7 +184,7 @@
           {:else}Bought <b>{item?.label ?? 'an item'}</b>{/if}
           <div class="meta"><time datetime={date.toISOString()}>{clock.format(date)}</time></div>
         </div>
-        <span class="amount">{row.rays ? '−' + numbers.format(row.rays) : row.from ? 'Gift' : 'Free'}</span>
+        <span class="amount">{row.orn ? '−' + row.orn + ' ORN' : row.rays ? '−' + numbers.format(row.rays) : row.from ? 'Gift' : 'Free'}</span>
       </div>
     {/if}
   {:else}

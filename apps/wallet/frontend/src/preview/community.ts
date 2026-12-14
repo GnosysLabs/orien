@@ -1,5 +1,6 @@
 import { cursor, type CommunityClient, type CommunityRequest, type Face, type Notice, type Person,
-  type Look, type Post, type Results, type Shop, type Social } from '../services/community.ts';
+  type Look, type Post, type Results, type Shop, type ShopOrder, type Social } from '../services/community.ts';
+import { RAYS_WALLET } from '../features/community/shopPay.ts';
 import { items as catalog } from '../features/looks/looks.ts';
 import { ogLink, ogPicture } from './og.ts';
 import { squareGif, tallGif, wideGif } from './gif.ts';
@@ -33,10 +34,14 @@ export function sampleCommunity(
   const shop = (): Shop => ({
     items: catalog.map(i => ({ id: i.id, slot: i.slot, price: i.price, owned: owned.has(i.id), ...(owned.get(i.id) ? { gift_from: owned.get(i.id) } : {}) })),
     worn: Object.values(worn).some(Boolean) ? worn : null, balance: ready, on_hold: earned, free: false, eligible: mode === 'verified',
+    // Main wallet and Savings are verified; Mining isn't, to show what that says.
+    orn: { to: RAYS_WALLET ?? null, per_ray: '1', wallets: mode === 'verified' ? ['sample-main-only', 'sample-savings-only'] : [] },
   });
+  // Orders paid in ORN: the sample network shows each payment on the second look.
+  const orders = new Map<number, ShopOrder & { looks: number }>();
   // What everyone else owns: what they wear, and gifts given to them here.
   const given = new Map<number, Set<string>>(people.map(p => [p.id, new Set(Object.values(p.look ?? {}).filter((id): id is string => !!id))]));
-  const bought: { id: number; item: string; rays: number; at: number; to?: Face | null; from?: Face | null }[] = [
+  const bought: { id: number; item: string; rays: number; orn?: string | null; at: number; to?: Face | null; from?: Face | null }[] = [
     { id: 2, item: 'sign-pisces', rays: 0, at: now - 30 * 3600, from: { name: 'mira' } },
     { id: 1, item: 'name-mint', rays: 60, at: now - 52 * 3600 },
   ];
@@ -163,6 +168,40 @@ export function sampleCommunity(
         bought.unshift({ id: bought.length + 1, item: item.id, rays: item.price, at: Math.floor(Date.now() / 1000),
           to: r.to ? all.find(p => p.id === r.to) : null });
         return shop();
+      }
+      case 'shop_order': {
+        const picked = r.items.map(id => catalog.find(i => i.id === id));
+        if (!picked.length || picked.some(i => !i)) throw 'not-sold';
+        if (!shop().orn!.wallets.includes(r.from)) throw 'pay-wallet';
+        const theirs = r.to ? given.get(r.to) ?? new Set<string>() : undefined;
+        if (picked.some(i => theirs ? theirs.has(i!.id) : owned.has(i!.id))) throw theirs ? 'they-own' : 'you-own';
+        const old = [...orders.values()].find(o => o.from === r.from && o.seq === r.seq && o.status === 'waiting');
+        const total = picked.reduce((sum, i) => sum + i!.price, 0);
+        const person = r.to ? all.find(p => p.id === r.to) : undefined;
+        const order = {
+          id: old?.id ?? orders.size + 1, items: r.items, given: [], to: person ? { id: person.id, name: person.name } : null,
+          from: r.from, seq: r.seq, pay_to: RAYS_WALLET ?? null, amount: String(total * 1e9), orn: String(total),
+          status: 'waiting' as const, paid: null, refund: null, looks: 0,
+        };
+        orders.set(order.id, order);
+        return { order };
+      }
+      case 'shop_paid': {
+        const order = orders.get(r.id);
+        if (!order) throw 'not-found';
+        if (order.status === 'waiting' && ++order.looks >= 2) {
+          const theirs = order.to ? given.get(order.to.id) ?? new Set<string>() : undefined;
+          for (const id of order.items) {
+            const item = catalog.find(i => i.id === id)!;
+            if (theirs) given.set(order.to!.id, theirs.add(id));
+            else { owned.set(id, undefined); worn = { ...worn, [item.slot]: id }; me.look = worn; }
+            bought.unshift({ id: bought.length + 1, item: id, rays: 0, orn: String(item.price), at: Math.floor(Date.now() / 1000),
+              to: order.to ? all.find(p => p.id === order.to!.id) : null });
+          }
+          Object.assign(order, { status: 'done', given: order.items, paid: order.orn });
+        }
+        const { looks: _, ...shown } = order;
+        return { order: shown, shop: shop() };
       }
       case 'wear':
         if (r.item && !owned.has(r.item)) throw 'refused';
