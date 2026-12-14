@@ -28,6 +28,26 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-14',
     products: ['wallet', 'marketplace'],
+    version: '2.0.5',
+    title: 'Orien Wallet 2.0.5: the Orien Exchange is back',
+    changes: [
+      'The Orien Exchange is back, built into the wallet: buy and sell ORN for SOL with an order book, price chart and recent trades. A market buy takes from up to 5 sell offers at once, and a sale can fill several buy orders.',
+      'Swaps run by themselves. The wallet pays from its own Solana wallet, locks and claims on its own, and each step is ticked off when it really happens. There is nothing to send by hand.',
+      'Every swap key comes from your recovery words, so a swap can always be finished or refunded, even after a restore or on another computer.',
+      'Cancel is only offered while it is safe. After that, a swap either finishes or your SOL comes back to you by itself.',
+      'Trading needs the newest Orien Wallet. Sell offers posted before 2.0 were taken down; post them again from 2.0 and they sell while your wallet is open.',
+      'Other exchanges that list ORN are one click away from the Exchange page.',
+      'An Owned tab in the Rays shop shows everything you own, where you can put things on and take them off.',
+      'The Rays shop, its checkout and its messages are now in all 14 languages.',
+      'Red envelopes say why they won’t open, like 1.x did.',
+      'Glowing name colours light up fully, with no dark box cutting off the glow.',
+      'The reaction emoji picker no longer hides under the group chat header.',
+      'Data rain comes back by itself if the Mac clears it while the app is in the background.',
+    ],
+  },
+  {
+    date: '2026-12-14',
+    products: ['wallet', 'marketplace'],
     version: '2.0.4',
     title: 'Orien Wallet 2.0.4',
     changes: [

@@ -133,6 +133,37 @@ yet final when the deadline's checkpoint comes is refused after it, and the
 escrow goes back. Wallets therefore claim as soon as they learn the secret,
 and the deadlines in a swap leave a day between them.
 
+### A lock that reached Orien too late
+
+A lock's `until` is checked against the epoch it is certified in. A wallet
+that signs a lock and then sleeps, or meets a stalled network, may only
+reach the validators once `until` is less than 2 epochs away. They refuse it
+then, and for good, since epochs only go forward.
+
+The wallet has already used that order number's one-time key on the lock,
+and an account's orders go strictly in order. So no other payment from that
+account can be made until the number is freed. Nothing has moved: the ORN
+are still in the account.
+
+Orien Wallet guards against this:
+
+- It sets a book sale's lock to end 3 epochs on, one more than the least.
+- It never signs a lock in an epoch's last 10 minutes.
+
+A lock is then refused only if it reaches the validators 1 h 10 min or more
+after it was signed (1 h 10 min to 2 h, depending on where in its epoch it was
+signed): a computer asleep, or a network stalled. If one is, the
+wallet says so in plain words instead of retrying. The message names this
+section.
+
+Recovery: the network frees a number only when it sees two different
+orders signed under it. They are cancelled at the next checkpoint, and the
+account carries on with a spare key (see epochs.md). Signing that second
+order shows the one-time key twice, which is enough to forge a third
+order at that number while the cancel is pending. So the wallet never does
+it by itself. Freeing a stuck account is a deliberate support step, done
+with the owner. A tool for it is still to be written.
+
 ## Why SHA-256 for the secret
 
 Bitcoin's locks can check SHA-256 but not BLAKE3, and Ethereum checks

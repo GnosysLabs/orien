@@ -67,6 +67,18 @@ fn unfinished(client: &Client, wallet: &Signing, status: &AccountStatus) -> Vec<
     found
 }
 
+/// Said when the wallet's next payment is a lock Orien now refuses.
+pub const STUCK_LOCK: &str = "This wallet signed an ORN lock for a sale that reached Orien too late, so Orien \
+     refuses it, and Orien takes an account's payments strictly in order. Until that is sorted out, this \
+     wallet can't send ORN. Your ORN are safe: nothing has moved. Contact Orien support to free it \
+     (docs/locked-payments.md, \"A lock that reached Orien too late\").";
+
+/// True when `kind` is a lock whose end is now too close for Orien to take
+/// it (`epoch`: the network's current epoch, which only goes up).
+pub(crate) fn too_late(kind: &Kind, epoch: u64) -> bool {
+    matches!(kind, Kind::Lock { until, .. } if *until < epoch + orien_ledger::types::LOCK_EPOCHS.start())
+}
+
 fn explain(error: TransferError) -> String {
     match error {
         TransferError::NotConfirmed { .. } => format!(
@@ -176,6 +188,13 @@ pub(crate) fn send_order_checked(
         wallet.confirm(earlier.order.seq).map_err(|error| error.to_string())?;
     }
 
+    // A lock this wallet signed that reached the network too late: its end
+    // is now closer than Orien allows, so it can never finish, and no other
+    // payment can take its number. Said plainly rather than tried forever.
+    if unfinished.iter().any(|payment| payment.stake == 0 && too_late(&payment.signed.order.kind, client.epoch())) {
+        return Err(STUCK_LOCK.into());
+    }
+
     // Votes for a payment this wallet cannot account for mean its key for
     // this number may be in use elsewhere. Signing now could reuse it.
     if status.locks.iter().any(|lock| !unfinished.iter().any(|payment| payment.digest == *lock)) {
@@ -236,4 +255,18 @@ pub(crate) fn send_order_checked(
         .sign(kind, seq, to, amount, status.signer.as_ref(), &network)
         .map_err(|error| error.to_string())?;
     finish(client, wallet, &signed, false)
+}
+
+#[cfg(test)]
+mod lock_tests {
+    use super::*;
+
+    #[test]
+    fn a_lock_whose_end_is_now_too_close_is_known_as_stuck() {
+        let lock = |until| Kind::Lock { hash: [1; 32], until };
+        assert!(!too_late(&lock(13), 10), "three epochs on: fine");
+        assert!(!too_late(&lock(12), 10), "two epochs on: Orien's least, fine");
+        assert!(too_late(&lock(11), 10), "one epoch on: Orien refuses it for good");
+        assert!(!too_late(&Kind::Payment, 10));
+    }
 }

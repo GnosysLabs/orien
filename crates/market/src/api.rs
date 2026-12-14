@@ -91,6 +91,8 @@ pub struct App {
     max_order_lamports: u64,
     /// Who translates the group chat into readers' languages.
     translator: Arc<crate::translate::Translator>,
+    /// For tests: lookups made after a take is stored fail.
+    fail_after_take: std::sync::atomic::AtomicBool,
 }
 
 /// One email, for App Store review, whose sign-in code never changes and is
@@ -154,6 +156,7 @@ impl App {
             book_chain: None,
             max_order_lamports: crate::orders::DEFAULT_MAX_ORDER_LAMPORTS,
             translator: Arc::new(crate::translate::Translator::Off),
+            fail_after_take: std::sync::atomic::AtomicBool::new(false),
         })
     }
 
@@ -570,10 +573,12 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/swaps/mine", get(my_swaps))
         .route("/api/market/swaps/{id}/take", post(take_swap))
         .route("/api/market/swaps/{id}/close", post(close_swap))
+        .route("/api/market/swaps/{id}/release", post(release_take))
         .route("/api/market/swaps/{id}/add", post(add_to_swap))
         .route("/api/market/swaps/{id}/merge", post(merge_swaps))
         .route("/api/market/swaps/{id}/offer", post(swap_offer_code))
         .route("/api/market/swaps/{id}/run", post(run_swap))
+        .route("/api/market/swaps/{id}/ready", post(ready_swap))
         .route("/api/market/swaps/{id}/reply", post(swap_reply_code))
         .route("/api/market/swaps/{id}/finish", post(finish_swap))
         .route("/api/market/orders", post(post_funded_order))
@@ -585,6 +590,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/books/mine", get(my_book_orders))
         .route("/api/market/books/{id}/reserve", post(reserve_book_part))
         .route("/api/market/books/parts/{id}/fill", post(fill_book_part))
+        .route("/api/market/books/parts/{id}/abandon", post(abandon_book_part))
         .route("/api/market/reports", post(report))
         .route("/api/market/contact", post(contact))
         .route("/api/market/t", post(ping))
@@ -1337,14 +1343,40 @@ fn short_of(spendable: &HashMap<String, u64>, wallet: &Option<String>, orn: u64)
 
 /// While this file exists the exchange takes nothing new: no offers, buy
 /// orders or parts. What is already under way still finishes, and open
-/// orders can still be cancelled.
+/// orders can still be cancelled. Accounts listed in it, one account number
+/// or name per line (`#` starts a comment), are let through for testing.
 const EXCHANGE_CLOSED: &str = "/var/lib/orien-market/exchange-closed";
 
-fn exchange_open() -> Result<(), Failure> {
-    if std::path::Path::new(EXCHANGE_CLOSED).exists() {
-        return Err(Failure::Refused("The exchange is closed. Open orders can still be cancelled, and anything already under way finishes.".into()));
+const CLOSED_MESSAGE: &str = "The exchange is closed. Open orders can still be cancelled, and anything already under way finishes.";
+
+/// Whether `list` (the closed file's text) names this account, by number or by name.
+fn on_the_list(list: &str, id: i64, name: &str) -> bool {
+    list.lines().map(|line| line.split('#').next().unwrap_or("").trim()).filter(|line| !line.is_empty()).any(|line| {
+        line.parse::<i64>().is_ok_and(|n| n == id) || line.eq_ignore_ascii_case(name)
+    })
+}
+
+/// The closed switch at `path` for whoever `who` finds: open when the file is
+/// absent, otherwise only for an account the file lists.
+fn exchange_gate(path: &std::path::Path, who: impl FnOnce() -> Option<(i64, String)>) -> Result<(), Failure> {
+    let list = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        // A file that cannot be read keeps the exchange closed.
+        Err(_) => String::new(),
+    };
+    match who() {
+        Some((id, name)) if on_the_list(&list, id, &name) => Ok(()),
+        _ => Err(Failure::Refused(CLOSED_MESSAGE.into())),
     }
-    Ok(())
+}
+
+fn exchange_open(app: &App, headers: &HeaderMap) -> Result<(), Failure> {
+    exchange_gate(std::path::Path::new(EXCHANGE_CLOSED), || {
+        let id = app.signed_in(headers).ok()?;
+        let name = app.store.lock().unwrap().account(id).ok().flatten()?.name;
+        Some((id, name))
+    })
 }
 
 async fn open_swaps(State(app): State<Arc<App>>, Query(board): Query<Board>) -> Answer {
@@ -1418,7 +1450,10 @@ async fn open_swaps(State(app): State<Arc<App>>, Query(board): Query<Board>) -> 
     if want_buys && let Some(chain) = app.book_chain.as_ref() {
         let books = app.store.lock().unwrap().open_book_orders()?;
         let filler = chain.filler().map(|f| orien_swap::solana::text(&f));
-        for o in books {
+        // Only orders that can still hold a part long enough to sell into.
+        let window = crate::books::fill_window(app.payments.epoch_seconds());
+        let at = store::now() as i64;
+        for o in books.into_iter().filter(|o| crate::books::fillable(o.max_fill_window, o.expiry, at, window)) {
             offers.push(json!({
                 "id": o.id,
                 "seller": o.buyer,
@@ -1462,7 +1497,7 @@ async fn open_swaps(State(app): State<Arc<App>>, Query(board): Query<Board>) -> 
 }
 
 async fn post_swap(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<NewSwap>) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let account = app.signed_in(&headers)?;
     let side = request.side.as_deref().unwrap_or("sell");
     let coin = request.coin.as_deref().unwrap_or("btc");
@@ -1507,7 +1542,7 @@ struct AddToSwap {
 
 /// More ORN on one of the seller's open SOL sell orders, at its price.
 async fn add_to_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<AddToSwap>) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let account = app.signed_in(&headers)?;
     let offer = app.store.lock().unwrap().add_to_offer(account, id, request.orn, request.lamports).map_err(refused)?;
     Ok(Json(json!({ "offer": offer })).into_response())
@@ -1520,7 +1555,7 @@ struct MergeSwaps {
 
 /// Two of the seller's open SOL sell orders at one price made one.
 async fn merge_swaps(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<MergeSwaps>) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let account = app.signed_in(&headers)?;
     let offer = app.store.lock().unwrap().merge_offers(account, id, request.from).map_err(refused)?;
     Ok(Json(json!({ "offer": offer })).into_response())
@@ -1569,7 +1604,7 @@ struct Take {
 }
 
 async fn take_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, body: Option<Json<Take>>) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let account = app.signed_in(&headers)?;
     let request = body.map(|Json(b)| b).unwrap_or_default();
     // A wallet on older swap rules would refuse a newer seller's shorter
@@ -1607,8 +1642,9 @@ async fn take_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pa
         let (swap, buyer_email, taker_name) = {
             let store = app.store.lock().unwrap();
             let swap = store.take_buy_swap(account, id, payout, &seller_wallet).map_err(refused)?;
-            let email = store.email_of(swap.offer.seller)?;
-            let taker_name = store.account(account)?.map(|a| a.name).unwrap_or_default();
+            // The take is stored: nothing after it may turn it into an error.
+            let email = app.after_take(id, "the buyer's email", store.email_of(swap.offer.seller)).flatten();
+            let taker_name = app.after_take(id, "the taker's name", store.account(account)).flatten().map(|a| a.name).unwrap_or_default();
             (swap, email, taker_name)
         };
         app.tell(crate::push::Event {
@@ -1633,6 +1669,9 @@ async fn take_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pa
     // Only the seller's wallet can lock the ORN: without it open, the buyer
     // would wait for nothing.
     if !online {
+        if app.store.lock().unwrap().not_ready(id).unwrap_or(false) {
+            return Err(Failure::Refused("The seller hasn't approved this offer in their Orien Wallet yet, so it can't be taken right now.".into()));
+        }
         return Err(Failure::Refused("The seller's Orien Wallet isn't open right now, so this swap can't start. Try again later.".into()));
     }
     if let Some(w) = &wallet {
@@ -1650,8 +1689,10 @@ async fn take_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pa
             })?,
         };
         let swap = store.take_swap_part(account, id, &address, request.orn).map_err(refused)?;
-        let email = store.email_of(swap.offer.seller)?;
-        let taker = store.account(account)?.map(|a| a.name).unwrap_or_default();
+        // The take is stored: an error now would make the wallet drop it and
+        // leave the seller locking for nobody, so the rest is best-effort.
+        let email = app.after_take(id, "the seller's email", store.email_of(swap.offer.seller)).flatten();
+        let taker = app.after_take(id, "the taker's name", store.account(account)).flatten().map(|a| a.name).unwrap_or_default();
         (swap, email, taker)
     };
     app.tell(crate::push::Event {
@@ -1683,6 +1724,27 @@ struct Close {
     /// The seller's wallet could not lock a taken offer, being short of ORN.
     #[serde(default)]
     short: bool,
+}
+
+/// The buyer drops a sell offer they took, before the seller's wallet locks.
+async fn release_take(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+    let account = app.signed_in(&headers)?;
+    let seller = {
+        let store = app.store.lock().unwrap();
+        let seller = store.swap_offer(id)?.map(|o| o.seller);
+        store.release_take(account, id).map_err(refused)?;
+        seller
+    };
+    if let Some(seller) = seller {
+        app.tell(crate::push::Event {
+            account: seller,
+            address: None,
+            body: "The buyer cancelled before your ORN were locked. Nothing was locked or paid.".into(),
+            kind: "swap",
+            open: json!({ "swap": id }),
+        });
+    }
+    Ok(Json(json!({ "released": true })).into_response())
 }
 
 async fn close_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, body: Option<Json<Close>>) -> Answer {
@@ -1720,8 +1782,9 @@ async fn swap_offer_code(State(app): State<Arc<App>>, headers: HeaderMap, Path(i
         } else {
             (swap.taker, swap.offer.seller_name.clone())
         };
+        // The code is stored: the email is best-effort.
         let email = match buyer_id {
-            Some(buyer) => store.email_of(buyer)?,
+            Some(buyer) => app.after_take(id, "the buyer's email", store.email_of(buyer)).flatten(),
             None => None,
         };
         (swap, buyer_id, seller_name, email)
@@ -1771,6 +1834,21 @@ fn trimmed(units: u64, places: u32) -> String {
 fn bitcoin_amount(sats: u64) -> String {
     let (whole, fraction) = (sats / 100_000_000, sats % 100_000_000);
     if fraction == 0 { whole.to_string() } else { format!("{whole}.{}", format!("{fraction:08}").trim_end_matches('0')) }
+}
+
+#[derive(Deserialize)]
+struct Ready {
+    ready: bool,
+    /// The device saying it, as in `run`.
+    #[serde(default)]
+    device: String,
+}
+
+/// The seller's wallet says whether it can lock for an open offer by itself.
+async fn ready_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<Ready>) -> Answer {
+    let seller = app.signed_in(&headers)?;
+    app.store.lock().unwrap().set_ready(seller, id, &request.device, request.ready).map_err(refused)?;
+    Ok(Json(json!({ "ok": true })).into_response())
 }
 
 /// One of the seller's devices asks to run a taken offer: whether it may.
@@ -1837,7 +1915,7 @@ struct NewFundedOrder {
 }
 
 async fn post_funded_order(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<NewFundedOrder>) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let buyer = app.signed_in(&headers)?;
     let Some(chain) = app.order_chain.clone() else {
         return Err(Failure::Refused("Funded buy orders are not enabled on this server yet.".into()));
@@ -1889,7 +1967,7 @@ async fn reserve_funded_order(
     Path(id): Path<i64>,
     Json(request): Json<ReserveFundedOrder>,
 ) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let seller = app.signed_in(&headers)?;
     let Some(chain) = app.order_chain.clone() else {
         return Err(Failure::Refused("Funded buy orders are not enabled on this server yet.".into()));
@@ -2079,7 +2157,7 @@ struct NewBookOrder {
 }
 
 async fn post_book_order(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<NewBookOrder>) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let buyer = app.signed_in(&headers)?;
     let Some(chain) = app.book_chain.clone() else {
         return Err(Failure::Refused("Buy orders that fill in parts are not enabled on this server yet.".into()));
@@ -2131,7 +2209,7 @@ struct ReserveBookPart {
 }
 
 async fn reserve_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<ReserveBookPart>) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let seller = app.signed_in(&headers)?;
     let Some(chain) = app.book_chain.clone() else {
         return Err(Failure::Refused("Buy orders that fill in parts are not enabled on this server yet.".into()));
@@ -2147,7 +2225,8 @@ async fn reserve_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path
         .await
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(refused)?;
-    let order = app.store.lock().unwrap().book_order(id)?;
+    // The part is stored and on Solana: the order is best-effort.
+    let order = app.after_take(id, "the order", app.store.lock().unwrap().book_order(id)).flatten();
     Ok(Json(json!({ "part": part, "order": order })).into_response())
 }
 
@@ -2176,11 +2255,11 @@ async fn fill_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id
     let lock_seq = request.lock_seq;
     let worker = app.clone();
     let checked = part.clone();
-    tokio::task::spawn_blocking(move || crate::books::check_lock(&worker, chain.as_ref(), &checked, &lock_id, lock_seq))
+    let until = tokio::task::spawn_blocking(move || crate::books::check_lock(&worker, chain.as_ref(), &checked, &lock_id, lock_seq))
         .await
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(refused)?;
-    let filled = app.store.lock().unwrap().book_part_locked(id, seller, &lock_from, lock_seq).map_err(refused)?;
+    let filled = app.store.lock().unwrap().book_part_locked(id, seller, &lock_from, lock_seq, Some(until)).map_err(refused)?;
     // Settle at once rather than at the next tick.
     let background = app.clone();
     tokio::spawn(async move {
@@ -2189,6 +2268,15 @@ async fn fill_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id
         price_finished_orders(&background).await;
     });
     Ok(Json(json!({ "part": filled })).into_response())
+}
+
+/// The seller's wallet gave up a part it reserved and never locked ORN for:
+/// the part is freed at once here (on Solana it goes back to the order at
+/// its deadline, when the settler releases it).
+async fn abandon_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+    let seller = app.signed_in(&headers)?;
+    let part = app.store.lock().unwrap().abandon_book_part(id, seller).map_err(refused)?;
+    Ok(Json(json!({ "part": part })).into_response())
 }
 
 #[derive(Deserialize)]
@@ -2814,6 +2902,29 @@ async fn open_listing(
 }
 
 impl App {
+    /// A step after a take (or reserve) is stored: its failure is logged and
+    /// never answered as an error, which the wallet would read as a refusal.
+    fn after_take<T>(&self, id: i64, what: &str, step: anyhow::Result<T>) -> Option<T> {
+        let step = if self.fail_after_take.load(std::sync::atomic::Ordering::Relaxed) {
+            Err(anyhow::anyhow!("failing for tests"))
+        } else {
+            step
+        };
+        match step {
+            Ok(value) => Some(value),
+            Err(e) => {
+                eprintln!("swap #{id}: stored, but cannot read {what}: {e:#}");
+                None
+            }
+        }
+    }
+
+    /// For tests: makes every lookup after a take is stored fail.
+    #[doc(hidden)]
+    pub fn fail_lookups_after_take_for_tests(&self, on: bool) {
+        self.fail_after_take.store(on, std::sync::atomic::Ordering::Relaxed);
+    }
+
     /// For tests: a fresh sign-in code for `email`, as if it had been sent.
     #[doc(hidden)]
     pub fn code_for_tests(&self, email: &str) -> String {
@@ -2857,4 +2968,56 @@ fn rand_bytes() -> [u8; 16] {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes).expect("the system makes random numbers");
     bytes
+}
+
+#[cfg(test)]
+mod closed_tests {
+    use super::*;
+
+    fn temp(name: &str, text: Option<&str>) -> std::path::PathBuf {
+        let path = std::env::temp_dir().join(format!("orien-closed-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        if let Some(text) = text {
+            std::fs::write(&path, text).unwrap();
+        }
+        path
+    }
+
+    #[test]
+    fn no_file_means_open_for_everyone() {
+        let path = temp("none", None);
+        assert!(exchange_gate(&path, || None).is_ok());
+        assert!(exchange_gate(&path, || Some((5, "anyone".into()))).is_ok());
+    }
+
+    #[test]
+    fn an_empty_file_closes_it_for_everyone() {
+        let path = temp("empty", Some(""));
+        assert!(exchange_gate(&path, || Some((5, "anyone".into()))).is_err());
+        assert!(exchange_gate(&path, || None).is_err());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn listed_accounts_get_through_by_number_or_name_and_others_do_not() {
+        let path = temp("list", Some("# testers\n42\n  Alice  # the founder\n\nbob\n"));
+        assert!(exchange_gate(&path, || Some((42, "x".into()))).is_ok());
+        assert!(exchange_gate(&path, || Some((7, "alice".into()))).is_ok());
+        assert!(exchange_gate(&path, || Some((8, "BOB".into()))).is_ok());
+        assert!(exchange_gate(&path, || Some((43, "carol".into()))).is_err());
+        // Part of a name or a number is not enough, and nobody signed in is refused.
+        assert!(exchange_gate(&path, || Some((4, "ali".into()))).is_err());
+        assert!(exchange_gate(&path, || Some((2, "x".into()))).is_err());
+        assert!(exchange_gate(&path, || None).is_err());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_keeps_it_closed() {
+        // A directory where the file should be: reading it fails, so nobody gets in.
+        let dir = std::env::temp_dir().join(format!("orien-closed-{}-dir", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(exchange_gate(&dir, || Some((1, "anyone".into()))).is_err());
+        let _ = std::fs::remove_dir(&dir);
+    }
 }

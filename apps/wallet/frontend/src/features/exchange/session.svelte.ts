@@ -1,0 +1,146 @@
+import { errorText, findOrder, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order, type SellOffer } from '../../services/exchange.ts';
+import { isFrame, isMoney, mergeTrades, parseRates, parseSales, parseTrades, type Frame, type Money, type Rates, type Sale, type Trade } from '../../services/market.ts';
+
+const saved = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
+const save = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not kept */ } };
+
+/** What the Orien Exchange screen knows: the order book, the market's prices and trades, and this wallet's orders. */
+export class ExchangeSession {
+  book = $state.raw<Book>();
+  mine = $state.raw<Mine>();
+  /** Sell offers the market lists; shown, not taken. */
+  sales = $state.raw<Sale[]>([]);
+  /** Standing sell offers on the book, this wallet's own among them. */
+  offers = $state.raw<SellOffer[]>([]);
+  /** Whether the engine has answered for the offers; until then the market's own listing stands in. */
+  offersKnown = $state(false);
+  /** SOL's price in each currency the market knows. */
+  rates = $state.raw<Rates>({});
+  /** Finished trades, newest first. */
+  trades = $state.raw<Trade[]>([]);
+  /** Whether older trades can still be asked for. */
+  more = $state(false);
+  /** Whether the market has answered at all. */
+  marketKnown = $state(false);
+  /** SOL the wallet found and returned by itself; shown once until dismissed. */
+  recovered = $state.raw<{ sol: string; to: string }>();
+  problem = $state('');
+  loading = $state(false);
+  /** The order whose page is open. */
+  paying = $state<string>();
+  /** The money prices are shown in, and the chart's candle length, kept on this device. */
+  money = $state<Money>(isMoney(saved('ex-cur')) ? saved('ex-cur') as Money : 'usd');
+  frame = $state<Frame>(isFrame(saved('ex-chart-tf')) ? saved('ex-chart-tf') as Frame : '1h');
+  private poller: Poller;
+  constructor(readonly service: OrienExchange) {
+    // Last time's prices and trades show at once, before the first answer arrives.
+    try {
+      const kept = JSON.parse(saved('ex-last') ?? 'null') as { trades?: Trade[]; sales?: Sale[]; rates?: Rates } | null;
+      if (kept && Array.isArray(kept.trades) && Array.isArray(kept.sales) && kept.rates && typeof kept.rates === 'object') {
+        this.trades = kept.trades; this.sales = kept.sales; this.rates = kept.rates; this.marketKnown = true;
+      }
+    } catch { /* nothing kept */ }
+    this.poller = new Poller(() => this.read(), undefined, () => document.hidden);
+  }
+
+  setMoney(money: Money) { this.money = money; save('ex-cur', money); }
+  setFrame(frame: Frame) { this.frame = frame; save('ex-chart-tf', frame); }
+  dismissRecovered() { this.recovered = undefined; }
+  private quick: ReturnType<typeof setInterval> | undefined;
+  private again = () => { void this.poller.tick(); };
+  start() {
+    this.poller.start();
+    // Signing in happens elsewhere in the app: look again on coming back, and quickly while signed out.
+    window.addEventListener('focus', this.again);
+    document.addEventListener('visibilitychange', this.again);
+    this.quick = setInterval(() => { if (recheckDelay(this.signedIn) !== null) this.again(); }, 3_000);
+    // While a swap or order is under way, its checklist follows every step: the orders are read
+    // every 2 seconds (the wallet steps them in the background and answers at once).
+    this.follow = setInterval(() => { if (this.moving && !document.hidden) void this.readMine(); }, 2_000);
+  }
+  private follow: ReturnType<typeof setInterval> | undefined;
+  private reading = false;
+  private get moving() { return this.orders.some(o => !['done', 'cancelled', 'open'].includes(o.stage)); }
+  private async readMine() {
+    if (this.reading) return;
+    this.reading = true;
+    try {
+      const mine = await this.service.mine();
+      this.mine = mine;
+      if (mine.recovered) this.recovered = mine.recovered;
+    } catch { /* the full read says what failed */ } finally { this.reading = false; }
+  }
+  stop() {
+    this.poller.stop();
+    window.removeEventListener('focus', this.again);
+    document.removeEventListener('visibilitychange', this.again);
+    if (this.quick) clearInterval(this.quick);
+    if (this.follow) clearInterval(this.follow);
+    this.quick = undefined; this.follow = undefined;
+  }
+  /** One read now, unless one is already running. */
+  refresh() { return this.poller.tick(); }
+
+  // Each answer is shown the moment it arrives: the orders step through Solana and can be slow,
+  // and they must not hold back the book, the prices and the chart.
+  private async read() {
+    this.loading = true;
+    let failed: unknown = null;
+    let usd: number | null = null;
+    const rate = (page: { solana?: unknown } | null) => { this.rates = parseRates(page?.solana, usd); };
+    try {
+      await Promise.allSettled([
+        this.service.mine().then(
+          mine => { this.mine = mine; if (mine.recovered) this.recovered = mine.recovered; },
+          reason => { failed ??= reason; }),
+        this.service.book().then(
+          book => { this.book = book; usd = book.solUsd; if (!this.marketKnown && usd) this.rates = parseRates(null, usd); },
+          reason => { failed = reason; }),
+        this.service.offers().then(
+          offers => { this.offers = Array.isArray(offers) ? offers : []; this.offersKnown = true; },
+          () => {}),
+        this.service.market('swaps?coins=sol&sides=sell').then(
+          value => {
+            const page = value as { offers?: unknown; solana?: unknown } | null;
+            this.sales = parseSales(page?.offers);
+            rate(page);
+            this.marketKnown = true;
+          }, () => {}),
+        this.service.market('swaps/history').then(value => {
+          const page = value as { swaps?: unknown; more?: unknown } | null;
+          const first = !this.trades.length;
+          this.trades = mergeTrades(this.trades, parseTrades(page?.swaps));
+          if (first) this.more = !!page?.more;
+        }, () => {}),
+      ]);
+      if (this.marketKnown) save('ex-last', JSON.stringify({ trades: this.trades.slice(0, 400), sales: this.sales, rates: this.rates }));
+      // The orders and the book matter most: say what failed of them.
+      this.problem = failed !== null ? errorText(failed) : (this.mine?.problem ? errorText(this.mine.problem) : '');
+    } finally { this.loading = false; }
+  }
+
+  /** Older trades, a page more. */
+  async olderTrades() {
+    const last = this.trades[this.trades.length - 1];
+    if (!last) return;
+    try {
+      const page = await this.service.market('swaps/history?before=' + last.at) as { swaps?: unknown; more?: unknown } | null;
+      this.trades = mergeTrades(this.trades, parseTrades(page?.swaps));
+      this.more = !!page?.more;
+    } catch { this.more = false; }
+  }
+
+  /** Look until a just-made order shows up in the list. */
+  async untilKnown(id: string) {
+    for (let i = 0; i < 6 && !this.order(id); i++) {
+      if (i) await new Promise(r => setTimeout(r, 1500));
+      await this.refresh();
+    }
+  }
+
+  /** This wallet's own standing offers. */
+  get myOffers(): SellOffer[] { return this.offers.filter(o => o.mine); }
+  get orders(): Order[] { return this.mine?.orders ?? []; }
+  order = (id: string | undefined) => findOrder(this.orders, id);
+  get signedIn() { return this.book ? this.book.signedIn : this.mine?.signedIn ?? true; }
+}

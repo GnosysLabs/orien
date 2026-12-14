@@ -9,6 +9,9 @@ use apps as miniapps;
 use apps::profile_dir as folder;
 mod alerts;
 #[allow(dead_code)]
+#[path = "../../../src/approval.rs"]
+mod approval;
+#[allow(dead_code)]
 #[path = "../../../src/biometric.rs"]
 mod biometric;
 mod bridge;
@@ -43,6 +46,8 @@ mod board {
 mod contacts;
 #[path = "../../../src/exchanges.rs"]
 mod exchanges;
+mod exchange;
+mod exchange_cmd;
 mod explorer;
 mod firefox;
 #[path = "../../../src/large_pages.rs"]
@@ -124,6 +129,16 @@ impl Session {
         }
         Ok(())
     }
+}
+
+/// The open session's generation and selected wallet, while the wallet is
+/// open (not locked): what background work may act for.
+pub(crate) fn unlocked_wallet(app: &AppHandle) -> Option<(u64, String)> {
+    let state = session(app);
+    if !state.open {
+        return None;
+    }
+    state.payment_owner.clone().map(|owner| (state.generation, owner))
 }
 
 fn session(app: &AppHandle) -> std::sync::MutexGuard<'_, Session> {
@@ -340,6 +355,9 @@ fn main() {
         }));
     #[cfg(feature = "live")]
     let (builder, context) = live::configure(builder, context);
+    // Exchange notifications on Windows (`alerts::tell`).
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_notification::init());
 
     builder
         .manage(Mutex::new(Session::default()))
@@ -417,6 +435,21 @@ fn main() {
             payments::refresh_contacts,
             payments::find_recipients,
             payments::recipient_pictures,
+            exchange_cmd::exchange_book,
+            exchange_cmd::exchange_market,
+            exchange_cmd::exchange_mine,
+            exchange_cmd::exchange_buy,
+            exchange_cmd::exchange_sell,
+            exchange_cmd::exchange_finish,
+            exchange_cmd::exchange_cancel,
+            exchange_cmd::exchange_offers,
+            exchange_cmd::exchange_post_offer,
+            exchange_cmd::exchange_take_offer,
+            exchange_cmd::exchange_cancel_offer,
+            exchange_cmd::exchange_finish_offer,
+            exchange_cmd::exchange_plan_buy,
+            exchange_cmd::exchange_update,
+            exchange_cmd::exchange_alert_language,
             stake::staking_now,
             stake::staking_validators,
             stake::staking_check,

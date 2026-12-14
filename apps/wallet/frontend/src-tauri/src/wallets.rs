@@ -361,7 +361,7 @@ fn create(
     Ok(address)
 }
 
-fn cache_address(root: &Path, wallet: &Wallet) -> Result<solana::Keypair, String> {
+pub(crate) fn cache_address(root: &Path, wallet: &Wallet) -> Result<solana::Keypair, String> {
     let key = solana::Keypair::from_secret(&wallet.solana_devnet_secret());
     let dir = root.join("solana-devnet-addresses-v1");
     fs::create_dir_all(&dir)

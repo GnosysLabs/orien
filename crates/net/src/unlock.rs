@@ -406,6 +406,15 @@ impl Signing {
         }
     }
 
+    /// Re-reads the wallet's orders, as another copy may have signed since
+    /// this one was opened. Call it holding the wallet folder's lock.
+    pub fn reload(&mut self) -> Result<()> {
+        match self {
+            Signing::Here(wallet) => wallet.reload(),
+            Signing::Unlocked { .. } => self.refresh(),
+        }
+    }
+
     /// Re-reads the wallet's state from the session after it changed there.
     fn refresh(&mut self) -> Result<()> {
         if let Signing::Unlocked { session, info, .. } = self {

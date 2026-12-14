@@ -352,6 +352,77 @@ pub(crate) fn open_wallet(
     unlock(app, generation, profile, prompt, false).map(|(wallet, _)| wallet)
 }
 
+
+/// The first password source that has one: typed, then this session's (Windows),
+/// then the device's (ORN enrollment), then 1.x's biometric entry. An empty
+/// entry from a closer source is an opt-out and hides the farther ones; it
+/// resolves to none. Pure, so the order is tested.
+pub(crate) fn resolve_password(
+    typed: Option<Zeroizing<String>>,
+    session: Option<Zeroizing<String>>,
+    device: Option<Zeroizing<String>>,
+    biometric: Option<Zeroizing<String>>,
+) -> Option<Zeroizing<String>> {
+    typed
+        .or(session)
+        .or(device)
+        .or(biometric)
+        .filter(|password| !password.is_empty())
+}
+
+/// Reads every place a remembered wallet password can live, in the order an
+/// ORN payment uses. `devices` is false for actions that keep the old policy.
+pub(crate) fn password_sources(
+    app: &AppHandle,
+    generation: u64,
+    profile: &Profile,
+    owner: &str,
+    typed: Option<Zeroizing<String>>,
+    devices: bool,
+) -> Result<Option<Zeroizing<String>>> {
+    #[cfg(not(windows))]
+    let _ = generation;
+    if typed.as_ref().is_some_and(|p| !p.is_empty()) {
+        return Ok(resolve_password(typed, None, None, None));
+    }
+    #[cfg(windows)]
+    let session = if devices {
+        let state = crate::session(app);
+        state.check(generation)?;
+        state.payment_unlock.password(owner, &profile.file)
+    } else {
+        None
+    };
+    #[cfg(not(windows))]
+    let session = None;
+    let device = if devices && session.is_none() {
+        payment_auth::after_approval(app, owner, &profile.file)
+    } else {
+        None
+    };
+    let biometric = (biometric::enabled(&profile.file))
+        .then(|| biometric::kept_password(&profile.file).map(Zeroizing::new))
+        .flatten();
+    Ok(resolve_password(None, session, device, biometric))
+}
+
+/// Saves a password the person chose to remember (this session or this
+/// device), the same way after a payment or an exchange action.
+pub(crate) fn keep_password(
+    app: &AppHandle,
+    generation: u64,
+    owner: &str,
+    profile: &Profile,
+    choice: Remember,
+    password: &str,
+) -> bool {
+    let _ = generation;
+    match choice {
+        Remember::Never => false,
+        Remember::Device => payment_auth::save(app, owner, &profile.file, password),
+    }
+}
+
 type Enrollment = (Remember, Zeroizing<String>);
 
 fn unlock(
@@ -365,27 +436,10 @@ fn unlock(
     let owner = profile.address.to_string();
     // Only the reviewed ORN path may use its own enrollment. Other actions
     // retain the previous password policy, including legacy Mac opt-ins.
-    let saved = if orn_payment {
+    if orn_payment {
         crate::session(app).check_payment(generation, &owner)?;
-        #[cfg(windows)]
-        let session_password = {
-            let state = crate::session(app);
-            state.check(generation)?;
-            state.payment_unlock.password(&owner, &profile.file)
-        };
-        #[cfg(not(windows))]
-        let session_password = None;
-        session_password.or_else(|| payment_auth::after_approval(app, &owner, &profile.file))
-    } else {
-        None
-    };
-    let saved = saved.or_else(|| {
-        if biometric::enabled(&profile.file) {
-            biometric::kept_password(&profile.file).map(Zeroizing::new)
-        } else {
-            None
-        }
-    });
+    }
+    let saved = password_sources(app, generation, profile, &owner, None, orn_payment)?;
     check_session(app.clone(), generation)?;
     // An empty ORN entry opts out of an existing 1.x Keychain enrollment.
     let saved = saved.filter(|password| !password.is_empty());
@@ -655,10 +709,7 @@ pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Re
             .is_ok();
         let kept = still_selected
             && current(&task, generation, &owner).is_ok_and(|p| p.file == profile.file)
-            && match choice {
-                Remember::Never => false,
-                Remember::Device => payment_auth::save(&task, &owner, &profile.file, &password),
-            };
+            && keep_password(&task, generation, &owner, &profile, choice, &password);
         if !kept {
             warning =
                 Some("Payment final. Wallet password could not be saved for future approvals.");
@@ -1067,6 +1118,21 @@ pub async fn recipient_pictures(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn password_source_order() {
+        use super::resolve_password as pick;
+        use zeroize::Zeroizing as Z;
+        let some = |s: &str| Some(Z::new(s.to_string()));
+        let got = |p: Option<Z<String>>| p.map(|p| p.to_string());
+        assert_eq!(got(pick(some("t"), some("s"), some("d"), some("b"))), Some("t".into()));
+        assert_eq!(got(pick(None, some("s"), some("d"), some("b"))), Some("s".into()));
+        assert_eq!(got(pick(None, None, some("d"), some("b"))), Some("d".into()));
+        assert_eq!(got(pick(None, None, None, some("b"))), Some("b".into()));
+        assert_eq!(got(pick(None, None, None, None)), None);
+        // An empty device entry is an opt-out of the 1.x entry.
+        assert_eq!(got(pick(None, None, some(""), some("b"))), None);
+    }
+
     use super::*;
     use orien_crypto::{Hash32, ots};
     use orien_ledger::{Order, Signature};
