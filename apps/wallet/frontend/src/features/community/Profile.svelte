@@ -35,15 +35,17 @@
 
 {#if !details}
   <div class="hero" class:mini>
-    {#if mini && p.banner}<div class="banner"><Picture file={p.banner} load={f.picture}/></div>{/if}
-    <div class="line wrap" class:actions={!mini}>
-      {#if mini}
-        <Avatar name={p.name} file={p.picture} size={52} load={f.picture}/>
-        <div class="grow">
-          <h2>{p.name}</h2>
-          {#if p.created}<small>Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>{/if}
-        </div>
-      {/if}
+    {#if mini}
+      <div class="top">
+        <div class="banner">{#if p.banner}<Picture file={p.banner} load={f.picture}/>{/if}</div>
+        <div class="face"><Avatar name={p.name} file={p.picture} size={64} load={f.picture}/></div>
+      </div>
+      <div class="who">
+        <h2>{p.name}</h2>
+        {#if p.created}<small>Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>{/if}
+      </div>
+    {/if}
+    <div class="line wrap" class:actions={!mini} class:minibar={mini}>
       {#if p.id !== f.you?.id}
         {#if social}
           <button class="action" disabled={f.pending['follow'+p.id]} onclick={() => f.follow(p,!social?.you_follow,social)}>
@@ -144,7 +146,15 @@
   .hero .actions { gap: 5px; }
   .actions .action { min-height: 30px; font-size: 12px; padding: 0 8px; }
   .joined { display: block; margin-top: 9px; }
-  .banner { height: 105px; border-radius: 9px; overflow: hidden; margin-bottom: 14px; }
+  .hero.mini { padding: 0 16px 16px; }
+  .top { position: relative; margin: 0 -16px; padding-bottom: 32px; }
+  .banner { height: 96px; overflow: hidden; background: linear-gradient(135deg, var(--selected), var(--panel)); }
+  .face { position: absolute; left: 16px; bottom: 0; border-radius: 50%; box-shadow: 0 0 0 4px var(--rail); line-height: 0; }
+  .who { margin: 8px 0 12px; min-width: 0; }
+  .who h2 { overflow-wrap: anywhere; }
+  .who small { display: block; margin-top: 2px; }
+  .minibar { gap: 6px; }
+  .minibar .action { min-height: 30px; font-size: 12px; padding: 0 12px; }
   .hero h2 { font-size: 19px; }
   p { margin-top: 15px; white-space: pre-wrap; font-size: 13px; }
   .full { margin-top: 14px; }

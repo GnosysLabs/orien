@@ -116,11 +116,13 @@
 {/snippet}
 
 <button class="shade" class:clear={popover} tabindex="-1" aria-label={t('Close')} onclick={close}></button>
-<div class="modal" class:pop={popover} class:lightbox={dialog.kind === 'photo'} class:rewards={dialog.kind === 'rays' && !!f.rays}
+<div class="modal" class:pop={popover} class:lightbox={dialog.kind === 'photo'} class:rewards={dialog.kind === 'rays' && !!f.rays} class:minicard={dialog.kind === 'card'}
   style:top={place ? place.top + 'px' : undefined} style:left={place ? place.left + 'px' : undefined}
   style:visibility={popover && !place ? 'hidden' : undefined}
   role="dialog" aria-modal="true" aria-label={title} bind:this={box}>
-  {#if !popover && (dialog.kind !== 'rays' || !f.rays)}
+  {#if dialog.kind === 'card'}
+    <div class="closer">{@render dismiss()}</div>
+  {:else if !popover && (dialog.kind !== 'rays' || !f.rays)}
     <div class="line heading">
       <h2 class="grow">{title}</h2>
       {@render dismiss()}
@@ -222,6 +224,10 @@
   .choice:disabled { opacity: .55; cursor: default; }
   .rewards { display: flex; flex-direction: column; width: min(464px, 94vw); max-height: min(640px, 86vh);
     padding: 0; border-radius: 18px; overflow: hidden; }
+  .minicard { width: min(340px,94vw); padding: 0; border-radius: 16px; }
+  .minicard > :global(p) { margin: 16px; }
+  .closer { position: absolute; right: 8px; top: 8px; z-index: 2; }
+  .closer :global(.icon) { background: #0009; color: #fff; }
   .heading { margin-bottom: 9px; }
   p { margin: 9px 0; line-height: 1.55; }
   .modal > .action { margin: 11px 5px 0 0; }
