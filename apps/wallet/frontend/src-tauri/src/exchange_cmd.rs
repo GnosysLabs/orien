@@ -45,12 +45,16 @@ fn answer(result: std::result::Result<ureq::Response, ureq::Error>) -> Result<Va
         Ok(response) => serde_json::from_reader(response.into_reader().take(1024 * 1024))
             .map_err(|_| "Orien Network sent an answer this app can't read.".to_string()),
         Err(ureq::Error::Status(401, _)) => Err("signed-out".into()),
-        // A gateway's answer (502, 504…): whether the Market did it isn't
-        // known, so it reads as not reached, never as refused.
-        Err(ureq::Error::Status(code, _)) if code >= 500 => Err(UNREACHED.into()),
-        Err(ureq::Error::Status(_, response)) => {
+        Err(ureq::Error::Status(code, response)) => {
             let said = serde_json::from_reader::<_, Value>(response.into_reader().take(4096)).unwrap_or_default();
-            Err(said["error"].as_str().map_or_else(|| "Orien Network refused that.".to_string(), str::to_owned))
+            match said["error"].as_str() {
+                // The Market's own answer: what it says.
+                Some(error) => Err(error.to_owned()),
+                // A gateway's (502, 504…) with no word from the Market:
+                // whether it did it isn't known, so not reached, never refused.
+                None if code >= 500 => Err(UNREACHED.into()),
+                None => Err("Orien Network refused that.".into()),
+            }
         }
         Err(_) => Err(UNREACHED.into()),
     }

@@ -1133,7 +1133,8 @@ pub fn take_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64, orn: u
     let answer = match answer {
         Ok(answer) => answer,
         Err(error) => {
-            if !error.contains("can't be reached") {
+            // Unsure (not reached, or an answer cut off): kept.
+            if !error.contains("can't be reached") && !error.contains("can't read") {
                 let _ = with_lists(env.dir, |lists| {
                     lists.links.links.retain(|l| !(l.pending && l.taken.as_ref().is_some_and(|t| t.index == index)));
                     Ok(())

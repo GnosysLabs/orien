@@ -867,6 +867,22 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
     *market.mine.lock().unwrap() = serde_json::json!({ "orders": [], "parts": [{ "id": 9, "state": "done" }] });
     let sol = chain.connect();
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    // While Orien shows no secret out, the Market's "done" alone isn't taken
+    // (this wallet's own claim not counted here: it's what's being tested).
+    let blind = FakeOrien::new(true);
+    let sent = only(&dir).sent.take();
+    change(&dir, |all| {
+        all[0].sent = None;
+        Ok(())
+    })
+    .unwrap();
+    step_all(&env, &blind, &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(only(&dir).stage, OrderStage::ReportingFill, "not sold on the Market's word alone");
+    change(&dir, |all| {
+        all[0].sent = sent.clone();
+        Ok(())
+    })
+    .unwrap();
     step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
     assert_eq!(only(&dir).stage, OrderStage::Done);
     assert_eq!(signing.locks.lock().unwrap().len(), 1, "never locked twice");

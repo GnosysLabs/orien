@@ -1383,7 +1383,10 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
             let market = market_part_state(env, part_id);
             let own_claim = order.sent.as_ref().is_some_and(|(sig, _)| sol.transaction_status(sig).ok().flatten().is_some_and(|s| s.error.is_none()));
             match market.as_deref() {
-                Some("done") => order.stage = OrderStage::Done,
+                // Sold only once the buyer's ORN were claimed (the secret is
+                // out on Orien): the Market's word alone could be a mistake,
+                // and then the ORN come back to this wallet instead.
+                Some("done") if secret.is_some() => order.stage = OrderStage::Done,
                 _ if own_claim => order.stage = OrderStage::Done,
                 Some("released" | "failed") if secret.is_some() => {
                     order.stage = OrderStage::Cancelled { why: "the part's time ran out before its SOL was claimed, so the SOL went back to the buyer".into() }

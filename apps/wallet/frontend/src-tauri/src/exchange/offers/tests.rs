@@ -1318,8 +1318,12 @@ impl Market for TakeAnswers {
 
 #[test]
 fn a_refused_take_is_let_go_at_once_and_an_unanswered_one_waits() {
-    for (said, waits) in [("That offer is gone.", false), ("Orien Network can't be reached. Check your internet connection.", true)] {
-        let dir = folder(if waits { "take-unreached" } else { "take-refused" });
+    for (said, waits) in [
+        ("That offer is gone.", false),
+        ("Orien Network can't be reached. Check your internet connection.", true),
+        ("Orien Network sent an answer this app can't read.", true),
+    ] {
+        let dir = folder(&format!("take-{}", said.len()));
         let w = wallet(&dir);
         let owner = w.address().to_string();
         let chain = Chain::new();
