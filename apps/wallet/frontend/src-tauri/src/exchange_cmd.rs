@@ -209,7 +209,7 @@ fn context(app: &AppHandle, generation: u64, owner: &str) -> Result<Context> {
 }
 
 /// Opens the wallet to sign, with the same unlock policy as an ORN payment:
-/// the person approves with the system prompt (Windows Hello, Touch ID),
+/// the person approves with the system prompt (Touch ID),
 /// then the password comes from the first place that has it: typed, this
 /// session's, the device's, the 1.x Touch ID entry. Only when none has it
 /// and the wallet has a password does the native password prompt appear,
