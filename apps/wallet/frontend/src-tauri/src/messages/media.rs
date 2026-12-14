@@ -169,11 +169,15 @@ pub async fn chat_picture(app: AppHandle, generation: u64, name: String) -> Resu
 // Callers select an allowed public endpoint. No account cookie or redirects.
 pub(crate) fn public_picture(url: &str) -> Result<String> {
     const LIMIT: u64 = 8 * 1024 * 1024;
-    let agent = ureq::AgentBuilder::new()
-        .redirects(0)
-        .timeout(Duration::from_secs(12))
-        .user_agent(concat!("orien-wallet/", env!("CARGO_PKG_VERSION")))
-        .build();
+    // Shared so pictures reuse open connections (no cookies are ever stored).
+    static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
+    let agent = AGENT.get_or_init(|| {
+        ureq::AgentBuilder::new()
+            .redirects(0)
+            .timeout(Duration::from_secs(12))
+            .user_agent(concat!("orien-wallet/", env!("CARGO_PKG_VERSION")))
+            .build()
+    });
     let response = agent.get(url).call().map_err(|_| "unavailable")?;
     if response.status() != 200 {
         return Err("unavailable");
