@@ -172,5 +172,7 @@
   "Hide password": "비밀번호 숨기기",
   "I saved my words": "단어를 적어 두었습니다",
   "{0} of 24 words": "24개 중 {0}개 단어",
-  "Recovery words": "복구 단어"
+  "Recovery words": "복구 단어",
+  "From their Orien Network profile, with all their wallets.": "상대의 Orien Network 프로필에서, 모든 지갑과 함께.",
+  "{0} wallets": "지갑 {0}개"
 }
