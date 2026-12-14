@@ -164,5 +164,7 @@
   "The maximum rate of {0}% applies. Set a rate under Staking or with orien commission. It will appear after the next checkpoint.": "Tarif maksimum {0}% berlaku. Tetapkan tarif di Staking atau dengan orien commission. Tarif akan muncul setelah titik pemeriksaan berikutnya.",
   "The commission status is temporarily unavailable.": "Status komisi untuk sementara tidak tersedia.",
   "The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.": "Tarif naik dari {0}% ke {1}% pada epoch {2}. Staking dibuka kembali saat itu.",
-  "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network menolak permintaan dompet. Muat ulang untuk memeriksa tautan Anda."
+  "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network menolak permintaan dompet. Muat ulang untuk memeriksa tautan Anda.",
+  "Recovery phrase": "Frasa pemulihan",
+  "Waiting for approval…": "Menunggu persetujuan…"
 }

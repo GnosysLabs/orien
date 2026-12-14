@@ -164,5 +164,7 @@
   "The maximum rate of {0}% applies. Set a rate under Staking or with orien commission. It will appear after the next checkpoint.": "Het maximumtarief van {0}% geldt. Stel het tarief in bij Staking of met orien commission. Het verschijnt na het volgende controlepunt.",
   "The commission status is temporarily unavailable.": "De commissiestatus is tijdelijk niet beschikbaar.",
   "The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.": "In tijdvak {2} stijgt het tarief van {0}% naar {1}%. Dan is staking weer mogelijk.",
-  "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network heeft het walletverzoek afgewezen. Vernieuw de pagina om je koppelingen te controleren."
+  "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network heeft het walletverzoek afgewezen. Vernieuw de pagina om je koppelingen te controleren.",
+  "Recovery phrase": "Herstelzin",
+  "Waiting for approval…": "Wachten op goedkeuring…"
 }
