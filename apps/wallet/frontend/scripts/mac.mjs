@@ -1,8 +1,11 @@
 // Local arm64 / Intel build for this Mac. Never install or publish it.
 // `--test` makes a fully separate test copy (Orien Wallet Test,
 // network.orien.wallet.test): its own profile folder, command-line wallet and
-// Keychain items, so launching it never touches the installed wallet. Use
-// only --test builds for click-through checks.
+// Keychain items, no login item and no updates, so launching it never touches
+// the installed wallet. The build is checked to really carry its test id, and
+// a network.orien.wallet.test bundle without one refuses to start. Use only
+// --test builds for click-through checks, and only in a throwaway macOS user
+// (with its own login Keychain), never the person's own account.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -40,6 +43,13 @@ const actual = execFileSync('plutil', ['-extract', 'CFBundleIdentifier', 'raw', 
 if (actual.trim() !== identifier) throw new Error('Unexpected bundle ID');
 if (!readFileSync(resolve(bundle, 'Contents/Resources/icon.icns')).equals(readFileSync(resolve(root, '../../icons/icon.icns')))) {
   throw new Error('App icon differs from Orien Wallet');
+}
+if (test) {
+  // The id must be compiled in, or the copy would read the real wallet.
+  const exe = execFileSync('plutil', ['-extract', 'CFBundleExecutable', 'raw', resolve(bundle, 'Contents/Info.plist')], { encoding: 'utf8' }).trim();
+  const binary = resolve(bundle, 'Contents/MacOS', exe);
+  const built = execFileSync(binary, ['--test-id'], { encoding: 'utf8', env: {} }).trim();
+  if (built !== identifier) throw new Error(`Test build is not isolated (got "${built}"). Run cargo clean and rebuild.`);
 }
 // Keep the same RandomX JIT permission when signing the local and Live builds.
 run('codesign', ['--force', '--sign', '-', '--timestamp=none', '--entitlements', resolve(root, '../../Entitlements.plist'), bundle]);

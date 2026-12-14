@@ -9,6 +9,11 @@ use tauri_plugin_autostart::ManagerExt;
 pub const QUIET: &str = "--background";
 
 pub fn enabled(app: &AppHandle) -> Option<bool> {
+    // A test build never opens at login (and must not report the real
+    // wallet's login item as its own).
+    if crate::profile::TEST_ID.is_some() {
+        return Some(false);
+    }
     #[cfg(target_os = "macos")]
     {
         let _ = app;
@@ -19,6 +24,9 @@ pub fn enabled(app: &AppHandle) -> Option<bool> {
 }
 
 pub fn set(app: &AppHandle, on: bool) -> Result<(), ()> {
+    if crate::profile::TEST_ID.is_some() {
+        return Err(());
+    }
     #[cfg(target_os = "macos")]
     {
         let _ = app;
@@ -47,6 +55,9 @@ pub fn started_at_login() -> bool {
 /// that left as the person has it. A copy that Wallet 1.x already set up has
 /// both markers, so nothing changes.
 pub fn first_run(app: &AppHandle) {
+    if crate::profile::TEST_ID.is_some() {
+        return;
+    }
     let Ok(dir) = crate::folder(app) else { return };
     let marker = dir.join("starts-at-login");
     #[cfg(target_os = "macos")]
