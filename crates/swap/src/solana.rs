@@ -101,12 +101,15 @@ impl Keypair {
 pub struct Rpc {
     base: String,
     agent: ureq::Agent,
+    /// The only service asked: a busy answer rests it for seconds, never
+    /// minutes, since nothing else can answer meanwhile.
+    alone: bool,
 }
 
 impl Rpc {
     pub fn at(base: &str) -> Rpc {
         let agent = ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(6)).timeout(Duration::from_secs(12)).user_agent("orien-swap").build();
-        Rpc { base: base.trim_end_matches('/').to_string(), agent }
+        Rpc { base: base.trim_end_matches('/').to_string(), agent, alone: false }
     }
 
     /// A JSON-RPC call. With `fresh`, an answer is reused for that long.
@@ -125,9 +128,10 @@ impl Rpc {
             Ok(response) => response.into_string()?,
             Err(ureq::Error::Status(code, response)) if code == 429 || code >= 500 => {
                 let asked = response.header("retry-after").and_then(|after| after.trim().parse::<u64>().ok());
-                // Orien's own relay is the only service: asked again in
-                // seconds, never left alone for minutes.
-                let length = if self.base == RELAY { asked.unwrap_or(3).clamp(1, 5) } else { asked.unwrap_or(REST.as_secs()).clamp(10, MAX_REST.as_secs()) };
+                // Orien's own relay, or any service asked alone (the
+                // Market's Helius): asked again in seconds, never left
+                // alone for minutes.
+                let length = if self.base == RELAY || self.alone { asked.unwrap_or(3).clamp(1, 5) } else { asked.unwrap_or(REST.as_secs()).clamp(10, MAX_REST.as_secs()) };
                 rest(&self.base, Duration::from_secs(length));
                 bail!("{} is busy ({code}); asking the other services", self.base)
             }
@@ -137,7 +141,7 @@ impl Rpc {
         if let Some(error) = parsed.get("error") {
             // Some services say they're busy in the answer itself.
             if error["code"].as_i64() == Some(429) || error["code"].as_i64() == Some(-32429) {
-                rest(&self.base, if self.base == RELAY { Duration::from_secs(3) } else { REST });
+                rest(&self.base, if self.base == RELAY || self.alone { Duration::from_secs(3) } else { REST });
             }
             bail!("{}: {}", self.base, error["message"].as_str().unwrap_or("an error"));
         }
@@ -248,7 +252,9 @@ impl Solana {
     }
 
     pub fn with(bases: &[&str], lock_program: Option<Pubkey>) -> Solana {
-        Solana { rpcs: bases.iter().map(|base| Rpc::at(base)).collect(), lock_program, usdc: devnet_usdc::USDC, one: false, ours_will_do: false }
+        let alone = bases.len() == 1;
+        let rpcs = bases.iter().map(|base| Rpc { alone, ..Rpc::at(base) }).collect();
+        Solana { rpcs, lock_program, usdc: devnet_usdc::USDC, one: false, ours_will_do: false }
     }
 
     /// For sending your own SOL or USDC: go by the first service that
@@ -874,6 +880,47 @@ mod tests {
             }
         });
         at
+    }
+
+    /// A service that is busy (429) for its first answer, then answers
+    /// `value`.
+    fn busy_once(value: u64) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for (n, stream) in listener.incoming().enumerate() {
+                let Ok(mut stream) = stream else { continue };
+                let (mut request, mut chunk) = (Vec::new(), [0u8; 2048]);
+                while !request.ends_with(b"}") {
+                    match stream.read(&mut chunk) {
+                        Ok(0) | Err(_) => break,
+                        Ok(read) => request.extend_from_slice(&chunk[..read]),
+                    }
+                }
+                if n == 0 {
+                    let _ = write!(stream, "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    continue;
+                }
+                let body = format!(r#"{{"jsonrpc":"2.0","id":1,"result":{{"context":{{"slot":1}},"value":{value}}}}}"#);
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        at
+    }
+
+    #[test]
+    fn the_only_service_is_rested_seconds_not_minutes_after_one_busy_answer() {
+        let only = busy_once(5);
+        let network = Solana::with(&[&only], None);
+        assert!(network.balance(&[8; 32]).is_err(), "busy once");
+        std::thread::sleep(Duration::from_millis(3_200));
+        assert_eq!(network.balance(&[8; 32]).unwrap(), 5, "asked again within seconds");
+        // One of several is rested for longer: the others answer meanwhile.
+        let (busy, other) = (busy_once(5), service(Some(5)));
+        let network = Solana::with(&[&busy, &other], None);
+        let _ = network.balance(&[9; 32]);
+        assert!(resting(busy.trim_end_matches('/')).is_some_and(|until| until > std::time::Instant::now() + Duration::from_secs(5)));
     }
 
     #[test]
