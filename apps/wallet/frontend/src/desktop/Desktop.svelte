@@ -411,8 +411,16 @@
     void mainWindow?.isDecorated().then(decorated => { frameless = !decorated; });
     void launch();
     const poll = setInterval(() => { if (document.hasFocus() && !document.hidden) void refresh(); }, 60_000);
-    return () => clearInterval(poll);
+    // Orders and offers keep moving whatever page is open: someone may take a sell offer while this wallet sits on another screen.
+    const keep = setInterval(() => {
+      if (profile && !stepping) {
+        stepping = true;
+        void network('exchange_mine', { owner: profile.overview.address }).catch(() => undefined).finally(() => { stepping = false; });
+      }
+    }, 20_000);
+    return () => { clearInterval(poll); clearInterval(keep); };
   });
+  let stepping = false;
 </script>
 
 <svelte:window onfocus={onFocus} onkeydown={shortcut}/>
