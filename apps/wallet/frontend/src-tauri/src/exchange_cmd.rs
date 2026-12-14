@@ -6,10 +6,10 @@
 //! "Find my funds". Everything else (reading the book, stepping orders,
 //! cancelling, returning leftovers from the journal) needs no approval.
 use crate::{
-    approval, authenticate, biometric, check_session,
+    approval, authenticate, check_session,
     exchange::{self, APPROVAL, Env, KeptOrder, Market, NewBuy, OrderRole, OrderStage, View, offers},
     messages::Network,
-    money, payments,
+    money, payment_auth::Remember, payments,
     profile::Profile,
     send,
 };
@@ -28,6 +28,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use std::{io::Read, sync::Mutex, time::Duration};
 use tauri::AppHandle;
+use zeroize::Zeroizing;
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -207,23 +208,63 @@ fn context(app: &AppHandle, generation: u64, owner: &str) -> Result<Context> {
     Ok(Context { market: Session(Network::new(app).map_err(str::to_string)?), sol: exchange::solana_for(cluster), cluster, profile })
 }
 
-/// Opens the wallet to sign, as staking does: the person approves with the
-/// system prompt, then the wallet opens with its password (typed, or kept
-/// by Touch ID). Nothing is signed before this.
+/// Opens the wallet to sign, with the same unlock policy as an ORN payment:
+/// the person approves with the system prompt (Windows Hello, Touch ID),
+/// then the password comes from the first place that has it: typed, this
+/// session's, the device's, the 1.x Touch ID entry. Only when none has it
+/// and the wallet has a password does the native password prompt appear,
+/// with the same "remember" choice a send offers. Nothing is signed before this.
 fn open_wallet(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str, password: Option<String>) -> Result<Wallet> {
+    unlocked(app, generation, profile, prompt, password).map(|(wallet, _)| wallet)
+}
+
+/// Like `open_wallet`, and also the password that opened it (none for a
+/// wallet without one), to keep with an approval or to open a second copy.
+fn unlocked(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str, password: Option<String>) -> Result<(Wallet, Option<Zeroizing<String>>)> {
     if cfg!(feature = "live") {
         return Err("Open the bundled Mac app to approve this.".into());
     }
     authenticate(prompt).map_err(|_| "Approval cancelled.".to_string())?;
     check_session(app.clone(), generation)?;
-    opened(profile, password)
+    let owner = profile.address.to_string();
+    let typed = password.filter(|p| !p.is_empty()).map(Zeroizing::new);
+    let was_typed = typed.is_some();
+    let known = payments::password_sources(app, generation, profile, &owner, typed, true)?;
+    check_session(app.clone(), generation)?;
+    let (wallet, used) = match Wallet::open(&profile.file, known.as_ref().map(|p| p.as_str())) {
+        Ok(wallet) => (wallet, known),
+        Err(e) => {
+            let open = e.downcast_ref::<OpenError>().ok_or_else(|| "Could not open the selected wallet.".to_string())?;
+            if was_typed {
+                return Err(open_error(open).into());
+            }
+            // Nothing remembered (or what was is out of date): ask here, in
+            // the native prompt, which carries the remember choice.
+            let (entered, remember) = match crate::device::payment_password(app, format!("Unlock your wallet to {prompt}.")) {
+                Ok(answer) => answer,
+                Err(e) if e == "unavailable" => return Err(open_error(open).into()),
+                Err(_) => return Err("Approval cancelled.".into()),
+            };
+            let entered = Zeroizing::new(entered);
+            check_session(app.clone(), generation)?;
+            let wallet = Wallet::open(&profile.file, Some(&entered)).map_err(|_| "Could not unlock this wallet. Check your password.".to_string())?;
+            if wallet.address() == profile.address && remember != Remember::Never && wallet.has_password() {
+                payments::keep_password(app, generation, &owner, profile, remember, &entered);
+            }
+            (wallet, Some(entered))
+        }
+    };
+    if wallet.address() != profile.address {
+        return Err("The wallet changed. Try again.".into());
+    }
+    Ok((wallet, used))
 }
 
-/// The password that opened the wallet just now, to keep with an approval:
-/// the one typed, else the one Touch ID keeps, else none (no lock).
-fn unlock_password(profile: &Profile, typed: Option<String>) -> Option<String> {
-    let typed = typed.filter(|p| !p.is_empty());
-    typed.or_else(|| if biometric::enabled(&profile.file) { biometric::kept_password(&profile.file) } else { None })
+fn open_error(e: &OpenError) -> &'static str {
+    match e {
+        OpenError::NeedsPassword => "password: needed",
+        OpenError::WrongPassword => "password: wrong",
+    }
 }
 
 /// Opens the wallet for an offer's stored approval: a signing copy for
@@ -239,18 +280,11 @@ fn open_granted<'a>(ctx: &'a Context, client: &'a Client, password: Option<&str>
     })
 }
 
-/// Opens the wallet with the password given (or the one Touch ID keeps),
-/// after the person has approved. Also to read its keys a second time.
-fn opened(profile: &Profile, password: Option<String>) -> Result<Wallet> {
-    let typed = password.filter(|p| !p.is_empty());
-    let saved = if typed.is_none() && biometric::enabled(&profile.file) { biometric::kept_password(&profile.file) } else { None };
-    let wallet = Wallet::open(&profile.file, typed.as_deref().or(saved.as_deref())).map_err(|e| {
-        match e.downcast_ref::<OpenError>() {
-            Some(OpenError::NeedsPassword) => "password: needed",
-            Some(OpenError::WrongPassword) => "password: wrong",
-            None => "Could not open the selected wallet.",
-        }
-        .to_string()
+/// Opens the wallet again with the password that just opened it, to read
+/// its keys a second time.
+fn opened(profile: &Profile, password: Option<&str>) -> Result<Wallet> {
+    let wallet = Wallet::open(&profile.file, password.filter(|p| !p.is_empty())).map_err(|e| {
+        e.downcast_ref::<OpenError>().map_or("Could not open the selected wallet.", open_error).to_string()
     })?;
     if wallet.address() != profile.address {
         return Err("The wallet changed. Try again.".into());
@@ -696,8 +730,7 @@ pub async fn exchange_post_offer(app: AppHandle, generation: u64, owner: String,
         }
         let (units, lamports) = (money::read(&orn)?, exchange::read_sol(&sol)?);
         let _writer = payments::writer(&ctx.profile)?;
-        let password_used = password.clone();
-        let wallet = open_wallet(
+        let (wallet, used) = unlocked(
             app,
             generation,
             &ctx.profile,
@@ -707,7 +740,7 @@ pub async fn exchange_post_offer(app: AppHandle, generation: u64, owner: String,
         scan_quietly(&ctx, &owner, generation, &wallet);
         // Approved here once, as in 1.x: later steps of this offer (locking
         // the ORN when someone takes it) go ahead with this approval.
-        let kept_password = unlock_password(&ctx.profile, password_used);
+        let kept_password = used.as_ref().map(|p| p.to_string());
         let approve = |offer: i64, total: u64| approval::approve(&ctx.profile.root, offer, total, &ctx.profile.file, kept_password.as_deref());
         offers::post_offer(&ctx.env(), &owner, &ctx.profile.file, units, lamports, &payout, &approve).map(|_| ())
     })
@@ -737,13 +770,12 @@ pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String,
         }
         let units = money::read(&orn)?;
         let _writer = payments::writer(&ctx.profile)?;
-        let password_used = password.clone();
-        let wallet = open_wallet(app, generation, &ctx.profile, &format!("buy {} ORN from a sell offer", money::show(units as i128)), password)?;
+        let (wallet, used) = unlocked(app, generation, &ctx.profile, &format!("buy {} ORN from a sell offer", money::show(units as i128)), password)?;
         scan_quietly(&ctx, &owner, generation, &wallet);
         let keys = |i: u32| wallet.order_key(i);
         let started = offers::take_offer(&ctx.env(), &owner, &ctx.profile.file, offer, units, &refund, &keys)?;
         // Approved at taking, as in 1.x: claiming the ORN later needs no prompt.
-        approval::approve(&ctx.profile.root, started.offer, started.orn, &ctx.profile.file, unlock_password(&ctx.profile, password_used).as_deref());
+        approval::approve(&ctx.profile.root, started.offer, started.orn, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
         Ok(TakeStarted {
             id: offers::offer_id(started.offer),
             pay_address: started.pay_address,
@@ -775,10 +807,10 @@ pub async fn exchange_finish_offer(app: AppHandle, generation: u64, owner: Strin
         let ctx = context(app, generation, &owner)?;
         let offer = offers::offer_for(&ctx.profile.root, &owner, &ctx.profile.file, &id).ok_or("Could not find that swap.")?;
         let _writer = payments::writer(&ctx.profile)?;
-        let wallet = open_wallet(app, generation, &ctx.profile, "finish your swap on the swap board", password.clone())?;
+        let (wallet, used) = unlocked(app, generation, &ctx.profile, "finish your swap on the swap board", password)?;
         scan_quietly(&ctx, &owner, generation, &wallet);
         // The same wallet, read again for the keys: only the first one signs.
-        let reader = opened(&ctx.profile, password)?;
+        let reader = opened(&ctx.profile, used.as_ref().map(|p| p.as_str()))?;
         let order_key = |i: u32| reader.order_key(i);
         let approved = offers::Approved { order_key: &order_key, fee_secret: reader.solana_secret() };
         let client = ctx.profile.client();
@@ -852,4 +884,15 @@ pub async fn exchange_plan_buy(app: AppHandle, generation: u64, owner: String, b
         Ok(Planned { parts, orn: money::show(plan.orn as i128), sol: exchange::show_sol(plan.lamports), capped: plan.capped })
     })
     .await
+}
+
+#[cfg(test)]
+mod unlock_tests {
+    use super::*;
+
+    #[test]
+    fn open_errors_ask_for_the_password() {
+        assert_eq!(open_error(&OpenError::NeedsPassword), "password: needed");
+        assert_eq!(open_error(&OpenError::WrongPassword), "password: wrong");
+    }
 }
