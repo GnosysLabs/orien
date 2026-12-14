@@ -89,12 +89,12 @@
 </aside>
 
 <style>
-  aside { min-width: 0; overflow-y: auto; height: 100%; background: var(--panel); border-left: 1px solid var(--stroke); padding: 0 24px; }
+  aside { min-width: 0; overflow-y: auto; height: 100%; background: var(--panel); border-left: 1px solid var(--stroke); --gutter: 24px; padding: 0 var(--gutter); }
   header, h3, .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   header { min-height: 63px; margin-right: -7px; }
   h2 { font-size: 13px; font-weight: 565; letter-spacing: -.018em; }
   h3 { font-weight: 520; font-size: 16px; margin-bottom: 14px; justify-content: start; }
-  .line { min-height: 45px; padding: 8px 0; font-size: 13px; width: 100%; text-align: left; border-bottom: 1px solid var(--stroke); }
+  .line { min-height: 45px; padding: 8px 0; font-size: 13px; width: 100%; text-align: left; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); width: calc(100% + var(--gutter, 0px) * 2); }
   .line:hover { background: var(--surface); }
   .line span + span { text-align: right; }
   p, small, code { color: var(--dim); font-size: 12px; margin: 4px 0; display: block; }

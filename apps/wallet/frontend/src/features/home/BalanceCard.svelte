@@ -50,7 +50,7 @@
 </section>
 
 <style>
-  section { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 33px 0 30px; border-bottom: 1px solid var(--stroke); }
+  section { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 33px var(--gutter, 0px) 30px; margin-inline: calc(var(--gutter, 0px) * -1); border-bottom: 1px solid var(--stroke); }
   section > div { min-width: 0; max-width: 100%; }
   h1, .stake, .actions { display: flex; align-items: center; }
   h1 { color: var(--dim); font-size: 13px; font-weight: 450; }
@@ -67,7 +67,7 @@
   .primary:enabled:hover { background: var(--quiet); color: var(--background); }
   .actions :disabled { opacity: .84; }
   @media (max-width: 740px) {
-    section { padding: 22px 0; gap: 8px; }
+    section { padding-block: 22px; gap: 8px; }
     .amount { font-size: 32px; }
     .amount.long { font-size: 23px; }
     .actions { margin-top: 8px; }

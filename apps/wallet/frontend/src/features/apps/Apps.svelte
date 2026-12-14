@@ -504,7 +504,7 @@
     border-radius: 9px; scroll-snap-align: start; overflow: hidden; background: var(--surface);
   }
   .shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--panel); }
-  .details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 30%); gap: 7%; padding-top: 24px; border-top: 1px solid var(--stroke); }
+  .details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 30%); gap: 7%; padding-top: 24px; border-top: 1px solid var(--stroke); margin-inline: calc(var(--pad) * -1); padding-inline: var(--pad); }
   article p { color: var(--quiet); font-size: 13px; line-height: 1.6; }
   .about { white-space: pre-line; max-width: 78ch; }
   .controller { margin-top: 18px; }

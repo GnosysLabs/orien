@@ -110,13 +110,13 @@
 <style>
   h3 { font-size: 15px; font-weight: 580; margin: 0 0 14px; }
   h4 { font-size: 12px; font-weight: 560; color: var(--dim); margin: 0 0 6px; text-transform: none; }
-  .group { border-top: 1px solid var(--stroke); margin-bottom: 22px; }
-  .row { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 8px 2px; border-bottom: 1px solid var(--stroke); color: var(--ink); text-align: left; }
+  .group { border-top: 1px solid var(--stroke); margin: 0 calc(var(--gutter, 0px) * -1) 22px; }
+  .row { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 8px max(2px, var(--gutter, 0px)); border-bottom: 1px solid var(--stroke); color: var(--ink); text-align: left; }
   .row span { flex: 1; }
   .row :global(svg) { color: var(--dim); }
-  .steps { list-style: none; counter-reset: s; padding: 0; margin: 0; border-top: 1px solid var(--stroke); }
-  .steps li { counter-increment: s; position: relative; padding: 12px 0 12px 38px; line-height: 1.55; border-bottom: 1px solid var(--stroke); }
-  .steps li::before { content: counter(s); position: absolute; left: 0; top: 11px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 600; }
+  .steps { list-style: none; counter-reset: s; padding: 0; margin: 0 calc(var(--gutter, 0px) * -1); border-top: 1px solid var(--stroke); }
+  .steps li { counter-increment: s; position: relative; padding: 12px var(--gutter, 0px) 12px calc(var(--gutter, 0px) + 38px); line-height: 1.55; border-bottom: 1px solid var(--stroke); }
+  .steps li::before { content: counter(s); position: absolute; left: var(--gutter, 0px); top: 11px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 600; }
   .steps b { color: var(--ink); font-weight: 560; }
   .note { color: var(--dim); line-height: 1.5; margin-top: 14px; }
 </style>
