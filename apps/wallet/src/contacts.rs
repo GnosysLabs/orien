@@ -27,6 +27,22 @@ pub struct Member {
     pub name: String,
     #[serde(default)]
     pub updated: u64,
+    /// Their verified wallets as their profile last listed them, so Send
+    /// knows them without asking the network. Each is also in the address
+    /// book, under their name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wallets: Vec<MemberWallet>,
+}
+
+/// One wallet a member verifies: its ORN address, its name in their wallet
+/// ("Savings"), and the Solana address linked with it, if any.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemberWallet {
+    pub address: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solana: Option<String>,
 }
 
 /// The whole book as devices share it: contacts, and when each removed one
@@ -215,14 +231,102 @@ pub fn save_member(dir: &Path, id: i64, name: &str) -> Result<(), String> {
         return Err("That isn't an Orien Network member.".into());
     }
     let mut all = members(dir);
+    let wallets = all.iter().find(|m| m.id == id).map(|m| m.wallets.clone()).unwrap_or_default();
     all.retain(|m| m.id != id);
-    all.push(Member { id, name: name.trim().chars().take(40).collect(), updated: now() });
+    all.push(Member { id, name: name.trim().chars().take(40).collect(), updated: now(), wallets });
     all.sort_by_key(|m| m.id);
     let mut removed = deleted(dir);
     if removed.remove(&member_key(id)).is_some() {
         store_deleted(dir, &removed)?;
     }
     store_members(dir, &all)
+}
+
+/// How one of a member's addresses is named in the address book: their
+/// name, with the wallet's own name after it when it has one.
+fn member_label(name: &str, wallet: Option<&str>) -> String {
+    let label = match wallet.map(str::trim).filter(|w| !w.is_empty()) {
+        Some(wallet) => format!("{name} – {wallet}"),
+        None => name.to_owned(),
+    };
+    label.chars().take(40).collect()
+}
+
+/// Saves an Orien Network member as a contact by their profile: their name,
+/// and every wallet they verify with its Solana address, each in the address
+/// book under their name ("Maya", or "Maya – Savings"). Their profile's name
+/// replaces any name an address was saved under before: it isn't chosen
+/// here. Wallets they no longer verify stay saved, as plain contacts, and an
+/// address belongs to one member only. True if anything changed. (Wallet 2.0
+/// saves members this way; 1.x reads them.)
+#[allow(dead_code)]
+pub fn save_person(dir: &Path, id: i64, name: &str, wallets: &[MemberWallet]) -> Result<bool, String> {
+    let name = name.trim();
+    if id <= 0 || name.is_empty() || name.chars().count() > 40 {
+        return Err("That isn't an Orien Network member.".into());
+    }
+    let mut wanted: Vec<(String, String)> = Vec::new();
+    for wallet in wallets {
+        if !is_orien(&wallet.address) || wallet.address != wallet.address.to_lowercase() {
+            return Err("That is not an Orien address.".into());
+        }
+        let label = member_label(name, wallet.name.as_deref());
+        wanted.push((wallet.address.clone(), label.clone()));
+        if let Some(solana) = &wallet.solana {
+            if orien_swap::solana::address(solana).is_err() {
+                return Err("That is not a Solana address.".into());
+            }
+            wanted.push((solana.clone(), label));
+        }
+    }
+    let at = now();
+    let mut contacts = list(dir);
+    let mut book_changed = false;
+    for (address, label) in &wanted {
+        match contacts.iter_mut().find(|c| &c.address == address) {
+            Some(saved) if saved.name == *label => {}
+            Some(saved) => {
+                saved.name = label.clone();
+                saved.updated = at;
+                book_changed = true;
+            }
+            None => {
+                contacts.push(Contact { name: label.clone(), address: address.clone(), updated: at });
+                book_changed = true;
+            }
+        }
+    }
+    let mut removed = deleted(dir);
+    let mut removals_changed = removed.remove(&member_key(id)).is_some();
+    for (address, _) in &wanted {
+        removals_changed |= removed.remove(address).is_some();
+    }
+    let mut all = members(dir);
+    let mut members_changed = false;
+    for other in all.iter_mut().filter(|m| m.id != id) {
+        let before = other.wallets.len();
+        other.wallets.retain(|w| !wallets.iter().any(|mine| mine.address == w.address));
+        if other.wallets.len() != before {
+            other.updated = at;
+            members_changed = true;
+        }
+    }
+    if !all.iter().any(|m| m.id == id && m.name == name && m.wallets == wallets) {
+        all.retain(|m| m.id != id);
+        all.push(Member { id, name: name.to_owned(), updated: at, wallets: wallets.to_vec() });
+        all.sort_by_key(|m| m.id);
+        members_changed = true;
+    }
+    if book_changed {
+        store(dir, &contacts)?;
+    }
+    if removals_changed {
+        store_deleted(dir, &removed)?;
+    }
+    if members_changed {
+        store_members(dir, &all)?;
+    }
+    Ok(book_changed || removals_changed || members_changed)
 }
 
 /// Removes a member from the contacts.
@@ -306,6 +410,7 @@ pub fn delete(dir: &Path, address: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeMap;
 
     #[test]
     fn saves_renames_and_deletes() {
@@ -348,6 +453,55 @@ mod tests {
         assert_eq!(list(&dir)[0].name, "Exchange");
         delete(&dir, exchange).unwrap();
         assert!(list(&dir).is_empty());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_member_is_saved_with_every_wallet_under_their_profile_name() {
+        let dir = std::env::temp_dir().join(format!("orien-person-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let main = "01487c022b1d56bcff496df629ddca5c1488e6dcffec284311c228eecdea321b";
+        let savings = "25e6dcd54bf195cb5a9fa522ed03db563254fab0898e37d440498086e1995b91";
+        let sol = "DAeXj31NAoSgno7SiFX7t4tWoMDBtpN9rn8c2X7WNtYE";
+        let other = "3f".repeat(32);
+        // Saved before, under a name of the user's own.
+        save(&dir, "Mom", savings, None).unwrap();
+        save(&dir, "Someone", &other, None).unwrap();
+        let wallets = [
+            MemberWallet { address: main.into(), name: None, solana: Some(sol.into()) },
+            MemberWallet { address: savings.into(), name: Some("Savings".into()), solana: None },
+        ];
+        assert!(save_person(&dir, 7, "maya", &wallets).unwrap());
+        let book: BTreeMap<String, String> = list(&dir).into_iter().map(|c| (c.address, c.name)).collect();
+        assert_eq!(book[main], "maya");
+        assert_eq!(book[sol], "maya", "their Solana address too");
+        assert_eq!(book[savings], "maya – Savings", "the profile's name replaces the one given before");
+        assert_eq!(book[&other], "Someone");
+        assert_eq!(members(&dir), [Member { id: 7, name: "maya".into(), updated: members(&dir)[0].updated, wallets: wallets.to_vec() }]);
+        // Nothing new: nothing written.
+        assert!(!save_person(&dir, 7, "maya", &wallets).unwrap());
+
+        // They rename, and stop verifying Savings: it stays, as a plain contact.
+        assert!(save_person(&dir, 7, "maya_k", &wallets[..1]).unwrap());
+        let book: BTreeMap<String, String> = list(&dir).into_iter().map(|c| (c.address, c.name)).collect();
+        assert_eq!((book[main].as_str(), book[sol].as_str(), book[savings].as_str()), ("maya_k", "maya_k", "maya – Savings"));
+        assert_eq!(members(&dir)[0].wallets.len(), 1);
+
+        // A wallet belongs to one member: verified by someone else now, it moves.
+        save_person(&dir, 9, "sam", &[MemberWallet { address: main.into(), name: None, solana: None }]).unwrap();
+        assert!(members(&dir).iter().find(|m| m.id == 7).unwrap().wallets.is_empty());
+        assert_eq!(list(&dir).iter().filter(|c| c.address == main).count(), 1, "never saved twice");
+
+        // Removed before: saving them again brings them back.
+        delete_member(&dir, 9).unwrap();
+        save_person(&dir, 9, "sam", &[MemberWallet { address: main.into(), name: None, solana: None }]).unwrap();
+        assert!(!deleted(&dir).contains_key("member:9"));
+        assert!(save_person(&dir, 0, "x", &[]).is_err());
+        assert!(save_person(&dir, 3, "x", &[MemberWallet { address: main.to_uppercase(), name: None, solana: None }]).is_err());
+        // A book written before members kept wallets still reads.
+        fs::write(dir.join("members.json"), r#"[{"id":4,"name":"old","updated":1}]"#).unwrap();
+        assert!(members(&dir)[0].wallets.is_empty());
         fs::remove_dir_all(&dir).unwrap();
     }
 

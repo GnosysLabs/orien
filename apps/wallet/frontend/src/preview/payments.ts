@@ -1,5 +1,6 @@
-import { addressProblem, amountProblem, destinations, isSolanaAddress, stillCurrent, type Payments, type PaymentState, type Quote } from '../services/payments.ts';
-import type { ActivityEntry, Snapshot } from '../services/wallet.ts';
+import { addressProblem, amountProblem, destinations, isSolanaAddress, stillCurrent,
+  type Payments, type PaymentState, type Quote, type RecipientProfile } from '../services/payments.ts';
+import type { ActivityEntry, ContactPerson, Snapshot } from '../services/wallet.ts';
 
 // Only the offline fixture calculates money in JS. Mirror the bundled genesis
 // in integer billionths, including floor rounding, minimum and cap.
@@ -41,6 +42,24 @@ export function sampleQuote(text: string, balance: string | null): Quote {
     after: after === null || after < 0n ? null : show(after),
     problem: after !== null && after < 0n ? 'Not enough ORN for this amount and fee. Max is ' + most(balance!) + ' ORN.' : null,
   };
+}
+
+// Orien Network members, as their profiles list them. Jules is saved
+// already, by hand under a name of the user's own; Sora isn't saved yet.
+const members: ContactPerson[] = [
+  { id: 31, name: 'jules_park', wallets: [
+    { address: 'sample-orn-jules-84be2cfe3bc7a1f', solana: 'sample-sol-jules-77c1e2d4' },
+    { address: 'sample-orn-jules-savings-5a1c3f', name: 'Savings' },
+  ] },
+  { id: 44, name: 'sora_kim', wallets: [
+    { address: 'sample-orn-sora-5c1d9e2a', solana: 'sample-sol-sora-9b2f41c3' },
+    { address: 'sample-orn-sora-mining-3e8a07', name: 'Mining', solana: 'sample-sol-sora-mining-d18e' },
+    { address: 'sample-orn-sora-travel-6f02b9', name: 'Travel' },
+  ] },
+];
+
+function memberOf(address: string) {
+  return members.find(person => person.wallets.some(wallet => wallet.address === address || wallet.solana === address));
 }
 
 export function samplePayments(accounts: Snapshot[], selected: () => Snapshot, pending: boolean, interrupt: boolean): Payments {
@@ -100,11 +119,54 @@ export function samplePayments(accounts: Snapshot[], selected: () => Snapshot, p
     },
     async save(owner, address, name) {
       const account = check(owner);
-      name = name.trim();
+      name = name?.trim() ?? '';
       const invalid = isSolanaAddress(address, true) ? address === account.solanaAddress : addressProblem(address, account, destinations(account));
-      if (!name || name.length > 40 || account.contacts?.[address] || invalid) throw 'Invalid contact.';
+      if (account.contacts?.[address] || invalid) throw 'Invalid contact.';
+      await new Promise(resolve => setTimeout(resolve, 350));
+      const person = memberOf(address);
+      if (person) {
+        for (const data of accounts) savePerson(data, person);
+        return { name: person.name, person: person.id, wallets: person.wallets.length };
+      }
+      if (!name || name.length > 40) throw 'Give the contact a name.';
       if (Object.values(account.contacts ?? {}).some(n => n.toLowerCase() === name.toLowerCase())) throw 'That name is already saved.';
       for (const data of accounts) data.contacts = { ...data.contacts, [address]: name };
+      return { name, person: null, wallets: 1 };
+    },
+    async refreshContacts(owner) {
+      const account = check(owner);
+      const found = members.filter(person => (account.people ?? []).some(saved => saved.id === person.id)
+        || Object.keys(account.contacts ?? {}).some(address => memberOf(address) === person));
+      let changed = false;
+      for (const person of found) for (const data of accounts) changed = savePerson(data, person) || changed;
+      return changed;
+    },
+    async pictures(addresses) {
+      await new Promise(resolve => setTimeout(resolve, 250));
+      const found: Record<string, RecipientProfile> = {};
+      for (const address of addresses) {
+        const person = memberOf(address);
+        const wallet = person?.wallets.find(w => w.address === address || w.solana === address);
+        if (person) found[address] = { id: person.id, name: person.name, wallet_name: wallet?.name ?? null, picture: null };
+      }
+      return found;
     },
   };
+}
+
+// As the native book does it: their profile's name on every address, and
+// their wallets as the profile lists them. True if anything changed.
+function savePerson(data: Snapshot, person: ContactPerson) {
+  const contacts = { ...data.contacts };
+  for (const wallet of person.wallets) {
+    const label = wallet.name ? person.name + ' – ' + wallet.name : person.name;
+    contacts[wallet.address] = label;
+    if (wallet.solana) contacts[wallet.solana] = label;
+  }
+  const people = [...(data.people ?? []).filter(saved => saved.id !== person.id), person].sort((a, b) => a.id - b.id);
+  const changed = JSON.stringify(contacts) !== JSON.stringify(data.contacts)
+    || JSON.stringify(people) !== JSON.stringify(data.people ?? []);
+  data.contacts = contacts;
+  data.people = people;
+  return changed;
 }

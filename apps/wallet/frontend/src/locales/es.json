@@ -173,6 +173,8 @@
   "I saved my words": "Ya guardé mis palabras",
   "{0} of 24 words": "{0} de 24 palabras",
   "Recovery words": "Palabras de recuperación",
+  "From their Orien Network profile, with all their wallets.": "De su perfil de Orien Network, con todas sus billeteras.",
+  "{0} wallets": "{0} billeteras",
   "Sell at least {0} ORN to this order.": "Vende al menos {0} ORN a esta orden.",
   "Sell up to {0} ORN, or all {1}.": "Vende hasta {0} ORN, o todos los {1}.",
   "This order only takes all {0} ORN at once.": "Esta orden solo acepta los {0} ORN de una vez.",

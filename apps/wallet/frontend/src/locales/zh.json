@@ -173,6 +173,8 @@
   "I saved my words": "我已记下这些词",
   "{0} of 24 words": "24 个词中的 {0} 个",
   "Recovery words": "恢复词",
+  "From their Orien Network profile, with all their wallets.": "来自对方的 Orien Network 个人资料，包含其所有钱包。",
+  "{0} wallets": "{0} 个钱包",
   "Sell at least {0} ORN to this order.": "请至少向这笔订单出售 {0} ORN。",
   "Sell up to {0} ORN, or all {1}.": "最多出售 {0} ORN，或全部 {1}。",
   "This order only takes all {0} ORN at once.": "这笔订单只接受一次性出售全部 {0} ORN。",

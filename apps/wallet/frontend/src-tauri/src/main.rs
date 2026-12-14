@@ -439,6 +439,7 @@ fn main() {
             transfers::transfer,
             wallets::wallet_request,
             payments::save_recipient,
+            payments::refresh_contacts,
             payments::find_recipients,
             payments::recipient_pictures,
             exchange_cmd::exchange_book,

@@ -86,12 +86,22 @@ pub struct Snapshot {
     payment: payments::State,
     entries: Vec<Row>,
     contacts: BTreeMap<String, String>,
+    /// Orien Network members saved as contacts, each with the wallets their
+    /// profile listed. Every one of those addresses is in `contacts` too.
+    people: Vec<Person>,
     wallet_name: String,
     hidden: bool,
     language: Option<String>,
     history_local: bool,
     solana_address: Option<String>,
     wallets: Vec<WalletSummary>,
+}
+
+#[derive(Serialize)]
+struct Person {
+    id: i64,
+    name: String,
+    wallets: Vec<crate::contacts::MemberWallet>,
 }
 
 #[derive(Serialize)]
@@ -378,6 +388,23 @@ impl Profile {
                     || orien_swap::solana::address(&c.address).is_ok()
             })
             .map(|c| (c.address, c.name))
+            .collect::<BTreeMap<_, _>>();
+        // Only wallets still in the address book: a removed one stays removed.
+        let people = crate::contacts::members(&self.root)
+            .into_iter()
+            .map(|m| Person {
+                id: m.id,
+                name: m.name,
+                wallets: m
+                    .wallets
+                    .into_iter()
+                    .filter(|w| contacts.contains_key(&w.address))
+                    .map(|mut w| {
+                        w.solana = w.solana.filter(|s| contacts.contains_key(s));
+                        w
+                    })
+                    .collect(),
+            })
             .collect();
         let mut history: BTreeMap<String, activity::Account> =
             json(&self.root.join("activity.json")).map_err(|_| "history")?;
@@ -456,6 +483,7 @@ impl Profile {
             payment,
             entries,
             contacts,
+            people,
             history_local,
             wallet_name: self.name.clone(),
             hidden: prefs.get("hide").is_some_and(|p| p.value == "on"),
@@ -613,6 +641,12 @@ mod tests {
                 dir.join("wallet-icons.json"),
                 json!({peer.clone():{"emoji":"🌙","updated":1}}),
             ),
+            (
+                dir.join("members.json"),
+                json!([{"id":7,"name":"alice","updated":1,"wallets":[
+                    {"address":peer,"solana":"DAeXj31NAoSgno7SiFX7t4tWoMDBtpN9rn8c2X7WNtYE"},
+                    {"address":"ef".repeat(32),"name":"Removed"}]}]),
+            ),
             (dir.join("prefs.json"), json!({"hide":{"value":"on"}})),
         ];
         for (path, value) in &fixtures {
@@ -645,6 +679,11 @@ mod tests {
         assert_eq!(result.entries.len(), 2);
         assert_eq!(result.entries[0].amount, "0.000000001");
         assert_eq!(result.contacts[&peer], "Alice");
+        // A member's wallets, as far as they're still in the address book.
+        assert_eq!((result.people[0].id, result.people[0].name.as_str()), (7, "alice"));
+        assert_eq!(result.people[0].wallets.len(), 1);
+        assert_eq!(result.people[0].wallets[0].address, peer);
+        assert!(result.people[0].wallets[0].solana.is_none());
         assert_eq!(
             result.entries[1].reference.as_ref().unwrap(),
             &format!("{address}/8")

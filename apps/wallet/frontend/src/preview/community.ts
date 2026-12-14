@@ -1,6 +1,7 @@
 import { cursor, type CommunityClient, type CommunityRequest, type Face, type Notice, type Person,
   type Look, type Post, type Results, type Shop, type Social } from '../services/community.ts';
 import { items as catalog } from '../features/looks/looks.ts';
+import { ogLink, ogPicture } from './og.ts';
 
 // Synthetic accounts, photos and receipts. This module never imports the
 // desktop entry and the standalone page still works under default-src 'none'.
@@ -38,7 +39,8 @@ export function sampleCommunity(
   const cashed: { id: number; at: number; rays: number; orn: string; status: string }[] = [{ id: 1, at: now - 6 * 86400, rays: 60, orn: '6', status: 'paid' }];
   const following = new Set<number>(mode === 'guest' ? [] : [2]);
   const blocked = new Set<number>();
-  const pictures = new Map(photos.map((url,i) => ['sky'+i, url]));
+  const pictures = new Map([...photos.map((url,i) => ['sky'+i, url] as const), [ogLink.image.name, ogPicture] as const]);
+  if (photos.length) me.banner = 'sky' + (photos.length - 1);
   const payments: number[] = [];
   const miners = people.map((p,i) => ({ name:p.name, rank:i+1, mined:String((5900 - i*763)*1e9), streak:45-i*5 }));
   const tags = [{tag:'mining',posts:3},{tag:'sunrise',posts:2},{tag:'explorer',posts:1}];
@@ -63,6 +65,7 @@ export function sampleCommunity(
   });
   const posts: Post[] = [
     first,
+    make(104,3,'Send this to anyone who wants to start mining https://orien.network/try/', {link:ogLink, created:now-700}),
     make(99,3,'Where do you check your mining rewards first?', {
       poll:{options:[{text:'Wallet activity',votes:6},{text:'Explorer',votes:3},{text:'Community',votes:2}],total:11,closed:false,ends:now+45000,voted:null},
     }),

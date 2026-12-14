@@ -173,6 +173,8 @@
   "I saved my words": "मैंने अपने शब्द सहेज लिए",
   "{0} of 24 words": "24 में से {0} शब्द",
   "Recovery words": "रिकवरी शब्द",
+  "From their Orien Network profile, with all their wallets.": "उनकी Orien Network प्रोफ़ाइल से, उनके सभी वॉलेट के साथ।",
+  "{0} wallets": "{0} वॉलेट",
   "Sell at least {0} ORN to this order.": "इस ऑर्डर को कम से कम {0} ORN बेचें।",
   "Sell up to {0} ORN, or all {1}.": "अधिकतम {0} ORN बेचें, या पूरे {1}।",
   "This order only takes all {0} ORN at once.": "यह ऑर्डर एक साथ पूरे {0} ORN ही लेता है।",

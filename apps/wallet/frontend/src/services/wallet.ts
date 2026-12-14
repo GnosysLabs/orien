@@ -84,9 +84,18 @@ export interface WalletControls {
   balances(): Promise<Record<string, string>>;
 }
 
+// An Orien Network member saved as a contact, with the wallets their profile
+// listed. Each of those addresses is in `contacts` too, under their name.
+export interface ContactPerson {
+  id: number;
+  name: string;
+  wallets: readonly { address: string; name?: string | null; solana?: string | null }[];
+}
+
 export interface Snapshot {
   payment?: PaymentState;
   contacts?: Readonly<Record<string, string>>;
+  people?: readonly ContactPerson[];
   wallets?: readonly WalletSummary[];
   solanaAddress?: string | null;
   walletName?: string;

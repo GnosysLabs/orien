@@ -173,6 +173,8 @@
   "I saved my words": "단어를 적어 두었습니다",
   "{0} of 24 words": "24개 중 {0}개 단어",
   "Recovery words": "복구 단어",
+  "From their Orien Network profile, with all their wallets.": "상대의 Orien Network 프로필에서, 모든 지갑과 함께.",
+  "{0} wallets": "지갑 {0}개",
   "Sell at least {0} ORN to this order.": "이 주문에 최소 {0} ORN을 판매하세요.",
   "Sell up to {0} ORN, or all {1}.": "최대 {0} ORN 또는 전체 {1}을 판매하세요.",
   "This order only takes all {0} ORN at once.": "이 주문은 {0} ORN 전체를 한 번에만 받습니다.",

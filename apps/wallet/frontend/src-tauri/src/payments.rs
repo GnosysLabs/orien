@@ -568,6 +568,14 @@ impl NetworkNames {
     }
 }
 
+/// A control or text-direction character, which could make a name read as
+/// something else.
+fn hidden_mark(c: char) -> bool {
+    c.is_control()
+        || matches!(c,
+    '\u{061c}' | '\u{200e}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
 fn approval_label(address: &str, label: Option<&str>) -> String {
     // Match the address shown on Review. Keep both ends visible for
     // contacts with similar names and users with multiple linked wallets.
@@ -579,11 +587,7 @@ fn approval_label(address: &str, label: Option<&str>) -> String {
     let Some(name) = label.map(str::trim).filter(|s| !s.is_empty()) else {
         return short;
     };
-    if name.chars().any(|c| {
-        c.is_control()
-            || matches!(c,
-        '\u{061c}' | '\u{200e}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
-    }) {
+    if name.chars().any(hidden_mark) {
         return short;
     }
     let mut chars = name.chars();
@@ -738,35 +742,224 @@ pub async fn submit_payment(
     result
 }
 
+/// What a save added: the name it's under, and for an Orien Network member,
+/// their account and how many wallets of theirs it saved.
+#[derive(Serialize)]
+pub struct Saved {
+    name: String,
+    person: Option<i64>,
+    wallets: usize,
+}
+
+/// Saves `address` as a contact. An address that belongs to an Orien Network
+/// profile is saved as that person: under their profile's name, which is not
+/// chosen here, with every wallet they verify and its Solana address. Only an
+/// address without a profile takes `name`.
 #[tauri::command]
 pub async fn save_recipient(
     app: AppHandle,
     generation: u64,
     owner: String,
     address: String,
-    name: String,
-) -> Result<()> {
+    name: Option<String>,
+) -> Result<Saved> {
+    check_session(app.clone(), generation)?;
+    let network = messages::Network::new(&app)?;
     let task = app.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
+    let result = tauri::async_runtime::spawn_blocking(move || -> Result<Saved> {
         let profile = current(&task, generation, &owner)?;
-        let _writer = writer(&profile)?;
         let address = address.trim();
+        let address = if contacts::is_orien(address) {
+            address.to_ascii_lowercase()
+        } else {
+            address.to_owned()
+        };
         if address.eq_ignore_ascii_case(&owner)
-            || profile.solana_address().as_deref() == Some(address)
+            || profile.solana_address().as_deref() == Some(address.as_str())
         {
             return Err("That is this wallet’s own address.".into());
         }
-        if !contacts::is_orien(address) && orien_swap::solana::address(address).is_err() {
+        if !contacts::is_orien(&address) && orien_swap::solana::address(&address).is_err() {
             return Err("Enter a valid Orien or Solana address.".into());
         }
+        // Ask Orien Network before taking the lock: it can be slow.
+        let person = owner_of(&network, &address);
+        check_session(task.clone(), generation)?;
+        let _writer = writer(&profile)?;
         verify_file::<Vec<contacts::Contact>>(&profile.root.join("contacts.json"))?;
+        verify_file::<Vec<contacts::Member>>(&profile.root.join("members.json"))?;
         check_session(task, generation)?;
-        contacts::save(&profile.root, &name, address, None)
+        match person {
+            Ok(Some(person)) => {
+                contacts::save_person(&profile.root, person.id, &person.name, &person.wallets)?;
+                Ok(Saved { wallets: person.wallets.len(), person: Some(person.id), name: person.name })
+            }
+            // No profile, or Orien Network couldn't say: the name given. A
+            // later refresh brings it in line if it does have a profile.
+            found => {
+                let Some(name) = name.as_deref().map(str::trim).filter(|n| !n.is_empty()) else {
+                    return Err(match found {
+                        Err(_) => "Couldn’t reach Orien Network. Try again.",
+                        Ok(_) => "Give the contact a name.",
+                    }
+                    .into());
+                };
+                contacts::save(&profile.root, name, &address, None)?;
+                Ok(Saved { name: name.to_owned(), person: None, wallets: 1 })
+            }
+        }
     })
     .await
     .map_err(|_| "Could not save contact.")?;
     check_session(app, generation)?;
     result
+}
+
+/// Brings Contacts in line with Orien Network: each saved member's name as
+/// it is now and every wallet they verify now, and any saved address that
+/// belongs to a member becomes that member, with all their wallets. Members
+/// whose profiles are gone, or can't be reached, are left as saved. True if
+/// Contacts changed.
+#[tauri::command]
+pub async fn refresh_contacts(app: AppHandle, generation: u64, owner: String) -> Result<bool> {
+    check_session(app.clone(), generation)?;
+    let network = messages::Network::new(&app)?;
+    let task = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || -> Result<bool> {
+        let profile = current(&task, generation, &owner)?;
+        let saved = contacts::list(&profile.root);
+        let known = contacts::members(&profile.root);
+        let mut ids: Vec<i64> = known.iter().map(|m| m.id).collect();
+        let loose: Vec<&str> = saved
+            .iter()
+            .map(|c| c.address.as_str())
+            .filter(|a| {
+                !known.iter().flat_map(|m| &m.wallets).any(|w| {
+                    w.address == *a || w.solana.as_deref() == Some(*a)
+                })
+            })
+            .collect();
+        for batch in loose.chunks(LOOKUP) {
+            let found = messages::decode(
+                network
+                    .request("POST", "wallets/lookup")
+                    .send_json(serde_json::json!({ "addresses": batch })),
+                false,
+            )?;
+            for address in batch {
+                if let Some(id) = found["profiles"][*address]["id"].as_i64().filter(|id| *id > 0) {
+                    if !ids.contains(&id) {
+                        ids.push(id);
+                    }
+                }
+            }
+        }
+        let mut people = Vec::new();
+        for id in ids.into_iter().take(100) {
+            check_session(task.clone(), generation)?;
+            if let Ok(Some(person)) = member(&network, id) {
+                people.push(person);
+            }
+        }
+        if people.is_empty() {
+            return Ok(false);
+        }
+        let _writer = writer(&profile)?;
+        verify_file::<Vec<contacts::Contact>>(&profile.root.join("contacts.json"))?;
+        verify_file::<Vec<contacts::Member>>(&profile.root.join("members.json"))?;
+        check_session(task, generation)?;
+        let mut changed = false;
+        for person in people {
+            changed |= contacts::save_person(&profile.root, person.id, &person.name, &person.wallets)?;
+        }
+        Ok(changed)
+    })
+    .await
+    .map_err(|_| "unavailable")?;
+    check_session(app, generation)?;
+    result
+}
+
+const LOOKUP: usize = 100;
+
+/// An Orien Network member as their profile shows them: their username and
+/// the wallets they verify.
+struct Person {
+    id: i64,
+    name: String,
+    wallets: Vec<contacts::MemberWallet>,
+}
+
+/// The member `address` belongs to, or None if it belongs to nobody (or to
+/// someone hidden from you by a block).
+fn owner_of(network: &messages::Network, address: &str) -> std::result::Result<Option<Person>, &'static str> {
+    let found = messages::decode(
+        network
+            .request("POST", "wallets/lookup")
+            .send_json(serde_json::json!({ "addresses": [address] })),
+        false,
+    )?;
+    let Some(id) = found["profiles"][address]["id"].as_i64().filter(|id| *id > 0) else {
+        return Ok(None);
+    };
+    let Some(person) = member(network, id)? else {
+        return Ok(None);
+    };
+    // Their profile must still list the address that led to them.
+    if !person.wallets.iter().any(|w| w.address == address || w.solana.as_deref() == Some(address)) {
+        return Err("unavailable");
+    }
+    Ok(Some(person))
+}
+
+/// A member's username and verified wallets, from their profile. None if the
+/// profile is gone or hidden from you.
+fn member(network: &messages::Network, id: i64) -> std::result::Result<Option<Person>, &'static str> {
+    let profile = match network.get(&format!("profiles/{id}")) {
+        Err("not-found") => return Ok(None),
+        other => other?,
+    };
+    if profile["account"]["id"].as_i64() != Some(id) {
+        return Err("unavailable");
+    }
+    let Some(name) = profile["account"]["name"].as_str().filter(|n| username(n)) else {
+        return Ok(None);
+    };
+    let mut wallets: Vec<contacts::MemberWallet> = Vec::new();
+    for wallet in profile["wallets"].as_array().into_iter().flatten().take(20) {
+        let Some(address) = wallet["address"]
+            .as_str()
+            .map(str::to_ascii_lowercase)
+            .filter(|a| contacts::is_orien(a))
+        else {
+            continue;
+        };
+        if wallets.iter().any(|w| w.address == address) {
+            continue;
+        }
+        // The same case-sensitive Solana wallet receives both SOL and USDC.
+        let solana = wallet["solana_devnet"]
+            .as_str()
+            .filter(|s| {
+                orien_swap::solana::address(s).is_ok_and(|key| orien_swap::solana::is_wallet_key(&key))
+            })
+            .map(str::to_owned);
+        let name = wallet["name"].as_str().map(wallet_name).filter(|n| !n.is_empty());
+        wallets.push(contacts::MemberWallet { address, name, solana });
+    }
+    Ok(Some(Person { id, name: name.to_owned(), wallets }))
+}
+
+/// An Orien Network username: 3 to 20 letters, digits or underscores.
+fn username(name: &str) -> bool {
+    (3..=20).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+/// A wallet's name as its owner typed it, safe to show: no control or
+/// direction characters, and short.
+fn wallet_name(text: &str) -> String {
+    let shown: String = text.chars().filter(|c| !hidden_mark(*c)).collect();
+    shown.trim().chars().take(24).collect::<String>().trim_end().to_owned()
 }
 
 #[derive(Serialize)]
@@ -856,6 +1049,8 @@ pub async fn find_recipients(
 
 #[derive(Deserialize, Serialize)]
 pub struct RecipientProfile {
+    /// Their account: an address with one is saved as that person.
+    id: Option<i64>,
     name: String,
     wallet_name: Option<String>,
     picture: Option<String>,
@@ -941,6 +1136,14 @@ mod tests {
     use super::*;
     use orien_crypto::{Hash32, ots};
     use orien_ledger::{Order, Signature};
+
+    #[test]
+    fn member_names_come_from_the_profile_and_are_safe_to_show() {
+        assert!(username("maya_k") && username("Bob") && !username("ab") && !username("Maya K"));
+        assert!(!username("m\u{202e}aya") && !username(&"x".repeat(21)));
+        assert_eq!(wallet_name("  Savings\u{202e}\n "), "Savings");
+        assert_eq!(wallet_name("A very long wallet name that goes on"), "A very long wallet name");
+    }
 
     #[test]
     fn approval_names_stay_bound_to_addresses() {

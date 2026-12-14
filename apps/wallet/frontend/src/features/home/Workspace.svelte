@@ -6,6 +6,7 @@
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
+  import { refreshPeople } from '../../services/payments.ts';
   import CurrencyTabs from './CurrencyTabs.svelte';
   import Activity from '../activity/Activity.svelte';
   import { ActivityProfiles, provideProfiles } from '../activity/profiles.ts';
@@ -65,6 +66,13 @@
   let miningVisit = $state(0);
   const miner = untrack(() => controls?.miner ? new MiningSession(controls.miner) : undefined);
   onMount(() => miner?.watch(() => page === 'Mining', () => settings.hidden));
+  // Saved people follow their profiles: a new name, or a wallet they link later.
+  $effect(() => {
+    const owner = snapshot.overview.address;
+    if (!settings.hidden && Object.keys(snapshot.contacts ?? {}).length) {
+      untrack(() => void refreshPeople(controls?.payments, owner, refreshWallet, 1_800_000));
+    }
+  });
   let messages = $state<Messages>();
   const mailbox = new Mailbox();
   function openMessages(target: MessageTarget) {

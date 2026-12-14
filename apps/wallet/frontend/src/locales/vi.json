@@ -173,6 +173,8 @@
   "I saved my words": "Tôi đã lưu các từ",
   "{0} of 24 words": "{0}/24 từ",
   "Recovery words": "Từ khôi phục",
+  "From their Orien Network profile, with all their wallets.": "Từ hồ sơ Orien Network của họ, kèm tất cả ví của họ.",
+  "{0} wallets": "{0} ví",
   "Sell at least {0} ORN to this order.": "Hãy bán ít nhất {0} ORN cho lệnh này.",
   "Sell up to {0} ORN, or all {1}.": "Bán tối đa {0} ORN, hoặc toàn bộ {1}.",
   "This order only takes all {0} ORN at once.": "Lệnh này chỉ nhận toàn bộ {0} ORN một lần.",

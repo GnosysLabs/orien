@@ -173,6 +173,8 @@
   "I saved my words": "Я записал слова",
   "{0} of 24 words": "{0} из 24 слов",
   "Recovery words": "Слова восстановления",
+  "From their Orien Network profile, with all their wallets.": "Из профиля в Orien Network, со всеми кошельками.",
+  "{0} wallets": "Кошельков: {0}",
   "Sell at least {0} ORN to this order.": "Продайте этому ордеру не меньше {0} ORN.",
   "Sell up to {0} ORN, or all {1}.": "Продайте до {0} ORN или все {1}.",
   "This order only takes all {0} ORN at once.": "Этот ордер принимает только все {0} ORN сразу.",

@@ -173,6 +173,8 @@
   "I saved my words": "Kelimelerimi kaydettim",
   "{0} of 24 words": "24 kelimeden {0}",
   "Recovery words": "Kurtarma kelimeleri",
+  "From their Orien Network profile, with all their wallets.": "Orien Network profilinden, tüm cüzdanlarıyla birlikte.",
+  "{0} wallets": "{0} cüzdan",
   "Sell at least {0} ORN to this order.": "Bu emre en az {0} ORN satın.",
   "Sell up to {0} ORN, or all {1}.": "En fazla {0} ORN satın ya da {1} ORN'un tamamını.",
   "This order only takes all {0} ORN at once.": "Bu emir yalnızca {0} ORN'un tamamını tek seferde alır.",

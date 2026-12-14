@@ -273,7 +273,8 @@
       pictures: addresses => payment('recipient_pictures', { addresses }),
       picture: name => network('chat_picture', { name }),
       submit: (owner, review) => payment('submit_payment', { owner, review }),
-      save: (owner, address, name) => payment('save_recipient', { owner, address, name }),
+      save: (owner, address, name) => payment('save_recipient', { owner, address, name: name ?? null }),
+      refreshContacts: owner => payment('refresh_contacts', { owner }),
     },
     staking: {
       now: () => network('staking_now', { owner: profile?.overview.address }),
@@ -342,7 +343,8 @@
     },
   };
 
-  async function payment<T>(command: 'transfer' | 'find_recipients' | 'recipient_pictures' | 'payment_quote' | 'submit_payment' | 'save_recipient',
+  async function payment<T>(command: 'transfer' | 'find_recipients' | 'recipient_pictures' | 'payment_quote' | 'submit_payment' | 'save_recipient'
+    | 'refresh_contacts',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile || settings.hidden || (args.owner && args.owner !== profile.overview.address)) throw 'locked';
     const version = revision;

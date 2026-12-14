@@ -173,6 +173,8 @@
   "I saved my words": "単語を控えました",
   "{0} of 24 words": "24語中{0}語",
   "Recovery words": "リカバリーワード",
+  "From their Orien Network profile, with all their wallets.": "相手の Orien Network プロフィールから、すべてのウォレットと一緒に。",
+  "{0} wallets": "{0} 個のウォレット",
   "Sell at least {0} ORN to this order.": "この注文には少なくとも {0} ORN を売ってください。",
   "Sell up to {0} ORN, or all {1}.": "最大 {0} ORN まで、または全部の {1} を売れます。",
   "This order only takes all {0} ORN at once.": "この注文は {0} ORN をまとめてでないと受け付けません。",
