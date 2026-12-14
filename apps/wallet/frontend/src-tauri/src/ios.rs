@@ -107,6 +107,15 @@ pub fn hold_still(window: &tauri::WebviewWindow) {
             let _: () = msg_send![scroll, setBounces: false];
             // UIScrollViewContentInsetAdjustmentNever
             let _: () = msg_send![scroll, setContentInsetAdjustmentBehavior: 2isize];
+            // An app never zooms: not by pinching, not when a text field is
+            // tapped. (The page's viewport says so too.)
+            let _: () = msg_send![scroll, setMinimumZoomScale: 1.0f64];
+            let _: () = msg_send![scroll, setMaximumZoomScale: 1.0f64];
+            let _: () = msg_send![scroll, setBouncesZoom: false];
+            let pinch: *mut AnyObject = msg_send![scroll, pinchGestureRecognizer];
+            if !pinch.is_null() {
+                let _: () = msg_send![pinch, setEnabled: false];
+            }
         }
         let center = NSNotificationCenter::defaultCenter();
         for name in [
