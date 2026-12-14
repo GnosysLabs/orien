@@ -103,6 +103,7 @@ impl Workers {
                 let (halt, tries, found, ready) = (halt.clone(), tries.clone(), found.clone(), ready.clone());
                 let start = next.wrapping_add(offset);
                 thread::spawn(move || {
+                    full_speed();
                     let hasher = ready.hasher();
                     let mut nonce = start;
                     while !halt.load(Ordering::Relaxed) {
@@ -130,6 +131,41 @@ impl Workers {
         }
         let left = self.shares.try_iter().collect();
         (next.wrapping_add(self.tries.load(Ordering::Relaxed) + self.threads as u64 * batch), left)
+    }
+}
+
+/// Asks Windows to run the calling thread at full speed, whether its window
+/// is in front, behind others or minimized. Without it Windows 11 may move a
+/// background program's threads to its slowest cores and lowest clock speed
+/// (efficiency mode) and mining slows to about half until the window is
+/// clicked again. This changes no priority: other programs still come
+/// first, so the computer doesn't lag. The wallet already asks this for the
+/// whole program; asking for each mining thread too leaves Windows nothing
+/// to work out for itself from the window.
+fn full_speed() {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Threading::{
+            GetCurrentThread, SetThreadInformation, THREAD_POWER_THROTTLING_CURRENT_VERSION,
+            THREAD_POWER_THROTTLING_EXECUTION_SPEED, THREAD_POWER_THROTTLING_STATE, ThreadPowerThrottling,
+        };
+        // Execution speed is controlled, and not throttled.
+        let state = THREAD_POWER_THROTTLING_STATE {
+            Version: THREAD_POWER_THROTTLING_CURRENT_VERSION,
+            ControlMask: THREAD_POWER_THROTTLING_EXECUTION_SPEED,
+            StateMask: 0,
+        };
+        // SAFETY: the state is the size passed and lives over the call. The
+        // pseudo-handle names this thread and needs no closing. Windows
+        // older than 10 (1709) refuses the class, and nothing changes.
+        unsafe {
+            SetThreadInformation(
+                GetCurrentThread(),
+                ThreadPowerThrottling,
+                (&state as *const THREAD_POWER_THROTTLING_STATE).cast(),
+                size_of::<THREAD_POWER_THROTTLING_STATE>() as u32,
+            );
+        }
     }
 }
 
