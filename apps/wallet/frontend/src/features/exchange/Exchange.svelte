@@ -159,33 +159,33 @@
     dt { font-size: 11.5px; }
     .tools { gap: 6px; padding: 0 14px 0 12px; }
   }
-  /* Narrower than this the chart would squeeze, so the book moves under it and
-     the ticket and trades keep their own column. */
+  /* Narrower, the three columns stay side by side with a slimmer chart and ticket,
+     so the order book is never pushed out of view below the fold. */
   @container (max-width: 1029px) {
-    main { overflow-y: auto; }
-    .trade { flex: none; grid-template-columns: minmax(0, 1fr) 300px; }
-    .left { display: flex; flex-direction: column; }
-    .upper { display: contents; }
-    .left > .panel { order: 3; }
-    .chart { flex: none; height: 400px; border-right: 0; border-bottom: 1px solid var(--stroke); }
-    .book { flex: none; height: 320px; border-bottom: 1px solid var(--stroke); }
-    .panel { flex: none; height: 280px; }
-    .trades { min-height: 380px; }
+    .trade { grid-template-columns: minmax(0, 1fr) 268px; }
+    .upper { grid-template-columns: minmax(0, 1fr) minmax(190px, 220px); }
   }
-  @container (max-width: 820px) {
+  /* Narrower still: the chart takes the full width, with the order book and the ticket
+     side by side right under it. */
+  @container (max-width: 760px) {
     .facts div { padding-left: clamp(14px, 1.8vw, 30px); }
     main { overflow-y: auto; }
     .strip { flex-wrap: wrap; }
     .facts { flex-basis: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
     .facts div:nth-child(4) { border-left: 0; padding-left: var(--gx); }
     .tools { flex-basis: 100%; padding: 10px var(--gx); border-left: 0; border-top: 1px solid var(--stroke); }
-    .trade { display: flex; flex-direction: column; flex: none; }
+    .trade { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .left, .right, .upper { display: contents; }
-    .chart { order: 1; height: 320px; border-right: 0; border-bottom: 1px solid var(--stroke); }
-    .ticket { order: 2; overflow: visible; }
-    .book { order: 3; height: 420px; border-bottom: 1px solid var(--stroke); }
-    .trades { order: 4; height: 380px; border-bottom: 1px solid var(--stroke); }
-    .panel { order: 5; height: 340px; }
+    .chart { order: 1; grid-column: 1 / -1; height: 300px; border-right: 0; border-bottom: 1px solid var(--stroke); }
+    .book { order: 2; height: 440px; border-right: 1px solid var(--stroke); border-bottom: 1px solid var(--stroke); }
+    .ticket { order: 3; height: 440px; }
+    .trades { order: 4; grid-column: 1 / -1; height: 380px; border-bottom: 1px solid var(--stroke); }
+    .panel { order: 5; grid-column: 1 / -1; height: 340px; }
+  }
+  @container (max-width: 560px) {
+    .trade { grid-template-columns: minmax(0, 1fr); }
+    .book { order: 3; border-right: 0; }
+    .ticket { order: 2; height: auto; border-bottom: 1px solid var(--stroke); }
   }
   @container (max-width: 480px) {
     .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
