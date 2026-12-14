@@ -108,8 +108,8 @@
 </div>
 
 <style>
-  header { padding: 22px 16px 20px 22px; border-bottom: 1px solid var(--divider);
-    background: radial-gradient(ellipse 70% 160% at 0 0, #ffbd5014, transparent); }
+  header { position: relative; z-index: 2; flex: none; padding: 22px 16px 20px 22px; border-bottom: 1px solid var(--divider);
+    background: radial-gradient(ellipse 70% 160% at 0 0, #ffbd5014, transparent) var(--rail); }
   .top, .top h2, .event { display: flex; align-items: center; }
   .top { gap: 3px; }
   .top h2 { flex: 1; min-width: 0; flex-wrap: wrap; gap: 7px; font-size: 17px; letter-spacing: -.025em; }
@@ -117,7 +117,7 @@
   .top .sound[aria-pressed=true] { color: var(--quiet); background: transparent; }
   .top .icon[aria-expanded=true], .top .sound[aria-pressed=true]:hover { background: var(--selected); color: var(--ink); }
   header p { margin: 6px 0 0 42px; color: var(--dim); font-size: 12.5px; }
-  .history { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 24px 16px; }
+  .history { min-height: 0; overflow-y: auto; contain: paint; overscroll-behavior: contain; padding: 0 24px 16px; }
   .history:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
   section { padding: 18px 0; border-bottom: 1px solid var(--divider); }
   section p { margin-top: 6px; font-size: 13px; line-height: 1.5; color: var(--quiet); }
