@@ -91,6 +91,8 @@ pub struct App {
     max_order_lamports: u64,
     /// Who translates the group chat into readers' languages.
     translator: Arc<crate::translate::Translator>,
+    /// For tests: lookups made after a take is stored fail.
+    fail_after_take: std::sync::atomic::AtomicBool,
 }
 
 /// One email, for App Store review, whose sign-in code never changes and is
@@ -154,6 +156,7 @@ impl App {
             book_chain: None,
             max_order_lamports: crate::orders::DEFAULT_MAX_ORDER_LAMPORTS,
             translator: Arc::new(crate::translate::Translator::Off),
+            fail_after_take: std::sync::atomic::AtomicBool::new(false),
         })
     }
 
@@ -1635,8 +1638,9 @@ async fn take_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pa
         let (swap, buyer_email, taker_name) = {
             let store = app.store.lock().unwrap();
             let swap = store.take_buy_swap(account, id, payout, &seller_wallet).map_err(refused)?;
-            let email = store.email_of(swap.offer.seller)?;
-            let taker_name = store.account(account)?.map(|a| a.name).unwrap_or_default();
+            // The take is stored: nothing after it may turn it into an error.
+            let email = app.after_take(id, "the buyer's email", store.email_of(swap.offer.seller)).flatten();
+            let taker_name = app.after_take(id, "the taker's name", store.account(account)).flatten().map(|a| a.name).unwrap_or_default();
             (swap, email, taker_name)
         };
         app.tell(crate::push::Event {
@@ -1678,8 +1682,10 @@ async fn take_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pa
             })?,
         };
         let swap = store.take_swap_part(account, id, &address, request.orn).map_err(refused)?;
-        let email = store.email_of(swap.offer.seller)?;
-        let taker = store.account(account)?.map(|a| a.name).unwrap_or_default();
+        // The take is stored: an error now would make the wallet drop it and
+        // leave the seller locking for nobody, so the rest is best-effort.
+        let email = app.after_take(id, "the seller's email", store.email_of(swap.offer.seller)).flatten();
+        let taker = app.after_take(id, "the taker's name", store.account(account)).flatten().map(|a| a.name).unwrap_or_default();
         (swap, email, taker)
     };
     app.tell(crate::push::Event {
@@ -1769,8 +1775,9 @@ async fn swap_offer_code(State(app): State<Arc<App>>, headers: HeaderMap, Path(i
         } else {
             (swap.taker, swap.offer.seller_name.clone())
         };
+        // The code is stored: the email is best-effort.
         let email = match buyer_id {
-            Some(buyer) => store.email_of(buyer)?,
+            Some(buyer) => app.after_take(id, "the buyer's email", store.email_of(buyer)).flatten(),
             None => None,
         };
         (swap, buyer_id, seller_name, email)
@@ -2196,7 +2203,8 @@ async fn reserve_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path
         .await
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(refused)?;
-    let order = app.store.lock().unwrap().book_order(id)?;
+    // The part is stored and on Solana: the order is best-effort.
+    let order = app.after_take(id, "the order", app.store.lock().unwrap().book_order(id)).flatten();
     Ok(Json(json!({ "part": part, "order": order })).into_response())
 }
 
@@ -2868,6 +2876,29 @@ async fn open_listing(
 }
 
 impl App {
+    /// A step after a take (or reserve) is stored: its failure is logged and
+    /// never answered as an error, which the wallet would read as a refusal.
+    fn after_take<T>(&self, id: i64, what: &str, step: anyhow::Result<T>) -> Option<T> {
+        let step = if self.fail_after_take.load(std::sync::atomic::Ordering::Relaxed) {
+            Err(anyhow::anyhow!("failing for tests"))
+        } else {
+            step
+        };
+        match step {
+            Ok(value) => Some(value),
+            Err(e) => {
+                eprintln!("swap #{id}: stored, but cannot read {what}: {e:#}");
+                None
+            }
+        }
+    }
+
+    /// For tests: makes every lookup after a take is stored fail.
+    #[doc(hidden)]
+    pub fn fail_lookups_after_take_for_tests(&self, on: bool) {
+        self.fail_after_take.store(on, std::sync::atomic::Ordering::Relaxed);
+    }
+
     /// For tests: a fresh sign-in code for `email`, as if it had been sent.
     #[doc(hidden)]
     pub fn code_for_tests(&self, email: &str) -> String {

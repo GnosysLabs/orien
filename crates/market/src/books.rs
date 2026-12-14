@@ -852,8 +852,18 @@ impl Store {
         Ok(())
     }
 
-    fn close_book_order(&self, id: i64, state: &str) -> Result<()> {
-        self.db.execute("UPDATE book_orders SET state = ?2, updated = ?3 WHERE id = ?1 AND state = 'open'", params![id, state, now()])?;
+    /// Closes an order gone from Solana, with what's left as its done parts
+    /// say. An open order takes `state`; a closed one is brought up to date
+    /// as its last parts are decided, and becomes done once fully bought.
+    fn close_book_order(&self, id: i64, state: &str, orn_left: u64, lamports_left: u64) -> Result<()> {
+        self.db.execute(
+            "UPDATE book_orders SET
+                 state = CASE WHEN state = 'open' OR ?2 = 'done' THEN ?2 ELSE state END,
+                 orn_left = ?3, lamports_left = ?4, updated = ?5
+             WHERE id = ?1 AND state != 'done'
+               AND (state = 'open' OR ?2 = 'done' OR orn_left != ?3 OR lamports_left != ?4)",
+            params![id, state, orn_left as i64, lamports_left as i64, now()],
+        )?;
         Ok(())
     }
 
@@ -1029,10 +1039,12 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
                     _ => {}
                 }
             }
+            // Counted from the parts done, never the last orn_left: a part
+            // still undecided at close may later prove done (or released),
+            // and the order is brought up to date in that later pass.
             let parts = app.store_lock().book_parts_of(id)?;
-            let filled = parts.iter().any(|p| p.state == "done");
-            let state = if t >= order.expiry { "expired" } else if filled && order.orn_left == 0 { "done" } else { "cancelled" };
-            app.store_lock().close_book_order(id, state)?;
+            let (state, orn_bought, lamports_bought) = closed_state(&order, &parts, t);
+            app.store_lock().close_book_order(id, state, order.orn_total - orn_bought, order.lamports_total - lamports_bought)?;
             continue;
         };
         app.store_lock().clear_book_order_missing(id)?;
@@ -1160,6 +1172,24 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
         }
     }
     Ok(settled)
+}
+
+/// A closed order's state from its parts: done once every part is decided
+/// and the done parts bought all of it, else expired or cancelled; with the
+/// ORN and lamports bought, counted from the parts done.
+fn closed_state(order: &BookOrder, parts: &[BookPart], t: i64) -> (&'static str, u64, u64) {
+    let done = parts.iter().filter(|p| p.state == "done");
+    let orn = done.clone().map(|p| p.orn).sum::<u64>().min(order.orn_total);
+    let lamports = done.map(|p| p.lamports).sum::<u64>().min(order.lamports_total);
+    let undecided = parts.iter().any(|p| matches!(p.state.as_str(), "reserved" | "filled" | "orn_claimed"));
+    let state = if !undecided && order.orn_total > 0 && orn == order.orn_total {
+        "done"
+    } else if t >= order.expiry {
+        "expired"
+    } else {
+        "cancelled"
+    };
+    (state, orn, lamports)
 }
 
 /// Sends the SOL claim that pays `part`'s seller and keeps its signature;
