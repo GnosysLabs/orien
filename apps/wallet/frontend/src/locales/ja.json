@@ -233,5 +233,9 @@
   "{0} min ago": "{0}分前",
   "{0} h ago": "{0}時間前",
   "Recovery phrase": "リカバリーフレーズ",
-  "Waiting for approval…": "承認を待っています…"
+  "Waiting for approval…": "承認を待っています…",
+  "24h change": "24時間の変動",
+  "24h volume": "24時間の出来高",
+  "Order": "注文",
+  "Status": "状況"
 }

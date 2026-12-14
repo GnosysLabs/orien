@@ -233,5 +233,9 @@
   "{0} min ago": "{0} mnt lalu",
   "{0} h ago": "{0} jam lalu",
   "Recovery phrase": "Frasa pemulihan",
-  "Waiting for approval…": "Menunggu persetujuan…"
+  "Waiting for approval…": "Menunggu persetujuan…",
+  "24h change": "Perubahan 24 jam",
+  "24h volume": "Volume 24 jam",
+  "Order": "Order",
+  "Status": "Status"
 }

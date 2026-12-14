@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { renderSVG } from 'uqr';
-  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import Check from '@lucide/svelte/icons/check';
+  import Circle from '@lucide/svelte/icons/circle';
+  import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import { display } from '../../preferences.svelte.ts';
   import CopyButton from '../../components/CopyButton.svelte';
   import Mark from '../../components/Mark.svelte';
@@ -80,118 +81,122 @@
   }
 </script>
 
-<section>
-  <header>
-    <button class="back" onclick={back}><ArrowLeft size={15}/>{t('Back to Exchange')}</button>
-    <h2>{buying ? t('Buying ORN') : t('Selling ORN')}</h2>
-  </header>
-  {#if !order}
-    <p class="wait"><Loading/></p>
-  {:else}
-    <div class="body">
-      <dl class="review">
-        <div><dt>{buying ? t('ORN to buy') : t('ORN to sell')}</dt><dd>{shown(order.orn)} ORN</dd></div>
-        <div><dt>{buying ? t('SOL you pay') : t('You get')}</dt>
-          <dd>{shown(order.sol)} SOL <small>{approx(order.sol, session.money, session.rates, settings.language)}</small></dd></div>
-        {#if price}<div><dt>{t('Price per ORN')}</dt><dd>{price} SOL</dd></div>{/if}
-        {#if order.other}<div><dt>{buying ? t('Seller') : t('Buyer')}</dt><dd>{order.other}</dd></div>{/if}
-      </dl>
+{#if !order}
+  <p class="wait"><Loading/></p>
+{:else}
+  <div class="page">
+    <dl class="facts">
+      <div><dt>{buying ? t('ORN to buy') : t('ORN to sell')}</dt><dd>{shown(order.orn)} <small>ORN</small></dd></div>
+      <div><dt>{buying ? t('SOL you pay') : t('You get')}</dt><dd>{shown(order.sol)} <small>SOL</small></dd></div>
+      <div><dt>{t('Total')}</dt><dd>{approx(order.sol, session.money, session.rates, settings.language).replace('≈ ', '') || '—'}</dd></div>
+      <div><dt>{t('Price per ORN')}</dt><dd>{price ?? '—'} <small>SOL</small></dd></div>
+    </dl>
 
-      <ol class="steps" aria-label={t('Order progress')}>
-        {#each steps as label, i}
-          <li class:done={i < step} class:now={i === step && !stopped && !live}>
-            <span class="dot">{#if i < step}<Check size={12} strokeWidth={3}/>{:else}{i + 1}{/if}</span>{label}
-          </li>
-        {/each}
-      </ol>
-
-      <p class="status" class:good={live || order.stage === 'done'} role="status">
-        {#if stopped}{t('Stopped')}
-        {:else if order.stage === 'done'}{t('✓ Complete')}
-        {:else if live}{t('✓ Live on the order book (safe to leave)')}
-        {:else}{#if !paying}<Loading/>{/if}{stageLine(order, d)}{/if}
-      </p>
-      {#if stopped && order.cancelledWhy}<p class="fine">{order.cancelledWhy}</p>{/if}
-      {#if live && order.ornBought}<p class="fine">{format('{0} of {1} ORN bought', shown(order.ornBought), shown(order.orn))}</p>{/if}
+    <div class="cols" class:single={!paying && !live}>
+      <section class="progress">
+        <header><strong>{t('Order progress')}</strong></header>
+        <ol class="steps">
+          {#each steps as label, i}
+            <li class:done={i < step} class:now={i === step && !stopped && !live}>
+              {#if i < step}<Check size={15}/>{:else if i === step && !stopped && !live}<LoaderCircle size={15} class="spin"/>{:else}<Circle size={15}/>{/if}
+              <span>{label}</span>
+            </li>
+          {/each}
+        </ol>
+        <p class="status" class:good={live || order.stage === 'done'} role="status">
+          {#if stopped}{t('Stopped')}
+          {:else if order.stage === 'done'}{t('✓ Complete')}
+          {:else if live}{t('✓ Live on the order book (safe to leave)')}
+          {:else}{stageLine(order, d)}{/if}
+        </p>
+        {#if stopped && order.cancelledWhy}<p class="fine">{order.cancelledWhy}</p>{/if}
+        {#if live && order.ornBought}<p class="fine">{format('{0} of {1} ORN bought', shown(order.ornBought), shown(order.orn))}</p>{/if}
+        {#if buying && order.stage === 'opening'}
+          <p class="fine">{t('Your payment arrived. Locking it on Solana so the order can go live.')}</p>
+        {:else if live}
+          <p class="fine">{format('{0} ORN for {1} SOL is on the order book. It fills by itself as people sell to it.', shown(order.orn), shown(order.sol))}</p>
+        {/if}
+        {#if order.problem && !order.finished}<p class="problem" role="alert">{order.problem}</p>{/if}
+        {#if asking}
+          <label class="field"><span>{t('Wallet password')}</span>
+            <input type="password" bind:value={password} autocomplete="current-password" disabled={busy}
+              onkeydown={e => { if (e.key === 'Enter') void finish(); }}/></label>
+        {/if}
+        {#if issue}<p class="problem" role="alert">{issue}</p>{/if}
+        <div class="buttons">
+          {#if order.needsApproval}<button class="action primary" disabled={busy} onclick={finish}>{t('Finish')}</button>{/if}
+          {#if order.canCancel}
+            <button class="action" disabled={busy} onclick={cancel} onblur={() => confirming = false}>
+              {confirming ? t('Tap again to cancel') : live ? t('Cancel buy order & return SOL') : t('Cancel buy order')}</button>
+          {/if}
+          <button class="action" class:primary={order.finished || live} onclick={back}>{order.finished ? t('Done') : t('Back to Exchange')}</button>
+        </div>
+      </section>
 
       {#if paying}
-        <div class="pay">
-          <p class="big"><Mark unit="SOL" size={20}/><b>{shown(order.payAmount)}</b> SOL</p>
-          <div class="line"><small>{t('Send exactly this amount')}</small>{#if order.payAmount}<CopyButton text={order.payAmount} label={t('Copy amount')}/>{/if}</div>
+        <aside class="pay">
+          <header><strong>{t('Send exactly this amount')}</strong>{#if order.payAmount}<CopyButton text={order.payAmount} label={t('Copy amount')}/>{/if}</header>
+          <p class="big"><Mark unit="SOL" size={20}/><b>{shown(order.payAmount)}</b> <small>SOL</small></p>
           {#if qr && !qrFailed}
             <img src={qr.src} alt={t('Payment address') + ' · SOL'} width={qr.size} height={qr.size} onerror={() => qrFailed = true}/>
           {:else}<p class="fine" role="status">{t('QR code unavailable. Copy the address below.')}</p>{/if}
           {#if address}
-            <code dir="ltr">{address}</code>
             <div class="line"><small>{t('to this Solana address')}</small><CopyButton text={address} label={t('Copy address')}/></div>
+            <code dir="ltr">{address}</code>
           {/if}
           {#if order.arrived && order.arrived !== '0'}<p class="fine" role="status">{format('Received so far: {0} of {1} SOL', shown(order.arrived), shown(order.payAmount))}</p>{/if}
           <p class="fine">{t('Pay from any Solana wallet. This wallet sees the payment by itself, and the order goes live without anything else from you.')}{#if before}{' '}{format('Pay before {0}.', before)}{/if}</p>
-        </div>
-      {:else if buying && order.stage === 'opening'}
-        <p class="fine">{t('Your payment arrived. Locking it on Solana so the order can go live.')}</p>
-      {:else if live}
-        <p class="fine">{format('{0} ORN for {1} SOL is on the order book. It fills by itself as people sell to it.', shown(order.orn), shown(order.sol))}</p>
+        </aside>
       {/if}
-
-      {#if order.problem && !order.finished}<p class="problem" role="alert">{order.problem}</p>{/if}
-      {#if asking}
-        <label class="pw"><span>{t('Wallet password')}</span>
-          <input type="password" bind:value={password} autocomplete="current-password" disabled={busy}
-            onkeydown={e => { if (e.key === 'Enter') void finish(); }}/></label>
-      {/if}
-      {#if issue}<p class="problem" role="alert">{issue}</p>{/if}
-
-      <div class="buttons">
-        {#if order.needsApproval}<button class="action primary" disabled={busy} onclick={finish}>{t('Finish')}</button>{/if}
-        {#if order.canCancel}
-          <button class="action" disabled={busy} onclick={cancel} onblur={() => confirming = false}>
-            {confirming ? t('Tap again to cancel') : live ? t('Cancel buy order & return SOL') : t('Cancel buy order')}</button>
-        {/if}
-        <button class="action" class:primary={order.finished || live} onclick={back}>{order.finished ? t('Done') : t('Back to Exchange')}</button>
-      </div>
     </div>
-  {/if}
-</section>
+  </div>
+{/if}
 
 <style>
-  section { height: 100%; overflow-y: auto; display: flex; flex-direction: column; font-size: 13px; }
-  header { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid var(--divider); flex: none; }
-  .back { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 8px; border-radius: 999px; background: var(--panel); border: 1px solid var(--stroke); font-size: 12.5px; font-weight: 560; color: var(--quiet); }
-  .back:hover { color: var(--ink); }
-  h2 { margin: 0; font-size: 15px; font-weight: 580; }
-  .body { width: min(520px, 100%); margin: 0 auto; padding: 26px 20px 32px; display: grid; gap: 18px; align-content: start; }
-  .review { margin: 0; display: grid; border: 1px solid var(--stroke); border-radius: 14px; background: var(--panel); }
-  .review div { display: flex; justify-content: space-between; gap: 14px; padding: 11px 14px; border-top: 1px solid var(--divider); }
-  .review div:first-child { border-top: 0; }
-  dt { color: var(--dim); }
-  dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  dd small { color: var(--dim); font-size: 13px; }
-  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 11px; }
-  .steps li { display: flex; align-items: center; gap: 10px; color: var(--dim); }
-  .steps li.now { color: var(--ink); font-weight: 560; }
-  .steps li.done { color: var(--ink); }
-  .dot { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--selected); font-size: 11.5px; }
-  .done .dot { background: var(--good); color: var(--background); }
-  .now .dot { background: var(--ink); color: var(--background); }
-  .status { margin: 0; display: flex; align-items: center; gap: 9px; padding: 11px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--stroke); font-weight: 540; color: var(--ink); }
+  .page { height: 100%; overflow-y: auto; display: flex; flex-direction: column; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .wait { margin: 0; padding: 60px 0; text-align: center; }
+  .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 20px 0 18px; border-bottom: 1px solid var(--stroke); margin: 0; flex: none; }
+  .facts div { padding-left: clamp(16px, 2.4vw, 42px); }
+  .facts div:first-child { padding-left: var(--gx); }
+  .facts div + div { border-left: 1px solid var(--stroke); }
+  dt { font-size: 12.5px; color: var(--dim); margin-bottom: 5px; }
+  dd { margin: 0; font-size: clamp(20px, 1.9vw, 26px); font-weight: 505; line-height: 1.27; letter-spacing: -.035em; color: var(--ink); overflow-wrap: anywhere; }
+  dd small { color: var(--dim); font-size: 14px; font-weight: 430; letter-spacing: -.01em; }
+  .cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+  .cols.single { grid-template-columns: minmax(0, 1fr); }
+  .progress { border-right: 1px solid var(--stroke); }
+  .single .progress { border-right: 0; }
+  section, aside { display: flex; flex-direction: column; min-width: 0; align-content: start; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px var(--gx) 10px; }
+  header strong { font-size: 13px; font-weight: 520; color: var(--ink); }
+  .steps { list-style: none; margin: 0; padding: 0; }
+  .steps li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 var(--gx); border-top: 1px solid var(--divider); color: var(--dim); }
+  .steps li.now, .steps li.done { color: var(--ink); }
+  .steps li.done :global(svg) { color: var(--good); }
+  .steps :global(.spin) { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .status { margin: 0; padding: 12px var(--gx); border-top: 1px solid var(--divider); border-bottom: 1px solid var(--divider); font-weight: 520; color: var(--ink); }
   .status.good { color: var(--good); }
-  .pay { display: grid; justify-items: center; gap: 10px; padding: 18px; background: var(--panel); border: 1px solid var(--stroke); border-radius: 16px; text-align: center; }
-  .big { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 24px; letter-spacing: -.03em; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .big b { font-weight: 560; }
-  .line { display: flex; align-items: center; gap: 6px; }
-  img { background: white; border-radius: 9px; max-width: 100%; height: auto; margin-top: 4px; }
-  code { font: 12.25px/1.7 ui-monospace, Menlo, monospace; color: var(--quiet); width: min(34ch, 100%); word-break: break-all; user-select: all; -webkit-user-select: all; }
+  .fine { margin: 0; padding: 10px var(--gx) 0; color: var(--dim); font-size: 12.5px; line-height: 1.55; }
+  .problem { margin: 0; padding: 10px var(--gx) 0; color: var(--quiet); line-height: 1.5; overflow-wrap: anywhere; }
+  .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; margin: 10px var(--gx) 0; border-bottom: 1px solid var(--divider); color: var(--dim); }
+  .field input { flex: 1; min-width: 0; text-align: right; outline: none; color: var(--ink); }
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; padding: 16px var(--gx) var(--gx); }
+  .primary { color: var(--background); background: var(--ink); border-color: var(--ink); }
+  .primary:enabled:hover { background: var(--quiet); color: var(--background); }
+  .pay { align-items: stretch; }
+  .pay > :not(header) { margin-inline: var(--gx); padding-inline: 0; }
+  .big { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 0 14px; font-size: 26px; letter-spacing: -.035em; font-weight: 505; color: var(--ink); }
+  .big b { font-weight: 505; }
+  .big small { color: var(--dim); font-size: 15px; font-weight: 430; }
+  .pay img { align-self: start; background: white; border-radius: 6px; max-width: 100%; height: auto; margin-bottom: 14px; }
+  .line { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 12px; border-top: 1px solid var(--divider); }
   small { color: var(--dim); font-size: 12px; }
-  .fine { margin: 0; color: var(--dim); font-size: 12.5px; line-height: 1.55; max-width: 400px; }
-  .pay .fine { max-width: 380px; }
-  .wait { padding: 60px 0; text-align: center; }
-  .problem { margin: 0; padding: 10px 12px; background: var(--panel); border-radius: 8px; color: var(--quiet); line-height: 1.5; overflow-wrap: anywhere; }
-  .pw { display: grid; gap: 5px; font-size: 12.5px; color: var(--quiet); }
-  .pw input { padding: 9px 10px; background: var(--panel); border: 1px solid var(--stroke); border-radius: 8px; color: var(--ink); font: inherit; outline: none; }
-  .pw input:focus { border-color: var(--accent); }
-  .buttons { display: flex; gap: 8px; flex-wrap: wrap; }
-  .buttons .action { flex: 1; min-height: 38px; }
-  .primary { background: var(--ink); color: var(--background); }
-  .primary:enabled:hover { background: var(--accent); color: var(--background); }
+  code { font: 12px/1.7 ui-monospace, Menlo, monospace; color: var(--quiet); word-break: break-all; user-select: all; -webkit-user-select: all; padding-bottom: 6px; }
+  @container (max-width: 760px) {
+    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+    .facts div:nth-child(3) { border-left: 0; padding-left: var(--gx); }
+    .cols { grid-template-columns: minmax(0, 1fr); }
+    .progress { border-right: 0; border-bottom: 1px solid var(--stroke); }
+  }
 </style>

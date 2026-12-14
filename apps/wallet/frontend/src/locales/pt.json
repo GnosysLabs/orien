@@ -233,5 +233,9 @@
   "{0} min ago": "há {0} min",
   "{0} h ago": "há {0} h",
   "Recovery phrase": "Frase de recuperação",
-  "Waiting for approval…": "Aguardando aprovação…"
+  "Waiting for approval…": "Aguardando aprovação…",
+  "24h change": "Variação em 24 h",
+  "24h volume": "Volume em 24 h",
+  "Order": "Ordem",
+  "Status": "Estado"
 }

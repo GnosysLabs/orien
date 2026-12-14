@@ -233,5 +233,9 @@
   "{0} min ago": "{0} dk önce",
   "{0} h ago": "{0} sa önce",
   "Recovery phrase": "Kurtarma ifadesi",
-  "Waiting for approval…": "Onay bekleniyor…"
+  "Waiting for approval…": "Onay bekleniyor…",
+  "24h change": "24 sa değişim",
+  "24h volume": "24 sa hacim",
+  "Order": "Emir",
+  "Status": "Durum"
 }

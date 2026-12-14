@@ -233,5 +233,9 @@
   "{0} min ago": "{0} min geleden",
   "{0} h ago": "{0} u geleden",
   "Recovery phrase": "Herstelzin",
-  "Waiting for approval…": "Wachten op goedkeuring…"
+  "Waiting for approval…": "Wachten op goedkeuring…",
+  "24h change": "Verandering 24 u",
+  "24h volume": "Volume 24 u",
+  "Order": "Order",
+  "Status": "Status"
 }

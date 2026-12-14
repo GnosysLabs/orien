@@ -233,5 +233,9 @@
   "{0} min ago": "{0} 分鐘前",
   "{0} h ago": "{0} 小時前",
   "Recovery phrase": "復原片語",
-  "Waiting for approval…": "等待核准…"
+  "Waiting for approval…": "等待核准…",
+  "24h change": "24 小時漲跌",
+  "24h volume": "24 小時成交量",
+  "Order": "訂單",
+  "Status": "狀態"
 }

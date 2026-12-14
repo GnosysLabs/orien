@@ -233,5 +233,9 @@
   "{0} min ago": "{0}분 전",
   "{0} h ago": "{0}시간 전",
   "Recovery phrase": "복구 문구",
-  "Waiting for approval…": "승인을 기다리는 중…"
+  "Waiting for approval…": "승인을 기다리는 중…",
+  "24h change": "24시간 변동",
+  "24h volume": "24시간 거래량",
+  "Order": "주문",
+  "Status": "상태"
 }

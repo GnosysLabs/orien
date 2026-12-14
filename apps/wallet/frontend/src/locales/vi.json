@@ -233,5 +233,9 @@
   "{0} min ago": "{0} phút trước",
   "{0} h ago": "{0} giờ trước",
   "Recovery phrase": "Cụm từ khôi phục",
-  "Waiting for approval…": "Đang chờ phê duyệt…"
+  "Waiting for approval…": "Đang chờ phê duyệt…",
+  "24h change": "Thay đổi 24 giờ",
+  "24h volume": "Khối lượng 24 giờ",
+  "Order": "Lệnh",
+  "Status": "Trạng thái"
 }

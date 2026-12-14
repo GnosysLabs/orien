@@ -233,5 +233,9 @@
   "{0} min ago": "{0} 分钟前",
   "{0} h ago": "{0} 小时前",
   "Recovery phrase": "恢复短语",
-  "Waiting for approval…": "等待批准…"
+  "Waiting for approval…": "等待批准…",
+  "24h change": "24 小时涨跌",
+  "24h volume": "24 小时成交量",
+  "Order": "订单",
+  "Status": "状态"
 }

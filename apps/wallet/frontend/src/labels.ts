@@ -310,6 +310,11 @@ export const labels = [
   'To find something, type an address, a name or a checkpoint number in the search box.',
   'About one try in {0} makes a share.', '{0} / {1} mining hours',
   // Orien Exchange
+  "24h change",
+  "24h volume",
+  "Order",
+  "Status",
+  "Market",
   "just now",
   "{0} min ago",
   "{0} h ago",

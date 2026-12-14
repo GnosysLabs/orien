@@ -29,6 +29,7 @@
 </script>
 
 <section aria-label={t('Order book')}>
+  <header><strong>{t('Order book')}</strong></header>
   <div class="cols" aria-hidden="true">
     <span>{format('Price ({0})', code)}</span><span>{t('Amount (ORN)')}</span><span>{format('Total ({0})', code)}</span>
   </div>
@@ -36,7 +37,7 @@
     {#each [...book.asks].reverse() as row (row.id)}
       <button type="button" class="row ask" title={row.name ?? ''} onclick={() => pick(row, 'buy')}>
         <i class={'d-' + row.depth} aria-hidden="true"></i>
-        <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)} ORN</span><span class="num dim">{total(row.sol)}</span>
+        <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)}</span><span class="num dim">{total(row.sol)}</span>
       </button>
     {:else}<p class="none">{t('No open sell offers right now')}</p>{/each}
   </div>
@@ -45,35 +46,34 @@
     {#each book.bids as row (row.id)}
       <button type="button" class="row bid" title={row.name ?? ''} onclick={() => pick(row, 'sell')}>
         <i class={'d-' + row.depth} aria-hidden="true"></i>
-        <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)} ORN</span><span class="num dim">{total(row.sol)}</span>
+        <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)}</span><span class="num dim">{total(row.sol)}</span>
       </button>
     {:else}<p class="none">{t('No open buy offers right now')}</p>{/each}
   </div>
 </section>
 
 <style>
-  section { display: flex; flex-direction: column; min-height: 0; height: 100%; font-variant-numeric: tabular-nums; }
-  .cols, .row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-  .cols { flex: none; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--divider); font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
+  section { display: flex; flex-direction: column; min-height: 0; height: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  header { flex: none; padding: 14px var(--gx) 10px; }
+  strong { font-size: 13px; font-weight: 520; color: var(--ink); }
+  .cols, .row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding-inline: var(--gx); }
+  .cols { flex: none; padding-block: 7px; border-bottom: 1px solid var(--divider); font-size: 11.5px; color: var(--dim); }
   .cols span:nth-child(n+2), .num { text-align: right; }
   .asks, .bids { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .asks > :first-child { margin-top: auto; }
   .asks > *, .bids > * { flex: none; }
-  .row { position: relative; overflow: hidden; align-items: center; width: 100%; padding: 8px 16px; text-align: left; color: inherit; font: inherit; border-radius: 0; }
+  .row { position: relative; align-items: center; width: 100%; min-height: 29px; text-align: left; color: var(--quiet); border-bottom: 1px solid var(--divider); }
   .row > span { position: relative; z-index: 1; }
-  .row:hover { background: var(--selected); }
-  i { position: absolute; inset: 0 0 0 auto; z-index: 0; pointer-events: none; }
-  .ask i { background: color-mix(in srgb, var(--danger, #e5675d) 11%, transparent); }
-  .bid i { background: color-mix(in srgb, var(--good) 11%, transparent); }
+  .row:hover { background: var(--surface); }
+  i { position: absolute; inset: 0 0 0 auto; z-index: 0; pointer-events: none; background: var(--accent); opacity: .06; }
   .d-1 { width: 10%; } .d-2 { width: 20%; } .d-3 { width: 30%; } .d-4 { width: 40%; } .d-5 { width: 50%; }
   .d-6 { width: 60%; } .d-7 { width: 70%; } .d-8 { width: 80%; } .d-9 { width: 90%; } .d-10 { width: 100%; }
-  .price { font-weight: 600; font-size: 13.5px; }
-  .ask .price { color: var(--danger, #e5675d); }
-  .bid .price { color: var(--good); }
-  .num { font-size: 12.5px; }
+  .price { font-weight: 480; }
+  .ask .price { color: color-mix(in srgb, var(--danger, #e5675d) 72%, var(--dim)); }
+  .bid .price { color: color-mix(in srgb, var(--good) 78%, var(--dim)); }
   .dim { color: var(--dim); }
-  .middle { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; background: var(--panel); border-block: 1px solid var(--divider); }
-  .middle b { font-size: 13px; font-weight: 700; }
-  .middle span { font-size: 11.5px; color: var(--dim); }
-  .none { margin: 0; padding: 12px 16px; font-size: 12px; text-align: center; color: var(--dim); }
+  .middle { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; padding: 9px var(--gx); border-bottom: 1px solid var(--stroke); }
+  .middle b { font-size: 15px; font-weight: 520; color: var(--ink); letter-spacing: -.02em; }
+  .middle span { font-size: 12px; color: var(--dim); }
+  .none { margin: 0; padding: 14px var(--gx); font-size: 12px; color: var(--dim); }
 </style>
