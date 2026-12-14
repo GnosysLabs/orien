@@ -43,6 +43,13 @@ const STUCK_GRACE_SECONDS: i64 = 120;
 const LAST_CLAIM_SECONDS: i64 = orien_swap::sol::LAST_CLAIM_SECONDS;
 /// A SOL claim not landed this long after it was sent is sent again.
 const CLAIM_RESEND_SECONDS: i64 = 90;
+/// An order's account counts as closed on Solana only after "no account"
+/// on two reads at least this far apart: one service lagging or wrong
+/// must never close an order still live there.
+const GONE_CONFIRM_SECONDS: i64 = 30;
+/// A "no account" read this long after the last one starts the count
+/// again: the reads in between (a restart, say) are not known.
+const GONE_READS_GAP_SECONDS: i64 = 300;
 /// An Orien epoch's length when Orien can't say: its usual hour.
 const DEFAULT_EPOCH_SECONDS: u64 = 3600;
 /// What the seller's wallet keeps between its ORN lock's end and the
@@ -76,6 +83,17 @@ pub fn fillable(max_fill_window: Option<i64>, expiry: i64, t: i64, window: i64) 
         None => expiry,
     };
     room >= t.saturating_add(window)
+}
+
+/// The "no account" reads of an order kept so far (first, last; Solana
+/// time) and one more at `t`: what to keep, and whether the order is now
+/// known closed.
+fn gone_reads(missing: Option<(i64, i64)>, t: i64) -> ((i64, i64), bool) {
+    let since = match missing {
+        Some((since, last)) if t >= last && t - last <= GONE_READS_GAP_SECONDS => since,
+        _ => t,
+    };
+    ((since, t), t - since >= GONE_CONFIRM_SECONDS)
 }
 
 /// What to do with a part whose ORN were claimed for the buyer and that is
@@ -198,7 +216,10 @@ fn filled_gone_step(claim_landed: bool, seen: Option<(i64, i64)>, t: i64, says: 
         seen => gone_after_orn_claimed(seen, t),
     };
     match (when, says) {
-        ("done", _) => FilledGone::Done,
+        // Gone before its deadline: only a claim takes it, and a claim
+        // needs the secret, so counted done only once Orien shows it out.
+        ("done", LockSays::Revealed) => FilledGone::Done,
+        ("done", _) => FilledGone::Wait,
         (_, LockSays::Unclaimed) => FilledGone::Released,
         ("released", LockSays::Revealed) => FilledGone::Owed,
         (_, LockSays::Revealed) => FilledGone::Unsure,
@@ -213,7 +234,7 @@ fn filled_gone_step(claim_landed: bool, seen: Option<(i64, i64)>, t: i64, says: 
 /// before the deadline and is noticed gone after it.
 fn gone_after_orn_claimed(seen: Option<(i64, i64)>, t: i64) -> &'static str {
     match seen {
-        None => "done", // seen before this was kept: as it was
+        None => "unsure", // never seen there: no evidence it was claimed
         Some((deadline, at)) if at >= deadline => "released",
         Some((deadline, _)) if t < deadline => "done",
         Some(_) => "unsure",
@@ -583,6 +604,13 @@ impl Store {
         if !has {
             self.db.execute("ALTER TABLE book_orders ADD COLUMN max_fill_window INTEGER", [])?;
         }
+        // When Solana first and last said this order has no account, while
+        // still open here: it is closed only on two such reads apart.
+        let has: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('book_orders') WHERE name = 'missing_since'", [], |r| r.get(0))?;
+        if !has {
+            self.db.execute("ALTER TABLE book_orders ADD COLUMN missing_since INTEGER", [])?;
+            self.db.execute("ALTER TABLE book_orders ADD COLUMN missing_last INTEGER", [])?;
+        }
         // Every SOL claim sent for a part, so it counts done if any landed.
         self.db.execute_batch(
             "CREATE TABLE IF NOT EXISTS book_claims (
@@ -594,6 +622,27 @@ impl Store {
              INSERT OR IGNORE INTO book_claims (part_id, sig, at)
                  SELECT id, claim_sig, COALESCE(claim_at, 0) FROM book_parts WHERE claim_sig IS NOT NULL;",
         )?;
+        Ok(())
+    }
+
+    /// When Solana first and last said order `id` has no account, if it has.
+    fn book_order_missing(&self, id: i64) -> Result<Option<(i64, i64)>> {
+        Ok(self.db.query_row("SELECT missing_since, missing_last FROM book_orders WHERE id = ?1", [id], |r| {
+            Ok(match (r.get::<_, Option<i64>>(0)?, r.get::<_, Option<i64>>(1)?) {
+                (Some(s), Some(l)) => Some((s, l)),
+                _ => None,
+            })
+        })?)
+    }
+
+    fn set_book_order_missing(&self, id: i64, (since, last): (i64, i64)) -> Result<()> {
+        self.db.execute("UPDATE book_orders SET missing_since = ?2, missing_last = ?3 WHERE id = ?1", params![id, since, last])?;
+        Ok(())
+    }
+
+    /// Solana has order `id`'s account again: any "no account" read is forgotten.
+    fn clear_book_order_missing(&self, id: i64) -> Result<()> {
+        self.db.execute("UPDATE book_orders SET missing_since = NULL, missing_last = NULL WHERE id = ?1 AND missing_since IS NOT NULL", [id])?;
         Ok(())
     }
 
@@ -960,6 +1009,17 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
             }
         };
         let Some(acct) = acct else {
+            // An order still open here is closed only once that is
+            // confirmed (`gone_reads`); until then nothing changes.
+            if order.state == "open" {
+                let missing = app.store_lock().book_order_missing(id)?;
+                let (keep, gone) = gone_reads(missing, t);
+                app.store_lock().set_book_order_missing(id, keep)?;
+                if !gone {
+                    eprintln!("book order #{id}: Solana says no account; not closed until a read {GONE_CONFIRM_SECONDS} s later says so too");
+                    continue;
+                }
+            }
             // Closed: filled to the end, cancelled or expired.
             for part in &parts {
                 match part.state.as_str() {
@@ -969,11 +1029,13 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
                     _ => {}
                 }
             }
-            let filled = parts.iter().any(|p| p.state == "orn_claimed" || p.state == "done");
+            let parts = app.store_lock().book_parts_of(id)?;
+            let filled = parts.iter().any(|p| p.state == "done");
             let state = if t >= order.expiry { "expired" } else if filled && order.orn_left == 0 { "done" } else { "cancelled" };
             app.store_lock().close_book_order(id, state)?;
             continue;
         };
+        app.store_lock().clear_book_order_missing(id)?;
         app.store_lock().set_book_left(id, acct.orn_left, acct.lamports_left)?;
         app.store_lock().set_book_window(id, acct.terms.max_fill_window)?;
         if t >= acct.terms.expiry {
@@ -1205,12 +1267,14 @@ fn secret_out(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPart, de
 fn filled_gone(app: &Arc<crate::api::App>, chain: &dyn BookChain, order: &BookOrder, part: &BookPart, t: i64) -> Result<bool> {
     let landed = any_claim_landed(app, chain, part.id)?;
     let seen = app.store_lock().book_part_seen(part.id)?;
-    let mut step = filled_gone_step(landed, seen, t, LockSays::Unknown);
-    if step != FilledGone::Done {
+    let says = if landed {
+        LockSays::Unknown
+    } else {
         let lock = filled_lock(app, part);
         let until = app.store_lock().book_part_lock_until(part.id)?;
-        step = filled_gone_step(landed, seen, t, lock_says(&lock, until));
-    }
+        lock_says(&lock, until)
+    };
+    let step = filled_gone_step(landed, seen, t, says);
     let owed = |why: &str| {
         format!(
             "🔴 Buy order #{}: part {} ({} ORN) went back to the buyer on Solana, but its ORN were claimed for the buyer on Orien: seller {} is owed {} lamports{why}.",
@@ -1284,7 +1348,7 @@ mod stuck_tests {
         assert!(!part_stuck("filled", d, d + 500, true), "said already");
         assert!(part_stuck("orn_claimed", d, d + 500, false), "its SOL claim never landed");
         // Gone from Solana after its ORN were claimed for the buyer.
-        assert_eq!(gone_after_orn_claimed(None, d + 10), "done", "kept before deadlines were");
+        assert_eq!(gone_after_orn_claimed(None, d + 10), "unsure", "never seen: no evidence it was claimed");
         assert_eq!(gone_after_orn_claimed(Some((d, d - 30)), d - 5), "done", "only a claim takes it before the deadline");
         assert_eq!(gone_after_orn_claimed(Some((d, d + 3)), d + 9), "released", "still there after the deadline: released");
         assert_eq!(gone_after_orn_claimed(Some((d, d - 2)), d + 4), "unsure");
@@ -1387,9 +1451,11 @@ mod stuck_tests {
     #[test]
     fn a_filled_part_gone_from_solana_before_its_deadline_was_claimed_for_the_seller() {
         let d = 10_000;
-        // Seen before the deadline and gone before it: only a claim takes it.
-        for says in [LockSays::Revealed, LockSays::Unknown, LockSays::Unclaimed] {
-            assert_eq!(filled_gone_step(false, Some((d, d - 200)), d - 60, says), FilledGone::Done);
+        // Seen before the deadline and gone before it: only a claim takes
+        // it, and that needs the secret: done only once Orien shows it out.
+        assert_eq!(filled_gone_step(false, Some((d, d - 200)), d - 60, LockSays::Revealed), FilledGone::Done);
+        for says in [LockSays::Unknown, LockSays::Unclaimed] {
+            assert_eq!(filled_gone_step(false, Some((d, d - 200)), d - 60, says), FilledGone::Wait, "no evidence: never done");
         }
         assert_eq!(filled_gone_step(true, Some((d, d + 5)), d + 60, LockSays::Revealed), FilledGone::Done, "our claim landed");
         // Seen after the deadline: released; the seller owed only if the buyer has the ORN.
@@ -1400,6 +1466,19 @@ mod stuck_tests {
         assert_eq!(filled_gone_step(false, Some((d, d - 5)), d + 60, LockSays::Revealed), FilledGone::Unsure);
         assert_eq!(filled_gone_step(false, Some((d, d - 5)), d + 60, LockSays::Unclaimed), FilledGone::Released);
         assert_eq!(filled_gone_step(false, None, d + 60, LockSays::Revealed), FilledGone::Unsure, "never seen: not assumed claimed");
+    }
+
+    #[test]
+    fn an_order_is_closed_only_on_two_no_account_reads_30_s_apart() {
+        let t = 1_000;
+        assert_eq!(gone_reads(None, t), ((t, t), false), "one read changes nothing");
+        assert_eq!(gone_reads(Some((t, t)), t + 8), ((t, t + 8), false));
+        assert_eq!(gone_reads(Some((t, t + 8)), t + 29), ((t, t + 29), false));
+        assert_eq!(gone_reads(Some((t, t + 29)), t + 30), ((t, t + 30), true));
+        // A gap in the reads (a restart, say) starts the count again.
+        assert_eq!(gone_reads(Some((t, t)), t + GONE_READS_GAP_SECONDS + 1).1, false);
+        // A clock going back starts it again too.
+        assert_eq!(gone_reads(Some((t, t + 40)), t + 35), ((t + 35, t + 35), false));
     }
 
     #[test]
