@@ -429,7 +429,7 @@ impl Store {
                 lines.extend(self.room_mention_notices(account, now().saturating_sub(KEEP), at)?);
             }
         }
-        for conversation in self.conversations(account)?.into_iter().filter(|c| c.unread) {
+        for conversation in self.conversation_rows(account)?.into_iter().filter(|c| c.unread) {
             let Some(last) = conversation.last else { continue };
             let text = match (last.kind.as_str(), last.amount) {
                 ("request", Some(amount)) => format!("asks you to pay {} ORN", crate::push::grouped(amount)),
@@ -450,6 +450,10 @@ impl Store {
         }
         lines.sort_by(|a, b| b["time"].as_i64().cmp(&a["time"].as_i64()));
         lines.truncate(LINES);
+        // What each person in them wears, for their frame and name.
+        let mut lines = Value::Array(lines);
+        self.dress(&mut lines)?;
+        let Value::Array(lines) = lines else { unreachable!("an array stays one") };
         Ok(lines)
     }
 

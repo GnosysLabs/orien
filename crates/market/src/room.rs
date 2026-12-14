@@ -577,7 +577,11 @@ impl Store {
         let rows = statement.query_map([message], |row| {
             Ok(json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)?, "picture": row.get::<_, Option<String>>(2)? }))
         })?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        let mut people: Vec<Value> = rows.collect::<rusqlite::Result<_>>()?;
+        for person in &mut people {
+            self.dress(person)?;
+        }
+        Ok(people)
     }
 
     /// Whom `viewer` can @ in the group chat, for the picker: Orien's bot
@@ -611,6 +615,9 @@ impl Store {
             people.push(row?);
         }
         people.truncate(PEOPLE);
+        for person in &mut people {
+            self.dress(person)?;
+        }
         Ok(people)
     }
 
