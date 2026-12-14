@@ -189,4 +189,12 @@
   .poll .action[aria-pressed=true] { background: var(--selected); color: var(--accent); }
   .quoted { position: relative; }
   .quoted .icon { position: absolute; right: 3px; top: 3px; }
+  /* iPhone: the tool glyphs line up with the text, and Post is a compact pill. */
+  :global(.phone) .compose:not(.reply) { padding-block: 14px 10px; }
+  :global(.phone) .tools { gap: 0; margin: 4px 0 0 -14px; flex-wrap: nowrap; }
+  :global(.phone) .tools .primary { min-height: 34px; padding: 0 18px; border-radius: 99px; font-size: .9375rem; font-weight: 600; }
+  :global(.phone) .reply .tools .primary { min-height: 32px; padding: 0 14px; }
+  :global(.phone) small { margin-right: 10px; }
+  :global(.phone) .poll .action { min-height: 34px; padding: 0 12px; border-radius: 99px; }
+  :global(.phone) .poll .field { min-height: 44px; }
 </style>

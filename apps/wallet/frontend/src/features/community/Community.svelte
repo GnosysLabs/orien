@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { onMount, untrack, type Snippet } from 'svelte';
+  import { flushSync, onMount, untrack, type Snippet } from 'svelte';
+  import SearchIcon from '@lucide/svelte/icons/search';
+  import { phone } from '../../platform.ts';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import Notices from './Notices.svelte';
@@ -38,6 +40,9 @@
   let search = $state<Search>();
   let width = $state(900);
   let up = $state(false);
+  // On the iPhone the search field opens full width over the navigation bar.
+  let searching = $state(false);
+  function openSearch() { flushSync(() => searching = true); search?.focus(); }
   const narrow = $derived(width < 790);
   const side = $derived(narrow && f.explore);
   const about = $derived(narrow && v.about);
@@ -57,6 +62,7 @@
       search?.focus();
     } else if (event.key === 'Escape') {
       if (search?.escape()) return;
+      if (searching) { searching = false; return; }
       if (about) v.about = false;
       else if (!f.back()) exit();
     }
@@ -75,7 +81,11 @@
 </script>
 
 <div class="community">
-  <header data-tauri-drag-region>
+  <header data-tauri-drag-region class:searching>
+    {#if searching && f.board}
+      {#key f.you?.id}<Search bind:this={search} picked={() => searching = false}/>{/key}
+      <button class="cancel" onclick={() => { search?.escape(); searching = false; }}>{t('Cancel')}</button>
+    {:else}
     {@render menu()}
     {#if f.nested}
       <button class="icon" aria-label={t('Back')} onclick={() => f.back()}><ArrowLeft size={16}/></button>
@@ -83,7 +93,11 @@
     <h1><Users size={17}/>{f.shopping ? 'Rays shop' : v.id ? t('Post') : t('Community')}</h1>
     <div class="drag" data-tauri-drag-region></div>
     {#if f.board}
-      {#key f.you?.id}<Search bind:this={search}/>{/key}
+      {#if phone}
+        <button class="icon" aria-label={t('Search')} onclick={openSearch}><SearchIcon size={17}/></button>
+      {:else}
+        {#key f.you?.id}<Search bind:this={search}/>{/key}
+      {/if}
       <button class="icon" aria-label="Translate posts" title="Translate posts" aria-pressed={f.translating}
         disabled={f.pending.translate} onclick={() => f.toggleTranslation()}><Languages size={16}/></button>
       {#if f.you}
@@ -92,10 +106,12 @@
         {/key}
       {/if}
     {/if}
-    {#if client.offline || !banner}
+    <!-- On the iPhone the page's own toolbar (banner) already has Refresh. -->
+    {#if phone ? !banner : client.offline || !banner}
       <button class="icon" aria-label={t('Refresh')} disabled={f.busy} onclick={refresh}><Refresh size={15}/></button>
     {/if}
     {@render banner?.(f.busy || f.older, true)}
+    {/if}
   </header>
   {#if f.issue && !f.dialog}
     <div role="alert" class="notice">{f.issue}
@@ -211,7 +227,7 @@
             {/if}
           </aside>
         {/if}
-        {#if up && !side}
+        {#if up && !side && !phone}
           <button class="action up" title={t('Back to top')} aria-label={t('Back to top')} onclick={() => f.top()}><ArrowUp size={18}/></button>
         {/if}
       </div>
@@ -273,4 +289,24 @@
     h1 { display: none; }
     .drag { flex: 0; }
   }
+  /* iPhone: a navigation bar with the title and a few bar buttons; search
+     opens full width with Cancel. 16 pt side margins throughout. */
+  :global(.phone) header { gap: 0; padding: 0 6px 0 16px; min-height: 50px; }
+  :global(.phone) header:has(> .icon:first-child) { padding-left: 4px; }
+  :global(.phone) header.searching { position: relative; z-index: 4; gap: 8px; padding: 0 8px 0 16px; }
+  :global(.phone) h1 { display: flex; min-width: 0; white-space: nowrap; }
+  :global(.phone) .drag { flex: 1; }
+  .cancel { min-height: 44px; padding: 0 8px; color: var(--accent); font-size: 1.0625rem; }
+  :global(.phone) .stream { --gutter: 16px; }
+  :global(.phone) aside { padding: 0 16px 32px; border-left: 0; }
+  :global(.phone) .identity { padding: 20px 16px 8px; }
+  :global(.phone) .hasBanner { padding-block: 16px; }
+  :global(.phone) .tabs { gap: 20px; }
+  :global(.phone) .tabs button { min-height: 44px; padding: 12px 2px 10px; }
+  /* The Community / Explore switch is a segmented control, as on iOS. */
+  :global(.phone) .mobile { gap: 0; margin: 8px 16px; padding: 2px; border: 0; border-radius: 9px; background: var(--surface); }
+  :global(.phone) .mobile button { flex: 1; min-height: 32px; padding: 0; border: 0; border-radius: 7px; font-size: 13px; }
+  :global(.phone) .mobile button[aria-pressed=true] { background: var(--selected); box-shadow: 0 1px 3px #0003; }
+  /* Toasts sit above the tab bar, clear of the navigation. */
+  :global(.phone) .toast { top: auto; bottom: 16px; left: 16px; right: 16px; margin: 0 auto; transform: none; text-align: center; border-radius: 12px; padding: 10px 16px; z-index: 3; }
 </style>

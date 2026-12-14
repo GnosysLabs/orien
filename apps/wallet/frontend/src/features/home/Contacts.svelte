@@ -17,6 +17,10 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Snapshot, Unit } from '../../services/wallet.ts';
   import { compact, includesAddress } from '../activity/activity.ts';
+  import { phone } from '../../platform.ts';
+  import Copy from '@lucide/svelte/icons/copy';
+  import Check from '@lucide/svelte/icons/check';
+  import History from '@lucide/svelte/icons/history';
 
   let { profiles, snapshot, payments, refreshWallet, unit, showParty, sendTo }: {
     profiles: ActivityProfiles;
@@ -120,6 +124,15 @@
   }
   const book = $derived(entries.filter(matches));
   const open = new SvelteSet<string>();
+  function toggle(key: string) { if (open.has(key)) open.delete(key); else open.add(key); }
+  // iPhone: which address was just copied, to show a tick for a moment.
+  let copied = $state('');
+  let copyTimer: ReturnType<typeof setTimeout>;
+  async function copy(address: string) {
+    clearTimeout(copyTimer);
+    try { await navigator.clipboard.writeText(address); copied = address; } catch { copied = ''; }
+    copyTimer = setTimeout(() => copied = '', 1800);
+  }
   $effect(() => {
     if (!settings.hidden && !adding) profiles.lookupPeople(book.flatMap(entry => entry.wallets.map(wallet => wallet.address)));
   });
@@ -143,6 +156,54 @@
 {/snippet}
 
 {#snippet contact(entry: Entry)}
+  {#if phone}
+    {@const first = entry.wallets[0]!.address}
+    {@const several = entry.wallets.length > 1}
+    {@const expanded = open.has(entry.key) || (several && !!term && !entry.name.toLowerCase().includes(term.toLowerCase()))}
+    <div class="row">
+      <button class="person" title={several ? undefined : first} aria-expanded={expanded} onclick={() => toggle(entry.key)}
+        aria-label={entry.name + (several ? '' : ' ' + first)}>
+        <Avatar {...profiles.avatar(first, entry.name)} size={36}/>
+        <span class="label">
+          <strong>{entry.name}</strong>
+          {#if several}<small>{format('{0} wallets', entry.wallets.length)}</small>
+          {:else}<code dir="ltr">{compact(first)}</code>{/if}
+        </span>
+        <span class="turn" class:expanded><ChevronDown size={15}/></span>
+      </button>
+    </div>
+    {#if expanded}
+      <div class="more">
+        {#if several}
+          {#each entry.wallets as wallet (wallet.address)}
+            <div class="row wallet">
+              <button class="person" onclick={() => showParty(wallet.address)} title={wallet.address}
+                aria-label={t('Activity') + ' · ' + entry.name + ' · ' + (wallet.name || t('Wallet')) + ' ' + wallet.address}>
+                <span class="label">
+                  <strong>{wallet.name || t('Wallet')}</strong>
+                  <code dir="ltr">{compact(wallet.address)}</code>
+                </span>
+              </button>
+              {@render send(wallet.address, entry.name + ' · ' + (wallet.name || compact(wallet.address)))}
+              <button class="icon" aria-label={t('Copy address') + ' · ' + compact(wallet.address)} onclick={() => copy(wallet.address)}>
+                {#if copied === wallet.address}<Check size={16}/>{:else}<Copy size={15}/>{/if}
+              </button>
+            </div>
+          {/each}
+        {/if}
+        <div class="tools">
+          {#if !several}
+            <button onclick={() => showParty(first)}><History size={17}/>{t('Activity')}</button>
+            {#if sendTo}<button onclick={() => sendTo?.(first)}><ArrowUpRight size={17}/>{t('Send')}</button>{/if}
+          {/if}
+          {#if messages.enabled()}<button onclick={() => messages.open({ address: first })}><Message size={17}/>{t('Message')}</button>{/if}
+          {#if !several}
+            <button onclick={() => copy(first)}>{#if copied === first}<Check size={17}/>{t('Copied')}{:else}<Copy size={17}/>{t('Copy')}{/if}</button>
+          {/if}
+        </div>
+      </div>
+    {/if}
+  {:else}
   {@const first = entry.wallets[0]!.address}
   {@const several = entry.wallets.length > 1}
   {@const expanded = several && (open.has(entry.key) || !!term && !entry.name.toLowerCase().includes(term.toLowerCase()))}
@@ -184,6 +245,7 @@
         <CopyButton text={wallet.address} label={t('Copy address') + ' · ' + compact(wallet.address)}/>
       </div>
     {/each}
+  {/if}
   {/if}
 {/snippet}
 
@@ -267,4 +329,21 @@
   .identity strong { font-size: 14px; }
   .identity small { font-size: 12px; line-height: 1.45; }
   .checking { color: var(--dim); }
+  /* iPhone: a plain list. A row shows the name and one line of address;
+     tapping it opens its actions underneath. */
+  :global(.phone) .actions { gap: 10px; }
+  :global(.phone) .actions .field { min-height: 44px; border-radius: 10px; }
+  :global(.phone) .add { min-height: 44px; font-size: 13px; border-radius: 10px; }
+  :global(.phone) h3 { margin: 22px 0 6px; font-size: 12.5px; }
+  :global(.phone) .person { gap: 12px; min-height: 60px; padding: 8px 0; }
+  :global(.phone) strong { font-size: 15px; }
+  :global(.phone) code, :global(.phone) small { display: block; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :global(.phone) .turn { color: var(--dim); }
+  :global(.phone) .more { margin-inline: calc(var(--gutter, 0px) * -1); background: var(--surface); border-bottom: 1px solid var(--divider); }
+  :global(.phone) .more .row { margin-inline: 0; }
+  :global(.phone) .wallet { background: none; }
+  :global(.phone) .wallet .person { padding-left: 48px; min-height: 52px; }
+  :global(.phone) .wallet > :global(.icon) { width: 44px; }
+  :global(.phone) .tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; padding: 10px var(--gutter, 16px) 12px; }
+  :global(.phone) .tools button { display: grid; justify-items: center; gap: 4px; min-height: 56px; padding: 8px 4px; border-radius: 12px; background: var(--selected); color: var(--ink); font-size: 11.5px; font-weight: 500; }
 </style>

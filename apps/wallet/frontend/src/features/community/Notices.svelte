@@ -5,6 +5,7 @@
   import { display } from '../../preferences.svelte.ts';
   import { headlines, problem, units, type CommunityClient, type MessageTarget, type Notice } from '../../services/community.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import { phone } from '../../platform.ts';
 
   let { client, viewer, picture, message, profile, post, disabled = false }: {
     client: CommunityClient; viewer: number; picture: CommunityClient['picture']; disabled?: boolean;
@@ -103,7 +104,11 @@
   <div class="layer" role="dialog" aria-label={t('Notifications')} tabindex="-1" bind:this={layer} use:popup={{ trigger, close, position }}>
     <button class="dismiss" tabindex="-1" aria-label={t('Close')} onclick={close}></button>
     <div class="sheet">
-      <h2>{t('Notifications')}</h2>
+      {#if phone}
+        <div class="bar"><h2>{t('Notifications')}</h2><button class="done" onclick={close}>{t('Done')}</button></div>
+      {:else}
+        <h2>{t('Notifications')}</h2>
+      {/if}
       <div class="list">
         {#if issue}<p role="alert">{issue}</p>{/if}
         {#if !items && !issue}
@@ -168,4 +173,17 @@
   .body b { color: var(--ink); font-weight: 600; }
   .excerpt { display: block; margin-top: 3px; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .body time { display: block; margin-top: 4px; font-size: 11.5px; color: var(--dim); }
+  /* iPhone: a full-height sheet over the page and tab bar, with a Done button. */
+  :global(.phone) .layer { background: #0008; }
+  :global(.phone) .sheet {
+    inset: calc(env(safe-area-inset-top) + 10px) 0 0; width: auto; max-height: none;
+    border-radius: 14px 14px 0 0; border-width: 1px 0 0; box-shadow: 0 -10px 40px #0006;
+  }
+  :global(.phone) .bar { display: flex; align-items: center; min-height: 52px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--stroke); }
+  :global(.phone) .bar h2 { flex: 1; padding: 0; border: 0; font-size: 1.0625rem; font-weight: 600; }
+  :global(.phone) .done { min-height: 44px; padding: 0 8px; color: var(--accent); font-size: 1.0625rem; font-weight: 600; }
+  :global(.phone) .list { flex: 1; padding: 0 0 calc(12px + env(safe-area-inset-bottom)); }
+  :global(.phone) .entry { padding: 12px 16px; border-radius: 0; }
+  :global(.phone) .entry + .entry { margin-top: 0; }
+  :global(.phone) .entry:is(:hover, :focus-visible) { box-shadow: none; }
 </style>

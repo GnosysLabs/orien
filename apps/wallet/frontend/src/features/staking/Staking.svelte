@@ -197,5 +197,7 @@
   .link:hover { text-decoration: underline; }
   .primary { background: var(--ink); color: var(--background); }
   .primary:enabled:hover { background: var(--accent); color: var(--background); }
+  /* iPhone: the same side margin as the Wallet tab. */
+  :global(.phone) main { --gutter: 16px; }
   @media (max-width: 640px) { .figs { grid-template-columns: repeat(3, minmax(0, 1fr)); } .figs div + div { padding-left: 12px; } }
 </style>

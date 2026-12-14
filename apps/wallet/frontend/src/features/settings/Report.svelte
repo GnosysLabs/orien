@@ -69,4 +69,6 @@
   .field { display: block; width: 100%; color: var(--ink); background: var(--background); padding: 8px 10px; border: 1px solid var(--stroke); border-radius: 6px; font: inherit; }
   input.field { margin-top: 8px; }
   .problem { color: var(--danger, #e5675d); }
+  :global(.phone) .action.primary { width: 100%; justify-content: center; margin-top: 4px; }
+  :global(.phone) .where { gap: 8px; }
 </style>

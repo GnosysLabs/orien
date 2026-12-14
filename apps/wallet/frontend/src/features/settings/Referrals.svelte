@@ -145,4 +145,11 @@
   form { display: flex; gap: 10px; margin-bottom: 14px; }
   .field { flex: 1; max-width: 220px; text-transform: uppercase; color: var(--ink); background: var(--background); padding: 8px 10px; border: 1px solid var(--stroke); border-radius: 6px; font: inherit; }
   progress { width: 100%; max-width: 320px; }
+  /* iPhone: tabs 44 pt tall; the code and link buttons share the row; the
+     code field takes the room beside Apply. */
+  :global(.phone) nav button { min-height: 44px; }
+  :global(.phone) .share > * { flex: 1 1 0; min-height: 44px; justify-content: center; text-align: center; }
+  :global(.phone) .field { max-width: none; min-height: 44px; min-width: 0; }
+  :global(.phone) progress { max-width: none; }
+  :global(.phone) .stats div { padding: 12px; }
 </style>

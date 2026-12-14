@@ -181,4 +181,11 @@
   small :global(svg) { display: inline; vertical-align: -1px; }
   time { font-size: 11px; flex: none; }
   i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  /* iPhone: 16 pt margins and filter chips tall enough to tap. */
+  :global(.phone) .search { padding: 12px 6px 10px 16px; gap: 2px; }
+  :global(.phone) .field { min-height: 38px; border-radius: 10px; margin-right: 4px; }
+  :global(.phone) .tabs, :global(.phone) h2 { padding: 0 16px 8px; gap: 8px; }
+  :global(.phone) .tabs button { min-height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13px; background: var(--surface); }
+  :global(.phone) .list { padding: 2px 6px 12px; }
+  :global(.phone) .row { padding-top: 12px; padding-bottom: 12px; }
 </style>

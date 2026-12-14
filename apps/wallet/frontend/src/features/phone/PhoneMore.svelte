@@ -44,27 +44,34 @@
     {@render banner?.()}
   </header>
   <main>
-    <button bind:this={trigger} class="row wallet" aria-haspopup={canSwitch ? 'dialog' : undefined} aria-expanded={canSwitch ? switching : undefined}
-      onclick={() => { if (canSwitch) switching = !switching; else open('Your wallet'); }}>
-      <span class="glyph" aria-hidden="true">{#if !settings.hidden && account?.icon}{account.icon}{:else}<Mark size={22}/>{/if}</span>
-      <span class="label"><strong>{name}</strong><small>{t('Your wallets')}</small></span>
-      {#if canSwitch}<Chevrons size={16}/>{:else}<ChevronRight size={16}/>{/if}
-    </button>
-    {#each rows as [label, Icon, on]}
-      {#if on}
-        <button class="row" onclick={() => open(label)}>
-          <span class="glyph"><Icon size={19}/></span>
-          <span class="label">{t(label)}</span>
-          {#if label === 'Mining' && rate}<small class="rate">{rate}</small>{/if}
-          <ChevronRight size={16}/>
-        </button>
-      {/if}
-    {/each}
-    <button class="row status" onclick={() => open('Explorer')}>
-      <span class="glyph"><i class:ok={snapshot.overview.quorum}></i></span>
-      <span class="label">Orien Network<small>{t(status)}</small></span>
-      <ChevronRight size={16}/>
-    </button>
+    <!-- Grouped as iOS's Settings: the wallet, then places, then the network. -->
+    <section>
+      <button bind:this={trigger} class="row wallet" aria-haspopup={canSwitch ? 'dialog' : undefined} aria-expanded={canSwitch ? switching : undefined}
+        onclick={() => { if (canSwitch) switching = !switching; else open('Your wallet'); }}>
+        <span class="glyph" aria-hidden="true">{#if !settings.hidden && account?.icon}{account.icon}{:else}<Mark size={22}/>{/if}</span>
+        <span class="label"><strong>{name}</strong><small>{t('Your wallets')}</small></span>
+        {#if canSwitch}<Chevrons size={16}/>{:else}<ChevronRight size={16}/>{/if}
+      </button>
+    </section>
+    <section>
+      {#each rows as [label, Icon, on]}
+        {#if on}
+          <button class="row" onclick={() => open(label)}>
+            <span class="glyph"><Icon size={19}/></span>
+            <span class="label">{t(label)}</span>
+            {#if label === 'Mining' && rate}<small class="rate">{rate}</small>{/if}
+            <ChevronRight size={16}/>
+          </button>
+        {/if}
+      {/each}
+    </section>
+    <section>
+      <button class="row status" onclick={() => open('Explorer')}>
+        <span class="glyph"><i class:ok={snapshot.overview.quorum}></i></span>
+        <span class="label">Orien Network<small>{t(status)}</small></span>
+        <ChevronRight size={16}/>
+      </button>
+    </section>
   </main>
   {#if switching && controls && canSwitch && trigger}
     <WalletMenu {snapshot} {controls} {trigger} slim={false} close={() => switching = false}/>
@@ -76,20 +83,23 @@
   header { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 var(--traffic, 18px); border-bottom: 1px solid var(--stroke); color: var(--dim); font-size: 13px; }
   h1 { color: var(--ink); font-size: 17px; font-weight: 560; letter-spacing: -.02em; }
   .spacer { flex: 1; }
-  main { overflow-y: auto; overscroll-behavior: contain; }
-  /* Rows run edge to edge with a hairline between; text keeps the gutter. */
+  main { overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px 24px; }
+  /* Inset groups, as iOS's Settings; inside one, hairlines start at the text. */
+  section { background: var(--surface); border-radius: 12px; overflow: hidden; }
+  section + section { margin-top: 24px; }
   .row {
-    width: 100%; display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 18px;
-    border-bottom: 1px solid var(--stroke); text-align: left; color: var(--dim); -webkit-tap-highlight-color: transparent;
+    width: 100%; display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 14px;
+    text-align: left; color: var(--dim); -webkit-tap-highlight-color: transparent; position: relative;
   }
-  .row:active { background: var(--surface); }
-  .glyph { width: 26px; display: grid; place-items: center; font-size: 21px; color: var(--quiet); }
+  .row + .row::before { content: ''; position: absolute; top: 0; right: 0; left: 54px; border-top: 1px solid var(--stroke); }
+  .row:active { background: var(--selected); }
+  .glyph { width: 26px; flex: none; display: grid; place-items: center; font-size: 21px; color: var(--quiet); }
   .label { flex: 1; min-width: 0; color: var(--ink); font-size: 15.5px; font-weight: 470; display: flex; flex-direction: column; gap: 2px; }
   .label strong { font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .label small, .rate { font-size: 12px; color: var(--dim); font-weight: 430; }
-  .rate { font: 11.5px ui-monospace, Menlo, monospace; }
-  .wallet { min-height: 70px; }
-  .status { margin-top: 28px; border-top: 1px solid var(--stroke); }
+  .label small { font-size: 12px; color: var(--dim); font-weight: 430; }
+  /* A reading beside a row, as iOS's detail text: body font, tabular figures. */
+  .rate { font-size: 14.5px; color: var(--dim); font-weight: 430; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .wallet { min-height: 64px; }
   i { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
   i.ok { background: var(--good); }
 </style>

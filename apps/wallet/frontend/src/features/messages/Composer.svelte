@@ -262,4 +262,11 @@
   .send:disabled { color: var(--dim); background: var(--selected); opacity: 1; }
   .editor small { line-height: 30px; color: var(--dim); }
   .editor .over { color: var(--ink); }
+  /* iPhone: the lucky wheel's dot is a badge on the + button, not a stray dot beside it. */
+  :global(.phone) .editor > .icon { position: relative; color: var(--quiet); }
+  :global(.phone) .editor > .icon.due::after { position: absolute; top: 9px; right: 8px; width: 8px; height: 8px; box-shadow: 0 0 0 2px var(--panel); }
+  :global(.phone) .editor { padding: 4px 5px 4px 2px; border-radius: 22px; }
+  :global(.phone) .editor textarea { padding: 10px 0; }
+  :global(.phone) .send { width: 34px; height: 34px; margin: 0 0 5px; }
+  :global(.phone) .options { gap: 8px; }
 </style>

@@ -311,4 +311,9 @@
     main { --gutter: 15px; }
     .grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
   }
+  /* iPhone: 16 pt margins on both panes. */
+  :global(.phone) main, :global(.phone) aside { --gutter: 16px; }
+  :global(.phone) .tabs { gap: 20px; overflow-x: auto; scrollbar-width: none; }
+  :global(.phone) .tabs button { flex: none; min-height: 44px; }
+  :global(.phone) .ask .field { width: auto; flex: 1; min-width: 0; min-height: 36px; }
 </style>

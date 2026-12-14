@@ -173,8 +173,10 @@
   :global(.phone) .checkpoints > :global(:is(:nth-child(3), :nth-child(4))) { display: none; }
   /* 11 pt, exact: the hour labels must not run into each other. */
   :global(.phone) .axis { font-size: .6875rem; }
-  :global(.phone) .holders { grid-template-columns: 18px minmax(0, 1fr) auto 14px; }
+  :global(.phone) .holders { grid-template-columns: 1.5rem minmax(0, 1fr) auto 14px; }
+  :global(.phone) .holders > :global(:first-child) { white-space: nowrap; }
   :global(.phone) .holders > :global(:is(:nth-child(3), :nth-child(4))) { display: none; }
-  :global(.phone) .validators { grid-template-columns: minmax(0, 1fr) auto auto 14px; }
+  :global(.phone) .validators { grid-template-columns: minmax(0, 1fr) 4.75rem 6.25rem 14px; }
+  :global(.phone) .validators > :global(:is(span, b)) { white-space: nowrap; }
   :global(.phone) .validators > :global(:is(:nth-child(2), :nth-child(3))) { display: none; }
 </style>

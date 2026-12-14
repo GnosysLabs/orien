@@ -549,9 +549,9 @@
   .phone { --tabbar: 49px; padding-bottom: calc(var(--tabbar) + 1px + env(safe-area-inset-bottom)); }
   .phone.sending, :global(.kb-up) .phone { padding-bottom: 0; }
   /* On the iPhone a pane fills the screen, so it needs no edge of its own. */
-  .phone .inspector :global(aside) { border-left: none; --gutter: 18px; }
+  .phone .inspector :global(aside) { border-left: none; --gutter: 16px; }
   .phone header { padding: 0 8px 0 12px; }
-  .phone main { --gutter: 18px; }
+  .phone main { --gutter: 16px; }
   .phone .page { --traffic: 12px; }
   .switcher { display: flex; align-items: center; gap: 8px; min-height: 40px; max-width: 58%; padding: 0 6px; color: var(--ink); -webkit-tap-highlight-color: transparent; }
   .switcher span { font-size: 19px; }

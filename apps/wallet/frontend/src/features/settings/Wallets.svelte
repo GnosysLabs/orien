@@ -300,4 +300,9 @@
   dl { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
   dd { text-align: right; font-variant-numeric: tabular-nums; }
   dt:last-of-type, dd:last-of-type { font-weight: 560; color: var(--ink); }
+  /* iPhone: labels on one line, copy buttons in line with the address. */
+  :global(.phone) .address { grid-template-columns: 88px minmax(0, 1fr) 36px; }
+  :global(.phone) .address span { white-space: nowrap; }
+  :global(.phone) .address :global(button) { min-width: 36px; min-height: 36px; }
+  :global(.phone) .detail { padding: 14px 16px; }
 </style>

@@ -91,4 +91,6 @@
   b { color: var(--ink); font-weight: 560; }
   label { display: grid; gap: 6px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  :global(.phone) .buttons .action { flex: 1 1 100%; justify-content: center; }
+  :global(.phone) .emoji { text-align: center; }
 </style>

@@ -239,4 +239,8 @@
   }
   .dropped .amount { color: var(--dim); font-size: 12px; font-weight: 450; }
   .history .empty { color: var(--dim); text-align: center; padding: 34px 0; }
+  /* iPhone: 16 pt margins; bar buttons reach the edge. */
+  :global(.phone) header { padding: 18px 6px 16px 16px; }
+  :global(.phone) .spend .action { min-height: 36px; padding: 0 12px; }
+  :global(.phone) .history { --gutter: 16px; }
 </style>

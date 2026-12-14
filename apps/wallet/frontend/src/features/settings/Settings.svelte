@@ -292,9 +292,11 @@
   <header data-tauri-drag-region>
     {#if phone && !listing}
       <!-- On the iPhone a section opens over the list; Back returns to it. -->
-      <button class="icon back" aria-label={t('Back')} onclick={() => listing = true}><ChevronLeft size={20}/></button>
+      <button class="icon back" aria-label={t('Back')}
+        onclick={() => { if (social || guideOpen) { social = false; guideOpen = false; } else listing = true; }}><ChevronLeft size={20}/></button>
     {:else}{@render menu()}{/if}
-    <h1><SettingsIcon size={17}/>{t('Settings')}</h1>
+    <!-- iPhone: an open section names the bar, as iOS's do. -->
+    <h1><SettingsIcon size={17}/>{phone && !listing ? t(social ? 'Social Links' : current.title) : t('Settings')}</h1>
     <div class="drag" data-tauri-drag-region></div>
     {@render banner?.()}
   </header>
@@ -312,7 +314,7 @@
     <main bind:this={main}>
       <div class="col">
         <div class="head">
-          {#if social || guideOpen}
+          {#if (social || guideOpen) && !phone}
             <button class="icon" aria-label={t('Back')} onclick={() => { social = false; guideOpen = false; }}><ChevronLeft size={16}/></button>
           {/if}
           <h2>{t(social ? 'Social Links' : current.title)}</h2>
@@ -549,12 +551,23 @@
   /* iPhone: one column. The list's rows run edge to edge with hairlines. */
   .phone { grid-template-columns: minmax(0, 1fr); }
   .phone nav { padding: 0; border-right: none; gap: 0; }
-  .phone nav button { min-height: 54px; padding: 0 18px; gap: 14px; border-radius: 0; border-bottom: 1px solid var(--stroke); color: var(--ink); font-size: 15.5px; font-weight: 450; }
+  .phone nav button { min-height: 52px; padding: 0 16px; gap: 14px; border-radius: 0; border-bottom: 1px solid var(--stroke); color: var(--ink); font-size: 15.5px; font-weight: 450; }
   .phone nav button :global(svg:first-child) { color: var(--quiet); }
   .phone nav button :global(svg:last-child) { color: var(--dim); }
   .phone nav span { flex: 1; }
   .phone nav button:hover { background: none; }
   .phone nav button:active { background: var(--surface); }
-  .phone main { --gutter: 18px; padding-top: 14px; }
+  .phone main { --gutter: 16px; padding-top: 16px; }
+  /* The bar already names the section: no second title, only the artwork switch. */
+  .phone .head h2 { display: none; }
+  .phone .head { margin-bottom: 12px; }
+  .phone .head:not(:has(label)) { display: none; }
+  .phone .head :global(label) { flex: 1; }
+  .phone .row { min-height: 44px; }
+  .phone .txt b { font-size: 15.5px; font-weight: 450; }
+  .phone .group { margin-bottom: 24px; }
+  /* Fields 44 pt tall, as iOS's, and the page's main button full width. */
+  .phone .col :global(.field) { min-height: 44px; }
+  .phone .themes { gap: 12px; }
   .back { margin-left: -6px; color: var(--ink); }
 </style>

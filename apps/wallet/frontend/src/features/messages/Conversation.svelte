@@ -12,6 +12,13 @@
   import Bell from '@lucide/svelte/icons/bell';
   import BellOff from '@lucide/svelte/icons/bell-off';
   import Down from '@lucide/svelte/icons/arrow-down';
+  import Languages from '@lucide/svelte/icons/languages';
+  import Users from '@lucide/svelte/icons/users';
+  import UserIcon from '@lucide/svelte/icons/user';
+  import Ban from '@lucide/svelte/icons/ban';
+  import Settings from '@lucide/svelte/icons/settings-2';
+  import Modal from '../../components/Modal.svelte';
+  import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import { problem, resetEdit, type Panel } from './model.ts';
   import { messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
@@ -23,7 +30,8 @@
   import { emojiCount } from './model.ts';
 
   let { active, viewer, quick, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
-    muted, mute, back, open, narrow, thinking, client, act, reload, translated }: {
+    muted, mute, back, open, narrow, thinking, client, act, reload, translated, translating, translate }: {
+    translating?: boolean; translate?: () => void;
     thinking: boolean; muted: boolean; mute: () => void; back: () => void; narrow: boolean; client: Messenger; act: Act;
     reload: (id?: number) => Promise<void>; open: (panel: Panel) => void;
     translated: (id: number) => string | null | undefined;
@@ -83,6 +91,10 @@
     const timer = setInterval(check, 30_000);
     return () => clearInterval(timer);
   });
+  // iPhone: the bar keeps only Back, the title and one More button; the rest
+  // (search, translation, members, mute, bans, options) is in this sheet.
+  let sheet = $state(false);
+  function fromSheet(action: () => void) { sheet = false; action(); }
   let searchInput = $state<HTMLInputElement>();
   let log = $state<HTMLDivElement>();
   let finding = $state(false);
@@ -282,44 +294,80 @@
   if (tapped != null && (!(e.target instanceof Element) || !e.target.closest('article[data-id="' + tapped + '"]'))) tapped = undefined;
 }}/>
 <section aria-label={active.name}>
+  {#if phone}
   <div class="heading" bind:clientWidth={headingWidth}>
-    {#if narrow}<button class="icon" aria-label={t('Back')} onclick={back}><Back size={17}/></button>{/if}
+    {#if narrow}<button class="icon back" aria-label={t('Back')} onclick={back}><Back size={26} strokeWidth={2.2}/></button>{/if}
     <button class="who" onclick={details}>
-      <Avatar name={active.name} kind={active.chat.kind} file={active.picture} load={picture}/>
+      <Avatar name={active.name} kind={active.chat.kind} file={active.picture} load={picture} size={36}/>
       <span>
         <strong>{page.group?.name ?? active.name}</strong>
-        <small>{room ? t('Public') + ' · ' + (count && !showCount ? count + ' here' : 'Orien Network') : group
+        <small>{room ? t('Public') + (count ? ' · ' + count + ' here' : '') : group
           ? (page.group?.count ?? active.count) + ' ' + t('Members').toLocaleLowerCase(settings.language)
           : active.listing || t('Direct message')}</small>
       </span>
     </button>
-    {#if room}
-      {#if faces.length}
-        {#if showCount}
-          <button class="here-count" onclick={details}>{count} here</button>
-        {/if}
-        <div class="here-faces">
-          {#each faces as person (person.id)}
-            <button title={person.name} aria-label={person.name} data-mp-name={person.bot ? undefined : person.name} data-mp-id={person.id} onclick={() => open({ kind: 'profile', person })}>
-              <Avatar name={person.name} file={person.picture} load={picture} size={26}/>
-            </button>
-          {/each}
-          {#if count > faces.length}
-            <button class="more" aria-label={count + ' here'} onclick={details}>+{count - faces.length}</button>
-          {/if}
-        </div>
-      {/if}
-      {@const label = t(muted ? 'Unmute the group chat' : 'Mute the group chat')}
-      <button class="icon" title={label} aria-label={label} onclick={mute}>
-        {#if muted}<BellOff size={16}/>{:else}<Bell size={16}/>{/if}
-      </button>
-      {#if page.you?.moderator}<button class="action" onclick={() => open({ kind: 'bans' })}>{t('Banned')}</button>{/if}
-    {:else if active.chat.kind === 'direct'}
-      <button class="icon" aria-label={t('More')} title={t('More')} onclick={() => open({ kind: 'details' })}><More size={17}/></button>
-    {/if}
-    <button class="icon" aria-label={t('Search messages')} title={t('Search messages')} aria-pressed={finding}
-      onclick={() => finding ? closeSearch() : find()}><Search size={16}/></button>
+    <button class="icon" aria-label={t('More')} title={t('More')} aria-expanded={sheet} onclick={() => sheet = true}><More size={22}/></button>
   </div>
+  {#if sheet}
+    <Modal title={page.group?.name ?? active.name} close={() => sheet = false}>
+      <div class="sheet">
+        <button class="action" onclick={() => fromSheet(find)}><Search size={18}/>{t('Search messages')}</button>
+        {#if translate}
+          <button class="action" aria-pressed={!!translating} onclick={() => fromSheet(translate)}><Languages size={18}/>{t('Translate messages')}<em>{translating ? 'On' : 'Off'}</em></button>
+        {/if}
+        {#if room}
+          <button class="action" onclick={() => fromSheet(details)}><Users size={18}/>{t('Here now')}{#if count}<em>{count}</em>{/if}</button>
+          <button class="action" onclick={() => fromSheet(mute)}>{#if muted}<Bell size={18}/>{:else}<BellOff size={18}/>{/if}{t(muted ? 'Unmute the group chat' : 'Mute the group chat')}</button>
+          {#if page.you?.moderator}<button class="action" onclick={() => fromSheet(() => open({ kind: 'bans' }))}><Ban size={18}/>{t('Banned')}</button>{/if}
+        {:else if group}
+          <button class="action" onclick={() => fromSheet(details)}><Users size={18}/>{t('Group members')}</button>
+        {:else if active.chat.kind === 'direct'}
+          {#if active.peer}<button class="action" onclick={() => fromSheet(details)}><UserIcon size={18}/>@{active.name}</button>{/if}
+          <button class="action" onclick={() => fromSheet(() => open({ kind: 'details' }))}><Settings size={18}/>Block, report or delete</button>
+        {/if}
+      </div>
+    </Modal>
+  {/if}
+  {:else}
+    <div class="heading" bind:clientWidth={headingWidth}>
+      {#if narrow}<button class="icon" aria-label={t('Back')} onclick={back}><Back size={17}/></button>{/if}
+      <button class="who" onclick={details}>
+        <Avatar name={active.name} kind={active.chat.kind} file={active.picture} load={picture}/>
+        <span>
+          <strong>{page.group?.name ?? active.name}</strong>
+          <small>{room ? t('Public') + ' · ' + (count && !showCount ? count + ' here' : 'Orien Network') : group
+            ? (page.group?.count ?? active.count) + ' ' + t('Members').toLocaleLowerCase(settings.language)
+            : active.listing || t('Direct message')}</small>
+        </span>
+      </button>
+      {#if room}
+        {#if faces.length}
+          {#if showCount}
+            <button class="here-count" onclick={details}>{count} here</button>
+          {/if}
+          <div class="here-faces">
+            {#each faces as person (person.id)}
+              <button title={person.name} aria-label={person.name} data-mp-name={person.bot ? undefined : person.name} data-mp-id={person.id} onclick={() => open({ kind: 'profile', person })}>
+                <Avatar name={person.name} file={person.picture} load={picture} size={26}/>
+              </button>
+            {/each}
+            {#if count > faces.length}
+              <button class="more" aria-label={count + ' here'} onclick={details}>+{count - faces.length}</button>
+            {/if}
+          </div>
+        {/if}
+        {@const label = t(muted ? 'Unmute the group chat' : 'Mute the group chat')}
+        <button class="icon" title={label} aria-label={label} onclick={mute}>
+          {#if muted}<BellOff size={16}/>{:else}<Bell size={16}/>{/if}
+        </button>
+        {#if page.you?.moderator}<button class="action" onclick={() => open({ kind: 'bans' })}>{t('Banned')}</button>{/if}
+      {:else if active.chat.kind === 'direct'}
+        <button class="icon" aria-label={t('More')} title={t('More')} onclick={() => open({ kind: 'details' })}><More size={17}/></button>
+      {/if}
+      <button class="icon" aria-label={t('Search messages')} title={t('Search messages')} aria-pressed={finding}
+        onclick={() => finding ? closeSearch() : find()}><Search size={16}/></button>
+    </div>
+  {/if}
   {#if room && available[0]}
     <button class="notice" onclick={() => { const next = available[0]!; available = available.slice(1); open({ kind: 'envelope', id: next.id }); }}>
       <span class="packet" aria-hidden="true"></span>
@@ -539,4 +587,24 @@
     .transcript { padding: 0 10px 8px; }
     .content { max-width: calc(100% - 92px); }
   }
+  /* iPhone: a navigation bar (Back, face and title, More) and 16 pt side margins. */
+  :global(.phone) .heading { padding: 0 6px 0 2px; gap: 2px; min-height: 56px; }
+  :global(.phone) .heading .back { padding: 0; min-width: 40px; color: var(--ink); }
+  :global(.phone) .who { gap: 10px; min-height: 44px; padding: 0 4px; }
+  :global(.phone) .who strong { font-size: 1.0625rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
+  :global(.phone) .who small { font-size: .8125rem; line-height: 1.3; }
+  :global(.phone) .heading > .icon:last-child { color: var(--ink); }
+  :global(.phone) .find { padding: 0 6px 0 16px; min-height: 48px; }
+  :global(.phone) .transcript { padding: 0 16px 8px; }
+  :global(.phone) footer { padding: 8px 16px 10px; }
+  :global(.phone) .down { right: 16px; width: 44px; height: 44px; }
+  :global(.phone) .reactions { gap: 6px; }
+  :global(.phone) .reactions button { min-height: 30px; padding: 0 10px; border-radius: 15px; }
+  .sheet { display: grid; margin: -8px -12px 0; }
+  .sheet .action { justify-content: flex-start; gap: 14px; width: 100%; min-height: 52px; padding: 0 12px;
+    border: none; border-radius: 0; background: none; color: var(--ink); font-size: 15px; font-weight: 500; text-align: left; }
+  .sheet .action + .action { border-top: 1px solid var(--divider); }
+  .sheet .action :global(svg) { flex: none; color: var(--quiet); }
+  .sheet em { margin-left: auto; font-style: normal; color: var(--dim); }
+  .sheet .action[aria-pressed=true] em { color: var(--accent); }
 </style>

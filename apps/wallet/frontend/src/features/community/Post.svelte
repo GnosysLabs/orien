@@ -18,6 +18,7 @@
   import Composer from './Composer.svelte';
   import Story from './Story.svelte';
   import Content from './Content.svelte';
+  import { phone } from '../../platform.ts';
 
   let { post }: { post: Post } = $props();
   const f = feed();
@@ -102,16 +103,16 @@
       <button class="icon" onclick={() => { if (f.verify()) thread.answer = thread.answer === p.id ? undefined : p.id; }}><Reply size={14}/>{t('Reply')}</button>
     {/if}
     {#if !p.mine && p.author?.tip_to}
-      <button class="icon" onclick={() => {
+      <button class="icon" aria-label={t('Tip')} title={t('Tip')} onclick={() => {
         if (p.author?.tip_to && f.verify(false)) f.dialog = { kind:'tip', post:p, name:p.author.name, to:p.author.tip_to };
-      }}><Coins size={15}/>{t('Tip')}</button>
+      }}><Coins size={15}/>{phone ? '' : t('Tip')}</button>
     {/if}
     {#if p.tips?.count}
       <span class="muted" title={p.tips.count + (p.tips.count === 1 ? ' tip' : ' tips')}>{units(p.tips.orn)} ORN · {p.tips.count} {p.tips.count === 1 ? 'tip' : 'tips'}</span>
     {/if}
     {#if p.rays}
-      <button class="line sun" onclick={() => f.rays?.active ? f.dialog = {kind:'rays'} : f.toast('Rays earned by the author')}>
-        <Ray size={14}/>+{p.rays} Rays
+      <button class="line sun" aria-label={'+' + p.rays + ' Rays'} onclick={() => f.rays?.active ? f.dialog = {kind:'rays'} : f.toast('Rays earned by the author')}>
+        <Ray size={14}/>+{p.rays}{phone ? '' : ' Rays'}
       </button>
     {/if}
     {#if !p.parent}
@@ -191,4 +192,14 @@
     .main, .thread, .comment .body { margin-left: 0; }
     .actions .icon { min-height: 32px; }
   }
+  /* iPhone: one tidy row of 44 pt targets; glyphs line up with the text edges. */
+  :global(.phone) article { padding: 16px 0 8px; }
+  :global(.phone) .heading > .icon:last-child { margin-right: -12px; }
+  :global(.phone) .actions { gap: 0; margin: 6px -12px 0 -12px; }
+  :global(.phone) .actions .icon { min-width: 40px; min-height: 44px; padding-inline: 10px; gap: 5px; }
+  :global(.phone) .actions .chip { min-height: 30px; padding-inline: 9px; margin-inline: 3px; }
+  :global(.phone) .actions .sun { min-height: 44px; padding-inline: 8px; }
+  :global(.phone) .actions > .muted { padding-inline: 6px; }
+  :global(.phone) .comment .actions { margin-top: 2px; }
+  :global(.phone) .repost button { min-height: 32px; }
 </style>
