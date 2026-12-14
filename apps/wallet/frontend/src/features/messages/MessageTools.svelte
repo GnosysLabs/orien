@@ -97,7 +97,8 @@
   .tools.picking { z-index: 10; }
   .tools.picking, .tools:focus-within, :global(article.tapped) .tools { opacity: 1; pointer-events: auto; }
   @media (hover: hover) {
-    :global(.byline) .tools { position: relative; top: auto; left: auto; margin: -14px 0 -5px 2px; }
+    :global(.byline) .tools { position: relative; inset: auto; margin: -14px 0 -5px 2px; }
+    :global(.byline) .tools.own { margin: -14px 2px -5px 0; }
     :global(article:hover) .tools { opacity: 1; pointer-events: auto; }
     .tools > button:enabled:hover { background: var(--selected); color: var(--ink); }
   }

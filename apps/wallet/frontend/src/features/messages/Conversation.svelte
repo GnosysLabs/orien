@@ -354,7 +354,8 @@
         {@const own = mine(message)}
         {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
         {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
-        {@const hasByline = !own && (room || group)}
+        {@const hasByline = room || group}
+        {@const person = own ? message.author ?? page.you : message.author}
         {@const media = message.kind !== 'deleted' && (!!message.pictures?.length || !!message.gif)}
         {@const privateMedia = media && !room && !group}
         {@const showTools = viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
@@ -363,10 +364,11 @@
         {#if message.kind === 'system'}
           <p class="system" data-id={message.id}>{message.body}</p>
         {:else}
-          <article data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={message.mentions?.some(person => person.id === viewer)}>
+          <article data-id={message.id} class:own class:faced={hasByline} class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={message.mentions?.some(person => person.id === viewer)}>
             {#if hasByline}
-              <div class="face">{#if !same && message.author}
-                {@const person = message.author}
+              <!-- Your own messages wear the same face and name as everyone else's,
+                   so whatever is drawn on people (pictures, frames, name styles) shows on you too. -->
+              <div class="face">{#if !same && person}
                 <button disabled={person.bot} aria-label={person.name} data-mp-name={person.bot ? undefined : person.name} data-mp-id={person.id} onclick={() => open({ kind: 'profile', person })}>
                   <Avatar name={person.name} kind={person.bot ? 'room' : 'direct'} file={person.picture} look={person.look} size={28} load={picture}/>
                 </button>
@@ -386,7 +388,7 @@
             <div class="content" class:media class:privateMedia class:privateGif={privateMedia && !!message.gif}>
               {#if hasByline && !same}
                 <div class="byline">
-                  <b><span use:named={message.author?.look?.name}>{author(message)}</span>{message.author?.moderator ? ' · ' + t('Moderator') : message.author?.banned ? ' · ' + t('Banned') : message.author?.bot ? ' · Bot' : ''}</b>
+                  <b><span use:named={person?.look?.name}>{own ? person?.name ?? author(message) : author(message)}</span>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : ''}</b>
                   {@render timestamp(message)}
                   {@render tools()}
                 </div>
@@ -486,6 +488,10 @@
   .direct .content { max-width: min(76%, 740px, calc(100% - 78px)); }
   .direct.own .content { max-width: min(76%, 740px, calc(100% - 142px)); }
   .content:not(.media) .byline + .message-line .bubble { width: fit-content; max-width: 100%; }
+  .own .byline { flex-direction: row-reverse; margin: 0 3px 5px 0; }
+  .own .content:not(.media) .byline + .message-line .bubble { margin-left: auto; }
+  /* Mirror everyone else's corner: the square one points at your face, top right. */
+  .faced.own .bubble, .faced.own .media .bubble :global(.caption) { border-radius: 15px 5px 15px 15px; }
   .bubble { background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px;
     font-size: 13.5px; line-height: 1.5; color: var(--ink); letter-spacing: -.006em; }
   .own { flex-direction: row-reverse; }
