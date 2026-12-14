@@ -1,7 +1,7 @@
 {
   "Remember wallet password": "记住钱包密码",
   "Send ORN from “{0}” with just Touch ID or your Mac password.": "从“{0}”发送 ORN 时，只需使用触控 ID 或 Mac 密码确认。",
-  "Send ORN from “{0}” with just the Windows security prompt, even after restarting.": "从“{0}”发送 ORN 时，只需通过 Windows 安全验证，重启后依然有效。",
+  "Send ORN from “{0}” without typing your wallet password, even after restarting.": "从“{0}”发送 ORN 时无需输入钱包密码，重启后依然有效。",
   "For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.": "目前仅在本次会话中记住“{0}”的密码。开启此选项，重启后仍可记住密码。",
   "Refresh": "刷新",
   "Lock": "锁定",

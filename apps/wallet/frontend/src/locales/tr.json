@@ -1,7 +1,7 @@
 {
   "Remember wallet password": "Cüzdan parolasını hatırla",
   "Send ORN from “{0}” with just Touch ID or your Mac password.": "“{0}” cüzdanından yalnızca Touch ID veya Mac parolanızla ORN gönderin.",
-  "Send ORN from “{0}” with just the Windows security prompt, even after restarting.": "Yeniden başlattıktan sonra bile “{0}” cüzdanından yalnızca Windows güvenlik onayıyla ORN gönderin.",
+  "Send ORN from “{0}” without typing your wallet password, even after restarting.": "Yeniden başlattıktan sonra bile cüzdan parolanızı yazmadan “{0}” cüzdanından ORN gönderin.",
   "For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.": "“{0}” parolası yalnızca bu oturum için kaydedildi. Yeniden başlattıktan sonra da hatırlanması için bu seçeneği açın.",
   "Refresh": "Yenile",
   "Lock": "Kilitle",

@@ -1,7 +1,7 @@
 {
   "Remember wallet password": "वॉलेट का पासवर्ड याद रखें",
   "Send ORN from “{0}” with just Touch ID or your Mac password.": "सिर्फ़ Touch ID या अपने Mac के पासवर्ड से “{0}” से ORN भेजें।",
-  "Send ORN from “{0}” with just the Windows security prompt, even after restarting.": "रीस्टार्ट करने के बाद भी सिर्फ़ Windows में पुष्टि करके “{0}” से ORN भेजें।",
+  "Send ORN from “{0}” without typing your wallet password, even after restarting.": "रीस्टार्ट करने के बाद भी, अपना वॉलेट पासवर्ड टाइप किए बिना “{0}” से ORN भेजें।",
   "For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.": "“{0}” का पासवर्ड सिर्फ़ इस सत्र के लिए सेव है। रीस्टार्ट के बाद भी इसे याद रखने के लिए यह विकल्प चालू करें।",
   "Refresh": "रीफ़्रेश करें",
   "Lock": "लॉक करें",

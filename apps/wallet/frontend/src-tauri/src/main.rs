@@ -87,6 +87,7 @@ mod windows_unlock;
 
 use miner::head_file;
 use std::sync::Mutex;
+#[cfg(not(windows))]
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_window_state::StateFlags;
@@ -140,7 +141,17 @@ fn session(app: &AppHandle) -> std::sync::MutexGuard<'_, Session> {
         .unwrap_or_else(|e| e.into_inner())
 }
 
+// Windows never shows Windows Hello, a PIN or the Windows account password.
+// The wallet password, asked in the app's own dialog, is the only check there,
+// as in 1.x. Nothing on Windows is unlocked by this: signing still needs the
+// wallet's password (typed, or remembered by the person's own choice).
+#[cfg(windows)]
+fn authenticate(_: &str) -> Result<()> {
+    Ok(())
+}
+
 // Local authentication alone never opens a wallet or grants a signing session.
+#[cfg(not(windows))]
 fn authenticate(reason: &str) -> Result<()> {
     use robius_authentication::{
         AndroidText, BiometricStrength, Context, PolicyBuilder, Text, WindowsText,

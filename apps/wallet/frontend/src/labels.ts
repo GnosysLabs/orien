@@ -106,7 +106,7 @@ export const labels = [
   'Add', 'Update', 'Permissions', 'Servers', 'Read a folder you choose', 'Search apps',
   'Remember wallet password',
   'Send ORN from “{0}” with just Touch ID or your Mac password.',
-  'Send ORN from “{0}” with just the Windows security prompt, even after restarting.',
+  'Send ORN from “{0}” without typing your wallet password, even after restarting.',
   'For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.',
   'Edit Profile', 'Link a new device', 'Privacy and security', 'Referrals', 'Browser Extensions',
   'Developers', 'User Guide', 'Report a Problem', 'Rays chime', 'Lock on startup',

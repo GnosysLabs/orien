@@ -1,7 +1,7 @@
 {
   "Remember wallet password": "Ingat kata sandi dompet",
   "Send ORN from “{0}” with just Touch ID or your Mac password.": "Kirim ORN dari “{0}” cukup dengan Touch ID atau kata sandi Mac Anda.",
-  "Send ORN from “{0}” with just the Windows security prompt, even after restarting.": "Kirim ORN dari “{0}” cukup dengan konfirmasi keamanan Windows, bahkan setelah komputer dimulai ulang.",
+  "Send ORN from “{0}” without typing your wallet password, even after restarting.": "Kirim ORN dari “{0}” tanpa mengetik kata sandi dompet Anda, bahkan setelah komputer dimulai ulang.",
   "For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.": "Kata sandi “{0}” hanya disimpan untuk sesi ini. Aktifkan opsi ini agar kata sandi tetap diingat setelah komputer dimulai ulang.",
   "Refresh": "Segarkan",
   "Lock": "Kunci",

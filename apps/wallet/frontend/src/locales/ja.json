@@ -1,7 +1,7 @@
 {
   "Remember wallet password": "ウォレットのパスワードを記憶する",
   "Send ORN from “{0}” with just Touch ID or your Mac password.": "Touch ID または Mac のパスワードだけで「{0}」から ORN を送金できます。",
-  "Send ORN from “{0}” with just the Windows security prompt, even after restarting.": "再起動後も Windows の本人確認だけで「{0}」から ORN を送金できます。",
+  "Send ORN from “{0}” without typing your wallet password, even after restarting.": "再起動後も、ウォレットのパスワードを入力せずに「{0}」から ORN を送金できます。",
   "For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.": "「{0}」のパスワードは今回のセッション中のみ記憶されます。再起動後も記憶するにはオンにしてください。",
   "Refresh": "更新",
   "Lock": "ロック",
