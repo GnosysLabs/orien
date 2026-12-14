@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import UserLabel from './UserLabel.svelte';
   import Ray from '../../components/Ray.svelte';
   import Envelope from './Envelope.svelte';
@@ -11,8 +12,8 @@
   import Picture from './Picture.svelte';
   import Media from './Media.svelte';
 
-  let { message, translation, original = $bindable(), picture, open, youtube }: {
-    original?: boolean;
+  let { message, translation, original = $bindable(), picture, open, youtube, quote }: {
+    original?: boolean; quote?: Snippet;
     youtube: Messenger['youtube'];
     message: Message; translation?: string | null; picture: Messenger['picture']; open: (panel: Panel) => void;
   } = $props();
@@ -24,6 +25,9 @@
   // Always parse the original. Translation and chat updates must not restart a player.
   const videoId = $derived(youtube && !message.post_only ? video(message.body ?? '') : undefined);
   const words = $derived(text?.split(/(https?:\/\/[^\s<>"']+|@[A-Za-z0-9_]{1,20})/gi) ?? []);
+  const showText = $derived(!!text && !message.post_only && !(message.kind === 'gif' && gif) && !(message.kind === 'photo' && photos));
+  // A photo or GIF stays outside the bubble; its caption and any reply quote get a bubble of their own.
+  const caption = $derived(message.kind !== 'deleted' && !!(photos || gif) && (showText || !!quote));
   const big = $derived(!message.reply_to && (!message.kind || message.kind === 'text') ? emojiCount(message.body) : 0);
 </script>
 
@@ -36,6 +40,21 @@
   </div>
 {/snippet}
 
+{#snippet body()}
+  <span class="body" class:e1={big === 1} class:e2={big === 2} class:e3={big === 3} dir="auto">{#each words as word}
+    {@const person = word.startsWith('@') && message.mentions?.find(p => p.name.toLowerCase() === word.slice(1).toLowerCase())}
+    {#if person}<button class="link" onclick={() => open({ kind: 'profile', person })}>{word}</button>{:else if /^https?:\/\//i.test(word)}<button class="link" onclick={() => open({ kind: 'link', url: word })}>{word}</button>{:else}{word}{/if}
+  {/each}</span>
+  {#if translation}
+    <button class="translate" onclick={() => original = !original}><Globe size={11}/>{#if original}<span>{t('Show translation')}</span>{:else}<span>{t('Translated')}</span><span class="dot">·</span><span>{t('Show original')}</span>{/if}</button>
+  {/if}
+{/snippet}
+
+{#if caption}
+  <div class="caption">{@render quote?.()}{#if showText}{@render body()}{/if}</div>
+{:else}
+  {@render quote?.()}
+{/if}
 {#if message.kind === 'deleted'}
   {t('message removed')}
 {:else if envelope}
@@ -56,14 +75,8 @@
 {:else if message.kind === 'request' || message.kind === 'paid'}
   <span>{messageText(message, t)}{message.amount != null ? ' · ' + orn(message.amount) + ' ORN' : ''}</span>
 {:else}
-  {#if text && !message.post_only && !(message.kind === 'gif' && gif) && !(message.kind === 'photo' && photos)}
-    <span class="body" class:e1={big === 1} class:e2={big === 2} class:e3={big === 3} dir="auto">{#each words as word}
-      {@const person = word.startsWith('@') && message.mentions?.find(p => p.name.toLowerCase() === word.slice(1).toLowerCase())}
-      {#if person}<button class="link" onclick={() => open({ kind: 'profile', person })}>{word}</button>{:else if /^https?:\/\//i.test(word)}<button class="link" onclick={() => open({ kind: 'link', url: word })}>{word}</button>{:else}{word}{/if}
-    {/each}</span>
-    {#if translation}
-      <button class="translate" onclick={() => original = !original}><Globe size={11}/>{#if original}<span>{t('Show translation')}</span>{:else}<span>{t('Translated')}</span><span class="dot">·</span><span>{t('Show original')}</span>{/if}</button>
-    {/if}
+  {#if showText}
+    {#if !caption}{@render body()}{/if}
     {#if videoId}{@render player(videoId)}{/if}
   {:else if !gif && !photos && !message.post}{messageText(message, t)}{/if}
   {#if message.post}
@@ -124,6 +137,7 @@
   .post button { text-align: left; }
   .post button::after { content: ''; position: absolute; inset: 0; }
   .body ~ :global(.media), .translate + :global(.media) { margin-top: 6px; }
+  .caption + :global(.media) { margin-top: 4px; }
   .wheel-card { display: flex; align-items: center; gap: 12px; width: min(260px, 100%); margin: 6px 0 2px; padding: 12px 16px 12px 12px; border: 0; border-radius: 16px;
     background: linear-gradient(135deg, #f2c94c, #d4932a); color: #3a2604; font: inherit; text-align: left; cursor: pointer; }
   .wheel-card.jackpot { background: linear-gradient(135deg, #2a1d06, #0d0904); color: #ffd75e; box-shadow: inset 0 0 0 1.5px #f2c94c, 0 0 18px rgba(242,201,76,.3); }
