@@ -650,6 +650,8 @@ fn read_offers(session: &Session) -> Result<Vec<(OfferView, offers::Ask)>> {
             all.iter()
                 .filter(|o| o["side"].as_str() == Some("sell") && o["coin"].as_str() == Some("sol") && o["state"].as_str() == Some("open"))
                 .filter(|o| o["book"].as_bool() != Some(true) && o["order_pubkey"].is_null())
+                // As in 1.x: a seller whose wallet is closed is left off the board (their own offers stay listed).
+                .filter(|o| o["seller_online"].as_bool() != Some(false) || mine_ids.contains(&o["id"].as_i64().unwrap_or(0)))
                 .map(|o| {
                     let id = o["id"].as_i64().unwrap_or(0);
                     let (orn, lamports) = (orn_units(&o["orn"]), orn_units(&o["lamports"]));

@@ -164,7 +164,7 @@ test('the cheapest ask skips own and absent sellers', async () => {
   assert.equal(cheapestAsk([]), null);
   const sales = offerSales(list);
   assert.equal(sales.find(x => x.id === 204)!.mine, true);
-  assert.equal(sales.find(x => x.id === 202)!.offline, true);
+  assert.equal(sales.find(x => x.id === 202), undefined); // an away seller is not on the book
 });
 
 test('a buy plan sums its parts and a take runs them in turn', async () => {
