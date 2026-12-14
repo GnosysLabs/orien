@@ -597,7 +597,6 @@
   .reactions small { display: inline-flex; align-items: center; gap: 3px; }
   .own .reactions { justify-content: end; }
   .reactions button { font-size: 11px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 12px; color: var(--quiet); padding: 2px 7px; }
-  .reactions .mine { border-color: var(--accent); }
   footer { padding: 14px 20px 18px; position: relative; }
   footer p { color: var(--dim); font-size: 12.5px; margin: 0 0 9px; text-align: center; }
   .down { position: absolute; right: 23px; bottom: calc(100% + 4px); background: var(--panel); padding: 0; border-radius: 50%; }
@@ -620,6 +619,9 @@
   :global(.phone) .down { right: 16px; width: 44px; height: 44px; }
   :global(.phone) .reactions { gap: 6px; }
   :global(.phone) .reactions button { min-height: 30px; padding: 0 10px; border-radius: 15px; }
+  /* A reaction you've given: tinted and outlined, so it reads at a glance. */
+  .reactions button.mine { background: color-mix(in oklab, var(--accent) 26%, transparent);
+    border-color: var(--accent); color: var(--accent); font-weight: 600; }
   .sheet { display: grid; margin: -8px -12px 0; }
   .sheet .action { justify-content: flex-start; gap: 14px; width: 100%; min-height: 52px; padding: 0 12px;
     border: none; border-radius: 0; background: none; color: var(--ink); font-size: 15px; font-weight: 500; text-align: left; }

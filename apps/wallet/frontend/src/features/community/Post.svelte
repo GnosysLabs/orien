@@ -202,6 +202,9 @@
   :global(.phone) .actions { gap: 0; margin: 6px -12px 0 -12px; }
   :global(.phone) .actions .icon { min-width: 40px; min-height: 44px; padding-inline: 10px; gap: 5px; }
   :global(.phone) .actions .chip { min-height: 30px; padding-inline: 9px; margin-inline: 3px; }
+  /* A reaction you've given: tinted and outlined, so it reads at a glance. */
+  .actions .chip[aria-pressed="true"] { background: color-mix(in oklab, var(--accent) 26%, transparent);
+    border-color: var(--accent); color: var(--accent); font-weight: 600; }
   :global(.phone) .actions .sun { min-height: 44px; padding-inline: 8px; }
   :global(.phone) .actions > .muted { padding-inline: 6px; }
   :global(.phone) .comment .actions { margin-top: 2px; }

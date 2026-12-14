@@ -45,4 +45,4 @@
 
 /* A toggle that is on (translate, mute…) tints its icon, as iOS bar buttons
    do, instead of sitting in a grey box. */
-.phone .icon[aria-pressed="true"] { background: none; color: var(--accent); }
+.phone .icon[aria-pressed="true"]:not(.chip) { background: none; color: var(--accent); }
