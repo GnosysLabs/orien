@@ -38,30 +38,21 @@
   });
   const paying = $derived(!!order && buying && order.stage === 'pay');
   const stopped = $derived(order?.stage === 'cancelled');
-  // The checklist: where the order is in it. A buy order goes pay, locked, live, done; a sale reserve, lock, settle, done.
+  // The checklist: where the order is in it, one line per thing that happens, so every
+  // check is ticked as it happens. i < step: done; i === step: under way.
+  const offer = $derived(order?.kind === 'offer');
   const step = $derived.by(() => {
     if (!order) return 0;
-    // A standing sell offer: posted and waiting, then taken, then the ORN lock for the buyer, then SOL.
-    if (selling && order.kind === 'offer') {
-      switch (order.stage) {
-        case 'open': return 0;
-        case 'approve': case 'locking': case 'reply': return 1;
-        case 'paying': return 2;
-        case 'done': return 4;
-        default: return 3;
-      }
-    }
-    switch (order.stage) {
-      case 'pay': case 'reserving': return 0;
-      case 'opening': case 'registering': case 'locking': return 1;
-      case 'open': return 3;
-      case 'settling': case 'reporting': case 'cancelling': return 2;
-      case 'done': return 4;
-      default: return 1;
-    }
+    const at = (stages: Record<string, number>, otherwise: number) => stages[order.stage] ?? otherwise;
+    if (offer && selling) return at({ open: 0, approve: 1, locking: 1, reply: 2, paying: 2, claiming: 3, done: 4 }, 1);
+    if (offer) return at({ waiting: 0, pay: 1, locking: 1, confirming: 2, claim: 3, refunding: 3, done: 4 }, 0);
+    if (buying) return at({ pay: 0, opening: 1, registering: 1, open: 3, settling: 3, cancelling: 3, done: 4 }, 1);
+    return at({ reserving: 0, locking: 1, settling: 2, reporting: 2, cancelling: 2, done: 4 }, 1);
   });
-  const steps = $derived(selling && order?.kind === 'offer'
-    ? [t('Posted · waiting for a buyer'), t('A buyer takes it'), t('Your ORN are locked for the buyer'), t('SOL arrives')]
+  const steps = $derived(offer && selling
+    ? [t('Posted · waiting for a buyer'), t('A buyer took it · locking your ORN'), t('The buyer locks their SOL'), t('SOL arrives in your Solana balance')]
+    : offer
+    ? [t('The seller locks their ORN'), t('Your SOL is locked for the seller'), t('The seller takes the SOL'), t('Your ORN arrive in your wallet')]
     : buying
     ? [t('Waiting for payment'), t('Locking on Solana'), t('Live on the order book'), t('Done · ORN in your wallet')]
     : [t('Reserving the order'), t('Locking your ORN'), t('Finishing the sale'), t('Done · SOL in your Solana balance')]);

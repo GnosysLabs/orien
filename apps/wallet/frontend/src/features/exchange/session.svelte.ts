@@ -54,13 +54,29 @@ export class ExchangeSession {
     window.addEventListener('focus', this.again);
     document.addEventListener('visibilitychange', this.again);
     this.quick = setInterval(() => { if (recheckDelay(this.signedIn) !== null) this.again(); }, 3_000);
+    // While a swap or order is under way, its checklist follows every step: the orders are read
+    // every 2 seconds (the wallet steps them in the background and answers at once).
+    this.follow = setInterval(() => { if (this.moving && !document.hidden) void this.readMine(); }, 2_000);
+  }
+  private follow: ReturnType<typeof setInterval> | undefined;
+  private reading = false;
+  private get moving() { return this.orders.some(o => !['done', 'cancelled', 'open'].includes(o.stage)); }
+  private async readMine() {
+    if (this.reading) return;
+    this.reading = true;
+    try {
+      const mine = await this.service.mine();
+      this.mine = mine;
+      if (mine.recovered) this.recovered = mine.recovered;
+    } catch { /* the full read says what failed */ } finally { this.reading = false; }
   }
   stop() {
     this.poller.stop();
     window.removeEventListener('focus', this.again);
     document.removeEventListener('visibilitychange', this.again);
     if (this.quick) clearInterval(this.quick);
-    this.quick = undefined;
+    if (this.follow) clearInterval(this.follow);
+    this.quick = undefined; this.follow = undefined;
   }
   /** One read now, unless one is already running. */
   refresh() { return this.poller.tick(); }

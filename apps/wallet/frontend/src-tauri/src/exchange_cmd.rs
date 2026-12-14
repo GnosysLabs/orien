@@ -479,12 +479,43 @@ static STEPPING: Mutex<()> = Mutex::new(());
 /// When the orders were last stepped (seconds).
 static LAST_STEP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Moves this wallet's orders a step (nothing here signs) and lists them.
+/// What the last step found, for the window to show at once while the next
+/// step is still under way: (owner, signed in, the orders).
+static LATEST: Mutex<Option<(String, bool, Vec<View>)>> = Mutex::new(None);
+
+/// Whether an order is in the middle of something (so it is stepped and
+/// shown every few seconds rather than every 15).
+fn moving(view: &View) -> bool {
+    !matches!(view.stage, "done" | "cancelled" | "open")
+}
+
+fn latest(owner: &str) -> Option<Mine> {
+    let kept = LATEST.lock().unwrap_or_else(|e| e.into_inner());
+    kept.as_ref().filter(|(o, ..)| o == owner).map(|(_, signed_in, orders)| Mine { signed_in: *signed_in, orders: orders.clone(), recovered: None })
+}
+
+/// Lists this wallet's orders as they stand. Moves them a step first (nothing
+/// here signs), unless a step is under way or just ran: then what it found
+/// is shown at once, so the window never waits behind Solana.
 #[tauri::command]
 pub async fn exchange_mine(app: AppHandle, generation: u64, owner: String) -> Result<Mine> {
     run(app, generation, move |app| {
-        let _held = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
-        step_mine(app, generation, &owner)
+        payments::current(app, generation, &owner)?;
+        let fresh = exchange::now().saturating_sub(LAST_STEP.load(std::sync::atomic::Ordering::Relaxed)) < 2;
+        match STEPPING.try_lock() {
+            Ok(_held) if !fresh => step_mine(app, generation, &owner),
+            Ok(_held) => match latest(&owner) {
+                Some(mine) => Ok(mine),
+                None => step_mine(app, generation, &owner),
+            },
+            Err(_) => match latest(&owner) {
+                Some(mine) => Ok(mine),
+                None => {
+                    let _held = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
+                    step_mine(app, generation, &owner)
+                }
+            },
+        }
     })
     .await
 }
@@ -526,6 +557,8 @@ fn step_mine(app: &AppHandle, generation: u64, owner: &str) -> Result<Mine> {
         orders.sort_by_key(|o| std::cmp::Reverse(o.created));
     }
     tell(app, &ctx.profile.root, &owner, &orders, board_read);
+    *LATEST.lock().unwrap_or_else(|e| e.into_inner()) = Some((owner.clone(), signed_in, orders.clone()));
+    LAST_STEP.store(exchange::now(), std::sync::atomic::Ordering::Relaxed);
     Ok(Mine { signed_in, orders, recovered })
 }
 
@@ -557,10 +590,13 @@ pub fn watch(app: AppHandle) {
     });
     std::thread::spawn(move || {
         loop {
-            std::thread::sleep(Duration::from_secs(15));
+            // Every 3 seconds while a swap or order is under way, so each
+            // step shows as it happens; every 15 otherwise.
+            let busy = LATEST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|(_, _, orders)| orders.iter().any(moving));
+            let gap = if busy { 3 } else { 15 };
+            std::thread::sleep(Duration::from_secs(if busy { 3 } else { 5 }));
             let Some((generation, owner)) = crate::unlocked_wallet(&app) else { continue };
-            // The window stepped them a moment ago.
-            if exchange::now().saturating_sub(LAST_STEP.load(std::sync::atomic::Ordering::Relaxed)) < 10 {
+            if exchange::now().saturating_sub(LAST_STEP.load(std::sync::atomic::Ordering::Relaxed)) < gap {
                 continue;
             }
             let Ok(_held) = STEPPING.try_lock() else { continue };

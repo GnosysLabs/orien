@@ -1381,7 +1381,7 @@ pub struct Recovered {
 // ---- What the window sees ----------------------------------------------------
 
 /// An order as the window shows it. Never carries a key or a secret.
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct View {
     pub id: String,
