@@ -57,6 +57,32 @@ fn save(dir: &Path, all: &BTreeMap<i64, Approved>) {
     }
 }
 
+/// Keychain reads of this run, so a step or poll asks the Keychain once per
+/// offer, not every time. None is cached too (nothing is kept there).
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+static READ: std::sync::Mutex<Option<BTreeMap<i64, Option<String>>>> = std::sync::Mutex::new(None);
+
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+fn read_cached(offer: i64) -> Option<String> {
+    let mut guard = READ.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let cache = guard.get_or_insert_with(BTreeMap::new);
+    if let Some(known) = cache.get(&offer) {
+        return known.clone();
+    }
+    let password = security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, &offer.to_string())
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok());
+    cache.insert(offer, password.clone());
+    password
+}
+
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+fn drop_cached(offer: i64) {
+    if let Some(cache) = READ.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_mut() {
+        cache.remove(&offer);
+    }
+}
+
 /// Keeps the approval for `offer`: `orn` units from `wallet`, unlocked with
 /// `password` (None for a wallet with no lock).
 pub fn approve(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option<&str>) {
@@ -66,6 +92,7 @@ pub fn approve(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option
         if let Some(password) = password {
             let _ = security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, &offer.to_string(), password.as_bytes());
         }
+        drop_cached(offer);
         None
     };
     #[cfg(not(any(target_os = "macos", target_os = "ios")))]
@@ -84,10 +111,7 @@ pub fn approved(dir: &Path, offer: i64, orn: u64, wallet: &Path) -> Option<Optio
     }
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
-        let password = security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, &offer.to_string())
-            .ok()
-            .and_then(|bytes| String::from_utf8(bytes).ok());
-        Some(password.or(approved.password))
+        Some(read_cached(offer).or(approved.password))
     }
     #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     Some(approved.password)
@@ -100,7 +124,10 @@ pub fn forget(dir: &Path, offer: i64) {
         save(dir, &all);
     }
     #[cfg(any(target_os = "macos", target_os = "ios"))]
-    let _ = security_framework::passwords::delete_generic_password(KEYCHAIN_SERVICE, &offer.to_string());
+    {
+        let _ = security_framework::passwords::delete_generic_password(KEYCHAIN_SERVICE, &offer.to_string());
+        drop_cached(offer);
+    }
 }
 
 /// Erases every approval but those for offers in `live`.
