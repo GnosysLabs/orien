@@ -5,6 +5,7 @@
   // it stays on until another is picked or it's clicked again. Buying wears
   // them; owned items wear for free. Items cost Rays, or the same number in
   // ORN paid from a verified wallet (ShopPay); earned Rays are the better deal.
+  // Owned gathers what's yours by slot, with a plain choice first to take one off.
   import Gift from '@lucide/svelte/icons/gift';
   import X from '@lucide/svelte/icons/x';
   import Ray from '../../components/Ray.svelte';
@@ -30,6 +31,7 @@
   const { t, settings } = display();
   const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
 
+  const OWNED = 'Owned';
   let tab = $state('All');
   // What is being tried on, by slot: an item, or null for nothing there.
   let trying = $state<Partial<Record<Slot, string | null>>>({});
@@ -50,7 +52,9 @@
   const priceOf = (id: string) => Number(sold.get(id)?.price ?? 0);
   // Only what the server sells and this app can draw.
   const catalog = $derived(items.filter(i => sold.has(i.id)).map(i => ({ ...i, price: priceOf(i.id) })));
-  const shown = $derived(tab === 'All' ? catalog : catalog.filter(i => tabs.find(t => t.label === tab)?.slots.includes(i.slot)));
+  // While gifting, Owned would mean theirs, so the tab steps aside until the gift is done.
+  const view = $derived(gift && tab === OWNED ? 'All' : tab);
+  const shown = $derived(view === 'All' ? catalog : catalog.filter(i => tabs.find(t => t.label === view)?.slots.includes(i.slot)));
   const groups = $derived(shown.reduce((list, item) => {
     const last = list[list.length - 1];
     if (last?.slot === item.slot && last.group === item.group) last.items.push(item);
@@ -90,6 +94,14 @@
   const base = $derived(gift ? gift.look ?? null : shop?.worn ?? null);
   const look = $derived(wear(base, trying));
   const owns = (id: string) => gift ? theirs.has(id) : !!sold.get(id)?.owned;
+  // Owned, by slot. The free accounts own the whole shop, which the other tabs
+  // already show, so for them Owned is what they're wearing now.
+  const mine = $derived(catalog.filter(i => shop?.free ? (base?.[i.slot] ?? null) === i.id : !!sold.get(i.id)?.owned));
+  const wardrobe = $derived(slots.map(slot => ({ slot, items: mine.filter(i => i.slot === slot) })).filter(s => s.items.length));
+  const plain: Record<Slot, string> = {
+    name: 'Default colour', font: 'Default font', size: 'Regular size', frame: 'No frame',
+    bubble: 'Plain bubble', emblem: 'No emblem', effect: 'No effect',
+  };
   const changes = $derived(slots
     .filter(slot => slot in trying && (look[slot] ?? null) !== (base?.[slot] ?? null))
     .map(slot => ({ slot, id: look[slot] ?? null })));
@@ -110,6 +122,11 @@
       if ((base?.[item.slot] ?? null) === item.id && !gift) trying[item.slot] = null;
       else delete trying[item.slot];
     } else trying[item.slot] = item.id;
+  }
+  /** Owned's plain choice: nothing in that slot, or back to what's worn when clicked again. */
+  function bare(slot: Slot) {
+    if (base?.[slot] && (look[slot] ?? null) !== null) trying[slot] = null;
+    else delete trying[slot];
   }
   function status(item: Item) {
     if (gift) return theirs.has(item.id) ? 'They have this' : item.price + ' Rays';
@@ -226,14 +243,55 @@
     {#if f.shopIssue && !shop}
       <div class="notice" role="alert">{f.shopIssue}<button class="action" onclick={() => f.loadShop()}>{t('Try again')}</button></div>
     {/if}
+    <!-- All and Owned span every slot; a hairline sets them apart from the sections. -->
     <div class="tabs" role="tablist">
-      {#each ['All', ...tabs.map(t => t.label)] as label}
-        <button role="tab" aria-selected={tab === label} onclick={() => tab = label}>{label}</button>
+      <button role="tab" aria-selected={view === 'All'} onclick={() => tab = 'All'}>All</button>
+      {#if !gift}
+        <button role="tab" aria-selected={view === OWNED} onclick={() => tab = OWNED}>
+          {OWNED}{#if shop && !shop.free}<small>{mine.length}</small>{/if}
+        </button>
+      {/if}
+      <span class="split" aria-hidden="true"></span>
+      {#each tabs.map(t => t.label) as label}
+        <button role="tab" aria-selected={view === label} onclick={() => tab = label}>{label}</button>
       {/each}
     </div>
-    {#each groups as group (group.slot + group.group)}
+    {#if view === OWNED}
+      {#if shop?.free && wardrobe.length}
+        <p class="note">Everything in the shop is yours, so this shows what you’re wearing. Pick from any tab to wear something else.</p>
+      {/if}
+      {#each wardrobe as { slot, items: held } (slot)}
+        {@const worn = base?.[slot] ?? null}
+        <h3 class="head">
+          <span>{slotName[slot]}</span>
+          {#if !shop?.free}<small>{held.length} owned</small>{/if}
+        </h3>
+        <div class="grid">
+          <button class="cell" aria-pressed={!look[slot]} onclick={() => bare(slot)}>
+            <span class="sample">{#if who}<Sample {slot} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}</span>
+            <span class="label">{plain[slot]}</span>
+            <span class="state" class:have={!worn}>{worn ? 'Take off' : 'Wearing'}</span>
+          </button>
+          {#each held as item (item.id)}
+            {@const gifted = sold.get(item.id)?.gift_from}
+            <button class="cell" data-id={item.id} aria-pressed={(look[slot] ?? null) === item.id} onclick={() => pick(item)}>
+              <span class="sample">{#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}</span>
+              <span class="label">{item.label}</span>
+              <span class="state" class:have={worn === item.id || !!gifted}>{worn === item.id ? 'Wearing' : gifted ? 'Gift from ' + gifted : item.group}</span>
+            </button>
+          {/each}
+        </div>
+      {:else}
+        <div class="empty" role="status">
+          <p>{shop?.free ? 'Everything in the shop is yours. You’re not wearing anything from it yet.'
+            : shop ? 'Nothing here yet. What you buy, or are given, shows up here to wear any time.' : t('Loading…')}</p>
+          {#if shop}<button class="action tiny" onclick={() => tab = 'All'}>Browse the shop</button>{/if}
+        </div>
+      {/each}
+    {/if}
+    {#each view === OWNED ? [] : groups as group (group.slot + group.group)}
       <h3 class="head">
-        <span>{tab === 'All' || tab === 'Names' ? slotName[group.slot] + ' · ' : ''}{group.group}</span>
+        <span>{view === 'All' || view === 'Names' ? slotName[group.slot] + ' · ' : ''}{group.group}</span>
         <small>{shop?.free ? 'Free' : priced(group)}</small>
       </h3>
       <div class="grid">
@@ -371,9 +429,19 @@
   .for > span { color: var(--dim); }
   .ask .field { width: 160px; padding: 5px 9px; }
   .gifting { gap: 6px; }
-  .tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--stroke); position: sticky; top: 0; z-index: 2; background: var(--background); }
-  .tabs button { padding: 14px 2px 12px; font-weight: 520; font-size: 13px; color: var(--dim); border-bottom: 2px solid transparent; }
+  .tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--stroke); position: sticky; top: 0; z-index: 2; background: var(--background);
+    overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  /* Room after the last tab when the row scrolls sideways on a phone. */
+  .tabs::after { content: ''; flex: none; width: 1px; }
+  .tabs button { flex: none; padding: 14px 2px 12px; font-weight: 520; font-size: 13px; color: var(--dim); border-bottom: 2px solid transparent; }
   .tabs button[aria-selected=true] { color: var(--ink); border-color: var(--accent); }
+  .tabs small { margin-left: 6px; font-size: 11.5px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+  .split { flex: none; width: 1px; margin-block: 12px; background: var(--divider); }
+  .note, .empty { margin: 0; padding-block: 16px; font-size: 12.5px; color: var(--dim); line-height: 1.45; }
+  .note { margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); border-bottom: 1px solid var(--divider); }
+  .empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-block: 28px; }
+  .empty p { margin: 0; max-width: 420px; }
   .head { display: flex; align-items: baseline; justify-content: space-between; padding-block: 20px 9px; font-size: 12px; font-weight: 560;
     color: var(--quiet); border-bottom: 1px solid var(--divider); text-transform: none; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); padding-inline: 0; overflow: hidden; }
@@ -435,6 +503,7 @@
   @media (prefers-reduced-motion: reduce) { .burst { display: none; } .party section { animation: none; } }
   @media (max-width: 740px) {
     main { --gutter: 15px; }
+    .tabs { gap: 14px; }
     .grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
   }
 </style>
