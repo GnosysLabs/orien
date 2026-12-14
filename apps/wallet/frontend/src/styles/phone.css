@@ -46,9 +46,3 @@
 /* A toggle that is on (translate, mute…) tints its icon, as iOS bar buttons
    do, instead of sitting in a grey box. */
 .phone .icon[aria-pressed="true"] { background: none; color: var(--accent); }
-
-/* A touch screen has no hover: a tapped button must not keep the desktop
-   hover box afterwards. */
-@media (hover: none) {
-  .phone :where(.icon, .action, .select):where(:hover:not([aria-pressed="true"])) { background: none; }
-}

@@ -1,5 +1,6 @@
 import { readPacks } from './scripts/packs.ts';
 import { typeScale } from './scripts/type-scale.ts';
+import { touchStates } from './scripts/touch-hover.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
@@ -13,6 +14,8 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     // iPhone type sizes (src/styles/phone.css). The desktop build keeps its CSS as written.
     (mode === 'phone' || mode === 'preview' || mode === 'development') && typeScale(),
+    // iPhone: nothing stays highlighted after a tap (scripts/touch-hover.ts).
+    mode === 'phone' && touchStates(),
     svelte(),
     {
       name: 'orien-avatar-license',

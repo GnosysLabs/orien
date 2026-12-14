@@ -31,6 +31,9 @@
 </nav>
 
 <style>
+  /* With the keyboard up the tab bar would sit over the message box: it
+     steps aside until the keyboard goes down. */
+  :global(.kb-up) nav { display: none; }
   nav {
     position: absolute; inset: auto 0 0; z-index: 4; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 0 max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-left));
