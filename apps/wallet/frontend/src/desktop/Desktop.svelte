@@ -227,7 +227,7 @@
         finish: (id, password) => network('exchange_finish', { owner: profile?.overview.address, id, password }),
         offers: () => network('exchange_offers', { owner: profile?.overview.address }),
         postOffer: (orn, sol, payout, password) => network('exchange_post_offer', { owner: profile?.overview.address, orn, sol, payout, password }),
-        takeOffer: (offer, orn, refund) => network('exchange_take_offer', { owner: profile?.overview.address, offer, orn, refund }),
+        takeOffer: (offer, orn, refund, password) => network('exchange_take_offer', { owner: profile?.overview.address, offer, orn, refund, password }),
         cancelOffer: (offer, password) => network('exchange_cancel_offer', { owner: profile?.overview.address, offer, password }),
         finishOffer: (id, password) => network('exchange_finish_offer', { owner: profile?.overview.address, id, password }),
         planBuy: (by, amount, limit) => network('exchange_plan_buy', { owner: profile?.overview.address, by, amount, limit }),

@@ -120,16 +120,16 @@ export function sampleExchange(open = true): OrienExchange {
     async postOffer(orn, sol) {
       standing.push({ id: 300 + standing.length, seller: 'You', orn, sol, price: String(+(Number(sol) / Number(orn)).toFixed(9)), mine: true, offline: false, min: '0.01' });
     },
-    async takeOffer(offerId, orn) {
+    async takeOffer(offerId, orn, _refund, _password) {
       const found = standing.find(o => o.id === offerId);
       const sol = String(+(Number(orn) * Number(found?.price ?? 0)).toFixed(9));
       const id = 'sample-offer-' + (orders.length + 1);
       const payAddress = fake('payoffer' + id);
       orders.unshift({
-        ...base, id, kind: 'offer', role: 'buy', stage: 'pay', orn, sol, payAddress, payAmount: sol, payLink: 'solana:' + payAddress + '?amount=' + sol,
+        ...base, id, kind: 'offer', role: 'buy', stage: 'pay', orn, sol, offer: offerId, payAddress, payAmount: String(+(Number(sol) * 1.02).toFixed(9)), payLink: 'solana:' + payAddress + '?amount=' + sol,
         expiry: now() + 1800, created: now(), canCancel: true, other: found?.seller ?? null,
       });
-      return { id, payAddress, payLink: 'solana:' + payAddress + '?amount=' + sol, sol };
+      return { id, payAddress, payLink: 'solana:' + payAddress + '?amount=' + sol, sol, payAmount: String(+(Number(sol) * 1.02).toFixed(9)), orn };
     },
     async cancelOffer(offerId) {
       const at = standing.findIndex(o => o.id === offerId && o.mine);
@@ -152,7 +152,7 @@ export function sampleExchange(open = true): OrienExchange {
         left -= by === 'orn' ? orn : orn * price;
       }
       const orn = parts.reduce((n, p) => n + Number(p.orn), 0), sol = parts.reduce((n, p) => n + Number(p.sol), 0);
-      return { parts, orn: String(+orn.toFixed(9)), sol: String(+sol.toFixed(9)), capped: parts.length >= 5 && left > 1e-9 };
+      return { parts, orn: String(+orn.toFixed(9)), sol: String(+sol.toFixed(9)), capped: left > 1e-9 };
     },
     async buy(orn, sol, refund) {
       const id = 'sample-buy-' + (orders.length + 1);

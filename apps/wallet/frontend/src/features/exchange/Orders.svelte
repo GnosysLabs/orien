@@ -19,14 +19,15 @@
   const under = $derived(session.orders.filter(o => !isFinished(o)).sort(newest));
   const finished = $derived(session.orders.filter(isFinished).sort(newest));
   const completed = $derived(finished.filter(o => o.stage === 'done'));
+  // An open offer that already has its own order row is not listed twice.
+  const offers = $derived(tab === 'open' ? session.myOffers.filter(o => !session.orders.some(r => r.offer === o.id)) : []);
   const tabs = $derived([
-    { id: 'open' as Tab, label: t('Open orders'), count: under.length + session.myOffers.length },
+    { id: 'open' as Tab, label: t('Open orders'), count: under.length + offers.length },
     { id: 'history' as Tab, label: t('Order history'), count: finished.length },
     { id: 'trades' as Tab, label: t('My trades'), count: completed.length },
     { id: 'balances' as Tab, label: t('Wallet balances'), count: 0 },
   ]);
   const list = $derived(tab === 'open' ? under : tab === 'history' ? finished : completed);
-  const offers = $derived(tab === 'open' ? session.myOffers : []);
   let withdrawing = $state<number>();
   let asking = $state(false);
   let password = $state('');

@@ -118,7 +118,7 @@
         if (planning) return { text: t('Checking the sell offers…'), warn: false };
         if (!summary) return { text: t('No sell offer fits this amount'), warn: true };
         return {
-          text: buyPlan?.capped ? t('Capped at the most one purchase can take. Buy again for the rest.') : '', warn: false,
+          text: buyPlan?.capped ? t('Only part of this can be bought right now.') : '', warn: false,
           what: format('Buys {0} ORN for {1} SOL', ornText(summary.orn, settings.language, 4), plainNumber(summary.sol, 6)),
           value: approx(summary.sol),
         };
@@ -238,11 +238,12 @@
     try {
       if (buying && takes) {
         const parts = buyPlan!.parts;
-        const { taken, error } = await takeParts(session.service, parts, (own ?? address).trim());
+        const { taken, error } = await takeParts(session.service, parts, (own ?? address).trim(), asking ? password : null);
         if (taken.length) {
-          ornTyped = ''; spend = '';
+          ornTyped = ''; spend = ''; password = '';
           session.paying = taken[0]!.id;
           await session.untilKnown(taken[0]!.id);
+          if (error) { const f = exchangeFailure(errorText(error), t); if (f.ask) asking = true; }
           if (error) issue = format('Took {0} of {1} offers so far. {2}', taken.length, parts.length, exchangeFailure(errorText(error), t).text);
           else if (taken.length > 1) notice = t('Several offers were taken. Pay each one under Open orders.');
           void session.refresh();

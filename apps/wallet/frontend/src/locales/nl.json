@@ -267,7 +267,7 @@
   "Anyone can buy it from the book until you withdraw it.": "Iedereen kan het uit het boek kopen tot je het intrekt.",
   "Sell offer posted. It waits on the book until someone buys it.": "Verkoopaanbod geplaatst. Het staat in het boek tot iemand het koopt.",
   "Buys {0} ORN for {1} SOL": "Koopt {0} ORN voor {1} SOL",
-  "Capped at the most one purchase can take. Buy again for the rest.": "Beperkt tot het maximum van één aankoop. Koop opnieuw voor de rest.",
+  "Only part of this can be bought right now.": "Op dit moment kan slechts een deel worden gekocht.",
   "Checking the sell offers…": "Verkoopaanbiedingen controleren…",
   "No sell offer fits this amount": "Geen verkoopaanbod past bij dit bedrag",
   "Took {0} of {1} offers so far. {2}": "{0} van {1} aanbiedingen genomen. {2}",

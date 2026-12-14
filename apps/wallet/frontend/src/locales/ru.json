@@ -267,7 +267,7 @@
   "Anyone can buy it from the book until you withdraw it.": "Любой может купить его из стакана, пока вы не отзовёте.",
   "Sell offer posted. It waits on the book until someone buys it.": "Предложение о продаже выставлено. Оно ждёт в стакане, пока кто-нибудь его купит.",
   "Buys {0} ORN for {1} SOL": "Покупает {0} ORN за {1} SOL",
-  "Capped at the most one purchase can take. Buy again for the rest.": "Ограничено максимумом одной покупки. Купите ещё раз на остаток.",
+  "Only part of this can be bought right now.": "Сейчас можно купить только часть.",
   "Checking the sell offers…": "Проверяем предложения о продаже…",
   "No sell offer fits this amount": "Ни одно предложение о продаже не подходит под эту сумму",
   "Took {0} of {1} offers so far. {2}": "Принято предложений: {0} из {1}. {2}",

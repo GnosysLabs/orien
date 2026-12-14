@@ -267,7 +267,7 @@
   "Anyone can buy it from the book until you withdraw it.": "Ai cũng có thể mua từ sổ lệnh cho đến khi bạn rút lại.",
   "Sell offer posted. It waits on the book until someone buys it.": "Đã đăng lệnh bán. Lệnh chờ trên sổ cho đến khi có người mua.",
   "Buys {0} ORN for {1} SOL": "Mua {0} ORN với giá {1} SOL",
-  "Capped at the most one purchase can take. Buy again for the rest.": "Giới hạn ở mức tối đa của một lần mua. Mua lại để lấy phần còn lại.",
+  "Only part of this can be bought right now.": "Hiện chỉ có thể mua một phần.",
   "Checking the sell offers…": "Đang kiểm tra các lệnh bán…",
   "No sell offer fits this amount": "Không có lệnh bán nào phù hợp với số lượng này",
   "Took {0} of {1} offers so far. {2}": "Đã nhận {0} trên {1} lệnh. {2}",

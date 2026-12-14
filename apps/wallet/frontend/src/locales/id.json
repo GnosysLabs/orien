@@ -267,7 +267,7 @@
   "Anyone can buy it from the book until you withdraw it.": "Siapa pun dapat membelinya dari buku sampai Anda menariknya.",
   "Sell offer posted. It waits on the book until someone buys it.": "Penawaran jual terpasang. Penawaran menunggu di buku sampai ada yang membeli.",
   "Buys {0} ORN for {1} SOL": "Membeli {0} ORN seharga {1} SOL",
-  "Capped at the most one purchase can take. Buy again for the rest.": "Dibatasi pada jumlah maksimum satu pembelian. Beli lagi untuk sisanya.",
+  "Only part of this can be bought right now.": "Saat ini hanya sebagian yang bisa dibeli.",
   "Checking the sell offers…": "Memeriksa penawaran jual…",
   "No sell offer fits this amount": "Tidak ada penawaran jual yang cocok dengan jumlah ini",
   "Took {0} of {1} offers so far. {2}": "{0} dari {1} penawaran diambil. {2}",

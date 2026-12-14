@@ -267,7 +267,7 @@
   "Anyone can buy it from the book until you withdraw it.": "Sen geri çekene kadar herkes defterden satın alabilir.",
   "Sell offer posted. It waits on the book until someone buys it.": "Satış teklifi yayınlandı. Biri satın alana kadar defterde bekler.",
   "Buys {0} ORN for {1} SOL": "{0} ORN'u {1} SOL karşılığında alır",
-  "Capped at the most one purchase can take. Buy again for the rest.": "Tek bir alımın üst sınırıyla sınırlandı. Kalanı için tekrar al.",
+  "Only part of this can be bought right now.": "Şu anda bunun yalnızca bir kısmı satın alınabilir.",
   "Checking the sell offers…": "Satış teklifleri kontrol ediliyor…",
   "No sell offer fits this amount": "Bu miktara uyan satış teklifi yok",
   "Took {0} of {1} offers so far. {2}": "{1} tekliften {0} tanesi alındı. {2}",

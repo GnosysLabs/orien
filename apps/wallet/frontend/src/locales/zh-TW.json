@@ -267,7 +267,7 @@
   "Anyone can buy it from the book until you withdraw it.": "在你撤回之前，任何人都可以從訂單簿購買。",
   "Sell offer posted. It waits on the book until someone buys it.": "賣單已發布。它會留在訂單簿上，直到有人購買。",
   "Buys {0} ORN for {1} SOL": "以 {1} SOL 買入 {0} ORN",
-  "Capped at the most one purchase can take. Buy again for the rest.": "已限制為單次購買的上限。其餘部分請再次購買。",
+  "Only part of this can be bought right now.": "目前只能買入其中一部分。",
   "Checking the sell offers…": "正在查看賣單…",
   "No sell offer fits this amount": "沒有賣單適合這個數量",
   "Took {0} of {1} offers so far. {2}": "已接下 {1} 個賣單中的 {0} 個。{2}",

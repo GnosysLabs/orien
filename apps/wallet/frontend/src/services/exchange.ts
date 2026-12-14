@@ -16,7 +16,8 @@ export interface SellOffer {
   id: number; seller: string; orn: string; sol: string; price: string; mine: boolean; offline: boolean; min: string;
 }
 /** One offer taken, and what the buyer pays and where. */
-export interface Taken { id: string; payAddress: string; payLink: string; sol: string }
+/** `payAmount` is what to send: a little above `sol`; the surplus comes back. */
+export interface Taken { id: string; payAddress: string; payLink: string; sol: string; payAmount: string; orn: string }
 export interface BuyPart { offer: number; orn: string; sol: string; seller: string }
 export interface BuyPlan { parts: BuyPart[]; orn: string; sol: string; capped: boolean }
 
@@ -29,7 +30,11 @@ export interface Order {
   cancelledWhy: string | null; problem: string | null; needsApproval: boolean; canCancel: boolean;
   finished: boolean; other: string | null; sentSig: string | null;
   /** 'offer' for a swap over a standing sell offer. */
-  kind?: 'offer' | null;
+  kind?: 'book' | 'offer' | null;
+  /** The swap board's number for the offer. */
+  offer?: number | null;
+  /** An open offer whose wallet is not open, so nobody can take it. */
+  offline?: boolean;
   /** The engine's own words for where a swap stands, when it has them. */
   stageText?: string | null;
 }
@@ -44,7 +49,7 @@ export interface OrienExchange {
   finish(id: string, password: string | null): Promise<Order>;
   offers(): Promise<SellOffer[]>;
   postOffer(orn: string, sol: string, payout: string, password: string | null): Promise<void>;
-  takeOffer(offer: number, orn: string, refund: string): Promise<Taken>;
+  takeOffer(offer: number, orn: string, refund: string, password: string | null): Promise<Taken>;
   cancelOffer(offer: number, password: string | null): Promise<void>;
   finishOffer(id: string, password: string | null): Promise<void>;
   planBuy(by: 'orn' | 'sol', amount: string, limit?: string): Promise<BuyPlan>;
@@ -188,11 +193,11 @@ export function planSummary(plan: BuyPlan | null | undefined): { orn: number; so
   return { orn: Number(toUnits(plan.orn) ?? 0n) / 1e9, sol: Number(toUnits(plan.sol) ?? 0n) / 1e9, parts: plan.parts.length };
 }
 /** Takes each part one after the other; stops at the first failure and says what was taken. */
-export async function takeParts(service: Pick<OrienExchange, 'takeOffer'>, parts: readonly BuyPart[], refund: string):
+export async function takeParts(service: Pick<OrienExchange, 'takeOffer'>, parts: readonly BuyPart[], refund: string, password: string | null = null):
   Promise<{ taken: Taken[]; error?: unknown }> {
   const taken: Taken[] = [];
   for (const part of parts) {
-    try { taken.push(await service.takeOffer(part.offer, part.orn, refund)); }
+    try { taken.push(await service.takeOffer(part.offer, part.orn, refund, password)); }
     catch (error) { return { taken, error }; }
   }
   return { taken };

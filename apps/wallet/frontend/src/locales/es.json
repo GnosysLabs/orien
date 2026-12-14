@@ -267,7 +267,7 @@
   "Anyone can buy it from the book until you withdraw it.": "Cualquiera puede comprarla del libro hasta que la retires.",
   "Sell offer posted. It waits on the book until someone buys it.": "Oferta de venta publicada. Espera en el libro hasta que alguien la compre.",
   "Buys {0} ORN for {1} SOL": "Compra {0} ORN por {1} SOL",
-  "Capped at the most one purchase can take. Buy again for the rest.": "Limitado al máximo de una compra. Compra de nuevo para el resto.",
+  "Only part of this can be bought right now.": "Ahora solo se puede comprar una parte.",
   "Checking the sell offers…": "Revisando las ofertas de venta…",
   "No sell offer fits this amount": "Ninguna oferta de venta encaja con esta cantidad",
   "Took {0} of {1} offers so far. {2}": "Se tomaron {0} de {1} ofertas. {2}",

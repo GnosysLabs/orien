@@ -462,7 +462,7 @@ export const labels = [
   "Anyone can buy it from the book until you withdraw it.",
   "Sell offer posted. It waits on the book until someone buys it.",
   "Buys {0} ORN for {1} SOL",
-  "Capped at the most one purchase can take. Buy again for the rest.",
+  "Only part of this can be bought right now.",
   "Checking the sell offers…",
   "No sell offer fits this amount",
   "Took {0} of {1} offers so far. {2}",

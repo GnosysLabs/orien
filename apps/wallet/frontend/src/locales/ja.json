@@ -267,7 +267,7 @@
   "Anyone can buy it from the book until you withdraw it.": "取り下げるまで、誰でも板から購入できます。",
   "Sell offer posted. It waits on the book until someone buys it.": "売り注文を出しました。誰かが買うまで板に残ります。",
   "Buys {0} ORN for {1} SOL": "{0} ORN を {1} SOL で購入",
-  "Capped at the most one purchase can take. Buy again for the rest.": "1回の購入の上限までに制限されています。残りはもう一度購入してください。",
+  "Only part of this can be bought right now.": "現時点では一部しか購入できません。",
   "Checking the sell offers…": "売り注文を確認しています…",
   "No sell offer fits this amount": "この数量に合う売り注文はありません",
   "Took {0} of {1} offers so far. {2}": "{1} 件中 {0} 件の注文を取りました。{2}",
