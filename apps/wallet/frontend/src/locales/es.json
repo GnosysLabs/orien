@@ -164,5 +164,7 @@
   "The maximum rate of {0}% applies. Set a rate under Staking or with orien commission. It will appear after the next checkpoint.": "Se aplica la comisión máxima del {0} %. Fíjala en Staking o con orien commission. Aparecerá tras el próximo punto de control.",
   "The commission status is temporarily unavailable.": "No se puede consultar la comisión en este momento.",
   "The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.": "La comisión subirá del {0} % al {1} % en la época {2}. Entonces se reanudará el staking.",
-  "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network rechazó la solicitud de la billetera. Actualiza la página para comprobar tus vínculos."
+  "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network rechazó la solicitud de la billetera. Actualiza la página para comprobar tus vínculos.",
+  "Recovery phrase": "Frase de recuperación",
+  "Waiting for approval…": "Esperando aprobación…"
 }

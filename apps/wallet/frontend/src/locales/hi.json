@@ -164,5 +164,7 @@
   "The maximum rate of {0}% applies. Set a rate under Staking or with orien commission. It will appear after the next checkpoint.": "अधिकतम दर {0}% लागू है। स्टेकिंग में या orien commission से दर तय करें। यह अगले चेकपॉइंट के बाद दिखेगी।",
   "The commission status is temporarily unavailable.": "अभी कमीशन की स्थिति उपलब्ध नहीं है।",
   "The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.": "एपॉक {2} पर दर {0}% से बढ़कर {1}% हो जाएगी। तभी स्टेकिंग फिर शुरू होगी।",
-  "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network ने वॉलेट का अनुरोध अस्वीकार किया। अपने लिंक जाँचने के लिए रीफ़्रेश करें।"
+  "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network ने वॉलेट का अनुरोध अस्वीकार किया। अपने लिंक जाँचने के लिए रीफ़्रेश करें।",
+  "Recovery phrase": "रिकवरी वाक्यांश",
+  "Waiting for approval…": "अनुमोदन की प्रतीक्षा…"
 }

@@ -164,5 +164,7 @@
   "The maximum rate of {0}% applies. Set a rate under Staking or with orien commission. It will appear after the next checkpoint.": "目前使用最高佣金率 {0}%。請在「質押」中設定費率或執行 orien commission。新費率會在下個檢查點後顯示。",
   "The commission status is temporarily unavailable.": "暫時無法查詢佣金設定。",
   "The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.": "第 {2} 個週期開始時，佣金率會由 {0}% 升至 {1}%，屆時將恢復質押。",
-  "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network 拒絕了錢包要求。請重新整理並檢查連結狀態。"
+  "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network 拒絕了錢包要求。請重新整理並檢查連結狀態。",
+  "Recovery phrase": "復原片語",
+  "Waiting for approval…": "等待核准…"
 }

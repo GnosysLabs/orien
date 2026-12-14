@@ -164,5 +164,7 @@
   "The maximum rate of {0}% applies. Set a rate under Staking or with orien commission. It will appear after the next checkpoint.": "Đang áp dụng mức tối đa {0}%. Đặt mức hoa hồng trong mục Staking hoặc dùng orien commission. Mức mới sẽ hiện sau điểm kiểm tra tiếp theo.",
   "The commission status is temporarily unavailable.": "Tạm thời không xem được trạng thái hoa hồng.",
   "The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.": "Hoa hồng tăng từ {0}% lên {1}% ở kỳ {2}. Khi đó staking sẽ mở lại.",
-  "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network đã từ chối yêu cầu của ví. Hãy tải lại để kiểm tra các liên kết."
+  "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network đã từ chối yêu cầu của ví. Hãy tải lại để kiểm tra các liên kết.",
+  "Recovery phrase": "Cụm từ khôi phục",
+  "Waiting for approval…": "Đang chờ phê duyệt…"
 }
