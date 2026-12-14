@@ -1,8 +1,10 @@
 <script lang="ts">
-  import AddressText from '../activity/AddressText.svelte';
-  import UserLabel from '../messages/UserLabel.svelte';
+  import Avatar from '../messages/Avatar.svelte';
+  import Modal from '../../components/Modal.svelte';
+  import Party from '../../components/Party.svelte';
+  import Amount from '../../components/Amount.svelte';
+  import { ornText } from '../../components/format.ts';
   import { untrack } from 'svelte';
-  import CopyButton from '../../components/CopyButton.svelte';
   import { display } from '../../preferences.svelte.ts';
   import { feed, type Dialog } from './feed.svelte.ts';
   import { confirmed, current, reviewTip, unavailable, type TipReview } from './tips.ts';
@@ -22,6 +24,12 @@
   let order = $state.raw<TipReview>();
   let error = $state('');
   let checkActivity = $state(false);
+  const close = () => { if (!pending) f.dialog = undefined; };
+  const stage = $derived(checkActivity ? 'unknown' : (!preview && wallet && blocked) ? 'blocked' : order && wallet ? 'review' : 'amount');
+  const subtitle = $derived(stage === 'review' ? 'Check the details, then confirm.' : stage === 'amount' ? (preview ? 'Preview only. No ORN will move.' : 'Say thanks with ORN.') : undefined);
+  const stale = $derived(!!order && !!wallet && (!current(wallet, order, to) || changed));
+  const typed = $derived(amount.trim());
+  const issue = $derived(typed && !valid ? 'Enter an amount like 5 or 0.25. Up to 9 decimals.' : '');
 
   async function attribute(receipt: { from: string; seq: number }) {
     // Only retry attribution while the ledger index catches up. Never retry
@@ -80,55 +88,76 @@
   }
 </script>
 
-<p>{t('Tip')} <UserLabel person={{ name, picture: post?.author?.picture ?? target.picture }} load={f.picture} size={30}/></p>
-<div class="line muted">
-  <div class="grow"><AddressText address={to}/></div>
-  <CopyButton text={to} label={t('Copy address')}/>
-</div>
-{#if error}<p role="alert">{error}</p>{/if}
-{#if checkActivity}
-  <p>Check Activity and any pending payments in Send before trying again.</p>
-{:else if preview || wallet}
-  {#if !preview && wallet}
-    <p>{t('From')} · {wallet.name || t('Wallet')}</p>
-    <AddressText address={wallet.owner}/>
-    {#if !settings.hidden && wallet.balance}<p>{t('Available balance')} · {wallet.balance} ORN</p>{/if}
-    {#if wallet.state.notice}<p>{wallet.state.notice}</p>{/if}
+
+{#snippet recipient()}
+  <Party role="To" {name} address={to}>
+    {#snippet avatar()}<Avatar name={name} file={post?.author?.picture ?? target.picture} load={f.picture} size={46}/>{/snippet}
+  </Party>
+{/snippet}
+
+{#snippet foot()}
+  {#if stage === 'unknown'}
+    <button class="action primary" onclick={close}>Close</button>
+  {:else if stage === 'blocked' || stale}
+    <button class="action primary" onclick={close}>Close</button>
+  {:else if stage === 'review'}
+    {#if !pending && order}
+      <button class="action primary" onclick={confirm}>{t('Tip')} {order.review.amount} ORN</button>
+      <button class="action" onclick={() => { order = undefined; error = ''; }}>{t('Edit')}</button>
+    {/if}
+  {:else if preview || wallet}
+    <button class="action primary" disabled={pending || !valid} onclick={review}>{preview ? 'Simulate tip' : 'Review tip'}</button>
+    <button class="action" disabled={pending} onclick={close}>{t('Cancel')}</button>
+  {:else}
+    <button class="action primary" onclick={close}>Close</button>
   {/if}
-  {#if !preview && blocked}
-    <p role="alert">{blocked}</p>
-  {:else if order && wallet}
-    {#if !current(wallet, order, to) || changed}
-      <p role="alert">Wallet details changed. Close and review the tip again.</p>
-    {:else}
-      <p>{order.review.amount} ORN + {order.review.fee} ORN fee</p>
-      <strong>{t('Total')} · {order.total} ORN</strong>
-      <p>Check the full address. This payment can’t be reversed. The author will know who tipped them.</p>
-      {#if pending}
-        <p role="status">Waiting for confirmation. Don’t send this payment again.</p>
+{/snippet}
+
+<Modal title={stage === 'review' ? 'Review tip' : 'Send a tip'} {subtitle} {close} busy={pending} submit={stage === 'amount' ? review : stage === 'review' ? confirm : undefined} footer={foot}>
+  {@render recipient()}
+  {#if error}<p class="alert" role="alert">{error}</p>{/if}
+  {#if checkActivity}
+    <p class="alert">Check Activity and any pending payments in Send before trying again.</p>
+  {:else if preview || wallet}
+    {#if !preview && blocked}
+      <p class="alert" role="alert">{blocked}</p>
+    {:else if order && wallet}
+      {#if stale}
+        <p class="alert" role="alert">Wallet details changed. Close and review the tip again.</p>
       {:else}
-        <div class="line preset">
-          <button class="action primary" onclick={confirm}>{t('Tip')} {order.review.amount} ORN</button>
-          <button class="action" onclick={() => { order = undefined; error = ''; }}>{t('Edit')}</button>
-        </div>
+        <div class="hero"><strong>{ornText(order.review.amount)}</strong><span>ORN</span></div>
+        <dl>
+          <div><dt>Amount</dt><dd>{order.review.amount} ORN</dd></div>
+          <div><dt>Network fee</dt><dd>{order.review.fee} ORN</dd></div>
+          <div class="total"><dt>{t('Total')}</dt><dd>{order.total} ORN</dd></div>
+        </dl>
+        <p class="fine">Check the full address. This payment can’t be reversed. The author will know who tipped them.</p>
+        {#if pending}<p class="status" role="status">Waiting for confirmation. Don’t send this payment again.</p>{/if}
       {/if}
+    {:else}
+      <Amount bind:value={amount} presets={['1', '5', '10']} disabled={pending} invalid={!!issue} label="Custom amount"
+        note={issue || (preview ? undefined : 'You’ll see the fee before anything is sent.')}/>
+    {/if}
+    {#if !preview && wallet && stage !== 'unknown'}
+      <Party compact role={t('From')} name={wallet.name || t('Wallet')} address={wallet.owner}
+        detail={!settings.hidden && wallet.balance ? ornText(wallet.balance) + ' ORN ' + t('Available balance').toLowerCase() : undefined}/>
+      {#if wallet.state.notice}<p class="fine">{wallet.state.notice}</p>{/if}
     {/if}
   {:else}
-    <div class="line preset">
-      {#each ['1','5','10'] as value}
-        <button class="action" aria-pressed={amount === value} disabled={pending} onclick={() => amount = value}>{value} ORN</button>
-      {/each}
-    </div>
-    <input class="field" bind:value={amount} disabled={pending} aria-label="Custom amount" inputmode="decimal"/>
-    <p class="muted">{preview ? 'Preview only. No ORN will move.' : 'Review the recipient, amount and fee before you confirm.'}</p>
-    <button class="action primary" disabled={pending || !valid} onclick={review}>{preview ? 'Simulate tip' : 'Review tip'}</button>
+    <p class="fine">Open Wallet 1.x to send a tip. This build has no payment signer.</p>
   {/if}
-{:else}
-  <p class="muted">Open Wallet 1.x to send a tip. This build has no payment signer.</p>
-{/if}
+</Modal>
 
 <style>
-  p { margin: 10px 0; line-height: 1.5; }
-  .preset { margin: 15px 0 10px; }
-  .preset [aria-pressed=true] { background: var(--selected); color: var(--accent); }
+  .alert, .status { padding: 11px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke); line-height: 1.5; color: var(--ink); }
+  .fine { color: var(--dim); font-size: 12.5px; line-height: 1.55; }
+  .hero { display: flex; align-items: baseline; justify-content: center; gap: 9px; padding: 10px 0 2px; }
+  .hero strong { font-size: 46px; font-weight: 600; letter-spacing: -.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .hero span { color: var(--dim); font-size: 15px; font-weight: 600; }
+  dl { display: grid; margin: 0; border-radius: 14px; background: var(--surface); border: 1px solid var(--divider); padding: 4px 16px; }
+  dl div { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--divider); }
+  dl div:last-child { border-bottom: 0; }
+  dt { color: var(--dim); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+  .total dt, .total dd { color: var(--ink); font-weight: 620; }
 </style>
