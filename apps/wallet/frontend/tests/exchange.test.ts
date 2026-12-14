@@ -135,3 +135,16 @@ test('the preview exchange takes an order from payment to live', async () => {
   await exchange.cancel(made.id);
   assert.equal((await exchange.mine()).orders.find(o => o.id === made.id)!.stage, 'cancelled');
 });
+
+test('the preview exchange serves the market the Exchange screen reads', async () => {
+  const exchange = sampleExchange();
+  const sells = await exchange.market('swaps?coins=sol&sides=sell') as { offers: unknown[]; solana: Record<string, number> };
+  assert.equal(sells.offers.length > 0, true);
+  assert.equal(typeof sells.solana.usd, 'number');
+  const page = await exchange.market('swaps/history') as { swaps: { at: number }[]; more: boolean };
+  assert.equal(page.swaps.length, 30);
+  assert.equal(page.more, true);
+  const before = page.swaps[page.swaps.length - 1]!.at;
+  const next = await exchange.market('swaps/history?before=' + before) as { swaps: { at: number }[] };
+  assert.equal(next.swaps.every(x => x.at < before), true);
+});

@@ -546,3 +546,21 @@ pub async fn exchange_cancel(app: AppHandle, generation: u64, owner: String, id:
     })
     .await
 }
+
+/// A read-only look at the Market's exchange pages (the chart's history,
+/// the order book, this account's swaps), as the old Exchange drew them.
+/// Only these few pages can be asked for.
+#[tauri::command]
+pub async fn exchange_market(app: AppHandle, generation: u64, path: String) -> Result<Value> {
+    let page = path.split('?').next().unwrap_or_default();
+    let query = path.split_once('?').map_or("", |(_, q)| q);
+    let allowed = matches!(page, "swaps" | "swaps/history" | "swaps/mine" | "books/mine");
+    if !allowed || path.len() > 300 || !query.chars().all(|c| c.is_ascii_alphanumeric() || "=&,._-".contains(c)) {
+        return Err("That page isn't available here.".into());
+    }
+    run(app, generation, move |app| {
+        let session = Session(Network::new(app).map_err(str::to_string)?);
+        answer(session.0.request("GET", &path).call())
+    })
+    .await
+}

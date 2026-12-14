@@ -1,0 +1,294 @@
+import { sellQuote, type Offer } from './exchange.ts';
+import { plain, toUnits } from './staking.ts';
+
+// The pure parts of the Exchange screen: prices in the person's own money,
+// the candles of the chart, the order book's rows, and what a Buy or Sell
+// would do. Prices are SOL for one ORN; ORN and SOL are whole units.
+
+/** Money the Exchange can show prices in, as the market lists SOL's price. */
+export const currencies = ['usd', 'eur', 'gbp', 'cad', 'aud', 'jpy', 'inr', 'brl', 'mxn', 'chf', 'cny', 'krw', 'try',
+  'ngn', 'php', 'idr', 'zar', 'sgd', 'hkd'] as const;
+export type Fiat = (typeof currencies)[number];
+/** A currency to price in: money, or SOL itself. */
+export type Money = Fiat | 'sol';
+/** What one SOL is worth in each currency the market knows. */
+export type Rates = Partial<Record<Fiat, number>>;
+
+export const isMoney = (text: unknown): text is Money => text === 'sol' || currencies.includes(text as Fiat);
+
+/** The rates in the market's `solana` entry, plus USD from the order book when that is all there is. */
+export function parseRates(solana: unknown, fallbackUsd?: number | null): Rates {
+  const rates: Rates = {};
+  const source = solana && typeof solana === 'object' ? solana as Record<string, unknown> : {};
+  for (const code of currencies) {
+    const value = source[code];
+    if (typeof value === 'number' && Number.isFinite(value) && value > 0) rates[code] = value;
+  }
+  if (!rates.usd && fallbackUsd && fallbackUsd > 0) rates.usd = fallbackUsd;
+  return rates;
+}
+/** The rate for one currency, or null for SOL and for money with no rate yet. */
+export const rateOf = (rates: Rates, money: Money): number | null => money === 'sol' ? null : rates[money] ?? null;
+/** The currency prices are really shown in: the chosen money, or SOL while its rate is unknown. */
+export const effective = (chosen: Money, rates: Rates): Money => chosen !== 'sol' && rates[chosen] ? chosen : 'sol';
+/** Currencies to offer: US dollars, SOL, then every other with a rate. */
+export function menu(rates: Rates): Money[] {
+  return ['usd', 'sol', ...currencies.filter(c => c !== 'usd' && rates[c])];
+}
+
+/** An amount of money, three figures under 1 and cents above. */
+export function money(value: number, code: string, locale?: string): string {
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency', currency: code.toUpperCase(),
+      ...(Math.abs(value) < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 }),
+    }).format(value);
+  } catch { return value.toFixed(2) + ' ' + code.toUpperCase(); }
+}
+/** A SOL price for one ORN, as an order book writes it. */
+export function bookUnit(unit: number): string {
+  if (unit >= 1) return unit.toFixed(3);
+  if (unit >= 0.01) return unit.toFixed(4);
+  return Number(unit.toPrecision(4)).toString();
+}
+/** SOL in a Total column. */
+export function bookTotal(sol: number): string {
+  return sol >= 10 ? sol.toFixed(2) : sol >= 0.1 ? sol.toFixed(3) : Number(sol.toPrecision(3)).toString();
+}
+/** A price in a currency as typed: three figures under 1, cents above. */
+export const fiatText = (value: number) => value < 1 ? String(Number(value.toPrecision(3))) : value.toFixed(2);
+/** A number for a box: as many decimals as it needs, never more than `digits`. */
+export const plainNumber = (value: number, digits = 9) => Number.isFinite(value) ? String(+value.toFixed(digits)) : '';
+/** ORN, whole or with up to two decimals, grouped. */
+export function ornText(orn: number, locale?: string, digits = 2): string {
+  return orn.toLocaleString(locale, { maximumFractionDigits: orn >= 1000 ? 0 : digits });
+}
+
+/** A SOL price shown in the chosen currency; in SOL when there is no rate. */
+export function priceIn(sol: number, chosen: Money, rates: Rates, locale?: string): string {
+  const rate = rateOf(rates, chosen);
+  return rate ? money(sol * rate, chosen, locale) : bookUnit(sol) + ' SOL';
+}
+/** A price in the chosen currency, typed, as SOL. NaN when it is not a price. */
+export function solFromTyped(text: string, chosen: Money, rates: Rates): number {
+  const typed = parseFloat(text.trim().replace(/,/g, ''));
+  if (!(typed > 0)) return NaN;
+  const rate = rateOf(rates, chosen);
+  return chosen === 'sol' ? typed : rate ? typed / rate : NaN;
+}
+/** A SOL price written for a box in the chosen currency. */
+export function typedFromSol(sol: number, chosen: Money, rates: Rates): string {
+  const rate = rateOf(rates, chosen);
+  return rate ? fiatText(sol * rate) : plainNumber(sol, 9);
+}
+
+// ---- Trades and candles ----
+
+/** One finished trade: when, how much, and the SOL price of one ORN. */
+export interface Trade { at: number; orn: number; sol: number; price: number }
+const num = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : 0;
+
+/** Trades out of the market's history page, SOL ones only, newest first. */
+export function parseTrades(rows: unknown): Trade[] {
+  if (!Array.isArray(rows)) return [];
+  const out: Trade[] = [];
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    const r = row as Record<string, unknown>;
+    if (r.coin !== 'sol') continue;
+    const orn = num(r.orn) / 1e9, sol = num(r.lamports) / 1e9, at = num(r.at);
+    if (orn > 0 && sol > 0 && at > 0) out.push({ at, orn, sol, price: sol / orn });
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
+/** Newer trades on top of those already known, each only once. */
+export function mergeTrades(have: readonly Trade[], more: readonly Trade[]): Trade[] {
+  const key = (x: Trade) => `${x.at}:${x.orn}:${x.sol}`;
+  const seen = new Set(have.map(key));
+  const added = more.filter(x => !seen.has(key(x)));
+  return added.length ? [...have, ...added].sort((a, b) => b.at - a.at) : have.slice();
+}
+
+export const frames = { '1h': 3600, '4h': 14_400, '1d': 86_400 } as const;
+export type Frame = keyof typeof frames;
+export const isFrame = (text: unknown): text is Frame => typeof text === 'string' && text in frames;
+
+export interface Candle { t: number; o: number; h: number; l: number; c: number; v: number }
+/**
+ * A candle for each period that had trades, as charts draw a quiet market:
+ * none for the hours in between. Each opens where the one before closed.
+ * The latest `most`.
+ */
+export function candles(trades: readonly Trade[], frame: Frame, most = 60): Candle[] {
+  const step = frames[frame];
+  const out: Candle[] = [];
+  let previous: number | null = null;
+  for (const x of [...trades].sort((a, b) => a.at - b.at)) {
+    const t = Math.floor(x.at / step) * step;
+    let c = out[out.length - 1];
+    if (!c || c.t !== t) {
+      const open: number = previous ?? x.price;
+      c = { t, o: open, h: open, l: open, c: open, v: 0 };
+      out.push(c);
+    }
+    c.h = Math.max(c.h, x.price); c.l = Math.min(c.l, x.price); c.c = x.price; c.v += x.orn;
+    previous = x.price;
+  }
+  return out.slice(-most);
+}
+/**
+ * Where the price scale should sit: where prices mostly were (opens and
+ * closes), so one odd trade's wick runs off the edge and flattens nothing.
+ */
+export function chartRange(list: readonly Candle[]): { min: number; max: number } | null {
+  if (!list.length) return null;
+  const values = list.flatMap(c => [c.o, c.c]).sort((a, b) => a - b);
+  const at = (share: number) => values[Math.round(share * (values.length - 1))]!;
+  const last = list[list.length - 1]!.c;
+  let min = Math.min(at(0.05), last), max = Math.max(at(0.95), last);
+  if (max === min) { max *= 1.05; min *= 0.95; }
+  return { min, max };
+}
+/** The change over the candles shown, in percent. */
+export function change(list: readonly Candle[]): number {
+  const first = list[0], last = list[list.length - 1];
+  return first && last && first.o > 0 ? (last.c / first.o - 1) * 100 : 0;
+}
+/** Chart times are drawn as UTC, so shift them to this person's clock. */
+export const localTime = (seconds: number, offsetMinutes: number) => seconds - offsetMinutes * 60;
+
+// ---- The order book ----
+
+/** An open order of someone else's, as a row of the book. */
+export interface Row {
+  id: number; price: number; orn: number; sol: number; name: string | null;
+  /** 1 to 10: how much of the largest order on its side this is. */
+  depth: number;
+  /** The buy order itself, for selling into; sell offers are shown only. */
+  offer?: Offer;
+}
+/** A sell offer the market lists. This wallet can show it but not take it. */
+export interface Sale { id: number; name: string | null; orn: number; sol: number; price: number }
+
+/** Sell offers out of the market's list of open offers. */
+export function parseSales(offers: unknown): Sale[] {
+  if (!Array.isArray(offers)) return [];
+  const out: Sale[] = [];
+  for (const raw of offers) {
+    if (!raw || typeof raw !== 'object') continue;
+    const o = raw as Record<string, unknown>;
+    if (o.coin !== 'sol' || o.side === 'buy' || o.seller_online === false) continue;
+    const orn = num(o.orn) / 1e9, sol = num(o.lamports) / 1e9;
+    if (orn > 0 && sol > 0) out.push({ id: num(o.id), name: typeof o.seller_name === 'string' ? o.seller_name : null, orn, sol, price: sol / orn });
+  }
+  return out;
+}
+/** A buy order's whole units. */
+export const unitsOf = (text: string) => Number(toUnits(text) ?? 0n) / 1e9;
+export const offerPrice = (offer: Pick<Offer, 'orn' | 'sol'>) => {
+  const orn = unitsOf(offer.orn);
+  return orn > 0 ? unitsOf(offer.sol) / orn : 0;
+};
+
+const depthOf = (orn: number, most: number) => Math.max(1, Math.min(10, Math.ceil(orn / most * 10)));
+
+export interface Book { asks: Row[]; bids: Row[] }
+/**
+ * Sell orders cheapest first and buy orders dearest first; orders of the
+ * person's own are left out (they live under Your orders).
+ */
+export function bookRows(buys: readonly Offer[], sales: readonly Sale[]): Book {
+  const asks = [...sales].sort((a, b) => a.price - b.price);
+  const bids = buys.filter(o => !o.mine).map(o => ({ o, orn: unitsOf(o.orn), sol: unitsOf(o.sol), price: offerPrice(o) }))
+    .filter(x => x.orn > 0).sort((a, b) => b.price - a.price);
+  const mostAsk = Math.max(1, ...asks.map(a => a.orn)), mostBid = Math.max(1, ...bids.map(b => b.orn));
+  return {
+    asks: asks.map(a => ({ id: a.id, price: a.price, orn: a.orn, sol: a.sol, name: a.name, depth: depthOf(a.orn, mostAsk) })),
+    bids: bids.map(b => ({ id: b.o.id, price: b.price, orn: b.orn, sol: b.sol, name: b.o.name, depth: depthOf(b.orn, mostBid), offer: b.o })),
+  };
+}
+/** The gap between the cheapest sell order and the dearest buy order. */
+export function spread(book: Book): { amount: number; percent: number } | null {
+  const ask = book.asks[0], bid = book.bids[0];
+  if (!ask || !bid) return null;
+  const amount = Math.max(0, ask.price - bid.price);
+  return { amount, percent: ask.price > 0 ? amount / ask.price * 100 : 0 };
+}
+
+// ---- What Buy or Sell would do ----
+
+export type Side = 'buy' | 'sell';
+/**
+ * Whether a limit price meets the best order on the other side: a buy at or
+ * above the cheapest sell, a sale at or below the dearest buy. In money, the
+ * price as the book shows it is met by typing that figure.
+ */
+export function crosses(side: Side, limit: number, best: number, shownAs?: { typed: number; rate: number }): boolean {
+  if (shownAs) {
+    const rounded = Number(fiatText(best * shownAs.rate));
+    return side === 'buy' ? shownAs.typed >= rounded * (1 - 1e-9) : shownAs.typed <= rounded * (1 + 1e-9);
+  }
+  return side === 'buy' ? limit >= best * (1 - 1e-9) : limit <= best * (1 + 1e-9);
+}
+
+/** One sale into a buy order: its units, and the SOL the buyer pays for them. */
+export interface Fill { offer: Offer; orn: bigint; sol: bigint }
+/** Most orders one Sell may take at once; each is a swap of its own. */
+export const mostFills = 5;
+const STEP = 100_000n;
+
+/**
+ * Selling `want` ORN units into buy orders, dearest first, each whole or in
+ * the parts its order allows. `limit` keeps it to orders at or above a price
+ * (SOL for one ORN) through `meets`.
+ */
+export function sellPlan(offers: readonly Offer[], want: bigint, minPartSol: string,
+  meets: (price: number) => boolean = () => true): Fill[] {
+  const fills: Fill[] = [];
+  let left = want;
+  const bids = offers.filter(o => !o.mine && meets(offerPrice(o))).sort((a, b) => offerPrice(b) - offerPrice(a));
+  for (const offer of bids) {
+    if (fills.length >= mostFills || left <= 0n) break;
+    const size = toUnits(offer.orn) ?? 0n;
+    if (size <= 0n) continue;
+    if (size <= left) {
+      const q = sellQuote(offer, offer.orn, minPartSol);
+      if (!q.problem || q.problem === 'balance') { fills.push({ offer, orn: q.orn, sol: q.sol }); left -= q.orn; }
+      continue;
+    }
+    let part = left / STEP * STEP;
+    let q = sellQuote(offer, plain(part), minPartSol);
+    // Too much would leave a sliver behind: sell up to what still leaves enough.
+    if (q.problem === 'leaves' && q.most !== undefined) {
+      part = q.most / STEP * STEP;
+      q = sellQuote(offer, plain(part), minPartSol);
+    }
+    if (part <= 0n || q.problem) continue;
+    fills.push({ offer, orn: q.orn, sol: q.sol });
+    left -= q.orn;
+  }
+  return fills;
+}
+export const fillTotals = (fills: readonly Fill[]) =>
+  fills.reduce((sum, f) => ({ orn: sum.orn + f.orn, sol: sum.sol + f.sol }), { orn: 0n, sol: 0n });
+
+/** The best buy order of someone else's, to sell into: the dearest. */
+export const bestBuy = (offers: readonly Offer[]) =>
+  offers.filter(o => !o.mine && offerPrice(o) > 0).sort((a, b) => offerPrice(b) - offerPrice(a))[0] ?? null;
+
+/** The SOL a limit order costs: price times amount, to nine decimals, or null. */
+export function totalSol(price: number, orn: number): string | null {
+  if (!(price > 0) || !(orn > 0)) return null;
+  const text = (price * orn).toFixed(9).replace(/\.?0+$/, '');
+  return toUnits(text) ? text : null;
+}
+
+/** How long ago: just now, minutes, hours, or past a day a date. */
+export type Age = { kind: 'now' } | { kind: 'minutes' | 'hours'; n: number } | { kind: 'date' };
+export function age(at: number, now: number): Age {
+  const s = now - at;
+  if (s < 60) return { kind: 'now' };
+  if (s < 3600) return { kind: 'minutes', n: Math.floor(s / 60) };
+  if (s < 86_400) return { kind: 'hours', n: Math.floor(s / 3600) };
+  return { kind: 'date' };
+}

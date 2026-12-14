@@ -1075,8 +1075,16 @@ fn devnet_end_to_end() {
     println!("6. kill in the middle of opening, then carry on");
     let (id3, _) = new_order(50_000_000);
     let list = dir.join("funded-orders.json");
-    let snapshot = fs::read(&list).unwrap();
-    step_all(&env, &buyer_orien, &owner, Path::new("test.wallet")).unwrap();
+    // Until the funding shows on Solana a step does nothing; the step that sends the open is the one to kill.
+    let mut snapshot = fs::read(&list).unwrap();
+    for _ in 0..30 {
+        snapshot = fs::read(&list).unwrap();
+        step_all(&env, &buyer_orien, &owner, Path::new("test.wallet")).unwrap();
+        if matches!(load(&dir).iter().find(|o| o.id == id3).unwrap().stage, OrderStage::Opening) {
+            break;
+        }
+        sleep(Duration::from_secs(3));
+    }
     assert!(matches!(load(&dir).iter().find(|o| o.id == id3).unwrap().stage, OrderStage::Opening));
     // The process dies before the new state was saved: the list is as it was before the step.
     fs::write(&list, snapshot).unwrap();

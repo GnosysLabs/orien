@@ -29,6 +29,8 @@ export interface OrienExchange {
   sell(serverId: number, orn: string, payout: string, password: string | null): Promise<{ id: string }>;
   cancel(id: string): Promise<void>;
   finish(id: string, password: string | null): Promise<Order>;
+  /** A read-only page of the market: `swaps?coins=sol&sides=sell`, `swaps/history`, `swaps/mine`, `books/mine`. */
+  market(path: string): Promise<unknown>;
 }
 
 const UNIT = 1_000_000_000n;
