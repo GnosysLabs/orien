@@ -1,4 +1,4 @@
-import { errorText, Poller, type Book, type Mine, type OrienExchange, type Order } from '../../services/exchange.ts';
+import { errorText, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order } from '../../services/exchange.ts';
 import { isFrame, isMoney, mergeTrades, parseRates, parseSales, parseTrades, type Frame, type Money, type Rates, type Sale, type Trade } from '../../services/market.ts';
 
 const saved = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -35,8 +35,22 @@ export class ExchangeSession {
   setMoney(money: Money) { this.money = money; save('ex-cur', money); }
   setFrame(frame: Frame) { this.frame = frame; save('ex-chart-tf', frame); }
   dismissRecovered() { this.recovered = undefined; }
-  start() { this.poller.start(); }
-  stop() { this.poller.stop(); }
+  private quick: ReturnType<typeof setInterval> | undefined;
+  private again = () => { void this.poller.tick(); };
+  start() {
+    this.poller.start();
+    // Signing in happens elsewhere in the app: look again on coming back, and quickly while signed out.
+    window.addEventListener('focus', this.again);
+    document.addEventListener('visibilitychange', this.again);
+    this.quick = setInterval(() => { if (recheckDelay(this.signedIn) !== null) this.again(); }, 3_000);
+  }
+  stop() {
+    this.poller.stop();
+    window.removeEventListener('focus', this.again);
+    document.removeEventListener('visibilitychange', this.again);
+    if (this.quick) clearInterval(this.quick);
+    this.quick = undefined;
+  }
   /** One read now, unless one is already running. */
   refresh() { return this.poller.tick(); }
 

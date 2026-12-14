@@ -154,6 +154,9 @@ export function progress(order: Pick<Order, 'orn' | 'ornBought'>): number {
 }
 
 export const pollInterval = 20_000;
+/** While the Market says signed out, look again this often: signing in happens elsewhere in the app, and the exchange should notice within seconds. */
+export const signInRecheck = 3_000;
+export const recheckDelay = (signedIn: boolean): number | null => (signedIn ? null : signInRecheck);
 
 /** Runs `run` on a timer, never starting one while the last is still going. */
 export class Poller {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  amount, buyProblem, isFinished, Poller, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
+  amount, buyProblem, isFinished, Poller, recheckDelay, signInRecheck, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
   type Order,
 } from '../src/services/exchange.ts';
 import { sampleExchange } from '../src/preview/exchange.ts';
@@ -147,4 +147,10 @@ test('the preview exchange serves the market the Exchange screen reads', async (
   const before = page.swaps[page.swaps.length - 1]!.at;
   const next = await exchange.market('swaps/history?before=' + before) as { swaps: { at: number }[] };
   assert.equal(next.swaps.every(x => x.at < before), true);
+});
+
+test('a signed-out exchange looks again within seconds, a signed-in one leaves it to the normal poll', () => {
+  assert.equal(recheckDelay(false), signInRecheck);
+  assert.ok(signInRecheck <= 5_000);
+  assert.equal(recheckDelay(true), null);
 });
