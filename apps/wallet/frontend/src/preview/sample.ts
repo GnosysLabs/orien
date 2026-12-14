@@ -1,6 +1,7 @@
 import { sampleCommunity } from './community.ts';
 import { sampleMessenger } from './messages.ts';
 import { sampleStakes } from './staking.ts';
+import { sampleExchange } from './exchange.ts';
 import { sampleMiner } from './miner.ts';
 import { sampleExplorer } from './explorer.ts';
 import { samplePayments } from './payments.ts';
@@ -119,6 +120,7 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
           }];
         },
         async open() { /* The offline preview never opens external sites. */ },
+        orien: sampleExchange(scenario !== 'Validators offline'),
       },
       messages,
       staking: sampleStakes(),

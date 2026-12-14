@@ -45,6 +45,8 @@ mod board {
 mod contacts;
 #[path = "../../../src/exchanges.rs"]
 mod exchanges;
+mod exchange;
+mod exchange_cmd;
 mod explorer;
 mod firefox;
 #[path = "../../../src/large_pages.rs"]
@@ -393,6 +395,13 @@ fn main() {
             payments::save_recipient,
             payments::find_recipients,
             payments::recipient_pictures,
+            exchange_cmd::exchange_book,
+            exchange_cmd::exchange_mine,
+            exchange_cmd::exchange_buy,
+            exchange_cmd::exchange_sell,
+            exchange_cmd::exchange_finish,
+            exchange_cmd::exchange_cancel,
+            exchange_cmd::exchange_find_funds,
             stake::staking_now,
             stake::staking_validators,
             stake::staking_check,

@@ -1,0 +1,1231 @@
+//! Orien Exchange in Wallet 2.0: buy ORN with SOL, sell parts of ORN into
+//! other people's buy orders. Everything runs on `orien-book` on Solana
+//! (mainnet `91kXkHE87VAvHr52oKrXcMyycSc1jkyYrSgWLMAuMCdD`), which fills a
+//! buy order in parts: the buyer commits to 64 secret hashes, and each
+//! seller sells any part of what is left under a secret of its own.
+//!
+//! This is the 1.x `orders.rs` carried over, with the orders list and the
+//! journal in the same files, so nothing placed under 1.x is lost. What
+//! changed, and why (1.x lost a buy order's random one-time key when a
+//! background step wrote an old copy of the list over a new order, and the
+//! SOL sent to that address was stranded):
+//!
+//! 1. A buy order's keys are never random. The one-time funding key is the
+//!    wallet's `order_key(index)`, made from the recovery phrase and the
+//!    order's number; the order account's key and the secrets' seed come
+//!    from that key. Restoring the phrase gives every order's keys back.
+//! 2. The list is only ever read, changed and saved under one lock
+//!    ([`change`]), and every key is also appended to a journal first.
+//! 3. [`find_funds`] checks the first [`SCAN`] derived addresses for SOL
+//!    left behind and sends it back, whatever happened to the files.
+//! 4. Every step checks Solana first and only then acts, so a crash at any
+//!    point is picked up where it stopped (see the tests).
+//!
+//! Nothing here touches Tauri or the session: the commands in
+//! `exchange_cmd.rs` do the authentication and hand this module what it
+//! needs, which also lets the tests run against a pretend Solana and Market.
+
+use crate::money;
+use orien_crypto::Hash32;
+use orien_net::store::write_replacing;
+use orien_swap::book::{self as books, BOOK_LEN, BookTerms, MIN_PART, Secrets};
+use orien_swap::order::DEFAULT_EXPIRY_SECONDS;
+use orien_swap::sol::{CUSHION, FEE, FEE_KEY_FEES, MIN_LAMPORTS, ORN_EPOCHS, RESEND_SECONDS};
+use orien_swap::solana::{self, Keypair, LAMPORTS_PER_SOL, Landed, Pubkey, Solana};
+use orien_swap::swap::{LockRef, Orien};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::str::FromStr;
+
+/// The most a buy order can be (the Market's own cap).
+pub const MAX_ORDER_LAMPORTS: u64 = 10 * LAMPORTS_PER_SOL;
+/// Seconds that must remain on a part before ORN are locked for it.
+const MIN_FILL_SAFETY_SECONDS: i64 = 1_800;
+/// How long a seller has to finish a part.
+const BOOK_FILL_WINDOW: i64 = 3_600;
+/// How many derived order addresses "Find my funds" checks.
+pub const SCAN: u32 = 300;
+/// The error a step gives when it needs the wallet's approval to sign.
+pub const APPROVAL: &str = "approval";
+
+pub type Result<T> = std::result::Result<T, String>;
+
+pub fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// "0.15", from lamports.
+pub fn show_sol(lamports: u64) -> String {
+    let text = format!("{}.{:09}", lamports / LAMPORTS_PER_SOL, lamports % LAMPORTS_PER_SOL);
+    text.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+/// Lamports, from "0.15".
+pub fn read_sol(text: &str) -> Result<u64> {
+    let text = text.trim();
+    let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
+    if (whole.is_empty() && fraction.is_empty())
+        || !whole.chars().all(|c| c.is_ascii_digit())
+        || !fraction.chars().all(|c| c.is_ascii_digit())
+        || fraction.len() > 9
+    {
+        return Err("Enter an amount of SOL, like 0.5".into());
+    }
+    let whole: u64 = if whole.is_empty() { 0 } else { whole.parse().map_err(|_| "That amount is too large.".to_string())? };
+    let fraction: u64 = format!("{fraction:0<9}").parse().unwrap_or(0);
+    whole
+        .checked_mul(LAMPORTS_PER_SOL)
+        .and_then(|l| l.checked_add(fraction))
+        .ok_or_else(|| "That amount is too large.".into())
+}
+
+/// Which Solana this copy uses: mainnet, or devnet for test copies
+/// (debug builds with `ORIEN_EXCHANGE_CLUSTER=devnet`).
+pub fn cluster() -> &'static str {
+    if cfg!(debug_assertions) && std::env::var("ORIEN_EXCHANGE_CLUSTER").is_ok_and(|v| v == "devnet") { "devnet" } else { "mainnet" }
+}
+
+pub fn solana_for(cluster: &str) -> Solana {
+    if cluster == "devnet" { Solana::devnet() } else { Solana::mainnet() }
+}
+
+/// Which `orien-book` program this build uses on `cluster`.
+pub fn book_program_id(cluster: &str) -> Result<Pubkey> {
+    if cfg!(debug_assertions)
+        && let Ok(val) = std::env::var("ORIEN_BOOK_PROGRAM")
+        && !val.trim().is_empty()
+    {
+        return solana::address(val.trim()).map_err(|_| "Invalid ORIEN_BOOK_PROGRAM address.".to_string());
+    }
+    if cluster == "devnet" {
+        return solana::address(books::DEVNET_BOOK_PROGRAM).map_err(|e| e.to_string());
+    }
+    match books::MAINNET_BOOK_PROGRAM {
+        Some(id) => solana::address(id).map_err(|e| e.to_string()),
+        None => Err("Buy orders that fill in parts aren't on mainnet yet.".into()),
+    }
+}
+
+/// What the Market does for the exchange. The real one is the signed-in
+/// Orien Network session; the tests pretend.
+pub trait Market: Sync {
+    /// Registers a part-filling order with its 64 secrets; the Market's number for it.
+    fn register_book_order(&self, order_pubkey: &str, secrets: &[String]) -> Result<i64>;
+    /// This account's part-filling orders (as buyer) and parts (as seller).
+    fn my_book_orders(&self) -> Result<Value>;
+    /// Reserves `orn` of order `id` for this seller on Solana; the part.
+    fn reserve_book_part(&self, id: i64, seller_sol: &str, wallet: &str, orn: u64) -> Result<Value>;
+    /// Reports the seller's ORN lock for part `part`; the Market settles it.
+    fn report_book_fill(&self, part: i64, lock_from: &str, lock_seq: u64) -> Result<Value>;
+}
+
+/// What the steps work with.
+pub struct Env<'a> {
+    pub dir: &'a Path,
+    pub sol: &'a Solana,
+    pub cluster: &'a str,
+    pub market: &'a dyn Market,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum OrderRole {
+    Buyer,
+    Seller,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum OrderStage {
+    // Buyer
+    Funding,
+    Opening,
+    Registering,
+    Open,
+    Cancelling,
+    Settling,
+    // Seller
+    Reserving,
+    LockingOrn,
+    ReportingFill,
+    // Terminal
+    Done,
+    Cancelled { why: String },
+}
+
+/// One order as the wallet keeps it in `funded-orders.json`. The fields are
+/// those of 1.x, so its file loads as it is.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct KeptOrder {
+    pub id: String,
+    pub role: OrderRole,
+    pub stage: OrderStage,
+    pub cluster: String,
+    pub program: String,
+    #[serde(default)]
+    pub server_id: Option<i64>,
+    pub order_pubkey: String,
+    pub orn: u64,
+    pub lamports: u64,
+    pub hash: [u8; 32],
+    pub buyer_orien: String,
+    pub buyer_sol: String,
+    pub expiry: i64,
+    pub max_fill_window: i64,
+    #[serde(default)]
+    pub wallet: Option<PathBuf>,
+    pub created: u64,
+    #[serde(default)]
+    pub problem: Option<String>,
+    /// The wallet (Orien address) this order belongs to. Absent on orders from 1.x.
+    #[serde(default)]
+    pub owner: Option<String>,
+    /// Buyer: which of the wallet's `order_key(index)` keys this order uses.
+    #[serde(default)]
+    pub key_index: Option<u32>,
+
+    // Buyer secrets and funding state (never given to the window)
+    #[serde(default)]
+    pub secret: Option<[u8; 32]>,
+    #[serde(default)]
+    pub one_time: Option<String>,
+    #[serde(default)]
+    pub order_key: Option<String>,
+    #[serde(default)]
+    pub authority_key: Option<String>,
+    #[serde(default)]
+    pub to_pay: u64,
+    #[serde(default)]
+    pub arrived: u64,
+    #[serde(default)]
+    pub swept: bool,
+    #[serde(default)]
+    pub sent: Option<(String, i64)>,
+
+    // Seller state
+    #[serde(default)]
+    pub seller_sol: Option<String>,
+    #[serde(default)]
+    pub lock_from: u64,
+    #[serde(default)]
+    pub lock_seq: Option<u64>,
+    #[serde(default)]
+    pub lock_until: u64,
+    #[serde(default)]
+    pub reported: bool,
+    #[serde(default)]
+    pub other_name: Option<String>,
+
+    // Part-filling orders (`orien-book`)
+    #[serde(default)]
+    pub book: bool,
+    #[serde(default)]
+    pub filler: Option<String>,
+    #[serde(default)]
+    pub orn_left: Option<u64>,
+    #[serde(default)]
+    pub self_pay: bool,
+    #[serde(default)]
+    pub part_id: Option<i64>,
+    #[serde(default)]
+    pub index: Option<u8>,
+}
+
+impl KeptOrder {
+    pub fn finished(&self) -> bool {
+        match (&self.role, &self.stage) {
+            (OrderRole::Buyer, OrderStage::Done | OrderStage::Cancelled { .. }) => self.swept,
+            (OrderRole::Seller, OrderStage::Done | OrderStage::Cancelled { .. }) => true,
+            _ => false,
+        }
+    }
+
+    pub fn pay_address(&self) -> Option<String> {
+        let kp = key_from_hex(self.one_time.as_deref()?).ok()?;
+        Some(solana::text(&kp.pubkey()))
+    }
+
+    pub fn pay_link(&self) -> Option<String> {
+        Some(format!("solana:{}?amount={}", self.pay_address()?, show_sol(self.to_pay)))
+    }
+
+    /// Whether it is this wallet's: by its owner, or (an order from 1.x,
+    /// which named no owner) by the wallet file it was placed with.
+    pub fn belongs_to(&self, owner: &str, wallet_file: &Path) -> bool {
+        match &self.owner {
+            Some(o) => o == owner,
+            None => self.wallet.as_deref() == Some(wallet_file) || (self.role == OrderRole::Buyer && self.buyer_orien == owner),
+        }
+    }
+}
+
+// ---- The list, the journal ------------------------------------------------
+
+fn file(dir: &Path) -> PathBuf {
+    dir.join("funded-orders.json")
+}
+
+pub fn load(dir: &Path) -> Vec<KeptOrder> {
+    fs::read(file(dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+pub fn save(dir: &Path, all: &[KeptOrder]) -> Result<()> {
+    let text = serde_json::to_string_pretty(all).map_err(|e| e.to_string())?;
+    write_replacing(&file(dir), text.as_bytes(), true).map_err(|e| format!("could not save the buy order: {e}"))
+}
+
+/// Held across every read-change-save of the list. The steps spend seconds
+/// on Solana between reading and saving; without this an order placed or
+/// cancelled meanwhile was written over by their old copy.
+static LIST: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Loads the list, lets `work` change it, and saves it if `work` succeeds,
+/// all while no one else can.
+pub fn change<R>(dir: &Path, work: impl FnOnce(&mut Vec<KeptOrder>) -> Result<R>) -> Result<R> {
+    let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut all = load(dir);
+    let result = work(&mut all)?;
+    save(dir, &all)?;
+    Ok(result)
+}
+
+fn journal(dir: &Path) -> PathBuf {
+    dir.join("funded-orders-keys.jsonl")
+}
+
+/// One line per buy order ever placed here: its one-time key, and where SOL
+/// left at it goes back to. Only ever added to, and written before the
+/// order is, so SOL sent to a one-time address can always be had back.
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Journaled {
+    pub id: String,
+    pub cluster: String,
+    pub one_time: String,
+    pub refund: String,
+    pub created: u64,
+    #[serde(default)]
+    pub owner: Option<String>,
+    #[serde(default)]
+    pub key_index: Option<u32>,
+}
+
+fn journaled(dir: &Path) -> Vec<Journaled> {
+    fs::read_to_string(journal(dir))
+        .map(|text| text.lines().filter_map(|line| serde_json::from_str::<Journaled>(line).ok()).collect())
+        .unwrap_or_default()
+}
+
+fn write_journal(dir: &Path, order: &KeptOrder) -> Result<()> {
+    use std::io::Write;
+    let Some(one_time) = order.one_time.clone() else { return Ok(()) };
+    let line = serde_json::to_string(&Journaled {
+        id: order.id.clone(),
+        cluster: order.cluster.clone(),
+        one_time,
+        refund: order.buyer_sol.clone(),
+        created: order.created,
+        owner: order.owner.clone(),
+        key_index: order.key_index,
+    })
+    .map_err(|e| e.to_string())?;
+    let mut options = fs::OpenOptions::new();
+    options.append(true).create(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(journal(dir)).map_err(|e| format!("could not save the buy order: {e}"))?;
+    file.write_all(format!("{line}\n").as_bytes())
+        .and_then(|_| file.sync_all())
+        .map_err(|e| format!("could not save the buy order: {e}"))
+}
+
+// ---- Keys -----------------------------------------------------------------
+
+fn key_from_hex(text: &str) -> Result<Keypair> {
+    let bytes: [u8; 32] = hex::decode(text)
+        .ok()
+        .and_then(|b| b.try_into().ok())
+        .ok_or_else(|| "a saved Solana key is damaged".to_string())?;
+    Ok(Keypair::from_secret(&bytes))
+}
+
+/// Everything one buy order needs, made from the wallet's `order_key(index)`.
+pub struct Derived {
+    /// The one-time address the buyer pays, and that opens the order.
+    pub one_time: [u8; 32],
+    /// The order account's own key.
+    pub order: [u8; 32],
+    /// The seed of the order's 64 secrets.
+    pub seed: [u8; 32],
+}
+
+pub fn derive(order_key: [u8; 32]) -> Derived {
+    Derived {
+        one_time: order_key,
+        order: blake3::derive_key("orien exchange order account 2026-12-14", &order_key),
+        seed: blake3::derive_key("orien exchange order secrets 2026-12-14", &order_key),
+    }
+}
+
+/// An order's 64 secrets, from its seed.
+fn book_secrets(seed: &[u8; 32]) -> Vec<[u8; 32]> {
+    (0..books::SECRETS as u8)
+        .map(|i| {
+            let mut x = *seed;
+            x[0] ^= i;
+            orien_ledger::types::lock_hash(&x)
+        })
+        .collect()
+}
+
+/// Whether anything of `derived` was ever used on Solana: SOL at its
+/// one-time address, or the order account.
+fn used(env: &Env, program: &Pubkey, derived: &Derived) -> Result<bool> {
+    let one_time = Keypair::from_secret(&derived.one_time).pubkey();
+    let order = Keypair::from_secret(&derived.order).pubkey();
+    if env.sol.balance(&one_time).map_err(|e| format!("Could not reach Solana: {e}"))? > 0 {
+        return Ok(true);
+    }
+    Ok(env.sol.book(program, &order).map_err(|e| format!("Could not reach Solana: {e}"))?.is_some())
+}
+
+/// The number of the wallet's next buy order: after every number this
+/// wallet's list and journal know, and skipping any number whose addresses
+/// Solana shows used (a lost file must never make a number come up twice).
+fn next_index(env: &Env, owner: &str, program: &Pubkey, order_key: &(dyn Fn(u32) -> [u8; 32] + Sync)) -> Result<u32> {
+    let known = load(env.dir)
+        .iter()
+        .filter(|o| o.owner.as_deref() == Some(owner))
+        .filter_map(|o| o.key_index)
+        .chain(journaled(env.dir).iter().filter(|j| j.owner.as_deref() == Some(owner)).filter_map(|j| j.key_index))
+        .max();
+    for index in (known.map_or(0, |i| i + 1)..).take(64) {
+        if !used(env, program, &derive(order_key(index)))? {
+            return Ok(index);
+        }
+    }
+    Err("Could not find a free buy order number. Use Find my funds, then try again.".into())
+}
+
+// ---- Placing, selling, cancelling ----------------------------------------
+
+/// What a new buy order needs besides the chain.
+pub struct NewBuy<'a> {
+    pub owner: &'a str,
+    pub wallet_file: &'a Path,
+    pub orn: u64,
+    pub lamports: u64,
+    pub refund: &'a str,
+    /// The Market's key that fills parts.
+    pub filler: &'a str,
+    /// The wallet's `order_key`.
+    pub order_key: &'a (dyn Fn(u32) -> [u8; 32] + Sync),
+    /// The wallet's Solana key, which cancels the order.
+    pub authority: [u8; 32],
+}
+
+/// Whether `refund` can be paid SOL back.
+pub fn check_refund(sol: &Solana, refund: &str) -> Result<String> {
+    let refund = refund.trim();
+    let key = solana::address(refund).map_err(|_| "That is not a SOL address.".to_string())?;
+    match orien_swap::sol::payable(sol, &key).map_err(|e| e.to_string())? {
+        None => Err("That address can't receive SOL. Use your own wallet's address, such as the one in Phantom.".into()),
+        Some(0) => Err("That SOL address has never held SOL. Give the address of the SOL wallet you'll pay from.".into()),
+        Some(_) => Ok(refund.into()),
+    }
+}
+
+/// Buyer: makes a buy order and keeps it, with its keys, before anything
+/// can be paid to it. Returns its id.
+pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
+    if new.orn == 0 {
+        return Err("Enter an amount of ORN to buy.".into());
+    }
+    if new.lamports < MIN_LAMPORTS {
+        return Err(format!("Smallest buy order is {} SOL.", show_sol(MIN_LAMPORTS)));
+    }
+    if new.lamports > MAX_ORDER_LAMPORTS {
+        return Err(format!("Buy orders are limited to {} SOL per order for now.", show_sol(MAX_ORDER_LAMPORTS)));
+    }
+    let filler = solana::address(new.filler.trim()).map_err(|_| "The Market has no order book open right now.".to_string())?;
+    let program = book_program_id(env.cluster)?;
+    let refund = check_refund(env.sol, new.refund)?;
+    let buyer_orien = new.owner.to_string();
+    let auth_kp = Keypair::from_secret(&new.authority);
+
+    let order_rent = env.sol.rent(BOOK_LEN).map_err(|e| format!("Could not reach Solana: {e}"))?;
+    let rent0 = env.sol.rent(0).map_err(|e| format!("Could not reach Solana: {e}"))?;
+    let auth_topup = authority_topup(env.sol, &auth_kp.pubkey())?;
+    let needed = new.lamports + order_rent + rent0 + 3 * FEE + auth_topup;
+
+    // One order is made at a time: its number is taken and kept together.
+    let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let index = next_index(env, new.owner, &program, new.order_key)?;
+    let derived = derive((new.order_key)(index));
+    let hash = Secrets::from_secrets(&book_secrets(&derived.seed)).ok_or("could not make the order's secrets")?.root();
+    let order_pubkey = solana::text(&Keypair::from_secret(&derived.order).pubkey());
+    let id = hex::encode(hash);
+
+    let kept = KeptOrder {
+        id: id.clone(),
+        role: OrderRole::Buyer,
+        stage: OrderStage::Funding,
+        cluster: env.cluster.into(),
+        program: solana::text(&program),
+        server_id: None,
+        order_pubkey,
+        orn: new.orn,
+        lamports: new.lamports,
+        hash,
+        buyer_orien,
+        buyer_sol: refund,
+        expiry: 0,
+        // A part a seller abandons goes back within the hour.
+        max_fill_window: BOOK_FILL_WINDOW,
+        wallet: Some(new.wallet_file.to_path_buf()),
+        created: now(),
+        problem: None,
+        owner: Some(new.owner.to_string()),
+        key_index: Some(index),
+        secret: Some(derived.seed),
+        one_time: Some(hex::encode(derived.one_time)),
+        order_key: Some(hex::encode(derived.order)),
+        authority_key: Some(hex::encode(new.authority)),
+        to_pay: needed + CUSHION,
+        arrived: 0,
+        swept: false,
+        sent: None,
+        seller_sol: None,
+        lock_from: 0,
+        lock_seq: None,
+        lock_until: 0,
+        reported: false,
+        other_name: None,
+        book: true,
+        filler: Some(solana::text(&filler)),
+        orn_left: None,
+        self_pay: false,
+        part_id: None,
+        index: None,
+    };
+    // The key is journaled first, then the order listed. Whatever happens
+    // between the two, SOL sent to its address can be had back.
+    write_journal(env.dir, &kept)?;
+    let mut all = load(env.dir);
+    all.push(kept);
+    save(env.dir, &all)?;
+    Ok(id)
+}
+
+fn authority_topup(sol: &Solana, auth: &Pubkey) -> Result<u64> {
+    let balance = sol.balance(auth).map_err(|e| e.to_string())?;
+    let minimum = sol.rent(0).map_err(|e| e.to_string())?;
+    Ok(if balance >= minimum + 5 * FEE { 0 } else { (minimum + FEE_KEY_FEES * FEE).saturating_sub(balance) })
+}
+
+/// What's wrong with `payout` as a seller's SOL address, if anything.
+pub fn payout_problem(sol: &Solana, payout: &str) -> Option<String> {
+    let Ok(key) = solana::address(payout.trim()) else {
+        return Some("That is not a SOL address.".into());
+    };
+    match orien_swap::sol::payable(sol, &key) {
+        Ok(None) => Some("That address can't receive SOL. Use your own wallet's address, such as the one in Phantom.".into()),
+        _ => None,
+    }
+}
+
+/// Seller: sells `orn` of a part-filling buy order. The Market reserves the
+/// part on Solana under a secret of its own; the steps check it there
+/// before locking a single ORN, then lock them and report the lock.
+#[allow(clippy::too_many_arguments)]
+pub fn fill_book_order(
+    env: &Env,
+    orien: &dyn Orien,
+    owner: &str,
+    wallet_file: &Path,
+    server_id: i64,
+    order_pubkey: &str,
+    orn: u64,
+    buyer_orien: &str,
+    buyer_name: Option<String>,
+    payout: &str,
+) -> Result<String> {
+    let payout = payout.trim();
+    if let Some(problem) = payout_problem(env.sol, payout) {
+        return Err(problem);
+    }
+    let program = book_program_id(env.cluster)?;
+    let order_pk = solana::address(order_pubkey.trim()).map_err(|_| "That order has an invalid Solana address.".to_string())?;
+    let buyer_orien_id = Hash32::from_str(buyer_orien.trim()).map_err(|_| "Invalid buyer Orien address.".to_string())?;
+    if buyer_orien_id == orien.me() {
+        return Err("You cannot fill your own buy order.".into());
+    }
+    let acct = env
+        .sol
+        .book(&program, &order_pk)
+        .map_err(|e| format!("Could not check Solana: {e}"))?
+        .ok_or_else(|| "That buy order is no longer open on Solana.".to_string())?;
+    if acct.terms.buyer_orien != buyer_orien_id.0 {
+        return Err("That buy order does not match Solana's on-chain record.".into());
+    }
+    if solana::text(&acct.terms.buyer) == payout {
+        return Err("That SOL address is the buyer's own. Give your own SOL wallet address.".into());
+    }
+    if acct.share(orn).is_none() {
+        return Err(format!(
+            "Sell at least {} SOL worth, and leave at least that much of the order (or sell all of it).",
+            show_sol(MIN_PART)
+        ));
+    }
+    let next_seq = orien.next_seq().map_err(|e| e.to_string())?;
+    let until = orien.epoch().map_err(|e| e.to_string())? + ORN_EPOCHS;
+    let part = env.market.reserve_book_part(server_id, payout, &orien.me().to_string(), orn)?;
+    let part_id = part["id"].as_i64().ok_or("The Market did not return the part.")?;
+    let hash: [u8; 32] = part["hash"]
+        .as_str()
+        .and_then(|h| hex::decode(h).ok())
+        .and_then(|b| b.try_into().ok())
+        .ok_or("The Market returned a damaged part.")?;
+    let lamports = part["lamports"].as_u64().ok_or("The Market returned a damaged part.")?;
+    let index = part["index"].as_u64().map(|i| i as u8);
+
+    let id = format!("part-{part_id}");
+    let kept = KeptOrder {
+        id: id.clone(),
+        role: OrderRole::Seller,
+        stage: OrderStage::Reserving,
+        cluster: env.cluster.into(),
+        program: solana::text(&program),
+        server_id: Some(server_id),
+        order_pubkey: solana::text(&order_pk),
+        orn,
+        lamports,
+        hash,
+        buyer_orien: buyer_orien_id.to_string(),
+        buyer_sol: solana::text(&acct.terms.buyer),
+        expiry: acct.terms.expiry,
+        max_fill_window: acct.terms.max_fill_window,
+        wallet: Some(wallet_file.to_path_buf()),
+        created: now(),
+        problem: None,
+        owner: Some(owner.to_string()),
+        key_index: None,
+        secret: None,
+        one_time: None,
+        order_key: None,
+        authority_key: None,
+        to_pay: 0,
+        arrived: 0,
+        swept: true,
+        sent: None,
+        seller_sol: Some(payout.to_string()),
+        lock_from: next_seq,
+        lock_seq: None,
+        lock_until: until,
+        reported: false,
+        other_name: buyer_name,
+        book: true,
+        filler: None,
+        orn_left: None,
+        self_pay: false,
+        part_id: Some(part_id),
+        index,
+    };
+    change(env.dir, |all| {
+        all.retain(|o| o.id != id);
+        all.push(kept);
+        Ok(())
+    })?;
+    Ok(id)
+}
+
+/// Sends a part-filling order's cancel, first giving back any parts whose
+/// time ran out. None: the order is already closed.
+fn book_cancel(sol: &Solana, order: &KeptOrder) -> Result<Option<String>> {
+    let program = solana::address(&order.program).map_err(|e| e.to_string())?;
+    let order_pk = solana::address(&order.order_pubkey).map_err(|e| e.to_string())?;
+    let buyer_pk = solana::address(&order.buyer_sol).map_err(|e| e.to_string())?;
+    let auth = key_from_hex(order.authority_key.as_deref().ok_or("Missing cancel authority key.")?)?;
+    let Some(acct) = sol.book(&program, &order_pk).map_err(|e| e.to_string())? else {
+        return Ok(None);
+    };
+    let t = sol.time().map_err(|e| e.to_string())?;
+    if acct.parts.iter().any(|p| t < p.deadline) {
+        return Err("A seller is filling part of this order right now. It settles in about a minute; cancel after that.".into());
+    }
+    let mut ixs: Vec<_> = acct.parts.iter().map(|p| books::release(&program, &order_pk, p.slot)).collect();
+    ixs.push(books::cancel(&program, &order_pk, &auth.pubkey(), &buyer_pk));
+    let bh = sol.blockhash().map_err(|e| e.to_string())?;
+    let tx = solana::transaction(&auth, &[], &ixs, bh).map_err(|e| e.to_string())?;
+    sol.send(&tx).map(Some).map_err(|e| format!("Could not send cancel transaction: {e}"))
+}
+
+/// Buyer: cancels an order (before it was paid, or while it is open).
+pub fn cancel_buy_order(env: &Env, id: &str) -> Result<()> {
+    change(env.dir, |all| {
+        let Some(order) = all.iter_mut().find(|o| o.id == id) else {
+            return Err("Could not find that buy order.".into());
+        };
+        if order.role != OrderRole::Buyer {
+            return Err("Only the buyer can cancel a buy order.".into());
+        }
+        match order.stage {
+            OrderStage::Funding => {
+                order.stage = OrderStage::Cancelled { why: "cancelled before funding; anything sent goes back to your SOL wallet".into() };
+                order.problem = None;
+                Ok(())
+            }
+            OrderStage::Open | OrderStage::Registering | OrderStage::Settling if order.book => {
+                match book_cancel(env.sol, order)? {
+                    Some(sig) => {
+                        order.sent = Some((sig, env.sol.time().unwrap_or(0)));
+                        order.stage = OrderStage::Cancelling;
+                    }
+                    None => order.stage = OrderStage::Cancelled { why: "order already closed on Solana".into() },
+                }
+                order.problem = None;
+                Ok(())
+            }
+            OrderStage::Cancelling => Ok(()),
+            _ => Err("That order cannot be cancelled right now.".into()),
+        }
+    })
+}
+
+// ---- The steps --------------------------------------------------------------
+
+/// Sends what is left at the order's one-time address back to the buyer.
+/// Done only when Solana shows it empty or the transfer was sent.
+fn sweep_one_time(order: &mut KeptOrder, sol: &Solana) {
+    if order.swept {
+        return;
+    }
+    let Some(hex_key) = order.one_time.as_deref() else {
+        order.swept = true;
+        return;
+    };
+    let Ok(one_time) = key_from_hex(hex_key) else { return };
+    let Ok(balance) = sol.balance(&one_time.pubkey()) else { return };
+    if balance <= FEE {
+        order.swept = true;
+        return;
+    }
+    let Ok(refund) = solana::address(&order.buyer_sol) else { return };
+    let Ok(bh) = sol.blockhash() else { return };
+    let ix = solana::transfer(&one_time.pubkey(), &refund, balance - FEE);
+    if let Ok(tx) = solana::transaction(&one_time, &[], &[ix], bh)
+        && sol.send(&tx).is_ok()
+    {
+        order.swept = true;
+    }
+}
+
+/// What a part-filling order the buyer stopped (or that expired) came to.
+fn book_stopped(order: &KeptOrder, why: &str) -> OrderStage {
+    let bought = order.orn - order.orn_left.unwrap_or(order.orn);
+    if bought > 0 {
+        OrderStage::Cancelled { why: format!("{why} after {} ORN were bought; the rest of your SOL went back to your wallet", money::show(bought as i128)) }
+    } else {
+        OrderStage::Cancelled { why: format!("{why}; SOL returned to your wallet") }
+    }
+}
+
+fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> {
+    let sol = env.sol;
+    let program = solana::address(&order.program).map_err(|e| e.to_string())?;
+    let order_pk = solana::address(&order.order_pubkey).map_err(|e| e.to_string())?;
+    match (&order.role, &order.stage.clone()) {
+        // ---- Buyer ----
+        (OrderRole::Buyer, OrderStage::Funding) => {
+            if let Ok(Some(acct)) = sol.book(&program, &order_pk) {
+                order.expiry = acct.terms.expiry;
+                order.stage = OrderStage::Registering;
+                return Ok(());
+            }
+            let one_time = key_from_hex(order.one_time.as_deref().ok_or("missing funding key")?)?;
+            let balance = sol.balance(&one_time.pubkey()).map_err(|e| e.to_string())?;
+            order.arrived = balance;
+            let auth = key_from_hex(order.authority_key.as_deref().ok_or("missing authority key")?)?;
+            let order_kp = key_from_hex(order.order_key.as_deref().ok_or("missing order key")?)?;
+            let deposit = sol.rent(BOOK_LEN).map_err(|e| e.to_string())?;
+            let rent0 = sol.rent(0).map_err(|e| e.to_string())?;
+            let topup = authority_topup(sol, &auth.pubkey())?;
+            let needed = order.lamports + deposit + topup + FEE + rent0 + 2 * FEE;
+            if balance < needed {
+                return Ok(());
+            }
+            let t = sol.time().map_err(|e| e.to_string())?;
+            let expiry = t + DEFAULT_EXPIRY_SECONDS;
+            let filler = solana::address(order.filler.as_deref().ok_or("missing filler")?).map_err(|e| e.to_string())?;
+            let buyer_orien = Hash32::from_str(&order.buyer_orien).map_err(|_| "bad buyer_orien".to_string())?;
+            let terms = BookTerms {
+                root: order.hash,
+                buyer: solana::address(&order.buyer_sol).map_err(|e| e.to_string())?,
+                authority: auth.pubkey(),
+                filler,
+                buyer_orien: buyer_orien.0,
+                orn_total: order.orn,
+                lamports_total: order.lamports,
+                expiry,
+                max_fill_window: order.max_fill_window,
+                min_part: MIN_PART,
+            };
+            let mut ixs = books::open(&program, &one_time.pubkey(), &order_kp.pubkey(), &terms, deposit);
+            if topup > 0 {
+                ixs.push(solana::transfer(&one_time.pubkey(), &auth.pubkey(), topup));
+            }
+            let bh = sol.blockhash().map_err(|e| e.to_string())?;
+            let tx = solana::transaction(&one_time, &[&order_kp], &ixs, bh).map_err(|e| e.to_string())?;
+            let sig = sol.send(&tx).map_err(|e| format!("Could not open buy order on Solana: {e}"))?;
+            order.expiry = expiry;
+            order.sent = Some((sig, t));
+            order.stage = OrderStage::Opening;
+            Ok(())
+        }
+        (OrderRole::Buyer, OrderStage::Opening) => {
+            if let Ok(Some(acct)) = sol.book(&program, &order_pk) {
+                order.expiry = acct.terms.expiry;
+                sweep_one_time(order, sol);
+                order.stage = OrderStage::Registering;
+                return Ok(());
+            }
+            if let Some((sig, sent_at)) = &order.sent {
+                match sol.landed(sig) {
+                    Ok(Some(Landed::Finalized)) => {}
+                    Ok(Some(_)) => return Ok(()),
+                    Err(_) => {
+                        order.stage = OrderStage::Funding;
+                        order.sent = None;
+                    }
+                    Ok(None) => {
+                        if sol.time().is_ok_and(|t| t >= sent_at + RESEND_SECONDS) {
+                            order.stage = OrderStage::Funding;
+                            order.sent = None;
+                        }
+                    }
+                }
+            }
+            Ok(())
+        }
+        (OrderRole::Buyer, OrderStage::Registering) => {
+            sweep_one_time(order, sol);
+            let seed = order.secret.ok_or("missing order secret")?;
+            let secrets: Vec<String> = book_secrets(&seed).iter().map(hex::encode).collect();
+            let server_id = match env.market.register_book_order(&order.order_pubkey, &secrets) {
+                Ok(id) => id,
+                Err(error) => {
+                    // Registered already, the answer lost with a crash: take its number.
+                    let known = env.market.my_book_orders().ok().and_then(|mine| {
+                        mine["orders"].as_array()?.iter().find(|o| o["order_pubkey"].as_str() == Some(order.order_pubkey.as_str()))?["id"].as_i64()
+                    });
+                    known.ok_or(error)?
+                }
+            };
+            order.server_id = Some(server_id);
+            order.stage = OrderStage::Open;
+            Ok(())
+        }
+        (OrderRole::Buyer, OrderStage::Open | OrderStage::Settling) => {
+            sweep_one_time(order, sol);
+            match sol.book(&program, &order_pk).map_err(|e| e.to_string())? {
+                Some(acct) => {
+                    let t = sol.time().map_err(|e| e.to_string())?;
+                    // ORN counted as bought once their part is claimed.
+                    let busy: u64 = acct.parts.iter().map(|p| p.orn).sum();
+                    order.orn_left = Some(acct.orn_left + busy);
+                    order.stage = if acct.parts.iter().any(|p| t < p.deadline) { OrderStage::Settling } else { OrderStage::Open };
+                    Ok(())
+                }
+                None => {
+                    // Closed on Solana: the Market says how.
+                    let state = order.server_id.and_then(|sid| {
+                        let mine = env.market.my_book_orders().ok()?;
+                        let found = mine["orders"].as_array()?.iter().find(|o| o["id"].as_i64() == Some(sid))?.clone();
+                        if let Some(left) = found["orn_left"].as_u64() {
+                            order.orn_left = Some(left);
+                        }
+                        found["state"].as_str().map(str::to_string)
+                    });
+                    let t = sol.time().unwrap_or(0);
+                    order.stage = match state.as_deref() {
+                        Some("done") => {
+                            order.orn_left = Some(0);
+                            OrderStage::Done
+                        }
+                        Some("expired") => book_stopped(order, "order expired"),
+                        Some("cancelled") => book_stopped(order, "cancelled"),
+                        // The Market hasn't seen it close yet: next time.
+                        Some(_) => return Ok(()),
+                        None if order.expiry > 0 && t >= order.expiry => book_stopped(order, "order expired"),
+                        None if order.orn_left == Some(0) => OrderStage::Done,
+                        None => book_stopped(order, "cancelled"),
+                    };
+                    Ok(())
+                }
+            }
+        }
+        (OrderRole::Buyer, OrderStage::Cancelling) => {
+            sweep_one_time(order, sol);
+            if sol.book(&program, &order_pk).map_err(|e| e.to_string())?.is_none() {
+                order.stage = book_stopped(order, "cancelled");
+                return Ok(());
+            }
+            let t = sol.time().map_err(|e| e.to_string())?;
+            if order.sent.as_ref().is_none_or(|(_, sent_at)| t >= sent_at + RESEND_SECONDS)
+                && let Some(sig) = book_cancel(sol, order)?
+            {
+                order.sent = Some((sig, t));
+            }
+            Ok(())
+        }
+        (OrderRole::Buyer, OrderStage::Done | OrderStage::Cancelled { .. }) => {
+            sweep_one_time(order, sol);
+            Ok(())
+        }
+
+        // ---- Seller: one part ----
+        (OrderRole::Seller, OrderStage::Reserving | OrderStage::LockingOrn) => {
+            let seller_pk = solana::address(order.seller_sol.as_deref().ok_or("missing seller SOL address")?).map_err(|e| e.to_string())?;
+            let buyer_orien = Hash32::from_str(&order.buyer_orien).map_err(|_| "bad buyer_orien".to_string())?;
+            let index = order.index.ok_or("missing part number")?;
+            // Crash recovery: the ORN already locked at lock_from.
+            let lock_ref = LockRef { from: orien.me(), seq: order.lock_from };
+            if let Ok(state) = orien.proven(&lock_ref) {
+                let ours = state.secret.is_some_and(|secret| orien_ledger::types::lock_hash(&secret) == order.hash)
+                    || state.waiting.as_ref().is_some_and(|w| w.hash == order.hash && w.to == buyer_orien && w.amount == order.orn);
+                if ours {
+                    order.lock_seq = Some(order.lock_from);
+                    order.stage = OrderStage::ReportingFill;
+                    return Ok(());
+                }
+                // That number went to another of this wallet's locks (two
+                // sales started at once): a new one, never this sale's own.
+                if orien_swap::sol::taken_by_another(&state, &order.hash) {
+                    order.lock_from = orien.next_seq().map_err(|e| e.to_string())?;
+                    return Ok(());
+                }
+            }
+            let Some(acct) = sol.book(&program, &order_pk).map_err(|e| e.to_string())? else {
+                order.stage = OrderStage::Cancelled { why: "that buy order closed before your ORN were locked".into() };
+                return Ok(());
+            };
+            let t = sol.time().map_err(|e| e.to_string())?;
+            let Some(part) = acct.parts.iter().find(|p| p.index == index) else {
+                if acct.used & (1u64 << index) != 0 || now() > order.created + 300 {
+                    order.stage = OrderStage::Cancelled { why: "your part of the order lapsed before your ORN were locked".into() };
+                }
+                // Otherwise Solana hasn't finalized it yet.
+                return Ok(());
+            };
+            if part.seller != seller_pk || part.hash != order.hash || part.orn != order.orn || part.lamports != order.lamports || acct.terms.buyer_orien != buyer_orien.0 {
+                order.stage = OrderStage::Cancelled { why: "that part on Solana doesn't match what you agreed".into() };
+                return Ok(());
+            }
+            if t + MIN_FILL_SAFETY_SECONDS >= part.deadline {
+                order.stage = OrderStage::Cancelled { why: "that part's time is too short to settle safely".into() };
+                return Ok(());
+            }
+            // The buyer's SOL for this part is held for us on Solana: lock the ORN.
+            order.stage = OrderStage::LockingOrn;
+            let locked = orien
+                .lock(order.lock_from, &buyer_orien, order.orn, order.hash, order.lock_until)
+                .map_err(|e| e.to_string())?;
+            order.lock_seq = Some(locked.seq);
+            order.stage = OrderStage::ReportingFill;
+            Ok(())
+        }
+        (OrderRole::Seller, OrderStage::ReportingFill) => {
+            let part_id = order.part_id.ok_or("missing part")?;
+            let seq = order.lock_seq.ok_or("missing lock sequence")?;
+            if !order.reported {
+                if let Err(e) = env.market.report_book_fill(part_id, &orien.me().to_string(), seq) {
+                    // Normal while validators finalize the ORN lock.
+                    let e2 = e.to_lowercase();
+                    if e2.contains("not proven") || e2.contains("finalized") {
+                        return Ok(());
+                    }
+                    return Err(e);
+                }
+                order.reported = true;
+            }
+            let index = order.index.ok_or("missing part number")?;
+            let busy = sol.book(&program, &order_pk).map_err(|e| e.to_string())?.is_some_and(|a| a.parts.iter().any(|p| p.index == index));
+            if !busy {
+                // Gone from Solana: paid or given back. The Market's word
+                // first (it settles the part), then the lock's own secret on
+                // Orien; neither yet (validators can lag): ask again next time.
+                let market = env.market.my_book_orders().ok().and_then(|mine| {
+                    mine["parts"].as_array()?.iter().find(|p| p["id"].as_i64() == Some(part_id))?["state"].as_str().map(str::to_string)
+                });
+                let claimed = orien.proven(&LockRef { from: orien.me(), seq }).is_ok_and(|s| s.secret.is_some());
+                match market.as_deref() {
+                    Some("done") => order.stage = OrderStage::Done,
+                    _ if claimed => order.stage = OrderStage::Done,
+                    Some("released" | "failed") => {
+                        order.stage = OrderStage::Cancelled { why: "the part lapsed before it settled; your ORN come back when the lock ends".into() }
+                    }
+                    _ => {}
+                }
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Moves one order a step. Orders placed under 1.x on the older
+/// `orien-order` program are not continued here; only their leftover SOL is
+/// sent back.
+fn step_one(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> {
+    if order.cluster != env.cluster {
+        return Ok(());
+    }
+    if !order.book {
+        if order.role == OrderRole::Buyer && matches!(order.stage, OrderStage::Done | OrderStage::Cancelled { .. }) {
+            sweep_one_time(order, env.sol);
+        }
+        return Ok(());
+    }
+    step_book(env, orien, order)
+}
+
+/// Advances this wallet's unfinished orders one step each, saving after
+/// each, and returns the list as it then stands. Each step holds the list,
+/// so an order placed or cancelled meanwhile waits its turn rather than
+/// being written over.
+pub fn step_all(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path) -> Result<Vec<KeptOrder>> {
+    let ids: Vec<String> = load(env.dir).into_iter().filter(|o| !o.finished() && o.belongs_to(owner, wallet_file)).map(|o| o.id).collect();
+    for id in ids {
+        change(env.dir, |all| {
+            let Some(order) = all.iter_mut().find(|o| o.id == id && !o.finished()) else { return Ok(()) };
+            order.problem = step_one(env, orien, order).err();
+            Ok(())
+        })?;
+    }
+    Ok(load(env.dir))
+}
+
+// ---- Getting SOL back -------------------------------------------------------
+
+/// When the one-time addresses were last checked.
+static RESCUED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+/// Sends back SOL left at a one-time address whose order is no longer in
+/// the list, so it never becomes an order. Every ten minutes at most; costs
+/// nothing while every key is in the list.
+pub fn rescue(env: &Env) {
+    {
+        let mut last = RESCUED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if last.is_some_and(|at| at.elapsed().as_secs() < 600) {
+            return;
+        }
+        *last = Some(std::time::Instant::now());
+    }
+    rescue_now(env);
+}
+
+/// [`rescue`] without the ten minutes' wait. Returns what it sent back, in lamports.
+pub fn rescue_now(env: &Env) -> u64 {
+    let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let listed: Vec<(String, bool)> =
+        load(env.dir).into_iter().filter_map(|o| Some((o.one_time?, matches!(o.stage, OrderStage::Funding | OrderStage::Opening)))).collect();
+    let mut returned = 0;
+    for entry in journaled(env.dir) {
+        // An order still being paid or opened keeps its own SOL; a listed
+        // one is swept by its own steps.
+        if entry.cluster != env.cluster || listed.iter().any(|(key, _)| *key == entry.one_time) {
+            continue;
+        }
+        let (Ok(one_time), Ok(refund)) = (key_from_hex(&entry.one_time), solana::address(&entry.refund)) else { continue };
+        if let Ok(Some(back)) = send_back(env.sol, &one_time, &refund) {
+            returned += back;
+        }
+    }
+    returned
+}
+
+/// Sends everything at `from` but the fee to `to`; what was sent, if any.
+fn send_back(sol: &Solana, from: &Keypair, to: &Pubkey) -> Result<Option<u64>> {
+    let balance = sol.balance(&from.pubkey()).map_err(|e| e.to_string())?;
+    if balance <= FEE {
+        return Ok(None);
+    }
+    let bh = sol.blockhash().map_err(|e| e.to_string())?;
+    let ix = solana::transfer(&from.pubkey(), to, balance - FEE);
+    let tx = solana::transaction(from, &[], &[ix], bh).map_err(|e| e.to_string())?;
+    sol.send(&tx).map_err(|e| e.to_string())?;
+    Ok(Some(balance - FEE))
+}
+
+/// What "Find my funds" found.
+#[derive(Serialize, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Found {
+    pub scanned: u32,
+    pub found_sol: String,
+    pub returned_sol: String,
+    pub to: Option<String>,
+    pub signatures: Vec<String>,
+    /// Addresses that held SOL but could not be emptied right now.
+    pub failed: u32,
+}
+
+/// Checks the wallet's first `count` derived buy-order addresses for SOL
+/// left behind (a lost file, a crash) and sends it to the address that
+/// order named (from the list or the journal), or else to `fallback`. An
+/// order still being paid or opened is left alone.
+pub fn find_funds(env: &Env, owner: &str, order_key: &(dyn Fn(u32) -> [u8; 32] + Sync), count: u32, fallback: Option<&str>) -> Result<Found> {
+    let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let list = load(env.dir);
+    let journal = journaled(env.dir);
+    let fallback = fallback.map(str::trim).filter(|f| !f.is_empty()).map(|f| solana::address(f).map_err(|_| "That is not a SOL address.".to_string())).transpose()?;
+    // Where an order's SOL goes back to: its own refund address, else the newest of the wallet's, else `fallback`.
+    let newest = list
+        .iter()
+        .filter(|o| o.owner.as_deref() == Some(owner) && o.role == OrderRole::Buyer)
+        .map(|o| (o.created, o.buyer_sol.clone()))
+        .chain(journal.iter().filter(|j| j.owner.as_deref() == Some(owner)).map(|j| (j.created, j.refund.clone())))
+        .max_by_key(|(created, _)| *created)
+        .and_then(|(_, refund)| solana::address(&refund).ok());
+    let refund_for = |index: u32| -> Option<Pubkey> {
+        list.iter()
+            .find(|o| o.owner.as_deref() == Some(owner) && o.key_index == Some(index))
+            .map(|o| o.buyer_sol.clone())
+            .or_else(|| journal.iter().find(|j| j.owner.as_deref() == Some(owner) && j.key_index == Some(index)).map(|j| j.refund.clone()))
+            .and_then(|r| solana::address(&r).ok())
+            .or(newest)
+            .or(fallback)
+    };
+    let busy = |index: u32| list.iter().any(|o| o.owner.as_deref() == Some(owner) && o.key_index == Some(index) && matches!(o.stage, OrderStage::Funding | OrderStage::Opening));
+
+    let indexes: Vec<u32> = (0..count).filter(|i| !busy(*i)).collect();
+    // Asked in parallel: a few hundred addresses one after another would take minutes.
+    let balances: Vec<(u32, Result<u64>)> = std::thread::scope(|scope| {
+        let chunk = indexes.len().div_ceil(16).max(1);
+        let asked: Vec<_> = indexes
+            .chunks(chunk)
+            .map(|part| {
+                scope.spawn(move || {
+                    part.iter()
+                        .map(|&i| {
+                            let key = Keypair::from_secret(&order_key(i));
+                            (i, env.sol.balance(&key.pubkey()).map_err(|e| e.to_string()))
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        asked.into_iter().flat_map(|h| h.join().unwrap_or_default()).collect()
+    });
+    let mut found = Found { scanned: count, ..Default::default() };
+    let (mut total, mut returned) = (0u64, 0u64);
+    let mut sorted = balances;
+    sorted.sort_by_key(|(i, _)| *i);
+    for (index, balance) in sorted {
+        let balance = balance?;
+        if balance <= FEE {
+            continue;
+        }
+        total += balance;
+        let Some(to) = refund_for(index) else {
+            found.failed += 1;
+            continue;
+        };
+        let key = Keypair::from_secret(&order_key(index));
+        match send_back(env.sol, &key, &to) {
+            Ok(Some(sent)) => {
+                returned += sent;
+                found.to = Some(solana::text(&to));
+            }
+            Ok(None) => {}
+            Err(_) => found.failed += 1,
+        }
+    }
+    found.found_sol = show_sol(total);
+    found.returned_sol = show_sol(returned);
+    if total > 0 && returned == 0 && found.to.is_none() && found.failed > 0 && fallback.is_none() && newest.is_none() {
+        return Err("refund: needed".into());
+    }
+    Ok(found)
+}
+
+// ---- What the window sees ----------------------------------------------------
+
+/// An order as the window shows it. Never carries a key or a secret.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct View {
+    pub id: String,
+    pub role: &'static str,
+    pub stage: &'static str,
+    pub orn: String,
+    pub sol: String,
+    pub orn_bought: Option<String>,
+    pub pay_address: Option<String>,
+    pub pay_amount: Option<String>,
+    pub pay_link: Option<String>,
+    pub arrived: Option<String>,
+    pub refund: Option<String>,
+    pub payout: Option<String>,
+    pub expiry: Option<i64>,
+    pub created: u64,
+    pub cancelled_why: Option<String>,
+    pub problem: Option<String>,
+    pub needs_approval: bool,
+    pub can_cancel: bool,
+    pub finished: bool,
+    pub other: Option<String>,
+    pub sent_sig: Option<String>,
+}
+
+pub fn view(o: &KeptOrder) -> View {
+    let buyer = o.role == OrderRole::Buyer;
+    let stage = match (&o.role, &o.stage) {
+        (OrderRole::Buyer, OrderStage::Funding) => "pay",
+        (_, OrderStage::Opening) => "opening",
+        (_, OrderStage::Registering) => "registering",
+        (_, OrderStage::Open) => "open",
+        (_, OrderStage::Settling) => "settling",
+        (_, OrderStage::Cancelling) => "cancelling",
+        (_, OrderStage::Done) => "done",
+        (_, OrderStage::Cancelled { .. }) => "cancelled",
+        (_, OrderStage::Reserving) => "reserving",
+        (_, OrderStage::LockingOrn) => "locking",
+        (_, OrderStage::ReportingFill) => "reporting",
+        (OrderRole::Seller, OrderStage::Funding) => "reserving",
+    };
+    let paying = buyer && o.stage == OrderStage::Funding;
+    let bought = (buyer && o.book).then(|| o.orn.saturating_sub(o.orn_left.unwrap_or(o.orn))).filter(|n| *n > 0);
+    let approval = o.problem.as_deref() == Some(APPROVAL);
+    View {
+        id: o.id.clone(),
+        role: if buyer { "buy" } else { "sell" },
+        stage,
+        orn: money::show(o.orn as i128),
+        sol: show_sol(o.lamports),
+        orn_bought: bought.map(|n| money::show(n as i128)),
+        pay_address: paying.then(|| o.pay_address()).flatten(),
+        pay_amount: paying.then(|| show_sol(o.to_pay)),
+        pay_link: paying.then(|| o.pay_link()).flatten(),
+        arrived: (paying && o.arrived > 0).then(|| show_sol(o.arrived)),
+        refund: buyer.then(|| o.buyer_sol.clone()),
+        payout: o.seller_sol.clone(),
+        expiry: (o.expiry > 0).then_some(o.expiry),
+        created: o.created,
+        cancelled_why: match &o.stage {
+            OrderStage::Cancelled { why } => Some(why.clone()),
+            _ => None,
+        },
+        problem: o.problem.clone().filter(|_| !approval),
+        needs_approval: approval,
+        can_cancel: buyer && matches!(o.stage, OrderStage::Funding | OrderStage::Open | OrderStage::Registering),
+        finished: o.finished(),
+        other: o.other_name.clone(),
+        sent_sig: o.sent.as_ref().map(|(sig, _)| sig.clone()),
+    }
+}
+
+#[cfg(test)]
+mod tests;

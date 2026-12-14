@@ -2,12 +2,15 @@
   import { onMount, tick } from 'svelte';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import X from '@lucide/svelte/icons/x';
+  import Mark from '../../components/Mark.svelte';
   import { display } from '../../preferences.svelte.ts';
   import type { Exchange, WalletControls } from '../../services/wallet.ts';
 
-  let { client, close }: {
+  let { client, close, orien }: {
     client: NonNullable<WalletControls['exchanges']>;
     close: () => void;
+    /** Opens Orien's own exchange, when it is available. */
+    orien?: () => void;
   } = $props();
   const { t } = display();
   let dialog: HTMLDivElement;
@@ -68,9 +71,20 @@
       <h2>{t('Exchanges')}</h2>
       <button class="icon" aria-label={t('Close')} onclick={close}><X size={16}/></button>
     </header>
+    {#if orien}
+      <section>
+        <span class="initial orien" aria-hidden="true"><Mark unit="ORN" size={24}/></span>
+        <div>
+          <div class="name"><h3>{t('Orien Exchange')}</h3><span class="pair">ORN/SOL</span></div>
+          <p>{t('Buy and sell ORN with SOL, person to person, right in this wallet.')}</p>
+          <small>{t('Built into Orien Wallet')}</small>
+        </div>
+        <button class="action" aria-label={t('Open') + ' ' + t('Orien Exchange')} onclick={orien}>{t('Open')}<ArrowUpRight size={14}/></button>
+      </section>
+    {/if}
     {#if !exchanges}
       <div class="status" role="status">{t('Loading…')}</div>
-    {:else if !exchanges.length}
+    {:else if !exchanges.length && !orien}
       <div class="status" role="status">
         {t('Not available')}
         <button class="action" onclick={load}>{t('Try again')}</button>
@@ -111,6 +125,7 @@
   section, .status { padding: 20px 0; border-top: 1px solid var(--stroke); }
   section { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 13px; align-items: center; overflow-wrap: anywhere; }
   img, .initial { border-radius: 11px; }
+  .orien { color: var(--ink); }
   .initial { display: grid; place-items: center; height: 44px; background: var(--surface); font-size: 21px; }
   .name { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
   .pair { font-size: 11px; padding: 2px 6px; border-radius: 5px; background: var(--selected); color: var(--quiet); }

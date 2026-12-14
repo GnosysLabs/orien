@@ -1,0 +1,186 @@
+import { grouped, plain, toUnits } from './staking.ts';
+
+// Shapes mirror the exchange_* commands of the native side. Amounts are
+// decimal strings; both ORN and SOL are counted to nine decimals.
+export interface Offer {
+  id: number; seller: string; name: string | null; orn: string; sol: string;
+  ornTotal: string; solTotal: string; /** SOL for one ORN. */ price: string;
+  orderPubkey: string; expiry: number; mine: boolean;
+}
+export interface Book {
+  open: boolean; signedIn: boolean; solUsd: number | null; maxOrderSol: string; minPartSol: string;
+  fillerReady: boolean; offers: Offer[];
+}
+export type Stage = 'pay' | 'opening' | 'registering' | 'open' | 'settling' | 'cancelling' | 'done'
+  | 'cancelled' | 'reserving' | 'locking' | 'reporting';
+export interface Order {
+  id: string; role: 'buy' | 'sell'; stage: Stage; orn: string; sol: string; ornBought: string | null;
+  payAddress: string | null; payAmount: string | null; payLink: string | null; arrived: string | null;
+  refund: string | null; payout: string | null; expiry: number | null; created: number;
+  cancelledWhy: string | null; problem: string | null; needsApproval: boolean; canCancel: boolean;
+  finished: boolean; other: string | null; sentSig: string | null;
+}
+export interface Mine { signedIn: boolean; orders: Order[] }
+export interface Found { scanned: number; foundSol: string; returnedSol: string; to: string | null; signatures: string[] }
+
+export interface OrienExchange {
+  book(): Promise<Book>;
+  mine(): Promise<Mine>;
+  buy(orn: string, sol: string, refund: string, password: string | null): Promise<{ id: string }>;
+  sell(serverId: number, orn: string, payout: string, password: string | null): Promise<{ id: string }>;
+  cancel(id: string): Promise<void>;
+  finish(id: string, password: string | null): Promise<Order>;
+  findFunds(password: string | null): Promise<Found>;
+}
+
+const UNIT = 1_000_000_000n;
+/** Anything a Solana address can be: base58, 32 to 44 characters. */
+export const validAddress = (text: string, sample = false) =>
+  /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(text.trim()) || (sample && /^sample-[\w-]+$/.test(text.trim()));
+
+/** Money typed by a person, or null when it is not a positive amount. */
+export function amount(text: string): bigint | null {
+  const value = toUnits(text.trim());
+  return value !== null && value > 0n ? value : null;
+}
+const ceilDiv = (a: bigint, b: bigint) => (a + b - 1n) / b;
+
+/** SOL for one ORN, as plain text. Null when either side is missing. */
+export function pricePerOrn(orn: bigint | null, sol: bigint | null): string | null {
+  if (!orn || !sol || orn <= 0n || sol <= 0n) return null;
+  return short(sol * UNIT / orn);
+}
+/** A price in whole units, at most six decimals unless it is tiny. */
+export function short(units: bigint): string {
+  const text = plain(units);
+  const [whole = '0', fraction = ''] = text.split('.');
+  if (fraction.length <= 6) return text;
+  if (units >= 1_000n * 1_000n) {
+    const cut = fraction.slice(0, 6).replace(/0+$/, '');
+    return cut ? whole + '.' + cut : whole;
+  }
+  return text;
+}
+/** An ORN or SOL amount as shown: grouped thousands, exact decimals. */
+export function shown(text: string | null | undefined): string {
+  const units = text ? toUnits(text) : null;
+  return units === null ? '—' : grouped(units);
+}
+
+export type SellProblem = 'amount' | 'more' | 'least' | 'leaves' | 'balance' | 'whole';
+export interface SellQuote { orn: bigint; sol: bigint; whole: boolean; problem?: SellProblem; least?: bigint; most?: bigint }
+
+/**
+ * Selling `text` ORN into a buy order. Any part works when it is worth at
+ * least `minPartSol` and leaves at least that much of the order; otherwise
+ * the whole order must be sold. The buyer's SOL for a part is shared out by
+ * the order's own price, rounded down.
+ */
+export function sellQuote(offer: Pick<Offer, 'orn' | 'sol' | 'ornTotal' | 'solTotal'>, text: string,
+  minPartSol: string, balance?: string | null): SellQuote {
+  const left = toUnits(offer.orn) ?? 0n, leftSol = toUnits(offer.sol) ?? 0n;
+  const totalOrn = toUnits(offer.ornTotal) ?? left, totalSol = toUnits(offer.solTotal) ?? leftSol;
+  const min = toUnits(minPartSol) ?? 0n;
+  const limits = partLimits(left, leftSol, totalOrn, totalSol, min);
+  const orn = amount(text);
+  if (orn === null) return { orn: 0n, sol: 0n, whole: false, problem: 'amount', ...limits };
+  if (orn > left) return { orn, sol: 0n, whole: false, problem: 'more', ...limits };
+  const have = balance ? toUnits(balance.replace(/,/g, '')) : null;
+  if (orn === left) {
+    const quote: SellQuote = { orn, sol: leftSol, whole: true, ...limits };
+    if (have !== null && orn > have) quote.problem = 'balance';
+    return quote;
+  }
+  const sol = totalSol * orn / totalOrn;
+  const base = { orn, sol, whole: false, ...limits };
+  if (limits.most === undefined) return { ...base, problem: 'whole' };
+  if (sol < min) return { ...base, problem: 'least' };
+  if (leftSol - sol < min) return { ...base, problem: 'leaves' };
+  if (have !== null && orn > have) return { ...base, problem: 'balance' };
+  return base;
+}
+/** The smallest and largest part (in ORN units) that can be sold; most is undefined when only all will do. */
+export function partLimits(left: bigint, leftSol: bigint, totalOrn: bigint, totalSol: bigint, min: bigint) {
+  if (totalSol <= 0n) return {};
+  const least = ceilDiv(min * totalOrn, totalSol);
+  // Largest part that still leaves `min` SOL behind.
+  let most = left - ceilDiv(min * totalOrn, totalSol);
+  const kept = (part: bigint) => leftSol - totalSol * part / totalOrn;
+  if (most > 0n && kept(most) < min) most -= ceilDiv((min - kept(most)) * totalOrn, totalSol) + 1n;
+  if (most < least || most <= 0n) return { least };
+  return { least, most };
+}
+
+export type BuyProblem = 'amount' | 'price' | 'big' | 'small';
+/** What is wrong with a buy order typed in, or null. `sol` is the whole price. */
+export function buyProblem(ornText: string, solText: string, maxOrderSol: string, minPartSol: string): BuyProblem | null {
+  if (!ornText.trim()) return null;
+  if (!amount(ornText)) return 'amount';
+  if (!solText.trim()) return null;
+  const sol = amount(solText);
+  if (!sol) return 'price';
+  const most = toUnits(maxOrderSol), least = toUnits(minPartSol);
+  if (most !== null && most > 0n && sol > most) return 'big';
+  if (least !== null && sol < least) return 'small';
+  return null;
+}
+
+export type Status = 'waiting' | 'locking' | 'live' | 'filling' | 'closing' | 'done' | 'cancelled'
+  | 'reserving' | 'sending' | 'reporting';
+export function statusOf(order: Pick<Order, 'role' | 'stage'>): Status {
+  const sell = order.role === 'sell';
+  switch (order.stage) {
+    case 'pay': return 'waiting';
+    case 'opening': case 'registering': return 'locking';
+    case 'open': return 'live';
+    case 'settling': return 'filling';
+    case 'cancelling': return 'closing';
+    case 'done': return 'done';
+    case 'cancelled': return 'cancelled';
+    case 'reserving': return 'reserving';
+    case 'reporting': return 'reporting';
+    default: return sell ? 'sending' : 'locking';
+  }
+}
+export const isFinished = (order: Order) => order.finished || order.stage === 'done' || order.stage === 'cancelled';
+/** Buyer orders still waiting for the person's payment. */
+export const awaitingPayment = (order: Order) => order.role === 'buy' && order.stage === 'pay';
+
+/** Bought share, 0 to 100. */
+export function progress(order: Pick<Order, 'orn' | 'ornBought'>): number {
+  const total = toUnits(order.orn), done = order.ornBought ? toUnits(order.ornBought) : 0n;
+  if (!total || !done) return 0;
+  return Number(done >= total ? 100n : done * 100n / total);
+}
+
+export const pollInterval = 20_000;
+
+/** Runs `run` on a timer, never starting one while the last is still going. */
+export class Poller {
+  private running = false;
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private run: () => Promise<unknown>;
+  private ms: number;
+  private paused: () => boolean;
+  constructor(run: () => Promise<unknown>, ms = pollInterval, paused: () => boolean = () => false) {
+    this.run = run; this.ms = ms; this.paused = paused;
+  }
+  /** False when skipped because a run was in flight or the page is hidden. */
+  async tick(): Promise<boolean> {
+    if (this.running || this.paused()) return false;
+    this.running = true;
+    try { await this.run(); } catch { /* the caller shows its own problems */ }
+    finally { this.running = false; }
+    return true;
+  }
+  start() {
+    this.stop();
+    void this.tick();
+    this.timer = setInterval(() => void this.tick(), this.ms);
+  }
+  stop() { if (this.timer) clearInterval(this.timer); this.timer = undefined; }
+}
+
+export function errorText(error: unknown): string {
+  return typeof error === 'string' ? error : error instanceof Error ? error.message : 'Something went wrong.';
+}

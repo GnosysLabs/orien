@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  amount, buyProblem, isFinished, Poller, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
+  type Order,
+} from '../src/services/exchange.ts';
+import { sampleExchange } from '../src/preview/exchange.ts';
+
+const offer = { orn: '1500', sol: '0.33', ornTotal: '3000', solTotal: '0.66' };
+
+test('amounts are exact, positive and nine decimals', () => {
+  assert.equal(amount('0.5'), 500_000_000n);
+  assert.equal(amount(' 1,250.000000001 '), 1_250_000_000_001n);
+  for (const bad of ['', '0', '0.0', '-1', 'abc', '1.2.3', '1.0000000001']) assert.equal(amount(bad), null, bad);
+  assert.equal(shown('1250.5'), '1,250.5');
+  assert.equal(shown(null), '—');
+});
+
+test('price per ORN divides SOL by ORN without rounding errors', () => {
+  assert.equal(pricePerOrn(amount('4200'), amount('0.84')), '0.0002');
+  assert.equal(pricePerOrn(amount('3'), amount('1')), '0.333333');
+  assert.equal(pricePerOrn(amount('1000000000'), amount('1')), '0.000000001');
+  assert.equal(pricePerOrn(null, amount('1')), null);
+  assert.equal(short(1_234_567_891n), '1.234567');
+});
+
+test('a part sold into a buy order must be worth the minimum and leave the minimum', () => {
+  // 1500 ORN for 0.33 SOL: 0.001 SOL is about 4.55 ORN.
+  const min = '0.001';
+  const all = sellQuote(offer, '1500', min);
+  assert.equal(all.problem, undefined);
+  assert.equal(all.whole, true);
+  assert.equal(all.sol, 330_000_000n);
+  const part = sellQuote(offer, '750', min);
+  assert.equal(part.problem, undefined);
+  assert.equal(part.sol, 330_000_000n / 2n);
+  assert.equal(sellQuote(offer, '1', min).problem, 'least');
+  assert.equal(sellQuote(offer, '1499.5', min).problem, 'leaves');
+  assert.equal(sellQuote(offer, '1501', min).problem, 'more');
+  assert.equal(sellQuote(offer, 'x', min).problem, 'amount');
+  assert.equal(sellQuote(offer, '10', min, '5').problem, 'balance');
+  assert.equal(sellQuote(offer, '10', min, '50').problem, undefined);
+  // The edges: exactly the smallest worth, and what leaves exactly the minimum.
+  const edge = sellQuote(offer, '4.545454546', min);
+  assert.equal(edge.problem, undefined);
+  assert.ok(edge.least! <= 4_545_454_546n);
+  assert.ok(edge.most! < 1_500_000_000_000n);
+  assert.equal(sellQuote(offer, plainUnits(edge.most! + 1_000_000n), min).problem, 'leaves');
+});
+
+function plainUnits(units: bigint) {
+  return String(units / 1_000_000_000n) + '.' + String(units % 1_000_000_000n).padStart(9, '0');
+}
+
+test('a tiny order can only be sold whole', () => {
+  const small = { orn: '10', sol: '0.0015', ornTotal: '10', solTotal: '0.0015' };
+  const part = sellQuote(small, '5', '0.001');
+  assert.equal(part.problem, 'whole');
+  assert.equal(sellQuote(small, '10', '0.001').problem, undefined);
+});
+
+test('a buy order checks the amounts and the limits', () => {
+  assert.equal(buyProblem('', '', '25', '0.001'), null);
+  assert.equal(buyProblem('abc', '1', '25', '0.001'), 'amount');
+  assert.equal(buyProblem('100', 'abc', '25', '0.001'), 'price');
+  assert.equal(buyProblem('100', '25.000000001', '25', '0.001'), 'big');
+  assert.equal(buyProblem('100', '25', '25', '0.001'), null);
+  assert.equal(buyProblem('100', '0.0009', '25', '0.001'), 'small');
+});
+
+test('addresses are base58 of the right length', () => {
+  assert.equal(validAddress('7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU'), true);
+  assert.equal(validAddress('0OIl' + 'a'.repeat(30)), false);
+  assert.equal(validAddress('short'), false);
+  assert.equal(validAddress('sample-me'), false);
+  assert.equal(validAddress('sample-me', true), true);
+});
+
+const order = (fields: Partial<Order>): Order => ({
+  id: 'x', role: 'buy', stage: 'pay', orn: '1000', sol: '1', ornBought: null, payAddress: null, payAmount: null, payLink: null,
+  arrived: null, refund: null, payout: null, expiry: null, created: 0, cancelledWhy: null, problem: null, needsApproval: false,
+  canCancel: false, finished: false, other: null, sentSig: null, ...fields,
+});
+
+test('stages read as the three steps a buyer sees', () => {
+  assert.equal(statusOf(order({ stage: 'pay' })), 'waiting');
+  assert.equal(statusOf(order({ stage: 'opening' })), 'locking');
+  assert.equal(statusOf(order({ stage: 'registering' })), 'locking');
+  assert.equal(statusOf(order({ stage: 'open' })), 'live');
+  assert.equal(statusOf(order({ role: 'sell', stage: 'locking' })), 'sending');
+  assert.equal(isFinished(order({ stage: 'done' })), true);
+  assert.equal(isFinished(order({ stage: 'open' })), false);
+  assert.equal(progress(order({ ornBought: '250' })), 25);
+  assert.equal(progress(order({ ornBought: '5000' })), 100);
+  assert.equal(progress(order({})), 0);
+});
+
+test('polling never overlaps and skips while hidden', async () => {
+  let running = 0, peak = 0, runs = 0, release: () => void = () => {};
+  const poller = new Poller(async () => {
+    runs++; running++; peak = Math.max(peak, running);
+    await new Promise<void>(resolve => { release = resolve; });
+    running--;
+  }, 60_000);
+  const first = poller.tick();
+  assert.equal(await poller.tick(), false);
+  assert.equal(await poller.tick(), false);
+  release();
+  assert.equal(await first, true);
+  assert.equal(runs, 1);
+  assert.equal(peak, 1);
+  const second = poller.tick();
+  release();
+  await second;
+  assert.equal(runs, 2);
+  let hidden = true;
+  const quiet = new Poller(async () => { runs++; }, 60_000, () => hidden);
+  assert.equal(await quiet.tick(), false);
+  hidden = false;
+  assert.equal(await quiet.tick(), true);
+  // A failing read frees the poller for the next one.
+  const failing = new Poller(async () => { throw 'boom'; }, 60_000);
+  assert.equal(await failing.tick(), true);
+  assert.equal(await failing.tick(), true);
+});
+
+test('the preview exchange takes an order from payment to live', async () => {
+  const exchange = sampleExchange();
+  const book = await exchange.book();
+  assert.equal(book.offers.length > 0, true);
+  const made = await exchange.buy('100', '0.02', 'sample-me', null);
+  let stage = '';
+  for (let i = 0; i < 6; i++) stage = (await exchange.mine()).orders.find(o => o.id === made.id)!.stage;
+  assert.equal(stage, 'open');
+  await exchange.cancel(made.id);
+  assert.equal((await exchange.mine()).orders.find(o => o.id === made.id)!.stage, 'cancelled');
+});

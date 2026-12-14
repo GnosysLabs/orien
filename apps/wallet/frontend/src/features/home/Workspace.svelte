@@ -21,6 +21,8 @@
   import Explorer from '../explorer/Explorer.svelte';
   import Mining from '../miner/Mining.svelte';
   import Staking from '../staking/Staking.svelte';
+  import Exchange from '../exchange/Exchange.svelte';
+  import { ExchangeSession } from '../exchange/session.svelte.ts';
   import { StakingSession } from '../staking/session.svelte.ts';
   import Settings from '../settings/Settings.svelte';
   import { MiningSession } from '../miner/session.svelte.ts';
@@ -50,7 +52,8 @@
   $effect(() => { if (!compact) drawer = false; });
   let main = $state<HTMLElement>();
   let apps = $state<Apps>();
-  let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Staking' | 'Settings'>();
+  let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Staking' | 'Exchange' | 'Settings'>();
+  let exchange = $state<Exchange>();
   let staking = $state<Staking>();
   let community = $state<Community>();
   // A profile asked for from another page, shown once the feed is up.
@@ -100,7 +103,7 @@
   export function editProfile() { settingsSection = 'profile'; open('Settings'); }
   export function refreshPage() {
     if (settingsPanel) { settingsPanel.refresh(); return true; }
-    const active = apps ?? community ?? messages ?? explorer ?? mining ?? staking;
+    const active = apps ?? community ?? messages ?? explorer ?? mining ?? staking ?? exchange;
     if (!active) return false;
     void active.refresh();
     // Mining also needs a fresh wallet snapshot for rewards and connectivity.
@@ -127,6 +130,7 @@
   onDestroy(setupRobots());
   const owner = $derived(snapshot.overview.address);
   const stakingSession = $derived(controls?.staking && new StakingSession(controls.staking, () => snapshot.entries, owner));
+  const exchangeSession = $derived(controls?.exchanges?.orien && owner ? new ExchangeSession(controls.exchanges.orien) : undefined);
   const profiles = $derived(new ActivityProfiles(owner, controls));
   provideProfiles(() => profiles);
   const rows = $derived(indexActivity(asset.entries, snapshot.contacts));
@@ -198,11 +202,12 @@
       return;
     }
     drawer = false;
+    if (next === 'Exchange' && !exchangeSession) return;
     if (next === 'Exchanges') {
       showExchanges = !!controls?.exchanges;
       return;
     }
-    if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Settings' || (next === 'Staking' && controls?.staking)) {
+    if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Settings' || (next === 'Exchange' && !!exchangeSession) || (next === 'Staking' && controls?.staking)) {
       if (next === page) {
         if (next === 'Mining') ++miningVisit;
         else if (next === 'Apps') apps?.home();
@@ -225,6 +230,7 @@
     if (next === 'Staking' || next === 'Your wallet') {
       if (asset.unit !== 'ORN') reset();
     }
+    if (next === 'Exchange') return;
     panel = next;
   }
 
@@ -269,7 +275,7 @@
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
     if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
-      else if (!overlay) (apps ?? community ?? messages ?? explorer ?? mining ?? staking)?.keyboard(event);
+      else if (!overlay) (apps ?? community ?? messages ?? explorer ?? mining ?? staking ?? exchange)?.keyboard(event);
       return;
     }
     if (event.key === 'Escape') {
@@ -289,7 +295,8 @@
 
 <svelte:window bind:innerWidth={width} onkeydown={keyboard}/>
 {#if showExchanges && controls?.exchanges}
-  <Exchanges client={controls.exchanges} close={() => showExchanges = false}/>
+  <Exchanges client={controls.exchanges} close={() => showExchanges = false}
+    orien={exchangeSession ? () => { showExchanges = false; open('Exchange'); } : undefined}/>
 {/if}
 <div class="workspace" inert={showExchanges} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:slim>
   {#if mailbox.notice && !sending}
@@ -299,7 +306,7 @@
   {#if split || drawer}
     {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
     <div class="rail" class:overlay inert={sending}>
-      <Sidebar messagesUnread={mailbox.unread} {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
+      <Sidebar messagesUnread={mailbox.unread} {snapshot} {slim} {controls} {miner} panel={page === 'Exchange' ? 'Exchanges' : page ?? shown} {open} reset={() => page ? leavePage() : reset()}
         close={() => { if (compact) drawer = false; else settings.collapsed = true; }}/>
     </div>
   {/if}
@@ -332,6 +339,10 @@
             profile={controls.community ? name => { pendingProfile = name; open('Community'); } : undefined}
             explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}
             openLink={controls.community ? url => controls.community!.request(null, { kind: 'open', url }) : undefined}/>
+        {/key}
+      {:else if page === 'Exchange' && exchangeSession}
+        {#key exchangeSession}
+          <Exchange bind:this={exchange} {menu} {banner} session={exchangeSession} {snapshot} exit={leavePage} {refreshWallet}/>
         {/key}
       {:else if page === 'Community' && controls?.community}
         <Community bind:this={community} {menu} {banner} client={controls.community} memory={feedMemory}
