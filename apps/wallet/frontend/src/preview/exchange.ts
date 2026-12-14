@@ -18,6 +18,7 @@ export function sampleExchange(open = true): OrienExchange {
       offer(4, 'You', '250', '0.04', '250', '0.04', true),
     ],
   };
+  let sampleRecovered: { sol: string; to: string } | null = { sol: '0.05', to: fake('refund') };
   const orders: Order[] = [{
     id: 'sample-sell-1', role: 'sell', stage: 'done', orn: '300', sol: '0.06', ornBought: null, payAddress: null, payAmount: null,
     payLink: null, arrived: null, refund: null, payout: fake('me'), expiry: null, created: now() - 86_400 * 2,
@@ -42,7 +43,11 @@ export function sampleExchange(open = true): OrienExchange {
   };
   return {
     async book() { return structuredClone(book); },
-    async mine() { advance(); return { signedIn: true, orders: structuredClone(orders) }; },
+    async mine() {
+      advance();
+      const recovered = sampleRecovered; sampleRecovered = null;
+      return { signedIn: true, orders: structuredClone(orders), recovered };
+    },
     async buy(orn, sol, refund) {
       const id = 'sample-buy-' + (orders.length + 1);
       orders.unshift({
@@ -72,6 +77,5 @@ export function sampleExchange(open = true): OrienExchange {
       order.stage = 'done'; order.finished = true; order.needsApproval = false;
       return structuredClone(order);
     },
-    async findFunds() { return { scanned: 12, foundSol: '0', returnedSol: '0', to: null, signatures: [] }; },
   };
 }

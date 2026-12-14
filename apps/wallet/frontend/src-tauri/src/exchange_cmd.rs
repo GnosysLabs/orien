@@ -7,7 +7,7 @@
 //! cancelling, returning leftovers from the journal) needs no approval.
 use crate::{
     authenticate, biometric, check_session,
-    exchange::{self, APPROVAL, Env, Found, KeptOrder, Market, NewBuy, OrderRole, OrderStage, View},
+    exchange::{self, APPROVAL, Env, KeptOrder, Market, NewBuy, OrderRole, OrderStage, View},
     messages::Network,
     money, payments,
     profile::Profile,
@@ -226,6 +226,28 @@ fn open_wallet(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str
     Ok(wallet)
 }
 
+/// Looks quietly for SOL left at this wallet's derived buy order addresses
+/// and sends it back: the first time the wallet is open in a session, then
+/// every few hours. Says nothing and never fails the action it rides on; a
+/// found sum is told once, by `exchange_mine`.
+fn scan_quietly(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet) {
+    static SEEN: std::sync::Mutex<Vec<(String, u64)>> = std::sync::Mutex::new(Vec::new());
+    let first = {
+        let mut seen = SEEN.lock().unwrap_or_else(|p| p.into_inner());
+        let key = (owner.to_string(), generation);
+        if seen.contains(&key) {
+            false
+        } else {
+            seen.retain(|(o, _)| o != owner);
+            seen.push(key);
+            true
+        }
+    };
+    let keys = |i: u32| wallet.order_key(i);
+    let own = ctx.profile.solana_address();
+    let _ = exchange::auto_scan(&ctx.env(), owner, &keys, own.as_deref(), first);
+}
+
 async fn run<T: Send + 'static>(app: AppHandle, generation: u64, work: impl FnOnce(&AppHandle) -> Result<T> + Send + 'static) -> Result<T> {
     check_session(app.clone(), generation)?;
     let task = app.clone();
@@ -343,6 +365,8 @@ pub async fn exchange_book(app: AppHandle, generation: u64, owner: String) -> Re
 pub struct Mine {
     signed_in: bool,
     orders: Vec<View>,
+    /// SOL the background scan sent back, told once.
+    recovered: Option<exchange::Recovered>,
 }
 
 /// Moves this wallet's orders a step (nothing here signs) and lists them.
@@ -356,7 +380,14 @@ pub async fn exchange_mine(app: AppHandle, generation: u64, owner: String) -> Re
         let env = ctx.env();
         exchange::rescue(&env);
         let all = exchange::step_all(&env, &ledger, &owner, &ctx.profile.file)?;
-        Ok(Mine { signed_in: ctx.market.0.signed_in(), orders: mine(&ctx, &owner, all) })
+        // A wallet with no password opens without asking: look for stranded SOL now.
+        if let Ok(wallet) = Wallet::open(&ctx.profile.file, None)
+            && wallet.address() == ctx.profile.address
+        {
+            scan_quietly(&ctx, &owner, generation, &wallet);
+        }
+        let recovered = exchange::take_recovered(&ctx.profile.root, &owner);
+        Ok(Mine { signed_in: ctx.market.0.signed_in(), orders: mine(&ctx, &owner, all), recovered })
     })
     .await
 }
@@ -381,6 +412,7 @@ pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: S
             &format!("place a buy order for {} ORN at {} SOL", money::show(orn as i128), exchange::show_sol(lamports)),
             password,
         )?;
+        scan_quietly(&ctx, &owner, generation, &wallet);
         let keys = |i: u32| wallet.order_key(i);
         let id = exchange::create_buy_order(
             &ctx.env(),
@@ -453,6 +485,7 @@ pub async fn exchange_sell(
             &format!("sell {} ORN into a buy order", money::show(units as i128)),
             password,
         )?;
+        scan_quietly(&ctx, &owner, generation, &wallet);
         let client = ctx.profile.client();
         client.follow();
         let id = {
@@ -494,6 +527,7 @@ pub async fn exchange_finish(app: AppHandle, generation: u64, owner: String, id:
             &format!("lock {} ORN for the buyer to finish your sale", money::show(order.orn as i128)),
             password,
         )?;
+        scan_quietly(&ctx, &owner, generation, &wallet);
         drive(&ctx, &owner, wallet, &id)
     })
     .await
@@ -509,27 +543,6 @@ pub async fn exchange_cancel(app: AppHandle, generation: u64, owner: String, id:
             return Err("Could not find that buy order.".into());
         }
         exchange::cancel_buy_order(&ctx.env(), &id)
-    })
-    .await
-}
-
-/// Checks the wallet's first few hundred one-time buy-order addresses for
-/// SOL left behind and sends it back. Approved like a payment: the wallet's
-/// own words make the addresses.
-#[tauri::command]
-pub async fn exchange_find_funds(
-    app: AppHandle,
-    generation: u64,
-    owner: String,
-    password: Option<String>,
-    refund: Option<String>,
-) -> Result<Found> {
-    run(app, generation, move |app| {
-        let ctx = context(app, generation, &owner)?;
-        let wallet = open_wallet(app, generation, &ctx.profile, "look for SOL left at your buy order addresses and send it back", password)?;
-        let keys = |i: u32| wallet.order_key(i);
-        let own = ctx.profile.solana_address();
-        exchange::find_funds(&ctx.env(), &owner, &keys, exchange::SCAN, refund.as_deref().or(own.as_deref()))
     })
     .await
 }

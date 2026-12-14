@@ -47,6 +47,10 @@ const MIN_FILL_SAFETY_SECONDS: i64 = 1_800;
 const BOOK_FILL_WINDOW: i64 = 3_600;
 /// How many derived order addresses "Find my funds" checks.
 pub const SCAN: u32 = 300;
+/// How many empty addresses in a row, past the last used one, end a scan.
+const SCAN_GAP: u32 = 50;
+/// The scan runs again after this long (seconds) while the wallet is in use.
+pub const SCAN_EVERY: u64 = 6 * 3600;
 /// The error a step gives when it needs the wallet's approval to sign.
 pub const APPROVAL: &str = "approval";
 
@@ -1059,7 +1063,7 @@ fn send_back(sol: &Solana, from: &Keypair, to: &Pubkey) -> Result<Option<u64>> {
     Ok(Some(balance - FEE))
 }
 
-/// What "Find my funds" found.
+/// What a scan for SOL left behind found.
 #[derive(Serialize, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Found {
@@ -1100,31 +1104,40 @@ pub fn find_funds(env: &Env, owner: &str, order_key: &(dyn Fn(u32) -> [u8; 32] +
     };
     let busy = |index: u32| list.iter().any(|o| o.owner.as_deref() == Some(owner) && o.key_index == Some(index) && matches!(o.stage, OrderStage::Funding | OrderStage::Opening));
 
-    let indexes: Vec<u32> = (0..count).filter(|i| !busy(*i)).collect();
-    // Asked in parallel: a few hundred addresses one after another would take minutes.
-    let balances: Vec<(u32, Result<u64>)> = std::thread::scope(|scope| {
-        let chunk = indexes.len().div_ceil(16).max(1);
-        let asked: Vec<_> = indexes
-            .chunks(chunk)
-            .map(|part| {
-                scope.spawn(move || {
-                    part.iter()
-                        .map(|&i| {
-                            let key = Keypair::from_secret(&order_key(i));
-                            (i, env.sol.balance(&key.pubkey()).map_err(|e| e.to_string()))
-                        })
-                        .collect::<Vec<_>>()
-                })
-            })
-            .collect();
-        asked.into_iter().flat_map(|h| h.join().unwrap_or_default()).collect()
-    });
-    let mut found = Found { scanned: count, ..Default::default() };
+    // Asked a hundred addresses to a call (`getMultipleAccounts`), and only as
+    // far as can matter: past the newest number this wallet is known to have
+    // used (or the last address found holding SOL), a run of `SCAN_GAP`
+    // empty ones ends it.
+    let known = list
+        .iter()
+        .filter(|o| o.owner.as_deref() == Some(owner))
+        .filter_map(|o| o.key_index)
+        .chain(journal.iter().filter(|j| j.owner.as_deref() == Some(owner)).filter_map(|j| j.key_index))
+        .max()
+        .unwrap_or(0);
+    let mut reach = known;
+    let mut balances: Vec<(u32, u64)> = Vec::new();
+    let mut scanned = 0;
+    for start in (0..count).step_by(100) {
+        let end = (start + 100).min(count);
+        let keys: Vec<(u32, Pubkey)> = (start..end).map(|i| (i, Keypair::from_secret(&order_key(i)).pubkey())).collect();
+        let held = env.sol.balances(&keys.iter().map(|(_, k)| *k).collect::<Vec<_>>()).map_err(|e| e.to_string())?;
+        scanned = end;
+        for ((index, _), balance) in keys.iter().zip(held) {
+            if balance > 0 {
+                reach = reach.max(*index);
+            }
+            if !busy(*index) {
+                balances.push((*index, balance));
+            }
+        }
+        if end > reach + SCAN_GAP {
+            break;
+        }
+    }
+    let mut found = Found { scanned, ..Default::default() };
     let (mut total, mut returned) = (0u64, 0u64);
-    let mut sorted = balances;
-    sorted.sort_by_key(|(i, _)| *i);
-    for (index, balance) in sorted {
-        let balance = balance?;
+    for (index, balance) in balances {
         if balance <= FEE {
             continue;
         }
@@ -1149,6 +1162,55 @@ pub fn find_funds(env: &Env, owner: &str, order_key: &(dyn Fn(u32) -> [u8; 32] +
         return Err("refund: needed".into());
     }
     Ok(found)
+}
+
+/// The scan, on its own: no more often than [`SCAN_EVERY`] for each wallet,
+/// and quiet unless it sent SOL back (then what it found is kept for the
+/// window to tell about, once; see [`take_recovered`]). `now_unlocked`: the
+/// first run after the wallet was opened goes ahead whatever the clock says.
+pub fn auto_scan(env: &Env, owner: &str, order_key: &(dyn Fn(u32) -> [u8; 32] + Sync), fallback: Option<&str>, first_since_unlock: bool) -> Result<Option<Found>> {
+    let stamps = env.dir.join("exchange-scan.json");
+    let read = || -> serde_json::Map<String, Value> { fs::read_to_string(&stamps).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default() };
+    let last = read().get(owner).and_then(Value::as_u64).unwrap_or(0);
+    if !first_since_unlock && now().saturating_sub(last) < SCAN_EVERY {
+        return Ok(None);
+    }
+    let found = find_funds(env, owner, order_key, SCAN, fallback)?;
+    let mut all = read();
+    all.insert(owner.to_string(), Value::from(now()));
+    let _ = write_replacing(&stamps, serde_json::to_string(&all).unwrap_or_default().as_bytes(), true);
+    if found.returned_sol != "0" {
+        let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let file = env.dir.join("exchange-recovered.json");
+        let mut kept: Vec<Value> = fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        kept.push(serde_json::json!({ "owner": owner, "sol": found.returned_sol, "to": found.to }));
+        let _ = write_replacing(&file, serde_json::to_string(&kept).unwrap_or_default().as_bytes(), true);
+        return Ok(Some(found));
+    }
+    Ok(None)
+}
+
+/// What a scan sent back that the person has not been told about yet
+/// (once only): total and where it went.
+pub fn take_recovered(dir: &Path, owner: &str) -> Option<Recovered> {
+    let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let file = dir.join("exchange-recovered.json");
+    let kept: Vec<Value> = fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok())?;
+    let (mine, others): (Vec<Value>, Vec<Value>) = kept.into_iter().partition(|v| v["owner"].as_str() == Some(owner));
+    if mine.is_empty() {
+        return None;
+    }
+    let _ = write_replacing(&file, serde_json::to_string(&others).unwrap_or_default().as_bytes(), true);
+    let total: u64 = mine.iter().filter_map(|v| read_sol(v["sol"].as_str()?).ok()).sum();
+    let to = mine.iter().rev().find_map(|v| v["to"].as_str().map(str::to_string)).unwrap_or_default();
+    Some(Recovered { sol: show_sol(total), to })
+}
+
+/// SOL a scan found and sent back, for one quiet line in the window.
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct Recovered {
+    pub sol: String,
+    pub to: String,
 }
 
 // ---- What the window sees ----------------------------------------------------

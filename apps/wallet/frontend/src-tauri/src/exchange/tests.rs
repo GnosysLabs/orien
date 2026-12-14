@@ -100,6 +100,20 @@ fn serve(mut stream: std::net::TcpStream, state: Arc<Mutex<State>>) {
             let who = params[0].as_str().unwrap_or("");
             serde_json::json!({ "value": state.balances.get(who).copied().unwrap_or(0) })
         }
+        "getMultipleAccounts" => {
+            let values: Vec<_> = params[0]
+                .as_array()
+                .map(|all| {
+                    all.iter()
+                        .map(|who| match state.balances.get(who.as_str().unwrap_or("")).filter(|l| **l > 0) {
+                            Some(lamports) => serde_json::json!({ "lamports": lamports, "owner": SYSTEM, "executable": false, "data": ["", "base64"] }),
+                            None => Value::Null,
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            serde_json::json!({ "value": values })
+        }
         "getAccountInfo" => {
             use base64::Engine;
             let who = params[0].as_str().unwrap_or("");
@@ -514,7 +528,7 @@ fn find_my_funds_needs_nothing_but_the_wallet() {
     let owner = w.address().to_string();
     let keys = |i| w.order_key(i);
     chain.pay(&Keypair::from_secret(&w.order_key(37)).pubkey(), 200_000_000);
-    chain.pay(&Keypair::from_secret(&w.order_key(250)).pubkey(), 100_000_000);
+    chain.pay(&Keypair::from_secret(&w.order_key(90)).pubkey(), 100_000_000);
     chain.pay(&Keypair::from_secret(&w.order_key(SCAN + 5)).pubkey(), 100_000_000); // beyond the scan
     let sol = chain.connect();
     let env = env(&dir, &sol, &market);
@@ -525,7 +539,7 @@ fn find_my_funds_needs_nothing_but_the_wallet() {
     let sol = chain.connect();
     let env = Env { sol: &sol, ..env };
     let found = find_funds(&env, &owner, &keys, SCAN, Some(&b58(&refund))).unwrap();
-    assert_eq!(found.scanned, SCAN);
+    assert_eq!(found.scanned, 200);
     assert_eq!(found.found_sol, show_sol(300_000_000));
     assert_eq!(found.returned_sol, show_sol(300_000_000 - 2 * FEE));
     assert_eq!(found.to.as_deref(), Some(b58(&refund).as_str()));
@@ -742,6 +756,61 @@ fn a_buy_order_that_is_cancelled_while_unpaid_leaves_nothing_behind() {
 }
 
 #[test]
+fn the_background_scan_runs_when_due_returns_the_sol_and_tells_once() {
+    let dir = folder("autoscan");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    let keys = |i| w.order_key(i);
+    let refund = [1u8; 32];
+    chain.pay(&refund, 1_000_000_000);
+    // Nothing stranded: quiet, and it is not asked again for hours.
+    assert!(auto_scan(&env, &owner, &keys, Some(&b58(&refund)), true).unwrap().is_none());
+    assert!(take_recovered(&dir, &owner).is_none());
+    // SOL lands at an old address (index 7) after a lost list.
+    chain.pay(&Keypair::from_secret(&w.order_key(7)).pubkey(), 40_000_000);
+    let sol = chain.connect();
+    let env = Env { sol: &sol, ..env };
+    // Too soon: left alone.
+    assert!(auto_scan(&env, &owner, &keys, Some(&b58(&refund)), false).unwrap().is_none());
+    assert_eq!(chain.balance(&Keypair::from_secret(&w.order_key(7)).pubkey()), 40_000_000);
+    // Unlocked again (first since unlock): found and sent back.
+    let found = auto_scan(&env, &owner, &keys, Some(&b58(&refund)), true).unwrap().unwrap();
+    assert_eq!(found.returned_sol, show_sol(40_000_000 - FEE));
+    assert_eq!(chain.balance(&refund), 1_000_000_000 + 40_000_000 - FEE);
+    // Told once.
+    let told = take_recovered(&dir, &owner).unwrap();
+    assert_eq!(told.sol, show_sol(40_000_000 - FEE));
+    assert!(take_recovered(&dir, &owner).is_none());
+}
+
+#[test]
+fn a_scan_stops_after_a_run_of_empty_addresses() {
+    let dir = folder("scangap");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    let keys = |i| w.order_key(i);
+    // Far past the gap: not looked at (a scan of 300 stops after the first hundred).
+    chain.pay(&Keypair::from_secret(&w.order_key(250)).pubkey(), 40_000_000);
+    let found = find_funds(&env, &owner, &keys, SCAN, Some(&b58(&[1; 32]))).unwrap();
+    assert_eq!(found.scanned, 100);
+    assert_eq!(found.returned_sol, "0");
+    // Within reach of the last address in use: found.
+    chain.pay(&Keypair::from_secret(&w.order_key(120)).pubkey(), 40_000_000);
+    chain.pay(&Keypair::from_secret(&w.order_key(90)).pubkey(), 40_000_000);
+    let sol = chain.connect();
+    let env = Env { sol: &sol, ..env };
+    let found = find_funds(&env, &owner, &keys, SCAN, Some(&b58(&[1; 32]))).unwrap();
+    assert!(found.scanned >= 200, "{}", found.scanned);
+    assert_eq!(found.returned_sol, show_sol(2 * (40_000_000 - FEE)));
+}
+
+#[test]
 fn amounts_are_read_and_shown_exactly() {
     assert_eq!(read_sol("0.15").unwrap(), 150_000_000);
     assert_eq!(read_sol("2").unwrap(), 2_000_000_000);
@@ -749,4 +818,293 @@ fn amounts_are_read_and_shown_exactly() {
     assert!(read_sol("abc").is_err());
     assert_eq!(show_sol(150_000_000), "0.15");
     assert_eq!(show_sol(2_000_000_000), "2");
+}
+
+// ---- Live on Solana devnet (by hand) -------------------------------------------------
+//
+//   ORIEN_DEVNET_FUNDER=~/.config/orien/solana-devnet.json \
+//     cargo test --bin orien-wallet exchange::tests::devnet -- --ignored --nocapture
+//
+// Every key the run uses is made fresh (a throwaway wallet, filler, refund
+// address and sellers); the funder only pays them devnet SOL (the public
+// faucet is closed) and gets what is left back. The Market is played here by
+// a filler key that sends the same `fill` and `claim` transactions it does.
+
+use orien_swap::book::Secrets as LiveSecrets;
+use std::thread::sleep;
+use std::time::Duration;
+
+fn live_send(sol: &Solana, payer: &Keypair, ixs: &[solana::Instruction]) -> std::result::Result<String, String> {
+    let tx = solana::transaction(payer, &[], ixs, sol.blockhash().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let sig = sol.send(&tx).map_err(|e| e.to_string())?;
+    for _ in 0..90 {
+        if let Ok(Some(Landed::Finalized)) = sol.landed(&sig) {
+            return Ok(sig);
+        }
+        sleep(Duration::from_secs(1));
+    }
+    Err(format!("{sig} did not finalize"))
+}
+
+#[derive(Default)]
+struct LiveState {
+    /// (Market number, account, secrets, cancelled by the buyer)
+    orders: Vec<(i64, String, Vec<[u8; 32]>, bool)>,
+    /// (part number, order account, index, seller, state)
+    parts: Vec<(i64, String, u8, Pubkey, &'static str)>,
+}
+
+struct Live<'a> {
+    sol: &'a Solana,
+    program: Pubkey,
+    filler: Keypair,
+    window: Mutex<i64>,
+    state: Mutex<LiveState>,
+}
+
+impl Live<'_> {
+    fn book(&self, order: &str) -> Option<orien_swap::book::BookAccount> {
+        self.sol.book(&self.program, &solana::address(order).unwrap()).ok().flatten()
+    }
+    fn cancelled(&self, order: &str) {
+        for o in self.state.lock().unwrap().orders.iter_mut().filter(|o| o.1 == order) {
+            o.3 = true;
+        }
+    }
+    /// Gives a lapsed part back, as the Market's settle loop does.
+    fn release(&self, order: &str, index: u8) {
+        for _ in 0..30 {
+            if let Some(slot) = self.book(order).and_then(|a| a.parts.iter().find(|p| p.index == index).map(|p| p.slot)) {
+                live_send(self.sol, &self.filler, &[books::release(&self.program, &solana::address(order).unwrap(), slot)]).unwrap();
+                for p in self.state.lock().unwrap().parts.iter_mut().filter(|p| p.1 == order && p.2 == index) {
+                    p.4 = "released";
+                }
+                return;
+            }
+            sleep(Duration::from_secs(2));
+        }
+        panic!("no part {index} to release");
+    }
+}
+
+impl Market for Live<'_> {
+    fn register_book_order(&self, order_pubkey: &str, secrets: &[String]) -> Result<i64> {
+        let secrets = secrets.iter().map(|s| hex::decode(s).unwrap().try_into().unwrap()).collect();
+        let mut state = self.state.lock().unwrap();
+        let id = 100 + state.orders.len() as i64;
+        state.orders.push((id, order_pubkey.to_string(), secrets, false));
+        Ok(id)
+    }
+    fn my_book_orders(&self) -> Result<Value> {
+        let state = self.state.lock().unwrap();
+        let orders: Vec<Value> = state
+            .orders
+            .iter()
+            .map(|(id, pk, _, cancelled)| {
+                let open = self.book(pk).is_some();
+                let word = if open { "open" } else if *cancelled { "cancelled" } else { "done" };
+                serde_json::json!({ "id": id, "order_pubkey": pk, "state": word })
+            })
+            .collect();
+        let parts: Vec<Value> = state.parts.iter().map(|p| serde_json::json!({ "id": p.0, "state": p.4 })).collect();
+        Ok(serde_json::json!({ "orders": orders, "parts": parts }))
+    }
+    fn reserve_book_part(&self, id: i64, seller_sol: &str, _wallet: &str, orn: u64) -> Result<Value> {
+        let (pk, secrets) = {
+            let state = self.state.lock().unwrap();
+            let o = state.orders.iter().find(|o| o.0 == id).ok_or("no such order")?;
+            (o.1.clone(), o.2.clone())
+        };
+        let order = solana::address(&pk).unwrap();
+        let acct = self.book(&pk).ok_or("that order is closed")?;
+        let index = (0..64u8).find(|i| acct.used & (1 << i) == 0).ok_or("no free secret")?;
+        let share = acct.share(orn).ok_or("no share")?;
+        let tree = LiveSecrets::from_secrets(&secrets).unwrap();
+        let seller = solana::address(seller_sol).unwrap();
+        let window = *self.window.lock().unwrap();
+        let fill = books::fill(&self.program, &order, &self.filler.pubkey(), index as usize, &tree.hash(index as usize), &tree.proof(index as usize), &seller, orn, window);
+        live_send(self.sol, &self.filler, &[fill])?;
+        let mut state = self.state.lock().unwrap();
+        let part = 500 + state.parts.len() as i64;
+        state.parts.push((part, pk, index, seller, "reserved"));
+        Ok(serde_json::json!({ "id": part, "hash": hex::encode(tree.hash(index as usize)), "lamports": share, "index": index }))
+    }
+    fn report_book_fill(&self, part: i64, _lock_from: &str, _lock_seq: u64) -> Result<Value> {
+        let (pk, index, seller) = {
+            let state = self.state.lock().unwrap();
+            let p = state.parts.iter().find(|p| p.0 == part).ok_or("no such part")?;
+            (p.1.clone(), p.2, p.3)
+        };
+        let secret = self.state.lock().unwrap().orders.iter().find(|o| o.1 == pk).map(|o| o.2[index as usize]).unwrap();
+        for _ in 0..30 {
+            if let Some(acct) = self.book(&pk) {
+                if let Some(slot) = acct.parts.iter().find(|p| p.index == index).map(|p| p.slot) {
+                    let claim = books::claim(&self.program, &solana::address(&pk).unwrap(), slot, &seller, &acct.terms.buyer, &secret);
+                    live_send(self.sol, &self.filler, &[claim])?;
+                    for p in self.state.lock().unwrap().parts.iter_mut().filter(|p| p.0 == part) {
+                        p.4 = "done";
+                    }
+                    return Ok(Value::Null);
+                }
+            }
+            sleep(Duration::from_secs(2));
+        }
+        Err("the part never showed on Solana".into())
+    }
+}
+
+fn live_drive(env: &Env, orien: &dyn Orien, owner: &str, id: &str, label: &str, want: impl Fn(&OrderStage) -> bool) -> KeptOrder {
+    for _ in 0..60 {
+        let all = step_all(env, orien, owner, Path::new("test.wallet")).unwrap();
+        let o = all.into_iter().find(|o| o.id == id).unwrap();
+        println!("  {label}: {:?}{}", o.stage, o.problem.as_deref().map(|p| format!(" ({p})")).unwrap_or_default());
+        if want(&o.stage) {
+            return o;
+        }
+        sleep(Duration::from_secs(4));
+    }
+    panic!("{label}: never got there");
+}
+
+fn live_wait(what: &str, mut ok: impl FnMut() -> bool) {
+    for _ in 0..45 {
+        if ok() {
+            return;
+        }
+        sleep(Duration::from_secs(2));
+    }
+    panic!("{what}: never happened");
+}
+
+#[test]
+#[ignore = "live: needs devnet and a funded key"]
+fn devnet_end_to_end() {
+    let Ok(path) = std::env::var("ORIEN_DEVNET_FUNDER") else { return };
+    // Safe: only this test runs (by hand, with --ignored).
+    unsafe { std::env::remove_var("ORIEN_BOOK_PROGRAM") };
+    let bytes: Vec<u8> = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+    let funder = Keypair::from_secret(bytes[..32].try_into().unwrap());
+    let sol = Solana::devnet();
+    let program = book_program_id("devnet").unwrap();
+    let (refund, filler) = (Keypair::random(), Keypair::random());
+    let payouts: Vec<Keypair> = (0..3).map(|_| Keypair::random()).collect();
+    let pay = |to: &Pubkey, lamports: u64| {
+        live_send(&sol, &funder, &[solana::transfer(&funder.pubkey(), to, lamports)]).unwrap();
+    };
+    pay(&refund.pubkey(), 10_000_000);
+    pay(&filler.pubkey(), 20_000_000);
+    println!("program {} · refund {} · filler {}", solana::text(&program), solana::text(&refund.pubkey()), solana::text(&filler.pubkey()));
+
+    let live = Live { sol: &sol, program, filler, window: Mutex::new(3000), state: Mutex::new(LiveState::default()) };
+    let dir = folder("devnet-buyer");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let env = Env { dir: &dir, sol: &sol, cluster: "devnet", market: &live };
+    let keys = |i| w.order_key(i);
+    let new_order = |lamports: u64| {
+        let id = create_buy_order(
+            &env,
+            &NewBuy { owner: &owner, wallet_file: Path::new("test.wallet"), orn: ORN, lamports, refund: &solana::text(&refund.pubkey()), filler: &solana::text(&live.filler.pubkey()), order_key: &keys, authority: w.solana_secret() },
+        )
+        .unwrap();
+        let kept = load(&dir).into_iter().find(|o| o.id == id).unwrap();
+        pay(&key_from_hex(kept.one_time.as_deref().unwrap()).unwrap().pubkey(), kept.to_pay);
+        (id, kept)
+    };
+    let balance = |k: &Keypair| sol.balance(&k.pubkey()).unwrap();
+    let buyer_orien = FakeOrien::new(true);
+    let sells = |orien: &FakeOrien, tag: &str, server: i64, order: &str, orn: u64, payout: &Keypair| {
+        let sdir = folder(&format!("devnet-{tag}"));
+        let senv = Env { dir: &sdir, sol: &sol, cluster: "devnet", market: &live };
+        let id = fill_book_order(&senv, orien, tag, Path::new("test.wallet"), server, order, orn, &owner, None, &solana::text(&payout.pubkey())).unwrap();
+        (sdir, id)
+    };
+    let _ = &buyer_orien;
+
+    println!("1. open a buy order (0.05 SOL for 5 ORN) and fill it in parts");
+    let (id1, k1) = new_order(50_000_000);
+    println!("  keys: index {:?}, order account {}", k1.key_index, k1.order_pubkey);
+    let open = live_drive(&env, &buyer_orien, &owner, &id1, "buyer", |s| *s == OrderStage::Open);
+    let server = open.server_id.unwrap();
+    let after_open = balance(&refund);
+    println!("  refund address now {after_open} (was 10000000); the one-time address is empty");
+    assert!(after_open > 10_000_000, "the leftover SOL was not swept to the refund address");
+
+    println!("2. fill one part (2 of 5 ORN) and settle it");
+    let seller_a = FakeOrien::new(true);
+    let (da, ida) = sells(&seller_a, "sellerA", server, &open.order_pubkey, 2_000_000_000, &payouts[0]);
+    let senv_a = Env { dir: &da, sol: &sol, cluster: "devnet", market: &live };
+    live_drive(&senv_a, &seller_a, "sellerA", &ida, "seller A", |s| *s == OrderStage::Done);
+    live_wait("seller A paid", || balance(&payouts[0]) == 20_000_000);
+    println!("  seller A was paid {} lamports", balance(&payouts[0]));
+
+    println!("3. a part nobody locks lapses and is released");
+    *live.window.lock().unwrap() = 5;
+    let seller_b = FakeOrien::new(true);
+    let (db, idb) = sells(&seller_b, "sellerB", server, &open.order_pubkey, 2_000_000_000, &payouts[1]);
+    let senv_b = Env { dir: &db, sol: &sol, cluster: "devnet", market: &live };
+    live_drive(&senv_b, &seller_b, "sellerB", &idb, "seller B", |s| matches!(s, OrderStage::Cancelled { .. }));
+    sleep(Duration::from_secs(20));
+    live.release(&open.order_pubkey, 1);
+    live_wait("the lapsed part back in the order", || live.book(&open.order_pubkey).is_some_and(|a| a.parts.is_empty() && a.orn_left == 3_000_000_000));
+    println!("  order has 3 of 5 ORN left again");
+    assert_eq!(balance(&payouts[1]), 0);
+
+    println!("4. fill the rest");
+    *live.window.lock().unwrap() = 3000;
+    let seller_c = FakeOrien::new(true);
+    let (dc, idc) = sells(&seller_c, "sellerC", server, &open.order_pubkey, 3_000_000_000, &payouts[2]);
+    let senv_c = Env { dir: &dc, sol: &sol, cluster: "devnet", market: &live };
+    live_drive(&senv_c, &seller_c, "sellerC", &idc, "seller C", |s| *s == OrderStage::Done);
+    live_wait("seller C paid", || balance(&payouts[2]) == 30_000_000);
+    let done = live_drive(&env, &buyer_orien, &owner, &id1, "buyer", |s| *s == OrderStage::Done);
+    assert_eq!(done.orn_left, Some(0));
+    println!("  sellers got {} + {} = 50000000; the order is Done", balance(&payouts[0]), balance(&payouts[2]));
+
+    println!("5. cancel an open order");
+    let before = balance(&refund);
+    let (id2, k2) = new_order(50_000_000);
+    let open2 = live_drive(&env, &buyer_orien, &owner, &id2, "buyer", |s| *s == OrderStage::Open);
+    live.cancelled(&k2.order_pubkey);
+    cancel_buy_order(&env, &id2).unwrap();
+    live_drive(&env, &buyer_orien, &owner, &id2, "buyer", |s| matches!(s, OrderStage::Cancelled { .. }));
+    live_wait("the cancelled order's SOL back", || balance(&refund) > before + 45_000_000);
+    println!("  refund address got {} back", balance(&refund) - before);
+    let _ = open2;
+
+    println!("6. kill in the middle of opening, then carry on");
+    let (id3, _) = new_order(50_000_000);
+    let list = dir.join("funded-orders.json");
+    let snapshot = fs::read(&list).unwrap();
+    step_all(&env, &buyer_orien, &owner, Path::new("test.wallet")).unwrap();
+    assert!(matches!(load(&dir).iter().find(|o| o.id == id3).unwrap().stage, OrderStage::Opening));
+    // The process dies before the new state was saved: the list is as it was before the step.
+    fs::write(&list, snapshot).unwrap();
+    live_drive(&env, &buyer_orien, &owner, &id3, "buyer after the kill", |s| *s == OrderStage::Open);
+    assert_eq!(live.state.lock().unwrap().orders.iter().filter(|o| o.1 == load(&dir).iter().find(|k| k.id == id3).unwrap().order_pubkey).count(), 1, "registered twice");
+    cancel_buy_order(&env, &id3).unwrap();
+    live.cancelled(&load(&dir).iter().find(|k| k.id == id3).unwrap().order_pubkey);
+    live_drive(&env, &buyer_orien, &owner, &id3, "buyer", |s| matches!(s, OrderStage::Cancelled { .. }));
+
+    println!("7. lose the list and the journal, then Find my funds");
+    let (_, k4) = new_order(50_000_000);
+    let one_time = key_from_hex(k4.one_time.as_deref().unwrap()).unwrap().pubkey();
+    live_wait("the funding arrived", || balance_of(&sol, &one_time) > 50_000_000);
+    fs::remove_file(&list).unwrap();
+    let _ = fs::remove_file(dir.join("funded-orders-keys.jsonl"));
+    let before = balance(&refund);
+    let found = find_funds(&env, &owner, &keys, SCAN, Some(&solana::text(&refund.pubkey()))).unwrap();
+    println!("  scanned {} addresses, found {} SOL, returned {} SOL to {:?}", found.scanned, found.found_sol, found.returned_sol, found.to);
+    live_wait("the found SOL at the refund address", || balance(&refund) > before + 50_000_000);
+    assert_eq!(balance_of(&sol, &one_time), 0);
+
+    // What is left goes back to the funder.
+    for key in payouts.iter().chain([&refund, &live.filler]) {
+        let _ = send_back(&sol, key, &funder.pubkey());
+    }
+    println!("done; the funder has its SOL back");
+}
+
+fn balance_of(sol: &Solana, key: &Pubkey) -> u64 {
+    sol.balance(key).unwrap()
 }

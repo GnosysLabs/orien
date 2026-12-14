@@ -225,7 +225,6 @@
         sell: (serverId, orn, payout, password) => network('exchange_sell', { owner: profile?.overview.address, serverId, orn, payout, password }),
         cancel: id => network('exchange_cancel', { owner: profile?.overview.address, id }),
         finish: (id, password) => network('exchange_finish', { owner: profile?.overview.address, id, password }),
-        findFunds: password => network('exchange_find_funds', { owner: profile?.overview.address, password }),
       },
     },
     apps: {

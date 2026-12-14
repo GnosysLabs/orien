@@ -401,7 +401,6 @@ fn main() {
             exchange_cmd::exchange_sell,
             exchange_cmd::exchange_finish,
             exchange_cmd::exchange_cancel,
-            exchange_cmd::exchange_find_funds,
             stake::staking_now,
             stake::staking_validators,
             stake::staking_check,

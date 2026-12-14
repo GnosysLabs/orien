@@ -20,8 +20,7 @@ export interface Order {
   cancelledWhy: string | null; problem: string | null; needsApproval: boolean; canCancel: boolean;
   finished: boolean; other: string | null; sentSig: string | null;
 }
-export interface Mine { signedIn: boolean; orders: Order[] }
-export interface Found { scanned: number; foundSol: string; returnedSol: string; to: string | null; signatures: string[] }
+export interface Mine { signedIn: boolean; orders: Order[]; recovered?: { sol: string; to: string } | null }
 
 export interface OrienExchange {
   book(): Promise<Book>;
@@ -30,7 +29,6 @@ export interface OrienExchange {
   sell(serverId: number, orn: string, payout: string, password: string | null): Promise<{ id: string }>;
   cancel(id: string): Promise<void>;
   finish(id: string, password: string | null): Promise<Order>;
-  findFunds(password: string | null): Promise<Found>;
 }
 
 const UNIT = 1_000_000_000n;
