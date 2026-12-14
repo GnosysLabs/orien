@@ -213,8 +213,9 @@
   header { border-bottom: 1px solid var(--stroke); padding: 0 20px 0 var(--traffic, 26px); color: var(--dim); }
   .drag { flex: 1; align-self: stretch; }
   h1 { color: var(--ink); font-weight: 540; font-size: 13px; }
-  main { overflow: auto; margin-left: var(--inset, 0px); padding: 0 clamp(22px, 3vw, 54px) 32px; }
-  nav { gap: 25px; border-bottom: 1px solid var(--stroke); flex-wrap: wrap; color: var(--dim); }
+  /* Text keeps the gutter; dividing lines reach both edges. */
+  main { overflow: auto; margin-left: var(--inset, 0px); --gutter: clamp(22px, 3vw, 54px); padding: 0 var(--gutter) 32px; }
+  nav { gap: 25px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); flex-wrap: wrap; color: var(--dim); }
   nav button { min-height: 45px; font-weight: 490; position: relative; }
   nav button:hover, nav button[aria-pressed=true] { color: var(--ink); }
   nav button[aria-pressed=true]::after { content: ''; position: absolute; inset: auto 0 -1px; background: var(--accent); height: 2px; }
@@ -230,14 +231,15 @@
   .toggle.start { color: var(--background); background: var(--ink); }
   .toggle.start:hover:enabled { color: var(--background); background: var(--quiet); }
   .warning { margin-top: 12px; padding: 10px 12px; justify-content: space-between; background: var(--surface); color: var(--quiet); border-radius: 6px; }
-  .facts { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); padding: 22px 0; border-bottom: 1px solid var(--stroke); }
+  .facts { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); padding-block: 22px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   .facts div + div { padding-left: clamp(16px, 2.4vw, 42px); border-left: 1px solid var(--stroke); }
   .facts dd { font-size: clamp(21px, 2vw, 28px); font-weight: 505; letter-spacing: -.035em; margin-top: 4px; }
-  .columns { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(245px, 1fr); gap: clamp(24px, 3vw, 50px); padding: 24px 0; }
+  .columns { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(245px, 1fr); gap: clamp(24px, 3vw, 50px); }
+  .columns > :global(*) { padding-block: 24px; }
   section { min-width: 0; border-right: 1px solid var(--stroke); padding-right: clamp(24px, 3vw, 50px); }
   .readings { display: grid; grid-template-columns: 1fr 1fr; gap: 15px 20px; margin-top: 20px; }
   .readings dd { font-size: 14px; margin-top: 3px; font-weight: 480; }
-  footer { padding: 15px 0 0; border-top: 1px solid var(--stroke); }
+  footer { padding-top: 15px; border-top: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   footer p { font-size: 12px; }
   @media (max-width: 820px) {
     .columns { grid-template-columns: 1fr; }
@@ -247,7 +249,7 @@
   }
   @media (max-width: 540px) {
     header { padding: 0 8px; }
-    main { padding-inline: 16px; }
+    main { --gutter: 16px; }
     nav { gap: 0 14px; }
     .headline { flex-wrap: wrap; }
     .toggle { width: 100%; }

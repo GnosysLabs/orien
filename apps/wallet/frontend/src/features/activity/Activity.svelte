@@ -95,8 +95,7 @@
   .clear { font-size: 12px; color: var(--dim); min-height: 26px; }
   .clear:hover { color: var(--ink); }
   .filtered { background: var(--selected); color: var(--ink); }
-  h3 { display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 550; color: var(--quiet); min-height: 32px; padding: 0 12px; margin: 0 -12px; background: var(--rail); border-radius: 5px; }
+  h3 { display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 550; color: var(--quiet); min-height: 32px; margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); background: var(--rail); border-block: 1px solid var(--stroke); }
   h3 span { font-weight: 420; color: var(--dim); }
-  .day + .day { margin-top: 9px; }
   .more { display: block; margin: 16px auto; }
 </style>

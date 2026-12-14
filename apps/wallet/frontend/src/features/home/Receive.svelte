@@ -125,7 +125,7 @@
   .line { justify-content: space-between; font-size: 12.75px; color: var(--dim); min-height: 32px; }
   .line span { flex: none; }
   strong { font-weight: 480; color: var(--ink); text-align: right; }
-  .address { border-top: 1px solid var(--stroke); margin-top: 14px; padding: 24px 0 18px; display: grid; justify-items: center; gap: 18px; }
+  .address { border-top: 1px solid var(--stroke); margin: 14px calc(var(--gutter, 0px) * -1) 0; padding: 24px var(--gutter, 0px) 18px; display: grid; justify-items: center; gap: 18px; }
   img { background: white; border-radius: 9px; max-width: 100%; height: auto; }
   code { font: 12.25px/1.7 ui-monospace, Menlo, monospace; color: var(--quiet); letter-spacing: 0; width: min(32ch, 100%); word-break: break-all; text-align: center; user-select: all; -webkit-user-select: all; }
   button { width: 100%; min-height: 36px; background: var(--ink); color: var(--background); font-weight: 545; }

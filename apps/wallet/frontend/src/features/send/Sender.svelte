@@ -27,5 +27,5 @@
   div { min-height: 32px; justify-content: space-between; }
   span { flex: none; }
   strong { color: var(--ink); font-weight: 490; text-align: right; }
-  p { border-bottom: 1px solid var(--stroke); margin: 0 0 10px; padding-bottom: 12px; line-height: 1.55; }
+  p { border-bottom: 1px solid var(--stroke); margin: 0 calc(var(--gutter, 0px) * -1) 10px; padding: 0 var(--gutter, 0px) 12px; line-height: 1.55; }
 </style>

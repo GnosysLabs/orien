@@ -47,12 +47,14 @@
     display: grid; width: 100%; grid-template-columns: 35% 25% 15% 25%; align-items: center;
     min-height: 47px; font-size: 13.5px; position: relative; text-align: left;
     border-bottom: 1px solid var(--divider); scroll-margin: 40px;
+    /* Row lines run edge to edge; the columns keep the page gutter. */
+    width: calc(100% + var(--gutter, 0px) * 2); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px);
   }
   button:last-child, .selected { border-color: transparent; }
   button:hover, .selected { isolation: isolate; }
-  button:hover::before, .selected::before { content: ''; position: absolute; z-index: -1; inset: -1px -12px; background: var(--surface); border-radius: 5px; }
+  button:hover::before, .selected::before { content: ''; position: absolute; z-index: -1; inset: -1px 0 0; background: var(--surface); }
   button.selected::before { background: var(--selected); }
-  .selected::after { content: ''; position: absolute; left: -12px; height: 22px; width: 2px; border-radius: 2px; background: var(--accent); }
+  .selected::after { content: ''; position: absolute; left: 0; height: 22px; width: 2px; border-radius: 2px; background: var(--accent); }
   .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .symbol { display: grid; place-items: center; flex: 0 0 28px; color: var(--dim); }
   strong, .type, time { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 9px; }

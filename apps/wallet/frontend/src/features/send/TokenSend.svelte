@@ -171,7 +171,7 @@
 <style>
   .transfer { padding-bottom: 28px; color: var(--dim); font-size: 12.5px; font-variant-numeric: tabular-nums; }
   .line, h3 { display: flex; align-items: center; gap: 8px; }
-  .line { justify-content: space-between; margin-top: 15px; border-top: 1px solid var(--stroke); padding-top: 12px; }
+  .line { justify-content: space-between; margin-top: 15px; border-top: 1px solid var(--stroke); padding-top: 12px; margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   h3 { margin: 22px 0 4px; font-size: 19px; color: var(--ink); font-weight: 530; letter-spacing: -.025em; }
   h3 :global(svg) { color: var(--good); }
   code { display: block; color: var(--quiet); overflow-wrap: anywhere; font: 11.5px/1.6 ui-monospace, Menlo, monospace; user-select: text; -webkit-user-select: text; }

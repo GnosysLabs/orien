@@ -164,12 +164,12 @@
   .head { justify-content: space-between; padding: 26px 0 18px; }
   h2 { font-size: 17px; font-weight: 530; margin-bottom: 4px; }
   p, .pair, .warning { font-size: 12.5px; color: var(--dim); line-height: 1.6; }
-  section { padding: 18px; background: var(--rail); border: 1px solid var(--stroke); border-radius: 8px; margin-bottom: 18px; }
+  section { padding-block: 18px; margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); background: var(--rail); border-block: 1px solid var(--stroke); margin-bottom: 18px; }
   .pair, form { flex-wrap: wrap; margin-bottom: 8px; gap: 8px; }
   .pair b { color: var(--ink); font: 550 16px ui-monospace, Menlo, monospace; letter-spacing: .08em; margin-right: auto; }
   .command { justify-content: space-between; margin: 10px 0; background: var(--background); padding: 6px 9px 6px 13px; border-radius: 5px; }
   code { user-select: text; -webkit-user-select: text; font: 12px/1.65 ui-monospace, Menlo, monospace; color: var(--quiet); }
-  .machine { min-height: 78px; padding: 12px 0; border-bottom: 1px solid var(--divider); }
+  .machine { min-height: 78px; padding-block: 12px; border-bottom: 1px solid var(--divider); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   .machine i { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
   .machine i.on { background: var(--good); }
   .identity { flex: 1; min-width: 0; }

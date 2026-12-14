@@ -243,7 +243,8 @@
   .results strong { flex: 1; }
   .results button:hover { background: var(--selected); border-radius: 4px; }
   main { display: flex; flex-direction: column; min-height: 0; margin-left: var(--inset, 0px); }
-  .sheet { overflow: auto; padding: 0 clamp(22px, 3vw, 54px) 32px; }
+  /* Text keeps the gutter; dividing lines reach both edges. */
+  .sheet { overflow: auto; --gutter: clamp(22px, 3vw, 54px); padding: 0 var(--gutter) 32px; }
   .warning { padding: 14px; justify-content: center; font-size: 13px; color: var(--dim); }
   @media (max-width: 940px) { header { gap: 5px; padding-right: 8px; } header > strong { display: none; } }
   @media (max-width: 660px) {

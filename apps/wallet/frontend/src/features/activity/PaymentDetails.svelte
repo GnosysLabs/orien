@@ -91,7 +91,7 @@
   footer { justify-content: space-between; }
   .send { flex: none; }
   .reference { gap: 10px; }
-  dl, footer, .reference { border-top: 1px solid var(--stroke); padding: 14px 0; }
+  dl, footer, .reference { border-top: 1px solid var(--stroke); padding-block: 14px; margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   dl div { min-height: 34px; font-size: 12.75px; color: var(--dim); justify-content: space-between; }
   dd { color: var(--ink); font-weight: 465; text-align: right; font-variant-numeric: tabular-nums; }
   .sum,.sum dd { font-weight: 560; color: var(--ink); }

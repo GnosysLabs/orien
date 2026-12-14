@@ -167,19 +167,20 @@
   header { border-bottom: 1px solid var(--stroke); padding: 0 20px 0 var(--traffic, 26px); color: var(--dim); }
   .drag { flex: 1; align-self: stretch; }
   h1 { color: var(--ink); font-weight: 540; font-size: 13px; }
-  main { overflow: auto; margin-left: var(--inset, 0px); padding: 0 clamp(22px, 3vw, 54px) 32px; }
-  nav { display: flex; gap: 25px; border-bottom: 1px solid var(--stroke); flex-wrap: wrap; color: var(--dim); }
+  /* Text keeps the gutter; dividing lines reach both edges. */
+  main { overflow: auto; margin-left: var(--inset, 0px); --gutter: clamp(22px, 3vw, 54px); padding: 0 var(--gutter) 32px; }
+  nav { display: flex; gap: 25px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); flex-wrap: wrap; color: var(--dim); }
   nav button { min-height: 45px; font-weight: 490; position: relative; }
   nav button:hover, nav button[aria-pressed=true] { color: var(--ink); }
   nav button[aria-pressed=true]::after { content: ''; position: absolute; inset: auto 0 -1px; background: var(--accent); height: 2px; }
-  .figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 22px 0; border-bottom: 1px solid var(--stroke); }
+  .figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: 22px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   .figs div + div { padding-left: clamp(16px, 2.4vw, 42px); border-left: 1px solid var(--stroke); }
   .figs span { display: block; color: var(--dim); font-size: 12px; }
   .figs b { display: block; margin-top: 4px; font-size: clamp(21px, 2vw, 28px); font-weight: 505; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; padding: 20px 0 6px; }
   h2 { margin: 24px 0 8px; font-size: 13px; font-weight: 560; }
   .back { list-style: none; margin: 0; padding: 0; }
-  .back li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--divider); }
+  .back li { display: flex; align-items: center; gap: 12px; padding-block: 11px; border-bottom: 1px solid var(--divider); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   .back li div { flex: 1; display: grid; }
   .ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--selected); color: var(--quiet); }
   .ico.small { width: 32px; height: 32px; }
