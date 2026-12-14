@@ -7,12 +7,15 @@
   import Emblem from './Emblem.svelte';
   import Rain from './Rain.svelte';
   import type { Slot } from '../../services/community.ts';
+  import { display } from '../../preferences.svelte.ts';
   import { named, type Item } from './looks.ts';
 
   let { item, slot, name, picture, load, size = 52, text }: {
     item?: Item; slot?: Slot; name: string; picture?: string | null; load?: (file: string) => Promise<string>; size?: number; text?: string;
   } = $props();
   const kind = $derived(item?.slot ?? slot);
+  const { t } = display();
+  const greeting = $derived(text ?? t('gm everyone ☀️'));
 </script>
 
 {#if kind === 'name' || kind === 'font' || kind === 'size'}
@@ -22,9 +25,9 @@
 {:else if kind === 'bubble'}
   {#if item}
     <span class="bubble look-bubble look-{item.art}" style:--look-tone={item.tone} style:--look-tone2={item.tone2}
-      style:font-size="{Math.max(12, size / 3.7)}px">{#if item.art === 'rain'}<Rain cell={10} under/>{/if}{text ?? 'gm everyone ☀️'}</span>
+      style:font-size="{Math.max(12, size / 3.7)}px">{#if item.art === 'rain'}<Rain cell={10} under/>{/if}{greeting}</span>
   {:else}
-    <span class="bubble plain" style:font-size="{Math.max(12, size / 3.7)}px">{text ?? 'gm everyone ☀️'}</span>
+    <span class="bubble plain" style:font-size="{Math.max(12, size / 3.7)}px">{greeting}</span>
   {/if}
 {:else if kind === 'effect'}
   {#if item}<span class="scene" style:height="{size + 8}px"><Effect {item} dense={0.6}/></span>
