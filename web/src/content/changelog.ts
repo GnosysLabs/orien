@@ -39,6 +39,7 @@ export const CHANGELOG: Entry[] = [
       'Saving a contact who has an Orien profile saves them under their profile name, with all their wallets.',
       'Chat and DMs show both people’s pictures beside their messages.',
       'Photos, GIFs and link previews keep their own shape.',
+      'Links no longer underline when you hover them; they fade or change colour instead.',
     ],
   },
   {
