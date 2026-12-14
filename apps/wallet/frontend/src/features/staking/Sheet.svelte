@@ -8,6 +8,7 @@
   import { brief, grouped, plain, toUnits, type Checked, type Order } from '../../services/staking.ts';
   import { stakingTime, stakingMessage } from './copy.ts';
   import Avatar from './Face.svelte';
+  import Skeleton from './Skeleton.svelte';
   import { message, type StakingSession } from './session.svelte.ts';
 
   export type Ask = { action: 'stake' | 'unstake'; validator: string } | { action: 'commission' };
@@ -123,12 +124,15 @@
       </div>
     {:else}
       {#if validator && who}
-        <div class="who"><Avatar name={who.name} file={who.picture} load={picture} size={40} personal={who.personal}/>
+        <div class="who">
+          {#if session.waiting(validator)}<Skeleton width="40px" height="40px" round/><div style="gap:7px"><Skeleton width="120px" height="14px"/></div>
+          {:else}<Avatar name={who.name} file={who.picture} load={picture} size={40} personal={who.personal}/>
           <div><b>{who.name}</b>
             {#if who.operator}
               <small><UserLabel person={who.operator} load={picture} label={format('Run by {0}', who.operator.name)}/></small>
             {/if}
           </div>
+          {/if}
         </div>
       {/if}
       <label>

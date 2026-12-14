@@ -9,6 +9,18 @@ export interface Who {
 
 export const refreshInterval = 60_000;
 
+// Validator names and pictures are remembered, in memory and in local storage,
+// so a return visit shows them at once instead of a bare address.
+const KEY = 'orien.validators.v1';
+const remembered: Record<string, Who> = (() => {
+  try { return JSON.parse(localStorage.getItem(KEY) || '{}') as Record<string, Who>; } catch { return {}; }
+})();
+function remember(account: string, who: Who) {
+  if (!who.named) return;
+  remembered[account] = who;
+  try { localStorage.setItem(KEY, JSON.stringify(remembered)); } catch { /* storage is full or off */ }
+}
+
 /** This wallet's stake and Orien Network's list of validators. */
 export class StakingSession {
   now = $state.raw<Staking>();
@@ -38,7 +50,10 @@ export class StakingSession {
       value => { this.now = value; this.nowAt = Date.now(); this.problem = ''; },
       reason => { if (!this.now) this.problem = message(reason); });
     const list = this.stakes.validators().then(
-      value => { this.dir = value; this.dirAt = Date.now(); this.dirProblem = ''; },
+      value => {
+        this.dir = value; this.dirAt = Date.now(); this.dirProblem = '';
+        for (const v of value.validators) remember(v.account, this.who(v.account));
+      },
       reason => { this.dirProblem = message(reason); });
     await Promise.allSettled([mine, list]);
     this.loading = false;
@@ -55,15 +70,22 @@ export class StakingSession {
     return this.net(account)?.commission ?? null;
   }
 
+  /** True while a validator's name and picture are still on their way and none is remembered. */
+  waiting(account: string): boolean {
+    return !this.dir && !this.dirProblem && !this.listed(account) && !remembered[account];
+  }
+
   who(account: string): Who {
     const listed = this.listed(account);
+    if (!listed && remembered[account]) return remembered[account];
     const page = listed?.profile;
-    return {
+    const found: Who = {
       name: page?.name || shortAddress(account), named: !!page?.name, bio: page?.bio || '', picture: page?.picture ?? null,
       website: website(listed), personal: !!page?.name && !listed?.own_page,
       operator: listed?.own_page && listed.operator?.name
         ? { name: listed.operator.name, picture: listed.operator.picture } : null,
     };
+    return found;
   }
 
   /**

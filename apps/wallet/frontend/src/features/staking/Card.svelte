@@ -14,6 +14,7 @@
   import { brief, failing, grouped, site } from '../../services/staking.ts';
   import { stakingTime } from './copy.ts';
   import Avatar from './Face.svelte';
+  import Skeleton from './Skeleton.svelte';
   import type { StakingSession } from './session.svelte.ts';
 
   const { t, format } = display();
@@ -25,6 +26,7 @@
   const { rise } = stakingTime(t, format);
   const listed = $derived(session.listed(account));
   const who = $derived(session.who(account));
+  const waiting = $derived(session.waiting(account));
   const net = $derived(session.net(account));
   const size = $derived(listed ? BigInt(listed.own_stake || '0') + BigInt(listed.staked_behind || '0') : 0n);
   const reasons = $derived.by(() => {
@@ -52,19 +54,24 @@
 <article class:off={listed ? !listed.stakeable : false}>
   <div class="who">
     <div class="face">
-      {#if items}
+      {#if waiting}<Skeleton width="74px" height="74px" round/>
+      {:else if items}
         <button bind:this={trigger} onkeydown={menuKey} class="pic" aria-label={who.name} aria-haspopup="menu" aria-expanded={menu} onclick={() => menu = !menu}>
           <Avatar name={who.name} file={who.picture} load={picture} size={74} personal={who.personal}/>
         </button>
       {:else}<Avatar name={who.name} file={who.picture} load={picture} size={74} personal={who.personal}/>{/if}
     </div>
     <div class="name">
+      {#if waiting}
+        <div class="bones" role="status" aria-label={t('Loading…')}><Skeleton width="55%" height="16px"/><Skeleton width="85%" height="12px"/></div>
+      {:else}
       <b>{who.name}</b>
       {#if who.bio}
         <small class="bio" class:open bind:this={words}>{who.bio.replace(/\s+/g, " ").trim()}</small>
         {#if tall || open}<button class="more" onclick={() => open = !open}>{open ? t('Show less') : t('Show more')}</button>{/if}
       {:else if who.operator}
         <small><UserLabel person={who.operator} load={picture} label={format('Run by {0}', who.operator.name)}/></small>
+      {/if}
       {/if}
     </div>
     {#if amount}<div class="amount"><b>{brief(amount)}</b><small>ORN</small></div>{/if}
@@ -110,6 +117,7 @@
   .op div { display: grid; min-width: 0; }
   .op small { color: var(--dim); font-size: 11.5px; }
   .op b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bones { display: grid; gap: 9px; padding-top: 6px; }
   .name { min-width: 0; flex: 1; padding-top: 2px; }
   .name b { display: block; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .name small { display: block; margin-top: 2px; color: var(--dim); font-size: 12.5px; line-height: 1.4; }
