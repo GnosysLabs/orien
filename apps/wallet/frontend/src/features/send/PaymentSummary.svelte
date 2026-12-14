@@ -17,7 +17,7 @@
 </dl>
 
 <style>
-  dl { margin-top: 15px; border-top: 1px solid var(--stroke); padding-top: 9px; }
+  dl { margin-top: 15px; border-top: 1px solid var(--stroke); padding-top: 9px; margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   div { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
   dt { flex: none; }
   dd { user-select: text; -webkit-user-select: text; color: var(--ink); font-weight: 490; text-align: right; }

@@ -11,6 +11,10 @@
 #   bash apps/wallet/release.sh 0.2.0 --minimum 0.2.0 also tell older copies
 #                                                      they no longer work
 #   bash apps/wallet/release.sh 0.2.0 --no-publish    build only, to check
+#   bash apps/wallet/release.sh 0.2.0 --sign-window   build only; a Terminal
+#                                     window asks for the update key password
+#                                     at the start and signs the moment every
+#                                     copy is built (sign-release.sh --wait)
 #   bash apps/wallet/release.sh 0.2.0 --no-android    (the default; Android is not built here)
 #   bash apps/wallet/release.sh 0.2.0 --windows SETUP.exe --linux APP.AppImage
 #                                     also publish Windows and Linux copies of
@@ -87,12 +91,16 @@ LINUX=""
 # signatures afterwards with sign-release.sh (the only step needing the
 # password, asked once). Build only; publishing is separate.
 SIGN_LATER=0
+SIGN_WINDOW=0
 while [ $# -gt 0 ]; do
     case $1 in
         --minimum) MINIMUM=${2:?"--minimum needs a version"}; shift 2 ;;
         --no-publish) PUBLISH=0; shift ;;
         --no-android) ANDROID=0; shift ;;
         --sign-later) SIGN_LATER=1; PUBLISH=0; shift ;;
+        # --sign-window: --sign-later, plus a Terminal.app window that asks
+        # for the password now and signs as soon as every copy is built.
+        --sign-window) SIGN_LATER=1; SIGN_WINDOW=1; PUBLISH=0; shift ;;
         --android) echo "Android stays on 1.x: build it from the 1.x branch." >&2; exit 1 ;;
         --windows) WINDOWS=$(cd "$(dirname "${2:?--windows needs a file}")" && pwd)/$(basename "$2"); shift 2 ;;
         --linux) LINUX=$(cd "$(dirname "${2:?--linux needs a file}")" && pwd)/$(basename "$2"); shift 2 ;;
@@ -104,6 +112,30 @@ for file in "$WINDOWS" "$LINUX"; do
     [ -z "$file" ] || [[ $(basename "$file") == *"$VERSION"* ]] || { echo "$file is not version $VERSION" >&2; exit 1; }
 done
 [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "a version looks like 0.2.0" >&2; exit 1; }
+OUT=${TEST_RELEASE_DIR:-$APP/target/release-$VERSION}
+
+# With --sign-later, "sign-release.sh --wait" can be started at the same time
+# as this script: it asks for the password at once and signs the moment this
+# leaves BUILT_OK in $OUT (or gives up when it finds BUILD_FAILED there).
+OTHERS_PID=""
+finish() {
+    local status=$?
+    [ -z "$OTHERS_PID" ] || kill "$OTHERS_PID" 2>/dev/null || true
+    if [ $SIGN_LATER = 1 ] && [ $status != 0 ]; then
+        mkdir -p "$OUT" && echo "$status" > "$OUT/BUILD_FAILED"
+    fi
+}
+trap finish EXIT
+if [ $SIGN_LATER = 1 ]; then
+    rm -f "$OUT/BUILT_OK" "$OUT/BUILD_FAILED"
+fi
+if [ $SIGN_WINDOW = 1 ]; then
+    SIGN_COMMAND=$(mktemp -d)/sign-orien-wallet.command
+    printf '#!/bin/bash\nexec bash %q --wait %q %q\n' "$APP/sign-release.sh" "$VERSION" "$OUT" > "$SIGN_COMMAND"
+    chmod +x "$SIGN_COMMAND"
+    open -a Terminal "$SIGN_COMMAND"
+    echo "A Terminal window asks for the update key's password now; it signs when the builds finish."
+fi
 
 HOST=root@cyphers-vps
 WEB_ROOT=/var/www/orien.network
@@ -174,7 +206,6 @@ fi
 
 # Windows and Linux, built on their own machines at the same time as the Mac
 # copy, from exactly this source (the version just set included).
-OTHERS_PID=""
 OTHERS=$APP/target/others-$VERSION
 if [ -z "$WINDOWS$LINUX" ] && [ -f "$ROOT/private/wallet-builds.sh" ]; then
     rm -rf "$OTHERS" && mkdir -p "$OTHERS"
@@ -187,7 +218,6 @@ if [ -z "$WINDOWS$LINUX" ] && [ -f "$ROOT/private/wallet-builds.sh" ]; then
     echo "Building the Windows and Linux copies at the same time (log: $OTHERS/build.log)"
     bash "$ROOT/private/wallet-builds.sh" "$VERSION" "$OTHERS/source.tar" "$OTHERS" >"$OTHERS/build.log" 2>&1 &
     OTHERS_PID=$!
-    trap '[ -n "$OTHERS_PID" ] && kill "$OTHERS_PID" 2>/dev/null' EXIT
 fi
 
 echo "Building the Safari extension"
@@ -211,7 +241,6 @@ rustup target add $TARGET >/dev/null
     cargo tauri build --config "$SAFARI" ${TEST_CONFIG:+--config "$TEST_CONFIG"} ${TEST_CONFIG_NOKEY:+--config "$TEST_CONFIG_NOKEY"})
 
 BUNDLE=${CARGO_TARGET_DIR:-$TAURI/target}/release/bundle
-OUT=${TEST_RELEASE_DIR:-$APP/target/release-$VERSION}
 rm -rf "$OUT" && mkdir -p "$OUT"
 if [ -n "${TEST_NO_APPLE:-}" ]; then
     # Same RandomX JIT entitlement as a real build.
@@ -295,9 +324,11 @@ if [ -n "$LINUX" ]; then
 fi
 (cd "$OUT" && shasum -a 256 "${FILES[@]}" > SHA256SUMS)
 
- if [ $SIGN_LATER = 1 ]; then
-    (cd "$OUT" && shasum -a 256 "${FILES[@]}" > SHA256SUMS)
-    echo "Built in $OUT (not signed: run sign-release.sh $VERSION $OUT)"; cat "$OUT/SHA256SUMS"; exit 0
+if [ $SIGN_LATER = 1 ]; then
+    echo "Built in $OUT (not signed: run sign-release.sh $VERSION $OUT)"; cat "$OUT/SHA256SUMS"
+    # Last: a waiting sign-release.sh --wait starts signing on this.
+    echo "$VERSION" > "$OUT/BUILT_OK"
+    exit 0
 fi
 python3 - "$VERSION" "$MINIMUM" "$SIGNATURE" "$BASE_URL" "$OUT/latest.json" "$WINDOWS_SIGNATURE" "$LINUX_SIGNATURE" "$ANDROID_SIGNATURE" <<'PY'
 import json, sys, datetime

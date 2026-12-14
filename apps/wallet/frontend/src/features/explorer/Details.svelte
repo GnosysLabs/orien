@@ -136,7 +136,7 @@
 {/if}
 
 <style>
-  .title, .hash { display: flex; align-items: center; gap: 10px; padding: 22px 0; border-bottom: 1px solid var(--stroke); }
+  .title, .hash { display: flex; align-items: center; gap: 10px; padding-block: 22px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   h2 { font-size: 17px; font-weight: 540; letter-spacing: -.024em; }
   time, .hash p { color: var(--dim); font-size: 12px; }
   time { margin-right: auto; }

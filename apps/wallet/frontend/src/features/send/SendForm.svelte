@@ -55,7 +55,7 @@
 </fieldset>
 
 <style>
-  fieldset { min-inline-size: 0; margin: 15px 0 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--stroke); }
+  fieldset { min-inline-size: 0; margin: 15px calc(var(--gutter, 0px) * -1) 0; padding: 16px var(--gutter, 0px) 0; border: 0; border-top: 1px solid var(--stroke); }
   label { display: block; margin: 17px 0 7px; }
   .amount { display: flex; align-items: center; gap: 8px; min-height: 51px; padding: 4px 5px 4px 11px; border: 1px solid var(--stroke); border-radius: 8px; }
   .amount:focus-within { border-color: var(--accent); }

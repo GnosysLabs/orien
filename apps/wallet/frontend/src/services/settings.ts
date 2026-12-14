@@ -5,7 +5,7 @@ export type DeviceKey = 'lock' | 'sync' | 'login' | 'background' | 'awake' | 'up
   | 'received' | 'mining' | 'messages' | 'community' | 'developer';
 export type Update = { current?: boolean; failed?: boolean; version?: string; installed?: boolean };
 export type Device = Record<Exclude<DeviceKey, 'login'>, boolean> & {
-  systemAlerts?: boolean; login: boolean | null; version: string; live: boolean; update?: Update | null;
+  systemAlerts?: boolean; lockAvailable?: boolean; login: boolean | null; version: string; live: boolean; update?: Update | null;
 };
 export type Pairing = { token: string; emoji: string; wallets: { name: string; address: string }[] };
 export type Sent = { count: number };

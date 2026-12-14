@@ -368,7 +368,9 @@
 
         {:else if page === 'privacy' && device}
           <div class="group">
-            {@render preference('lock', 'Lock on startup', t('Require authentication when you open the app. You can lock the wallet manually at any time.'))}
+            {#if device.lockAvailable !== false}
+              {@render preference('lock', 'Lock on startup', t('Require authentication when you open the app. You can lock the wallet manually at any time.'))}
+            {/if}
             {#if approvalOwner && approval !== null}
               {#if approval}
                 {@const name = snapshot.walletName || t('Your wallet')}
@@ -376,7 +378,7 @@
                   ? format('For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.', name)
                   : !approval.windows
                     ? format('Send ORN from “{0}” with just Touch ID or your Mac password.', name)
-                    : format('Send ORN from “{0}” with just the Windows security prompt, even after restarting.', name)}
+                    : format('Send ORN from “{0}” without typing your wallet password, even after restarting.', name)}
                 {@render toggle('Remember wallet password', approving ? t('Saving…') : note,
                   approval.enabled, changeApproval, approving)}
               {:else}
@@ -476,13 +478,13 @@
   nav button :global(svg) { flex: none; }
   nav button:hover { color: var(--ink); background: var(--surface); }
   nav button.on { color: var(--ink); background: var(--selected); font-weight: 530; }
-  main { overflow-y: auto; padding: 26px clamp(22px, 4vw, 56px) 40px; }
-  .col { max-width: 640px; }
+  /* Text keeps the gutter; dividing lines reach both edges and the page uses the full width. */
+  main { overflow-y: auto; --gutter: clamp(22px, 4vw, 56px); padding: 26px var(--gutter) 40px; }
   .head { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; min-height: 30px; }
   h2 { margin-right: auto; font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
   .lede { color: var(--dim); line-height: 1.55; margin: 0 0 18px; max-width: 62ch; }
-  .group { border-top: 1px solid var(--stroke); margin-bottom: 26px; }
-  .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 10px 2px; text-align: left; color: var(--dim); border-bottom: 1px solid var(--stroke); }
+  .group { border-top: 1px solid var(--stroke); margin: 0 calc(var(--gutter, 0px) * -1) 26px; }
+  .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 10px var(--gutter, 0px); text-align: left; color: var(--dim); border-bottom: 1px solid var(--stroke); }
   button.row:hover { color: var(--ink); }
   .row .action { max-width: 48%; white-space: normal; height: auto; padding-block: 7px; }
   .row.off { opacity: .55; }

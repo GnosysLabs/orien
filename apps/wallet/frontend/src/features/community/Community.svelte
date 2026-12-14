@@ -230,7 +230,9 @@
   .layout { display: grid; position: relative; flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) clamp(280px, 25vw, 340px); }
   .narrow { grid-template-columns: minmax(0, 1fr); }
   main, aside { overflow-y: auto; overscroll-behavior: contain; min-width: 0; }
-  .stream { margin: auto; max-width: 720px; padding: 0 26px 60px; }
+  /* The feed runs edge to edge: dividers, tabs and the composer reach both column borders, text keeps the gutter. */
+  .stream { --gutter: 26px; padding: 0 var(--gutter) 60px; }
+  .stream > .tabs, .stream > :global(article) { margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); }
   aside { padding: 0 22px 32px; border-left: 1px solid var(--stroke); background: var(--panel); }
   .identity {
     position: relative; display: flex; align-items: center; gap: 14px;
@@ -259,7 +261,7 @@
   .narrow .up { right: 14px; }
   @media (max-width: 740px) {
     header { gap: 2px; padding: 0 8px; }
-    .stream { padding-inline: 15px; }
+    .stream { --gutter: 15px; }
     h1 { display: none; }
     .drag { flex: 0; }
   }

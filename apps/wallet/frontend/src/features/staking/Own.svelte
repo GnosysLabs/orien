@@ -138,10 +138,10 @@
 </section>
 
 <style>
-  .figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 14px 22px; padding: 22px 0; border-bottom: 1px solid var(--stroke); }
+  .figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 14px 22px; padding-block: 22px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   .figs span { display: block; color: var(--dim); font-size: 12px; }
   .figs b { display: block; margin-top: 4px; font-size: 21px; font-weight: 505; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
-  section { display: grid; gap: 8px; padding: 22px 0; border-bottom: 1px solid var(--stroke); }
+  section { display: grid; gap: 8px; padding-block: 22px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   h3 { margin: 0; font-size: 14px; font-weight: 560; }
   p { margin: 0; color: var(--dim); font-size: 12.5px; line-height: 1.55; }
   small { color: var(--dim); font-size: 12px; }

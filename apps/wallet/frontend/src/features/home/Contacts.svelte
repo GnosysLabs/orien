@@ -165,7 +165,7 @@
   input, input:focus-visible { min-width: 0; flex: 1; font-size: 13px; color: var(--ink); outline: none; }
   h3 { color: var(--dim); font-size: 12px; font-weight: 500; margin: 20px 0 4px; }
   h3 span { margin-left: 4px; }
-  .row { border-bottom: 1px solid var(--divider); }
+  .row { border-bottom: 1px solid var(--divider); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   .person { flex: 1; min-height: 44px; text-align: left; justify-content: space-between; padding: 10px 0; min-width: 0; }
   .label { min-width: 0; flex: 1; }
   strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 490; color: var(--ink); margin-bottom: 3px; }
