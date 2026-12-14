@@ -608,7 +608,7 @@ mod tests {
     #[test]
     fn iphone_paths_from_an_old_app_folder_are_found() {
         let dir = std::env::temp_dir().join(format!("orien-moved-test-{}", std::process::id()));
-        let root = dir.join("network.orien.wallet");
+        let root = dir.join(REAL_FOLDER);
         fs::create_dir_all(root.join("wallets")).unwrap();
         fs::create_dir_all(dir.join("orien")).unwrap();
         let shared = dir.join("orien/wallet");
