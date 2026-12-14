@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { additionalLabels } from '../src/additions.ts';
 import { labels, type Pack } from '../src/labels.ts';
+import { lookWords } from '../src/features/looks/looks.ts';
 
 const shared = resolve(import.meta.dirname, '../../ui/lang');
 const desktop = resolve(import.meta.dirname, '../src/locales');
@@ -20,6 +21,15 @@ export function readPacks(): Record<string, Pack> {
     const { code, native } = raw._meta;
     const pattern = (source: string) => raw._patterns?.find(([key]: string[]) => key === source)?.[1];
     const strings: Pack['labels'] = {};
+    // The Rays shop's items, groups, tabs and slots, from their own file per language.
+    const looks: Record<string, string> = {};
+    if (code !== 'en') {
+      const words = JSON.parse(readFileSync(resolve(desktop, 'looks', file), 'utf8'));
+      for (const word of lookWords) {
+        if (typeof words[word] !== 'string' || !words[word].trim()) throw new Error(`Missing ${code} shop word for "${word}"`);
+        looks[word] = words[word];
+      }
+    }
     if (code !== 'en') {
       const guide = raw._guides;
       const dictionary = {
@@ -79,7 +89,7 @@ export function readPacks(): Record<string, Pack> {
         strings[key] = value;
       }
     }
-    packs[code] = { name: native, labels: strings, behind: pattern('^Behind (.+)$') ?? 'Behind {0}' };
+    packs[code] = { name: native, labels: strings, looks, behind: pattern('^Behind (.+)$') ?? 'Behind {0}' };
   }
   return packs;
 }

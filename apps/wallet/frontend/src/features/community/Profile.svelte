@@ -18,7 +18,7 @@
   let { profile, social, details = false, mini = false }: { profile: Profile; social?: Social; details?: boolean; mini?: boolean } = $props();
   const manageWallets = useWalletSettings();
   const f = feed();
-  const { t } = display();
+  const { t, format } = display();
   const p = $derived(profile.account);
   const wallets = $derived(profile.wallets.filter(w => /^[0-9a-f]{64}$/i.test(w.address)));
   const verified = $derived(wallets.map(w => w.address.toLowerCase()));
@@ -65,7 +65,7 @@
           <button class="action" onclick={() => { if (f.verify(false)) f.actions.message({person:p}); }}>{t('Message')}</button>
         {/if}
         {#if !mini && f.rays?.active}
-          <button class="action" title="Buy {p.name} something from the Rays shop" onclick={() => f.openShop(p)}>Gift</button>
+          <button class="action" title={format('Buy {0} something from the Rays shop', p.name)} onclick={() => f.openShop(p)}>{t('Gift')}</button>
         {/if}
         <button class="icon" aria-label={t('More')} onclick={() => f.dialog = {kind:'moderate', person:p}}><Ellipsis size={16}/></button>
       {:else}

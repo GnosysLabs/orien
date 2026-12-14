@@ -18,7 +18,7 @@
   let { items, gift, close, done }: {
     items: (Item & { price: number })[]; gift?: Person; close: () => void; done: (order: ShopOrder) => void;
   } = $props();
-  const { t, settings } = display();
+  const { t, tr, format, lookName, settings } = display();
   const f = feed();
   const basket = untrack(() => items);
   const to = untrack(() => gift);
@@ -46,15 +46,15 @@
   async function pay() {
     const paying = payment, account = wallet;
     if (stage !== 'review' || !paying) return;
-    if (!stillCurrent(account, paying)) { payment = undefined; error = 'Wallet details changed. Review again.'; return; }
+    if (!stillCurrent(account, paying)) { payment = undefined; error = t('Wallet details changed. Review again.'); return; }
     stage = 'paying';
     error = '';
     try {
       const receipt = await account!.payments.submit(paying.owner, paying.review);
-      if (!matches(paying, receipt)) throw 'Couldn’t match the receipt to this order. Check Activity before paying again.';
+      if (!matches(paying, receipt)) throw t('Couldn’t match the receipt to this order. Check Activity before paying again.');
     } catch (e) {
       stage = 'unknown';
-      error = typeof e === 'string' ? e : 'Result unknown. Check Activity before paying again.';
+      error = typeof e === 'string' ? e : t('Result unknown. Check Activity before paying again.');
       return;
     } finally { f.client.refreshAfterTip?.(); }
     stage = 'settling';
@@ -74,7 +74,7 @@
 
 {#snippet foot()}
   {#if stage === 'review' && payment && !error}
-    <button class="action primary" onclick={pay}>Pay {ornText(payment.total)} ORN</button>
+    <button class="action primary" onclick={pay}>{format('Pay {0} ORN', ornText(payment.total))}</button>
     <button class="action" onclick={close}>{t('Cancel')}</button>
   {:else if stage === 'review' && error && !payment}
     <button class="action primary" onclick={prepare}>{t('Try again')}</button>
@@ -84,14 +84,15 @@
   {/if}
 {/snippet}
 
-<Modal title={stage === 'settling' || stage === 'late' ? 'Payment sent' : 'Pay with ORN'}
-  subtitle={stage === 'review' && payment ? 'Check the details, then confirm.' : undefined}
+<Modal title={stage === 'settling' || stage === 'late' ? t('Payment sent') : t('Pay with ORN')}
+  subtitle={stage === 'review' && payment ? t('Check the details, then confirm.') : undefined}
   {close} busy={stage === 'paying'} submit={stage === 'review' && payment ? pay : undefined} footer={foot}>
   <div class="hero" class:waiting={stage === 'settling'}>
     <strong>{whole.format(cost)}</strong><span>ORN</span>
   </div>
   {#if to}
-    <p class="for"><Avatar name={to.name} file={to.picture} look={to.look} load={f.picture} size={22}/>A gift for <b>{to.name}</b></p>
+    {@const [before, after] = t('A gift for {0}').split('{0}')}
+    <p class="for"><Avatar name={to.name} file={to.picture} look={to.look} load={f.picture} size={22}/>{before}<b>{to.name}</b>{after}</p>
   {/if}
   <!-- What it buys, then what it costs: one run of hairlines, edge to edge. -->
   <div class="lines">
@@ -100,36 +101,36 @@
         {@const given = stage !== 'loading' && (to ?? f.you)}
         <li>
           <span class="thumb">{#if given}<Sample {item} name={given.name} picture={given.picture} load={f.picture} size={30} text="Aa"/>{/if}</span>
-          <span class="grow"><b>{item.label}</b><small>{slotName[item.slot]}</small></span>
-          <span class="price">{item.price} ORN</span>
+          <span class="grow"><b>{lookName(item.label)}</b><small>{lookName(slotName[item.slot])}</small></span>
+          <span class="price">{format('{0} ORN', item.price)}</span>
         </li>
       {/each}
     </ul>
     {#if stage === 'review' && payment && wallet && !error}
       <dl>
-        <div><dt>To</dt><dd class="who" title={payment.review.to}><Ray size={15}/>Orien Rays<code>{shortAddress(payment.review.to)}</code></dd></div>
+        <div><dt>{t('To')}</dt><dd class="who" title={payment.review.to}><Ray size={15}/>Orien Rays<code>{shortAddress(payment.review.to)}</code></dd></div>
         <div><dt>{t('From')}</dt><dd class="who" title={wallet.owner}>{wallet.name || t('Wallet')}<code>{settings.hidden || !wallet.balance ? shortAddress(wallet.owner) : ornText(wallet.balance) + ' ORN'}</code></dd></div>
-        <div><dt>Network fee</dt><dd>{payment.review.fee} ORN</dd></div>
-        <div class="total"><dt>{t('Total')}</dt><dd>{payment.total} ORN</dd></div>
+        <div><dt>{t('Network fee')}</dt><dd>{format('{0} ORN', payment.review.fee)}</dd></div>
+        <div class="total"><dt>{t('Total')}</dt><dd>{format('{0} ORN', payment.total)}</dd></div>
       </dl>
     {/if}
   </div>
 
   {#if stage === 'settling'}
-    <p class="status" role="status"><span class="pulse" aria-hidden="true"></span>Waiting for the network to show your payment. Usually under a minute; your items arrive even if you close this.</p>
+    <p class="status" role="status"><span class="pulse" aria-hidden="true"></span>{t('Waiting for the network to show your payment. Usually under a minute; your items arrive even if you close this.')}</p>
   {:else if stage === 'late'}
-    <p class="status" role="status">The network hasn’t shown your payment yet. Your items arrive as soon as it does. Don’t pay again.</p>
+    <p class="status" role="status">{t('The network hasn’t shown your payment yet. Your items arrive as soon as it does. Don’t pay again.')}</p>
   {:else if stage === 'unknown'}
-    <p class="alert" role="alert">{error}</p>
-    <p class="fine">Check Activity and any pending payments in Send before trying again.</p>
+    <p class="alert" role="alert">{tr(error)}</p>
+    <p class="fine">{t('Check Activity and any pending payments in Send before trying again.')}</p>
   {:else if error}
-    <p class="alert" role="alert">{error}</p>
+    <p class="alert" role="alert">{tr(error)}</p>
   {:else if payment && wallet}
-    <p class="fine">Orien Rays is the wallet that pays Rays cash outs. This payment can’t be reversed, but if an item can’t be given, its ORN comes back.</p>
+    <p class="fine">{t('Orien Rays is the wallet that pays Rays cash outs. This payment can’t be reversed, but if an item can’t be given, its ORN comes back.')}</p>
   {:else}
     <p class="status" role="status">{t('Loading…')}</p>
   {/if}
-  {#if stage === 'paying'}<p class="status" role="status">Waiting for confirmation. Don’t pay again.</p>{/if}
+  {#if stage === 'paying'}<p class="status" role="status">{t('Waiting for confirmation. Don’t pay again.')}</p>{/if}
 </Modal>
 
 <style>
