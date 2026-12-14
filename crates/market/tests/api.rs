@@ -2205,7 +2205,7 @@ async fn an_order_is_closed_only_on_two_no_account_reads_30_s_apart_and_a_filled
     // deadline, but its secret never got out: not counted done.
     book.set_clock(t + 60);
     let _ = settle_once(&book.market.app).unwrap();
-    assert_eq!(order_state(), "cancelled");
+    assert_eq!(order_state(), "closing", "a part is undecided: not final yet");
     assert_eq!(book.state(part), "filled", "no evidence it was sold");
     assert!(book.chain.paid.lock().unwrap().is_empty() && book.payments.claimed_locks.lock().unwrap().is_empty());
 }
@@ -2415,14 +2415,18 @@ async fn an_order_closed_with_an_undecided_last_part_becomes_done_once_that_part
     let slot = book.chain.orders.lock().unwrap()[&book.order_pk].parts.iter().find(|p| p.index == index).unwrap().slot;
     book.chain.claim(&book.order_pk, slot, &[0x33u8; 32], &[0x22u8; 32], &book.secrets[index as usize]).unwrap();
     assert!(!book.chain.orders.lock().unwrap().contains_key(&book.order_pk));
-    // Closed while Orien can't be read: the part is undecided, so cancelled.
+    // Closed while Orien can't be read: the part is undecided, so closing.
     *book.payments.locks_unreadable.lock().unwrap() = true;
     let _ = settle_once(&book.market.app).unwrap();
     *book.chain.clock.lock().unwrap() += 30;
     let _ = settle_once(&book.market.app).unwrap();
     let order = || store_for_tests(&book.market.app, |s| s.book_order(book.order_id).unwrap().unwrap());
     assert_eq!(book.state(part), "filled");
-    assert_eq!((order().state.as_str(), order().orn_left), ("cancelled", 1000 * BOOK_ORN), "nothing proven bought yet");
+    assert_eq!((order().state.as_str(), order().orn_left), ("closing", 1000 * BOOK_ORN), "nothing proven bought yet");
+    let (_, mine) = book.market.ask("GET", "/api/market/books/mine", Some(&book_buyer(&book)), None).await;
+    assert!(mine["orders"].as_array().unwrap().iter().any(|o| o["id"] == book.order_id && o["state"] == "closing"), "{mine}");
+    let (status, _) = book.reserve(&book.maya, 0x33, 400 * BOOK_ORN).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "never reserved while closing");
     // Orien shows the secret out: the part is done, and so is the order.
     *book.payments.locks_unreadable.lock().unwrap() = false;
     let _ = settle_once(&book.market.app).unwrap();
