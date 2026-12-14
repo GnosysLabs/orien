@@ -326,6 +326,24 @@ impl Profile {
         })
     }
 
+    /// For tests on a network of their own (`exchange_cmd::e2e`): the wallet
+    /// in `file`, kept in `root`, on the network `genesis` describes.
+    #[cfg(test)]
+    pub fn for_tests(root: &Path, file: &Path, genesis: Genesis) -> Result<Self> {
+        let (id, next) = Wallet::peek(file).map_err(|_| "profile")?;
+        let address = id.to_string();
+        let summary = WalletSummary {
+            shared: false,
+            solana_address: Self::cached_address(root, &address),
+            address: address.clone(),
+            name: "Wallet".into(),
+            icon: None,
+            next,
+            file: file.to_owned(),
+        };
+        Ok(Self { address: id, next, file: file.to_owned(), name: "Wallet".into(), wallets: vec![summary], root: root.to_owned(), genesis })
+    }
+
     /// The wallet's next order number as last read from disk.
     pub fn next(&self) -> u64 {
         self.next

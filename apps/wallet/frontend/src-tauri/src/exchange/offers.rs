@@ -648,6 +648,9 @@ pub fn plan(offers: &[Ask], by: By, amount: u64, limit: Option<u64>) -> Plan {
                     while shrunk > 0 && spend(shrunk) > allowed {
                         shrunk -= 1;
                     }
+                    // What is left of the amount is under the smallest
+                    // part this offer sells: said as "small", not "book".
+                    too_small |= shrunk < part;
                     part = shrunk.min(part);
                 }
             } else if paid < MIN_LAMPORTS {

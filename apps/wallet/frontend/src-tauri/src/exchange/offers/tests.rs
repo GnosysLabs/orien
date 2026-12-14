@@ -71,6 +71,15 @@ fn a_plan_honours_the_limit_the_smallest_part_and_five_offers() {
     assert_eq!(small.parts, vec![(1, 12 * ORN_UNIT)]);
     assert_eq!(small.why, Some("small"));
     assert_eq!(plan(&two, By::Sol, 10_522_000, None).why, None, "nothing said when all is bought");
+    // 12 ORN whole and most of a 472.85 ORN offer: the rest would leave it
+    // under 0.01 SOL, so it is "small" too, never "no more offers".
+    let big = [ask(1, 12 * ORN_UNIT, 10_522_000, false), ask(2, 47_285 * ORN_UNIT / 100, 940_000_000, false)];
+    for (by, amount) in [(By::Sol, 10_522_000 + 935_000_000), (By::Orn, 484 * ORN_UNIT)] {
+        let most = plan(&big, by, amount, None);
+        assert_eq!(most.parts.len(), 2, "{by:?}");
+        assert!(most.parts[1].1 < 47_285 * ORN_UNIT / 100);
+        assert_eq!(most.why, Some("small"), "{by:?}");
+    }
     // Under 0.01 SOL of an offer is no part; nothing is planned.
     assert!(plan(&offers, By::Orn, ORN_UNIT / 20, None).parts.is_empty());
     // Every part is worth at least the smallest swap, and leaves as much (or is the whole).

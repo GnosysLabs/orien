@@ -26,7 +26,8 @@ struct Approved {
     password: Option<String>,
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
+// Tests never reach the Keychain: approvals keep the password in the file.
 const KEYCHAIN_SERVICE: &str = "network.orien.wallet.offer";
 
 fn file(dir: &Path) -> PathBuf {
@@ -58,7 +59,7 @@ fn load(dir: &Path) -> BTreeMap<String, Approved> {
         // The Keychain item moves first, and the old one goes only once the
         // copy reads back the same. Unreadable now (a locked Keychain): the
         // approval stays as it was, to be moved on a later try.
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
         match security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, &old) {
             Ok(password) => {
                 let copied = security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, &new, &password).is_ok()
@@ -80,7 +81,7 @@ fn load(dir: &Path) -> BTreeMap<String, Approved> {
         changed = true;
     }
     // Kept in the file by an earlier iPhone copy: moved into the Keychain.
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
     for (key, approved) in all.iter_mut() {
         if let Some(password) = approved.password.as_deref() {
             if security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, key, password.as_bytes()).is_ok() {
@@ -107,17 +108,17 @@ fn save(dir: &Path, all: &BTreeMap<String, Approved>) {
 /// Keychain reads of this run, so a step or poll asks the Keychain once per
 /// offer, not every time. None is cached too (nothing is kept there). Kept
 /// ten minutes at most, and wiped from memory when dropped.
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
 static READ: std::sync::Mutex<Option<BTreeMap<String, (Option<Wiped>, std::time::Instant)>>> = std::sync::Mutex::new(None);
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
 const KEPT_FOR: std::time::Duration = std::time::Duration::from_secs(600);
 
 /// A password held in memory, overwritten with zeros when dropped.
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
 struct Wiped(String);
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
 impl Drop for Wiped {
     fn drop(&mut self) {
         // SAFETY: zero bytes are valid UTF-8, and the string is dropped next.
@@ -125,7 +126,7 @@ impl Drop for Wiped {
     }
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
 fn read_cached(offer: &str) -> Option<String> {
     let mut guard = READ.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let cache = guard.get_or_insert_with(BTreeMap::new);
@@ -151,7 +152,7 @@ fn read_cached(offer: &str) -> Option<String> {
     }
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
 fn drop_cached(offer: &str) {
     if let Some(cache) = READ.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_mut() {
         cache.remove(offer);
@@ -163,7 +164,7 @@ fn drop_cached(offer: &str) {
 pub fn approve(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option<&str>) {
     let mut all = load(dir);
     let key = slot(offer, wallet);
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
     let kept = {
         if let Some(password) = password {
             let _ = security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, &key, password.as_bytes());
@@ -171,7 +172,7 @@ pub fn approve(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option
         drop_cached(&key);
         None
     };
-    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    #[cfg(any(test, not(any(target_os = "macos", target_os = "ios"))))]
     let kept = password.map(str::to_string);
     all.insert(key, Approved { orn, wallet: wallet.to_path_buf(), password: kept });
     save(dir, &all);
@@ -186,11 +187,11 @@ pub fn approved(dir: &Path, offer: i64, orn: u64, wallet: &Path) -> Option<Optio
     if approved.orn < orn || approved.wallet != wallet {
         return None;
     }
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
     {
         Some(read_cached(&key).or(approved.password))
     }
-    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    #[cfg(any(test, not(any(target_os = "macos", target_os = "ios"))))]
     Some(approved.password)
 }
 
@@ -215,7 +216,7 @@ fn forget_slot(dir: &Path, key: &str) {
     if all.remove(key).is_some() {
         save(dir, &all);
     }
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
     {
         let _ = security_framework::passwords::delete_generic_password(KEYCHAIN_SERVICE, key);
         drop_cached(key);

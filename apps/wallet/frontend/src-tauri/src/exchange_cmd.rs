@@ -37,6 +37,18 @@ type Result<T> = std::result::Result<T, String>;
 
 struct Session(Network);
 
+/// What the exchange commands reach the Market through: the signed-in
+/// session, or a stand-in on a test network (`e2e`).
+pub(crate) trait Board: Market + Send {
+    fn signed_in(&self) -> bool;
+}
+
+impl Board for Session {
+    fn signed_in(&self) -> bool {
+        self.0.signed_in()
+    }
+}
+
 /// Said when the Market couldn't be asked, or its answer was lost.
 pub const UNREACHED: &str = "Orien Network can't be reached. Check your internet connection.";
 
@@ -267,21 +279,21 @@ impl Orien for Ledger<'_> {
 /// What every command runs with: this wallet's profile, the Market and Solana.
 struct Context {
     profile: Profile,
-    market: Session,
+    market: Box<dyn Board>,
     sol: Solana,
     cluster: &'static str,
 }
 
 impl Context {
     fn env(&self) -> Env<'_> {
-        Env { dir: &self.profile.root, sol: &self.sol, cluster: self.cluster, market: &self.market }
+        Env { dir: &self.profile.root, sol: &self.sol, cluster: self.cluster, market: &*self.market }
     }
 }
 
 fn context(app: &AppHandle, generation: u64, owner: &str) -> Result<Context> {
     let profile = payments::current(app, generation, owner)?;
     let cluster = exchange::cluster();
-    Ok(Context { market: Session(Network::new(app).map_err(str::to_string)?), sol: exchange::solana_for(cluster), cluster, profile })
+    Ok(Context { market: Box::new(Session(Network::new(app).map_err(str::to_string)?)), sol: exchange::solana_for(cluster), cluster, profile })
 }
 
 
@@ -509,8 +521,8 @@ pub struct Book {
     filler: Option<String>,
 }
 
-fn read_book(session: &Session, owner: &str) -> Result<Book> {
-    let list = answer(session.0.request("GET", "swaps?coins=sol&sides=buy").call())?;
+fn read_book(session: &dyn Board, owner: &str) -> Result<Book> {
+    let list = session.board_get("swaps?coins=sol&sides=buy")?;
     let offers = list["offers"]
         .as_array()
         .map(|all| {
@@ -540,7 +552,7 @@ fn read_book(session: &Session, owner: &str) -> Result<Book> {
     let filler = list["book_filler"].as_str().map(str::to_string);
     Ok(Book {
         open: true,
-        signed_in: session.0.signed_in(),
+        signed_in: session.signed_in(),
         sol_usd: list["solana"]["usd"].as_f64(),
         max_order_sol: exchange::show_sol(list["max_order_lamports"].as_u64().unwrap_or(exchange::MAX_ORDER_LAMPORTS)),
         min_part_sol: exchange::show_sol(orien_swap::book::MIN_PART),
@@ -681,12 +693,31 @@ fn step_locked(app: &AppHandle, owner: &str) -> Result<Mine> {
     let root = app.path().data_dir().map_err(|_| "profile")?.join(crate::profile::FOLDER);
     let profile = Profile::open(&root, Some(owner)).map_err(|_| "The selected wallet is no longer available.".to_string())?;
     let cluster = exchange::cluster();
-    let ctx = Context { market: Session(Network::new(app).map_err(str::to_string)?), sol: exchange::solana_for(cluster), cluster, profile };
+    let ctx = Context { market: Box::new(Session(Network::new(app).map_err(str::to_string)?)), sol: exchange::solana_for(cluster), cluster, profile };
     step_with(app, ctx, u64::MAX, owner)
 }
 
 fn step_with(app: &AppHandle, ctx: Context, generation: u64, owner: &str) -> Result<Mine> {
     LAST_STEP.store(exchange::now(), std::sync::atomic::Ordering::Relaxed);
+    let stepped = step_core(&ctx, generation, owner)?;
+    tell(app, &ctx.profile.root, owner, &stepped.orders, stepped.board_read);
+    *LATEST.lock().unwrap_or_else(|e| e.into_inner()) = Some((owner.to_string(), stepped.signed_in, stepped.orders.clone()));
+    LAST_STEP.store(exchange::now(), std::sync::atomic::Ordering::Relaxed);
+    Ok(Mine { signed_in: stepped.signed_in, orders: stepped.orders, recovered: stepped.recovered })
+}
+
+/// What one step of a wallet found.
+pub(crate) struct Stepped {
+    pub orders: Vec<View>,
+    pub signed_in: bool,
+    pub board_read: bool,
+    pub recovered: Option<exchange::Recovered>,
+}
+
+/// One step of everything this wallet has on the exchange, as the app runs
+/// it every few seconds: the buy orders and sales, stranded SOL, payments
+/// and locks waiting on an approval kept, and the swap board's offers.
+fn step_core(ctx: &Context, generation: u64, owner: &str) -> Result<Stepped> {
     let owner = owner.to_string();
     let client = ctx.profile.client();
     client.follow();
@@ -762,20 +793,17 @@ fn step_with(app: &AppHandle, ctx: Context, generation: u64, owner: &str) -> Res
     let all = if locked || all.iter().any(|o| o.self_pay && o.stage == OrderStage::Funding) { exchange::load(&ctx.profile.root) } else { all };
     let recovered = exchange::take_recovered(&ctx.profile.root, &owner);
     let mut orders = mine(&ctx, &owner, all);
-    let signed_in = ctx.market.0.signed_in();
+    let signed_in = ctx.market.signed_in();
     let mut board_read = false;
     // Sell offers and SOL swaps move along too; nothing here signs.
     if signed_in
-        && let Ok(stepped) = offers::step(&env, &ledger, &owner, &ctx.profile.file, None, Some(&|password: Option<&str>| open_granted(&ctx, &client, password)))
+        && let Ok(stepped) = offers::step(&env, &ledger, &owner, &ctx.profile.file, None, Some(&|password: Option<&str>| open_granted(ctx, &client, password)))
     {
         board_read = stepped.board_problem.is_none();
         orders.extend(stepped.views);
         orders.sort_by_key(|o| std::cmp::Reverse(o.created));
     }
-    tell(app, &ctx.profile.root, &owner, &orders, board_read);
-    *LATEST.lock().unwrap_or_else(|e| e.into_inner()) = Some((owner.clone(), signed_in, orders.clone()));
-    LAST_STEP.store(exchange::now(), std::sync::atomic::Ordering::Relaxed);
-    Ok(Mine { signed_in, orders, recovered })
+    Ok(Stepped { orders, signed_in, board_read, recovered })
 }
 
 /// The engine's sentences in the person's language, as the window sent them
@@ -1013,8 +1041,8 @@ pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: S
         let ctx = context(app, generation, &owner)?;
         let orn = money::read(&orn)?;
         let lamports = exchange::read_sol(&sol)?;
-        let book = read_book(&ctx.market, &owner)?;
-        if !ctx.market.0.signed_in() {
+        let book = read_book(&*ctx.market, &owner)?;
+        if !ctx.market.signed_in() {
             return Err("signed-out".into());
         }
         let filler = book.filler.ok_or("The Market has no order book open right now.")?;
@@ -1025,33 +1053,39 @@ pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: S
             &format!("place a buy order for {} ORN at {} SOL", money::show(orn as i128), exchange::show_sol(lamports)),
             password,
         )?;
-        scan_quietly(&ctx, &owner, generation, &wallet);
-        // Refunds go to this wallet's own Solana address, and it pays the
-        // order from its balance at once (1.x): nothing to send by hand.
-        let (refund, own) = own_sol(&ctx.profile, &wallet);
-        let keys = |i: u32| wallet.order_key(i);
-        let id = exchange::create_buy_order(
-            &ctx.env(),
-            &NewBuy {
-                owner: &owner,
-                wallet_file: &ctx.profile.file,
-                orn,
-                lamports,
-                refund: &refund,
-                filler: &filler,
-                order_key: &keys,
-                authority: wallet.solana_secret(),
-                own: Some(own),
-            },
-        )?;
-        // Approved now for paying it from this wallet later, as for a take:
-        // a payment that didn't go is tried again by the steps unattended.
-        if let Some(index) = exchange::load(&ctx.profile.root).iter().find(|o| o.id == id).and_then(|o| o.key_index) {
-            approval::approve(&ctx.profile.root, exchange::order_approval(index, &ctx.profile.file), 0, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
-        }
-        Ok(json!({ "id": id }))
+        buy_with(&ctx, &owner, generation, &wallet, used.as_ref().map(|p| p.as_str()), orn, lamports, &filler)
     })
     .await
+}
+
+/// `exchange_buy` once the wallet is open.
+#[allow(clippy::too_many_arguments)]
+fn buy_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet, used: Option<&str>, orn: u64, lamports: u64, filler: &str) -> Result<Value> {
+    scan_quietly(ctx, owner, generation, wallet);
+    // Refunds go to this wallet's own Solana address, and it pays the
+    // order from its balance at once (1.x): nothing to send by hand.
+    let (refund, own) = own_sol(&ctx.profile, wallet);
+    let keys = |i: u32| wallet.order_key(i);
+    let id = exchange::create_buy_order(
+        &ctx.env(),
+        &NewBuy {
+            owner,
+            wallet_file: &ctx.profile.file,
+            orn,
+            lamports,
+            refund: &refund,
+            filler,
+            order_key: &keys,
+            authority: wallet.solana_secret(),
+            own: Some(own),
+        },
+    )?;
+    // Approved now for paying it from this wallet later, as for a take:
+    // a payment that didn't go is tried again by the steps unattended.
+    if let Some(index) = exchange::load(&ctx.profile.root).iter().find(|o| o.id == id).and_then(|o| o.key_index) {
+        approval::approve(&ctx.profile.root, exchange::order_approval(index, &ctx.profile.file), 0, &ctx.profile.file, used);
+    }
+    Ok(json!({ "id": id }))
 }
 
 /// Runs this wallet's steps with the wallet's signing at hand, until
@@ -1090,17 +1124,11 @@ pub async fn exchange_sell(
     newest_wallet(&app).await?;
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
-        if !ctx.market.0.signed_in() {
+        if !ctx.market.signed_in() {
             return Err("signed-out".into());
         }
         let units = money::read(&orn)?;
-        // The order's details come from the Market's own list, not the window.
-        let list = answer(ctx.market.0.request("GET", "swaps?coins=sol&sides=buy").call())?;
-        let offer = list["offers"]
-            .as_array()
-            .and_then(|all| all.iter().find(|o| o["id"].as_i64() == Some(server_id) && o["book"].as_bool() == Some(true)))
-            .ok_or("That buy order is no longer open.")?
-            .clone();
+        let offer = book_offer(&ctx, server_id)?;
         let _writer = payments::writer(&ctx.profile)?;
         let (wallet, used) = unlocked_in(
             app,
@@ -1110,36 +1138,53 @@ pub async fn exchange_sell(
             password,
             batch.as_deref(),
         )?;
-        scan_quietly(&ctx, &owner, generation, &wallet);
-        // Paid to this wallet's own Solana address, as in 1.x.
-        let (payout, _) = own_sol(&ctx.profile, &wallet);
-        let client = ctx.profile.client();
-        client.follow();
-        let id = {
-            let ledger = Ledger::new(&client, &ctx.profile, None);
-            exchange::fill_book_order(
-                &ctx.env(),
-                &ledger,
-                &owner,
-                &ctx.profile.file,
-                server_id,
-                offer["order_pubkey"].as_str().unwrap_or_default(),
-                units,
-                offer["buyer_orien"].as_str().unwrap_or_default(),
-                offer["seller_name"].as_str().map(str::to_string),
-                &payout,
-            )?
-        };
-        // Approved now for locking the ORN later too (1.x): a lock that
-        // couldn't go in time is finished by the steps, with no click.
-        approval::approve(&ctx.profile.root, exchange::sale_approval(&id), 0, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
-        if let Some(batch) = batch.as_deref().filter(|b| !b.is_empty()) {
-            exchange::news::record_batch(&ctx.profile.root, &id, batch);
-        }
-        let shown = drive(&ctx, &owner, wallet, &id)?;
-        Ok(json!({ "id": id, "order": shown }))
+        sell_with(&ctx, &owner, generation, wallet, used.as_ref().map(|p| p.as_str()), &offer, server_id, units, batch.as_deref())
     })
     .await
+}
+
+/// Buy order `server_id` as the Market lists it: the order's details come
+/// from the Market's own list, not the window.
+fn book_offer(ctx: &Context, server_id: i64) -> Result<Value> {
+    let list = ctx.market.board_get("swaps?coins=sol&sides=buy")?;
+    Ok(list["offers"]
+        .as_array()
+        .and_then(|all| all.iter().find(|o| o["id"].as_i64() == Some(server_id) && o["book"].as_bool() == Some(true)))
+        .ok_or("That buy order is no longer open.")?
+        .clone())
+}
+
+/// `exchange_sell` once the wallet is open (it holds the writer).
+#[allow(clippy::too_many_arguments)]
+fn sell_with(ctx: &Context, owner: &str, generation: u64, wallet: Wallet, used: Option<&str>, offer: &Value, server_id: i64, units: u64, batch: Option<&str>) -> Result<Value> {
+    scan_quietly(ctx, owner, generation, &wallet);
+    // Paid to this wallet's own Solana address, as in 1.x.
+    let (payout, _) = own_sol(&ctx.profile, &wallet);
+    let client = ctx.profile.client();
+    client.follow();
+    let id = {
+        let ledger = Ledger::new(&client, &ctx.profile, None);
+        exchange::fill_book_order(
+            &ctx.env(),
+            &ledger,
+            owner,
+            &ctx.profile.file,
+            server_id,
+            offer["order_pubkey"].as_str().unwrap_or_default(),
+            units,
+            offer["buyer_orien"].as_str().unwrap_or_default(),
+            offer["seller_name"].as_str().map(str::to_string),
+            &payout,
+        )?
+    };
+    // Approved now for locking the ORN later too (1.x): a lock that
+    // couldn't go in time is finished by the steps, with no click.
+    approval::approve(&ctx.profile.root, exchange::sale_approval(&id), 0, &ctx.profile.file, used);
+    if let Some(batch) = batch.filter(|b| !b.is_empty()) {
+        exchange::news::record_batch(&ctx.profile.root, &id, batch);
+    }
+    let shown = drive(ctx, owner, wallet, &id)?;
+    Ok(json!({ "id": id, "order": shown }))
 }
 
 /// Finishes a sale that stopped at the approval: locks the ORN. Approved
@@ -1228,11 +1273,11 @@ pub struct OfferView {
 }
 
 /// The open sell offers (asks) for SOL, as (view, ask for planning).
-fn read_offers(session: &Session) -> Result<Vec<(OfferView, offers::Ask)>> {
-    let list = answer(session.0.request("GET", "swaps?coins=sol&sides=sell").call())?;
+fn read_offers(session: &dyn Board) -> Result<Vec<(OfferView, offers::Ask)>> {
+    let list = session.board_get("swaps?coins=sol&sides=sell")?;
     // The offers of this account: the list names sellers by account, not by wallet.
-    let mine_ids: Vec<i64> = if session.0.signed_in() {
-        answer(session.0.request("GET", "swaps/mine").call())
+    let mine_ids: Vec<i64> = if session.signed_in() {
+        session.board_get("swaps/mine")
             .ok()
             .and_then(|m| {
                 m["swaps"].as_array().map(|all| {
@@ -1291,7 +1336,7 @@ pub async fn exchange_post_offer(app: AppHandle, generation: u64, owner: String,
     newest_wallet(&app).await?;
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
-        if !ctx.market.0.signed_in() {
+        if !ctx.market.signed_in() {
             return Err("signed-out".into());
         }
         let (units, lamports) = (money::read(&orn)?, exchange::read_sol(&sol)?);
@@ -1303,16 +1348,20 @@ pub async fn exchange_post_offer(app: AppHandle, generation: u64, owner: String,
             &format!("offer {} ORN for {} SOL", money::show(units as i128), exchange::show_sol(lamports)),
             password,
         )?;
-        scan_quietly(&ctx, &owner, generation, &wallet);
-        // Paid to this wallet's own Solana address, as in 1.x.
-        let (payout, _) = own_sol(&ctx.profile, &wallet);
-        // Approved here once, as in 1.x: later steps of this offer (locking
-        // the ORN when someone takes it) go ahead with this approval.
-        let kept_password = used.as_ref().map(|p| p.to_string());
-        let approve = |offer: i64, total: u64| approval::approve(&ctx.profile.root, offer, total, &ctx.profile.file, kept_password.as_deref());
-        offers::post_offer(&ctx.env(), &owner, &ctx.profile.file, units, lamports, &payout, &approve).map(|_| ())
+        post_offer_with(&ctx, &owner, generation, &wallet, used.as_ref().map(|p| p.as_str()), units, lamports).map(|_| ())
     })
     .await
+}
+
+/// `exchange_post_offer` once the wallet is open: the offer's number.
+fn post_offer_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet, used: Option<&str>, units: u64, lamports: u64) -> Result<i64> {
+    scan_quietly(ctx, owner, generation, wallet);
+    // Paid to this wallet's own Solana address, as in 1.x.
+    let (payout, _) = own_sol(&ctx.profile, wallet);
+    // Approved here once, as in 1.x: later steps of this offer (locking
+    // the ORN when someone takes it) go ahead with this approval.
+    let approve = |offer: i64, total: u64| approval::approve(&ctx.profile.root, offer, total, &ctx.profile.file, used);
+    offers::post_offer(&ctx.env(), owner, &ctx.profile.file, units, lamports, &payout, &approve)
 }
 
 #[derive(Serialize)]
@@ -1338,62 +1387,68 @@ pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String,
     newest_wallet(&app).await?;
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
-        if !ctx.market.0.signed_in() {
+        if !ctx.market.signed_in() {
             return Err("signed-out".into());
         }
         let units = money::read(&orn)?;
         let _writer = payments::writer(&ctx.profile)?;
         let (wallet, used) = unlocked_in(app, generation, &ctx.profile, &format!("buy {} ORN from a sell offer", money::show(units as i128)), password, batch.as_deref())?;
-        scan_quietly(&ctx, &owner, generation, &wallet);
-        // Paid from, and refunded to, this wallet's own Solana address (1.x).
-        // Too little SOL there: said now, before the offer is held for nothing.
-        let (refund, own) = own_sol(&ctx.profile, &wallet);
-        let mut expect = 0;
-        if let Some((_, ask)) = read_offers(&ctx.market)?.into_iter().find(|(v, _)| v.id == offer) {
-            let need = offers::estimate_to_pay(&ctx.sol, offers::cost_of(&ask, units.min(ask.orn)))? + FEE;
-            expect = need;
-            // Less what it already owes the offers it took and orders it is paying.
-            let balance = ctx
-                .sol
-                .balance(&Keypair::from_secret(&own).pubkey())
-                .map_err(|e| format!("Could not reach Solana: {e}"))?
-                .saturating_sub(offers::owed(&ctx.profile.root, &owner, ctx.cluster));
-            // Solana keeps a minimum in any wallet it doesn't empty.
-            let minimum = ctx.sol.rent(0).map_err(|e| format!("Could not reach Solana: {e}"))?;
-            if balance.checked_sub(need).is_none_or(|left| left != 0 && left < minimum) {
-                return Err(format!(
-                    "This wallet's Solana balance has {} SOL free (after what your other buys still owe), and buying this needs about {} SOL, with {} SOL left in the wallet as Solana requires. Add SOL to this wallet's Solana address, then try again.",
-                    exchange::show_sol(balance),
-                    exchange::show_sol(need),
-                    exchange::show_sol(minimum)
-                ));
-            }
-        }
-        let keys = |i: u32| wallet.order_key(i);
-        // Approved before the board hears of it: if the take goes through
-        // but this command fails after, the step that finds it on the board
-        // pays it with this approval (or gives it back without one).
-        approval::approve(&ctx.profile.root, offer, units, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
-        let started = offers::take_offer(&ctx.env(), &owner, &ctx.profile.file, offer, units, &refund, expect, &keys)?;
-        // Approved at taking, as in 1.x: claiming the ORN later needs no prompt.
-        approval::approve(&ctx.profile.root, started.offer, started.orn, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
-        if let Some(batch) = batch.as_deref().filter(|b| !b.is_empty()) {
-            exchange::news::record_batch(&ctx.profile.root, &offers::offer_id(started.offer), batch);
-        }
-        // Paid from this wallet's own Solana balance by the steps, as in
-        // 1.x: once the seller's ORN are locked and checked.
-        Ok(TakeStarted {
-            paid_from_wallet: true,
-            short_by: None,
-            id: offers::offer_id(started.offer),
-            pay_address: started.pay_address,
-            pay_link: started.pay_link,
-            sol: exchange::show_sol(started.lamports),
-            pay_amount: exchange::show_sol(started.pay_amount),
-            orn: money::show(started.orn as i128),
-        })
+        take_offer_with(&ctx, &owner, generation, &wallet, used.as_ref().map(|p| p.as_str()), offer, units, batch.as_deref())
     })
     .await
+}
+
+/// `exchange_take_offer` once the wallet is open.
+#[allow(clippy::too_many_arguments)]
+fn take_offer_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet, used: Option<&str>, offer: i64, units: u64, batch: Option<&str>) -> Result<TakeStarted> {
+    scan_quietly(ctx, owner, generation, wallet);
+    // Paid from, and refunded to, this wallet's own Solana address (1.x).
+    // Too little SOL there: said now, before the offer is held for nothing.
+    let (refund, own) = own_sol(&ctx.profile, wallet);
+    let mut expect = 0;
+    if let Some((_, ask)) = read_offers(&*ctx.market)?.into_iter().find(|(v, _)| v.id == offer) {
+        let need = offers::estimate_to_pay(&ctx.sol, offers::cost_of(&ask, units.min(ask.orn)))? + FEE;
+        expect = need;
+        // Less what it already owes the offers it took and orders it is paying.
+        let balance = ctx
+            .sol
+            .balance(&Keypair::from_secret(&own).pubkey())
+            .map_err(|e| format!("Could not reach Solana: {e}"))?
+            .saturating_sub(offers::owed(&ctx.profile.root, owner, ctx.cluster));
+        // Solana keeps a minimum in any wallet it doesn't empty.
+        let minimum = ctx.sol.rent(0).map_err(|e| format!("Could not reach Solana: {e}"))?;
+        if balance.checked_sub(need).is_none_or(|left| left != 0 && left < minimum) {
+            return Err(format!(
+                "This wallet's Solana balance has {} SOL free (after what your other buys still owe), and buying this needs about {} SOL, with {} SOL left in the wallet as Solana requires. Add SOL to this wallet's Solana address, then try again.",
+                exchange::show_sol(balance),
+                exchange::show_sol(need),
+                exchange::show_sol(minimum)
+            ));
+        }
+    }
+    let keys = |i: u32| wallet.order_key(i);
+    // Approved before the board hears of it: if the take goes through
+    // but this command fails after, the step that finds it on the board
+    // pays it with this approval (or gives it back without one).
+    approval::approve(&ctx.profile.root, offer, units, &ctx.profile.file, used);
+    let started = offers::take_offer(&ctx.env(), owner, &ctx.profile.file, offer, units, &refund, expect, &keys)?;
+    // Approved at taking, as in 1.x: claiming the ORN later needs no prompt.
+    approval::approve(&ctx.profile.root, started.offer, started.orn, &ctx.profile.file, used);
+    if let Some(batch) = batch.filter(|b| !b.is_empty()) {
+        exchange::news::record_batch(&ctx.profile.root, &offers::offer_id(started.offer), batch);
+    }
+    // Paid from this wallet's own Solana balance by the steps, as in
+    // 1.x: once the seller's ORN are locked and checked.
+    Ok(TakeStarted {
+        paid_from_wallet: true,
+        short_by: None,
+        id: offers::offer_id(started.offer),
+        pay_address: started.pay_address,
+        pay_link: started.pay_link,
+        sol: exchange::show_sol(started.lamports),
+        pay_amount: exchange::show_sol(started.pay_amount),
+        orn: money::show(started.orn as i128),
+    })
 }
 
 /// Takes down this wallet's open offer.
@@ -1420,30 +1475,35 @@ pub async fn exchange_finish_offer(app: AppHandle, generation: u64, owner: Strin
         let offer = offers::offer_for(&ctx.profile.root, &owner, &ctx.profile.file, &id).ok_or("Could not find that swap.")?;
         let _writer = payments::writer(&ctx.profile)?;
         let (wallet, used) = unlocked(app, generation, &ctx.profile, "finish your swap on the swap board", password)?;
-        scan_quietly(&ctx, &owner, generation, &wallet);
-        // The same wallet, read again for the keys: only the first one signs.
-        let reader = opened(&ctx.profile, used.as_ref().map(|p| p.as_str()))?;
-        let order_key = |i: u32| reader.order_key(i);
-        let approved = offers::Approved { order_key: &order_key, fee_secret: reader.solana_secret(), own_secret: reader.solana_devnet_secret() };
-        let client = ctx.profile.client();
-        client.follow();
-        let ledger = Ledger::under_writer(&client, &ctx.profile, Signing::Here(wallet));
-        let env = ctx.env();
-        offers::approve_open(&env, &owner, &ctx.profile.file, offer, used.as_ref().map(|p| p.as_str()))?;
-        let started = std::time::Instant::now();
-        for round in 0.. {
-            let stepped = offers::step(&env, &ledger, &owner, &ctx.profile.file, Some(&approved), None)?;
-            let view = stepped.views.into_iter().find(|v| v.offer == Some(offer)).ok_or("Could not find that swap.")?;
-            let past = !view.needs_approval && !matches!(view.stage, "locking" | "claim" | "approve") && round >= 1;
-            let stuck = view.problem.is_some() && started.elapsed() > Duration::from_secs(10);
-            if past || stuck || started.elapsed() > Duration::from_secs(75) {
-                return Ok(());
-            }
-            std::thread::sleep(Duration::from_secs(3));
-        }
-        Ok(())
+        finish_offer_with(&ctx, &owner, generation, wallet, used.as_ref().map(|p| p.as_str()), offer)
     })
     .await
+}
+
+/// `exchange_finish_offer` once the wallet is open (it holds the writer).
+fn finish_offer_with(ctx: &Context, owner: &str, generation: u64, wallet: Wallet, used: Option<&str>, offer: i64) -> Result<()> {
+    scan_quietly(ctx, owner, generation, &wallet);
+    // The same wallet, read again for the keys: only the first one signs.
+    let reader = opened(&ctx.profile, used)?;
+    let order_key = |i: u32| reader.order_key(i);
+    let approved = offers::Approved { order_key: &order_key, fee_secret: reader.solana_secret(), own_secret: reader.solana_devnet_secret() };
+    let client = ctx.profile.client();
+    client.follow();
+    let ledger = Ledger::under_writer(&client, &ctx.profile, Signing::Here(wallet));
+    let env = ctx.env();
+    offers::approve_open(&env, owner, &ctx.profile.file, offer, used)?;
+    let started = std::time::Instant::now();
+    for round in 0.. {
+        let stepped = offers::step(&env, &ledger, owner, &ctx.profile.file, Some(&approved), None)?;
+        let view = stepped.views.into_iter().find(|v| v.offer == Some(offer)).ok_or("Could not find that swap.")?;
+        let past = !view.needs_approval && !matches!(view.stage, "locking" | "claim" | "approve") && round >= 1;
+        let stuck = view.problem.is_some() && started.elapsed() > Duration::from_secs(10);
+        if past || stuck || started.elapsed() > Duration::from_secs(75) {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_secs(3));
+    }
+    Ok(())
 }
 
 #[derive(Serialize)]
@@ -1475,58 +1535,62 @@ pub struct Planned {
 #[tauri::command]
 pub async fn exchange_plan_buy(app: AppHandle, generation: u64, owner: String, by: String, amount: String, limit: Option<String>) -> Result<Planned> {
     run(app, generation, move |app| {
-        let profile = payments::current(app, generation, &owner)?;
-        let (by, amount) = match by.as_str() {
-            "orn" => (offers::By::Orn, money::read(&amount)?),
-            "sol" => (offers::By::Sol, exchange::read_sol(&amount)?),
-            _ => return Err("Choose ORN or SOL.".into()),
-        };
-        let limit = limit.filter(|l| !l.trim().is_empty()).map(|l| exchange::read_sol(&l)).transpose()?;
-        let list = read_offers(&Session(Network::new(app).map_err(str::to_string)?))?;
-        let asks: Vec<offers::Ask> = list.iter().map(|(_, a)| a.clone()).collect();
-        // A buy spends at most what this wallet's own Solana balance can pay
-        // once each offer's deposit and fees are counted (1.x), less what it
-        // already owes offers it took and orders it is paying.
-        let own = profile.solana_address().and_then(|a| solana::address(&a).ok());
-        let cluster = exchange::cluster();
-        let balance = match (own, extras().0) {
-            (Some(key), Some(each)) => exchange::solana_for(cluster)
-                .balance(&key)
-                .ok()
-                .map(|b| (b.saturating_sub(offers::owed(&profile.root, &owner, cluster)), each)),
-            _ => None,
-        };
-        let (plan, fitted) = match balance {
-            Some((balance, each)) => {
-                let (plan, fitted) = offers::fit_plan(&asks, by, amount, limit, balance, each);
-                if plan.parts.is_empty() && fitted {
-                    return Err(format!(
-                        "This wallet's Solana balance is {} SOL, and taking an offer needs about {} SOL besides the ORN. Add SOL to this wallet's Solana address, then try again.",
-                        exchange::show_sol(balance),
-                        exchange::show_sol(each)
-                    ));
-                }
-                (plan, fitted)
-            }
-            None => (offers::plan(&asks, by, amount, limit), false),
-        };
-        let parts = plan
-            .parts
-            .iter()
-            .map(|(id, orn)| {
-                let ask = asks.iter().find(|a| a.id == *id);
-                let sol = ask.map_or(0, |a| offers::cost_of(a, *orn));
-                PlannedPart {
-                    offer: *id,
-                    orn: money::show(*orn as i128),
-                    sol: exchange::show_sol(sol),
-                    seller: list.iter().find(|(v, _)| v.id == *id).map(|(v, _)| v.seller.clone()).unwrap_or_default(),
-                }
-            })
-            .collect();
-        Ok(Planned { parts, orn: money::show(plan.orn as i128), sol: exchange::show_sol(plan.lamports), capped: plan.capped, why: plan.why, fitted })
+        let ctx = context(app, generation, &owner)?;
+        plan_buy_with(&ctx, &owner, &by, &amount, limit, extras().0)
     })
     .await
+}
+
+/// `exchange_plan_buy` with the Market and Solana at hand; `each`: what
+/// taking one offer needs besides the SOL for the ORN, if known.
+fn plan_buy_with(ctx: &Context, owner: &str, by: &str, amount: &str, limit: Option<String>, each: Option<u64>) -> Result<Planned> {
+    let profile = &ctx.profile;
+    let (by, amount) = match by {
+        "orn" => (offers::By::Orn, money::read(amount)?),
+        "sol" => (offers::By::Sol, exchange::read_sol(amount)?),
+        _ => return Err("Choose ORN or SOL.".into()),
+    };
+    let limit = limit.filter(|l| !l.trim().is_empty()).map(|l| exchange::read_sol(&l)).transpose()?;
+    let list = read_offers(&*ctx.market)?;
+    let asks: Vec<offers::Ask> = list.iter().map(|(_, a)| a.clone()).collect();
+    // A buy spends at most what this wallet's own Solana balance can pay
+    // once each offer's deposit and fees are counted (1.x), less what it
+    // already owes offers it took and orders it is paying.
+    let own = profile.solana_address().and_then(|a| solana::address(&a).ok());
+    let cluster = ctx.cluster;
+    let balance = match (own, each) {
+        (Some(key), Some(each)) => ctx.sol.balance(&key).ok().map(|b| (b.saturating_sub(offers::owed(&profile.root, owner, cluster)), each)),
+        _ => None,
+    };
+    let (plan, fitted) = match balance {
+        Some((balance, each)) => {
+            let (plan, fitted) = offers::fit_plan(&asks, by, amount, limit, balance, each);
+            if plan.parts.is_empty() && fitted {
+                return Err(format!(
+                    "This wallet's Solana balance is {} SOL, and taking an offer needs about {} SOL besides the ORN. Add SOL to this wallet's Solana address, then try again.",
+                    exchange::show_sol(balance),
+                    exchange::show_sol(each)
+                ));
+            }
+            (plan, fitted)
+        }
+        None => (offers::plan(&asks, by, amount, limit), false),
+    };
+    let parts = plan
+        .parts
+        .iter()
+        .map(|(id, orn)| {
+            let ask = asks.iter().find(|a| a.id == *id);
+            let sol = ask.map_or(0, |a| offers::cost_of(a, *orn));
+            PlannedPart {
+                offer: *id,
+                orn: money::show(*orn as i128),
+                sol: exchange::show_sol(sol),
+                seller: list.iter().find(|(v, _)| v.id == *id).map(|(v, _)| v.seller.clone()).unwrap_or_default(),
+            }
+        })
+        .collect();
+    Ok(Planned { parts, orn: money::show(plan.orn as i128), sol: exchange::show_sol(plan.lamports), capped: plan.capped, why: plan.why, fitted })
 }
 
 #[cfg(test)]
@@ -1589,3 +1653,6 @@ mod unlock_tests {
         assert_eq!(alert_text("A swap stopped."), "A swap stopped.");
     }
 }
+
+#[cfg(test)]
+mod e2e;
