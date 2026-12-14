@@ -387,14 +387,14 @@
               {/if}
               <div class="message-line">
                 <div class="bubble" class:removed={message.kind === 'deleted'} class:bare={big > 0 || (!!message.envelope && message.kind !== 'deleted')}>
-                  {#if message.reply_to}
-                    {@const quote = message.reply_to}
+                  {#snippet replyQuote()}
+                    {@const quote = message.reply_to!}
                     <button class="quote" onclick={() => jump(quote.id)}>
                       {#if quote.author_name}<strong><UserLabel person={authors.get(quote.author_name) ?? { name: quote.author_name }} load={picture}/></strong>{/if}
                       <span dir="auto">{quoteText(quote)}</span>
                     </button>
-                  {/if}
-                  <Content {message} {picture} {open} youtube={client.youtube}
+                  {/snippet}
+                  <Content {message} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
                     translation={translated(message.id)} bind:original={originals[message.id]}/>
                   {#if !hasByline}
                     {@render timestamp(message)}
@@ -496,6 +496,9 @@
   .media .bubble::before { display: none; }
   .media .bubble time { display: block; margin: 2px 0 0; font-size: 11px; color: var(--dim); }
   .own .media time { text-align: right; }
+  .media .bubble :global(.caption) { width: fit-content; max-width: 100%; background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px; }
+  .own .media .bubble :global(.caption) { margin-left: auto; border-radius: 15px 15px 5px; background: var(--selected); position: relative; isolation: isolate; text-align: left; }
+  .own .media .bubble :global(.caption)::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }
   .named .bubble { outline: 1px solid var(--accent); }
   .removed { color: var(--dim); font-style: italic; }
   .bubble strong { display: block; margin-top: 3px; font-weight: 570; }
