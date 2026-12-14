@@ -355,26 +355,10 @@
     radial-gradient(1.5px 1.5px at 94% 70%, #fff, transparent), radial-gradient(1.5px 1.5px at 10% 20%, #fff, transparent);
   animation: look-twinkle 1.7s ease-in-out -.8s infinite alternate; }
 @keyframes look-twinkle { from { opacity: .1; } to { opacity: 1; } }
-/* Data rain: columns of glyphs, lit by drops that fall at their own speeds,
-   each with a bright head and a fading trail. Columns are 8px wide, and the
-   drops are tiled on multiples of that so each lights one column. */
-.look-rain { --skin: #06140c; --skin-edge: inset 0 0 0 1px #69efab38, 0 0 18px -9px #69efab; }
-.look-rain::after { content: 'N9Z34=6T<3ЯD25ΔΣ4F5+Δ3*7E::<3*<Z3E2+8LΣ9=7*M+B6<*:CT6+4*3|DЖ=ΔNΨ<ΨTMFBF5*MФЖPΩL>47ЯΣAP9ЖΣ24+*NPR>Ж<Ψ45KΞ43M*ΩLXR1ΨRA|7Ж3DL8FZZЖ5AΩZ+K8Δ+KΣRXE95B9EE0Ж<BHL09Σ=T|*N8Я|3Ψ+ZZZZ6Ξ:Z3C4DΩA7P>360*9=6T|14D|X9:HR>TΞ77ЖΨΞΞM596PHΞAФ1DФT9=1ФM5HФTARE==ЯP:E|CFZECФЖR11KΞHC>RΩRT5E6EΞCPDΞ||0ΞR57XCΞBΔ:P5ZΨZ5AA819<Ψ9|>ΞR9++8106Ф8ΔCD1HDLЯF<NH=Σ83RΨ<ФΣЯ8=9ФЯ1ΩB>09B9Ξ|7+3NФФ+Ξ6+3FCK26ЯΩ+14ΩN|Я>ЯCKΩЯ=ΞЯFФH+CΩ8Σ7ZΩN4FΔ4DM79T9H8ΨE6ZЖAEAΔЯZPΣCRN5T1P+ΨΩ1XPФ|LЯ47E65HK2BK8ΔHZ9=Я*ЖN5K3BΔ4K1:5H5>E4H7Ψ0P+ΣK|82ФF7AH3BCM:MФDLΩЯBKR1H201Я+CЯΞFΩ6ΔЖ=ZЯMDEPC:8ZR3804:HΔA35XЯL>FL2ΨBAKΩ0HTP+NF2MDRB0PX5ΞKЯCFЯ05H59Z<2Z1MM:E5<Ф9>XNЖ9L|92Я:ΔЯ8ФЯ*1<E5128:T6XΩ+3:1:=FЖH0Ψ4Я=5Ф4ΞH4H';
-  position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; padding: 0 2px;
-  writing-mode: vertical-lr; text-orientation: upright; word-break: break-all; white-space: normal;
-  font: 600 7px/8px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px; text-align: start;
-  color: transparent;
-  background:
-    radial-gradient(2.5px 26px at 4px 100%, #e9fff1, #7cf0b4 16%, #3ddc9760 55%, transparent) 2px 0 / 24px 60px,
-    radial-gradient(2.5px 34px at 4px 100%, #e9fff1, #7cf0b4 14%, #3ddc9760 55%, transparent) 10px 25px / 32px 80px,
-    radial-gradient(2.5px 20px at 4px 100%, #e9fff1, #7cf0b4 18%, #3ddc9760 55%, transparent) 18px 40px / 40px 52px,
-    radial-gradient(2.5px 40px at 4px 100%, #e9fff1, #7cf0b4 12%, #3ddc9760 55%, transparent) 34px 10px / 56px 100px,
-    linear-gradient(#3ddc9718, #3ddc9718);
-  -webkit-background-clip: text; background-clip: text; animation: look-rain 2.6s linear infinite; }
-@keyframes look-rain {
-  from { background-position: 2px 0, 10px 25px, 18px 40px, 34px 10px, 0 0; }
-  to { background-position: 2px 60px, 10px 105px, 18px 92px, 34px 110px, 0 0; }
-}
+/* Data rain: the falling glyphs are drawn by Rain.svelte, on a canvas behind
+   the words. A soft dark halo keeps the words clear of the glyphs. */
+.look-rain { --skin: #06140c; --skin-edge: inset 0 0 0 1px #69efab38, 0 0 18px -9px #69efab;
+  text-shadow: 0 0 2px #06140c, 0 0 7px #06140ccc; }
 /* Lava: slow warm blobs. */
 .look-lava { --skin:
   radial-gradient(circle at 20% 30%, #ff6a2b70, transparent 32%) 0 0 / 200% 200%,

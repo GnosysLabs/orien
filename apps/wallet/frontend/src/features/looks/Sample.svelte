@@ -4,6 +4,7 @@
   import Avatar from '../messages/Avatar.svelte';
   import Effect from './Effect.svelte';
   import Emblem from './Emblem.svelte';
+  import Rain from './Rain.svelte';
   import { named, type Item } from './looks.ts';
 
   let { item, name, picture, load, size = 52, text }: {
@@ -17,7 +18,7 @@
   <Avatar {name} file={picture} {load} {size} look={{ frame: item.id }}/>
 {:else if item.slot === 'bubble'}
   <span class="bubble look-bubble look-{item.art}" style:--look-tone={item.tone} style:--look-tone2={item.tone2}
-    style:font-size="{Math.max(12, size / 3.7)}px">{text ?? 'gm everyone ☀️'}</span>
+    style:font-size="{Math.max(12, size / 3.7)}px">{#if item.art === 'rain'}<Rain cell={10} under/>{/if}{text ?? 'gm everyone ☀️'}</span>
 {:else if item.slot === 'effect'}
   <span class="scene" style:height="{size + 8}px"><Effect {item} dense={0.6}/></span>
 {:else}

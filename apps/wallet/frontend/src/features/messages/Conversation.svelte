@@ -17,6 +17,7 @@
   import { messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import { bubbleOf, named } from '../looks/looks.ts';
+  import Rain from '../looks/Rain.svelte';
   import Sign from '../looks/Sign.svelte';
   import Composer from './Composer.svelte';
   import Content from './Content.svelte';
@@ -398,6 +399,7 @@
               {/if}
               <div class="message-line">
                 <div class="bubble {skin?.class ?? ''}" style={skin?.style} class:skin={!!skin} class:removed={message.kind === 'deleted'} class:bare>
+                  {#if skin?.rain}<Rain cell={10} under/>{/if}
                   {#snippet replyQuote()}
                     {@const quote = message.reply_to!}
                     <button class="quote" onclick={() => jump(quote.id)}>

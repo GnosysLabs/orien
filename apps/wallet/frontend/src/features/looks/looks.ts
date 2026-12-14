@@ -216,7 +216,11 @@ export const frameOf = (look?: Look | null) => known(look?.frame, 'frame');
 /** The skin of someone's chat bubbles: classes and style for the bubble. */
 export function bubbleOf(look?: Look | null) {
   const item = known(look?.bubble, 'bubble');
-  return item ? { class: 'look-bubble look-' + item.art, style: '--look-tone:' + item.tone + (item.tone2 ? ';--look-tone2:' + item.tone2 : '') } : undefined;
+  return item ? {
+    class: 'look-bubble look-' + item.art, style: '--look-tone:' + item.tone + (item.tone2 ? ';--look-tone2:' + item.tone2 : ''),
+    /** Data rain is drawn on a canvas: put <Rain under/> inside the bubble. */
+    rain: item.art === 'rain',
+  } : undefined;
 }
 export const emblemOf = (look?: Look | null) => known(look?.emblem, 'emblem');
 export const effectOf = (look?: Look | null) => known(look?.effect, 'effect');
