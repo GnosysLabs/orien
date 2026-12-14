@@ -45,3 +45,6 @@
   .xp .sections { gap: 12px; }
   .xp .line { min-width: calc(650px + var(--gutter, 12px) * 2); }
 }
+/* iPhone: tables drop columns instead of scrolling sideways (see each table). */
+.phone .xp .line { min-width: 0; gap: 10px; }
+.phone .xp .line.head > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -8,6 +8,7 @@
   import { display } from '../../preferences.svelte.ts';
   import { formatAmount } from '../../services/amount.ts';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
+  import { phone } from '../../platform.ts';
 
   let { snapshot, controls, close, trigger, slim }: {
     snapshot: Snapshot; controls: WalletControls; close: (focus: boolean) => void;
@@ -70,7 +71,8 @@
   });
 </script>
 
-<div class="menu" class:slim bind:this={menu} role="dialog" aria-label={t('Your wallets')}>
+{#if phone}<div class="scrim" aria-hidden="true"></div>{/if}
+<div class="menu" class:slim class:phone bind:this={menu} role="dialog" aria-label={t('Your wallets')}>
   <h2>{t('Your wallets')} <span>{wallets.length}</span></h2>
   {#if wallets.length > 4}
     <label>
@@ -114,6 +116,14 @@
     max-height: calc(100vh - 124px); display: flex; flex-direction: column;
   }
   .slim { top: 10px; left: 64px; }
+  /* iPhone: a sheet from the bottom, above the tab bar's place. */
+  .phone {
+    position: fixed; inset: auto 0 0; width: auto; top: auto; z-index: 31;
+    max-height: 72dvh; padding: 8px 8px calc(10px + env(safe-area-inset-bottom));
+    border-radius: 14px 14px 0 0; border-width: 1px 0 0; box-shadow: 0 -10px 40px #0006;
+  }
+  .phone button { min-height: 52px; }
+  .scrim { position: fixed; inset: 0; z-index: 30; background: #0007; }
   h2, label { display: flex; gap: 9px; align-items: center; font-size: 12.5px; }
   h2 { font-weight: 530; padding: 9px 11px 14px; }
   h2 span { color: var(--dim); margin-left: auto; font-weight: 430; }

@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => ({
         }
       },
     },
-    mode === 'desktop' && {
+    (mode === 'desktop' || mode === 'phone') && {
       name: 'orien-desktop-entry',
       transformIndexHtml: {
         order: 'pre',
@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => ({
   build: {
     // Explicitly target the WebViews we support instead of Vite's newer defaults.
     target: ['safari15.2', 'ios16', 'chrome96', 'edge96', 'firefox102'],
-    outDir: mode === 'desktop' ? 'dist-desktop' : 'dist',
+    outDir: mode === 'desktop' ? 'dist-desktop' : mode === 'phone' ? 'dist-phone' : 'dist',
     ...(mode === 'host' ? {
       outDir: 'dist-host',
       rolldownOptions: {

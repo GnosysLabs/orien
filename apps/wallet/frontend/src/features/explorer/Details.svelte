@@ -154,4 +154,16 @@
   .line.movements > :is(:nth-child(3), :nth-child(4)) { text-align: left; }
   .movements button { color: var(--ink); }
   .movements button:hover { text-decoration: underline; }
+  /* iPhone: no sideways scrolling. Activity takes two lines: what and how much,
+     then when and with whom. */
+  :global(.phone) .validators { grid-template-columns: minmax(0, 1fr) auto auto 14px; }
+  :global(.phone) .validators > :global(:nth-child(2)) { display: none; }
+  :global(.phone) .line.head.movements { display: none; }
+  :global(.phone) .line.movements { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "kind amount" "date who"; row-gap: 3px; }
+  :global(.phone) .line.movements > :global(:nth-child(1)) { grid-area: kind; }
+  :global(.phone) .line.movements > :global(:nth-child(2)) { grid-area: date; text-align: left; font-size: 12px; }
+  :global(.phone) .line.movements > :global(:nth-child(3)) { display: none; }
+  :global(.phone) .line.movements > :global(:nth-child(4)) { grid-area: who; justify-self: end; max-width: 100%; }
+  :global(.phone) .line.movements > :global(span:nth-child(4)) { visibility: hidden; }
+  :global(.phone) .line.movements > :global(:nth-child(5)) { grid-area: amount; }
 </style>

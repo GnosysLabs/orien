@@ -1,16 +1,18 @@
 //! Network account operations for Your rigs. Only fixed routes and local
 //! miner readings are sent. No webview-supplied telemetry or session data.
+#[cfg(not(target_os = "ios"))]
+use crate::mining;
 use crate::{
     Result, check_session,
     messages::{Network, decode, still_current},
-    mining,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::{fs, sync::Mutex};
+#[cfg(not(target_os = "ios"))]
 use std::{
-    fs,
     sync::{
-        Mutex, OnceLock,
+        OnceLock,
         atomic::{AtomicBool, Ordering},
     },
     thread,
@@ -143,6 +145,8 @@ pub async fn rigs(app: AppHandle, generation: u64, action: Action) -> Result<Val
     .map_err(|_| "unavailable")?
 }
 
+// iPhones never mine, so they have nothing to report.
+#[cfg(not(target_os = "ios"))]
 fn name() -> &'static str {
     static NAME: OnceLock<String> = OnceLock::new();
     NAME.get_or_init(|| {
@@ -160,6 +164,7 @@ fn name() -> &'static str {
     })
 }
 
+#[cfg(not(target_os = "ios"))]
 fn report(app: &AppHandle, status: &mining::Status) -> Result<()> {
     let network = Network::new(app)?;
     if !network.signed_in() {
@@ -176,12 +181,15 @@ fn report(app: &AppHandle, status: &mining::Status) -> Result<()> {
     Ok(())
 }
 
+#[cfg(not(target_os = "ios"))]
 static REPORT_FAILED: AtomicBool = AtomicBool::new(false);
 
+#[cfg(not(target_os = "ios"))]
 pub fn report_failed() -> bool {
     REPORT_FAILED.load(Ordering::Relaxed)
 }
 
+#[cfg(not(target_os = "ios"))]
 fn send(app: &AppHandle, status: &mining::Status) {
     let result = report(app, status);
     REPORT_FAILED.store(
@@ -192,6 +200,7 @@ fn send(app: &AppHandle, status: &mining::Status) {
 
 // One reporter, started only by explicit mining. It follows mining through
 // window locks and pauses indefinitely after the final stopped report.
+#[cfg(not(target_os = "ios"))]
 pub fn watch(app: AppHandle) {
     static THREAD: OnceLock<thread::Thread> = OnceLock::new();
     THREAD

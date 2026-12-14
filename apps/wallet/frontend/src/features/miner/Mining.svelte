@@ -12,6 +12,7 @@
   import Processor from './Processor.svelte';
   import Rigs from './Rigs.svelte';
   import SpeedChart from './SpeedChart.svelte';
+  import { phone } from '../../platform.ts';
 
   let { miner, read, snapshot, menu, banner, rewards, exit }: {
     miner?: MiningSession; read?: ExplorerRead; snapshot: Snapshot;
@@ -19,7 +20,8 @@
   } = $props();
   const { t, format, settings } = display();
   let rigs = $state<Rigs>();
-  let machines = $state(false);
+  // iPhones never mine (Apple doesn't allow it): there the page is Your rigs.
+  let machines = $state(phone);
   let overview = $state.raw<Overview>();
   let loading = $state(false);
   let networkFailed = $state(false);
@@ -84,7 +86,7 @@
     if (event.key !== 'Escape') return;
     event.preventDefault();
     if (rigs?.back()) return;
-    if (machines) machines = false;
+    if (machines && !phone) machines = false;
     else exit();
   }
 
@@ -119,7 +121,7 @@
       </div>
     {:else}
       <nav aria-label={t('Mining')}>
-        <button aria-pressed={!machines} onclick={() => machines = false}>{t('This computer')}</button>
+        {#if !phone}<button aria-pressed={!machines} onclick={() => machines = false}>{t('This computer')}</button>{/if}
         <button aria-pressed={machines} onclick={() => machines = true}>{t('Your rigs')}</button>
         <button class="rewards" onclick={rewards}>{t('Mining rewards')}<ChevronRight size={14}/></button>
       </nav>

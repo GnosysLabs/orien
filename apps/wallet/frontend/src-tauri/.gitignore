@@ -1,2 +1,5 @@
-/target/
-/gen/
+/target
+/gen/*
+# The iPhone app's Xcode project, kept in git (as 1.x's): it holds the app's
+# signing, notifications entitlement and icons.
+!/gen/apple/

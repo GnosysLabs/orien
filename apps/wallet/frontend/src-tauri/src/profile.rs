@@ -201,8 +201,27 @@ fn shared_file_for(
     Ok(home.join("wallet"))
 }
 
+/// An iPhone app may write only inside its own folder, and no `orien`
+/// command shares the wallet there: 1.x keeps it in the app's support
+/// folder (backed up with the phone), at `Library/Application Support/orien/
+/// wallet`. 2.0 must read that very file, or an update would lose the
+/// person's wallet. A test build has its own folder beside it.
+fn phone_file_for(test: Option<&str>, home: Option<std::ffi::OsString>) -> Result<PathBuf> {
+    let folder = match test {
+        Some(id) => format!("{id}-wallet"),
+        None => "orien".to_owned(),
+    };
+    Ok(PathBuf::from(home.ok_or("profile")?)
+        .join("Library/Application Support")
+        .join(folder)
+        .join("wallet"))
+}
+
 impl Profile {
     pub fn shared_file() -> Result<PathBuf> {
+        if cfg!(target_os = "ios") {
+            return phone_file_for(TEST_ID, std::env::var_os("HOME"));
+        }
         shared_file_for(
             TEST_ID,
             std::env::var_os("ORIEN_HOME"),
@@ -525,6 +544,20 @@ mod tests {
             shared_file_for(id, Some("/Users/someone/.orien".into()), home).unwrap(),
             PathBuf::from("/Users/someone/.network.orien.wallet.test/wallet")
         );
+    }
+
+    /// The iPhone wallet is the very file 1.x keeps (an update over 1.x must
+    /// find it), and a test build's is somewhere else.
+    #[test]
+    fn the_iphone_wallet_is_where_1x_keeps_it() {
+        let home = Some("/var/mobile/Containers/Data/Application/ABC".into());
+        assert_eq!(
+            phone_file_for(None, home.clone()).unwrap(),
+            PathBuf::from("/var/mobile/Containers/Data/Application/ABC/Library/Application Support/orien/wallet")
+        );
+        let test = phone_file_for(Some("network.orien.wallet.test"), home).unwrap();
+        assert!(!test.starts_with("/var/mobile/Containers/Data/Application/ABC/Library/Application Support/orien"));
+        assert!(phone_file_for(None, None).is_err());
     }
 
     #[test]

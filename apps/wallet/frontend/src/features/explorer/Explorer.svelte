@@ -222,7 +222,7 @@
 </div>
 
 <style>
-  .xp { height: 100%; display: grid; grid-template-rows: 50px minmax(0, 1fr); }
+  .xp { height: 100%; display: grid; grid-template-rows: 50px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
   header, h1, form, .warning { display: flex; align-items: center; gap: 9px; }
   header { border-bottom: 1px solid var(--stroke); padding: 0 20px 0 var(--traffic, 26px); color: var(--dim); }
   h1, strong, .root { font-size: 13px; font-weight: 540; color: var(--ink); }
@@ -236,13 +236,14 @@
   form:focus-within { border-color: var(--accent); }
   input, input:focus-visible { flex: 1; min-width: 0; outline: none; color: var(--ink); }
   kbd { font: 11px system-ui; white-space: nowrap; }
+  :global(.phone) kbd { display: none; }
   .results { position: absolute; top: calc(100% + 5px); left: 0; right: 0; background: var(--panel);
     border: 1px solid var(--stroke); border-radius: 8px; padding: 5px; z-index: 2; box-shadow: 0 10px 18px #0002; }
   .results button, .results p { display: flex; width: 100%; justify-content: space-between; padding: 9px; gap: 8px; }
   .results button { align-items: center; text-align: left; }
   .results strong { flex: 1; }
   .results button:hover { background: var(--selected); border-radius: 4px; }
-  main { display: flex; flex-direction: column; min-height: 0; margin-left: var(--inset, 0px); }
+  main { display: flex; flex-direction: column; min-height: 0; min-width: 0; margin-left: var(--inset, 0px); }
   /* Text keeps the gutter; dividing lines reach both edges. */
   .sheet { overflow: auto; --gutter: clamp(22px, 3vw, 54px); padding: 0 var(--gutter) 32px; }
   .warning { padding: 14px; justify-content: center; font-size: 13px; color: var(--dim); }

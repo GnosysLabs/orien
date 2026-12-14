@@ -30,6 +30,13 @@
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
   import EmojiZoom from '../../components/EmojiZoom.svelte';
+  import Mark from '../../components/Mark.svelte';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import Chevrons from '@lucide/svelte/icons/chevrons-up-down';
+  import WalletMenu from './WalletMenu.svelte';
+  import PhoneTabs, { type Tab } from '../phone/PhoneTabs.svelte';
+  import PhoneMore from '../phone/PhoneMore.svelte';
+  import { phone } from '../../platform.ts';
 
   let { snapshot, banner, onCurrency, controls, refreshWallet, profileSaved, viewer, identity }: {
     identity?: Identity | null;
@@ -43,14 +50,16 @@
   let width = $state(window.innerWidth);
   let drawer = $state(false);
   let showExchanges = $state(false);
-  const compact = $derived(width < 1100);
-  const split = $derived(width >= 940);
+  // The iPhone has a tab bar at the bottom instead of the sidebar, and every
+  // panel takes the whole screen.
+  const compact = $derived(phone || width < 1100);
+  const split = $derived(!phone && width >= 940);
   const slim = $derived(split && (compact ? !drawer : settings.collapsed));
   const overlay = $derived(compact && drawer);
   $effect(() => { if (!compact) drawer = false; });
   let main = $state<HTMLElement>();
   let apps = $state<Apps>();
-  let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Staking' | 'Settings'>();
+  let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Staking' | 'Settings' | 'More'>();
   let staking = $state<Staking>();
   let community = $state<Community>();
   // A profile asked for from another page, shown once the feed is up.
@@ -202,7 +211,7 @@
       showExchanges = !!controls?.exchanges;
       return;
     }
-    if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Settings' || (next === 'Staking' && controls?.staking)) {
+    if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Settings' || next === 'More' || (next === 'Staking' && controls?.staking)) {
       if (next === page) {
         if (next === 'Mining') ++miningVisit;
         else if (next === 'Apps') apps?.home();
@@ -264,6 +273,26 @@
     setFilter('Mining');
   }
 
+  // Which tab of the iPhone's bar is lit: the pages reached from More keep
+  // More lit, and Back on them returns there.
+  const fromMore = ['Mining', 'Staking', 'Settings', 'Apps', 'More'] as const;
+  const tab = $derived<Tab>(!page ? 'Wallet' : (fromMore as readonly string[]).includes(page) ? 'More' : page as Tab);
+  let switching = $state(false);
+  let switcher = $state<HTMLButtonElement>();
+  const account = $derived(snapshot.wallets?.find(w => w.address === snapshot.overview.address));
+  const canSwitch = $derived(!!controls && !!account && !settings.hidden);
+  function chooseTab(next: Tab) {
+    if (sending) return;
+    if (next === 'Wallet') {
+      if (page) void leavePage();
+      else if (shown) reset(unit);
+      else main?.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (next === 'More' && page && page !== 'More' && tab === 'More') { page = 'More'; return; }
+    open(next);
+  }
+
   function keyboard(event: KeyboardEvent) {
     if (sending || showExchanges) return;
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
@@ -291,12 +320,12 @@
 {#if showExchanges && controls?.exchanges}
   <Exchanges client={controls.exchanges} close={() => showExchanges = false}/>
 {/if}
-<div class="workspace" inert={showExchanges} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:slim>
+<div class="workspace" inert={showExchanges} class:phone class:sending={phone && sending} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:slim>
   {#if mailbox.notice && !sending}
     {@const notice = mailbox.notice}
     <button class="action message-alert" onclick={() => openMessages(notice)}><Bell size={14}/>{t('New message')}</button>
   {/if}
-  {#if split || drawer}
+  {#if !phone && (split || drawer)}
     {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
     <div class="rail" class:overlay inert={sending}>
       <Sidebar messagesUnread={mailbox.unread} {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
@@ -305,13 +334,21 @@
   {/if}
 
   {#snippet menu()}
-    {#if slim || !split}
+    {#if phone}
+      {#if page && page !== 'More' && tab === 'More'}
+        <button class="icon back" aria-label={t('Back')} title={t('Back')} onclick={() => page = 'More'}><ChevronLeft size={20}/></button>
+      {/if}
+    {:else if slim || !split}
       <button class="icon" disabled={sending} aria-label={t('Open') + ' · ' + t('Wallet')} aria-expanded="false"
         title={t('Open') + ' · ' + t('Wallet')} onclick={() => { if (compact) drawer = true; else settings.collapsed = false; }}><PanelLeft size={17}/></button>
     {/if}
   {/snippet}
 
-  {#if page === 'Mining'}
+  {#if page === 'More'}
+    <div class="page">
+      <PhoneMore {snapshot} {controls} {miner} {open} {banner}/>
+    </div>
+  {:else if page === 'Mining'}
     <div class="page" inert={overlay}>
       {#key miningVisit}
         <Mining bind:this={mining} {menu} {banner} {snapshot} {miner} read={controls?.explore}
@@ -348,6 +385,17 @@
     </div>
   {:else}
   <header data-tauri-drag-region inert={overlay}>
+    {#if phone}
+      <button bind:this={switcher} class="switcher" disabled={sending} aria-haspopup={canSwitch ? 'dialog' : undefined}
+        aria-expanded={canSwitch ? switching : undefined} onclick={() => { if (canSwitch) switching = !switching; else open('Your wallet'); }}>
+        {#if !settings.hidden && account?.icon}<span aria-hidden="true">{account.icon}</span>{:else}<Mark size={19}/>{/if}
+        <strong>{!settings.hidden && snapshot.walletName || t('Your wallet')}</strong>
+        {#if canSwitch}<Chevrons size={14}/>{/if}
+      </button>
+      {#if switching && controls && canSwitch && switcher}
+        <WalletMenu {snapshot} {controls} trigger={switcher} slim={false} close={() => switching = false}/>
+      {/if}
+    {/if}
     {@render menu()}
     <CurrencyTabs {choices} active={asset.unit} {panelId} change={next => {
       if (sending) return;
@@ -387,6 +435,9 @@
       </div>
     {/if}
   </div>
+  {/if}
+  {#if phone && !sending}
+    <PhoneTabs current={tab} unread={mailbox.unread} community={!!controls?.community} choose={chooseTab}/>
   {/if}
   <EmojiZoom/>
 </div>
@@ -441,4 +492,18 @@
     header { flex-wrap: wrap; row-gap: 0; }
     .spacer { flex: none; margin-left: auto; }
   }
+  /* iPhone: room for the tab bar (it covers the home indicator's strip too);
+     none while typing, when the keyboard takes its place. */
+  .phone { --tabbar: 52px; padding-bottom: calc(var(--tabbar) + 1px + env(safe-area-inset-bottom)); }
+  .phone.sending, :global(.kb-up) .phone { padding-bottom: 0; }
+  /* On the iPhone a pane fills the screen, so it needs no edge of its own. */
+  .phone .inspector :global(aside) { border-left: none; --gutter: 18px; }
+  .phone header { padding: 0 8px 0 12px; }
+  .phone main { --gutter: 18px; }
+  .phone .page { --traffic: 12px; }
+  .switcher { display: flex; align-items: center; gap: 8px; min-height: 40px; max-width: 58%; padding: 0 6px; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+  .switcher span { font-size: 19px; }
+  .switcher strong { font-size: 15.5px; font-weight: 560; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .switcher :global(svg:last-child) { color: var(--dim); }
+  .back { margin-left: -6px; color: var(--ink); }
 </style>
