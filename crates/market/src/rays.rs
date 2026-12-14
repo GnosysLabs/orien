@@ -22,7 +22,8 @@
 //! (shop.rs) or cashed out by hand, from 50 Rays, once a day and up to 250
 //! Rays in any 7 days, to the account's verified wallet, from the Rays
 //! wallet (--rays-wallet). Everyone's cash outs together stay within 1,000
-//! ORN in any 7 days, first come first served.
+//! ORN in any 7 days, first come first served. ORN paid in the shop goes
+//! into the same wallet (shop.rs).
 //!
 //! Amounts here are in hundredths of a Ray, so 0.25 and 0.5 stay whole.
 
@@ -769,11 +770,13 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    fn rays_sequences(&self) -> Result<std::collections::HashSet<u64>> {
-        // The same wallet also finishes the former X campaign's claims.
+    pub(crate) fn rays_sequences(&self) -> Result<std::collections::HashSet<u64>> {
+        // The same wallet also finishes the former X campaign's claims, and
+        // pays back shop orders in ORN that couldn't be given.
         let mut query = self.db.prepare(
             "SELECT sequence FROM rays_payouts WHERE sequence IS NOT NULL
-             UNION SELECT sequence FROM earn_claims WHERE sequence IS NOT NULL",
+             UNION SELECT sequence FROM earn_claims WHERE sequence IS NOT NULL
+             UNION SELECT sequence FROM shop_refunds WHERE sequence IS NOT NULL",
         )?;
         let rows = query.query_map([], |r| r.get(0))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -908,8 +911,26 @@ fn payout_action(outcome: Option<&str>, elapsed: u64, closed_until: u64) -> Payo
     }
 }
 
+/// One payment owed from the Rays wallet: id, wallet, amount, the epoch
+/// it was owed from, when it was last tried and how that went.
+pub(crate) type Owed = (i64, String, u64, u64, Option<u64>, Option<String>);
+
+/// How one kind of owed payment (cash outs, shop refunds) is marked.
+pub(crate) struct Book<'a> {
+    pub what: &'a str,
+    pub paid: fn(&Store, i64, u64) -> Result<()>,
+    pub tried: fn(&Store, i64, &str) -> Result<()>,
+}
+
 fn pay_round(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::AccountId) -> Result<()> {
     let unpaid = app.store().rays_unpaid()?;
+    let book = Book { what: "payout", paid: Store::rays_paid, tried: Store::rays_tried };
+    pay_owed(app, payer, from, unpaid, &book)
+}
+
+/// Pays what is owed from the Rays wallet. Each payment is first looked for
+/// on the network, and one that went through is never sent again.
+pub(crate) fn pay_owed(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::AccountId, unpaid: Vec<Owed>, book: &Book) -> Result<()> {
     if unpaid.is_empty() {
         return Ok(());
     }
@@ -925,7 +946,7 @@ fn pay_round(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::Account
         let to = crate::referrals::address_id(&wallet)?;
         let history = crate::envelopes::payment_history(from, amount, epoch, |start| network.earnings(&to, start));
         if let Some(sequence) = history.sequences.into_iter().find(|s| !used.contains(s)) {
-            app.store().rays_paid(id, sequence)?;
+            (book.paid)(&app.store(), id, sequence)?;
             used.insert(sequence);
             continue;
         }
@@ -942,22 +963,22 @@ fn pay_round(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::Account
                         after
                     }
                 };
-                app.store().rays_tried(id, &format!("resumed:{after}"))?;
+                (book.tried)(&app.store(), id, &format!("resumed:{after}"))?;
                 continue;
             }
             PayoutAction::Send => {}
         }
         let spendable = network.spendable(from)?;
         ensure!(spendable >= amount + network.payment_fee(amount), "the Rays wallet is out of ORN");
-        app.store().rays_tried(id, "failed")?;
+        (book.tried)(&app.store(), id, "failed")?;
         let text = orn(amount);
         match payer.run(&["send", "--to", &wallet, "--amount", &text]) {
             Ok(_) => {
-                app.store().rays_tried(id, "sent")?;
-                println!("rays: sent {text} ORN for payout {id}");
+                (book.tried)(&app.store(), id, "sent")?;
+                println!("rays: sent {text} ORN for {} {id}", book.what);
             }
             Err(error) => {
-                eprintln!("rays: paying payout {id} failed: {error:#}");
+                eprintln!("rays: paying {} {id} failed: {error:#}", book.what);
                 return Ok(());
             }
         }
@@ -990,6 +1011,15 @@ pub fn watch(app: Arc<App>, payer: crate::earn::Payer) {
             };
             if let Err(error) = round() {
                 eprintln!("rays: {error:#}");
+            }
+            // The shop's ORN orders are paid into this wallet: give what
+            // they bought, and pay back what couldn't be given.
+            let shop = || -> Result<()> {
+                crate::shop::settle(&app, &from)?;
+                crate::shop::refund_round(&app, &payer, &from)
+            };
+            if let Err(error) = shop() {
+                eprintln!("shop: {error:#}");
             }
             std::thread::sleep(std::time::Duration::from_secs(30));
         }

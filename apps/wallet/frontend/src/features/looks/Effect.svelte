@@ -3,6 +3,7 @@
   // top of a profile. It fills the nearest positioned box, never takes a
   // click, and holds still for people who turn motion down.
   import type { Item } from './looks.ts';
+  import Rain from './Rain.svelte';
   let { item, dense = 1 }: { item: Item; dense?: number } = $props();
 
   // How many pieces each effect draws. The same seeds every time, so a
@@ -11,62 +12,6 @@
     snowfall: 34, confetti: 28, petals: 16, fireflies: 18, embers: 26, starfall: 22,
     aurora: 3, sunbeams: 10, 'ray-shower': 16, warp: 44,
   };
-  // Data rain is drawn on a canvas: columns of glyphs that keep changing,
-  // each with a bright head and a trail that fades, falling at its own speed.
-  const GLYPHS = '0123456789ABCDEFHKLMNPRTXZΣΔΩΨΞЖЯФ=+*<>|:¦'.split('');
-  function rain(canvas: HTMLCanvasElement) {
-    const ctx = canvas.getContext('2d');
-    if (!ctx || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const cell = 13, pick = () => GLYPHS[Math.floor(Math.random() * GLYPHS.length)]!;
-    let width = 0, height = 0, rows = 0, frame = 0, last = 0, shown = true;
-    let columns: { y: number; speed: number; length: number; glyphs: string[] }[] = [];
-    const drop = (column: { y: number; speed: number; length: number }, start: number) => {
-      column.y = start; column.speed = 5 + Math.random() * 14; column.length = 6 + Math.random() * 18;
-    };
-    function size() {
-      const box = canvas.getBoundingClientRect(), ratio = Math.min(2, devicePixelRatio || 1);
-      width = box.width; height = box.height;
-      canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
-      ctx!.setTransform(ratio, 0, 0, ratio, 0, 0);
-      rows = Math.ceil(height / cell) + 1;
-      columns = Array.from({ length: Math.ceil(width / cell) }, () => {
-        const column = { y: 0, speed: 0, length: 0, glyphs: Array.from({ length: rows }, pick) };
-        drop(column, -Math.random() * rows * 1.4);
-        return column;
-      });
-    }
-    function draw(now: number) {
-      frame = requestAnimationFrame(draw);
-      const step = (now - last) / 1000;
-      if (!shown || step < 1 / 30) return;
-      last = now;
-      ctx!.clearRect(0, 0, width, height);
-      ctx!.font = `600 ${cell - 2}px ui-monospace, Menlo, Consolas, monospace`;
-      ctx!.textAlign = 'center';
-      columns.forEach((column, x) => {
-        column.y += column.speed * Math.min(step, .1);
-        if (column.y - column.length > rows) drop(column, -Math.random() * rows * .6);
-        const head = Math.floor(column.y);
-        for (let k = Math.ceil(column.length); k >= 0; k--) {
-          const y = head - k;
-          if (y < 0 || y >= rows) continue;
-          if (Math.random() < .03) column.glyphs[y] = pick();
-          const fade = 1 - k / column.length;
-          ctx!.shadowBlur = k === 0 ? 8 : 0;
-          ctx!.shadowColor = '#a8ffcf';
-          ctx!.fillStyle = k === 0 ? '#effff4' : k < 3 ? `rgba(168, 255, 207, ${.9 * fade})` : `rgba(61, 220, 151, ${.85 * fade * fade})`;
-          ctx!.fillText(column.glyphs[y]!, x * cell + cell / 2, (y + 1) * cell - 2);
-        }
-      });
-    }
-    const resize = new ResizeObserver(size);
-    const seen = new IntersectionObserver(([entry]) => { shown = !!entry?.isIntersecting; });
-    resize.observe(canvas); seen.observe(canvas);
-    size();
-    frame = requestAnimationFrame(draw);
-    return { destroy() { cancelAnimationFrame(frame); resize.disconnect(); seen.disconnect(); } };
-  }
-
   const random = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   const pieces = $derived(Array.from({ length: Math.round((counts[item.effect ?? ''] ?? 0) * dense) }, (_, i) => {
     const r = (k: number) => random(i * 7 + k);
@@ -76,7 +21,7 @@
 </script>
 
 <div class="effect {item.effect}" aria-hidden="true">
-  {#if item.effect === 'data-rain'}<canvas use:rain></canvas>
+  {#if item.effect === 'data-rain'}<Rain/>
   {:else}{#each pieces as style, i (i)}<i {style}></i>{/each}{/if}
 </div>
 
@@ -130,7 +75,6 @@
     12% { transform: rotate(-35deg) translateX(-55cqw) scaleX(1); opacity: 0; } 100% { transform: rotate(-35deg) translateX(-55cqw); opacity: 0; }
   }
   .data-rain { background: linear-gradient(180deg, #03140b55, transparent 80%); }
-  canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .9; }
 
   /* Light. */
   .aurora { background: linear-gradient(180deg, #0b2a2455, transparent 70%); }

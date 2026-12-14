@@ -77,13 +77,22 @@ export type Rays = {
   settles?: number | null; hold_days?: number; spendable?: number; cash_out?: CashRoom;
   events: { id: number; kind: string; from?: Face; rays: number; target: number; at: number; status: string; reason?: string }[];
   payouts: { id: number; at: number; rays: number; orn: string; status: string }[];
-  shop?: { id: number; item: string; rays: number; at: number; to?: Face | null; from?: Face | null }[];
+  shop?: { id: number; item: string; rays: number; orn?: string | null; at: number; to?: Face | null; from?: Face | null }[];
   gave?: { id: number; rays: number; to: string }[];
 };
 export type Slot = 'name' | 'font' | 'size' | 'frame' | 'bubble' | 'emblem' | 'effect';
 export type Shop = {
   items: { id: string; slot: Slot; price: number; owned: boolean; gift_from?: string }[];
   worn: Look | null; balance: number; on_hold?: number; free: boolean; eligible: boolean;
+  // Paying in ORN instead, one ORN per Ray: where it goes, and which of your wallets may pay.
+  orn?: { to: string | null; per_ray: string; wallets: string[] };
+};
+// An order paid in ORN: made before paying, given once the network shows the payment.
+export type ShopOrder = {
+  id: number; items: string[]; given: string[]; to: { id: number; name: string } | null;
+  from: string; seq: number; pay_to: string | null; amount: number | string; orn: string;
+  status: 'waiting' | 'done' | 'refunded' | 'expired'; paid: string | null;
+  refund: { orn: string; sent: boolean } | null;
 };
 
 export type MessageTarget = { person: Person } | { conversation: number } | { room: number };
@@ -91,6 +100,8 @@ export type MessageTarget = { person: Person } | { conversation: number } | { ro
 export type CommunityRequest =
   | { kind: 'board' | 'tags' | 'suggested' | 'blocked' | 'notices' | 'seen' | 'rays' | 'shop' | 'preference' | 'validators' }
   | { kind: 'buy'; item: string; to?: number }
+  | { kind: 'shop_order'; items: string[]; to?: number; from: string; seq: number }
+  | { kind: 'shop_paid'; id: number }
   | { kind: 'gift_for'; id: number }
   | { kind: 'wear'; slot: Slot; item: string | null }
   | { kind: 'cash_out'; rays: number }
@@ -121,6 +132,7 @@ export type Results = {
   social: Social; list: { people: Person[] }; blocked: { blocked: Person[] };
   notices: { notices: Notice[] }; seen: unknown; rays: Rays; preference: { on: boolean };
   shop: Shop; buy: Shop; gift_for: { owned: string[] }; wear: Shop; cash_out: Rays;
+  shop_order: { order: ShopOrder }; shop_paid: { order: ShopOrder; shop: Shop };
   translate: { translations: Record<number, string | null> }; set_translation: unknown;
   gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number };
   delete: { removed: boolean }; vote: Poll; react: { on: boolean }; repost: { reposted: boolean };
@@ -232,6 +244,8 @@ export function problem(e: unknown) {
     case 'no-gifts': return 'This person can’t take gifts right now.';
     case 'not-sold': return 'That item isn’t on sale on Orien Network yet. Try again later.';
     case 'cant-shop': return 'Your account can’t shop right now.';
+    case 'pay-wallet': return 'Pay from one of your verified wallets. Switch wallets, or verify this one in Settings.';
+    case 'order-used': return 'That payment number was used for another order. Review the payment again.';
     case 'signed-out': case 'account-changed': return 'Your Orien Network sign-in changed. Reload Community.';
     default: return 'Couldn’t reach Orien Network. Try again.';
   }
