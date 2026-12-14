@@ -21,8 +21,6 @@ mod community;
 mod device;
 mod linking;
 mod login;
-#[cfg(target_os = "linux")]
-mod linux_auth;
 #[allow(dead_code)]
 #[path = "../../../src/pair.rs"]
 mod pair;
@@ -86,7 +84,7 @@ mod windows_unlock;
 
 use miner::head_file;
 use std::sync::Mutex;
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_window_state::StateFlags;
@@ -150,17 +148,18 @@ fn session(app: &AppHandle) -> std::sync::MutexGuard<'_, Session> {
         .unwrap_or_else(|e| e.into_inner())
 }
 
-// Windows never shows Windows Hello, a PIN or the Windows account password.
+// Windows and Linux never show a system prompt: no Windows Hello, PIN or
+// Windows account password, and no polkit or administrator password on Linux.
 // The wallet password, asked in the app's own dialog, is the only check there,
-// as in 1.x. Nothing on Windows is unlocked by this: signing still needs the
-// wallet's password (typed, or remembered by the person's own choice).
-#[cfg(windows)]
+// as in 1.x. Nothing is unlocked by this: signing still needs the wallet's
+// password (typed, or remembered by the person's own choice).
+#[cfg(any(windows, target_os = "linux"))]
 fn authenticate(_: &str) -> Result<()> {
     Ok(())
 }
 
 // Local authentication alone never opens a wallet or grants a signing session.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn authenticate(reason: &str) -> Result<()> {
     use robius_authentication::{
         AndroidText, BiometricStrength, Context, PolicyBuilder, Text, WindowsText,
@@ -207,16 +206,12 @@ async fn open_session(app: AppHandle, automatic: bool) -> Result<Option<u64>> {
     let generation = {
         let mut state = session(&app);
         if automatic && (state.generation != 0 || !device::skip_launch_lock(&app)) {
-            #[cfg(target_os = "linux")]
-            linux_auth::ready()?;
             return Ok(None);
         }
         state.lock();
         state.generation
     };
     if !automatic {
-        #[cfg(target_os = "linux")]
-        linux_auth::ready()?;
         tauri::async_runtime::spawn_blocking(|| {
             authenticate("access your wallet and messages in Orien Wallet 2.0")
         })
@@ -426,8 +421,6 @@ fn main() {
             prompt::password_prompt,
             prompt::password_waiting,
             prompt::password_answer,
-            #[cfg(target_os = "linux")]
-            linux_auth::install_linux_auth,
             wallets::setup::needs_setup,
             wallets::setup::create_first_wallet,
             lock,

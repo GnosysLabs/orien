@@ -3,7 +3,7 @@
 export type Filter = 'people' | 'following' | 'network';
 export type List = 'followers' | 'following';
 // What someone wears from the Rays shop: item ids by slot (see features/looks).
-export type Look = { name?: string | null; frame?: string | null; bubble?: string | null; emblem?: string | null };
+export type Look = Partial<Record<Slot, string | null>>;
 export type Face = { name: string; picture?: string | null; banner?: string | null; badges?: string[]; look?: Look | null };
 export type Person = Face & {
   id: number; bio?: string; you?: boolean; you_follow?: boolean; tip_to?: string | null;
@@ -55,7 +55,7 @@ export type NewPost = {
   poll?: { hours: number; options: string[] };
 };
 export type Draft = {
-  body: string; photos: { data: string; name?: string }[]; gif?: Gif;
+  body: string; photos: { data: string; name?: string; ratio?: number }[]; gif?: Gif;
   poll?: NewPost['poll']; quote?: Post; sending?: boolean; error?: string;
 };
 export type Query = { only: Filter; tag?: string; about?: string };
@@ -80,7 +80,7 @@ export type Rays = {
   shop?: { id: number; item: string; rays: number; at: number; to?: Face | null; from?: Face | null }[];
   gave?: { id: number; rays: number; to: string }[];
 };
-export type Slot = 'name' | 'frame' | 'bubble' | 'emblem';
+export type Slot = 'name' | 'font' | 'size' | 'frame' | 'bubble' | 'emblem' | 'effect';
 export type Shop = {
   items: { id: string; slot: Slot; price: number; owned: boolean; gift_from?: string }[];
   worn: Look | null; balance: number; on_hold?: number; free: boolean; eligible: boolean;

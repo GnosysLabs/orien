@@ -17,23 +17,28 @@
   import { messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import { bubbleOf, named } from '../looks/looks.ts';
+  import Sign from '../looks/Sign.svelte';
   import Composer from './Composer.svelte';
   import Content from './Content.svelte';
   import Wins from './Wins.svelte';
   import { emojiCount } from './model.ts';
 
-  let { active, viewer, quick, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
+  let { active, viewer, you, quick, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
     muted, mute, back, open, narrow, thinking, client, act, reload, translated }: {
     thinking: boolean; muted: boolean; mute: () => void; back: () => void; narrow: boolean; client: Messenger; act: Act;
     reload: (id?: number) => Promise<void>; open: (panel: Panel) => void;
     translated: (id: number) => string | null | undefined;
     active: ThreadRow; viewer: number | null; quick?: string[]; page: Thread; picture: Messenger['picture'];
+    /** Your own name and picture. A direct chat page carries only your account id. */
+    you?: Person | null;
     loading: boolean; loadingOlder: boolean; olderFailed: boolean; older: () => Promise<void>; draft: Draft; send: () => void;
   } = $props();
   const manageWallets = useWalletSettings();
   const { t, format, settings } = display();
   const room = $derived(active.chat.kind === 'room');
   const group = $derived(active.chat.kind === 'group');
+  // Direct chat messages name only their sender's id: the other side's face comes from the chat itself.
+  const peer = $derived<Person | undefined>(active.peer ? { id: active.peer, name: active.name, picture: active.picture } : undefined);
   let headingWidth = $state(0);
   const here = $derived(page.here?.people ?? []);
   const count = $derived(Math.max(page.here?.count ?? 0, here.length));
@@ -287,7 +292,7 @@
     <button class="who" onclick={details}>
       <Avatar name={active.name} kind={active.chat.kind} file={active.picture} load={picture}/>
       <span>
-        <strong>{page.group?.name ?? active.name}</strong>
+        <strong>{page.group?.name ?? active.name}{#if active.peer}<Sign look={page.looks?.[String(active.peer)]} size={16}/>{/if}</strong>
         <small>{room ? t('Public') + ' · ' + (count && !showCount ? count + ' here' : 'Orien Network') : group
           ? (page.group?.count ?? active.count) + ' ' + t('Members').toLocaleLowerCase(settings.language)
           : active.listing || t('Direct message')}</small>
@@ -355,7 +360,7 @@
         {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
         {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
         {@const hasByline = room || group}
-        {@const person = own ? message.author ?? page.you : message.author}
+        {@const person = own ? message.author ?? page.you ?? you : message.author ?? peer}
         {@const media = message.kind !== 'deleted' && (!!message.pictures?.length || !!message.gif)}
         {@const privateMedia = media && !room && !group}
         {@const showTools = viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
@@ -364,16 +369,14 @@
         {#if message.kind === 'system'}
           <p class="system" data-id={message.id}>{message.body}</p>
         {:else}
-          <article data-id={message.id} class:own class:faced={hasByline} class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={message.mentions?.some(person => person.id === viewer)}>
-            {#if hasByline}
-              <!-- Your own messages wear the same face and name as everyone else's,
-                   so whatever is drawn on people (pictures, frames, name styles) shows on you too. -->
-              <div class="face">{#if !same && person}
-                <button disabled={person.bot} aria-label={person.name} data-mp-name={person.bot ? undefined : person.name} data-mp-id={person.id} onclick={() => open({ kind: 'profile', person })}>
-                  <Avatar name={person.name} kind={person.bot ? 'room' : 'direct'} file={person.picture} look={person.look} size={28} load={picture}/>
-                </button>
-              {/if}</div>
-            {/if}
+          <article data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={message.mentions?.some(person => person.id === viewer)}>
+            <!-- Every chat, direct ones too, shows both sides' faces the same way, once per run of
+                 messages, so whatever is drawn on people (pictures, frames) shows on you as well. -->
+            <div class="face">{#if !same && person}
+              <button disabled={person.bot} aria-label={person.name} data-mp-name={person.bot ? undefined : person.name} data-mp-id={person.id} onclick={() => open({ kind: 'profile', person })}>
+                <Avatar name={person.name} kind={person.bot ? 'room' : 'direct'} file={person.picture} look={lookOf(message)} size={28} load={picture}/>
+              </button>
+            {/if}</div>
             {#snippet tools()}
               {#if showTools}
                 <MessageTools {message} {own} {room} {group} {allowed} {quick}
@@ -388,7 +391,7 @@
             <div class="content" class:media class:privateMedia class:privateGif={privateMedia && !!message.gif}>
               {#if hasByline && !same}
                 <div class="byline">
-                  <b><span use:named={person?.look?.name}>{own ? person?.name ?? author(message) : author(message)}</span>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : ''}</b>
+                  <b><span use:named={person?.look}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : ''}</b>
                   {@render timestamp(message)}
                   {@render tools()}
                 </div>
@@ -485,17 +488,17 @@
   .byline { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; margin: 0 0 5px 3px; font-size: 12px; }
   .byline b { color: var(--quiet); font-weight: 550; }
   .direct .message-line { position: relative; }
-  .direct .content { max-width: min(76%, 740px, calc(100% - 78px)); }
-  .direct.own .content { max-width: min(76%, 740px, calc(100% - 142px)); }
+  /* Room beside the bubble for its tools, after the face. */
+  .direct .content { max-width: min(76%, 740px, calc(100% - 115px)); }
+  .direct.own .content { max-width: min(76%, 740px, calc(100% - 179px)); }
   .content:not(.media) .byline + .message-line .bubble { width: fit-content; max-width: 100%; }
   .own .byline { flex-direction: row-reverse; margin: 0 3px 5px 0; }
   .own .content:not(.media) .byline + .message-line .bubble { margin-left: auto; }
-  /* Mirror everyone else's corner: the square one points at your face, top right. */
-  .faced.own .bubble, .faced.own .media .bubble :global(.caption) { border-radius: 15px 5px 15px 15px; }
   .bubble { background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px;
     font-size: 13.5px; line-height: 1.5; color: var(--ink); letter-spacing: -.006em; }
   .own { flex-direction: row-reverse; }
-  .own .bubble { border-radius: 15px 15px 5px; background: var(--selected); position: relative; isolation: isolate; }
+  /* Mirror everyone else's corner: the square one points at your face, top right. */
+  .own .bubble { border-radius: 15px 5px 15px 15px; background: var(--selected); position: relative; isolation: isolate; }
   .own .bubble::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }
   .bubble.bare, .own .bubble.bare { background: none; padding: 0 2px; }
   .own .bubble.bare::before { display: none; }
@@ -508,8 +511,10 @@
   .media .bubble::before { display: none; }
   .media .bubble time { display: block; margin: 2px 0 0; font-size: 11px; color: var(--dim); }
   .own .media time { text-align: right; }
+  /* A tall picture narrows to its own shape; yours stays against your side. */
+  .own .media .bubble :global(.media) { margin-left: auto; }
   .media .bubble :global(.caption) { width: fit-content; max-width: 100%; background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px; }
-  .own .media .bubble :global(.caption) { margin-left: auto; border-radius: 15px 15px 5px; background: var(--selected); position: relative; isolation: isolate; text-align: left; }
+  .own .media .bubble :global(.caption) { margin-left: auto; border-radius: 15px 5px 15px 15px; background: var(--selected); position: relative; isolation: isolate; text-align: left; }
   .own .media .bubble :global(.caption)::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }
   .named .bubble { outline: 1px solid var(--accent); }
   /* A bubble skin from the Rays shop, on both sides of the chat. */

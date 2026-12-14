@@ -28,6 +28,25 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-14',
     products: ['wallet', 'marketplace'],
+    version: '2.0.3',
+    title: 'Orien Wallet 2.0.3',
+    changes: [
+      'Fixes computers lagging while mining on Windows. Mining runs at normal priority again, as in 1.x, so your browser, games and typing stay smooth.',
+      'Linux no longer asks for a system or administrator password. The wallet opens straight in and only asks for your wallet password, as in 1.x.',
+      'Password prompts now open inside the wallet window instead of separate system dialogs.',
+      'Community: the Rays Shop. Try on name colours, frames, chat bubble skins and star signs, wear them, or gift them to someone.',
+      'The star sign you wear now shows beside your name in chats and posts.',
+      'The Rays shop grows to 200 items: new name colours and animated names, 16 username fonts, Larger and Largest name upgrades, dozens of new frames, bubbles and emblems, and new profile effects.',
+      'Cash out your Rays yourself from the Rays window, instead of waiting for a Sunday payout.',
+      'Saving a contact who has an Orien profile saves them under their profile name, with all their wallets.',
+      'Chat and DMs show both people’s pictures beside their messages.',
+      'Photos, GIFs and link previews keep their own shape.',
+      'Links no longer underline when you hover them; they fade or change colour instead.',
+    ],
+  },
+  {
+    date: '2026-12-14',
+    products: ['wallet', 'marketplace'],
     version: '2.0.2',
     title: 'Orien Wallet 2.0.2',
     changes: [

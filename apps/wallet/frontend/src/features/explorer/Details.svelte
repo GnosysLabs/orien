@@ -153,5 +153,6 @@
   .movements > button { min-width: 0; }
   .line.movements > :is(:nth-child(3), :nth-child(4)) { text-align: left; }
   .movements button { color: var(--ink); }
-  .movements button:hover { text-decoration: underline; }
+  .movements button:hover { color: var(--accent); }
+  .movements button:focus-visible { background: var(--selected); border-radius: 4px; }
 </style>

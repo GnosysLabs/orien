@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { bubbleOf, byId, emblemOf, frameOf, items, wear } from '../src/features/looks/looks.ts';
+import { bubbleOf, byId, effectOf, emblemOf, frameOf, items, slots, tabs, wear } from '../src/features/looks/looks.ts';
 
 test('the app draws every item the Market sells, at the same price', () => {
   const server = readFileSync(new URL('../../../../crates/market/src/shop.rs', import.meta.url), 'utf8');
@@ -18,6 +18,23 @@ test('unknown or misplaced ids draw nothing', () => {
   assert.equal(bubbleOf({ bubble: 'bubble-sweep' })?.class, 'look-bubble look-sweep');
   assert.equal(byId.get('frame-eclipse')?.price, 400);
   assert.equal(byId.get('frame-orbit')?.price, 250);
+  assert.equal(effectOf({ effect: 'effect-warp' })?.effect, 'warp');
+  assert.equal(effectOf({ effect: 'frame-eclipse' }), undefined);
+  assert.equal(bubbleOf({ bubble: 'bubble-dawn' })?.style, '--look-tone:#ffbd50;--look-tone2:#ff6f91');
+  assert.equal(frameOf({ frame: 'frame-seal' })?.shaped, true);
+  assert.equal(frameOf({ frame: 'frame-halo' })?.shaped, false);
+});
+
+test('every slot has a tab, art, and items priced the same within a group where they should be', () => {
+  assert.deepEqual([...slots].sort(), [...new Set(items.map(i => i.slot))].sort());
+  assert.equal(tabs.flatMap(t => t.slots).length, slots.length);
+  for (const item of items) {
+    const drawn = { name: item.color ?? item.gradient, font: item.font, size: item.scale, frame: item.art, bubble: item.art, emblem: item.glyph, effect: item.effect }[item.slot];
+    assert.ok(drawn, item.id + ' has nothing to draw');
+  }
+  // Fonts point at a face that looks.css declares.
+  const css = readFileSync(new URL('../src/features/looks/looks.css', import.meta.url), 'utf8');
+  for (const item of items.filter(i => i.font)) assert.ok(css.includes(`font-family: ${item.font!.replaceAll('"', "'")}`), item.id);
 });
 
 test('trying on lays items over what is worn, and null takes one off', () => {

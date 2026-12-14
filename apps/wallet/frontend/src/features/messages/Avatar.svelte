@@ -27,7 +27,7 @@
 {/snippet}
 
 {#if frame}
-  <span class="look-frame look-{frame.art}" aria-hidden="true" style:--s="{size}px" style:--look-tone={frame.tone}
+  <span class="look-frame look-{frame.art}" class:look-shaped={frame.shaped} aria-hidden="true" style:--s="{size}px" style:--look-tone={frame.tone}
     style:width={size + 'px'} style:height={size + 'px'}>{@render face()}</span>
 {:else}
   {@render face()}

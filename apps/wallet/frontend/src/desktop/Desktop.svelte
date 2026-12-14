@@ -44,8 +44,6 @@
   let generation = $state(0);
   let starting = $state(true);
   let unlocking = $state(false);
-  let needsLinuxAuth = $state(false);
-  let installingAuth = $state(false);
   let firstWallet = $state(false);
   let profile = $state.raw<Profile>();
   let tokens = $state.raw<Solana>();
@@ -98,31 +96,11 @@
     lock();
     switch (error) {
       case 'locked': issue = 'Locked. Unlock to continue.'; break;
-      case 'linux-auth':
-        needsLinuxAuth = true;
-        issue = 'Linux needs administrator approval once to set up the system unlock prompt.';
-        break;
-      case 'linux-auth-install': issue = 'Linux couldn’t read the unlock configuration. Ask an administrator to repair the Orien Wallet installation.'; break;
       case 'missing': issue = 'The selected Orien wallet could not be found on this computer.'; break;
       case 'changed': issue = 'Your active wallet changed. Unlock to reload it.'; break;
       case 'history': issue = 'Local history could not be read. Your files are unchanged.'; break;
       default: issue = 'Couldn’t read your Orien profile. Try again.';
     }
-  }
-
-  async function installLinuxAuth() {
-    if (!bridge || !needsLinuxAuth || installingAuth || unlocking || generation) return;
-    installingAuth = true;
-    issue = 'Approve the installation in the Linux system prompt.';
-    try {
-      await bridge.core.invoke('install_linux_auth');
-      needsLinuxAuth = false;
-      issue = 'Setup complete. Choose Unlock to sign in.';
-    } catch (error) {
-      issue = error === 'linux-auth-cancelled'
-        ? 'Setup cancelled. Your wallet is still locked.'
-        : 'Linux couldn’t set up authentication. Try again or ask an administrator to install the Orien Wallet package.';
-    } finally { installingAuth = false; }
   }
 
   async function launch() {
@@ -140,10 +118,7 @@
     unlocking = true;
     issue = '';
     try {
-      const id = automatic ? await bridge.core.invoke<number | null>('auto_unlock').catch(error => {
-        if (error === 'linux-auth' || error === 'linux-auth-install') throw error;
-        return null;
-      })
+      const id = automatic ? await bridge.core.invoke<number | null>('auto_unlock').catch(() => null)
         : await bridge.core.invoke<number>('unlock');
       if (!id) return;
       generation = id;
@@ -479,15 +454,9 @@
       {#if import.meta.env.PROD && import.meta.env.VITE_ORIEN_LIVE === 'true'}
         <p>Live updates unavailable. Using the bundled interface.</p>
       {/if}
-      {#if needsLinuxAuth}
-        <button class="action unlock" onclick={installLinuxAuth} disabled={installingAuth}>
-          <Lock size={15}/>{installingAuth ? 'Setting up…' : 'Set up Linux unlock'}
-        </button>
-      {:else}
-        <button class="action unlock" onclick={() => unlock()} disabled={unlocking || !bridge}>
-          <Lock size={15}/>{unlocking ? 'Opening…' : 'Unlock'}
-        </button>
-      {/if}
+      <button class="action unlock" onclick={() => unlock()} disabled={unlocking || !bridge}>
+        <Lock size={15}/>{unlocking ? 'Opening…' : 'Unlock'}
+      </button>
       {#if !bridge || issue}<p role="status">{bridge ? issue : 'Open the Orien Wallet 2.0 desktop app.'}</p>{/if}
     </div>
   {/if}

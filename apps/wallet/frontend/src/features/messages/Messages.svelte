@@ -494,7 +494,7 @@
       {/if}
       {#if active && page}
         {#key key}
-          <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
+          <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} you={inbox.room.you} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
             thinking={key === 'room' && !!botWait} translated={threadTranslation} {send} {narrow} back={() => choose()}
             open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else panel = value; }}
             muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}

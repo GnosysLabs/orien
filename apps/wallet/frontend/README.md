@@ -50,7 +50,7 @@ Build the desktop assets with `pnpm build:desktop`, then run `cargo build --rele
 
 The bundled Windows preview can send **real ORN**. Each payment, including resuming a pending payment, requires a new Windows authentication prompt with the amount, fee and both addresses. Encrypted wallets can use system approval alone after enrollment. Windows SOL and USDC transfers and Linux payments remain disabled.
 
-Linux ships only as an AppImage. Build it from `src-tauri` with `cargo tauri build --bundles appimage`. The AppImage embeds `network.orien.wallet2.policy`. On a system missing this file from `/usr/share/polkit-1/actions/`, the lock screen offers **Set up Linux unlock**. The desktop authentication agent requests administrator approval once. Only the system installer receives elevated privileges, with the packaged policy as its input. Setup leaves the wallet locked. **Unlock** still requires the active user to authenticate. First-wallet creation and restore do not require the system policy.
+Linux ships only as an AppImage. Build it from `src-tauri` with `cargo tauri build --bundles appimage`. As on Windows, Linux never shows a system or administrator prompt: the wallet opens straight away, as 1.x did, and the wallet password is the only check for payments and other signing.
 
 Before shipping, exercise creation, cancellation, restore and returning-user unlock on both platforms. Verify a signed upgrade from the released 1.x packages, including a rollback, and a follow-up 2.x update. Test an active miner, a stopped miner and a failed update with disposable profiles.
 
