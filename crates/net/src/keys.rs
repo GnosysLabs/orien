@@ -274,6 +274,17 @@ impl Wallet {
         blake3::derive_key("orien wallet solana 2026-11-16 ed25519", &self.seed)
     }
 
+    /// The one-time key of the wallet's `index`th Solana buy order, made from
+    /// its seed, so it can never be lost with a file: restoring the recovery
+    /// phrase gives every one back, and a scan of the first indexes finds any
+    /// SOL left at their addresses.
+    pub fn order_key(&self, index: u32) -> [u8; 32] {
+        let mut material = [0u8; 36];
+        material[..32].copy_from_slice(&self.seed);
+        material[32..].copy_from_slice(&index.to_le_bytes());
+        blake3::derive_key("orien wallet solana buy order key 2026-12-14 ed25519", &material)
+    }
+
     /// Separate key for the Solana devnet assets preview. Restoring this
     /// Orien account restores its preview address as well.
     pub fn solana_devnet_secret(&self) -> [u8; 32] {
@@ -755,6 +766,27 @@ mod tests {
         assert_eq!(unseal_bytes(&sealed, "pass word", b"bound").unwrap(), b"secret");
         assert!(unseal_bytes(&sealed, "other", b"bound").is_err());
         assert!(unseal_bytes(&sealed, "pass word", b"other").is_err());
+    }
+
+    #[test]
+    fn buy_order_keys_come_back_from_the_recovery_phrase_and_never_repeat() {
+        let dir = std::env::temp_dir().join(format!("orien-keys-orders-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let master = [5u8; 32];
+        let first = Wallet::from_master(&dir.join("a.wallet"), master, 1).unwrap();
+        // The same phrase on another device gives the same keys.
+        let again = Wallet::from_master(&dir.join("b.wallet"), master, 1).unwrap();
+        assert_eq!(first.order_key(0), again.order_key(0));
+        assert_eq!(first.order_key(41), again.order_key(41));
+        // Each order has its own, and none is the wallet's other Solana keys.
+        assert_ne!(first.order_key(0), first.order_key(1));
+        assert_ne!(first.order_key(0), first.solana_secret());
+        assert_ne!(first.order_key(0), first.solana_devnet_secret());
+        // Another account of the phrase has its own.
+        let other = Wallet::from_master(&dir.join("c.wallet"), master, 2).unwrap();
+        assert_ne!(first.order_key(0), other.order_key(0));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
