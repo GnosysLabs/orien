@@ -38,6 +38,10 @@ export function harvest(value: unknown) {
     if (Array.isArray(node)) { for (const item of node) walk(item, depth + 1); return; }
     const record = node as Record<string, unknown>;
     if (typeof record.name === 'string' && 'look' in record && (record.look === null || typeof record.look === 'object')) remember(record as Who);
+    // A chat list row: the other side is `with`, named `with_name`.
+    if (typeof record.with === 'number' && typeof record.with_name === 'string' && 'with_look' in record
+      && (record.with_look === null || typeof record.with_look === 'object'))
+      remember({ id: record.with, name: record.with_name, look: record.with_look as Look | null });
     const looks = record.looks;
     if (looks && typeof looks === 'object' && !Array.isArray(looks))
       for (const [id, look] of Object.entries(looks)) if (/^\d+$/.test(id) && (look === null || typeof look === 'object')) put(byId, Number(id), look as Look | null);

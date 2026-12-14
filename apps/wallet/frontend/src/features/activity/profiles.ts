@@ -4,6 +4,7 @@ import { official, recipientProfile, type Recipient, type RecipientProfile } fro
 import type { Page } from '../../services/staking.ts';
 import type { WalletControls } from '../../services/wallet.ts';
 import type { Row } from './activity.ts';
+import { remember } from '../looks/known.svelte.ts';
 
 // A payment to a validator's operator is still a payment to a person.
 function validator(entry: Row, owner: string) {
@@ -63,6 +64,8 @@ export class ActivityProfiles {
           const profile = recipientProfile(results[address]);
           if (profile) this.people.set(address, profile);
           else this.people.delete(address);
+          // What they wear, for their name and frame anywhere in the app.
+          if (profile?.look !== undefined) remember(profile);
           this.answered.add(address);
         }
       }).catch(() => {

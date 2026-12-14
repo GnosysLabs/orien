@@ -43,3 +43,17 @@ test('trying on lays items over what is worn, and null takes one off', () => {
   assert.deepEqual(wear(worn, { name: null }), { name: null, frame: 'frame-iris' });
   assert.deepEqual(wear(null, {}), {});
 });
+
+test('looks the Market sends in lists are remembered for everyone named there', async () => {
+  const { harvest, lookOf, forget } = await import('../src/features/looks/known.svelte.ts');
+  forget();
+  harvest({
+    conversations: [{ id: 1, with: 7, with_name: 'Maya', with_look: { frame: 'frame-eclipse' } }],
+    notices: [{ kind: 'follow', people: [{ name: 'sam', picture: null, look: null }] }],
+  });
+  assert.deepEqual(lookOf({ id: 7 }), { frame: 'frame-eclipse' });
+  assert.deepEqual(lookOf('maya'), { frame: 'frame-eclipse' });
+  assert.equal(lookOf('sam'), null, 'wears nothing');
+  assert.equal(lookOf('nobody'), undefined, 'not seen yet');
+  forget();
+});

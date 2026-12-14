@@ -1,5 +1,6 @@
 import officialWallets from './official.json' with { type: 'json' };
 import type { Snapshot, Unit } from './wallet.ts';
+import type { Look } from './community.ts';
 
 export interface Quote {
   amount: string | null;
@@ -54,6 +55,8 @@ export interface RecipientProfile {
   name?: string;
   wallet_name?: string | null;
   picture?: string | null;
+  /** What they wear from the Rays shop, when the Market says so. */
+  look?: Look | null;
 }
 
 // Live windows on the previous desktop build return just a picture filename.
