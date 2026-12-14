@@ -104,7 +104,7 @@
         issue = 'Linux needs administrator approval once to set up the system unlock prompt.';
         break;
       case 'linux-auth-install': issue = 'Linux couldn’t read the unlock configuration. Ask an administrator to repair the Orien Wallet installation.'; break;
-      case 'missing': issue = 'The selected Orien wallet could not be found on this computer.'; break;
+      case 'missing': issue = phone ? 'The selected Orien wallet could not be found on this iPhone.' : 'The selected Orien wallet could not be found on this computer.'; break;
       case 'changed': issue = 'Your active wallet changed. Unlock to reload it.'; break;
       case 'history': issue = 'Local history could not be read. Your files are unchanged.'; break;
       default: issue = 'Couldn’t read your Orien profile. Try again.';

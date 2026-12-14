@@ -209,6 +209,8 @@ fn valid_name(name: &str) -> Result<&str, String> {
 // Use the same relocated paths as Profile::open. Preserve unrelated 1.x
 // settings and leave its selected wallet alone unless it was forgotten.
 fn register(root: &Path, file: &Path, name: Option<&str>) -> Result<(), String> {
+    let shared = Profile::shared_file().ok();
+    let folder = |p: &Path| p.parent().and_then(Path::file_name).map(ToOwned::to_owned);
     let matches = |path: &Value| {
         path.as_str().is_some_and(|s| {
             let p = Path::new(s);
@@ -219,6 +221,12 @@ fn register(root: &Path, file: &Path, name: Option<&str>) -> Result<(), String> 
                         .is_some_and(|n| n == "wallets")
                     && p.file_name()
                         .is_some_and(|n| root.join("wallets").join(n) == file))
+                // The main wallet, saved from the iPhone app's old folder.
+                || (!p.is_file()
+                    && shared.as_deref() == Some(file)
+                    && p.file_name() == file.file_name()
+                    && folder(p).is_some()
+                    && folder(p) == folder(file))
         })
     };
     device::patch(&root.join("settings.json"), |settings| {
