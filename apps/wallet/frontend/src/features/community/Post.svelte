@@ -61,10 +61,10 @@
   {@const name = person?.name ?? 'Orien Network'}
   <div class="line heading">
     {#if person}
-      <button aria-label={name} onclick={() => f.dialog = {kind:'card', name}}>
+      <button aria-label={name} data-mp-name={name} onclick={() => f.dialog = {kind:'card', name}}>
         <Avatar {name} file={person.picture} load={f.picture} size={small ? 26 : 35}/>
       </button>
-      <button class="name crop" onclick={() => f.profile(name)}>{name}</button>
+      <button class="name crop" data-mp-name={name} onclick={() => f.profile(name)}>{name}</button>
     {:else}
       <Avatar {name} kind="room"/>
       <div><strong>{headlines[p.kind] || name}</strong><div class="muted">{name}</div></div>

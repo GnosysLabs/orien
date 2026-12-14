@@ -19,6 +19,7 @@
   import Composer from './Composer.svelte';
   import Post from './Post.svelte';
   import Dialog from './Dialog.svelte';
+  import HoverCard from './HoverCard.svelte';
   import Profile from './Profile.svelte';
   import './community.css';
 
@@ -216,6 +217,7 @@
   {#if f.dialog}
     {#key f.dialog}<Dialog dialog={f.dialog}/>{/key}
   {/if}
+  <HoverCard/>
 </div>
 
 <style>
