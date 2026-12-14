@@ -1,4 +1,4 @@
-import { sellQuote, type Offer } from './exchange.ts';
+import { sellQuote, type Offer, type SellOffer } from './exchange.ts';
 import { plain, toUnits } from './staking.ts';
 
 // The pure parts of the Exchange screen: prices in the person's own money,
@@ -166,9 +166,11 @@ export interface Row {
   depth: number;
   /** The buy order itself, for selling into; sell offers are shown only. */
   offer?: Offer;
+  /** A sell offer of this wallet's own, or whose seller is away. */
+  mine?: boolean; offline?: boolean;
 }
 /** A sell offer the market lists. This wallet can show it but not take it. */
-export interface Sale { id: number; name: string | null; orn: number; sol: number; price: number }
+export interface Sale { id: number; name: string | null; orn: number; sol: number; price: number; mine?: boolean; offline?: boolean }
 
 /** Sell offers out of the market's list of open offers. */
 export function parseSales(offers: unknown): Sale[] {
@@ -180,6 +182,15 @@ export function parseSales(offers: unknown): Sale[] {
     if (o.coin !== 'sol' || o.side === 'buy' || o.seller_online === false) continue;
     const orn = num(o.orn) / 1e9, sol = num(o.lamports) / 1e9;
     if (orn > 0 && sol > 0) out.push({ id: num(o.id), name: typeof o.seller_name === 'string' ? o.seller_name : null, orn, sol, price: sol / orn });
+  }
+  return out;
+}
+/** Standing sell offers of the exchange as sales for the book, with their own and absent sellers marked. */
+export function offerSales(offers: readonly SellOffer[]): Sale[] {
+  const out: Sale[] = [];
+  for (const o of offers) {
+    const orn = unitsOf(o.orn), sol = unitsOf(o.sol), price = Number(o.price);
+    if (orn > 0 && sol > 0 && price > 0) out.push({ id: o.id, name: o.seller || null, orn, sol, price, mine: o.mine, offline: o.offline });
   }
   return out;
 }
@@ -203,7 +214,7 @@ export function bookRows(buys: readonly Offer[], sales: readonly Sale[]): Book {
     .filter(x => x.orn > 0).sort((a, b) => b.price - a.price);
   const mostAsk = Math.max(1, ...asks.map(a => a.orn)), mostBid = Math.max(1, ...bids.map(b => b.orn));
   return {
-    asks: asks.map(a => ({ id: a.id, price: a.price, orn: a.orn, sol: a.sol, name: a.name, depth: depthOf(a.orn, mostAsk) })),
+    asks: asks.map(a => ({ id: a.id, price: a.price, orn: a.orn, sol: a.sol, name: a.name, depth: depthOf(a.orn, mostAsk), mine: a.mine, offline: a.offline })),
     bids: bids.map(b => ({ id: b.o.id, price: b.price, orn: b.orn, sol: b.sol, name: b.o.name, depth: depthOf(b.orn, mostBid), offer: b.o })),
   };
 }

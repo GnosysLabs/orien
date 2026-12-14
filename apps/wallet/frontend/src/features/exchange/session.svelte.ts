@@ -1,4 +1,4 @@
-import { errorText, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order } from '../../services/exchange.ts';
+import { errorText, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order, type SellOffer } from '../../services/exchange.ts';
 import { isFrame, isMoney, mergeTrades, parseRates, parseSales, parseTrades, type Frame, type Money, type Rates, type Sale, type Trade } from '../../services/market.ts';
 
 const saved = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -10,6 +10,10 @@ export class ExchangeSession {
   mine = $state.raw<Mine>();
   /** Sell offers the market lists; shown, not taken. */
   sales = $state.raw<Sale[]>([]);
+  /** Standing sell offers on the book, this wallet's own among them. */
+  offers = $state.raw<SellOffer[]>([]);
+  /** Whether the engine has answered for the offers; until then the market's own listing stands in. */
+  offersKnown = $state(false);
   /** SOL's price in each currency the market knows. */
   rates = $state.raw<Rates>({});
   /** Finished trades, newest first. */
@@ -76,6 +80,9 @@ export class ExchangeSession {
         this.service.book().then(
           book => { this.book = book; usd = book.solUsd; if (!this.marketKnown && usd) this.rates = parseRates(null, usd); },
           reason => { failed = reason; }),
+        this.service.offers().then(
+          offers => { this.offers = Array.isArray(offers) ? offers : []; this.offersKnown = true; },
+          () => {}),
         this.service.market('swaps?coins=sol&sides=sell').then(
           value => {
             const page = value as { offers?: unknown; solana?: unknown } | null;
@@ -115,6 +122,8 @@ export class ExchangeSession {
     }
   }
 
+  /** This wallet's own standing offers. */
+  get myOffers(): SellOffer[] { return this.offers.filter(o => o.mine); }
   get orders(): Order[] { return this.mine?.orders ?? []; }
   order = (id: string | undefined) => id ? this.orders.find(o => o.id === id) : undefined;
   get signedIn() { return this.book ? this.book.signedIn : this.mine?.signedIn ?? true; }

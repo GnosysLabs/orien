@@ -52,7 +52,7 @@
   const steps = $derived(buying
     ? [t('Waiting for payment'), t('Locking on Solana'), t('Live on the order book'), t('Done · ORN in your wallet')]
     : [t('Reserving the order'), t('Locking your ORN'), t('Finishing the sale'), t('Done · SOL in your Solana balance')]);
-  const live = $derived(!!order && buying && order.stage === 'open');
+  const live = $derived(!!order && buying && order.kind !== 'offer' && order.stage === 'open');
   const before = $derived(order?.expiry ? new Date(order.expiry * 1000).toLocaleTimeString(settings.language, { hour: 'numeric', minute: '2-digit' }) : '');
   const price = $derived(order ? pricePerOrn(toUnits(order.orn), toUnits(order.sol)) : null);
 
@@ -72,7 +72,9 @@
   async function finish() {
     if (!order) return;
     busy = true; issue = '';
-    try { await session.service.finish(order.id, asking ? password : null); password = ''; asking = false; void session.refresh(); }
+    try {
+      if (order.kind === 'offer') await session.service.finishOffer(order.id, asking ? password : null);
+      else await session.service.finish(order.id, asking ? password : null); password = ''; asking = false; void session.refresh(); }
     catch (error) {
       const failure = exchangeFailure(errorText(error), t);
       if (failure.ask) asking = true;
@@ -127,7 +129,7 @@
           {#if order.needsApproval}<button class="action primary" disabled={busy} onclick={finish}>{t('Finish')}</button>{/if}
           {#if order.canCancel}
             <button class="action" disabled={busy} onclick={cancel} onblur={() => confirming = false}>
-              {confirming ? t('Tap again to cancel') : live ? t('Cancel buy order & return SOL') : t('Cancel buy order')}</button>
+              {confirming ? t('Tap again to cancel') : order.kind === 'offer' ? t('Cancel swap') : live ? t('Cancel buy order & return SOL') : t('Cancel buy order')}</button>
           {/if}
           <button class="action" class:primary={order.finished || live} onclick={back}>{order.finished ? t('Done') : t('Back to Exchange')}</button>
         </div>

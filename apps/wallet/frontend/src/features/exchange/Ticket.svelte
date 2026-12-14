@@ -1,7 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { display } from '../../preferences.svelte.ts';
-  import { amount, buyProblem, errorText, shown, sellQuote, validAddress } from '../../services/exchange.ts';
+  import {
+    amount, buyProblem, cheapestAsk, errorText, planSummary, shown, sellQuote, takeParts, validAddress, type BuyPlan,
+  } from '../../services/exchange.ts';
   import {
     bestBuy, bookUnit, crosses, effective, fillTotals, money as formatMoney, offerPrice, ornText, plainNumber, rateOf,
     sellPlan, shareOf, solFromTyped, totalSol, typedFromSol, unitsOf, type Money, type Row, type Side,
@@ -28,6 +30,11 @@
   let asking = $state(false);
   let busy = $state(false);
   let issue = $state('');
+  let notice = $state('');
+  /** What buying from the sell offers would do right now, asked of the engine. */
+  let buyPlan = $state.raw<BuyPlan | null>(null);
+  let planning = $state(false);
+  let planIssue = $state('');
 
   const book = $derived(session.book);
   const rates = $derived(session.rates);
@@ -48,9 +55,11 @@
     const rate = rateOf(rates, money);
     return rate && !(picked && picked.text === priceText.trim()) && typedPrice > 0 ? { typed: typedPrice, rate } : undefined;
   });
-  const meets = (price: number) => crosses('sell', priceSol, price, shownAs);
   const best = $derived(bestBuy(book?.offers ?? []));
-  const cheapestSale = $derived(session.sales.length ? Math.min(...session.sales.map(s => s.price)) : null);
+  const ask = $derived(session.offersKnown ? cheapestAsk(session.offers) : null);
+  // A buy at or above the cheapest sell offer takes sell offers; below it, it waits as a buy order.
+  const takesAsk = $derived(buying && kind === 'limit' && !!ask && priceSol > 0 && crosses('buy', priceSol, Number(ask.price), shownAs));
+  const takes = $derived(buying && (kind === 'market' || takesAsk));
 
   const ornAmount = $derived(parseFloat(ornTyped.replace(/,/g, '')));
   const ornUnits = $derived(amount(ornTyped));
@@ -59,14 +68,36 @@
   // Selling: buy orders filled now, dearest first, within the limit when there is one.
   const plan = $derived.by(() => {
     if (buying || !book || !ornUnits) return [];
-    return sellPlan(book.offers, ornUnits, min, kind === 'limit' ? meets : undefined);
+    return kind === 'market' ? sellPlan(book.offers, ornUnits, min) : [];
   });
   const planned = $derived(fillTotals(plan));
-  const limitSol = $derived(buying ? totalSol(priceSol, ornAmount) : plan.length ? plain(planned.sol) : totalSol(priceSol, ornAmount));
+  const limitSol = $derived(totalSol(priceSol, ornAmount));
+  const summary = $derived(planSummary(buyPlan));
+
+  // The engine says which sell offers a buy would take; ask again a moment after typing stops.
+  const planKey = $derived.by(() => {
+    if (!takes || !book?.signedIn) return '';
+    if (kind === 'market') return spendSol > 0 ? 'sol|' + plainNumber(spendSol, 9) : '';
+    return ornUnits && ask ? 'orn|' + plain(ornUnits) + '|' + plainNumber(Math.max(priceSol, Number(ask.price)), 9) : '';
+  });
+  $effect(() => {
+    const key = planKey;
+    buyPlan = null; planIssue = '';
+    if (!key) { planning = false; return; }
+    planning = true;
+    let current = true;
+    const timer = setTimeout(() => {
+      const [by, value, limit] = key.split('|') as ['orn' | 'sol', string, string | undefined];
+      session.service.planBuy(by, value, limit).then(
+        found => { if (current) { buyPlan = found; planning = false; } },
+        error => { if (current) { planIssue = exchangeFailure(errorText(error), t).text; planning = false; } });
+    }, 300);
+    return () => { current = false; clearTimeout(timer); };
+  });
 
   // ---- Why it cannot go yet, and what it will do ----
   const sizeNote = $derived.by(() => {
-    if (buying || !best || !ornUnits || plan.length) return '';
+    if (buying || kind !== 'market' || !best || !ornUnits || plan.length) return '';
     const q = sellQuote(best, ornTyped, min);
     switch (q.problem) {
       case 'least': return format('Sell at least {0} ORN to this order.', shown(plain(q.least ?? 0n)));
@@ -80,10 +111,19 @@
     if (book && !book.open) return { text: t('The exchange is closed right now.'), warn: true };
     const approx = (sol: number) => { const r = rateOf(rates, money); return r ? '≈ ' + formatMoney(sol * r, money, settings.language) : ''; };
     if (buying) {
-      if (kind === 'market') {
-        if (!(spendSol > 0)) return { text: t('Enter how much to spend'), warn: false };
-        return { text: t('Nobody can sell to you straight from the book here. Use Limit to place a buy order that sellers fill.'), warn: true };
+      if (takes) {
+        if (kind === 'market' && !(spendSol > 0)) return { text: t('Enter how much to spend'), warn: false };
+        if (kind === 'limit' && !(ornAmount > 0)) return { text: t('Enter a price and an amount'), warn: false };
+        if (planIssue) return { text: planIssue, warn: true };
+        if (planning) return { text: t('Checking the sell offers…'), warn: false };
+        if (!summary) return { text: t('No sell offer fits this amount'), warn: true };
+        return {
+          text: buyPlan?.capped ? t('Capped at the most one purchase can take. Buy again for the rest.') : '', warn: false,
+          what: format('Buys {0} ORN for {1} SOL', ornText(summary.orn, settings.language, 4), plainNumber(summary.sol, 6)),
+          value: approx(summary.sol),
+        };
       }
+      if (kind === 'market') return { text: t('Enter how much to spend'), warn: false };
       if (!(priceSol > 0) || !(ornAmount > 0)) return { text: t('Enter a price and an amount'), warn: false };
       const total = totalSol(priceSol, ornAmount);
       const sol = total ? unitsOf(total) : 0;
@@ -91,18 +131,22 @@
       if (problem === 'small') return { text: format('Minimum order is {0} SOL', shown(min)), warn: true };
       if (problem === 'big') return { text: format('One order can be at most {0} SOL.', shown(maxOrder)), warn: true };
       if (problem) return { text: t('Enter a price and an amount'), warn: false };
-      const aside = cheapestSale !== null && priceSol >= cheapestSale * (1 - 1e-9)
-        ? t('Sell offers listed here cannot be taken from this wallet yet. Your order waits for a seller.') : '';
-      return { text: aside, what: t('Waits in the order book'), value: approx(sol), warn: false };
+      return { text: '', what: t('Waits in the order book'), value: approx(sol), warn: false };
     }
-    if (kind === 'limit' && !(priceSol > 0) || !(ornAmount > 0)) {
-      return { text: kind === 'limit' ? t('Enter a price and an amount') : t('Enter an amount'), warn: false };
+    if (kind === 'limit') {
+      if (!(priceSol > 0) || !(ornAmount > 0)) return { text: t('Enter a price and an amount'), warn: false };
+      if (ornHeld > 0 && ornAmount > ornHeld + 1e-9) return { text: t('More than this wallet has'), warn: true };
+      const sol = Number(limitSol ?? 0);
+      return { text: t('Anyone can buy it from the book until you withdraw it.'), what: t('Posts a sell offer on the book'), value: approx(sol), warn: false };
+    }
+    if (!(ornAmount > 0)) {
+      return { text: t('Enter an amount'), warn: false };
     }
     if (ornHeld > 0 && ornAmount > ornHeld + 1e-9) return { text: t('More than this wallet has'), warn: true };
     if (!plan.length) {
       if (book && !best) return { text: t('There are no buy orders on the book yet. A sale fills buy orders that people have posted, so someone has to place a buy first.'), warn: true };
       if (sizeNote) return { text: sizeNote, warn: true };
-      return { text: kind === 'limit' && best ? t('No buy order meets this price yet. A sale only fills buy orders already on the book.') : t('No buy order fits this amount'), warn: true };
+      return { text: t('No buy order fits this amount'), warn: true };
     }
     const sol = Number(planned.sol) / 1e9, orn = Number(planned.orn) / 1e9;
     const part = planned.orn !== (ornUnits ?? 0n);
@@ -113,21 +157,25 @@
     };
   });
   const addressOk = $derived(!!own || validAddress(address, sample()));
-  const canSell = $derived(!buying && !!book?.open && book.signedIn && book.fillerReady && plan.length > 0 && ornHeld >= 0
+  const canPost = $derived(!buying && kind === 'limit' && !!book?.open && book.signedIn && addressOk && !!ornUnits && !!limitSol
+    && !(ornHeld > 0 && ornAmount > ornHeld + 1e-9));
+  const canSell = $derived(!buying && kind === 'market' && !!book?.open && book.signedIn && book.fillerReady && plan.length > 0 && ornHeld >= 0
     && !(ornHeld > 0 && ornAmount > ornHeld + 1e-9));
   const canBuy = $derived.by(() => {
-    if (!buying || kind !== 'limit' || !book?.open || !book.signedIn || !addressOk) return false;
+    if (!buying || !book?.open || !book.signedIn || !addressOk) return false;
+    if (takes) return !planning && !planIssue && !!summary;
+    if (kind !== 'limit') return false;
     const total = totalSol(priceSol, ornAmount);
     return !!total && !!ornUnits && buyProblem(ornTyped, total, maxOrder, min) === null;
   });
-  const ready = $derived(!busy && (buying ? canBuy : canSell));
-  const label = $derived(buying ? (kind === 'limit' ? t('Place Buy Order') : t('Buy ORN')) : t('Sell ORN'));
-  const sellWait = $derived(!buying && !!book && book.open && book.signedIn && !book.fillerReady);
+  const ready = $derived(!busy && (buying ? canBuy : kind === 'limit' ? canPost : canSell));
+  const label = $derived(buying ? (kind === 'market' ? t('Buy Market') : takesAsk ? t('Buy ORN') : t('Place Buy Order')) : kind === 'limit' ? t('Post sell order') : t('Sell ORN'));
+  const sellWait = $derived(!buying && kind === 'market' && !!book && book.open && book.signedIn && !book.fillerReady);
 
   // ---- The form ----
   const unit = (price: number) => typedFromSol(price, money, rates);
   const placeholder = $derived.by(() => {
-    const one = buying ? (cheapestSale ?? (bestBuy(book?.offers ?? []) ? offerPrice(bestBuy(book?.offers ?? [])!) : null)) : best ? offerPrice(best) : cheapestSale;
+    const one = buying ? (ask ? Number(ask.price) : best ? offerPrice(best) : null) : best ? offerPrice(best) : ask ? Number(ask.price) : null;
     return one ? unit(one) : money === 'sol' ? '0.0001' : '0.01';
   });
   const hint = $derived.by(() => {
@@ -152,13 +200,13 @@
 
   /** An order in the book was clicked: the form takes the other side, its price and all of it. */
   export function fill(row: Row, next: Side) {
-    side = next; kind = 'limit'; issue = '';
+    side = next; kind = 'limit'; issue = ''; notice = '';
     const text = unit(row.price);
     priceText = text; picked = { text, sol: row.price };
     ornTyped = plainNumber(row.orn, 9);
   }
-  function choose(next: Side) { if (side === next) return; side = next; kind = next === 'buy' ? 'limit' : 'market'; issue = ''; }
-  function setKind(next: 'market' | 'limit') { kind = next; issue = ''; }
+  function choose(next: Side) { if (side === next) return; side = next; kind = 'limit'; issue = ''; notice = ''; }
+  function setKind(next: 'market' | 'limit') { kind = next; issue = ''; notice = ''; }
 
   const limit = $derived(buying ? Math.min(solHeld || Infinity, unitsOf(maxOrder) || Infinity) : ornHeld);
   const base = $derived(Number.isFinite(limit) ? limit : 0);
@@ -186,15 +234,33 @@
 
   async function submit() {
     if (!ready || !book) return;
-    busy = true; issue = '';
+    busy = true; issue = ''; notice = '';
     try {
-      if (buying) {
+      if (buying && takes) {
+        const parts = buyPlan!.parts;
+        const { taken, error } = await takeParts(session.service, parts, (own ?? address).trim());
+        if (taken.length) {
+          ornTyped = ''; spend = '';
+          session.paying = taken[0]!.id;
+          await session.untilKnown(taken[0]!.id);
+          if (error) issue = format('Took {0} of {1} offers so far. {2}', taken.length, parts.length, exchangeFailure(errorText(error), t).text);
+          else if (taken.length > 1) notice = t('Several offers were taken. Pay each one under Open orders.');
+          void session.refresh();
+          if (!error) done(taken.map(x => x.id));
+        } else throw error;
+      } else if (buying) {
         const total = totalSol(priceSol, ornAmount)!;
         const made = await session.service.buy(plain(ornUnits!), plain(toUnits(total)!), (own ?? address).trim(), asking ? password : null);
         password = ''; ornTyped = '';
         session.paying = made.id;
         await session.untilKnown(made.id);
         done([made.id]);
+      } else if (kind === 'limit') {
+        await session.service.postOffer(plain(ornUnits!), plain(toUnits(limitSol!)!), (own ?? address).trim(), asking ? password : null);
+        password = ''; ornTyped = ''; asking = false;
+        notice = t('Sell offer posted. It waits on the book until someone buys it.');
+        await session.refresh();
+        done([]);
       } else {
         const ids: string[] = [];
         try {
@@ -270,6 +336,7 @@
         <input type="password" bind:value={password} autocomplete="current-password" disabled={busy}/></label>
     {/if}
     {#if issue}<p class="note warn" role="alert">{issue}</p>{/if}
+    {#if notice}<p class="note" role="status">{notice}</p>{/if}
     <button class="go" type="submit" disabled={!ready}>{#if busy}<span class="spinner"></span>{:else}{label}{/if}</button>
   </div>
 </form>

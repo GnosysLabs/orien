@@ -2,7 +2,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { display } from '../../preferences.svelte.ts';
   import { errorText, isFinished, type Order } from '../../services/exchange.ts';
-  import { approx, exchangeFailure, orderTitle, stageLine } from './copy.ts';
+  import { approx, exchangeFailure, offerTitle, orderTitle, stageLine } from './copy.ts';
   import type { ExchangeSession } from './session.svelte.ts';
 
   export type Tab = 'open' | 'history' | 'trades' | 'balances';
@@ -20,14 +20,30 @@
   const finished = $derived(session.orders.filter(isFinished).sort(newest));
   const completed = $derived(finished.filter(o => o.stage === 'done'));
   const tabs = $derived([
-    { id: 'open' as Tab, label: t('Open orders'), count: under.length },
+    { id: 'open' as Tab, label: t('Open orders'), count: under.length + session.myOffers.length },
     { id: 'history' as Tab, label: t('Order history'), count: finished.length },
     { id: 'trades' as Tab, label: t('My trades'), count: completed.length },
     { id: 'balances' as Tab, label: t('Wallet balances'), count: 0 },
   ]);
   const list = $derived(tab === 'open' ? under : tab === 'history' ? finished : completed);
+  const offers = $derived(tab === 'open' ? session.myOffers : []);
+  let withdrawing = $state<number>();
+  let asking = $state(false);
+  let password = $state('');
   const holdings = $derived([['ORN', orn], ['SOL', sol]].filter((x): x is [string, string] => x[1] !== null));
 
+  async function withdraw(id: number) {
+    if (withdrawing !== id) { withdrawing = id; return; }
+    busy = true; problem = '';
+    try {
+      await session.service.cancelOffer(id, asking ? password : null);
+      withdrawing = undefined; password = ''; asking = false; void session.refresh();
+    } catch (error) {
+      const failure = exchangeFailure(errorText(error), t);
+      if (failure.ask) asking = true;
+      problem = failure.text;
+    } finally { busy = false; }
+  }
   async function cancel(order: Order) {
     if (confirming !== order.id) { confirming = order.id; return; }
     busy = true; problem = '';
@@ -58,10 +74,20 @@
     <p class="none">{session.problem || ''}</p>
   {:else if !session.mine.signedIn}
     <p class="none">{t('Sign in to Orien Network under Community to use the exchange.')}</p>
-  {:else if !list.length}
+  {:else if !list.length && !offers.length}
     <p class="none">{tab === 'open' ? t('No open orders') : tab === 'history' ? t('No finished swaps yet') : t('No trades yet')}</p>
   {:else}
     <div class="line head" aria-hidden="true"><span>{t('Order')}</span><span>{t('Status')}</span><span class="r">{t('Total')}</span><span></span><span></span></div>
+    {#each offers as offer (offer.id)}
+      <div class="line mine">
+        <span class="title">{offerTitle(offer, d)}</span>
+        <span>{offer.offline ? t('Seller offline') : t('On the order book · waiting for a buyer')}</span>
+        <span class="r">{approx(offer.sol, session.money, session.rates, settings.language)}</span>
+        <button class="action" disabled={busy} onclick={() => void withdraw(Number(offer.id))} onblur={() => { if (!asking) withdrawing = undefined; }}>
+          {withdrawing === offer.id ? t('Tap again to withdraw') : t('Withdraw')}</button>
+        <span></span>
+      </div>
+    {/each}
     {#each list as order (order.id)}
       <div class="line" role="presentation" onclick={() => open(order.id)}>
         <button class="title" onclick={e => { e.stopPropagation(); open(order.id); }}>{orderTitle(order, d)}</button>
@@ -74,6 +100,11 @@
         <ChevronRight size={14}/>
       </div>
     {/each}
+  {/if}
+  {#if asking}
+    <label class="field"><span>{t('Wallet password')}</span>
+      <input type="password" bind:value={password} autocomplete="current-password" disabled={busy}
+        onkeydown={e => { if (e.key === 'Enter' && withdrawing !== undefined) void withdraw(withdrawing); }}/></label>
   {/if}
   {#if problem}<p class="note" role="alert">{problem}</p>{/if}
 </section>
@@ -93,6 +124,9 @@
   .r { text-align: right; }
   .line :global(svg) { color: var(--dim); }
   .action { min-height: 28px; }
+  .line.mine { cursor: default; }
+  .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; padding: 0 var(--gx); border-bottom: 1px solid var(--divider); color: var(--dim); }
+  .field input { flex: 1; min-width: 0; text-align: right; outline: none; color: var(--ink); }
   .none { margin: 0; padding: 32px var(--gx); text-align: center; color: var(--dim); font-size: 12.5px; }
   .note { display: flex; justify-content: space-between; gap: 10px; margin: 0; padding: 10px var(--gx); color: var(--quiet); font-size: 12.5px; border-bottom: 1px solid var(--divider); }
   .note button { color: var(--dim); }

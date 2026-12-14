@@ -1,5 +1,5 @@
 import type { Display } from '../../preferences.svelte.ts';
-import { shown, type Order } from '../../services/exchange.ts';
+import { shown, type Order, type SellOffer } from '../../services/exchange.ts';
 import { effective, money, rateOf, type Money, type Rates } from '../../services/market.ts';
 import { toUnits } from '../../services/staking.ts';
 
@@ -43,6 +43,7 @@ export function stageLine(order: Order, d: Display): string {
   const bought = order.ornBought ? Number(toUnits(order.ornBought) ?? 0n) : 0;
   const whole = Number(toUnits(order.orn) ?? 0n);
   if (order.stage === 'cancelled') return t('Stopped');
+  if (order.kind === 'offer' && order.stageText && !(order.role === 'buy' && order.stage === 'pay')) return order.stageText;
   if (order.role === 'buy') {
     switch (order.stage) {
       case 'pay': return format('Your turn: send {0} SOL to fund', shown(order.payAmount ?? order.sol));
@@ -64,4 +65,9 @@ export function stageLine(order: Order, d: Display): string {
     case 'cancelling': return t('Cancelling · returning SOL');
     default: return t('Locking your ORN');
   }
+}
+
+/** A standing sell offer of this wallet's own, as a title. */
+export function offerTitle(offer: Pick<SellOffer, 'orn' | 'sol'>, d: Display): string {
+  return d.format('Offer {0} ORN for {1} SOL', shown(offer.orn), solShort(offer.sol));
 }

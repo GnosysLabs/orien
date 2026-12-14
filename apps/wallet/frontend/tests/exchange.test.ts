@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  amount, buyProblem, isFinished, Poller, recheckDelay, signInRecheck, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
+  amount, buyProblem, cheapestAsk, planSummary, takeParts, isFinished, Poller, recheckDelay, signInRecheck, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
   type Order,
 } from '../src/services/exchange.ts';
+import { offerSales } from '../src/services/market.ts';
 import { sampleExchange } from '../src/preview/exchange.ts';
 
 const offer = { orn: '1500', sol: '0.33', ornTotal: '3000', solTotal: '0.66' };
@@ -153,4 +154,43 @@ test('a signed-out exchange looks again within seconds, a signed-in one leaves i
   assert.equal(recheckDelay(false), signInRecheck);
   assert.ok(signInRecheck <= 5_000);
   assert.equal(recheckDelay(true), null);
+});
+
+test('the cheapest ask skips own and absent sellers', async () => {
+  const list = await sampleExchange().offers();
+  const best = cheapestAsk(list)!;
+  assert.equal(best.id, 201);
+  assert.equal(cheapestAsk(list.filter(o => o.id !== 201))!.id, 203);
+  assert.equal(cheapestAsk([]), null);
+  const sales = offerSales(list);
+  assert.equal(sales.find(x => x.id === 204)!.mine, true);
+  assert.equal(sales.find(x => x.id === 202)!.offline, true);
+});
+
+test('a buy plan sums its parts and a take runs them in turn', async () => {
+  const service = sampleExchange();
+  const plan = await service.planBuy('orn', '500', '0.00405');
+  assert.deepEqual(plan.parts.map(p => p.offer), [201, 203]);
+  assert.equal(plan.orn, '500');
+  const sum = planSummary(plan)!;
+  assert.equal(sum.parts, 2);
+  assert.ok(Math.abs(sum.sol - (300 * 0.00396 + 200 * 0.00403)) < 1e-9);
+  assert.equal(planSummary({ parts: [], orn: '0', sol: '0', capped: false }), null);
+  const taken = await takeParts(service, plan.parts, 'sample-refund');
+  assert.equal(taken.taken.length, 2);
+  assert.equal(taken.error, undefined);
+  const bySol = await service.planBuy('sol', '1');
+  assert.equal(bySol.parts[0]!.offer, 201);
+  assert.ok(Number(bySol.sol) <= 1 + 1e-9);
+  const failing = await takeParts({ takeOffer: async () => { throw 'gone'; } }, plan.parts, 'x');
+  assert.deepEqual([failing.taken.length, failing.error], [0, 'gone']);
+});
+
+test('posting and withdrawing an offer shows in the list', async () => {
+  const service = sampleExchange();
+  await service.postOffer('100', '0.4', 'sample-me', null);
+  const mine = (await service.offers()).filter(o => o.mine);
+  assert.equal(mine.length, 2);
+  await service.cancelOffer(mine[1]!.id, null);
+  assert.equal((await service.offers()).filter(o => o.mine).length, 1);
 });

@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { display } from '../../preferences.svelte.ts';
   import { ago } from './clock.ts';
-  import { bookRows, bookTotal, bookUnit, effective, ornText, pressure, priceIn, spread, stacked, type Row, type Side } from '../../services/market.ts';
+  import { bookRows, bookTotal, bookUnit, effective, offerSales, ornText, pressure, priceIn, spread, stacked, type Row, type Side } from '../../services/market.ts';
   import type { ExchangeSession } from './session.svelte.ts';
 
   // As an exchange shows it: sell orders above, the cheapest nearest the
@@ -12,7 +12,7 @@
   const { t, format, settings } = d;
   let asksList = $state<HTMLDivElement>();
 
-  const book = $derived(bookRows(session.book?.offers ?? [], session.sales));
+  const book = $derived(bookRows(session.book?.offers ?? [], session.offersKnown ? offerSales(session.offers) : session.sales));
   const shownMoney = $derived(effective(session.money, session.rates));
   const code = $derived(shownMoney === 'sol' ? 'SOL' : shownMoney.toUpperCase());
   const price = (sol: number) => priceIn(sol, shownMoney, session.rates, settings.language);
@@ -37,9 +37,11 @@
   </div>
   <div class="asks" bind:this={asksList}>
     {#each [...levels.asks].reverse() as { row, total: sum, share } (row.id)}
-      <button type="button" class="row ask" title={row.name ?? ''} onclick={() => pick(row, 'buy')}>
+      <button type="button" class="row ask" class:mine={row.mine} class:off={row.offline} title={row.name ?? ''}
+        disabled={row.mine || row.offline} onclick={() => pick(row, 'buy')}>
         <i style:width={(share * 100).toFixed(1) + '%'} aria-hidden="true"></i>
         <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)}</span><span class="num dim">{total(sum)}</span>
+        {#if row.mine}<em class="tag">{t('Your offer')}</em>{:else if row.offline}<em class="tag">{t('Seller offline')}</em>{/if}
       </button>
     {:else}<p class="none">{t('No open sell offers right now')}</p>{/each}
   </div>
@@ -73,9 +75,14 @@
   .asks, .bids { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .asks > :first-child { margin-top: auto; }
   .asks > *, .bids > * { flex: none; }
-  .row { position: relative; align-items: center; width: 100%; min-height: 29px; text-align: left; color: var(--quiet); border-bottom: 1px solid var(--divider); }
+  .row { position: relative; align-items: center; width: 100%; min-height: 29px; align-content: center; text-align: left; color: var(--quiet); border-bottom: 1px solid var(--divider); }
   .row > span { position: relative; z-index: 1; white-space: nowrap; }
-  .row:hover { background: var(--surface); }
+  .row:enabled:hover { background: var(--surface); }
+  .row:disabled { cursor: default; opacity: 1; }
+  .row.off > span { opacity: .5; }
+  .row.mine { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  .tag { grid-column: 1 / -1; position: relative; z-index: 1; margin: -4px 0 4px; font-style: normal; font-size: 10.5px; line-height: 1.2; color: var(--dim); }
+  .row.mine .tag { color: var(--ink); font-weight: 520; }
   .row > i { position: absolute; inset: 0 0 0 auto; z-index: 0; pointer-events: none; opacity: .13; }
   .ask > i { background: var(--danger, #e5675d); }
   .bid > i { background: var(--good); }

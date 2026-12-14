@@ -1,4 +1,4 @@
-import type { Book, Offer, OrienExchange, Order } from '../services/exchange.ts';
+import type { Book, BuyPart, Offer, OrienExchange, Order, SellOffer } from '../services/exchange.ts';
 
 // Synthetic market and orders for the stand-alone preview. Nothing is signed
 // or sent; an order advances each time the list is read, as the real one does.
@@ -55,6 +55,14 @@ export function sampleExchange(open = true): OrienExchange {
     coin: 'sol', side: 'sell', seller_online: true,
   }));
   const history = trades();
+  const standing: SellOffer[] = [
+    [201, 'Halcyon', 300, 0.00396, false, false], [202, 'Mira Lin', 120, 0.00399, false, true], [203, 'Tern', 800, 0.00403, false, false],
+    [204, 'You', 450, 0.00408, true, false], [205, 'Quill', 1_100, 0.00412, false, false], [206, 'Rook', 650, 0.00427, false, false],
+    [207, 'Sable', 1_800, 0.00436, false, false],
+  ].map(([id, seller, orn, price, mine, offline]) => ({
+    id: id as number, seller: seller as string, orn: String(orn), sol: String(+((orn as number) * (price as number)).toFixed(9)),
+    price: String(price), mine: mine as boolean, offline: offline as boolean, min: '0.01',
+  }));
 
   let sampleRecovered: { sol: string; to: string } | null = null;
   const base = {
@@ -107,6 +115,44 @@ export function sampleExchange(open = true): OrienExchange {
         return { last: history[0], swaps: older.slice(0, 30), more: older.length > 30 };
       }
       return { swaps: [] };
+    },
+    async offers() { return structuredClone(standing); },
+    async postOffer(orn, sol) {
+      standing.push({ id: 300 + standing.length, seller: 'You', orn, sol, price: String(+(Number(sol) / Number(orn)).toFixed(9)), mine: true, offline: false, min: '0.01' });
+    },
+    async takeOffer(offerId, orn) {
+      const found = standing.find(o => o.id === offerId);
+      const sol = String(+(Number(orn) * Number(found?.price ?? 0)).toFixed(9));
+      const id = 'sample-offer-' + (orders.length + 1);
+      const payAddress = fake('payoffer' + id);
+      orders.unshift({
+        ...base, id, kind: 'offer', role: 'buy', stage: 'pay', orn, sol, payAddress, payAmount: sol, payLink: 'solana:' + payAddress + '?amount=' + sol,
+        expiry: now() + 1800, created: now(), canCancel: true, other: found?.seller ?? null,
+      });
+      return { id, payAddress, payLink: 'solana:' + payAddress + '?amount=' + sol, sol };
+    },
+    async cancelOffer(offerId) {
+      const at = standing.findIndex(o => o.id === offerId && o.mine);
+      if (at >= 0) standing.splice(at, 1);
+    },
+    async finishOffer(id) {
+      const order = orders.find(o => o.id === id);
+      if (order) { order.stage = 'done'; order.finished = true; order.needsApproval = false; }
+    },
+    async planBuy(by, amountText, limit) {
+      let left = Number(amountText);
+      const cap = limit ? Number(limit) : Infinity;
+      const parts: BuyPart[] = [];
+      for (const o of [...standing].filter(x => !x.mine && !x.offline).sort((a, b) => Number(a.price) - Number(b.price))) {
+        if (parts.length >= 5 || left <= 0 || Number(o.price) > cap * (1 + 1e-9)) break;
+        const price = Number(o.price);
+        const orn = Math.min(Number(o.orn), by === 'orn' ? left : left / price);
+        if (orn <= 0) continue;
+        parts.push({ offer: o.id, orn: String(+orn.toFixed(9)), sol: String(+(orn * price).toFixed(9)), seller: o.seller });
+        left -= by === 'orn' ? orn : orn * price;
+      }
+      const orn = parts.reduce((n, p) => n + Number(p.orn), 0), sol = parts.reduce((n, p) => n + Number(p.sol), 0);
+      return { parts, orn: String(+orn.toFixed(9)), sol: String(+sol.toFixed(9)), capped: parts.length >= 5 && left > 1e-9 };
     },
     async buy(orn, sol, refund) {
       const id = 'sample-buy-' + (orders.length + 1);

@@ -11,14 +11,27 @@ export interface Book {
   open: boolean; signedIn: boolean; solUsd: number | null; maxOrderSol: string; minPartSol: string;
   fillerReady: boolean; offers: Offer[];
 }
+/** A standing sell offer on the book. `price` is SOL for one ORN. */
+export interface SellOffer {
+  id: number; seller: string; orn: string; sol: string; price: string; mine: boolean; offline: boolean; min: string;
+}
+/** One offer taken, and what the buyer pays and where. */
+export interface Taken { id: string; payAddress: string; payLink: string; sol: string }
+export interface BuyPart { offer: number; orn: string; sol: string; seller: string }
+export interface BuyPlan { parts: BuyPart[]; orn: string; sol: string; capped: boolean }
+
 export type Stage = 'pay' | 'opening' | 'registering' | 'open' | 'settling' | 'cancelling' | 'done'
-  | 'cancelled' | 'reserving' | 'locking' | 'reporting';
+  | 'cancelled' | 'reserving' | 'locking' | 'reporting' | (string & {});
 export interface Order {
   id: string; role: 'buy' | 'sell'; stage: Stage; orn: string; sol: string; ornBought: string | null;
   payAddress: string | null; payAmount: string | null; payLink: string | null; arrived: string | null;
   refund: string | null; payout: string | null; expiry: number | null; created: number;
   cancelledWhy: string | null; problem: string | null; needsApproval: boolean; canCancel: boolean;
   finished: boolean; other: string | null; sentSig: string | null;
+  /** 'offer' for a swap over a standing sell offer. */
+  kind?: 'offer' | null;
+  /** The engine's own words for where a swap stands, when it has them. */
+  stageText?: string | null;
 }
 export interface Mine { signedIn: boolean; orders: Order[]; recovered?: { sol: string; to: string } | null }
 
@@ -29,6 +42,12 @@ export interface OrienExchange {
   sell(serverId: number, orn: string, payout: string, password: string | null): Promise<{ id: string }>;
   cancel(id: string): Promise<void>;
   finish(id: string, password: string | null): Promise<Order>;
+  offers(): Promise<SellOffer[]>;
+  postOffer(orn: string, sol: string, payout: string, password: string | null): Promise<void>;
+  takeOffer(offer: number, orn: string, refund: string): Promise<Taken>;
+  cancelOffer(offer: number, password: string | null): Promise<void>;
+  finishOffer(id: string, password: string | null): Promise<void>;
+  planBuy(by: 'orn' | 'sol', amount: string, limit?: string): Promise<BuyPlan>;
   /** A read-only page of the market: `swaps?coins=sol&sides=sell`, `swaps/history`, `swaps/mine`, `books/mine`. */
   market(path: string): Promise<unknown>;
 }
@@ -152,6 +171,34 @@ export function progress(order: Pick<Order, 'orn' | 'ornBought'>): number {
   if (!total || !done) return 0;
   return Number(done >= total ? 100n : done * 100n / total);
 }
+
+/** The cheapest offer of someone else's that can be taken now, or null. */
+export function cheapestAsk(offers: readonly SellOffer[]): SellOffer | null {
+  let best: SellOffer | null = null;
+  for (const o of offers) {
+    const price = Number(o.price);
+    if (o.mine || o.offline || !(price > 0)) continue;
+    if (!best || price < Number(best.price)) best = o;
+  }
+  return best;
+}
+/** What a plan buys and costs, or null when it takes nothing. */
+export function planSummary(plan: BuyPlan | null | undefined): { orn: number; sol: number; parts: number } | null {
+  if (!plan || !plan.parts.length) return null;
+  return { orn: Number(toUnits(plan.orn) ?? 0n) / 1e9, sol: Number(toUnits(plan.sol) ?? 0n) / 1e9, parts: plan.parts.length };
+}
+/** Takes each part one after the other; stops at the first failure and says what was taken. */
+export async function takeParts(service: Pick<OrienExchange, 'takeOffer'>, parts: readonly BuyPart[], refund: string):
+  Promise<{ taken: Taken[]; error?: unknown }> {
+  const taken: Taken[] = [];
+  for (const part of parts) {
+    try { taken.push(await service.takeOffer(part.offer, part.orn, refund)); }
+    catch (error) { return { taken, error }; }
+  }
+  return { taken };
+}
+/** A swap over a standing sell offer. */
+export const isOfferSwap = (order: Pick<Order, 'kind'>) => order.kind === 'offer';
 
 export const pollInterval = 20_000;
 /** While the Market says signed out, look again this often: signing in happens elsewhere in the app, and the exchange should notice within seconds. */
