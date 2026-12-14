@@ -307,6 +307,7 @@
   :global(.phone) .plus :global(svg) { transition: transform .2s ease; }
   :global(.phone) .plus.open :global(svg) { transform: rotate(45deg); }
   :global(.phone) .plus.open.due::after { display: none; }
+  :global(.phone) .editor > .plus { background: none; }
   /* The tray: one row of tiles with their names, edge to edge above the box. */
   .tray { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px 0 14px; }
   .tray button { display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; padding: 4px 2px;
