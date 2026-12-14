@@ -140,6 +140,7 @@
     border-radius: 14px 14px 0 0; border-width: 1px 0 0; box-shadow: 0 -10px 40px #0006;
   }
   .phone button { min-height: 52px; }
+  .phone .footer { margin-inline: -8px; padding-inline: 8px; }
   /* The sheet's grabber, as on iOS sheets: swipe down to close. */
   .grabber { flex: none; width: 36px; height: 5px; border-radius: 3px; background: var(--stroke); margin: 0 auto 4px; }
   .scrim { position: fixed; inset: 0; z-index: 30; background: #0007; }

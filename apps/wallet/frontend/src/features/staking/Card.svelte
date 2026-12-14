@@ -149,11 +149,16 @@
   .acts :global(.primary) { background: var(--ink); color: var(--background); }
   .acts :global(.primary:enabled:hover) { background: var(--accent); color: var(--background); }
   /* iPhone: figures in an aligned two-column grid, the stake on one line. */
-  :global(.phone) article { gap: 14px; padding: 16px; border-radius: 16px; }
+  /* iPhone: each validator is a section between lines that reach both screen
+     edges, not an outlined card. Text keeps the 16 pt margin. */
+  :global(.phone) article { gap: 14px; padding: 18px var(--gutter, 16px); margin-inline: calc(var(--gutter, 16px) * -1);
+    background: none; border: 0; border-bottom: 1px solid var(--stroke); border-radius: 0; }
+  :global(.phone) .op { margin-inline: calc(var(--gutter, 16px) * -1); padding-inline: var(--gutter, 16px); }
   :global(.phone) .who { gap: 12px; }
   :global(.phone) .amount { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; padding-top: 2px; }
   :global(.phone) .amount b, :global(.phone) .amount small { display: inline; }
-  :global(.phone) .nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding-top: 12px; border-top: 1px solid var(--divider); }
+  :global(.phone) .nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding-top: 12px; border-top: 1px solid var(--divider);
+    margin-inline: calc(var(--gutter, 16px) * -1); padding-inline: var(--gutter, 16px); }
   :global(.phone) .nums > span { display: grid; gap: 2px; min-width: 0; white-space: normal; font-size: 12px; }
   :global(.phone) .nums b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :global(.phone) .nums .web { grid-column: 1 / -1; }

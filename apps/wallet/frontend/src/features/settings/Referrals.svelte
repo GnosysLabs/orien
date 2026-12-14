@@ -151,5 +151,9 @@
   :global(.phone) .share > * { flex: 1 1 0; min-height: 44px; justify-content: center; text-align: center; }
   :global(.phone) .field { max-width: none; min-height: 44px; min-width: 0; }
   :global(.phone) progress { max-width: none; }
-  :global(.phone) .stats div { padding: 12px; }
+  /* iPhone: the three figures sit between two lines that reach both screen
+     edges, as the Explorer's facts do, instead of in an outlined box. */
+  :global(.phone) .stats { border-width: 1px 0; border-radius: 0; margin-inline: calc(var(--gutter, 16px) * -1); padding-inline: var(--gutter, 16px); margin-bottom: 18px; }
+  :global(.phone) .stats div { padding: 14px 0 14px 14px; }
+  :global(.phone) .stats div:first-child { padding-left: 0; }
 </style>

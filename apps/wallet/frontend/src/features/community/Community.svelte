@@ -259,7 +259,9 @@
   main, aside { overflow-y: auto; overscroll-behavior: contain; min-width: 0; }
   /* The feed runs edge to edge: dividers, tabs and the composer reach both column borders, text keeps the gutter. */
   .stream { --gutter: 26px; padding: 0 var(--gutter) 60px; }
-  .stream > .tabs, .stream > :global(article) { margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); }
+  .stream > .tabs, .stream > :global(article), .stream > :global(.hero), .stream > :global(section.group) {
+    margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter);
+  }
   aside { padding: 0 22px 32px; border-left: 1px solid var(--stroke); background: var(--panel); }
   .identity {
     position: relative; display: flex; align-items: center; gap: 14px;
