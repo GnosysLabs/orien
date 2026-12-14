@@ -69,15 +69,35 @@
     pending.delete(i);
     fill();
   }
+
+  // Masonry: each GIF goes to the shortest column, so uneven heights leave no
+  // holes. Placement of earlier items never changes when a page is appended,
+  // so the indices the image loader tracks stay put.
+  const COLUMNS = 3;
+  const columns = $derived.by(() => {
+    const placed: number[][] = Array.from({ length: COLUMNS }, () => []);
+    const heights: number[] = Array(COLUMNS).fill(0);
+    gifs.forEach((item, i) => {
+      const ratio = square ? 1 : item.width && item.height ? item.height / item.width : 9 / 16;
+      const shortest = heights.indexOf(Math.min(...heights));
+      placed[shortest]!.push(i);
+      heights[shortest]! += ratio;
+    });
+    return placed;
+  });
 </script>
 
 <div class="grid" class:square>
-  {#each gifs as item, i}
-    <button use:observe data-index={i} aria-label="GIF" onclick={() => pick(item)}
-      style:aspect-ratio={square ? '1' : item.width && item.height ? item.width + '/' + item.height : '16/9'}>
-      {#if images.get(i)}<img src={images.get(i)} alt=""/>
-      {:else if images.has(i)}<small>{t('Not available')}</small>{/if}
-    </button>
+  {#each columns as column}
+    <div class="column">
+      {#each column as i (i)}
+        <button use:observe data-index={i} aria-label="GIF" onclick={() => pick(gifs[i]!)}
+          style:aspect-ratio={square ? '1' : gifs[i]!.width && gifs[i]!.height ? gifs[i]!.width + '/' + gifs[i]!.height : '16/9'}>
+          {#if images.get(i)}<img src={images.get(i)} alt=""/>
+          {:else if images.has(i)}<small>{t('Not available')}</small>{/if}
+        </button>
+      {/each}
+    </div>
   {/each}
 </div>
 {#key next}
@@ -86,7 +106,8 @@
 
 <style>
   .end { height: 1px; margin-top: -1px; }
-  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 5px; }
+  .grid { display: flex; align-items: flex-start; gap: 5px; }
+  .column { display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; gap: 5px; }
   button { position: relative; width: 100%; overflow: hidden; border-radius: 5px; background: var(--surface); }
   .square button { border-radius: 7px; background: var(--selected); }
   img, small { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
