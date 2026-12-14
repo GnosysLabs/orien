@@ -24,6 +24,12 @@ pub struct ProvenLock {
     pub made: Option<Escrow>,
     /// The secret it was claimed with, proven.
     pub secret: Option<[u8; 32]>,
+    /// Whether `secret` was looked for in a proof of the state at `epoch`
+    /// that carried the list of revealed secrets. Only then does `None`
+    /// mean the lock was not claimed by that checkpoint; otherwise (no such
+    /// proof, the answer resting on the lock's certificate) it means only
+    /// that no secret was seen.
+    pub checked: bool,
 }
 
 /// The validators people can stake behind, as the validators report them.
@@ -760,9 +766,22 @@ impl Client {
     /// holding more than two thirds of the stake. `None` when nothing could
     /// be proven, which means only that: ask again later.
     pub fn proven_lock(&self, from: &AccountId, seq: u64) -> Option<ProvenLock> {
+        self.proven_lock_in(from, seq, false)
+    }
+
+    /// As `proven_lock`, but also answers when a proof of the state at the
+    /// head epoch was read (`checked`) and showed neither the lock nor its
+    /// secret, and its certificate can't be had: as for a lock refunded,
+    /// or one whose secret was let go long ago. Then `made` and `secret`
+    /// are both `None`.
+    pub fn proven_lock_checked(&self, from: &AccountId, seq: u64) -> Option<ProvenLock> {
+        self.proven_lock_in(from, seq, true)
+    }
+
+    fn proven_lock_in(&self, from: &AccountId, seq: u64, keep_checked: bool) -> Option<ProvenLock> {
         self.follow();
         let head = self.head();
-        let mut proven = ProvenLock { epoch: head.epoch, made: None, secret: None };
+        let mut proven = ProvenLock { epoch: head.epoch, made: None, secret: None, checked: false };
         if let Some(root) = head.state {
             for answer in self.ask_all(&Request::Locks) {
                 let Ok(Response::Locks { epoch, proof }) = answer else { continue };
@@ -772,25 +791,32 @@ impl Client {
                 // What a proof shows is so; a validator can only leave
                 // things out. So every answer's findings count.
                 let Some((escrows, revealed)) = proof.open(&root) else { continue };
+                // A proof that leaves the revealed list out proves no
+                // secret absent: only one carrying it does.
+                if proof.revealed.is_some() {
+                    proven.checked = true;
+                }
                 if let Some(escrow) = escrows.get(&(*from, seq)) {
                     proven.made = Some(escrow.clone());
                 }
                 if let Some((secret, _)) = revealed.get(&(*from, seq)) {
                     proven.secret = Some(*secret);
+                    proven.checked = true;
                 }
             }
             if proven.made.is_some() || proven.secret.is_some() {
                 return Some(proven);
             }
         }
-        let certificate = self.certificate(from, seq)?;
+        let kept = (keep_checked && proven.checked).then(|| proven.clone());
+        let Some(certificate) = self.certificate(from, seq) else { return kept };
         let Kind::Lock { hash, until } = certificate.order.kind else { return None };
         let escrow = Escrow { to: certificate.order.to, amount: certificate.order.amount, hash, until };
         // Final: confirmed afresh, or, for a lock that is no longer the
         // account's newest payment (validators confirm only the newest),
         // certified and recorded by a quorum.
         if self.finish(certificate.clone(), 0).is_err() && !self.recorded(&certificate) {
-            return None;
+            return kept;
         }
         proven.made = Some(escrow);
         Some(proven)

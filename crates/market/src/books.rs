@@ -14,7 +14,7 @@
 //! Orders on the older `orien-order` program (whole fills only) carry on in
 //! `orders.rs` until they're filled, cancelled or expire.
 
-use crate::orders::verify_orien_lock;
+use crate::orders::check_proven_lock;
 use crate::store::{Store, now};
 use anyhow::{Context, Result, anyhow, bail};
 use orien_ledger::AccountId;
@@ -53,13 +53,19 @@ const LOCK_SIGN_SECONDS: i64 = 1800;
 pub const TOO_LITTLE_TIME: &str = "This buy order doesn't have enough time left to sell into.";
 
 /// How long a part is held on Solana: the seller's wallet locks its ORN
-/// until the start of Orien epoch (latest + 2), and only if that leaves
-/// `LOCK_MARGIN_SECONDS` before the part's deadline, so two epochs, the
+/// until the start of Orien epoch (latest + 3), so a lock signed across a
+/// checkpoint is never refused, and only if that leaves
+/// `LOCK_MARGIN_SECONDS` before the part's deadline, so three epochs, the
 /// margin and time to sign. As the wallet's rule.
 pub fn fill_window(epoch_seconds: Option<u64>) -> i64 {
     let epoch = epoch_seconds.filter(|s| *s > 0).unwrap_or(DEFAULT_EPOCH_SECONDS) as i64;
-    2 * epoch + LOCK_MARGIN_SECONDS + LOCK_SIGN_SECONDS
+    3 * epoch + LOCK_MARGIN_SECONDS + LOCK_SIGN_SECONDS
 }
+
+/// The most epochs past Orien's own a seller's lock may run (`until`): the
+/// wallet locks to latest + 3; more only keeps the buyer's SOL held longer
+/// if this server can't claim in time.
+const MAX_LOCK_EPOCHS: u64 = 6;
 
 /// Whether an order with `max_fill_window` (None: not known yet) and
 /// `expiry` can give a part `window` long at time `t`: its deadline,
@@ -98,8 +104,8 @@ fn orn_claimed_step(sent: Option<(i64, Option<bool>)>, deadline: i64, t: i64) ->
 
 /// Whether a part in `state` may have its SOL released to the buyer: only
 /// if its secret was never used, so its ORN were not claimed for the buyer.
-/// A filled part (lock reported) only once Orien said this round that its
-/// ORN were not claimed (`cleared`).
+/// A filled part (lock reported) only once Orien proved this round that
+/// its ORN were not claimed and can no longer be (`cleared`).
 fn releasable(state: Option<&str>, cleared: bool) -> bool {
     match state {
         None | Some("reserved" | "released" | "failed") => true,
@@ -123,26 +129,80 @@ fn release_slots(on_chain: &[book::Part], parts: &[BookPart], t: i64, cleared: &
         .collect()
 }
 
-/// What Orien says of a filled part's ORN lock: `Some(true)` its secret is
-/// out (the lock was claimed), `Some(false)` proven not claimed, as of
-/// Orien epoch `.1`; None when Orien can't say.
-fn lock_revealed(lock: Result<Option<orien_net::client::ProvenLock>>) -> Option<(bool, u64)> {
-    let proven = lock.ok()??;
-    if proven.secret.is_some() {
-        return Some((true, proven.epoch));
-    }
-    proven.made.is_some().then_some((false, proven.epoch))
+/// What Orien says of a filled part's ORN lock.
+#[derive(Debug, PartialEq, Eq)]
+enum LockSays {
+    /// Its secret is out: the lock was claimed for the buyer.
+    Revealed,
+    /// Never claimed, and it can't be any more: a proof of the state at
+    /// Orien's head epoch, at or past the lock's `until`, carries the
+    /// revealed secrets and not this one. Any claim of the lock, finished
+    /// by anyone, lands before `until` and so is in that state.
+    Unclaimed,
+    /// Not known (yet): ask again. Claims are possible until `until`
+    /// begins, and an answer resting on no such proof proves nothing.
+    Unknown,
 }
 
-/// Whether Orien's word that a lock is not claimed, as of `epoch`, covers
-/// any ORN claim this server sent in epoch `attempt`: a claim sent in one
-/// epoch shows in the state only from the one after, or the one after that
-/// if it lands late.
-fn covers_attempt(epoch: u64, attempt: Option<i64>) -> bool {
-    match attempt {
-        None => true,
-        Some(a) if a < 0 => false, // sent when the epoch couldn't be read
-        Some(a) => epoch > a as u64 + 1,
+/// What `lock` says, with `until` the lock's end as this server kept it
+/// when the lock was reported (the proven lock's own wins when later).
+/// A secret is readable in the state for `REVEALED_EPOCHS`: past that
+/// (less some slack), a missing one proves nothing.
+fn lock_says(lock: &Result<Option<orien_net::client::ProvenLock>>, until: Option<u64>) -> LockSays {
+    let Ok(Some(proven)) = lock else { return LockSays::Unknown };
+    if proven.secret.is_some() {
+        return LockSays::Revealed;
+    }
+    let until = match (proven.made.as_ref().map(|e| e.until), until) {
+        (Some(a), Some(b)) => Some(a.max(b)),
+        (a, b) => a.or(b),
+    };
+    let readable = |u: u64| proven.epoch < u.saturating_add(orien_ledger::state::REVEALED_EPOCHS).saturating_sub(2 * MAX_LOCK_EPOCHS);
+    match until {
+        Some(u) if proven.checked && proven.epoch >= u && readable(u) => LockSays::Unclaimed,
+        _ => LockSays::Unknown,
+    }
+}
+
+/// Whether finding a filled part's secret out is worth an alarm: not while
+/// the seller's SOL can still be claimed (this server's own ORN claim
+/// landed with its answer lost, say), only once it is too late for that.
+fn secret_out_alarms(deadline: i64, t: i64) -> bool {
+    t + LAST_CLAIM_SECONDS >= deadline
+}
+
+/// What became of a filled part gone from Solana, by `gone_after_orn_claimed`
+/// (None: seen there before this was kept) and what Orien says.
+#[derive(Debug, PartialEq, Eq)]
+enum FilledGone {
+    /// Claimed for the seller (only a claim takes a part before its
+    /// deadline): the seller's wallet claimed it once the secret was out.
+    Done,
+    /// Released to the buyer, and Orien proves the ORN were never claimed.
+    Released,
+    /// Released while the buyer has the ORN too: the seller is owed.
+    Owed,
+    /// Its secret is out and it went at about its deadline: claimed or
+    /// released, Solana must say.
+    Unsure,
+    /// Orien can't say yet: kept filled, to look again.
+    Wait,
+}
+
+fn filled_gone_step(claim_landed: bool, seen: Option<(i64, i64)>, t: i64, says: LockSays) -> FilledGone {
+    if claim_landed {
+        return FilledGone::Done;
+    }
+    let when = match seen {
+        None => "unsure",
+        seen => gone_after_orn_claimed(seen, t),
+    };
+    match (when, says) {
+        ("done", _) => FilledGone::Done,
+        (_, LockSays::Unclaimed) => FilledGone::Released,
+        ("released", LockSays::Revealed) => FilledGone::Owed,
+        (_, LockSays::Revealed) => FilledGone::Unsure,
+        _ => FilledGone::Wait,
     }
 }
 
@@ -511,12 +571,12 @@ impl Store {
         if !has {
             self.db.execute("ALTER TABLE book_parts ADD COLUMN claim_at INTEGER", [])?;
         }
-        // The Orien epoch this server sent the part's ORN claim in (-1 when
-        // it couldn't be read), so the part is released only once Orien's
-        // word that its ORN were not claimed covers that claim.
-        let has: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('book_parts') WHERE name = 'orn_claim_epoch'", [], |r| r.get(0))?;
+        // The epoch the seller's ORN lock ends (its `until`), from the lock
+        // as proven on Orien. (A column orn_claim_epoch, once kept, is
+        // no longer read.)
+        let has: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('book_parts') WHERE name = 'lock_until'", [], |r| r.get(0))?;
         if !has {
-            self.db.execute("ALTER TABLE book_parts ADD COLUMN orn_claim_epoch INTEGER", [])?;
+            self.db.execute("ALTER TABLE book_parts ADD COLUMN lock_until INTEGER", [])?;
         }
         // The order's longest part, from Solana, to hide orders too short to sell into.
         let has: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('book_orders') WHERE name = 'max_fill_window'", [], |r| r.get(0))?;
@@ -537,14 +597,17 @@ impl Store {
         Ok(())
     }
 
-    fn book_part_orn_claim_sent(&self, id: i64, epoch: Option<u64>) -> Result<()> {
-        let epoch = epoch.map_or(-1, |e| e as i64);
-        self.db.execute("UPDATE book_parts SET orn_claim_epoch = COALESCE(orn_claim_epoch, ?2) WHERE id = ?1", params![id, epoch])?;
-        Ok(())
+    /// The epoch part `id`'s ORN lock ends, as kept.
+    fn book_part_lock_until(&self, id: i64) -> Result<Option<u64>> {
+        let until: Option<i64> = self.db.query_row("SELECT lock_until FROM book_parts WHERE id = ?1", [id], |r| r.get(0))?;
+        Ok(until.map(|u| u as u64))
     }
 
-    fn book_part_orn_claim_epoch(&self, id: i64) -> Result<Option<i64>> {
-        Ok(self.db.query_row("SELECT orn_claim_epoch FROM book_parts WHERE id = ?1", [id], |r| r.get(0))?)
+    /// Keeps the end of part `id`'s ORN lock if not kept yet (parts filled
+    /// before it was kept at report time).
+    fn keep_book_part_lock_until(&self, id: i64, until: u64) -> Result<()> {
+        self.db.execute("UPDATE book_parts SET lock_until = COALESCE(lock_until, ?2) WHERE id = ?1", params![id, until.min(i64::MAX as u64) as i64])?;
+        Ok(())
     }
 
     /// Every SOL claim sent for a part.
@@ -785,11 +848,12 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Records the seller's reported ORN lock for `part`.
-    pub fn book_part_locked(&self, part: i64, seller: i64, lock_from: &str, lock_seq: u64) -> Result<BookPart> {
+    /// Records the seller's reported ORN lock for `part`, ending at epoch
+    /// `until` as proven on Orien.
+    pub fn book_part_locked(&self, part: i64, seller: i64, lock_from: &str, lock_seq: u64, until: Option<u64>) -> Result<BookPart> {
         let changed = self.db.execute(
-            "UPDATE book_parts SET state = 'filled', lock_from = ?3, lock_seq = ?4, updated = ?5 WHERE id = ?1 AND seller = ?2 AND state = 'reserved'",
-            params![part, seller, lock_from, lock_seq as i64, now()],
+            "UPDATE book_parts SET state = 'filled', lock_from = ?3, lock_seq = ?4, lock_until = ?6, updated = ?5 WHERE id = ?1 AND seller = ?2 AND state = 'reserved'",
+            params![part, seller, lock_from, lock_seq as i64, now(), until.map(|u| u.min(i64::MAX as u64) as i64)],
         )?;
         let found = self.book_part(part)?.ok_or_else(|| anyhow!("no such part"))?;
         if changed == 0 && found.state != "filled" {
@@ -847,7 +911,8 @@ pub fn reserve(app: &crate::api::App, chain: &dyn BookChain, id: i64, seller: i6
 /// Checks a seller's report that they locked part `part`'s ORN: the part is
 /// on Solana for them, and the lock on Orien pays the buyer that many ORN
 /// under the part's hash. Blocking.
-pub fn check_lock(app: &crate::api::App, chain: &dyn BookChain, part: &BookPart, lock_from: &AccountId, lock_seq: u64) -> Result<()> {
+/// Checks the seller's reported ORN lock for `part`: the epoch it ends.
+pub fn check_lock(app: &crate::api::App, chain: &dyn BookChain, part: &BookPart, lock_from: &AccountId, lock_seq: u64) -> Result<u64> {
     let order = app.store_lock().book_order(part.order)?.ok_or_else(|| anyhow!("no such order"))?;
     let acct = chain.read(&solana::address(&order.order_pubkey)?)?.ok_or_else(|| anyhow!("that order is no longer on Solana"))?;
     let on_chain = acct.parts.iter().find(|p| p.index == part.index).ok_or_else(|| anyhow!("Solana hasn't finalized your part yet; try again in a few seconds"))?;
@@ -859,8 +924,13 @@ pub fn check_lock(app: &crate::api::App, chain: &dyn BookChain, part: &BookPart,
     }
     let buyer_orien: AccountId = order.buyer_orien.parse().map_err(|_| anyhow!("bad buyer address"))?;
     let hash: [u8; 32] = hex::decode(&part.hash).ok().and_then(|b| b.try_into().ok()).ok_or_else(|| anyhow!("bad hash"))?;
-    verify_orien_lock(app.payments().as_ref(), lock_from, lock_seq, &buyer_orien, part.orn, &hash, None, 1)?;
-    Ok(())
+    let proven = app.payments().proven_lock(lock_from, lock_seq)?.ok_or_else(|| anyhow!("the seller's ORN lock is not proven on Orien yet"))?;
+    check_proven_lock(&proven, &buyer_orien, part.orn, &hash, None, 1)?;
+    let until = proven.made.as_ref().map(|e| e.until).ok_or_else(|| anyhow!("no active ORN lock found at that address and sequence"))?;
+    if until > proven.epoch.saturating_add(MAX_LOCK_EPOCHS) {
+        bail!("that ORN lock runs too long; lock until at most {MAX_LOCK_EPOCHS} epochs ahead");
+    }
+    Ok(until)
 }
 
 /// One pass over every order with something under way: claims ORN for the
@@ -895,7 +965,7 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
                 match part.state.as_str() {
                     "orn_claimed" => settled += usize::from(orn_claimed_gone(app, chain.as_ref(), &order, part, t)?),
                     "reserved" => app.store_lock().set_book_part(part.id, "released")?,
-                    "filled" => filled_gone(app, &order, part)?,
+                    "filled" => settled += usize::from(filled_gone(app, chain.as_ref(), &order, part, t)?),
                     _ => {}
                 }
             }
@@ -929,16 +999,21 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
                 ("reserved", None) if acct.used & (1u64 << part.index) != 0 => {
                     app.store_lock().set_book_part(part.id, "released")?;
                 }
-                // A filled part gone without its SOL claimed for the seller:
-                // released, after checking on Orien that its secret isn't out.
-                ("filled", None) if acct.used & (1u64 << part.index) != 0 => filled_gone(app, &order, part)?,
+                // A filled part gone from Solana: claimed for the seller if
+                // it went before its deadline, else released (see filled_gone).
+                ("filled", None) if acct.used & (1u64 << part.index) != 0 => settled += usize::from(filled_gone(app, chain.as_ref(), &order, part, t)?),
                 ("filled", Some(p)) if t + CLAIM_MARGIN_SECONDS < p.deadline => {
                     let (Some(from), Some(seq)) = (part.lock_from.as_deref(), part.lock_seq) else { continue };
                     let Ok(from) = from.parse::<AccountId>() else { continue };
                     let Ok(buyer_orien) = order.buyer_orien.parse::<AccountId>() else { continue };
                     let secret = app.store_lock().book_secret(id, part.index)?;
                     let hash: [u8; 32] = p.hash;
-                    match verify_orien_lock(app.payments().as_ref(), &from, seq, &buyer_orien, part.orn, &hash, Some(&secret), 1) {
+                    let checked = match filled_lock(app, part) {
+                        Ok(Some(proven)) => check_proven_lock(&proven, &buyer_orien, part.orn, &hash, Some(&secret), 1),
+                        Ok(None) => Err(anyhow!("the seller's ORN lock is not proven on Orien yet")),
+                        Err(e) => Err(e),
+                    };
+                    match checked {
                         Ok(true) => secret_out(app, &order, part, p.deadline, t)?,
                         Ok(false) => match claim_orn(app, part, &from, seq, &buyer_orien, secret)? {
                             Ok(()) => {
@@ -960,26 +1035,26 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
                     send_sol_claim(app, chain.as_ref(), &order, &order_pk, &acct.terms.buyer, part, p, &secret, t);
                 }
                 // Too late for this server to claim the ORN: still checked
-                // on Orien until the SOL can no longer be claimed, in case a
-                // claim of ours landed with its answer lost; and, once its
-                // time is out, released only if Orien says it wasn't claimed.
-                ("filled", Some(p)) => match filled_on_orien(app, part) {
-                    Some((true, _)) => {
-                        secret_out(app, &order, part, p.deadline, t)?;
-                        let secret = app.store_lock().book_secret(id, part.index)?;
-                        send_sol_claim(app, chain.as_ref(), &order, &order_pk, &acct.terms.buyer, part, p, &secret, t);
-                    }
-                    Some((false, epoch)) if t >= p.deadline => {
-                        let attempt = app.store_lock().book_part_orn_claim_epoch(part.id)?;
-                        if covers_attempt(epoch, attempt) {
-                            cleared.push(part.id);
-                        } else {
-                            eprintln!("book order #{id}: part {} waits for Orien to cover its ORN claim before release", part.id);
+                // on Orien, in case a claim of ours (or one anyone finished)
+                // landed; and, once its time is out, released only when
+                // Orien proves the lock can no longer be claimed and wasn't.
+                ("filled", Some(p)) => {
+                    let lock = filled_lock(app, part);
+                    let until = app.store_lock().book_part_lock_until(part.id)?;
+                    match lock_says(&lock, until) {
+                        LockSays::Revealed => {
+                            secret_out(app, &order, part, p.deadline, t)?;
+                            let secret = app.store_lock().book_secret(id, part.index)?;
+                            send_sol_claim(app, chain.as_ref(), &order, &order_pk, &acct.terms.buyer, part, p, &secret, t);
                         }
+                        LockSays::Unclaimed if t >= p.deadline => cleared.push(part.id),
+                        LockSays::Unclaimed => {}
+                        LockSays::Unknown if t >= p.deadline => {
+                            eprintln!("book order #{id}: part {} waits for Orien to prove its ORN lock can no longer be claimed; not released this round", part.id)
+                        }
+                        LockSays::Unknown => {}
                     }
-                    Some(_) => {}
-                    None => eprintln!("book order #{id}: cannot read part {}'s ORN lock on Orien; not released this round", part.id),
-                },
+                }
                 // ORN claimed: done once the SOL claim has landed; sent again
                 // if it hasn't, while there's time for it to land.
                 ("orn_claimed", Some(p)) => {
@@ -1077,11 +1152,11 @@ fn orn_claimed_gone(app: &Arc<crate::api::App>, chain: &dyn BookChain, order: &B
     Ok(false)
 }
 
-/// Claims part `part`'s ORN on Orien for the buyer. The Orien epoch is
-/// kept first: the claim gives the secret to Orien even if its answer is lost.
+/// Claims part `part`'s ORN on Orien for the buyer. The claim gives the
+/// secret to Orien even if its answer is lost, and anyone can finish it
+/// until the lock's `until`: so a filled part is released only once Orien
+/// proves that time over with no secret out (`lock_says`).
 fn claim_orn(app: &Arc<crate::api::App>, part: &BookPart, from: &AccountId, seq: u64, buyer_orien: &AccountId, secret: [u8; 32]) -> Result<Result<()>> {
-    let epoch = app.payments().epoch().ok();
-    app.store_lock().book_part_orn_claim_sent(part.id, epoch)?;
     Ok(app.payments().claim_lock(from, seq, buyer_orien, part.orn, secret))
 }
 
@@ -1092,46 +1167,73 @@ fn any_claim_landed(app: &Arc<crate::api::App>, chain: &dyn BookChain, id: i64) 
     Ok(sigs.iter().any(|sig| chain.landed(sig).unwrap_or(None) == Some(true)))
 }
 
-/// What Orien says of filled part `part`'s ORN lock (see `lock_revealed`).
-fn filled_on_orien(app: &Arc<crate::api::App>, part: &BookPart) -> Option<(bool, u64)> {
-    let (Some(from), Some(seq)) = (part.lock_from.as_deref(), part.lock_seq) else { return None };
-    let from = from.parse::<AccountId>().ok()?;
-    lock_revealed(app.payments().proven_lock(&from, seq))
+/// Filled part `part`'s ORN lock as Orien proves it (see `lock_says`),
+/// keeping the lock's end if this server hadn't yet.
+fn filled_lock(app: &Arc<crate::api::App>, part: &BookPart) -> Result<Option<orien_net::client::ProvenLock>> {
+    let (Some(from), Some(seq)) = (part.lock_from.as_deref(), part.lock_seq) else { return Ok(None) };
+    let from = from.parse::<AccountId>().map_err(|_| anyhow!("bad lock address"))?;
+    let lock = app.payments().proven_lock_checked(&from, seq)?;
+    if let Some(escrow) = lock.as_ref().and_then(|l| l.made.as_ref()) {
+        app.store_lock().keep_book_part_lock_until(part.id, escrow.until)?;
+    }
+    Ok(lock)
 }
 
 /// A filled part turns out to have its secret out on Orien: the buyer has
-/// the ORN, so the seller must have the SOL. Marked orn_claimed (its SOL
-/// claim follows, while there's time) and the founder is told at once.
+/// the ORN, so the seller must have the SOL. Marked orn_claimed, and its
+/// SOL claim follows. Expected when this server's own ORN claim landed
+/// with its answer lost; the founder is told only when it's too late to
+/// claim the SOL for the seller.
 fn secret_out(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPart, deadline: i64, t: i64) -> Result<()> {
     app.store_lock().set_book_part(part.id, "orn_claimed")?;
-    let late = if t + LAST_CLAIM_SECONDS >= deadline { " and it is too late to claim its SOL for the seller; check Solana" } else { "; claiming its SOL for the seller" };
-    app.alerts().event(format!(
-        "🔴 Buy order #{}: part {} ({} ORN, {} lamports) was still 'filled' but its ORN were claimed for the buyer on Orien{late}. Seller {}.",
-        order.id, part.id, crate::store::orn(part.orn), part.lamports, part.seller_sol
-    ));
+    if secret_out_alarms(deadline, t) {
+        app.alerts().event(format!(
+            "🔴 Buy order #{}: part {} ({} ORN, {} lamports) was still 'filled' but its ORN were claimed for the buyer on Orien, and it is too late to claim its SOL for the seller; check Solana. Seller {}.",
+            order.id, part.id, crate::store::orn(part.orn), part.lamports, part.seller_sol
+        ));
+    } else {
+        eprintln!("book order #{}: part {}'s ORN were claimed for the buyer on Orien; claiming its SOL for the seller", order.id, part.id);
+    }
     Ok(())
 }
 
-/// A filled part is gone from Solana and never got its SOL claim: it was
-/// released to the buyer. Fine if Orien says its ORN were not claimed; if
-/// they were, the buyer has both and the founder is told. Kept filled
-/// while Orien can't be read, to look again.
-fn filled_gone(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPart) -> Result<()> {
-    match filled_on_orien(app, part) {
-        Some((false, _)) => app.store_lock().set_book_part(part.id, "released"),
-        Some((true, _)) => {
-            app.store_lock().set_book_part(part.id, "released")?;
-            app.alerts().event(format!(
-                "🔴 Buy order #{}: part {} ({} ORN) went back to the buyer on Solana, but its ORN were claimed for the buyer on Orien: seller {} is owed {} lamports.",
-                order.id, part.id, crate::store::orn(part.orn), part.seller_sol, part.lamports
-            ));
-            Ok(())
-        }
-        None => {
-            eprintln!("book order #{}: part {} is gone from Solana; cannot read its ORN lock on Orien yet", order.id, part.id);
-            Ok(())
-        }
+/// A filled part is gone from Solana (see `filled_gone_step`): done if it
+/// was claimed for the seller, as the seller's wallet does once the secret
+/// is out; released if it went back to the buyer, and the founder told only
+/// when the buyer has the ORN too. Kept filled while Orien can't say.
+/// Whether it is done.
+fn filled_gone(app: &Arc<crate::api::App>, chain: &dyn BookChain, order: &BookOrder, part: &BookPart, t: i64) -> Result<bool> {
+    let landed = any_claim_landed(app, chain, part.id)?;
+    let seen = app.store_lock().book_part_seen(part.id)?;
+    let mut step = filled_gone_step(landed, seen, t, LockSays::Unknown);
+    if step != FilledGone::Done {
+        let lock = filled_lock(app, part);
+        let until = app.store_lock().book_part_lock_until(part.id)?;
+        step = filled_gone_step(landed, seen, t, lock_says(&lock, until));
     }
+    let owed = |why: &str| {
+        format!(
+            "🔴 Buy order #{}: part {} ({} ORN) went back to the buyer on Solana, but its ORN were claimed for the buyer on Orien: seller {} is owed {} lamports{why}.",
+            order.id, part.id, crate::store::orn(part.orn), part.seller_sol, part.lamports
+        )
+    };
+    match step {
+        FilledGone::Done => {
+            part_done(app, order, part)?;
+            return Ok(true);
+        }
+        FilledGone::Released => app.store_lock().set_book_part(part.id, "released")?,
+        FilledGone::Owed => {
+            app.store_lock().set_book_part(part.id, "released")?;
+            app.alerts().event(owed(""));
+        }
+        FilledGone::Unsure => {
+            app.store_lock().set_book_part(part.id, "released")?;
+            app.alerts().event(owed(" (it may have been claimed for the seller just before its deadline; check Solana)"));
+        }
+        FilledGone::Wait => eprintln!("book order #{}: part {} is gone from Solana; Orien can't say yet whether its ORN were claimed", order.id, part.id),
+    }
+    Ok(false)
 }
 
 fn notify(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPart) {
@@ -1243,33 +1345,82 @@ mod stuck_tests {
         assert!(!releasable(Some("filled"), false));
     }
 
-    #[test]
-    fn orien_says_revealed_cleared_or_nothing() {
-        use orien_net::client::ProvenLock;
-        let escrow = orien_ledger::Escrow { to: orien_crypto::Hash32([1; 32]), amount: 1, hash: [2; 32], until: 9 };
-        assert_eq!(lock_revealed(Ok(Some(ProvenLock { epoch: 5, made: None, secret: Some([3; 32]) }))), Some((true, 5)));
-        assert_eq!(lock_revealed(Ok(Some(ProvenLock { epoch: 5, made: Some(escrow.clone()), secret: Some([3; 32]) }))), Some((true, 5)));
-        assert_eq!(lock_revealed(Ok(Some(ProvenLock { epoch: 5, made: Some(escrow), secret: None }))), Some((false, 5)));
-        assert_eq!(lock_revealed(Ok(Some(ProvenLock { epoch: 5, made: None, secret: None }))), None);
-        assert_eq!(lock_revealed(Ok(None)), None, "nothing proven");
-        assert_eq!(lock_revealed(Err(anyhow!("no validator answers"))), None);
-        // An ORN claim this server sent shows on Orien two epochs later at worst.
-        assert!(covers_attempt(5, None));
-        assert!(!covers_attempt(5, Some(4)));
-        assert!(covers_attempt(6, Some(4)));
-        assert!(!covers_attempt(99, Some(-1)), "sent when the epoch was unknown: never on its own");
+    fn proven(epoch: u64, until: Option<u64>, secret: bool, checked: bool) -> Result<Option<orien_net::client::ProvenLock>> {
+        let made = until.map(|until| orien_ledger::Escrow { to: orien_crypto::Hash32([1; 32]), amount: 1, hash: [2; 32], until });
+        Ok(Some(orien_net::client::ProvenLock { epoch, made, secret: secret.then_some([3; 32]), checked }))
     }
 
     #[test]
-    fn a_part_is_held_two_epochs_and_an_hour_and_only_orders_that_can_hold_it_are_sold_into() {
-        assert_eq!(fill_window(Some(3600)), 3 * 3600);
-        assert_eq!(fill_window(None), 3 * 3600, "an hour when Orien can't say");
-        assert_eq!(fill_window(Some(600)), 2 * 600 + 3600);
+    fn a_filled_part_is_not_released_before_its_locks_until_even_long_after_this_servers_claim() {
+        // Lock until epoch 310; this server tried its ORN claim at epoch 300.
+        // Any claim can still be finished until 310 begins.
+        for epoch in [302, 305, 309] {
+            assert_eq!(lock_says(&proven(epoch, Some(310), false, true), None), LockSays::Unknown, "epoch {epoch}");
+            assert_eq!(lock_says(&proven(epoch, None, false, true), Some(310)), LockSays::Unknown, "epoch {epoch}, kept until");
+        }
+    }
+
+    #[test]
+    fn a_filled_part_is_released_at_or_after_until_on_a_head_epoch_proof_of_no_secret() {
+        assert_eq!(lock_says(&proven(310, Some(310), false, true), None), LockSays::Unclaimed);
+        assert_eq!(lock_says(&proven(312, None, false, true), Some(310)), LockSays::Unclaimed, "refunded: until as kept");
+        // The proven lock's own until wins when later than the one kept.
+        assert_eq!(lock_says(&proven(311, Some(312), false, true), Some(310)), LockSays::Unknown);
+        // No until known at all: nothing to go by.
+        assert_eq!(lock_says(&proven(400, None, false, true), None), LockSays::Unknown);
+        // A secret out is out, whenever.
+        assert_eq!(lock_says(&proven(305, Some(310), true, true), None), LockSays::Revealed);
+        assert_eq!(lock_says(&proven(320, None, true, false), None), LockSays::Revealed);
+        // Past the time a secret stays readable, a missing one proves nothing.
+        let far = 310 + orien_ledger::state::REVEALED_EPOCHS;
+        assert_eq!(lock_says(&proven(far, None, false, true), Some(310)), LockSays::Unknown);
+    }
+
+    #[test]
+    fn a_filled_part_is_not_released_on_a_certificate_fallback_answer() {
+        assert_eq!(lock_says(&proven(320, Some(310), false, false), None), LockSays::Unknown);
+        assert_eq!(lock_says(&proven(320, Some(310), false, false), Some(310)), LockSays::Unknown);
+        assert_eq!(lock_says(&Ok(None), Some(310)), LockSays::Unknown, "nothing proven");
+        assert_eq!(lock_says(&Err(anyhow!("no validator answers")), Some(310)), LockSays::Unknown);
+    }
+
+    #[test]
+    fn a_filled_part_gone_from_solana_before_its_deadline_was_claimed_for_the_seller() {
+        let d = 10_000;
+        // Seen before the deadline and gone before it: only a claim takes it.
+        for says in [LockSays::Revealed, LockSays::Unknown, LockSays::Unclaimed] {
+            assert_eq!(filled_gone_step(false, Some((d, d - 200)), d - 60, says), FilledGone::Done);
+        }
+        assert_eq!(filled_gone_step(true, Some((d, d + 5)), d + 60, LockSays::Revealed), FilledGone::Done, "our claim landed");
+        // Seen after the deadline: released; the seller owed only if the buyer has the ORN.
+        assert_eq!(filled_gone_step(false, Some((d, d + 5)), d + 60, LockSays::Unclaimed), FilledGone::Released);
+        assert_eq!(filled_gone_step(false, Some((d, d + 5)), d + 60, LockSays::Revealed), FilledGone::Owed);
+        assert_eq!(filled_gone_step(false, Some((d, d + 5)), d + 60, LockSays::Unknown), FilledGone::Wait);
+        // Last seen before the deadline, gone after it: either.
+        assert_eq!(filled_gone_step(false, Some((d, d - 5)), d + 60, LockSays::Revealed), FilledGone::Unsure);
+        assert_eq!(filled_gone_step(false, Some((d, d - 5)), d + 60, LockSays::Unclaimed), FilledGone::Released);
+        assert_eq!(filled_gone_step(false, None, d + 60, LockSays::Revealed), FilledGone::Unsure, "never seen: not assumed claimed");
+    }
+
+    #[test]
+    fn a_secret_found_out_alarms_only_when_the_sellers_sol_can_no_longer_be_claimed() {
+        let d = 10_000;
+        assert!(!secret_out_alarms(d, d - LAST_CLAIM_SECONDS - 1), "our own claim's answer was lost: just claim the SOL");
+        assert!(!secret_out_alarms(d, d - 600));
+        assert!(secret_out_alarms(d, d - LAST_CLAIM_SECONDS), "too late to claim");
+        assert!(secret_out_alarms(d, d + 30), "found too late");
+    }
+
+    #[test]
+    fn a_part_is_held_three_epochs_and_an_hour_and_only_orders_that_can_hold_it_are_sold_into() {
+        assert_eq!(fill_window(Some(3600)), 4 * 3600);
+        assert_eq!(fill_window(None), 4 * 3600, "an hour when Orien can't say");
+        assert_eq!(fill_window(Some(600)), 3 * 600 + 3600);
         let t = 1000;
-        let w = 3 * 3600;
-        assert!(fillable(Some(4 * 3600), t + 7 * 86400, t, w));
-        assert!(!fillable(Some(2 * 3600), t + 7 * 86400, t, w), "parts may not be held long enough");
-        assert!(!fillable(Some(4 * 3600), t + w - 1, t, w), "expires first");
+        let w = 4 * 3600;
+        assert!(fillable(Some(5 * 3600), t + 7 * 86400, t, w));
+        assert!(!fillable(Some(3 * 3600), t + 7 * 86400, t, w), "parts may not be held long enough");
+        assert!(!fillable(Some(5 * 3600), t + w - 1, t, w), "expires first");
         assert!(fillable(Some(w), t + w, t, w), "just enough");
         assert!(fillable(None, t + w, t, w));
         assert!(!fillable(None, t + w - 1, t, w));

@@ -2130,7 +2130,7 @@ impl Book {
         let hash: [u8; 32] = hex::decode(res["part"]["hash"].as_str().unwrap()).unwrap().try_into().unwrap();
         let seller_orien = orien_crypto::Hash32([0xcdu8; 32]);
         self.payments.locks.lock().unwrap().push((seller_orien, seq, orien_ledger::Escrow { to: orien_crypto::Hash32(self.buyer_orien), amount: 400 * BOOK_ORN, hash, until }));
-        store_for_tests(&self.market.app, |s| s.book_part_locked(part, seller, &hex::encode([0xcdu8; 32]), seq).unwrap());
+        store_for_tests(&self.market.app, |s| s.book_part_locked(part, seller, &hex::encode([0xcdu8; 32]), seq, Some(until)).unwrap());
         (part, index, self.deadline(index))
     }
 
@@ -2191,17 +2191,96 @@ async fn a_filled_part_past_its_deadline_is_released_only_once_orien_says_its_or
 }
 
 #[tokio::test]
+async fn a_filled_part_is_not_released_before_its_locks_until_however_long_after_the_markets_claim() {
+    use orien_market::books::settle_once;
+    let book = book_with_window(4 * 3600).await;
+    let (part, _, deadline) = book.filled_part(8, 310).await;
+    // The server's ORN claim goes out at epoch 300, its outcome unknown:
+    // anyone may finish it until epoch 310 begins.
+    *book.payments.orn_claims_fail.lock().unwrap() = true;
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "filled");
+    book.set_clock(deadline + 10);
+    for epoch in [303, 305, 309] {
+        *book.payments.epoch.lock().unwrap() = epoch;
+        let _ = settle_once(&book.market.app).unwrap();
+        assert!(book.chain.released.lock().unwrap().is_empty(), "epoch {epoch}: the lock can still be claimed");
+        assert_eq!(book.state(part), "filled");
+    }
+    // Its until begins, and a proof of that epoch's state shows no secret: released.
+    *book.payments.epoch.lock().unwrap() = 310;
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.chain.released.lock().unwrap().len(), 1);
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "released");
+}
+
+#[tokio::test]
+async fn a_filled_part_is_not_released_on_a_certificate_fallback_answer() {
+    use orien_market::books::settle_once;
+    let book = book_with_window(4 * 3600).await;
+    let (part, _, deadline) = book.filled_part(8, 300).await;
+    *book.payments.epoch.lock().unwrap() = 305;
+    *book.payments.locks_unproven.lock().unwrap() = true;
+    book.set_clock(deadline);
+    let _ = settle_once(&book.market.app).unwrap();
+    let _ = settle_once(&book.market.app).unwrap();
+    assert!(book.chain.released.lock().unwrap().is_empty(), "no secret seen proves nothing without the state's proof");
+    assert_eq!(book.state(part), "filled");
+    *book.payments.locks_unproven.lock().unwrap() = false;
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.chain.released.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_failed_epoch_read_never_keeps_a_filled_part_from_release() {
+    use orien_market::books::settle_once;
+    let book = book_with_window(4 * 3600).await;
+    let (part, _, deadline) = book.filled_part(8, 310).await;
+    // Orien's epoch can't be read when the ORN claim is tried, nor after.
+    *book.payments.epoch_unreadable.lock().unwrap() = true;
+    *book.payments.orn_claims_fail.lock().unwrap() = true;
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "filled");
+    book.set_clock(deadline + 10);
+    *book.payments.epoch.lock().unwrap() = 311;
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.chain.released.lock().unwrap().len(), 1);
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "released");
+}
+
+#[tokio::test]
+async fn a_filled_part_the_sellers_wallet_claimed_before_its_deadline_is_done() {
+    use orien_market::books::{BookChain, settle_once};
+    let book = book_with_window(4 * 3600).await;
+    let (part, index, _) = book.filled_part(8, 310).await;
+    // The server's ORN claim lands, its answer lost: still filled here.
+    *book.payments.orn_claim_answers_lost.lock().unwrap() = true;
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.payments.claimed_locks.lock().unwrap().len(), 1);
+    assert_eq!(book.state(part), "filled");
+    // The seller's wallet sees the secret on Orien and claims its SOL.
+    let slot = book.chain.orders.lock().unwrap()[&book.order_pk].parts.iter().find(|p| p.index == index).unwrap().slot;
+    book.chain.claim(&book.order_pk, slot, &[0x33u8; 32], &[0x22u8; 32], &book.secrets[index as usize]).unwrap();
+    *book.chain.clock.lock().unwrap() += 30;
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "done", "paid by its own claim: not released, no alarm");
+    assert!(book.chain.released.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn a_part_is_held_only_as_long_as_the_sellers_lock_needs_and_can_be_abandoned() {
     use orien_market::books::settle_once;
     let book = book_with_window(4 * 3600).await;
     let (_, board) = book.market.ask("GET", "/api/market/swaps?coins=sol&sides=buy", None, None).await;
     assert_eq!(board["offers"].as_array().unwrap().len(), 1);
-    // Held two hour-long epochs and an hour, not the order's four hours.
+    // Held three hour-long epochs and an hour: the order's four hours.
     let (status, res) = book.reserve(&book.ivy, 0x44, 200 * BOOK_ORN).await;
     assert_eq!(status, StatusCode::OK, "{res}");
     let part = res["part"]["id"].as_i64().unwrap();
     let index = res["part"]["index"].as_u64().unwrap() as u8;
-    assert_eq!(book.deadline(index), BOOK_NOW + 3 * 3600);
+    assert_eq!(book.deadline(index), BOOK_NOW + 4 * 3600);
     // Only the seller who reserved it may give it up.
     let path = format!("/api/market/books/parts/{part}/abandon");
     let (status, _) = book.market.ask("POST", &path, Some(&book.maya), None).await;
@@ -2221,7 +2300,7 @@ async fn a_part_is_held_only_as_long_as_the_sellers_lock_needs_and_can_be_abando
     // On Solana the abandoned part goes back to the order at its deadline.
     let _ = settle_once(&book.market.app).unwrap();
     assert!(book.chain.released.lock().unwrap().is_empty(), "not before its deadline");
-    book.set_clock(BOOK_NOW + 3 * 3600);
+    book.set_clock(BOOK_NOW + 4 * 3600);
     let _ = settle_once(&book.market.app).unwrap();
     assert!(book.chain.released.lock().unwrap().iter().any(|(_, slot)| *slot == 0));
     assert_eq!(book.state(part), "released");
