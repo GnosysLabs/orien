@@ -1013,7 +1013,15 @@ pub fn cancel_buy_order(env: &Env, id: &str) -> Result<()> {
                         order.sent = Some((sig, env.sol.time().unwrap_or(0)));
                         order.stage = OrderStage::Cancelling;
                     }
-                    None => order.stage = OrderStage::Cancelled { why: "order already closed on Solana".into() },
+                    // Solana says it's gone: one read isn't believed. The
+                    // steps confirm it (two reads 30 s apart) or cancel it.
+                    None => {
+                        order.sent = None;
+                        if let Ok(t) = env.sol.time() {
+                            gone_confirmed(order, t);
+                        }
+                        order.stage = OrderStage::Cancelling;
+                    }
                 }
                 order.problem = None;
                 Ok(())
