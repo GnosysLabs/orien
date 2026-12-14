@@ -41,6 +41,15 @@ fn lamports(sol: &str) -> u64 {
 
 // ---- The Market on this computer ---------------------------------------------------------
 
+/// Each case's own Market: its address and its log.
+fn market_url(case: usize) -> String {
+    format!("http://127.0.0.1:{}/api/market", var("E2E_MARKET_PORT").parse::<usize>().unwrap() + case)
+}
+
+fn market_log(case: usize) -> PathBuf {
+    PathBuf::from(var("E2E_DIR")).join(format!("market-{case}.log"))
+}
+
 /// The Market, reached as the app reaches it, with this account's cookie.
 #[derive(Clone)]
 struct Local {
@@ -59,13 +68,13 @@ impl Local {
 
     /// Signs in (making the account the first time), with the code the
     /// Market prints in its log when it has no mail key.
-    fn sign_in(email: &str, name: &str) -> Local {
-        let mut local = Local { base: var("E2E_MARKET"), cookie: None };
+    fn sign_in(case: usize, email: &str, name: &str) -> Local {
+        let mut local = Local { base: market_url(case), cookie: None };
         answer(local.request("POST", "email/start").send_json(json!({ "email": email }))).unwrap();
         let said = format!("sign-in code for {email}: ");
         let code = (0..40)
             .find_map(|_| {
-                let log = std::fs::read_to_string(var("E2E_MARKET_LOG")).unwrap_or_default();
+                let log = std::fs::read_to_string(market_log(case)).unwrap_or_default();
                 let code = log.lines().rev().find_map(|l| l.strip_prefix(&said).map(str::to_string));
                 if code.is_none() {
                     std::thread::sleep(Duration::from_millis(250));
@@ -153,6 +162,8 @@ struct Party {
     name: String,
     /// The Market account's sign-in email.
     email: String,
+    /// The case it is in (its Market).
+    case: usize,
     ctx: Context,
     owner: String,
     password: String,
@@ -168,23 +179,23 @@ struct Party {
 }
 
 impl Party {
-    fn new(name: &str, alice: &Mutex<Wallet>) -> Party {
+    fn new(case: usize, name: &str, alice: &Mutex<Wallet>) -> Party {
         let root = PathBuf::from(var("E2E_DIR")).join("wallets").join(name);
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let tag = exchange::now() % 1_000_000;
         let email = format!("{name}-{tag}@e2e.test");
-        let market = Local::sign_in(&email, &format!("{name}{tag}"));
-        Party::with_new_wallet(name, &root, &root.join("wallet.orien"), email, market, alice, true)
+        let market = Local::sign_in(case, &email, &format!("{name}{tag}"));
+        Party::with_new_wallet(case, name, &root, &root.join("wallet.orien"), email, market, alice, true)
     }
 
     /// A new wallet in `root`, signed in to the Market as `market`, given
     /// test coins and verified on the account.
-    fn with_new_wallet(name: &str, root: &Path, file: &Path, email: String, market: Local, alice: &Mutex<Wallet>, link: bool) -> Party {
+    fn with_new_wallet(case: usize, name: &str, root: &Path, file: &Path, email: String, market: Local, alice: &Mutex<Wallet>, link: bool) -> Party {
         let password = format!("pw-{name}-{}", std::process::id());
         let mut wallet = Wallet::create(file).unwrap();
         wallet.set_password(Some(&password)).unwrap();
-        let party = Party::assemble(name, root, file, &password, email, market);
+        let party = Party::assemble(case, name, root, file, &password, email, market);
         // Test coins: 40 SOL, 5,000 ORN.
         airdrop(&party.ctx.sol, &party.own, 40 * LAMPORTS);
         let client = party.ctx.profile.client();
@@ -198,13 +209,14 @@ impl Party {
         party
     }
 
-    fn assemble(name: &str, root: &Path, file: &Path, password: &str, email: String, market: Local) -> Party {
+    fn assemble(case: usize, name: &str, root: &Path, file: &Path, password: &str, email: String, market: Local) -> Party {
         let wallet = Wallet::open(file, Some(password)).unwrap();
         crate::wallets::cache_address(root, &wallet).unwrap();
         let profile = Profile::for_tests(root, file, genesis()).unwrap();
         Party {
             name: name.into(),
             email,
+            case,
             owner: wallet.address().to_string(),
             own: Keypair::from_secret(&wallet.solana_devnet_secret()).pubkey(),
             fee_key: Keypair::from_secret(&wallet.solana_secret()).pubkey(),
@@ -226,16 +238,16 @@ impl Party {
         std::fs::create_dir_all(&root).unwrap();
         let file = root.join("wallet.orien");
         std::fs::copy(&self.ctx.profile.file, &file).unwrap();
-        let market = Local::sign_in(&self.email, "unused");
-        Party::assemble(name, &root, &file, &self.password, self.email.clone(), market)
+        let market = Local::sign_in(self.case, &self.email, "unused");
+        Party::assemble(self.case, name, &root, &file, &self.password, self.email.clone(), market)
     }
 
     /// Another wallet of the same person, in the same data folder and the
     /// same Market session (the app's wallet switcher).
     fn other_wallet(&self, name: &str, alice: &Mutex<Wallet>) -> Party {
         let root = self.ctx.profile.root.clone();
-        let local = Local { base: var("E2E_MARKET"), cookie: Some(self.local_cookie()) };
-        Party::with_new_wallet(name, &root, &root.join(format!("{name}.orien")), self.email.clone(), local, alice, false)
+        let local = Local { base: market_url(self.case), cookie: Some(self.local_cookie()) };
+        Party::with_new_wallet(self.case, name, &root, &root.join(format!("{name}.orien")), self.email.clone(), local, alice, false)
     }
 
     fn local_cookie(&self) -> String {
@@ -487,6 +499,32 @@ struct World {
 }
 
 impl World {
+    /// Case `n`'s own people: a bank wallet funded once from alice (so
+    /// alice's payments, one at a time, are few), then 5 sellers and a
+    /// buyer made side by side, each paid from the bank.
+    fn new(n: usize, alice: &Mutex<Wallet>) -> World {
+        let root = PathBuf::from(var("E2E_DIR")).join("wallets").join(format!("c{n}-bank"));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let file = root.join("bank.orien");
+        drop(Wallet::create(&file).unwrap());
+        let bank = Wallet::open(&file, None).unwrap();
+        let client = Profile::for_tests(&root, &file, genesis()).unwrap().client();
+        client.follow();
+        {
+            let alice = alice.lock().unwrap();
+            pay_orn(&client, Wallet::open(alice.path(), None).unwrap(), genesis().fee, &bank.address().to_string(), units("36000"));
+        }
+        let bank = Mutex::new(bank);
+        let names: Vec<String> = (1..=5).map(|i| format!("c{n}-seller{i}")).chain([format!("c{n}-buyer")]).collect();
+        let mut parties: Vec<Arc<Party>> = std::thread::scope(|scope| {
+            let made: Vec<_> = names.iter().map(|name| scope.spawn(|| Arc::new(Party::new(n, name, &bank)))).collect();
+            made.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        let buyer = parties.pop().unwrap();
+        World { alice: bank, sellers: parties, buyer, results: Vec::new() }
+    }
+
     fn all(&self) -> Vec<Arc<Party>> {
         self.sellers.iter().chain(std::iter::once(&self.buyer)).cloned().collect()
     }
@@ -947,7 +985,24 @@ fn case_9(w: &mut World) {
         let _held = p.stepping.lock().unwrap();
         add_newer(&p.ctx.profile.root);
     }
+    // An approval of an offer long gone (trimmed by a normal step), and SOL
+    // at a one-time address whose order isn't listed (swept back by a
+    // normal rescue): with a newer entry present, neither may happen.
+    let seller = w.sellers[0].clone();
+    approval::approve(&seller.ctx.profile.root, 999_999, 1, &seller.ctx.profile.file, Some(&seller.password));
+    let orphan = Keypair::from_secret(&[0x5a; 32]);
+    {
+        let root = &w.buyer.ctx.profile.root;
+        let line = json!({ "id": "e2e-orphan", "cluster": CLUSTER, "one_time": hex::encode([0x5a; 32]), "refund": solana::text(&w.buyer.own), "created": exchange::now() });
+        let mut text = std::fs::read_to_string(root.join("funded-orders-keys.jsonl")).unwrap_or_default();
+        text.push_str(&format!("{line}\n"));
+        std::fs::write(root.join("funded-orders-keys.jsonl"), text).unwrap();
+    }
+    airdrop(&w.buyer.ctx.sol, &orphan.pubkey(), LAMPORTS / 20);
     buy_case(w, "9a newer-format entries survive a full round", &[(0, "5", "0.1")], "orn", "5", 1, None);
+    let kept_approval = approval::approved(&seller.ctx.profile.root, 999_999, 1, &seller.ctx.profile.file).is_some();
+    let swept = exchange::rescue_now(&w.buyer.ctx.env());
+    let left = w.buyer.ctx.sol.balance(&orphan.pubkey()).unwrap_or(0);
     let mut lost = Vec::new();
     for p in &parties {
         for (file, marker) in NEWER {
@@ -957,14 +1012,26 @@ fn case_9(w: &mut World) {
             }
         }
     }
+    // The control: without the newer order, the same rescue sends it back.
+    {
+        let _held = w.buyer.stepping.lock().unwrap();
+        let path = w.buyer.ctx.profile.root.join("funded-orders.json");
+        let all: Vec<Value> = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let mine: Vec<Value> = all.into_iter().filter(|o| o["id"] != NEWER[0].1).collect();
+        std::fs::write(&path, serde_json::to_vec(&mine).unwrap()).unwrap();
+    }
+    let control = exchange::rescue_now(&w.buyer.ctx.env());
     if let Some(last) = w.results.last_mut() {
-        last.pass &= lost.is_empty();
-        last.detail = format!("newer entries lost: {lost:?}; {}", last.detail);
+        last.pass &= lost.is_empty() && kept_approval && swept == 0 && left == LAMPORTS / 20 && control > 0;
+        last.detail = format!(
+            "newer entries lost: {lost:?}; old approval kept: {kept_approval}; one-time SOL swept: {swept} (left {left}), swept once the newer order is gone: {control}; {}",
+            last.detail
+        );
     }
 
     // A copy of the buyer's wallet whose lists are garbage.
     let name = "9b an unreadable file is left untouched and the step stops";
-    let root = PathBuf::from(var("E2E_DIR")).join("wallets").join("garbage");
+    let root = PathBuf::from(var("E2E_DIR")).join("wallets").join(format!("{}-garbage", w.buyer.name));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let file = root.join("wallet.orien");
@@ -973,8 +1040,8 @@ fn case_9(w: &mut World) {
     for f in ["funded-orders.json", "sol-swaps.json", "exchange-offers.json", "offer-approvals.json"] {
         std::fs::write(root.join(f), &garbage).unwrap();
     }
-    let local = Local { base: var("E2E_MARKET"), cookie: Some(w.buyer.local_cookie()) };
-    let g = Party::assemble("garbage", &root, &file, &w.buyer.password, w.buyer.email.clone(), local);
+    let local = Local { base: market_url(w.buyer.case), cookie: Some(w.buyer.local_cookie()) };
+    let g = Party::assemble(w.buyer.case, &format!("{}-garbage", w.buyer.name), &root, &file, &w.buyer.password, w.buyer.email.clone(), local);
     let whole = g.step().err();
     let client = g.ctx.profile.client();
     let ledger = Ledger::new(&client, &g.ctx.profile, None);
@@ -997,7 +1064,7 @@ fn case_9(w: &mut World) {
 fn case_10(w: &mut World) {
     let name = "10 two devices, one wallet";
     let one = w.sellers[2].clone();
-    let two = Arc::new(one.second_device("seller3-device2"));
+    let two = Arc::new(one.second_device(&format!("{}-device2", one.name)));
     let stop = Arc::new(AtomicBool::new(false));
     let loops = start_loops(std::slice::from_ref(&two), &stop);
     let id = match one.post("6", "0.14") {
@@ -1047,10 +1114,10 @@ fn case_11(w: &mut World) {
         offers::approve_open(&seller.ctx.env(), &seller.owner, &seller.ctx.profile.file, id, Some(&seller.password))
     };
     let dir = var("E2E_DIR");
-    let stopped = std::process::Command::new("bash").arg(format!("{dir}/market-stop.sh")).status().is_ok_and(|s| s.success());
+    let stopped = std::process::Command::new("bash").arg(format!("{dir}/market-stop.sh")).arg(seller.case.to_string()).status().is_ok_and(|s| s.success());
     let blip = seller.step().map(|_| ()).err();
     std::thread::sleep(Duration::from_secs(10));
-    let started = std::process::Command::new("bash").arg(format!("{dir}/market-start.sh")).status().is_ok_and(|s| s.success());
+    let started = std::process::Command::new("bash").arg(format!("{dir}/market-start.sh")).arg(seller.case.to_string()).status().is_ok_and(|s| s.success());
     let at = Instant::now();
     seller.online.store(true, Ordering::Relaxed);
     let shown = wait_offered(w, id, true, Duration::from_secs(120)).map(|_| at.elapsed());
@@ -1067,7 +1134,7 @@ fn case_11(w: &mut World) {
 fn case_12(w: &mut World) {
     let name = "12 offer of a wallet that isn't selected";
     let a = w.sellers[4].clone();
-    let b = Arc::new(a.other_wallet("seller5-walletB", &w.alice));
+    let b = Arc::new(a.other_wallet(&format!("{}-walletB", a.name), &w.alice));
     let id = match b.post("6", "0.16") {
         Ok(id) => id,
         Err(e) => return w.record(name, false, format!("wallet B could not post: {e}")),
@@ -1123,47 +1190,48 @@ fn case_12(w: &mut World) {
 #[test]
 #[ignore = "needs the local networks e2e/run.sh starts"]
 fn exchange_end_to_end() {
-    let wanted: Vec<String> = std::env::var("E2E_CASES").unwrap_or_default().split_whitespace().map(str::to_string).collect();
-    let run = |case: &str| wanted.is_empty() || wanted.iter().any(|w| w == case);
-    let alice = Mutex::new(Wallet::open(std::path::Path::new(&var("E2E_ALICE")), None).unwrap());
-    log("making 5 sellers and a buyer: folders, test SOL and ORN, Market accounts, verified wallets");
-    let sellers: Vec<Arc<Party>> = (1..=5).map(|i| Arc::new(Party::new(&format!("seller{i}"), &alice))).collect();
-    let buyer = Arc::new(Party::new("buyer", &alice));
-    let mut world = World { alice, sellers, buyer, results: Vec::new() };
-    let stop = Arc::new(AtomicBool::new(false));
-    let loops = start_loops(&world.all(), &stop);
-    std::thread::sleep(Duration::from_secs(5));
-
-    let cases: [(&str, fn(&mut World)); 12] = [
-        ("1", case_1),
-        ("2", case_2),
-        ("3", case_3),
-        ("4", case_4),
-        ("5", case_5),
-        ("6", case_6),
-        ("7", case_7),
-        ("8", case_8),
-        ("9", case_9),
-        ("10", case_10),
-        ("11", case_11),
-        ("12", case_12),
-    ];
-    for (number, case) in cases {
-        if run(number) {
-            log(format!("== case {number}"));
-            case(&mut world);
-            world.tidy();
+    let wanted: Vec<usize> = var("E2E_CASES").split_whitespace().map(|c| c.parse().unwrap()).collect();
+    let alice = Arc::new(Mutex::new(Wallet::open(Path::new(&var("E2E_ALICE")), None).unwrap()));
+    let cases: [fn(&mut World); 12] = [case_1, case_2, case_3, case_4, case_5, case_6, case_7, case_8, case_9, case_10, case_11, case_12];
+    log(format!("cases {wanted:?} side by side, each with its own Market, 5 sellers and a buyer"));
+    let started = Instant::now();
+    let runs: Vec<_> = wanted
+        .iter()
+        .map(|&n| {
+            let (alice, case) = (alice.clone(), cases[n - 1]);
+            std::thread::Builder::new()
+                .name(format!("case-{n}"))
+                .spawn(move || {
+                    let mut world = World::new(n, &alice);
+                    let stop = Arc::new(AtomicBool::new(false));
+                    let loops = start_loops(&world.all(), &stop);
+                    std::thread::sleep(Duration::from_secs(5));
+                    log(format!("== case {n} (set up after {}s)", started.elapsed().as_secs()));
+                    case(&mut world);
+                    stop.store(true, Ordering::Relaxed);
+                    for l in loops {
+                        let _ = l.join();
+                    }
+                    log(format!("== case {n} ended after {}s", started.elapsed().as_secs()));
+                    world.results
+                })
+                .unwrap()
+        })
+        .collect();
+    let mut results = Vec::new();
+    for (n, run) in wanted.iter().zip(runs) {
+        match run.join() {
+            Ok(r) => results.extend(r),
+            Err(e) => {
+                let why = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
+                results.push(Outcome { case: Box::leak(format!("{n} (crashed)").into_boxed_str()), pass: false, detail: why })
+            }
         }
     }
-
-    stop.store(true, Ordering::Relaxed);
-    for l in loops {
-        let _ = l.join();
-    }
-    println!("RESULTS");
-    for o in &world.results {
+    println!("RESULTS ({} s)", started.elapsed().as_secs());
+    for o in &results {
         println!("{} | {} | {}", if o.pass { "PASS" } else { "FAIL" }, o.case, o.detail);
     }
     println!("END RESULTS");
-    assert!(world.results.iter().all(|o| o.pass));
+    assert!(results.iter().all(|o| o.pass));
 }

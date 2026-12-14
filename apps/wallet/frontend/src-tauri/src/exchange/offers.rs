@@ -1988,7 +1988,9 @@ fn own_open<'a>(items: &'a [Value], owner: &'a str) -> impl Iterator<Item = (i64
 /// approved here, and any offer of another wallet of the account, which
 /// this app doesn't step while that wallet isn't the one open.
 fn tell_ready(env: &Env, items: &[Value], owner: &str, approved: &[i64], device: &str) {
-    static TOLD: std::sync::Mutex<std::collections::BTreeMap<i64, (bool, u64)>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+    // By device and offer: one data folder is one device (and a test
+    // process runs many, each with its own Market numbering offers).
+    static TOLD: std::sync::Mutex<std::collections::BTreeMap<(String, i64), (bool, u64)>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
     let open = items.iter().filter(|i| i["selling"].as_bool() == Some(true) && i["offer"]["coin"] == "sol" && i["offer"]["side"] != "buy" && i["offer"]["state"] == "open");
     for item in open {
         let Some(id) = item["offer"]["id"].as_i64() else { continue };
@@ -1996,7 +1998,7 @@ fn tell_ready(env: &Env, items: &[Value], owner: &str, approved: &[i64], device:
         let at = now();
         {
             let told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
-            if told.get(&id).is_some_and(|&(said, when)| said == ready && at.saturating_sub(when) < 60) {
+            if told.get(&(device.to_string(), id)).is_some_and(|&(said, when)| said == ready && at.saturating_sub(when) < 60) {
                 continue;
             }
         }
@@ -2007,7 +2009,7 @@ fn tell_ready(env: &Env, items: &[Value], owner: &str, approved: &[i64], device:
             // approved offer off the board.
             Err(e) if e == crate::exchange_cmd::UNREACHED || e == "signed-out" => {}
             _ => {
-                TOLD.lock().unwrap_or_else(|e| e.into_inner()).insert(id, (ready, at));
+                TOLD.lock().unwrap_or_else(|e| e.into_inner()).insert((device.to_string(), id), (ready, at));
             }
         }
     }
