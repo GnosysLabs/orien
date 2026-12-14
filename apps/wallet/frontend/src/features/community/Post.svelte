@@ -13,6 +13,7 @@
   import { display } from '../../preferences.svelte.ts';
   import { arrange, headlines, units, type Post } from '../../services/community.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import { lookOf } from '../looks/known.svelte.ts';
   import { named } from '../looks/looks.ts';
   import Sign from '../looks/Sign.svelte';
   import { feed } from './feed.svelte.ts';
@@ -135,7 +136,7 @@
       <Repeat size={14}/> Reposted by
       {#each reposts as person}
         <button class="line" onclick={() => f.profile(person.name)}>
-          <Avatar name={person.name} file={person.picture} size={18} load={f.picture}/>{person.you || person.id === f.you?.id ? t('You') : person.name}
+          <Avatar name={person.name} id={person.id} file={person.picture} look={lookOf(person)} size={18} load={f.picture}/><span use:named={lookOf(person)}>{person.you || person.id === f.you?.id ? t('You') : person.name}</span>
         </button>
       {/each}
       {#if post.reposters && post.reposters.count > reposts.length}and {post.reposters.count - reposts.length} others{/if}

@@ -26,6 +26,7 @@
   import { bubbleOf, named } from '../looks/looks.ts';
   import Rain from '../looks/Rain.svelte';
   import Sign from '../looks/Sign.svelte';
+  import { lookOf as known } from '../looks/known.svelte.ts';
   import Composer from './Composer.svelte';
   import Content from './Content.svelte';
   import Wins from './Wins.svelte';
@@ -112,8 +113,17 @@
   const mine = (message: Message) => message.mine ?? (!!viewer && (message.sender ?? message.author?.id) === viewer);
   const author = (message: Message) => mine(message) ? t('You') : message.author?.name ?? active.name;
   // What the writer wears from the Rays shop; a direct chat sends both sides' looks once.
-  const lookOf = (message: Message) => message.author?.look ??
-    page.looks?.[String(mine(message) ? (page.me ?? viewer) : (message.sender ?? page.conversation?.with))];
+  // Yours is the one you wear now (it changes at once in the shop); anyone's
+  // missing from the page is the one last seen elsewhere.
+  const lookOf = (message: Message) => {
+    const own = mine(message);
+    const id = own ? (page.me ?? viewer) : (message.sender ?? message.author?.id ?? page.conversation?.with);
+    const now = own && id ? known({ id }) : undefined;
+    if (now !== undefined) return now;
+    return message.author?.look ?? page.looks?.[String(id)] ?? (id || message.author ? known({ id, name: message.author?.name }) : undefined);
+  };
+  // The person a direct chat is with.
+  const peerLook = $derived(active.peer ? page.looks?.[String(active.peer)] ?? known({ id: active.peer, name: active.name, look: active.look }) : undefined);
   const results = $derived(query ? page.messages.filter(m =>
     [author(m), messageText(m, t), m.reply_to?.body].some(s => s?.toLowerCase().includes(query))) : page.messages);
   // Keep a stable first ID, so incoming messages never push older rows out.
@@ -304,9 +314,9 @@
   <div class="heading" bind:clientWidth={headingWidth}>
     {#if narrow}<button class="icon back" aria-label={t('Back')} onclick={back}><Back size={26} strokeWidth={2.2}/></button>{/if}
     <button class="who" onclick={details}>
-      <Avatar name={active.name} kind={active.chat.kind} file={active.picture} load={picture} size={36}/>
+      <Avatar name={active.name} kind={active.chat.kind} file={active.picture} look={peerLook ?? null} load={picture} size={36}/>
       <span>
-        <strong>{page.group?.name ?? active.name}{#if active.peer}<Sign look={page.looks?.[String(active.peer)]} size={16}/>{/if}</strong>
+        <strong><span class="crop" use:named={peerLook}>{page.group?.name ?? active.name}</span>{#if active.peer}<Sign look={peerLook} size={16}/>{/if}</strong>
         <small>{room ? t('Public') + (count ? ' · ' + count + ' here' : '') : group
           ? (page.group?.count ?? active.count) + ' ' + t('Members').toLocaleLowerCase(settings.language)
           : active.listing || t('Direct message')}</small>
@@ -338,9 +348,9 @@
     <div class="heading" bind:clientWidth={headingWidth}>
       {#if narrow}<button class="icon" aria-label={t('Back')} onclick={back}><Back size={17}/></button>{/if}
       <button class="who" onclick={details}>
-        <Avatar name={active.name} kind={active.chat.kind} file={active.picture} load={picture}/>
+        <Avatar name={active.name} kind={active.chat.kind} file={active.picture} look={peerLook ?? null} load={picture}/>
         <span>
-          <strong>{page.group?.name ?? active.name}</strong>
+          <strong><span class="crop" use:named={peerLook}>{page.group?.name ?? active.name}</span>{#if active.peer}<Sign look={peerLook} size={15}/>{/if}</strong>
           <small>{room ? t('Public') + ' · ' + (count && !showCount ? count + ' here' : 'Orien Network') : group
             ? (page.group?.count ?? active.count) + ' ' + t('Members').toLocaleLowerCase(settings.language)
             : active.listing || t('Direct message')}</small>
@@ -354,7 +364,7 @@
           <div class="here-faces">
             {#each faces as person (person.id)}
               <button title={person.name} aria-label={person.name} data-mp-name={person.bot ? undefined : person.name} data-mp-id={person.id} onclick={() => open({ kind: 'profile', person })}>
-                <Avatar name={person.name} file={person.picture} load={picture} size={26}/>
+                <Avatar name={person.name} id={person.id} file={person.picture} look={person.look} load={picture} size={26}/>
               </button>
             {/each}
             {#if count > faces.length}
@@ -440,7 +450,7 @@
             <div class="content" class:media class:privateMedia class:privateGif={privateMedia && !!message.gif}>
               {#if hasByline && !same}
                 <div class="byline">
-                  <b><span use:named={person?.look}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : ''}</b>
+                  <b><span use:named={lookOf(message)}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : ''}</b>
                   {@render timestamp(message)}
                   {@render tools()}
                 </div>
@@ -523,6 +533,9 @@
   .typing { display: block; margin: 0 0 7px; }
   .who strong, .who small, .quote span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .who strong { font-size: 14px; letter-spacing: -.018em; font-weight: 550; }
+  /* The name truncates; a star sign stays beside it. */
+  .who strong { display: flex; align-items: center; }
+  .who .crop { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   small { font-size: 11.5px; color: var(--dim); }
   .find { font-size: 12px; color: var(--dim); min-height: 41px; padding: 0 22px; border-bottom: 1px solid var(--stroke); }
   input, input:focus-visible { flex: 1; color: var(--ink); outline: none; min-width: 0; }

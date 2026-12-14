@@ -8,6 +8,8 @@
   import { submitOnEnter, type Act, type Draft, type Message, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
   import { resetEdit, validDraft, type Panel } from './model.ts';
   import Avatar from './Avatar.svelte';
+  import { named } from '../looks/looks.ts';
+  import { lookOf } from '../looks/known.svelte.ts';
   import Picture from './Picture.svelte';
 
   let { active, draft = $bindable(), replyText, replyAuthor, viewer, client, picture, act, send, open, due }: {
@@ -176,9 +178,9 @@
   {#if draft.reply || draft.edit}
     <div class="quote">
       {#if !draft.edit && replyAuthor}
-        <Avatar name={replyAuthor.name} file={replyAuthor.picture} kind={replyAuthor.bot ? 'room' : 'direct'} load={picture} size={22}/>
+        <Avatar name={replyAuthor.name} id={replyAuthor.id} file={replyAuthor.picture} kind={replyAuthor.bot ? 'room' : 'direct'} look={replyAuthor.bot ? null : lookOf(replyAuthor)} load={picture} size={22}/>
       {/if}
-      <span title={replyText}>{#if draft.edit}<b>{t('Editing your message')}</b>{:else}{t('Replying to')} <b>{draft.reply!.author}</b>{/if}</span>
+      <span title={replyText}>{#if draft.edit}<b>{t('Editing your message')}</b>{:else}{t('Replying to')} <b use:named={replyAuthor && !replyAuthor.bot ? lookOf(replyAuthor) : undefined}>{draft.reply!.author}</b>{/if}</span>
       <button class="icon" disabled={draft.sending} aria-label={t('Cancel')} onclick={() => { if (draft.edit) resetEdit(draft); else draft.reply = undefined; }}><X size={14}/></button>
     </div>
   {/if}
@@ -209,7 +211,7 @@
     <div class="mentions">
       {#each choices as person, i}
         <button class:highlight={highlighted === i} onmousedown={event => event.preventDefault()} onclick={() => pick(person)}>
-          <Avatar name={person.name} file={person.picture} size={22} load={picture}/>@{person.name}{person.bot ? ' · Bot' : ''}
+          <Avatar name={person.name} id={person.id} file={person.picture} size={22} load={picture}/><span use:named={person.bot ? undefined : lookOf(person)}>@{person.name}</span>{person.bot ? ' · Bot' : ''}
         </button>
       {/each}
     </div>

@@ -56,7 +56,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const last = message(people[4]!, 45, 'The build is ready to try.');
   const group = { id: 2, name: 'Weekend projects', count: 4, last, updated: last.created, unread: true };
   inbox.groups.push(group);
-  threads.set('group:2', { group: { ...group, admin: true, max: 50 }, members: [me, ...people.slice(2, 5)], me: me.id, messages: [message(me, 322, 'How’s the game coming along?'),
+  // As the server does: group members come without their looks.
+  threads.set('group:2', { group: { ...group, admin: true, max: 50 }, members: [me, ...people.slice(2, 5)].map(({ look: _, ...member }) => member), me: me.id, messages: [message(me, 322, 'How’s the game coming along?'),
     { ...message(people[3]!, 60, 'Notes from today: https://explorer.orien.network/'), link: { url: 'https://explorer.orien.network/', site: 'Orien Explorer',
       title: 'Orien Explorer', description: 'Browse checkpoints and validators.', image: { name: 'sample-4', width: 96, height: 96 } } }, last,
     pic(message(people[2]!, 40, 'Returning soon to Orien Wallet'), 'sample-5'),

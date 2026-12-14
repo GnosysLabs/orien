@@ -11,6 +11,7 @@
   import type { Rays } from '../../services/community.ts';
   import { shortAddress } from '../../services/explorer.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import { lookOf } from '../looks/known.svelte.ts';
   import Sample from '../looks/Sample.svelte';
   import { byId } from '../looks/looks.ts';
   import { feed } from './feed.svelte.ts';
@@ -147,7 +148,7 @@
       {@const dropped = row.status === 'dropped'}
       <div class="event" class:dropped>
         {#if person}
-          <Avatar name={person.name} file={person.picture} look={person.look} load={f.picture} size={36}/>
+          <Avatar name={person.name} file={person.picture} look={lookOf(person)} load={f.picture} size={36}/>
         {:else}
           <span class="symbol"><Ray size={21}/></span>
         {/if}
@@ -176,7 +177,7 @@
       {@const what = item ? lookName(item.label) : t('an item')}
       <div class="event">
         {#if row.from}
-          <Avatar name={row.from.name} file={row.from.picture} load={f.picture} size={36}/>
+          <Avatar name={row.from.name} file={row.from.picture} look={lookOf(row.from)} load={f.picture} size={36}/>
         {:else if item && f.you}
           <span class="symbol sample"><Sample {item} name={f.you.name} picture={f.you.picture} load={f.picture} size={36} text="Aa"/></span>
         {:else}

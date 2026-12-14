@@ -7,6 +7,9 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import { menuKey, popup } from '../../components/popup.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import { frameOf, named } from '../looks/looks.ts';
+  import { lookOf } from '../looks/known.svelte.ts';
+  import Sign from '../looks/Sign.svelte';
   import { setupRobots } from '../../services/robots.ts';
   import type { Account } from './account.svelte.ts';
 
@@ -18,6 +21,9 @@
   onDestroy(setupRobots());
 
   const you = $derived(account.you);
+  // What you wear from the Rays shop, as soon as it changes.
+  const look = $derived(you ? lookOf({ id: you.id, name: you.name }) : undefined);
+  const frame = $derived(frameOf(look));
   let open = $state(false);
   let failure = $state(false);
   let trigger = $state<HTMLButtonElement>();
@@ -35,9 +41,13 @@
 </script>
 
 {#if you}
+  {#snippet picture(size: number)}<img src={you.src} width={size} height={size} alt=""/>{/snippet}
   {#snippet avatar(size: number)}
-    {#if you.src}<img src={you.src} width={size} height={size} alt=""/>
-    {:else}<Avatar name={you.name} {size}/>{/if}
+    {#if !you.src}<Avatar name={you.name} id={you.id} {look} {size}/>
+    {:else if frame}
+      <span class="look-frame look-{frame.art}" class:look-shaped={frame.shaped} aria-hidden="true" style:--s="{size}px" style:--look-tone={frame.tone}
+        style:width={size + 'px'} style:height={size + 'px'}>{@render picture(size)}</span>
+    {:else}{@render picture(size)}{/if}
   {/snippet}
   <div class="wrap">
     <button bind:this={trigger} onkeydown={menuKey} class="icon me" aria-label={t('Your profile')} title={you.name} aria-haspopup="menu" aria-expanded={open} onclick={() => { open = !open; if (open) void account.refresh(); }}>
@@ -45,7 +55,7 @@
     </button>
     {#if open && trigger}
       <div class="dropdown" role="menu" aria-label={t('Your profile')} use:popup={{ trigger, close: () => open = false, align: 'end' }}>
-        <div class="who">{@render avatar(30)}<b>{you.name}</b></div>
+        <div class="who">{@render avatar(30)}<b><span class="crop" use:named={look}>{you.name}</span><Sign {look} size={15}/></b></div>
         {#if failure}<div class="who bad" role="alert">{t('Couldn’t sign out. Try again.')}</div>{/if}
         <button role="menuitem" onclick={() => { open = false; onView(you!.name); }}><span>{t('View Profile')}</span><User size={15}/></button>
         <button role="menuitem" onclick={() => { open = false; onEdit(); }}><span>{t('Edit Profile')}</span><Pencil size={15}/></button>
@@ -62,9 +72,11 @@
 
 <style>
   .wrap { display: flex; }
-  .me { padding: 0; border-radius: 50%; overflow: hidden; }
+  .me { padding: 0; border-radius: 50%; overflow: visible; }
   img { border-radius: 50%; object-fit: cover; }
   .who { display: flex; align-items: center; gap: 9px; padding: 7px 10px 8px; border-bottom: 1px solid var(--stroke); margin-bottom: 4px; color: var(--ink); font-size: 13px; }
+  .who b { display: flex; align-items: center; min-width: 0; }
+  .crop { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dropdown button { justify-content: space-between; }
   .dropdown button :global(svg) { color: var(--dim); }
   .bad, .bad :global(svg) { color: var(--danger, #e5675d) !important; }

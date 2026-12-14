@@ -15,6 +15,7 @@
   import type { Tip } from './tips.ts';
   import { FeedState, setFeed, type FeedMemory } from './feed.svelte.ts';
   import Avatar from '../messages/Avatar.svelte';
+
   import Emblem from '../looks/Emblem.svelte';
   import Effect from '../looks/Effect.svelte';
   import { effectOf, emblemOf, named } from '../looks/looks.ts';
@@ -190,7 +191,7 @@
                     <ArrowUp size={15}/>
                     {#each f.fresh.slice(0,3) as row}
                       {@const person = row.reposted_by ?? row.author}
-                      <Avatar name={person?.name ?? 'Orien'} kind={person ? 'direct' : 'room'} file={person?.picture} load={f.picture} size={19}/>
+                      <Avatar name={person?.name ?? 'Orien'} kind={person ? 'direct' : 'room'} id={person?.id} file={person?.picture} look={person?.look} load={f.picture} size={19}/>
                     {/each}
                     {t('New posts')}
                   </button>

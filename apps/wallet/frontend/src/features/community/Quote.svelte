@@ -2,6 +2,8 @@
   import { headlines, klipy, type Quote } from '../../services/community.ts';
   import { storyArt } from './art.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import Name from '../looks/Name.svelte';
+  import { lookOf } from '../looks/known.svelte.ts';
   import Picture from '../messages/Picture.svelte';
 
   function count(n: number | undefined, word: string) {
@@ -22,8 +24,8 @@
   {@const art = storyArt(post.kind)}
   <button class="quote" disabled={!open} onclick={() => { if (!post.gone) open?.(post.id); }}>
     {#if art}<img class="art" src={art} alt=""/>{/if}
-    <div><Avatar {name} file={post.author?.picture} kind={network ? 'room' : 'direct'} load={picture} size={22}/>
-      <strong>{name}</strong> · {new Date(post.created * 1000).toLocaleDateString()}</div>
+    <div><Avatar {name} id={post.author?.id} file={post.author?.picture} kind={network ? 'room' : 'direct'} look={network ? null : lookOf(post.author)} load={picture} size={22}/>
+      <strong>{#if network}{name}{:else}<Name {name} look={lookOf(post.author)} sign={13}/>{/if}</strong> · {new Date(post.created * 1000).toLocaleDateString()}</div>
     <p>{network ? headlines[post.kind] ?? 'Orien Network' : text ?? post.body}</p>
     {#if photo}<span><Picture file={photo.name} load={picture}/></span>
     {:else if post.gif && klipy(post.gif.preview)}<img src={post.gif.preview} alt="GIF"/>{/if}

@@ -10,6 +10,9 @@
   import { chatKey, messageText, type Chat, type Message, type Draft, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import UserLabel from './UserLabel.svelte';
+  import { named } from '../looks/looks.ts';
+  import { lookOf } from '../looks/known.svelte.ts';
+  import Sign from '../looks/Sign.svelte';
 
   let { client, items, current, viewer, picture, choose, drafts, unread, translated, muted, profile, create, failure, signIn }: {
     client: Messenger; items: ThreadRow[]; current: string; viewer: number | null;
@@ -103,7 +106,8 @@
     <h2>{t('New message')}</h2>
     <div class="list">
       {#each people as person (person.id)}
-        <button class="row" onclick={() => pick(person)}><Avatar name={person.name} file={person.picture} load={picture}/><strong>{person.name}</strong></button>
+        {@const look = lookOf(person)}
+        <button class="row" onclick={() => pick(person)}><Avatar name={person.name} id={person.id} file={person.picture} {look} load={picture}/><span class="who"><strong use:named={look}>{person.name}</strong><Sign {look} size={14}/></span></button>
       {:else}
         <p class="empty">{t(looking ? 'Loading…' : problem ? 'Not available' : !term ? 'Find members' : 'No results')}</p>
       {/each}
@@ -118,16 +122,17 @@
       {#each shown as item (chatKey(item.chat))}
         {@const key = chatKey(item.chat)}
         {@const draft = drafts[key]?.body.trim()}
+        {@const look = item.peer ? lookOf({ id: item.peer, name: item.name, look: item.look }) : undefined}
         <div class="chat">
           {#if item.peer && !item.blocked}
             <button class="face" aria-label={'@' + item.name} data-mp-name={item.name} data-mp-id={item.peer} onclick={() => profile({ id: item.peer!, name: item.name, picture: item.picture })}>
-              <Avatar name={item.name} file={item.picture} load={picture} size={36}/>
+              <Avatar name={item.name} file={item.picture} {look} load={picture} size={36}/>
             </button>
           {/if}
           <button class="row" class:offset={item.peer && !item.blocked} aria-current={key === current ? 'true' : undefined} onclick={() => choose(item)}>
-          {#if !item.peer || item.blocked}<Avatar name={item.name} kind={item.chat.kind} file={item.picture} load={picture} size={36}/>{/if}
+          {#if !item.peer || item.blocked}<Avatar name={item.name} kind={item.chat.kind} file={item.picture} look={look ?? null} load={picture} size={36}/>{/if}
           <span class="info">
-            <span><strong>{item.name}</strong>{#if muted && item.chat.kind === 'room'}<BellOff size={12}/>{/if}{#if item.updated}<time>{when(item.updated)}</time>{/if}</span>
+            <span><span class="who"><strong use:named={look}>{item.name}</strong><Sign {look} size={14}/></span>{#if muted && item.chat.kind === 'room'}<BellOff size={12}/>{/if}{#if item.updated}<time>{when(item.updated)}</time>{/if}</span>
             {#if item.listing}<small>{item.listing}</small>{/if}
             <span>
               <small>{#if draft && key !== current}<New size={11}/> {draft}
@@ -177,6 +182,9 @@
   .info > span + span { margin-top: 4px; }
   strong, small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   strong { font-size: 13px; font-weight: 520; }
+  /* The name truncates; its star sign stays beside it. */
+  .who { display: flex; align-items: center; min-width: 0; flex: 0 1 auto; }
+  .row > .who { flex: 1; }
   time, small { font-size: 12px; color: var(--dim); }
   small :global(svg) { display: inline; vertical-align: -1px; }
   time { font-size: 11px; flex: none; }
@@ -188,4 +196,6 @@
   :global(.phone) .tabs button { min-height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13px; background: var(--surface); }
   :global(.phone) .list { padding: 2px 6px 12px; }
   :global(.phone) .row { padding-top: 12px; padding-bottom: 12px; }
+  /* iPhone: the list is the whole screen, so no divider on its edge. */
+  :global(.phone) section { border-right: 0; }
 </style>

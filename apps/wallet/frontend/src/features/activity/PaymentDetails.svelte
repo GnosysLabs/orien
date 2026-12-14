@@ -10,6 +10,8 @@
   import Mark from '../../components/Mark.svelte';
   import { assets } from '../home/panels.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import { named } from '../looks/looks.ts';
+  import { lookOf } from '../looks/known.svelte.ts';
   import { describe, displayedAmount, shortName, type Row } from './activity.ts';
 
   let { entry, name, icon, unit, showParty, sendTo }: {
@@ -18,6 +20,8 @@
   } = $props();
   const { t, settings } = display();
   const received = $derived(entry.direction === 'received');
+  // A known Orien account's name colour and font, from the Rays shop.
+  const look = $derived(entry.avatar && !entry.avatar.kind && entry.avatar.look !== null ? lookOf({ id: entry.avatar.id, name: entry.avatar.name }) : undefined);
   const row = $derived(describe(entry));
   const amount = $derived(formatAmount(displayedAmount(entry), true));
   const party = $derived(shortName(entry));
@@ -34,7 +38,7 @@
 <div class="recipient">
   {#if entry.avatar}<Avatar {...entry.avatar} size={32}/>{/if}
   <div>
-    <strong>{entry.name || t(row.title)}</strong>
+    <strong use:named={look}>{entry.name || t(row.title)}</strong>
     {#if entry.counterparty}
       <AddressText address={entry.counterparty}/>
     {:else}

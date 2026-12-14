@@ -113,7 +113,8 @@ export class ActivityProfiles {
     const person = this.people.get(address);
     // Saved contacts can include the wallet suffix in their label.
     const name = person?.name || label?.split(/ [–·] /)[0] || address;
-    return { name, file: file || person?.picture, load: this.picture };
+    // An Orien account wears its look from the Rays shop; a contact's own label wears none.
+    return { name, file: file || person?.picture, load: this.picture, ...(person?.name ? { id: person.id ?? undefined } : { look: null }) };
   }
 
   identify(entry: Row): Row {
@@ -123,7 +124,7 @@ export class ActivityProfiles {
       // validator directory can supply the identity for staking activity.
       const page = this.validators.get(account);
       if (!page?.name) return { ...entry, name: undefined, avatar: undefined };
-      return { ...entry, name: page.name, avatar: { name: page.name, file: page.picture, load: this.picture } };
+      return { ...entry, name: page.name, avatar: { name: page.name, file: page.picture, load: this.picture, look: null } };
     }
     const address = entry.counterparty;
     if (!address) return entry;

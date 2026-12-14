@@ -3,6 +3,8 @@
   import { feed } from './feed.svelte.ts';
   import { storyArt } from './art.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import Name from '../looks/Name.svelte';
+  import { lookOf } from '../looks/known.svelte.ts';
   import { shortAddress } from '../../services/explorer.ts';
 
   let { post }: { post: Post } = $props();
@@ -23,20 +25,20 @@
       <div class="line">
         {#each miners.slice(0,5) as miner}
           {#if miner.name}
-            <button aria-label={miner.name} onclick={() => f.profile(miner.name!)}><Avatar name={miner.name} file={miner.picture} load={f.picture} size={35}/></button>
+            <button aria-label={miner.name} onclick={() => f.profile(miner.name!)}><Avatar name={miner.name} file={miner.picture} look={lookOf(miner)} load={f.picture} size={35}/></button>
           {:else}<Avatar kind="room" name="Orien" size={35}/>{/if}
         {/each}
         {#if count > 5}<strong>+{count - 5}</strong>{/if}
       </div>
       <h2>{count} new {count === 1 ? 'miner' : 'miners'} in the last six hours</h2>
       {#each miners.filter(m => m.name).slice(0,3) as m}
-        <button class="name" onclick={() => f.profile(m.name!)}>@{m.name}</button>
+        <button class="name" onclick={() => f.profile(m.name!)}><Name name={'@' + m.name} look={lookOf(m)}/></button>
       {/each}
       <p>First ORN paid between checkpoints {data.from} and {data.epoch}.</p>
     {:else if post.kind === 'milestone' || post.kind === 'streak'}
       {#if post.subject}
         <button class="line name" onclick={() => f.profile(post.subject!.name)}>
-          <Avatar name={post.subject.name} file={post.subject.picture} load={f.picture}/>{post.subject.name}
+          <Avatar name={post.subject.name} id={post.subject.id} file={post.subject.picture} look={lookOf(post.subject)} load={f.picture}/><Name name={post.subject.name} look={lookOf(post.subject)}/>
         </button>
       {/if}
       {#if post.kind === 'milestone'}
@@ -48,7 +50,7 @@
     {:else if post.kind === 'top_day'}
       {#if data.miner?.name}
         <button class="line name" onclick={() => f.profile(data.miner!.name!)}>
-          <Avatar name={data.miner.name} file={data.miner.picture} load={f.picture}/>{data.miner.name}
+          <Avatar name={data.miner.name} file={data.miner.picture} look={lookOf(data.miner)} load={f.picture}/><Name name={data.miner.name} look={lookOf(data.miner)}/>
         </button>
       {:else if data.miner?.address}{shortAddress(data.miner.address)}{/if}
       <h2>{units(data.mined)} ORN mined</h2>

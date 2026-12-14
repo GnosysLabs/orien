@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { ActivityProfiles } from '../activity/profiles.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import Name from '../looks/Name.svelte';
+  import { lookOf } from '../looks/known.svelte.ts';
   import { onMount, tick } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import Plus from '@lucide/svelte/icons/plus';
@@ -123,6 +125,12 @@
       wallet.name?.toLowerCase().includes(lower) || includesAddress(wallet.address, term, unit));
   }
   const book = $derived(entries.filter(matches));
+  // A member's look from the Rays shop; an address saved by hand wears one only when it is someone's.
+  function worn(address: string, label: string, id?: number) {
+    const face = profiles.avatar(address, label);
+    if (face.kind || (face.look === null && !id)) return null;
+    return lookOf({ id: id ?? face.id, name: face.name }) ?? null;
+  }
   const open = new SvelteSet<string>();
   function toggle(key: string) { if (open.has(key)) open.delete(key); else open.add(key); }
   // iPhone: which address was just copied, to show a tick for a moment.
@@ -163,9 +171,9 @@
     <div class="row">
       <button class="person" title={several ? undefined : first} aria-expanded={expanded} onclick={() => toggle(entry.key)}
         aria-label={entry.name + (several ? '' : ' ' + first)}>
-        <Avatar {...profiles.avatar(first, entry.name)} size={36}/>
+        <Avatar {...profiles.avatar(first, entry.name)} look={worn(first, entry.name, entry.id)} size={36}/>
         <span class="label">
-          <strong>{entry.name}</strong>
+          <strong class="named"><Name name={entry.name} look={worn(first, entry.name, entry.id)}/></strong>
           {#if several}<small>{format('{0} wallets', entry.wallets.length)}</small>
           {:else}<code dir="ltr">{compact(first)}</code>{/if}
         </span>
@@ -211,9 +219,9 @@
     <button class="person" title={several ? undefined : first} aria-expanded={several ? expanded : undefined}
       onclick={() => several ? (open.has(entry.key) ? open.delete(entry.key) : open.add(entry.key)) : showParty(first)}
       aria-label={several ? entry.name : t('Activity') + ' · ' + entry.name + ' ' + first}>
-      <Avatar {...profiles.avatar(first, entry.name)} size={32}/>
+      <Avatar {...profiles.avatar(first, entry.name)} look={worn(first, entry.name, entry.id)} size={32}/>
       <span class="label">
-        <strong>{entry.name}</strong>
+        <strong class="named"><Name name={entry.name} look={worn(first, entry.name, entry.id)}/></strong>
         {#if several}<small>{format('{0} wallets', entry.wallets.length)}</small>
         {:else}<code dir="ltr">{compact(first)}</code>{/if}
       </span>
@@ -256,9 +264,9 @@
     </label>
     {#if member && found}
       <div class="identity" role="status">
-        <Avatar {...profiles.avatar(address, found.name)} size={36}/>
+        <Avatar {...profiles.avatar(address, found.name)} look={worn(address, found.name ?? '')} size={36}/>
         <span class="label">
-          <strong>{found.name}</strong>
+          <strong class="named"><Name name={found.name ?? ''} look={worn(address, found.name ?? '')}/></strong>
           <small>{t('From their Orien Network profile, with all their wallets.')}</small>
         </span>
       </div>
@@ -315,6 +323,8 @@
   .person { flex: 1; min-height: 44px; text-align: left; justify-content: space-between; padding: 10px 0; min-width: 0; }
   .label { min-width: 0; flex: 1; }
   strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 490; color: var(--ink); margin-bottom: 3px; }
+  /* A name from the Rays shop crops itself, so its glow isn't cut. */
+  strong.named { overflow: visible; }
   code { font-size: 11.5px; }
   .person:hover { color: var(--ink); }
   small { display: block; font-size: 11.5px; }

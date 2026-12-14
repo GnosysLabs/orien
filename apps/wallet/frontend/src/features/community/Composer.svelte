@@ -7,6 +7,8 @@
   import { ready, type Face } from '../../services/community.ts';
   import { feed } from './feed.svelte.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import { lookOf } from '../looks/known.svelte.ts';
+  import Name from '../looks/Name.svelte';
   import Quote from './Quote.svelte';
   import GifImage from './GifImage.svelte';
 
@@ -97,7 +99,7 @@
 </script>
 
 <div class="compose" class:reply={!!parent}>
-  {#if f.you}<Avatar name={f.you.name} file={f.you.picture} load={f.picture} size={parent ? 26 : 34}/>{/if}
+  {#if f.you}<Avatar name={f.you.name} id={f.you.id} file={f.you.picture} look={lookOf(f.you)} load={f.picture} size={parent ? 26 : 34}/>{/if}
   <fieldset class="grow" disabled={draft.sending || reading}>
     <textarea rows="1" bind:this={text} bind:value={draft.body} {placeholder} aria-label={placeholder}
       oninput={suggest} onclick={suggest} onkeydown={keys} onblur={clear}></textarea>
@@ -105,7 +107,7 @@
       <div class="suggestions">
         {#each suggestions as person, i}
           <button class="row" class:active={selected === i} onpointerdown={e => e.preventDefault()} onclick={() => insert(person)}>
-            <Avatar name={person.name} file={person.picture} size={23} load={f.picture}/>{person.name}
+            <Avatar name={person.name} file={person.picture} look={lookOf(person)} size={23} load={f.picture}/><Name name={person.name} look={lookOf(person)} sign={13}/>
           </button>
         {/each}
       </div>

@@ -4,6 +4,9 @@
   import { popup } from '../../components/popup.ts';
   import { display } from '../../preferences.svelte.ts';
   import { headlines, problem, units, type CommunityClient, type MessageTarget, type Notice } from '../../services/community.ts';
+  import { named } from '../looks/looks.ts';
+  import { lookOf } from '../looks/known.svelte.ts';
+  import Sign from '../looks/Sign.svelte';
   import Avatar from '../messages/Avatar.svelte';
   import { phone } from '../../platform.ts';
 
@@ -124,7 +127,7 @@
                 <Avatar name="Orien Network" kind="room" size={40}/>
               {:else}
                 {#each people.slice(0, 2) as person, i}
-                  <span class:second={i === 1}><Avatar name={person.name} file={person.picture} load={picture} size={i ? 22 : 40}/></span>
+                  <span class:second={i === 1}><Avatar name={person.name} file={person.picture} look={n.people?.length ? undefined : null} load={picture} size={i ? 22 : 40}/></span>
                 {/each}
               {/if}
             </span>
@@ -133,7 +136,7 @@
                 <b>Orien Network</b> posted about you: <b>{headlines[n.post_kind ?? ''] || 'news'}</b>
               {:else}
                 {#each people as person, i}
-                  {#if i}{i === people.length - 1 && !n.others ? ' and ' : ', '}{/if}<b>{person.name}</b>
+                  {#if i}{i === people.length - 1 && !n.others ? ' and ' : ', '}{/if}{#if n.people?.length}<b use:named={lookOf(person)}>{person.name}</b><Sign look={lookOf(person)} size={13}/>{:else}<b>{person.name}</b>{/if}
                 {/each}{#if n.others}{' and ' + n.others} {n.others === 1 ? 'other' : 'others'}{/if}
                 {action(n)}
               {/if}
@@ -177,7 +180,7 @@
   :global(.phone) .layer { background: #0008; }
   :global(.phone) .sheet {
     inset: calc(env(safe-area-inset-top) + 10px) 0 0; width: auto; max-height: none;
-    border-radius: 14px 14px 0 0; border-width: 1px 0 0; box-shadow: 0 -10px 40px #0006;
+    border-radius: 14px 14px 0 0; border-width: 0; box-shadow: 0 -10px 40px #0006;
   }
   :global(.phone) .bar { display: flex; align-items: center; min-height: 52px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--stroke); }
   :global(.phone) .bar h2 { flex: 1; padding: 0; border: 0; font-size: 1.0625rem; font-weight: 600; }

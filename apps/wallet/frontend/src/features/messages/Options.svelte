@@ -11,6 +11,9 @@
   import type { Act, Action, Draft, Messenger, Person, Result, Thread, ThreadRow } from '../../services/messages.ts';
   import { problem, resetEdit, type Panel } from './model.ts';
   import Avatar from './Avatar.svelte';
+  import { named } from '../looks/looks.ts';
+  import { lookOf } from '../looks/known.svelte.ts';
+  import Sign from '../looks/Sign.svelte';
   import Groups from './Groups.svelte';
   import Picture from './Picture.svelte';
   import Picker from './Picker.svelte';
@@ -183,7 +186,7 @@
       </button>
     {:else if panel.kind === 'profile'}
       {@const p = profile?.account ?? panel.person}
-      <div class="line"><Avatar name={p.name} file={p.picture} load={picture} size={56}/></div>
+      <div class="line"><Avatar name={p.name} id={p.id} file={p.picture} load={picture} size={56}/><Sign look={lookOf(p)} size={22}/></div>
       {#if p.bio}<p>{p.bio}</p>{/if}
       {#if profile}
         <small>{profile.wallets?.length ? t('Linked wallet') + ' · ' : ''}{profile.swaps_done ?? 0} swaps</small>
@@ -202,7 +205,7 @@
       {/if}
     {:else if panel.kind === 'here'}
       {#each page?.here?.people ?? [] as p}
-        <button class="person" onclick={() => showPerson(p)}><Avatar name={p.name} file={p.picture} load={picture}/>{p.name}{p.moderator ? ' · ' + t('Moderator') : ''}</button>
+        <button class="person" onclick={() => showPerson(p)}><Avatar name={p.name} id={p.id} file={p.picture} look={p.look} load={picture}/><span class="who"><span class="name" use:named={lookOf(p)}>{p.name}</span><Sign look={lookOf(p)} size={14}/></span>{p.moderator ? ' · ' + t('Moderator') : ''}</button>
       {:else}<small>{t('Nothing here yet.')}</small>{/each}
     {:else if panel.kind === 'bans' && bans}
       {#each bans as ban}
@@ -267,5 +270,7 @@
   .content > :global(.action.primary) { justify-content: center; background: var(--ink); color: var(--background); border-color: transparent; font-weight: 580; }
   .content :global(.primary) { background: var(--ink); color: var(--background); }
   .content :global(.primary:enabled:hover) { background: var(--accent); color: var(--background); }
+  .who { display: inline-flex; align-items: center; min-width: 0; }
+  .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .alert { padding: 11px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke); }
 </style>

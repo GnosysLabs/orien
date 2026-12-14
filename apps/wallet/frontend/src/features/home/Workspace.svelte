@@ -38,6 +38,7 @@
   import PhoneTabs, { type Tab } from '../phone/PhoneTabs.svelte';
   import PhoneMore from '../phone/PhoneMore.svelte';
   import { haptic, phone } from '../../platform.ts';
+  import { watching } from '../looks/known.svelte.ts';
 
   let { snapshot, banner, onCurrency, controls, refreshWallet, profileSaved, viewer, identity }: {
     identity?: Identity | null;
@@ -47,6 +48,9 @@
     snapshot: Snapshot; banner?: Snippet<[boolean?, boolean?]>; onCurrency?: (unit: Unit) => void;
   } = $props();
   const { t, settings } = display();
+  // Every answer from Orien Network leaves the looks it carries for the places that lack them.
+  const network = $derived(controls?.community && watching(controls.community));
+  const chat = $derived(controls?.messages && watching(controls.messages));
   const panelId = $props.id();
   let width = $state(window.innerWidth);
   let drawer = $state(false);
@@ -420,7 +424,7 @@
   {:else if page}
     <div class="page" inert={overlay}>
       {#if page === 'Settings'}
-        <Settings bind:this={settingsPanel} {identity} {menu} {banner} service={controls?.settings} community={controls?.community}
+        <Settings bind:this={settingsPanel} {identity} {menu} {banner} service={controls?.settings} community={network}
           {snapshot} {controls} {refreshWallet} bind:section={settingsSection} onProfileSaved={profileSaved}/>
       {:else if page === 'Apps' && controls?.apps}
         <Apps bind:this={apps} {menu} {banner} client={controls.apps} exit={leavePage}/>
@@ -433,11 +437,11 @@
             openLink={controls.community ? url => controls.community!.request(null, { kind: 'open', url }) : undefined}/>
         {/key}
       {:else if page === 'Community' && controls?.community}
-        <Community bind:this={community} {menu} {banner} client={controls.community} memory={feedMemory}
+        <Community bind:this={community} {menu} {banner} client={network!} memory={feedMemory}
           initialPost={sharedPost} exit={leavePage} tip={() => tipWallet(controls, snapshot)} message={openMessages}
           explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}/>
       {:else if page === 'Messages'}
-        <Messages bind:this={messages} {mailbox} community={controls?.community} feedMemory={feedMemory} viewProfile={showProfile} owner={snapshot.overview.address} names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))} {menu} {banner} client={controls?.messages} exit={leavePage}
+        <Messages bind:this={messages} {mailbox} community={network} feedMemory={feedMemory} viewProfile={showProfile} owner={snapshot.overview.address} names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))} {menu} {banner} client={chat} exit={leavePage}
           openPost={controls?.community ? id => { open('Community'); sharedPost = id; } : undefined}/>
       {:else}
         <Explorer bind:this={explorer} {menu} {banner} read={controls?.explore} picture={profiles.picture}
@@ -469,7 +473,7 @@
     {@render banner?.()}
     {#if controls?.community && viewer}
       {#key viewer}
-        <Notices client={controls.community} {viewer} picture={profiles.picture} disabled={sending}
+        <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}
           message={openMessages} profile={showProfile} post={id => { open('Community'); sharedPost = id; }}/>
       {/key}
     {/if}
