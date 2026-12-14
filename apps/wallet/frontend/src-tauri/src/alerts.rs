@@ -69,6 +69,41 @@ pub fn permission() -> Result<()> {
 #[cfg(not(target_os = "macos"))]
 fn notify(_: &str) {}
 
+static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Tells the person something about their exchange orders, as 1.x did:
+/// the system's notification (on Macs its own notification centre), and the
+/// Dock or taskbar icon asks for attention, which shows even where
+/// notifications are off.
+pub fn tell(app: &AppHandle, body: &str) {
+    use tauri::Manager;
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // Asked once a run, off this thread (the system's question can wait
+        // on the person); answered already, the system doesn't ask again.
+        if !ASKED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            let body = body.to_string();
+            std::thread::spawn(move || {
+                let _ = permission();
+                notify(&body);
+            });
+        } else {
+            notify(body);
+        }
+    }
+    #[cfg(windows)]
+    {
+        use tauri_plugin_notification::NotificationExt;
+        let _ = ASKED.swap(true, std::sync::atomic::Ordering::Relaxed);
+        let _ = app.notification().builder().title("Orien Wallet").body(body).show();
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let _ = (body, &ASKED);
+}
+
 #[derive(Default)]
 struct Watch {
     social: Option<(u64, u64, u64)>,

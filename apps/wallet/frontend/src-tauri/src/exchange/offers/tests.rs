@@ -469,7 +469,7 @@ fn a_taken_offer_goes_ahead_only_with_its_stored_approval() {
     let granting = signs.clone();
     let keys = |i: u32| w.order_key(i);
     let opener = move |_: Option<&str>| -> Option<Granted<'_>> {
-        Some(Granted { orien: Box::new(ArcOrien(granting.clone())), order_key: Box::new(keys), fee_secret: [1; 32] })
+        Some(Granted { orien: Box::new(ArcOrien(granting.clone())), order_key: Box::new(keys), fee_secret: [1; 32], own_secret: [2; 32] })
     };
     let stage = |stepped: Stepped| stepped.views.into_iter().find(|v| v.offer == Some(7)).map(|v| (v.stage, v.needs_approval));
     // No approval stored: it waits at "approve", again and again.
@@ -606,7 +606,7 @@ fn a_buyers_take_with_a_kept_swap_is_not_cancellable() {
 // ---- A taken offer is paid from the wallet's own Solana balance ------------------------
 
 fn own_take(dir: &Path, w: &Wallet, owner: &str) -> (Link, [u8; 32]) {
-    let secret = w.solana_secret();
+    let secret = w.solana_devnet_secret();
     let own = Keypair::from_secret(&secret).pubkey();
     let mut link = take_link(dir, w, owner, &own, None);
     link.to_pay = 50_000_000;
@@ -622,17 +622,17 @@ fn a_take_is_paid_from_the_wallets_own_solana_balance_once() {
     let chain = Chain::new();
     chain.pay(&own, 200_000_000);
     let sol = chain.connect();
-    auto_pay(&sol, &w.solana_secret(), &mut link).unwrap();
+    auto_pay(&sol, &w.solana_devnet_secret(), &mut link).unwrap();
     let one_time = one_time_of(&w, OFFER_BASE + 1);
     assert_eq!(chain.balance(&one_time), 50_000_000);
     assert_eq!(chain.balance(&own), 150_000_000 - FEE);
     assert!(link.auto.paid.is_some());
     assert_eq!(link.auto.short_by, 0);
     // Again, and again after a restart: never twice, whether it has landed or not.
-    auto_pay(&sol, &w.solana_secret(), &mut link).unwrap();
+    auto_pay(&sol, &w.solana_devnet_secret(), &mut link).unwrap();
     assert_eq!(chain.sent(), 1);
     chain.empty(&one_time);
-    auto_pay(&chain.connect(), &w.solana_secret(), &mut link).unwrap();
+    auto_pay(&chain.connect(), &w.solana_devnet_secret(), &mut link).unwrap();
     assert_eq!(chain.sent(), 1, "a payment kept with the take that can still land is waited for");
 }
 
@@ -645,7 +645,7 @@ fn a_wallet_short_of_sol_keeps_the_qr_and_says_how_much_to_add() {
     let chain = Chain::new();
     chain.pay(&own, 30_000_000);
     let sol = chain.connect();
-    auto_pay(&sol, &w.solana_secret(), &mut link).unwrap();
+    auto_pay(&sol, &w.solana_devnet_secret(), &mut link).unwrap();
     assert_eq!(chain.sent(), 0);
     assert!(link.auto.paid.is_none());
     assert_eq!(link.auto.short_by, 50_000_000 + FEE - 30_000_000);
@@ -667,8 +667,8 @@ fn a_take_refunding_to_another_wallet_is_not_paid_by_this_one() {
     let mut link = take_link(&dir, &w, &owner, &[4u8; 32], None);
     link.to_pay = 50_000_000;
     let chain = Chain::new();
-    chain.pay(&Keypair::from_secret(&w.solana_secret()).pubkey(), 200_000_000);
-    auto_pay(&chain.connect(), &w.solana_secret(), &mut link).unwrap();
+    chain.pay(&Keypair::from_secret(&w.solana_devnet_secret()).pubkey(), 200_000_000);
+    auto_pay(&chain.connect(), &w.solana_devnet_secret(), &mut link).unwrap();
     assert_eq!(chain.sent(), 0);
 }
 

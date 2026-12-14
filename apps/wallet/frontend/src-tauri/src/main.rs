@@ -134,6 +134,16 @@ impl Session {
     }
 }
 
+/// The open session's generation and selected wallet, while the wallet is
+/// open (not locked): what background work may act for.
+pub(crate) fn unlocked_wallet(app: &AppHandle) -> Option<(u64, String)> {
+    let state = session(app);
+    if !state.open {
+        return None;
+    }
+    state.payment_owner.clone().map(|owner| (state.generation, owner))
+}
+
 fn session(app: &AppHandle) -> std::sync::MutexGuard<'_, Session> {
     app.state::<Mutex<Session>>()
         .inner()
@@ -345,6 +355,9 @@ fn main() {
         }));
     #[cfg(feature = "live")]
     let (builder, context) = live::configure(builder, context);
+    // Exchange notifications on Windows (`alerts::tell`).
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_notification::init());
 
     builder
         .manage(Mutex::new(Session::default()))

@@ -315,6 +315,7 @@ fn buy(env: &Env, w: &Wallet, owner: &str, refund: &[u8; 32], chain: &Chain) -> 
             filler: &b58(&[3; 32]),
             order_key: &keys,
             authority: w.solana_secret(),
+            own: None,
         },
     )
     .unwrap()
@@ -764,6 +765,100 @@ fn a_buy_order_that_is_cancelled_while_unpaid_leaves_nothing_behind() {
     assert_eq!(chain.balance(&hex_key(&order)), 0);
 }
 
+fn own_buy(env: &Env, w: &Wallet, owner: &str, refund: &str, lamports: u64) -> Result<String> {
+    let keys = |i| w.order_key(i);
+    create_buy_order(
+        env,
+        &NewBuy {
+            owner,
+            wallet_file: Path::new("test.wallet"),
+            orn: ORN,
+            lamports,
+            refund,
+            filler: &b58(&[3; 32]),
+            order_key: &keys,
+            authority: w.solana_secret(),
+            own: Some(w.solana_devnet_secret()),
+        },
+    )
+}
+
+fn own_address(w: &Wallet) -> [u8; 32] {
+    Keypair::from_secret(&w.solana_devnet_secret()).pubkey()
+}
+
+#[test]
+fn a_buy_order_is_paid_from_the_wallets_own_solana_balance_once() {
+    let dir = folder("own-pay");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let own = own_address(&w);
+    chain.pay(&own, 1_000_000_000);
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    let id = own_buy(&env, &w, &owner, &b58(&own), 100_000_000).unwrap();
+    let order = only(&dir);
+    assert!(order.self_pay && order.auto_paid.is_some() && order.short_by == 0);
+    assert_eq!(chain.balance(&hex_key(&order)), order.to_pay, "the order's address holds what it needs");
+    assert_eq!(chain.sent(), 1);
+    let shown = view(&order);
+    assert!(shown.from_wallet && shown.short_by.is_none());
+    // Again, and after a restart: never twice.
+    pay_order(&env, &id, &w.solana_devnet_secret()).unwrap();
+    let sol = chain.connect();
+    pay_order(&Env { sol: &sol, ..env }, &id, &w.solana_devnet_secret()).unwrap();
+    assert_eq!(chain.sent(), 1);
+    // It opens by itself on the next step, with nobody sending anything.
+    step_all(&Env { sol: &sol, ..env }, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(only(&dir).stage, OrderStage::Opening);
+}
+
+#[test]
+fn a_buy_order_the_wallet_cant_cover_is_refused_before_anything_is_made() {
+    let dir = folder("own-short");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let own = own_address(&w);
+    chain.pay(&own, 50_000_000);
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    let error = own_buy(&env, &w, &owner, &b58(&own), 100_000_000).unwrap_err();
+    assert!(error.contains("The most this order can be is"), "{error}");
+    assert!(load(&dir).is_empty());
+    assert_eq!(chain.sent(), 0);
+    // A wallet with no SOL at all says so too (its address has never held SOL).
+    chain.empty(&own);
+    let sol = chain.connect();
+    let error = own_buy(&Env { sol: &sol, ..env }, &w, &owner, &b58(&own), 100_000_000).unwrap_err();
+    assert!(error.contains("This wallet has 0 SOL"), "{error}");
+}
+
+#[test]
+fn a_buy_order_refunding_elsewhere_is_not_paid_by_this_wallet() {
+    let dir = folder("own-other");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    chain.pay(&own_address(&w), 1_000_000_000);
+    chain.pay(&[1; 32], 1_000_000_000);
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    own_buy(&env, &w, &owner, &b58(&[1; 32]), 100_000_000).unwrap();
+    assert!(!only(&dir).self_pay);
+    assert_eq!(chain.sent(), 0);
+}
+
+#[test]
+fn the_most_a_wallet_can_order_is_worked_out_as_1x_did() {
+    // Enough, with nothing left over or at least Solana's minimum left: fine.
+    assert!(short_for_order(1_000_000_000, 100_000_000, 110_000_000, 890_880).is_none());
+    assert!(short_for_order(110_000_000 + FEE, 100_000_000, 110_000_000, 890_880).is_none());
+    // Something left, under the minimum: refused, saying the most it can be.
+    assert!(short_for_order(110_000_000 + FEE + 1_000, 100_000_000, 110_000_000, 890_880).is_some());
+}
+
 #[test]
 fn the_background_scan_runs_when_due_returns_the_sol_and_tells_once() {
     let dir = folder("autoscan");
@@ -1013,7 +1108,7 @@ fn devnet_end_to_end() {
     let new_order = |lamports: u64| {
         let id = create_buy_order(
             &env,
-            &NewBuy { owner: &owner, wallet_file: Path::new("test.wallet"), orn: ORN, lamports, refund: &solana::text(&refund.pubkey()), filler: &solana::text(&live.filler.pubkey()), order_key: &keys, authority: w.solana_secret() },
+            &NewBuy { owner: &owner, wallet_file: Path::new("test.wallet"), orn: ORN, lamports, refund: &solana::text(&refund.pubkey()), filler: &solana::text(&live.filler.pubkey()), order_key: &keys, authority: w.solana_secret(), own: None },
         )
         .unwrap();
         let kept = load(&dir).into_iter().find(|o| o.id == id).unwrap();

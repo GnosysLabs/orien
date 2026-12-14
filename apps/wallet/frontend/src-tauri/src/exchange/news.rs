@@ -1,0 +1,263 @@
+//! What the wallet tells the person about their exchange orders, as 1.x
+//! did (`announceSwaps`, `askToFinish`): someone took their offer, a swap or
+//! order finished or stopped, an offer left the board, or the wallet needs
+//! them. Each is said once, kept in `exchange-told.json`, and the first look
+//! after installing only learns what is already there.
+//!
+//! Worked out from the same rows the Orders list shows, so it says nothing
+//! the window wouldn't. Holds no key.
+use super::View;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// What has been told to one wallet's owner.
+#[derive(Default, Clone, Serialize, Deserialize)]
+pub struct Told {
+    /// Each thing said, and when (seconds).
+    #[serde(default)]
+    pub said: BTreeMap<String, u64>,
+    /// This wallet's offers on the board at the last look: ORN and SOL, as shown.
+    #[serde(default)]
+    pub open: BTreeMap<i64, (String, String)>,
+    /// Offers the person took down here: not news to them.
+    #[serde(default)]
+    pub withdrawn_here: Vec<i64>,
+}
+
+fn number(text: &str) -> f64 {
+    text.replace(',', "").trim().parse().unwrap_or(0.0)
+}
+
+fn same_price(a: &(String, String), b: &(String, String)) -> bool {
+    let (ao, asol, bo, bsol) = (number(&a.0), number(&a.1), number(&b.0), number(&b.1));
+    ao > 0.0 && bo > 0.0 && ((asol / ao) - (bsol / bo)).abs() <= 1e-9 * (asol / ao).abs().max(1e-12)
+}
+
+fn why(v: &View) -> String {
+    let text = v.cancelled_why.clone().or_else(|| v.stage_text.clone()).unwrap_or_default();
+    let text = text.trim().trim_start_matches("Stopped:").trim().trim_end_matches('.').to_string();
+    if text.is_empty() { String::new() } else { format!(" {}{}.", text[..1].to_uppercase(), &text[1..]) }
+}
+
+/// The things to say about `rows`, the wallet's orders as they stand now.
+/// `board_read`: the swap board answered this time (without it an offer
+/// missing from the rows may only be unread). `first`: nothing was ever
+/// told here, so this look only learns.
+pub fn news(told: &mut Told, rows: &[View], board_read: bool, first: bool, now: u64) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut say = |told: &mut Told, key: String, text: String| {
+        if told.said.contains_key(&key) {
+            return;
+        }
+        told.said.insert(key, now);
+        if !first {
+            out.push(text);
+        }
+    };
+    for v in rows {
+        let offer = v.kind == "offer";
+        // Someone took this wallet's offer to sell.
+        if offer
+            && v.role == "sell"
+            && let Some(id) = v.offer
+            && matches!(v.stage, "approve" | "locking" | "reply" | "paying" | "claiming")
+        {
+            let taken = format!("Someone took your offer to sell {} ORN.", v.orn);
+            let text = if v.needs_approval {
+                format!("{taken} Open Orien Wallet and approve to lock your ORN for them.")
+            } else {
+                format!("{taken} Your wallet is locking the ORN for them.")
+            };
+            say(told, format!("taken:{id}"), text);
+        }
+        match v.stage {
+            "done" => {
+                let text = match (v.role, offer) {
+                    ("sell", _) => format!("Sold {} ORN for {} SOL. It's in your Solana balance.", v.orn, v.sol),
+                    ("buy", true) if v.stage_text.as_deref().is_some_and(|t| t.contains("SOL went back")) => {
+                        "Your SOL went back to your Solana balance.".to_string()
+                    }
+                    ("buy", true) => format!("Swap done: {} ORN are in your wallet.", v.orn),
+                    _ => format!("Your buy order is filled: {} ORN are in your wallet.", v.orn),
+                };
+                say(told, format!("done:{}", v.id), text);
+            }
+            "cancelled" => {
+                let text = if !offer && v.role == "buy" {
+                    format!("Your buy order stopped.{}", why(v))
+                } else {
+                    format!("A swap stopped.{}", why(v))
+                };
+                say(told, format!("stopped:{}", v.id), text);
+            }
+            _ => {}
+        }
+        if v.needs_approval && v.role == "buy" && !v.finished {
+            say(told, format!("approve:{}", v.id), format!("Approve in Orien Wallet to get your {} ORN.", v.orn));
+        }
+        if let Some(short) = &v.short_by
+            && !v.finished
+        {
+            say(told, format!("short:{}", v.id), format!("Add {short} SOL to this wallet's Solana balance to pay for your {} ORN.", v.orn));
+        }
+    }
+    if board_read {
+        let now_open: BTreeMap<i64, (String, String)> = rows
+            .iter()
+            .filter(|v| v.kind == "offer" && v.role == "sell" && v.stage == "open")
+            .filter_map(|v| Some((v.offer?, (v.orn.clone(), v.sol.clone()))))
+            .collect();
+        let before = std::mem::take(&mut told.open);
+        for (id, shown) in &before {
+            let still = now_open.contains_key(id) || rows.iter().any(|v| v.offer == Some(*id));
+            // Two of this wallet's offers at one price are merged into one: not withdrawn.
+            let merged = now_open.values().any(|other| same_price(other, shown));
+            if still || merged {
+                continue;
+            }
+            if told.withdrawn_here.contains(id) {
+                continue;
+            }
+            say(told, format!("withdrawn:{id}"), format!("Your offer to sell {} ORN is no longer on the board.", shown.0));
+        }
+        told.withdrawn_here.retain(|id| now_open.contains_key(id));
+        told.open = now_open;
+    }
+    // Forgotten after a month.
+    told.said.retain(|_, at| now.saturating_sub(*at) < 30 * 24 * 3600);
+    out
+}
+
+fn file(dir: &Path) -> PathBuf {
+    dir.join("exchange-told.json")
+}
+
+static FILE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Loads what was told to `owner`, lets `work` change it, and keeps it.
+/// The bool given to `work` is whether nothing was ever told here.
+pub fn with_told<R>(dir: &Path, owner: &str, work: impl FnOnce(&mut Told, bool) -> R) -> R {
+    let _held = FILE.lock().unwrap_or_else(|p| p.into_inner());
+    let read: Option<BTreeMap<String, Told>> = std::fs::read(file(dir)).ok().and_then(|b| serde_json::from_slice(&b).ok());
+    let first = read.as_ref().is_none_or(|all| !all.contains_key(owner));
+    let mut all = read.unwrap_or_default();
+    let told = all.entry(owner.to_string()).or_default();
+    let result = work(told, first);
+    if let Ok(text) = serde_json::to_string(&all) {
+        let _ = orien_net::store::write_replacing(&file(dir), text.as_bytes(), true);
+    }
+    result
+}
+
+/// The person took offer `id` down here: not told back to them.
+pub fn withdrawn_here(dir: &Path, owner: &str, id: i64) {
+    with_told(dir, owner, |told, _| {
+        if !told.withdrawn_here.contains(&id) {
+            told.withdrawn_here.push(id);
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(id: &str, kind: &'static str, role: &'static str, stage: &'static str, offer: Option<i64>) -> View {
+        View {
+            id: id.into(),
+            role,
+            stage,
+            orn: "1,000".into(),
+            sol: "0.5".into(),
+            orn_bought: None,
+            pay_address: None,
+            pay_amount: None,
+            pay_link: None,
+            arrived: None,
+            refund: None,
+            payout: None,
+            expiry: None,
+            created: 1,
+            cancelled_why: None,
+            problem: None,
+            needs_approval: false,
+            can_cancel: false,
+            finished: false,
+            other: None,
+            sent_sig: None,
+            kind,
+            stage_text: None,
+            offer,
+            offline: false,
+            from_wallet: false,
+            short_by: None,
+        }
+    }
+
+    #[test]
+    fn the_first_look_only_learns() {
+        let mut told = Told::default();
+        let rows = [row("s1", "offer", "sell", "locking", Some(7)), row("b1", "book", "buy", "done", None)];
+        assert!(news(&mut told, &rows, true, true, 100).is_empty());
+        assert!(news(&mut told, &rows, true, false, 101).is_empty(), "already known");
+    }
+
+    #[test]
+    fn a_taken_offer_is_told_once_with_its_amount() {
+        let mut told = Told::default();
+        news(&mut told, &[row("offer-7", "offer", "sell", "open", Some(7))], true, true, 100);
+        let said = news(&mut told, &[row("offer-7", "offer", "sell", "approve", Some(7))], true, false, 110);
+        assert_eq!(said, vec!["Someone took your offer to sell 1,000 ORN. Your wallet is locking the ORN for them.".to_string()]);
+        // The swap that follows keeps the offer's number: not told again.
+        assert!(news(&mut told, &[row("swap-1", "offer", "sell", "reply", Some(7))], true, false, 120).is_empty());
+        let mut done = row("swap-1", "offer", "sell", "done", Some(7));
+        done.finished = true;
+        assert_eq!(news(&mut told, &[done], true, false, 130), vec!["Sold 1,000 ORN for 0.5 SOL. It's in your Solana balance.".to_string()]);
+    }
+
+    #[test]
+    fn a_taken_offer_needing_the_person_says_so() {
+        let mut told = Told { said: BTreeMap::from([("x".into(), 1)]), ..Default::default() };
+        let mut v = row("offer-8", "offer", "sell", "approve", Some(8));
+        v.needs_approval = true;
+        let said = news(&mut told, &[v], true, false, 100);
+        assert!(said[0].contains("approve to lock"));
+    }
+
+    #[test]
+    fn an_offer_gone_from_the_board_is_told_unless_taken_down_here_or_merged() {
+        let mut told = Told::default();
+        let open = |id| row(&format!("offer-{id}"), "offer", "sell", "open", Some(id));
+        news(&mut told, &[open(1), open(2), open(3)], true, true, 100);
+        // The board couldn't be read: nothing is concluded.
+        assert!(news(&mut told, &[], false, false, 101).is_empty());
+        told.withdrawn_here.push(2);
+        let mut cheaper = open(4);
+        cheaper.sol = "0.4".into();
+        let said = news(&mut told, &[open(3), cheaper], true, false, 102);
+        // 1 at the same price as 3: merged. 2: taken down here. Nothing told.
+        assert!(said.is_empty(), "{said:?}");
+        let said = news(&mut told, &[], true, false, 103);
+        assert_eq!(said.len(), 2, "3 and 4 left the board: {said:?}");
+        assert!(said[0].contains("no longer on the board"));
+    }
+
+    #[test]
+    fn orders_done_stopped_and_needing_sol() {
+        let mut told = Told { said: BTreeMap::from([("x".into(), 1)]), ..Default::default() };
+        let mut stopped = row("b2", "book", "buy", "cancelled", None);
+        stopped.cancelled_why = Some("order expired; SOL returned to your wallet".into());
+        let mut short = row("offer-9", "offer", "buy", "waiting", Some(9));
+        short.short_by = Some("0.01".into());
+        let said = news(&mut told, &[row("b1", "book", "buy", "done", None), stopped, short], true, false, 100);
+        assert_eq!(
+            said,
+            vec![
+                "Your buy order is filled: 1,000 ORN are in your wallet.".to_string(),
+                "Your buy order stopped. Order expired; SOL returned to your wallet.".to_string(),
+                "Add 0.01 SOL to this wallet's Solana balance to pay for your 1,000 ORN.".to_string(),
+            ]
+        );
+    }
+}

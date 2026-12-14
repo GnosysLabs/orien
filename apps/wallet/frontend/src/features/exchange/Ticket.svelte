@@ -2,14 +2,14 @@
   import { untrack } from 'svelte';
   import { display } from '../../preferences.svelte.ts';
   import {
-    amount, buyProblem, cheapestAsk, errorText, planSummary, shown, sellQuote, takeParts, validAddress, type BuyPlan,
+    amount, buyProblem, cheapestAsk, errorText, planSummary, shown, sellQuote, takeParts, type BuyPlan,
   } from '../../services/exchange.ts';
   import {
     bestBuy, bookUnit, crosses, effective, fillTotals, money as formatMoney, offerPrice, ornText, plainNumber, rateOf,
     sellPlan, shareOf, solFromTyped, totalSol, typedFromSol, unitsOf, type Money, type Row, type Side,
   } from '../../services/market.ts';
   import { plain, toUnits } from '../../services/staking.ts';
-  import { exchangeFailure, sample } from './copy.ts';
+  import { exchangeFailure } from './copy.ts';
   import type { ExchangeSession } from './session.svelte.ts';
 
   let { session, orn: ornBalance, sol: solBalance, own, done }: {
@@ -25,7 +25,6 @@
   let priceText = $state('');
   let ornTyped = $state('');
   let picked = $state.raw<{ text: string; sol: number }>();
-  let address = $state(untrack(() => own) ?? '');
   let password = $state('');
   let asking = $state(false);
   let busy = $state(false);
@@ -156,13 +155,14 @@
       value: approx(sol),
     };
   });
-  const addressOk = $derived(!!own || validAddress(address, sample()));
-  const canPost = $derived(!buying && kind === 'limit' && !!book?.open && book.signedIn && addressOk && !!ornUnits && !!limitSol
+  // Refunds and payouts always go to this wallet's own Solana address, which
+  // the wallet makes and uses by itself (1.x): nothing to type.
+  const canPost = $derived(!buying && kind === 'limit' && !!book?.open && book.signedIn && !!ornUnits && !!limitSol
     && !(ornHeld > 0 && ornAmount > ornHeld + 1e-9));
   const canSell = $derived(!buying && kind === 'market' && !!book?.open && book.signedIn && book.fillerReady && plan.length > 0 && ornHeld >= 0
     && !(ornHeld > 0 && ornAmount > ornHeld + 1e-9));
   const canBuy = $derived.by(() => {
-    if (!buying || !book?.open || !book.signedIn || !addressOk) return false;
+    if (!buying || !book?.open || !book.signedIn) return false;
     if (takes) return !planning && !planIssue && !!summary;
     if (kind !== 'limit') return false;
     const total = totalSol(priceSol, ornAmount);
@@ -238,7 +238,7 @@
     try {
       if (buying && takes) {
         const parts = buyPlan!.parts;
-        const { taken, error } = await takeParts(session.service, parts, (own ?? address).trim(), asking ? password : null);
+        const { taken, error } = await takeParts(session.service, parts, own ?? '', asking ? password : null);
         if (taken.length) {
           ornTyped = ''; spend = ''; password = '';
           session.paying = taken[0]!.id;
@@ -251,13 +251,13 @@
         } else throw error;
       } else if (buying) {
         const total = totalSol(priceSol, ornAmount)!;
-        const made = await session.service.buy(plain(ornUnits!), plain(toUnits(total)!), (own ?? address).trim(), asking ? password : null);
+        const made = await session.service.buy(plain(ornUnits!), plain(toUnits(total)!), own ?? '', asking ? password : null);
         password = ''; ornTyped = '';
         session.paying = made.id;
         await session.untilKnown(made.id);
         done([made.id]);
       } else if (kind === 'limit') {
-        await session.service.postOffer(plain(ornUnits!), plain(toUnits(limitSol!)!), (own ?? address).trim(), asking ? password : null);
+        await session.service.postOffer(plain(ornUnits!), plain(toUnits(limitSol!)!), own ?? '', asking ? password : null);
         password = ''; ornTyped = ''; asking = false;
         notice = t('Sell offer posted. It waits on the book until someone buys it.');
         await session.refresh();
@@ -266,7 +266,7 @@
         const ids: string[] = [];
         try {
           for (const f of plan) {
-            ids.push((await session.service.sell(f.offer.id, plain(f.orn), (own ?? address).trim(), asking ? password : null)).id);
+            ids.push((await session.service.sell(f.offer.id, plain(f.orn), own ?? '', asking ? password : null)).id);
           }
         } catch (error) {
           if (!ids.length) throw error;
@@ -327,11 +327,6 @@
     </div>
     {#if status.what && status.text}<p class="note" class:warn={status.warn}>{status.text}</p>{/if}
     {#if sellWait}<p class="note" role="status">{t('Selling is getting ready. Try again in a moment.')}</p>{/if}
-    {#if !own}
-      <label class="field stack"><span>{buying ? t('Your SOL wallet (for refunds & leftovers)') : t('Where your SOL should go, such as your Phantom wallet')}</span>
-        <input bind:value={address} oninput={() => issue = ''} autocomplete="off" spellcheck="false" placeholder={t('Your Solana address')}/></label>
-      {#if address.trim() && !addressOk}<p class="note warn">{t('That is not a Solana address.')}</p>{/if}
-    {/if}
     {#if asking}
       <label class="field"><span>{t('Wallet password')}</span>
         <input type="password" bind:value={password} autocomplete="current-password" disabled={busy}/></label>
@@ -356,8 +351,6 @@
   .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; border-top: 1px solid var(--divider); color: var(--dim); }
   .field input { flex: 1; min-width: 0; text-align: right; outline: none; color: var(--ink); font-size: 14px; font-weight: 500; }
   .field input::placeholder { color: var(--quiet); opacity: .6; }
-  .field.stack { flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; padding: 9px 0; }
-  .field.stack input { text-align: left; font-size: 12.5px; }
   .field.total output { font-weight: 520; color: var(--ink); }
   .hint { margin: 0; padding: 0 0 8px; font-size: 11.5px; color: var(--dim); text-align: right; }
   .share { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; min-height: 40px; border-top: 1px solid var(--divider); font-size: 12px; color: var(--dim); }

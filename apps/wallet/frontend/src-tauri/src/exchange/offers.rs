@@ -67,6 +67,9 @@ pub struct Approved<'a> {
     pub order_key: &'a (dyn Fn(u32) -> [u8; 32] + Sync),
     /// The wallet's own Solana key, the seller's fee key.
     pub fee_secret: [u8; 32],
+    /// The key of the wallet's own Solana address, which holds its SOL
+    /// balance: a taken offer is paid from it.
+    pub own_secret: [u8; 32],
 }
 
 /// What an offer's stored approval opens: signing on Orien, the keys, and
@@ -75,6 +78,8 @@ pub struct Granted<'a> {
     pub orien: Box<dyn Orien + 'a>,
     pub order_key: Box<dyn Fn(u32) -> [u8; 32] + Sync + 'a>,
     pub fee_secret: [u8; 32],
+    /// The key of the wallet's own Solana address (its SOL balance).
+    pub own_secret: [u8; 32],
 }
 
 /// Opens the wallet with a stored approval's password (None: no lock).
@@ -1230,9 +1235,9 @@ fn pay_takes(env: &Env, owner: &str, lists: &mut Lists, mine: &Value, approved: 
             continue;
         }
         let secret = match approved {
-            Some(ok) => Some(ok.fee_secret),
+            Some(ok) => Some(ok.own_secret),
             None => match (approval::approved(env.dir, link.offer, link.orn, &link.wallet), opener) {
-                (Some(password), Some(open)) => open(password.as_deref()).map(|g| g.fee_secret),
+                (Some(password), Some(open)) => open(password.as_deref()).map(|g| g.own_secret),
                 _ => None,
             },
         };

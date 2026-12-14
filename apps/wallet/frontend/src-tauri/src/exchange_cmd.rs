@@ -21,7 +21,8 @@ use orien_net::{
     unlock::Signing,
 };
 use orien_swap::{
-    solana::Solana,
+    sol::FEE,
+    solana::{self, Keypair, Solana},
     swap::{LockRef, LockState, Orien, Waiting},
 };
 use serde::Serialize;
@@ -273,10 +274,12 @@ fn open_granted<'a>(ctx: &'a Context, client: &'a Client, password: Option<&str>
     let open = || Wallet::open(&ctx.profile.file, password).ok().filter(|w| w.address() == ctx.profile.address);
     let (signing, reader) = (open()?, open()?);
     let fee_secret = reader.solana_secret();
+    let own_secret = reader.solana_devnet_secret();
     Some(offers::Granted {
         orien: Box::new(Ledger::new(client, &ctx.profile, Some(Signing::Here(signing)))),
         order_key: Box::new(move |i| reader.order_key(i)),
         fee_secret,
+        own_secret,
     })
 }
 
@@ -290,6 +293,18 @@ fn opened(profile: &Profile, password: Option<&str>) -> Result<Wallet> {
         return Err("The wallet changed. Try again.".into());
     }
     Ok(wallet)
+}
+
+/// The wallet's own Solana address and its key, as 1.x's `ensureOwnSol`:
+/// refunds, payouts and payments always use it. Saved for the window too
+/// when this copy hadn't saved it yet, so it is never asked for.
+fn own_sol(profile: &Profile, wallet: &Wallet) -> (String, [u8; 32]) {
+    let secret = wallet.solana_devnet_secret();
+    let address = solana::text(&Keypair::from_secret(&secret).pubkey());
+    if profile.solana_address().as_deref() != Some(address.as_str()) {
+        let _ = crate::wallets::cache_address(&profile.root, wallet);
+    }
+    (address, secret)
 }
 
 /// Looks quietly for SOL left at this wallet's derived buy order addresses
@@ -435,41 +450,110 @@ pub struct Mine {
     recovered: Option<exchange::Recovered>,
 }
 
+/// Held while this wallet's orders are stepped, so the window's look and
+/// the background's never step the same orders at once.
+static STEPPING: Mutex<()> = Mutex::new(());
+/// When the orders were last stepped (seconds).
+static LAST_STEP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// Moves this wallet's orders a step (nothing here signs) and lists them.
 #[tauri::command]
 pub async fn exchange_mine(app: AppHandle, generation: u64, owner: String) -> Result<Mine> {
     run(app, generation, move |app| {
-        let ctx = context(app, generation, &owner)?;
-        let client = ctx.profile.client();
-        client.follow();
-        let ledger = Ledger::new(&client, &ctx.profile, None);
-        let env = ctx.env();
-        exchange::rescue(&env);
-        let all = exchange::step_all(&env, &ledger, &owner, &ctx.profile.file)?;
-        // A wallet with no password opens without asking: look for stranded SOL now.
-        if let Ok(wallet) = Wallet::open(&ctx.profile.file, None)
-            && wallet.address() == ctx.profile.address
-        {
-            scan_quietly(&ctx, &owner, generation, &wallet);
-        }
-        let recovered = exchange::take_recovered(&ctx.profile.root, &owner);
-        let mut orders = mine(&ctx, &owner, all);
-        // Sell offers and SOL swaps move along too; nothing here signs.
-        if ctx.market.0.signed_in()
-            && let Ok(stepped) = offers::step(&env, &ledger, &owner, &ctx.profile.file, None, Some(&|password: Option<&str>| open_granted(&ctx, &client, password)))
-        {
-            orders.extend(stepped.views);
-            orders.sort_by_key(|o| std::cmp::Reverse(o.created));
-        }
-        Ok(Mine { signed_in: ctx.market.0.signed_in(), orders, recovered })
+        let _held = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
+        step_mine(app, generation, &owner)
     })
     .await
+}
+
+/// One step of everything this wallet has on the exchange, and what to tell
+/// the person about it.
+fn step_mine(app: &AppHandle, generation: u64, owner: &str) -> Result<Mine> {
+    LAST_STEP.store(exchange::now(), std::sync::atomic::Ordering::Relaxed);
+    let owner = owner.to_string();
+    let ctx = context(app, generation, &owner)?;
+    let client = ctx.profile.client();
+    client.follow();
+    let ledger = Ledger::new(&client, &ctx.profile, None);
+    let env = ctx.env();
+    exchange::rescue(&env);
+    let all = exchange::step_all(&env, &ledger, &owner, &ctx.profile.file)?;
+    // A wallet with no password opens without asking: look for stranded SOL
+    // now, and pay a buy order whose payment from this wallet didn't go.
+    if let Ok(wallet) = Wallet::open(&ctx.profile.file, None)
+        && wallet.address() == ctx.profile.address
+    {
+        scan_quietly(&ctx, &owner, generation, &wallet);
+        let (_, own) = own_sol(&ctx.profile, &wallet);
+        for order in all.iter().filter(|o| o.self_pay && o.stage == OrderStage::Funding && (o.short_by > 0 || o.problem.is_some())) {
+            let _ = exchange::pay_order(&env, &order.id, &own);
+        }
+    }
+    let all = if all.iter().any(|o| o.self_pay && o.stage == OrderStage::Funding) { exchange::load(&ctx.profile.root) } else { all };
+    let recovered = exchange::take_recovered(&ctx.profile.root, &owner);
+    let mut orders = mine(&ctx, &owner, all);
+    let signed_in = ctx.market.0.signed_in();
+    let mut board_read = false;
+    // Sell offers and SOL swaps move along too; nothing here signs.
+    if signed_in
+        && let Ok(stepped) = offers::step(&env, &ledger, &owner, &ctx.profile.file, None, Some(&|password: Option<&str>| open_granted(&ctx, &client, password)))
+    {
+        board_read = stepped.board_problem.is_none();
+        orders.extend(stepped.views);
+        orders.sort_by_key(|o| std::cmp::Reverse(o.created));
+    }
+    tell(app, &ctx.profile.root, &owner, &orders, board_read);
+    Ok(Mine { signed_in, orders, recovered })
+}
+
+/// Tells the person what changed (`exchange::news`), as system notifications.
+fn tell(app: &AppHandle, dir: &std::path::Path, owner: &str, orders: &[View], board_read: bool) {
+    let said = exchange::news::with_told(dir, owner, |told, first| exchange::news::news(told, orders, board_read, first, exchange::now()));
+    for text in said {
+        crate::alerts::tell(app, &text);
+    }
+}
+
+/// While the wallet is open: tells the swap board so every 15 seconds on its
+/// own (a slow step must never make this wallet's offers look offline, as
+/// 1.x's `board_here`), and moves every order along every 15 seconds, so a
+/// taken offer is locked, a payment made and a swap finished with the
+/// Exchange screen closed too, and the person is told.
+pub fn watch(app: AppHandle) {
+    let here = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            if crate::unlocked_wallet(&here).is_some()
+                && let Ok(network) = Network::new(&here)
+                && network.signed_in()
+            {
+                let _ = network.request("GET", "swaps/mine").call();
+            }
+            std::thread::sleep(Duration::from_secs(15));
+        }
+    });
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_secs(15));
+            let Some((generation, owner)) = crate::unlocked_wallet(&app) else { continue };
+            // The window stepped them a moment ago.
+            if exchange::now().saturating_sub(LAST_STEP.load(std::sync::atomic::Ordering::Relaxed)) < 10 {
+                continue;
+            }
+            let Ok(_held) = STEPPING.try_lock() else { continue };
+            if let Err(error) = step_mine(&app, generation, &owner)
+                && error != "signed-out"
+            {
+                eprintln!("exchange: {error}");
+            }
+        }
+    });
 }
 
 /// Places a buy order: made and kept (with its keys) at once, then paid
 /// from the pay screen. Approved like a payment.
 #[tauri::command]
-pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: String, sol: String, refund: String, password: Option<String>) -> Result<Value> {
+pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: String, sol: String, _refund: String, password: Option<String>) -> Result<Value> {
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
         let orn = money::read(&orn)?;
@@ -487,6 +571,9 @@ pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: S
             password,
         )?;
         scan_quietly(&ctx, &owner, generation, &wallet);
+        // Refunds go to this wallet's own Solana address, and it pays the
+        // order from its balance at once (1.x): nothing to send by hand.
+        let (refund, own) = own_sol(&ctx.profile, &wallet);
         let keys = |i: u32| wallet.order_key(i);
         let id = exchange::create_buy_order(
             &ctx.env(),
@@ -499,6 +586,7 @@ pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: S
                 filler: &filler,
                 order_key: &keys,
                 authority: wallet.solana_secret(),
+                own: Some(own),
             },
         )?;
         Ok(json!({ "id": id }))
@@ -535,7 +623,7 @@ pub async fn exchange_sell(
     owner: String,
     server_id: i64,
     orn: String,
-    payout: String,
+    _payout: String,
     password: Option<String>,
 ) -> Result<Value> {
     run(app, generation, move |app| {
@@ -560,6 +648,8 @@ pub async fn exchange_sell(
             password,
         )?;
         scan_quietly(&ctx, &owner, generation, &wallet);
+        // Paid to this wallet's own Solana address, as in 1.x.
+        let (payout, _) = own_sol(&ctx.profile, &wallet);
         let client = ctx.profile.client();
         client.follow();
         let id = {
@@ -614,6 +704,7 @@ pub async fn exchange_cancel(app: AppHandle, generation: u64, owner: String, id:
         let ctx = context(app, generation, &owner)?;
         // A sell offer on the swap board: taken down while nobody has taken it.
         if let Some(offer) = offers::offer_of(&id) {
+            exchange::news::withdrawn_here(&ctx.profile.root, &owner, offer);
             return offers::cancel_offer(&ctx.env(), &owner, offer);
         }
         if offers::load_kept(&ctx.profile.root).iter().any(|k| k.id == id && k.belongs_to(&owner, &ctx.profile.file)) {
@@ -722,7 +813,7 @@ pub async fn exchange_offers(app: AppHandle, generation: u64, owner: String) -> 
 /// Puts a sell offer on the board (any part of it can be bought). Approved
 /// like a payment; nothing is locked until someone takes it.
 #[tauri::command]
-pub async fn exchange_post_offer(app: AppHandle, generation: u64, owner: String, orn: String, sol: String, payout: String, password: Option<String>) -> Result<()> {
+pub async fn exchange_post_offer(app: AppHandle, generation: u64, owner: String, orn: String, sol: String, _payout: String, password: Option<String>) -> Result<()> {
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
         if !ctx.market.0.signed_in() {
@@ -738,6 +829,8 @@ pub async fn exchange_post_offer(app: AppHandle, generation: u64, owner: String,
             password,
         )?;
         scan_quietly(&ctx, &owner, generation, &wallet);
+        // Paid to this wallet's own Solana address, as in 1.x.
+        let (payout, _) = own_sol(&ctx.profile, &wallet);
         // Approved here once, as in 1.x: later steps of this offer (locking
         // the ORN when someone takes it) go ahead with this approval.
         let kept_password = used.as_ref().map(|p| p.to_string());
@@ -766,7 +859,7 @@ pub struct TakeStarted {
 /// wallet to the address returned. Needs the wallet open (its keys make the
 /// address), so with a password it asks for one, like placing a buy order.
 #[tauri::command]
-pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String, offer: i64, orn: String, refund: String, password: Option<String>) -> Result<TakeStarted> {
+pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String, offer: i64, orn: String, _refund: String, password: Option<String>) -> Result<TakeStarted> {
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
         if !ctx.market.0.signed_in() {
@@ -776,13 +869,27 @@ pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String,
         let _writer = payments::writer(&ctx.profile)?;
         let (wallet, used) = unlocked(app, generation, &ctx.profile, &format!("buy {} ORN from a sell offer", money::show(units as i128)), password)?;
         scan_quietly(&ctx, &owner, generation, &wallet);
+        // Paid from, and refunded to, this wallet's own Solana address (1.x).
+        // Too little SOL there: said now, before the offer is held for nothing.
+        let (refund, own) = own_sol(&ctx.profile, &wallet);
+        if let Some((_, ask)) = read_offers(&ctx.market)?.into_iter().find(|(v, _)| v.id == offer) {
+            let need = offers::estimate_to_pay(&ctx.sol, offers::cost_of(&ask, units.min(ask.orn)))? + FEE;
+            let balance = ctx.sol.balance(&Keypair::from_secret(&own).pubkey()).map_err(|e| format!("Could not reach Solana: {e}"))?;
+            if balance < need {
+                return Err(format!(
+                    "This wallet's Solana balance is {} SOL, and buying this needs about {} SOL. Add SOL to this wallet's Solana address, then try again.",
+                    exchange::show_sol(balance),
+                    exchange::show_sol(need)
+                ));
+            }
+        }
         let keys = |i: u32| wallet.order_key(i);
         let started = offers::take_offer(&ctx.env(), &owner, &ctx.profile.file, offer, units, &refund, &keys)?;
         // Approved at taking, as in 1.x: claiming the ORN later needs no prompt.
         approval::approve(&ctx.profile.root, started.offer, started.orn, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
         // Paid from this wallet's own Solana balance in the same approved
         // action, as in 1.x; too little there leaves the QR code and link.
-        let short = offers::pay_take(&ctx.env(), &wallet.solana_secret(), started.offer, &owner).unwrap_or(0);
+        let short = offers::pay_take(&ctx.env(), &own, started.offer, &owner).unwrap_or(0);
         Ok(TakeStarted {
             paid_from_wallet: short == 0 && offers::paid(&ctx.env(), &owner, started.offer),
             short_by: (short > 0).then(|| exchange::show_sol(short)),
@@ -802,6 +909,7 @@ pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String,
 pub async fn exchange_cancel_offer(app: AppHandle, generation: u64, owner: String, offer: i64, _password: Option<String>) -> Result<()> {
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
+        exchange::news::withdrawn_here(&ctx.profile.root, &owner, offer);
         offers::cancel_offer(&ctx.env(), &owner, offer)
     })
     .await
@@ -821,7 +929,7 @@ pub async fn exchange_finish_offer(app: AppHandle, generation: u64, owner: Strin
         // The same wallet, read again for the keys: only the first one signs.
         let reader = opened(&ctx.profile, used.as_ref().map(|p| p.as_str()))?;
         let order_key = |i: u32| reader.order_key(i);
-        let approved = offers::Approved { order_key: &order_key, fee_secret: reader.solana_secret() };
+        let approved = offers::Approved { order_key: &order_key, fee_secret: reader.solana_secret(), own_secret: reader.solana_devnet_secret() };
         let client = ctx.profile.client();
         client.follow();
         let ledger = Ledger::new(&client, &ctx.profile, Some(Signing::Here(wallet)));

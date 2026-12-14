@@ -241,6 +241,14 @@ pub struct KeptOrder {
     pub part_id: Option<i64>,
     #[serde(default)]
     pub index: Option<u8>,
+    /// Buyer, paid from the wallet's own Solana balance: the payment sent
+    /// (signature, and the block height after which it can't land), kept
+    /// before it is sent so it is never sent twice.
+    #[serde(default)]
+    pub auto_paid: Option<(String, u64)>,
+    /// Buyer: how much more SOL the wallet's own balance needs to pay, if short.
+    #[serde(default)]
+    pub short_by: u64,
 }
 
 impl KeptOrder {
@@ -436,6 +444,10 @@ pub struct NewBuy<'a> {
     pub order_key: &'a (dyn Fn(u32) -> [u8; 32] + Sync),
     /// The wallet's Solana key, which cancels the order.
     pub authority: [u8; 32],
+    /// The key of the wallet's own Solana address (where its SOL balance is).
+    /// When refunds go there, the order is paid from that balance at once,
+    /// as in 1.x: nothing to send by hand.
+    pub own: Option<[u8; 32]>,
 }
 
 /// Whether `refund` can be paid SOL back.
@@ -463,7 +475,9 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
     }
     let filler = solana::address(new.filler.trim()).map_err(|_| "The Market has no order book open right now.".to_string())?;
     let program = book_program_id(env.cluster)?;
-    let refund = check_refund(env.sol, new.refund)?;
+    // Paid from this wallet's own Solana balance when that's where refunds go (1.x).
+    let own = new.own.filter(|key| new.refund.trim() == solana::text(&Keypair::from_secret(key).pubkey()));
+    let refund = if own.is_some() { new.refund.trim().to_string() } else { check_refund(env.sol, new.refund)? };
     let buyer_orien = new.owner.to_string();
     let auth_kp = Keypair::from_secret(&new.authority);
 
@@ -471,6 +485,14 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
     let rent0 = env.sol.rent(0).map_err(|e| format!("Could not reach Solana: {e}"))?;
     let auth_topup = authority_topup(env.sol, &auth_kp.pubkey())?;
     let needed = new.lamports + order_rent + rent0 + 3 * FEE + auth_topup;
+    // Checked before anything is made: Solana refuses a payment that would
+    // leave a wallet with some SOL but less than its minimum.
+    if let Some(key) = own {
+        let balance = env.sol.balance(&Keypair::from_secret(&key).pubkey()).map_err(|e| format!("Could not reach Solana: {e}"))?;
+        if let Some(problem) = short_for_order(balance, new.lamports, needed + CUSHION, rent0) {
+            return Err(problem);
+        }
+    }
 
     // One order is made at a time: its number is taken and kept together.
     let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -521,6 +543,8 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
         self_pay: false,
         part_id: None,
         index: None,
+        auto_paid: None,
+        short_by: 0,
     };
     // The key is journaled first, then the order listed. Whatever happens
     // between the two, SOL sent to its address can be had back.
@@ -528,7 +552,105 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
     let mut all = load(env.dir);
     all.push(kept);
     save(env.dir, &all)?;
+    drop(_held);
+    if let Some(key) = own {
+        pay_order(env, &id, &key)?;
+    }
     Ok(id)
+}
+
+/// Why this wallet's own Solana balance can't pay a buy order of `lamports`
+/// that needs `to_pay` in all (1.x's words), if it can't.
+pub fn short_for_order(balance: u64, lamports: u64, to_pay: u64, rent0: u64) -> Option<String> {
+    let extras = to_pay.saturating_sub(lamports) + FEE;
+    if balance.checked_sub(lamports + extras).is_some_and(|left| left == 0 || left >= rent0) {
+        return None;
+    }
+    let most = balance.saturating_sub(extras + rent0);
+    Some(format!(
+        "This wallet has {} SOL. Besides the order's {} SOL, Solana needs about {} SOL for its deposit and fees (most of it comes back) and keeps {} SOL in the wallet. The most this order can be is {} SOL.",
+        show_sol(balance),
+        show_sol(lamports),
+        show_sol(extras),
+        show_sol(rent0),
+        show_sol(most / 10_000 * 10_000)
+    ))
+}
+
+/// Sends `to_pay` to `to` from the wallet's own Solana key, once: only the
+/// part not there yet, never while an earlier payment (`paid`) could still
+/// land, and not at all when the balance falls short (then the shortfall is
+/// returned, and nothing is sent). 0: paid, or nothing left to pay.
+pub fn pay_once(sol: &Solana, own: &[u8; 32], to: &Pubkey, to_pay: u64, paid: &mut Option<(String, u64)>) -> Result<u64> {
+    let key = Keypair::from_secret(own);
+    let arrived = sol.balance(to).map_err(|e| e.to_string())?;
+    if arrived >= to_pay {
+        return Ok(0);
+    }
+    if let Some((signature, last)) = paid.as_ref() {
+        // Sent already: wait for it while it can still land.
+        if sol.transaction_status(signature).ok().flatten().is_some_and(|s| s.error.is_none()) {
+            return Ok(0);
+        }
+        match sol.finalized_block_height() {
+            Ok(height) if height > *last => {}
+            _ => return Ok(0),
+        }
+    }
+    let need = to_pay - arrived;
+    let balance = sol.balance(&key.pubkey()).map_err(|e| e.to_string())?;
+    if balance < need + FEE {
+        return Ok(need + FEE - balance);
+    }
+    let (blockhash, last) = sol.blockhash_lifetime().map_err(|e| e.to_string())?;
+    let wire = solana::transaction(&key, &[], &[solana::transfer(&key.pubkey(), to, need)], blockhash).map_err(|e| e.to_string())?;
+    // Kept before it is sent, so a crash after sending can't pay twice.
+    *paid = Some((solana::signature_of(&wire), last));
+    if let Err(error) = sol.send(&wire) {
+        *paid = None;
+        return Err(format!("Couldn't send the SOL just now ({error}). Trying again shortly."));
+    }
+    Ok(0)
+}
+
+/// Pays buy order `id` from the wallet's own Solana balance (`own`), if it
+/// was placed to be and isn't paid yet. Tries a few times over a few
+/// seconds, as one slow answer from Solana must not leave it to the person.
+pub fn pay_order(env: &Env, id: &str, own: &[u8; 32]) -> Result<()> {
+    let mut last = Ok(());
+    for attempt in 0..3 {
+        if attempt > 0 {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+        }
+        last = change(env.dir, |all| {
+            let Some(order) = all.iter_mut().find(|o| o.id == id) else { return Ok(()) };
+            if order.role != OrderRole::Buyer || order.stage != OrderStage::Funding {
+                return Ok(());
+            }
+            if order.buyer_sol != solana::text(&Keypair::from_secret(own).pubkey()) {
+                return Ok(());
+            }
+            order.self_pay = true;
+            let to = key_from_hex(order.one_time.as_deref().ok_or("missing funding key")?)?.pubkey();
+            let mut paid = order.auto_paid.clone();
+            let result = pay_once(env.sol, own, &to, order.to_pay, &mut paid);
+            order.auto_paid = paid;
+            match &result {
+                Ok(short) => {
+                    order.short_by = *short;
+                    if order.problem.as_deref().is_some_and(|p| p.starts_with("Couldn't send the SOL")) {
+                        order.problem = None;
+                    }
+                }
+                Err(error) => order.problem = Some(error.clone()),
+            }
+            result.map(|_| ())
+        });
+        if last.is_ok() {
+            break;
+        }
+    }
+    last
 }
 
 fn authority_topup(sol: &Solana, auth: &Pubkey) -> Result<u64> {
@@ -644,6 +766,8 @@ pub fn fill_book_order(
         self_pay: false,
         part_id: Some(part_id),
         index,
+        auto_paid: None,
+        short_by: 0,
     };
     change(env.dir, |all| {
         all.retain(|o| o.id != id);
@@ -1333,11 +1457,12 @@ pub fn view(o: &KeptOrder) -> View {
         stage_text: None,
         offer: None,
         offline: false,
-        from_wallet: false,
-        short_by: None,
+        from_wallet: paying && o.self_pay && o.short_by == 0,
+        short_by: (paying && o.self_pay && o.short_by > 0).then(|| show_sol(o.short_by)),
     }
 }
 
+pub mod news;
 pub mod offers;
 
 #[cfg(test)]
