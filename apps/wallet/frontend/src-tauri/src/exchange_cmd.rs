@@ -7,7 +7,7 @@
 //! cancelling, returning leftovers from the journal) needs no approval.
 use crate::{
     authenticate, biometric, check_session,
-    exchange::{self, APPROVAL, Env, KeptOrder, Market, NewBuy, OrderRole, OrderStage, View},
+    exchange::{self, APPROVAL, Env, KeptOrder, Market, NewBuy, OrderRole, OrderStage, View, offers},
     messages::Network,
     money, payments,
     profile::Profile,
@@ -63,6 +63,12 @@ impl Market for Session {
                 .send_json(json!({ "seller_sol": seller_sol, "wallet": wallet, "orn": orn })),
         )?;
         Ok(said["part"].clone())
+    }
+    fn board_get(&self, path: &str) -> Result<Value> {
+        answer(self.0.request("GET", path).call())
+    }
+    fn board_post(&self, path: &str, body: Value) -> Result<Value> {
+        answer(self.0.request("POST", path).send_json(body))
     }
     fn report_book_fill(&self, part: i64, lock_from: &str, lock_seq: u64) -> Result<Value> {
         let said = answer(
@@ -210,6 +216,12 @@ fn open_wallet(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str
     }
     authenticate(prompt).map_err(|_| "Approval cancelled.".to_string())?;
     check_session(app.clone(), generation)?;
+    opened(profile, password)
+}
+
+/// Opens the wallet with the password given (or the one Touch ID keeps),
+/// after the person has approved. Also to read its keys a second time.
+fn opened(profile: &Profile, password: Option<String>) -> Result<Wallet> {
     let typed = password.filter(|p| !p.is_empty());
     let saved = if typed.is_none() && biometric::enabled(&profile.file) { biometric::kept_password(&profile.file) } else { None };
     let wallet = Wallet::open(&profile.file, typed.as_deref().or(saved.as_deref())).map_err(|e| {
@@ -387,7 +399,15 @@ pub async fn exchange_mine(app: AppHandle, generation: u64, owner: String) -> Re
             scan_quietly(&ctx, &owner, generation, &wallet);
         }
         let recovered = exchange::take_recovered(&ctx.profile.root, &owner);
-        Ok(Mine { signed_in: ctx.market.0.signed_in(), orders: mine(&ctx, &owner, all), recovered })
+        let mut orders = mine(&ctx, &owner, all);
+        // Sell offers and SOL swaps move along too; nothing here signs.
+        if ctx.market.0.signed_in()
+            && let Ok(stepped) = offers::step(&env, &ledger, &owner, &ctx.profile.file, None)
+        {
+            orders.extend(stepped.views);
+            orders.sort_by_key(|o| std::cmp::Reverse(o.created));
+        }
+        Ok(Mine { signed_in: ctx.market.0.signed_in(), orders, recovered })
     })
     .await
 }
@@ -538,6 +558,13 @@ pub async fn exchange_finish(app: AppHandle, generation: u64, owner: String, id:
 pub async fn exchange_cancel(app: AppHandle, generation: u64, owner: String, id: String) -> Result<()> {
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
+        // A sell offer on the swap board: taken down while nobody has taken it.
+        if let Some(offer) = offers::offer_of(&id) {
+            return offers::cancel_offer(&ctx.env(), &owner, offer);
+        }
+        if offers::load_kept(&ctx.profile.root).iter().any(|k| k.id == id && k.belongs_to(&owner, &ctx.profile.file)) {
+            return Err("A swap that is under way can't be cancelled. It ends by itself.".into());
+        }
         let belongs = exchange::load(&ctx.profile.root).iter().any(|o| o.id == id && o.belongs_to(&owner, &ctx.profile.file));
         if !belongs {
             return Err("Could not find that buy order.".into());
@@ -561,6 +588,238 @@ pub async fn exchange_market(app: AppHandle, generation: u64, path: String) -> R
     run(app, generation, move |app| {
         let session = Session(Network::new(app).map_err(str::to_string)?);
         answer(session.0.request("GET", &path).call())
+    })
+    .await
+}
+
+
+// ---- Sell offers on the swap board ---------------------------------------------------------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OfferView {
+    id: i64,
+    seller: String,
+    orn: String,
+    sol: String,
+    price: String,
+    mine: bool,
+    offline: bool,
+    min: String,
+}
+
+/// The open sell offers (asks) for SOL, as (view, ask for planning).
+fn read_offers(session: &Session) -> Result<Vec<(OfferView, offers::Ask)>> {
+    let list = answer(session.0.request("GET", "swaps?coins=sol&sides=sell").call())?;
+    // The offers of this account: the list names sellers by account, not by wallet.
+    let mine_ids: Vec<i64> = if session.0.signed_in() {
+        answer(session.0.request("GET", "swaps/mine").call())
+            .ok()
+            .and_then(|m| {
+                m["swaps"].as_array().map(|all| {
+                    all.iter().filter(|i| i["selling"].as_bool() == Some(true)).filter_map(|i| i["offer"]["id"].as_i64()).collect()
+                })
+            })
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    Ok(list["offers"]
+        .as_array()
+        .map(|all| {
+            all.iter()
+                .filter(|o| o["side"].as_str() == Some("sell") && o["coin"].as_str() == Some("sol") && o["state"].as_str() == Some("open"))
+                .filter(|o| o["book"].as_bool() != Some(true) && o["order_pubkey"].is_null())
+                .map(|o| {
+                    let id = o["id"].as_i64().unwrap_or(0);
+                    let (orn, lamports) = (orn_units(&o["orn"]), orn_units(&o["lamports"]));
+                    let mine = mine_ids.contains(&id);
+                    (
+                        OfferView {
+                            id,
+                            seller: o["seller_name"].as_str().unwrap_or_default().to_string(),
+                            orn: money::show(orn as i128),
+                            sol: exchange::show_sol(lamports),
+                            price: per_orn(lamports, orn),
+                            mine,
+                            offline: o["seller_online"].as_bool() == Some(false),
+                            min: money::show(offers::min_part(orn, lamports) as i128),
+                        },
+                        offers::Ask { id, orn, lamports, mine },
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default())
+}
+
+/// The sell offers on the swap board (asks): SOL for ORN.
+#[tauri::command]
+pub async fn exchange_offers(app: AppHandle, generation: u64, owner: String) -> Result<Vec<OfferView>> {
+    run(app, generation, move |app| {
+        payments::current(app, generation, &owner)?;
+        Ok(read_offers(&Session(Network::new(app).map_err(str::to_string)?))?.into_iter().map(|(v, _)| v).collect())
+    })
+    .await
+}
+
+/// Puts a sell offer on the board (any part of it can be bought). Approved
+/// like a payment; nothing is locked until someone takes it.
+#[tauri::command]
+pub async fn exchange_post_offer(app: AppHandle, generation: u64, owner: String, orn: String, sol: String, payout: String, password: Option<String>) -> Result<()> {
+    run(app, generation, move |app| {
+        let ctx = context(app, generation, &owner)?;
+        if !ctx.market.0.signed_in() {
+            return Err("signed-out".into());
+        }
+        let (units, lamports) = (money::read(&orn)?, exchange::read_sol(&sol)?);
+        let _writer = payments::writer(&ctx.profile)?;
+        let wallet = open_wallet(
+            app,
+            generation,
+            &ctx.profile,
+            &format!("offer {} ORN for {} SOL", money::show(units as i128), exchange::show_sol(lamports)),
+            password,
+        )?;
+        scan_quietly(&ctx, &owner, generation, &wallet);
+        offers::post_offer(&ctx.env(), &owner, &ctx.profile.file, units, lamports, &payout).map(|_| ())
+    })
+    .await
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TakeStarted {
+    id: String,
+    pay_address: String,
+    pay_link: String,
+    sol: String,
+    pay_amount: String,
+    orn: String,
+}
+
+/// Takes `orn` of an offer (all or part). The buyer pays from their own SOL
+/// wallet to the address returned. Needs the wallet open (its keys make the
+/// address), so with a password it asks for one, like placing a buy order.
+#[tauri::command]
+pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String, offer: i64, orn: String, refund: String, password: Option<String>) -> Result<TakeStarted> {
+    run(app, generation, move |app| {
+        let ctx = context(app, generation, &owner)?;
+        if !ctx.market.0.signed_in() {
+            return Err("signed-out".into());
+        }
+        let units = money::read(&orn)?;
+        let _writer = payments::writer(&ctx.profile)?;
+        let wallet = open_wallet(app, generation, &ctx.profile, &format!("buy {} ORN from a sell offer", money::show(units as i128)), password)?;
+        scan_quietly(&ctx, &owner, generation, &wallet);
+        let keys = |i: u32| wallet.order_key(i);
+        let started = offers::take_offer(&ctx.env(), &owner, &ctx.profile.file, offer, units, &refund, &keys)?;
+        Ok(TakeStarted {
+            id: offers::offer_id(started.offer),
+            pay_address: started.pay_address,
+            pay_link: started.pay_link,
+            sol: exchange::show_sol(started.lamports),
+            pay_amount: exchange::show_sol(started.pay_amount),
+            orn: money::show(started.orn as i128),
+        })
+    })
+    .await
+}
+
+/// Takes down this wallet's open offer.
+#[tauri::command]
+pub async fn exchange_cancel_offer(app: AppHandle, generation: u64, owner: String, offer: i64, _password: Option<String>) -> Result<()> {
+    run(app, generation, move |app| {
+        let ctx = context(app, generation, &owner)?;
+        offers::cancel_offer(&ctx.env(), &owner, offer)
+    })
+    .await
+}
+
+/// The step of an offer's swap that needs the person: starting a sale when
+/// someone took the offer (locks the ORN) or claiming a purchase's ORN.
+/// Approved like a payment.
+#[tauri::command]
+pub async fn exchange_finish_offer(app: AppHandle, generation: u64, owner: String, id: String, password: Option<String>) -> Result<()> {
+    run(app, generation, move |app| {
+        let ctx = context(app, generation, &owner)?;
+        let offer = offers::offer_for(&ctx.profile.root, &owner, &ctx.profile.file, &id).ok_or("Could not find that swap.")?;
+        let _writer = payments::writer(&ctx.profile)?;
+        let wallet = open_wallet(app, generation, &ctx.profile, "finish your swap on the swap board", password.clone())?;
+        scan_quietly(&ctx, &owner, generation, &wallet);
+        // The same wallet, read again for the keys: only the first one signs.
+        let reader = opened(&ctx.profile, password)?;
+        let order_key = |i: u32| reader.order_key(i);
+        let approved = offers::Approved { order_key: &order_key, fee_secret: reader.solana_secret() };
+        let client = ctx.profile.client();
+        client.follow();
+        let ledger = Ledger::new(&client, &ctx.profile, Some(Signing::Here(wallet)));
+        let env = ctx.env();
+        let started = std::time::Instant::now();
+        for round in 0.. {
+            let stepped = offers::step(&env, &ledger, &owner, &ctx.profile.file, Some(&approved))?;
+            let view = stepped.views.into_iter().find(|v| v.offer == Some(offer)).ok_or("Could not find that swap.")?;
+            let past = !view.needs_approval && !matches!(view.stage, "locking" | "claim" | "approve") && round >= 1;
+            let stuck = view.problem.is_some() && started.elapsed() > Duration::from_secs(10);
+            if past || stuck || started.elapsed() > Duration::from_secs(75) {
+                return Ok(());
+            }
+            std::thread::sleep(Duration::from_secs(3));
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedPart {
+    offer: i64,
+    orn: String,
+    sol: String,
+    seller: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Planned {
+    parts: Vec<PlannedPart>,
+    orn: String,
+    sol: String,
+    capped: bool,
+}
+
+/// How a market buy would be spread over the cheapest offers: by ORN
+/// (`by` "orn", `amount` in ORN) or by SOL ("sol"), with an optional price
+/// limit in SOL per ORN. Nothing is taken.
+#[tauri::command]
+pub async fn exchange_plan_buy(app: AppHandle, generation: u64, owner: String, by: String, amount: String, limit: Option<String>) -> Result<Planned> {
+    run(app, generation, move |app| {
+        payments::current(app, generation, &owner)?;
+        let (by, amount) = match by.as_str() {
+            "orn" => (offers::By::Orn, money::read(&amount)?),
+            "sol" => (offers::By::Sol, exchange::read_sol(&amount)?),
+            _ => return Err("Choose ORN or SOL.".into()),
+        };
+        let limit = limit.filter(|l| !l.trim().is_empty()).map(|l| exchange::read_sol(&l)).transpose()?;
+        let list = read_offers(&Session(Network::new(app).map_err(str::to_string)?))?;
+        let asks: Vec<offers::Ask> = list.iter().map(|(_, a)| a.clone()).collect();
+        let plan = offers::plan(&asks, by, amount, limit);
+        let parts = plan
+            .parts
+            .iter()
+            .map(|(id, orn)| {
+                let ask = asks.iter().find(|a| a.id == *id);
+                let sol = ask.map_or(0, |a| offers::cost_of(a, *orn));
+                PlannedPart {
+                    offer: *id,
+                    orn: money::show(*orn as i128),
+                    sol: exchange::show_sol(sol),
+                    seller: list.iter().find(|(v, _)| v.id == *id).map(|(v, _)| v.seller.clone()).unwrap_or_default(),
+                }
+            })
+            .collect();
+        Ok(Planned { parts, orn: money::show(plan.orn as i128), sol: exchange::show_sol(plan.lamports), capped: plan.capped })
     })
     .await
 }

@@ -123,6 +123,14 @@ pub trait Market: Sync {
     fn reserve_book_part(&self, id: i64, seller_sol: &str, wallet: &str, orn: u64) -> Result<Value>;
     /// Reports the seller's ORN lock for part `part`; the Market settles it.
     fn report_book_fill(&self, part: i64, lock_from: &str, lock_seq: u64) -> Result<Value>;
+    /// The swap board's own calls, for sell offers (1.x's): a GET of `path`.
+    fn board_get(&self, _path: &str) -> Result<Value> {
+        Err("The swap board isn't available here.".into())
+    }
+    /// The swap board's own calls: a POST of `body` to `path`.
+    fn board_post(&self, _path: &str, _body: Value) -> Result<Value> {
+        Err("The swap board isn't available here.".into())
+    }
 }
 
 /// What the steps work with.
@@ -1240,6 +1248,14 @@ pub struct View {
     pub finished: bool,
     pub other: Option<String>,
     pub sent_sig: Option<String>,
+    /// "book" (a buy order filled in parts) or "offer" (a sell offer on the swap board).
+    pub kind: &'static str,
+    /// Plain words for where the order stands (offers).
+    pub stage_text: Option<String>,
+    /// The swap board's number for the offer (offers).
+    pub offer: Option<i64>,
+    /// An open offer of this wallet's whose wallet isn't open, so it can't be taken.
+    pub offline: bool,
 }
 
 pub fn view(o: &KeptOrder) -> View {
@@ -1286,8 +1302,14 @@ pub fn view(o: &KeptOrder) -> View {
         finished: o.finished(),
         other: o.other_name.clone(),
         sent_sig: o.sent.as_ref().map(|(sig, _)| sig.clone()),
+        kind: "book",
+        stage_text: None,
+        offer: None,
+        offline: false,
     }
 }
+
+pub mod offers;
 
 #[cfg(test)]
 mod tests;
