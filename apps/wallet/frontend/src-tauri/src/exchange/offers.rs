@@ -1314,8 +1314,11 @@ pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, appro
             live.extend(
                 super::load(env.dir)
                     .iter()
-                    .filter(|o| !o.finished() && o.role == OrderRole::Buyer)
-                    .filter_map(|o| o.key_index.map(super::order_approval)),
+                    .filter(|o| !o.finished())
+                    .filter_map(|o| match o.role {
+                        OrderRole::Buyer => o.key_index.map(super::order_approval),
+                        OrderRole::Seller => Some(super::sale_approval(&o.id)),
+                    }),
             );
             approval::keep_only(env.dir, &live);
         }

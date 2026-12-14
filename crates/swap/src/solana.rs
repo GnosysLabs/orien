@@ -587,6 +587,17 @@ impl Solana {
         Ok(best.map(|level| TransactionStatus { level, error: None }))
     }
 
+    /// Whether Solana has any transaction for `who`, ever: an address that
+    /// was used and emptied still has its history. Any service that has
+    /// one is enough.
+    pub fn ever_used(&self, who: &Pubkey) -> Result<bool> {
+        let found = self.answers(|rpc| {
+            let signatures = rpc.call("getSignaturesForAddress", json!([text(who), { "limit": 1, "commitment": "confirmed" }]), Some(FRESH))?;
+            Ok(signatures.as_array().is_some_and(|all| !all.is_empty()))
+        })?;
+        Ok(found.into_iter().any(|used| used))
+    }
+
     /// The secret that claimed the lock at `lock`, read from the claim
     /// transaction, if one has. Checked against `hash`, so any one service
     /// that has it is enough.

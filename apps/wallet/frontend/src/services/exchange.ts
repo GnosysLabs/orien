@@ -204,14 +204,37 @@ export function planSummary(plan: BuyPlan | null | undefined): { orn: number; so
   return { orn: Number(toUnits(plan.orn) ?? 0n) / 1e9, sol: Number(toUnits(plan.sol) ?? 0n) / 1e9, parts: plan.parts.length };
 }
 /** Takes each part one after the other; stops at the first failure and says what was taken. */
-export async function takeParts(service: Pick<OrienExchange, 'takeOffer'>, parts: readonly BuyPart[], refund: string, password: string | null = null):
-  Promise<{ taken: Taken[]; error?: unknown }> {
+/** An error that stops a whole order: a password to ask, or an update to install. */
+const stopsAll = (error: unknown) => /password: (needed|wrong)|Approval cancelled|signed-out|needs the newest Orien Wallet/i.test(errorText(error));
+/**
+ * Takes each part, going on past a part that fails (another buyer took that
+ * offer first, say), as 1.x did. With `again`, the SOL a failed part left
+ * unspent is planned again over the other offers, up to two more rounds,
+ * never over an offer that failed or was already taken.
+ */
+export async function takeParts(service: Pick<OrienExchange, 'takeOffer'>, parts: readonly BuyPart[], refund: string, password: string | null = null,
+  again?: (skip: ReadonlySet<number>, spentSol: number) => Promise<readonly BuyPart[]>): Promise<{ taken: Taken[]; error?: unknown }> {
   const taken: Taken[] = [];
-  for (const part of parts) {
-    try { taken.push(await service.takeOffer(part.offer, part.orn, refund, password)); }
-    catch (error) { return { taken, error }; }
+  const tried = new Set<number>();
+  let error: unknown;
+  let failed = false;
+  let next = parts;
+  for (let round = 0; round < 3 && next.length; round++) {
+    failed = false;
+    for (const part of next) {
+      if (tried.has(part.offer)) continue;
+      tried.add(part.offer);
+      try { taken.push(await service.takeOffer(part.offer, part.orn, refund, password)); }
+      catch (e) {
+        error = e; failed = true;
+        if (stopsAll(e)) return { taken, error };
+      }
+    }
+    if (!failed || !again) break;
+    const spent = taken.reduce((sum, t) => sum + Number(t.sol), 0);
+    try { next = await again(tried, spent); } catch { break; }
   }
-  return { taken };
+  return failed ? { taken, error } : { taken };
 }
 /** A swap over a standing sell offer. */
 export const isOfferSwap = (order: Pick<Order, 'kind'>) => order.kind === 'offer';

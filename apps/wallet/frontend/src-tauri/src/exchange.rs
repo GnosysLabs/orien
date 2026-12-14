@@ -405,10 +405,16 @@ fn book_secrets(seed: &[u8; 32]) -> Vec<[u8; 32]> {
 fn used(env: &Env, program: &Pubkey, derived: &Derived) -> Result<bool> {
     let one_time = Keypair::from_secret(&derived.one_time).pubkey();
     let order = Keypair::from_secret(&derived.order).pubkey();
-    if env.sol.balance(&one_time).map_err(|e| format!("Could not reach Solana: {e}"))? > 0 {
+    let reach = |e: anyhow::Error| format!("Could not reach Solana: {e}");
+    if env.sol.balance(&one_time).map_err(reach)? > 0 {
         return Ok(true);
     }
-    Ok(env.sol.book(program, &order).map_err(|e| format!("Could not reach Solana: {e}"))?.is_some())
+    if env.sol.book(program, &order).map_err(reach)?.is_some() {
+        return Ok(true);
+    }
+    // Used once and emptied since (paid, swept or closed): its history stays,
+    // and the number must never come up again.
+    Ok(env.sol.ever_used(&one_time).map_err(reach)? || env.sol.ever_used(&order).map_err(reach)?)
 }
 
 /// The number of the wallet's next buy order: after every number this
@@ -595,6 +601,13 @@ pub fn short_for_order(balance: u64, lamports: u64, to_pay: u64, rent0: u64) -> 
 /// negative, so it never meets a swap board offer's number.
 pub fn order_approval(index: u32) -> i64 {
     -1 - index as i64
+}
+
+/// The stored approval for one sale into a buy order: by the sale's own id,
+/// so two sales into the same order keep one each. Below every buy order's.
+pub fn sale_approval(id: &str) -> i64 {
+    let hash = id.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3));
+    -(1_i64 << 40) - (hash & 0xff_ffff_ffff) as i64
 }
 
 /// How a failed payment from the wallet starts.

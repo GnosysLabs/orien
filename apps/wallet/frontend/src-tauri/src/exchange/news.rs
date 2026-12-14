@@ -96,6 +96,10 @@ pub fn news(told: &mut Told, rows: &[View], board_read: bool, first: bool, now: 
         if v.needs_approval && v.role == "buy" && !v.finished {
             say(told, format!("approve:{}", v.id), format!("Approve in Orien Wallet to get your {} ORN.", v.orn));
         }
+        // A sale into a buy order that still needs this wallet to lock the ORN.
+        if v.needs_approval && v.role == "sell" && !offer && !v.finished {
+            say(told, format!("approve:{}", v.id), format!("Open Orien Wallet and approve to lock the {} ORN you sold.", v.orn));
+        }
         if let Some(short) = &v.short_by
             && !v.finished
         {
@@ -223,6 +227,26 @@ mod tests {
         v.needs_approval = true;
         let said = news(&mut told, &[v], true, false, 100);
         assert!(said[0].contains("approve to lock"));
+    }
+
+    #[test]
+    fn a_sale_into_a_buy_order_waiting_on_its_lock_tells_the_seller() {
+        let mut told = Told { said: BTreeMap::from([("x".into(), 1)]), ..Default::default() };
+        let mut v = row("sale-1", "book", "sell", "locking", None);
+        v.needs_approval = true;
+        let said = news(&mut told, &[v.clone()], true, false, 100);
+        assert_eq!(said, vec!["Open Orien Wallet and approve to lock the 1,000 ORN you sold.".to_string()]);
+        assert!(news(&mut told, &[v], true, false, 110).is_empty(), "once");
+    }
+
+    #[test]
+    fn each_sale_keeps_its_own_approval_apart_from_buy_orders() {
+        use crate::exchange::{order_approval, sale_approval};
+        assert_ne!(sale_approval("a1"), sale_approval("a2"));
+        assert_eq!(sale_approval("a1"), sale_approval("a1"));
+        for id in ["a1", "a2", "x"] {
+            assert!(sale_approval(id) < order_approval(u32::MAX), "below every buy order's");
+        }
     }
 
     #[test]

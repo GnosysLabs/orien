@@ -204,3 +204,34 @@ test('a trade page follows a taken offer from its board id to its swap id', () =
   assert.equal(findOrder([order({ id: 'x', kind: 'book', offer: 155 })], 'offer-155'), undefined);
   assert.equal(findOrder([], undefined), undefined);
 });
+
+test('a market buy goes on past a part that fails and spends what it left on other offers', async () => {
+  const asked: number[] = [];
+  const service = {
+    takeOffer: async (offer: number, orn: string) => {
+      asked.push(offer);
+      if (offer === 2) throw new Error('Someone else took this offer first.');
+      return { id: 'offer-' + offer, payAddress: '', payLink: '', sol: offer === 1 ? '0.1' : '0.2', payAmount: '', orn };
+    },
+  };
+  const part = (offer: number) => ({ offer, orn: '10', sol: '0.1', seller: '' });
+  let spentSeen = 0;
+  const { taken, error } = await takeParts(service, [part(1), part(2)], '', null, async (skip, spent) => {
+    spentSeen = spent;
+    return [part(2), part(3)].filter(p => !skip.has(p.offer));
+  });
+  assert.deepEqual(asked, [1, 2, 3]);
+  assert.deepEqual(taken.map(t => t.id), ['offer-1', 'offer-3']);
+  assert.equal(spentSeen, 0.1);
+  assert.equal(error, undefined);
+});
+
+test('a market buy stops at once when the wallet needs its password', async () => {
+  const asked: number[] = [];
+  const service = { takeOffer: async (offer: number) => { asked.push(offer); throw new Error('password: needed'); } };
+  const part = (offer: number) => ({ offer, orn: '10', sol: '0.1', seller: '' });
+  const { taken, error } = await takeParts(service as never, [part(1), part(2)], '');
+  assert.deepEqual(asked, [1]);
+  assert.equal(taken.length, 0);
+  assert.ok(error);
+});

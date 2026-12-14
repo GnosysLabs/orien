@@ -219,12 +219,43 @@ fn open_wallet(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str
     unlocked(app, generation, profile, prompt, password).map(|(wallet, _)| wallet)
 }
 
+/// One approval covers a whole market order (1.x): its parts, asked one
+/// after another, follow within this long of the first, for the same wallet
+/// in the same session. Kept only in memory, and only this briefly.
+const ONE_ORDER: std::time::Duration = std::time::Duration::from_secs(60);
+static APPROVED: std::sync::Mutex<Option<(String, u64, std::time::Instant, Option<Zeroizing<String>>)>> = std::sync::Mutex::new(None);
+
+fn approved_just_now(file: &str, generation: u64) -> Option<Option<Zeroizing<String>>> {
+    let mut guard = APPROVED.lock().unwrap_or_else(|p| p.into_inner());
+    match guard.as_ref() {
+        Some((f, g, at, password)) if f == file && *g == generation && at.elapsed() < ONE_ORDER => Some(password.clone()),
+        Some(_) => {
+            *guard = None;
+            None
+        }
+        None => None,
+    }
+}
+
 /// Like `open_wallet`, and also the password that opened it (none for a
 /// wallet without one), to keep with an approval or to open a second copy.
 fn unlocked(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str, password: Option<String>) -> Result<(Wallet, Option<Zeroizing<String>>)> {
     if cfg!(feature = "live") {
         return Err("Open the bundled Mac app to approve this.".into());
     }
+    let file = profile.file.to_string_lossy().to_string();
+    if let Some(kept) = approved_just_now(&file, generation)
+        && let Ok(wallet) = Wallet::open(&profile.file, kept.as_ref().map(|p| p.as_str()))
+        && wallet.address() == profile.address
+    {
+        return Ok((wallet, kept));
+    }
+    let (wallet, used) = unlocked_now(app, generation, profile, prompt, password)?;
+    *APPROVED.lock().unwrap_or_else(|p| p.into_inner()) = Some((file, generation, std::time::Instant::now(), used.clone()));
+    Ok((wallet, used))
+}
+
+fn unlocked_now(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str, password: Option<String>) -> Result<(Wallet, Option<Zeroizing<String>>)> {
     authenticate(prompt).map_err(|_| "Approval cancelled.".to_string())?;
     check_session(app.clone(), generation)?;
     let owner = profile.address.to_string();
@@ -564,7 +595,28 @@ fn step_mine(app: &AppHandle, generation: u64, owner: &str) -> Result<Mine> {
             let _ = exchange::pay_order(&env, &order.id, &own);
         }
     }
-    let all = if all.iter().any(|o| o.self_pay && o.stage == OrderStage::Funding) { exchange::load(&ctx.profile.root) } else { all };
+    // A sale whose ORN lock waits on approval: locked now with the approval
+    // kept when it was sold, as 1.x, so the buyer isn't left waiting.
+    let waiting: Vec<String> = all
+        .iter()
+        .filter(|o| o.role == OrderRole::Seller && o.problem.as_deref() == Some(APPROVAL) && !o.finished() && o.belongs_to(&owner, &ctx.profile.file))
+        .map(|o| o.id.clone())
+        .collect();
+    let mut locked = false;
+    for id in &waiting {
+        let password = approval::approved(&ctx.profile.root, exchange::sale_approval(id), 0, &ctx.profile.file)
+            .or_else(|| Wallet::open(&ctx.profile.file, None).ok().map(|_| None));
+        if let Some(password) = password
+            && let Ok(wallet) = Wallet::open(&ctx.profile.file, password.as_deref())
+            && wallet.address() == ctx.profile.address
+        {
+            let signing = Ledger::new(&client, &ctx.profile, Some(Signing::Here(wallet)));
+            let _ = exchange::step_all(&env, &signing, &owner, &ctx.profile.file);
+            locked = true;
+            break;
+        }
+    }
+    let all = if locked || all.iter().any(|o| o.self_pay && o.stage == OrderStage::Funding) { exchange::load(&ctx.profile.root) } else { all };
     let recovered = exchange::take_recovered(&ctx.profile.root, &owner);
     let mut orders = mine(&ctx, &owner, all);
     let signed_in = ctx.market.0.signed_in();
@@ -762,7 +814,7 @@ pub async fn exchange_sell(
             .ok_or("That buy order is no longer open.")?
             .clone();
         let _writer = payments::writer(&ctx.profile)?;
-        let wallet = open_wallet(
+        let (wallet, used) = unlocked(
             app,
             generation,
             &ctx.profile,
@@ -789,6 +841,9 @@ pub async fn exchange_sell(
                 &payout,
             )?
         };
+        // Approved now for locking the ORN later too (1.x): a lock that
+        // couldn't go in time is finished by the steps, with no click.
+        approval::approve(&ctx.profile.root, exchange::sale_approval(&id), 0, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
         let shown = drive(&ctx, &owner, wallet, &id)?;
         Ok(json!({ "id": id, "order": shown }))
     })
@@ -806,13 +861,14 @@ pub async fn exchange_finish(app: AppHandle, generation: u64, owner: String, id:
             .find(|o| o.id == id && o.role == OrderRole::Seller && o.belongs_to(&owner, &ctx.profile.file))
             .ok_or("Could not find that sale.")?;
         let _writer = payments::writer(&ctx.profile)?;
-        let wallet = open_wallet(
+        let (wallet, used) = unlocked(
             app,
             generation,
             &ctx.profile,
             &format!("lock {} ORN for the buyer to finish your sale", money::show(order.orn as i128)),
             password,
         )?;
+        approval::approve(&ctx.profile.root, exchange::sale_approval(&id), 0, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
         scan_quietly(&ctx, &owner, generation, &wallet);
         drive(&ctx, &owner, wallet, &id)
     })

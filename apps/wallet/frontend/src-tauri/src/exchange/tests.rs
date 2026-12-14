@@ -23,6 +23,8 @@ struct State {
     /// Program accounts: address -> (owner, data).
     accounts: HashMap<String, ([u8; 32], Vec<u8>)>,
     sent: Vec<Vec<u8>>,
+    /// Addresses some transaction touched, as Solana's history keeps them.
+    touched: std::collections::HashSet<String>,
     time: i64,
 }
 
@@ -37,7 +39,9 @@ impl Chain {
     }
 
     pub(crate) fn pay(&self, to: &[u8; 32], lamports: u64) {
-        *self.0.lock().unwrap().balances.entry(b58(to)).or_default() += lamports;
+        let mut state = self.0.lock().unwrap();
+        *state.balances.entry(b58(to)).or_default() += lamports;
+        state.touched.insert(b58(to));
     }
 
     pub(crate) fn balance(&self, of: &[u8; 32]) -> u64 {
@@ -139,6 +143,10 @@ fn serve(mut stream: std::net::TcpStream, state: Arc<Mutex<State>>) {
         "getBlockTime" => serde_json::json!(state.time),
         "getMinimumBalanceForRentExemption" => serde_json::json!(if params[0].as_u64() == Some(0) { 890_880u64 } else { 4_500_000u64 }),
         "getLatestBlockhash" => serde_json::json!({ "value": { "blockhash": b58(&[9; 32]), "lastValidBlockHeight": 1000 } }),
+        "getSignaturesForAddress" => {
+            let who = params[0].as_str().unwrap_or("");
+            if state.touched.contains(who) { serde_json::json!([{ "signature": "x", "err": null }]) } else { serde_json::json!([]) }
+        }
         "getSignatureStatuses" => serde_json::json!({ "value": [{ "confirmationStatus": "finalized", "err": null }] }),
         "sendTransaction" => {
             use base64::Engine;
@@ -190,6 +198,8 @@ fn apply(state: &mut State, tx: &[u8]) -> Vec<String> {
         if b58(&program) == SYSTEM && data.len() == 12 && data[..4] == 2u32.to_le_bytes() {
             let lamports = u64::from_le_bytes(data[4..12].try_into().unwrap());
             let (from, to) = (b58(&key(indexes[0])), b58(&key(indexes[1])));
+            state.touched.insert(from.clone());
+            state.touched.insert(to.clone());
             let have = state.balances.entry(from.clone()).or_default();
             *have = have.checked_sub(lamports).expect("a transfer of SOL that isn't there");
             *state.balances.entry(to).or_default() += lamports;
@@ -420,6 +430,23 @@ fn a_lost_list_never_makes_a_number_come_up_twice() {
     let env = Env { sol: &sol, ..env };
     buy(&env, &w, &owner, &[1; 32], &chain);
     assert_eq!(only(&dir).key_index, Some(1), "order 0's address holds SOL, so it is not reused");
+}
+
+#[test]
+fn a_number_whose_address_was_used_and_emptied_is_never_used_again() {
+    let dir = folder("numbers-emptied");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    // Order 0's address was paid once and emptied since: no SOL there now,
+    // but Solana keeps its history.
+    let zero = Keypair::from_secret(&derive(w.order_key(0)).one_time).pubkey();
+    chain.pay(&zero, 5_000_000);
+    chain.empty(&zero);
+    buy(&env, &w, &owner, &[1; 32], &chain);
+    assert_eq!(only(&dir).key_index, Some(1), "order 0 was used once, so it is not used again");
 }
 
 // ---- Crashes -----------------------------------------------------------------------
