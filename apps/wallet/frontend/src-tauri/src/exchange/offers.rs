@@ -795,6 +795,28 @@ pub fn take_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64, orn: u
 
 /// Takes down an open offer of this wallet's.
 pub fn cancel_offer(env: &Env, owner: &str, offer: i64) -> Result<()> {
+    // A buyer's take that is not paid into a swap yet: the Market has no call
+    // for a taker to drop a hold on a sell offer (it lapses by itself), so the
+    // take is dropped here. Whatever sits at the one-time address goes back to
+    // the refund address first; the link is only closed once that worked.
+    // Once the seller's lock was checked and a swap kept (link.swap is set),
+    // the SOL is committed to that swap and it is not cancellable.
+    let take = with_lists(env.dir, |lists| {
+        Ok(lists.links.links.iter().find(|l| l.offer == offer && l.owner == owner && l.cluster == env.cluster && !l.selling && l.swap.is_none() && !l.finished).cloned())
+    })?;
+    if let Some(link) = take {
+        if let Some(taken) = &link.taken {
+            let from = key_from_hex(&taken.one_time)?;
+            let to = solana::address(&link.address).map_err(|e| e.to_string())?;
+            send_back(env.sol, &from, &to)?;
+        }
+        return with_lists(env.dir, |lists| {
+            if let Some(l) = lists.links.links.iter_mut().find(|l| l.offer == offer && l.owner == owner && l.cluster == env.cluster && !l.selling && l.swap.is_none()) {
+                l.finished = true;
+            }
+            Ok(())
+        });
+    }
     env.market.board_post(&format!("swaps/{offer}/close"), json!({}))?;
     approval::forget(env.dir, offer);
     with_lists(env.dir, |lists| {
@@ -1233,6 +1255,8 @@ pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine
                         "Waiting for the seller's wallet to lock their ORN. Send the SOL once it says so; sending now is safe, it waits at the address.".into(),
                     );
                     v.refund = Some(link.address.clone());
+                    // Cancellable while no swap is kept (the SOL isn't committed).
+                    v.can_cancel = link.swap.is_none();
                     if let Some(taken) = &link.taken
                         && let Ok(key) = key_from_hex(&taken.one_time)
                     {

@@ -527,3 +527,75 @@ impl Orien for ArcOrien {
         self.0.still_waiting(lock)
     }
 }
+
+// ---- A buyer's take can be cancelled until a swap is kept -----------------------------
+
+fn take_link(dir: &Path, w: &Wallet, owner: &str, refund: &[u8; 32], swap: Option<String>) -> Link {
+    let keys = offer_keys(w.order_key(OFFER_BASE + 1));
+    Link {
+        offer: 9,
+        selling: false,
+        address: b58(refund),
+        owner: owner.into(),
+        cluster: "mainnet".into(),
+        wallet: dir.join("test.wallet"),
+        swap,
+        finished: false,
+        taken: Some(Taken { index: OFFER_BASE + 1, one_time: hex32(&keys.one_time), lock: hex32(&keys.lock) }),
+        orn: 5,
+        lamports: 5,
+        to_pay: 5,
+        created: 100,
+    }
+}
+
+#[test]
+fn a_buyers_take_is_cancellable_before_paying_and_returns_any_sol() {
+    let dir = folder("take-cancel");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (chain, board) = (Chain::new(), Board { mine: Mutex::new(json!([])) });
+    let refund = [4u8; 32];
+    with_lists(&dir, |lists| {
+        lists.links.links.push(take_link(&dir, &w, &owner, &refund, None));
+        Ok(())
+    })
+    .unwrap();
+    chain.pay(&one_time_of(&w, OFFER_BASE + 1), 50_000_000);
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    let shown = |dir: &Path| {
+        with_lists(dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": "held", "orn": 5, "lamports": 5, "created": 100 } }]))))
+            .unwrap()
+    };
+    let before = shown(&dir);
+    assert!(before.iter().any(|v| v.role == "buy" && v.can_cancel));
+    cancel_offer(&env, &owner, 9).unwrap();
+    assert_eq!(chain.balance(&refund), 50_000_000 - FEE);
+    assert!(shown(&dir).is_empty());
+    // Again: nothing more to do.
+    assert!(cancel_offer(&env, &owner, 9).is_ok());
+}
+
+#[test]
+fn a_buyers_take_with_a_kept_swap_is_not_cancellable() {
+    let dir = folder("take-kept");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (chain, board) = (Chain::new(), Board { mine: Mutex::new(json!([])) });
+    let refund = [4u8; 32];
+    with_lists(&dir, |lists| {
+        lists.links.links.push(take_link(&dir, &w, &owner, &refund, Some("gone".into())));
+        Ok(())
+    })
+    .unwrap();
+    chain.pay(&one_time_of(&w, OFFER_BASE + 1), 50_000_000);
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    // No buyer's row offers Cancel for a link that has a swap; SOL stays put.
+    let rows = with_lists(&dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([])))).unwrap();
+    assert!(rows.iter().all(|v| !v.can_cancel));
+    let _ = cancel_offer(&env, &owner, 9);
+    assert_eq!(chain.balance(&refund), 0);
+    assert_eq!(chain.balance(&one_time_of(&w, OFFER_BASE + 1)), 50_000_000);
+}
