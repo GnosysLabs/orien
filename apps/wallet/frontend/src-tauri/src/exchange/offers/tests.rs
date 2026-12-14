@@ -308,6 +308,7 @@ fn a_paid_seller_opens_the_wallet_to_deliver_the_buyers_orn_a_few_minutes_on() {
     assert!(!needs_signing(&kept));
     kept.swap.paid_at = Some(crate::exchange::now() as i64 - orien_swap::sol::DELIVER_AFTER_SECONDS - 1);
     assert!(needs_signing(&kept), "delivering the ORN signs");
+    assert!(!needs_signing(&kept), "at most once a minute");
     kept.swap.orn_delivered = true;
     assert!(!needs_signing(&kept), "once");
 }
@@ -1267,4 +1268,30 @@ fn a_take_number_used_once_and_emptied_never_comes_up_again() {
     let env = Env { dir: &other, sol: &sol, cluster: "mainnet", market: &board };
     let again = with_lists(&other, |lists| allocate_take(&env, &owner, lists, &solana::text(&[4; 32]), 2, &order_key)).unwrap().0;
     assert_ne!(again, first);
+}
+
+#[test]
+fn a_take_whose_answer_was_lost_is_never_taken_twice_and_counts_as_owed() {
+    let dir = folder("take-waiting");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (mut link, _) = own_take(&dir, &w, &owner);
+    link.offer = 40;
+    link.pending = true;
+    link.lamports = 0;
+    link.to_pay = 7_000_000;
+    with_lists(&dir, |lists| {
+        lists.links.links.push(link);
+        Ok(())
+    })
+    .unwrap();
+    assert!(owed(&dir, &owner, "mainnet") >= 7_000_000, "its SOL isn't spent on another buy meanwhile");
+    let chain = Chain::new();
+    let sol = chain.connect_with(Some([7; 32]));
+    let board = Board { mine: Mutex::new(json!([])) };
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    let order_key = |i: u32| w.order_key(i);
+    let refund = solana::text(&Keypair::from_secret(&w.solana_devnet_secret()).pubkey());
+    let refused = take_offer(&env, &owner, &dir.join("test.wallet"), 40, 5, &refund, 7_000_000, &order_key).unwrap_err();
+    assert_eq!(refused, TAKE_WAITING);
 }

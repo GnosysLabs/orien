@@ -33,22 +33,51 @@ fn file(dir: &Path) -> PathBuf {
     dir.join("offer-approvals.json")
 }
 
-fn load(dir: &Path) -> BTreeMap<i64, Approved> {
-    let mut all: BTreeMap<i64, Approved> = fs::read(file(dir)).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
+/// Where an approval is kept: by offer and wallet, so two wallets in this
+/// app never take each other's (an offer of one and a take of the other
+/// can share a number). Also its Keychain item's name.
+fn slot(offer: i64, wallet: &Path) -> String {
+    let hash = wallet.to_string_lossy().bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3));
+    format!("{offer}@{hash:016x}")
+}
+
+/// The offer an approval's slot is for.
+fn offer_of(slot: &str) -> Option<i64> {
+    slot.split('@').next()?.parse().ok()
+}
+
+fn load(dir: &Path) -> BTreeMap<String, Approved> {
+    let mut all: BTreeMap<String, Approved> = fs::read(file(dir)).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
+    let mut changed = false;
+    // Kept by offer alone before (2.0.4-exchange.2 and older): moved to the
+    // offer's and wallet's slot, the Keychain item with it.
+    for old in all.keys().filter(|key| !key.contains('@')).cloned().collect::<Vec<_>>() {
+        let Some(approved) = all.remove(&old) else { continue };
+        let Ok(offer) = old.parse::<i64>() else { continue };
+        let new = slot(offer, &approved.wallet);
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        if let Ok(password) = security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, &old) {
+            let _ = security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, &new, &password);
+            let _ = security_framework::passwords::delete_generic_password(KEYCHAIN_SERVICE, &old);
+        }
+        all.insert(new, approved);
+        changed = true;
+    }
     // Kept in the file by an earlier iPhone copy: moved into the Keychain.
     #[cfg(any(target_os = "macos", target_os = "ios"))]
-    if all.values().any(|approved| approved.password.is_some()) {
-        for (offer, approved) in all.iter_mut() {
-            if let Some(password) = approved.password.take() {
-                let _ = security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, &offer.to_string(), password.as_bytes());
-            }
+    for (key, approved) in all.iter_mut() {
+        if let Some(password) = approved.password.take() {
+            let _ = security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, key, password.as_bytes());
+            changed = true;
         }
+    }
+    if changed {
         save(dir, &all);
     }
     all
 }
 
-fn save(dir: &Path, all: &BTreeMap<i64, Approved>) {
+fn save(dir: &Path, all: &BTreeMap<String, Approved>) {
     if all.is_empty() {
         let _ = fs::remove_file(file(dir));
     } else if let Ok(text) = serde_json::to_vec_pretty(all) {
@@ -61,7 +90,7 @@ fn save(dir: &Path, all: &BTreeMap<i64, Approved>) {
 /// offer, not every time. None is cached too (nothing is kept there). Kept
 /// ten minutes at most, and wiped from memory when dropped.
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-static READ: std::sync::Mutex<Option<BTreeMap<i64, (Option<Wiped>, std::time::Instant)>>> = std::sync::Mutex::new(None);
+static READ: std::sync::Mutex<Option<BTreeMap<String, (Option<Wiped>, std::time::Instant)>>> = std::sync::Mutex::new(None);
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 const KEPT_FOR: std::time::Duration = std::time::Duration::from_secs(600);
@@ -79,25 +108,25 @@ impl Drop for Wiped {
 }
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-fn read_cached(offer: i64) -> Option<String> {
+fn read_cached(offer: &str) -> Option<String> {
     let mut guard = READ.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let cache = guard.get_or_insert_with(BTreeMap::new);
     cache.retain(|_, (_, at)| at.elapsed() < KEPT_FOR);
-    if let Some((known, _)) = cache.get(&offer) {
+    if let Some((known, _)) = cache.get(offer) {
         return known.as_ref().map(|w| w.0.clone());
     }
     // Only what the Keychain answered is kept: a read that failed (the
     // Keychain locked, a prompt dismissed) is asked again next time rather
     // than taken as "no password" for the rest of the run.
-    match security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, &offer.to_string()) {
+    match security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, offer) {
         Ok(bytes) => {
             let password = String::from_utf8(bytes).ok();
-            cache.insert(offer, (password.clone().map(Wiped), std::time::Instant::now()));
+            cache.insert(offer.to_string(), (password.clone().map(Wiped), std::time::Instant::now()));
             password
         }
         Err(error) if error.code() == -25300 => {
             // errSecItemNotFound: there is none.
-            cache.insert(offer, (None, std::time::Instant::now()));
+            cache.insert(offer.to_string(), (None, std::time::Instant::now()));
             None
         }
         Err(_) => None,
@@ -105,9 +134,9 @@ fn read_cached(offer: i64) -> Option<String> {
 }
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-fn drop_cached(offer: i64) {
+fn drop_cached(offer: &str) {
     if let Some(cache) = READ.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_mut() {
-        cache.remove(&offer);
+        cache.remove(offer);
     }
 }
 
@@ -115,17 +144,18 @@ fn drop_cached(offer: i64) {
 /// `password` (None for a wallet with no lock).
 pub fn approve(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option<&str>) {
     let mut all = load(dir);
+    let key = slot(offer, wallet);
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     let kept = {
         if let Some(password) = password {
-            let _ = security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, &offer.to_string(), password.as_bytes());
+            let _ = security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, &key, password.as_bytes());
         }
-        drop_cached(offer);
+        drop_cached(&key);
         None
     };
     #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     let kept = password.map(str::to_string);
-    all.insert(offer, Approved { orn, wallet: wallet.to_path_buf(), password: kept });
+    all.insert(key, Approved { orn, wallet: wallet.to_path_buf(), password: kept });
     save(dir, &all);
 }
 
@@ -133,13 +163,14 @@ pub fn approve(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option
 /// `orn` units or more from `wallet` (selling part of an approved order is
 /// approved too): Some(None) for a wallet with no lock.
 pub fn approved(dir: &Path, offer: i64, orn: u64, wallet: &Path) -> Option<Option<String>> {
-    let approved = load(dir).remove(&offer)?;
+    let key = slot(offer, wallet);
+    let approved = load(dir).remove(&key)?;
     if approved.orn < orn || approved.wallet != wallet {
         return None;
     }
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
-        Some(read_cached(offer).or(approved.password))
+        Some(read_cached(&key).or(approved.password))
     }
     #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     Some(approved.password)
@@ -149,27 +180,34 @@ pub fn approved(dir: &Path, offer: i64, orn: u64, wallet: &Path) -> Option<Optio
 /// for the wallet's own upkeep while the person has an exchange action
 /// going (finding SOL left at its own addresses and sending it home).
 pub fn any_for(dir: &Path, wallet: &Path) -> Option<Option<String>> {
-    let (offer, approved) = load(dir).into_iter().find(|(_, a)| a.wallet == wallet)?;
-    self::approved(dir, offer, approved.orn, wallet)
+    let (key, approved) = load(dir).into_iter().find(|(_, a)| a.wallet == wallet)?;
+    self::approved(dir, offer_of(&key)?, approved.orn, wallet)
 }
 
-/// Erases `offer`'s approval.
+/// Erases `offer`'s approvals (of each wallet).
 pub fn forget(dir: &Path, offer: i64) {
+    let all = load(dir);
+    for key in all.keys().filter(|key| offer_of(key) == Some(offer)) {
+        forget_slot(dir, key);
+    }
+}
+
+fn forget_slot(dir: &Path, key: &str) {
     let mut all = load(dir);
-    if all.remove(&offer).is_some() {
+    if all.remove(key).is_some() {
         save(dir, &all);
     }
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
-        let _ = security_framework::passwords::delete_generic_password(KEYCHAIN_SERVICE, &offer.to_string());
-        drop_cached(offer);
+        let _ = security_framework::passwords::delete_generic_password(KEYCHAIN_SERVICE, key);
+        drop_cached(key);
     }
 }
 
 /// Erases every approval but those for offers in `live`.
 pub fn keep_only(dir: &Path, live: &[i64]) {
-    for offer in load(dir).into_keys().filter(|offer| !live.contains(offer)) {
-        forget(dir, offer);
+    for key in load(dir).into_keys().filter(|key| offer_of(key).is_none_or(|offer| !live.contains(&offer))) {
+        forget_slot(dir, &key);
     }
 }
 
@@ -193,6 +231,24 @@ mod tests {
         keep_only(&dir, &[]);
         assert_eq!(approved(&dir, 7, 5_000, &wallet), None);
         assert!(!file(&dir).exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn two_wallets_keep_their_own_approval_of_the_same_number_and_old_ones_move() {
+        let dir = std::env::temp_dir().join(format!("orien-approval-two-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a.wallet"), dir.join("b.wallet"));
+        approve(&dir, 9, 100, &a, None);
+        approve(&dir, 9, 200, &b, None);
+        assert_eq!(approved(&dir, 9, 100, &a), Some(None), "not overwritten by the other wallet's");
+        assert_eq!(approved(&dir, 9, 200, &b), Some(None));
+        // Kept by offer alone by an older build: still found, now by wallet.
+        let old = format!(r#"{{"12": {{"orn": 50, "wallet": {}}}}}"#, serde_json::to_string(&a).unwrap());
+        fs::write(file(&dir), old).unwrap();
+        assert_eq!(approved(&dir, 12, 50, &a), Some(None));
+        assert_eq!(approved(&dir, 12, 50, &b), None);
         let _ = fs::remove_dir_all(&dir);
     }
 }

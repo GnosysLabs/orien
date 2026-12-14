@@ -134,11 +134,27 @@ fn needs_signing(kept: &Kept) -> bool {
         (Role::Buyer, SolStage::ClaimingOrn) => true,
         // Paid: the seller claims the ORN for the buyer a few minutes on, so
         // they arrive even with the buyer's wallet closed (1.x).
+        // At most once a minute each: opening the wallet costs a second of
+        // work, and delivering can wait on Orien for a while.
         (Role::Seller, SolStage::Done) => {
-            !kept.swap.orn_delivered && kept.swap.paid_at.is_some_and(|paid| super::now() as i64 >= paid + orien_swap::sol::DELIVER_AFTER_SECONDS)
+            !kept.swap.orn_delivered
+                && kept.swap.paid_at.is_some_and(|paid| super::now() as i64 >= paid + orien_swap::sol::DELIVER_AFTER_SECONDS)
+                && once_a_minute(&kept.id)
         }
         _ => false,
     }
+}
+
+/// True at most once a minute for `id` (in memory).
+fn once_a_minute(id: &str) -> bool {
+    static LAST: std::sync::Mutex<std::collections::BTreeMap<String, u64>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    let now = now();
+    if last.get(id).is_some_and(|&at| now < at + 60) {
+        return false;
+    }
+    last.insert(id.to_string(), now);
+    true
 }
 
 // ---- What is kept ---------------------------------------------------------------
@@ -776,6 +792,9 @@ pub fn fit_plan(offers: &[Ask], by: By, amount: u64, limit: Option<u64>, balance
 /// SOL this wallet still owes what it already started: takes not paid yet
 /// and its own buy orders still being paid. Not counted twice when
 /// planning more.
+/// Said when a take of the same offer still waits for the board's answer.
+pub const TAKE_WAITING: &str = "Your last try to take this offer may still go through. Wait a few minutes, then try again.";
+
 pub fn owed(dir: &Path, owner: &str, cluster: &str) -> u64 {
     let takes: u64 = with_lists(dir, |lists| {
         Ok(lists
@@ -988,7 +1007,10 @@ pub fn auto_pay(sol: &Solana, secret: &[u8; 32], link: &mut Link) -> Result<()> 
     }
     let to = key_from_hex(&taken.one_time)?.pubkey();
     let mut paid = link.auto.paid.clone();
-    let result = crate::exchange::pay_once(sol, secret, &to, link.to_pay, &mut paid);
+    // Untouched while the swap's SOL lock isn't made (a check that fails
+    // counts as made: never paid twice on a guess).
+    let untouched = key_from_hex(&taken.lock).is_ok_and(|lock| sol.lock(&lock.pubkey()).is_ok_and(|l| l.is_none()));
+    let result = crate::exchange::pay_once(sol, secret, &to, link.to_pay, &mut paid, untouched);
     link.auto.paid = paid;
     match &result {
         Ok(short) => {
@@ -1067,7 +1089,18 @@ fn reclaim_locks(env: &Env, owner: &str, lists: &mut Lists, payer: &mut dyn FnMu
 /// part, which the board splits off as an offer of its own. The buyer pays
 /// from `refund`, their own SOL wallet, to a one-time address made here and
 /// kept (its keys come from the 24 words); anything left over goes back there.
-pub fn take_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64, orn: u64, refund: &str, order_key: &(dyn Fn(u32) -> [u8; 32] + Sync)) -> Result<Started> {
+/// `expect_to_pay`: about what it will cost, counted as owed (`owed`) while
+/// the take waits for the board's answer.
+#[allow(clippy::too_many_arguments)]
+pub fn take_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64, orn: u64, refund: &str, expect_to_pay: u64, order_key: &(dyn Fn(u32) -> [u8; 32] + Sync)) -> Result<Started> {
+    // A take of this offer whose answer was lost may still have gone
+    // through: never a second one until the board says (a few minutes).
+    let waiting = with_lists(env.dir, |lists| {
+        Ok(lists.links.links.iter().any(|l| l.pending && !l.finished && l.offer == offer && l.owner == owner && l.cluster == env.cluster))
+    })?;
+    if waiting {
+        return Err(TAKE_WAITING.into());
+    }
     let refund = check_refund(env.sol, refund)?;
     // The number is journaled before the board hears of the take.
     let (index, keys) = with_lists(env.dir, |lists| allocate_take(env, owner, lists, &refund, offer, order_key))?;
@@ -1086,7 +1119,7 @@ pub fn take_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64, orn: u
             taken: Some(taken.clone()),
             orn,
             lamports: 0,
-            to_pay: 0,
+            to_pay: expect_to_pay,
             created: now(),
             auto: Default::default(),
             pending: true,

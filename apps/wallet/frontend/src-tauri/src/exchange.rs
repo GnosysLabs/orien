@@ -53,6 +53,12 @@ const BOOK_FILL_WINDOW: i64 = 4 * 3_600;
 const BOOK_ORN_EPOCHS: u64 = 2;
 /// Time left to claim the SOL after the ORN lock has ended at the latest.
 const BOOK_CLAIM_MARGIN: i64 = 1_800;
+/// How long a part must last, from now, for a seller to lock ORN for it:
+/// the lock (two epochs at most), the claim margin, and half an hour to
+/// finalize and sign. The Market reserves parts for this long.
+pub fn book_part_needs(orien: &dyn Orien) -> i64 {
+    BOOK_ORN_EPOCHS as i64 * orien.epoch_seconds() as i64 + BOOK_CLAIM_MARGIN + 1_800
+}
 /// How many derived order addresses "Find my funds" checks.
 pub const SCAN: u32 = 300;
 /// How many empty addresses in a row, past the last used one, end a scan.
@@ -663,7 +669,12 @@ pub const PAY_FAILED: &str = "Couldn't send the SOL just now";
 /// part not there yet, never while an earlier payment (`paid`) could still
 /// land or after it landed, and not at all when the balance falls short (then the shortfall is
 /// returned, and nothing is sent). 0: paid, or nothing left to pay.
-pub fn pay_once(sol: &Solana, own: &[u8; 32], to: &Pubkey, to_pay: u64, paid: &mut Option<(String, u64)>) -> Result<u64> {
+///
+/// `untouched`: nothing has taken from `to` yet (no order opened from it, no
+/// lock made), so what it holds is all that was paid. Then a payment that
+/// landed but falls short (what's needed went up since) is topped up once
+/// per rise; otherwise it is never paid again.
+pub fn pay_once(sol: &Solana, own: &[u8; 32], to: &Pubkey, to_pay: u64, paid: &mut Option<(String, u64)>, untouched: bool) -> Result<u64> {
     let key = Keypair::from_secret(own);
     let arrived = sol.balance(to).map_err(|e| e.to_string())?;
     if arrived >= to_pay {
@@ -671,12 +682,16 @@ pub fn pay_once(sol: &Solana, own: &[u8; 32], to: &Pubkey, to_pay: u64, paid: &m
     }
     if let Some((signature, last)) = paid.as_ref() {
         if sol.transaction_status(signature).ok().flatten().is_some_and(|s| s.error.is_none()) {
-            // It landed: never paid again from here. Once the order or the
-            // lock is made, the address keeps a little (rent, fees) that
-            // would look like a short payment; and a check that failed
-            // can't tell a lock not made from one made. If more turns out
-            // to be needed, the order asks the person for it.
-            return Ok(0);
+            // It landed. Once the order or the lock is made, the address
+            // keeps a little (rent, fees) that would look like a short
+            // payment: never paid again from here then. Untouched, the
+            // address holds what was paid: the rise is paid.
+            // Nothing seen there yet, though it landed: a Solana node behind
+            // the others. Asked again later, never paid twice on its word.
+            if !untouched || arrived == 0 {
+                return Ok(0);
+            }
+            *paid = None;
         } else {
             // Sent already: wait for it while it can still land. Once it
             // can't, it is forgotten, so the order can be cancelled or paid.
@@ -737,7 +752,8 @@ pub fn pay_order(env: &Env, id: &str, own: &[u8; 32]) -> Result<()> {
             order.self_pay = true;
             let to = key_from_hex(order.one_time.as_deref().ok_or("missing funding key")?)?.pubkey();
             let mut paid = order.auto_paid.clone();
-            let result = pay_once(env.sol, own, &to, order.to_pay, &mut paid);
+            // Still being paid: no order is opened from that address yet.
+            let result = pay_once(env.sol, own, &to, order.to_pay, &mut paid, true);
             order.auto_paid = paid;
             match &result {
                 Ok(short) => {
@@ -819,7 +835,15 @@ pub fn fill_book_order(
             show_sol(MIN_PART)
         ));
     }
+    // Enough time for a part to outlast the ORN lock: refused here, before
+    // a part of the buyer's order is held for nothing (orders made by older
+    // builds hold a part for only an hour; any order near its expiry).
+    let t = env.sol.time().map_err(|e| format!("Could not check Solana: {e}"))?;
+    if acct.terms.expiry.min(t + acct.terms.max_fill_window) < t + book_part_needs(orien) {
+        return Err("This buy order doesn't have enough time left to sell into.".into());
+    }
     let next_seq = orien.next_seq().map_err(|e| e.to_string())?;
+    // Set again as the lock is signed (see the Reserving step).
     let until = orien.epoch().map_err(|e| e.to_string())? + BOOK_ORN_EPOCHS;
     let part = env.market.reserve_book_part(server_id, payout, &orien.me().to_string(), orn)?;
     let part_id = part["id"].as_i64().ok_or("The Market did not return the part.")?;
@@ -1233,8 +1257,16 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
             // time to spare: the buyer holds the secret, and could otherwise
             // claim the ORN after the SOL went back. When the lock ends at
             // the latest: the start of epoch `lock_until`, counted from the
-            // proven epoch (which can lag, so this errs late).
-            let epoch = orien.epoch().map_err(|e| e.to_string())?;
+            // current epoch (the start of the next is under an epoch away).
+            //
+            // Its end is set now, as it is signed (Orien takes no lock shorter
+            // than two epochs from the epoch it lands in): set when the part
+            // was reserved, a lock signed an epoch later would be refused at
+            // every try. A lock of this sale's already signed keeps its own.
+            let epoch = orien.latest_epoch().map_err(|e| e.to_string())?;
+            if !own_pending {
+                order.lock_until = epoch + BOOK_ORN_EPOCHS;
+            }
             let lock_ends_by = t + order.lock_until.saturating_sub(epoch) as i64 * orien.epoch_seconds() as i64;
             if lock_ends_by + BOOK_CLAIM_MARGIN > part.deadline {
                 order.stage = OrderStage::Cancelled { why: "that part's time on Solana is shorter than your ORN lock would be".into() };
@@ -1350,7 +1382,19 @@ fn step_one(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> {
         }
         return Ok(());
     }
-    step_book(env, orien, order)
+    let reserving = order.role == OrderRole::Seller && order.stage == OrderStage::Reserving;
+    let result = step_book(env, orien, order);
+    // A sale given up before its ORN were locked: the Market frees that part
+    // of the buyer's order now rather than hold it for hours. Best effort
+    // (the Market frees it when its time runs out anyway).
+    if reserving
+        && order.lock_seq.is_none()
+        && matches!(order.stage, OrderStage::Cancelled { .. })
+        && let Some(part) = order.part_id
+    {
+        let _ = env.market.board_post(&format!("books/parts/{part}/abandon"), serde_json::json!({}));
+    }
+    result
 }
 
 /// Advances this wallet's unfinished orders one step each, saving after

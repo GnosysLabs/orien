@@ -222,9 +222,15 @@ struct FakeMarket {
     fail_register: Mutex<u32>,
     /// What reporting a fill answers, when it fails.
     report_error: Mutex<Option<String>>,
+    /// Paths posted to (`board_post`).
+    posted: Mutex<Vec<String>>,
 }
 
 impl Market for FakeMarket {
+    fn board_post(&self, path: &str, _body: Value) -> Result<Value> {
+        self.posted.lock().unwrap().push(path.to_string());
+        Ok(Value::Null)
+    }
     fn register_book_order(&self, order_pubkey: &str, secrets: &[String]) -> Result<i64> {
         let mut fail = self.fail_register.lock().unwrap();
         if *fail > 0 {
@@ -376,7 +382,7 @@ fn book_bytes(order: &KeptOrder, orn_left: u64, parts: &[(u8, u8, [u8; 32], [u8;
     d[161..169].copy_from_slice(&order.orn.to_le_bytes());
     d[169..177].copy_from_slice(&order.lamports.to_le_bytes());
     d[177..185].copy_from_slice(&1_900_000_000i64.to_le_bytes());
-    d[185..193].copy_from_slice(&3600i64.to_le_bytes());
+    d[185..193].copy_from_slice(&order.max_fill_window.to_le_bytes());
     d[193..201].copy_from_slice(&MIN_PART.to_le_bytes());
     d[201..209].copy_from_slice(&orn_left.to_le_bytes());
     d[209..217].copy_from_slice(&((order.lamports as u128 * orn_left as u128 / order.orn as u128) as u64).to_le_bytes());
@@ -743,7 +749,7 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
         let mut o = serde_json::from_value::<KeptOrder>(serde_json::json!({
             "id": "x", "role": "Buyer", "stage": "Open", "cluster": "mainnet", "program": "x", "order_pubkey": "x",
             "orn": ORN, "lamports": 100_000_000u64, "hash": vec![0x11u8; 32], "buyer_orien": buyer_orien,
-            "buyer_sol": b58(&[1; 32]), "expiry": 0, "max_fill_window": 3600, "created": 0 })).unwrap();
+            "buyer_sol": b58(&[1; 32]), "expiry": 1_900_000_000i64, "max_fill_window": 14_400, "created": 0 })).unwrap();
         o.book = true;
         o
     };
@@ -857,7 +863,7 @@ fn a_part_whose_time_is_nearly_up_is_never_locked() {
     let sample = serde_json::from_value::<KeptOrder>(serde_json::json!({
         "id": "x", "role": "Buyer", "stage": "Open", "cluster": "mainnet", "program": "x", "order_pubkey": "x",
         "orn": ORN, "lamports": 100_000_000u64, "hash": vec![0x11u8; 32], "buyer_orien": buyer_orien,
-        "buyer_sol": b58(&[1; 32]), "expiry": 0, "max_fill_window": 3600, "created": 0, "book": true })).unwrap();
+        "buyer_sol": b58(&[1; 32]), "expiry": 1_900_000_000i64, "max_fill_window": 14_400, "created": 0, "book": true })).unwrap();
     chain.pay(&[1; 32], 1);
     chain.set_book(&book_key, book_bytes(&sample, ORN, &[]));
     let part_hash = [0x44u8; 32];
@@ -888,6 +894,19 @@ fn a_part_whose_time_is_nearly_up_is_never_locked() {
         other => panic!("{other:?}"),
     }
     assert!(orien.locks.lock().unwrap().is_empty());
+    assert_eq!(market.posted.lock().unwrap().as_slice(), &["books/parts/3/abandon".to_string(), "books/parts/3/abandon".to_string()], "the Market frees each part given up");
+
+    // An order made by an older build holds a part for only an hour: refused
+    // before a part of it is held for nothing.
+    let mut old = sample.clone();
+    old.max_fill_window = 3600;
+    chain.set_book(&book_key, book_bytes(&old, ORN, &[]));
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    let reserved = market.reports.lock().unwrap().len();
+    let refused = fill_book_order(&env, &orien, &owner, Path::new("test.wallet"), 12, &b58(&book_key), ORN / 2, &buyer_orien, None, &b58(&seller_pay)).unwrap_err();
+    assert_eq!(refused, "This buy order doesn't have enough time left to sell into.");
+    assert_eq!(market.reports.lock().unwrap().len(), reserved);
 }
 
 #[test]
@@ -1391,8 +1410,8 @@ fn balance_of(sol: &Solana, key: &Pubkey) -> u64 {
 }
 
 /// A payment that landed is never paid again once its SOL moved on (into
-/// the swap's lock); when what's needed went up while it still sits there,
-/// only the difference is sent.
+/// the order or the swap's lock). While it still sits there untouched and
+/// what's needed went up, only the difference is sent, once.
 #[test]
 fn a_landed_payment_is_never_paid_again() {
     let chain = Chain::new();
@@ -1403,7 +1422,7 @@ fn a_landed_payment_is_never_paid_again() {
     chain.pay(&own_pub, 500_000_000);
     let sol = chain.connect();
     let mut paid = None;
-    assert_eq!(pay_once(&sol, &own, &to, 40_000_000, &mut paid).unwrap(), 0);
+    assert_eq!(pay_once(&sol, &own, &to, 40_000_000, &mut paid, false).unwrap(), 0);
     assert_eq!(chain.sent(), 1);
     assert_eq!(chain.balance(&to), 40_000_000);
     // The lock was made and a little stayed behind (rent, fees): that
@@ -1411,9 +1430,35 @@ fn a_landed_payment_is_never_paid_again() {
     chain.empty(&to);
     chain.pay(&to, 2_000_000);
     let sol = chain.connect();
-    pay_once(&sol, &own, &to, 40_000_000, &mut paid).unwrap();
+    pay_once(&sol, &own, &to, 40_000_000, &mut paid, false).unwrap();
     assert_eq!(chain.sent(), 1, "never twice");
-    // Nor when more is needed than was paid: the order asks for it instead.
-    pay_once(&sol, &own, &to, 60_000_000, &mut paid).unwrap();
+    pay_once(&sol, &own, &to, 60_000_000, &mut paid, false).unwrap();
     assert_eq!(chain.sent(), 1, "never twice");
+}
+
+/// Still untouched (no order opened from it yet): a rise in what's needed
+/// after the payment landed is paid, the difference only, and once.
+#[test]
+fn a_landed_payment_still_untouched_is_topped_up_by_the_difference_once() {
+    let chain = Chain::new();
+    let own = [63u8; 32];
+    let to = Keypair::from_secret(&[64u8; 32]).pubkey();
+    chain.pay(&Keypair::from_secret(&own).pubkey(), 500_000_000);
+    let sol = chain.connect();
+    let mut paid = None;
+    pay_once(&sol, &own, &to, 40_000_000, &mut paid, true).unwrap();
+    let sol = chain.connect();
+    assert_eq!(pay_once(&sol, &own, &to, 40_000_000, &mut paid, true).unwrap(), 0);
+    assert_eq!(chain.sent(), 1, "paid in full: nothing more");
+    pay_once(&sol, &own, &to, 41_000_000, &mut paid, true).unwrap();
+    assert_eq!(chain.sent(), 2);
+    let sol = chain.connect();
+    pay_once(&sol, &own, &to, 41_000_000, &mut paid, true).unwrap();
+    assert_eq!(chain.sent(), 2, "the difference once");
+    assert_eq!(chain.balance(&to), 41_000_000);
+    // A node behind the others shows nothing there yet: never paid on that.
+    chain.empty(&to);
+    let sol = chain.connect();
+    pay_once(&sol, &own, &to, 41_000_000, &mut paid, true).unwrap();
+    assert_eq!(chain.sent(), 2);
 }

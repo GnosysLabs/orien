@@ -99,6 +99,8 @@ struct Ledger<'a> {
     /// the same number in between. None: the command running this already
     /// holds it.
     root: Option<std::path::PathBuf>,
+    /// The wallet file, read for a payment pending in it.
+    file: std::path::PathBuf,
     /// How long to wait for that lock, in quarter seconds: a command the
     /// person is watching waits ten seconds; background steps, which hold
     /// a list meanwhile, a second, then try next round.
@@ -122,6 +124,7 @@ impl<'a> Ledger<'a> {
             signing: signing.map(Mutex::new),
             waits: 40,
             root: Some(profile.root.clone()),
+            file: profile.file.clone(),
         }
     }
 
@@ -228,8 +231,12 @@ impl Orien for Ledger<'_> {
         self.sol_key.as_deref().copied()
     }
     fn pending_lock(&self) -> Option<(u64, [u8; 32])> {
-        let signing = self.signing.as_ref()?.lock().unwrap_or_else(|e| e.into_inner());
-        let signed = signing.pending()?;
+        // Without the wallet open (the background steps), read from its
+        // file: a lock signed and not final must never be forgotten.
+        let signed = match &self.signing {
+            Some(signing) => signing.lock().unwrap_or_else(|e| e.into_inner()).pending().cloned(),
+            None => Wallet::peek_pending(&self.file).ok().flatten(),
+        }?;
         match signed.order.kind {
             Kind::Lock { hash, .. } => Some((signed.order.seq, hash)),
             _ => None,
@@ -1327,8 +1334,10 @@ pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String,
         // Paid from, and refunded to, this wallet's own Solana address (1.x).
         // Too little SOL there: said now, before the offer is held for nothing.
         let (refund, own) = own_sol(&ctx.profile, &wallet);
+        let mut expect = 0;
         if let Some((_, ask)) = read_offers(&ctx.market)?.into_iter().find(|(v, _)| v.id == offer) {
             let need = offers::estimate_to_pay(&ctx.sol, offers::cost_of(&ask, units.min(ask.orn)))? + FEE;
+            expect = need;
             // Less what it already owes the offers it took and orders it is paying.
             let balance = ctx
                 .sol
@@ -1351,7 +1360,7 @@ pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String,
         // but this command fails after, the step that finds it on the board
         // pays it with this approval (or gives it back without one).
         approval::approve(&ctx.profile.root, offer, units, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
-        let started = offers::take_offer(&ctx.env(), &owner, &ctx.profile.file, offer, units, &refund, &keys)?;
+        let started = offers::take_offer(&ctx.env(), &owner, &ctx.profile.file, offer, units, &refund, expect, &keys)?;
         // Approved at taking, as in 1.x: claiming the ORN later needs no prompt.
         approval::approve(&ctx.profile.root, started.offer, started.orn, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
         if let Some(batch) = batch.as_deref().filter(|b| !b.is_empty()) {

@@ -143,7 +143,14 @@ pub fn news_in(told: &mut Told, rows: &[View], batches: &BTreeMap<String, String
         }
         // A sale into a buy order that still needs this wallet to lock the ORN.
         if v.needs_approval && v.role == "sell" && !offer && !v.finished {
-            say(told, format!("approve:{}", v.id), format!("Open Orien Wallet and approve to lock the {} ORN you sold.", v.orn));
+            // Locked already: what waits is collecting the SOL itself (the
+            // Market hasn't claimed it for this sale).
+            let text = if v.stage == "reporting" {
+                format!("Open Orien Wallet and approve to collect the {} SOL for your sale.", v.sol)
+            } else {
+                format!("Open Orien Wallet and approve to lock the {} ORN you sold.", v.orn)
+            };
+            say(told, format!("approve:{}", v.id), text);
         }
         if let Some(short) = &v.short_by
             && !v.finished
@@ -357,6 +364,11 @@ mod tests {
         let said = news(&mut told, &[v.clone()], true, false, 100);
         assert_eq!(said, vec!["Open Orien Wallet and approve to lock the 1,000 ORN you sold.".to_string()]);
         assert!(news(&mut told, &[v], true, false, 110).is_empty(), "once");
+        // Locked already, its SOL waiting to be collected by the wallet.
+        let mut v = row("sale-3", "book", "sell", "reporting", None);
+        v.needs_approval = true;
+        let said = news(&mut told, &[v], true, false, 120);
+        assert_eq!(said, vec![format!("Open Orien Wallet and approve to collect the {} SOL for your sale.", row("x", "book", "sell", "reporting", None).sol)]);
     }
 
     #[test]

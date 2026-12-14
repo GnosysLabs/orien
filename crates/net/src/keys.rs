@@ -506,6 +506,21 @@ impl Wallet {
         Ok((wallet.address(), wallet.next_seq()))
     }
 
+    /// The payment this wallet signed and hasn't seen final yet, read
+    /// without its password (it is kept in the clear).
+    pub fn peek_pending(path: &Path) -> Result<Option<SignedOrder>> {
+        let text = fs::read_to_string(path)
+            .with_context(|| format!("cannot read wallet {}", path.display()))?;
+        let file: WalletFile = serde_json::from_str(&text)
+            .with_context(|| format!("{} is not a wallet file", path.display()))?;
+        file.pending
+            .map(|text| {
+                let bytes = hex::decode(text).context("wallet holds a corrupt pending payment")?;
+                borsh::from_slice(&bytes).context("wallet holds a corrupt pending payment")
+            })
+            .transpose()
+    }
+
     /// The recovery phrase, for a wallet made with one. Whoever reads it
     /// can spend from every account it makes.
     pub fn phrase(&self) -> Option<Vec<&'static str>> {
@@ -872,6 +887,8 @@ mod tests {
         // Key 0 can't sign anything else now, from either copy.
         assert!(early.sign_order(0, payee, 6, None, &network).is_err());
         assert_eq!(early.sign_order(0, payee, 5, None, &network).unwrap().order, first.order, "the same order again is fine");
+        // Read without the password too (background steps): never missed.
+        assert_eq!(Wallet::peek_pending(&path).unwrap().map(|p| p.order), Some(first.order));
         let _ = fs::remove_dir_all(&dir);
     }
 

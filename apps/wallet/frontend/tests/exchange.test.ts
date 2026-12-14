@@ -229,6 +229,25 @@ test('a market buy goes on past a part that fails and spends what it left on oth
   assert.equal(ceilingOf([part(1, '0.1'), part(2, '0.3')]), 0.03);
 });
 
+test('a take whose answer was lost is never bought again elsewhere', async () => {
+  // It may have gone through: the wallet pays it when the board shows it.
+  const asked: number[] = [];
+  const service = {
+    takeOffer: async (offer: number, orn: string) => {
+      asked.push(offer);
+      if (offer === 2) throw new Error("Orien Network can't be reached. Check your internet connection.");
+      return { id: 'offer-' + offer, payAddress: '', payLink: '', sol: '0.1', payAmount: '', orn };
+    },
+  };
+  const part = (offer: number) => ({ offer, orn: '10', sol: '0.1', seller: '' });
+  let againAsked = false;
+  const { taken, error } = await takeParts(service as never, [part(1), part(2)], '', null, async () => { againAsked = true; return [part(3)]; });
+  assert.deepEqual(asked, [1, 2]);
+  assert.equal(againAsked, false);
+  assert.equal(taken.length, 1);
+  assert.ok(error, 'said, so the person knows');
+});
+
 test('a market buy stops at once when the wallet needs its password', async () => {
   const asked: number[] = [];
   const service = { takeOffer: async (offer: number) => { asked.push(offer); throw new Error('password: needed'); } };
