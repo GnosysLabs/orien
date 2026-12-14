@@ -34,6 +34,8 @@ export function sampleCommunity(
     items: catalog.map(i => ({ id: i.id, slot: i.slot, price: i.price, owned: owned.has(i.id), ...(owned.get(i.id) ? { gift_from: owned.get(i.id) } : {}) })),
     worn: Object.values(worn).some(Boolean) ? worn : null, balance: ready, on_hold: earned, free: false, eligible: mode === 'verified',
   });
+  // What everyone else owns: what they wear, and gifts given to them here.
+  const given = new Map<number, Set<string>>(people.map(p => [p.id, new Set(Object.values(p.look ?? {}).filter((id): id is string => !!id))]));
   const bought: { id: number; item: string; rays: number; at: number; to?: Face | null; from?: Face | null }[] = [
     { id: 2, item: 'sign-pisces', rays: 0, at: now - 30 * 3600, from: { name: 'mira' } },
     { id: 1, item: 'name-mint', rays: 60, at: now - 52 * 3600 },
@@ -148,11 +150,16 @@ export function sampleCommunity(
       case 'sign_out': signedOut = true; return {};
       case 'seen': notices.forEach(n => n.unseen=false); return {};
       case 'shop': return shop();
+      case 'gift_for': return { owned: [...(given.get(r.id) ?? [])] };
       case 'buy': {
         const item = catalog.find(i => i.id === r.item);
-        if (!item || owned.has(item.id) || ready < item.price) throw 'refused';
+        const theirs = r.to ? given.get(r.to) ?? new Set<string>() : undefined;
+        if (!item) throw 'not-sold';
+        if (theirs ? theirs.has(item.id) : owned.has(item.id)) throw theirs ? 'they-own' : 'you-own';
+        if (ready < item.price) throw 'short';
         ready -= item.price;
-        if (!r.to) { owned.set(item.id, undefined); worn = { ...worn, [item.slot]: item.id }; me.look = worn; }
+        if (theirs) given.set(r.to!, theirs.add(item.id));
+        else { owned.set(item.id, undefined); worn = { ...worn, [item.slot]: item.id }; me.look = worn; }
         bought.unshift({ id: bought.length + 1, item: item.id, rays: item.price, at: Math.floor(Date.now() / 1000),
           to: r.to ? all.find(p => p.id === r.to) : null });
         return shop();

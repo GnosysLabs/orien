@@ -260,13 +260,16 @@ export class FeedState {
     }
   }
 
-  /** Buys each item, for you (each is worn as it is bought) or as gifts. */
-  async buy(ids: string[], to?: Person) {
+  /** Buys each item, for you (each is worn as it is bought) or as gifts.
+   *  `sent` hears of each one done, so a stop partway leaves only the rest
+   *  to try again. */
+  async buy(ids: string[], to?: Person, sent?: (id: string) => void) {
     let done = 0;
     await this.run('shop', async () => {
       for (const item of ids) {
         this.shop = await this.call({ kind: 'buy', item, to: to?.id });
         done++;
+        sent?.(item);
       }
     });
     if (done) {

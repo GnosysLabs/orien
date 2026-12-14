@@ -91,6 +91,7 @@ export type MessageTarget = { person: Person } | { conversation: number } | { ro
 export type CommunityRequest =
   | { kind: 'board' | 'tags' | 'suggested' | 'blocked' | 'notices' | 'seen' | 'rays' | 'shop' | 'preference' | 'validators' }
   | { kind: 'buy'; item: string; to?: number }
+  | { kind: 'gift_for'; id: number }
   | { kind: 'wear'; slot: Slot; item: string | null }
   | { kind: 'cash_out'; rays: number }
   | ({ kind: 'feed'; before?: number } & Query)
@@ -119,7 +120,7 @@ export type Results = {
   suggested: { people: Person[] }; members: { members: Face[] }; profile: Profile;
   social: Social; list: { people: Person[] }; blocked: { blocked: Person[] };
   notices: { notices: Notice[] }; seen: unknown; rays: Rays; preference: { on: boolean };
-  shop: Shop; buy: Shop; wear: Shop; cash_out: Rays;
+  shop: Shop; buy: Shop; gift_for: { owned: string[] }; wear: Shop; cash_out: Rays;
   translate: { translations: Record<number, string | null> }; set_translation: unknown;
   gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number };
   delete: { removed: boolean }; vote: Poll; react: { on: boolean }; repost: { reposted: boolean };
@@ -223,6 +224,14 @@ export function problem(e: unknown) {
     case 'unconfirmed': return 'The result is uncertain. Refresh before trying again.';
     case 'refused': return 'Orien Network declined this request. Check your account and the content.';
     case 'invalid': return 'Check the text or attachment and try again.';
+    case 'they-own': return 'They already have that item, so it wasn’t sent.';
+    case 'you-own': return 'You already own that item.';
+    case 'short': return 'You need more ready Rays for this. New Rays are ready 3 days after you earn them.';
+    case 'gift-limit': return 'That’s the most gifts you can send today. Try again tomorrow.';
+    case 'buy-limit': return 'That’s the most you can buy today. Try again tomorrow.';
+    case 'no-gifts': return 'This person can’t take gifts right now.';
+    case 'not-sold': return 'That item isn’t on sale on Orien Network yet. Try again later.';
+    case 'cant-shop': return 'Your account can’t shop right now.';
     case 'signed-out': case 'account-changed': return 'Your Orien Network sign-in changed. Reload Community.';
     default: return 'Couldn’t reach Orien Network. Try again.';
   }

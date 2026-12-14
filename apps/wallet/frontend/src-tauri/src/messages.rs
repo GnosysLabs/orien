@@ -296,7 +296,9 @@ pub(super) fn decode(
             let answer = serde_json::from_reader::<_, Value>(response.into_reader().take(4096))
                 .unwrap_or_default();
             let reason = answer["error"].as_str().unwrap_or("");
-            if reason.contains("not taking messages") {
+            if let Some(code) = shop_refusal(reason) {
+                code
+            } else if reason.contains("not taking messages") {
                 "declined"
             } else if reason.contains("translation is off") {
                 "translation-off"
@@ -319,6 +321,30 @@ pub(super) fn decode(
         .map_err(|_| unknown)?;
     exact_units(&mut result);
     Ok(result)
+}
+
+/// The Rays shop's refusals, told apart so the shop can say what went wrong
+/// instead of a bare "declined". Only the shop says these.
+fn shop_refusal(reason: &str) -> Option<&'static str> {
+    Some(if reason.contains("They already own") {
+        "they-own"
+    } else if reason.contains("You already own") {
+        "you-own"
+    } else if reason.contains("more settled Rays for this") {
+        "short"
+    } else if reason.contains("most gifts you can send") {
+        "gift-limit"
+    } else if reason.contains("most you can buy") {
+        "buy-limit"
+    } else if reason.contains("take gifts") || reason.contains("send gifts to") {
+        "no-gifts"
+    } else if reason.contains("isn't in the shop") {
+        "not-sold"
+    } else if reason.contains("can't shop right now") {
+        "cant-shop"
+    } else {
+        return None;
+    })
 }
 
 // JSON numbers can silently round a listing price, request or envelope claim.
@@ -481,6 +507,20 @@ pub async fn send_text(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shop_refusals_are_told_apart() {
+        assert_eq!(shop_refusal("They already own this."), Some("they-own"));
+        assert_eq!(shop_refusal("You already own this."), Some("you-own"));
+        assert_eq!(
+            shop_refusal("That's the most gifts you can send today. Try again tomorrow."),
+            Some("gift-limit")
+        );
+        assert_eq!(
+            shop_refusal("you can't send gifts to this person"),
+            Some("no-gifts")
+        );
+        assert_eq!(shop_refusal("listing is blocked"), None);
+    }
     #[test]
     fn fixed_routes_and_message_constraints() {
         let direct = Chat::Direct { id: 7 };

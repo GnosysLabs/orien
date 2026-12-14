@@ -14,13 +14,14 @@
 //! The server only knows item ids and prices. The apps hold the art, and
 //! draw an id they don't know as nothing.
 //!
-//! A few accounts (see `FREE`) own every item without paying.
+//! A few accounts (see `FREE`) own every item without paying, and have no
+//! daily limit on buying or gifting.
 
 use std::sync::Arc;
 
 use anyhow::{Result, bail, ensure};
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Response};
 use rusqlite::{OptionalExtension, params};
@@ -33,9 +34,10 @@ use crate::store::{Store, now};
 
 const DAY: u64 = 24 * 3600;
 
-/// Purchases, gifts included, one account may make in a UTC day.
+/// Purchases, gifts included, one account may make in a UTC day. The free
+/// accounts have no limit.
 pub const BUYS_A_DAY: i64 = 20;
-/// Gifts one account may send in a UTC day.
+/// Gifts one account may send in a UTC day, but for the free accounts.
 pub const GIFTS_A_DAY: i64 = 5;
 
 /// The accounts, by name, that own everything in the shop for free. They
@@ -263,22 +265,56 @@ impl Store {
             "balance": balance as f64 / RAY as f64,
             "on_hold": self.shop_on_hold(account)? as f64 / RAY as f64,
             "free": free,
-            "eligible": self.rays_why_not(account)?.is_none(),
+            "eligible": free || self.rays_why_not(account)?.is_none(),
         }))
+    }
+
+    /// Why `account` can't send `owner` a gift, if it can't.
+    fn shop_gift_refusal(&self, account: i64, owner: i64) -> Result<Option<&'static str>> {
+        Ok(if self.room_bot_id()? == Some(owner) {
+            Some("OrienBot doesn't take gifts")
+        } else if self.is_suspended(owner)? {
+            Some("that account can't take gifts right now")
+        } else if self.account(owner)?.is_none() {
+            Some("there is nobody by that name")
+        } else if self.blocked_either(account, owner)? {
+            Some("you can't send gifts to this person")
+        } else {
+            None
+        })
+    }
+
+    /// What `owner` already has, for `account` picking a gift for them:
+    /// those can't be given again. The free accounts have everything.
+    pub fn shop_gift_for(&self, account: i64, owner: i64) -> Result<Value> {
+        ensure!(owner != account, "that's you");
+        if let Some(reason) = self.shop_gift_refusal(account, owner)? {
+            bail!(reason);
+        }
+        let owned: Vec<String> = if self.shop_free(owner)? {
+            ITEMS.iter().map(|item| item.id.to_string()).collect()
+        } else {
+            let mut query = self.db.prepare("SELECT item FROM shop_owned WHERE account = ?1")?;
+            let mut owned: Vec<String> = query.query_map([owner], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+            owned.retain(|id| find(id).is_some());
+            owned
+        };
+        Ok(json!({ "owned": owned }))
     }
 
     /// Buys `id` for `account`, or for `to` as a gift. Gives the shop again.
     pub fn shop_buy(&self, account: i64, id: &str, to: Option<i64>, at: u64) -> Result<Value> {
         let Some(item) = find(id) else { bail!("that item isn't in the shop") };
-        if let Some(reason) = self.rays_why_not(account)? {
+        let free = self.shop_free(account)?;
+        // The free accounts spend no Rays, so earning them doesn't matter.
+        if !free && let Some(reason) = self.rays_why_not(account)? {
             bail!("You can't shop right now: {reason}.");
         }
         let owner = to.unwrap_or(account);
         if owner != account {
-            ensure!(self.room_bot_id()? != Some(owner), "OrienBot doesn't take gifts");
-            ensure!(!self.is_suspended(owner)?, "that account can't take gifts right now");
-            ensure!(self.account(owner)?.is_some(), "there is nobody by that name");
-            ensure!(!self.blocked_either(account, owner)?, "you can't send gifts to this person");
+            if let Some(reason) = self.shop_gift_refusal(account, owner)? {
+                bail!(reason);
+            }
         }
         let have: bool = self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM shop_owned WHERE account = ?1 AND item = ?2) OR EXISTS(SELECT 1 FROM shop_free WHERE account = ?1)",
@@ -289,9 +325,11 @@ impl Store {
             bail!(if owner == account { "You already own this." } else { "They already own this." });
         }
         let since = (at / DAY * DAY) as i64;
-        let bought: i64 = self.db.query_row("SELECT COUNT(*) FROM shop_owned WHERE giver = ?1 AND at >= ?2", params![account, since], |r| r.get(0))?;
-        ensure!(bought < BUYS_A_DAY, "That's the most you can buy today. Try again tomorrow.");
-        if owner != account {
+        if !free {
+            let bought: i64 = self.db.query_row("SELECT COUNT(*) FROM shop_owned WHERE giver = ?1 AND at >= ?2", params![account, since], |r| r.get(0))?;
+            ensure!(bought < BUYS_A_DAY, "That's the most you can buy today. Try again tomorrow.");
+        }
+        if owner != account && !free {
             let gifts: i64 = self.db.query_row(
                 "SELECT COUNT(*) FROM shop_owned WHERE giver = ?1 AND account != ?1 AND at >= ?2",
                 params![account, since],
@@ -299,7 +337,6 @@ impl Store {
             )?;
             ensure!(gifts < GIFTS_A_DAY, "That's the most gifts you can send today. Try again tomorrow.");
         }
-        let free = self.shop_free(account)?;
         let price = if free { 0 } else { item.price };
         if price > 0 {
             let balance = self.shop_balance(account)?;
@@ -400,6 +437,18 @@ pub(crate) async fn shop(State(app): State<Arc<App>>, headers: HeaderMap) -> Res
     let id = app.signed_in(&headers)?;
     let shop = app.store().shop(id)?;
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(shop)).into_response())
+}
+
+/// What someone already owns, while picking a gift for them. Nobody to you
+/// (blocked either way, suspended, OrienBot) is not found, as for a profile.
+pub(crate) async fn gift_for(State(app): State<Arc<App>>, headers: HeaderMap, Path(owner): Path<i64>) -> Result<Response, Failure> {
+    let id = app.signed_in(&headers)?;
+    let store = app.store();
+    if owner == id || store.shop_gift_refusal(id, owner)?.is_some() {
+        return Err(Failure::NotFound);
+    }
+    let owned = store.shop_gift_for(id, owner).map_err(refused)?;
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(owned)).into_response())
 }
 
 #[derive(Deserialize)]
@@ -569,9 +618,52 @@ mod tests {
         // A gift from them costs nothing either.
         store.shop_buy(cypher, "frame-prism", Some(maya), now()).unwrap();
         assert_eq!(store.shop(cypher).unwrap()["balance"], 0.0);
+        // And no daily limit on them.
+        for sign in ["sign-aries", "sign-taurus", "sign-gemini", "sign-cancer", "sign-leo", "sign-virgo", "sign-libra"] {
+            store.shop_buy(cypher, sign, Some(maya), now()).unwrap();
+        }
         // Renaming later doesn't move the privilege.
         store.db.execute("UPDATE accounts SET name = 'cyph3r-old' WHERE id = ?1", [cypher]).unwrap();
         store.db.execute("UPDATE accounts SET name = 'cyph3r' WHERE id = ?1", [maya]).unwrap();
         assert!(store.shop_free(cypher).unwrap() && !store.shop_free(maya).unwrap());
+    }
+
+    #[test]
+    fn the_free_accounts_gift_without_earning_rays() {
+        let store = Store::in_memory().unwrap();
+        // No verified wallet, so no Rays: the free account still gives.
+        let cypher = store.create_account("cyph3r", "cyph3r").unwrap().id;
+        let _face = signed_up(&store, "spaceface");
+        let abc = signed_up(&store, "abc");
+        assert_eq!(store.shop(cypher).unwrap()["eligible"], true);
+        for id in ["name-inferno", "font-caveat", "frame-supernova", "bubble-galaxy", "living-comet", "effect-warp"] {
+            store.shop_buy(cypher, id, Some(abc), now()).unwrap();
+        }
+        assert_eq!(store.shop(abc).unwrap()["items"].as_array().unwrap().iter().filter(|i| i["gift_from"] == "cyph3r").count(), 6);
+    }
+
+    #[test]
+    fn a_gift_shows_what_they_already_have() {
+        let store = Store::in_memory().unwrap();
+        let cypher = signed_up(&store, "cyph3r");
+        let face = signed_up(&store, "spaceface");
+        let maya = signed_up(&store, "maya");
+        let sam = signed_up(&store, "sam");
+        give(&store, sam, 100);
+        store.shop_buy(sam, "sign-leo", None, now()).unwrap();
+        store.shop_buy(cypher, "frame-prism", Some(sam), now()).unwrap();
+        let mut owned = store.shop_gift_for(maya, sam).unwrap()["owned"].as_array().unwrap().clone();
+        owned.sort_by_key(|v| v.as_str().unwrap().to_string());
+        assert_eq!(owned, vec![json!("frame-prism"), json!("sign-leo")]);
+        // Giving it again is refused, in words the app can tell apart.
+        let again = store.shop_buy(cypher, "frame-prism", Some(sam), now()).unwrap_err().to_string();
+        assert!(again.contains("They already own"), "{again}");
+        // The free accounts have everything, so nothing is left to give them.
+        assert_eq!(store.shop_gift_for(maya, face).unwrap()["owned"].as_array().unwrap().len(), ITEMS.len());
+        // Not for yourself, nor across a block.
+        assert!(store.shop_gift_for(sam, sam).is_err());
+        store.block_account(sam, maya, true).unwrap();
+        assert!(store.shop_gift_for(maya, sam).is_err());
+        assert!(store.shop_buy(maya, "sign-virgo", Some(sam), now()).is_err());
     }
 }

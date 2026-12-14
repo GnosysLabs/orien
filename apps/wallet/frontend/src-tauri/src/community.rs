@@ -137,6 +137,10 @@ pub enum Request {
     Seen {},
     Rays {},
     Shop {},
+    /// What someone already owns, while picking a gift for them.
+    GiftFor {
+        id: Id,
+    },
     Buy {
         item: String,
         to: Option<Id>,
@@ -379,7 +383,13 @@ impl Request {
         if viewer.is_some()
             || matches!(
                 self,
-                Blocked {} | Notices {} | Rays {} | Shop {} | Preference {} | Gifs { .. }
+                Blocked {}
+                    | Notices {}
+                    | Rays {}
+                    | Shop {}
+                    | GiftFor { .. }
+                    | Preference {}
+                    | Gifs { .. }
             )
         {
             network.require(viewer)?;
@@ -414,6 +424,7 @@ impl Request {
             Notices {} => return network.get("notices?room=1&reacts=1&mentions=1&social=1"),
             Rays {} => return network.get("me/rays"),
             Shop {} => return network.get("me/shop"),
+            GiftFor { id } => return network.get(&format!("me/shop/gift/{id}")),
             Preference {} => return network.get("translation"),
             Translate { lang, ids }
                 if !ids.is_empty()
@@ -578,6 +589,10 @@ mod tests {
                 .is_err()
         );
         assert!(shop_item("frame-eclipse") && !shop_item("../me") && !shop_item(""));
+        assert!(serde_json::from_value::<Request>(json!({"kind":"gift_for","id":0})).is_err());
+        assert!(
+            serde_json::from_value::<Request>(json!({"kind":"gift_for","id":"../me"})).is_err()
+        );
         assert!(serde_json::from_value::<Request>(json!({"kind":"cash_out","rays":-5})).is_err());
         assert!(on_klipy("https://static2.klipy.com/g.gif"));
         assert!(!on_klipy("https://static.klipy.com.other.com/g.gif"));
