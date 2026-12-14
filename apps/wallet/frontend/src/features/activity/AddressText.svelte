@@ -17,6 +17,7 @@
 <style>
   button { display: block; text-align: left; min-width: 0; max-width: 100%; color: var(--quiet); }
   code { display: block; word-break: break-all; font: 11.5px/1.6 ui-monospace, Menlo, monospace; }
-  button:hover, button:focus-visible { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  button:hover, button:focus-visible { color: var(--ink); }
+  button:focus-visible { background: var(--selected); border-radius: 4px; }
   button[aria-expanded=true] code { user-select: text; -webkit-user-select: text; }
 </style>
