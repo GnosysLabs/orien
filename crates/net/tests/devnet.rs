@@ -2542,6 +2542,7 @@ fn a_locked_payment_and_its_secret_are_proven_by_checkpoints() {
     net.wait_for_epoch(epoch + 1);
     let proven = client.proven_lock(&alice, seq).expect("the secret is proven");
     assert_eq!((proven.made, proven.secret), (None, Some(secret)));
+    assert!(proven.checked, "read from a proof that carries the revealed secrets");
 }
 
 

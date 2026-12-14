@@ -2225,11 +2225,11 @@ async fn fill_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id
     let lock_seq = request.lock_seq;
     let worker = app.clone();
     let checked = part.clone();
-    tokio::task::spawn_blocking(move || crate::books::check_lock(&worker, chain.as_ref(), &checked, &lock_id, lock_seq))
+    let until = tokio::task::spawn_blocking(move || crate::books::check_lock(&worker, chain.as_ref(), &checked, &lock_id, lock_seq))
         .await
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(refused)?;
-    let filled = app.store.lock().unwrap().book_part_locked(id, seller, &lock_from, lock_seq).map_err(refused)?;
+    let filled = app.store.lock().unwrap().book_part_locked(id, seller, &lock_from, lock_seq, Some(until)).map_err(refused)?;
     // Settle at once rather than at the next tick.
     let background = app.clone();
     tokio::spawn(async move {
