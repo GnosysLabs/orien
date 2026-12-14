@@ -166,5 +166,11 @@
   "The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.": "Tarif naik dari {0}% ke {1}% pada epoch {2}. Staking dibuka kembali saat itu.",
   "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network menolak permintaan dompet. Muat ulang untuk memeriksa tautan Anda.",
   "Recovery phrase": "Frasa pemulihan",
-  "Waiting for approval…": "Menunggu persetujuan…"
+  "Waiting for approval…": "Menunggu persetujuan…",
+  "Remember on this computer": "Ingat di komputer ini",
+  "Show password": "Tampilkan kata sandi",
+  "Hide password": "Sembunyikan kata sandi",
+  "I saved my words": "Saya sudah menyimpan kata-kata saya",
+  "{0} of 24 words": "{0} dari 24 kata",
+  "Recovery words": "Kata pemulihan"
 }

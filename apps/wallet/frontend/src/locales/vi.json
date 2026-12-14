@@ -166,5 +166,11 @@
   "The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.": "Hoa hồng tăng từ {0}% lên {1}% ở kỳ {2}. Khi đó staking sẽ mở lại.",
   "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network đã từ chối yêu cầu của ví. Hãy tải lại để kiểm tra các liên kết.",
   "Recovery phrase": "Cụm từ khôi phục",
-  "Waiting for approval…": "Đang chờ phê duyệt…"
+  "Waiting for approval…": "Đang chờ phê duyệt…",
+  "Remember on this computer": "Ghi nhớ trên máy tính này",
+  "Show password": "Hiện mật khẩu",
+  "Hide password": "Ẩn mật khẩu",
+  "I saved my words": "Tôi đã lưu các từ",
+  "{0} of 24 words": "{0}/24 từ",
+  "Recovery words": "Từ khôi phục"
 }

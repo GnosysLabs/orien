@@ -166,5 +166,11 @@
   "The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.": "第 {2} 個週期開始時，佣金率會由 {0}% 升至 {1}%，屆時將恢復質押。",
   "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network 拒絕了錢包要求。請重新整理並檢查連結狀態。",
   "Recovery phrase": "復原片語",
-  "Waiting for approval…": "等待核准…"
+  "Waiting for approval…": "等待核准…",
+  "Remember on this computer": "在這台電腦上記住",
+  "Show password": "顯示密碼",
+  "Hide password": "隱藏密碼",
+  "I saved my words": "我已記下這些詞",
+  "{0} of 24 words": "24 個詞中的 {0} 個",
+  "Recovery words": "復原詞"
 }

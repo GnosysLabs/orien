@@ -166,5 +166,11 @@
   "The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.": "एपॉक {2} पर दर {0}% से बढ़कर {1}% हो जाएगी। तभी स्टेकिंग फिर शुरू होगी।",
   "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network ने वॉलेट का अनुरोध अस्वीकार किया। अपने लिंक जाँचने के लिए रीफ़्रेश करें।",
   "Recovery phrase": "रिकवरी वाक्यांश",
-  "Waiting for approval…": "अनुमोदन की प्रतीक्षा…"
+  "Waiting for approval…": "अनुमोदन की प्रतीक्षा…",
+  "Remember on this computer": "इस कंप्यूटर पर याद रखें",
+  "Show password": "पासवर्ड दिखाएँ",
+  "Hide password": "पासवर्ड छिपाएँ",
+  "I saved my words": "मैंने अपने शब्द सहेज लिए",
+  "{0} of 24 words": "24 में से {0} शब्द",
+  "Recovery words": "रिकवरी शब्द"
 }

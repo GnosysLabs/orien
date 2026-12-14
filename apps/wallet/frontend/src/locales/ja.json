@@ -166,5 +166,11 @@
   "The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.": "エポック {2} に手数料率が {0}% から {1}% に上がり、ステーキングが再開します。",
   "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network がウォレットのリクエストを拒否しました。再読み込みして連携状況を確認してください。",
   "Recovery phrase": "リカバリーフレーズ",
-  "Waiting for approval…": "承認を待っています…"
+  "Waiting for approval…": "承認を待っています…",
+  "Remember on this computer": "このコンピューターに記憶する",
+  "Show password": "パスワードを表示",
+  "Hide password": "パスワードを隠す",
+  "I saved my words": "単語を控えました",
+  "{0} of 24 words": "24語中{0}語",
+  "Recovery words": "リカバリーワード"
 }

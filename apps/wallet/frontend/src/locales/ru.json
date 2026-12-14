@@ -166,5 +166,11 @@
   "The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.": "В эпоху {2} ставка вырастет с {0}% до {1}%. После этого стейкинг возобновится.",
   "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network отклонила запрос кошелька. Обновите список, чтобы проверить привязки.",
   "Recovery phrase": "Фраза восстановления",
-  "Waiting for approval…": "Ожидание подтверждения…"
+  "Waiting for approval…": "Ожидание подтверждения…",
+  "Remember on this computer": "Запомнить на этом компьютере",
+  "Show password": "Показать пароль",
+  "Hide password": "Скрыть пароль",
+  "I saved my words": "Я записал слова",
+  "{0} of 24 words": "{0} из 24 слов",
+  "Recovery words": "Слова восстановления"
 }

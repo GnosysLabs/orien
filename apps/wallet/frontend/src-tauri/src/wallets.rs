@@ -1,5 +1,6 @@
 //! The webview selects registered wallets by public address. Recovery material
-//! and wallet passwords stay in native dialogs, including in the Live build.
+//! and wallet passwords are typed or shown only in the wallet's own prompt
+//! (prompt.rs), never sent back to the webview after that.
 pub mod setup;
 mod verification;
 
@@ -39,7 +40,7 @@ pub enum Request {
     Forget {
         address: String,
     },
-    /// Shows the wallet's 24 recovery words in a native dialog, after the
+    /// Shows the wallet's 24 recovery words in the in-app prompt, after the
     /// same system approval that forgetting a wallet needs.
     Recovery {
         address: String,
@@ -278,7 +279,7 @@ fn add(
     .map(Value::String)
 }
 
-// Both flows use the same native prompts and encrypted storage. The caller
+// Both flows use the same in-app prompts and encrypted storage. The caller
 // holds the writer lock and supplies the checks for its kind of access.
 fn create(
     app: &AppHandle,
@@ -292,10 +293,13 @@ fn create(
         device::secure_input(app, title, detail.into()).map_err(|_| "Cancelled.".into())
     };
     let master = if restore {
-        let words = input(
+        check(None)?;
+        let words = Zeroizing::new(device::recovery_words(
+            app,
             "Restore Orien wallet",
-            "Enter all 24 Orien recovery words in order, separated by spaces. This restores the first account.",
-        )?;
+            "Enter all 24 Orien recovery words in order, separated by spaces. This restores the first account.".into(),
+        )
+        .map_err(|_| "Cancelled.")?);
         phrase::from_words(words.trim()).map_err(|_| "Check the 24 words and their order.")?
     } else {
         random_seed()
@@ -372,66 +376,14 @@ fn cache_address(root: &Path, wallet: &Wallet) -> Result<solana::Keypair, String
     Ok(key)
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux", windows))]
-fn backup_text(words: &[&str]) -> String {
-    let words = words
-        .chunks(4)
-        .enumerate()
-        .map(|(i, chunk)| format!("{:02}    {}", i * 4 + 1, chunk.join("   ")))
-        .collect::<Vec<_>>()
-        .join("\n");
-    format!(
-        "Read each line from left to right. Store these words offline. Anyone with them can spend your funds.\n\n{words}"
-    )
-}
-
-#[cfg(target_os = "macos")]
 fn show_backup(app: &AppHandle, words: &[&str]) -> Result<(), String> {
-    use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn};
-    use objc2_foundation::{MainThreadMarker, NSString};
-    let detail = backup_text(words);
-    let (tx, rx) = std::sync::mpsc::sync_channel(1);
-    app.run_on_main_thread(move || {
-        let Some(mtm) = MainThreadMarker::new() else {
-            return;
-        };
-        let alert = NSAlert::new(mtm);
-        alert.setMessageText(&NSString::from_str("Write down your 24 recovery words"));
-        alert.setInformativeText(&NSString::from_str(&detail));
-        alert.addButtonWithTitle(&NSString::from_str("I saved my words"));
-        alert.addButtonWithTitle(&NSString::from_str("Cancel"));
-        let _ = tx.send(alert.runModal() == NSAlertFirstButtonReturn);
-    })
-    .map_err(|_| "Could not show the recovery words.")?;
-    if rx.recv() != Ok(true) {
-        return Err("Cancelled.".into());
-    }
-    Ok(())
-}
-
-#[cfg(target_os = "linux")]
-fn show_backup(app: &AppHandle, words: &[&str]) -> Result<(), String> {
-    device::linux_dialog(
+    device::show_words(
         app,
         "Write down your 24 recovery words",
-        backup_text(words),
-        true,
+        "Store these words offline, in order. Anyone with them can spend your funds.".into(),
+        words.iter().map(|w| w.to_string()).collect(),
     )
-    .map(|_| ())
     .map_err(|_| "Cancelled.".into())
-}
-
-#[cfg(windows)]
-fn show_backup(app: &AppHandle, words: &[&str]) -> Result<(), String> {
-    let detail = backup_text(words).replace('\n', "\r\n");
-    device::windows_dialog(app, "Write down your 24 recovery words", detail, true)
-        .map(|_| ())
-        .map_err(|_| "Cancelled.".into())
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-fn show_backup(_: &AppHandle, _: &[&str]) -> Result<(), String> {
-    Err("unavailable".into())
 }
 
 #[cfg(test)]
