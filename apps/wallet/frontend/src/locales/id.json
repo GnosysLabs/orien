@@ -298,5 +298,9 @@
   "Paying from your wallet": "Membayar dari dompet Anda",
   "Several offers were taken and paid from your wallet.": "Beberapa penawaran diambil dan dibayar dari dompet Anda.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Dompet ini mengirim SOL dari saldo Solana-nya sendiri. Tidak ada yang perlu disalin atau dikirim.",
-  "Add {0} SOL to this wallet's Solana address or send to the address below": "Tambahkan {0} SOL ke alamat Solana dompet ini atau kirim ke alamat di bawah"
+  "Add {0} SOL to this wallet's Solana address or send to the address below": "Tambahkan {0} SOL ke alamat Solana dompet ini atau kirim ke alamat di bawah",
+  "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Bursa memerlukan Orien Wallet terbaru. Perbarui dulu: hanya sebentar, dan aplikasi terbuka lagi dengan sendirinya.",
+  "Update to Latest": "Perbarui ke terbaru",
+  "Update failed, try again": "Pembaruan gagal, coba lagi",
+  "A payment or swap is still going. Try again in a minute.": "Pembayaran atau swap masih berjalan. Coba lagi sebentar lagi."
 }

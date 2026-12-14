@@ -139,6 +139,7 @@ export function sampleExchange(open = true): OrienExchange {
       const order = orders.find(o => o.id === id);
       if (order) { order.stage = 'done'; order.finished = true; order.needsApproval = false; }
     },
+    async update() {},
     async planBuy(by, amountText, limit) {
       let left = Number(amountText);
       const cap = limit ? Number(limit) : Infinity;

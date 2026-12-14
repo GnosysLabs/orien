@@ -298,5 +298,9 @@
   "Paying from your wallet": "Betalen vanuit je wallet",
   "Several offers were taken and paid from your wallet.": "Meerdere aanbiedingen zijn genomen en betaald vanuit je wallet.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Deze wallet verstuurt de SOL uit zijn eigen Solana-saldo. Je hoeft niets te kopiëren of te versturen.",
-  "Add {0} SOL to this wallet's Solana address or send to the address below": "Voeg {0} SOL toe aan het Solana-adres van deze wallet of stuur naar het adres hieronder"
+  "Add {0} SOL to this wallet's Solana address or send to the address below": "Voeg {0} SOL toe aan het Solana-adres van deze wallet of stuur naar het adres hieronder",
+  "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "De Exchange heeft de nieuwste Orien Wallet nodig. Werk eerst bij: het duurt even, en de app opent vanzelf weer.",
+  "Update to Latest": "Bijwerken naar nieuwste",
+  "Update failed, try again": "Bijwerken mislukt, probeer opnieuw",
+  "A payment or swap is still going. Try again in a minute.": "Er loopt nog een betaling of swap. Probeer het over een minuut opnieuw."
 }

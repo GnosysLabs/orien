@@ -30,6 +30,8 @@
   let asking = $state(false);
   let busy = $state(false);
   let issue = $state('');
+  /** A newer Orien Wallet is out: the button installs it instead (1.x's "Update to Latest"). */
+  let outdated = $state(false);
   let notice = $state('');
   /** What buying from the sell offers would do right now, asked of the engine. */
   let buyPlan = $state.raw<BuyPlan | null>(null);
@@ -287,8 +289,17 @@
     } catch (error) {
       const failure = exchangeFailure(errorText(error), t);
       if (failure.ask) asking = true;
+      if (failure.update) outdated = true;
       issue = failure.text;
     } finally { busy = false; }
+  }
+  async function update() {
+    busy = true; notice = '';
+    try { await session.service.update(); }
+    catch (error) {
+      issue = errorText(error).startsWith('A payment or swap') ? t('A payment or swap is still going. Try again in a minute.') : t('Update failed, try again');
+    }
+    finally { busy = false; }
   }
 </script>
 
@@ -342,7 +353,11 @@
     {/if}
     {#if issue}<p class="note warn" role="alert">{issue}</p>{/if}
     {#if notice}<p class="note" role="status">{notice}</p>{/if}
-    <button class="go" class:buy={buying} class:sell={!buying} type="submit" disabled={!ready}>{#if busy}<span class="spinner"></span>{:else}{label}{/if}</button>
+    {#if outdated}
+      <button class="go" class:buy={buying} class:sell={!buying} type="button" disabled={busy} onclick={update}>{#if busy}<span class="spinner"></span>{:else}{t('Update to Latest')}{/if}</button>
+    {:else}
+      <button class="go" class:buy={buying} class:sell={!buying} type="submit" disabled={!ready}>{#if busy}<span class="spinner"></span>{:else}{label}{/if}</button>
+    {/if}
   </div>
 </form>
 

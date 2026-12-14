@@ -298,5 +298,9 @@
   "Paying from your wallet": "Cüzdanınızdan ödeniyor",
   "Several offers were taken and paid from your wallet.": "Birden çok teklif alındı ve cüzdanınızdan ödendi.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Bu cüzdan SOL'u kendi Solana bakiyesinden gönderir. Kopyalanacak veya gönderilecek bir şey yok.",
-  "Add {0} SOL to this wallet's Solana address or send to the address below": "Bu cüzdanın Solana adresine {0} SOL ekleyin veya aşağıdaki adrese gönderin"
+  "Add {0} SOL to this wallet's Solana address or send to the address below": "Bu cüzdanın Solana adresine {0} SOL ekleyin veya aşağıdaki adrese gönderin",
+  "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Borsa, en yeni Orien Wallet'ı gerektirir. Önce güncelleyin: bir dakika sürer ve uygulama kendiliğinden yeniden açılır.",
+  "Update to Latest": "En yeniye güncelle",
+  "Update failed, try again": "Güncelleme başarısız, tekrar deneyin",
+  "A payment or swap is still going. Try again in a minute.": "Bir ödeme veya takas hâlâ sürüyor. Bir dakika sonra tekrar deneyin."
 }

@@ -62,6 +62,8 @@ export interface OrienExchange {
   cancelOffer(offer: number, password: string | null): Promise<void>;
   finishOffer(id: string, password: string | null): Promise<void>;
   planBuy(by: 'orn' | 'sol', amount: string, limit?: string): Promise<BuyPlan>;
+  /** Installs the newest Orien Wallet; the app reopens by itself. */
+  update(): Promise<void>;
   /** A read-only page of the market: `swaps?coins=sol&sides=sell`, `swaps/history`, `swaps/mine`, `books/mine`. */
   market(path: string): Promise<unknown>;
 }

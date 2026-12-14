@@ -298,5 +298,9 @@
   "Paying from your wallet": "आपके वॉलेट से भुगतान हो रहा है",
   "Several offers were taken and paid from your wallet.": "कई ऑफ़र लिए गए और आपके वॉलेट से चुकाए गए।",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "यह वॉलेट अपने Solana बैलेंस से SOL भेजता है। कुछ कॉपी या भेजना नहीं है।",
-  "Add {0} SOL to this wallet's Solana address or send to the address below": "इस वॉलेट के Solana पते में {0} SOL जोड़ें या नीचे दिए पते पर भेजें"
+  "Add {0} SOL to this wallet's Solana address or send to the address below": "इस वॉलेट के Solana पते में {0} SOL जोड़ें या नीचे दिए पते पर भेजें",
+  "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "एक्सचेंज के लिए सबसे नया Orien Wallet चाहिए। पहले अपडेट करें: इसमें बस एक पल लगता है, और ऐप अपने आप फिर से खुल जाता है।",
+  "Update to Latest": "नवीनतम में अपडेट करें",
+  "Update failed, try again": "अपडेट विफल हुआ, फिर से कोशिश करें",
+  "A payment or swap is still going. Try again in a minute.": "कोई भुगतान या स्वैप अभी चल रहा है। एक मिनट में फिर कोशिश करें।"
 }

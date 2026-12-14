@@ -298,5 +298,9 @@
   "Paying from your wallet": "Đang thanh toán từ ví của bạn",
   "Several offers were taken and paid from your wallet.": "Nhiều ưu đãi đã được nhận và thanh toán từ ví của bạn.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Ví này gửi SOL từ số dư Solana của chính nó. Không cần sao chép hay gửi gì.",
-  "Add {0} SOL to this wallet's Solana address or send to the address below": "Nạp thêm {0} SOL vào địa chỉ Solana của ví này hoặc gửi đến địa chỉ bên dưới"
+  "Add {0} SOL to this wallet's Solana address or send to the address below": "Nạp thêm {0} SOL vào địa chỉ Solana của ví này hoặc gửi đến địa chỉ bên dưới",
+  "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Sàn giao dịch cần Orien Wallet mới nhất. Hãy cập nhật trước: chỉ mất một lát, và ứng dụng sẽ tự mở lại.",
+  "Update to Latest": "Cập nhật bản mới nhất",
+  "Update failed, try again": "Cập nhật thất bại, hãy thử lại",
+  "A payment or swap is still going. Try again in a minute.": "Một thanh toán hoặc hoán đổi vẫn đang diễn ra. Hãy thử lại sau một phút."
 }

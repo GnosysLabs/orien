@@ -298,5 +298,9 @@
   "Paying from your wallet": "Zahlung aus deiner Wallet",
   "Several offers were taken and paid from your wallet.": "Mehrere Angebote wurden angenommen und aus deiner Wallet bezahlt.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Diese Wallet sendet das SOL aus ihrem eigenen Solana-Guthaben. Du musst nichts kopieren oder senden.",
-  "Add {0} SOL to this wallet's Solana address or send to the address below": "Füge {0} SOL zur Solana-Adresse dieser Wallet hinzu oder sende an die Adresse unten"
+  "Add {0} SOL to this wallet's Solana address or send to the address below": "Füge {0} SOL zur Solana-Adresse dieser Wallet hinzu oder sende an die Adresse unten",
+  "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Die Börse braucht die neueste Orien Wallet. Aktualisiere zuerst: Es dauert nur einen Moment, und die App öffnet sich von selbst wieder.",
+  "Update to Latest": "Auf neueste Version aktualisieren",
+  "Update failed, try again": "Aktualisierung fehlgeschlagen, versuche es erneut",
+  "A payment or swap is still going. Try again in a minute.": "Eine Zahlung oder ein Tausch läuft noch. Versuche es in einer Minute erneut."
 }

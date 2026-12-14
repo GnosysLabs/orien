@@ -298,5 +298,9 @@
   "Paying from your wallet": "正在從你的錢包付款",
   "Several offers were taken and paid from your wallet.": "已接受多個報價，並從你的錢包付款。",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "本錢包用自己的 Solana 餘額發送 SOL，無需複製或轉帳。",
-  "Add {0} SOL to this wallet's Solana address or send to the address below": "向本錢包的 Solana 位址充入 {0} SOL，或轉到下方位址"
+  "Add {0} SOL to this wallet's Solana address or send to the address below": "向本錢包的 Solana 位址充入 {0} SOL，或轉到下方位址",
+  "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "交易所需要最新版 Orien Wallet。請先更新：只需片刻，應用程式會自動重新開啟。",
+  "Update to Latest": "更新到最新版",
+  "Update failed, try again": "更新失敗，請再試一次",
+  "A payment or swap is still going. Try again in a minute.": "仍有付款或兌換在進行中，請一分鐘後再試。"
 }

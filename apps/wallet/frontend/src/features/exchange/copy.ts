@@ -6,7 +6,11 @@ import { toUnits } from '../../services/staking.ts';
 export const sample = () => import.meta.env.MODE !== 'desktop';
 
 /** What a failed call means for the person: ask for the password, or say it plainly. */
-export function exchangeFailure(error: string, t: Display['t']): { ask: boolean; text: string } {
+/** What the wallet answers when a newer Orien Wallet is out: swaps need the newest (as in 1.x). */
+export const NEEDS_UPDATE = 'The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.';
+
+export function exchangeFailure(error: string, t: Display['t']): { ask: boolean; text: string; update?: boolean } {
+  if (error === NEEDS_UPDATE || error.endsWith(NEEDS_UPDATE)) return { ask: false, update: true, text: t(NEEDS_UPDATE) };
   if (error === 'password: needed') return { ask: true, text: t('This wallet has a password. Type it to go on.') };
   if (error === 'password: wrong') return { ask: true, text: t("That is not this wallet's password.") };
   if (error === 'signed-out') return { ask: false, text: t('Sign in to Orien Network under Community to use the exchange.') };

@@ -618,10 +618,46 @@ pub fn watch(app: AppHandle) {
     });
 }
 
+/// What a swap answers when a newer Orien Wallet is out (1.x's words).
+pub const NEEDS_UPDATE: &str = "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.";
+
+/// When the newest version was last asked for, and whether a newer one was found.
+static NEWEST: Mutex<Option<(u64, bool)>> = Mutex::new(None);
+
+/// Swaps need the newest Orien Wallet: both sides' wallets must run a swap
+/// the same way (1.x's gate). Asked again every 10 minutes; offline, or with
+/// the update check unavailable, the swap goes ahead and the Market says if
+/// it can't.
+async fn newest_wallet(app: &AppHandle) -> Result<()> {
+    let known = *NEWEST.lock().unwrap_or_else(|e| e.into_inner());
+    let newer = match known {
+        Some((at, newer)) if exchange::now().saturating_sub(at) < 600 => newer,
+        _ => {
+            let Ok(answer) = crate::device::update(app.clone(), false, None).await else { return Ok(()) };
+            let newer = answer["current"].as_bool() != Some(true) && answer.get("failed").is_none();
+            *NEWEST.lock().unwrap_or_else(|e| e.into_inner()) = Some((exchange::now(), newer));
+            newer
+        }
+    };
+    if newer { Err(NEEDS_UPDATE.into()) } else { Ok(()) }
+}
+
+/// Installs the newest Orien Wallet from the Exchange (1.x's "Update to
+/// Latest"): the app reopens by itself.
+#[tauri::command]
+pub async fn exchange_update(app: AppHandle, generation: u64) -> Result<()> {
+    check_session(app.clone(), generation)?;
+    crate::device::update(app, true, Some(generation)).await.map(|_| ()).map_err(|e| match e {
+        "busy" => "A payment or swap is still going. Try again in a minute.".to_string(),
+        _ => "Update failed, try again".to_string(),
+    })
+}
+
 /// Places a buy order: made and kept (with its keys) at once, then paid
 /// from the pay screen. Approved like a payment.
 #[tauri::command]
 pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: String, sol: String, _refund: String, password: Option<String>) -> Result<Value> {
+    newest_wallet(&app).await?;
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
         let orn = money::read(&orn)?;
@@ -694,6 +730,7 @@ pub async fn exchange_sell(
     _payout: String,
     password: Option<String>,
 ) -> Result<Value> {
+    newest_wallet(&app).await?;
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
         if !ctx.market.0.signed_in() {
@@ -884,6 +921,7 @@ pub async fn exchange_offers(app: AppHandle, generation: u64, owner: String) -> 
 /// like a payment; nothing is locked until someone takes it.
 #[tauri::command]
 pub async fn exchange_post_offer(app: AppHandle, generation: u64, owner: String, orn: String, sol: String, _payout: String, password: Option<String>) -> Result<()> {
+    newest_wallet(&app).await?;
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
         if !ctx.market.0.signed_in() {
@@ -930,6 +968,7 @@ pub struct TakeStarted {
 /// address), so with a password it asks for one, like placing a buy order.
 #[tauri::command]
 pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String, offer: i64, orn: String, _refund: String, password: Option<String>) -> Result<TakeStarted> {
+    newest_wallet(&app).await?;
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
         if !ctx.market.0.signed_in() {

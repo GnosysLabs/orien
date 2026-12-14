@@ -298,5 +298,9 @@
   "Paying from your wallet": "Оплата из вашего кошелька",
   "Several offers were taken and paid from your wallet.": "Несколько предложений приняты и оплачены из вашего кошелька.",
   "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Этот кошелёк отправляет SOL со своего баланса Solana. Копировать и отправлять ничего не нужно.",
-  "Add {0} SOL to this wallet's Solana address or send to the address below": "Пополните Solana-адрес этого кошелька на {0} SOL или отправьте на адрес ниже"
+  "Add {0} SOL to this wallet's Solana address or send to the address below": "Пополните Solana-адрес этого кошелька на {0} SOL или отправьте на адрес ниже",
+  "The Exchange needs the newest Orien Wallet. Update first: it takes a moment, and the app reopens by itself.": "Для биржи нужна последняя версия Orien Wallet. Сначала обновите: это займёт мгновение, и приложение откроется само.",
+  "Update to Latest": "Обновить до последней",
+  "Update failed, try again": "Не удалось обновить, попробуйте ещё раз",
+  "A payment or swap is still going. Try again in a minute.": "Платёж или обмен ещё идёт. Попробуйте через минуту."
 }
