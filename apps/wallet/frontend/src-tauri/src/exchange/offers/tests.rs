@@ -396,6 +396,7 @@ fn find_my_funds_leaves_a_take_that_is_still_going() {
             lamports: 5,
             to_pay: 5,
             created: 100,
+            auto: Default::default(),
         });
         Ok(())
     })
@@ -442,6 +443,7 @@ fn sale_link(owner: &str, dir: &Path) -> Link {
         lamports: 2 * MIN_LAMPORTS,
         to_pay: 0,
         created: 100,
+        auto: Default::default(),
     }
 }
 
@@ -546,6 +548,7 @@ fn take_link(dir: &Path, w: &Wallet, owner: &str, refund: &[u8; 32], swap: Optio
         lamports: 5,
         to_pay: 5,
         created: 100,
+        auto: Default::default(),
     }
 }
 
@@ -598,4 +601,175 @@ fn a_buyers_take_with_a_kept_swap_is_not_cancellable() {
     let _ = cancel_offer(&env, &owner, 9);
     assert_eq!(chain.balance(&refund), 0);
     assert_eq!(chain.balance(&one_time_of(&w, OFFER_BASE + 1)), 50_000_000);
+}
+
+// ---- A taken offer is paid from the wallet's own Solana balance ------------------------
+
+fn own_take(dir: &Path, w: &Wallet, owner: &str) -> (Link, [u8; 32]) {
+    let secret = w.solana_secret();
+    let own = Keypair::from_secret(&secret).pubkey();
+    let mut link = take_link(dir, w, owner, &own, None);
+    link.to_pay = 50_000_000;
+    (link, own)
+}
+
+#[test]
+fn a_take_is_paid_from_the_wallets_own_solana_balance_once() {
+    let dir = folder("take-autopay");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (mut link, own) = own_take(&dir, &w, &owner);
+    let chain = Chain::new();
+    chain.pay(&own, 200_000_000);
+    let sol = chain.connect();
+    auto_pay(&sol, &w.solana_secret(), &mut link).unwrap();
+    let one_time = one_time_of(&w, OFFER_BASE + 1);
+    assert_eq!(chain.balance(&one_time), 50_000_000);
+    assert_eq!(chain.balance(&own), 150_000_000 - FEE);
+    assert!(link.auto.paid.is_some());
+    assert_eq!(link.auto.short_by, 0);
+    // Again, and again after a restart: never twice, whether it has landed or not.
+    auto_pay(&sol, &w.solana_secret(), &mut link).unwrap();
+    assert_eq!(chain.sent(), 1);
+    chain.empty(&one_time);
+    auto_pay(&chain.connect(), &w.solana_secret(), &mut link).unwrap();
+    assert_eq!(chain.sent(), 1, "a payment kept with the take that can still land is waited for");
+}
+
+#[test]
+fn a_wallet_short_of_sol_keeps_the_qr_and_says_how_much_to_add() {
+    let dir = folder("take-short");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (mut link, own) = own_take(&dir, &w, &owner);
+    let chain = Chain::new();
+    chain.pay(&own, 30_000_000);
+    let sol = chain.connect();
+    auto_pay(&sol, &w.solana_secret(), &mut link).unwrap();
+    assert_eq!(chain.sent(), 0);
+    assert!(link.auto.paid.is_none());
+    assert_eq!(link.auto.short_by, 50_000_000 + FEE - 30_000_000);
+    with_lists(&dir, |lists| {
+        lists.links.links.push(link.clone());
+        Ok(())
+    })
+    .unwrap();
+    let rows = with_lists(&dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": "held", "orn": 5, "lamports": 5, "created": 100 } }])))).unwrap();
+    let row = rows.iter().find(|v| v.role == "buy").unwrap();
+    assert!(!row.from_wallet && row.short_by.is_some() && row.pay_address.is_some());
+}
+
+#[test]
+fn a_take_refunding_to_another_wallet_is_not_paid_by_this_one() {
+    let dir = folder("take-other");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let mut link = take_link(&dir, &w, &owner, &[4u8; 32], None);
+    link.to_pay = 50_000_000;
+    let chain = Chain::new();
+    chain.pay(&Keypair::from_secret(&w.solana_secret()).pubkey(), 200_000_000);
+    auto_pay(&chain.connect(), &w.solana_secret(), &mut link).unwrap();
+    assert_eq!(chain.sent(), 0);
+}
+
+// ---- A stalled take's SOL comes back by itself -------------------------------------------
+
+fn lock_bytes(hash: [u8; 32], seller: [u8; 32], buyer: [u8; 32], deadline: i64) -> Vec<u8> {
+    let mut d = vec![1u8];
+    d.extend_from_slice(&hash);
+    d.extend_from_slice(&seller);
+    d.extend_from_slice(&buyer);
+    d.extend_from_slice(&deadline.to_le_bytes());
+    d.extend_from_slice(&5u64.to_le_bytes());
+    d.resize(orien_swap::solana::LOCK_LEN as usize, 0);
+    d
+}
+
+fn lost_take(dir: &Path, w: &Wallet, owner: &str, refund: &[u8; 32]) -> ([u8; 32], [u8; 32]) {
+    let keys = offer_keys(w.order_key(OFFER_BASE + 1));
+    with_lists(dir, |lists| {
+        lists.links.links.push(take_link(dir, w, owner, refund, Some("lost".into())));
+        Ok(())
+    })
+    .unwrap();
+    (Keypair::from_secret(&keys.one_time).pubkey(), Keypair::from_secret(&keys.lock).pubkey())
+}
+
+#[test]
+fn a_buyers_lock_that_ran_out_is_refunded_by_the_step_once() {
+    let dir = folder("lock-refund");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (chain, board) = (Chain::new(), Board { mine: Mutex::new(json!([])) });
+    let refund = [4u8; 32];
+    let (one_time, lock) = lost_take(&dir, &w, &owner, &refund);
+    chain.pay(&one_time, 20_000);
+    chain.set_book(&lock, lock_bytes([1; 32], [2; 32], one_time, 1_800_000_000 - 10));
+    let sol = chain.connect_with(Some([7; 32]));
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    let blind = Fake::new(false);
+    let file = dir.join("test.wallet");
+    for _ in 0..3 {
+        step(&env, &blind, &owner, &file, None, None).unwrap();
+    }
+    assert_eq!(chain.sent(), 1, "asked once; the next steps see it land");
+    // Nothing is swept to the refund address while the lock still holds the SOL.
+    assert_eq!(chain.balance(&refund), 0);
+    assert!(with_lists(&dir, |lists| Ok(!lists.links.links[0].finished)).unwrap());
+}
+
+#[test]
+fn a_lock_still_running_is_left_alone() {
+    let dir = folder("lock-running");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (chain, board) = (Chain::new(), Board { mine: Mutex::new(json!([])) });
+    let (one_time, lock) = lost_take(&dir, &w, &owner, &[4u8; 32]);
+    chain.pay(&one_time, 20_000);
+    chain.set_book(&lock, lock_bytes([1; 32], [2; 32], one_time, 1_800_000_000 + 600));
+    let sol = chain.connect_with(Some([7; 32]));
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    step(&env, &Fake::new(false), &owner, &dir.join("test.wallet"), None, None).unwrap();
+    assert_eq!(chain.sent(), 0);
+}
+
+#[test]
+fn a_take_the_seller_never_locked_sends_the_pay_address_back_when_the_hold_lapses() {
+    let dir = folder("lapsed-take");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (chain, board) = (Chain::new(), Board { mine: Mutex::new(json!([])) });
+    let refund = [4u8; 32];
+    with_lists(&dir, |lists| {
+        lists.links.links.push(take_link(&dir, &w, &owner, &refund, None));
+        Ok(())
+    })
+    .unwrap();
+    chain.pay(&one_time_of(&w, OFFER_BASE + 1), 50_000_000);
+    let sol = chain.connect_with(Some([7; 32]));
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    step(&env, &Fake::new(false), &owner, &dir.join("test.wallet"), None, None).unwrap();
+    assert_eq!(chain.balance(&refund), 50_000_000 - FEE);
+    let again = chain.connect_with(Some([7; 32]));
+    let env = Env { dir: &dir, sol: &again, cluster: "mainnet", market: &board };
+    step(&env, &Fake::new(false), &owner, &dir.join("test.wallet"), None, None).unwrap();
+    assert!(with_lists(&dir, |lists| Ok(lists.links.links[0].finished)).unwrap());
+}
+
+#[test]
+fn find_my_funds_asks_for_a_run_out_lock_back_without_the_list() {
+    let dir = folder("lock-find");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (chain, board) = (Chain::new(), Board { mine: Mutex::new(json!([])) });
+    let keys = offer_keys(w.order_key(OFFER_BASE + 1));
+    let (one_time, lock) = (Keypair::from_secret(&keys.one_time).pubkey(), Keypair::from_secret(&keys.lock).pubkey());
+    chain.pay(&one_time, 20_000);
+    chain.pay(&lock, 5_000_000);
+    chain.set_book(&lock, lock_bytes([1; 32], [2; 32], one_time, 1_800_000_000 - 10));
+    let sol = chain.connect_with(Some([7; 32]));
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    let order_key = |i: u32| w.order_key(i);
+    let found = find_funds(&env, &owner, &order_key, Some(&[4u8; 32])).unwrap();
+    assert_eq!(found.signatures.len(), 1);
 }

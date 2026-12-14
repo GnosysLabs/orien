@@ -756,6 +756,10 @@ pub struct TakeStarted {
     sol: String,
     pay_amount: String,
     orn: String,
+    /// The wallet paid it from its own Solana balance: nothing to send.
+    paid_from_wallet: bool,
+    /// SOL the wallet's Solana balance is short by (it then waits for the QR or link).
+    short_by: Option<String>,
 }
 
 /// Takes `orn` of an offer (all or part). The buyer pays from their own SOL
@@ -776,7 +780,12 @@ pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String,
         let started = offers::take_offer(&ctx.env(), &owner, &ctx.profile.file, offer, units, &refund, &keys)?;
         // Approved at taking, as in 1.x: claiming the ORN later needs no prompt.
         approval::approve(&ctx.profile.root, started.offer, started.orn, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
+        // Paid from this wallet's own Solana balance in the same approved
+        // action, as in 1.x; too little there leaves the QR code and link.
+        let short = offers::pay_take(&ctx.env(), &wallet.solana_secret(), started.offer, &owner).unwrap_or(0);
         Ok(TakeStarted {
+            paid_from_wallet: short == 0 && offers::paid(&ctx.env(), &owner, started.offer),
+            short_by: (short > 0).then(|| exchange::show_sol(short)),
             id: offers::offer_id(started.offer),
             pay_address: started.pay_address,
             pay_link: started.pay_link,

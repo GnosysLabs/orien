@@ -280,5 +280,9 @@
   "Your ORN are locked for the buyer": "ORN Anda dikunci untuk pembeli",
   "SOL arrives": "SOL tiba",
   "Posted · waiting for a buyer. It can be taken while this wallet is open.": "Diposting · menunggu pembeli. Bisa diambil selama dompet ini terbuka.",
-  "Cancel order": "Batalkan order"
+  "Cancel order": "Batalkan order",
+  "Paying from your wallet": "Membayar dari dompet Anda",
+  "Several offers were taken and paid from your wallet.": "Beberapa penawaran diambil dan dibayar dari dompet Anda.",
+  "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Dompet ini mengirim SOL dari saldo Solana-nya sendiri. Tidak ada yang perlu disalin atau dikirim.",
+  "Add {0} SOL to this wallet's Solana address or send to the address below": "Tambahkan {0} SOL ke alamat Solana dompet ini atau kirim ke alamat di bawah"
 }

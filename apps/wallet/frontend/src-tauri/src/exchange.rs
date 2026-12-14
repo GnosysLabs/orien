@@ -1279,6 +1279,10 @@ pub struct View {
     pub offer: Option<i64>,
     /// An open offer of this wallet's whose wallet isn't open, so it can't be taken.
     pub offline: bool,
+    /// A taken offer the wallet pays itself, from its own Solana balance.
+    pub from_wallet: bool,
+    /// SOL to add to this wallet's Solana address for it to pay (offers).
+    pub short_by: Option<String>,
 }
 
 pub fn view(o: &KeptOrder) -> View {
@@ -1329,6 +1333,8 @@ pub fn view(o: &KeptOrder) -> View {
         stage_text: None,
         offer: None,
         offline: false,
+        from_wallet: false,
+        short_by: None,
     }
 }
 

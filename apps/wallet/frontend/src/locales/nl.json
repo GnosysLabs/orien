@@ -280,5 +280,9 @@
   "Your ORN are locked for the buyer": "Je ORN worden voor de koper vergrendeld",
   "SOL arrives": "SOL komt binnen",
   "Posted · waiting for a buyer. It can be taken while this wallet is open.": "Geplaatst · wacht op een koper. Het kan worden aangenomen zolang deze wallet open is.",
-  "Cancel order": "Order annuleren"
+  "Cancel order": "Order annuleren",
+  "Paying from your wallet": "Betalen vanuit je wallet",
+  "Several offers were taken and paid from your wallet.": "Meerdere aanbiedingen zijn genomen en betaald vanuit je wallet.",
+  "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Deze wallet verstuurt de SOL uit zijn eigen Solana-saldo. Je hoeft niets te kopiëren of te versturen.",
+  "Add {0} SOL to this wallet's Solana address or send to the address below": "Voeg {0} SOL toe aan het Solana-adres van deze wallet of stuur naar het adres hieronder"
 }

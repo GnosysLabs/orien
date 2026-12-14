@@ -44,17 +44,26 @@ impl Chain {
         self.0.lock().unwrap().balances.get(&b58(of)).copied().unwrap_or(0)
     }
 
+    pub(crate) fn empty(&self, of: &[u8; 32]) {
+        self.0.lock().unwrap().balances.insert(b58(of), 0);
+    }
+
     pub(crate) fn sent(&self) -> usize {
         self.0.lock().unwrap().sent.len()
     }
 
-    fn set_book(&self, at: &[u8; 32], data: Vec<u8>) {
+    pub(crate) fn set_book(&self, at: &[u8; 32], data: Vec<u8>) {
         self.0.lock().unwrap().accounts.insert(b58(at), (PROGRAM, data));
     }
 
     /// The same chain through a new connection, as after a restart: the
     /// services' short memory of answers is per address of the server.
     pub(crate) fn connect(&self) -> Solana {
+        self.connect_with(None)
+    }
+
+    /// The same, with orien-lock at `program`.
+    pub(crate) fn connect_with(&self, program: Option<[u8; 32]>) -> Solana {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let state = self.0.clone();
@@ -64,7 +73,7 @@ impl Chain {
                 std::thread::spawn(move || serve(stream, state));
             }
         });
-        Solana::with(&[&url], None)
+        Solana::with(&[&url], program)
     }
 }
 

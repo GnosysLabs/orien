@@ -280,5 +280,9 @@
   "Your ORN are locked for the buyer": "Deine ORN sind für den Käufer gesperrt",
   "SOL arrives": "SOL kommt an",
   "Posted · waiting for a buyer. It can be taken while this wallet is open.": "Eingestellt · wartet auf einen Käufer. Es kann angenommen werden, solange diese Wallet offen ist.",
-  "Cancel order": "Auftrag abbrechen"
+  "Cancel order": "Auftrag abbrechen",
+  "Paying from your wallet": "Zahlung aus deiner Wallet",
+  "Several offers were taken and paid from your wallet.": "Mehrere Angebote wurden angenommen und aus deiner Wallet bezahlt.",
+  "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Diese Wallet sendet das SOL aus ihrem eigenen Solana-Guthaben. Du musst nichts kopieren oder senden.",
+  "Add {0} SOL to this wallet's Solana address or send to the address below": "Füge {0} SOL zur Solana-Adresse dieser Wallet hinzu oder sende an die Adresse unten"
 }

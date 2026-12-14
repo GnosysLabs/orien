@@ -126,10 +126,10 @@ export function sampleExchange(open = true): OrienExchange {
       const id = 'sample-offer-' + (orders.length + 1);
       const payAddress = fake('payoffer' + id);
       orders.unshift({
-        ...base, id, kind: 'offer', role: 'buy', stage: 'pay', orn, sol, offer: offerId, payAddress, payAmount: String(+(Number(sol) * 1.02).toFixed(9)), payLink: 'solana:' + payAddress + '?amount=' + sol,
+        ...base, id, kind: 'offer', role: 'buy', stage: 'pay', fromWallet: true, orn, sol, offer: offerId, payAddress, payAmount: String(+(Number(sol) * 1.02).toFixed(9)), payLink: 'solana:' + payAddress + '?amount=' + sol,
         expiry: now() + 1800, created: now(), canCancel: true, other: found?.seller ?? null,
       });
-      return { id, payAddress, payLink: 'solana:' + payAddress + '?amount=' + sol, sol, payAmount: String(+(Number(sol) * 1.02).toFixed(9)), orn };
+      return { id, paidFromWallet: true, payAddress, payLink: 'solana:' + payAddress + '?amount=' + sol, sol, payAmount: String(+(Number(sol) * 1.02).toFixed(9)), orn };
     },
     async cancelOffer(offerId) {
       const at = standing.findIndex(o => o.id === offerId && o.mine);

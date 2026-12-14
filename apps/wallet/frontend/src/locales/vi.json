@@ -280,5 +280,9 @@
   "Your ORN are locked for the buyer": "ORN của bạn được khóa cho người mua",
   "SOL arrives": "SOL được chuyển đến",
   "Posted · waiting for a buyer. It can be taken while this wallet is open.": "Đã đăng · đang chờ người mua. Có thể nhận lệnh khi ví này đang mở.",
-  "Cancel order": "Hủy lệnh"
+  "Cancel order": "Hủy lệnh",
+  "Paying from your wallet": "Đang thanh toán từ ví của bạn",
+  "Several offers were taken and paid from your wallet.": "Nhiều ưu đãi đã được nhận và thanh toán từ ví của bạn.",
+  "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "Ví này gửi SOL từ số dư Solana của chính nó. Không cần sao chép hay gửi gì.",
+  "Add {0} SOL to this wallet's Solana address or send to the address below": "Nạp thêm {0} SOL vào địa chỉ Solana của ví này hoặc gửi đến địa chỉ bên dưới"
 }

@@ -280,5 +280,9 @@
   "Your ORN are locked for the buyer": "你的 ORN 为买家锁定",
   "SOL arrives": "SOL 到账",
   "Posted · waiting for a buyer. It can be taken while this wallet is open.": "已发布 · 等待买家。只要此钱包保持打开，就可以被接单。",
-  "Cancel order": "取消订单"
+  "Cancel order": "取消订单",
+  "Paying from your wallet": "正在从你的钱包付款",
+  "Several offers were taken and paid from your wallet.": "已接受多个报价，并从你的钱包付款。",
+  "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "本钱包用自己的 Solana 余额发送 SOL，无需复制或转账。",
+  "Add {0} SOL to this wallet's Solana address or send to the address below": "向本钱包的 Solana 地址充入 {0} SOL，或转到下方地址"
 }

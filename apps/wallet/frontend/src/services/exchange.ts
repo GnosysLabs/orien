@@ -17,7 +17,8 @@ export interface SellOffer {
 }
 /** One offer taken, and what the buyer pays and where. */
 /** `payAmount` is what to send: a little above `sol`; the surplus comes back. */
-export interface Taken { id: string; payAddress: string; payLink: string; sol: string; payAmount: string; orn: string }
+export interface Taken { id: string; payAddress: string; payLink: string; sol: string; payAmount: string; orn: string;
+  /** The wallet paid it from its own Solana balance. */ paidFromWallet?: boolean; /** SOL the wallet's Solana balance is short by. */ shortBy?: string | null }
 export interface BuyPart { offer: number; orn: string; sol: string; seller: string }
 export interface BuyPlan { parts: BuyPart[]; orn: string; sol: string; capped: boolean }
 
@@ -37,6 +38,10 @@ export interface Order {
   offline?: boolean;
   /** The engine's own words for where a swap stands, when it has them. */
   stageText?: string | null;
+  /** The wallet pays this take from its own Solana balance. */
+  fromWallet?: boolean;
+  /** SOL to add to this wallet's Solana address for it to pay. */
+  shortBy?: string | null;
 }
 export interface Mine { signedIn: boolean; orders: Order[]; recovered?: { sol: string; to: string } | null }
 

@@ -148,8 +148,15 @@
         </div>
       </section>
 
-      {#if paying}
+      {#if paying && order.fromWallet}
         <aside class="pay">
+          <header><strong>{t('Paying from your wallet')}</strong></header>
+          <p class="big"><Mark unit="SOL" size={20}/><b>{shown(order.payAmount)}</b> <small>SOL</small></p>
+          <p class="fine">{t('This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.')}</p>
+        </aside>
+      {:else if paying}
+        <aside class="pay">
+          {#if order.shortBy}<p class="problem" role="alert">{format("Add {0} SOL to this wallet's Solana address or send to the address below", shown(order.shortBy))}</p>{/if}
           <header><strong>{t('Send exactly this amount')}</strong>{#if order.payAmount}<CopyButton text={order.payAmount} label={t('Copy amount')}/>{/if}</header>
           <p class="big"><Mark unit="SOL" size={20}/><b>{shown(order.payAmount)}</b> <small>SOL</small></p>
           {#if qr && !qrFailed}

@@ -47,7 +47,7 @@ export function stageLine(order: Order, d: Display): string {
   if (order.kind === 'offer' && order.stageText && !(order.role === 'buy' && order.stage === 'pay')) return order.stageText;
   if (order.role === 'buy') {
     switch (order.stage) {
-      case 'pay': return format('Your turn: send {0} SOL to fund', shown(order.payAmount ?? order.sol));
+      case 'pay': if (order.fromWallet) return t('Paying from your wallet'); return format('Your turn: send {0} SOL to fund', shown(order.payAmount ?? order.sol));
       case 'opening': case 'registering': return t('Locking on Solana');
       case 'open': return bought > 0 && bought < whole
         ? format('{0} of {1} ORN bought · the rest live on order book', shown(order.ornBought), shown(order.orn))

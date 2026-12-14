@@ -280,5 +280,9 @@
   "Your ORN are locked for the buyer": "あなたのORNが買い手のためにロックされます",
   "SOL arrives": "SOLが届きます",
   "Posted · waiting for a buyer. It can be taken while this wallet is open.": "投稿済み · 買い手を待っています。このウォレットが開いている間、受けることができます。",
-  "Cancel order": "注文をキャンセル"
+  "Cancel order": "注文をキャンセル",
+  "Paying from your wallet": "ウォレットから支払い中",
+  "Several offers were taken and paid from your wallet.": "複数のオファーを受け、ウォレットから支払いました。",
+  "This wallet sends the SOL from its own Solana balance. There is nothing to copy or send.": "このウォレットが自身のSolana残高からSOLを送ります。コピーも送金も不要です。",
+  "Add {0} SOL to this wallet's Solana address or send to the address below": "このウォレットのSolanaアドレスに{0} SOLを追加するか、下のアドレスに送金してください"
 }
