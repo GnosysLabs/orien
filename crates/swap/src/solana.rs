@@ -125,7 +125,10 @@ impl Rpc {
             Ok(response) => response.into_string()?,
             Err(ureq::Error::Status(code, response)) if code == 429 || code >= 500 => {
                 let asked = response.header("retry-after").and_then(|after| after.trim().parse::<u64>().ok());
-                rest(&self.base, Duration::from_secs(asked.unwrap_or(REST.as_secs()).clamp(10, MAX_REST.as_secs())));
+                // Orien's own relay is the only service: asked again in
+                // seconds, never left alone for minutes.
+                let length = if self.base == RELAY { asked.unwrap_or(3).clamp(1, 5) } else { asked.unwrap_or(REST.as_secs()).clamp(10, MAX_REST.as_secs()) };
+                rest(&self.base, Duration::from_secs(length));
                 bail!("{} is busy ({code}); asking the other services", self.base)
             }
             Err(error) => return Err(error).with_context(|| format!("cannot reach {}", self.base)),
@@ -134,7 +137,7 @@ impl Rpc {
         if let Some(error) = parsed.get("error") {
             // Some services say they're busy in the answer itself.
             if error["code"].as_i64() == Some(429) || error["code"].as_i64() == Some(-32429) {
-                rest(&self.base, REST);
+                rest(&self.base, if self.base == RELAY { Duration::from_secs(3) } else { REST });
             }
             bail!("{}: {}", self.base, error["message"].as_str().unwrap_or("an error"));
         }
@@ -229,12 +232,12 @@ impl Solana {
     /// Solana's main network, through the public services that answer with
     /// no account. orien-lock isn't on it yet.
     pub fn mainnet() -> Solana {
-        // orien.network first: it relays to a Solana service that doesn't
-        // refuse an app checking often. The free public ones back it up.
-        let mut network = Solana::with(
-            &[RELAY, "https://api.mainnet-beta.solana.com", "https://solana-rpc.publicnode.com"],
-            Some(address(MAINNET_LOCK_PROGRAM).expect("a valid address")),
-        );
+        // Only orien.network's relay, to a paid Solana service (Helius) that
+        // doesn't refuse an app checking often. The free public services
+        // turn the wallet away when busy, for minutes at a time, and held
+        // swaps up; they are not asked. While the relay can't be reached
+        // (the Market restarting), it is asked again within seconds.
+        let mut network = Solana::with(&[RELAY], Some(address(MAINNET_LOCK_PROGRAM).expect("a valid address")));
         network.usdc = MAINNET_USDC;
         network.ours_alone_will_do()
     }

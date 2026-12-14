@@ -540,7 +540,9 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
         book: true,
         filler: Some(solana::text(&filler)),
         orn_left: None,
-        self_pay: false,
+        // Paid from the wallet's own balance from the start (1.x), so a
+        // payment that fails now is tried again by the steps.
+        self_pay: own.is_some(),
         part_id: None,
         index: None,
         auto_paid: None,
@@ -553,8 +555,10 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
     all.push(kept);
     save(env.dir, &all)?;
     drop(_held);
+    // The order exists now, whatever paying says: a failed payment shows on
+    // the order and is tried again by the steps, never by placing it twice.
     if let Some(key) = own {
-        pay_order(env, &id, &key)?;
+        let _ = pay_order(env, &id, &key);
     }
     Ok(id)
 }
@@ -586,6 +590,15 @@ pub fn short_for_order(balance: u64, lamports: u64, to_pay: u64, rent0: u64) -> 
         show_sol(most / 10_000 * 10_000)
     ))
 }
+
+/// The approval kept for paying buy order number `index` from the wallet:
+/// negative, so it never meets a swap board offer's number.
+pub fn order_approval(index: u32) -> i64 {
+    -1 - index as i64
+}
+
+/// How a failed payment from the wallet starts.
+pub const PAY_FAILED: &str = "Couldn't send the SOL just now";
 
 /// Sends `to_pay` to `to` from the wallet's own Solana key, once: only the
 /// part not there yet, never while an earlier payment (`paid`) could still
@@ -622,7 +635,7 @@ pub fn pay_once(sol: &Solana, own: &[u8; 32], to: &Pubkey, to_pay: u64, paid: &m
     *paid = Some((solana::signature_of(&wire), last));
     if let Err(error) = sol.send(&wire) {
         *paid = None;
-        return Err(format!("Couldn't send the SOL just now ({error}). Trying again shortly."));
+        return Err(format!("{PAY_FAILED} ({error}). Trying again shortly."));
     }
     Ok(0)
 }
@@ -644,7 +657,10 @@ pub fn pay_order(env: &Env, id: &str, own: &[u8; 32]) -> Result<()> {
         if attempt > 0 {
             std::thread::sleep(std::time::Duration::from_secs(2));
         }
-        last = change(env.dir, |all| {
+        // Saved whatever happens (a failure too), so the order shows why
+        // and the steps try again.
+        let mut outcome = Ok(());
+        let saved = change(env.dir, |all| {
             let Some(order) = all.iter_mut().find(|o| o.id == id) else { return Ok(()) };
             if order.role != OrderRole::Buyer || order.stage != OrderStage::Funding {
                 return Ok(());
@@ -660,14 +676,16 @@ pub fn pay_order(env: &Env, id: &str, own: &[u8; 32]) -> Result<()> {
             match &result {
                 Ok(short) => {
                     order.short_by = *short;
-                    if order.problem.as_deref().is_some_and(|p| p.starts_with("Couldn't send the SOL")) {
+                    if order.problem.as_deref().is_some_and(|p| p.starts_with(PAY_FAILED)) {
                         order.problem = None;
                     }
                 }
                 Err(error) => order.problem = Some(error.clone()),
             }
-            result.map(|_| ())
+            outcome = result.map(|_| ());
+            Ok(())
         });
+        last = saved.and(outcome);
         if last.is_ok() {
             break;
         }
@@ -870,13 +888,22 @@ fn sweep_one_time(order: &mut KeptOrder, sol: &Solana) {
         order.swept = true;
         return;
     }
+    // Swept only once Solana shows the address empty (above): a send that
+    // never lands is sent again a minute later, and SOL that arrives after
+    // a cancel goes back too.
+    static SENT: std::sync::Mutex<Vec<(String, std::time::Instant)>> = std::sync::Mutex::new(Vec::new());
+    let mut sent = SENT.lock().unwrap_or_else(|p| p.into_inner());
+    sent.retain(|(_, at)| at.elapsed().as_secs() < 60);
+    if sent.iter().any(|(id, _)| *id == order.id) {
+        return;
+    }
     let Ok(refund) = solana::address(&order.buyer_sol) else { return };
     let Ok(bh) = sol.blockhash() else { return };
     let ix = solana::transfer(&one_time.pubkey(), &refund, balance - FEE);
     if let Ok(tx) = solana::transaction(&one_time, &[], &[ix], bh)
         && sol.send(&tx).is_ok()
     {
-        order.swept = true;
+        sent.push((order.id.clone(), std::time::Instant::now()));
     }
 }
 
@@ -1158,7 +1185,9 @@ pub fn step_all(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path) -
     for id in ids {
         change(env.dir, |all| {
             let Some(order) = all.iter_mut().find(|o| o.id == id && !o.finished()) else { return Ok(()) };
-            order.problem = step_one(env, orien, order).err();
+            // A failed payment from the wallet stays shown until paying works.
+            let unpaid = order.problem.take().filter(|p| p.starts_with(PAY_FAILED) && order.self_pay && order.stage == OrderStage::Funding);
+            order.problem = step_one(env, orien, order).err().or(unpaid);
             Ok(())
         })?;
     }
@@ -1471,7 +1500,9 @@ pub fn view(o: &KeptOrder) -> View {
         },
         problem: o.problem.clone().filter(|_| !approval),
         needs_approval: approval,
-        can_cancel: buyer && matches!(o.stage, OrderStage::Funding | OrderStage::Open | OrderStage::Registering),
+        // Not while the wallet's own payment is sent or on its way (1.x):
+        // it would land after the cancel.
+        can_cancel: buyer && (matches!(o.stage, OrderStage::Open | OrderStage::Registering) || (o.stage == OrderStage::Funding && o.auto_paid.is_none())),
         finished: o.finished(),
         other: o.other_name.clone(),
         sent_sig: o.sent.as_ref().map(|(sig, _)| sig.clone()),

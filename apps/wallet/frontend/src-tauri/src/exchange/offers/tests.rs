@@ -938,3 +938,66 @@ fn a_sellers_taken_offer_locks_by_itself_when_approved_at_posting() {
     let posted_elsewhere = row(&[]);
     assert!(posted_elsewhere.needs_approval && posted_elsewhere.stage == "approve");
 }
+
+#[test]
+fn a_lock_that_pays_back_to_the_takes_refund_address_is_refunded() {
+    // The lock names the take's refund address (the wallet's own) as its
+    // buyer, as `buyer_pay` makes it.
+    let dir = folder("lock-refund-own");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (chain, board) = (Chain::new(), Board { mine: Mutex::new(json!([])) });
+    let refund = [4u8; 32];
+    let (one_time, lock) = lost_take(&dir, &w, &owner, &refund);
+    chain.pay(&one_time, 20_000);
+    chain.set_book(&lock, lock_bytes([1; 32], [2; 32], refund, 1_800_000_000 - 10));
+    let sol = chain.connect_with(Some([7; 32]));
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    step(&env, &Fake::new(false), &owner, &dir.join("test.wallet"), None, None).unwrap();
+    assert_eq!(chain.sent(), 1, "the refund is asked for");
+}
+
+#[test]
+fn a_take_is_not_paid_until_the_sellers_orn_are_locked_and_checked() {
+    let dir = folder("take-wait-lock");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (link, own) = own_take(&dir, &w, &owner);
+    with_lists(&dir, |lists| {
+        lists.links.links.push(link);
+        Ok(())
+    })
+    .unwrap();
+    let chain = Chain::new();
+    chain.pay(&own, 200_000_000);
+    let sol = chain.connect();
+    for state in ["held", "swapping"] {
+        let board = Board { mine: Mutex::new(json!([{ "offer": { "id": 9, "coin": "sol", "state": state, "orn": 5, "lamports": 5, "created": 100 } }])) };
+        let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+        let order_key = |i: u32| w.order_key(i);
+        let ok = Approved { order_key: &order_key, fee_secret: w.solana_devnet_secret(), own_secret: w.solana_devnet_secret() };
+        step(&env, &Fake::new(false), &owner, &dir.join("test.wallet"), Some(&ok), None).unwrap();
+        assert_eq!(chain.sent(), 0, "{state}: nothing paid before the seller's lock is checked");
+        assert!(buyer_rows(&dir, &owner, state)[0].stage_text.as_deref().unwrap().contains("Then this wallet pays by itself"));
+    }
+}
+
+#[test]
+fn a_cancelled_take_never_becomes_a_swap() {
+    let dir = folder("take-cancelled");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let mut link = take_link(&dir, &w, &owner, &[4u8; 32], None);
+    link.finished = true;
+    with_lists(&dir, |lists| {
+        lists.links.links.push(link);
+        Ok(())
+    })
+    .unwrap();
+    let chain = Chain::new();
+    let sol = chain.connect();
+    let board = Board { mine: Mutex::new(json!([{ "offer": { "id": 9, "coin": "sol", "state": "swapping", "orn": 5, "lamports": 5, "created": 100 }, "offer_code": "anything" }])) };
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    step(&env, &Fake::new(false), &owner, &dir.join("test.wallet"), None, None).unwrap();
+    assert!(with_lists(&dir, |lists| Ok(lists.kept.is_empty() && lists.links.links[0].swap.is_none())).unwrap());
+}

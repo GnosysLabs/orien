@@ -775,8 +775,14 @@ fn a_buy_order_that_is_cancelled_while_unpaid_leaves_nothing_behind() {
     let env = Env { sol: &sol, ..env };
     // A cancelled, unswept order is still looked after (it is not "finished").
     step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
-    assert!(only(&dir).swept);
     assert_eq!(chain.balance(&hex_key(&order)), 0);
+    // Swept once Solana shows it empty, not when the send was accepted.
+    assert!(!only(&dir).swept, "not marked before it is seen to land");
+    let sol = chain.connect();
+    let env = Env { sol: &sol, ..env };
+    step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+    assert!(only(&dir).swept);
+    assert_eq!(chain.sent(), 1, "sent once");
 }
 
 fn own_buy(env: &Env, w: &Wallet, owner: &str, refund: &str, lamports: u64) -> Result<String> {

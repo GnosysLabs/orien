@@ -432,7 +432,7 @@ pub fn find_funds(env: &Env, owner: &str, order_key: &(dyn Fn(u32) -> [u8; 32] +
                     let taken = Taken { index, one_time: hex32(&keys.one_time), lock: hex32(&keys.lock) };
                     if balance > 0 && !busy.contains(&Keypair::from_secret(&keys.one_time).pubkey()) {
                         let mut sent = None;
-                        match reclaim_lock(env.sol, &taken, &mut sent) {
+                        match reclaim_lock(env.sol, &taken, refund_of(index).as_ref(), &mut sent) {
                             Ok(true) => found.signatures.extend(sent.map(|(signature, _)| signature)),
                             Ok(false) => {}
                             Err(_) => found.failed += 1,
@@ -854,10 +854,11 @@ pub fn auto_pay(sol: &Solana, secret: &[u8; 32], link: &mut Link) -> Result<()> 
 /// Gets a buyer's SOL back out of its orien-lock account once the lock's
 /// deadline has passed and nothing else is going to (1.x's refund, which the
 /// swap makes itself while it is kept). Everything needed comes from the 24
-/// words: the refund is signed by the one-time key, which the lock names as
-/// the buyer, and pays back to it; the leftovers go on to the refund address
-/// as for any lapsed take. Waits to resend like 1.x. Returns whether one was sent.
-pub fn reclaim_lock(sol: &Solana, taken: &Taken, sent: &mut Option<(String, i64)>) -> Result<bool> {
+/// words: the lock pays back to the buyer it names, which is the take's
+/// refund address (this wallet's own Solana address, `refund`); the one-time
+/// key only pays the network fee. Waits to resend like 1.x. Returns whether
+/// one was sent.
+pub fn reclaim_lock(sol: &Solana, taken: &Taken, refund: Option<&Pubkey>, sent: &mut Option<(String, i64)>) -> Result<bool> {
     let Some(program) = sol.lock_program else { return Ok(false) };
     let (lock_key, one_time) = (key_from_hex(&taken.lock)?, key_from_hex(&taken.one_time)?);
     let at = lock_key.pubkey();
@@ -865,7 +866,9 @@ pub fn reclaim_lock(sol: &Solana, taken: &Taken, sent: &mut Option<(String, i64)
         *sent = None;
         return Ok(false);
     };
-    if lock.buyer != one_time.pubkey() {
+    // Only a lock that pays back to this wallet: its refund address (or, for
+    // older swaps, the one-time address itself).
+    if lock.buyer != one_time.pubkey() && Some(&lock.buyer) != refund {
         return Ok(false);
     }
     let now = sol.time().map_err(|e| e.to_string())?;
@@ -878,7 +881,7 @@ pub fn reclaim_lock(sol: &Solana, taken: &Taken, sent: &mut Option<(String, i64)
         return Ok(false);
     }
     if sol.balance(&one_time.pubkey()).map_err(|e| e.to_string())? < FEE {
-        return Err("The SOL in the swap's lock can come back, but this swap's address holds too little to pay the network fee. Add a little SOL to it.".into());
+        return Err(format!("The SOL in the swap's lock can come back, but the swap's address {} holds too little to pay Solana's fee. Send it 0.00001 SOL and it comes back by itself.", solana::text(&one_time.pubkey())));
     }
     let tx = solana::transaction(&one_time, &[], &[solana::refund(&program, &at, &lock)], sol.blockhash().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     *sent = Some((solana::signature_of(&tx), now));
@@ -895,26 +898,11 @@ fn reclaim_locks(env: &Env, owner: &str, lists: &mut Lists) {
             continue; // the swap refunds itself
         }
         let Some(taken) = link.taken.clone() else { continue };
-        if let Err(error) = reclaim_lock(env.sol, &taken, &mut link.auto.refund_sent) {
+        let refund = solana::address(&link.address).ok();
+        if let Err(error) = reclaim_lock(env.sol, &taken, refund.as_ref(), &mut link.auto.refund_sent) {
             eprintln!("swap board SOL offer {}: {error}", link.offer);
         }
     }
-}
-
-/// Whether the wallet has sent the payment for this take.
-pub fn paid(env: &Env, owner: &str, offer: i64) -> bool {
-    with_lists(env.dir, |lists| Ok(lists.links.links.iter().any(|l| l.offer == offer && l.owner == owner && l.cluster == env.cluster && l.auto.paid.is_some()))).unwrap_or(false)
-}
-
-/// Pays the take of `offer` from the wallet's own Solana balance, now.
-/// Returns how much SOL the balance is short by, 0 when it is paid.
-pub fn pay_take(env: &Env, secret: &[u8; 32], offer: i64, owner: &str) -> Result<u64> {
-    with_lists(env.dir, |lists| {
-        let Some(link) = lists.links.links.iter_mut().find(|l| l.offer == offer && l.owner == owner && l.cluster == env.cluster && !l.selling) else { return Ok(0) };
-        let result = auto_pay(env.sol, secret, link);
-        let short = link.auto.short_by;
-        result.map(|_| short)
-    })
 }
 
 /// Takes `orn` units of sell offer `offer` for this wallet: all of it or a
@@ -1173,7 +1161,8 @@ fn drive(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, lists: &
             },
             // Buyer: the seller's ORN are locked; check them and reply at
             // once. Paying is the buyer's to do, from their own wallet.
-            (false, None) if state == "swapping" => match (item["offer_code"].as_str(), lists.links.links[li].taken.clone()) {
+            // A take the person cancelled never becomes a swap.
+            (false, None) if state == "swapping" && !lists.links.links[li].finished => match (item["offer_code"].as_str(), lists.links.links[li].taken.clone()) {
                 (Some(code), Some(taken)) => make_purchase(orien, env.sol, env.cluster, code, &address, &taken).map(|mut kept| {
                     kept.board = Some(id);
                     kept.owner = Some(owner.into());
@@ -1245,11 +1234,23 @@ fn drive(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, lists: &
 /// Pays each taken offer still on the board from the wallet's own Solana
 /// balance, with the approval given now or when it was taken.
 fn pay_takes(env: &Env, owner: &str, lists: &mut Lists, mine: &Value, approved: Option<&Approved>, opener: Option<&Opener<'_>>) {
+    // As in 1.x: paid only once the seller's ORN are locked and checked,
+    // which is when the take has a swap waiting for its payment. Until then
+    // nothing is paid, and the take can still be cancelled.
+    let ready: Vec<(String, u64)> = lists
+        .kept
+        .iter()
+        .filter(|k| k.swap.role == Role::Buyer && k.swap.stage == SolStage::WaitingForPayment)
+        .map(|k| (k.id.clone(), k.swap.to_pay))
+        .collect();
     for link in lists.links.links.iter_mut().filter(|l| l.owner == owner && l.cluster == env.cluster && !l.selling && !l.finished && l.taken.is_some()) {
-        let waiting = mine.as_array().into_iter().flatten().any(|i| i["offer"]["id"].as_i64() == Some(link.offer) && matches!(i["offer"]["state"].as_str(), Some("held" | "swapping")));
-        if !waiting {
+        let Some(&(_, to_pay)) = link.swap.as_ref().and_then(|s| ready.iter().find(|(id, _)| id == s)) else { continue };
+        let on_board = mine.as_array().into_iter().flatten().any(|i| i["offer"]["id"].as_i64() == Some(link.offer) && i["offer"]["state"].as_str() == Some("swapping"));
+        if !on_board {
             continue;
         }
+        // The swap's own amount, checked against the seller's lock.
+        link.to_pay = to_pay;
         let secret = match approved {
             Some(ok) => Some(ok.own_secret),
             None => match (approval::approved(env.dir, link.offer, link.orn, &link.wallet), opener) {
@@ -1303,11 +1304,20 @@ pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, appro
                 _ => advance(orien, env.sol, kept),
             }
         }
-        // An offer that ended keeps no approval.
-        for link in lists.links.links.iter().filter(|l| l.owner == owner && l.finished) {
-            if approval::approved(env.dir, link.offer, 0, &link.wallet).is_some() {
-                approval::forget(env.dir, link.offer);
-            }
+        // An offer that ended keeps no approval, and nothing else does
+        // either (1.x's `keep_only`): only offers and swaps still going, of
+        // any wallet here, and buy orders still being paid. Only after the
+        // board was read, so a failed read never wipes them.
+        if mine.is_array() {
+            let mut live: Vec<i64> = lists.links.links.iter().filter(|l| !l.finished).map(|l| l.offer).collect();
+            live.extend(lists.kept.iter().filter(|k| !k.swap.finished()).filter_map(|k| k.board));
+            live.extend(
+                super::load(env.dir)
+                    .iter()
+                    .filter(|o| !o.finished() && o.role == OrderRole::Buyer)
+                    .filter_map(|o| o.key_index.map(super::order_approval)),
+            );
+            approval::keep_only(env.dir, &live);
         }
         let items = mine.as_array().cloned().unwrap_or_default();
         let approved_offers: Vec<i64> = lists
@@ -1501,8 +1511,10 @@ pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine
             format!("This wallet's Solana balance is {} SOL short. Add it to this wallet's Solana address and this app pays by itself.", show_sol(link.auto.short_by))
         } else if link.auto.paid.is_some() {
             format!("{seller} Your SOL is paid from this wallet; nothing to do.")
-        } else {
+        } else if v.stage == "pay" {
             format!("{seller} Paying from your wallet; nothing to do.")
+        } else {
+            format!("{seller} Then this wallet pays by itself; nothing to do.")
         });
         // Nothing to send by hand: the box shows what the wallet pays, or,
         // when short, where to add SOL.

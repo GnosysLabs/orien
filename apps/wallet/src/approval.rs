@@ -69,11 +69,22 @@ fn read_cached(offer: i64) -> Option<String> {
     if let Some(known) = cache.get(&offer) {
         return known.clone();
     }
-    let password = security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, &offer.to_string())
-        .ok()
-        .and_then(|bytes| String::from_utf8(bytes).ok());
-    cache.insert(offer, password.clone());
-    password
+    // Only what the Keychain answered is kept: a read that failed (the
+    // Keychain locked, a prompt dismissed) is asked again next time rather
+    // than taken as "no password" for the rest of the run.
+    match security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, &offer.to_string()) {
+        Ok(bytes) => {
+            let password = String::from_utf8(bytes).ok();
+            cache.insert(offer, password.clone());
+            password
+        }
+        Err(error) if error.code() == -25300 => {
+            // errSecItemNotFound: there is none.
+            cache.insert(offer, None);
+            None
+        }
+        Err(_) => None,
+    }
 }
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]

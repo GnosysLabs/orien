@@ -541,14 +541,26 @@ fn step_mine(app: &AppHandle, generation: u64, owner: &str) -> Result<Mine> {
     let env = ctx.env();
     exchange::rescue(&env);
     let all = exchange::step_all(&env, &ledger, &owner, &ctx.profile.file)?;
-    // A wallet with no password opens without asking: look for stranded SOL
-    // now, and pay a buy order whose payment from this wallet didn't go.
+    // A wallet with no password opens without asking: look for stranded SOL now.
     if let Ok(wallet) = Wallet::open(&ctx.profile.file, None)
         && wallet.address() == ctx.profile.address
     {
         scan_quietly(&ctx, &owner, generation, &wallet);
-        let (_, own) = own_sol(&ctx.profile, &wallet);
-        for order in all.iter().filter(|o| o.self_pay && o.stage == OrderStage::Funding && (o.short_by > 0 || o.problem.is_some())) {
+    }
+    // A buy order paid from this wallet whose payment hasn't arrived: paid
+    // again (never twice: `pay_once` waits for one that can still land),
+    // with the approval kept when it was placed.
+    for order in all.iter().filter(|o| o.self_pay && o.stage == OrderStage::Funding && o.belongs_to(&owner, &ctx.profile.file)) {
+        let password = match order.key_index {
+            Some(index) => approval::approved(&ctx.profile.root, exchange::order_approval(index), 0, &ctx.profile.file),
+            None => None,
+        };
+        let password = password.or_else(|| Wallet::open(&ctx.profile.file, None).ok().map(|_| None));
+        if let Some(password) = password
+            && let Ok(wallet) = Wallet::open(&ctx.profile.file, password.as_deref())
+            && wallet.address() == ctx.profile.address
+        {
+            let (_, own) = own_sol(&ctx.profile, &wallet);
             let _ = exchange::pay_order(&env, &order.id, &own);
         }
     }
@@ -667,7 +679,7 @@ pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: S
             return Err("signed-out".into());
         }
         let filler = book.filler.ok_or("The Market has no order book open right now.")?;
-        let wallet = open_wallet(
+        let (wallet, used) = unlocked(
             app,
             generation,
             &ctx.profile,
@@ -693,6 +705,11 @@ pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: S
                 own: Some(own),
             },
         )?;
+        // Approved now for paying it from this wallet later, as for a take:
+        // a payment that didn't go is tried again by the steps unattended.
+        if let Some(index) = exchange::load(&ctx.profile.root).iter().find(|o| o.id == id).and_then(|o| o.key_index) {
+            approval::approve(&ctx.profile.root, exchange::order_approval(index), 0, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
+        }
         Ok(json!({ "id": id }))
     })
     .await
@@ -999,12 +1016,11 @@ pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String,
         let started = offers::take_offer(&ctx.env(), &owner, &ctx.profile.file, offer, units, &refund, &keys)?;
         // Approved at taking, as in 1.x: claiming the ORN later needs no prompt.
         approval::approve(&ctx.profile.root, started.offer, started.orn, &ctx.profile.file, used.as_ref().map(|p| p.as_str()));
-        // Paid from this wallet's own Solana balance in the same approved
-        // action, as in 1.x; too little there leaves the QR code and link.
-        let short = offers::pay_take(&ctx.env(), &own, started.offer, &owner).unwrap_or(0);
+        // Paid from this wallet's own Solana balance by the steps, as in
+        // 1.x: once the seller's ORN are locked and checked.
         Ok(TakeStarted {
-            paid_from_wallet: short == 0 && offers::paid(&ctx.env(), &owner, started.offer),
-            short_by: (short > 0).then(|| exchange::show_sol(short)),
+            paid_from_wallet: true,
+            short_by: None,
             id: offers::offer_id(started.offer),
             pay_address: started.pay_address,
             pay_link: started.pay_link,
