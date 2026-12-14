@@ -1,0 +1,185 @@
+<script lang="ts" module>
+  export type Prompt = {
+    id: number;
+    kind: 'password' | 'words' | 'backup';
+    title: string;
+    detail: string;
+    remember: boolean;
+    words: string[];
+  };
+  export type Reply = { secret: string; remember: boolean } | null;
+  export type PromptHost = {
+    next(after: number): Promise<Prompt | null>;
+    waiting(): Promise<number[]>;
+    answer(id: number, reply: Reply): Promise<void>;
+  };
+</script>
+
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import Eye from '@lucide/svelte/icons/eye';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
+  import LockKeyhole from '@lucide/svelte/icons/lock-keyhole';
+  import KeyRound from '@lucide/svelte/icons/key-round';
+  import Modal from '../components/Modal.svelte';
+  import { display } from '../preferences.svelte.ts';
+
+  /**
+   * Wallet passwords and recovery words, asked for by the native side
+   * (src-tauri/src/prompt.rs) and shown here in the wallet's own design.
+   * Prompts queue in order; the native caller waits for each answer.
+   */
+  let { host }: { host: PromptHost } = $props();
+  const { t, format } = display();
+
+  let queue = $state<Prompt[]>([]);
+  const prompt = $derived(queue[0]);
+  let secret = $state('');
+  let remember = $state(false);
+  let visible = $state(false);
+  let sending = $state(false);
+
+  const count = $derived(secret.trim() ? secret.trim().split(/\s+/).length : 0);
+  const ready = $derived(prompt?.kind === 'backup' || (prompt?.kind === 'words' ? count === 24 : secret.length > 0));
+
+  onMount(() => {
+    let alive = true;
+    void (async () => {
+      let after = 0;
+      while (alive) {
+        const next = await host.next(after).catch(() => undefined);
+        if (!alive) break;
+        if (next === undefined) { await new Promise(done => setTimeout(done, 1500)); continue; }
+        if (next) {
+          after = next.id;
+          queue = [...queue, next];
+        } else if (queue.length) {
+          // Nothing new: drop prompts the native side stopped waiting for.
+          const open = await host.waiting().catch(() => null);
+          if (open && alive) queue = queue.filter(item => open.includes(item.id) || item === prompt);
+        }
+      }
+    })();
+    return () => { alive = false; };
+  });
+
+  async function reply(answer: Reply) {
+    const current = prompt;
+    if (!current || sending) return;
+    sending = true;
+    try { await host.answer(current.id, answer).catch(() => {}); }
+    finally {
+      secret = ''; remember = false; visible = false; sending = false;
+      queue = queue.filter(item => item.id !== current.id);
+    }
+  }
+  const submit = () => { if (ready) void reply({ secret: prompt?.kind === 'backup' ? '' : secret, remember }); };
+  const cancel = () => void reply(null);
+</script>
+
+{#if prompt}
+  {#key prompt.id}
+    <Modal title={prompt.title} close={cancel} busy={sending} bare z={60} size={prompt.kind === 'backup' ? 'md' : 'sm'}
+      submit={prompt.kind === 'words' ? undefined : submit}>
+      <div class="prompt" class:wide={prompt.kind === 'backup'}>
+        <header>
+          <span class="glyph" aria-hidden="true">
+            {#if prompt.kind === 'password'}<LockKeyhole size={17}/>{:else}<KeyRound size={17}/>{/if}
+          </span>
+          <div>
+            <h2>{prompt.title}</h2>
+            <p>{prompt.detail}</p>
+          </div>
+        </header>
+
+        {#if prompt.kind === 'password'}
+          <div class="entry">
+            <input type={visible ? 'text' : 'password'} bind:value={secret} autocomplete="current-password"
+              spellcheck="false" aria-label={t('Wallet password')} placeholder={t('Wallet password')} disabled={sending} data-autofocus/>
+            <button class="eye" type="button" tabindex="-1" onclick={() => (visible = !visible)}
+              aria-label={t(visible ? 'Hide password' : 'Show password')} title={t(visible ? 'Hide password' : 'Show password')}>
+              {#if visible}<EyeOff size={16}/>{:else}<Eye size={16}/>{/if}
+            </button>
+          </div>
+          {#if prompt.remember}
+            <label class="remember">
+              <span>{t('Remember on this computer')}</span>
+              <input type="checkbox" class="switch" bind:checked={remember} disabled={sending}/>
+            </label>
+          {/if}
+        {:else if prompt.kind === 'words'}
+          <div class="entry words">
+            <textarea bind:value={secret} rows="4" spellcheck="false" autocomplete="off" autocapitalize="off"
+              aria-label={t('Recovery words')} disabled={sending} data-autofocus
+              onkeydown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submit(); } }}></textarea>
+            <span class="count" class:done={count === 24}>{format('{0} of 24 words', count)}</span>
+          </div>
+        {:else}
+          <ol class="grid">
+            {#each prompt.words as word, i (i)}
+              <li><span>{String(i + 1).padStart(2, '0')}</span>{word}</li>
+            {/each}
+          </ol>
+        {/if}
+
+        <footer>
+          <button type="button" class="cancel" onclick={cancel} disabled={sending}>{t('Cancel')}</button>
+          <button type="button" class="go" onclick={submit} disabled={!ready || sending}>
+            {prompt.kind === 'backup' ? t('I saved my words') : t('Continue')}
+          </button>
+        </footer>
+      </div>
+    </Modal>
+  {/key}
+{/if}
+
+<style>
+  .prompt { display: flex; flex-direction: column; min-height: 0; }
+  header { display: flex; gap: 14px; align-items: flex-start; padding: 24px 24px 20px; }
+  .glyph { flex: none; display: grid; place-items: center; width: 34px; height: 34px; margin-top: 1px;
+    border: 1px solid var(--divider); border-radius: 9px; color: var(--quiet); }
+  h2 { font-size: 16.5px; line-height: 1.3; font-weight: 640; letter-spacing: -.02em; }
+  header p { margin-top: 4px; color: var(--dim); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+
+  /* Edge-to-edge hairlines between bands; text keeps its padding. */
+  .entry, .remember, .grid, footer { border-top: 1px solid var(--divider); }
+  .entry { position: relative; display: flex; align-items: center; transition: background .15s; }
+  .entry:focus-within { background: var(--surface); }
+  .entry input, .entry textarea { flex: 1; min-width: 0; padding: 17px 24px; background: none; border: 0; border-radius: 0;
+    color: var(--ink); font: inherit; font-size: 15px; outline: none; }
+  .entry input { padding-right: 52px; letter-spacing: .02em; }
+  .entry input::placeholder { color: var(--dim); opacity: .7; letter-spacing: 0; }
+  .entry textarea { resize: none; line-height: 1.6; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13.5px; padding-bottom: 34px; }
+  .eye { position: absolute; right: 14px; display: grid; place-items: center; width: 30px; height: 30px; min-height: 30px; padding: 0;
+    border: 0; border-radius: 7px; background: none; color: var(--dim); }
+  .eye:hover { color: var(--ink); background: var(--surface-hover, var(--selected)); }
+  .count { position: absolute; right: 24px; bottom: 10px; color: var(--dim); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .count.done { color: var(--good); }
+
+  .remember { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 24px;
+    color: var(--quiet); font-size: 13px; cursor: pointer; }
+
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 0; list-style: none; }
+  .grid li { display: flex; align-items: baseline; gap: 9px; padding: 11px 14px; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 13.5px; color: var(--ink); border-bottom: 1px solid var(--divider); border-right: 1px solid var(--divider); user-select: text; }
+  .grid li:nth-child(4n) { border-right: 0; }
+  .grid li:nth-last-child(-n + 4) { border-bottom: 0; }
+  .grid li span { color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+  footer { display: grid; grid-template-columns: 1fr 1fr; }
+  footer button { min-height: 50px; border: 0; border-radius: 0; background: none; font: inherit; font-size: 14px; cursor: pointer; }
+  .cancel { color: var(--quiet); border-right: 1px solid var(--divider); }
+  .cancel:hover:enabled { color: var(--ink); background: var(--surface); }
+  .go { color: var(--ink); font-weight: 600; }
+  .go:hover:enabled { background: var(--surface); color: var(--accent); }
+  .go:disabled { opacity: .4; }
+
+  @media (max-width: 560px) {
+    .grid { grid-template-columns: repeat(2, 1fr); }
+    .grid li:nth-child(4n) { border-right: 1px solid var(--divider); }
+    .grid li:nth-child(2n) { border-right: 0; }
+    .grid li:nth-last-child(-n + 4) { border-bottom: 1px solid var(--divider); }
+    .grid li:nth-last-child(-n + 2) { border-bottom: 0; }
+    footer { padding-bottom: env(safe-area-inset-bottom); }
+  }
+</style>

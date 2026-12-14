@@ -166,5 +166,11 @@
   "The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.": "{2}. dönemde oran %{0} seviyesinden %{1} seviyesine çıkar. Staking o zaman yeniden başlar.",
   "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network cüzdan isteğini reddetti. Bağlantılarınızı kontrol etmek için yenileyin.",
   "Recovery phrase": "Kurtarma ifadesi",
-  "Waiting for approval…": "Onay bekleniyor…"
+  "Waiting for approval…": "Onay bekleniyor…",
+  "Remember on this computer": "Bu bilgisayarda hatırla",
+  "Show password": "Parolayı göster",
+  "Hide password": "Parolayı gizle",
+  "I saved my words": "Kelimelerimi kaydettim",
+  "{0} of 24 words": "24 kelimeden {0}",
+  "Recovery words": "Kurtarma kelimeleri"
 }

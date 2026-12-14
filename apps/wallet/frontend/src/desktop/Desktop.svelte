@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import WindowControls, { type DesktopWindow } from './WindowControls.svelte';
+  import PasswordPrompt, { type PromptHost } from './PasswordPrompt.svelte';
   import Lock from '@lucide/svelte/icons/lock-keyhole';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import Mark from '../components/Mark.svelte';
@@ -26,6 +27,12 @@
   const bridge = (window as Window & { __TAURI__?: Bridge }).__TAURI__;
   const mainWindow = bridge?.window?.getCurrentWindow();
   let frameless = $state(false);
+  // Native code asks for wallet passwords and recovery words through this.
+  const prompts: PromptHost | undefined = bridge && {
+    next: after => bridge.core.invoke('password_prompt', { after }),
+    waiting: () => bridge.core.invoke('password_waiting'),
+    answer: (id, reply) => bridge.core.invoke('password_answer', { id, reply }),
+  };
   const displayKey = 'orien-wallet-2-appearance';
   function preferences(): Partial<Preferences> {
     try { return JSON.parse(localStorage.getItem(displayKey) ?? '{}') ?? {}; }
@@ -404,6 +411,7 @@
 <div class="orien desktop" class:frameless data-theme={settings.theme} lang={settings.language}>
   {#if frameless && mainWindow}<WindowControls window={mainWindow}/>{/if}
   {#if !profile}<div class="drag" data-tauri-drag-region></div>{/if}
+  {#if prompts}<PasswordPrompt host={prompts}/>{/if}
   {#if profile}
     {@const account = controls.community && new Account(controls.community)}
     <Workspace bind:this={workspace} {controls} viewer={account?.you?.id} identity={account?.you} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}

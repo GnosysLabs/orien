@@ -166,5 +166,11 @@
   "The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.": "In tijdvak {2} stijgt het tarief van {0}% naar {1}%. Dan is staking weer mogelijk.",
   "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network heeft het walletverzoek afgewezen. Vernieuw de pagina om je koppelingen te controleren.",
   "Recovery phrase": "Herstelzin",
-  "Waiting for approval…": "Wachten op goedkeuring…"
+  "Waiting for approval…": "Wachten op goedkeuring…",
+  "Remember on this computer": "Onthouden op deze computer",
+  "Show password": "Wachtwoord tonen",
+  "Hide password": "Wachtwoord verbergen",
+  "I saved my words": "Ik heb mijn woorden bewaard",
+  "{0} of 24 words": "{0} van 24 woorden",
+  "Recovery words": "Herstelwoorden"
 }

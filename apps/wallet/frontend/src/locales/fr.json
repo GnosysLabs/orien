@@ -166,5 +166,11 @@
   "The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.": "Le taux passera de {0} % à {1} % à l’époque {2}. Le staking reprendra alors.",
   "Orien Network declined the wallet request. Refresh to check your links.": "Orien Network a rejeté la demande du portefeuille. Actualisez la page pour vérifier vos associations.",
   "Recovery phrase": "Phrase de récupération",
-  "Waiting for approval…": "En attente d’approbation…"
+  "Waiting for approval…": "En attente d’approbation…",
+  "Remember on this computer": "Mémoriser sur cet ordinateur",
+  "Show password": "Afficher le mot de passe",
+  "Hide password": "Masquer le mot de passe",
+  "I saved my words": "J’ai noté mes mots",
+  "{0} of 24 words": "{0} mots sur 24",
+  "Recovery words": "Mots de récupération"
 }

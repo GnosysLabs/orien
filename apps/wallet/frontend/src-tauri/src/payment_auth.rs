@@ -6,8 +6,6 @@ use zeroize::Zeroizing;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Remember {
     Never,
-    #[cfg(windows)]
-    Session,
     Device,
 }
 

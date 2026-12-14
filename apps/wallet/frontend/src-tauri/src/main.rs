@@ -61,6 +61,7 @@ mod money;
 mod payment_auth;
 mod payments;
 mod power;
+mod prompt;
 mod profile;
 mod rigs;
 #[allow(dead_code)]
@@ -75,8 +76,6 @@ mod stake;
 mod staking;
 mod transfers;
 mod wallets;
-#[cfg(windows)]
-mod windows_prompt;
 #[cfg(windows)]
 mod windows_unlock;
 
@@ -389,6 +388,9 @@ fn main() {
             apps::apps_request,
             unlock,
             auto_unlock,
+            prompt::password_prompt,
+            prompt::password_waiting,
+            prompt::password_answer,
             #[cfg(target_os = "linux")]
             linux_auth::install_linux_auth,
             wallets::setup::needs_setup,

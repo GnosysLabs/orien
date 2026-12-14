@@ -576,249 +576,60 @@ mod tests {
     }
 }
 
-// Passwords never travel through the webview, including in Live builds.
-pub fn wallet_password(app: &AppHandle, detail: String) -> Result<String> {
-    secure_input(app, "Wallet password", detail)
+// Password and recovery-word prompts are shown inside the wallet window
+// (prompt.rs). These run on worker threads and wait for the answer.
+pub fn wallet_password(_: &AppHandle, detail: String) -> Result<String> {
+    secure_input_as(crate::prompt::Kind::Password, "Wallet password", detail)
 }
 
-#[cfg(target_os = "macos")]
-pub fn secure_input(app: &AppHandle, title: &'static str, detail: String) -> Result<String> {
-    mac_input(app, title, detail, false).map(|(password, _)| password)
+pub fn secure_input(_: &AppHandle, title: &'static str, detail: String) -> Result<String> {
+    secure_input_as(crate::prompt::Kind::Password, title, detail)
 }
 
-// Only the native password confirmation and approved ORN payment dialog
-// can opt in. The webview cannot set this choice.
-#[cfg(target_os = "macos")]
-pub fn payment_password(app: &AppHandle, detail: String) -> Result<(String, Remember)> {
-    mac_input(app, "Wallet password", detail, true)
+pub fn recovery_words(_: &AppHandle, title: &'static str, detail: String) -> Result<String> {
+    secure_input_as(crate::prompt::Kind::Words, title, detail)
 }
 
-#[cfg(target_os = "macos")]
-pub fn confirm_password(app: &AppHandle) -> Result<(String, Remember)> {
-    mac_input(
-        app,
-        "Confirm wallet password",
-        "Enter the same password again.".into(),
-        true,
-    )
+/// Shows new recovery words to write down. Ok only after "I saved my words".
+pub fn show_words(_: &AppHandle, title: &'static str, detail: String, words: Vec<String>) -> Result<()> {
+    crate::prompt::ask(crate::prompt::Kind::Backup, title, detail, false, words).map(|_| ())
 }
 
-#[cfg(target_os = "macos")]
-fn mac_input(
-    app: &AppHandle,
-    title: &'static str,
-    detail: String,
-    payment: bool,
-) -> Result<(String, Remember)> {
-    use objc2::MainThreadOnly;
-    use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSSecureTextField};
-    use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
-
-    let (tx, rx) = std::sync::mpsc::sync_channel(1);
-    app.run_on_main_thread(move || {
-        let Some(mtm) = MainThreadMarker::new() else {
-            return;
-        };
-        let prompt = NSAlert::new(mtm);
-        prompt.setMessageText(&NSString::from_str(title));
-        prompt.setInformativeText(&NSString::from_str(&detail));
-        let input = NSSecureTextField::initWithFrame(
-            NSSecureTextField::alloc(mtm),
-            NSRect::new(NSPoint::new(0., 0.), NSSize::new(300., 24.)),
-        );
-        prompt.setAccessoryView(Some(&input));
-        prompt.window().setInitialFirstResponder(Some(&input));
-        prompt.addButtonWithTitle(&NSString::from_str("Continue"));
-        prompt.addButtonWithTitle(&NSString::from_str("Cancel"));
-        if payment {
-            prompt.setShowsSuppressionButton(true);
-            if let Some(button) = prompt.suppressionButton() {
-                button.setTitle(&NSString::from_str(
-                    "Remember password in Keychain for ORN payments",
-                ));
-                button.setState(0);
-            }
-        }
-        let answer = (prompt.runModal() == NSAlertFirstButtonReturn).then(|| {
-            let remember = payment
-                && prompt
-                    .suppressionButton()
-                    .is_some_and(|button| button.state() == 1);
-            (
-                input.stringValue().to_string(),
-                if remember {
-                    Remember::Device
-                } else {
-                    Remember::Never
-                },
-            )
-        });
-        input.setStringValue(&NSString::from_str(""));
-        let _ = tx.send(answer);
-    })
-    .map_err(|_| "cancelled")?;
-    rx.recv()
-        .ok()
-        .flatten()
-        .filter(|(s, _)| !s.is_empty())
-        .ok_or("cancelled")
+fn secure_input_as(kind: crate::prompt::Kind, title: &str, detail: String) -> Result<String> {
+    crate::prompt::ask(kind, title, detail, false, Vec::new()).map(|a| a.secret.to_string())
 }
 
-#[cfg(windows)]
-pub fn payment_password(app: &AppHandle, detail: String) -> Result<(String, Remember)> {
-    windows_input(
-        app,
+// Remembering is offered only where this computer can keep the password
+// (Keychain on Mac, Credential Manager on Windows).
+const CAN_REMEMBER: bool = cfg!(any(windows, target_os = "macos"));
+
+fn remembered(answer: crate::prompt::Answer) -> (String, Remember) {
+    let choice = if answer.remember {
+        Remember::Device
+    } else {
+        Remember::Never
+    };
+    (answer.secret.to_string(), choice)
+}
+
+pub fn payment_password(_: &AppHandle, detail: String) -> Result<(String, Remember)> {
+    crate::prompt::ask(
+        crate::prompt::Kind::Password,
         "Wallet password",
         detail,
-        crate::windows_prompt::Kind::Payment,
+        CAN_REMEMBER,
+        Vec::new(),
     )
+    .map(remembered)
 }
 
-#[cfg(windows)]
-pub fn confirm_password(app: &AppHandle) -> Result<(String, Remember)> {
-    windows_input(
-        app,
-        "Confirm wallet password",
-        "Enter the same password again.".into(),
-        crate::windows_prompt::Kind::Confirm,
-    )
-}
-
-#[cfg(target_os = "linux")]
-pub fn confirm_password(app: &AppHandle) -> Result<(String, Remember)> {
-    linux_dialog(
-        app,
-        "Confirm wallet password",
-        "Enter the same password again.".into(),
-        false,
-    )
-    .map(|password| (password, Remember::Never))
-}
-
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn confirm_password(_: &AppHandle) -> Result<(String, Remember)> {
-    Err("unavailable")
-}
-
-#[cfg(target_os = "linux")]
-pub fn payment_password(app: &AppHandle, detail: String) -> Result<(String, Remember)> {
-    linux_dialog(app, "Wallet password", detail, false).map(|password| (password, Remember::Never))
-}
-
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-pub fn payment_password(_: &AppHandle, _: String) -> Result<(String, Remember)> {
-    Err("unavailable")
-}
-
-#[cfg(windows)]
-pub fn secure_input(app: &AppHandle, title: &'static str, detail: String) -> Result<String> {
-    windows_dialog(app, title, detail, false)
-}
-
-#[cfg(windows)]
-pub fn windows_dialog(
-    app: &AppHandle,
-    title: &'static str,
-    detail: String,
-    backup: bool,
-) -> Result<String> {
-    use crate::windows_prompt::Kind;
-    windows_input(
-        app,
-        title,
-        detail,
-        if backup { Kind::Backup } else { Kind::Input },
+    crate::prompt::ask(
+        crate::prompt::Kind::Password,
+        "Confirm wallet password",
+        "Enter the same password again.".into(),
+        CAN_REMEMBER,
+        Vec::new(),
     )
-    .map(|(password, _)| password)
-}
-
-#[cfg(windows)]
-fn windows_input(
-    app: &AppHandle,
-    title: &'static str,
-    detail: String,
-    kind: crate::windows_prompt::Kind,
-) -> Result<(String, Remember)> {
-    let window = app.get_webview_window("main").ok_or("unavailable")?;
-    let (tx, rx) = std::sync::mpsc::sync_channel(1);
-    app.run_on_main_thread(move || {
-        let Ok(hwnd) = window.hwnd() else { return };
-        let _ = tx.send(crate::windows_prompt::show(hwnd.0, title, detail, kind));
-    })
-    .map_err(|_| "unavailable")?;
-    rx.recv().ok().flatten().ok_or("cancelled")
-}
-
-#[cfg(target_os = "linux")]
-pub fn secure_input(app: &AppHandle, title: &'static str, detail: String) -> Result<String> {
-    linux_dialog(app, title, detail, false)
-}
-
-// Run only on GTK's main thread. The webview receives neither the secret
-// typed into the masked entry nor the recovery words shown for backup.
-#[cfg(target_os = "linux")]
-pub fn linux_dialog(
-    app: &AppHandle,
-    title: &'static str,
-    detail: String,
-    backup: bool,
-) -> Result<String> {
-    use gtk::{Dialog, DialogFlags, Entry, InputPurpose, Label, ResponseType, prelude::*};
-    let window = app.get_webview_window("main").ok_or("unavailable")?;
-    let (tx, rx) = std::sync::mpsc::sync_channel(1);
-    app.run_on_main_thread(move || {
-        let Ok(parent) = window.gtk_window() else {
-            return;
-        };
-        let confirm = if backup {
-            "I saved my words"
-        } else {
-            "Continue"
-        };
-        let dialog = Dialog::with_buttons(
-            Some(title),
-            Some(&parent),
-            DialogFlags::MODAL | DialogFlags::DESTROY_WITH_PARENT,
-            &[
-                ("Cancel", ResponseType::Cancel),
-                (confirm, ResponseType::Ok),
-            ],
-        );
-        let area = dialog.content_area();
-        area.set_margin(18);
-        area.set_spacing(16);
-        let label = Label::new(Some(&detail));
-        label.set_line_wrap(true);
-        label.set_max_width_chars(56);
-        label.set_xalign(0.);
-        area.add(&label);
-        let entry = Entry::new();
-        if backup {
-            dialog.set_default_response(ResponseType::Cancel);
-        } else {
-            entry.set_visibility(false);
-            entry.set_input_purpose(InputPurpose::Password);
-            entry.set_activates_default(true);
-            area.add(&entry);
-            dialog.set_default_response(ResponseType::Ok);
-            entry.grab_focus();
-        }
-        dialog.show_all();
-        let answer = (dialog.run() == ResponseType::Ok).then(|| entry.text().to_string());
-        entry.set_text("");
-        label.set_text("");
-        dialog.close();
-        let _ = tx.send(answer);
-    })
-    .map_err(|_| "unavailable")?;
-    rx.recv()
-        .ok()
-        .flatten()
-        .filter(|s| backup || !s.is_empty())
-        .ok_or("cancelled")
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-pub fn secure_input(_: &AppHandle, _: &'static str, _: String) -> Result<String> {
-    Err("unavailable")
+    .map(remembered)
 }

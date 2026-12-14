@@ -454,7 +454,7 @@ pub(crate) fn manage_approval(
             .ok_or_else(|| "Could not remove the saved wallet password.".into());
     }
     let detail = if cfg!(windows) {
-        "Enter your wallet password once to save it in Windows Credential Manager. Other apps running as your Windows user could read this password."
+        "Enter your wallet password once to remember it on this computer for ORN payments."
     } else {
         "Enter your wallet password once to save it in Keychain. You’ll still approve each ORN payment with your Mac."
     };
@@ -654,12 +654,6 @@ pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Re
             && match choice {
                 Remember::Never => false,
                 Remember::Device => payment_auth::save(&task, &owner, &profile.file, &password),
-                #[cfg(windows)]
-                Remember::Session => {
-                    let mut state = crate::session(&task);
-                    state.check(generation).is_ok()
-                        && state.payment_unlock.keep(&owner, &profile.file, &password)
-                }
             };
         if !kept {
             warning =

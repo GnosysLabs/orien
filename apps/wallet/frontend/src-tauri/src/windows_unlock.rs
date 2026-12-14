@@ -25,6 +25,9 @@ impl Unlock {
         self.saved = None;
     }
 
+    // Nothing chooses an in-memory unlock since the in-app prompt (one
+    // "Remember" choice). Kept for the tests and the clearing paths.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn keep(&mut self, owner: &str, file: &Path, password: &str) -> bool {
         if self.owner != owner || password.is_empty() {
             return false;
