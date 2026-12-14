@@ -140,17 +140,74 @@ impl Snapshot {
     }
 }
 
+/// Set only by `scripts/mac.mjs --test`. A test build then keeps its own
+/// profile folder, command-line wallet and Keychain items, and never adds a
+/// login item or installs updates, so it can never read, change or prompt for
+/// the installed Orien Wallet's. Release builds leave it unset (release.sh
+/// refuses to run with it).
+pub const TEST_ID: Option<&str> = option_env!("ORIEN_TEST_ID");
+/// The installed wallet's profile folder name, shared with 1.x.
+const REAL_FOLDER: &str = "network.orien.wallet";
+/// The profile folder name under the system data folder.
+pub const FOLDER: &str = folder_for(TEST_ID);
+const fn folder_for(test: Option<&'static str>) -> &'static str {
+    match test {
+        Some(id) => id,
+        None => REAL_FOLDER,
+    }
+}
+/// A Keychain service name, kept apart for test builds.
+pub fn keychain(service: &str) -> String {
+    keychain_for(TEST_ID, service)
+}
+fn keychain_for(test: Option<&str>, service: &str) -> String {
+    match test {
+        Some(id) => format!("{id}/{service}"),
+        None => service.to_owned(),
+    }
+}
+/// Bundle ids that may only run as an isolated test build (`*.test`).
+pub fn is_test_identifier(identifier: &str) -> bool {
+    identifier.ends_with(".test") || identifier.contains(".test.")
+}
+/// Why this copy must not start, if its bundle id and build don't agree:
+/// a test build under any id but its own, or a `*.test` bundle that was
+/// built without ORIEN_TEST_ID (it would read the real wallet).
+pub fn identity_problem(test: Option<&str>, identifier: &str) -> Option<&'static str> {
+    match test {
+        Some(id) if id != identifier || !is_test_identifier(id) => {
+            Some("This test build has the wrong bundle id.")
+        }
+        None if is_test_identifier(identifier) => Some(
+            "This test copy was built without its own profile. Rebuild it with scripts/mac.mjs --test.",
+        ),
+        _ => None,
+    }
+}
+fn shared_file_for(
+    test: Option<&str>,
+    orien_home: Option<std::ffi::OsString>,
+    home: Option<std::ffi::OsString>,
+) -> Result<PathBuf> {
+    let cli = match test {
+        Some(id) => format!(".{id}"),
+        None => ".orien".to_owned(),
+    };
+    let home = orien_home
+        .filter(|_| test.is_none())
+        .map(PathBuf::from)
+        .or_else(|| home.map(|h| PathBuf::from(h).join(&cli)))
+        .ok_or("profile")?;
+    Ok(home.join("wallet"))
+}
+
 impl Profile {
     pub fn shared_file() -> Result<PathBuf> {
-        let home = std::env::var_os("ORIEN_HOME")
-            .map(PathBuf::from)
-            .or_else(|| {
-                std::env::var_os("HOME")
-                    .or_else(|| std::env::var_os("USERPROFILE"))
-                    .map(|h| PathBuf::from(h).join(".orien"))
-            })
-            .ok_or("profile")?;
-        Ok(home.join("wallet"))
+        shared_file_for(
+            TEST_ID,
+            std::env::var_os("ORIEN_HOME"),
+            std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")),
+        )
     }
 
     pub fn open(root: &Path, owner: Option<&str>) -> Result<Self> {
@@ -232,8 +289,12 @@ impl Profile {
                 file: path.to_owned(),
             });
         }
-        if owner.is_none() && wallets.is_empty() && settings.current.is_none()
-            && settings.wallets.is_empty() && settings.wallet.is_none() && !shared.exists()
+        if owner.is_none()
+            && wallets.is_empty()
+            && settings.current.is_none()
+            && settings.wallets.is_empty()
+            && settings.wallet.is_none()
+            && !shared.exists()
         {
             return Err("empty");
         }
@@ -435,6 +496,91 @@ impl Profile {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn test_builds_never_name_the_real_wallets_files() {
+        let id = Some("network.orien.wallet.test");
+        assert_eq!(folder_for(None), "network.orien.wallet");
+        assert_eq!(folder_for(id), "network.orien.wallet.test");
+        let services = [
+            concat!("network.orien.wallet2", ".orn"),
+            concat!("network.orien.wallet", ".vault"),
+        ];
+        for service in services {
+            assert_eq!(keychain_for(None, service), service);
+            let test = keychain_for(id, service);
+            assert!(test.starts_with("network.orien.wallet.test/"), "{test}");
+        }
+        let home = Some("/Users/someone".into());
+        assert_eq!(
+            shared_file_for(None, None, home.clone()).unwrap(),
+            PathBuf::from("/Users/someone/.orien/wallet")
+        );
+        assert_eq!(
+            shared_file_for(None, Some("/elsewhere".into()), home.clone()).unwrap(),
+            PathBuf::from("/elsewhere/wallet")
+        );
+        // ORIEN_HOME (the real command-line wallet) is ignored by a test build.
+        assert_eq!(
+            shared_file_for(id, Some("/Users/someone/.orien".into()), home).unwrap(),
+            PathBuf::from("/Users/someone/.network.orien.wallet.test/wallet")
+        );
+    }
+
+    #[test]
+    fn bundle_id_and_build_must_agree() {
+        let test = Some("network.orien.wallet.test");
+        assert!(identity_problem(None, "network.orien.wallet").is_none());
+        assert!(identity_problem(None, "network.orien.wallet2.live").is_none());
+        assert!(identity_problem(test, "network.orien.wallet.test").is_none());
+        // A test build under the real (or any other) id.
+        assert!(identity_problem(test, "network.orien.wallet").is_some());
+        assert!(identity_problem(test, "network.orien.wallet2.preview").is_some());
+        assert!(identity_problem(Some("network.orien.wallet"), "network.orien.wallet").is_some());
+        // A .test bundle compiled without ORIEN_TEST_ID would read the real
+        // profile: it must refuse to start.
+        assert!(identity_problem(None, "network.orien.wallet.test").is_some());
+    }
+
+    /// Every profile folder and Keychain name in the 2.0 sources goes through
+    /// FOLDER / keychain(), so a test build can't reach the real ones.
+    #[test]
+    fn no_hard_coded_profile_or_keychain_names() {
+        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut files = vec![here.join("../../src/biometric.rs")];
+        let mut dirs = vec![here.join("src")];
+        while let Some(dir) = dirs.pop() {
+            for entry in fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    files.push(path);
+                }
+            }
+        }
+        let banned = [
+            ".join(\"network.orien.wallet\")",
+            "\"network.orien.wallet.vault\"",
+            "\"network.orien.wallet2.orn\"",
+            "join(\".orien\")",
+            "SERVICE: &str = \"network.orien.wallet\"",
+        ];
+        for file in files {
+            let text = fs::read_to_string(&file).unwrap();
+            for (n, line) in text.lines().enumerate() {
+                let allowed = line.contains("keychain(\"") || line.contains("\\\"");
+                for bad in banned {
+                    assert!(
+                        allowed || !line.contains(bad),
+                        "{}:{}: use profile::FOLDER / profile::keychain(): {line}",
+                        file.display(),
+                        n + 1
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn selected_account_only_and_no_profile_changes() {

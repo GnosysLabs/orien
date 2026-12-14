@@ -19,7 +19,7 @@ pub(crate) fn login(app: &AppHandle) -> Result<Option<String>> {
         .path()
         .data_dir()
         .map_err(|_| "profile")?
-        .join("network.orien.wallet")
+        .join(crate::profile::FOLDER)
         .join("board.json");
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,

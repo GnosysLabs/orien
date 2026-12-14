@@ -315,6 +315,12 @@ async fn wallet_balances(
 }
 
 fn main() {
+    // scripts/mac.mjs checks a test build really has its own profile, without
+    // opening it.
+    if std::env::args().nth(1).as_deref() == Some("--test-id") {
+        println!("{}", profile::TEST_ID.unwrap_or(""));
+        return;
+    }
     // Started by Firefox for its extension: answer it and nothing else.
     if firefox::asked_by_firefox() {
         firefox::answer_firefox();
@@ -351,9 +357,20 @@ fn main() {
         .register_asynchronous_uri_scheme_protocol(apps::SCHEME, |ctx, request, responder| {
             apps::serve(ctx.app_handle(), ctx.webview_label(), request, responder)
         })
-        .plugin(tauri_plugin_autostart::Builder::new().args([login::QUIET]).build())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .args([login::QUIET])
+                .build(),
+        )
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
+            // A test build must run under its own bundle id, never the wallet's,
+            // and a *.test bundle must have been built as one.
+            if let Some(problem) =
+                profile::identity_problem(profile::TEST_ID, &app.config().identifier)
+            {
+                return Err(problem.into());
+            }
             device::start(app.handle());
             bridge::serve(app.handle().clone());
             if !tauri::is_dev() && app.config().identifier == "network.orien.wallet" {

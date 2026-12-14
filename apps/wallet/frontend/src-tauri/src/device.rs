@@ -30,7 +30,7 @@ pub fn root(app: &AppHandle) -> Result<PathBuf> {
         .path()
         .data_dir()
         .map_err(|_| "profile")?
-        .join("network.orien.wallet"))
+        .join(crate::profile::FOLDER))
 }
 
 fn path(app: &AppHandle) -> Result<PathBuf> {
@@ -310,6 +310,10 @@ pub async fn update(app: AppHandle, install: bool, generation: Option<u64>) -> R
 }
 
 async fn check_update(app: &AppHandle, install: bool, generation: Option<u64>) -> Result<Value> {
+    // A test build would install the real Orien Wallet over itself.
+    if crate::profile::TEST_ID.is_some() {
+        return Ok(json!({"current": true}));
+    }
     // Any newer release, 1.x or 2.x: the update key and the endpoint are the
     // same ones Wallet 1.x uses.
     let updater = app
