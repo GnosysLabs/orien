@@ -4,7 +4,7 @@
   import { amount, buyProblem, errorText, shown, sellQuote, validAddress } from '../../services/exchange.ts';
   import {
     bestBuy, bookUnit, crosses, effective, fillTotals, money as formatMoney, offerPrice, ornText, plainNumber, rateOf,
-    sellPlan, solFromTyped, totalSol, typedFromSol, unitsOf, type Money, type Row, type Side,
+    sellPlan, shareOf, solFromTyped, totalSol, typedFromSol, unitsOf, type Money, type Row, type Side,
   } from '../../services/market.ts';
   import { plain, toUnits } from '../../services/staking.ts';
   import { exchangeFailure, sample } from './copy.ts';
@@ -22,7 +22,6 @@
   let spend = $state('');
   let priceText = $state('');
   let ornTyped = $state('');
-  let percent = $state<number | null>(null);
   let picked = $state.raw<{ text: string; sol: number }>();
   let address = $state(untrack(() => own) ?? '');
   let password = $state('');
@@ -156,16 +155,14 @@
     const text = unit(row.price);
     priceText = text; picked = { text, sol: row.price };
     ornTyped = plainNumber(row.orn, 9);
-    percent = null;
   }
-  function choose(next: Side) { if (side === next) return; side = next; kind = next === 'buy' ? 'limit' : 'market'; percent = null; issue = ''; }
-  function setKind(next: 'market' | 'limit') { kind = next; percent = null; issue = ''; }
+  function choose(next: Side) { if (side === next) return; side = next; kind = next === 'buy' ? 'limit' : 'market'; issue = ''; }
+  function setKind(next: 'market' | 'limit') { kind = next; issue = ''; }
 
   const limit = $derived(buying ? Math.min(solHeld || Infinity, unitsOf(maxOrder) || Infinity) : ornHeld);
   const base = $derived(Number.isFinite(limit) ? limit : 0);
   const open = $derived(!buying ? ornHeld > 0 : kind === 'limit' ? base > 0 && priceSol > 0 : solHeld > 0);
   function apply(share: number) {
-    percent = share;
     if (buying && kind === 'market') {
       const sol = solHeld * share / 100, rate = rateOf(rates, money);
       spend = share ? String(money === 'sol' ? Math.floor(sol * 1e4) / 1e4 : Math.floor(sol * (rate ?? 0) * 100) / 100) : '';
@@ -173,6 +170,15 @@
       ornTyped = share ? plainNumber(Math.floor(base * share / 100 / priceSol * 1e4) / 1e4, 4) : '';
     } else ornTyped = share ? plainNumber(Math.floor(ornHeld * share / 100 * 1e4) / 1e4, 4) : '';
   }
+  // The share of what is held that the amount in the form comes to, when it is one of the buttons.
+  const percent = $derived.by(() => {
+    if (!open) return null;
+    if (buying && kind === 'market') {
+      const rate = rateOf(rates, money);
+      return shareOf(parseFloat(spend.replace(/,/g, '')), money === 'sol' ? solHeld : solHeld * (rate ?? 0), money === 'sol' ? 1e-4 : 0.01);
+    }
+    return shareOf(ornAmount, buying ? base / priceSol : ornHeld, 1e-4);
+  });
   const heldNote = $derived(buying
     ? (solHeld > 0 ? format('of your {0} SOL', plainNumber(solHeld, 4)) : format('Most {0} SOL', shown(maxOrder)))
     : ornBalance ? format('of your {0} ORN', ornText(ornHeld, settings.language, 4)) : '');
@@ -184,7 +190,7 @@
       if (buying) {
         const total = totalSol(priceSol, ornAmount)!;
         const made = await session.service.buy(plain(ornUnits!), plain(toUnits(total)!), (own ?? address).trim(), asking ? password : null);
-        password = ''; ornTyped = ''; percent = null;
+        password = ''; ornTyped = '';
         session.paying = made.id;
         await session.untilKnown(made.id);
         done([made.id]);
@@ -198,7 +204,7 @@
           if (!ids.length) throw error;
           issue = format('Sold {0} of {1} so far. {2}', ids.length, plan.length, exchangeFailure(errorText(error), t).text);
         }
-        password = ''; ornTyped = ''; percent = null;
+        password = ''; ornTyped = '';
         void session.refresh();
         if (!issue) done(ids);
       }
@@ -223,16 +229,16 @@
 
     {#if buying && kind === 'market'}
       <label class="field"><span>{format('Spend ({0})', code)}</span>
-        <input bind:value={spend} oninput={() => percent = null} inputmode="decimal" autocomplete="off" placeholder="0"/></label>
+        <input bind:value={spend} inputmode="decimal" autocomplete="off" placeholder="0"/></label>
     {/if}
     {#if kind === 'limit'}
       <label class="field"><span>{format('Price per ORN ({0})', code)}</span>
-        <input bind:value={priceText} oninput={() => { percent = null; }} inputmode="decimal" autocomplete="off" placeholder={placeholder}/></label>
+        <input bind:value={priceText} inputmode="decimal" autocomplete="off" placeholder={placeholder}/></label>
       {#if hint}<p class="hint">{hint}</p>{/if}
     {/if}
     {#if !(buying && kind === 'market')}
       <label class="field"><span>{t('Amount (ORN)')}</span>
-        <input bind:value={ornTyped} oninput={() => percent = null} inputmode="decimal" autocomplete="off" placeholder="0"/></label>
+        <input bind:value={ornTyped} inputmode="decimal" autocomplete="off" placeholder="0"/></label>
     {/if}
     {#if kind === 'limit'}
       <div class="field total"><span>{t('Total (SOL)')}</span><output>{limitSol ? plainNumber(Number(limitSol), 6) : '0'}</output></div>

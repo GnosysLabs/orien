@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Offer } from '../src/services/exchange.ts';
 import {
-  dayStats, pressure, stacked,
+  dayStats, pressure, shareOf, stacked,
   age, bestBuy, bookRows, candles, change, chartRange, crosses, effective, localTime, menu, mergeTrades, money, offerPrice,
   parseRates, parseSales, parseTrades, priceIn, sellPlan, solFromTyped, spread, totalSol, typedFromSol, type Trade,
 } from '../src/services/market.ts';
@@ -163,4 +163,17 @@ test('the last day: change, high, low and volume count only trades within 24 hou
   assert.equal(stats.change, 50);
   assert.deepEqual(dayStats([]), { change: null, high: null, low: null, orn: 0, sol: 0 });
   assert.equal(dayStats([at(5, 1)]).change, null);
+});
+
+test('a typed amount lights the quick share it equals, within one step of rounding, or none', () => {
+  assert.equal(shareOf(250, 1000, 1e-4), 25);
+  assert.equal(shareOf(249.9999, 1000, 1e-4), 25);
+  assert.equal(shareOf(1000, 1000, 1e-4), 100);
+  assert.equal(shareOf(333, 1000, 1e-4), null);
+  assert.equal(shareOf(0, 1000, 1e-4), null);
+  assert.equal(shareOf(NaN, 1000, 1e-4), null);
+  assert.equal(shareOf(5, 0, 1e-4), null);
+  assert.equal(shareOf(12.5, 25, 0.01), 50);
+  assert.equal(shareOf(12.49, 25, 0.01), 50);
+  assert.equal(shareOf(12.4, 25, 0.01), null);
 });

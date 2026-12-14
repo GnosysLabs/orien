@@ -157,13 +157,15 @@
 </section>
 
 <style>
-  section { display: flex; flex-direction: column; min-height: 0; height: 100%; font-variant-numeric: tabular-nums; }
-  header { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 22px; padding: 0 var(--gx); min-height: 42px; flex: none; border-bottom: 1px solid var(--divider); font-size: 12px; color: var(--dim); }
+  section { display: flex; flex-direction: column; min-height: 0; height: 100%; font-variant-numeric: tabular-nums; container-type: inline-size; }
+  @container (max-width: 560px) { .read .vol { display: none; } .read { gap: 0 10px; } header { gap: 4px 16px; } }
+  @container (max-width: 420px) { .read div:nth-child(2), .read div:nth-child(3) { display: none; } }
+  header { display: flex; align-items: center; gap: 4px 22px; overflow: hidden; padding: 0 var(--gx); min-height: 42px; flex: none; border-bottom: 1px solid var(--divider); font-size: 12px; color: var(--dim); }
   .frames { display: flex; gap: 16px; }
   .frames button { position: relative; min-height: 42px; font-size: 12px; font-weight: 490; color: var(--dim); }
   .frames button:hover, .frames button[aria-pressed=true] { color: var(--ink); }
   .frames button[aria-pressed=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
-  .read { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; font-size: 11.5px; }
+  .read { display: flex; gap: 0 14px; margin: 0; font-size: 11.5px; white-space: nowrap; }
   .read div { display: flex; gap: 5px; }
   .read dt { color: var(--dim); }
   .read dd { margin: 0; color: var(--quiet); }

@@ -159,6 +159,19 @@
     dt { font-size: 11.5px; }
     .tools { gap: 6px; padding: 0 14px 0 12px; }
   }
+  /* Narrower than this the chart would squeeze, so the book moves under it and
+     the ticket and trades keep their own column. */
+  @container (max-width: 1029px) {
+    main { overflow-y: auto; }
+    .trade { flex: none; grid-template-columns: minmax(0, 1fr) 300px; }
+    .left { display: flex; flex-direction: column; }
+    .upper { display: contents; }
+    .left > .panel { order: 3; }
+    .chart { flex: none; height: 400px; border-right: 0; border-bottom: 1px solid var(--stroke); }
+    .book { flex: none; height: 320px; border-bottom: 1px solid var(--stroke); }
+    .panel { flex: none; height: 280px; }
+    .trades { min-height: 380px; }
+  }
   @container (max-width: 820px) {
     .facts div { padding-left: clamp(14px, 1.8vw, 30px); }
     main { overflow-y: auto; }

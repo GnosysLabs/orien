@@ -328,3 +328,12 @@ export function age(at: number, now: number): Age {
   if (s < 86_400) return { kind: 'hours', n: Math.floor(s / 3600) };
   return { kind: 'date' };
 }
+
+/**
+ * Which of the quick shares (25, 50, 75, Max) an amount typed by hand equals, if
+ * any: the share of `whole`, rounded down to `step` as the buttons fill it.
+ */
+export function shareOf(typed: number, whole: number, step: number, shares: readonly number[] = [25, 50, 75, 100]): number | null {
+  if (!(typed > 0) || !(whole > 0) || !(step > 0)) return null;
+  return shares.find(share => Math.abs(typed - whole * share / 100) < step * 1.0001) ?? null;
+}
