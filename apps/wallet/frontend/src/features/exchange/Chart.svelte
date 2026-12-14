@@ -168,7 +168,7 @@
   .read.up dd { color: color-mix(in srgb, var(--good) 70%, var(--quiet)); }
   .read.down dd { color: color-mix(in srgb, var(--danger, #e5675d) 70%, var(--quiet)); }
   .read .vol dd { color: var(--quiet); }
-  .body { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; padding: 4px 0 0 var(--gx); }
+  .body { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; padding: 4px 0 0 0; }
   .canvas { flex: 1; min-height: 0; position: relative; align-self: stretch; }
   .canvas[hidden] { display: none; }
   .empty { margin: auto; padding: 20px 24px; text-align: center; color: var(--dim); font-size: 12.5px; line-height: 1.5; }
