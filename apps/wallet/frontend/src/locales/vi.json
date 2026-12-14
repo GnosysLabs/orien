@@ -1,7 +1,7 @@
 {
   "Remember wallet password": "Ghi nhớ mật khẩu ví",
   "Send ORN from “{0}” with just Touch ID or your Mac password.": "Gửi ORN từ “{0}” chỉ bằng Touch ID hoặc mật khẩu máy Mac.",
-  "Send ORN from “{0}” with just the Windows security prompt, even after restarting.": "Gửi ORN từ “{0}” chỉ cần xác nhận bảo mật của Windows, ngay cả sau khi khởi động lại.",
+  "Send ORN from “{0}” without typing your wallet password, even after restarting.": "Gửi ORN từ “{0}” mà không cần nhập mật khẩu ví, ngay cả sau khi khởi động lại.",
   "For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.": "Mật khẩu của “{0}” chỉ được lưu trong phiên này. Bật tùy chọn này để ghi nhớ mật khẩu sau khi khởi động lại.",
   "Refresh": "Làm mới",
   "Lock": "Khóa",

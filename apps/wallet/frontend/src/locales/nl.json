@@ -1,7 +1,7 @@
 {
   "Remember wallet password": "Walletwachtwoord onthouden",
   "Send ORN from “{0}” with just Touch ID or your Mac password.": "Verstuur ORN vanuit ‘{0}’ met alleen Touch ID of je Mac-wachtwoord.",
-  "Send ORN from “{0}” with just the Windows security prompt, even after restarting.": "Verstuur ORN vanuit ‘{0}’ met alleen de beveiligingsbevestiging van Windows, ook na opnieuw opstarten.",
+  "Send ORN from “{0}” without typing your wallet password, even after restarting.": "Verstuur ORN vanuit ‘{0}’ zonder je walletwachtwoord te typen, ook na opnieuw opstarten.",
   "For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.": "Het wachtwoord voor ‘{0}’ wordt alleen voor deze sessie onthouden. Schakel dit in om het ook na opnieuw opstarten te bewaren.",
   "Refresh": "Vernieuwen",
   "Lock": "Vergrendelen",
