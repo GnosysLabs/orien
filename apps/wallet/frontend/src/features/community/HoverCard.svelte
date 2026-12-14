@@ -92,7 +92,7 @@
 
 <style>
   .hover { position: fixed; z-index: 7; width: 320px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto;
-    padding: 14px 16px 16px; border: 1px solid var(--stroke); border-radius: 16px; background: var(--rail);
+    padding: 0; border: 1px solid var(--stroke); border-radius: 16px; background: var(--rail);
     box-shadow: 0 14px 44px #0005; overscroll-behavior: contain; }
   p { margin: 6px 0; color: var(--dim); font-size: 13px; }
 </style>

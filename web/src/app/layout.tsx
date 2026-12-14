@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Geist, Geist_Mono, Jost } from 'next/font/google'
 import { Analytics } from '@/components/Analytics'
 import { AskOrien } from '@/components/AskOrien'
+import { ExchangesModal } from '@/components/ExchangesModal'
 import { SiteI18n } from '@/components/SiteI18n'
 import { BottomNav, Header, Sidebar } from '@/components/Header'
 import { ScrollToTop } from '@/components/ScrollToTop'
@@ -208,6 +209,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SiteOnly>
           <BottomNav />
           <AskOrien />
+          <ExchangesModal />
         </SiteOnly>
       </body>
     </html>
