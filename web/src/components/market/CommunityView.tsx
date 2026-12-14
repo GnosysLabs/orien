@@ -333,8 +333,8 @@ function Happening({ post }: { post: Post }) {
           </p>
           <p className="mt-1 text-sm text-muted">
             That&apos;s {coinAmount(paid / ornAmount, coin)} (about {usdText(usd / ornAmount)}) for each ORN.{' '}
-            <Link href="/exchange/#history" className="font-semibold text-ink hover:underline">
-              See the Exchange
+            <Link href="#exchanges" className="font-semibold text-ink hover:underline">
+              See where ORN is listed
             </Link>
           </p>
         </div>

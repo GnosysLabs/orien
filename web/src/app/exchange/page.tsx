@@ -1,20 +1,9 @@
 import type { Metadata } from 'next'
-import { SwapBoard } from '@/components/market/SwapBoard'
-import { MarketBar } from '@/components/market/Shell'
-import { pageMeta } from '@/lib/seo'
+import { MovedTo } from '@/components/MovedTo'
 
-export const metadata: Metadata = pageMeta({
-  title: 'Exchange: buy and sell ORN with SOL',
-  description:
-    'Live ORN / SOL order book and price chart. Buy ORN with SOL, or sell ORN for SOL, directly with another person through a trustless swap in Orien Wallet that takes about a minute.',
-  path: '/exchange/',
-})
+export const metadata: Metadata = { title: 'Exchanges', robots: { index: false } }
 
-export default function ExchangePage() {
-  return (
-    <div className="mx-auto max-w-[1100px] pb-16">
-      <MarketBar />
-      <SwapBoard />
-    </div>
-  )
+/** The old Exchange page is gone: the list of exchanges is a pop-up now. */
+export default function ExchangeMovedPage() {
+  return <MovedTo href="/#exchanges" />
 }
