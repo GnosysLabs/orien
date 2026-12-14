@@ -25,6 +25,8 @@
   import { chime } from './rewards.ts';
   import ShopPay from './ShopPay.svelte';
   import { ornIssue } from './shopPay.ts';
+  import { haptic, phone } from '../../platform.ts';
+  import { tick } from 'svelte';
 
   let { narrow = false }: { narrow?: boolean } = $props();
   const f = feed();
@@ -34,6 +36,15 @@
   const now = $derived(new Intl.RelativeTimeFormat(settings.language, { numeric: 'auto', style: 'short' }).format(0, 'second'));
 
   const OWNED = 'Owned';
+  // iPhone: browse or try on, one at a time, instead of one long preview-first scroll.
+  let phoneTab = $state<'browse' | 'try'>('browse');
+  let shopRoot = $state<HTMLElement>();
+  function showPhoneTab(tab: 'browse' | 'try') {
+    if (phoneTab === tab) return;
+    phoneTab = tab;
+    haptic('select');
+    void tick().then(() => shopRoot?.scrollTo({ top: 0 }));
+  }
   let tab = $state('All');
   // What is being tried on, by slot: an item, or null for nothing there.
   let trying = $state<Partial<Record<Slot, string | null>>>({});
@@ -202,8 +213,16 @@
   function stopGift() { f.shopping = {}; trying = {}; }
 </script>
 
-<div class="shop" class:narrow>
-  <main>
+<div class="shop" class:narrow bind:this={shopRoot}>
+  {#if phone}
+    <div class="phone-tabs" role="tablist" aria-label={t('Rays shop')}>
+      <button role="tab" aria-selected={phoneTab === 'browse'} onclick={() => showPhoneTab('browse')}>{t('Browse')}</button>
+      <button role="tab" aria-selected={phoneTab === 'try'} onclick={() => showPhoneTab('try')}>
+        {t('Trying on')}{#if changes.length}<span class="count">{numbers.format(changes.length)}</span>{/if}
+      </button>
+    </div>
+  {/if}
+  <main class:phone-hidden={phone && phoneTab !== 'browse'}>
     <div class="band">
       <div class="balance">
         <Ray size={28}/>
@@ -317,7 +336,7 @@
     {/each}
   </main>
 
-  <aside>
+  <aside class:phone-hidden={phone && phoneTab !== 'try'}>
     {#if who}
       {@const bubble = bubbleOf(look)}
       {@const sign = emblemOf(look)}
@@ -518,10 +537,18 @@
     .tabs { gap: 14px; }
     .grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
   }
-  /* iPhone: one page that scrolls as a whole: the whole try-on first (post,
-     chat bubble and mini profile with the banner), then the items. A preview
-     boxed into part of the screen and scrolling on its own was cut off. */
+  /* iPhone: Browse and Trying on are separate modes, one tap each, rather than
+     one long scroll with the whole preview parked above the catalogue. */
   :global(.phone) .shop { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+  .phone-tabs { order: -2; flex: none; display: flex; position: sticky; top: 0; z-index: 3; background: var(--background);
+    border-bottom: 1px solid var(--stroke); }
+  .phone-tabs button { flex: 1; min-height: 48px; font-size: 14px; font-weight: 600; color: var(--dim);
+    border-bottom: 2px solid transparent; }
+  .phone-tabs button[aria-selected=true] { color: var(--ink); border-color: var(--accent); }
+  .phone-tabs .count { display: inline-grid; place-items: center; min-width: 19px; height: 19px; margin-left: 7px;
+    padding-inline: 5px; border-radius: 999px; background: color-mix(in oklab, var(--accent) 14%, transparent);
+    color: var(--accent); font-size: 11.5px; font-variant-numeric: tabular-nums; vertical-align: 1px; }
+  .phone-hidden { display: none !important; }
   :global(.phone) .shop > aside { order: -1; flex: none; }
   :global(.phone) .shop > main { flex: none; }
   :global(.phone) .shop > main, :global(.phone) .shop > aside { overflow: visible; max-height: none; }
