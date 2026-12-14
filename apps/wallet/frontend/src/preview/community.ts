@@ -2,6 +2,7 @@ import { cursor, type CommunityClient, type CommunityRequest, type Face, type No
   type Look, type Post, type Results, type Shop, type Social } from '../services/community.ts';
 import { items as catalog } from '../features/looks/looks.ts';
 import { ogLink, ogPicture } from './og.ts';
+import { squareGif, tallGif, wideGif } from './gif.ts';
 
 // Synthetic accounts, photos and receipts. This module never imports the
 // desktop entry and the standalone page still works under default-src 'none'.
@@ -64,17 +65,21 @@ export function sampleCommunity(
     reactions:[{emoji:'🔥',count:3,me:false,names:['jules','river','alex_m']},{emoji:'👏',count:1,me:false,names:['liam']}],
   });
   const posts: Post[] = [
+    // Feed pages run by id, so a newer sample still has the higher id.
+    make(105,5,'ORN straight to the moon', {gif:squareGif, rays:2, created:now-240}),
     first,
     make(104,3,'Send this to anyone who wants to start mining https://orien.network/try/', {link:ogLink, created:now-700}),
     make(99,3,'Where do you check your mining rewards first?', {
       poll:{options:[{text:'Wallet activity',votes:6},{text:'Explorer',votes:3},{text:'Community',votes:2}],total:11,closed:false,ends:now+45000,voted:null},
     }),
-    make(98,1,'My first ORN arrived at sunrise. #sunrise', {replies:1,rays:3,pictures:photos.length ? [{name:'sky0',width:900,height:420}] : []}),
-    make(97,4,'The view from the other side of the world. #sunrise', {pictures:photos.length ? [{name:'sky1'}] : []}),
+    make(98,1,'My first ORN arrived at sunrise. #sunrise', {replies:1,rays:3,pictures:photos.length ? [{name:'sky0',width:640,height:359}] : []}),
+    make(97,4,'The view from the other side of the world. #sunrise', {pictures:photos.length ? [{name:'sky1',width:640,height:640}] : []}),
     make(96,5,'Looking up a checkpoint? Try https://explorer.orien.network/ #explorer', {link:{url:'https://explorer.orien.network/',title:'Orien Explorer',description:'Browse checkpoints and validators.'}}),
     make(95,6,'A whole week! #mining', {quote:first}),
     make(94,7,'Buenos días a todos los mineros. #mining'),
     make(93,8,'What’s everyone working on this weekend?'),
+    make(92,4,'Me waiting for the next checkpoint', {gif:tallGif}),
+    make(91,6,'Mining rig at full speed', {gif:wideGif}),
   ];
   const replies: Post[] = [
     make(101,3,'Glad it worked! What was your longest streak before that?',{parent:100}),
@@ -191,7 +196,7 @@ export function sampleCommunity(
         pictures.set(name,r.data);
         return {name};
       }
-      case 'gifs': return {gifs:photos.map((url,i) => ({id:String(i),url,preview:url,width:300,height:200})),next:null};
+      case 'gifs': return {gifs:[squareGif, tallGif, wideGif],next:null};
       case 'publish': {
         const {body, parent, reply_to, quote, pictures, poll, gif} = r.post;
         const post = make(++next,1,body,{created:Math.floor(Date.now()/1000),parent,reply_to,

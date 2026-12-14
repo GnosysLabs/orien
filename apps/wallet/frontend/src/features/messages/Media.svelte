@@ -10,10 +10,13 @@
   } = $props();
   const { t } = display();
   const photos = $derived<Photo[]>((pictures ?? []).slice(0, 4).map(item => typeof item === 'string' ? { name: item } : item));
+  // A lone photo or GIF narrows to its own shape, so a tall one is never cropped.
+  const one = $derived(photos.length === 1 ? photos[0] : photos.length ? undefined : gif ?? undefined);
+  const ratio = $derived(one?.width && one.height ? one.width / one.height : undefined);
 </script>
 
 {#if photos.length}
-  <div class="media" class:multiple={photos.length > 1} class:split={photos.length > 2} class:three={photos.length === 3}>
+  <div class="media" class:multiple={photos.length > 1} class:split={photos.length > 2} class:three={photos.length === 3} class:fitted={!!ratio} style:--ratio={ratio}>
     {#each photos as photo, index}
       <button aria-label={t('Photos') + ' ' + (index + 1)}
         onclick={() => open({ kind: 'photo', files: photos.map(p => p.name), index })}>
@@ -22,7 +25,7 @@
     {/each}
   </div>
 {:else if gif}
-  <div class="media">
+  <div class="media" class:fitted={!!ratio} style:--ratio={ratio}>
     <Picture file={gif.url} load={picture} label="GIF" dimensions={gif}/>
     <span class="tag" aria-hidden="true">GIF</span>
   </div>
@@ -31,6 +34,7 @@
 <style>
   .media { position: relative; width: 100%; overflow: hidden; border-radius: 14px; background: var(--surface);
     --media-height: 520px; -webkit-mask-box-image: url('../../assets/chat-mask.svg') 40 fill / 30px stretch; }
+  .fitted { width: min(100%, calc(var(--media-height) * var(--ratio))); }
   .multiple { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; aspect-ratio: 16 / 9; }
   .split { grid-template-rows: repeat(2, minmax(0, 1fr)); }
   .three > :first-child { grid-row: span 2; }

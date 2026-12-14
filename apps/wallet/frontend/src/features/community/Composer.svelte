@@ -117,14 +117,15 @@
       </div>
     {/if}
     {#if draft.photos.length || draft.gif}
-      <div class="photos">
+      {@const single = draft.photos.length === 1 || !draft.photos.length}
+      <div class="photos" class:single style:--ratio={!single ? undefined : draft.gif ? draft.gif.width / draft.gif.height : draft.photos[0]!.ratio}>
         {#each draft.photos as photo, i}
-          <div><img src={photo.data} alt="Attachment"/>
+          <div><img src={photo.data} alt="Attachment" onload={e => { const img = e.currentTarget as HTMLImageElement; photo.ratio = img.naturalWidth / img.naturalHeight || undefined; }}/>
             <button class="icon" aria-label="Remove photo" onclick={() => draft.photos.splice(i, 1)}><X size={15}/></button>
           </div>
         {/each}
         {#if draft.gif}
-          <div><GifImage url={draft.gif.preview}/>
+          <div><GifImage url={draft.gif.preview} width={draft.gif.width} height={draft.gif.height}/>
             <button class="icon" aria-label="Remove GIF" onclick={() => draft.gif = undefined}><X size={15}/></button>
           </div>
         {/if}
