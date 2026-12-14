@@ -20,7 +20,7 @@
     {@const you = f.you}
     <button class="line name" onclick={() => f.profile(you.name)}>
       <Avatar name={you.name} file={you.picture} look={you.look} load={f.picture} size={38}/>
-      <div><strong use:named={you.look?.name}>{you.name}</strong><div class="muted">{you.verified ? t('Your profile') : 'No linked wallet yet'}</div></div>
+      <div><strong use:named={you.look}>{you.name}</strong><div class="muted">{you.verified ? t('Your profile') : 'No linked wallet yet'}</div></div>
     </button>
     <People person={you} counts={you.social}/>
     {#if you.stats}

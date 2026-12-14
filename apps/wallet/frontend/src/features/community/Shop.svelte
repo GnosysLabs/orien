@@ -11,7 +11,8 @@
   import Picture from '../messages/Picture.svelte';
   import Emblem from '../looks/Emblem.svelte';
   import Sample from '../looks/Sample.svelte';
-  import { bubbleOf, byId, emblemOf, items, named, slotName, slots, wear, type Item } from '../looks/looks.ts';
+  import Effect from '../looks/Effect.svelte';
+  import { bubbleOf, byId, effectOf, emblemOf, items, named, slotName, slots, tabs, wear, type Item } from '../looks/looks.ts';
   import { feed } from './feed.svelte.ts';
   import { chime } from './rewards.ts';
 
@@ -20,7 +21,7 @@
   const { t, settings } = display();
   const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
 
-  let tab = $state<Slot | 'all'>('all');
+  let tab = $state('All');
   // What is being tried on, by slot: an item, or null for nothing there.
   let trying = $state<Partial<Record<Slot, string | null>>>({});
   let hovering = $state<string>();
@@ -35,13 +36,18 @@
   const sold = $derived(new Map(shop?.items.map(i => [i.id, i]) ?? []));
   // Only what the server sells and this app can draw.
   const catalog = $derived(items.filter(i => sold.has(i.id)).map(i => ({ ...i, price: sold.get(i.id)!.price })));
-  const shown = $derived(tab === 'all' ? catalog : catalog.filter(i => i.slot === tab));
+  const shown = $derived(tab === 'All' ? catalog : catalog.filter(i => tabs.find(t => t.label === tab)?.slots.includes(i.slot)));
   const groups = $derived(shown.reduce((list, item) => {
     const last = list[list.length - 1];
     if (last?.slot === item.slot && last.group === item.group) last.items.push(item);
-    else list.push({ slot: item.slot, group: item.group, price: item.price, items: [item] });
+    else list.push({ slot: item.slot, group: item.group, items: [item] });
     return list;
-  }, [] as { slot: Slot; group: string; price: number; items: Item[] }[]));
+  }, [] as { slot: Slot; group: string; items: Item[] }[]));
+  // A group's price, or its range when its items cost different amounts.
+  function priced(group: { items: Item[] }) {
+    const prices = group.items.map(i => i.price), low = Math.min(...prices), high = Math.max(...prices);
+    return (low === high ? low : `${low} to ${high}`) + ' Rays';
+  }
 
   // The board doesn't carry your banner, so the preview reads it from your profile.
   let banner = $state<string | null>(null);
@@ -57,7 +63,7 @@
   const look = $derived(wear(base, trying));
   const preview = $derived(hovering ? wear(look, { [byId.get(hovering)!.slot]: hovering }) : look);
   const owns = (id: string) => !gift && !!sold.get(id)?.owned;
-  const changes = $derived(slots.map(s => s.slot)
+  const changes = $derived(slots
     .filter(slot => slot in trying && (look[slot] ?? null) !== (base?.[slot] ?? null))
     .map(slot => ({ slot, id: look[slot] ?? null })));
   const buying = $derived(changes.filter(c => c.id && !owns(c.id)).map(c => c.id!));
@@ -131,7 +137,7 @@
         <div class="for">
           <Gift size={15}/><span>For</span>
           <Avatar name={gift.name} file={gift.picture} look={gift.look} load={f.picture} size={24}/>
-          <strong use:named={gift.look?.name}>{gift.name}</strong>
+          <strong use:named={gift.look}>{gift.name}</strong>
           <button class="icon" aria-label="Stop gifting" title="Stop gifting" onclick={stopGift}><X size={14}/></button>
         </div>
       {:else if asking}
@@ -150,19 +156,19 @@
       <div class="notice" role="alert">{f.shopIssue}<button class="action" onclick={() => f.loadShop()}>{t('Try again')}</button></div>
     {/if}
     <div class="tabs" role="tablist">
-      {#each [{ slot: 'all' as const, label: 'All' }, ...slots] as entry}
-        <button role="tab" aria-selected={tab === entry.slot} onclick={() => tab = entry.slot}>{entry.label}</button>
+      {#each ['All', ...tabs.map(t => t.label)] as label}
+        <button role="tab" aria-selected={tab === label} onclick={() => tab = label}>{label}</button>
       {/each}
     </div>
     {#each groups as group (group.slot + group.group)}
       <h3 class="head">
-        <span>{tab === 'all' && group.slot !== 'emblem' ? slotName[group.slot] + ' · ' : ''}{group.group}</span>
-        <small>{shop?.free ? 'Free' : group.price + ' Rays'}</small>
+        <span>{tab === 'All' || tab === 'Names' ? slotName[group.slot] + ' · ' : ''}{group.group}</span>
+        <small>{shop?.free ? 'Free' : priced(group)}</small>
       </h3>
       <div class="grid">
         {#each group.items as item (item.id)}
           {@const on = (look[item.slot] ?? null) === item.id}
-          <button class="cell" aria-pressed={on} onclick={() => pick(item)}
+          <button class="cell" data-id={item.id} aria-pressed={on} onclick={() => pick(item)}
             onpointerenter={() => hovering = item.id} onpointerleave={() => { if (hovering === item.id) hovering = undefined; }}>
             <span class="sample">
               {#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}
@@ -180,12 +186,13 @@
     {#if who}
       {@const bubble = bubbleOf(preview)}
       {@const sign = emblemOf(preview)}
+      {@const effect = effectOf(preview)}
       <div class="title">
         <h3>{gift ? 'On ' + gift.name : 'Trying on'}</h3>
         <div class="grow"></div>
         {#if changes.length}<button class="link" onclick={() => trying = {}}>Reset</button>{/if}
         {#if !gift && Object.values(base ?? {}).some(Boolean)}
-          <button class="link" onclick={() => trying = { name: null, frame: null, bubble: null, emblem: null }}>Take all off</button>
+          <button class="link" onclick={() => trying = Object.fromEntries(slots.map(slot => [slot, null]))}>Take all off</button>
         {/if}
       </div>
       {#key party}
@@ -193,7 +200,7 @@
           <section class="post">
             <div class="line">
               <Avatar name={who.name} file={who.picture} look={preview} load={f.picture} size={35}/>
-              <span class="name crop" use:named={preview.name}>{who.name}</span>
+              <span class="name crop"><span use:named={preview}>{who.name}</span></span>
               <time class="muted">now</time>
             </div>
             <p>Seven days of mining without missing a checkpoint. ☀️</p>
@@ -201,15 +208,16 @@
           <section class="chat">
             <Avatar name={who.name} file={who.picture} look={preview} load={f.picture} size={28}/>
             <div>
-              <div class="byline" use:named={preview.name}>{who.name}</div>
+              <div class="byline"><span use:named={preview}>{who.name}</span></div>
               <div class="bubble {bubble?.class ?? ''}" style={bubble?.style}>gm everyone, look what I found in the shop</div>
             </div>
           </section>
           <section class="mini">
+            {#if effect}<Effect item={effect}/>{/if}
             <div class="cover">{#if who.banner}<Picture file={who.banner} load={f.picture}/>{/if}</div>
             <div class="face look-seat"><Avatar name={who.name} file={who.picture} look={preview} load={f.picture} size={58}/></div>
-            <h2><span use:named={preview.name}>{who.name}</span>{#if sign}<Emblem item={sign} size={20}/>{/if}</h2>
-            {#if sign}<small>{sign.label} · {sign.dates}</small>{/if}
+            <h2><span use:named={preview}>{who.name}</span>{#if sign}<Emblem item={sign} size={20}/>{/if}</h2>
+            {#if sign}<small>{sign.label}{sign.dates ? ' · ' + sign.dates : ''}</small>{/if}
           </section>
           {#if party}<div class="burst" aria-hidden="true">{#each Array(10) as _, i}<i style:--a="{i * 36}deg"><Ray size={14}/></i>{/each}</div>{/if}
         </div>
@@ -296,7 +304,7 @@
   .bubble { width: fit-content; max-width: 100%; background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px; font-size: 13.5px; }
   /* The skin being tried on wins over the plain bubble, as it does in chats. */
   .bubble:global(.look-bubble) { background: var(--skin); box-shadow: var(--skin-edge, none); }
-  .mini { padding-top: 0 !important; }
+  .mini { position: relative; padding-top: 0 !important; }
   .cover { height: 70px; margin-inline: calc(var(--gutter) * -1); overflow: hidden; background: linear-gradient(135deg, var(--selected), var(--panel)); }
   .face { margin-top: -29px; width: fit-content; border-radius: 50%; box-shadow: 0 0 0 4px var(--panel); line-height: 0; }
   .mini h2 { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 17px; }

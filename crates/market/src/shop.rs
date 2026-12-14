@@ -1,5 +1,6 @@
-//! The Rays shop: name colours, avatar frames, chat bubble skins and star
-//! sign emblems, bought with Rays and worn for everyone to see.
+//! The Rays shop: name colours, fonts and sizes, avatar frames, chat bubble
+//! skins, emblems and profile effects, bought with Rays and worn for everyone
+//! to see.
 //!
 //! Everything bought is kept for good, and can be worn or taken off any
 //! time. One item is worn in each slot. Anyone may buy an item for someone
@@ -42,8 +43,8 @@ pub const GIFTS_A_DAY: i64 = 5;
 /// rename can't hand the privilege to someone else.
 pub const FREE: [&str; 2] = ["cyph3r", "spaceface"];
 
-/// Where an item is worn.
-pub const SLOTS: [&str; 4] = ["name", "frame", "bubble", "emblem"];
+/// Where an item is worn. A name has three: its colour, font and size.
+pub const SLOTS: [&str; 7] = ["name", "font", "size", "frame", "bubble", "emblem", "effect"];
 
 pub struct Item {
     pub id: &'static str,
@@ -58,65 +59,85 @@ const fn item(id: &'static str, slot: &'static str, price: i64) -> Item {
 
 /// Everything on sale, in the order the shop shows it.
 pub const ITEMS: &[Item] = &[
-    // Name colours: solid, gradient, shimmering.
-    item("name-ember", "name", 60),
-    item("name-sunrise", "name", 60),
-    item("name-mint", "name", 60),
-    item("name-lagoon", "name", 60),
-    item("name-sky", "name", 60),
-    item("name-iris", "name", 60),
-    item("name-orchid", "name", 60),
-    item("name-rose", "name", 60),
-    item("name-coral", "name", 60),
-    item("name-pearl", "name", 60),
-    item("name-sage", "name", 60),
-    item("name-sand", "name", 60),
-    item("name-dawn", "name", 150),
-    item("name-lagoon-glass", "name", 150),
-    item("name-grove", "name", 150),
-    item("name-dusk", "name", 150),
-    item("name-solar", "name", 150),
-    item("name-glacier", "name", 150),
-    item("name-bloom", "name", 150),
-    item("name-nebula", "name", 150),
-    item("name-aurora", "name", 400),
-    item("name-ember-shimmer", "name", 400),
-    item("name-prism", "name", 400),
+    // Name colours: solid, gradient, metal, shimmering, neon and animated.
+    item("name-ember", "name", 60), item("name-sunrise", "name", 60), item("name-mint", "name", 60),
+    item("name-lagoon", "name", 60), item("name-sky", "name", 60), item("name-iris", "name", 60),
+    item("name-orchid", "name", 60), item("name-rose", "name", 60), item("name-coral", "name", 60),
+    item("name-pearl", "name", 60), item("name-sage", "name", 60), item("name-sand", "name", 60),
+    item("name-lime", "name", 60), item("name-gold", "name", 60), item("name-peach", "name", 60),
+    item("name-lilac", "name", 60), item("name-ice", "name", 60), item("name-cherry", "name", 60),
+    item("name-jade", "name", 60), item("name-cobalt", "name", 60), item("name-dawn", "name", 150),
+    item("name-lagoon-glass", "name", 150), item("name-grove", "name", 150), item("name-dusk", "name", 150),
+    item("name-solar", "name", 150), item("name-glacier", "name", 150), item("name-bloom", "name", 150),
+    item("name-nebula", "name", 150), item("name-sunset", "name", 150), item("name-tropic", "name", 150),
+    item("name-candy", "name", 150), item("name-citrus", "name", 150), item("name-deep-sea", "name", 150),
+    item("name-peach-fizz", "name", 150), item("name-mojito", "name", 150), item("name-twilight", "name", 150),
+    item("name-gold-leaf", "name", 300), item("name-chrome", "name", 300), item("name-rose-gold", "name", 300),
+    item("name-copper", "name", 300), item("name-aurora", "name", 400), item("name-ember-shimmer", "name", 400),
+    item("name-prism", "name", 400), item("name-ocean", "name", 400), item("name-candy-shimmer", "name", 400),
+    item("name-toxic", "name", 400), item("name-neon-pink", "name", 500), item("name-neon-lime", "name", 500),
+    item("name-neon-cyan", "name", 500), item("name-glitch", "name", 600), item("name-inferno", "name", 600),
+    item("name-plasma", "name", 600), item("name-holo", "name", 600), item("name-starlight", "name", 600),
+    // Name fonts.
+    item("font-orbitron", "font", 200), item("font-audiowide", "font", 200), item("font-michroma", "font", 200),
+    item("font-unbounded", "font", 200), item("font-arcade", "font", 200), item("font-terminal", "font", 200),
+    item("font-bungee", "font", 200), item("font-righteous", "font", 200), item("font-mono", "font", 200),
+    item("font-pacifico", "font", 200), item("font-caveat", "font", 200), item("font-graffiti", "font", 200),
+    item("font-playfair", "font", 200), item("font-cinzel", "font", 200), item("font-fraktur", "font", 200),
+    item("font-glitch", "font", 200),
+    // Bigger names.
+    item("size-larger", "size", 200), item("size-largest", "size", 500),
     // Avatar frames.
-    item("frame-sunlight", "frame", 80),
-    item("frame-mint", "frame", 80),
-    item("frame-iris", "frame", 80),
-    item("frame-rose", "frame", 80),
-    item("frame-hexagon", "frame", 150),
-    item("frame-notched", "frame", 150),
-    item("frame-orbit", "frame", 250),
-    item("frame-flare", "frame", 250),
-    item("frame-eclipse", "frame", 400),
-    item("frame-prism", "frame", 400),
+    item("frame-sunlight", "frame", 80), item("frame-mint", "frame", 80), item("frame-iris", "frame", 80),
+    item("frame-rose", "frame", 80), item("frame-sky", "frame", 80), item("frame-coral", "frame", 80),
+    item("frame-lime", "frame", 80), item("frame-gold", "frame", 80), item("frame-pearl", "frame", 80),
+    item("frame-orchid", "frame", 80), item("frame-dawn", "frame", 120), item("frame-lagoon", "frame", 120),
+    item("frame-dusk", "frame", 120), item("frame-grove", "frame", 120), item("frame-day-night", "frame", 120),
+    item("frame-mint-iris", "frame", 120), item("frame-bezel", "frame", 150), item("frame-segments", "frame", 150),
+    item("frame-crosshair", "frame", 150), item("frame-hexagon", "frame", 150), item("frame-notched", "frame", 150),
+    item("frame-octagon", "frame", 150), item("frame-diamond", "frame", 150), item("frame-shield", "frame", 150),
+    item("frame-seal", "frame", 150), item("frame-orbit", "frame", 250), item("frame-flare", "frame", 250),
+    item("frame-aurora", "frame", 250), item("frame-frost", "frame", 250), item("frame-neon", "frame", 250),
+    item("frame-toxic", "frame", 250), item("frame-eclipse", "frame", 400), item("frame-prism", "frame", 400),
+    item("frame-binary", "frame", 400), item("frame-pulsar", "frame", 400), item("frame-ringed", "frame", 400),
+    item("frame-halo", "frame", 400), item("frame-glitch", "frame", 400), item("frame-hex-prism", "frame", 400),
+    item("frame-black-hole", "frame", 800), item("frame-galaxy", "frame", 800), item("frame-inferno", "frame", 800),
+    item("frame-supernova", "frame", 1000),
     // Chat bubble skins.
-    item("bubble-grove", "bubble", 100),
-    item("bubble-lagoon", "bubble", 100),
-    item("bubble-ember", "bubble", 100),
-    item("bubble-iris", "bubble", 100),
-    item("bubble-edge", "bubble", 200),
-    item("bubble-halo", "bubble", 200),
-    item("bubble-graph", "bubble", 200),
-    item("bubble-lines", "bubble", 200),
-    item("bubble-sweep", "bubble", 400),
-    item("bubble-sunrise", "bubble", 400),
-    // Star sign emblems, on profiles.
-    item("sign-aries", "emblem", 100),
-    item("sign-taurus", "emblem", 100),
-    item("sign-gemini", "emblem", 100),
-    item("sign-cancer", "emblem", 100),
-    item("sign-leo", "emblem", 100),
-    item("sign-virgo", "emblem", 100),
-    item("sign-libra", "emblem", 100),
-    item("sign-scorpio", "emblem", 100),
-    item("sign-sagittarius", "emblem", 100),
-    item("sign-capricorn", "emblem", 100),
-    item("sign-aquarius", "emblem", 100),
-    item("sign-pisces", "emblem", 100),
+    item("bubble-grove", "bubble", 100), item("bubble-lagoon", "bubble", 100), item("bubble-ember", "bubble", 100),
+    item("bubble-iris", "bubble", 100), item("bubble-rose", "bubble", 100), item("bubble-sky", "bubble", 100),
+    item("bubble-gold", "bubble", 100), item("bubble-orchid", "bubble", 100), item("bubble-coral", "bubble", 100),
+    item("bubble-slate", "bubble", 100), item("bubble-dawn", "bubble", 150), item("bubble-lagoon-glass", "bubble", 150),
+    item("bubble-dusk", "bubble", 150), item("bubble-grove-glow", "bubble", 150), item("bubble-sunset", "bubble", 150),
+    item("bubble-mint-ice", "bubble", 150), item("bubble-edge", "bubble", 200), item("bubble-halo", "bubble", 200),
+    item("bubble-graph", "bubble", 200), item("bubble-lines", "bubble", 200), item("bubble-dots", "bubble", 200),
+    item("bubble-scanlines", "bubble", 200), item("bubble-zigzag", "bubble", 200),
+    item("bubble-starfield", "bubble", 200), item("bubble-checker", "bubble", 200), item("bubble-sweep", "bubble", 400),
+    item("bubble-sunrise", "bubble", 400), item("bubble-aurora", "bubble", 400), item("bubble-neon", "bubble", 400),
+    item("bubble-rainbow", "bubble", 400), item("bubble-twinkle", "bubble", 400),
+    item("bubble-data-rain", "bubble", 400), item("bubble-lava", "bubble", 400), item("bubble-galaxy", "bubble", 800),
+    item("bubble-holo", "bubble", 800), item("bubble-gold-leaf", "bubble", 800),
+    // Emblems on profiles: star signs, planets, elements, solids, animated ones.
+    item("sign-aries", "emblem", 100), item("sign-taurus", "emblem", 100), item("sign-gemini", "emblem", 100),
+    item("sign-cancer", "emblem", 100), item("sign-leo", "emblem", 100), item("sign-virgo", "emblem", 100),
+    item("sign-libra", "emblem", 100), item("sign-scorpio", "emblem", 100), item("sign-sagittarius", "emblem", 100),
+    item("sign-capricorn", "emblem", 100), item("sign-aquarius", "emblem", 100), item("sign-pisces", "emblem", 100),
+    item("planet-sun", "emblem", 100), item("planet-moon", "emblem", 100), item("planet-mercury", "emblem", 100),
+    item("planet-venus", "emblem", 100), item("planet-mars", "emblem", 100), item("planet-jupiter", "emblem", 100),
+    item("planet-saturn", "emblem", 100), item("planet-uranus", "emblem", 100), item("planet-neptune", "emblem", 100),
+    item("planet-pluto", "emblem", 100), item("element-fire", "emblem", 80), item("element-water", "emblem", 80),
+    item("element-air", "emblem", 80), item("element-earth", "emblem", 80), item("solid-tetrahedron", "emblem", 150),
+    item("solid-cube", "emblem", 150), item("solid-octahedron", "emblem", 150),
+    item("solid-dodecahedron", "emblem", 150), item("solid-icosahedron", "emblem", 150),
+    item("solid-merkaba", "emblem", 150), item("living-orbit", "emblem", 300), item("living-pulsar", "emblem", 300),
+    item("living-comet", "emblem", 300), item("living-eclipse", "emblem", 300),
+    // Profile effects, over the top of a profile.
+    item("effect-snowfall", "effect", 300), item("effect-confetti", "effect", 300),
+    item("effect-petals", "effect", 300), item("effect-fireflies", "effect", 400), item("effect-embers", "effect", 400),
+    item("effect-starfall", "effect", 400), item("effect-data-rain", "effect", 400),
+    item("effect-aurora", "effect", 500), item("effect-sunbeams", "effect", 500),
+    item("effect-ray-shower", "effect", 500), item("effect-warp", "effect", 800),
+
 ];
 
 pub fn find(id: &str) -> Option<&'static Item> {
@@ -442,8 +463,20 @@ mod tests {
             assert!(seen.insert(item.id), "{} twice", item.id);
             assert!(SLOTS.contains(&item.slot));
             assert!(item.price > 0);
+            assert!(item.id.starts_with(match item.slot {
+                "name" => "name-",
+                "font" => "font-",
+                "size" => "size-",
+                "frame" => "frame-",
+                "bubble" => "bubble-",
+                "emblem" => "",
+                _ => "effect-",
+            }));
         }
-        assert_eq!(ITEMS.iter().filter(|i| i.slot == "emblem").count(), 12);
+        assert_eq!(ITEMS.iter().filter(|i| i.id.starts_with("sign-")).count(), 12);
+        for slot in SLOTS {
+            assert!(ITEMS.iter().any(|i| i.slot == slot), "nothing for {slot}");
+        }
     }
 
     #[test]
@@ -463,6 +496,24 @@ mod tests {
         store.shop_wear(maya, "frame", Some("frame-eclipse")).unwrap();
         assert!(store.shop_wear(maya, "frame", Some("frame-prism")).is_err(), "not owned");
         assert!(store.shop_wear(maya, "name", Some("frame-eclipse")).is_err(), "wrong slot");
+    }
+
+    #[test]
+    fn a_name_wears_its_colour_font_and_size_together() {
+        let store = Store::in_memory().unwrap();
+        let maya = signed_up(&store, "maya");
+        give(&store, maya, 1300);
+        for id in ["name-neon-pink", "font-orbitron", "size-larger", "effect-snowfall"] {
+            store.shop_buy(maya, id, None, now()).unwrap();
+        }
+        assert_eq!(
+            store.look(maya).unwrap(),
+            json!({ "name": "name-neon-pink", "font": "font-orbitron", "size": "size-larger", "effect": "effect-snowfall" })
+        );
+        assert_eq!(store.shop(maya).unwrap()["balance"], 100.0);
+        assert!(store.shop_wear(maya, "font", Some("size-larger")).is_err(), "wrong slot");
+        store.shop_wear(maya, "size", None).unwrap();
+        assert!(store.look(maya).unwrap().get("size").is_none());
     }
 
     #[test]

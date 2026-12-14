@@ -436,7 +436,7 @@ impl Request {
                 ("POST", "me/shop/buy".into(), json!({"item":item,"to":to}))
             }
             Wear { slot, item }
-                if matches!(slot.as_str(), "name" | "frame" | "bubble" | "emblem")
+                if matches!(slot.as_str(), "name" | "font" | "size" | "frame" | "bubble" | "emblem" | "effect")
                     && item.as_deref().is_none_or(shop_item) =>
             {
                 (

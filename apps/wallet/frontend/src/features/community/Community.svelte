@@ -14,7 +14,8 @@
   import { FeedState, setFeed, type FeedMemory } from './feed.svelte.ts';
   import Avatar from '../messages/Avatar.svelte';
   import Emblem from '../looks/Emblem.svelte';
-  import { emblemOf, named } from '../looks/looks.ts';
+  import Effect from '../looks/Effect.svelte';
+  import { effectOf, emblemOf, named } from '../looks/looks.ts';
   import Shop from './Shop.svelte';
   import Picture from '../messages/Picture.svelte';
   import Search from './Search.svelte';
@@ -130,7 +131,8 @@
               <div class="portrait look-seat">
                 <Avatar name={person.name} file={person.picture} look={person.look} size={person.banner ? 76 : 52} load={f.picture}/>
               </div>
-              <h2><span use:named={person.look?.name}>{person.name}</span>{#if emblemOf(person.look)}<Emblem item={emblemOf(person.look)!} size={person.banner ? 30 : 24}/>{/if}</h2>
+              <h2><span use:named={person.look}>{person.name}</span>{#if emblemOf(person.look)}<Emblem item={emblemOf(person.look)!} size={person.banner ? 30 : 24}/>{/if}</h2>
+              {#if effectOf(person.look)}<Effect item={effectOf(person.look)!}/>{/if}
             </div>
           {/if}
           <div class="stream">

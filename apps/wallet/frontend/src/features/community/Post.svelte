@@ -65,7 +65,7 @@
       <button aria-label={name} data-mp-name={name} data-mp-id={person.id} onclick={() => f.dialog = {kind:'card', name}}>
         <Avatar {name} file={person.picture} look={person.look} load={f.picture} size={small ? 26 : 35}/>
       </button>
-      <button class="name crop" data-mp-name={name} data-mp-id={person.id} onclick={() => f.profile(name)}><span use:named={person.look?.name}>{name}</span></button>
+      <button class="name crop" data-mp-name={name} data-mp-id={person.id} onclick={() => f.profile(name)}><span use:named={person.look}>{name}</span></button>
     {:else}
       <Avatar {name} kind="room"/>
       <div><strong>{headlines[p.kind] || name}</strong><div class="muted">{name}</div></div>
