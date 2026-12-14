@@ -128,6 +128,14 @@ pub fn approved(dir: &Path, offer: i64, orn: u64, wallet: &Path) -> Option<Optio
     Some(approved.password)
 }
 
+/// What unlocks `wallet` by any approval still kept for it, if one is:
+/// for the wallet's own upkeep while the person has an exchange action
+/// going (finding SOL left at its own addresses and sending it home).
+pub fn any_for(dir: &Path, wallet: &Path) -> Option<Option<String>> {
+    let (offer, approved) = load(dir).into_iter().find(|(_, a)| a.wallet == wallet)?;
+    self::approved(dir, offer, approved.orn, wallet)
+}
+
 /// Erases `offer`'s approval.
 pub fn forget(dir: &Path, offer: i64) {
     let mut all = load(dir);

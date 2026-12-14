@@ -25,6 +25,24 @@ pub struct Told {
     pub withdrawn_here: Vec<i64>,
 }
 
+/// How often what still needs the person is said again.
+const REPEAT: u64 = 600;
+
+/// A total for an alert: thousands separated, no trailing zeros.
+fn amount(value: f64, places: usize) -> String {
+    let text = format!("{value:.places$}");
+    let text = if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.').to_string() } else { text };
+    let (whole, part) = text.split_once('.').map_or((text.as_str(), None), |(w, p)| (w, Some(p)));
+    let mut grouped = String::new();
+    for (i, c) in whole.chars().enumerate() {
+        if i > 0 && (whole.len() - i) % 3 == 0 {
+            grouped.push(',');
+        }
+        grouped.push(c);
+    }
+    part.map_or(grouped.clone(), |p| format!("{grouped}.{p}"))
+}
+
 fn number(text: &str) -> f64 {
     text.replace(',', "").trim().parse().unwrap_or(0.0)
 }
@@ -47,7 +65,9 @@ fn why(v: &View) -> String {
 pub fn news(told: &mut Told, rows: &[View], board_read: bool, first: bool, now: u64) -> Vec<String> {
     let mut out = Vec::new();
     let mut say = |told: &mut Told, key: String, text: String| {
-        if told.said.contains_key(&key) {
+        // What still needs the person is said again every 10 minutes, as 1.x.
+        let again = (key.starts_with("approve:") || key.starts_with("short:")) && told.said.get(&key).is_some_and(|at| now.saturating_sub(*at) >= REPEAT);
+        if told.said.contains_key(&key) && !again {
             return;
         }
         told.said.insert(key, now);
@@ -55,6 +75,7 @@ pub fn news(told: &mut Told, rows: &[View], board_read: bool, first: bool, now: 
             out.push(text);
         }
     };
+    let mut bought: Vec<(f64, f64)> = Vec::new();
     for v in rows {
         let offer = v.kind == "offer";
         // Someone took this wallet's offer to sell.
@@ -63,7 +84,8 @@ pub fn news(told: &mut Told, rows: &[View], board_read: bool, first: bool, now: 
             && let Some(id) = v.offer
             && matches!(v.stage, "approve" | "locking" | "reply" | "paying" | "claiming")
         {
-            let taken = format!("Someone took your offer to sell {} ORN.", v.orn);
+            let who = v.other.as_deref().unwrap_or("Someone");
+            let taken = format!("{who} took your offer to sell {} ORN.", v.orn);
             let text = if v.needs_approval {
                 format!("{taken} Open Orien Wallet and approve to lock your ORN for them.")
             } else {
@@ -78,7 +100,14 @@ pub fn news(told: &mut Told, rows: &[View], board_read: bool, first: bool, now: 
                     ("buy", true) if v.stage_text.as_deref().is_some_and(|t| t.contains("SOL went back")) => {
                         "Your SOL went back to your Solana balance.".to_string()
                     }
-                    ("buy", true) => format!("Swap done: {} ORN are in your wallet.", v.orn),
+                    ("buy", true) => {
+                        // Several offers bought at once (one market order) are told as one.
+                        if !told.said.contains_key(&format!("done:{}", v.id)) {
+                            bought.push((number(&v.orn), number(&v.sol)));
+                            told.said.insert(format!("done:{}", v.id), now);
+                        }
+                        continue;
+                    }
                     _ => format!("Your buy order is filled: {} ORN are in your wallet.", v.orn),
                 };
                 say(told, format!("done:{}", v.id), text);
@@ -127,6 +156,10 @@ pub fn news(told: &mut Told, rows: &[View], board_read: bool, first: bool, now: 
         }
         told.withdrawn_here.retain(|id| now_open.contains_key(id));
         told.open = now_open;
+    }
+    if !bought.is_empty() && !first {
+        let (orn, sol) = bought.iter().fold((0.0, 0.0), |(o, s), (a, b)| (o + a, s + b));
+        out.push(format!("Bought {} ORN for {} SOL. They're in your wallet.", amount(orn, 4), amount(sol, 6)));
     }
     // Forgotten after a month.
     told.said.retain(|_, at| now.saturating_sub(*at) < 30 * 24 * 3600);
@@ -237,6 +270,39 @@ mod tests {
         let said = news(&mut told, &[v.clone()], true, false, 100);
         assert_eq!(said, vec!["Open Orien Wallet and approve to lock the 1,000 ORN you sold.".to_string()]);
         assert!(news(&mut told, &[v], true, false, 110).is_empty(), "once");
+    }
+
+    #[test]
+    fn what_needs_the_person_is_said_again_every_ten_minutes() {
+        let mut told = Told { said: BTreeMap::from([("x".into(), 1)]), ..Default::default() };
+        let mut v = row("sale-2", "book", "sell", "locking", None);
+        v.needs_approval = true;
+        assert_eq!(news(&mut told, &[v.clone()], true, false, 1000).len(), 1);
+        assert!(news(&mut told, &[v.clone()], true, false, 1000 + 599).is_empty());
+        assert_eq!(news(&mut told, &[v], true, false, 1000 + 600).len(), 1, "again after 10 minutes");
+    }
+
+    #[test]
+    fn several_offers_bought_at_once_are_told_as_one_purchase() {
+        let mut told = Told { said: BTreeMap::from([("x".into(), 1)]), ..Default::default() };
+        let done = |id: &str, orn: &str, sol: &str| {
+            let mut v = row(id, "offer", "buy", "done", Some(1));
+            v.orn = orn.into();
+            v.sol = sol.into();
+            v.finished = true;
+            v
+        };
+        let said = news(&mut told, &[done("a", "1,000", "0.5"), done("b", "250.5", "0.125")], true, false, 100);
+        assert_eq!(said, vec!["Bought 1,250.5 ORN for 0.625 SOL. They're in your wallet.".to_string()]);
+        assert!(news(&mut told, &[done("a", "1,000", "0.5")], true, false, 110).is_empty(), "once");
+    }
+
+    #[test]
+    fn a_taken_offer_names_who_took_it() {
+        let mut told = Told { said: BTreeMap::from([("x".into(), 1)]), ..Default::default() };
+        let mut v = row("offer-9", "offer", "sell", "locking", Some(9));
+        v.other = Some("spaceface".into());
+        assert!(news(&mut told, &[v], true, false, 100)[0].starts_with("spaceface took your offer"));
     }
 
     #[test]

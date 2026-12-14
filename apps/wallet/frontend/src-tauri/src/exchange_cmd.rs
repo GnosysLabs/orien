@@ -563,17 +563,50 @@ pub async fn exchange_mine(app: AppHandle, generation: u64, owner: String) -> Re
 /// One step of everything this wallet has on the exchange, and what to tell
 /// the person about it.
 fn step_mine(app: &AppHandle, generation: u64, owner: &str) -> Result<Mine> {
+    let ctx = context(app, generation, owner)?;
+    *LAST_OWNER.lock().unwrap_or_else(|e| e.into_inner()) = Some(owner.to_string());
+    step_with(app, ctx, generation, owner)
+}
+
+/// The wallet last open here, stepped on while the app is locked (1.x went
+/// on with swaps and refunds in the background): nothing is signed but by
+/// approvals the person already gave.
+static LAST_OWNER: Mutex<Option<String>> = Mutex::new(None);
+
+fn step_locked(app: &AppHandle, owner: &str) -> Result<Mine> {
+    use tauri::Manager;
+    let root = app.path().data_dir().map_err(|_| "profile")?.join(crate::profile::FOLDER);
+    let profile = Profile::open(&root, Some(owner)).map_err(|_| "The selected wallet is no longer available.".to_string())?;
+    let cluster = exchange::cluster();
+    let ctx = Context { market: Session(Network::new(app).map_err(str::to_string)?), sol: exchange::solana_for(cluster), cluster, profile };
+    step_with(app, ctx, u64::MAX, owner)
+}
+
+fn step_with(app: &AppHandle, ctx: Context, generation: u64, owner: &str) -> Result<Mine> {
     LAST_STEP.store(exchange::now(), std::sync::atomic::Ordering::Relaxed);
     let owner = owner.to_string();
-    let ctx = context(app, generation, &owner)?;
     let client = ctx.profile.client();
     client.follow();
     let ledger = Ledger::new(&client, &ctx.profile, None);
     let env = ctx.env();
     exchange::rescue(&env);
     let all = exchange::step_all(&env, &ledger, &owner, &ctx.profile.file)?;
-    // A wallet with no password opens without asking: look for stranded SOL now.
-    if let Ok(wallet) = Wallet::open(&ctx.profile.file, None)
+    // Look for stranded SOL now: a wallet with no password opens without
+    // asking; one with a password opens with an approval the person gave
+    // for an exchange action still going. It only ever sends SOL home, to
+    // this wallet's own Solana address.
+    // Opening with a password is slow on purpose: every 5 minutes at most.
+    static LAST_UNLOCKED_SCAN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let password = if Wallet::open(&ctx.profile.file, None).is_ok() {
+        Some(None)
+    } else if exchange::now().saturating_sub(LAST_UNLOCKED_SCAN.load(std::sync::atomic::Ordering::Relaxed)) >= 300 {
+        LAST_UNLOCKED_SCAN.store(exchange::now(), std::sync::atomic::Ordering::Relaxed);
+        approval::any_for(&ctx.profile.root, &ctx.profile.file)
+    } else {
+        None
+    };
+    if let Some(password) = password
+        && let Ok(wallet) = Wallet::open(&ctx.profile.file, password.as_deref())
         && wallet.address() == ctx.profile.address
     {
         scan_quietly(&ctx, &owner, generation, &wallet);
@@ -641,6 +674,9 @@ fn tell(app: &AppHandle, dir: &std::path::Path, owner: &str, orders: &[View], bo
     for text in said {
         crate::alerts::tell(app, &text);
     }
+    // The Dock (or launcher) badge counts what needs the person, as 1.x.
+    let waiting = orders.iter().filter(|v| !v.finished && (v.needs_approval || v.short_by.is_some())).count();
+    crate::alerts::badge(app, waiting);
 }
 
 /// While the wallet is open: tells the swap board so every 15 seconds on its
@@ -652,7 +688,10 @@ pub fn watch(app: AppHandle) {
     let here = app.clone();
     std::thread::spawn(move || {
         loop {
-            if crate::unlocked_wallet(&here).is_some()
+            // While locked too, for the wallet last open: its offers stay
+            // online and taken ones are locked (1.x's `board_here`).
+            let here_owner = crate::unlocked_wallet(&here).map(|(_, o)| o).or_else(|| LAST_OWNER.lock().unwrap_or_else(|e| e.into_inner()).clone());
+            if here_owner.is_some()
                 && let Ok(network) = Network::new(&here)
                 && network.signed_in()
             {
@@ -668,12 +707,21 @@ pub fn watch(app: AppHandle) {
             let busy = LATEST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|(_, _, orders)| orders.iter().any(moving));
             let gap = if busy { 3 } else { 15 };
             std::thread::sleep(Duration::from_secs(if busy { 3 } else { 5 }));
-            let Some((generation, owner)) = crate::unlocked_wallet(&app) else { continue };
+            let open = crate::unlocked_wallet(&app);
+            let last = LAST_OWNER.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            if open.is_none() && last.is_none() {
+                continue;
+            }
             if exchange::now().saturating_sub(LAST_STEP.load(std::sync::atomic::Ordering::Relaxed)) < gap {
                 continue;
             }
             let Ok(_held) = STEPPING.try_lock() else { continue };
-            if let Err(error) = step_mine(&app, generation, &owner)
+            let stepped = match (open, last) {
+                (Some((generation, owner)), _) => step_mine(&app, generation, &owner),
+                (None, Some(owner)) => step_locked(&app, &owner),
+                (None, None) => continue,
+            };
+            if let Err(error) = stepped
                 && error != "signed-out"
             {
                 eprintln!("exchange: {error}");

@@ -66,8 +66,32 @@ fn notify(body: &str) {
 pub fn permission() -> Result<()> {
     Err("permission")
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+fn notify(body: &str) {
+    // The desktop's own notifications (freedesktop), as 1.x on Linux.
+    let body = body.to_string();
+    std::thread::spawn(move || {
+        let Ok(bus) = zbus::blocking::Connection::session() else { return };
+        let hints: std::collections::HashMap<&str, zbus::zvariant::Value> = std::collections::HashMap::new();
+        let _ = bus.call_method(
+            Some("org.freedesktop.Notifications"),
+            "/org/freedesktop/Notifications",
+            Some("org.freedesktop.Notifications"),
+            "Notify",
+            &("Orien Wallet", 0u32, "network.orien.wallet", "Orien Wallet", body.as_str(), Vec::<&str>::new(), hints, -1i32),
+        );
+    });
+}
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn notify(_: &str) {}
+
+/// The app icon's badge: how many exchange orders need the person (none: no badge).
+pub fn badge(app: &AppHandle, count: usize) {
+    use tauri::Manager;
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_badge_count((count > 0).then_some(count as i64));
+    }
+}
 
 static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -100,7 +124,12 @@ pub fn tell(app: &AppHandle, body: &str) {
         let _ = ASKED.swap(true, std::sync::atomic::Ordering::Relaxed);
         let _ = app.notification().builder().title("Orien Wallet").body(body).show();
     }
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(target_os = "linux")]
+    {
+        let _ = ASKED.swap(true, std::sync::atomic::Ordering::Relaxed);
+        notify(body);
+    }
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     let _ = (body, &ASKED);
 }
 

@@ -1228,19 +1228,38 @@ pub fn rescue(env: &Env) {
 
 /// [`rescue`] without the ten minutes' wait. Returns what it sent back, in lamports.
 pub fn rescue_now(env: &Env) -> u64 {
-    let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let listed: Vec<(String, bool)> =
-        load(env.dir).into_iter().filter_map(|o| Some((o.one_time?, matches!(o.stage, OrderStage::Funding | OrderStage::Opening)))).collect();
+    // What to look at, read under the list's lock; Solana asked after it
+    // is let go, a hundred addresses a call, so the steps never wait on it.
+    let candidates: Vec<(String, Keypair, Pubkey)> = {
+        let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let listed: Vec<String> = load(env.dir).into_iter().filter_map(|o| o.one_time).collect();
+        journaled(env.dir)
+            .into_iter()
+            // An order still being paid or opened keeps its own SOL; a listed
+            // one is swept by its own steps.
+            .filter(|entry| entry.cluster == env.cluster && !listed.contains(&entry.one_time))
+            .filter_map(|entry| Some((key_from_hex(&entry.one_time).ok()?, solana::address(&entry.refund).ok()?, entry.one_time)))
+            .map(|(key, refund, hex)| (hex, key, refund))
+            .collect()
+    };
     let mut returned = 0;
-    for entry in journaled(env.dir) {
-        // An order still being paid or opened keeps its own SOL; a listed
-        // one is swept by its own steps.
-        if entry.cluster != env.cluster || listed.iter().any(|(key, _)| *key == entry.one_time) {
-            continue;
-        }
-        let (Ok(one_time), Ok(refund)) = (key_from_hex(&entry.one_time), solana::address(&entry.refund)) else { continue };
-        if let Ok(Some(back)) = send_back(env.sol, &one_time, &refund) {
-            returned += back;
+    for chunk in candidates.chunks(100) {
+        let Ok(held) = env.sol.balances(&chunk.iter().map(|(_, k, _)| k.pubkey()).collect::<Vec<_>>()) else { continue };
+        for ((hex, one_time, refund), balance) in chunk.iter().zip(held) {
+            if balance <= FEE {
+                continue;
+            }
+            // Still not listed: an order made meanwhile keeps its SOL.
+            let listed = {
+                let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                load(env.dir).iter().any(|o| o.one_time.as_ref() == Some(hex))
+            };
+            if listed {
+                continue;
+            }
+            if let Ok(Some(back)) = send_back(env.sol, one_time, refund) {
+                returned += back;
+            }
         }
     }
     returned
@@ -1334,6 +1353,9 @@ fn find_buy_funds(env: &Env, owner: &str, order_key: &(dyn Fn(u32) -> [u8; 32] +
         .chain(journal.iter().filter(|j| j.owner.as_deref() == Some(owner)).filter_map(|j| j.key_index))
         .max()
         .unwrap_or(0);
+    // Never stops short of this wallet's own newest number: one with more
+    // than `count` orders is scanned past them too.
+    let count = count.max(known.saturating_add(SCAN_GAP + 1));
     let mut reach = known;
     let mut balances: Vec<(u32, u64)> = Vec::new();
     let mut scanned = 0;

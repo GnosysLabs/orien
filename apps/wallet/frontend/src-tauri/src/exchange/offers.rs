@@ -1476,6 +1476,8 @@ pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine
                     let mut v = blank(offer_id(link.offer), "sell", if approved { "locking" } else { "approve" }, orn, lamports, created, text.into());
                     v.needs_approval = !approved;
                     v.payout = Some(link.address.clone());
+                    // Who took it, as 1.x said in its alert.
+                    v.other = item.and_then(|i| i["taker_name"].as_str()).filter(|n| !n.is_empty()).map(str::to_string);
                     v
                 }
                 _ => continue,
