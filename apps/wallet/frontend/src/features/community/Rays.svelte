@@ -117,12 +117,14 @@
   .top .sound[aria-pressed=true] { color: var(--quiet); background: transparent; }
   .top .icon[aria-expanded=true], .top .sound[aria-pressed=true]:hover { background: var(--selected); color: var(--ink); }
   header p { margin: 6px 0 0 42px; color: var(--dim); font-size: 12.5px; }
-  .history { min-height: 0; overflow-y: auto; contain: paint; overscroll-behavior: contain; padding: 0 24px 16px; }
+  .history { min-height: 0; overflow-y: auto; contain: paint; overscroll-behavior: contain;
+    --gutter: 24px; padding: 0 var(--gutter) 16px; }
   .history:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
-  section { padding: 18px 0; border-bottom: 1px solid var(--divider); }
+  section { margin-inline: calc(var(--gutter) * -1); padding: 18px var(--gutter); border-bottom: 1px solid var(--divider); }
   section p { margin-top: 6px; font-size: 13px; line-height: 1.5; color: var(--quiet); }
   section p + h3 { margin-top: 15px; }
-  .history .day { position: sticky; top: 0; z-index: 1; background: var(--rail); padding: 16px 0 6px;
+  .history .day { position: sticky; top: 0; z-index: 1; background: var(--rail);
+    margin-inline: calc(var(--gutter) * -1); padding: 16px var(--gutter) 6px;
     font-size: 12px; font-weight: 550; color: var(--dim); }
   .event { gap: 12px; padding: 9px 0; }
   .symbol { width: 36px; height: 36px; flex: none; display: grid; place-items: center; background: var(--surface); border-radius: 50%; }
