@@ -1328,14 +1328,40 @@ fn short_of(spendable: &HashMap<String, u64>, wallet: &Option<String>, orn: u64)
 
 /// While this file exists the exchange takes nothing new: no offers, buy
 /// orders or parts. What is already under way still finishes, and open
-/// orders can still be cancelled.
+/// orders can still be cancelled. Accounts listed in it, one account number
+/// or name per line (`#` starts a comment), are let through for testing.
 const EXCHANGE_CLOSED: &str = "/var/lib/orien-market/exchange-closed";
 
-fn exchange_open() -> Result<(), Failure> {
-    if std::path::Path::new(EXCHANGE_CLOSED).exists() {
-        return Err(Failure::Refused("The exchange is closed. Open orders can still be cancelled, and anything already under way finishes.".into()));
+const CLOSED_MESSAGE: &str = "The exchange is closed. Open orders can still be cancelled, and anything already under way finishes.";
+
+/// Whether `list` (the closed file's text) names this account, by number or by name.
+fn on_the_list(list: &str, id: i64, name: &str) -> bool {
+    list.lines().map(|line| line.split('#').next().unwrap_or("").trim()).filter(|line| !line.is_empty()).any(|line| {
+        line.parse::<i64>().is_ok_and(|n| n == id) || line.eq_ignore_ascii_case(name)
+    })
+}
+
+/// The closed switch at `path` for whoever `who` finds: open when the file is
+/// absent, otherwise only for an account the file lists.
+fn exchange_gate(path: &std::path::Path, who: impl FnOnce() -> Option<(i64, String)>) -> Result<(), Failure> {
+    let list = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        // A file that cannot be read keeps the exchange closed.
+        Err(_) => String::new(),
+    };
+    match who() {
+        Some((id, name)) if on_the_list(&list, id, &name) => Ok(()),
+        _ => Err(Failure::Refused(CLOSED_MESSAGE.into())),
     }
-    Ok(())
+}
+
+fn exchange_open(app: &App, headers: &HeaderMap) -> Result<(), Failure> {
+    exchange_gate(std::path::Path::new(EXCHANGE_CLOSED), || {
+        let id = app.signed_in(headers).ok()?;
+        let name = app.store.lock().unwrap().account(id).ok().flatten()?.name;
+        Some((id, name))
+    })
 }
 
 async fn open_swaps(State(app): State<Arc<App>>, Query(board): Query<Board>) -> Answer {
@@ -1453,7 +1479,7 @@ async fn open_swaps(State(app): State<Arc<App>>, Query(board): Query<Board>) -> 
 }
 
 async fn post_swap(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<NewSwap>) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let account = app.signed_in(&headers)?;
     let side = request.side.as_deref().unwrap_or("sell");
     let coin = request.coin.as_deref().unwrap_or("btc");
@@ -1498,7 +1524,7 @@ struct AddToSwap {
 
 /// More ORN on one of the seller's open SOL sell orders, at its price.
 async fn add_to_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<AddToSwap>) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let account = app.signed_in(&headers)?;
     let offer = app.store.lock().unwrap().add_to_offer(account, id, request.orn, request.lamports).map_err(refused)?;
     Ok(Json(json!({ "offer": offer })).into_response())
@@ -1511,7 +1537,7 @@ struct MergeSwaps {
 
 /// Two of the seller's open SOL sell orders at one price made one.
 async fn merge_swaps(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<MergeSwaps>) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let account = app.signed_in(&headers)?;
     let offer = app.store.lock().unwrap().merge_offers(account, id, request.from).map_err(refused)?;
     Ok(Json(json!({ "offer": offer })).into_response())
@@ -1560,7 +1586,7 @@ struct Take {
 }
 
 async fn take_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, body: Option<Json<Take>>) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let account = app.signed_in(&headers)?;
     let request = body.map(|Json(b)| b).unwrap_or_default();
     // A wallet on older swap rules would refuse a newer seller's shorter
@@ -1828,7 +1854,7 @@ struct NewFundedOrder {
 }
 
 async fn post_funded_order(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<NewFundedOrder>) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let buyer = app.signed_in(&headers)?;
     let Some(chain) = app.order_chain.clone() else {
         return Err(Failure::Refused("Funded buy orders are not enabled on this server yet.".into()));
@@ -1880,7 +1906,7 @@ async fn reserve_funded_order(
     Path(id): Path<i64>,
     Json(request): Json<ReserveFundedOrder>,
 ) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let seller = app.signed_in(&headers)?;
     let Some(chain) = app.order_chain.clone() else {
         return Err(Failure::Refused("Funded buy orders are not enabled on this server yet.".into()));
@@ -2070,7 +2096,7 @@ struct NewBookOrder {
 }
 
 async fn post_book_order(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<NewBookOrder>) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let buyer = app.signed_in(&headers)?;
     let Some(chain) = app.book_chain.clone() else {
         return Err(Failure::Refused("Buy orders that fill in parts are not enabled on this server yet.".into()));
@@ -2122,7 +2148,7 @@ struct ReserveBookPart {
 }
 
 async fn reserve_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<ReserveBookPart>) -> Answer {
-    exchange_open()?;
+    exchange_open(&app, &headers)?;
     let seller = app.signed_in(&headers)?;
     let Some(chain) = app.book_chain.clone() else {
         return Err(Failure::Refused("Buy orders that fill in parts are not enabled on this server yet.".into()));
@@ -2843,4 +2869,56 @@ fn rand_bytes() -> [u8; 16] {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes).expect("the system makes random numbers");
     bytes
+}
+
+#[cfg(test)]
+mod closed_tests {
+    use super::*;
+
+    fn temp(name: &str, text: Option<&str>) -> std::path::PathBuf {
+        let path = std::env::temp_dir().join(format!("orien-closed-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        if let Some(text) = text {
+            std::fs::write(&path, text).unwrap();
+        }
+        path
+    }
+
+    #[test]
+    fn no_file_means_open_for_everyone() {
+        let path = temp("none", None);
+        assert!(exchange_gate(&path, || None).is_ok());
+        assert!(exchange_gate(&path, || Some((5, "anyone".into()))).is_ok());
+    }
+
+    #[test]
+    fn an_empty_file_closes_it_for_everyone() {
+        let path = temp("empty", Some(""));
+        assert!(exchange_gate(&path, || Some((5, "anyone".into()))).is_err());
+        assert!(exchange_gate(&path, || None).is_err());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn listed_accounts_get_through_by_number_or_name_and_others_do_not() {
+        let path = temp("list", Some("# testers\n42\n  Alice  # the founder\n\nbob\n"));
+        assert!(exchange_gate(&path, || Some((42, "x".into()))).is_ok());
+        assert!(exchange_gate(&path, || Some((7, "alice".into()))).is_ok());
+        assert!(exchange_gate(&path, || Some((8, "BOB".into()))).is_ok());
+        assert!(exchange_gate(&path, || Some((43, "carol".into()))).is_err());
+        // Part of a name or a number is not enough, and nobody signed in is refused.
+        assert!(exchange_gate(&path, || Some((4, "ali".into()))).is_err());
+        assert!(exchange_gate(&path, || Some((2, "x".into()))).is_err());
+        assert!(exchange_gate(&path, || None).is_err());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_keeps_it_closed() {
+        // A directory where the file should be: reading it fails, so nobody gets in.
+        let dir = std::env::temp_dir().join(format!("orien-closed-{}-dir", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(exchange_gate(&dir, || Some((1, "anyone".into()))).is_err());
+        let _ = std::fs::remove_dir(&dir);
+    }
 }
