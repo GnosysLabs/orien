@@ -1,5 +1,9 @@
 //! The user's always-awake preference and a running miner own independent
 //! requests. Neither requires the window or any webview timer to stay alive.
+//!
+//! Mining never raises the wallet's priority. Its threads run at normal
+//! priority, as in 1.x: at "High" they take processor time ahead of every
+//! other program, and the person's computer lags while it mines.
 use std::sync::Mutex;
 
 #[cfg(windows)]
@@ -12,11 +16,7 @@ use windows_sys::Win32::{
             PowerClearRequest, PowerCreateRequest, PowerRequestSystemRequired, PowerSetRequest,
         },
         SystemServices::POWER_REQUEST_CONTEXT_VERSION,
-        Threading::{
-            GetCurrentProcess, GetPriorityClass, HIGH_PRIORITY_CLASS,
-            POWER_REQUEST_CONTEXT_SIMPLE_STRING, REASON_CONTEXT, REASON_CONTEXT_0,
-            SetPriorityClass,
-        },
+        Threading::{POWER_REQUEST_CONTEXT_SIMPLE_STRING, REASON_CONTEXT, REASON_CONTEXT_0},
     },
 };
 
@@ -101,38 +101,6 @@ impl Drop for Awake {
     }
 }
 
-#[cfg(windows)]
-struct HighPriority(u32);
-
-#[cfg(windows)]
-impl HighPriority {
-    fn acquire() -> Option<Self> {
-        // SAFETY: the process pseudo-handle always refers to this wallet.
-        unsafe {
-            let process = GetCurrentProcess();
-            let previous = GetPriorityClass(process);
-            if previous == 0 || SetPriorityClass(process, HIGH_PRIORITY_CLASS) == 0 {
-                return None;
-            }
-            Some(Self(previous))
-        }
-    }
-}
-
-#[cfg(windows)]
-impl Drop for HighPriority {
-    fn drop(&mut self) {
-        // SAFETY: restore the class read from this process, unless the user
-        // changed it manually while we were mining.
-        unsafe {
-            let process = GetCurrentProcess();
-            if GetPriorityClass(process) == HIGH_PRIORITY_CLASS {
-                SetPriorityClass(process, self.0);
-            }
-        }
-    }
-}
-
 static WARNING: Mutex<Option<&'static str>> = Mutex::new(None);
 
 pub fn warning() -> Option<&'static str> {
@@ -141,42 +109,31 @@ pub fn warning() -> Option<&'static str> {
 
 pub struct Mining {
     _awake: Option<Awake>,
-    #[cfg(windows)]
-    _priority: Option<HighPriority>,
 }
 
 impl Mining {
     pub fn begin() -> Self {
         let awake = Awake::acquire("Mining ORN");
-        #[cfg(windows)]
-        let priority = HighPriority::acquire();
-        let issue = match () {
-            #[cfg(windows)]
-            _ if priority.is_none() => Some("Windows couldn’t give the miner high priority."),
-            _ if awake.is_none() => Some("Couldn’t prevent idle sleep while mining."),
-            _ => None,
-        };
+        let issue = awake
+            .is_none()
+            .then_some("Couldn’t prevent idle sleep while mining.");
         *WARNING.lock().unwrap_or_else(|p| p.into_inner()) = issue;
-        Self {
-            _awake: awake,
-            #[cfg(windows)]
-            _priority: priority,
-        }
+        Self { _awake: awake }
     }
 }
 
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetPriorityClass};
 
     #[test]
-    fn mining_requests_high_priority_and_releases_it() {
+    fn mining_leaves_the_priority_alone() {
         // Exercise only the test process. No wallet, network or mining.
         let class = || unsafe { GetPriorityClass(GetCurrentProcess()) };
         let before = class();
         let activity = Mining::begin();
-        assert_eq!(warning(), None);
-        assert_eq!(class(), HIGH_PRIORITY_CLASS);
+        assert_eq!(class(), before);
         drop(activity);
         assert_eq!(class(), before);
     }
