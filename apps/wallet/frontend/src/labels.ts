@@ -434,6 +434,7 @@ export const labels = [
   "More than this wallet has",
   "No buy order meets this price yet. A sale only fills buy orders already on the book.",
   "No buy order fits this amount",
+  "There are no buy orders on the book yet. A sale fills buy orders that people have posted, so someone has to place a buy first.",
   "Sells {0} ORN for {1} SOL",
   "Place Buy Order",
   "≈ {0} SOL per ORN, fixed when you place the order",

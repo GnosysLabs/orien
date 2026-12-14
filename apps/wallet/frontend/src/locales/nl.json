@@ -255,5 +255,6 @@
   "L": "L",
   "C": "C",
   "Vol": "Vol",
-  "Other exchanges": "Andere beurzen"
+  "Other exchanges": "Andere beurzen",
+  "There are no buy orders on the book yet. A sale fills buy orders that people have posted, so someone has to place a buy first.": "Er staan nog geen kooporders in het orderboek. Een verkoop vervult kooporders die anderen hebben geplaatst, dus iemand moet eerst een kooporder plaatsen."
 }
