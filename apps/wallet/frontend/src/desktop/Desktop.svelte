@@ -449,12 +449,16 @@
   onMount(() => {
     const keyboard = phone ? bridge?.event?.listen<number>('keyboard', event => { keyboardUp = event.payload > 0; }) : undefined;
     if (phone) document.addEventListener('visibilitychange', visibility);
+    // iOS shows a pressed state (:active) only on pages that listen for touches.
+    const touch = () => {};
+    if (phone) document.addEventListener('touchstart', touch, { passive: true });
     void mainWindow?.isDecorated().then(decorated => { frameless = !decorated; });
     void launch();
     const poll = setInterval(() => { if (document.hasFocus() && !document.hidden) void refresh(); }, 60_000);
     return () => {
       clearInterval(poll);
       document.removeEventListener('visibilitychange', visibility);
+      document.removeEventListener('touchstart', touch);
       void keyboard?.then(stop => stop()).catch(() => {});
     };
   });

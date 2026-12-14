@@ -47,4 +47,5 @@
 }
 /* iPhone: tables drop columns instead of scrolling sideways (see each table). */
 .phone .xp .line { min-width: 0; gap: 10px; }
+.phone .xp .line.head { font-size: .75rem; }
 .phone .xp .line.head > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

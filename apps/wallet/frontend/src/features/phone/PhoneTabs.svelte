@@ -9,21 +9,22 @@
   import Compass from '@lucide/svelte/icons/compass';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import { display } from '../../preferences.svelte.ts';
+  import { haptic } from '../../platform.ts';
 
-  let { current, unread = false, disabled = false, choose, community = true }: {
-    current: Tab; unread?: boolean; disabled?: boolean; community?: boolean; choose: (tab: Tab) => void;
+  let { current, unread = false, choose }: {
+    current: Tab; unread?: boolean; choose: (tab: Tab) => void;
   } = $props();
   const { t } = display();
   const tabs = [['Wallet', Wallet], ['Messages', Message], ['Community', Users], ['Explorer', Compass], ['More', Ellipsis]] as const;
 </script>
 
-<!-- The iPhone's bottom bar: the four places used most, and More for the rest. -->
+<!-- The iPhone's tab bar (49 pt, as UIKit's): the four places used most, and
+     More for the rest. Tabs are never disabled; an empty section says why. -->
 <nav class="tabs" aria-label={t('Wallet')}>
   {#each tabs as [label, Icon]}
-    {@const off = disabled || (label === 'Community' && !community)}
-    <button aria-current={current === label ? 'page' : undefined} disabled={off}
-      class:unread={label === 'Messages' && unread} onclick={() => choose(label)}>
-      <Icon size={22}/>
+    <button aria-current={current === label ? 'page' : undefined}
+      class:unread={label === 'Messages' && unread} onclick={() => { if (current !== label) haptic(); choose(label); }}>
+      <Icon size={24} strokeWidth={current === label ? 2.1 : 1.65}/>
       <span>{t(label)}</span>
     </button>
   {/each}
@@ -38,13 +39,16 @@
   button {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     height: var(--tabbar); color: var(--dim); position: relative; -webkit-tap-highlight-color: transparent;
+    padding-top: 2px;
   }
-  button:disabled { opacity: .4; }
-  span { font-size: 10.5px; font-weight: 490; letter-spacing: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button:active { opacity: 1; }
+  /* 10 pt labels, as iOS's (rem: exact, not scaled with the rest). */
+  span { font-size: .625rem; font-weight: 510; letter-spacing: .01em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   [aria-current] { color: var(--active-ink, var(--ink)); }
   [aria-current] span { font-weight: 560; }
+  /* A badge is red, as iOS's are. */
   .unread::after {
-    content: ''; position: absolute; top: 7px; left: calc(50% + 7px); width: 8px; height: 8px; border-radius: 50%;
-    background: var(--accent); box-shadow: 0 0 0 2px var(--background);
+    content: ''; position: absolute; top: 5px; left: calc(50% + 8px); width: 10px; height: 10px; border-radius: 50%;
+    background: #ff3b30; box-shadow: 0 0 0 2px var(--background);
   }
 </style>

@@ -30,6 +30,35 @@ pub fn phone_share(app: AppHandle, text: String) {
     let _ = app.run_on_main_thread(move || share(&text, None));
 }
 
+/// A tap of the Taptic Engine, as iPhone apps give: "select" when a choice
+/// changes (a tab, a switch, a wallet), "success", "warning" or "error" when
+/// something finishes.
+#[tauri::command]
+pub fn phone_haptic(app: AppHandle, kind: String) {
+    let _ = app.run_on_main_thread(move || unsafe {
+        use objc2::{class, msg_send};
+        let outcome: Option<isize> = match kind.as_str() {
+            "success" => Some(0),
+            "warning" => Some(1),
+            "error" => Some(2),
+            _ => None,
+        };
+        if let Some(outcome) = outcome {
+            let generator: *mut AnyObject = msg_send![class!(UINotificationFeedbackGenerator), new];
+            if !generator.is_null() {
+                let _: () = msg_send![generator, notificationOccurred: outcome];
+                let _: () = msg_send![generator, release];
+            }
+        } else {
+            let generator: *mut AnyObject = msg_send![class!(UISelectionFeedbackGenerator), new];
+            if !generator.is_null() {
+                let _: () = msg_send![generator, selectionChanged];
+                let _: () = msg_send![generator, release];
+            }
+        }
+    });
+}
+
 unsafe extern "C-unwind" fn none(_this: &AnyObject, _cmd: Sel) -> *mut AnyObject {
     std::ptr::null_mut()
 }

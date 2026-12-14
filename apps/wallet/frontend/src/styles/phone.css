@@ -1,0 +1,39 @@
+/* The iPhone layout, after Apple's Human Interface Guidelines. Only .phone
+   (the iPhone app, or the sample preview with ?phone) is affected. */
+
+/* Type: body text near 17 pt and nothing under 11 pt. Every px font size is
+   written as a multiple of these (scripts/type-scale.ts): small text grows
+   most, headings and figures barely. Sizes in rem are exact. */
+.phone { --type-s: 1.2; --type-m: 1.1; --type-l: 1.04; }
+
+/* Touch: no grey flash, no text selection or callout on controls, and a
+   pressed control dims, as UIKit's do. */
+.phone { -webkit-tap-highlight-color: transparent; }
+.phone :where(button, nav, header, label, [role="button"], [role="tab"]) {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.phone :where(button, [role="button"]):where(:active:not(:disabled)) { opacity: .55; }
+
+/* Controls at least 44 × 44 pt. */
+.phone :where(button.icon) { min-width: 44px; min-height: 44px; }
+.phone :where(.action, .select) { min-height: 44px; }
+
+/* Navigation bar titles: 17 pt semibold, without an icon beside them. */
+.phone header h1 { font-size: 1.0625rem; font-weight: 600; letter-spacing: -.024em; }
+.phone header h1 > svg { display: none; }
+
+/* Switches the size of iOS's (51 × 31 pt). */
+.phone input.switch { width: 51px; height: 31px; }
+.phone input.switch::after { width: 27px; height: 27px; top: 2px; left: 2px; box-shadow: 0 2px 4px #0003; }
+.phone input.switch:checked::after { transform: translateX(20px); }
+
+/* Scrolling never drags the whole page, only the list being scrolled. */
+.phone :where(*) { overscroll-behavior-x: none; }
+
+/* Reduce Motion: things appear in place, without sliding or fading. */
+@media (prefers-reduced-motion: reduce) {
+  .phone *, .phone *::before, .phone *::after {
+    animation-duration: 1ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important; scroll-behavior: auto !important;
+  }
+}

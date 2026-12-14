@@ -5,3 +5,12 @@
 export const phone = import.meta.env.MODE === 'phone' ||
   (import.meta.env.MODE !== 'desktop' && typeof location !== 'undefined'
     && new URLSearchParams(location.search).has('phone'));
+
+type Haptic = 'select' | 'success' | 'warning' | 'error';
+/** A Taptic Engine tap on the iPhone (nothing elsewhere): "select" when a
+ *  choice changes, the others when something finishes. */
+export function haptic(kind: Haptic = 'select') {
+  if (!phone) return;
+  const tauri = (globalThis as { __TAURI__?: { core: { invoke: (cmd: string, args: object) => Promise<unknown> } } }).__TAURI__;
+  void tauri?.core.invoke('phone_haptic', { kind }).catch(() => {});
+}

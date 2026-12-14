@@ -502,7 +502,9 @@ pub fn run() {
             #[cfg(target_os = "ios")]
             ios::phone_backdrop,
             #[cfg(target_os = "ios")]
-            ios::phone_share
+            ios::phone_share,
+            #[cfg(target_os = "ios")]
+            ios::phone_haptic
         ]))
         .build(context)
         .expect("Could not start Orien Wallet 2.0")

@@ -37,7 +37,7 @@
   import WalletMenu from './WalletMenu.svelte';
   import PhoneTabs, { type Tab } from '../phone/PhoneTabs.svelte';
   import PhoneMore from '../phone/PhoneMore.svelte';
-  import { phone } from '../../platform.ts';
+  import { haptic, phone } from '../../platform.ts';
 
   let { snapshot, banner, onCurrency, controls, refreshWallet, profileSaved, viewer, identity }: {
     identity?: Identity | null;
@@ -59,6 +59,7 @@
   const overlay = $derived(compact && drawer);
   $effect(() => { if (!compact) drawer = false; });
   let main = $state<HTMLElement>();
+  let shell = $state<HTMLDivElement>();
   let apps = $state<Apps>();
   let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Staking' | 'Settings' | 'More'>();
   let staking = $state<Staking>();
@@ -289,8 +290,51 @@
   let switcher = $state<HTMLButtonElement>();
   const account = $derived(snapshot.wallets?.find(w => w.address === snapshot.overview.address));
   const canSwitch = $derived(!!controls && !!account && !settings.hidden);
+  // iPhone: the visible Back button of the page that's open, if any.
+  function backButton() {
+    return [...(shell?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
+      .find(button => button.getAttribute('aria-label') === t('Back') && !button.disabled && button.offsetParent);
+  }
+
+  // As in iPhone apps, tapping the open tab goes back a level, or else
+  // scrolls its list to the top.
+  function backOrTop() {
+    const back = backButton();
+    if (back) { back.click(); return; }
+    for (const list of shell?.querySelectorAll<HTMLElement>('*') ?? []) {
+      if (list.scrollTop > 0 && list.offsetParent) list.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  // and a swipe in from the left edge goes back.
+  let edge: { x: number; y: number } | undefined;
+  function edgeStart(event: TouchEvent) {
+    const touch = event.touches[0];
+    edge = touch && event.touches.length === 1 && touch.clientX < 24 ? { x: touch.clientX, y: touch.clientY } : undefined;
+  }
+  function edgeEnd(event: TouchEvent) {
+    const touch = event.changedTouches[0];
+    const from = edge;
+    edge = undefined;
+    if (!from || !touch || touch.clientX - from.x < 60 || Math.abs(touch.clientY - from.y) > 50) return;
+    const back = backButton();
+    if (back) { haptic(); back.click(); }
+  }
+
+  $effect(() => {
+    if (!phone || !shell) return;
+    const root = shell;
+    root.addEventListener('touchstart', edgeStart, { passive: true });
+    root.addEventListener('touchend', edgeEnd, { passive: true });
+    return () => {
+      root.removeEventListener('touchstart', edgeStart);
+      root.removeEventListener('touchend', edgeEnd);
+    };
+  });
+
   function chooseTab(next: Tab) {
     if (sending) return;
+    if (phone && next === tab && next !== 'Wallet' && next !== 'More') { backOrTop(); return; }
     if (next === 'Wallet') {
       if (page) void leavePage();
       else if (shown) reset(unit);
@@ -328,7 +372,7 @@
 {#if showExchanges && controls?.exchanges}
   <Exchanges client={controls.exchanges} close={() => showExchanges = false}/>
 {/if}
-<div class="workspace" inert={showExchanges} class:phone class:sending={phone && sending} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:slim>
+<div class="workspace" bind:this={shell} inert={showExchanges} class:phone class:sending={phone && sending} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:slim>
   {#if mailbox.notice && !sending}
     {@const notice = mailbox.notice}
     <button class="action message-alert" onclick={() => openMessages(notice)}><Bell size={14}/>{t('New message')}</button>
@@ -445,7 +489,7 @@
   </div>
   {/if}
   {#if phone && !sending}
-    <PhoneTabs current={tab} unread={mailbox.unread} community={!!controls?.community} choose={chooseTab}/>
+    <PhoneTabs current={tab} unread={mailbox.unread} choose={chooseTab}/>
   {/if}
   <EmojiZoom/>
 </div>
@@ -502,7 +546,7 @@
   }
   /* iPhone: room for the tab bar (it covers the home indicator's strip too);
      none while typing, when the keyboard takes its place. */
-  .phone { --tabbar: 52px; padding-bottom: calc(var(--tabbar) + 1px + env(safe-area-inset-bottom)); }
+  .phone { --tabbar: 49px; padding-bottom: calc(var(--tabbar) + 1px + env(safe-area-inset-bottom)); }
   .phone.sending, :global(.kb-up) .phone { padding-bottom: 0; }
   /* On the iPhone a pane fills the screen, so it needs no edge of its own. */
   .phone .inspector :global(aside) { border-left: none; --gutter: 18px; }

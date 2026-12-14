@@ -169,8 +169,10 @@
   .holders { grid-template-columns: 5fr minmax(0, 33fr) 21fr 15fr 26fr 16px; }
   .validators { grid-template-columns: 31fr 16fr 13fr 21fr 19fr 16px; }
   /* iPhone: no sideways scrolling; each table keeps the columns that matter most. */
-  :global(.phone) .checkpoints { grid-template-columns: 24fr 40fr 21fr 25fr 14px; }
-  :global(.phone) .checkpoints > :global(:nth-child(4)) { display: none; }
+  :global(.phone) .checkpoints { grid-template-columns: 22fr 48fr 30fr 14px; }
+  :global(.phone) .checkpoints > :global(:is(:nth-child(3), :nth-child(4))) { display: none; }
+  /* 11 pt, exact: the hour labels must not run into each other. */
+  :global(.phone) .axis { font-size: .6875rem; }
   :global(.phone) .holders { grid-template-columns: 18px minmax(0, 1fr) auto 14px; }
   :global(.phone) .holders > :global(:is(:nth-child(3), :nth-child(4))) { display: none; }
   :global(.phone) .validators { grid-template-columns: minmax(0, 1fr) auto auto 14px; }
