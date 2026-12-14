@@ -368,7 +368,9 @@
 
         {:else if page === 'privacy' && device}
           <div class="group">
-            {@render preference('lock', 'Lock on startup', t('Require authentication when you open the app. You can lock the wallet manually at any time.'))}
+            {#if device.lockAvailable !== false}
+              {@render preference('lock', 'Lock on startup', t('Require authentication when you open the app. You can lock the wallet manually at any time.'))}
+            {/if}
             {#if approvalOwner && approval !== null}
               {#if approval}
                 {@const name = snapshot.walletName || t('Your wallet')}
@@ -376,7 +378,7 @@
                   ? format('For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.', name)
                   : !approval.windows
                     ? format('Send ORN from “{0}” with just Touch ID or your Mac password.', name)
-                    : format('Send ORN from “{0}” with just the Windows security prompt, even after restarting.', name)}
+                    : format('Send ORN from “{0}” without typing your wallet password, even after restarting.', name)}
                 {@render toggle('Remember wallet password', approving ? t('Saving…') : note,
                   approval.enabled, changeApproval, approving)}
               {:else}

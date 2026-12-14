@@ -76,6 +76,13 @@ pub(crate) fn show(
     prompt.answer
 }
 
+// SAFETY (caller): hwnd is the open payment dialog.
+unsafe fn choose(hwnd: HWND, id: i32) {
+    use windows_sys::Win32::UI::Controls::CheckRadioButton;
+    // SESSION..=ALWAYS_ASK are exactly the three choices (303, 304, 305).
+    unsafe { CheckRadioButton(hwnd, SESSION, ALWAYS_ASK, id) };
+}
+
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
@@ -98,8 +105,7 @@ unsafe extern "system" fn dialog(hwnd: HWND, message: u32, w: WPARAM, _: LPARAM)
                         && SetDlgItemTextW(hwnd, DETAIL, detail.as_ptr()) != 0;
                     detail.fill(0);
                     if prompt.kind == Kind::Payment {
-                        use windows_sys::Win32::UI::Controls::{BST_CHECKED, CheckDlgButton};
-                        CheckDlgButton(hwnd, ALWAYS_ASK, BST_CHECKED);
+                        choose(hwnd, ALWAYS_ASK);
                     }
                     if !ok {
                         EndDialog(hwnd, IDCANCEL as isize);
@@ -136,6 +142,15 @@ unsafe extern "system" fn dialog(hwnd: HWND, message: u32, w: WPARAM, _: LPARAM)
                         SetDlgItemTextW(hwnd, FIELD, [0u16].as_ptr());
                     }
                     EndDialog(hwnd, IDOK as isize);
+                }
+                // The three remember choices are one group. Set it by hand:
+                // the description text between them broke the automatic
+                // grouping, so two choices could show as picked at once.
+                WM_COMMAND
+                    if prompt.kind == Kind::Payment
+                        && matches!(w as u16 as i32, SESSION | DEVICE | ALWAYS_ASK) =>
+                {
+                    choose(hwnd, w as u16 as i32);
                 }
                 WM_CLOSE => {
                     EndDialog(hwnd, IDCANCEL as isize);
