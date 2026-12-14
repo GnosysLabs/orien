@@ -254,7 +254,10 @@ export class FeedState {
   async loadShop() {
     this.shopIssue = '';
     try { this.shop = await this.call({ kind: 'shop' }); }
-    catch (e) { this.shopIssue = problem(e); }
+    catch (e) {
+      // A server without the shop yet answers not-found.
+      this.shopIssue = e === 'not-found' ? 'The shop isn’t open on Orien Network yet. Try again in a moment.' : problem(e);
+    }
   }
 
   /** Buys each item, for you (each is worn as it is bought) or as gifts. */
