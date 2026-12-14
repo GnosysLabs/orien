@@ -127,7 +127,7 @@
 {/if}
 
 <style>
-  nav { display: flex; gap: 22px; border-bottom: 1px solid var(--stroke); margin-bottom: 18px; color: var(--dim); }
+  nav { display: flex; gap: 22px; border-bottom: 1px solid var(--stroke); margin-bottom: 18px; margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); color: var(--dim); }
   nav button { min-height: 40px; position: relative; }
   nav button[aria-pressed=true] { color: var(--ink); }
   nav button[aria-pressed=true]::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--accent); }

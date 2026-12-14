@@ -426,7 +426,8 @@
     grid-area: 2 / 2 / 3 / -1; display: grid;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(--right);
   }
-  main { grid-area: 1 / 1; overflow-y: auto; padding: 0 34px 36px; }
+  /* Content keeps the gutter; dividing lines inside reach both edges (see --gutter users). */
+  main { grid-area: 1 / 1; overflow-y: auto; --gutter: 34px; padding: 0 var(--gutter) 36px; }
   .hidden { display: none; }
   .notice { margin-top: 16px; color: var(--dim); font-size: 13px; }
   .inspector { grid-area: 1 / 1; min-height: 0; }
@@ -437,13 +438,13 @@
   :global(.desktop:not(.frameless)) .slim header > .icon { position: static; transform: none; }
   .spacer { flex: 1; align-self: stretch; }
   @media (max-width: 1190px) {
-    main { padding-inline: 23px; }
+    main { --gutter: 23px; }
     header { padding-inline: 13px; gap: 4px; }
     .details { --right: 310px; }
   }
   @media (max-width: 740px) {
     header { padding-inline: 6px; gap: 1px; }
-    main { padding-inline: 18px; }
+    main { --gutter: 18px; }
   }
   @media (max-width: 660px) {
     .workspace { grid-template-rows: 90px minmax(0, 1fr); }

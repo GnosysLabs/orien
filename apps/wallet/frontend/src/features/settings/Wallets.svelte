@@ -280,7 +280,7 @@
   p { line-height: 1.55; }
   strong, h3 { color: var(--ink); font-weight: 540; }
   .search { margin-bottom: 12px; }
-  section { border-top: 1px solid var(--stroke); padding: 18px 0; }
+  section { border-top: 1px solid var(--stroke); padding-block: 18px; margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   .line, .status, .icons { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
   .glyph { display: grid; place-items: center; font-size: 19px; }
   h3 { font-size: 15px; }

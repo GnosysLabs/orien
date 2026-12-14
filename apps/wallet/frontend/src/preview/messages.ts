@@ -29,14 +29,21 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     inbox.conversations.push(conversation);
     threads.set('direct:' + person.id, { messages, conversation, me: me.id });
   }
-  direct(people[0]!, [message(me, 97, 'Want to meet at the park before dinner?'), message(people[0]!, 11, 'Six works for me. See you there!')], true);
+  const pic = (m: Message, name: string) => ({ ...m, pictures: [{ name, width: 320, height: 200 }] });
+  const park = message(me, 97, 'Want to meet at the park before dinner?');
+  direct(people[0]!, [park, message(people[0]!, 11, 'Six works for me. See you there!'),
+    pic(message(me, 9, 'Returning soon to Orien Wallet'), 'sample-2'),
+    { ...pic(message(people[0]!, 6, 'This is the spot by the lake'), 'sample-3'), reply_to: { id: park.id, body: park.body, author_name: me.name } },
+    pic(message(people[0]!, 5, ''), 'sample-4')], true);
   direct(people[1]!, [message(people[1]!, 90, 'I’ll send the notes this afternoon.')]);
   direct(people[2]!, [message(people[2]!, 1470, 'Coffee tomorrow?'), message(me, 1450, 'Sounds good. Usual place?')]);
   direct(people[3]!, [message(people[3]!, 3280, 'Just got home. Thanks again!')]);
   const last = message(people[4]!, 45, 'The build is ready to try.');
   const group = { id: 2, name: 'Weekend projects', count: 4, last, updated: last.created, unread: true };
   inbox.groups.push(group);
-  threads.set('group:2', { group: { ...group, admin: true, max: 50 }, members: [me, ...people.slice(2, 5)], me: me.id, messages: [message(me, 322, 'How’s the game coming along?'), last] });
+  threads.set('group:2', { group: { ...group, admin: true, max: 50 }, members: [me, ...people.slice(2, 5)], me: me.id, messages: [message(me, 322, 'How’s the game coming along?'), last,
+    pic(message(people[2]!, 40, 'Returning soon to Orien Wallet'), 'sample-5'),
+    { ...pic(message(me, 30, 'Looks great, ship it'), 'sample-1'), reply_to: { id: last.id, body: last.body, author_name: people[4]!.name } }] });
 
   function get(chat: Chat) {
     const data = threads.get(chatKey(chat));
