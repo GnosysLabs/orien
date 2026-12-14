@@ -1655,6 +1655,9 @@ pub struct Stepped {
 /// and Solana and acts; signs on Orien only with `orien` allowed to, which
 /// only a command the person approved gives. Returns what the Orders list shows.
 pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, approved: Option<&Approved>, opener: Option<&Opener<'_>>) -> Result<Stepped> {
+    // Approvals given after this (a take or post while the step runs) are
+    // not in what it reads, and never trimmed by it.
+    let since = approval::mark();
     let board = fetch_mine(env.market);
     let board_problem = board.as_ref().err().cloned();
     let mine = board.unwrap_or(Value::Null);
@@ -1720,7 +1723,7 @@ pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, appro
                         OrderRole::Seller => vec![super::sale_approval(&o.id)],
                     }),
             );
-            approval::keep_only(env.dir, &live);
+            approval::keep_only_since(env.dir, &live, since);
         }
         let items = mine.as_array().cloned().unwrap_or_default();
         let approved_offers: Vec<i64> = lists
@@ -1869,7 +1872,14 @@ pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine
                     let mut v = blank(offer_id(link.offer), "sell", "open", orn, lamports, created, "On the swap board. A buyer can take it while Orien Wallet is running.".into());
                     v.can_cancel = true;
                     v.payout = Some(link.address.clone());
-                    v.offline = item.is_some_and(|i| i["offer"]["seller_online"].as_bool() == Some(false));
+                    // Its approval gone from this computer (lost, or the
+                    // folder copied without it): off the board until it is
+                    // given again, and said so, never "on the board".
+                    if !approved_offers.contains(&link.offer) {
+                        v.needs_approval = true;
+                        v.stage_text = Some("Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.".into());
+                    }
+                    v.offline = !v.needs_approval && item.is_some_and(|i| i["offer"]["seller_online"].as_bool() == Some(false));
                     if item.is_some_and(|i| i["short_of_orn"].as_bool() == Some(true)) {
                         v.problem = Some("This wallet doesn't hold enough ORN for the offer, so it is off the board until it does.".into());
                     }
@@ -1917,6 +1927,21 @@ pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine
             continue;
         }
         let text = if sent_back { "Cancelled. Your SOL was sent back to this wallet." } else { "Cancelled. No SOL was paid." };
+        let mut v = blank(offer_id(link.offer), "buy", "cancelled", link.orn, link.lamports, link.created, text.into());
+        v.finished = true;
+        v.offer = Some(link.offer);
+        out.push(v);
+    }
+    // A take that ended with no swap and wasn't cancelled here: the
+    // seller's wallet never locked (the Market let the hold lapse, or the
+    // offer was closed). Said so for a day, never just gone from the list.
+    for link in lists.links.links.iter().filter(|l| {
+        l.owner == owner && l.cluster == cluster && !l.selling && l.swap.is_none() && l.finished && !l.pending && l.cancelled.is_none() && l.taken.is_some()
+    }) {
+        if now().saturating_sub(link.created) > 86_400 {
+            continue;
+        }
+        let text = "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.";
         let mut v = blank(offer_id(link.offer), "buy", "cancelled", link.orn, link.lamports, link.created, text.into());
         v.finished = true;
         v.offer = Some(link.offer);

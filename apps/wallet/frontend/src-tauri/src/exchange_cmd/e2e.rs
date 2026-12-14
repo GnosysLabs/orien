@@ -185,7 +185,7 @@ impl Party {
         std::fs::create_dir_all(&root).unwrap();
         let tag = exchange::now() % 1_000_000;
         let email = format!("{name}-{tag}@e2e.test");
-        let market = Local::sign_in(case, &email, &format!("{name}{tag}"));
+        let market = Local::sign_in(case, &email, &format!("{}{tag}", name.replace('-', "_")));
         Party::with_new_wallet(case, name, &root, &root.join("wallet.orien"), email, market, alice, true)
     }
 
@@ -276,7 +276,7 @@ impl Party {
         pay_orn(&client, self.open(), self.ctx.profile.genesis.fee, &to, amount);
         for _ in 0..60 {
             let me = self.market().board_get("me/wallet").unwrap();
-            let proven = me["wallets"].as_array().into_iter().flatten().any(|w| w["address"].as_str() == Some(&self.owner) && !w["proven"].is_null());
+            let proven = me["wallets"].as_array().into_iter().flatten().any(|w| w["address"].as_str() == Some(&self.owner) && w["verified"].as_bool() == Some(true));
             if (link && me["verified"].as_bool() == Some(true)) || proven {
                 return;
             }
@@ -989,7 +989,7 @@ fn case_9(w: &mut World) {
     // at a one-time address whose order isn't listed (swept back by a
     // normal rescue): with a newer entry present, neither may happen.
     let seller = w.sellers[0].clone();
-    approval::approve(&seller.ctx.profile.root, 999_999, 1, &seller.ctx.profile.file, Some(&seller.password));
+    let _ = approval::approve(&seller.ctx.profile.root, 999_999, 1, &seller.ctx.profile.file, Some(&seller.password));
     let orphan = Keypair::from_secret(&[0x5a; 32]);
     {
         let root = &w.buyer.ctx.profile.root;
@@ -1042,19 +1042,23 @@ fn case_9(w: &mut World) {
     }
     let local = Local { base: market_url(w.buyer.case), cookie: Some(w.buyer.local_cookie()) };
     let g = Party::assemble(w.buyer.case, &format!("{}-garbage", w.buyer.name), &root, &file, &w.buyer.password, w.buyer.email.clone(), local);
-    let whole = g.step().err();
+    // The step says why: an error, or (the board's part carried on) its problem.
+    let whole = match g.step() {
+        Err(e) => Some(e),
+        Ok(stepped) => stepped.problem,
+    };
     let client = g.ctx.profile.client();
     let ledger = Ledger::new(&client, &g.ctx.profile, None);
     let offers_step = offers::step(&g.ctx.env(), &ledger, &g.owner, &g.ctx.profile.file, None, None).err();
     // An approval asked for meanwhile: none, and the file stays.
     let asked = approval::approved(&root, 1, 1, &file);
-    approval::approve(&root, 5, 5, &file, Some("x"));
+    let refused_approval = approval::approve(&root, 5, 5, &file, Some("x")).is_err();
     let changed: Vec<&str> =
         ["funded-orders.json", "sol-swaps.json", "exchange-offers.json", "offer-approvals.json"].into_iter().filter(|f| std::fs::read(root.join(f)).ok() != Some(garbage.clone())).collect();
     w.record(
         name,
-        whole.is_some() && offers_step.is_some() && asked.is_none() && changed.is_empty(),
-        format!("step: {whole:?}; offers step: {offers_step:?}; files changed: {changed:?}"),
+        whole.is_some() && offers_step.is_some() && asked.is_none() && refused_approval && changed.is_empty(),
+        format!("step: {whole:?}; offers step: {offers_step:?}; approving refused: {refused_approval}; files changed: {changed:?}"),
     );
 }
 

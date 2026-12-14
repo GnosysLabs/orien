@@ -642,6 +642,50 @@ fn a_buyers_take_is_cancellable_before_paying_and_returns_any_sol() {
 }
 
 #[test]
+fn a_take_that_lapsed_says_so_instead_of_vanishing() {
+    let dir = folder("take-lapsed");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let refund = [4u8; 32];
+    let mut link = take_link(&dir, &w, &owner, &refund, None);
+    link.created = now();
+    with_lists(&dir, |lists| {
+        lists.links.links.push(link.clone());
+        Ok(())
+    })
+    .unwrap();
+    let shown = |dir: &Path| with_lists(dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([]), &[]))).unwrap();
+    // The seller's wallet never locked: the Market let the hold lapse and
+    // the take ended with no swap. Not just gone from the buyer's list.
+    with_lists(&dir, |lists| {
+        lists.links.links[0].finished = true;
+        Ok(())
+    })
+    .unwrap();
+    let rows = shown(&dir);
+    assert_eq!(rows.len(), 1);
+    assert_eq!((rows[0].stage, rows[0].finished, rows[0].can_cancel, rows[0].offer), ("cancelled", true, false, Some(9)));
+    assert!(rows[0].stage_text.as_deref().is_some_and(|t| t.contains("lapsed")));
+    // One cancelled here keeps its own words, once.
+    with_lists(&dir, |lists| {
+        lists.links.links[0].cancelled = Some((now(), false));
+        Ok(())
+    })
+    .unwrap();
+    let rows = shown(&dir);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].stage_text.as_deref(), Some("Cancelled. No SOL was paid."));
+    // A day on, it leaves the list.
+    with_lists(&dir, |lists| {
+        lists.links.links[0].cancelled = None;
+        lists.links.links[0].created = now() - 90_000;
+        Ok(())
+    })
+    .unwrap();
+    assert!(shown(&dir).is_empty());
+}
+
+#[test]
 fn a_buyers_take_with_a_kept_swap_is_not_cancellable() {
     let dir = folder("take-kept");
     let w = wallet(&dir);
@@ -1430,6 +1474,31 @@ fn an_old_offer_is_off_the_board_until_approved_here() {
     approve_open(&env, &owner, &wallet_file, 208, None).unwrap();
     step(&env, &Fake::new(false), &owner, &wallet_file, None, None).unwrap();
     assert_eq!(readies(&board), 2, "back on the board once approved");
+}
+
+#[test]
+fn an_offer_posted_here_whose_approval_is_gone_asks_instead_of_saying_on_the_board() {
+    let dir = folder("posted-unapproved");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    with_lists(&dir, |lists| {
+        lists.links.links.push(sale_link(&owner, &dir));
+        Ok(())
+    })
+    .unwrap();
+    let open = json!([{ "selling": true, "wallet": owner, "payout": solana::text(&[4; 32]), "offer": { "id": 7, "coin": "sol", "state": "open", "side": "sell", "orn": 5, "lamports": 2 * MIN_LAMPORTS, "created": 100, "seller_online": false } }]);
+    let shown = |approved: &[i64]| with_lists(&dir, |lists| Ok(views("mainnet", &owner, &dir.join("test.wallet"), lists, &open, approved))).unwrap();
+    // No approval here (the file lost): the Market hides it, and this
+    // wallet says why and asks, rather than "on the board".
+    let rows = shown(&[]);
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0].needs_approval);
+    assert!(!rows[0].offline, "hidden for want of approval, not for the wallet being away");
+    assert!(rows[0].stage_text.as_deref().is_some_and(|t| t.contains("approve")));
+    // Approved: on the board again, nothing asked.
+    let rows = shown(&[7]);
+    assert!(!rows[0].needs_approval);
+    assert!(rows[0].stage_text.as_deref().is_some_and(|t| t.starts_with("On the swap board")));
 }
 
 /// A board that records what was said of each offer's readiness, and can
