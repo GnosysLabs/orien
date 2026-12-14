@@ -16,6 +16,7 @@
   import { problem, resetEdit, type Panel } from './model.ts';
   import { messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
+  import { bubbleOf, named } from '../looks/looks.ts';
   import Composer from './Composer.svelte';
   import Content from './Content.svelte';
   import Wins from './Wins.svelte';
@@ -92,6 +93,9 @@
   const query = $derived(term.trim().toLowerCase());
   const mine = (message: Message) => message.mine ?? (!!viewer && (message.sender ?? message.author?.id) === viewer);
   const author = (message: Message) => mine(message) ? t('You') : message.author?.name ?? active.name;
+  // What the writer wears from the Rays shop; a direct chat sends both sides' looks once.
+  const lookOf = (message: Message) => message.author?.look ??
+    page.looks?.[String(mine(message) ? (page.me ?? viewer) : (message.sender ?? page.conversation?.with))];
   const results = $derived(query ? page.messages.filter(m =>
     [author(m), messageText(m, t), m.reply_to?.body].some(s => s?.toLowerCase().includes(query))) : page.messages);
   // Keep a stable first ID, so incoming messages never push older rows out.
@@ -350,19 +354,23 @@
         {@const own = mine(message)}
         {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
         {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
-        {@const hasByline = !own && (room || group)}
+        {@const hasByline = room || group}
+        {@const person = own ? message.author ?? page.you : message.author}
         {@const media = message.kind !== 'deleted' && (!!message.pictures?.length || !!message.gif)}
         {@const privateMedia = media && !room && !group}
         {@const showTools = viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
+        {@const bare = big > 0 || (!!message.envelope && message.kind !== 'deleted')}
+        {@const skin = !bare && !media && message.kind !== 'deleted' ? bubbleOf(lookOf(message)) : undefined}
         {#if message.kind === 'system'}
           <p class="system" data-id={message.id}>{message.body}</p>
         {:else}
-          <article data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={message.mentions?.some(person => person.id === viewer)}>
+          <article data-id={message.id} class:own class:faced={hasByline} class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={message.mentions?.some(person => person.id === viewer)}>
             {#if hasByline}
-              <div class="face">{#if !same && message.author}
-                {@const person = message.author}
+              <!-- Your own messages wear the same face and name as everyone else's,
+                   so whatever is drawn on people (pictures, frames, name styles) shows on you too. -->
+              <div class="face">{#if !same && person}
                 <button disabled={person.bot} aria-label={person.name} data-mp-name={person.bot ? undefined : person.name} data-mp-id={person.id} onclick={() => open({ kind: 'profile', person })}>
-                  <Avatar name={person.name} kind={person.bot ? 'room' : 'direct'} file={person.picture} size={28} load={picture}/>
+                  <Avatar name={person.name} kind={person.bot ? 'room' : 'direct'} file={person.picture} look={person.look} size={28} load={picture}/>
                 </button>
               {/if}</div>
             {/if}
@@ -380,13 +388,13 @@
             <div class="content" class:media class:privateMedia class:privateGif={privateMedia && !!message.gif}>
               {#if hasByline && !same}
                 <div class="byline">
-                  <b>{author(message)}{message.author?.moderator ? ' · ' + t('Moderator') : message.author?.banned ? ' · ' + t('Banned') : message.author?.bot ? ' · Bot' : ''}</b>
+                  <b><span use:named={person?.look?.name}>{own ? person?.name ?? author(message) : author(message)}</span>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : ''}</b>
                   {@render timestamp(message)}
                   {@render tools()}
                 </div>
               {/if}
               <div class="message-line">
-                <div class="bubble" class:removed={message.kind === 'deleted'} class:bare={big > 0 || (!!message.envelope && message.kind !== 'deleted')}>
+                <div class="bubble {skin?.class ?? ''}" style={skin?.style} class:skin={!!skin} class:removed={message.kind === 'deleted'} class:bare>
                   {#snippet replyQuote()}
                     {@const quote = message.reply_to!}
                     <button class="quote" onclick={() => jump(quote.id)}>
@@ -480,6 +488,10 @@
   .direct .content { max-width: min(76%, 740px, calc(100% - 78px)); }
   .direct.own .content { max-width: min(76%, 740px, calc(100% - 142px)); }
   .content:not(.media) .byline + .message-line .bubble { width: fit-content; max-width: 100%; }
+  .own .byline { flex-direction: row-reverse; margin: 0 3px 5px 0; }
+  .own .content:not(.media) .byline + .message-line .bubble { margin-left: auto; }
+  /* Mirror everyone else's corner: the square one points at your face, top right. */
+  .faced.own .bubble, .faced.own .media .bubble :global(.caption) { border-radius: 15px 5px 15px 15px; }
   .bubble { background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px;
     font-size: 13.5px; line-height: 1.5; color: var(--ink); letter-spacing: -.006em; }
   .own { flex-direction: row-reverse; }
@@ -500,6 +512,9 @@
   .own .media .bubble :global(.caption) { margin-left: auto; border-radius: 15px 15px 5px; background: var(--selected); position: relative; isolation: isolate; text-align: left; }
   .own .media .bubble :global(.caption)::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }
   .named .bubble { outline: 1px solid var(--accent); }
+  /* A bubble skin from the Rays shop, on both sides of the chat. */
+  .bubble.skin, .own .bubble.skin { background: var(--skin); box-shadow: var(--skin-edge, none); }
+  .own .bubble.skin::before { display: none; }
   .removed { color: var(--dim); font-style: italic; }
   .bubble strong { display: block; margin-top: 3px; font-weight: 570; }
   .quote { white-space: pre-wrap; user-select: text; -webkit-user-select: text; }

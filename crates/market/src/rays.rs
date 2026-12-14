@@ -1,4 +1,5 @@
-//! Rays: points for social activity, paid out in ORN every Sunday.
+//! Rays: points for social activity, spent in the Rays shop or cashed out
+//! in ORN.
 //!
 //! Most Rays come from what other people do with what you post: a repost,
 //! a reply, a reaction, a new follower. A few come from posting and
@@ -11,20 +12,23 @@
 //! another at most 3 Rays a day, and everyone earns at most 30 Rays a day
 //! plus any streak bonus.
 //!
-//! Rays are written down as they happen and stay pending all week. At
-//! 00:00 UTC on Sunday the week is settled: a Ray whose post, reply,
-//! reaction, repost or follow is gone by then is dropped, and the rest is
-//! added to each person's balance. Everyone with at least 50 Rays is paid
-//! their whole Rays in ORN from the Rays wallet (--rays-wallet), within a
-//! weekly budget; when the week asks for more than the budget, everyone is
-//! scaled down alike and the rest stays for next week. OrienBot tells the
-//! group chat how the week went.
+//! Rays are written down as they happen and stay pending for 3 days (the
+//! hold). Then each is settled: a Ray whose post, reply, reaction, repost
+//! or follow is gone by then is dropped, and the rest is added to the
+//! person's balance. Each Sunday at 00:00 UTC OrienBot tells the group chat
+//! how the week went.
+//!
+//! Nothing is paid by itself. Settled Rays can be spent in the shop
+//! (shop.rs) or cashed out by hand, from 50 Rays, once a day and up to 250
+//! Rays in any 7 days, to the account's verified wallet, from the Rays
+//! wallet (--rays-wallet). Everyone's cash outs together stay within 1,000
+//! ORN in any 7 days, first come first served.
 //!
 //! Amounts here are in hundredths of a Ray, so 0.25 and 0.5 stay whole.
 
 use crate::api::{App, Failure};
 use crate::store::{Store, now, orn};
-use anyhow::{Result, ensure};
+use anyhow::{Result, bail, ensure};
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, header};
@@ -48,9 +52,13 @@ pub const PAIR_CAP: i64 = 3 * RAY;
 /// Posts and replies of your own that earn, in a UTC day.
 pub const POSTS_A_DAY: i64 = 3;
 pub const REPLIES_A_DAY: i64 = 10;
-/// Rays a balance needs before it is paid.
+/// How long a Ray stays pending before it can be spent or cashed out.
+pub const HOLD: u64 = 3 * DAY;
+/// The smallest cash out.
 pub const PAYOUT_MIN: i64 = 50 * RAY;
-/// The most paid out in one week: 1,000 ORN.
+/// The most one person may cash out in any 7 days.
+pub const PERSON_WEEK_MAX: i64 = 250 * RAY;
+/// The most cashed out by everyone together in any 7 days: 1,000 ORN.
 pub const WEEKLY_BUDGET: u64 = 1_000 * UNIT;
 /// A post earns from what others do with it for this long.
 pub const WINDOW: u64 = 7 * DAY;
@@ -459,104 +467,77 @@ impl Store {
         })
     }
 
-    /// Settles every week before `at`'s and makes its payouts. Gives the
-    /// weeks settled.
-    pub fn rays_settle(&self, at: u64, epoch: u64) -> Result<Vec<i64>> {
-        let current = week_of(at);
-        let weeks: Vec<i64> = self
-            .db
-            .prepare("SELECT DISTINCT week FROM rays_events WHERE status = 'pending' AND week < ?1 ORDER BY week")?
-            .query_map([current], |r| r.get(0))?
+    /// Settles every pending Ray past the hold: one whose post, reply,
+    /// follow or reaction is gone by then is dropped, the rest join the
+    /// balance. Then writes down each week that has ended, once, for
+    /// OrienBot's weekly message, and gives those weeks.
+    pub fn rays_settle(&self, at: u64) -> Result<Vec<i64>> {
+        let ripe = at.saturating_sub(HOLD) as i64;
+        let tx = self.db.unchecked_transaction()?;
+        let pending: Vec<(i64, i64, i64, String, i64, i64)> = tx
+            .prepare("SELECT id, account, giver, kind, target, amount FROM rays_events WHERE status = 'pending' AND at <= ?1")?
+            .query_map([ripe], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
             .collect::<rusqlite::Result<_>>()?;
-        let mut settled = Vec::new();
-        for week in weeks {
-            let tx = self.db.unchecked_transaction()?;
-            let pending: Vec<(i64, i64, i64, String, i64, i64)> = tx
-                .prepare("SELECT id, account, giver, kind, target, amount FROM rays_events WHERE status = 'pending' AND week = ?1")?
-                .query_map([week], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
-                .collect::<rusqlite::Result<_>>()?;
-            let mut earned: std::collections::BTreeMap<i64, i64> = Default::default();
-            for (id, account, giver, kind, target, amount) in pending {
-                let gone = match Kind::from_name(&kind) {
-                    Some(kind) => self.rays_gone(kind, account, giver, target)?,
-                    None => Some("unknown"),
-                };
-                match gone {
-                    Some(reason) => {
-                        tx.execute("UPDATE rays_events SET status = 'dropped', reason = ?2 WHERE id = ?1", params![id, reason])?;
-                    }
-                    None => {
-                        tx.execute("UPDATE rays_events SET status = 'settled' WHERE id = ?1", [id])?;
-                        *earned.entry(account).or_default() += amount;
-                    }
+        let mut earned: std::collections::BTreeMap<i64, i64> = Default::default();
+        for (id, account, giver, kind, target, amount) in pending {
+            let gone = match Kind::from_name(&kind) {
+                Some(kind) => self.rays_gone(kind, account, giver, target)?,
+                None => Some("unknown"),
+            };
+            match gone {
+                Some(reason) => {
+                    tx.execute("UPDATE rays_events SET status = 'dropped', reason = ?2 WHERE id = ?1", params![id, reason])?;
+                }
+                None => {
+                    tx.execute("UPDATE rays_events SET status = 'settled' WHERE id = ?1", [id])?;
+                    *earned.entry(account).or_default() += amount;
                 }
             }
-            for (account, amount) in &earned {
-                tx.execute(
-                    "INSERT INTO rays_balances (account, carry, total) VALUES (?1, ?2, ?2)
-                     ON CONFLICT(account) DO UPDATE SET carry = carry + ?2, total = total + ?2",
-                    params![account, amount],
-                )?;
-            }
-            let (paid, people, scale) = self.rays_payouts_for(week, at, epoch)?;
-            let total: i64 = earned.values().sum();
+        }
+        for (account, amount) in &earned {
             tx.execute(
-                "INSERT OR REPLACE INTO rays_weeks (week, settled, rays, paid, people, scale) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![week, at as i64, total, paid as i64, people, scale],
+                "INSERT INTO rays_balances (account, carry, total) VALUES (?1, ?2, ?2)
+                 ON CONFLICT(account) DO UPDATE SET carry = carry + ?2, total = total + ?2",
+                params![account, amount],
             )?;
-            tx.commit()?;
-            settled.push(week);
         }
-        Ok(settled)
-    }
-
-    /// Makes the payouts after week `week` is settled: everyone with at
-    /// least `PAYOUT_MIN` gets their whole Rays, scaled to fit the budget.
-    /// Gives ORN units paid, people paid and the scale in parts per million.
-    fn rays_payouts_for(&self, week: i64, at: u64, epoch: u64) -> Result<(u64, i64, i64)> {
-        let due: Vec<(i64, i64)> = self
-            .db
-            .prepare("SELECT account, carry FROM rays_balances WHERE carry >= ?1 ORDER BY account")?
-            .query_map([PAYOUT_MIN], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? / RAY * RAY)))?
+        // Each ended week once, for the weekly message. Rays still on hold
+        // count; ones already dropped don't. Nothing is paid here.
+        let weeks: Vec<i64> = tx
+            .prepare("SELECT DISTINCT week FROM rays_events WHERE week < ?1 AND week NOT IN (SELECT week FROM rays_weeks) ORDER BY week")?
+            .query_map([week_of(at)], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
-        let owed: u64 = due.iter().map(|(_, h)| *h as u64 * UNITS_PER_HUNDREDTH).sum();
-        let scale: i64 = if owed > WEEKLY_BUDGET { (WEEKLY_BUDGET as u128 * 1_000_000 / owed as u128) as i64 } else { 1_000_000 };
-        let (mut paid, mut people) = (0u64, 0i64);
-        for (account, hundredths) in due {
-            let take = ((hundredths as i128 * scale as i128 / 1_000_000) as i64) / RAY * RAY;
-            if take <= 0 {
-                continue;
-            }
-            let handle = self.earn_handle(account)?;
-            let Some(wallet) = self.earn_wallet(&handle)? else { continue };
-            let amount = take as u64 * UNITS_PER_HUNDREDTH;
-            self.db.execute(
-                "INSERT INTO rays_payouts (account, wallet, week, rays, amount, epoch, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                params![account, wallet, week, take, amount as i64, epoch as i64, at as i64],
+        for week in &weeks {
+            let (total, people): (i64, i64) = tx.query_row(
+                "SELECT COALESCE(SUM(amount), 0), COUNT(DISTINCT account) FROM rays_events WHERE week = ?1 AND status != 'dropped'",
+                [week],
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )?;
-            self.db.execute("UPDATE rays_balances SET carry = carry - ?2 WHERE account = ?1", params![account, take])?;
-            paid += amount;
-            people += 1;
+            tx.execute(
+                "INSERT INTO rays_weeks (week, settled, rays, paid, people, scale) VALUES (?1, ?2, ?3, 0, ?4, 1000000)",
+                params![week, at as i64, total, people],
+            )?;
         }
-        Ok((paid, people, scale))
+        tx.commit()?;
+        Ok(weeks)
     }
 
     /// OrienBot tells the group chat how week `week` went, once.
     pub fn rays_announce(&self, week: i64) -> Result<Option<i64>> {
         let found: Option<(i64, i64, Option<i64>)> = self
             .db
-            .query_row("SELECT paid, people, room_message FROM rays_weeks WHERE week = ?1", [week], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .query_row("SELECT rays, people, room_message FROM rays_weeks WHERE week = ?1", [week], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
             .optional()?;
-        let Some((paid, people, None)) = found else { return Ok(None) };
-        if people == 0 {
+        let Some((earned, people, None)) = found else { return Ok(None) };
+        if people == 0 || earned < RAY {
             return Ok(None);
         }
         let top = self.rays_top(week, 3)?;
         let names: Vec<&str> = top.iter().filter_map(|t| t["name"].as_str()).collect();
         let body = format!(
-            "☀️ This week {people} {} earned {} ORN in Rays. Top: {}.",
+            "☀️ This week {people} {} earned {} Rays. Top: {}.",
             if people == 1 { "person" } else { "people" },
-            orn(paid as u64),
+            earned / RAY,
             names.join(", ")
         );
         let bot = self.room_bot_make()?;
@@ -571,7 +552,7 @@ impl Store {
     fn rays_top(&self, week: i64, limit: i64) -> Result<Vec<Value>> {
         let mut query = self.db.prepare(
             "SELECT a.name, a.picture, SUM(e.amount) AS got FROM rays_events e JOIN accounts a ON a.id = e.account
-             WHERE e.week = ?1 AND e.status = 'settled' GROUP BY e.account ORDER BY got DESC, a.name LIMIT ?2",
+             WHERE e.week = ?1 AND e.status != 'dropped' GROUP BY e.account ORDER BY got DESC, a.name LIMIT ?2",
         )?;
         let rows = query.query_map(params![week, limit], |r| {
             Ok(json!({ "name": r.get::<_, String>(0)?, "picture": r.get::<_, Option<String>>(1)?, "rays": rays(r.get(2)?) }))
@@ -602,12 +583,82 @@ impl Store {
 
     /// The week a group chat line tells, if it tells one.
     pub(crate) fn room_rays(&self, message: i64) -> Result<Option<Value>> {
-        let found: Option<(i64, i64, i64)> = self
+        let found: Option<(i64, i64, i64, i64)> = self
             .db
-            .query_row("SELECT week, paid, people FROM rays_weeks WHERE room_message = ?1", [message], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .query_row("SELECT week, paid, people, rays FROM rays_weeks WHERE room_message = ?1", [message], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
             .optional()?;
-        let Some((week, paid, people)) = found else { return Ok(None) };
-        Ok(Some(json!({ "orn": orn(paid as u64), "people": people, "top": self.rays_top(week, 3)? })))
+        let Some((week, paid, people, earned)) = found else { return Ok(None) };
+        // Weeks from before cash outs were by hand say what was paid; later
+        // ones what the Rays earned were worth, for apps that only show ORN.
+        let worth = if paid > 0 { paid as u64 } else { (earned / RAY * RAY).max(0) as u64 * UNITS_PER_HUNDREDTH };
+        Ok(Some(json!({ "orn": orn(worth), "rays": earned / RAY, "paid": paid > 0, "people": people, "top": self.rays_top(week, 3)? })))
+    }
+
+    /// What `account` may cash out at `at`, in hundredths, and why not
+    /// more: its settled Rays, its own 7-day limit and everyone's budget.
+    fn rays_cash_room(&self, account: i64, at: u64) -> Result<Value> {
+        let carry: i64 = self
+            .db
+            .query_row("SELECT carry FROM rays_balances WHERE account = ?1", [account], |r| r.get(0))
+            .optional()?
+            .unwrap_or(0);
+        let week_ago = at.saturating_sub(7 * DAY) as i64;
+        let last: Option<i64> = self.db.query_row("SELECT MAX(created) FROM rays_payouts WHERE account = ?1", [account], |r| r.get(0))?;
+        let next = last.map(|t| t as u64 + DAY).filter(|t| *t > at);
+        let mine = self.rays_sum("SELECT SUM(rays) FROM rays_payouts WHERE account = ?1 AND created > ?2", params![account, week_ago])?;
+        let used = self.rays_sum("SELECT SUM(amount) FROM rays_payouts WHERE created > ?1", [week_ago])?.max(0) as u64;
+        let budget_left = WEEKLY_BUDGET.saturating_sub(used);
+        // When the budget is short, it opens again as the oldest cash out in
+        // the window turns 7 days old.
+        let reopens: Option<i64> = if budget_left < PAYOUT_MIN as u64 * UNITS_PER_HUNDREDTH {
+            self.db.query_row("SELECT MIN(created) FROM rays_payouts WHERE created > ?1", [week_ago], |r| r.get(0))?
+        } else {
+            None
+        };
+        let person_left = (PERSON_WEEK_MAX - mine).max(0);
+        let budget_rays = (budget_left / UNITS_PER_HUNDREDTH) as i64;
+        // Under the 50 Ray line nothing can go yet.
+        let most = Some(carry.min(person_left).min(budget_rays).max(0) / RAY * RAY).filter(|m| *m >= PAYOUT_MIN).unwrap_or(0);
+        let wallet = self.earn_wallet(&self.earn_handle(account)?)?;
+        Ok(json!({
+            "min": rays(PAYOUT_MIN),
+            "most": rays(if next.is_some() { 0 } else { most }),
+            "settled": rays(carry),
+            "week_max": rays(PERSON_WEEK_MAX),
+            "week_used": rays(mine),
+            "next": next,
+            "budget_left": orn(budget_left),
+            "reopens": reopens.map(|t| t as u64 + 7 * DAY),
+            "wallet": wallet,
+        }))
+    }
+
+    /// Cashes out `whole` Rays of `account`'s settled ones to its verified
+    /// wallet. The payer sends it within a minute. Gives the status again.
+    pub fn rays_cash_out(&self, account: i64, whole: i64, at: u64, epoch: u64) -> Result<Value> {
+        if let Some(reason) = self.rays_why_not(account)? {
+            bail!("You can't cash out right now: {reason}.");
+        }
+        let amount = whole.saturating_mul(RAY);
+        ensure!(amount >= PAYOUT_MIN, "Cash out at least {} Rays.", PAYOUT_MIN / RAY);
+        let room = self.rays_cash_room(account, at)?;
+        ensure!(room["next"].is_null(), "You can cash out once a day. Try again tomorrow.");
+        let carry = (room["settled"].as_f64().unwrap_or(0.0) * RAY as f64).round() as i64;
+        ensure!(amount <= carry, "Only settled Rays can be cashed out, and you have {} of them. Rays settle 3 days after you earn them.", carry.max(0) / RAY);
+        let left = PERSON_WEEK_MAX - (room["week_used"].as_f64().unwrap_or(0.0) * RAY as f64).round() as i64;
+        ensure!(amount <= left, "You can cash out up to {} Rays in any 7 days; {} are left.", PERSON_WEEK_MAX / RAY, left.max(0) / RAY);
+        let units = amount as u64 * UNITS_PER_HUNDREDTH;
+        let used = self.rays_sum("SELECT SUM(amount) FROM rays_payouts WHERE created > ?1", [at.saturating_sub(7 * DAY) as i64])?.max(0) as u64;
+        ensure!(used + units <= WEEKLY_BUDGET, "This week's cash-out budget is used up. It opens again in a few days.");
+        let Some(wallet) = self.earn_wallet(&self.earn_handle(account)?)? else { bail!("Verify a wallet to cash out.") };
+        let tx = self.db.unchecked_transaction()?;
+        tx.execute(
+            "INSERT INTO rays_payouts (account, wallet, week, rays, amount, epoch, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![account, wallet, week_of(at), amount, units as i64, epoch as i64, at as i64],
+        )?;
+        tx.execute("UPDATE rays_balances SET carry = carry - ?2 WHERE account = ?1", params![account, amount])?;
+        tx.commit()?;
+        self.rays_status(account, at, true)
     }
 
     /// What the app shows: this week's Rays, today, the streak, the
@@ -680,7 +731,11 @@ impl Store {
             })?
             .collect::<rusqlite::Result<_>>()?;
         let owed = carry + pending;
+        // When the oldest Rays still on hold settle.
+        let oldest: Option<i64> = self.db.query_row("SELECT MIN(at) FROM rays_events WHERE account = ?1 AND status = 'pending'", [account], |r| r.get(0))?;
         let reason = self.rays_why_not(account)?;
+        let cash_out = self.rays_cash_room(account, at)?;
+        let shop = self.shop_activity(account)?;
         Ok(json!({
             "active": active,
             "eligible": reason.is_none(),
@@ -696,8 +751,14 @@ impl Store {
             "payout_min": rays(PAYOUT_MIN),
             "estimate": if owed >= PAYOUT_MIN { orn((owed / RAY * RAY) as u64 * UNITS_PER_HUNDREDTH) } else { "0".into() },
             "next_payout": week_start(week + 1),
+            "settles": oldest.map(|t| t as u64 + HOLD),
+            "hold_days": HOLD / DAY,
+            // Rays the shop takes: settled ones.
+            "spendable": rays(carry),
+            "cash_out": cash_out,
             "events": events,
             "payouts": payouts,
+            "shop": shop,
             "gave": gave,
         }))
     }
@@ -763,6 +824,7 @@ impl Store {
             "pending_orn": orn(pending.max(0) as u64 * UNITS_PER_HUNDREDTH),
             "earners": earners,
             "budget": orn(WEEKLY_BUDGET),
+            "cashed_week": orn(self.rays_sum("SELECT SUM(amount) FROM rays_payouts WHERE created > ?1", [at.saturating_sub(7 * DAY) as i64])?.max(0) as u64),
             "top": top,
             "weeks": weeks,
             "unpaid": unpaid,
@@ -791,6 +853,22 @@ pub(crate) async fn status(State(app): State<Arc<App>>, headers: HeaderMap) -> R
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(status)).into_response())
 }
 
+#[derive(serde::Deserialize)]
+pub(crate) struct CashOut {
+    /// Whole Rays.
+    rays: i64,
+}
+
+pub(crate) async fn cash_out(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<CashOut>) -> Result<Response, Failure> {
+    let id = app.signed_in(&headers)?;
+    if !active() {
+        return Err(Failure::Unavailable("Cash out isn't open right now. Try again in a few minutes.".into()));
+    }
+    let epoch = crate::api::network(&app, |p| p.epoch()).await?;
+    let status = app.store().rays_cash_out(id, request.rays, now(), epoch).map_err(crate::api::refused)?;
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(status)).into_response())
+}
+
 /// The week, the payouts and the Rays wallet, for the dashboard.
 pub(crate) async fn dashboard(app: &App) -> Result<Value, Failure> {
     let mut board = app.store().rays_board(now())?;
@@ -803,6 +881,7 @@ pub(crate) async fn dashboard(app: &App) -> Result<Value, Failure> {
         None => None,
     };
     board["wallet"] = json!(wallet);
+    board["shop"] = app.store().shop_board()?;
     board["balance"] = json!(balance.map(orn));
     Ok(board)
 }
@@ -902,8 +981,7 @@ pub fn watch(app: Arc<App>, payer: crate::earn::Payer) {
         let _ = WALLET.set(hex::encode(from.as_bytes()));
         loop {
             let round = || -> Result<()> {
-                let epoch = app.payments().epoch()?;
-                let weeks = app.store().rays_settle(now(), epoch)?;
+                let weeks = app.store().rays_settle(now())?;
                 for week in weeks {
                     app.store().rays_announce(week)?;
                 }
@@ -1116,47 +1194,86 @@ mod tests {
         assert!(reposts > 0);
         let week = week_of(at);
         let after = week_start(week + 1) + 60;
-        assert_eq!(store.rays_settle(after, 50).unwrap(), vec![week]);
+        assert_eq!(store.rays_settle(after).unwrap(), vec![week]);
         let dropped: i64 = store.rays_sum("SELECT COUNT(*) FROM rays_events WHERE status = 'dropped' AND reason = 'post removed'", []).unwrap();
         assert_eq!(dropped, reposts);
         let status = store.rays_status(maya, after, true).unwrap();
         assert_eq!(status["pending"], 0.0);
-        assert_eq!(status["balance"], 1.0, "1 Ray is under the 50 Ray line, so it waits");
-        assert!(store.rays_unpaid().unwrap().is_empty());
-        assert!(store.rays_announce(week).unwrap().is_none(), "nobody was paid: nothing to say");
-        assert!(store.rays_settle(after, 50).unwrap().is_empty(), "a week settles once");
+        assert_eq!(status["balance"], 1.0);
+        assert!(store.rays_unpaid().unwrap().is_empty(), "nothing is paid by itself");
+        assert_eq!(status["cash_out"]["most"], 0.0, "1 Ray is under the 50 Ray line");
+        assert!(store.rays_settle(after).unwrap().is_empty(), "a week settles once");
     }
 
     #[test]
-    fn a_big_week_is_paid_and_told_and_fits_the_budget() {
+    fn a_settled_week_is_told_but_nobody_is_paid_until_they_cash_out() {
         let store = Store::in_memory().unwrap();
         let at = now();
-        let [maya] = people(&store, &["maya"])[..] else { panic!() };
+        let [maya, sam] = people(&store, &["maya", "sam"])[..] else { panic!() };
         store.db.execute("INSERT INTO rays_balances (account, carry, total) VALUES (?1, 7350, 7350)", [maya]).unwrap();
         store
             .db
             .execute(
                 "INSERT INTO rays_events (account, giver, kind, target, amount, day, week, at, status) VALUES (?1, ?1, 'streak', 1, 500, 1, ?2, ?3, 'pending')",
-                params![maya, week_of(at) - 1, at as i64],
+                params![maya, week_of(at) - 1, (at - HOLD - 60) as i64],
             )
             .unwrap();
-        let weeks = store.rays_settle(at, 77).unwrap();
+        let weeks = store.rays_settle(at).unwrap();
         assert_eq!(weeks.len(), 1);
-        let unpaid = store.rays_unpaid().unwrap();
-        assert_eq!(unpaid.len(), 1);
-        // 73.5 + 5 = 78.5 Rays: 78 paid as 7.8 ORN, half a Ray waits.
-        assert_eq!(unpaid[0].2, 78 * UNIT / 10);
-        let status = store.rays_status(maya, at, true).unwrap();
-        assert_eq!(status["balance"], 0.5);
+        assert!(store.rays_unpaid().unwrap().is_empty(), "no automatic payout");
         let message = store.rays_announce(weeks[0]).unwrap().unwrap();
         assert!(store.rays_announce(weeks[0]).unwrap().is_none(), "told once");
         let card = store.room_rays(message).unwrap().unwrap();
-        assert_eq!(card["orn"], "7.8");
+        assert_eq!(card["rays"], 5);
+        assert_eq!(card["orn"], "0.5");
         assert_eq!(card["top"][0]["name"], "maya");
-        // Owing more than the budget scales everyone alike.
-        store.db.execute("UPDATE rays_balances SET carry = 2000000 WHERE account = ?1", [maya]).unwrap();
-        let (paid, people, scale) = store.rays_payouts_for(9, at, 1).unwrap();
-        assert!(paid <= WEEKLY_BUDGET && people == 1 && scale < 1_000_000);
+        // 73.5 + 5 = 78.5 settled Rays: 78 can go.
+        let status = store.rays_status(maya, at, true).unwrap();
+        assert_eq!(status["cash_out"]["most"], 78.0);
+        assert!(store.rays_cash_out(maya, 49, at, 7).unwrap_err().to_string().contains("at least 50"));
+        assert!(store.rays_cash_out(maya, 79, at, 7).unwrap_err().to_string().contains("settled"));
+        let status = store.rays_cash_out(maya, 78, at, 7).unwrap();
+        assert_eq!(status["balance"], 0.5);
+        let unpaid = store.rays_unpaid().unwrap();
+        assert_eq!(unpaid.len(), 1);
+        assert_eq!(unpaid[0].2, 78 * UNIT / 10);
+        assert_eq!(unpaid[0].3, 7, "searched for from the epoch it was asked at");
+        // Once a day.
+        store.db.execute("UPDATE rays_balances SET carry = 30000 WHERE account = ?1", [maya]).unwrap();
+        assert!(store.rays_cash_out(maya, 50, at + 3600, 7).unwrap_err().to_string().contains("once a day"));
+        // 250 Rays in any 7 days: 78 went, 172 are left.
+        assert!(store.rays_cash_out(maya, 173, at + DAY + 1, 7).unwrap_err().to_string().contains("172 are left"));
+        store.rays_cash_out(maya, 172, at + DAY + 1, 7).unwrap();
+        // Everyone's budget: 1,000 ORN in any 7 days.
+        store.db.execute("INSERT INTO rays_balances (account, carry, total) VALUES (?1, 20000, 20000)", [sam]).unwrap();
+        store
+            .db
+            .execute(
+                "INSERT INTO rays_payouts (account, wallet, week, rays, amount, epoch, created, sequence) VALUES (?1, 'x', 1, 0, ?2, 1, ?3, 99)",
+                params![maya, (WEEKLY_BUDGET - 25 * UNIT - 2 * UNIT) as i64, at as i64],
+            )
+            .unwrap();
+        assert_eq!(store.rays_status(sam, at + DAY + 2, true).unwrap()["cash_out"]["most"], 0.0);
+        assert!(store.rays_cash_out(sam, 50, at + DAY + 2, 7).unwrap_err().to_string().contains("budget"));
+        assert!(store.rays_status(sam, at + DAY + 2, true).unwrap()["cash_out"]["reopens"].is_u64());
+    }
+
+    #[test]
+    fn rays_stay_on_hold_for_three_days() {
+        let store = Store::in_memory().unwrap();
+        let [maya, sam] = people(&store, &["maya", "sam"])[..] else { panic!() };
+        let at = now();
+        store.db.execute("INSERT INTO follows (follower, followed, at) VALUES (?1, ?2, ?3)", params![sam, maya, at as i64]).unwrap();
+        store.rays_note(Kind::GotFollow, maya, sam, 0, at).unwrap();
+        store.rays_settle(at + HOLD - 60).unwrap();
+        let status = store.rays_status(maya, at + HOLD - 60, true).unwrap();
+        assert_eq!(status["pending"], 1.0);
+        assert_eq!(status["spendable"], 0.0);
+        assert_eq!(status["settles"], at + HOLD);
+        store.rays_settle(at + HOLD).unwrap();
+        let status = store.rays_status(maya, at + HOLD, true).unwrap();
+        assert_eq!((status["pending"].as_f64(), status["balance"].as_f64()), (Some(0.0), Some(1.0)));
+        assert!(status["settles"].is_null());
     }
 
     #[test]

@@ -2,7 +2,9 @@
 // desktop resolves the signed-in viewer separately from the selected wallet.
 export type Filter = 'people' | 'following' | 'network';
 export type List = 'followers' | 'following';
-export type Face = { name: string; picture?: string | null; banner?: string | null; badges?: string[] };
+// What someone wears from the Rays shop: item ids by slot (see features/looks).
+export type Look = { name?: string | null; frame?: string | null; bubble?: string | null; emblem?: string | null };
+export type Face = { name: string; picture?: string | null; banner?: string | null; badges?: string[]; look?: Look | null };
 export type Person = Face & {
   id: number; bio?: string; you?: boolean; you_follow?: boolean; tip_to?: string | null;
   verified?: boolean; wallet_verified?: boolean; created?: number;
@@ -65,18 +67,32 @@ export type Notice = {
   emojis?: string[]; reply?: boolean; post?: number; post_kind?: string;
   conversation?: number; message?: number; listing?: string; name?: string; picture?: string | null; orn?: number;
 };
+export type CashRoom = {
+  min: number; most: number; settled: number; week_max: number; week_used: number;
+  next?: number | null; budget_left: string; reopens?: number | null; wallet?: string | null;
+};
 export type Rays = {
-  active: boolean; reason?: string; streak: boolean[]; today: number; daily_cap: number;
+  active: boolean; eligible?: boolean; reason?: string; streak: boolean[]; today: number; daily_cap: number;
   balance: number; pending: number; payout_min: number; rate: number; estimate: string;
+  settles?: number | null; hold_days?: number; spendable?: number; cash_out?: CashRoom;
   events: { id: number; kind: string; from?: Face; rays: number; target: number; at: number; status: string; reason?: string }[];
   payouts: { id: number; at: number; rays: number; orn: string; status: string }[];
+  shop?: { id: number; item: string; rays: number; at: number; to?: Face | null; from?: Face | null }[];
   gave?: { id: number; rays: number; to: string }[];
+};
+export type Slot = 'name' | 'frame' | 'bubble' | 'emblem';
+export type Shop = {
+  items: { id: string; slot: Slot; price: number; owned: boolean; gift_from?: string }[];
+  worn: Look | null; balance: number; on_hold?: number; free: boolean; eligible: boolean;
 };
 
 export type MessageTarget = { person: Person } | { conversation: number } | { room: number };
 
 export type CommunityRequest =
-  | { kind: 'board' | 'tags' | 'suggested' | 'blocked' | 'notices' | 'seen' | 'rays' | 'preference' | 'validators' }
+  | { kind: 'board' | 'tags' | 'suggested' | 'blocked' | 'notices' | 'seen' | 'rays' | 'shop' | 'preference' | 'validators' }
+  | { kind: 'buy'; item: string; to?: number }
+  | { kind: 'wear'; slot: Slot; item: string | null }
+  | { kind: 'cash_out'; rays: number }
   | ({ kind: 'feed'; before?: number } & Query)
   | { kind: 'thread' | 'social' | 'delete' | 'repost'; id: number }
   | { kind: 'search' | 'members'; term: string }
@@ -103,6 +119,7 @@ export type Results = {
   suggested: { people: Person[] }; members: { members: Face[] }; profile: Profile;
   social: Social; list: { people: Person[] }; blocked: { blocked: Person[] };
   notices: { notices: Notice[] }; seen: unknown; rays: Rays; preference: { on: boolean };
+  shop: Shop; buy: Shop; wear: Shop; cash_out: Rays;
   translate: { translations: Record<number, string | null> }; set_translation: unknown;
   gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number };
   delete: { removed: boolean }; vote: Poll; react: { on: boolean }; repost: { reposted: boolean };

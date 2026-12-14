@@ -13,6 +13,7 @@
   import { display } from '../../preferences.svelte.ts';
   import { arrange, headlines, units, type Post } from '../../services/community.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import { named } from '../looks/looks.ts';
   import { feed } from './feed.svelte.ts';
   import Composer from './Composer.svelte';
   import Story from './Story.svelte';
@@ -62,9 +63,9 @@
   <div class="line heading">
     {#if person}
       <button aria-label={name} data-mp-name={name} data-mp-id={person.id} onclick={() => f.dialog = {kind:'card', name}}>
-        <Avatar {name} file={person.picture} load={f.picture} size={small ? 26 : 35}/>
+        <Avatar {name} file={person.picture} look={person.look} load={f.picture} size={small ? 26 : 35}/>
       </button>
-      <button class="name crop" data-mp-name={name} data-mp-id={person.id} onclick={() => f.profile(name)}>{name}</button>
+      <button class="name crop" data-mp-name={name} data-mp-id={person.id} onclick={() => f.profile(name)}><span use:named={person.look?.name}>{name}</span></button>
     {:else}
       <Avatar {name} kind="room"/>
       <div><strong>{headlines[p.kind] || name}</strong><div class="muted">{name}</div></div>

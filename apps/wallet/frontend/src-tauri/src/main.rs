@@ -66,6 +66,7 @@ mod money;
 mod payment_auth;
 mod payments;
 mod power;
+mod prompt;
 mod profile;
 mod rigs;
 #[allow(dead_code)]
@@ -80,8 +81,6 @@ mod stake;
 mod staking;
 mod transfers;
 mod wallets;
-#[cfg(windows)]
-mod windows_prompt;
 #[cfg(windows)]
 mod windows_unlock;
 
@@ -331,6 +330,12 @@ async fn wallet_balances(
 }
 
 fn main() {
+    // scripts/mac.mjs checks a test build really has its own profile, without
+    // opening it.
+    if std::env::args().nth(1).as_deref() == Some("--test-id") {
+        println!("{}", profile::TEST_ID.unwrap_or(""));
+        return;
+    }
     // Started by Firefox for its extension: answer it and nothing else.
     if firefox::asked_by_firefox() {
         firefox::answer_firefox();
@@ -370,14 +375,19 @@ fn main() {
         .register_asynchronous_uri_scheme_protocol(apps::SCHEME, |ctx, request, responder| {
             apps::serve(ctx.app_handle(), ctx.webview_label(), request, responder)
         })
-        .plugin(tauri_plugin_autostart::Builder::new().args([login::QUIET]).build())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .args([login::QUIET])
+                .build(),
+        )
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
-            // A test build must run under its own bundle id, never the wallet's.
-            if let Some(id) = profile::TEST_ID
-                && (app.config().identifier != id || id == "network.orien.wallet")
+            // A test build must run under its own bundle id, never the wallet's,
+            // and a *.test bundle must have been built as one.
+            if let Some(problem) =
+                profile::identity_problem(profile::TEST_ID, &app.config().identifier)
             {
-                return Err("This test build has the wrong bundle id.".into());
+                return Err(problem.into());
             }
             device::start(app.handle());
             bridge::serve(app.handle().clone());
@@ -413,6 +423,9 @@ fn main() {
             apps::apps_request,
             unlock,
             auto_unlock,
+            prompt::password_prompt,
+            prompt::password_waiting,
+            prompt::password_answer,
             #[cfg(target_os = "linux")]
             linux_auth::install_linux_auth,
             wallets::setup::needs_setup,

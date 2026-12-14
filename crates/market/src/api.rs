@@ -541,6 +541,10 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/earn", get(crate::earn::status).post(crate::earn::claim))
         .route("/api/market/me/wheel", get(crate::wheel::status).post(crate::wheel::spin))
         .route("/api/market/me/rays", get(crate::rays::status))
+        .route("/api/market/me/rays/cashout", post(crate::rays::cash_out))
+        .route("/api/market/me/shop", get(crate::shop::shop))
+        .route("/api/market/me/shop/buy", post(crate::shop::buy))
+        .route("/api/market/me/shop/wear", post(crate::shop::wear))
         .route("/api/market/me/wallet/remove", post(remove_verified_wallet))
         .route("/api/market/wallets/lookup", post(lookup_wallets).options(open_preflight))
         .route("/api/market/wallets/{address}", get(wallet_profile).options(open_preflight))
@@ -1061,7 +1065,9 @@ async fn conversation(State(app): State<Arc<App>>, headers: HeaderMap, Path(id):
     }
     // Whether the other side is writing right now.
     let typing = !conversation.blocked && !app.typing.who(crate::typing::Place::Conversation(id), Some(account)).is_empty();
-    Ok(Json(json!({ "conversation": conversation, "messages": listed, "me": account, "typing": typing })).into_response())
+    // What each side wears, for chat bubble skins and frames.
+    let looks = json!({ account.to_string(): store.look(account)?, conversation.with.to_string(): store.look(conversation.with)? });
+    Ok(Json(json!({ "conversation": conversation, "messages": listed, "me": account, "typing": typing, "looks": looks })).into_response())
 }
 
 #[derive(Deserialize)]
@@ -2714,6 +2720,7 @@ async fn profile(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path
     let wallets = store.verified_wallets(id)?;
     let mining = app.community().stats_of(id);
     let mut answer = json!({ "account": account, "listings": listings, "swaps_done": swaps_done, "wallets": wallets, "mining": mining });
+    answer["account"]["look"] = store.look(id)?;
     // Signed in: whether you've blocked this person.
     if let Some(viewer) = viewer {
         answer["blocked"] = json!(store.blocked_by(viewer, id)?);

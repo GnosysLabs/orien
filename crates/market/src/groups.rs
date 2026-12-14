@@ -592,7 +592,7 @@ impl Store {
         for (id, sender, name, picture, body, kind, reply_to, created, edited) in rows {
             let mut m = json!({
                 "id": id,
-                "author": sender.map(|s| json!({ "id": s, "name": name, "picture": picture, "badges": self.badges(s).unwrap_or_default() })),
+                "author": sender.map(|s| json!({ "id": s, "name": name, "picture": picture, "badges": self.badges(s).unwrap_or_default(), "look": self.look(s).unwrap_or(serde_json::Value::Null) })),
                 "body": body,
                 "kind": kind,
                 "created": created,

@@ -326,7 +326,7 @@ impl Store {
             .collect::<rusqlite::Result<_>>()?;
         let mut people = Vec::new();
         for (id, name, picture, bio) in rows {
-            people.push(json!({ "id": id, "name": name, "picture": picture, "bio": bio, "badges": self.badges(id)?, "you_follow": false, "you": Some(id) == viewer }));
+            people.push(json!({ "id": id, "name": name, "picture": picture, "bio": bio, "badges": self.badges(id)?, "look": self.look(id)?, "you_follow": false, "you": Some(id) == viewer }));
         }
         Ok(people)
     }
@@ -353,7 +353,7 @@ impl Store {
                 )?,
                 None => false,
             };
-            people.push(json!({ "id": id, "name": name, "picture": picture, "bio": bio, "badges": self.badges(id)?, "you_follow": you_follow, "you": Some(id) == viewer }));
+            people.push(json!({ "id": id, "name": name, "picture": picture, "bio": bio, "badges": self.badges(id)?, "look": self.look(id)?, "you_follow": you_follow, "you": Some(id) == viewer }));
         }
         Ok(people)
     }
@@ -418,7 +418,7 @@ impl Store {
             .collect::<rusqlite::Result<_>>()?;
         let mut people = Vec::new();
         for (id, name, picture, bio, followers) in rows {
-            people.push(json!({ "id": id, "name": name, "picture": picture, "bio": bio, "followers": followers, "badges": self.badges(id)? }));
+            people.push(json!({ "id": id, "name": name, "picture": picture, "bio": bio, "followers": followers, "badges": self.badges(id)?, "look": self.look(id)? }));
         }
         Ok(people)
     }
