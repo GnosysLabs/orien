@@ -680,12 +680,28 @@ pub fn confirm_password(app: &AppHandle) -> Result<(String, Remember)> {
     )
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(target_os = "linux")]
+pub fn confirm_password(app: &AppHandle) -> Result<(String, Remember)> {
+    linux_dialog(
+        app,
+        "Confirm wallet password",
+        "Enter the same password again.".into(),
+        false,
+    )
+    .map(|password| (password, Remember::Never))
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn confirm_password(_: &AppHandle) -> Result<(String, Remember)> {
     Err("unavailable")
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(target_os = "linux")]
+pub fn payment_password(app: &AppHandle, detail: String) -> Result<(String, Remember)> {
+    linux_dialog(app, "Wallet password", detail, false).map(|password| (password, Remember::Never))
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn payment_password(_: &AppHandle, _: String) -> Result<(String, Remember)> {
     Err("unavailable")
 }

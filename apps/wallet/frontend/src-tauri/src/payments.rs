@@ -30,7 +30,9 @@ const BUSY: &str = "Another wallet operation is in progress. Wait for it to fini
 const MAC_BUNDLED: bool = cfg!(target_os = "macos") && !tauri::is_dev();
 // Only the packaged Windows ORN flow has native per-payment approval.
 const WINDOWS_ORN: bool = cfg!(all(windows, not(feature = "live"))) && !tauri::is_dev();
-pub(crate) const CAN_SEND_ORN: bool = MAC_BUNDLED || WINDOWS_ORN;
+// Linux asks for the wallet's password for each payment, in a native dialog.
+const LINUX_ORN: bool = cfg!(all(target_os = "linux", not(feature = "live"))) && !tauri::is_dev();
+pub(crate) const CAN_SEND_ORN: bool = MAC_BUNDLED || WINDOWS_ORN || LINUX_ORN;
 
 #[derive(Serialize)]
 pub struct State {
@@ -258,57 +260,15 @@ pub(crate) fn current(app: &AppHandle, generation: u64, owner: &str) -> Result<P
 // Keep the existing platform restriction for other writers, including
 // staking, transfers on other networks and changes to the wallet list.
 pub(crate) fn available(file: &Path) -> Result<()> {
-    if !MAC_BUNDLED {
+    if !CAN_SEND_ORN {
         return Err("This action isn’t available in this build.".into());
     }
     payment_available(file)
 }
 
-#[cfg(windows)]
-fn check_legacy_wallet() -> Result<()> {
-    use windows_sys::Win32::{
-        Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, GetLastError},
-        System::Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE},
-    };
-
-    // Wallet 1.x uses tauri-plugin-single-instance's <identifier>-sim
-    // mutex, including while hidden in the tray. Never acquire or create it.
-    // SAFETY: the name is a static NUL-terminated string. Only close a
-    // successful OpenMutexW handle and read last error immediately on failure.
-    unsafe {
-        let handle = OpenMutexW(
-            SYNCHRONIZATION_SYNCHRONIZE,
-            0,
-            windows_sys::w!("network.orien.wallet-sim"),
-        );
-        if !handle.is_null() {
-            CloseHandle(handle);
-            return Err("Quit Orien Wallet 1.x from the system tray before sending.".into());
-        }
-        if GetLastError() != ERROR_FILE_NOT_FOUND {
-            return Err("Could not verify that Orien Wallet 1.x is closed.".into());
-        }
-    }
-    Ok(())
-}
-
 fn payment_available(file: &Path) -> Result<()> {
     if !CAN_SEND_ORN {
         return Err("Sending ORN isn’t available in this build.".into());
-    }
-    #[cfg(windows)]
-    check_legacy_wallet()?;
-    #[cfg(target_os = "macos")]
-    {
-        use objc2_app_kit::NSRunningApplication;
-        use objc2_foundation::ns_string;
-        if !NSRunningApplication::runningApplicationsWithBundleIdentifier(ns_string!(
-            "network.orien.wallet"
-        ))
-        .is_empty()
-        {
-            return Err("Quit Orien Wallet 1.x before making changes here.".into());
-        }
     }
     if session_path(file)
         .try_exists()
