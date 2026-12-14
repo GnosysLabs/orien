@@ -180,7 +180,7 @@ if [ -z "$WINDOWS$LINUX" ] && [ -f "$ROOT/private/wallet-builds.sh" ]; then
         || git archive -o "$OTHERS/source.tar" HEAD)
     # 2.0's Svelte frontend is built here, once, and carried in the tar, so the
     # Windows and Linux machines need no node (they build with no-frontend.json).
-    (cd "$APP/frontend" && pnpm install --frozen-lockfile >/dev/null && pnpm build:desktop >/dev/null) || { echo "The Svelte frontend didn't build." >&2; exit 1; }
+    (cd "$APP/frontend" && { [ -n "${SKIP_PNPM_INSTALL:-}" ] || pnpm install --frozen-lockfile >/dev/null; } && pnpm build:desktop >/dev/null) || { echo "The Svelte frontend didn't build." >&2; exit 1; }
     tar -rf "$OTHERS/source.tar" -s ',^dist-desktop,apps/wallet/frontend/dist-desktop,' -C "$APP/frontend" dist-desktop
     echo "Building the Windows and Linux copies at the same time (log: $OTHERS/build.log)"
     bash "$ROOT/private/wallet-builds.sh" "$VERSION" "$OTHERS/source.tar" "$OTHERS" >"$OTHERS/build.log" 2>&1 &
