@@ -21,7 +21,7 @@ export function sampleCommunity(
     bio:['Weekend miner', 'Documenting my first month on Orien', 'I like long walks and short block times'][i],
     badges:i === 0 ? ['verified', 'streak'] : ['verified'],
   }));
-  people[0]!.look = { name: 'name-aurora', font: 'font-orbitron', frame: 'frame-eclipse', bubble: 'bubble-sweep', emblem: 'sign-leo', effect: 'effect-data-rain' };
+  people[0]!.look = { name: 'name-aurora', font: 'font-orbitron', frame: 'frame-eclipse', bubble: 'bubble-sweep', emblem: 'sign-leo', effect: 'effect-starfall' };
   people[1]!.look = { name: 'name-neon-pink', font: 'font-pacifico', size: 'size-larger', frame: 'frame-halo', bubble: 'bubble-rainbow', emblem: 'sign-aquarius' };
   people[3]!.look = { name: 'name-lagoon', frame: 'frame-hexagon', bubble: 'bubble-lagoon' };
   people[4]!.look = { name: 'name-gold-leaf', font: 'font-cinzel', frame: 'frame-black-hole', bubble: 'bubble-galaxy', emblem: 'planet-saturn', effect: 'effect-aurora' };
