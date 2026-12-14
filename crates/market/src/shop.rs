@@ -265,7 +265,7 @@ impl Store {
             "balance": balance as f64 / RAY as f64,
             "on_hold": self.shop_on_hold(account)? as f64 / RAY as f64,
             "free": free,
-            "eligible": self.rays_why_not(account)?.is_none(),
+            "eligible": free || self.rays_why_not(account)?.is_none(),
         }))
     }
 
@@ -305,7 +305,9 @@ impl Store {
     /// Buys `id` for `account`, or for `to` as a gift. Gives the shop again.
     pub fn shop_buy(&self, account: i64, id: &str, to: Option<i64>, at: u64) -> Result<Value> {
         let Some(item) = find(id) else { bail!("that item isn't in the shop") };
-        if let Some(reason) = self.rays_why_not(account)? {
+        let free = self.shop_free(account)?;
+        // The free accounts spend no Rays, so earning them doesn't matter.
+        if !free && let Some(reason) = self.rays_why_not(account)? {
             bail!("You can't shop right now: {reason}.");
         }
         let owner = to.unwrap_or(account);
@@ -322,7 +324,6 @@ impl Store {
         if have {
             bail!(if owner == account { "You already own this." } else { "They already own this." });
         }
-        let free = self.shop_free(account)?;
         let since = (at / DAY * DAY) as i64;
         if !free {
             let bought: i64 = self.db.query_row("SELECT COUNT(*) FROM shop_owned WHERE giver = ?1 AND at >= ?2", params![account, since], |r| r.get(0))?;
@@ -625,6 +626,20 @@ mod tests {
         store.db.execute("UPDATE accounts SET name = 'cyph3r-old' WHERE id = ?1", [cypher]).unwrap();
         store.db.execute("UPDATE accounts SET name = 'cyph3r' WHERE id = ?1", [maya]).unwrap();
         assert!(store.shop_free(cypher).unwrap() && !store.shop_free(maya).unwrap());
+    }
+
+    #[test]
+    fn the_free_accounts_gift_without_earning_rays() {
+        let store = Store::in_memory().unwrap();
+        // No verified wallet, so no Rays: the free account still gives.
+        let cypher = store.create_account("cyph3r", "cyph3r").unwrap().id;
+        let _face = signed_up(&store, "spaceface");
+        let abc = signed_up(&store, "abc");
+        assert_eq!(store.shop(cypher).unwrap()["eligible"], true);
+        for id in ["name-inferno", "font-caveat", "frame-supernova", "bubble-galaxy", "living-comet", "effect-warp"] {
+            store.shop_buy(cypher, id, Some(abc), now()).unwrap();
+        }
+        assert_eq!(store.shop(abc).unwrap()["items"].as_array().unwrap().iter().filter(|i| i["gift_from"] == "cyph3r").count(), 6);
     }
 
     #[test]

@@ -84,7 +84,7 @@
   const buying = $derived(changes.filter(c => c.id && !owns(c.id)).map(c => c.id!));
   const cost = $derived(shop?.free ? 0 : buying.reduce((sum, id) => sum + (sold.get(id)?.price ?? 0), 0));
   const short = $derived(Math.max(0, Math.ceil(cost - (shop?.balance ?? 0))));
-  const blocked = $derived(!!shop && !shop.eligible && buying.length > 0);
+  const blocked = $derived(!!shop && !shop.free && !shop.eligible && buying.length > 0);
 
   function pick(item: Item) {
     const now = look[item.slot] ?? null;
