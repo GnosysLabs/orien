@@ -60,10 +60,24 @@
     f.call({ kind: 'profile', name: you }).then(p => { if (live) banner = p.account.banner ?? null; }, () => {});
     return () => { live = false; };
   });
+  // What the gift's receiver already has: those can't be given again.
+  let theirs = $state(new Set<string>());
+  async function loadTheirs(to: Person) {
+    try {
+      const { owned } = await f.call({ kind: 'gift_for', id: to.id });
+      if (f.shopping?.gift?.id === to.id) theirs = new Set(owned);
+    } catch { /* An older server can't say; the server still refuses a repeat. */ }
+  }
+  $effect(() => {
+    const to = gift;
+    theirs = new Set();
+    if (to) void loadTheirs(to);
+  });
+
   const who = $derived(gift ?? (f.you ? { ...f.you, banner } : undefined));
   const base = $derived(gift ? gift.look ?? null : shop?.worn ?? null);
   const look = $derived(wear(base, trying));
-  const owns = (id: string) => !gift && !!sold.get(id)?.owned;
+  const owns = (id: string) => gift ? theirs.has(id) : !!sold.get(id)?.owned;
   const changes = $derived(slots
     .filter(slot => slot in trying && (look[slot] ?? null) !== (base?.[slot] ?? null))
     .map(slot => ({ slot, id: look[slot] ?? null })));
@@ -81,7 +95,7 @@
     } else trying[item.slot] = item.id;
   }
   function status(item: Item) {
-    if (gift) return item.price + ' Rays';
+    if (gift) return theirs.has(item.id) ? 'They have this' : item.price + ' Rays';
     const owned = sold.get(item.id);
     if ((base?.[item.slot] ?? null) === item.id) return 'Wearing';
     if (owned?.gift_from) return 'Gift from ' + owned.gift_from;
@@ -92,7 +106,12 @@
   async function confirm() {
     if (!shop || f.pending.shop) return;
     const items = buying, wearing = changes.filter(c => !c.id || owns(c.id)).map(c => [c.slot, c.id] as [Slot, string | null]);
-    if (items.length && !(await f.buy(items, gift))) return;
+    // A gift sent is theirs now, so trying again sends only the rest.
+    const to = gift;
+    if (items.length && !(await f.buy(items, to, id => { if (to) theirs = new Set([...theirs, id]); }))) {
+      if (to) void loadTheirs(to);
+      return;
+    }
     if (!gift && wearing.length && !(await f.wear(wearing))) return;
     trying = {};
     if (items.length) {
@@ -175,7 +194,7 @@
             </span>
             <span class="label">{item.label}</span>
             {#if item.dates}<span class="state">{item.dates}</span>{/if}
-            <span class="state" class:have={!gift && (owns(item.id) || shop?.free)}>{status(item)}</span>
+            <span class="state" class:have={owns(item.id) || (!gift && shop?.free)}>{status(item)}</span>
           </button>
         {/each}
       </div>
@@ -228,7 +247,7 @@
           <div class="change">
             <span class="slot">{slotName[change.slot]}</span>
             <span class="grow crop">{item?.label ?? 'Nothing'}</span>
-            <span class="muted">{!item ? 'Take off' : owns(item.id) ? 'Owned' : shop?.free ? 'Free' : (sold.get(item.id)?.price ?? 0) + ' Rays'}</span>
+            <span class="muted">{!item ? 'Take off' : owns(item.id) ? (gift ? 'They have this' : 'Owned') : shop?.free ? 'Free' : (sold.get(item.id)?.price ?? 0) + ' Rays'}</span>
           </div>
         {:else}
           <p class="hint">{gift ? `Pick something for ${gift.name}. It’s theirs to wear when they like.` : 'Pick items to try them on together. Nothing is bought until you say so.'}</p>
