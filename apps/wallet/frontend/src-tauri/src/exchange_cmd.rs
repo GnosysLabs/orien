@@ -727,6 +727,8 @@ pub async fn exchange_cancel(app: AppHandle, generation: u64, owner: String, id:
         let ctx = context(app, generation, &owner)?;
         // A sell offer on the swap board: taken down while nobody has taken it.
         if let Some(offer) = offers::offer_of(&id) {
+        // Never at the same time as the background steps move it along.
+        let _held = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
             exchange::news::withdrawn_here(&ctx.profile.root, &owner, offer);
             return offers::cancel_offer(&ctx.env(), &owner, offer);
         }
@@ -932,6 +934,8 @@ pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String,
 pub async fn exchange_cancel_offer(app: AppHandle, generation: u64, owner: String, offer: i64, _password: Option<String>) -> Result<()> {
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
+        // Never at the same time as the background steps move it along.
+        let _held = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
         exchange::news::withdrawn_here(&ctx.profile.root, &owner, offer);
         offers::cancel_offer(&ctx.env(), &owner, offer)
     })

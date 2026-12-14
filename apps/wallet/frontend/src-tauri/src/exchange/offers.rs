@@ -975,6 +975,8 @@ pub fn take_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64, orn: u
 }
 
 /// Takes down an open offer of this wallet's.
+pub const PAID_TAKE: &str = "Your SOL is already paid into this swap, so it can't be cancelled. It finishes by itself, or if the seller doesn't lock their ORN in time, the SOL comes back to this wallet by itself.";
+
 pub fn cancel_offer(env: &Env, owner: &str, offer: i64) -> Result<()> {
     // A buyer's take that is not paid into a swap yet: the Market has no call
     // for a taker to drop a hold on a sell offer (it lapses by itself), so the
@@ -986,6 +988,12 @@ pub fn cancel_offer(env: &Env, owner: &str, offer: i64) -> Result<()> {
         Ok(lists.links.links.iter().find(|l| l.offer == offer && l.owner == owner && l.cluster == env.cluster && !l.selling && l.swap.is_none() && !l.finished).cloned())
     })?;
     if let Some(link) = take {
+        // Paid from this wallet: the swap finishes by itself, or the SOL comes
+        // back by itself. Pulling it back by hand could leave the seller's ORN
+        // locked for hours, so it is not offered.
+        if link.auto.paid.is_some() {
+            return Err(PAID_TAKE.into());
+        }
         if let Some(taken) = &link.taken {
             let from = key_from_hex(&taken.one_time)?;
             let to = solana::address(&link.address).map_err(|e| e.to_string())?;
@@ -1475,8 +1483,9 @@ pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine
                         },
                     );
                     v.refund = Some(link.address.clone());
-                    // Cancellable while no swap is kept (the SOL isn't committed).
-                    v.can_cancel = link.swap.is_none();
+                    // Cancellable only while nothing is paid and the seller
+                    // hasn't started locking: then nobody is left waiting.
+                    v.can_cancel = link.swap.is_none() && link.auto.paid.is_none() && state == "held";
                     if let Some(taken) = &link.taken
                         && let Ok(key) = key_from_hex(&taken.one_time)
                     {

@@ -603,6 +603,40 @@ fn a_buyers_take_with_a_kept_swap_is_not_cancellable() {
     assert_eq!(chain.balance(&one_time_of(&w, OFFER_BASE + 1)), 50_000_000);
 }
 
+#[test]
+fn a_take_paid_from_the_wallet_or_already_locked_by_the_seller_is_not_cancellable() {
+    let dir = folder("take-paid");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (chain, board) = (Chain::new(), Board { mine: Mutex::new(json!([])) });
+    let refund = [4u8; 32];
+    let mut link = take_link(&dir, &w, &owner, &refund, None);
+    link.auto.paid = Some(("sig".into(), 1));
+    with_lists(&dir, |lists| {
+        lists.links.links.push(link);
+        Ok(())
+    })
+    .unwrap();
+    chain.pay(&one_time_of(&w, OFFER_BASE + 1), 50_000_000);
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    let rows = |state: &str| {
+        with_lists(&dir, |lists| Ok(views("mainnet", &owner, Path::new(""), lists, &json!([{ "offer": { "id": 9, "coin": "sol", "state": state, "orn": 5, "lamports": 5, "created": 100 } }]))))
+            .unwrap()
+    };
+    assert!(rows("held").iter().all(|v| !v.can_cancel), "paid: no Cancel");
+    assert_eq!(cancel_offer(&env, &owner, 9).unwrap_err(), PAID_TAKE);
+    assert_eq!(chain.balance(&refund), 0, "the SOL stays for the swap");
+    // Not paid, but the seller is locking: no Cancel either.
+    with_lists(&dir, |lists| {
+        lists.links.links[0].auto.paid = None;
+        Ok(())
+    })
+    .unwrap();
+    assert!(rows("swapping").iter().all(|v| !v.can_cancel));
+    assert!(rows("held").iter().any(|v| v.can_cancel));
+}
+
 // ---- A taken offer is paid from the wallet's own Solana balance ------------------------
 
 fn own_take(dir: &Path, w: &Wallet, owner: &str) -> (Link, [u8; 32]) {
