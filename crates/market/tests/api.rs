@@ -1691,6 +1691,9 @@ async fn book_orders_fill_in_parts_settle_each_part_and_never_leak_secrets() {
     assert_eq!(status, StatusCode::OK);
     let _ = settle_once(&market.app).unwrap();
     let _ = settle_once(&market.app).unwrap();
+    // Closed on Solana: known only on a second "no account" read 30 s on.
+    *chain.clock.lock().unwrap() += 30;
+    let _ = settle_once(&market.app).unwrap();
     let paid: u64 = chain.paid.lock().unwrap().iter().map(|p| p.2).sum();
     assert_eq!(paid, SOL / 2, "the parts add up to the order");
     assert!(!chain.orders.lock().unwrap().contains_key(&order_pk));
@@ -2164,6 +2167,58 @@ async fn a_filled_part_whose_secret_got_out_is_claimed_for_the_seller_and_never_
     assert!(book.chain.released.lock().unwrap().is_empty());
     let _ = settle_once(&book.market.app).unwrap();
     assert_eq!(book.state(part), "done");
+}
+
+#[tokio::test]
+async fn an_order_is_closed_only_on_two_no_account_reads_30_s_apart_and_a_filled_part_is_never_done_without_evidence() {
+    use orien_market::books::settle_once;
+    let book = book_with_window(4 * 3600).await;
+    // A lock too short to claim from: the server never sends the secret.
+    let (part, _, _) = book.filled_part(8, 300).await;
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "filled");
+    let order_state = || store_for_tests(&book.market.app, |s| s.book_order(book.order_id).unwrap().unwrap().state);
+    let live = book.chain.orders.lock().unwrap()[&book.order_pk].clone();
+
+    // One service says "no account": nothing changes.
+    book.chain.orders.lock().unwrap().remove(&book.order_pk);
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!((order_state(), book.state(part)), ("open".to_string(), "filled".to_string()), "one read changes nothing");
+    // It's there again: the read is forgotten.
+    book.chain.orders.lock().unwrap().insert(book.order_pk, live);
+    let _ = settle_once(&book.market.app).unwrap();
+    book.chain.orders.lock().unwrap().remove(&book.order_pk);
+    let t = *book.chain.clock.lock().unwrap();
+    book.set_clock(t + 30);
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(order_state(), "open", "a read between said it was there");
+    book.set_clock(t + 50);
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(order_state(), "open", "only 20 s apart");
+
+    // Two reads 30 s apart: closed. The filled part went before its
+    // deadline, but its secret never got out: not counted done.
+    book.set_clock(t + 60);
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(order_state(), "cancelled");
+    assert_eq!(book.state(part), "filled", "no evidence it was sold");
+    assert!(book.chain.paid.lock().unwrap().is_empty() && book.payments.claimed_locks.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn an_orn_claimed_part_is_not_done_on_one_no_account_read() {
+    use orien_market::books::settle_once;
+    let book = book_with_window(4 * 3600).await;
+    let (part, _, _) = book.filled_part(8, 310).await;
+    // The ORN go to the buyer; the seller's SOL claim is lost.
+    *book.chain.lose_claims.lock().unwrap() = true;
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "orn_claimed");
+    book.chain.orders.lock().unwrap().remove(&book.order_pk);
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "orn_claimed", "one read: still owed its SOL claim");
+    let order_state = store_for_tests(&book.market.app, |s| s.book_order(book.order_id).unwrap().unwrap().state);
+    assert_eq!(order_state, "open");
 }
 
 #[tokio::test]
