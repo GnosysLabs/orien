@@ -782,6 +782,66 @@ impl Store {
         bail!("only an offer of yours that nobody has taken can be withdrawn");
     }
 
+    /// The buyer drops a sell offer they took, before the seller's wallet has
+    /// started locking the ORN: nothing was locked or paid, so nobody is
+    /// counted. A part goes back into the order it was split from while that
+    /// is still open (as when a take lapses); a whole offer goes back on the
+    /// board. Once the seller's wallet has started (it runs the swap, or
+    /// has a lock code), it can't be dropped: the swap goes on, or lapses
+    /// by itself.
+    pub fn release_take(&self, taker: i64, id: i64) -> Result<()> {
+        let at = now();
+        let row: Option<(String, Option<i64>, String, Option<String>, Option<String>, Option<u64>)> = self
+            .db
+            .query_row(
+                "SELECT side, taker, state, offer_code, runner, runner_at FROM swap_offers WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            )
+            .optional()?;
+        let Some((side, held_by, state, offer_code, runner, runner_at)) = row else { bail!("there is no such offer") };
+        if side != "sell" || held_by != Some(taker) || state != "held" {
+            bail!("only a sell offer you took and nobody is swapping yet can be dropped");
+        }
+        // Once the seller's wallet has started on it, the swap goes on: a
+        // lock it is making could land after the take went back on the
+        // board, with the ORN tied up for a buyer who left.
+        if offer_code.is_some() || runner.is_some() || runner_at.is_some() {
+            bail!("the seller's wallet is already locking the ORN for you, so this take can't be cancelled now");
+        }
+        let parent: Option<(i64, String)> = self
+            .db
+            .query_row(
+                "SELECT p.id, p.state FROM swap_offers c JOIN swap_offers p ON p.id = c.parent WHERE c.id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        match parent {
+            Some((parent, state)) if state == "open" => {
+                self.db.execute(
+                    "UPDATE swap_offers SET orn = orn + (SELECT orn FROM swap_offers WHERE id = ?1),
+                         sats = sats + (SELECT sats FROM swap_offers WHERE id = ?1), updated = ?3
+                     WHERE id = ?2",
+                    params![id, parent, at],
+                )?;
+                self.db.execute("UPDATE swap_offers SET state = 'closed', due = NULL, updated = ?2 WHERE id = ?1", params![id, at])?;
+            }
+            Some((_, state)) if state == "closed" => {
+                self.db.execute("UPDATE swap_offers SET state = 'closed', due = NULL, updated = ?2 WHERE id = ?1", params![id, at])?;
+            }
+            _ => {
+                self.db.execute(
+                    "UPDATE swap_offers SET state = 'open', taker = NULL, taker_address = NULL, offer_code = NULL, due = NULL,
+                         runner = NULL, runner_at = NULL, updated = ?2
+                     WHERE id = ?1",
+                    params![id, at],
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     /// For tests: a swap between two accounts, finished as done just now.
     #[doc(hidden)]
     pub fn swap_done_for_tests(&self, seller: i64, buyer: i64, orn: u64, coin: &str, amount: u64) -> i64 {
@@ -1209,6 +1269,51 @@ mod tests {
         // Paid to a different address: kept apart.
         let e = store.post_offer(maya, "sol", orn, 4 * MIN_LAMPORTS, Some("9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin"), Some(MAYA_WALLET)).unwrap().id;
         assert!(store.merge_offers(maya, a, e).is_err());
+    }
+
+    #[test]
+    fn a_buyer_drops_a_take_before_the_seller_locks_and_nobody_is_counted() {
+        let (store, maya, sam) = board();
+        let payout = "FoEVrwapoHbNbxLaDCGbwnbeoszu6LHB3ps1BvSZyDh1";
+        let orn = 10_000_000_000_000u64;
+        let price = 10 * MIN_LAMPORTS;
+        let id = store.post_offer(maya, "sol", orn, price, Some(payout), Some(MAYA_WALLET)).unwrap().id;
+        // Two parts taken at once, as one market order does.
+        let first = store.take_swap_part(sam, id, SAM_WALLET, Some(orn / 4)).unwrap().offer.id;
+        let second = store.take_swap_part(sam, id, SAM_WALLET, Some(orn / 4)).unwrap().offer.id;
+        // Only the taker can drop it, and not someone else.
+        assert!(store.release_take(maya, second).is_err());
+        store.release_take(sam, second).unwrap();
+        assert_eq!(store.swap_offer(second).unwrap().unwrap().state, "closed");
+        let rest = store.swap_offer(id).unwrap().unwrap();
+        assert_eq!((rest.state.as_str(), rest.orn), ("open", orn - orn / 4), "the part went back into the order");
+        assert_eq!(store.lapses_for_tests(), 0);
+        // Once the seller's lock is reported, it can't be dropped.
+        store.db.execute("UPDATE swap_offers SET offer_code = 'x' WHERE id = ?1", [first]).unwrap();
+        assert!(store.release_take(sam, first).is_err());
+        // A whole offer taken goes back on the board.
+        let whole = store.post_offer(maya, "sol", orn, price, Some(payout), Some(MAYA_WALLET)).unwrap().id;
+        store.take_swap(sam, whole, SAM_WALLET).unwrap();
+        store.release_take(sam, whole).unwrap();
+        let back = store.swap_offer(whole).unwrap().unwrap();
+        assert_eq!(back.state, "open");
+    }
+
+    #[test]
+    fn a_buyer_cannot_drop_a_take_once_the_sellers_wallet_runs_it() {
+        let (store, maya, sam) = board();
+        let payout = "FoEVrwapoHbNbxLaDCGbwnbeoszu6LHB3ps1BvSZyDh1";
+        let orn = 10_000_000_000_000u64;
+        let id = store.post_offer(maya, "sol", orn, 10 * MIN_LAMPORTS, Some(payout), Some(MAYA_WALLET)).unwrap().id;
+        store.take_swap(sam, id, SAM_WALLET).unwrap();
+        // The seller's wallet has started locking, with no lock code yet.
+        assert!(store.run_swap(maya, id, "maya's laptop").unwrap());
+        let e = store.release_take(sam, id).unwrap_err().to_string();
+        assert!(e.contains("already locking"), "{e}");
+        assert_eq!(store.swap_offer(id).unwrap().unwrap().state, "held");
+        // Only a runner time left behind still counts as started.
+        store.db.execute("UPDATE swap_offers SET runner = NULL WHERE id = ?1", [id]).unwrap();
+        assert!(store.release_take(sam, id).unwrap_err().to_string().contains("already locking"));
     }
 
     #[test]

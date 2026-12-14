@@ -91,6 +91,8 @@ pub struct App {
     max_order_lamports: u64,
     /// Who translates the group chat into readers' languages.
     translator: Arc<crate::translate::Translator>,
+    /// For tests: lookups made after a take is stored fail.
+    fail_after_take: std::sync::atomic::AtomicBool,
 }
 
 /// One email, for App Store review, whose sign-in code never changes and is
@@ -154,6 +156,7 @@ impl App {
             book_chain: None,
             max_order_lamports: crate::orders::DEFAULT_MAX_ORDER_LAMPORTS,
             translator: Arc::new(crate::translate::Translator::Off),
+            fail_after_take: std::sync::atomic::AtomicBool::new(false),
         })
     }
 
@@ -570,6 +573,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/swaps/mine", get(my_swaps))
         .route("/api/market/swaps/{id}/take", post(take_swap))
         .route("/api/market/swaps/{id}/close", post(close_swap))
+        .route("/api/market/swaps/{id}/release", post(release_take))
         .route("/api/market/swaps/{id}/add", post(add_to_swap))
         .route("/api/market/swaps/{id}/merge", post(merge_swaps))
         .route("/api/market/swaps/{id}/offer", post(swap_offer_code))
@@ -585,6 +589,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/books/mine", get(my_book_orders))
         .route("/api/market/books/{id}/reserve", post(reserve_book_part))
         .route("/api/market/books/parts/{id}/fill", post(fill_book_part))
+        .route("/api/market/books/parts/{id}/abandon", post(abandon_book_part))
         .route("/api/market/reports", post(report))
         .route("/api/market/contact", post(contact))
         .route("/api/market/t", post(ping))
@@ -1444,7 +1449,10 @@ async fn open_swaps(State(app): State<Arc<App>>, Query(board): Query<Board>) -> 
     if want_buys && let Some(chain) = app.book_chain.as_ref() {
         let books = app.store.lock().unwrap().open_book_orders()?;
         let filler = chain.filler().map(|f| orien_swap::solana::text(&f));
-        for o in books {
+        // Only orders that can still hold a part long enough to sell into.
+        let window = crate::books::fill_window(app.payments.epoch_seconds());
+        let at = store::now() as i64;
+        for o in books.into_iter().filter(|o| crate::books::fillable(o.max_fill_window, o.expiry, at, window)) {
             offers.push(json!({
                 "id": o.id,
                 "seller": o.buyer,
@@ -1633,8 +1641,9 @@ async fn take_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pa
         let (swap, buyer_email, taker_name) = {
             let store = app.store.lock().unwrap();
             let swap = store.take_buy_swap(account, id, payout, &seller_wallet).map_err(refused)?;
-            let email = store.email_of(swap.offer.seller)?;
-            let taker_name = store.account(account)?.map(|a| a.name).unwrap_or_default();
+            // The take is stored: nothing after it may turn it into an error.
+            let email = app.after_take(id, "the buyer's email", store.email_of(swap.offer.seller)).flatten();
+            let taker_name = app.after_take(id, "the taker's name", store.account(account)).flatten().map(|a| a.name).unwrap_or_default();
             (swap, email, taker_name)
         };
         app.tell(crate::push::Event {
@@ -1676,8 +1685,10 @@ async fn take_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pa
             })?,
         };
         let swap = store.take_swap_part(account, id, &address, request.orn).map_err(refused)?;
-        let email = store.email_of(swap.offer.seller)?;
-        let taker = store.account(account)?.map(|a| a.name).unwrap_or_default();
+        // The take is stored: an error now would make the wallet drop it and
+        // leave the seller locking for nobody, so the rest is best-effort.
+        let email = app.after_take(id, "the seller's email", store.email_of(swap.offer.seller)).flatten();
+        let taker = app.after_take(id, "the taker's name", store.account(account)).flatten().map(|a| a.name).unwrap_or_default();
         (swap, email, taker)
     };
     app.tell(crate::push::Event {
@@ -1709,6 +1720,27 @@ struct Close {
     /// The seller's wallet could not lock a taken offer, being short of ORN.
     #[serde(default)]
     short: bool,
+}
+
+/// The buyer drops a sell offer they took, before the seller's wallet locks.
+async fn release_take(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+    let account = app.signed_in(&headers)?;
+    let seller = {
+        let store = app.store.lock().unwrap();
+        let seller = store.swap_offer(id)?.map(|o| o.seller);
+        store.release_take(account, id).map_err(refused)?;
+        seller
+    };
+    if let Some(seller) = seller {
+        app.tell(crate::push::Event {
+            account: seller,
+            address: None,
+            body: "The buyer cancelled before your ORN were locked. Nothing was locked or paid.".into(),
+            kind: "swap",
+            open: json!({ "swap": id }),
+        });
+    }
+    Ok(Json(json!({ "released": true })).into_response())
 }
 
 async fn close_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, body: Option<Json<Close>>) -> Answer {
@@ -1746,8 +1778,9 @@ async fn swap_offer_code(State(app): State<Arc<App>>, headers: HeaderMap, Path(i
         } else {
             (swap.taker, swap.offer.seller_name.clone())
         };
+        // The code is stored: the email is best-effort.
         let email = match buyer_id {
-            Some(buyer) => store.email_of(buyer)?,
+            Some(buyer) => app.after_take(id, "the buyer's email", store.email_of(buyer)).flatten(),
             None => None,
         };
         (swap, buyer_id, seller_name, email)
@@ -2173,7 +2206,8 @@ async fn reserve_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path
         .await
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(refused)?;
-    let order = app.store.lock().unwrap().book_order(id)?;
+    // The part is stored and on Solana: the order is best-effort.
+    let order = app.after_take(id, "the order", app.store.lock().unwrap().book_order(id)).flatten();
     Ok(Json(json!({ "part": part, "order": order })).into_response())
 }
 
@@ -2202,11 +2236,11 @@ async fn fill_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id
     let lock_seq = request.lock_seq;
     let worker = app.clone();
     let checked = part.clone();
-    tokio::task::spawn_blocking(move || crate::books::check_lock(&worker, chain.as_ref(), &checked, &lock_id, lock_seq))
+    let until = tokio::task::spawn_blocking(move || crate::books::check_lock(&worker, chain.as_ref(), &checked, &lock_id, lock_seq))
         .await
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(refused)?;
-    let filled = app.store.lock().unwrap().book_part_locked(id, seller, &lock_from, lock_seq).map_err(refused)?;
+    let filled = app.store.lock().unwrap().book_part_locked(id, seller, &lock_from, lock_seq, Some(until)).map_err(refused)?;
     // Settle at once rather than at the next tick.
     let background = app.clone();
     tokio::spawn(async move {
@@ -2215,6 +2249,15 @@ async fn fill_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id
         price_finished_orders(&background).await;
     });
     Ok(Json(json!({ "part": filled })).into_response())
+}
+
+/// The seller's wallet gave up a part it reserved and never locked ORN for:
+/// the part is freed at once here (on Solana it goes back to the order at
+/// its deadline, when the settler releases it).
+async fn abandon_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+    let seller = app.signed_in(&headers)?;
+    let part = app.store.lock().unwrap().abandon_book_part(id, seller).map_err(refused)?;
+    Ok(Json(json!({ "part": part })).into_response())
 }
 
 #[derive(Deserialize)]
@@ -2836,6 +2879,29 @@ async fn open_listing(
 }
 
 impl App {
+    /// A step after a take (or reserve) is stored: its failure is logged and
+    /// never answered as an error, which the wallet would read as a refusal.
+    fn after_take<T>(&self, id: i64, what: &str, step: anyhow::Result<T>) -> Option<T> {
+        let step = if self.fail_after_take.load(std::sync::atomic::Ordering::Relaxed) {
+            Err(anyhow::anyhow!("failing for tests"))
+        } else {
+            step
+        };
+        match step {
+            Ok(value) => Some(value),
+            Err(e) => {
+                eprintln!("swap #{id}: stored, but cannot read {what}: {e:#}");
+                None
+            }
+        }
+    }
+
+    /// For tests: makes every lookup after a take is stored fail.
+    #[doc(hidden)]
+    pub fn fail_lookups_after_take_for_tests(&self, on: bool) {
+        self.fail_after_take.store(on, std::sync::atomic::Ordering::Relaxed);
+    }
+
     /// For tests: a fresh sign-in code for `email`, as if it had been sent.
     #[doc(hidden)]
     pub fn code_for_tests(&self, email: &str) -> String {
