@@ -786,8 +786,9 @@ impl Store {
     /// started locking the ORN: nothing was locked or paid, so nobody is
     /// counted. A part goes back into the order it was split from while that
     /// is still open (as when a take lapses); a whole offer goes back on the
-    /// board. Once the seller's wallet has started, it can't be dropped:
-    /// the swap goes on, or lapses by itself.
+    /// board. Once the seller's wallet has started (it runs the swap, or
+    /// has a lock code), it can't be dropped: the swap goes on, or lapses
+    /// by itself.
     pub fn release_take(&self, taker: i64, id: i64) -> Result<()> {
         let at = now();
         let row: Option<(String, Option<i64>, String, Option<String>, Option<String>, Option<u64>)> = self
@@ -798,14 +799,14 @@ impl Store {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
             )
             .optional()?;
-        let Some((side, held_by, state, offer_code, _runner, _runner_at)) = row else { bail!("there is no such offer") };
+        let Some((side, held_by, state, offer_code, runner, runner_at)) = row else { bail!("there is no such offer") };
         if side != "sell" || held_by != Some(taker) || state != "held" {
             bail!("only a sell offer you took and nobody is swapping yet can be dropped");
         }
-        // Once the seller's lock is reported, the swap goes on. Before it,
-        // a lock the seller's wallet was making ends by itself, giving the
-        // ORN back; the buyer isn't held waiting on it.
-        if offer_code.is_some() {
+        // Once the seller's wallet has started on it, the swap goes on: a
+        // lock it is making could land after the take went back on the
+        // board, with the ORN tied up for a buyer who left.
+        if offer_code.is_some() || runner.is_some() || runner_at.is_some() {
             bail!("the seller's wallet is already locking the ORN for you, so this take can't be cancelled now");
         }
         let parent: Option<(i64, String)> = self
@@ -1296,6 +1297,23 @@ mod tests {
         store.release_take(sam, whole).unwrap();
         let back = store.swap_offer(whole).unwrap().unwrap();
         assert_eq!(back.state, "open");
+    }
+
+    #[test]
+    fn a_buyer_cannot_drop_a_take_once_the_sellers_wallet_runs_it() {
+        let (store, maya, sam) = board();
+        let payout = "FoEVrwapoHbNbxLaDCGbwnbeoszu6LHB3ps1BvSZyDh1";
+        let orn = 10_000_000_000_000u64;
+        let id = store.post_offer(maya, "sol", orn, 10 * MIN_LAMPORTS, Some(payout), Some(MAYA_WALLET)).unwrap().id;
+        store.take_swap(sam, id, SAM_WALLET).unwrap();
+        // The seller's wallet has started locking, with no lock code yet.
+        assert!(store.run_swap(maya, id, "maya's laptop").unwrap());
+        let e = store.release_take(sam, id).unwrap_err().to_string();
+        assert!(e.contains("already locking"), "{e}");
+        assert_eq!(store.swap_offer(id).unwrap().unwrap().state, "held");
+        // Only a runner time left behind still counts as started.
+        store.db.execute("UPDATE swap_offers SET runner = NULL WHERE id = ?1", [id]).unwrap();
+        assert!(store.release_take(sam, id).unwrap_err().to_string().contains("already locking"));
     }
 
     #[test]
