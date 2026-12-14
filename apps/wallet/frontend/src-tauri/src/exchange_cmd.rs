@@ -1429,6 +1429,7 @@ pub async fn exchange_finish_offer(app: AppHandle, generation: u64, owner: Strin
         client.follow();
         let ledger = Ledger::under_writer(&client, &ctx.profile, Signing::Here(wallet));
         let env = ctx.env();
+        offers::approve_open(&env, &owner, &ctx.profile.file, offer, used.as_ref().map(|p| p.as_str()))?;
         let started = std::time::Instant::now();
         for round in 0.. {
             let stepped = offers::step(&env, &ledger, &owner, &ctx.profile.file, Some(&approved), None)?;
@@ -1461,6 +1462,8 @@ pub struct Planned {
     orn: String,
     sol: String,
     capped: bool,
+    /// Why less could be bought, when capped (see `offers::Plan::why`).
+    why: Option<&'static str>,
     /// Made smaller so this wallet's Solana balance also covers the deposit
     /// and fees of each offer taken.
     fitted: bool,
@@ -1521,7 +1524,7 @@ pub async fn exchange_plan_buy(app: AppHandle, generation: u64, owner: String, b
                 }
             })
             .collect();
-        Ok(Planned { parts, orn: money::show(plan.orn as i128), sol: exchange::show_sol(plan.lamports), capped: plan.capped, fitted })
+        Ok(Planned { parts, orn: money::show(plan.orn as i128), sol: exchange::show_sol(plan.lamports), capped: plan.capped, why: plan.why, fitted })
     })
     .await
 }

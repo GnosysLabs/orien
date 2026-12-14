@@ -55,10 +55,22 @@ fn a_plan_honours_the_limit_the_smallest_part_and_five_offers() {
     assert_eq!(all.parts.len(), MAX_PARTS);
     assert_eq!(all.parts.iter().map(|p| p.0).collect::<Vec<_>>(), vec![1, 2, 3, 4, 5]);
     assert!(all.capped);
+    assert_eq!(all.why, Some("parts"), "says it's the five-offer limit");
     // A price limit of 0.03 SOL per ORN: offer 1 (0.01) and 2 (0.02) and 3 (0.03).
     let limited = plan(&offers, By::Orn, 80 * ORN_UNIT, Some(30_000_000));
     assert_eq!(limited.parts.iter().map(|p| p.0).collect::<Vec<_>>(), vec![1, 2, 3]);
     assert!(limited.capped);
+    assert_eq!(limited.why, Some("limit"), "says the rest is above the limit");
+    // The book runs out.
+    let thin = plan(&offers[..2], By::Orn, 80 * ORN_UNIT, None);
+    assert_eq!(thin.why, Some("book"));
+    // The rest is under the smallest part one offer sells: 12 ORN of a cheap
+    // offer, then less than 0.01 SOL left for the next.
+    let two = [ask(1, 12 * ORN_UNIT, 10_522_000, false), ask(2, 472 * ORN_UNIT, 940_000_000, false)];
+    let small = plan(&two, By::Sol, 19_300_000, None);
+    assert_eq!(small.parts, vec![(1, 12 * ORN_UNIT)]);
+    assert_eq!(small.why, Some("small"));
+    assert_eq!(plan(&two, By::Sol, 10_522_000, None).why, None, "nothing said when all is bought");
     // Under 0.01 SOL of an offer is no part; nothing is planned.
     assert!(plan(&offers, By::Orn, ORN_UNIT / 20, None).parts.is_empty());
     // Every part is worth at least the smallest swap, and leaves as much (or is the whole).
@@ -425,6 +437,7 @@ fn find_my_funds_leaves_a_take_that_is_still_going() {
             created: 100,
             auto: Default::default(),
             pending: false,
+            cancelled: None,
         });
         Ok(())
     })
@@ -473,6 +486,7 @@ fn sale_link(owner: &str, dir: &Path) -> Link {
         created: 100,
         auto: Default::default(),
         pending: false,
+        cancelled: None,
     }
 }
 
@@ -579,6 +593,7 @@ fn take_link(dir: &Path, w: &Wallet, owner: &str, refund: &[u8; 32], swap: Optio
         created: 100,
         auto: Default::default(),
         pending: false,
+        cancelled: None,
     }
 }
 
@@ -605,7 +620,11 @@ fn a_buyers_take_is_cancellable_before_paying_and_returns_any_sol() {
     assert!(before.iter().any(|v| v.role == "buy" && v.can_cancel));
     cancel_offer(&env, &owner, &dir.join("test.wallet"), 9).unwrap();
     assert_eq!(chain.balance(&refund), 50_000_000 - FEE);
-    assert!(shown(&dir).is_empty());
+    // It ends on a clear word at once, never "Cancelling…" with nothing behind it.
+    let after = shown(&dir);
+    assert_eq!(after.len(), 1);
+    assert_eq!((after[0].stage, after[0].finished, after[0].can_cancel), ("cancelled", true, false));
+    assert_eq!(after[0].stage_text.as_deref(), Some("Cancelled. Your SOL was sent back to this wallet."));
     // Again: nothing more to do.
     assert!(cancel_offer(&env, &owner, &dir.join("test.wallet"), 9).is_ok());
 }
@@ -1339,4 +1358,44 @@ fn a_refused_take_is_let_go_at_once_and_an_unanswered_one_waits() {
         assert_eq!(pending == 1, waits, "{said}");
         assert_eq!(owed(&dir, &owner, "mainnet") > 0, waits, "owed only while it may have gone through");
     }
+}
+
+#[test]
+fn an_open_offer_posted_before_this_app_keeps_its_approval() {
+    // Offer 108, posted long ago (1.x or another computer), sits open on the
+    // board with no link here. Its approval stays, so a part taken from it
+    // starts by itself.
+    let dir = folder("old-offer-approval");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let wallet_file = dir.join("test.wallet");
+    approval::approve(&dir, 108, 472, &wallet_file, None);
+    approval::approve(&dir, 999, 5, &wallet_file, None);
+    let board = Board { mine: Mutex::new(json!([{ "selling": true, "wallet": owner, "payout": solana::text(&[3; 32]), "offer": { "id": 108, "coin": "sol", "state": "open", "side": "sell", "orn": 472, "lamports": 20 * MIN_LAMPORTS, "created": 100 } }])) };
+    let chain = Chain::new();
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    step(&env, &Fake::new(false), &owner, &wallet_file, None, None).unwrap();
+    assert!(approval::approved(&dir, 108, 28, &wallet_file).is_some(), "still approved while on the board");
+    assert!(approval::approved(&dir, 999, 5, &wallet_file).is_none(), "an offer that ended keeps none");
+}
+
+#[test]
+fn an_old_offer_never_approved_here_asks_once_and_then_runs_alone() {
+    let dir = folder("old-offer-unapproved");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let wallet_file = dir.join("test.wallet");
+    let mine = json!([{ "selling": true, "wallet": owner, "payout": solana::text(&[3; 32]), "offer": { "id": 108, "coin": "sol", "state": "open", "side": "sell", "orn": 472, "lamports": 20 * MIN_LAMPORTS, "created": 100 } }]);
+    let board = Board { mine: Mutex::new(mine) };
+    let chain = Chain::new();
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
+    let seen = step(&env, &Fake::new(false), &owner, &wallet_file, None, None).unwrap();
+    let v = seen.views.iter().find(|v| v.offer == Some(108)).unwrap();
+    assert!(v.needs_approval, "the seller is asked before anyone takes it");
+    approve_open(&env, &owner, &wallet_file, 108, None).unwrap();
+    let seen = step(&env, &Fake::new(false), &owner, &wallet_file, None, None).unwrap();
+    assert!(!seen.views.iter().find(|v| v.offer == Some(108)).unwrap().needs_approval);
+    assert!(approval::approved(&dir, 108, 28, &wallet_file).is_some(), "a part of it starts alone");
 }

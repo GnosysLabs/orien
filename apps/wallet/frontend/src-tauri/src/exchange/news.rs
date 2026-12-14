@@ -102,6 +102,12 @@ pub fn news_in(told: &mut Told, rows: &[View], batches: &BTreeMap<String, String
                 say(told, format!("taken:{id}"), format!("{taken} Your wallet is locking the ORN for them."));
             }
         }
+        // An offer of this wallet's posted before this app (or on another
+        // computer), never approved here: said once, so it doesn't sit
+        // there to be taken while nobody can lock for it.
+        if offer && v.role == "sell" && v.stage == "open" && v.needs_approval && let Some(id) = v.offer {
+            say(told, format!("unapproved:{id}"), format!("Your offer to sell {} ORN needs your approval in Orien Wallet, or a buyer who takes it will wait.", v.orn));
+        }
         // A part of a market order: told with the rest of it, below.
         if batch_of(batches, v).is_some() && matches!(v.stage, "done" | "cancelled") {
             if v.stage == "done" {

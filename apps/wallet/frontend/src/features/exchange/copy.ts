@@ -79,8 +79,8 @@ export function stageLine(order: Order, d: Display, short = false): string {
   }
   const bought = order.ornBought ? Number(toUnits(order.ornBought) ?? 0n) : 0;
   const whole = Number(toUnits(order.orn) ?? 0n);
-  if (order.stage === 'cancelled') return t('Stopped');
-  if (order.kind === 'offer' && order.stage === 'open' && order.role !== 'buy') return t('Posted · waiting for a buyer. It can be taken while Orien Wallet is running.');
+  if (order.stage === 'cancelled') return order.kind === 'offer' && order.stageText?.startsWith('Cancelled.') ? engineText(order.stageText, d) : t('Stopped');
+  if (order.kind === 'offer' && order.stage === 'open' && order.role !== 'buy' && !order.needsApproval) return t('Posted · waiting for a buyer. It can be taken while Orien Wallet is running.');
   if (order.kind === 'offer' && order.stageText) return engineText(order.stageText, d);
   if (order.role === 'buy') {
     switch (order.stage) {

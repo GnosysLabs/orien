@@ -231,6 +231,10 @@ pub struct Link {
     /// on the board if the app stopped in between.
     #[serde(default)]
     pub pending: bool,
+    /// Buyer: when this take was cancelled here (seconds), and whether SOL
+    /// went back from its one-time address. Shown as Cancelled for a day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cancelled: Option<(u64, bool)>,
 }
 
 /// What the wallet has paid on its own for a taken offer, kept with the take
@@ -593,6 +597,10 @@ pub struct Plan {
     /// Less than asked for could be planned (at most five offers, a price
     /// limit, a thin book).
     pub capped: bool,
+    /// Why, when capped: "small" (the rest is under the smallest part one
+    /// offer sells), "parts" (five offers at most), "limit" (the rest is
+    /// above the price limit), "book" (no more sell offers).
+    pub why: Option<&'static str>,
 }
 
 /// How a market buy is spread: the cheapest offers first, none of your own,
@@ -601,19 +609,21 @@ pub struct Plan {
 /// `amount` is ORN units for `By::Orn`, lamports for `By::Sol`; `limit` is
 /// the most lamports to pay for one whole ORN (1,000,000,000 units).
 pub fn plan(offers: &[Ask], by: By, amount: u64, limit: Option<u64>) -> Plan {
-    let mut asks: Vec<&Ask> = offers
-        .iter()
-        .filter(|a| !a.mine && a.orn > 0 && a.lamports >= MIN_LAMPORTS)
-        .filter(|a| limit.is_none_or(|l| a.lamports as u128 * 1_000_000_000 <= l as u128 * a.orn as u128))
-        .collect();
+    let open: Vec<&Ask> = offers.iter().filter(|a| !a.mine && a.orn > 0 && a.lamports >= MIN_LAMPORTS).collect();
+    let within = |a: &&Ask| limit.is_none_or(|l| a.lamports as u128 * 1_000_000_000 <= l as u128 * a.orn as u128);
+    let priced_out = open.iter().any(|a| !within(a));
+    let mut asks: Vec<&Ask> = open.into_iter().filter(within).collect();
+    let mut too_small = false;
+    let mut full = false;
     asks.sort_by(|a, b| (a.lamports as u128 * b.orn as u128).cmp(&(b.lamports as u128 * a.orn as u128)).then(a.id.cmp(&b.id)));
     let mut remaining = amount;
-    let mut out = Plan { parts: Vec::new(), orn: 0, lamports: 0, capped: false };
+    let mut out = Plan { parts: Vec::new(), orn: 0, lamports: 0, capped: false, why: None };
     for ask in asks {
         if remaining == 0 {
             break;
         }
         if out.parts.len() == MAX_PARTS {
+            full = true;
             break;
         }
         let want = match by {
@@ -641,10 +651,12 @@ pub fn plan(offers: &[Ask], by: By, amount: u64, limit: Option<u64>) -> Plan {
                     part = shrunk.min(part);
                 }
             } else if paid < MIN_LAMPORTS {
+                too_small = true;
                 continue;
             }
         }
         if part == 0 || (part < ask.orn && (spend(part) < MIN_LAMPORTS || ask.lamports - spend(part) < MIN_LAMPORTS)) {
+            too_small = true;
             continue;
         }
         let cost = spend(part);
@@ -657,6 +669,17 @@ pub fn plan(offers: &[Ask], by: By, amount: u64, limit: Option<u64>) -> Plan {
         out.lamports += cost;
     }
     out.capped = remaining > 0;
+    if out.capped {
+        out.why = Some(if full {
+            "parts"
+        } else if too_small {
+            "small"
+        } else if priced_out {
+            "limit"
+        } else {
+            "book"
+        });
+    }
     out
 }
 
@@ -957,6 +980,7 @@ pub fn post_offer(env: &Env, owner: &str, wallet_file: &Path, orn: u64, lamports
         created: now(),
         auto: Default::default(),
         pending: false,
+        cancelled: None,
     };
     if let Ok(mine) = fetch_mine(env.market)
         && let Some(&(id, had, _)) = own_sales(&mine, owner, payout).iter().find(|&&(_, o, l)| same_price(o, l, orn, lamports))
@@ -1123,6 +1147,7 @@ pub fn take_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64, orn: u
             created: now(),
             auto: Default::default(),
             pending: true,
+            cancelled: None,
         });
         Ok(())
     })?;
@@ -1169,6 +1194,7 @@ pub fn take_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64, orn: u
                 created: now(),
                 auto: Default::default(),
                 pending: false,
+                cancelled: None,
             },
         );
         Ok(())
@@ -1217,14 +1243,16 @@ pub fn cancel_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64) -> R
                 return Err("Couldn't reach Orien Network to cancel this. Try again in a moment.".into());
             }
         }
+        let mut sent_back = false;
         if let Some(taken) = &link.taken {
             let from = key_from_hex(&taken.one_time)?;
             let to = solana::address(&link.address).map_err(|e| e.to_string())?;
-            send_back(env.sol, &from, &to)?;
+            sent_back = send_back(env.sol, &from, &to)?.is_some();
         }
         return with_lists(env.dir, |lists| {
             if let Some(l) = lists.links.links.iter_mut().find(|l| l.offer == offer && l.owner == owner && l.cluster == env.cluster && !l.selling && l.swap.is_none()) {
                 l.finished = true;
+                l.cancelled = Some((now(), sent_back));
             }
             Ok(())
         });
@@ -1318,6 +1346,7 @@ fn drive(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, lists: &
                     created: item["offer"]["created"].as_u64().unwrap_or_else(now),
                     auto: Default::default(),
                     pending: false,
+                    cancelled: None,
                 },
             );
         }
@@ -1599,6 +1628,17 @@ pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, appro
         // board was read, so a failed read never wipes them.
         if mine.is_array() {
             let mut live: Vec<i64> = lists.links.links.iter().filter(|l| !l.finished).map(|l| l.offer).collect();
+            // Every offer of this wallet's still on the board, as 1.x kept
+            // them: one posted before this app (or elsewhere) has no link
+            // until it is taken, and wiping its approval left each part
+            // taken from it waiting for the person.
+            live.extend(
+                mine.as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|i| matches!(i["offer"]["state"].as_str(), Some("open" | "held" | "swapping")))
+                    .filter_map(|i| i["offer"]["id"].as_i64()),
+            );
             live.extend(lists.kept.iter().filter(|k| !k.swap.finished()).filter_map(|k| k.board));
             live.extend(
                 super::load(env.dir)
@@ -1627,6 +1667,7 @@ pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, appro
                     || item.and_then(|i| i["offer"]["parent"].as_i64()).is_some_and(|p| approval::approved(env.dir, p, orn, wallet_file).is_some())
             })
             .map(|l| l.offer)
+            .chain(own_open(&items, owner).filter(|(id, orn)| approval::approved(env.dir, *id, *orn, wallet_file).is_some()).map(|(id, _)| id))
             .collect();
         Ok(views(env.cluster, owner, wallet_file, lists, &mine, &approved_offers))
     })?;
@@ -1794,6 +1835,19 @@ pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine
         v.offer = Some(link.offer);
         out.push(v);
     }
+    // A take cancelled here: shown as Cancelled for a day, so its page and
+    // the orders list end on a clear word, not "Cancelling…".
+    for link in lists.links.links.iter().filter(|l| l.owner == owner && l.cluster == cluster && !l.selling && l.swap.is_none()) {
+        let Some((at, sent_back)) = link.cancelled else { continue };
+        if now().saturating_sub(at) > 86_400 {
+            continue;
+        }
+        let text = if sent_back { "Cancelled. Your SOL was sent back to this wallet." } else { "Cancelled. No SOL was paid." };
+        let mut v = blank(offer_id(link.offer), "buy", "cancelled", link.orn, link.lamports, link.created, text.into());
+        v.finished = true;
+        v.offer = Some(link.offer);
+        out.push(v);
+    }
     // A taken offer: the wallet pays from its own Solana balance. Its
     // words and the pay box say exactly where that stands.
     for v in out.iter_mut().filter(|v| v.role == "buy" && !v.finished) {
@@ -1843,6 +1897,12 @@ pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine
             item["offer"]["created"].as_u64().unwrap_or(0),
             "On the swap board. A buyer can take it while Orien Wallet is running.".into(),
         );
+        // Posted before this app or on another computer: never approved
+        // here, so a take would wait for the person. Asked now, once.
+        if !approved_offers.contains(&id) {
+            v.needs_approval = true;
+            v.stage_text = Some("Posted before this app or on another computer. Approve it here so this wallet locks the ORN by itself when someone takes it.".into());
+        }
         v.can_cancel = true;
         v.offer = Some(id);
         v.payout = item["payout"].as_str().map(str::to_string);
@@ -1855,6 +1915,26 @@ pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine
 
 /// Which board offer an order id of this module is, whether it is
 /// `offer-N` or the swap's own id.
+/// This wallet's own offers open on the board, with their ORN.
+fn own_open<'a>(items: &'a [Value], owner: &'a str) -> impl Iterator<Item = (i64, u64)> + 'a {
+    items
+        .iter()
+        .filter(move |i| i["selling"].as_bool() == Some(true) && i["wallet"].as_str() == Some(owner) && i["offer"]["coin"] == "sol" && i["offer"]["state"] == "open")
+        .filter_map(|i| Some((i["offer"]["id"].as_i64()?, i["offer"]["orn"].as_u64()?)))
+}
+
+/// Approves `offer`, one of this wallet's open on the board (posted before
+/// this app, or on another computer, so never approved here): a part taken
+/// from it then starts by itself, as for offers posted here.
+pub fn approve_open(env: &Env, owner: &str, wallet_file: &Path, offer: i64, password: Option<&str>) -> Result<()> {
+    let mine = fetch_mine(env.market)?;
+    let items = mine.as_array().cloned().unwrap_or_default();
+    if let Some((_, orn)) = own_open(&items, owner).find(|(id, _)| *id == offer) {
+        approval::approve(env.dir, offer, orn, wallet_file, password);
+    }
+    Ok(())
+}
+
 pub fn offer_for(dir: &Path, owner: &str, wallet_file: &Path, id: &str) -> Option<i64> {
     offer_of(id).or_else(|| load_kept(dir).into_iter().find(|k| k.id == id && k.belongs_to(owner, wallet_file)).and_then(|k| k.board))
 }

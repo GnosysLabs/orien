@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  amount, buyProblem, ceilingOf, findOrder, cheapestAsk, planSummary, takeParts, isFinished, Poller, recheckDelay, signInRecheck, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
+  amount, buyProblem, cappedReason, ceilingOf, findOrder, cheapestAsk, planSummary, takeParts, isFinished, Poller, recheckDelay, signInRecheck, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
   type Order,
 } from '../src/services/exchange.ts';
 import { offerSales } from '../src/services/market.ts';
@@ -291,4 +291,20 @@ test('a re-buy ceiling reads shown amounts with thousands commas', () => {
   ]);
   assert.ok(Math.abs(ceiling - 0.0025) < 1e-12, String(ceiling));
   assert.equal(ceilingOf([{ offer: 1, orn: '0', sol: '1', seller: 'a' }]), 1e9, 'never divides by nothing');
+});
+
+test('a buy that gets less than asked says why', () => {
+  assert.equal(cappedReason('small'), 'The rest is under 0.01 SOL, the smallest buy from one offer.');
+  assert.equal(cappedReason('parts'), 'One buy takes at most 5 offers. Buy again for the rest.');
+  assert.equal(cappedReason('limit'), 'The other sell offers are above your price limit.');
+  assert.equal(cappedReason('book'), "That's all the sell offers have right now.");
+  assert.equal(cappedReason(null), 'Only part of this can be bought right now.');
+});
+
+test('a cancelled take says Cancelled and what happened to the SOL', async () => {
+  const { stageLine } = await import('../src/features/exchange/copy.ts');
+  const t = (key: string) => key;
+  const d = { t, format: (key: string, ...v: unknown[]) => key.replace(/\{(\d+)\}/g, (_, i) => String(v[Number(i)])), pack: { labels: {} }, language: 'en' } as never;
+  const order = { id: 'offer-159', kind: 'offer', role: 'buy', stage: 'cancelled', orn: '28.69', sol: '0.057', stageText: 'Cancelled. No SOL was paid.' } as never;
+  assert.equal(stageLine(order, d), 'Cancelled. No SOL was paid.');
 });

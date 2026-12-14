@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { display } from '../../preferences.svelte.ts';
   import {
-    amount, buyProblem, ceilingOf, cheapestAsk, errorText, newBatch, planSummary, shown, sellQuote, takeParts, type BuyPlan,
+    amount, buyProblem, cappedReason, ceilingOf, cheapestAsk, errorText, newBatch, planSummary, shown, sellQuote, takeParts, type BuyPlan,
   } from '../../services/exchange.ts';
   import {
     bestBuy, bookUnit, crosses, effective, fillTotals, money as formatMoney, offerPrice, ornText, plainNumber, rateOf,
@@ -133,7 +133,7 @@
         if (!summary) return { text: t('No sell offer fits this amount'), warn: true };
         return {
           text: buyPlan?.fitted ? t('The rest of your SOL pays Solana\'s deposit and fees. Most of it comes back.')
-            : buyPlan?.capped ? t('Only part of this can be bought right now.') : '', warn: false,
+            : buyPlan?.capped ? t(cappedReason(buyPlan.why)) : '', warn: false,
           what: format('Buys {0} ORN for {1} SOL', ornText(summary.orn, settings.language, 4), plainNumber(summary.sol, 6)),
           value: approx(summary.sol),
         };

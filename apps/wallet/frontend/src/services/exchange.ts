@@ -1,4 +1,5 @@
 import { grouped, plain, toUnits } from './staking.ts';
+import type { Label } from '../labels.ts';
 
 // Shapes mirror the exchange_* commands of the native side. Amounts are
 // decimal strings; both ORN and SOL are counted to nine decimals.
@@ -24,7 +25,18 @@ export interface SellOffer {
 export interface Taken { id: string; payAddress: string; payLink: string; sol: string; payAmount: string; orn: string;
   /** The wallet paid it from its own Solana balance. */ paidFromWallet?: boolean; /** SOL the wallet's Solana balance is short by. */ shortBy?: string | null }
 export interface BuyPart { offer: number; orn: string; sol: string; seller: string }
-export interface BuyPlan { parts: BuyPart[]; orn: string; sol: string; capped: boolean; fitted?: boolean }
+export interface BuyPlan { parts: BuyPart[]; orn: string; sol: string; capped: boolean; why?: 'small' | 'parts' | 'limit' | 'book' | null; fitted?: boolean }
+
+/** Why a market buy gets less than asked for, in words (English, to translate). */
+export function cappedReason(why: BuyPlan['why']): Label {
+  switch (why) {
+    case 'small': return 'The rest is under 0.01 SOL, the smallest buy from one offer.';
+    case 'parts': return 'One buy takes at most 5 offers. Buy again for the rest.';
+    case 'limit': return 'The other sell offers are above your price limit.';
+    case 'book': return "That's all the sell offers have right now.";
+    default: return 'Only part of this can be bought right now.';
+  }
+}
 
 export type Stage = 'pay' | 'opening' | 'registering' | 'open' | 'settling' | 'cancelling' | 'done'
   | 'cancelled' | 'reserving' | 'locking' | 'reporting' | (string & {});

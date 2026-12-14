@@ -1674,3 +1674,44 @@ fn cancel_on_an_order_that_closed_by_itself_says_how_it_closed() {
     assert_eq!(only(&dir).stage, OrderStage::Done, "bought, not 'cancelled'");
     assert_eq!(only(&dir).orn_left, Some(0));
 }
+
+#[test]
+fn a_sale_whose_lock_is_signed_is_finished_never_dropped_on_a_later_clock_check() {
+    let dir = folder("sell-signed");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let buyer_orien = Hash32([0xab; 32]).to_string();
+    let book_key = [61u8; 32];
+    let seller_pay = [62u8; 32];
+    chain.pay(&seller_pay, 1);
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    let sample = serde_json::from_value::<KeptOrder>(serde_json::json!({
+        "id": "x", "role": "Buyer", "stage": "Open", "cluster": "mainnet", "program": "x", "order_pubkey": "x",
+        "orn": ORN, "lamports": 100_000_000u64, "hash": vec![0x11u8; 32], "buyer_orien": buyer_orien,
+        "buyer_sol": b58(&[1; 32]), "expiry": 1_900_000_000i64, "max_fill_window": 18_000, "created": 0, "book": true })).unwrap();
+    chain.pay(&[1; 32], 1);
+    chain.set_book(&book_key, book_bytes(&sample, ORN, &[]));
+    let part_hash = [0x45u8; 32];
+    *market.part.lock().unwrap() = serde_json::json!({ "id": 4, "hash": hex::encode(part_hash), "lamports": 50_000_000u64, "index": 1 });
+    let signing = FakeOrien::new(true);
+    fill_book_order(&env, &signing, &owner, Path::new("test.wallet"), 12, &b58(&book_key), ORN / 2, &buyer_orien, None, &b58(&seller_pay)).unwrap();
+    // Its lock was signed earlier this epoch, to end at epoch 13; half an
+    // hour on, the part's deadline is closer than a fresh lock would need.
+    let kept = only(&dir);
+    change(&dir, |all| {
+        all[0].lock_until = 13;
+        Ok(())
+    })
+    .unwrap();
+    *signing.pending.lock().unwrap() = Some((kept.lock_from, kept.hash));
+    let seller_key = solana::address(&b58(&seller_pay)).unwrap();
+    chain.set_book(&book_key, book_bytes(&sample, ORN / 2, &[(0, 1, kept.hash, seller_key, ORN / 2, 50_000_000, 1_800_000_000 + 3 * 3600 + 600)]));
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(only(&dir).stage, OrderStage::ReportingFill, "finished and watched, never dropped");
+    assert_eq!(signing.locks.lock().unwrap().as_slice(), &[kept.lock_from], "at its own number");
+    assert!(market.posted.lock().unwrap().is_empty(), "the part isn't given up");
+}

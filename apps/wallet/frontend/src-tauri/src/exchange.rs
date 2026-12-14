@@ -1332,7 +1332,11 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                 order.stage = OrderStage::Cancelled { why: "that part on Solana doesn't match what you agreed".into() };
                 return Ok(());
             }
-            if t + MIN_FILL_SAFETY_SECONDS >= part.deadline {
+            // This sale's own lock, signed already, had its end checked when
+            // it was signed. It will land (with this wallet's next ORN
+            // payment, if not now), so it is finished and watched from here,
+            // never dropped by a later look at the clock.
+            if !own_pending && t + MIN_FILL_SAFETY_SECONDS >= part.deadline {
                 order.stage = OrderStage::Cancelled { why: "that part's time is too short to settle safely".into() };
                 return Ok(());
             }
@@ -1357,7 +1361,7 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                 order.lock_until = epoch + BOOK_ORN_EPOCHS;
             }
             let lock_ends_by = t + order.lock_until.saturating_sub(epoch) as i64 * orien.epoch_seconds() as i64;
-            if lock_ends_by + BOOK_CLAIM_MARGIN > part.deadline {
+            if !own_pending && lock_ends_by + BOOK_CLAIM_MARGIN > part.deadline {
                 order.stage = OrderStage::Cancelled { why: "that part's time on Solana is shorter than your ORN lock would be".into() };
                 return Ok(());
             }
