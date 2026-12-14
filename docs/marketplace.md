@@ -109,6 +109,17 @@ together, with the founder's yes for what is installed:
 
 Undoing it: stop the service and publish the site without `MARKETPLACE=1`.
 
+## Updating the server
+
+`deploy/market.sh` deploys a commit (origin/main unless named) in one
+command: it builds in a build folder kept between deploys and runs the tests
+alongside, backs up the program and the database, installs, restarts, and
+puts the old program back by itself if the new one doesn't answer within a
+minute. `deploy/market.sh --rollback` goes back to the program from before;
+`--build-only` builds and tests without touching the server. It refuses a
+commit that lacks code the live server runs, so one deploy can't quietly
+undo another's.
+
 ## In pieces
 
 1. The server: accounts with passkey sign-in, and listings to post, edit,
