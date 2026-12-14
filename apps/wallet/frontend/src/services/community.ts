@@ -141,6 +141,15 @@ export const cursor = (p: Post) => p.feed_id || p.id;
 export const visible = (p: Post) => !p.hidden && p.kind !== 'swap';
 export const units = (value?: string | number) => (Number(value || 0) / 1e9).toLocaleString(undefined, { maximumFractionDigits: 2 });
 export const klipy = (url?: string) => !!url && /^https:\/\/static\d*\.klipy\.com\//.test(url);
+/**
+ * A link preview's picture as a CSS aspect ratio when it is a wide banner
+ * (an OpenGraph card is 1200 × 630), shown whole above the words. Anything
+ * squarer, or without a known size, is a small thumbnail beside them.
+ */
+export function banner(image?: { width?: number; height?: number }) {
+  const { width = 0, height = 0 } = image ?? {};
+  return width >= 400 && height > 0 && width / height >= 1.3 ? width + ' / ' + height : undefined;
+}
 export function video(body: string) {
   return body.match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^\s]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/i)?.[1];
 }

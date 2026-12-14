@@ -1,4 +1,5 @@
 import type { Post } from '../services/community.ts';
+import { ogLink, ogPicture } from './og.ts';
 import { chatKey, type Action, type Chat, type Envelope, type Group, type Result, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
 
 // Entirely in memory. The preview has no native messaging commands or network access.
@@ -22,6 +23,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     message(people[3]!, 76, 'Congrats! How long did you leave it running?'),
     message(me, 72, 'A couple of hours on the Mac mini.'),
     message(people[0]!, 4, 'Nice. I’m going to try mine after work.'),
+    { ...message(people[1]!, 2, 'For anyone new: https://orien.network/try/'), link: ogLink },
   ] };
   room.messages[1]!.earned = 2;
   const inbox: Inbox = { roomRead: 0, name: me.name, me: me.id, room, conversations: [], groups: [] };
@@ -38,14 +40,17 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   direct(people[0]!, [park, message(people[0]!, 11, 'Six works for me. See you there!'),
     pic(message(me, 9, 'Returning soon to Orien Wallet'), 'sample-2'),
     { ...pic(message(people[0]!, 6, 'This is the spot by the lake'), 'sample-3'), reply_to: { id: park.id, body: park.body, author_name: me.name } },
-    pic(message(people[0]!, 5, ''), 'sample-4')], true);
+    pic(message(people[0]!, 5, ''), 'sample-4'),
+    { ...message(me, 3, 'Here’s the link for your brother https://orien.network/try/'), link: ogLink }], true);
   direct(people[1]!, [message(people[1]!, 90, 'I’ll send the notes this afternoon.')]);
   direct(people[2]!, [message(people[2]!, 1470, 'Coffee tomorrow?'), message(me, 1450, 'Sounds good. Usual place?')]);
   direct(people[3]!, [message(people[3]!, 3280, 'Just got home. Thanks again!')]);
   const last = message(people[4]!, 45, 'The build is ready to try.');
   const group = { id: 2, name: 'Weekend projects', count: 4, last, updated: last.created, unread: true };
   inbox.groups.push(group);
-  threads.set('group:2', { group: { ...group, admin: true, max: 50 }, members: [me, ...people.slice(2, 5)], me: me.id, messages: [message(me, 322, 'How’s the game coming along?'), last,
+  threads.set('group:2', { group: { ...group, admin: true, max: 50 }, members: [me, ...people.slice(2, 5)], me: me.id, messages: [message(me, 322, 'How’s the game coming along?'),
+    { ...message(people[3]!, 60, 'Notes from today: https://explorer.orien.network/'), link: { url: 'https://explorer.orien.network/', site: 'Orien Explorer',
+      title: 'Orien Explorer', description: 'Browse checkpoints and validators.', image: { name: 'sample-4', width: 96, height: 96 } } }, last,
     pic(message(people[2]!, 40, 'Returning soon to Orien Wallet'), 'sample-5'),
     { ...pic(message(me, 30, 'Looks great, ship it'), 'sample-1'), reply_to: { id: last.id, body: last.body, author_name: people[4]!.name } }] });
 
@@ -54,7 +59,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     if (!data) throw 'not-found';
     return data;
   }
-  const images = new Map<string, string>();
+  const images = new Map<string, string>([[ogLink.image.name, ogPicture]]);
   const imagesOf = ['🌅', '🎉', '🌊', '🍀', '✨', '🚀'].map((symbol, i) => {
     const name = 'sample-' + i;
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect fill="#353143" width="96" height="96"/><text x="48" y="67" font-size="48" text-anchor="middle">' + symbol + '</text></svg>';

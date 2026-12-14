@@ -6,7 +6,7 @@
   import Globe from '@lucide/svelte/icons/globe';
   import { display } from '../../preferences.svelte.ts';
   import { orn } from '../../services/explorer.ts';
-  import { video } from '../../services/community.ts';
+  import { banner, video } from '../../services/community.ts';
   import { messageText, type Message, type Messenger } from '../../services/messages.ts';
   import { emojiCount, type Panel } from './model.ts';
   import Picture from './Picture.svelte';
@@ -98,14 +98,17 @@
     <Media pictures={message.pictures} {gif} {picture} {open}/>
   {:else if !videoId && message.link?.url && /^https?:\/\//i.test(message.link.url)}
     {@const link = message.link}
-    <button class="card" onclick={() => open({ kind: 'link', url: link.url })}>
+    {@const ratio = link.image?.name ? banner(link.image) : undefined}
+    <button class="card site" class:wide={!!ratio} class:thumb={!!link.image?.name && !ratio} onclick={() => open({ kind: 'link', url: link.url })}>
       {#if link.image?.name}
-        <span class="photo" style:aspect-ratio={link.image.width + ' / ' + link.image.height}>
+        <span class="photo" style:aspect-ratio={ratio}>
           <Picture file={link.image.name} load={picture} label={t('Photos')}/>
         </span>
       {/if}
-      {#if link.site}<small>{link.site}</small>{/if}
-      <strong>{link.title || link.url}</strong><small>{link.description || link.url}</small>
+      <span class="words">
+        {#if link.site}<small>{link.site}</small>{/if}
+        <strong>{link.title || link.url}</strong><small>{link.description || link.url}</small>
+      </span>
     </button>
   {/if}
 {/if}
@@ -126,8 +129,16 @@
   strong, small { display: block; }
   strong { font-weight: 560; }
   small { color: var(--quiet); font-size: 11px; }
-  .photo { display: block; width: min(310px, 44vw); max-width: 100%; max-height: 290px; min-height: 64px; margin: 4px 0; border-radius: 8px; overflow: hidden; }
   .card { display: grid; gap: 5px; text-align: left; padding: 11px; margin: 5px 0; background: var(--panel); border-radius: 8px; }
+  /* A link card: one width, like a shared post, however long its words. */
+  .site { width: 420px; max-width: 100%; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .words { display: grid; gap: 5px; min-width: 0; }
+  .photo { display: block; overflow: hidden; border-radius: 6px; }
+  /* A banner (1.91:1 for OpenGraph) spans the card in its own shape, never cropped. */
+  .wide .photo { width: 100%; }
+  /* A squarer picture is a thumbnail beside the words. */
+  .thumb { grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 11px; }
+  .thumb .photo { width: 64px; height: 64px; }
   .card:hover { outline: 1px solid var(--accent); }
   .video { position: relative; width: 460px; max-width: 100%; aspect-ratio: 16 / 9; margin-top: 8px;
     overflow: hidden; border-radius: 12px; background: #000; }

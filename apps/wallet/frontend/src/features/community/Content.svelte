@@ -1,7 +1,7 @@
 <script lang="ts">
   import Check from '@lucide/svelte/icons/check';
   import { display } from '../../preferences.svelte.ts';
-  import { linked, video, klipy, type Post } from '../../services/community.ts';
+  import { banner, linked, video, klipy, type Post } from '../../services/community.ts';
   import Picture from '../messages/Picture.svelte';
   import Quote from './Quote.svelte';
   import { feed } from './feed.svelte.ts';
@@ -79,9 +79,9 @@
     <small>{poll.total.toLocaleString()} {poll.total === 1 ? 'vote' : 'votes'} · {closed ? t('Final results') : left(poll.ends)}</small>
   </div>
 {:else if link && /^https?:\/\//.test(link.url)}
-  {@const wide = link.image?.width && link.image.height && link.image.width >= 400 && link.image.width / link.image.height >= 1.3}
-  <button class="preview" class:wide={!!wide} title={link.url} onclick={() => open(link.url)}>
-    {#if link.image?.name}<span class="image"><Picture file={link.image.name} load={f.picture}/></span>{/if}
+  {@const ratio = link.image?.name ? banner(link.image) : undefined}
+  <button class="preview" class:wide={!!ratio} title={link.url} onclick={() => open(link.url)}>
+    {#if link.image?.name}<span class="image" style:aspect-ratio={ratio}><Picture file={link.image.name} load={f.picture}/></span>{/if}
     <span class="words"><small>{link.site || site(link.url)}</small>
       {#if link.title}<strong>{link.title}</strong>{/if}
       {#if link.description}<span>{link.description}</span>{/if}
@@ -98,11 +98,14 @@
   .gif, iframe, .preview { display: block; width: 100%; margin-top: 10px; border-radius: 9px; border: 0; }
   .gif { max-height: 380px; object-fit: contain; background: var(--surface); }
   iframe { aspect-ratio: 16/9; }
-  .preview { display: flex; align-items: center; text-align: left; border: 1px solid var(--stroke); overflow: hidden; }
+  /* Capped so a link never grows into a poster in a wide window. */
+  .preview { display: flex; align-items: center; max-width: 520px; text-align: left; border: 1px solid var(--stroke); overflow: hidden; }
   .preview:hover { background: var(--surface); }
   .image { display: block; width: 110px; height: 100px; flex: none; }
   .wide { flex-direction: column; align-items: stretch; }
-  .wide .image { width: 100%; height: 180px; }
+  /* A banner keeps its own shape (1.91:1 for OpenGraph), so nothing is cropped. */
+  .wide .image { width: 100%; height: auto; }
+  .wide .words { border-top: 1px solid var(--stroke); }
   .words { display: grid; gap: 4px; padding: 12px; font-size: 13px; }
   .words span { color: var(--quiet); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
   .poll { display: grid; gap: 6px; margin-top: 12px; }
