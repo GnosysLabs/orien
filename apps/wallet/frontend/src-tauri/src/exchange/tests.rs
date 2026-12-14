@@ -1715,3 +1715,43 @@ fn a_sale_whose_lock_is_signed_is_finished_never_dropped_on_a_later_clock_check(
     assert_eq!(signing.locks.lock().unwrap().as_slice(), &[kept.lock_from], "at its own number");
     assert!(market.posted.lock().unwrap().is_empty(), "the part isn't given up");
 }
+
+#[test]
+fn a_list_an_older_build_reads_keeps_a_newer_entry_and_never_overwrites_an_unreadable_file() {
+    let dir = folder("lists-keep");
+    let sample = serde_json::json!({
+        "id": "b1", "role": "Buyer", "stage": "Open", "cluster": "mainnet", "program": "x", "order_pubkey": "x",
+        "orn": ORN, "lamports": 100_000_000u64, "hash": vec![0x11u8; 32], "buyer_orien": Hash32([0xab; 32]).to_string(),
+        "buyer_sol": b58(&[1; 32]), "expiry": 1_900_000_000i64, "max_fill_window": 18_000, "created": 0, "book": true });
+    // A newer build's order (a stage this build doesn't know) beside ours.
+    let mut newer = sample.clone();
+    newer["id"] = "b2".into();
+    newer["stage"] = "SomethingNew".into();
+    fs::write(dir.join("funded-orders.json"), serde_json::to_vec(&serde_json::json!([sample, newer])).unwrap()).unwrap();
+    change(&dir, |all| {
+        assert_eq!(all.len(), 1, "only ours is stepped");
+        all[0].reported = true;
+        Ok(())
+    })
+    .unwrap();
+    let back: Vec<serde_json::Value> = serde_json::from_slice(&fs::read(dir.join("funded-orders.json")).unwrap()).unwrap();
+    assert_eq!(back.len(), 2, "the newer entry is written back as it was");
+    assert!(back.iter().any(|v| v["stage"] == "SomethingNew"));
+    // Offers and swaps the same way.
+    fs::write(dir.join("exchange-offers.json"), br#"{"device":"d1","links":[{"offer":9,"future":true}]}"#).unwrap();
+    offers::with_lists(&dir, |lists| {
+        assert!(lists.links.links.is_empty());
+        lists.links.device = Some("d2".into());
+        Ok(())
+    })
+    .unwrap();
+    let back: serde_json::Value = serde_json::from_slice(&fs::read(dir.join("exchange-offers.json")).unwrap()).unwrap();
+    assert_eq!(back["links"][0]["future"], true);
+    // A file that isn't readable at all: nothing saved over it, and the step says so.
+    fs::write(dir.join("funded-orders.json"), b"[{ broken").unwrap();
+    assert!(change(&dir, |_| Ok(())).unwrap_err().contains("can't read"));
+    assert_eq!(fs::read(dir.join("funded-orders.json")).unwrap(), b"[{ broken");
+    fs::write(dir.join("exchange-offers.json"), b"{ broken").unwrap();
+    assert!(offers::with_lists(&dir, |_| Ok(())).is_err());
+    assert_eq!(fs::read(dir.join("exchange-offers.json")).unwrap(), b"{ broken");
+}

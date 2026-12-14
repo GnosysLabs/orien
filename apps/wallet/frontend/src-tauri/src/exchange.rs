@@ -317,12 +317,47 @@ fn file(dir: &Path) -> PathBuf {
     dir.join("funded-orders.json")
 }
 
-pub fn load(dir: &Path) -> Vec<KeptOrder> {
-    fs::read(file(dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+/// A list file of entries, read entry by entry. Entries this build can't
+/// read (written by a newer one) are kept as they are, to be written back
+/// unchanged. A file that isn't a list at all is an error: then nothing is
+/// saved over it, and the steps that need it stop and say so. Missing: none.
+pub fn read_entries<T: serde::de::DeserializeOwned>(path: &Path) -> Result<(Vec<T>, Vec<serde_json::Value>)> {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((Vec::new(), Vec::new())),
+        Err(e) => return Err(format!("Could not read {}: {e}", path.display())),
+    };
+    let entries: Vec<serde_json::Value> = serde_json::from_slice(&bytes).map_err(|e| unreadable(path, &e.to_string()))?;
+    let (mut known, mut unknown) = (Vec::new(), Vec::new());
+    for entry in entries {
+        match serde_json::from_value::<T>(entry.clone()) {
+            Ok(value) => known.push(value),
+            Err(_) => unknown.push(entry),
+        }
+    }
+    Ok((known, unknown))
 }
 
-pub fn save(dir: &Path, all: &[KeptOrder]) -> Result<()> {
-    let text = serde_json::to_string_pretty(all).map_err(|e| e.to_string())?;
+/// Said when a file of the exchange can't be read: it is left untouched.
+pub fn unreadable(path: &Path, why: &str) -> String {
+    format!(
+        "Orien Wallet can't read {} ({why}). It was left exactly as it is and nothing in it was changed; the exchange steps that need it are stopped. Update Orien Wallet, or contact Orien support.",
+        path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    )
+}
+
+/// The buy orders, for reading. A file that can't be read gives none here;
+/// `change` refuses to touch it.
+pub fn load(dir: &Path) -> Vec<KeptOrder> {
+    read_entries(&file(dir)).map(|(known, _)| known).unwrap_or_default()
+}
+
+/// Saves `all`, with the entries this build couldn't read written back as
+/// they were.
+fn save_with(dir: &Path, all: &[KeptOrder], unknown: &[serde_json::Value]) -> Result<()> {
+    let mut entries: Vec<serde_json::Value> = all.iter().map(|k| serde_json::to_value(k).map_err(|e| e.to_string())).collect::<Result<_>>()?;
+    entries.extend(unknown.iter().cloned());
+    let text = serde_json::to_string_pretty(&entries).map_err(|e| e.to_string())?;
     write_replacing(&file(dir), text.as_bytes(), true).map_err(|e| format!("could not save the buy order: {e}"))
 }
 
@@ -335,9 +370,9 @@ static LIST: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// all while no one else can.
 pub fn change<R>(dir: &Path, work: impl FnOnce(&mut Vec<KeptOrder>) -> Result<R>) -> Result<R> {
     let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let mut all = load(dir);
+    let (mut all, unknown) = read_entries::<KeptOrder>(&file(dir))?;
     let result = work(&mut all)?;
-    save(dir, &all)?;
+    save_with(dir, &all, &unknown)?;
     Ok(result)
 }
 
@@ -618,9 +653,9 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
     // The key is journaled first, then the order listed. Whatever happens
     // between the two, SOL sent to its address can be had back.
     write_journal(env.dir, &kept)?;
-    let mut all = load(env.dir);
+    let (mut all, unknown) = read_entries::<KeptOrder>(&file(env.dir))?;
     all.push(kept);
-    save(env.dir, &all)?;
+    save_with(env.dir, &all, &unknown)?;
     drop(_held);
     // The order exists now, whatever paying says: a failed payment shows on
     // the order and is tried again by the steps, never by placing it twice.

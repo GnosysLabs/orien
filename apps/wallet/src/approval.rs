@@ -48,7 +48,13 @@ fn offer_of(slot: &str) -> Option<i64> {
 }
 
 fn load(dir: &Path) -> BTreeMap<String, Approved> {
-    let mut all: BTreeMap<String, Approved> = fs::read(file(dir)).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
+    // Entry by entry: one this build can't read (a newer build's) is left
+    // out here and kept in the file by `save`.
+    let mut all: BTreeMap<String, Approved> = raw(dir)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|(key, value)| Some((key, serde_json::from_value::<Approved>(value).ok()?)))
+        .collect();
     let mut changed = false;
     // Kept by offer alone before (2.0.4-exchange.2 and older): moved to the
     // offer's and wallet's slot, the Keychain item with it.
@@ -96,10 +102,33 @@ fn load(dir: &Path) -> BTreeMap<String, Approved> {
     all
 }
 
+/// The file as it stands, entry by entry: None when there is one and it
+/// isn't readable at all (then nothing is ever saved over it).
+fn raw(dir: &Path) -> Option<serde_json::Map<String, serde_json::Value>> {
+    match fs::read(file(dir)) {
+        Err(_) => Some(serde_json::Map::new()),
+        Ok(bytes) => serde_json::from_slice(&bytes).ok(),
+    }
+}
+
 fn save(dir: &Path, all: &BTreeMap<String, Approved>) {
-    if all.is_empty() {
+    // A file that can't be read is left as it is: wiping it would lose
+    // every approval in it.
+    let Some(before) = raw(dir) else { return };
+    let mut entries = serde_json::Map::new();
+    for (key, value) in before {
+        if serde_json::from_value::<Approved>(value.clone()).is_err() {
+            entries.insert(key, value);
+        }
+    }
+    for (key, approved) in all {
+        if let Ok(value) = serde_json::to_value(approved) {
+            entries.insert(key.clone(), value);
+        }
+    }
+    if entries.is_empty() {
         let _ = fs::remove_file(file(dir));
-    } else if let Ok(text) = serde_json::to_vec_pretty(all) {
+    } else if let Ok(text) = serde_json::to_vec_pretty(&entries) {
         // Readable by this user only (0600).
         let _ = write_replacing(&file(dir), &text, true);
     }
@@ -273,5 +302,25 @@ mod tests {
         assert_eq!(approved(&dir, 12, 50, &a), Some(None));
         assert_eq!(approved(&dir, 12, 50, &b), None);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_unreadable_file_is_never_written_over_and_a_newer_entry_is_kept() {
+        let dir = std::env::temp_dir().join(format!("approval-keep-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let wallet = dir.join("w.wallet");
+        // A newer build's entry beside ours: kept through our saves.
+        let newer = slot(5, &wallet);
+        fs::write(file(&dir), format!(r#"{{"{newer}": {{"orn": "lots", "wallet": 3, "kind": "new"}}}}"#)).unwrap();
+        approve(&dir, 7, 10, &wallet, None);
+        keep_only(&dir, &[]);
+        let back: serde_json::Value = serde_json::from_slice(&fs::read(file(&dir)).unwrap()).unwrap();
+        assert_eq!(back[&newer]["kind"], "new", "a newer build's entry is never lost");
+        // A file that isn't readable at all is left exactly as it is.
+        fs::write(file(&dir), b"{ not json").unwrap();
+        approve(&dir, 8, 10, &wallet, None);
+        keep_only(&dir, &[]);
+        assert_eq!(fs::read(file(&dir)).unwrap(), b"{ not json");
     }
 }

@@ -278,7 +278,7 @@ fn journal_file(dir: &Path) -> PathBuf {
 }
 
 pub fn load_kept(dir: &Path) -> Vec<Kept> {
-    fs::read(kept_file(dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    super::read_entries(&kept_file(dir)).map(|(known, _)| known).unwrap_or_default()
 }
 
 /// Both lists, as read under the lock.
@@ -287,6 +287,9 @@ pub struct Lists {
     pub kept: Vec<Kept>,
     pub links: Links,
     before: (String, String),
+    /// Entries this build couldn't read (a newer build's), written back
+    /// unchanged: swaps, then offers.
+    unknown: (Vec<Value>, Vec<Value>),
 }
 
 fn text<T: Serialize + ?Sized>(value: &T) -> String {
@@ -294,20 +297,46 @@ fn text<T: Serialize + ?Sized>(value: &T) -> String {
 }
 
 impl Lists {
-    fn load(dir: &Path) -> Lists {
-        let kept = load_kept(dir);
-        let links: Links = fs::read(links_file(dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    /// Both lists, or an error (and nothing to save) when either file isn't
+    /// readable at all.
+    fn load(dir: &Path) -> Result<Lists> {
+        let (kept, kept_unknown) = super::read_entries::<Kept>(&kept_file(dir))?;
+        let path = links_file(dir);
+        let (links, links_unknown) = match fs::read(&path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Links::default(), Vec::new()),
+            Err(e) => return Err(format!("Could not read {}: {e}", path.display())),
+            Ok(bytes) => {
+                let mut whole: Value = serde_json::from_slice(&bytes).map_err(|e| super::unreadable(&path, &e.to_string()))?;
+                let entries = whole.as_object_mut().and_then(|o| o.remove("links")).unwrap_or(Value::Array(Vec::new()));
+                let device = serde_json::from_value::<Links>(whole).map_err(|e| super::unreadable(&path, &e.to_string()))?.device;
+                let Value::Array(entries) = entries else { return Err(super::unreadable(&path, "no list of offers")) };
+                let (mut known, mut unknown) = (Vec::new(), Vec::new());
+                for entry in entries {
+                    match serde_json::from_value::<Link>(entry.clone()) {
+                        Ok(link) => known.push(link),
+                        Err(_) => unknown.push(entry),
+                    }
+                }
+                (Links { device, links: known }, unknown)
+            }
+        };
         let before = (text(&kept), text(&links));
-        Lists { dir: dir.to_path_buf(), kept, links, before }
+        Ok(Lists { dir: dir.to_path_buf(), kept, links, before, unknown: (kept_unknown, links_unknown) })
     }
 
     fn save(&self) -> Result<()> {
         let (kept, links) = (text(&self.kept), text(&self.links));
         if kept != self.before.0 {
-            write_replacing(&kept_file(&self.dir), kept.as_bytes(), true).map_err(|e| format!("could not save the swap: {e}"))?;
+            let mut all: Vec<Value> = self.kept.iter().map(|k| serde_json::to_value(k).map_err(|e| e.to_string())).collect::<Result<_>>()?;
+            all.extend(self.unknown.0.iter().cloned());
+            write_replacing(&kept_file(&self.dir), text(&all).as_bytes(), true).map_err(|e| format!("could not save the swap: {e}"))?;
         }
         if links != self.before.1 {
-            write_replacing(&links_file(&self.dir), links.as_bytes(), true).map_err(|e| format!("could not save the offer: {e}"))?;
+            let mut whole = serde_json::to_value(&self.links).map_err(|e| e.to_string())?;
+            if let Some(Value::Array(all)) = whole.get_mut("links") {
+                all.extend(self.unknown.1.iter().cloned());
+            }
+            write_replacing(&links_file(&self.dir), text(&whole).as_bytes(), true).map_err(|e| format!("could not save the offer: {e}"))?;
         }
         Ok(())
     }
@@ -318,7 +347,7 @@ impl Lists {
 /// `work` fails: the steps that did go ahead are never lost.
 pub fn with_lists<R>(dir: &Path, work: impl FnOnce(&mut Lists) -> Result<R>) -> Result<R> {
     let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let mut lists = Lists::load(dir);
+    let mut lists = Lists::load(dir)?;
     let result = work(&mut lists);
     lists.save()?;
     result
