@@ -391,7 +391,7 @@
             <div class="content" class:media class:privateMedia class:privateGif={privateMedia && !!message.gif}>
               {#if hasByline && !same}
                 <div class="byline">
-                  <b><span use:named={person?.look?.name}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : ''}</b>
+                  <b><span use:named={person?.look}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : ''}</b>
                   {@render timestamp(message)}
                   {@render tools()}
                 </div>

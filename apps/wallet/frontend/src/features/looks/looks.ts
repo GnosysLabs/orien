@@ -5,12 +5,16 @@ import type { Look, Slot } from '../../services/community.ts';
 
 export type Item = {
   id: string; slot: Slot; label: string; group: string; price: number;
-  /** Name: a colour or a gradient (CSS), moving when shimmer. */
-  color?: string; gradient?: string; shimmer?: boolean;
-  /** Frame and bubble: the drawing and its colour. */
-  art?: string; tone?: string;
-  /** Star sign. */
-  sign?: string; dates?: string;
+  /** Name: a colour or a gradient (CSS), moving when shimmer, or a moving effect. */
+  color?: string; gradient?: string; shimmer?: boolean; fx?: string;
+  /** Font: the family, and how much to grow or shrink it to sit with the others. */
+  font?: string; scale?: number;
+  /** Frame and bubble: the drawing and its colours. A shaped frame replaces the round face. */
+  art?: string; tone?: string; tone2?: string; shaped?: boolean;
+  /** Emblem: the drawing, and the dates of a star sign. */
+  glyph?: string; dates?: string;
+  /** Profile effect. */
+  effect?: string;
 };
 
 const solid = (key: string, label: string, color: string): Item =>
@@ -19,39 +23,123 @@ const blend = (key: string, label: string, ...stops: string[]): Item =>
   ({ id: 'name-' + key, slot: 'name', label, group: 'Gradient', price: 150, gradient: `linear-gradient(90deg,${stops.join(',')})` });
 const shimmer = (key: string, label: string, ...stops: string[]): Item =>
   ({ id: 'name-' + key, slot: 'name', label, group: 'Shimmer', price: 400, gradient: `linear-gradient(90deg,${stops.join(',')})`, shimmer: true });
-const frame = (key: string, label: string, art: string, tone: string, group: string, price: number): Item =>
-  ({ id: 'frame-' + key, slot: 'frame', label, art, tone, group, price });
-const bubble = (key: string, label: string, art: string, tone: string, group: string, price: number): Item =>
-  ({ id: 'bubble-' + key, slot: 'bubble', label, art, tone, group, price });
+// Metal: a polished gradient with a glint that passes over it.
+const metal = (key: string, label: string, ...stops: string[]): Item =>
+  ({ id: 'name-' + key, slot: 'name', label, group: 'Metal', price: 300, fx: 'metal',
+    gradient: `linear-gradient(105deg,#fff0 42%,#fffe 50%,#fff0 58%),linear-gradient(180deg,${stops.join(',')})` });
+const neon = (key: string, label: string, color: string): Item =>
+  ({ id: 'name-' + key, slot: 'name', label, group: 'Neon', price: 500, color, fx: 'neon' });
+const living = (key: string, label: string, fx: string, gradient?: string, color?: string): Item =>
+  ({ id: 'name-' + key, slot: 'name', label, group: 'Animated', price: 600, fx, gradient, color });
+const font = (key: string, label: string, group: string, family: string, scale = 1): Item =>
+  ({ id: 'font-' + key, slot: 'font', label, group, price: 200, font: `"Orien ${family}"`, scale });
+const size = (key: string, label: string, scale: number, price: number): Item =>
+  ({ id: 'size-' + key, slot: 'size', label, group: 'Size', price, scale });
+const frame = (key: string, label: string, art: string, tone: string, group: string, price: number, shaped = false): Item =>
+  ({ id: 'frame-' + key, slot: 'frame', label, art, tone, group, price, shaped });
+const ring = (key: string, label: string, tone: string) => frame(key, label, 'ring', tone, 'Ring', 80);
+const duo = (key: string, label: string, tone: string) => frame(key, label, 'ring', tone, 'Gradient ring', 120);
+const shape = (key: string, label: string, art: string, tone: string) => frame(key, label, art, tone, 'Angular', 150, true);
+const bubble = (key: string, label: string, art: string, tone: string, group: string, price: number, tone2?: string): Item =>
+  ({ id: 'bubble-' + key, slot: 'bubble', label, art, tone, tone2, group, price });
 const FIRE = '#ffab6b', EARTH = '#b9e07a', AIR = '#aab4ff', WATER = '#5fe3dc';
 const sign = (key: string, label: string, tone: string, dates: string): Item =>
-  ({ id: 'sign-' + key, slot: 'emblem', label, sign: key, tone, dates, group: 'Star signs', price: 100 });
+  ({ id: 'sign-' + key, slot: 'emblem', label, glyph: key, tone, dates, group: 'Star signs', price: 100 });
+const emblem = (prefix: string, key: string, label: string, tone: string, group: string, price: number): Item =>
+  ({ id: prefix + '-' + key, slot: 'emblem', label, glyph: key, tone, group, price });
+const effect = (key: string, label: string, group: string, price: number): Item =>
+  ({ id: 'effect-' + key, slot: 'effect', label, effect: key, group, price });
 
 export const items: Item[] = [
   solid('ember', 'Ember', '#ff9f5a'), solid('sunrise', 'Sunrise', '#ffd166'), solid('mint', 'Mint', '#69efab'),
   solid('lagoon', 'Lagoon', '#44e0d8'), solid('sky', 'Sky', '#7cc7ff'), solid('iris', 'Iris', '#a3adff'),
   solid('orchid', 'Orchid', '#d9a1ff'), solid('rose', 'Rose', '#ff94bd'), solid('coral', 'Coral', '#ff8170'),
   solid('pearl', 'Pearl', '#f4f7ea'), solid('sage', 'Sage', '#b9d99a'), solid('sand', 'Sand', '#e8cf9e'),
+  solid('lime', 'Lime', '#c6fa61'), solid('gold', 'Gold', '#ffd84d'), solid('peach', 'Peach', '#ffb38a'),
+  solid('lilac', 'Lilac', '#c4b5ff'), solid('ice', 'Ice', '#bff3ff'), solid('cherry', 'Cherry', '#ff5f7e'),
+  solid('jade', 'Jade', '#3ddc97'), solid('cobalt', 'Cobalt', '#6f9bff'),
   blend('dawn', 'Dawn', '#ffbd50', '#ff6f91'), blend('lagoon-glass', 'Lagoon glass', '#44e0d8', '#7cc7ff'),
   blend('grove', 'Grove', '#c6fa61', '#53eca6'), blend('dusk', 'Dusk', '#a3adff', '#ff94bd'),
   blend('solar', 'Solar', '#ffe16b', '#ff8a3d'), blend('glacier', 'Glacier', '#effcff', '#7fd3ff'),
   blend('bloom', 'Bloom', '#ff9ad5', '#ffd27a'), blend('nebula', 'Nebula', '#8a7dff', '#3fd6ff', '#d9a1ff'),
+  blend('sunset', 'Sunset', '#ffbd50', '#ff6f91', '#a36bff'), blend('tropic', 'Tropic', '#ffe16b', '#44e0d8'),
+  blend('candy', 'Candy', '#ff94bd', '#a3adff'), blend('citrus', 'Citrus', '#c6fa61', '#ffd166'),
+  blend('deep-sea', 'Deep sea', '#3fd6ff', '#6f7bff'), blend('peach-fizz', 'Peach fizz', '#ffb38a', '#ff94bd'),
+  blend('mojito', 'Mojito', '#effcff', '#69efab'), blend('twilight', 'Twilight', '#ff94bd', '#8a7dff', '#3fd6ff'),
+  metal('gold-leaf', 'Gold leaf', '#fff3c4', '#ffd166', '#c98a1b', '#ffe7a0'),
+  metal('chrome', 'Chrome', '#ffffff', '#c9d3dc', '#7d8a96', '#eef3f7'),
+  metal('rose-gold', 'Rose gold', '#ffe3dc', '#f4a99a', '#b86b62', '#ffd2c7'),
+  metal('copper', 'Copper', '#ffd6b0', '#e48a4c', '#9a4a20', '#ffc08f'),
   shimmer('aurora', 'Aurora', '#53eca6', '#44e0d8', '#a3adff', '#d9a1ff', '#53eca6'),
   shimmer('ember-shimmer', 'Ember shimmer', '#ffd166', '#ff8a3d', '#ff4f6d', '#ff8a3d', '#ffd166'),
   shimmer('prism', 'Prism', '#ff6f91', '#ffbd50', '#c6fa61', '#44e0d8', '#a3adff', '#ff6f91'),
+  shimmer('ocean', 'Ocean shimmer', '#3fd6ff', '#6f7bff', '#44e0d8', '#effcff', '#3fd6ff'),
+  shimmer('candy-shimmer', 'Candy shimmer', '#ff94bd', '#ffd27a', '#a3adff', '#ff94bd'),
+  shimmer('toxic', 'Toxic shimmer', '#c6fa61', '#3ddc97', '#effcff', '#c6fa61'),
+  neon('neon-pink', 'Neon pink', '#ff6fb5'), neon('neon-lime', 'Neon lime', '#d4ff6b'), neon('neon-cyan', 'Neon cyan', '#6ff6ff'),
+  living('glitch', 'Glitch', 'glitch', undefined, '#f4f7ea'),
+  living('inferno', 'Inferno', 'inferno', 'linear-gradient(0deg,#ff3d3d,#ff8a3d,#ffd166,#fff6cf,#ffd166,#ff8a3d,#ff3d3d)'),
+  living('plasma', 'Plasma', 'plasma', 'linear-gradient(90deg,#ff4fd8,#8a7dff,#3fd6ff,#8a7dff,#ff4fd8)'),
+  living('holo', 'Holo', 'holo', 'linear-gradient(115deg,#ffd6f5,#c9f7ff,#e3ffc9,#fff0c2,#e8d6ff,#ffd6f5)'),
+  living('starlight', 'Starlight', 'starlight', 'linear-gradient(105deg,#fff0 40%,#fff 50%,#fff0 60%),linear-gradient(90deg,#ffe7a8,#fff8e1,#cfe0ff,#ffe7a8)'),
 
-  frame('sunlight', 'Sunlight ring', 'ring', '#ffbd50', 'Ring', 80), frame('mint', 'Mint ring', 'ring', '#69efab', 'Ring', 80),
-  frame('iris', 'Iris ring', 'ring', '#a3adff', 'Ring', 80), frame('rose', 'Rose ring', 'ring', '#ff94bd', 'Ring', 80),
-  frame('hexagon', 'Hexagon', 'hex', 'linear-gradient(135deg,#ffbd50,#ff6f91)', 'Angular', 150),
-  frame('notched', 'Notched', 'notch', 'linear-gradient(135deg,#c6fa61,#44e0d8)', 'Angular', 150),
+  font('orbitron', 'Orbitron', 'Tech', 'Orbitron', .9), font('audiowide', 'Audiowide', 'Tech', 'Audiowide', .95),
+  font('michroma', 'Michroma', 'Tech', 'Michroma', .82), font('unbounded', 'Unbounded', 'Tech', 'Unbounded', .88),
+  font('arcade', 'Arcade', 'Retro', 'Press Start', .66), font('terminal', 'Terminal', 'Retro', 'VT323', 1.3),
+  font('bungee', 'Bungee', 'Retro', 'Bungee', .86), font('righteous', 'Righteous', 'Retro', 'Righteous', 1.02),
+  font('mono', 'Space mono', 'Retro', 'Space Mono', .95),
+  font('pacifico', 'Pacifico', 'Hand', 'Pacifico', .95), font('caveat', 'Caveat', 'Hand', 'Caveat', 1.3),
+  font('graffiti', 'Graffiti', 'Hand', 'Sedgwick', 1.18),
+  font('playfair', 'Playfair', 'Classic', 'Playfair', 1.08), font('cinzel', 'Cinzel', 'Classic', 'Cinzel', .98),
+  font('fraktur', 'Fraktur', 'Classic', 'Fraktur', 1.16), font('glitch', 'Glitch type', 'Classic', 'Rubik Glitch', .98),
+  size('larger', 'Larger name', 1.15, 200), size('largest', 'Largest name', 1.3, 500),
+
+  ring('sunlight', 'Sunlight ring', '#ffbd50'), ring('mint', 'Mint ring', '#69efab'),
+  ring('iris', 'Iris ring', '#a3adff'), ring('rose', 'Rose ring', '#ff94bd'),
+  ring('sky', 'Sky ring', '#7cc7ff'), ring('coral', 'Coral ring', '#ff8170'), ring('lime', 'Lime ring', '#c6fa61'),
+  ring('gold', 'Gold ring', 'linear-gradient(160deg,#fff3c4,#ffd166 30%,#b97b16 65%,#ffe7a0)'),
+  ring('pearl', 'Pearl ring', 'linear-gradient(160deg,#fff,#e6e9f2 40%,#b9c0cf 70%,#fff)'), ring('orchid', 'Orchid ring', '#d9a1ff'),
+  duo('dawn', 'Dawn ring', 'linear-gradient(135deg,#ffbd50,#ff6f91)'), duo('lagoon', 'Lagoon ring', 'linear-gradient(135deg,#44e0d8,#7cc7ff)'),
+  duo('dusk', 'Dusk ring', 'linear-gradient(135deg,#a3adff,#ff94bd)'), duo('grove', 'Grove ring', 'linear-gradient(135deg,#c6fa61,#53eca6)'),
+  duo('day-night', 'Day and night', 'conic-gradient(#ffd166 0 50%,#6f7bff 0)'), duo('mint-iris', 'Mint and iris', 'conic-gradient(from 90deg,#69efab 0 50%,#a3adff 0)'),
+  frame('bezel', 'Bezel', 'bezel', '#e8ecef', 'Technical', 150), frame('segments', 'Segments', 'segments', '#c6fa61', 'Technical', 150),
+  frame('crosshair', 'Crosshair', 'crosshair', '#ff8170', 'Technical', 150),
+  shape('hexagon', 'Hexagon', 'hex', 'linear-gradient(135deg,#ffbd50,#ff6f91)'),
+  shape('notched', 'Notched', 'notch', 'linear-gradient(135deg,#c6fa61,#44e0d8)'),
+  shape('octagon', 'Octagon', 'octagon', 'linear-gradient(135deg,#7cc7ff,#a3adff)'),
+  shape('diamond', 'Diamond', 'diamond', 'linear-gradient(135deg,#effcff,#44e0d8)'),
+  shape('shield', 'Shield', 'shield', 'linear-gradient(180deg,#ffe16b,#ff8a3d)'),
+  shape('seal', 'Seal', 'seal', 'linear-gradient(135deg,#ff94bd,#d9a1ff)'),
   frame('orbit', 'Orbiting ray', 'orbit', '#ffbd50', 'Glow', 250), frame('flare', 'Solar flare', 'flare', '#ffbd50', 'Glow', 250),
+  frame('aurora', 'Aurora halo', 'aurora', '#53eca6', 'Glow', 250), frame('frost', 'Frost crown', 'frost', '#bff3ff', 'Glow', 250),
+  frame('neon', 'Neon tube', 'neon', '#ff6fb5', 'Glow', 250), frame('toxic', 'Toxic', 'toxic', '#c6fa61', 'Glow', 250),
   frame('eclipse', 'Eclipse', 'eclipse', '#ffd27a', 'Animated', 400), frame('prism', 'Prism spin', 'prism', '#fff', 'Animated', 400),
+  frame('binary', 'Binary stars', 'binary', '#bff3ff', 'Animated', 400), frame('pulsar', 'Pulsar', 'pulsar', '#7cc7ff', 'Animated', 400),
+  frame('ringed', 'Ringed planet', 'ringed', '#ffd27a', 'Animated', 400), frame('halo', 'Halo', 'halo', '#ffe7a0', 'Animated', 400),
+  frame('glitch', 'Glitch ring', 'glitch', '#f4f7ea', 'Animated', 400),
+  frame('hex-prism', 'Hex prism', 'hexprism', '#fff', 'Animated', 400, true),
+  frame('black-hole', 'Black hole', 'blackhole', '#ffb347', 'Legendary', 800), frame('galaxy', 'Galaxy', 'galaxy', '#a36bff', 'Legendary', 800),
+  frame('inferno', 'Inferno', 'inferno', '#ff8a3d', 'Legendary', 800), frame('supernova', 'Supernova', 'supernova', '#fff', 'Legendary', 1000),
 
   bubble('grove', 'Grove tint', 'tint', '#8bd450', 'Tint', 100), bubble('lagoon', 'Lagoon tint', 'tint', '#44e0d8', 'Tint', 100),
   bubble('ember', 'Ember tint', 'tint', '#ff8a3d', 'Tint', 100), bubble('iris', 'Iris tint', 'tint', '#8f9bff', 'Tint', 100),
+  bubble('rose', 'Rose tint', 'tint', '#ff6fa5', 'Tint', 100), bubble('sky', 'Sky tint', 'tint', '#4fb2ff', 'Tint', 100),
+  bubble('gold', 'Gold tint', 'tint', '#ffc53d', 'Tint', 100), bubble('orchid', 'Orchid tint', 'tint', '#c77dff', 'Tint', 100),
+  bubble('coral', 'Coral tint', 'tint', '#ff6a55', 'Tint', 100), bubble('slate', 'Slate tint', 'tint', '#9aa7b8', 'Tint', 100),
+  bubble('dawn', 'Dawn', 'duo', '#ffbd50', 'Gradient', 150, '#ff6f91'), bubble('lagoon-glass', 'Lagoon glass', 'duo', '#44e0d8', 'Gradient', 150, '#6f9bff'),
+  bubble('dusk', 'Dusk', 'duo', '#a3adff', 'Gradient', 150, '#ff94bd'), bubble('grove-glow', 'Grove glow', 'duo', '#c6fa61', 'Gradient', 150, '#44e0d8'),
+  bubble('sunset', 'Sunset', 'duo', '#ff8a3d', 'Gradient', 150, '#a36bff'), bubble('mint-ice', 'Mint ice', 'duo', '#69efab', 'Gradient', 150, '#bff3ff'),
   bubble('edge', 'Edge-lit', 'edge', '#c6fa61', 'Edge and pattern', 200), bubble('halo', 'Halo', 'edge', '#ff94bd', 'Edge and pattern', 200),
   bubble('graph', 'Graph paper', 'graph', '#c6fa61', 'Edge and pattern', 200), bubble('lines', 'Ray lines', 'lines', '#ffbd50', 'Edge and pattern', 200),
-  bubble('sweep', 'Light sweep', 'sweep', '#c6fa61', 'Light sweep', 400), bubble('sunrise', 'Sunrise sweep', 'sweep', '#ffbd50', 'Light sweep', 400),
+  bubble('dots', 'Dots', 'dots', '#7cc7ff', 'Edge and pattern', 200), bubble('scanlines', 'Scanlines', 'scan', '#69efab', 'Edge and pattern', 200),
+  bubble('zigzag', 'Zigzag', 'zigzag', '#ff94bd', 'Edge and pattern', 200), bubble('starfield', 'Starfield', 'stars', '#fff', 'Edge and pattern', 200),
+  bubble('checker', 'Checker', 'checker', '#a3adff', 'Edge and pattern', 200),
+  bubble('sweep', 'Light sweep', 'sweep', '#c6fa61', 'Animated', 400), bubble('sunrise', 'Sunrise sweep', 'sweep', '#ffbd50', 'Animated', 400),
+  bubble('aurora', 'Aurora', 'borealis', '#53eca6', 'Animated', 400), bubble('neon', 'Neon edge', 'neonedge', '#ff6fb5', 'Animated', 400),
+  bubble('rainbow', 'Rainbow edge', 'rainbow', '#fff', 'Animated', 400), bubble('twinkle', 'Twinkle', 'twinkle', '#fff', 'Animated', 400),
+  bubble('data-rain', 'Data rain', 'rain', '#69efab', 'Animated', 400), bubble('lava', 'Lava', 'lava', '#ff6a2b', 'Animated', 400),
+  bubble('galaxy', 'Galaxy', 'deepsky', '#a36bff', 'Legendary', 800), bubble('holo', 'Holo foil', 'holo', '#fff', 'Legendary', 800),
+  bubble('gold-leaf', 'Gold leaf', 'goldleaf', '#ffd166', 'Legendary', 800),
 
   sign('aries', 'Aries', FIRE, '21 Mar to 19 Apr'), sign('taurus', 'Taurus', EARTH, '20 Apr to 20 May'),
   sign('gemini', 'Gemini', AIR, '21 May to 20 Jun'), sign('cancer', 'Cancer', WATER, '21 Jun to 22 Jul'),
@@ -59,34 +147,67 @@ export const items: Item[] = [
   sign('libra', 'Libra', AIR, '23 Sep to 22 Oct'), sign('scorpio', 'Scorpio', WATER, '23 Oct to 21 Nov'),
   sign('sagittarius', 'Sagittarius', FIRE, '22 Nov to 21 Dec'), sign('capricorn', 'Capricorn', EARTH, '22 Dec to 19 Jan'),
   sign('aquarius', 'Aquarius', AIR, '20 Jan to 18 Feb'), sign('pisces', 'Pisces', WATER, '19 Feb to 20 Mar'),
+  emblem('planet', 'sun', 'Sun', '#ffd166', 'Planets', 100), emblem('planet', 'moon', 'Moon', '#e6ecff', 'Planets', 100),
+  emblem('planet', 'mercury', 'Mercury', '#c9d3dc', 'Planets', 100), emblem('planet', 'venus', 'Venus', '#ff94bd', 'Planets', 100),
+  emblem('planet', 'mars', 'Mars', '#ff8170', 'Planets', 100), emblem('planet', 'jupiter', 'Jupiter', '#ffb38a', 'Planets', 100),
+  emblem('planet', 'saturn', 'Saturn', '#e8cf9e', 'Planets', 100), emblem('planet', 'uranus', 'Uranus', '#7ff0e6', 'Planets', 100),
+  emblem('planet', 'neptune', 'Neptune', '#7c9bff', 'Planets', 100), emblem('planet', 'pluto', 'Pluto', '#c4b5ff', 'Planets', 100),
+  emblem('element', 'fire', 'Fire', FIRE, 'Elements', 80), emblem('element', 'water', 'Water', WATER, 'Elements', 80),
+  emblem('element', 'air', 'Air', AIR, 'Elements', 80), emblem('element', 'earth', 'Earth', EARTH, 'Elements', 80),
+  emblem('solid', 'tetrahedron', 'Tetrahedron', '#ffbd50', 'Sacred geometry', 150), emblem('solid', 'cube', 'Cube', '#c6fa61', 'Sacred geometry', 150),
+  emblem('solid', 'octahedron', 'Octahedron', '#7cc7ff', 'Sacred geometry', 150), emblem('solid', 'dodecahedron', 'Dodecahedron', '#d9a1ff', 'Sacred geometry', 150),
+  emblem('solid', 'icosahedron', 'Icosahedron', '#44e0d8', 'Sacred geometry', 150), emblem('solid', 'merkaba', 'Merkaba', '#ffd27a', 'Sacred geometry', 150),
+  emblem('living', 'orbit', 'Orbit', '#7cc7ff', 'Animated', 300), emblem('living', 'pulsar', 'Pulsar', '#bff3ff', 'Animated', 300),
+  emblem('living', 'comet', 'Comet', '#ffd27a', 'Animated', 300), emblem('living', 'eclipse', 'Eclipse', '#ffe7a8', 'Animated', 300),
+
+  effect('snowfall', 'Snowfall', 'Drift', 300), effect('confetti', 'Confetti', 'Drift', 300), effect('petals', 'Petals', 'Drift', 300),
+  effect('fireflies', 'Fireflies', 'Sparks', 400), effect('embers', 'Embers', 'Sparks', 400),
+  effect('starfall', 'Starfall', 'Sparks', 400), effect('data-rain', 'Data rain', 'Sparks', 400),
+  effect('aurora', 'Aurora', 'Light', 500), effect('sunbeams', 'Sunbeams', 'Light', 500), effect('ray-shower', 'Ray shower', 'Light', 500),
+  effect('warp', 'Warp speed', 'Legendary', 800),
 ];
 export const byId = new Map(items.map(item => [item.id, item]));
-export const slots: { slot: Slot; label: string }[] = [
-  { slot: 'name', label: 'Names' }, { slot: 'frame', label: 'Frames' },
-  { slot: 'bubble', label: 'Bubbles' }, { slot: 'emblem', label: 'Star signs' },
+/** The shop's tabs: names gather colour, font and size. */
+export const tabs: { label: string; slots: Slot[] }[] = [
+  { label: 'Names', slots: ['name', 'font', 'size'] }, { label: 'Frames', slots: ['frame'] },
+  { label: 'Bubbles', slots: ['bubble'] }, { label: 'Emblems', slots: ['emblem'] }, { label: 'Effects', slots: ['effect'] },
 ];
-export const slotName: Record<Slot, string> = { name: 'Name colour', frame: 'Frame', bubble: 'Bubble', emblem: 'Star sign' };
+export const slots: Slot[] = tabs.flatMap(tab => tab.slots);
+export const slotName: Record<Slot, string> = {
+  name: 'Name colour', font: 'Name font', size: 'Name size', frame: 'Frame', bubble: 'Bubble', emblem: 'Emblem', effect: 'Profile effect',
+};
 
 const known = (id: string | null | undefined, slot: Slot) => {
   const item = id ? byId.get(id) : undefined;
   return item?.slot === slot ? item : undefined;
 };
 
-/** Paints a name: `use:named={look?.name}` on the element holding it. */
-export function named(node: HTMLElement, id: string | null | undefined) {
-  function paint(id: string | null | undefined) {
-    const item = known(id, 'name');
+/** Paints a name in its colour, font and size: `use:named={person.look}` on an
+ *  inline element holding only the name. Its size is set relative to its parent. */
+export function named(node: HTMLElement, look: Look | null | undefined) {
+  function paint(look: Look | null | undefined) {
+    const item = known(look?.name, 'name');
+    const type = known(look?.font, 'font');
+    const grow = known(look?.size, 'size');
     node.classList.toggle('look-name', !!item);
     node.classList.toggle('look-shimmer', !!item?.shimmer);
     node.classList.toggle('look-gradient', !!item?.gradient);
+    for (const name of [...node.classList]) if (name.startsWith('look-fx-') && name !== 'look-fx-' + item?.fx) node.classList.remove(name);
+    if (item?.fx) node.classList.add('look-fx-' + item.fx);
     // Inline, so the page's own name colours never win over a bought one.
     const style = node.style;
     style.color = item ? (item.gradient ? 'transparent' : item.color!) : '';
     style.backgroundImage = item?.gradient ?? '';
     style.backgroundClip = style.webkitBackgroundClip = item?.gradient ? 'text' : '';
     style.textShadow = item?.gradient ? 'none' : '';
+    if (item?.fx || item?.color) style.setProperty('--look-tone', item.color ?? '');
+    else style.removeProperty('--look-tone');
+    style.fontFamily = type ? `${type.font}, system-ui, sans-serif` : '';
+    style.letterSpacing = type ? 'normal' : '';
+    const scale = (type?.scale ?? 1) * (grow?.scale ?? 1);
+    style.fontSize = scale !== 1 ? scale + 'em' : '';
   }
-  paint(id);
+  paint(look);
   return { update: paint, destroy: () => paint(null) };
 }
 
@@ -95,9 +216,10 @@ export const frameOf = (look?: Look | null) => known(look?.frame, 'frame');
 /** The skin of someone's chat bubbles: classes and style for the bubble. */
 export function bubbleOf(look?: Look | null) {
   const item = known(look?.bubble, 'bubble');
-  return item ? { class: 'look-bubble look-' + item.art, style: '--look-tone:' + item.tone } : undefined;
+  return item ? { class: 'look-bubble look-' + item.art, style: '--look-tone:' + item.tone + (item.tone2 ? ';--look-tone2:' + item.tone2 : '') } : undefined;
 }
 export const emblemOf = (look?: Look | null) => known(look?.emblem, 'emblem');
+export const effectOf = (look?: Look | null) => known(look?.effect, 'effect');
 
 /** One look over another: `on` wins where it says anything, null takes a slot off. */
 export function wear(base: Look | null | undefined, on: Partial<Record<Slot, string | null>>): Look {

@@ -8,7 +8,8 @@
   import { orn, shortAddress } from '../../services/explorer.ts';
   import Avatar from '../messages/Avatar.svelte';
   import Emblem from '../looks/Emblem.svelte';
-  import { emblemOf, named } from '../looks/looks.ts';
+  import Effect from '../looks/Effect.svelte';
+  import { effectOf, emblemOf, named } from '../looks/looks.ts';
   import Picture from '../messages/Picture.svelte';
   import CopyButton from '../../components/CopyButton.svelte';
   import { feed } from './feed.svelte.ts';
@@ -41,9 +42,10 @@
       <div class="top">
         <div class="banner">{#if p.banner}<Picture file={p.banner} load={f.picture}/>{/if}</div>
         <div class="face look-seat"><Avatar name={p.name} file={p.picture} look={p.look} size={64} load={f.picture}/></div>
+        {#if effectOf(p.look)}<Effect item={effectOf(p.look)!}/>{/if}
       </div>
       <div class="who">
-        <h2><span use:named={p.look?.name}>{p.name}</span>{#if emblemOf(p.look)}<Emblem item={emblemOf(p.look)!} size={21}/>{/if}</h2>
+        <h2><span use:named={p.look}>{p.name}</span>{#if emblemOf(p.look)}<Emblem item={emblemOf(p.look)!} size={21}/>{/if}</h2>
         {#if p.created}<small>Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>{/if}
       </div>
     {/if}
