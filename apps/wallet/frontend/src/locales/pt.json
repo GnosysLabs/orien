@@ -274,5 +274,11 @@
   "Several offers were taken. Pay each one under Open orders.": "Várias ofertas foram aceitas. Pague cada uma em Ordens abertas.",
   "Offer {0} ORN for {1} SOL": "Oferta de {0} ORN por {1} SOL",
   "On the order book · waiting for a buyer": "No livro de ordens · aguardando um comprador",
-  "Cancel swap": "Cancelar troca"
+  "Cancel swap": "Cancelar troca",
+  "Posted · waiting for a buyer": "Publicada · aguardando um comprador",
+  "A buyer takes it": "Um comprador aceita",
+  "Your ORN are locked for the buyer": "Seus ORN ficam bloqueados para o comprador",
+  "SOL arrives": "O SOL chega",
+  "Posted · waiting for a buyer. It can be taken while this wallet is open.": "Publicada · aguardando um comprador. Pode ser aceita enquanto esta carteira estiver aberta.",
+  "Cancel order": "Cancelar ordem"
 }

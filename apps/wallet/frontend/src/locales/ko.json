@@ -274,5 +274,11 @@
   "Several offers were taken. Pay each one under Open orders.": "여러 주문을 받았습니다. 미체결 주문에서 각각 결제하세요.",
   "Offer {0} ORN for {1} SOL": "{0} ORN을 {1} SOL에 매도",
   "On the order book · waiting for a buyer": "호가창에 게시됨 · 구매자 대기 중",
-  "Cancel swap": "스왑 취소"
+  "Cancel swap": "스왑 취소",
+  "Posted · waiting for a buyer": "게시됨 · 구매자를 기다리는 중",
+  "A buyer takes it": "구매자가 수락",
+  "Your ORN are locked for the buyer": "내 ORN이 구매자를 위해 잠김",
+  "SOL arrives": "SOL 도착",
+  "Posted · waiting for a buyer. It can be taken while this wallet is open.": "게시됨 · 구매자를 기다리는 중. 이 지갑이 열려 있는 동안 수락할 수 있습니다.",
+  "Cancel order": "주문 취소"
 }

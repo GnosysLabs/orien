@@ -274,5 +274,11 @@
   "Several offers were taken. Pay each one under Open orders.": "Принято несколько предложений. Оплатите каждое в разделе «Открытые ордера».",
   "Offer {0} ORN for {1} SOL": "Предложение: {0} ORN за {1} SOL",
   "On the order book · waiting for a buyer": "В стакане · ждёт покупателя",
-  "Cancel swap": "Отменить обмен"
+  "Cancel swap": "Отменить обмен",
+  "Posted · waiting for a buyer": "Размещено · ждём покупателя",
+  "A buyer takes it": "Покупатель принимает",
+  "Your ORN are locked for the buyer": "Ваши ORN блокируются для покупателя",
+  "SOL arrives": "Приходит SOL",
+  "Posted · waiting for a buyer. It can be taken while this wallet is open.": "Размещено · ждём покупателя. Её можно принять, пока этот кошелёк открыт.",
+  "Cancel order": "Отменить ордер"
 }

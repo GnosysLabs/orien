@@ -274,5 +274,11 @@
   "Several offers were taken. Pay each one under Open orders.": "Đã nhận nhiều lệnh. Hãy thanh toán từng lệnh trong Lệnh đang mở.",
   "Offer {0} ORN for {1} SOL": "Lệnh {0} ORN giá {1} SOL",
   "On the order book · waiting for a buyer": "Trên sổ lệnh · đang chờ người mua",
-  "Cancel swap": "Hủy giao dịch hoán đổi"
+  "Cancel swap": "Hủy giao dịch hoán đổi",
+  "Posted · waiting for a buyer": "Đã đăng · đang chờ người mua",
+  "A buyer takes it": "Người mua nhận lệnh",
+  "Your ORN are locked for the buyer": "ORN của bạn được khóa cho người mua",
+  "SOL arrives": "SOL được chuyển đến",
+  "Posted · waiting for a buyer. It can be taken while this wallet is open.": "Đã đăng · đang chờ người mua. Có thể nhận lệnh khi ví này đang mở.",
+  "Cancel order": "Hủy lệnh"
 }

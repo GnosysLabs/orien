@@ -274,5 +274,11 @@
   "Several offers were taken. Pay each one under Open orders.": "Beberapa penawaran diambil. Bayar masing-masing di Pesanan terbuka.",
   "Offer {0} ORN for {1} SOL": "Penawaran {0} ORN seharga {1} SOL",
   "On the order book · waiting for a buyer": "Di buku pesanan · menunggu pembeli",
-  "Cancel swap": "Batalkan swap"
+  "Cancel swap": "Batalkan swap",
+  "Posted · waiting for a buyer": "Diposting · menunggu pembeli",
+  "A buyer takes it": "Pembeli mengambilnya",
+  "Your ORN are locked for the buyer": "ORN Anda dikunci untuk pembeli",
+  "SOL arrives": "SOL tiba",
+  "Posted · waiting for a buyer. It can be taken while this wallet is open.": "Diposting · menunggu pembeli. Bisa diambil selama dompet ini terbuka.",
+  "Cancel order": "Batalkan order"
 }

@@ -274,5 +274,11 @@
   "Several offers were taken. Pay each one under Open orders.": "Birden çok teklif alındı. Her birinin ödemesini Açık emirler bölümünde yap.",
   "Offer {0} ORN for {1} SOL": "{0} ORN için {1} SOL teklifi",
   "On the order book · waiting for a buyer": "Emir defterinde · alıcı bekliyor",
-  "Cancel swap": "Takası iptal et"
+  "Cancel swap": "Takası iptal et",
+  "Posted · waiting for a buyer": "Yayınlandı · alıcı bekleniyor",
+  "A buyer takes it": "Bir alıcı kabul eder",
+  "Your ORN are locked for the buyer": "ORN’leriniz alıcı için kilitlenir",
+  "SOL arrives": "SOL gelir",
+  "Posted · waiting for a buyer. It can be taken while this wallet is open.": "Yayınlandı · alıcı bekleniyor. Bu cüzdan açık olduğu sürece kabul edilebilir.",
+  "Cancel order": "Emri iptal et"
 }

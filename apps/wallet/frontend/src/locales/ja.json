@@ -274,5 +274,11 @@
   "Several offers were taken. Pay each one under Open orders.": "複数の注文を取りました。「未約定の注文」でそれぞれ支払ってください。",
   "Offer {0} ORN for {1} SOL": "{0} ORN を {1} SOL で売り",
   "On the order book · waiting for a buyer": "板に掲載中 · 買い手を待っています",
-  "Cancel swap": "スワップをキャンセル"
+  "Cancel swap": "スワップをキャンセル",
+  "Posted · waiting for a buyer": "投稿済み · 買い手を待っています",
+  "A buyer takes it": "買い手が受ける",
+  "Your ORN are locked for the buyer": "あなたのORNが買い手のためにロックされます",
+  "SOL arrives": "SOLが届きます",
+  "Posted · waiting for a buyer. It can be taken while this wallet is open.": "投稿済み · 買い手を待っています。このウォレットが開いている間、受けることができます。",
+  "Cancel order": "注文をキャンセル"
 }

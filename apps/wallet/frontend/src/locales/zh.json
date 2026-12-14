@@ -274,5 +274,11 @@
   "Several offers were taken. Pay each one under Open orders.": "已接下多个卖单。请在“未完成订单”中逐个付款。",
   "Offer {0} ORN for {1} SOL": "卖出 {0} ORN，价格 {1} SOL",
   "On the order book · waiting for a buyer": "在订单簿上 · 等待买家",
-  "Cancel swap": "取消兑换"
+  "Cancel swap": "取消兑换",
+  "Posted · waiting for a buyer": "已发布 · 等待买家",
+  "A buyer takes it": "买家接单",
+  "Your ORN are locked for the buyer": "你的 ORN 为买家锁定",
+  "SOL arrives": "SOL 到账",
+  "Posted · waiting for a buyer. It can be taken while this wallet is open.": "已发布 · 等待买家。只要此钱包保持打开，就可以被接单。",
+  "Cancel order": "取消订单"
 }

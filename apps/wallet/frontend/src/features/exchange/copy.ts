@@ -43,6 +43,7 @@ export function stageLine(order: Order, d: Display): string {
   const bought = order.ornBought ? Number(toUnits(order.ornBought) ?? 0n) : 0;
   const whole = Number(toUnits(order.orn) ?? 0n);
   if (order.stage === 'cancelled') return t('Stopped');
+  if (order.kind === 'offer' && order.stage === 'open' && order.role !== 'buy') return t('Posted · waiting for a buyer. It can be taken while this wallet is open.');
   if (order.kind === 'offer' && order.stageText && !(order.role === 'buy' && order.stage === 'pay')) return order.stageText;
   if (order.role === 'buy') {
     switch (order.stage) {

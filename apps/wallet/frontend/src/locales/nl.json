@@ -274,5 +274,11 @@
   "Several offers were taken. Pay each one under Open orders.": "Meerdere aanbiedingen zijn genomen. Betaal elk onder Open orders.",
   "Offer {0} ORN for {1} SOL": "Aanbod: {0} ORN voor {1} SOL",
   "On the order book · waiting for a buyer": "In het orderboek · wacht op een koper",
-  "Cancel swap": "Swap annuleren"
+  "Cancel swap": "Swap annuleren",
+  "Posted · waiting for a buyer": "Geplaatst · wacht op een koper",
+  "A buyer takes it": "Een koper neemt het aan",
+  "Your ORN are locked for the buyer": "Je ORN worden voor de koper vergrendeld",
+  "SOL arrives": "SOL komt binnen",
+  "Posted · waiting for a buyer. It can be taken while this wallet is open.": "Geplaatst · wacht op een koper. Het kan worden aangenomen zolang deze wallet open is.",
+  "Cancel order": "Order annuleren"
 }

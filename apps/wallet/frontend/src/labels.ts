@@ -470,6 +470,12 @@ export const labels = [
   "Offer {0} ORN for {1} SOL",
   "On the order book · waiting for a buyer",
   "Cancel swap",
+  "Posted · waiting for a buyer",
+  "A buyer takes it",
+  "Your ORN are locked for the buyer",
+  "SOL arrives",
+  "Posted · waiting for a buyer. It can be taken while this wallet is open.",
+  "Cancel order",
 ] as const;
 
 // Product and theme names retain their spelling across languages.

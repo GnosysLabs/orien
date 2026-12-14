@@ -274,5 +274,11 @@
   "Several offers were taken. Pay each one under Open orders.": "कई ऑफ़र लिए गए। हर एक का भुगतान खुले ऑर्डर में करें।",
   "Offer {0} ORN for {1} SOL": "{1} SOL के लिए {0} ORN का ऑफ़र",
   "On the order book · waiting for a buyer": "ऑर्डर बुक पर · खरीदार की प्रतीक्षा",
-  "Cancel swap": "स्वैप रद्द करें"
+  "Cancel swap": "स्वैप रद्द करें",
+  "Posted · waiting for a buyer": "पोस्ट की गई · खरीदार का इंतज़ार",
+  "A buyer takes it": "कोई खरीदार इसे लेता है",
+  "Your ORN are locked for the buyer": "आपके ORN खरीदार के लिए लॉक हो जाते हैं",
+  "SOL arrives": "SOL आ जाते हैं",
+  "Posted · waiting for a buyer. It can be taken while this wallet is open.": "पोस्ट की गई · खरीदार का इंतज़ार। यह वॉलेट खुला रहने तक इसे लिया जा सकता है।",
+  "Cancel order": "ऑर्डर रद्द करें"
 }

@@ -25,6 +25,7 @@
   let password = $state('');
 
   const buying = $derived(order?.role === 'buy');
+  const selling = $derived(order?.role === 'sell');
   const address = $derived(order?.payAddress && validAddress(order.payAddress, sample()) ? order.payAddress : null);
   const qr = $derived.by(() => {
     const data = order?.payLink || address;
@@ -40,6 +41,16 @@
   // The checklist: where the order is in it. A buy order goes pay, locked, live, done; a sale reserve, lock, settle, done.
   const step = $derived.by(() => {
     if (!order) return 0;
+    // A standing sell offer: posted and waiting, then taken, then the ORN lock for the buyer, then SOL.
+    if (selling && order.kind === 'offer') {
+      switch (order.stage) {
+        case 'open': return 0;
+        case 'approve': case 'locking': case 'reply': return 1;
+        case 'paying': return 2;
+        case 'done': return 4;
+        default: return 3;
+      }
+    }
     switch (order.stage) {
       case 'pay': case 'reserving': return 0;
       case 'opening': case 'registering': case 'locking': return 1;
@@ -49,7 +60,9 @@
       default: return 1;
     }
   });
-  const steps = $derived(buying
+  const steps = $derived(selling && order?.kind === 'offer'
+    ? [t('Posted · waiting for a buyer'), t('A buyer takes it'), t('Your ORN are locked for the buyer'), t('SOL arrives')]
+    : buying
     ? [t('Waiting for payment'), t('Locking on Solana'), t('Live on the order book'), t('Done · ORN in your wallet')]
     : [t('Reserving the order'), t('Locking your ORN'), t('Finishing the sale'), t('Done · SOL in your Solana balance')]);
   const live = $derived(!!order && buying && order.kind !== 'offer' && order.stage === 'open');
@@ -129,7 +142,7 @@
           {#if order.needsApproval}<button class="action primary" disabled={busy} onclick={finish}>{t('Finish')}</button>{/if}
           {#if order.canCancel}
             <button class="action" disabled={busy} onclick={cancel} onblur={() => confirming = false}>
-              {confirming ? t('Tap again to cancel') : order.kind === 'offer' ? t('Cancel swap') : live ? t('Cancel buy order & return SOL') : t('Cancel buy order')}</button>
+              {confirming ? t('Tap again to cancel') : order.kind === 'offer' ? t('Cancel order') : live ? t('Cancel buy order & return SOL') : t('Cancel buy order')}</button>
           {/if}
           <button class="action" class:primary={order.finished || live} onclick={back}>{order.finished ? t('Done') : t('Back to Exchange')}</button>
         </div>
