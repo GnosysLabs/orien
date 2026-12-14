@@ -29,7 +29,6 @@ export const CHANGELOG: Entry[] = [
     date: '2026-12-14',
     products: ['wallet', 'marketplace'],
     version: '2.0.0',
-    unreleased: true,
     title: 'Orien Wallet 2.0',
     changes: [
       'A new Orien Wallet for Mac, Windows and Linux, with a redesigned look. It updates your current wallet in place: same wallet, same address, and mining carries on after the update.',
