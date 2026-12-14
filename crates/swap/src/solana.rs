@@ -363,6 +363,25 @@ impl Solana {
         Ok(balances.into_iter().min().expect("at least one"))
     }
 
+    /// The SOL of up to 100 addresses at once (one call, so a wide scan stays
+    /// light on the services): per address, the least most services report.
+    /// An address that holds nothing counts 0.
+    pub fn balances(&self, who: &[Pubkey]) -> Result<Vec<u64>> {
+        if who.is_empty() {
+            return Ok(Vec::new());
+        }
+        if who.len() > 100 {
+            bail!("ask for at most 100 balances at a time");
+        }
+        let names: Vec<String> = who.iter().map(|k| text(k)).collect();
+        let answers = self.most(|rpc| {
+            let found = rpc.call("getMultipleAccounts", json!([names, { "commitment": "confirmed", "encoding": "base64", "dataSlice": { "offset": 0, "length": 0 } }]), Some(BALANCE_FRESH))?;
+            let values = found["value"].as_array().filter(|v| v.len() == names.len()).ok_or_else(|| anyhow!("{} gave no balances", rpc.base))?;
+            Ok(values.iter().map(|v| v["lamports"].as_u64().unwrap_or(0)).collect::<Vec<u64>>())
+        })?;
+        Ok((0..who.len()).map(|i| answers.iter().map(|a| a[i]).min().expect("at least one")).collect())
+    }
+
     /// An address's SOL for showing in the wallet: the first service that
     /// answers, so one busy service never blanks or slows the balance.
     pub fn shown_balance(&self, who: &Pubkey) -> Result<u64> {

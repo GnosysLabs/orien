@@ -42,6 +42,7 @@ orien-net = { path = "../../../../crates/net", features = ["randomx"] }
 getrandom = "0.3"
 # Shared Solana RPC, history and transfer instructions.
 orien-swap = { path = "../../../../crates/swap" }
+anyhow = "1"
 
 # Touch ID on Mac. Never on Windows or Linux: the wallet there asks only for
 # its own password, never Windows Hello, polkit or an administrator password.

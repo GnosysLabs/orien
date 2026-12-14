@@ -50,7 +50,7 @@
     if (focus) trigger?.focus({ preventScroll: true });
   }
   const groups = [
-    { title: null, links: [['Wallet', Wallet], ['Contacts', BookUser], ['Exchanges', ArrowLeftRight]] },
+    { title: null, links: [['Wallet', Wallet], ['Contacts', BookUser], ['Exchange', ArrowLeftRight]] },
     { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Compass]] },
     { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Apps', Blocks]] },
   ] as const;
@@ -80,13 +80,13 @@
           {#if slim}<hr/>{:else}<h2>{t(group.title)}</h2>{/if}
         {/if}
         {#each group.links as [label, Icon]}
-          {@const future = (label === 'Community' && !controls?.community) || (label === 'Exchanges' && !controls?.exchanges)
+          {@const future = (label === 'Community' && !controls?.community) || (label === 'Exchange' && !controls?.exchanges)
             || (label === 'Staking' && !controls?.staking) || (label === 'Apps' && !controls?.apps)}
           {@const current = label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}
           {@const unread = label === 'Messages' && messagesUnread}
           <div class:quick={label === 'Mining' && !!quick}>
             <button class="link" class:current class:unread class:mining={label === 'Mining' && !!miner?.active && !settings.hidden} aria-current={current ? 'page' : undefined}
-              aria-label={unread ? t(label) + ' · ' + t('Unread') : slim ? t(label) : undefined} disabled={future} aria-haspopup={label === 'Exchanges' ? 'dialog' : undefined}
+              aria-label={unread ? t(label) + ' · ' + t('Unread') : slim ? t(label) : undefined} disabled={future}
               title={slim ? t(label) : future ? t('Not available') : undefined}
               onclick={() => { if (label === 'Wallet') reset(); else if (!future) open(label); }}>
               <Icon size={slim ? 18 : 16}/>
