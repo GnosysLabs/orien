@@ -20,7 +20,8 @@
   const { t, format, settings } = display();
 
   let side = $state<Side>('buy');
-  let kind = $state<'market' | 'limit'>('limit');
+  // Buying opens on a market order; selling on posting a sell order.
+  let kind = $state<'market' | 'limit'>('market');
   let spend = $state('');
   let priceText = $state('');
   let ornTyped = $state('');
@@ -206,7 +207,7 @@
     priceText = text; picked = { text, sol: row.price };
     ornTyped = plainNumber(row.orn, 9);
   }
-  function choose(next: Side) { if (side === next) return; side = next; kind = 'limit'; issue = ''; notice = ''; }
+  function choose(next: Side) { if (side === next) return; side = next; kind = next === 'buy' ? 'market' : 'limit'; issue = ''; notice = ''; }
   function setKind(next: 'market' | 'limit') { kind = next; issue = ''; notice = ''; }
 
   // What the wallet's SOL can spend on ORN once Solana's deposit and fees are set aside.
