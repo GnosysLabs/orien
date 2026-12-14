@@ -9,8 +9,15 @@
 //! server's disk and Resend's email counts, and hourly at the OpenRouter
 //! credit. Short blips are let pass: a validator must miss twice in a row
 //! before it's said.
+//!
+//! A validator down or behind is said once when it starts and once when
+//! it's over, never again in between, and only for the validators that
+//! matter: the launch seats, and those other people have staked behind.
+//! One that holds only its operator's own stake is its operator's business,
+//! however long it stays down.
 
-use std::collections::HashMap;
+use orien_ledger::{AccountId, Member};
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -51,6 +58,12 @@ impl Alerts {
     /// said an hour ago.
     pub fn trouble(&self, kind: &str, text: String) {
         self.trouble_every(kind, text, AGAIN);
+    }
+
+    /// As `trouble`, but never said again while it lasts: once now, and
+    /// once more by `fine` when it's over.
+    pub fn trouble_once(&self, kind: &str, text: String) {
+        self.trouble_every(kind, text, Duration::MAX);
     }
 
     /// As `trouble`, said again only after `again`.
@@ -252,17 +265,31 @@ fn look_at_network(app: &crate::api::App, misses: &mut HashMap<String, u32>) {
     missed(misses, "network", false, 2);
     alerts.fine("network", "The Market server reaches the validators again.");
 
+    let members = app.payments().members();
+    let backed = app.payments().operators().map(|listed| {
+        listed.operators.iter().filter(|operator| operator.backers > 0).map(|operator| operator.account).collect()
+    });
     for v in &status.validators {
         let name = if v.name.is_empty() { v.endpoint.clone() } else { v.name.clone() };
+        // Counted for every validator, said only for those that matter. A
+        // recovery is said for any, but only follows a trouble that was.
+        let watched = matters(&v.endpoint, &members, backed.as_ref()) == Some(true);
         let down = format!("down {}", v.endpoint);
         if missed(misses, &down, !v.up, 2) {
-            alerts.trouble(&down, format!("{name} isn't answering (for 10 minutes or more)."));
+            if watched {
+                alerts.trouble_once(&down, format!("{name} isn't answering (for 10 minutes or more)."));
+            }
         } else if v.up {
             alerts.fine(&down, &format!("{name} is answering again."));
         }
         let behind = format!("behind {}", v.endpoint);
         if missed(misses, &behind, v.up && v.epoch < status.epoch, 3) {
-            alerts.trouble(&behind, format!("{name} is behind: at checkpoint {}, the network at {}.", v.epoch, status.epoch));
+            if watched {
+                alerts.trouble_once(
+                    &behind,
+                    format!("{name} is behind: at checkpoint {}, the network at {}.", v.epoch, status.epoch),
+                );
+            }
         } else if v.up && v.epoch >= status.epoch {
             alerts.fine(&behind, &format!("{name} has caught up."));
         }
@@ -297,6 +324,18 @@ fn look_at_network(app: &crate::api::App, misses: &mut HashMap<String, u32>) {
         );
     } else {
         alerts.fine("checkpoints", "Checkpoints are closing again.");
+    }
+}
+
+/// Whether the validator reached at `endpoint` is worth an alert: a launch
+/// seat, or one that other people have coins behind (`backed`, the
+/// operators with backers), whose stakers earn nothing while it's out. None
+/// when that can't be told this look.
+fn matters(endpoint: &str, members: &[Member], backed: Option<&HashSet<AccountId>>) -> Option<bool> {
+    let member = members.iter().find(|member| member.address == endpoint)?;
+    match member.account {
+        None => Some(true),
+        Some(account) => backed.map(|backed| backed.contains(&account)),
     }
 }
 
@@ -403,6 +442,43 @@ mod tests {
         assert_eq!(alerts.troubles.lock().unwrap()["screening"], first, "not said again within the hour");
         alerts.fine("screening", "back");
         assert!(!alerts.in_trouble("screening"));
+    }
+
+    #[test]
+    fn a_validator_trouble_is_said_once_however_long_it_lasts() {
+        let alerts = Alerts::to(None);
+        alerts.trouble_once("behind v", "behind".into());
+        assert!(alerts.in_trouble("behind v"));
+        // As if it was said two days ago: still not said again.
+        let long_ago = Instant::now().checked_sub(2 * DAY).unwrap();
+        alerts.troubles.lock().unwrap().insert("behind v".into(), long_ago);
+        alerts.trouble_once("behind v", "behind".into());
+        assert_eq!(alerts.troubles.lock().unwrap()["behind v"], long_ago, "never repeated while it lasts");
+        alerts.fine("behind v", "caught up");
+        assert!(!alerts.in_trouble("behind v"));
+        alerts.trouble_once("behind v", "behind".into());
+        assert_ne!(alerts.troubles.lock().unwrap()["behind v"], long_ago, "said again once it starts again");
+    }
+
+    #[test]
+    fn only_launch_seats_and_backed_validators_matter() {
+        let member = |address: &str, account: Option<AccountId>| Member {
+            root: Default::default(),
+            height: 0,
+            stake: 10_000,
+            address: address.into(),
+            account,
+            seat: account.is_none().then_some(0),
+        };
+        let (backed_one, alone) = (orien_crypto::Hash32([1; 32]), orien_crypto::Hash32([2; 32]));
+        let members = [member("seat:7101", None), member("hive:7100", Some(backed_one)), member("old:7101", Some(alone))];
+        let backed: HashSet<AccountId> = [backed_one].into();
+        assert_eq!(matters("seat:7101", &members, Some(&backed)), Some(true), "a launch seat");
+        assert_eq!(matters("seat:7101", &members, None), Some(true), "a launch seat, backers unknown");
+        assert_eq!(matters("hive:7100", &members, Some(&backed)), Some(true), "others are staked behind it");
+        assert_eq!(matters("old:7101", &members, Some(&backed)), Some(false), "only its operator's own stake");
+        assert_eq!(matters("old:7101", &members, None), None, "backers unknown");
+        assert_eq!(matters("gone:7100", &members, Some(&backed)), None, "not a validator this epoch");
     }
 
     #[test]

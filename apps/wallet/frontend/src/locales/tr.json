@@ -172,5 +172,7 @@
   "Hide password": "Parolayı gizle",
   "I saved my words": "Kelimelerimi kaydettim",
   "{0} of 24 words": "24 kelimeden {0}",
-  "Recovery words": "Kurtarma kelimeleri"
+  "Recovery words": "Kurtarma kelimeleri",
+  "From their Orien Network profile, with all their wallets.": "Orien Network profilinden, tüm cüzdanlarıyla birlikte.",
+  "{0} wallets": "{0} cüzdan"
 }

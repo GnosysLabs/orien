@@ -1,5 +1,5 @@
 import { createContext } from 'svelte';
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { official, recipientProfile, type Recipient, type RecipientProfile } from '../../services/payments.ts';
 import type { Page } from '../../services/staking.ts';
 import type { WalletControls } from '../../services/wallet.ts';
@@ -23,6 +23,7 @@ export class ActivityProfiles {
   private people = new SvelteMap<string, RecipientProfile>();
   private validators = new SvelteMap<string, Page>();
   private checked = new Map<string, number>();
+  private answered = new SvelteSet<string>();
   private listed = 0;
   private pictures = new Map<string, Promise<string>>();
 
@@ -62,9 +63,25 @@ export class ActivityProfiles {
           const profile = recipientProfile(results[address]);
           if (profile) this.people.set(address, profile);
           else this.people.delete(address);
+          this.answered.add(address);
         }
-      }).catch(() => { for (const address of batch) this.checked.delete(address); });
+      }).catch(() => {
+        for (const address of batch) {
+          this.checked.delete(address);
+          this.answered.add(address);
+        }
+      });
     }
+  }
+
+  // Who an address belongs to on Orien Network, as last looked up.
+  profile(address: string): RecipientProfile | undefined {
+    return this.people.get(address);
+  }
+
+  // Whether a lookup of `address` has finished, found someone or not.
+  looked(address: string) {
+    return this.answered.has(address) || !this.controls?.payments?.pictures;
   }
 
   readonly picture = (file: string) => {

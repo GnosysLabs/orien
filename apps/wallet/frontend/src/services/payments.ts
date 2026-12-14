@@ -49,6 +49,8 @@ export interface Recipient {
 }
 
 export interface RecipientProfile {
+  // Their Orien Network account. An address with one is saved as that person.
+  id?: number | null;
   name?: string;
   wallet_name?: string | null;
   picture?: string | null;
@@ -103,10 +105,51 @@ export interface Payments {
   transfers?: Transfers;
   quote(amount: string, balance: string | null): Promise<Quote>;
   submit(owner: string, review: Review): Promise<Receipt>;
-  save(owner: string, address: string, name: string): Promise<void>;
+  // Without a name: the address must belong to an Orien Network profile, and
+  // is saved as that person, under their profile's name, with all their wallets.
+  save(owner: string, address: string, name?: string): Promise<SavedContact>;
+  // Brings saved people in line with their profiles. True if Contacts changed.
+  refreshContacts?(owner: string): Promise<boolean>;
   search?(term: string, unit: Unit): Promise<Recipient[]>;
   pictures?(addresses: string[]): Promise<Record<string, RecipientProfile | string>>;
   picture?(name: string): Promise<string>;
+}
+
+export interface SavedContact {
+  name: string;
+  person: number | null;
+  wallets: number;
+}
+
+// Each Orien Network member saved as a contact once, with their addresses
+// for this unit: their ORN wallets, or the Solana address linked with each
+// (SOL and USDC share it).
+export function people(snapshot: Snapshot, unit: Unit = 'ORN') {
+  return (snapshot.people ?? []).map(({ id, name, wallets }) => ({
+    id, name,
+    wallets: wallets.flatMap(wallet => {
+      const address = unit === 'ORN' ? wallet.address : wallet.solana;
+      return address ? [{ address, name: wallet.name || null }] : [];
+    }),
+  })).filter(person => person.wallets.length);
+}
+
+// The saved member an address (ORN or Solana) belongs to.
+export function personOf(snapshot: Snapshot, address: string) {
+  return snapshot.people?.find(person => person.wallets.some(wallet =>
+    wallet.address === address.toLowerCase() || wallet.solana === address));
+}
+
+// Names follow profiles: check saved people now and then while the app is
+// open, and on a visit to Contacts if it's been a few minutes.
+let checked = 0;
+export async function refreshPeople(payments: Payments | undefined, owner: string,
+  refreshWallet: () => Promise<void> | undefined, every = 300_000) {
+  if (!payments?.refreshContacts || Date.now() - checked < every) return;
+  checked = Date.now();
+  try {
+    if (await payments.refreshContacts(owner)) await refreshWallet();
+  } catch { checked = Date.now() - every + 60_000; }
 }
 
 // Same built-in identities as 1.x. Never award an official badge based on a name.

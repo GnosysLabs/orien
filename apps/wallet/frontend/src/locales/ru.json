@@ -172,5 +172,7 @@
   "Hide password": "Скрыть пароль",
   "I saved my words": "Я записал слова",
   "{0} of 24 words": "{0} из 24 слов",
-  "Recovery words": "Слова восстановления"
+  "Recovery words": "Слова восстановления",
+  "From their Orien Network profile, with all their wallets.": "Из профиля в Orien Network, со всеми кошельками.",
+  "{0} wallets": "Кошельков: {0}"
 }
