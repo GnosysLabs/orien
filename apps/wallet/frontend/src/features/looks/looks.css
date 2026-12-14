@@ -18,10 +18,11 @@
 .orien:is([data-theme="sakura"], [data-theme="riviera"], [data-theme="groove"], [data-theme="citrus"], [data-theme="drift"]) .look-name {
   filter: brightness(.62) saturate(1.5);
 }
-/* Metal and Starlight: a glint passes over a polished gradient. */
-.look-fx-metal, .look-fx-starlight { background-size: 250% 100%, 100% 100% !important; animation: look-glint 3.8s ease-in-out infinite; }
-@keyframes look-glint { 0%, 30% { background-position: 130% 0, 0 0; } 75%, 100% { background-position: -30% 0, 0 0; } }
-.look-fx-starlight { animation: look-glint 3s ease-in-out infinite, look-twinkle-glow 1.6s ease-in-out infinite alternate; }
+/* Metal and Starlight: a glint glides over a polished gradient and back.
+   It turns just past each end, so it never jumps back to the start. */
+.look-fx-metal, .look-fx-starlight { background-size: 250% 100%, 100% 100% !important; animation: look-glint 3.2s ease-in-out infinite alternate; }
+@keyframes look-glint { from { background-position: 93% 0, 0 0; } to { background-position: 7% 0, 0 0; } }
+.look-fx-starlight { animation: look-glint 2.8s ease-in-out infinite alternate, look-twinkle-glow 1.6s ease-in-out infinite alternate; }
 @keyframes look-twinkle-glow { from { filter: drop-shadow(0 0 .08em #fff6); } to { filter: drop-shadow(0 0 .32em #ffe7a8) drop-shadow(0 0 .1em #fff); } }
 /* Neon: a glowing tube that sometimes flickers. */
 .look-fx-neon { text-shadow: 0 0 .06em #fff8, 0 0 .22em var(--look-tone), 0 0 .55em var(--look-tone), 0 0 1em color-mix(in srgb, var(--look-tone) 60%, transparent);
@@ -325,8 +326,10 @@
   radial-gradient(1.5px 1.5px at 58px 14px, #fff, transparent) 0 0 / 74px 52px, radial-gradient(1px 1px at 26px 41px, #fff9, transparent) 0 0 / 74px 52px,
   radial-gradient(1px 1px at 66px 44px, #fffa, transparent) 0 0 / 74px 52px, #161c3f; }
 .look-sweep { --skin: linear-gradient(110deg, var(--surface) 38%, color-mix(in oklab, var(--look-tone) 42%, var(--surface)) 50%, var(--surface) 62%) 0 0 / 260% 100%;
-  animation: look-sweep 3.4s linear infinite; }
-@keyframes look-sweep { from { background-position: 140% 0; } to { background-position: -110% 0; } }
+  animation: look-sweep 3.4s ease-in-out infinite alternate; }
+/* A light that glides across and back, turning just past each edge so it
+   never restarts from one side. Used by Light sweep and Gold leaf. */
+@keyframes look-sweep { from { background-position: 90% 0; } to { background-position: 10% 0; } }
 .look-borealis { --skin: linear-gradient(115deg, #53eca64d, #44e0d84d, #a3adff59, #d9a1ff4d, #53eca64d) 0 0 / 400% 400%, var(--surface);
   animation: look-drift 7s ease-in-out infinite alternate; }
 @keyframes look-drift { from { background-position: 0 50%, 0 0; } to { background-position: 100% 50%, 0 0; } }
@@ -393,17 +396,18 @@
   radial-gradient(ellipse at 60% 45%, #ff6fb540, transparent 50%) 0 0 / 200% 200%, #0e0b28;
   --skin-edge: inset 0 0 0 1px #a36bff66, 0 0 22px -8px #a36bff; animation: look-nebula 8s ease-in-out infinite alternate; }
 @keyframes look-nebula { from { background-position: 0 0, 100% 100%, 50% 50%, 0 0; } to { background-position: 100% 60%, 0 20%, 0 100%, 0 0; } }
-/* Holo foil: pastel foil, a turning rainbow edge, and a sheen. */
+/* Holo foil: pastel foil, a turning rainbow edge, and a sheen. The sheen
+   and the colours glide one way and back, like tilting a card. */
 .look-holo { --skin:
   linear-gradient(110deg, transparent 35%, #ffffff30 50%, transparent 65%) 0 0 / 260% 100%,
   linear-gradient(115deg, #ff9ad540, #7fd3ff40, #c6fa6138, #ffd27a40, #a36bff40, #ff9ad540) 0 0 / 300% 100%, var(--surface);
-  --skin-edge: 0 0 18px -7px #c9f7ff; animation: look-foil 4s ease-in-out infinite; }
-@keyframes look-foil { from { background-position: 140% 0, 0 0, 0 0; } to { background-position: -110% 0, 100% 0, 0 0; } }
-/* Gold leaf: dark gold with a glint. */
+  --skin-edge: 0 0 18px -7px #c9f7ff; animation: look-foil 3.6s ease-in-out infinite alternate; }
+@keyframes look-foil { from { background-position: 90% 0, 0 0, 0 0; } to { background-position: 10% 0, 100% 0, 0 0; } }
+/* Gold leaf: dark gold with a glint that glides across and back. */
 .look-goldleaf { --skin:
   linear-gradient(110deg, transparent 40%, #fff3c455 50%, transparent 60%) 0 0 / 260% 100%,
   linear-gradient(160deg, #6e4c12, #3d2a08 55%, #5c3f0f);
-  --skin-edge: inset 0 0 0 1px #ffd166b3, 0 0 18px -8px #ffd166; animation: look-sweep 3.6s ease-in-out infinite; }
+  --skin-edge: inset 0 0 0 1px #ffd166b3, 0 0 18px -8px #ffd166; animation: look-sweep 3.6s ease-in-out infinite alternate; }
 
 @media (prefers-reduced-motion: reduce) {
   .look-shimmer, [class*="look-fx-"], .look-bubble, .look-bubble::after, .look-bubble::before,
