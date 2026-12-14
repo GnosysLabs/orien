@@ -4,7 +4,7 @@
   import Search from '@lucide/svelte/icons/search';
   import EmojiGrid from '../../components/EmojiGrid.svelte';
   import { emojiPicker, sections } from '../../components/emoji.ts';
-  import { popup } from '../../components/popup.ts';
+  import { lift, popup } from '../../components/popup.ts';
   import { display } from '../../preferences.svelte.ts';
 
   let { trigger, quick, close, react }: {
@@ -60,7 +60,7 @@
   }
 </script>
 
-<div class="picker" role="dialog" aria-live="off" aria-label={t('Choose a reaction')} use:popup={{ trigger, close, position }}>
+<div class="picker" role="dialog" aria-live="off" aria-label={t('Choose a reaction')} use:lift use:popup={{ trigger, close, position }}>
   <div class="tabs">
     {#each groups as [id], i}
       {@const label = t(sections[id]!)}

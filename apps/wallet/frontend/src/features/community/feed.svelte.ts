@@ -8,6 +8,7 @@ import {
   type Post, type Profile, type Query, type Rays, type Results, type Shop, type Slot, type Social, type Tag,
 } from '../../services/community.ts';
 import type { Tip } from './tips.ts';
+import type { Display } from '../../preferences.svelte.ts';
 
 export type Dialog =
   | { kind: 'photo'; file: string }
@@ -69,6 +70,8 @@ export class FeedState {
   pending = $state<Record<string, boolean>>({});
   issue = $state('');
   status = $state('');
+  /** Words for messages made here, in the person's language (Community sets it). */
+  say: Display['format'] = (key, ...values) => key.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)] ?? ''));
   fresh = $state<Post[]>([]);
   now = $state(currentTime());
   explore = $state(false);
@@ -238,7 +241,7 @@ export class FeedState {
       const previous = this.rays;
       this.rays = next;
       if (!next.active) return;
-      const message = rewards(previous, next);
+      const message = rewards(previous, next, this.say);
       if (message) { this.toast(message); chime(this.sound); }
     } catch { /* Rewards are optional when the network is unavailable. */ }
   }

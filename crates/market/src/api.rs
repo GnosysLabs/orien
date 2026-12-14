@@ -2494,8 +2494,10 @@ async fn wallet_profile(State(app): State<Arc<App>>, headers: HeaderMap, Path(ad
     let (_, profile) = found?.into_iter().next().ok_or(Failure::NotFound)?;
     // The badges too, as in the lookup of many wallets.
     let badges = app.store.lock().unwrap().badges(profile.id).unwrap_or_default();
+    let look = app.store.lock().unwrap().look(profile.id).unwrap_or(serde_json::Value::Null);
     let mut profile = public_wallet_profile(app.origin(), profile);
     profile["badges"] = json!(badges);
+    profile["look"] = look;
     Ok(([(header::CACHE_CONTROL, cache_for(viewer, 60)), (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*".to_string())], Json(profile)).into_response())
 }
 
@@ -2572,8 +2574,10 @@ async fn lookup_wallets(State(app): State<Arc<App>>, headers: HeaderMap, Json(re
             .into_iter()
             .map(|(address, profile)| {
                 let badges = store.badges(profile.id).unwrap_or_default();
+                let look = store.look(profile.id).unwrap_or(serde_json::Value::Null);
                 let mut shown = public_wallet_profile(app.origin(), profile);
                 shown["badges"] = json!(badges);
+                shown["look"] = look;
                 (address, shown)
             })
             .collect()

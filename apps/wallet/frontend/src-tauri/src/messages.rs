@@ -296,7 +296,7 @@ pub(super) fn decode(
             let answer = serde_json::from_reader::<_, Value>(response.into_reader().take(4096))
                 .unwrap_or_default();
             let reason = answer["error"].as_str().unwrap_or("");
-            if let Some(code) = shop_refusal(reason) {
+            if let Some(code) = shop_refusal(reason).or_else(|| envelope_refusal(reason)) {
                 code
             } else if reason.contains("not taking messages") {
                 "declined"
@@ -346,6 +346,30 @@ fn shop_refusal(reason: &str) -> Option<&'static str> {
         "pay-wallet"
     } else if reason.contains("already used for another order") {
         "order-used"
+    } else {
+        return None;
+    })
+}
+
+/// Why a red envelope wouldn't open, told apart so Messages can say why, as
+/// 1.x did with the Market's own words, instead of a bare "declined".
+fn envelope_refusal(reason: &str) -> Option<&'static str> {
+    Some(if reason.contains("verified at least 3 days before") {
+        "envelope-too-new"
+    } else if reason.contains("wallets to open red envelopes") {
+        "envelope-link"
+    } else if reason.contains("red envelope can't be opened") {
+        "envelope-cant"
+    } else if reason.contains("red envelope is still arriving") {
+        "envelope-settling"
+    } else if reason.contains("red envelope didn't arrive") {
+        "envelope-failed"
+    } else if reason.contains("your own red envelope") {
+        "envelope-own"
+    } else if reason.contains("red envelope is for someone else") {
+        "envelope-other"
+    } else if reason.contains("no such red envelope") {
+        "not-found"
     } else {
         return None;
     })
@@ -532,6 +556,33 @@ mod tests {
             Some("no-gifts")
         );
         assert_eq!(shop_refusal("listing is blocked"), None);
+    }
+    #[test]
+    fn envelope_refusals_are_told_apart() {
+        // The Market's own words (crates/market/src/envelopes.rs).
+        for (said, code) in [
+            (
+                "Only wallets verified at least 3 days before this red envelope was sent can open it",
+                "envelope-too-new",
+            ),
+            (
+                "Link one of your wallets to open red envelopes",
+                "envelope-link",
+            ),
+            ("This red envelope can't be opened", "envelope-cant"),
+            (
+                "This red envelope is still arriving; try again in a moment",
+                "envelope-settling",
+            ),
+            ("This red envelope didn't arrive", "envelope-failed"),
+            ("You can't open your own red envelope", "envelope-own"),
+            ("This red envelope is for someone else", "envelope-other"),
+            ("There is no such red envelope", "not-found"),
+        ] {
+            assert_eq!(envelope_refusal(said), Some(code), "{said}");
+            assert_eq!(shop_refusal(said), None, "{said}");
+        }
+        assert_eq!(envelope_refusal("This account is suspended"), None);
     }
     #[test]
     fn fixed_routes_and_message_constraints() {

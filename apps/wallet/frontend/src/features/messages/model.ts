@@ -22,6 +22,13 @@ export function problem(error: unknown) {
     case 'unconfirmed': return 'The result is uncertain. Refresh this chat before trying again.';
     case 'not-found': return 'This is no longer available.';
     case 'invalid': return 'Check the details and try again.';
+    case 'envelope-too-new': return 'Only wallets verified at least 3 days before this red envelope was sent can open it.';
+    case 'envelope-link': return 'Link one of your wallets to open red envelopes.';
+    case 'envelope-cant': return 'This red envelope can’t be opened.';
+    case 'envelope-settling': return 'This red envelope is still arriving. Try again in a moment.';
+    case 'envelope-failed': return 'This red envelope didn’t arrive.';
+    case 'envelope-own': return 'You can’t open your own red envelope.';
+    case 'envelope-other': return 'This red envelope is for someone else.';
     case 'refused': return 'Orien Network declined this request. Check your permissions and try again.';
     case 'signed-out': case 'account-changed': case 'locked': return 'Your Orien Network sign-in changed. Reload Messages.';
     default: return 'Couldn’t reach Orien Network. Try again.';

@@ -287,6 +287,74 @@ impl Store {
         Ok(if worn.is_empty() { Value::Null } else { Value::Object(worn) })
     }
 
+    /// What the account called `name` wears (names are unique in any case),
+    /// or null when no account has that name.
+    pub fn look_named(&self, name: &str) -> Result<Value> {
+        let id: Option<i64> = self
+            .db
+            .prepare_cached("SELECT id FROM accounts WHERE lower(name) = lower(?1)")?
+            .query_row([name], |r| r.get(0))
+            .optional()?;
+        match id {
+            Some(id) => self.look(id),
+            None => Ok(Value::Null),
+        }
+    }
+
+    /// Puts what each person wears beside them, in an answer that names
+    /// people without saying it (the chat list's faces, notifications, group
+    /// members, red envelope claims): every object with a `name` and a
+    /// `picture` but no `look` gets one, found by its `id` if it has one,
+    /// else by its name.
+    pub fn dress(&self, value: &mut Value) -> Result<()> {
+        let mut seen: std::collections::HashMap<String, Value> = std::collections::HashMap::new();
+        self.dress_with(value, &mut seen, 0)
+    }
+
+    fn dress_with(&self, value: &mut Value, seen: &mut std::collections::HashMap<String, Value>, depth: usize) -> Result<()> {
+        if depth > 8 {
+            return Ok(());
+        }
+        match value {
+            Value::Array(items) => {
+                for item in items {
+                    self.dress_with(item, seen, depth + 1)?;
+                }
+            }
+            Value::Object(object) => {
+                if !object.contains_key("look")
+                    && object.contains_key("picture")
+                    && let Some(name) = object.get("name").and_then(Value::as_str)
+                {
+                    let id = object.get("id").and_then(Value::as_i64);
+                    let key = match id {
+                        Some(id) => format!("#{id}"),
+                        None => name.to_lowercase(),
+                    };
+                    let look = match seen.get(&key) {
+                        Some(look) => look.clone(),
+                        None => {
+                            let look = match id {
+                                Some(id) => self.look(id)?,
+                                None => self.look_named(name)?,
+                            };
+                            seen.insert(key, look.clone());
+                            look
+                        }
+                    };
+                    object.insert("look".into(), look);
+                }
+                for (key, child) in object.iter_mut() {
+                    if key != "look" && (child.is_array() || child.is_object()) {
+                        self.dress_with(child, seen, depth + 1)?;
+                    }
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     /// Rays `account` can spend now: settled ones.
     fn shop_balance(&self, account: i64) -> Result<i64> {
         Ok(self
@@ -948,6 +1016,41 @@ mod tests {
         store.shop_wear(maya, "frame", Some("frame-eclipse")).unwrap();
         assert!(store.shop_wear(maya, "frame", Some("frame-prism")).is_err(), "not owned");
         assert!(store.shop_wear(maya, "name", Some("frame-eclipse")).is_err(), "wrong slot");
+    }
+
+    #[test]
+    fn lists_that_name_people_say_what_they_wear() {
+        let store = Store::in_memory().unwrap();
+        let maya = signed_up(&store, "maya");
+        let sam = signed_up(&store, "sam");
+        give(&store, maya, 420);
+        store.shop_buy(maya, "frame-eclipse", None, now()).unwrap();
+        let worn = json!({ "frame": "frame-eclipse" });
+        // By id, by name in any case, and null for nothing worn or no one.
+        let mut people = json!([
+            { "id": maya, "name": "x", "picture": null },
+            { "name": "MAYA", "picture": null },
+            { "name": "sam", "picture": "p.png" },
+            { "name": "nobody", "picture": null },
+            { "name": "a group, not a person" },
+            { "name": "maya", "picture": null, "look": "kept" },
+        ]);
+        store.dress(&mut people).unwrap();
+        assert_eq!(people[0]["look"], worn);
+        assert_eq!(people[1]["look"], worn);
+        assert_eq!(people[2]["look"], Value::Null);
+        assert_eq!(people[3]["look"], Value::Null);
+        assert!(people[4].get("look").is_none(), "only people, who have a picture field");
+        assert_eq!(people[5]["look"], "kept");
+        // The chat list and the bell carry the other side's look.
+        let chat = store.direct_conversation(sam, "maya").unwrap();
+        store.send(chat, sam, "hi", None).unwrap();
+        store.send(chat, maya, "hello", None).unwrap();
+        assert_eq!(store.conversations(sam).unwrap()[0].with_look, worn);
+        assert_eq!(store.conversations(maya).unwrap()[0].with_look, Value::Null);
+        let bell = store.notices_social(sam, true, true, true, true).unwrap();
+        let line = bell.iter().find(|l| l["kind"] == "message").expect("maya's message");
+        assert_eq!(line["people"][0]["look"], worn);
     }
 
     #[test]

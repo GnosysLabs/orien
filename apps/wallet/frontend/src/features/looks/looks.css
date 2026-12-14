@@ -47,6 +47,16 @@
 /* Holo: pastel foil that catches the light. */
 .look-fx-holo { background-size: 300% 300% !important; animation: look-holo 4s ease-in-out infinite alternate; filter: drop-shadow(0 0 .14em #c9f7ff88); }
 @keyframes look-holo { from { background-position: 0 0; } to { background-position: 100% 100%; } }
+/* Glowing names light up past their letters, but a name that crops when it
+   is long (overflow hidden, for the ellipsis) cuts anything outside its box,
+   which left the glow as a hard-edged rectangle. So a glowing name keeps a
+   ring of room for its light, handed back with a negative margin so nothing
+   moves; gradients stay laid over the letters (content-box). Pointer events
+   pass through to whatever holds the name, so that room never takes a click
+   or a hover from the row above or the picture beside it. */
+.look-fx-neon, .look-fx-glitch, .look-fx-inferno, .look-fx-plasma, .look-fx-holo, .look-fx-starlight {
+  --look-room: .5em; padding: var(--look-room); margin: calc(var(--look-room) * -1); background-origin: content-box; pointer-events: none; }
+.look-fx-neon { --look-room: 1.1em; }
 
 /* Fonts for names, loaded only when someone wears one. One file each, so
    every weight maps to it rather than being faked. */

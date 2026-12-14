@@ -17,13 +17,16 @@
 
   // Each size of glyph is drawn once into a sheet, then copied from it: far
   // cheaper than drawing text, and its glow, every frame.
-  const sheets = new Map<number, { image: HTMLCanvasElement; box: number }>();
+  type Sheet = { image: HTMLCanvasElement; box: number };
+  const sheets = new Map<number, Sheet>();
   function sheet(px: number) {
     let found = sheets.get(px);
     if (found) return found;
     const box = Math.ceil(px * 2), image = document.createElement('canvas');
-    image.width = box * COUNT; image.height = box * INKS.length;
-    const ctx = image.getContext('2d')!;
+    // One more column on the right, for the marker pixel (see audit).
+    image.width = box * COUNT + 1; image.height = box * INKS.length;
+    const ctx = image.getContext('2d');
+    if (!ctx) return;
     ctx.font = `600 ${px}px ui-monospace, Menlo, Consolas, monospace`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     INKS.forEach((ink, row) => {
@@ -38,21 +41,53 @@
         ctx.restore();
       }
     });
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(box * COUNT, 0, 1, 1);
     found = { image, box };
     sheets.set(px, found);
     return found;
   }
 
-  // One animation loop drives every rain on screen.
+  // The Mac's web engine can throw away a canvas's pixels behind our back: when
+  // the window is hidden or covered and memory runs short, or when its graphics
+  // helper restarts. A sheet that's only ever drawn once would then stay blank
+  // for as long as the app runs, and every rain would copy nothing from it. So
+  // every few seconds, and whenever the window comes back, each sheet's marker
+  // pixel is read; a sheet that lost it is dropped and drawn again on its next
+  // use, and every rain repaints.
+  let audited = 0;
+  function audit(force = false) {
+    const now = performance.now();
+    if (!force && now - audited < 2000) return;
+    audited = now;
+    let lost = false;
+    for (const [px, { image }] of sheets) {
+      let mark = 0;
+      try { mark = image.getContext('2d')?.getImageData(image.width - 1, 0, 1, 1).data[3] ?? 0; } catch { /* Lost too. */ }
+      if (mark !== 255) { sheets.delete(px); lost = true; }
+    }
+    if (lost || force) painters.forEach(paint => paint());
+  }
+
+  // Every rain on the page, to repaint, and the ones on screen, to animate:
+  // one animation loop drives them all.
+  const painters = new Set<() => void>();
   const running = new Set<(now: number) => void>();
   let loop = 0;
   function tick(now: number) {
-    running.forEach(draw => draw(now));
-    loop = running.size ? requestAnimationFrame(tick) : 0;
+    loop = requestAnimationFrame(tick);
+    audit();
+    // One rain that fails must never stop the others.
+    running.forEach(draw => { try { draw(now); } catch { /* Tried again next frame. */ } });
+    if (!running.size) { cancelAnimationFrame(loop); loop = 0; }
   }
   function start(draw: (now: number) => void) {
     running.add(draw);
     if (!loop) loop = requestAnimationFrame(tick);
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') audit(true); });
   }
 </script>
 
@@ -64,13 +99,11 @@
   type Drop = { at: number; speed: number; span: number; wait: number };
   type Lane = {
     x: number; top: number; size: number; light: number; pace: number; rows: number;
-    sheet: { image: HTMLCanvasElement; box: number };
+    px: number; // its glyph sheet's size
     glyph: Uint8Array; lit: Float64Array; span: Float64Array; drops: Drop[];
   };
 
   function rain(canvas: HTMLCanvasElement, { cell, under }: { cell: number; under: boolean }) {
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const random = Math.random, pick = () => Math.floor(random() * COUNT);
     let ratio = 1, lanes: Lane[] = [], clock = 0, last = 0, shown = false;
@@ -86,6 +119,7 @@
     }
 
     function size() {
+      audit();
       const box = canvas.getBoundingClientRect();
       ratio = Math.min(2, devicePixelRatio || 1);
       canvas.width = Math.round(box.width * ratio); canvas.height = Math.round(box.height * ratio);
@@ -97,7 +131,7 @@
         const lane: Lane = {
           x: (i + .5 + (random() - .5) * .4) * pitch, top: -random() * size, size, rows,
           light: depth.light * (under ? .85 : 1), pace: depth.pace,
-          sheet: sheet(Math.max(6, Math.round(size * .84 * ratio))),
+          px: Math.max(6, Math.round(size * .84 * ratio)),
           glyph: Uint8Array.from({ length: rows }, pick),
           lit: new Float64Array(rows).fill(-1e9), span: new Float64Array(rows).fill(1),
           drops: Array.from({ length: rows > 9 ? 2 : 1 }, () => ({ at: 0, speed: 0, span: 0, wait: 0 })),
@@ -132,21 +166,26 @@
     }
 
     function paint() {
-      ctx!.clearRect(0, 0, canvas.width, canvas.height);
+      // Asked for each time, so a canvas that couldn't draw at first still can later.
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       for (const lane of lanes) {
-        const { image, box } = lane.sheet, x = Math.round(lane.x * ratio - box / 2);
+        const found = sheet(lane.px);
+        if (!found) continue;
+        const { image, box } = found, x = Math.round(lane.x * ratio - box / 2);
         const heads = lane.drops.filter(drop => drop.wait <= 0).map(drop => Math.floor(drop.at));
         for (let row = 0; row < lane.rows; row++) {
           const age = clock - lane.lit[row]!, span = lane.span[row]!;
           if (age >= span) continue;
           const fade = 1 - age / span, head = heads.includes(row);
           const ink = head ? HEAD : fade > .8 ? NEAR : TRAIL;
-          ctx!.globalAlpha = lane.light * (head ? 1 : fade ** 1.6);
+          ctx.globalAlpha = lane.light * (head ? 1 : fade ** 1.6);
           const y = Math.round((lane.top + (row + .5) * lane.size) * ratio - box / 2);
-          ctx!.drawImage(image, lane.glyph[row]! * box, ink * box, box, box, x, y, box, box);
+          ctx.drawImage(image, lane.glyph[row]! * box, ink * box, box, box, x, y, box, box);
         }
       }
-      ctx!.globalAlpha = 1;
+      ctx.globalAlpha = 1;
     }
 
     function draw(now: number) {
@@ -164,7 +203,8 @@
       if (shown && !still) { last = performance.now(); start(draw); } else running.delete(draw);
     });
     resize.observe(canvas); seen.observe(canvas);
-    return { destroy() { running.delete(draw); resize.disconnect(); seen.disconnect(); } };
+    painters.add(paint);
+    return { destroy() { running.delete(draw); painters.delete(paint); resize.disconnect(); seen.disconnect(); } };
   }
 </script>
 
