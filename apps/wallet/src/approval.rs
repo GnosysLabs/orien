@@ -207,11 +207,29 @@ fn drop_cached(offer: &str) {
     }
 }
 
+/// Held while the file is read, changed and written back, so an approval
+/// given while another is erased is never lost between the two.
+static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Each approval given in this run, by slot, with its number in `GIVEN_SEQ`.
+static GIVEN: std::sync::Mutex<BTreeMap<String, u64>> = std::sync::Mutex::new(BTreeMap::new());
+static GIVEN_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Where the approvals given so far end: a step that reads what is live
+/// takes this first, and its `keep_only_since` spares any approval given
+/// after (an offer taken or posted while it ran, not in what it read).
+pub fn mark() -> u64 {
+    GIVEN_SEQ.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 /// Keeps the approval for `offer`: `orn` units from `wallet`, unlocked with
 /// `password` (None for a wallet with no lock).
 pub fn approve(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option<&str>) -> Result<(), String> {
+    let _writing = WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut all = load(dir);
     let key = slot(offer, wallet);
+    let seq = GIVEN_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    GIVEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(key.clone(), seq);
     #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
     let kept = {
         if let Some(password) = password {
@@ -260,6 +278,7 @@ pub fn forget(dir: &Path, offer: i64, wallet: Option<&Path>) {
 }
 
 fn forget_slot(dir: &Path, key: &str) {
+    let _writing = WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut all = load(dir);
     if all.remove(key).is_some() {
         let _ = save(dir, &all);
@@ -273,7 +292,17 @@ fn forget_slot(dir: &Path, key: &str) {
 
 /// Erases every approval but those for offers in `live`.
 pub fn keep_only(dir: &Path, live: &[i64]) {
+    keep_only_since(dir, live, u64::MAX);
+}
+
+/// As `keep_only`, sparing approvals given after `since` (from `mark`):
+/// `live` was read before them, so their offers can't be in it yet.
+pub fn keep_only_since(dir: &Path, live: &[i64], since: u64) {
+    let given = GIVEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
     for key in load(dir).into_keys().filter(|key| offer_of(key).is_none_or(|offer| !live.contains(&offer))) {
+        if given.get(&key).is_some_and(|&seq| seq > since) {
+            continue;
+        }
         forget_slot(dir, &key);
     }
 }
@@ -298,6 +327,44 @@ mod tests {
         keep_only(&dir, &[]);
         assert_eq!(approved(&dir, 7, 5_000, &wallet), None);
         assert!(!file(&dir).exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_trim_never_erases_an_approval_given_after_it_read_what_is_live() {
+        let dir = std::env::temp_dir().join(format!("orien-approval-since-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let wallet = dir.join("w.wallet");
+        let _ = approve(&dir, 3, 5, &wallet, None);
+        // A step reads what is live (offer 3 is gone)...
+        let since = mark();
+        // ...a take is approved meanwhile, before its offer is anywhere a
+        // step can see it...
+        let _ = approve(&dir, 4, 5, &wallet, None);
+        // ...and the step trims with what it read: only the old one goes.
+        keep_only_since(&dir, &[], since);
+        assert_eq!(approved(&dir, 3, 5, &wallet), None);
+        assert_eq!(approved(&dir, 4, 5, &wallet), Some(None), "given after the step read, so kept");
+        // The next step, which sees it live, keeps it; once ended it goes.
+        keep_only_since(&dir, &[4], mark());
+        assert_eq!(approved(&dir, 4, 5, &wallet), Some(None));
+        keep_only_since(&dir, &[], mark());
+        assert_eq!(approved(&dir, 4, 5, &wallet), None);
+        // Given and erased from two threads at once: none is lost.
+        let threads: Vec<_> = (100..120)
+            .map(|i| {
+                let (dir, wallet) = (dir.clone(), wallet.clone());
+                std::thread::spawn(move || {
+                    let _ = approve(&dir, i, 5, &wallet, None);
+                    forget(&dir, i + 1000, Some(&wallet));
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        assert!((100..120).all(|i| approved(&dir, i, 5, &wallet).is_some()));
         let _ = fs::remove_dir_all(&dir);
     }
 
