@@ -11,6 +11,8 @@ export const engineTexts = [
   "Buy orders that fill in parts aren't on mainnet yet.",
   "The swap board isn't available here.",
   'could not save the buy order: {0}',
+  "Orien Wallet can't read {0} ({1}). It was left exactly as it is and nothing in it was changed; the exchange steps that need it are stopped. Update Orien Wallet, or contact Orien support.",
+  'Could not read {0}: {1}',
   'a saved Solana key is damaged',
   'Could not reach Solana: {0}',
   'no free buy order number',

@@ -59,7 +59,7 @@ export interface Order {
   /** SOL to add to this wallet's Solana address for it to pay. */
   shortBy?: string | null;
 }
-export interface Mine { signedIn: boolean; orders: Order[]; recovered?: { sol: string; to: string } | null }
+export interface Mine { signedIn: boolean; orders: Order[]; recovered?: { sol: string; to: string } | null; problem?: string | null }
 
 export interface OrienExchange {
   book(): Promise<Book>;

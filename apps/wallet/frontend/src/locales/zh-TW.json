@@ -402,6 +402,8 @@
   "This wallet doesn't hold enough ORN for the offer, so it is off the board until it does.": "此錢包的 ORN 不足以支撐該報價，因此在足夠之前不會顯示在看板上。",
   "A buyer took your offer. Locking your ORN for them; nothing to do.": "有買家接了你的報價。正在為對方鎖定你的 ORN；無需操作。",
   "A buyer took your offer. Finish to lock the ORN for them.": "有買家接了你的報價。請完成操作，為對方鎖定 ORN。",
+  "Orien Wallet can't read {0} ({1}). It was left exactly as it is and nothing in it was changed; the exchange steps that need it are stopped. Update Orien Wallet, or contact Orien support.": "Orien Wallet 無法讀取 {0}（{1}）。該檔案保持原樣，其中沒有任何變更；需要它的交易所步驟已停止。請更新 Orien Wallet，或聯絡 Orien 支援。",
+  "Could not read {0}: {1}": "無法讀取 {0}：{1}",
   "Cancelled. No SOL was paid.": "已取消。未支付任何 SOL。",
   "Cancelled. Your SOL was sent back to this wallet.": "已取消。你的 SOL 已退回到此錢包。",
   "Posted before this app or on another computer. Approve it here so this wallet locks the ORN by itself when someone takes it.": "在此應用程式之前或在另一台電腦上發布。請在這裡核准，這樣有人接單時此錢包會自動鎖定 ORN。",

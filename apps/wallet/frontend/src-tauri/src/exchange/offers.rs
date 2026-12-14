@@ -182,6 +182,10 @@ pub struct Kept {
     /// Which `order_key` number made this swap's keys.
     #[serde(default)]
     pub key_index: Option<u32>,
+    /// Fields a newer build wrote that this one doesn't know: kept, and
+    /// written back as they were.
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
 impl Kept {
@@ -235,6 +239,10 @@ pub struct Link {
     /// went back from its one-time address. Shown as Cancelled for a day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cancelled: Option<(u64, bool)>,
+    /// Fields a newer build wrote that this one doesn't know: kept, and
+    /// written back as they were.
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
 /// What the wallet has paid on its own for a taken offer, kept with the take
@@ -754,6 +762,7 @@ pub fn make_sale(orien: &dyn Orien, cluster: &str, buyer: &str, orn: u64, lampor
         autopaid: None,
         owner: None,
         key_index: None,
+        extra: Default::default(),
     })
 }
 
@@ -785,6 +794,7 @@ pub fn make_purchase(orien: &dyn Orien, sol: &dyn Sol, cluster: &str, offer: &st
         autopaid: None,
         owner: None,
         key_index: Some(taken.index),
+        extra: Default::default(),
     })
 }
 
@@ -1013,6 +1023,7 @@ pub fn post_offer(env: &Env, owner: &str, wallet_file: &Path, orn: u64, lamports
         auto: Default::default(),
         pending: false,
         cancelled: None,
+        extra: Default::default(),
     };
     if let Ok(mine) = fetch_mine(env.market)
         && let Some(&(id, had, _)) = own_sales(&mine, owner, payout).iter().find(|&&(_, o, l)| same_price(o, l, orn, lamports))
@@ -1180,6 +1191,7 @@ pub fn take_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64, orn: u
             auto: Default::default(),
             pending: true,
             cancelled: None,
+            extra: Default::default(),
         });
         Ok(())
     })?;
@@ -1227,6 +1239,7 @@ pub fn take_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64, orn: u
                 auto: Default::default(),
                 pending: false,
                 cancelled: None,
+                extra: Default::default(),
             },
         );
         Ok(())
@@ -1379,6 +1392,7 @@ fn drive(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, lists: &
                     auto: Default::default(),
                     pending: false,
                     cancelled: None,
+                    extra: Default::default(),
                 },
             );
         }
@@ -1658,7 +1672,11 @@ pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, appro
         // either (1.x's `keep_only`): only offers and swaps still going, of
         // any wallet here, and buy orders still being paid. Only after the
         // board was read, so a failed read never wipes them.
-        if mine.is_array() {
+        // Nor while a list has entries this build can't read (or can't be
+        // read at all): their approvals would be wiped as if they'd ended.
+        let orders = super::read_entries::<super::KeptOrder>(&super::file(env.dir)).ok().filter(|(_, unknown)| unknown.is_empty()).map(|(known, _)| known);
+        let whole = lists.unknown.0.is_empty() && lists.unknown.1.is_empty();
+        if let (true, Some(orders), true) = (mine.is_array(), orders, whole) {
             let mut live: Vec<i64> = lists.links.links.iter().filter(|l| !l.finished).map(|l| l.offer).collect();
             // Every offer of this wallet's still on the board, as 1.x kept
             // them: one posted before this app (or elsewhere) has no link
@@ -1673,7 +1691,7 @@ pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, appro
             );
             live.extend(lists.kept.iter().filter(|k| !k.swap.finished()).filter_map(|k| k.board));
             live.extend(
-                super::load(env.dir)
+                orders
                     .iter()
                     .filter(|o| !o.finished())
                     .flat_map(|o| match o.role {
@@ -1701,11 +1719,14 @@ pub fn step(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, appro
             .map(|l| l.offer)
             .chain(own_open(&items, owner).filter(|(id, orn)| approval::approved(env.dir, *id, *orn, wallet_file).is_some()).map(|(id, _)| id))
             .collect();
-        if let Ok(device) = device(&mut lists.links) {
-            tell_ready(env, &items, owner, &approved_offers, &device);
-        }
-        Ok(views(env.cluster, owner, wallet_file, lists, &mine, &approved_offers))
+        // Said once the lists are let go: the Market may be slow to answer.
+        let ready = device(&mut lists.links).ok().map(|device| (device, items.clone(), approved_offers.clone()));
+        Ok((views(env.cluster, owner, wallet_file, lists, &mine, &approved_offers), ready))
     })?;
+    let (views, ready) = views;
+    if let Some((device, items, approved)) = ready {
+        tell_ready(env, &items, owner, &approved, &device);
+    }
     Ok(Stepped { views, board_problem })
 }
 

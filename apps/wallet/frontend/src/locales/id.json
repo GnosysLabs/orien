@@ -402,6 +402,8 @@
   "This wallet doesn't hold enough ORN for the offer, so it is off the board until it does.": "Dompet ini tidak punya cukup ORN untuk penawaran ini, jadi penawaran diturunkan dari papan sampai cukup.",
   "A buyer took your offer. Locking your ORN for them; nothing to do.": "Seorang pembeli mengambil penawaran Anda. Mengunci ORN Anda untuknya; tidak ada yang perlu dilakukan.",
   "A buyer took your offer. Finish to lock the ORN for them.": "Seorang pembeli mengambil penawaran Anda. Selesaikan untuk mengunci ORN untuknya.",
+  "Orien Wallet can't read {0} ({1}). It was left exactly as it is and nothing in it was changed; the exchange steps that need it are stopped. Update Orien Wallet, or contact Orien support.": "Orien Wallet tidak dapat membaca {0} ({1}). File dibiarkan persis seperti adanya dan tidak ada yang diubah; langkah-langkah bursa yang membutuhkannya dihentikan. Perbarui Orien Wallet, atau hubungi dukungan Orien.",
+  "Could not read {0}: {1}": "Tidak dapat membaca {0}: {1}",
   "Cancelled. No SOL was paid.": "Dibatalkan. Tidak ada SOL yang dibayar.",
   "Cancelled. Your SOL was sent back to this wallet.": "Dibatalkan. SOL Anda telah dikirim kembali ke dompet ini.",
   "Posted before this app or on another computer. Approve it here so this wallet locks the ORN by itself when someone takes it.": "Diposting sebelum aplikasi ini atau di komputer lain. Setujui di sini agar dompet ini mengunci ORN dengan sendirinya saat seseorang mengambilnya.",

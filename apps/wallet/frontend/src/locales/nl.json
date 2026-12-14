@@ -402,6 +402,8 @@
   "This wallet doesn't hold enough ORN for the offer, so it is off the board until it does.": "Deze wallet heeft niet genoeg ORN voor het aanbod, dus het staat niet op het bord tot dat wel zo is.",
   "A buyer took your offer. Locking your ORN for them; nothing to do.": "Een koper nam je aanbod. Je ORN worden voor hem vergrendeld; je hoeft niets te doen.",
   "A buyer took your offer. Finish to lock the ORN for them.": "Een koper nam je aanbod. Rond af om de ORN voor hem te vergrendelen.",
+  "Orien Wallet can't read {0} ({1}). It was left exactly as it is and nothing in it was changed; the exchange steps that need it are stopped. Update Orien Wallet, or contact Orien support.": "Orien Wallet kan {0} niet lezen ({1}). Het bestand is precies gelaten zoals het is en er is niets in veranderd; de beursstappen die het nodig hebben zijn gestopt. Werk Orien Wallet bij of neem contact op met Orien-support.",
+  "Could not read {0}: {1}": "Kon {0} niet lezen: {1}",
   "Cancelled. No SOL was paid.": "Geannuleerd. Er is geen SOL betaald.",
   "Cancelled. Your SOL was sent back to this wallet.": "Geannuleerd. Je SOL is teruggestuurd naar deze wallet.",
   "Posted before this app or on another computer. Approve it here so this wallet locks the ORN by itself when someone takes it.": "Geplaatst vóór deze app of op een andere computer. Keur het hier goed, zodat deze wallet de ORN zelf vergrendelt wanneer iemand het neemt.",

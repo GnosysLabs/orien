@@ -447,6 +447,7 @@ fn find_my_funds_leaves_a_take_that_is_still_going() {
             auto: Default::default(),
             pending: false,
             cancelled: None,
+            extra: Default::default(),
         });
         Ok(())
     })
@@ -496,6 +497,7 @@ fn sale_link(owner: &str, dir: &Path) -> Link {
         auto: Default::default(),
         pending: false,
         cancelled: None,
+        extra: Default::default(),
     }
 }
 
@@ -603,6 +605,7 @@ fn take_link(dir: &Path, w: &Wallet, owner: &str, refund: &[u8; 32], swap: Optio
         auto: Default::default(),
         pending: false,
         cancelled: None,
+        extra: Default::default(),
     }
 }
 
@@ -1454,6 +1457,13 @@ impl Market for Readies {
         Board { mine: Mutex::new(self.mine.clone()) }.board_get(path)
     }
     fn board_post(&self, path: &str, body: Value) -> Result<Value> {
+        // Said with the lists let go: a slow Market never holds the steps.
+        // (Other tests hold the lock now and then; this step holding it would never let go.)
+        let free = (0..300).any(|_| super::super::LIST.try_lock().is_ok() || {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            false
+        });
+        assert!(free, "ready is said outside the list's lock");
         if *self.down.lock().unwrap() {
             return Err(crate::exchange_cmd::UNREACHED.into());
         }

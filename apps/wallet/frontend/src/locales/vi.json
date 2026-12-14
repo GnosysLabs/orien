@@ -402,6 +402,8 @@
   "This wallet doesn't hold enough ORN for the offer, so it is off the board until it does.": "Ví này không đủ ORN cho lời chào bán, nên lời chào bán tạm rời bảng cho đến khi đủ.",
   "A buyer took your offer. Locking your ORN for them; nothing to do.": "Một người mua đã nhận lời chào bán của bạn. Đang khóa ORN của bạn cho họ; bạn không cần làm gì.",
   "A buyer took your offer. Finish to lock the ORN for them.": "Một người mua đã nhận lời chào bán của bạn. Hãy hoàn tất để khóa ORN cho họ.",
+  "Orien Wallet can't read {0} ({1}). It was left exactly as it is and nothing in it was changed; the exchange steps that need it are stopped. Update Orien Wallet, or contact Orien support.": "Orien Wallet không đọc được {0} ({1}). Tệp được giữ nguyên và không có gì trong đó bị thay đổi; các bước giao dịch cần đến nó đã dừng. Hãy cập nhật Orien Wallet hoặc liên hệ bộ phận hỗ trợ Orien.",
+  "Could not read {0}: {1}": "Không thể đọc {0}: {1}",
   "Cancelled. No SOL was paid.": "Đã hủy. Chưa có SOL nào được thanh toán.",
   "Cancelled. Your SOL was sent back to this wallet.": "Đã hủy. SOL của bạn đã được gửi trả về ví này.",
   "Posted before this app or on another computer. Approve it here so this wallet locks the ORN by itself when someone takes it.": "Được đăng trước ứng dụng này hoặc trên một máy tính khác. Hãy phê duyệt tại đây để ví này tự khóa ORN khi có người nhận.",

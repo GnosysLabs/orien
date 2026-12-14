@@ -106,7 +106,10 @@ fn load(dir: &Path) -> BTreeMap<String, Approved> {
 /// isn't readable at all (then nothing is ever saved over it).
 fn raw(dir: &Path) -> Option<serde_json::Map<String, serde_json::Value>> {
     match fs::read(file(dir)) {
-        Err(_) => Some(serde_json::Map::new()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(serde_json::Map::new()),
+        // Not readable just now (locked by another program on Windows):
+        // left alone, and read again next time.
+        Err(_) => None,
         Ok(bytes) => serde_json::from_slice(&bytes).ok(),
     }
 }
@@ -322,5 +325,18 @@ mod tests {
         approve(&dir, 8, 10, &wallet, None);
         keep_only(&dir, &[]);
         assert_eq!(fs::read(file(&dir)).unwrap(), b"{ not json");
+    }
+
+    #[test]
+    fn a_file_that_cant_be_opened_just_now_is_never_written_over() {
+        let dir = std::env::temp_dir().join(format!("approval-busy-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        // Unreadable but there (as a file another program holds on Windows).
+        fs::create_dir_all(file(&dir)).unwrap();
+        let wallet = dir.join("w.wallet");
+        approve(&dir, 7, 10, &wallet, None);
+        keep_only(&dir, &[]);
+        assert!(file(&dir).is_dir(), "left alone");
+        assert!(raw(&dir).is_none());
     }
 }

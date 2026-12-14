@@ -1761,3 +1761,62 @@ fn a_list_an_older_build_reads_keeps_a_newer_entry_and_never_overwrites_an_unrea
     assert!(offers::with_lists(&dir, |_| Ok(())).is_err());
     assert_eq!(fs::read(dir.join("exchange-offers.json")).unwrap(), b"{ broken");
 }
+
+#[test]
+fn a_list_that_cant_be_read_stops_the_steps_and_sweeps_nothing() {
+    let dir = folder("rescue-unknown");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    buy(&env, &w, &owner, &[1; 32], &chain);
+    let order = only(&dir);
+    chain.pay(&hex_key(&order), 300_000_000);
+    // A newer build's entry in place of ours, with a field this one doesn't know.
+    let mut entry = serde_json::to_value(&order).unwrap();
+    entry["stage"] = "SomethingNew".into();
+    fs::write(file(&dir), serde_json::to_vec(&vec![entry]).unwrap()).unwrap();
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    assert_eq!(rescue_now(&env), 0, "an order it can't read keeps its SOL");
+    assert_eq!(chain.balance(&hex_key(&order)), 300_000_000);
+    // A file that isn't readable: the step says so instead of showing nothing.
+    fs::write(file(&dir), b"[{ broken").unwrap();
+    assert!(step_all(&env, &FakeOrien::new(true), &owner, Path::new("test.wallet")).err().unwrap().contains("can't read"));
+    assert_eq!(rescue_now(&env), 0);
+}
+
+#[test]
+fn a_newer_builds_fields_survive_an_older_builds_save() {
+    let dir = folder("extra-fields");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    buy(&env, &w, &owner, &[1; 32], &chain);
+    let mut entry = serde_json::to_value(only(&dir)).unwrap();
+    entry["from_the_future"] = serde_json::json!({ "x": 1 });
+    fs::write(file(&dir), serde_json::to_vec(&vec![entry]).unwrap()).unwrap();
+    change(&dir, |all| {
+        all[0].reported = !all[0].reported;
+        Ok(())
+    })
+    .unwrap();
+    let back: Vec<serde_json::Value> = serde_json::from_slice(&fs::read(file(&dir)).unwrap()).unwrap();
+    assert_eq!(back[0]["from_the_future"]["x"], 1);
+    // Offers and swaps keep theirs too.
+    fs::write(dir.join("exchange-offers.json"), br#"{"links":[]}"#).unwrap();
+    offers::with_lists(&dir, |lists| {
+        let mut link: offers::Link = serde_json::from_value(serde_json::json!({
+            "offer": 3, "selling": true, "address": "a", "owner": "o", "cluster": "mainnet", "wallet": "w", "swap": null, "finished": false, "created": 1, "new_field": [1, 2] }))
+        .map_err(|e| e.to_string())?;
+        link.finished = true;
+        lists.links.links.push(link);
+        Ok(())
+    })
+    .unwrap();
+    let back: serde_json::Value = serde_json::from_slice(&fs::read(dir.join("exchange-offers.json")).unwrap()).unwrap();
+    assert_eq!(back["links"][0]["new_field"][1], 2);
+}

@@ -402,6 +402,8 @@
   "This wallet doesn't hold enough ORN for the offer, so it is off the board until it does.": "Ce portefeuille n’a pas assez d’ORN pour l’offre, elle est donc retirée du tableau jusqu’à ce qu’il en ait assez.",
   "A buyer took your offer. Locking your ORN for them; nothing to do.": "Un acheteur a pris votre offre. Verrouillage de vos ORN pour lui ; rien à faire.",
   "A buyer took your offer. Finish to lock the ORN for them.": "Un acheteur a pris votre offre. Terminez pour verrouiller les ORN pour lui.",
+  "Orien Wallet can't read {0} ({1}). It was left exactly as it is and nothing in it was changed; the exchange steps that need it are stopped. Update Orien Wallet, or contact Orien support.": "Orien Wallet ne peut pas lire {0} ({1}). Le fichier a été laissé tel quel et rien n'y a été modifié ; les étapes de l'échange qui en ont besoin sont arrêtées. Mettez à jour Orien Wallet ou contactez le support Orien.",
+  "Could not read {0}: {1}": "Impossible de lire {0} : {1}",
   "Cancelled. No SOL was paid.": "Annulé. Aucun SOL n’a été payé.",
   "Cancelled. Your SOL was sent back to this wallet.": "Annulé. Vos SOL ont été renvoyés vers ce portefeuille.",
   "Posted before this app or on another computer. Approve it here so this wallet locks the ORN by itself when someone takes it.": "Publiée avant cette app ou sur un autre ordinateur. Approuvez-la ici pour que ce portefeuille verrouille les ORN tout seul quand quelqu’un la prend.",

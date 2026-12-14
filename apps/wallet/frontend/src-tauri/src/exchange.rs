@@ -281,6 +281,10 @@ pub struct KeptOrder {
     /// Buyer: how much more SOL the wallet's own balance needs to pay, if short.
     #[serde(default)]
     pub short_by: u64,
+    /// Fields a newer build wrote that this one doesn't know: kept, and
+    /// written back as they were.
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
 impl KeptOrder {
@@ -649,6 +653,7 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
         index: None,
         auto_paid: None,
         short_by: 0,
+        extra: Default::default(),
     };
     // The key is journaled first, then the order listed. Whatever happens
     // between the two, SOL sent to its address can be had back.
@@ -981,6 +986,7 @@ pub fn fill_book_order(
         index,
         auto_paid: None,
         short_by: 0,
+        extra: Default::default(),
     };
     change(env.dir, |all| {
         all.retain(|o| o.id != id);
@@ -1539,7 +1545,9 @@ fn step_one(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> {
 /// so an order placed or cancelled meanwhile waits its turn rather than
 /// being written over.
 pub fn step_all(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path) -> Result<Vec<KeptOrder>> {
-    let ids: Vec<String> = load(env.dir).into_iter().filter(|o| !o.finished() && o.belongs_to(owner, wallet_file)).map(|o| o.id).collect();
+    // A file that can't be read stops here and says so (never as if empty).
+    let (known, _) = read_entries::<KeptOrder>(&file(env.dir))?;
+    let ids: Vec<String> = known.into_iter().filter(|o| !o.finished() && o.belongs_to(owner, wallet_file)).map(|o| o.id).collect();
     for id in ids {
         change(env.dir, |all| {
             let Some(order) = all.iter_mut().find(|o| o.id == id && !o.finished()) else { return Ok(()) };
@@ -1577,7 +1585,13 @@ pub fn rescue_now(env: &Env) -> u64 {
     // is let go, a hundred addresses a call, so the steps never wait on it.
     let candidates: Vec<(String, Keypair, Pubkey)> = {
         let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        let listed: Vec<String> = load(env.dir).into_iter().filter_map(|o| o.one_time).collect();
+        // Only with the whole list read: an order this build can't read
+        // keeps its SOL where it is.
+        let Ok((orders, unknown)) = read_entries::<KeptOrder>(&file(env.dir)) else { return 0 };
+        if !unknown.is_empty() {
+            return 0;
+        }
+        let listed: Vec<String> = orders.into_iter().filter_map(|o| o.one_time).collect();
         journaled(env.dir)
             .into_iter()
             // An order still being paid or opened keeps its own SOL; a listed
@@ -1597,7 +1611,7 @@ pub fn rescue_now(env: &Env) -> u64 {
             // Still not listed: an order made meanwhile keeps its SOL.
             let listed = {
                 let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-                load(env.dir).iter().any(|o| o.one_time.as_ref() == Some(hex))
+                read_entries::<KeptOrder>(&file(env.dir)).map_or(true, |(known, unknown)| !unknown.is_empty() || known.iter().any(|o| o.one_time.as_ref() == Some(hex)))
             };
             if listed {
                 continue;

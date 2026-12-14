@@ -115,7 +115,7 @@ export class ExchangeSession {
       ]);
       if (this.marketKnown) save('ex-last', JSON.stringify({ trades: this.trades.slice(0, 400), sales: this.sales, rates: this.rates }));
       // The orders and the book matter most: say what failed of them.
-      this.problem = failed === null ? '' : errorText(failed);
+      this.problem = failed !== null ? errorText(failed) : (this.mine?.problem ? errorText(this.mine.problem) : '');
     } finally { this.loading = false; }
   }
 

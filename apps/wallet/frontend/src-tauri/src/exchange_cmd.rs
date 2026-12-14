@@ -606,6 +606,9 @@ pub struct Mine {
     orders: Vec<View>,
     /// SOL the background scan sent back, told once.
     recovered: Option<exchange::Recovered>,
+    /// Why some of this wallet's swaps couldn't be moved along (a file
+    /// this app can't read), shown until it can.
+    problem: Option<String>,
 }
 
 /// Held while this wallet's orders are stepped, so the window's look and
@@ -616,7 +619,7 @@ static LAST_STEP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::n
 
 /// What the last step found, for the window to show at once while the next
 /// step is still under way: (owner, signed in, the orders).
-static LATEST: Mutex<Option<(String, bool, Vec<View>)>> = Mutex::new(None);
+static LATEST: Mutex<Option<(String, bool, Vec<View>, Option<String>)>> = Mutex::new(None);
 
 /// Whether an order is in the middle of something (so it is stepped and
 /// shown every few seconds rather than every 15).
@@ -626,7 +629,7 @@ fn moving(view: &View) -> bool {
 
 fn latest(owner: &str) -> Option<Mine> {
     let kept = LATEST.lock().unwrap_or_else(|e| e.into_inner());
-    kept.as_ref().filter(|(o, ..)| o == owner).map(|(_, signed_in, orders)| Mine { signed_in: *signed_in, orders: orders.clone(), recovered: None })
+    kept.as_ref().filter(|(o, ..)| o == owner).map(|(_, signed_in, orders, problem)| Mine { signed_in: *signed_in, orders: orders.clone(), recovered: None, problem: problem.clone() })
 }
 
 /// Lists this wallet's orders as they stand. Moves them a step first (nothing
@@ -701,9 +704,9 @@ fn step_with(app: &AppHandle, ctx: Context, generation: u64, owner: &str) -> Res
     LAST_STEP.store(exchange::now(), std::sync::atomic::Ordering::Relaxed);
     let stepped = step_core(&ctx, generation, owner)?;
     tell(app, &ctx.profile.root, owner, &stepped.orders, stepped.board_read);
-    *LATEST.lock().unwrap_or_else(|e| e.into_inner()) = Some((owner.to_string(), stepped.signed_in, stepped.orders.clone()));
+    *LATEST.lock().unwrap_or_else(|e| e.into_inner()) = Some((owner.to_string(), stepped.signed_in, stepped.orders.clone(), stepped.problem.clone()));
     LAST_STEP.store(exchange::now(), std::sync::atomic::Ordering::Relaxed);
-    Ok(Mine { signed_in: stepped.signed_in, orders: stepped.orders, recovered: stepped.recovered })
+    Ok(Mine { signed_in: stepped.signed_in, orders: stepped.orders, recovered: stepped.recovered, problem: stepped.problem })
 }
 
 /// What one step of a wallet found.
@@ -712,6 +715,9 @@ pub(crate) struct Stepped {
     pub signed_in: bool,
     pub board_read: bool,
     pub recovered: Option<exchange::Recovered>,
+    /// Why the swap board's part couldn't be stepped, when it wasn't the
+    /// board being out of reach (a file this app can't read).
+    pub problem: Option<String>,
 }
 
 /// One step of everything this wallet has on the exchange, as the app runs
@@ -796,14 +802,21 @@ fn step_core(ctx: &Context, generation: u64, owner: &str) -> Result<Stepped> {
     let signed_in = ctx.market.signed_in();
     let mut board_read = false;
     // Sell offers and SOL swaps move along too; nothing here signs.
-    if signed_in
-        && let Ok(stepped) = offers::step(&env, &ledger, &owner, &ctx.profile.file, None, Some(&|password: Option<&str>| open_granted(ctx, &client, password)))
-    {
-        board_read = stepped.board_problem.is_none();
-        orders.extend(stepped.views);
-        orders.sort_by_key(|o| std::cmp::Reverse(o.created));
+    let mut problem = None;
+    if signed_in {
+        match offers::step(&env, &ledger, &owner, &ctx.profile.file, None, Some(&|password: Option<&str>| open_granted(ctx, &client, password))) {
+            Ok(stepped) => {
+                board_read = stepped.board_problem.is_none();
+                orders.extend(stepped.views);
+                orders.sort_by_key(|o| std::cmp::Reverse(o.created));
+            }
+            // Out of reach or signed out: the window says so already, and
+            // the next step tries again. Anything else is shown.
+            Err(e) if e == UNREACHED || e == "signed-out" => {}
+            Err(e) => problem = Some(e),
+        }
     }
-    Ok(Stepped { orders, signed_in, board_read, recovered })
+    Ok(Stepped { orders, signed_in, board_read, recovered, problem })
 }
 
 /// The engine's sentences in the person's language, as the window sent them
@@ -971,7 +984,7 @@ pub fn watch(app: AppHandle) {
         loop {
             // Every 3 seconds while a swap or order is under way, so each
             // step shows as it happens; every 15 otherwise.
-            let busy = LATEST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|(_, _, orders)| orders.iter().any(moving));
+            let busy = LATEST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|(_, _, orders, _)| orders.iter().any(moving));
             let gap = if busy { 3 } else { 15 };
             std::thread::sleep(Duration::from_secs(if busy { 3 } else { 5 }));
             let open = crate::unlocked_wallet(&app);
