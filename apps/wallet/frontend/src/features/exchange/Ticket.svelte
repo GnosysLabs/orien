@@ -291,11 +291,11 @@
   .field.stack input { text-align: left; font-size: 12.5px; }
   .field.total output { font-weight: 520; color: var(--ink); }
   .hint { margin: 0; padding: 0 0 8px; font-size: 11.5px; color: var(--dim); text-align: right; }
-  .share { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; border-top: 1px solid var(--divider); font-size: 12px; color: var(--dim); }
+  .share { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; min-height: 40px; border-top: 1px solid var(--divider); font-size: 12px; color: var(--dim); }
   .share.off { opacity: .45; }
-  .steps { display: flex; gap: 12px; flex: none; }
+  .steps { display: flex; justify-content: space-between; gap: 12px; flex: none; }
   .steps button { white-space: nowrap; }
-  .share > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .share > span { min-width: 0; overflow-wrap: anywhere; }
   .steps button { font-size: 12px; font-weight: 490; color: var(--quiet); }
   .steps button:enabled:hover, .steps button[aria-pressed=true] { color: var(--ink); }
   .steps button:disabled { cursor: default; opacity: 1; }
