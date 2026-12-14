@@ -28,6 +28,7 @@ type Change = { address: string } & (
   | { kind: 'icon'; emoji: string }
   | { kind: 'rename'; name: string }
   | { kind: 'forget' }
+  | { kind: 'recovery' }
   | { kind: 'unlink'; account: number }
   | { kind: 'confirm'; account: number; to: string; payment: string | null }
 );

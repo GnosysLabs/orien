@@ -42,6 +42,7 @@
   const popover = $derived(dialog.kind === 'repost');
   const rewards = $derived(dialog.kind === 'rays' && !!f.rays);
   const lightbox = $derived(dialog.kind === 'photo');
+  const card = $derived(dialog.kind === 'card');
   let body = $state('');
   let sharing = $state(false);
   let action = $state<'block'|'report'>();
@@ -125,8 +126,8 @@
 {#if dialog.kind === 'tip'}
   <Tip {dialog}/>
 {:else}
-<Modal z={6} {title} {subtitle} {close} busy={pending} {popover} anchor={repostAnchor.rect} bare={lightbox || rewards}
-  size={lightbox ? 'fit' : 'md'}
+<Modal z={6} {title} {subtitle} {close} busy={pending} {popover} anchor={repostAnchor.rect} bare={lightbox || rewards || card}
+  size={lightbox ? 'fit' : card ? 'sm' : 'md'}
   footer={footed ? foot : undefined} bind:frame={box}>
   {#if f.issue}<div class="notice" role="alert">{f.issue}</div>{/if}
   {#if dialog.kind === 'photo'}
@@ -142,11 +143,14 @@
   {:else if dialog.kind === 'rays' && f.rays}
     <Rays rays={f.rays} {dismiss}/>
   {:else if dialog.kind === 'card'}
-    {#await profile(dialog.name)}
-      <p class="notice">{t('Loading…')}</p>
-    {:then data}
-      <Profile {...data} mini/>
-    {:catch e}<p role="alert">{problem(e)}</p>{/await}
+    <div class="closer">{@render dismiss()}</div>
+    <div class="minicard">
+      {#await profile(dialog.name)}
+        <p class="notice">{t('Loading…')}</p>
+      {:then data}
+        <Profile {...data} mini/>
+      {:catch e}<p role="alert">{problem(e)}</p>{/await}
+    </div>
   {:else if dialog.kind === 'list' || dialog.kind === 'blocked'}
     {#await dialog.kind === 'list'
       ? f.call({kind:'list', id:dialog.person.id, which:dialog.which}).then(r => r.people)
@@ -216,5 +220,8 @@
   .danger:enabled:hover { background: #d9453c !important; }
   .photo, img { display: block; max-width: 85vw; max-height: 75vh; object-fit: contain; border-radius: 18px; }
   .notice { color: var(--dim); }
+  .minicard > p { margin: 16px; }
+  .closer { position: absolute; right: 8px; top: 8px; z-index: 2; }
+  .closer :global(.icon) { background: #0009; color: #fff; }
   .field { width: 100%; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke); color: var(--ink); font: inherit; line-height: 1.5; }
 </style>

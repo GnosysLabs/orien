@@ -19930,6 +19930,9 @@
   async function openRoom(from) {
     logPinned = true;
     if (chat.ai) { chat.ai = false; $("chat").classList.remove("ai"); }
+    // Out of a private group first, or its row stays highlighted beside
+    // this one and its member tools stay on screen.
+    if (chat.grp) grpLeaveMode();
     if (!chat.room) swapDraft("room");
     chat.fromNotice = false;
     chat.room = true; chat.id = "room"; chat.from = from || "inbox"; chat.conv = null; chat.draft = null; chat.direct = null; chat.paying = null;
