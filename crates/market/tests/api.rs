@@ -2047,3 +2047,218 @@ async fn a_validators_own_words_are_screened_like_a_profile() {
     let (status, _) = market.ask("PUT", &page, Some(&token), Some(json!({ "name": "Aurora Node", "bio": "Steady." }))).await;
     assert_eq!(status, StatusCode::OK);
 }
+
+/// A book order on a fake Solana, posted by Sam, for the round-4 tests.
+struct Book {
+    market: Market,
+    payments: Arc<Fake>,
+    chain: Arc<orien_market::books::FakeBookChain>,
+    order_pk: [u8; 32],
+    order_id: i64,
+    secrets: Vec<[u8; 32]>,
+    buyer_orien: [u8; 32],
+    maya: String,
+    ivy: String,
+}
+
+const BOOK_ORN: u64 = 1_000_000_000;
+const BOOK_NOW: i64 = 1_800_000_000;
+
+async fn book_with_window(max_fill_window: i64) -> Book {
+    use orien_market::books::FakeBookChain;
+    use orien_swap::book::{BookAccount, BookTerms, MIN_PART, Secrets};
+    use orien_swap::solana;
+    let payments = Arc::new(Fake::default());
+    *payments.epoch.lock().unwrap() = 300;
+    let filler = [0x99u8; 32];
+    let chain = Arc::new(FakeBookChain::new(BOOK_NOW, filler));
+    let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), payments.clone(), MARKET)
+        .unwrap()
+        .with_prices(Prices::fixed_for_tests(65_000.0))
+        .with_book_chain(chain.clone())
+        .with_max_order_lamports(5_000_000_000);
+    let market = Market { app: Arc::new(app) };
+    let sam = sign_in_for_tests(&market.app, "Sam");
+    let maya = sign_in_for_tests(&market.app, "Maya");
+    let ivy = sign_in_for_tests(&market.app, "Ivy");
+    let secrets: Vec<[u8; 32]> = (0..64u8).map(|i| [i ^ 0x3c; 32]).collect();
+    let tree = Secrets::from_secrets(&secrets).unwrap();
+    let buyer_orien = [0xabu8; 32];
+    let order_pk = [0x11u8; 32];
+    let acct = BookAccount {
+        terms: BookTerms {
+            root: tree.root(),
+            buyer: [0x22u8; 32],
+            authority: [0x22u8; 32],
+            filler,
+            buyer_orien,
+            orn_total: 1000 * BOOK_ORN,
+            lamports_total: 500_000_000,
+            expiry: BOOK_NOW + 7 * 24 * 3600,
+            max_fill_window,
+            min_part: MIN_PART,
+        },
+        orn_left: 1000 * BOOK_ORN,
+        lamports_left: 500_000_000,
+        used: 0,
+        parts: Vec::new(),
+    };
+    chain.orders.lock().unwrap().insert(order_pk, acct);
+    let secret_hex: Vec<String> = secrets.iter().map(hex::encode).collect();
+    let (status, created) = market.ask("POST", "/api/market/books", Some(&sam), Some(json!({ "order_pubkey": solana::text(&order_pk), "secrets": secret_hex }))).await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let order_id = created["order"]["id"].as_i64().unwrap();
+    Book { market, payments, chain, order_pk, order_id, secrets, buyer_orien, maya, ivy }
+}
+
+impl Book {
+    /// `who` reserves `orn` ORN, paid to SOL address `sol`: the answer.
+    async fn reserve(&self, who: &str, sol: u8, orn: u64) -> (StatusCode, Value) {
+        let body = json!({ "seller_sol": orien_swap::solana::text(&[sol; 32]), "wallet": hex::encode([0xcdu8; 32]), "orn": orn });
+        self.market.ask("POST", &format!("/api/market/books/{}/reserve", self.order_id), Some(who), Some(body)).await
+    }
+
+    /// Maya reserves 400 ORN and her lock (`seq`, ending at epoch `until`)
+    /// is recorded as reported, without settling: the part's id, its
+    /// index and its deadline on Solana.
+    async fn filled_part(&self, seq: u64, until: u64) -> (i64, u8, i64) {
+        let (status, res) = self.reserve(&self.maya, 0x33, 400 * BOOK_ORN).await;
+        assert_eq!(status, StatusCode::OK, "{res}");
+        let part = res["part"]["id"].as_i64().unwrap();
+        let seller = res["part"]["seller"].as_i64().unwrap();
+        let index = res["part"]["index"].as_u64().unwrap() as u8;
+        let hash: [u8; 32] = hex::decode(res["part"]["hash"].as_str().unwrap()).unwrap().try_into().unwrap();
+        let seller_orien = orien_crypto::Hash32([0xcdu8; 32]);
+        self.payments.locks.lock().unwrap().push((seller_orien, seq, orien_ledger::Escrow { to: orien_crypto::Hash32(self.buyer_orien), amount: 400 * BOOK_ORN, hash, until }));
+        store_for_tests(&self.market.app, |s| s.book_part_locked(part, seller, &hex::encode([0xcdu8; 32]), seq).unwrap());
+        (part, index, self.deadline(index))
+    }
+
+    fn deadline(&self, index: u8) -> i64 {
+        self.chain.orders.lock().unwrap()[&self.order_pk].parts.iter().find(|p| p.index == index).unwrap().deadline
+    }
+
+    fn state(&self, part: i64) -> String {
+        store_for_tests(&self.market.app, |s| s.book_part(part).unwrap().unwrap().state)
+    }
+
+    fn set_clock(&self, t: i64) {
+        *self.chain.clock.lock().unwrap() = t;
+    }
+}
+
+#[tokio::test]
+async fn a_filled_part_whose_secret_got_out_is_claimed_for_the_seller_and_never_released() {
+    use orien_market::books::settle_once;
+    let book = book_with_window(4 * 3600).await;
+    let (part, index, deadline) = book.filled_part(8, 310).await;
+    // The server's own ORN claim landed on Orien but its answer was lost;
+    // now too close to the deadline to claim ORN again, not yet too close
+    // to claim the SOL.
+    let seller_orien = orien_crypto::Hash32([0xcdu8; 32]);
+    book.payments.claimed_locks.lock().unwrap().push((seller_orien, 8, orien_crypto::Hash32(book.buyer_orien), 400 * BOOK_ORN, book.secrets[index as usize]));
+    book.set_clock(deadline - 300);
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "orn_claimed");
+    assert_eq!(book.chain.paid.lock().unwrap().len(), 1, "the seller's SOL claimed");
+    assert!(book.chain.released.lock().unwrap().is_empty());
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "done");
+}
+
+#[tokio::test]
+async fn a_filled_part_past_its_deadline_is_released_only_once_orien_says_its_orn_were_not_claimed() {
+    use orien_market::books::settle_once;
+    let book = book_with_window(4 * 3600).await;
+    // A lock too short to claim from: the server never sends the secret.
+    let (part, _, deadline) = book.filled_part(8, 300).await;
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "filled");
+    assert!(book.payments.claimed_locks.lock().unwrap().is_empty());
+    // Past the deadline while Orien can't be read: held.
+    book.set_clock(deadline);
+    *book.payments.locks_unreadable.lock().unwrap() = true;
+    let _ = settle_once(&book.market.app).unwrap();
+    let _ = settle_once(&book.market.app).unwrap();
+    assert!(book.chain.released.lock().unwrap().is_empty(), "not released unchecked");
+    assert_eq!(book.state(part), "filled");
+    // Orien says the lock is still unclaimed: released.
+    *book.payments.locks_unreadable.lock().unwrap() = false;
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.chain.released.lock().unwrap().len(), 1);
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "released");
+}
+
+#[tokio::test]
+async fn a_part_is_held_only_as_long_as_the_sellers_lock_needs_and_can_be_abandoned() {
+    use orien_market::books::settle_once;
+    let book = book_with_window(4 * 3600).await;
+    let (_, board) = book.market.ask("GET", "/api/market/swaps?coins=sol&sides=buy", None, None).await;
+    assert_eq!(board["offers"].as_array().unwrap().len(), 1);
+    // Held two hour-long epochs and an hour, not the order's four hours.
+    let (status, res) = book.reserve(&book.ivy, 0x44, 200 * BOOK_ORN).await;
+    assert_eq!(status, StatusCode::OK, "{res}");
+    let part = res["part"]["id"].as_i64().unwrap();
+    let index = res["part"]["index"].as_u64().unwrap() as u8;
+    assert_eq!(book.deadline(index), BOOK_NOW + 3 * 3600);
+    // Only the seller who reserved it may give it up.
+    let path = format!("/api/market/books/parts/{part}/abandon");
+    let (status, _) = book.market.ask("POST", &path, Some(&book.maya), None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, res) = book.market.ask("POST", &path, Some(&book.ivy), None).await;
+    assert_eq!(status, StatusCode::OK, "{res}");
+    assert_eq!(res["part"]["state"], "released");
+    let (status, _) = book.market.ask("POST", &path, Some(&book.ivy), None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "not twice");
+    // Its lock can no longer be reported.
+    let (status, _) = book.market.ask("POST", &format!("/api/market/books/parts/{part}/fill"), Some(&book.ivy), Some(json!({ "lock_from": hex::encode([0xcdu8; 32]), "lock_seq": 1 }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    // A part with its lock reported can't be given up.
+    let (filled, _, _) = book.filled_part(8, 310).await;
+    let (status, _) = book.market.ask("POST", &format!("/api/market/books/parts/{filled}/abandon"), Some(&book.maya), None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    // On Solana the abandoned part goes back to the order at its deadline.
+    let _ = settle_once(&book.market.app).unwrap();
+    assert!(book.chain.released.lock().unwrap().is_empty(), "not before its deadline");
+    book.set_clock(BOOK_NOW + 3 * 3600);
+    let _ = settle_once(&book.market.app).unwrap();
+    assert!(book.chain.released.lock().unwrap().iter().any(|(_, slot)| *slot == 0));
+    assert_eq!(book.state(part), "released");
+}
+
+#[tokio::test]
+async fn an_order_that_cant_hold_a_part_long_enough_is_hidden_and_refused() {
+    let book = book_with_window(2 * 3600).await;
+    let (_, board) = book.market.ask("GET", "/api/market/swaps?coins=sol&sides=buy", None, None).await;
+    assert!(board["offers"].as_array().unwrap().is_empty(), "{board}");
+    let (status, res) = book.reserve(&book.maya, 0x33, 400 * BOOK_ORN).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(res["error"], "This buy order doesn't have enough time left to sell into.", "{res}");
+    assert!(book.chain.orders.lock().unwrap()[&book.order_pk].parts.is_empty());
+}
+
+#[tokio::test]
+async fn a_part_counts_done_when_any_of_its_sol_claims_landed() {
+    use orien_market::books::settle_once;
+    let book = book_with_window(4 * 3600).await;
+    let (part, _, deadline) = book.filled_part(8, 310).await;
+    // The first SOL claim seems lost, the second lands.
+    *book.chain.lose_claims.lock().unwrap() = true;
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "orn_claimed");
+    *book.chain.lose_claims.lock().unwrap() = false;
+    *book.chain.clock.lock().unwrap() += 90;
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.chain.claims.lock().unwrap().len(), 2);
+    // As Solana turns out to have it: the first landed, the last didn't;
+    // noticed only after the deadline.
+    {
+        let mut claims = book.chain.claims.lock().unwrap();
+        claims[0].1 = true;
+        claims[1].1 = false;
+    }
+    book.set_clock(deadline + 10);
+    let _ = settle_once(&book.market.app).unwrap();
+    assert_eq!(book.state(part), "done", "paid, so no alarm and not released");
+}
