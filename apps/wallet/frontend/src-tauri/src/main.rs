@@ -11,6 +11,7 @@ mod alerts;
 #[allow(dead_code)]
 #[path = "../../../src/biometric.rs"]
 mod biometric;
+mod bridge;
 #[path = "../../../src/browser.rs"]
 mod browser;
 mod community;
@@ -45,6 +46,7 @@ mod contacts;
 #[path = "../../../src/exchanges.rs"]
 mod exchanges;
 mod explorer;
+mod firefox;
 #[path = "../../../src/large_pages.rs"]
 mod large_pages;
 #[cfg(feature = "live")]
@@ -65,6 +67,7 @@ mod rigs;
 #[path = "../../../src/send.rs"]
 mod send;
 mod settings;
+mod sitesignin;
 mod solana;
 mod stake;
 #[allow(dead_code)]
@@ -273,6 +276,9 @@ async fn read_profile(
         profile.snapshot(online)
     })
     .await?;
+    if online && let Some((address, balance, most)) = snapshot.shared() {
+        bridge::share(&address, Some(balance), most);
+    }
     if !online {
         let mut state = session(&app);
         state.check(generation)?;
@@ -299,6 +305,11 @@ async fn wallet_balances(
 }
 
 fn main() {
+    // Started by Firefox for its extension: answer it and nothing else.
+    if firefox::asked_by_firefox() {
+        firefox::answer_firefox();
+        return;
+    }
     large_pages::grant_if_asked();
     let context = tauri::generate_context!();
     // Only the main wallet gets custom window controls. Keep native app windows
@@ -334,6 +345,10 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             device::start(app.handle());
+            bridge::serve(app.handle().clone());
+            if !tauri::is_dev() && app.config().identifier == "network.orien.wallet" {
+                std::thread::spawn(firefox::register);
+            }
             Ok(())
         })
         .plugin(

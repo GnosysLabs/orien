@@ -327,9 +327,24 @@ async fn check_update(app: &AppHandle, install: bool, generation: Option<u64>) -
             return Err("cancelled");
         }
         // Installing ends this copy (at once on Windows, where the installer
-        // opens the new one). Note what must come back first.
+        // opens the new one). Not while a payment, swap or stake is still
+        // going: wait up to 90 seconds for it, then hold off, and keep new
+        // ones from starting until this copy is gone.
         let quiet = generation.is_none();
         let dir = root(app)?;
+        let waiting = dir.clone();
+        let _quiet = tauri::async_runtime::spawn_blocking(move || {
+            for _ in 0..180 {
+                if let Ok(held) = crate::payments::lock_profile(&waiting) {
+                    return Some(held);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(500));
+            }
+            None
+        })
+        .await
+        .map_err(|_| "update")?
+        .ok_or("busy")?;
         remember_window(app);
         crate::miner::remember_for_update(app);
         if quiet {

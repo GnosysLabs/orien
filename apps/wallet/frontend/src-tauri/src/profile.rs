@@ -127,6 +127,17 @@ impl Snapshot {
     pub fn owner(&self) -> String {
         self.overview.address.clone()
     }
+
+    /// What the browser extensions show: address, balance, most sendable.
+    pub fn shared(&self) -> Option<(String, String, Option<String>)> {
+        let balance = self.overview.balance.clone().filter(|_| !self.overview.offline)?;
+        Some((self.overview.address.clone(), balance, self.payment.most()))
+    }
+
+    /// The newest `count` rows, as the extension lists them.
+    pub fn recent(&self, count: usize) -> serde_json::Value {
+        serde_json::to_value(&self.entries[..count.min(self.entries.len())]).unwrap_or_default()
+    }
 }
 
 impl Profile {

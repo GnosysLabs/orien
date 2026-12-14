@@ -69,6 +69,10 @@ fn approval() -> &'static str {
 }
 
 impl State {
+    pub(crate) fn most(&self) -> Option<String> {
+        self.most.clone()
+    }
+
     pub fn local(profile: &Profile, next: u64) -> Self {
         let mut state = Self {
             sequence: next.to_string(),
@@ -609,7 +613,7 @@ pub(crate) fn payment_names(
     (approval_label(from, sender), approval_label(to, recipient))
 }
 
-fn submit(task: AppHandle, generation: u64, owner: String, review: Review) -> Result<Receipt> {
+pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Review) -> Result<Receipt> {
     crate::session(&task).check_payment(generation, &owner)?;
     let profile = current(&task, generation, &owner)?;
     payment_available(&profile.file)?;
