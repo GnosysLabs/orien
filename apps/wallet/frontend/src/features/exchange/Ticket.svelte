@@ -338,7 +338,7 @@
     {/if}
     {#if issue}<p class="note warn" role="alert">{issue}</p>{/if}
     {#if notice}<p class="note" role="status">{notice}</p>{/if}
-    <button class="go" type="submit" disabled={!ready}>{#if busy}<span class="spinner"></span>{:else}{label}{/if}</button>
+    <button class="go" class:buy={buying} class:sell={!buying} type="submit" disabled={!ready}>{#if busy}<span class="spinner"></span>{:else}{label}{/if}</button>
   </div>
 </form>
 
@@ -375,6 +375,10 @@
   .note.warn { color: var(--quiet); }
   .go { min-height: 38px; margin-top: 4px; border-radius: 6px; font-weight: 540; font-size: 13px; color: var(--background); background: var(--ink); display: inline-flex; align-items: center; justify-content: center; }
   .go:enabled:hover { background: var(--quiet); }
+  .go.buy:enabled { background: color-mix(in srgb, var(--good, #5fd3a1) 82%, var(--dim)); color: #0c2216; }
+  .go.buy:enabled:hover { background: color-mix(in srgb, var(--good, #5fd3a1) 90%, var(--dim)); }
+  .go.sell:enabled { background: color-mix(in srgb, var(--danger, #e5675d) 65%, var(--dim)); color: #2b0d0d; }
+  .go.sell:enabled:hover { background: color-mix(in srgb, var(--danger, #e5675d) 75%, var(--dim)); }
   .go:disabled { background: var(--selected); color: var(--dim); opacity: 1; }
   .spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
