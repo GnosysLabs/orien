@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite';
-import { existsSync, renameSync } from 'node:fs';
+import { existsSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import base from './vite.config.ts';
 
@@ -15,8 +15,15 @@ export default defineConfig(async env => {
       {
         name: 'v1-addon-names',
         closeBundle() {
-          const css = resolve(outDir, 'orien-wallet-frontend.css');
-          if (existsSync(css)) renameSync(css, resolve(outDir, 'v2-addons.css'));
+          // The stylesheet lands under v1-assets with a hash; the old page
+          // loads it as v2-addons.css. Keep only the newest one.
+          const dir = resolve(outDir, 'v1-assets');
+          const sheets = existsSync(dir) ? readdirSync(dir).filter(n => /^orien-wallet-frontend.*\.css$/.test(n))
+            .map(n => resolve(dir, n)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs) : [];
+          const plain = resolve(outDir, 'orien-wallet-frontend.css');
+          if (existsSync(plain)) sheets.unshift(plain);
+          if (sheets[0]) renameSync(sheets[0], resolve(outDir, 'v2-addons.css'));
+          for (const old of sheets.slice(1)) rmSync(old, { force: true });
         },
       },
     ],

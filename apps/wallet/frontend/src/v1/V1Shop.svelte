@@ -6,6 +6,7 @@
   import { Display, setDisplay } from '../preferences.svelte';
   import { FeedMemory, FeedState, setFeed } from '../features/community/feed.svelte';
   import Shop from '../features/community/Shop.svelte';
+  import { setupRobots } from '../services/robots';
   import type { CommunityClient, CommunityRequest, Look, Person, Results } from '../services/community';
 
   let { gift = undefined, language = 'en', close }: {
@@ -16,6 +17,7 @@
 
   const display = new Display({ language });
   setDisplay(display);
+  onDestroy(setupRobots());
   const { t } = display;
   const invoke = (cmd: string, args?: object) => (globalThis as any).__TAURI__.core.invoke(cmd, args);
   const raw = async (method: string, path: string, body: unknown = null) => {

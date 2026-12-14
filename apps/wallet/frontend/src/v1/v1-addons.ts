@@ -2,8 +2,10 @@
 // script (v2-addons.js) and loaded by ui/index.html before the old app's own
 // script, so the 1.x UI can draw the same items without becoming Wallet 2.0.
 import './v1-addons.css';
+import './shop-base.css';
 import { mount, unmount } from 'svelte';
 import V1Shop from './V1Shop.svelte';
+import Hosted from './Hosted.svelte';
 import Emblem from '../features/looks/Emblem.svelte';
 import Effect from '../features/looks/Effect.svelte';
 import Rain from '../features/looks/Rain.svelte';
@@ -75,23 +77,28 @@ export function rainHtml() {
   return '<span class="v1-rain" data-v1-rain></span>';
 }
 
+const language = () => document.documentElement.lang || 'en';
+const place = (target: HTMLElement, piece: any, props: Record<string, unknown>) => {
+  try { mount(Hosted, { target, props: { piece, props, language: language() } }); } catch (e) { console.warn('look piece', e); }
+};
+
 /** Mount the animated pieces in a freshly rendered piece of the 1.x UI. */
 export function hydrate(root: ParentNode = document) {
   for (const el of root.querySelectorAll<HTMLElement>('[data-v1-emblem]:not([data-v1-mounted])')) {
     const item = byId.get(el.dataset.v1Emblem || '');
     if (!item) continue;
     el.dataset.v1Mounted = '1';
-    mount(Emblem, { target: el, props: { item, size: Number(el.dataset.size) || 15 } });
+    place(el, Emblem, { item, size: Number(el.dataset.size) || 15 });
   }
   for (const el of root.querySelectorAll<HTMLElement>('[data-v1-effect]:not([data-v1-mounted])')) {
     const item = byId.get(el.dataset.v1Effect || '');
     if (!item) continue;
     el.dataset.v1Mounted = '1';
-    mount(Effect, { target: el, props: { item } });
+    place(el, Effect, { item });
   }
   for (const el of root.querySelectorAll<HTMLElement>('[data-v1-rain]:not([data-v1-mounted])')) {
     el.dataset.v1Mounted = '1';
-    mount(Rain, { target: el, props: { cell: 11, under: true } });
+    place(el, Rain, { cell: 11, under: true });
   }
 }
 

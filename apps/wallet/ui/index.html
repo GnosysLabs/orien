@@ -721,6 +721,9 @@
   .asset-picker .pill[aria-pressed="true"] { background: var(--pearl); background-size: 300% 100%;
     color: var(--pearl-ink); border-color: transparent; box-shadow: inset 0 1px 0 #ffffffa0, 0 3px 9px rgba(var(--shade), var(--shade-a)); }
   html[data-base="dark"] body .asset-picker .pill[aria-pressed="true"] { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 3px 9px rgba(var(--shade), var(--shade-a)); }
+  /* On phones the Rays pill joins this row, at the pills' height. */
+  .asset-picker .rays-chip { height: 44px; padding: 0 16px 0 10px; gap: 6px; font-size: 14px; border-radius: 22px; }
+  .asset-picker .rays-chip .rays-sun { width: 22px; height: 22px; }
   .asset-picker .pill[aria-pressed="true"] .sol-mark { filter: drop-shadow(0 1px 1px #21173770); }
   /* Same pill as the currency button beside the eye. */
   .card .asset-menu-toggle { display: inline-flex; align-items: center; align-self: center; gap: 4px; height: 28px; padding: 0 9px 0 11px; border: 0; border-radius: 14px;
@@ -1332,6 +1335,8 @@
   body.phone .home-left { gap: 10px; }
   body.phone .home-left .wallet-chip { height: 44px; padding: 0 14px; border-radius: 22px; }
   .me-face { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
+  /* A shop frame's glow reaches past the face: room for it inside the screen's edge. */
+  body.phone .me-face:has(.look-frame) { margin-right: 10px; }
   .me-face .avatar { transition: box-shadow .15s; }
   @media (hover: hover) { .me-face:hover .avatar { box-shadow: 0 0 0 2px var(--line); } }
   .account .avatar { position: relative; overflow: hidden; width: 32px; height: 32px; border-radius: 50%;
@@ -1946,6 +1951,9 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (hover: hover) { .rm-name:hover { text-decoration: underline; } }
   .rm-head time { flex: none; font-size: 11px; color: var(--faint); }
+  /* A shop-styled name keeps its room; the badges give way first. */
+  .rm-head .rm-name { flex-shrink: 0; max-width: 62%; }
+  .rm-head .badges { min-width: 0; overflow: hidden; }
   .rm-body { margin-top: 2px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
   .rm-msg.cont .rm-body { margin-top: 0; }
   /* A video or a link's preview in a chat message: no wider than a
@@ -7430,6 +7438,8 @@
   const android = /Android/i.test(navigator.userAgent);
   const ios = /iPhone|iPod/.test(navigator.userAgent) || ipad;
   const phone = ios || android;
+  // Phones: the Rays pill sits on Home beside the ORN and SOL pills, not in the header.
+  if (phone) document.querySelector("#home .asset-picker").append(document.getElementById("rays-chip"));
   // Phones say phone where computers say computer.
   if (phone) {
     document.getElementById("pw-lede").textContent = "A password protects the wallet on this phone. Without it, anyone who gets into this phone's files can spend from it. You will type it each time you send.";
@@ -18538,7 +18548,7 @@
   }
   // ---- Notifications: the website's bell, in the app ----
   const ntNames = (people, others) => {
-    const list = (people || []).map((p) => `<b>${esc(p.name)}</b>`);
+    const list = (people || []).map((p) => `<b data-no-i18n>${lookName(p.name, lookFor(p))}</b>`);
     if (others > 0) list.push(`${others} other${others === 1 ? "" : "s"}`);
     if (list.length <= 1) return list[0] || "Someone";
     return `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
@@ -18564,7 +18574,7 @@
   function ntLine(l) {
     if (l.kind === "network") return `<b>Orien Network</b> posted about you: <b>${esc(EYEBROWS[l.post_kind] || "news")}</b>`;
     // A tip names one person: each tip is its own line.
-    if (l.kind === "tip") return `<b>${esc(l.name || "Someone")}</b> tipped you ${cmOrn(l.orn)} ORN for your post`;
+    if (l.kind === "tip") return `<b data-no-i18n>${l.name ? lookName(l.name, lookFor(l)) : "Someone"}</b> tipped you ${cmOrn(l.orn)} ORN for your post`;
     return `${ntNames(l.people, l.others)} ${ntSaid(l)}`;
   }
   function paintNotices() {
@@ -19603,7 +19613,7 @@
       sub.dataset.key = key;
       sub.classList.toggle("rm-here-sub", !!people.length);
       sub.innerHTML = people.length
-        ? `<span class="rm-here-dot"></span><span>${count} here</span><span class="rm-here-faces">${people.slice(0, 3).map((p) => `<span class="rm-here-face">${mkAvatar(p.name, p.picture)}</span>`).join("")}</span>`
+        ? `<span class="rm-here-dot"></span><span>${count} here</span><span class="rm-here-faces">${people.slice(0, 3).map((p) => `<span class="rm-here-face">${mkAvatar(p.name, p.picture, p.look, 26)}</span>`).join("")}</span>`
         : "Everyone on Orien Network";
       if (!people.length) hereClose(); else if (hereFor === "all" && !herePop.hidden) hereAll();
       return;
@@ -19617,7 +19627,7 @@
     if (box.dataset.key !== key) {
       box.dataset.key = key;
       box.innerHTML = (phone ? "" : `<button class="rm-here-n" data-here-all><span class="rm-here-dot"></span><span>${count} here</span></button>`)
-        + `<span class="rm-here-faces">${shown.map((p) => `<button class="rm-here-face" data-here="${p.id}" aria-label="${esc(p.name)}">${mkAvatar(p.name, p.picture)}</button>`).join("")}`
+        + `<span class="rm-here-faces">${shown.map((p) => `<button class="rm-here-face" data-here="${p.id}" aria-label="${esc(p.name)}">${mkAvatar(p.name, p.picture, p.look, 26)}</button>`).join("")}`
         + (more > 0 ? `<button class="rm-here-more" data-here-all aria-label="${count} here">+${more}</button>` : "") + "</span>";
     }
     box.hidden = false;
@@ -24084,11 +24094,14 @@
       gift,
       language: document.documentElement.lang || "en",
       onClose: (worn) => {
-        if (cm.you) {
-          cm.you.look = worn;
-          if (board.me) board.me.look = worn;
-          rememberLook(lookKey("id", cm.you.id), worn);
-          rememberLook(lookKey("name", cm.you.name), worn);
+        // Opened from home, Community may not have loaded yet: the signed-in
+        // account is board.me then.
+        if (cm.you) cm.you.look = worn;
+        if (board.me) board.me.look = worn;
+        const who = cm.you || board.me;
+        if (who) {
+          rememberLook(lookKey("id", who.id), worn);
+          rememberLook(lookKey("name", who.name), worn);
         }
         renderBoardBar();
         paintProfileFace();
