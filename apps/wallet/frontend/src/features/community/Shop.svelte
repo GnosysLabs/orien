@@ -1,7 +1,9 @@
 <script lang="ts">
   // The Rays shop. Everything can be tried on first: pick items across the
   // tabs and the preview shows them together on your post, a chat message
-  // and your mini profile. Buying wears them; owned items wear for free.
+  // and your mini profile. Only a click tries an item on (hovering doesn't);
+  // it stays on until another is picked or it's clicked again. Buying wears
+  // them; owned items wear for free.
   import Gift from '@lucide/svelte/icons/gift';
   import X from '@lucide/svelte/icons/x';
   import Ray from '../../components/Ray.svelte';
@@ -23,7 +25,6 @@
   let tab = $state<Slot | 'all'>('all');
   // What is being tried on, by slot: an item, or null for nothing there.
   let trying = $state<Partial<Record<Slot, string | null>>>({});
-  let hovering = $state<string>();
   let asking = $state(false);
   let name = $state('');
   let finding = $state(false);
@@ -55,7 +56,6 @@
   const who = $derived(gift ?? (f.you ? { ...f.you, banner } : undefined));
   const base = $derived(gift ? gift.look ?? null : shop?.worn ?? null);
   const look = $derived(wear(base, trying));
-  const preview = $derived(hovering ? wear(look, { [byId.get(hovering)!.slot]: hovering }) : look);
   const owns = (id: string) => !gift && !!sold.get(id)?.owned;
   const changes = $derived(slots.map(s => s.slot)
     .filter(slot => slot in trying && (look[slot] ?? null) !== (base?.[slot] ?? null))
@@ -162,8 +162,7 @@
       <div class="grid">
         {#each group.items as item (item.id)}
           {@const on = (look[item.slot] ?? null) === item.id}
-          <button class="cell" aria-pressed={on} onclick={() => pick(item)}
-            onpointerenter={() => hovering = item.id} onpointerleave={() => { if (hovering === item.id) hovering = undefined; }}>
+          <button class="cell" aria-pressed={on} onclick={() => pick(item)}>
             <span class="sample">
               {#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}
             </span>
@@ -178,8 +177,8 @@
 
   <aside>
     {#if who}
-      {@const bubble = bubbleOf(preview)}
-      {@const sign = emblemOf(preview)}
+      {@const bubble = bubbleOf(look)}
+      {@const sign = emblemOf(look)}
       <div class="title">
         <h3>{gift ? 'On ' + gift.name : 'Trying on'}</h3>
         <div class="grow"></div>
@@ -192,23 +191,23 @@
         <div class="stage" class:party={party > 0}>
           <section class="post">
             <div class="line">
-              <Avatar name={who.name} file={who.picture} look={preview} load={f.picture} size={35}/>
-              <span class="name crop" use:named={preview.name}>{who.name}</span>
+              <Avatar name={who.name} file={who.picture} {look} load={f.picture} size={35}/>
+              <span class="name crop" use:named={look.name}>{who.name}</span>
               <time class="muted">now</time>
             </div>
             <p>Seven days of mining without missing a checkpoint. ☀️</p>
           </section>
           <section class="chat">
-            <Avatar name={who.name} file={who.picture} look={preview} load={f.picture} size={28}/>
+            <Avatar name={who.name} file={who.picture} {look} load={f.picture} size={28}/>
             <div>
-              <div class="byline" use:named={preview.name}>{who.name}</div>
+              <div class="byline" use:named={look.name}>{who.name}</div>
               <div class="bubble {bubble?.class ?? ''}" style={bubble?.style}>gm everyone, look what I found in the shop</div>
             </div>
           </section>
           <section class="mini">
             <div class="cover">{#if who.banner}<Picture file={who.banner} load={f.picture}/>{/if}</div>
-            <div class="face look-seat"><Avatar name={who.name} file={who.picture} look={preview} load={f.picture} size={58}/></div>
-            <h2><span use:named={preview.name}>{who.name}</span>{#if sign}<Emblem item={sign} size={20}/>{/if}</h2>
+            <div class="face look-seat"><Avatar name={who.name} file={who.picture} {look} load={f.picture} size={58}/></div>
+            <h2><span use:named={look.name}>{who.name}</span>{#if sign}<Emblem item={sign} size={20}/>{/if}</h2>
             {#if sign}<small>{sign.label} · {sign.dates}</small>{/if}
           </section>
           {#if party}<div class="burst" aria-hidden="true">{#each Array(10) as _, i}<i style:--a="{i * 36}deg"><Ray size={14}/></i>{/each}</div>{/if}
