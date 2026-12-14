@@ -45,7 +45,8 @@
   const maxOrder = $derived(book?.maxOrderSol ?? '0');
   const have = (text: string | null) => { const n = Number((text ?? '').replace(/,/g, '')); return Number.isFinite(n) && n > 0 ? n : 0; };
   const ornHeld = $derived(have(ornBalance));
-  const solHeld = $derived(have(solBalance));
+  // The wallet's SOL: from its asset list, or read with the book when the list hasn't loaded.
+  const solHeld = $derived(have(solBalance) || have(book?.ownSol ?? null));
 
   // ---- Prices ----
   const typedPrice = $derived(parseFloat(priceText.replace(/,/g, '')));
@@ -319,14 +320,15 @@
       <div class="field total"><span>{t('Total (SOL)')}</span><output>{limitSol ? plainNumber(Number(limitSol), 6) : '0'}</output></div>
     {/if}
 
-    <div class="share" class:off={!open}>
-      <span>{heldNote}</span>
+    <div class="share" class:off={!open} class:sell={!buying}>
       <div class="steps" role="group" aria-label={t('Max')}>
-        {#each [25, 50, 75, 100] as step}
-          <button type="button" disabled={!open} aria-pressed={percent === step} aria-label={step + '%'}
-            onclick={() => apply(step)}>{step === 100 ? t('Max') : step + '%'}</button>
+        <span class="line" aria-hidden="true"><span style:width={(percent ?? 0) + '%'}></span></span>
+        {#each [0, 25, 50, 75, 100] as step}
+          <button type="button" disabled={!open} class:on={step <= (percent ?? 0)} aria-pressed={percent === step} aria-label={step + '%'}
+            onclick={() => apply(step)}><i></i><span>{step + '%'}</span></button>
         {/each}
       </div>
+      {#if heldNote}<span class="of">{heldNote}</span>{/if}
     </div>
 
     <div class="status" class:warn={status.warn}>
@@ -362,12 +364,20 @@
   .hint { margin: 0; padding: 0 0 8px; font-size: 11.5px; color: var(--dim); text-align: right; }
   .share { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; min-height: 40px; border-top: 1px solid var(--divider); font-size: 12px; color: var(--dim); }
   .share.off { opacity: .45; }
-  .steps { display: flex; justify-content: space-between; gap: 12px; flex: none; }
-  .steps button { white-space: nowrap; }
-  .share > span { min-width: 0; overflow-wrap: anywhere; }
-  .steps button { font-size: 12px; font-weight: 490; color: var(--quiet); }
-  .steps button:enabled:hover, .steps button[aria-pressed=true] { color: var(--ink); }
+  /* As 1.x: five circles on a line, filled up to the share chosen. */
+  .steps { position: relative; display: flex; justify-content: space-between; margin: 4px 0 2px; }
+  .steps .line { position: absolute; left: 17px; right: 17px; top: 6px; height: 3px; border-radius: 2px; background: var(--stroke); }
+  .steps .line span { display: block; height: 100%; border-radius: inherit; background: var(--good); transition: width .15s ease; }
+  .steps button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; width: 34px; padding: 0;
+    font-size: 11px; font-variant-numeric: tabular-nums; color: var(--quiet); white-space: nowrap; }
+  .steps button i { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--stroke); background: var(--background); transition: border-color .15s, background .15s; }
+  .steps button:enabled:hover, .steps button.on { color: var(--ink); }
+  .steps button:enabled:hover i { border-color: var(--good); }
+  .steps button.on i { border-color: var(--good); background: var(--good); }
+  .share.sell .steps .line span, .share.sell .steps button.on i { background: var(--danger, #e5675d); }
+  .share.sell .steps button.on i, .share.sell .steps button:enabled:hover i { border-color: var(--danger, #e5675d); }
   .steps button:disabled { cursor: default; opacity: 1; }
+  .share .of { text-align: center; font-size: 11.5px; color: var(--quiet); font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
   .status { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; border-top: 1px solid var(--divider); font-size: 12.5px; font-weight: 500; }
   .status.warn { color: var(--danger, #e5675d); }
   .status .val { color: var(--dim); font-weight: 440; }

@@ -11,6 +11,8 @@ export interface Book {
   open: boolean; signedIn: boolean; solUsd: number | null; maxOrderSol: string; minPartSol: string;
   /** What a take or a buy order needs from the wallet's SOL besides the ORN's price. */
   takeExtraSol?: string | null; orderExtraSol?: string | null;
+  /** This wallet's own Solana balance, read with the book. */
+  ownSol?: string | null;
   fillerReady: boolean; offers: Offer[];
 }
 /** A standing sell offer on the book. `price` is SOL for one ORN. */

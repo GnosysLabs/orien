@@ -388,6 +388,9 @@ pub struct Book {
     /// wallet's Solana balance besides the SOL for the ORN.
     take_extra_sol: Option<String>,
     order_extra_sol: Option<String>,
+    /// This wallet's own Solana balance, read here too so the ticket never
+    /// waits on the wallet's asset list to know what it can spend.
+    own_sol: Option<String>,
     filler_ready: bool,
     offers: Vec<Offer>,
     #[serde(skip)]
@@ -429,6 +432,7 @@ fn read_book(session: &Session, owner: &str) -> Result<Book> {
         min_part_sol: exchange::show_sol(orien_swap::book::MIN_PART),
         take_extra_sol: None,
         order_extra_sol: None,
+        own_sol: None,
         filler_ready: filler.is_some(),
         offers,
         filler,
@@ -452,11 +456,16 @@ fn extras() -> (Option<u64>, Option<u64>) {
 #[tauri::command]
 pub async fn exchange_book(app: AppHandle, generation: u64, owner: String) -> Result<Book> {
     run(app, generation, move |app| {
-        payments::current(app, generation, &owner)?;
+        let profile = payments::current(app, generation, &owner)?;
         let mut book = read_book(&Session(Network::new(app).map_err(str::to_string)?), &owner)?;
         let (take, order) = extras();
         book.take_extra_sol = take.map(exchange::show_sol);
         book.order_extra_sol = order.map(exchange::show_sol);
+        book.own_sol = profile
+            .solana_address()
+            .and_then(|a| solana::address(&a).ok())
+            .and_then(|key| exchange::solana_for(exchange::cluster()).balance(&key).ok())
+            .map(exchange::show_sol);
         Ok(book)
     })
     .await
