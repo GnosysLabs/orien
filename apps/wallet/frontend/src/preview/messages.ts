@@ -6,12 +6,12 @@ import { chatKey, type Action, type Chat, type Envelope, type Group, type Result
 // Entirely in memory. The preview has no native messaging commands or network access.
 export function sampleMessenger(): Messenger & { sharePost(post: Post, body: string): number } {
   const copy = <T,>(value: T): T => value == null ? value : JSON.parse(JSON.stringify(value));
-  const me = { id: 1, name: 'rowan', verified: true, banned: false, moderator: true, admin: true, look: { name: 'name-mint', frame: 'frame-mint', emblem: 'sign-sagittarius' } };
+  const me = { id: 1, name: 'rowan', verified: true, banned: false, moderator: true, admin: true, look: { name: 'name-mint', frame: 'frame-mint', emblem: 'sign-sagittarius', bubble: 'bubble-data-rain' } };
   const people: Person[] = ['mira', 'alex_m', 'river', 'jules', 'jonah', 'liam', 'lena'].map((name, index) => ({ name, id: index + 2 }));
   // A few looks from the Rays shop, so chats show frames, name colours and bubbles.
   people[0]!.look = { name: 'name-aurora', font: 'font-orbitron', frame: 'frame-eclipse', bubble: 'bubble-sweep', emblem: 'sign-leo' };
   people[1]!.look = { name: 'name-neon-pink', font: 'font-pacifico', size: 'size-larger', frame: 'frame-halo', bubble: 'bubble-rainbow', emblem: 'sign-aquarius' };
-  people[3]!.look = { name: 'name-lagoon', frame: 'frame-hexagon', bubble: 'bubble-lagoon' };
+  people[3]!.look = { name: 'name-lagoon', frame: 'frame-hexagon', bubble: 'bubble-data-rain' };
   people[4]!.look = { name: 'name-gold-leaf', font: 'font-cinzel', frame: 'frame-black-hole', bubble: 'bubble-galaxy', emblem: 'planet-saturn' };
   let next = 10;
   const now = Math.floor(Date.now() / 1000);
@@ -30,6 +30,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     { ...message(me, 1, ''), gif: squareGif },
   ] };
   room.messages[1]!.earned = 2;
+  (globalThis as any).__incoming = () => room.messages.push(message(people[3]!, 0, 'Am I cool now? Haha'));
   const inbox: Inbox = { roomRead: 0, name: me.name, me: me.id, room, conversations: [], groups: [] };
   const threads = new Map<string, Thread>([['room', room]]);
   function direct(person: Person, messages: Message[], unread = false) {
