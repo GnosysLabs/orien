@@ -43,7 +43,19 @@
     return list;
   }, [] as { slot: Slot; group: string; price: number; items: Item[] }[]));
 
-  const who = $derived(gift ?? f.you);
+  // The board's own face carries no banner, so read it from your profile for
+  // the mini profile preview. A gift's person came from their profile already.
+  let yourBanner = $state<string | null>(null);
+  $effect(() => {
+    const name = f.you?.name;
+    if (!name) return;
+    let live = true;
+    f.call({ kind: 'profile', name })
+      .then(profile => { if (live) yourBanner = profile.account.banner ?? null; })
+      .catch(() => {});
+    return () => { live = false; };
+  });
+  const who = $derived(gift ?? (f.you && { ...f.you, banner: f.you.banner ?? yourBanner }));
   const base = $derived(gift ? gift.look ?? null : shop?.worn ?? null);
   const look = $derived(wear(base, trying));
   const preview = $derived(hovering ? wear(look, { [byId.get(hovering)!.slot]: hovering }) : look);
