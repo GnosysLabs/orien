@@ -290,6 +290,7 @@ pub fn me(dir: &Path) -> Result<Option<Value>, String> {
                 "id": account["id"],
                 "name": account["name"],
                 "picture": account["picture"],
+                "look": account["look"],
                 "bio": account["bio"],
                 "banner": account["banner"],
                 "contact": account["contact"],
@@ -1011,8 +1012,16 @@ pub fn listings(dir: &Path, category: &str, text: &str, offset: u32) -> Result<V
 /// A signed-in Market call for the Market screens: listings, messages and
 /// reports only, so the page can't reach anything else with the cookie.
 pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
+    let number = |prefix: &str| path.strip_prefix(prefix).is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
+    // The Rays shop and cash-out, exactly the calls the shop makes. The
+    // Market checks every item, price and wallet again on its side.
+    let shop = (path == "/me/shop" && method == "GET")
+        || (number("/me/shop/gift/") && method == "GET")
+        || (matches!(path, "/me/shop/buy" | "/me/shop/wear" | "/me/shop/orn" | "/me/rays/cashout") && method == "POST")
+        || (number("/me/shop/orn/") && method == "POST");
     if ((path == "/me/referrals" || path == "/me/wheel") && matches!(method, "GET" | "POST"))
         || (path == "/me/rays" && method == "GET")
+        || shop
         || (path == "/me/wallet/sol-devnet" && method == "DELETE")
     {
         if load(dir).cookie.is_none() {

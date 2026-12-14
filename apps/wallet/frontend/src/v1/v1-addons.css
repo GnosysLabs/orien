@@ -1,0 +1,27 @@
+@import '../features/looks/looks.css';
+
+/* The old app's light themes need the same ink-darkening as 2.0's light
+   themes, or a pale bought colour disappears on white. */
+:is(html[data-theme="daylight"], html[data-base="light"]) .look-name { filter: brightness(.62) saturate(1.5); }
+:is(html[data-theme="daylight"], html[data-base="light"]) .v1-emblem .emblem { filter: brightness(.62) saturate(1.5) !important; }
+.v1-emblem { display: inline-flex; flex: none; vertical-align: middle; margin-inline-start: .3em; line-height: 0; }
+.v1-effect { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; border-radius: inherit; container-type: size; }
+.v1-rain { position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit; }
+.v1-rain canvas { border-radius: inherit; }
+/* Shaped frames replace the old circular seat/ring around a face. */
+.look-frame { vertical-align: middle; }
+.look-frame > .face, .look-frame > .avatar { display: grid; }
+.look-frame .robot, .look-frame img { max-width: 100%; }
+.look-frame.look-hex, .look-frame.look-notch, .look-frame.look-octagon,
+.look-frame.look-diamond, .look-frame.look-shield, .look-frame.look-seal,
+.look-frame.look-hexprism { border-radius: 0 !important; box-shadow: none !important; }
+.look-frame.look-hex > *, .look-frame.look-notch > *, .look-frame.look-octagon > *,
+.look-frame.look-diamond > *, .look-frame.look-shield > *, .look-frame.look-seal > *,
+.look-frame.look-hexprism > * { border-radius: 0 !important; box-shadow: none !important; }
+/* Skins on the old chat's bubbles, including the outgoing one. */
+.bubble.look-bubble, .bubble.look-bubble.mine { background: var(--skin); box-shadow: var(--skin-edge, none); }
+.rm-body.look-bubble { background: var(--skin); box-shadow: var(--skin-edge, none); border-radius: 4px 14px 14px 14px; padding: 7px 11px; }
+.rm-body.look-bubble .v1-rain { z-index: -1; }
+.rm-body.look-bubble > :not(.v1-rain) { position: relative; z-index: 1; }
+/* The shop's own dialog uses 2.0's names for the old app's colours. */
+.v1-addon-host { position: relative; z-index: 10000; }

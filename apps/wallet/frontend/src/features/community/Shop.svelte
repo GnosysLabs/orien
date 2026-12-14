@@ -28,7 +28,7 @@
   import { haptic, phone } from '../../platform.ts';
   import { tick } from 'svelte';
 
-  let { narrow = false }: { narrow?: boolean } = $props();
+  let { narrow = false, phoneLayout = phone }: { narrow?: boolean; phoneLayout?: boolean } = $props();
   const f = feed();
   const { t, tr, format, join, lookName, settings } = display();
   const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
@@ -214,7 +214,7 @@
 </script>
 
 <div class="shop" class:narrow bind:this={shopRoot}>
-  {#if phone}
+  {#if phoneLayout}
     <div class="phone-tabs" role="tablist" aria-label={t('Rays shop')}>
       <button role="tab" aria-selected={phoneTab === 'browse'} onclick={() => showPhoneTab('browse')}>{t('Browse')}</button>
       <button role="tab" aria-selected={phoneTab === 'try'} onclick={() => showPhoneTab('try')}>
@@ -222,7 +222,7 @@
       </button>
     </div>
   {/if}
-  <main class:phone-hidden={phone && phoneTab !== 'browse'}>
+  <main class:phone-hidden={phoneLayout && phoneTab !== 'browse'}>
     <div class="band">
       <div class="balance">
         <Ray size={28}/>
@@ -336,7 +336,7 @@
     {/each}
   </main>
 
-  <aside class:phone-hidden={phone && phoneTab !== 'try'}>
+  <aside class:phone-hidden={phoneLayout && phoneTab !== 'try'}>
     {#if who}
       {@const bubble = bubbleOf(look)}
       {@const sign = emblemOf(look)}
