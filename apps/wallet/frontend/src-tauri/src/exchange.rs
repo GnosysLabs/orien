@@ -234,8 +234,8 @@ pub struct KeptOrder {
     /// after it (a payment already on its way) goes back for a while yet.
     #[serde(default)]
     pub cancelled_at: Option<u64>,
-    /// Buyer, book order: when Solana (its time) first answered that the
-    /// order's account is gone, and when last. One answer isn't believed:
+    /// Book order (the buyer's, or the one a sale is into): when Solana (its
+    /// time) first answered that the order's account is gone, and when last. One answer isn't believed:
     /// a service behind the others can say so of a live order.
     #[serde(default)]
     pub gone_seen: Option<(i64, i64)>,
@@ -1084,6 +1084,37 @@ fn book_stopped(order: &KeptOrder, why: &str) -> OrderStage {
     }
 }
 
+/// A book order Solana says is gone: how it closed and what was bought,
+/// as the Market says. `gone`: known gone for sure (this wallet's own
+/// cancel landed); otherwise Solana's word alone is believed only once two
+/// reads agree. While the Market is still deciding a part: next time.
+fn closed_book(env: &Env, order: &mut KeptOrder, t: i64, gone: bool) {
+    let state = order.server_id.and_then(|sid| {
+        let mine = env.market.my_book_orders().ok()?;
+        let found = mine["orders"].as_array()?.iter().find(|o| o["id"].as_i64() == Some(sid))?.clone();
+        if let Some(left) = found["orn_left"].as_u64() {
+            order.orn_left = Some(left);
+        }
+        found["state"].as_str().map(str::to_string)
+    });
+    if !gone && !matches!(state.as_deref(), Some("done" | "expired" | "cancelled")) && !gone_confirmed(order, t) {
+        return;
+    }
+    order.stage = match state.as_deref() {
+        Some("done") => {
+            order.orn_left = Some(0);
+            OrderStage::Done
+        }
+        Some("expired") => book_stopped(order, "order expired"),
+        Some("cancelled") => book_stopped(order, "cancelled"),
+        // The Market hasn't seen it close yet, or is deciding a part.
+        Some(_) => return,
+        None if order.expiry > 0 && t >= order.expiry => book_stopped(order, "order expired"),
+        None if order.orn_left == Some(0) => OrderStage::Done,
+        None => book_stopped(order, "cancelled"),
+    };
+}
+
 fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> {
     let sol = env.sol;
     let program = solana::address(&order.program).map_err(|e| e.to_string())?;
@@ -1204,34 +1235,7 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                     Ok(())
                 }
                 None => {
-                    // Closed on Solana: the Market says how.
-                    let state = order.server_id.and_then(|sid| {
-                        let mine = env.market.my_book_orders().ok()?;
-                        let found = mine["orders"].as_array()?.iter().find(|o| o["id"].as_i64() == Some(sid))?.clone();
-                        if let Some(left) = found["orn_left"].as_u64() {
-                            order.orn_left = Some(left);
-                        }
-                        found["state"].as_str().map(str::to_string)
-                    });
-                    let t = sol.time().unwrap_or(0);
-                    // Without the Market's word, Solana's alone: believed
-                    // only once two reads agree.
-                    if !matches!(state.as_deref(), Some("done" | "expired" | "cancelled")) && !gone_confirmed(order, t) {
-                        return Ok(());
-                    }
-                    order.stage = match state.as_deref() {
-                        Some("done") => {
-                            order.orn_left = Some(0);
-                            OrderStage::Done
-                        }
-                        Some("expired") => book_stopped(order, "order expired"),
-                        Some("cancelled") => book_stopped(order, "cancelled"),
-                        // The Market hasn't seen it close yet: next time.
-                        Some(_) => return Ok(()),
-                        None if order.expiry > 0 && t >= order.expiry => book_stopped(order, "order expired"),
-                        None if order.orn_left == Some(0) => OrderStage::Done,
-                        None => book_stopped(order, "cancelled"),
-                    };
+                    closed_book(env, order, sol.time().unwrap_or(0), false);
                     Ok(())
                 }
             }
@@ -1241,10 +1245,10 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
             let t = sol.time().map_err(|e| e.to_string())?;
             if sol.book(&program, &order_pk).map_err(|e| e.to_string())?.is_none() {
                 // Gone only once the cancel landed, or two reads agree.
+                // How it closed (this cancel, or by itself just before it,
+                // or fully bought) and what was bought: the Market says.
                 let landed = order.sent.as_ref().is_some_and(|(sig, _)| sol.transaction_status(sig).ok().flatten().is_some_and(|s| s.error.is_none()));
-                if landed || gone_confirmed(order, t) {
-                    order.stage = book_stopped(order, "cancelled");
-                }
+                closed_book(env, order, t, landed);
                 return Ok(());
             }
             order.gone_seen = None;
@@ -1306,11 +1310,17 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                 order.lock_from = next;
                 return Ok(());
             }
+            let t = sol.time().map_err(|e| e.to_string())?;
             let Some(acct) = sol.book(&program, &order_pk).map_err(|e| e.to_string())? else {
-                order.stage = OrderStage::Cancelled { why: "that buy order closed before your ORN were locked".into() };
+                // While this part is held the order can't close: one such
+                // read is a service behind the others. Two 30 s apart are
+                // believed.
+                if gone_confirmed(order, t) {
+                    order.stage = OrderStage::Cancelled { why: "that buy order closed before your ORN were locked".into() };
+                }
                 return Ok(());
             };
-            let t = sol.time().map_err(|e| e.to_string())?;
+            order.gone_seen = None;
             let Some(part) = acct.parts.iter().find(|p| p.index == index) else {
                 if acct.used & (1u64 << index) != 0 || now() > order.created + 300 {
                     order.stage = OrderStage::Cancelled { why: "your part of the order lapsed before your ORN were locked".into() };

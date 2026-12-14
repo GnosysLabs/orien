@@ -1609,3 +1609,68 @@ fn a_closing_order_waits_for_the_markets_final_word() {
     step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
     assert_eq!(only(&dir).stage, OrderStage::Done);
 }
+
+#[test]
+fn a_sale_drops_only_when_two_reads_30_s_apart_say_its_order_is_gone() {
+    let dir = folder("sell-gone");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let buyer_orien = Hash32([0xab; 32]).to_string();
+    let book_key = [51u8; 32];
+    let seller_pay = [52u8; 32];
+    chain.pay(&seller_pay, 1);
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    let sample = serde_json::from_value::<KeptOrder>(serde_json::json!({
+        "id": "x", "role": "Buyer", "stage": "Open", "cluster": "mainnet", "program": "x", "order_pubkey": "x",
+        "orn": ORN, "lamports": 100_000_000u64, "hash": vec![0x11u8; 32], "buyer_orien": buyer_orien,
+        "buyer_sol": b58(&[1; 32]), "expiry": 1_900_000_000i64, "max_fill_window": 18_000, "created": 0, "book": true })).unwrap();
+    chain.pay(&[1; 32], 1);
+    chain.set_book(&book_key, book_bytes(&sample, ORN, &[]));
+    *market.part.lock().unwrap() = serde_json::json!({ "id": 3, "hash": hex::encode([0x44u8; 32]), "lamports": 50_000_000u64, "index": 1 });
+    let orien = FakeOrien::new(false);
+    fill_book_order(&env, &orien, &owner, Path::new("test.wallet"), 12, &b58(&book_key), ORN / 2, &buyer_orien, None, &b58(&seller_pay)).unwrap();
+    // One read says the order is gone while the part is held: not believed.
+    chain.0.lock().unwrap().accounts.remove(&b58(&book_key));
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    step_all(&env, &orien, &owner, Path::new("test.wallet")).unwrap();
+    assert!(!matches!(only(&dir).stage, OrderStage::Cancelled { .. }), "one read isn't believed");
+    assert!(market.posted.lock().unwrap().is_empty(), "nothing given up");
+    // Thirty seconds on, still gone: the sale is dropped and the part freed.
+    chain.0.lock().unwrap().time += 31;
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    step_all(&env, &orien, &owner, Path::new("test.wallet")).unwrap();
+    assert!(matches!(only(&dir).stage, OrderStage::Cancelled { .. }));
+}
+
+#[test]
+fn cancel_on_an_order_that_closed_by_itself_says_how_it_closed() {
+    let dir = folder("cancel-done");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let mine = serde_json::from_value::<KeptOrder>(serde_json::json!({
+        "id": "b3", "role": "Buyer", "stage": "Open", "cluster": "mainnet", "program": program(), "order_pubkey": b58(&[43u8; 32]),
+        "orn": ORN, "lamports": 100_000_000u64, "hash": vec![0x11u8; 32], "buyer_orien": Hash32([0xab; 32]).to_string(),
+        "buyer_sol": b58(&[1; 32]), "expiry": 1_900_000_000i64, "max_fill_window": 18_000, "created": 0, "book": true,
+        "owner": owner, "server_id": 6, "orn_left": ORN, "authority_key": hex::encode([9u8; 32]) })).unwrap();
+    change(&dir, |all| {
+        all.push(mine.clone());
+        Ok(())
+    })
+    .unwrap();
+    // Fully bought a moment ago: the order closed by itself, then Cancel was pressed.
+    *market.mine.lock().unwrap() = serde_json::json!({ "orders": [{ "id": 6, "state": "done", "orn_left": 0 }], "parts": [] });
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    cancel_buy_order(&env, "b3").unwrap();
+    chain.0.lock().unwrap().time += 31;
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(only(&dir).stage, OrderStage::Done, "bought, not 'cancelled'");
+    assert_eq!(only(&dir).orn_left, Some(0));
+}
