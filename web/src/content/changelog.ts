@@ -28,6 +28,17 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-14',
     products: ['wallet', 'marketplace'],
+    version: '2.0.2',
+    title: 'Orien Wallet 2.0.2',
+    changes: [
+      'Windows no longer uses Windows Hello. The wallet opens straight in and only asks for your wallet password, as in 1.x. Existing wallets open as before.',
+      'Community: the feed and the dividing lines on every main screen run edge to edge, and image captions sit in their own chat bubble.',
+      'The mini profile card opens complete, without an empty box.',
+    ],
+  },
+  {
+    date: '2026-12-14',
+    products: ['wallet', 'marketplace'],
     version: '2.0.0',
     title: 'Orien Wallet 2.0',
     changes: [
