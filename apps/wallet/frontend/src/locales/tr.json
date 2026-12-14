@@ -268,6 +268,7 @@
   "Sell offer posted. It waits on the book until someone buys it.": "Satış teklifi yayınlandı. Biri satın alana kadar defterde bekler.",
   "Buys {0} ORN for {1} SOL": "{0} ORN'u {1} SOL karşılığında alır",
   "Only part of this can be bought right now.": "Şu anda bunun yalnızca bir kısmı satın alınabilir.",
+  "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "Kalan SOL, Solana'nın depozitosunu ve ücretlerini öder. Çoğu geri gelir.",
   "Checking the sell offers…": "Satış teklifleri kontrol ediliyor…",
   "No sell offer fits this amount": "Bu miktara uyan satış teklifi yok",
   "Took {0} of {1} offers so far. {2}": "{1} tekliften {0} tanesi alındı. {2}",

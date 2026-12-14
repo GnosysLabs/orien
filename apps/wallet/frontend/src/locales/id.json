@@ -268,6 +268,7 @@
   "Sell offer posted. It waits on the book until someone buys it.": "Penawaran jual terpasang. Penawaran menunggu di buku sampai ada yang membeli.",
   "Buys {0} ORN for {1} SOL": "Membeli {0} ORN seharga {1} SOL",
   "Only part of this can be bought right now.": "Saat ini hanya sebagian yang bisa dibeli.",
+  "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "Sisa SOL Anda membayar deposit dan biaya Solana. Sebagian besar akan kembali.",
   "Checking the sell offers…": "Memeriksa penawaran jual…",
   "No sell offer fits this amount": "Tidak ada penawaran jual yang cocok dengan jumlah ini",
   "Took {0} of {1} offers so far. {2}": "{0} dari {1} penawaran diambil. {2}",

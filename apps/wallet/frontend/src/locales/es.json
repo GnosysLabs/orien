@@ -268,6 +268,7 @@
   "Sell offer posted. It waits on the book until someone buys it.": "Oferta de venta publicada. Espera en el libro hasta que alguien la compre.",
   "Buys {0} ORN for {1} SOL": "Compra {0} ORN por {1} SOL",
   "Only part of this can be bought right now.": "Ahora solo se puede comprar una parte.",
+  "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "El resto de tu SOL paga el depósito y las comisiones de Solana. La mayor parte vuelve.",
   "Checking the sell offers…": "Revisando las ofertas de venta…",
   "No sell offer fits this amount": "Ninguna oferta de venta encaja con esta cantidad",
   "Took {0} of {1} offers so far. {2}": "Se tomaron {0} de {1} ofertas. {2}",

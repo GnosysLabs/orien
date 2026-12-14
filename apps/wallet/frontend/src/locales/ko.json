@@ -268,6 +268,7 @@
   "Sell offer posted. It waits on the book until someone buys it.": "매도 주문을 올렸습니다. 누군가 살 때까지 호가창에서 기다립니다.",
   "Buys {0} ORN for {1} SOL": "{0} ORN을 {1} SOL에 매수",
   "Only part of this can be bought right now.": "지금은 일부만 매수할 수 있습니다.",
+  "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "나머지 SOL은 Solana 보증금과 수수료로 쓰입니다. 대부분은 돌아옵니다.",
   "Checking the sell offers…": "매도 주문 확인 중…",
   "No sell offer fits this amount": "이 수량에 맞는 매도 주문이 없습니다",
   "Took {0} of {1} offers so far. {2}": "{1}개 중 {0}개 주문을 받았습니다. {2}",

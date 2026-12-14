@@ -268,6 +268,7 @@
   "Sell offer posted. It waits on the book until someone buys it.": "बिक्री ऑफ़र पोस्ट हो गया। कोई खरीदने तक यह बुक पर रहेगा।",
   "Buys {0} ORN for {1} SOL": "{1} SOL में {0} ORN खरीदता है",
   "Only part of this can be bought right now.": "अभी इसका केवल एक हिस्सा खरीदा जा सकता है।",
+  "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "आपका बाकी SOL Solana की जमा राशि और शुल्क चुकाता है। इसका ज़्यादातर हिस्सा वापस आता है।",
   "Checking the sell offers…": "बिक्री ऑफ़र जाँचे जा रहे हैं…",
   "No sell offer fits this amount": "कोई बिक्री ऑफ़र इस मात्रा से मेल नहीं खाता",
   "Took {0} of {1} offers so far. {2}": "{1} में से {0} ऑफ़र लिए गए। {2}",

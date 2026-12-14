@@ -268,6 +268,7 @@
   "Sell offer posted. It waits on the book until someone buys it.": "売り注文を出しました。誰かが買うまで板に残ります。",
   "Buys {0} ORN for {1} SOL": "{0} ORN を {1} SOL で購入",
   "Only part of this can be bought right now.": "現時点では一部しか購入できません。",
+  "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "残りの SOL は Solana のデポジットと手数料に使われます。ほとんどは戻ってきます。",
   "Checking the sell offers…": "売り注文を確認しています…",
   "No sell offer fits this amount": "この数量に合う売り注文はありません",
   "Took {0} of {1} offers so far. {2}": "{1} 件中 {0} 件の注文を取りました。{2}",

@@ -676,6 +676,31 @@ pub fn estimate_to_pay(sol: &Solana, lamports: u64) -> Result<u64> {
     Ok(lamports + deposit + minimum + 3 * FEE + (minimum + FEE_KEY_FEES * FEE) + CUSHION)
 }
 
+/// What taking one sell offer needs besides the SOL paid for the ORN: the
+/// lock's deposit, the fees and cushion, and the payment's own fee.
+pub fn take_extras(sol: &Solana) -> Result<u64> {
+    Ok(estimate_to_pay(sol, 0)? + FEE)
+}
+
+/// The most of `amount` lamports a market buy can spend on ORN when the
+/// wallet holds `balance`: each offer taken also needs `extras`. The plan
+/// is made again, smaller, until it fits.
+pub fn fit_plan(offers: &[Ask], amount: u64, limit: Option<u64>, balance: u64, extras: u64) -> (Plan, bool) {
+    let mut spend = amount;
+    let mut plan = plan(offers, By::Sol, spend, limit);
+    let mut fitted = false;
+    for _ in 0..12 {
+        let need = plan.lamports + extras * plan.parts.len() as u64;
+        if need <= balance || plan.parts.is_empty() {
+            break;
+        }
+        fitted = true;
+        spend = spend.saturating_sub((need - balance).max(1));
+        plan = self::plan(offers, By::Sol, spend, limit);
+    }
+    (plan, fitted)
+}
+
 pub fn pay_link(address: &str, lamports: u64) -> String {
     format!("solana:{address}?amount={}", show_sol(lamports))
 }

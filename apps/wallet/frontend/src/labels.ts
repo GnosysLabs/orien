@@ -463,6 +463,7 @@ export const labels = [
   "Sell offer posted. It waits on the book until someone buys it.",
   "Buys {0} ORN for {1} SOL",
   "Only part of this can be bought right now.",
+  "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.",
   "Checking the sell offers…",
   "No sell offer fits this amount",
   "Took {0} of {1} offers so far. {2}",

@@ -559,6 +559,16 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
     Ok(id)
 }
 
+/// Everything a buy order paid from this wallet's own Solana balance needs
+/// besides the order itself, as `short_for_order` counts it: the deposit,
+/// fees and cushion, the most the authority could need topping up, and the
+/// minimum Solana keeps in the wallet.
+pub fn order_extras(sol: &Solana) -> Result<u64> {
+    let err = |e: anyhow::Error| format!("Could not reach Solana: {e}");
+    let (order_rent, rent0) = (sol.rent(BOOK_LEN).map_err(err)?, sol.rent(0).map_err(err)?);
+    Ok(order_rent + 2 * rent0 + 4 * FEE + CUSHION + rent0 + FEE_KEY_FEES * FEE)
+}
+
 /// Why this wallet's own Solana balance can't pay a buy order of `lamports`
 /// that needs `to_pay` in all (1.x's words), if it can't.
 pub fn short_for_order(balance: u64, lamports: u64, to_pay: u64, rent0: u64) -> Option<String> {

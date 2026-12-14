@@ -268,6 +268,7 @@
   "Sell offer posted. It waits on the book until someone buys it.": "卖单已发布。它会留在订单簿上，直到有人购买。",
   "Buys {0} ORN for {1} SOL": "以 {1} SOL 买入 {0} ORN",
   "Only part of this can be bought right now.": "目前只能买入其中一部分。",
+  "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "其余的 SOL 用于支付 Solana 的押金和手续费，大部分会退回。",
   "Checking the sell offers…": "正在查看卖单…",
   "No sell offer fits this amount": "没有卖单适合这个数量",
   "Took {0} of {1} offers so far. {2}": "已接下 {1} 个卖单中的 {0} 个。{2}",

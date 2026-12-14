@@ -117,7 +117,8 @@
         if (planning) return { text: t('Checking the sell offers…'), warn: false };
         if (!summary) return { text: t('No sell offer fits this amount'), warn: true };
         return {
-          text: buyPlan?.capped ? t('Only part of this can be bought right now.') : '', warn: false,
+          text: buyPlan?.fitted ? t('The rest of your SOL pays Solana\'s deposit and fees. Most of it comes back.')
+            : buyPlan?.capped ? t('Only part of this can be bought right now.') : '', warn: false,
           what: format('Buys {0} ORN for {1} SOL', ornText(summary.orn, settings.language, 4), plainNumber(summary.sol, 6)),
           value: approx(summary.sol),
         };
@@ -208,12 +209,16 @@
   function choose(next: Side) { if (side === next) return; side = next; kind = 'limit'; issue = ''; notice = ''; }
   function setKind(next: 'market' | 'limit') { kind = next; issue = ''; notice = ''; }
 
-  const limit = $derived(buying ? Math.min(solHeld || Infinity, unitsOf(maxOrder) || Infinity) : ornHeld);
+  // What the wallet's SOL can spend on ORN once Solana's deposit and fees are set aside.
+  const takeExtra = $derived(Number(book?.takeExtraSol ?? 0) || 0);
+  const orderExtra = $derived(Number(book?.orderExtraSol ?? 0) || 0);
+  const solFree = (extra: number) => Math.max(0, solHeld - extra);
+  const limit = $derived(buying ? Math.min(solFree(takes ? takeExtra : orderExtra) || Infinity, unitsOf(maxOrder) || Infinity) : ornHeld);
   const base = $derived(Number.isFinite(limit) ? limit : 0);
   const open = $derived(!buying ? ornHeld > 0 : kind === 'limit' ? base > 0 && priceSol > 0 : solHeld > 0);
   function apply(share: number) {
     if (buying && kind === 'market') {
-      const sol = solHeld * share / 100, rate = rateOf(rates, money);
+      const sol = solFree(takeExtra) * share / 100, rate = rateOf(rates, money);
       spend = share ? String(money === 'sol' ? Math.floor(sol * 1e4) / 1e4 : Math.floor(sol * (rate ?? 0) * 100) / 100) : '';
     } else if (buying) {
       ornTyped = share ? plainNumber(Math.floor(base * share / 100 / priceSol * 1e4) / 1e4, 4) : '';
@@ -224,7 +229,8 @@
     if (!open) return null;
     if (buying && kind === 'market') {
       const rate = rateOf(rates, money);
-      return shareOf(parseFloat(spend.replace(/,/g, '')), money === 'sol' ? solHeld : solHeld * (rate ?? 0), money === 'sol' ? 1e-4 : 0.01);
+      const free = solFree(takeExtra);
+      return shareOf(parseFloat(spend.replace(/,/g, '')), money === 'sol' ? free : free * (rate ?? 0), money === 'sol' ? 1e-4 : 0.01);
     }
     return shareOf(ornAmount, buying ? base / priceSol : ornHeld, 1e-4);
   });

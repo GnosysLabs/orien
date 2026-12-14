@@ -384,6 +384,10 @@ pub struct Book {
     sol_usd: Option<f64>,
     max_order_sol: String,
     min_part_sol: String,
+    /// What taking one sell offer, or making one buy order, needs from this
+    /// wallet's Solana balance besides the SOL for the ORN.
+    take_extra_sol: Option<String>,
+    order_extra_sol: Option<String>,
     filler_ready: bool,
     offers: Vec<Offer>,
     #[serde(skip)]
@@ -423,10 +427,25 @@ fn read_book(session: &Session, owner: &str) -> Result<Book> {
         sol_usd: list["solana"]["usd"].as_f64(),
         max_order_sol: exchange::show_sol(list["max_order_lamports"].as_u64().unwrap_or(exchange::MAX_ORDER_LAMPORTS)),
         min_part_sol: exchange::show_sol(orien_swap::book::MIN_PART),
+        take_extra_sol: None,
+        order_extra_sol: None,
         filler_ready: filler.is_some(),
         offers,
         filler,
     })
+}
+
+/// What a take and a buy order need besides the SOL for the ORN, asked of
+/// Solana once and kept: rents hardly change.
+fn extras() -> (Option<u64>, Option<u64>) {
+    static KEPT: Mutex<(Option<u64>, Option<u64>)> = Mutex::new((None, None));
+    let mut kept = KEPT.lock().unwrap_or_else(|p| p.into_inner());
+    if kept.0.is_none() || kept.1.is_none() {
+        let sol = exchange::solana_for(exchange::cluster());
+        kept.0 = kept.0.or_else(|| offers::take_extras(&sol).ok());
+        kept.1 = kept.1.or_else(|| exchange::order_extras(&sol).ok());
+    }
+    *kept
 }
 
 /// The open buy orders sellers can fill, and what a new order needs to know.
@@ -434,7 +453,11 @@ fn read_book(session: &Session, owner: &str) -> Result<Book> {
 pub async fn exchange_book(app: AppHandle, generation: u64, owner: String) -> Result<Book> {
     run(app, generation, move |app| {
         payments::current(app, generation, &owner)?;
-        read_book(&Session(Network::new(app).map_err(str::to_string)?), &owner)
+        let mut book = read_book(&Session(Network::new(app).map_err(str::to_string)?), &owner)?;
+        let (take, order) = extras();
+        book.take_extra_sol = take.map(exchange::show_sol);
+        book.order_extra_sol = order.map(exchange::show_sol);
+        Ok(book)
     })
     .await
 }
@@ -966,6 +989,9 @@ pub struct Planned {
     orn: String,
     sol: String,
     capped: bool,
+    /// Made smaller so this wallet's Solana balance also covers the deposit
+    /// and fees of each offer taken.
+    fitted: bool,
 }
 
 /// How a market buy would be spread over the cheapest offers: by ORN
@@ -974,7 +1000,7 @@ pub struct Planned {
 #[tauri::command]
 pub async fn exchange_plan_buy(app: AppHandle, generation: u64, owner: String, by: String, amount: String, limit: Option<String>) -> Result<Planned> {
     run(app, generation, move |app| {
-        payments::current(app, generation, &owner)?;
+        let profile = payments::current(app, generation, &owner)?;
         let (by, amount) = match by.as_str() {
             "orn" => (offers::By::Orn, money::read(&amount)?),
             "sol" => (offers::By::Sol, exchange::read_sol(&amount)?),
@@ -983,7 +1009,27 @@ pub async fn exchange_plan_buy(app: AppHandle, generation: u64, owner: String, b
         let limit = limit.filter(|l| !l.trim().is_empty()).map(|l| exchange::read_sol(&l)).transpose()?;
         let list = read_offers(&Session(Network::new(app).map_err(str::to_string)?))?;
         let asks: Vec<offers::Ask> = list.iter().map(|(_, a)| a.clone()).collect();
-        let plan = offers::plan(&asks, by, amount, limit);
+        // A buy by SOL spends at most what this wallet's own Solana balance
+        // can pay once each offer's deposit and fees are counted (1.x).
+        let own = profile.solana_address().and_then(|a| solana::address(&a).ok());
+        let balance = match (by, own, extras().0) {
+            (offers::By::Sol, Some(key), Some(each)) => exchange::solana_for(exchange::cluster()).balance(&key).ok().map(|b| (b, each)),
+            _ => None,
+        };
+        let (plan, fitted) = match balance {
+            Some((balance, each)) => {
+                let (plan, fitted) = offers::fit_plan(&asks, amount, limit, balance, each);
+                if plan.parts.is_empty() && fitted {
+                    return Err(format!(
+                        "This wallet's Solana balance is {} SOL, and taking an offer needs about {} SOL besides the ORN. Add SOL to this wallet's Solana address, then try again.",
+                        exchange::show_sol(balance),
+                        exchange::show_sol(each)
+                    ));
+                }
+                (plan, fitted)
+            }
+            None => (offers::plan(&asks, by, amount, limit), false),
+        };
         let parts = plan
             .parts
             .iter()
@@ -998,7 +1044,7 @@ pub async fn exchange_plan_buy(app: AppHandle, generation: u64, owner: String, b
                 }
             })
             .collect();
-        Ok(Planned { parts, orn: money::show(plan.orn as i128), sol: exchange::show_sol(plan.lamports), capped: plan.capped })
+        Ok(Planned { parts, orn: money::show(plan.orn as i128), sol: exchange::show_sol(plan.lamports), capped: plan.capped, fitted })
     })
     .await
 }

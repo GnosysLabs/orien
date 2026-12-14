@@ -773,3 +773,27 @@ fn find_my_funds_asks_for_a_run_out_lock_back_without_the_list() {
     let found = find_funds(&env, &owner, &order_key, Some(&[4u8; 32])).unwrap();
     assert_eq!(found.signatures.len(), 1);
 }
+
+#[test]
+fn a_market_buy_of_the_whole_balance_leaves_room_for_each_offers_fees() {
+    // As seen: 0.0259 SOL in the wallet, an offer far bigger than that.
+    let asks = [ask(1, 100 * 100_000_000, 200_000_000, false), ask(2, 100 * 100_000_000, 300_000_000, false)];
+    let (balance, extras) = (25_877_685, 1_449_815);
+    let (plan, fitted) = fit_plan(&asks, balance, None, balance, extras);
+    assert!(fitted);
+    assert!(!plan.parts.is_empty());
+    assert!(plan.lamports + extras * plan.parts.len() as u64 <= balance);
+    // Room enough: nothing changes.
+    let (same, fitted) = fit_plan(&asks, 10_000_000, None, balance, extras);
+    assert!(!fitted);
+    assert_eq!(same.lamports, plan_of(&asks, 10_000_000).lamports);
+    // Whatever is bought, the balance covers it with its fees.
+    for balance in [11_000_000, 21_000_000, 40_000_000, 60_000_000] {
+        let (p, _) = fit_plan(&asks, balance, None, balance, extras);
+        assert!(p.lamports + extras * p.parts.len() as u64 <= balance, "{balance}");
+    }
+}
+
+fn plan_of(asks: &[Ask], lamports: u64) -> Plan {
+    plan(asks, By::Sol, lamports, None)
+}

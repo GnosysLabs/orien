@@ -268,6 +268,7 @@
   "Sell offer posted. It waits on the book until someone buys it.": "Verkoopaanbod geplaatst. Het staat in het boek tot iemand het koopt.",
   "Buys {0} ORN for {1} SOL": "Koopt {0} ORN voor {1} SOL",
   "Only part of this can be bought right now.": "Op dit moment kan slechts een deel worden gekocht.",
+  "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "De rest van je SOL betaalt de borg en kosten van Solana. Het meeste komt terug.",
   "Checking the sell offers…": "Verkoopaanbiedingen controleren…",
   "No sell offer fits this amount": "Geen verkoopaanbod past bij dit bedrag",
   "Took {0} of {1} offers so far. {2}": "{0} van {1} aanbiedingen genomen. {2}",

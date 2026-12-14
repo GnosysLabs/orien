@@ -9,6 +9,8 @@ export interface Offer {
 }
 export interface Book {
   open: boolean; signedIn: boolean; solUsd: number | null; maxOrderSol: string; minPartSol: string;
+  /** What a take or a buy order needs from the wallet's SOL besides the ORN's price. */
+  takeExtraSol?: string | null; orderExtraSol?: string | null;
   fillerReady: boolean; offers: Offer[];
 }
 /** A standing sell offer on the book. `price` is SOL for one ORN. */
@@ -20,7 +22,7 @@ export interface SellOffer {
 export interface Taken { id: string; payAddress: string; payLink: string; sol: string; payAmount: string; orn: string;
   /** The wallet paid it from its own Solana balance. */ paidFromWallet?: boolean; /** SOL the wallet's Solana balance is short by. */ shortBy?: string | null }
 export interface BuyPart { offer: number; orn: string; sol: string; seller: string }
-export interface BuyPlan { parts: BuyPart[]; orn: string; sol: string; capped: boolean }
+export interface BuyPlan { parts: BuyPart[]; orn: string; sol: string; capped: boolean; fitted?: boolean }
 
 export type Stage = 'pay' | 'opening' | 'registering' | 'open' | 'settling' | 'cancelling' | 'done'
   | 'cancelled' | 'reserving' | 'locking' | 'reporting' | (string & {});

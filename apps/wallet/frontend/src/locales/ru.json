@@ -268,6 +268,7 @@
   "Sell offer posted. It waits on the book until someone buys it.": "Предложение о продаже выставлено. Оно ждёт в стакане, пока кто-нибудь его купит.",
   "Buys {0} ORN for {1} SOL": "Покупает {0} ORN за {1} SOL",
   "Only part of this can be bought right now.": "Сейчас можно купить только часть.",
+  "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "Остаток SOL идёт на депозит и комиссии Solana. Большая часть вернётся.",
   "Checking the sell offers…": "Проверяем предложения о продаже…",
   "No sell offer fits this amount": "Ни одно предложение о продаже не подходит под эту сумму",
   "Took {0} of {1} offers so far. {2}": "Принято предложений: {0} из {1}. {2}",
