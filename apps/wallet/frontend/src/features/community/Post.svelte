@@ -4,6 +4,7 @@
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
   import Repeat from '@lucide/svelte/icons/repeat-2';
+  import { repostAnchor } from './repostAnchor.ts';
   import Reply from '@lucide/svelte/icons/reply';
   import Share from '@lucide/svelte/icons/share';
   import Smile from '@lucide/svelte/icons/smile-plus';
@@ -86,7 +87,7 @@
       <button class="icon" title={t('Reply')} aria-label={t('Reply')} aria-expanded={!!thread?.open}
         aria-pressed={!!thread?.open} onclick={toggle}><MessageCircle size={15}/>{p.replies || ''}</button>
       <button class="icon" title={t('Repost')} aria-label={t('Repost')} aria-pressed={!!p.reposted}
-        onclick={() => { if (f.verify()) f.dialog = { kind:'repost',post:p }; }}><Repeat size={16}/>{p.reposts || ''}</button>
+        onclick={event => { if (f.verify()) { repostAnchor.rect = event.currentTarget.getBoundingClientRect(); f.dialog = { kind:'repost',post:p }; } }}><Repeat size={16}/>{p.reposts || ''}</button>
     {/if}
     {#each p.reactions ?? [] as reaction}
       {@const names = reaction.names ?? []}

@@ -4,6 +4,9 @@
   import { autoGrow } from '../../components/autoGrow.ts';
   import { onMount, tick } from 'svelte';
   import X from '@lucide/svelte/icons/x';
+  import Repeat from '@lucide/svelte/icons/repeat-2';
+  import QuoteIcon from '@lucide/svelte/icons/quote';
+  import { repostAnchor } from './repostAnchor.ts';
   import Tip from './Tip.svelte';
   import { display } from '../../preferences.svelte.ts';
   import { problem, shareText, type Post } from '../../services/community.ts';
@@ -27,6 +30,19 @@
   }[dialog.kind]);
   const pending = $derived(!!f.pending.dialog);
   let box: HTMLDivElement;
+  // Repost is a small popover right at the button that was clicked, flipped
+  // above it or pulled in from the edge to stay on screen.
+  const popover = dialog.kind === 'repost';
+  let place = $state<{ top: number; left: number }>();
+  function position() {
+    const rect = repostAnchor.rect;
+    if (!popover || !box) return;
+    const gap = 8, width = box.offsetWidth, height = box.offsetHeight;
+    if (!rect) { place = { top: (innerHeight - height) / 2, left: (innerWidth - width) / 2 }; return; }
+    const left = Math.min(Math.max(gap, rect.left), innerWidth - width - gap);
+    const below = rect.bottom + 6;
+    place = { left, top: below + height > innerHeight - gap ? Math.max(gap, rect.top - height - 6) : below };
+  }
   let body = $state('');
   let sharing = $state(false);
   let action = $state<'block'|'report'>();
@@ -46,9 +62,12 @@
     const before = document.activeElement;
     f.issue = '';
     document.addEventListener('keydown',keyboard,true);
+    position();
+    addEventListener('resize', position);
     (box.querySelector<HTMLElement>('input,textarea') ?? box.querySelector('button'))?.focus({preventScroll:true});
     return () => {
       document.removeEventListener('keydown',keyboard,true);
+      removeEventListener('resize', position);
       if (before instanceof HTMLElement && before.isConnected) before.focus({preventScroll:true});
     };
   });
@@ -96,10 +115,12 @@
   <button class="icon" aria-label={t('Close')} disabled={pending} onclick={close}><X size={17}/></button>
 {/snippet}
 
-<button class="shade" tabindex="-1" aria-label={t('Close')} onclick={close}></button>
-<div class="modal" class:lightbox={dialog.kind === 'photo'} class:rewards={dialog.kind === 'rays' && !!f.rays}
+<button class="shade" class:clear={popover} tabindex="-1" aria-label={t('Close')} onclick={close}></button>
+<div class="modal" class:pop={popover} class:lightbox={dialog.kind === 'photo'} class:rewards={dialog.kind === 'rays' && !!f.rays}
+  style:top={place ? place.top + 'px' : undefined} style:left={place ? place.left + 'px' : undefined}
+  style:visibility={popover && !place ? 'hidden' : undefined}
   role="dialog" aria-modal="true" aria-label={title} bind:this={box}>
-  {#if dialog.kind !== 'rays' || !f.rays}
+  {#if !popover && (dialog.kind !== 'rays' || !f.rays)}
     <div class="line heading">
       <h2 class="grow">{title}</h2>
       {@render dismiss()}
@@ -162,8 +183,12 @@
     <button class="action primary" disabled={pending} onclick={() => perform(() => remove(post))}>{t('Delete')}</button>
   {:else if dialog.kind === 'repost'}
     {@const post = dialog.post}
-    <button class="row" disabled={pending} onclick={() => perform(() => repost(post))}>{t(post.reposted ? 'Undo repost' : 'Repost')}</button>
-    <button class="row" disabled={pending || f.memory.drafts.main?.sending} onclick={() => f.quote(post)}>{t('Quote')}</button>
+    <button class="choice" disabled={pending} onclick={() => perform(() => repost(post))}>
+      <Repeat size={18}/>{t(post.reposted ? 'Undo repost' : 'Repost')}
+    </button>
+    <button class="choice" disabled={pending || f.memory.drafts.main?.sending} onclick={() => f.quote(post)}>
+      <QuoteIcon size={18}/>{t('Quote')}
+    </button>
   {:else if dialog.kind === 'share'}
     {@const post = dialog.post}
     {#if sharing}
@@ -188,6 +213,13 @@
   .modal { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 6; width: min(430px,94vw);
     padding: 16px 20px 20px; overflow-y: auto; max-height: 86vh; border: 1px solid var(--stroke); background: var(--rail);
     border-radius: 12px; box-shadow: 0 14px 50px #0005; overscroll-behavior: contain; }
+  .shade.clear { background: transparent; }
+  .pop { transform: none; width: max-content; min-width: 190px; max-width: calc(100vw - 16px); padding: 6px; max-height: none;
+    overflow: visible; border-radius: 14px; box-shadow: 0 8px 30px #0004; }
+  .choice { display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 14px; border: 0; border-radius: 9px;
+    background: transparent; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; white-space: nowrap; }
+  .choice:hover:enabled, .choice:focus-visible { background: var(--selected); }
+  .choice:disabled { opacity: .55; cursor: default; }
   .rewards { display: flex; flex-direction: column; width: min(464px, 94vw); max-height: min(640px, 86vh);
     padding: 0; border-radius: 18px; overflow: hidden; }
   .heading { margin-bottom: 9px; }
