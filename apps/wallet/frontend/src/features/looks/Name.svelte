@@ -1,7 +1,8 @@
 <script lang="ts">
   // Someone's name in what they wear from the Rays shop: its colour and font,
-  // and their star sign after it (sign = its size; 0 for none). The name
-  // truncates with an ellipsis; the sign always stays beside it.
+  // and their star sign after it (sign = its size; 0 for none). A name with
+  // too little room shrinks until it shows whole (looks/fit.ts); the sign
+  // always stays beside it.
   import type { Look } from '../../services/community.ts';
   import { named } from './looks.ts';
   import Sign from './Sign.svelte';
