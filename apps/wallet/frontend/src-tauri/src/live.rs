@@ -55,6 +55,8 @@ pub fn configure<R: Runtime>(
     if context.config().identifier != "network.orien.wallet2.live" {
         return (builder, context);
     }
+    #[cfg(target_os = "macos")]
+    crate::keychain::quiet_offer_access();
     let Some(server) = option_env!("ORIEN_LIVE_NODE").and_then(|node| serve(node).ok()) else {
         return (builder, context);
     };

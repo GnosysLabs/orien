@@ -199,7 +199,7 @@ fn run(
             biometric::forget(file);
             let key = biometric::name(file);
             #[cfg(target_os = "macos")]
-            let _ = security_framework::passwords::delete_generic_password(
+            let _ = crate::keychain::passwords::delete_generic_password(
                 &crate::profile::keychain("network.orien.wallet.vault"),
                 &key,
             );

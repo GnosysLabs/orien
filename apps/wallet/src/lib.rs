@@ -19,6 +19,8 @@ mod awake;
 mod background;
 mod board;
 mod biometric;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+mod keychain;
 mod browser;
 mod contacts;
 mod haptics;

@@ -89,7 +89,7 @@ pub(crate) fn forget(app: &tauri::AppHandle, owner: &str, file: &Path) -> bool {
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod store {
-    use security_framework::passwords::{
+    use crate::keychain::passwords::{
         delete_generic_password, get_generic_password, set_generic_password,
     };
     use zeroize::Zeroizing;
@@ -100,14 +100,16 @@ mod store {
 
     pub(super) fn present(account: &str) -> crate::Result<bool> {
         use security_framework::item::{ItemClass, ItemSearchOptions};
-        match ItemSearchOptions::new()
-            .class(ItemClass::generic_password())
-            .service(&service())
-            .account(account)
-            .load_attributes(true)
-            .skip_authenticated_items(true)
-            .search()
-        {
+        let found = crate::keychain::with_interaction(|| {
+            ItemSearchOptions::new()
+                .class(ItemClass::generic_password())
+                .service(&service())
+                .account(account)
+                .load_attributes(true)
+                .skip_authenticated_items(true)
+                .search()
+        });
+        match found {
             Ok(items) => Ok(!items.is_empty()),
             Err(e) if e.code() == -25300 => Ok(false),
             Err(_) => Err("storage"),

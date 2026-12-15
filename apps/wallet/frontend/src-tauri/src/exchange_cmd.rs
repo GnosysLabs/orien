@@ -1231,7 +1231,7 @@ pub async fn exchange_finish(app: AppHandle, generation: u64, owner: String, id:
             &format!("lock {} ORN for the buyer to finish your sale", money::show(order.orn as i128)),
             password,
         )?;
-        approval::approve(&ctx.profile.root, exchange::sale_approval(&id), 0, &ctx.profile.file, used.as_ref().map(|p| p.as_str()))?;
+        approval::approve_interactive(&ctx.profile.root, exchange::sale_approval(&id), 0, &ctx.profile.file, used.as_ref().map(|p| p.as_str()))?;
         scan_quietly(&ctx, &owner, generation, &wallet);
         drive(&ctx, &owner, wallet, &id)
     })

@@ -146,7 +146,7 @@ fn moved(wallet: &Path) {
     use security_framework::item::{ItemClass, ItemSearchOptions, Limit, SearchResult};
     let lasting = name(wallet);
     let Some(tail) = lasting.strip_prefix("~/") else { return };
-    if security_framework::passwords::get_generic_password(SERVICE, &lasting).is_ok() {
+    if crate::keychain::passwords::get_generic_password(SERVICE, &lasting).is_ok() {
         return;
     }
     let Ok(found) = ItemSearchOptions::new()
@@ -163,10 +163,10 @@ fn moved(wallet: &Path) {
         let Some(attributes) = item.simplify_dict() else { continue };
         let Some(account) = attributes.get("acct") else { continue };
         if account.starts_with('/') && account.ends_with(&format!("/{tail}"))
-            && let Ok(password) = security_framework::passwords::get_generic_password(SERVICE, account)
-            && security_framework::passwords::set_generic_password(SERVICE, &lasting, &password).is_ok()
+            && let Ok(password) = crate::keychain::passwords::get_generic_password(SERVICE, account)
+            && crate::keychain::passwords::set_generic_password(SERVICE, &lasting, &password).is_ok()
         {
-            let _ = security_framework::passwords::delete_generic_password(SERVICE, account);
+            let _ = crate::keychain::passwords::delete_generic_password(SERVICE, account);
             return;
         }
     }
@@ -187,19 +187,21 @@ pub fn enabled(wallet: &Path) -> bool {
         // The overview refreshes in the background. Checking whether Touch ID
         // is configured only needs the item's attributes.
         use security_framework::item::{ItemClass, ItemSearchOptions};
-        ItemSearchOptions::new()
-            .class(ItemClass::generic_password())
-            .service(SERVICE)
-            .account(&name(wallet))
-            .load_attributes(true)
-            .skip_authenticated_items(true)
-            .search()
-            .is_ok_and(|items| !items.is_empty())
+        crate::keychain::with_interaction(|| {
+            ItemSearchOptions::new()
+                .class(ItemClass::generic_password())
+                .service(SERVICE)
+                .account(&name(wallet))
+                .load_attributes(true)
+                .skip_authenticated_items(true)
+                .search()
+                .is_ok_and(|items| !items.is_empty())
+        })
     }
     #[cfg(target_os = "ios")]
     {
         moved(wallet);
-        security_framework::passwords::get_generic_password(SERVICE, &name(wallet)).is_ok()
+        crate::keychain::passwords::get_generic_password(SERVICE, &name(wallet)).is_ok()
     }
     #[cfg(target_os = "android")]
     {
@@ -216,7 +218,7 @@ pub fn enabled(wallet: &Path) -> bool {
 pub fn remember(wallet: &Path, password: &str) -> Result<(), String> {
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
-        security_framework::passwords::set_generic_password(SERVICE, &name(wallet), password.as_bytes())
+        crate::keychain::passwords::set_generic_password(SERVICE, &name(wallet), password.as_bytes())
             .map_err(|error| format!("could not keep the password in the Keychain: {error}"))
     }
     #[cfg(target_os = "android")]
@@ -237,7 +239,7 @@ pub fn remember(wallet: &Path, password: &str) -> Result<(), String> {
 /// Stops using Touch ID or Face ID for this wallet.
 pub fn forget(wallet: &Path) {
     #[cfg(any(target_os = "macos", target_os = "ios"))]
-    let _ = security_framework::passwords::delete_generic_password(SERVICE, &name(wallet));
+    let _ = crate::keychain::passwords::delete_generic_password(SERVICE, &name(wallet));
     #[cfg(target_os = "android")]
     android::forget(&name(wallet));
     if let Some(all) = UNLOCKED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_mut() {
@@ -291,7 +293,7 @@ pub fn unlock_for(wallet: &Path, what: &str) -> Result<(), String> {
             Ok(Ok(_)) => {}
             _ => return Err("Not unlocked.".into()),
         }
-        let password = security_framework::passwords::get_generic_password(SERVICE, &name(wallet))
+        let password = crate::keychain::passwords::get_generic_password(SERVICE, &name(wallet))
             .map_err(|_| "This wallet's password isn't in the Keychain any more. Type it instead.".to_string())?;
         let password = String::from_utf8(password).map_err(|_| "The Keychain holds something damaged.".to_string())?;
         UNLOCKED
@@ -318,7 +320,7 @@ pub fn unlock_for(wallet: &Path, what: &str) -> Result<(), String> {
 pub fn kept_password(wallet: &Path) -> Option<String> {
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
-        let password = security_framework::passwords::get_generic_password(SERVICE, &name(wallet)).ok()?;
+        let password = crate::keychain::passwords::get_generic_password(SERVICE, &name(wallet)).ok()?;
         String::from_utf8(password).ok()
     }
     #[cfg(not(any(target_os = "macos", target_os = "ios")))]
@@ -334,7 +336,7 @@ pub fn unlock_all(wallets: &[std::path::PathBuf]) -> Result<(), String> {
     ask("send your wallets to your new device", "Send your wallets to your new device")?;
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     for wallet in wallets {
-        if let Ok(password) = security_framework::passwords::get_generic_password(SERVICE, &name(wallet))
+        if let Ok(password) = crate::keychain::passwords::get_generic_password(SERVICE, &name(wallet))
             && let Ok(password) = String::from_utf8(password)
         {
             UNLOCKED

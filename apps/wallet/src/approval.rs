@@ -24,11 +24,41 @@ struct Approved {
     /// Elsewhere than Macs and iPhones, the wallet's password itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     password: Option<String>,
+    // A missing credential for a protected offer is different from a wallet
+    // that had no password. Old entries have no marker.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    requires_password: bool,
 }
 
 #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
 // Tests never reach the Keychain: approvals keep the password in the file.
 const KEYCHAIN_SERVICE: &str = "network.orien.wallet.offer";
+
+#[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
+fn keychain_get(key: &str) -> security_framework::base::Result<Vec<u8>> {
+    crate::keychain::offer_access(false, || {
+        security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, key)
+    })
+}
+
+#[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
+fn keychain_set(key: &str, password: &[u8]) -> security_framework::base::Result<()> {
+    keychain_save(key, password, false)
+}
+
+#[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
+fn keychain_save(key: &str, password: &[u8], interactive: bool) -> security_framework::base::Result<()> {
+    crate::keychain::offer_access(interactive, || {
+        security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, key, password)
+    })
+}
+
+#[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
+fn keychain_delete(key: &str) -> security_framework::base::Result<()> {
+    crate::keychain::offer_access(false, || {
+        security_framework::passwords::delete_generic_password(KEYCHAIN_SERVICE, key)
+    })
+}
 
 fn file(dir: &Path) -> PathBuf {
     dir.join("offer-approvals.json")
@@ -77,15 +107,15 @@ fn load(dir: &Path) -> BTreeMap<String, Approved> {
         // copy reads back the same. Unreadable now (a locked Keychain): the
         // approval stays as it was, to be moved on a later try.
         #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
-        match security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, &old) {
+        match keychain_get(&old) {
             Ok(password) => {
-                let copied = security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, &new, &password).is_ok()
-                    && security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, &new).is_ok_and(|back| back == password);
+                let copied = keychain_set(&new, &password).is_ok()
+                    && keychain_get(&new).is_ok_and(|back| back == password);
                 if !copied {
                     all.insert(old, approved);
                     continue;
                 }
-                let _ = security_framework::passwords::delete_generic_password(KEYCHAIN_SERVICE, &old);
+                let _ = keychain_delete(&old);
             }
             // Nothing kept there (a wallet with no lock): only the entry moves.
             Err(error) if error.code() == -25300 => {}
@@ -101,7 +131,9 @@ fn load(dir: &Path) -> BTreeMap<String, Approved> {
     #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
     for (key, approved) in all.iter_mut() {
         if let Some(password) = approved.password.as_deref() {
-            if security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, key, password.as_bytes()).is_ok() {
+            if keychain_set(key, password.as_bytes()).is_ok() {
+                drop_cached(key);
+                approved.requires_password = true;
                 approved.password = None;
                 cleared.push(key.clone());
             }
@@ -124,6 +156,7 @@ fn load(dir: &Path) -> BTreeMap<String, Approved> {
             for key in &cleared {
                 if let Some(serde_json::Value::Object(entry)) = entries.get_mut(key) {
                     entry.insert("password".into(), serde_json::Value::Null);
+                    entry.insert("requires_password".into(), serde_json::Value::Bool(true));
                 }
             }
         });
@@ -197,28 +230,31 @@ impl Drop for Wiped {
 }
 
 #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
-fn read_cached(offer: &str) -> Option<String> {
+fn read_cached(offer: &str, required: bool) -> Result<Option<String>, ()> {
     let mut guard = READ.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let cache = guard.get_or_insert_with(BTreeMap::new);
     cache.retain(|_, (_, at)| at.elapsed() < KEPT_FOR);
-    if let Some((known, _)) = cache.get(offer) {
-        return known.as_ref().map(|w| w.0.clone());
+    if let Some((known, _)) = cache.get(offer)
+        && (known.is_some() || !required)
+    {
+        return Ok(known.as_ref().map(|w| w.0.clone()));
     }
-    // Only what the Keychain answered is kept: a read that failed (the
-    // Keychain locked, a prompt dismissed) is asked again next time rather
-    // than taken as "no password" for the rest of the run.
-    match security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, offer) {
+    // Only cache successful reads and definite absence. If the Keychain is
+    // locked or access was denied, the approval is temporarily unavailable.
+    match keychain_get(offer) {
         Ok(bytes) => {
-            let password = String::from_utf8(bytes).ok();
+            let password = Some(String::from_utf8(bytes).map_err(|_| ())?);
             cache.insert(offer.to_string(), (password.clone().map(Wiped), std::time::Instant::now()));
-            password
+            Ok(password)
         }
         Err(error) if error.code() == -25300 => {
             // errSecItemNotFound: there is none.
-            cache.insert(offer.to_string(), (None, std::time::Instant::now()));
-            None
+            if !required {
+                cache.insert(offer.to_string(), (None, std::time::Instant::now()));
+            }
+            Ok(None)
         }
-        Err(_) => None,
+        Err(_) => Err(()),
     }
 }
 
@@ -251,25 +287,53 @@ pub fn mark() -> u64 {
 /// Keeps the approval for `offer`: `orn` units from `wallet`, unlocked with
 /// `password` (None for a wallet with no lock).
 pub fn approve(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option<&str>) -> Result<(), String> {
+    approve_with(dir, offer, orn, wallet, password, false)
+}
+
+/// Saves an approval after the person explicitly chose to approve it.
+#[allow(dead_code)]
+pub fn approve_interactive(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option<&str>) -> Result<(), String> {
+    approve_with(dir, offer, orn, wallet, password, true)
+}
+
+fn approve_with(dir: &Path, offer: i64, orn: u64, wallet: &Path, password: Option<&str>, interactive: bool) -> Result<(), String> {
     let _writing = WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let key = slot(offer, wallet);
-    let seq = GIVEN_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
-    GIVEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(key.clone(), (seq, std::time::Instant::now()));
     #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
     let kept = {
         if let Some(password) = password {
-            let _ = security_framework::passwords::set_generic_password(KEYCHAIN_SERVICE, &key, password.as_bytes());
+            keychain_save(&key, password.as_bytes(), interactive)
+                .map_err(|_| "Orien Wallet couldn't save this exchange approval in the Keychain.")?;
         }
         drop_cached(&key);
         None
     };
     #[cfg(any(test, not(any(target_os = "macos", target_os = "ios"))))]
-    let kept = password.map(str::to_string);
-    let value = serde_json::to_value(Approved { orn, wallet: wallet.to_path_buf(), password: kept }).map_err(|e| e.to_string())?;
+    let kept = {
+        let _ = interactive;
+        password.map(str::to_string)
+    };
+    let value = serde_json::to_value(Approved {
+        orn,
+        wallet: wallet.to_path_buf(),
+        password: kept,
+        requires_password: password.is_some(),
+    }).map_err(|e| e.to_string())?;
     // Only this approval's own entry changes.
     change(dir, |entries| {
-        entries.insert(key, value);
-    })
+        entries.insert(key.clone(), value);
+    })?;
+    let seq = GIVEN_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    GIVEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(key.clone(), (seq, std::time::Instant::now()));
+    Ok(())
+}
+
+// An unavailable credential store never grants permission. In particular,
+// a denied lookup is distinct from an unprotected wallet.
+fn resolve_approval(required: bool, result: Result<Option<String>, ()>) -> Option<Option<String>> {
+    let password = result.ok()?;
+    if required && password.is_none() { return None; }
+    Some(password)
 }
 
 /// What unlocks the wallet for `offer`'s swap, if it was approved for
@@ -283,10 +347,11 @@ pub fn approved(dir: &Path, offer: i64, orn: u64, wallet: &Path) -> Option<Optio
     }
     #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
     {
-        Some(read_cached(&key).or(approved.password))
+        let required = approved.requires_password || approved.password.is_some();
+        resolve_approval(required, read_cached(&key, required))
     }
     #[cfg(any(test, not(any(target_os = "macos", target_os = "ios"))))]
-    Some(approved.password)
+    resolve_approval(approved.requires_password, Ok(approved.password))
 }
 
 /// What unlocks `wallet` by any approval still kept for it, if one is:
@@ -301,18 +366,26 @@ pub fn any_for(dir: &Path, wallet: &Path) -> Option<Option<String>> {
 pub fn forget(dir: &Path, offer: i64, wallet: Option<&Path>) {
     let all = load(dir);
     for key in all.keys().filter(|key| offer_of(key) == Some(offer) && wallet.is_none_or(|w| **key == slot(offer, w))) {
-        forget_slot(dir, key);
+        forget_slot(dir, key, None);
     }
 }
 
-fn forget_slot(dir: &Path, key: &str) {
+fn forget_slot(dir: &Path, key: &str, trim: Option<(u64, std::time::Duration)>) {
     let _writing = WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    // A Keychain prompt can delay a save past the start of a background trim.
+    // Recheck under the writer lock so the trim cannot erase a newer approval.
+    if let Some((since, fresh)) = trim {
+        let given = GIVEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if given.get(key).is_some_and(|&(seq, at)| seq > since || at.elapsed() < fresh) {
+            return;
+        }
+    }
     let _ = change(dir, |entries| {
         entries.remove(key);
     });
     #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
     {
-        let _ = security_framework::passwords::delete_generic_password(KEYCHAIN_SERVICE, key);
+        let _ = keychain_delete(key);
         drop_cached(key);
     }
 }
@@ -343,18 +416,23 @@ pub fn as_if_old(wallet: &Path) {
 }
 
 fn trim(dir: &Path, live: &[i64], since: u64, fresh: std::time::Duration) {
-    let given = GIVEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
     for key in load(dir).into_keys().filter(|key| offer_of(key).is_none_or(|offer| !live.contains(&offer))) {
-        if given.get(&key).is_some_and(|&(seq, at)| seq > since || at.elapsed() < fresh) {
-            continue;
-        }
-        forget_slot(dir, &key);
+        forget_slot(dir, &key, Some((since, fresh)));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inaccessible_or_missing_required_credentials_never_approve() {
+        assert!(resolve_approval(false, Err(())).is_none());
+        assert!(resolve_approval(true, Err(())).is_none());
+        assert!(resolve_approval(true, Ok(None)).is_none());
+        assert_eq!(resolve_approval(false, Ok(None)), Some(None));
+        assert!(resolve_approval(true, Ok(Some("fixture".into()))).flatten().is_some());
+    }
 
     #[test]
     fn an_approval_covers_one_offer_and_amount_and_is_erased() {

@@ -18,6 +18,9 @@ mod approval;
 #[allow(dead_code)]
 #[path = "../../../src/biometric.rs"]
 mod biometric;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[path = "../../../src/keychain.rs"]
+mod keychain;
 // The browser extension's local bridge: computers only.
 #[cfg(desktop)]
 mod bridge;
