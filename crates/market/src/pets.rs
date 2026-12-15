@@ -16,9 +16,8 @@
 //! wallet (--pets-wallet). Once the network shows the payment the egg
 //! hatches, or the food goes in the pantry, here or in the pets watcher if
 //! the app is gone by then. What can't be given (a second adoption, a
-//! payment short of the order) goes back to the paying wallet. Once a day
-//! the ORN gathered is passed on, in equal parts, to the lucky wheel, Rays
-//! and referral wallets, keeping back what may still be owed.
+//! payment short of the order) goes back to the paying wallet. Only order
+//! refunds are automatic. The operator manages the remaining balance.
 //!
 //! Each Orien gets its own account once named, with no email, so nobody can
 //! sign in as it and its name is unique among everyone's: people @ it in
@@ -555,14 +554,6 @@ impl Store {
                  tried INTEGER,
                  outcome TEXT,
                  sequence INTEGER UNIQUE
-             );
-             -- ORN passed on to the wheel, Rays and referral wallets, once a UTC day.
-             CREATE TABLE IF NOT EXISTS pet_recycles (
-                 day INTEGER PRIMARY KEY,
-                 amount INTEGER NOT NULL,
-                 wallets TEXT NOT NULL,
-                 at INTEGER NOT NULL,
-                 outcome TEXT
              );
              -- What talking cost each UTC day.
              CREATE TABLE IF NOT EXISTS pet_spend (
@@ -1881,8 +1872,8 @@ pub(crate) fn room_asked(app: &Arc<App>, author: i64, id: i64, named: &[i64], re
     }
 }
 
-/// Settles paid orders, pays refunds, and passes ORN on once a day. Run
-/// every 30 seconds with the Orien Pets wallet.
+/// Settle orders and return unused payments to the original payer.
+/// All other transfers from the Orien Pets wallet are manual.
 pub fn watch(app: Arc<App>, payer: crate::earn::Payer) {
     std::thread::spawn(move || {
         let from = loop {
@@ -1910,9 +1901,6 @@ pub fn watch(app: Arc<App>, payer: crate::earn::Payer) {
             };
             if let Err(error) = refunds() {
                 eprintln!("pets: refunds: {error:#}");
-            }
-            if let Err(error) = recycle(&app, &payer, &from) {
-                eprintln!("pets: passing ORN on: {error:#}");
             }
             std::thread::sleep(Duration::from_secs(30));
         }
@@ -1946,63 +1934,6 @@ fn settle(app: &App, wallet: &orien_ledger::AccountId) -> Result<()> {
         }
     }
     app.store().pet_orders_expire(now())?;
-    Ok(())
-}
-
-/// Once a UTC day, from 01:00, passes what the Orien Pets wallet gathered
-/// on to the lucky wheel, Rays and referral wallets in equal parts,
-/// keeping back refunds still owed and a little for fees. Never twice in a
-/// day, even if a send failed.
-fn recycle(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::AccountId) -> Result<()> {
-    let at = now();
-    let day = today();
-    if at % 86_400 < 3600 {
-        return Ok(());
-    }
-    let done: bool = app.store().db.query_row("SELECT EXISTS(SELECT 1 FROM pet_recycles WHERE day = ?1)", [day], |r| r.get(0))?;
-    if done {
-        return Ok(());
-    }
-    let mine = hex::encode(from.as_bytes());
-    let mut to: Vec<String> = Vec::new();
-    to.extend(crate::wheel::WALLET.get().cloned());
-    to.extend(crate::rays::WALLET.get().cloned());
-    to.extend(app.store().referral_campaign()?.map(|c| c.wallet));
-    to.retain(|w| *w != mine);
-    to.dedup();
-    if to.is_empty() {
-        return Ok(());
-    }
-    let network = app.payments();
-    let spendable = network.spendable(from)?;
-    let owed: u64 = app.store().pet_refunds_unpaid()?.iter().map(|r| r.2).sum();
-    let keep = owed + 10 * UNIT + to.len() as u64 * UNIT;
-    let share = spendable.saturating_sub(keep) / to.len() as u64;
-    // Whole thousandths of an ORN, and only when it's worth it.
-    let share = share - share % (UNIT / 1000);
-    if share < 10 * UNIT {
-        return Ok(());
-    }
-    app.store().db.execute(
-        "INSERT INTO pet_recycles (day, amount, wallets, at) VALUES (?1, ?2, ?3, ?4)",
-        params![day, (share * to.len() as u64) as i64, serde_json::to_string(&to)?, at as i64],
-    )?;
-    let mut outcome = Vec::new();
-    for wallet in &to {
-        let text = orn(share);
-        match payer.run(&["send", "--to", wallet, "--amount", &text]) {
-            Ok(_) => {
-                println!("pets: passed {text} ORN on to {wallet}");
-                outcome.push(format!("{wallet}: sent"));
-            }
-            Err(error) => {
-                eprintln!("pets: passing ORN on to {wallet} failed: {error:#}");
-                outcome.push(format!("{wallet}: failed"));
-                break;
-            }
-        }
-    }
-    app.store().db.execute("UPDATE pet_recycles SET outcome = ?2 WHERE day = ?1", params![day, outcome.join("; ")])?;
     Ok(())
 }
 
