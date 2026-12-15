@@ -5,7 +5,7 @@ import { labels } from '../src/labels.ts';
 import { chatKey, rows, type Inbox } from '../src/services/messages.ts';
 import { drawOrien, level, looks } from '../src/features/pets/orien.ts';
 import { matches, PETS_WALLET, payIssue } from '../src/features/pets/pay.ts';
-import { OUTFIT_SLOTS, outfitOf, PIECES } from '../src/features/pets/outfits.ts';
+import { orbitFrames, OUTFIT_SLOTS, outfitOf, PIECES } from '../src/features/pets/outfits.ts';
 import { items } from '../src/features/looks/looks.ts';
 import type { PetState } from '../src/services/pets.ts';
 
@@ -97,8 +97,12 @@ test('every outfit the shop sells is drawn on an Orien, in its own slot, and onl
     if (close) assert.ok(view(svg)[2]! >= 220);
   }
   assert.equal(outfitOf({ aura: 'aura-sunrays' }), null);
-  // Reduced motion: nothing moves on its own.
-  assert.ok(!drawOrien(31337, { still: true, outfit: { aura: 'aura-hearts', back: 'back-fairy' } }).includes('animateMotion'));
+  // Both passes have the same phase. Reduced motion has no moving parts.
+  const orbit = { aura: 'aura-moon', back: 'back-fairy' };
+  assert.equal(drawOrien(31337, { outfit: orbit }).match(/data-orbit="94 26 11 0"/g)?.length, 2);
+  const path = orbitFrames(94, 26);
+  assert.deepEqual(path[0], path.at(-1));
+  assert.doesNotMatch(drawOrien(31337, { still: true, outfit: orbit }), /data-orbit|<animate/);
   assert.deepEqual(outfitOf({ frame: 'frame-halo', hat: 'hat-crown', aura: null }), { hat: 'hat-crown' });
   assert.equal(outfitOf({ frame: 'frame-halo' }), null);
 });

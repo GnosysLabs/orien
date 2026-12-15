@@ -373,18 +373,32 @@ function jetpack(F: Fit): Partial<Layers> {
 
 // ---- Aura ----------------------------------------------------------------
 
+// A circular orbit viewed at an angle slows at the sides and sweeps
+// across the face. At 96 segments the chord error is below 0.06 SVG units.
+// Cache the three paths, shared by all avatars regardless of seed or size.
+const paths = new Map<string, { transform: string }[]>();
+export function orbitFrames(rx: number, ry: number) {
+  const key = rx + ':' + ry;
+  let frames = paths.get(key);
+  if (!frames) {
+    frames = Array.from({ length: 97 }, (_, i) => {
+      const a = (i % 96) * Math.PI / 48;
+      return { transform: `translate(${rx * Math.cos(a)}px, ${ry * Math.sin(a)}px)` };
+    });
+    paths.set(key, frames);
+  }
+  return frames;
+}
+
 /** Things circling the Orien: half behind it, half in front, the same
  *  moving copy clipped twice. `make` draws one at 0,0. */
 function orbit(F: Fit, key: string, count: number, R: number, r: number, oy: number, seconds: number, make: (i: number) => string): Partial<Layers> {
   const { cx } = F, back = F.id + key + 'b', front = F.id + key + 'f';
-  const path = `M${cx + R},${oy} A${R} ${r} 0 1 1 ${cx - R},${oy} A${R} ${r} 0 1 1 ${cx + R},${oy}`;
   const ring = Array.from({ length: count }, (_, i) => {
-    const at = i / count;
-    if (F.still) {
-      const a = at * Math.PI * 2;
-      return `<g transform="translate(${f1(cx + Math.cos(a) * R)} ${f1(oy + Math.sin(a) * r)})">${make(i)}</g>`;
-    }
-    return `<g>${make(i)}<animateMotion dur="${seconds}s" begin="${f1(-at * seconds)}s" repeatCount="indefinite" path="${path}"/></g>`;
+    const at = i / count, a = at * Math.PI * 2;
+    const start = `translate(${f1(Math.cos(a) * R)} ${f1(Math.sin(a) * r)})`;
+    const motion = F.still ? '' : ` data-orbit="${R} ${r} ${seconds} ${at}"`;
+    return `<g transform="translate(${cx} ${oy})"><g transform="${start}"${motion}>${make(i)}</g></g>`;
   }).join('');
   return {
     radius: R + 13,
