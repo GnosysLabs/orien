@@ -11,11 +11,13 @@
   import type { MiningSession } from './session.svelte.ts';
   import { phone } from '../../platform.ts';
 
-  let { miner, address, net }: { miner: MiningSession; address: string; net: number } = $props();
+  let { miner, address, net, editProfile }: { editProfile: () => void; miner: MiningSession; address: string; net: number } = $props();
   const { t, settings } = display();
   const fleet = $derived(miner.fleet);
   const mining = $derived(miner.rows.filter(r => r.mining).length + Number(miner.missingLocal));
   const code = $derived(fleet?.code);
+  let addingFor = $state<number>();
+  const adding = $derived(!!fleet && addingFor === fleet.viewer);
   let editId = $state('');
   let name = $state('');
   let input = $state<HTMLInputElement>();
@@ -38,10 +40,16 @@
     failed = false;
   }
 
+  function toggleSetup() {
+    clear();
+    addingFor = adding ? undefined : fleet?.viewer;
+    if (miner.pairing) void miner.loadRigs(false, true);
+  }
+
   export function back() {
     if (miner.editing) return true;
     if (confirm || editId) { clear(); return true; }
-    if (miner.pairing) { void miner.loadRigs(false, true); return true; }
+    if (adding) { toggleSetup(); return true; }
     return false;
   }
 
@@ -68,8 +76,8 @@
   <div class="empty" role="status">
     {#if fleet === null}
       <Monitor size={24}/>
-      <p>Sign in to Orien Network through Wallet 1.x to see your machines.</p>
-      <button class="action" onclick={() => miner.loadRigs()} disabled={miner.listing}>{t('Try again')}</button>
+      <p>{t('Sign in to your Orien Network account.')}</p>
+      <button class="action" onclick={editProfile}>{t('Sign in')}</button>
     {:else}{t('Loading…')}{/if}
   </div>
 {:else}
@@ -84,32 +92,48 @@
       <div><h2>{t('Machines')} · {miner.rows.length + Number(miner.missingLocal)}</h2>
         <p>{t('Machines mining')} {mining} · {hashrate(miner.total)}{#if net && miner.total}{' · '}<span class="nowrap">{t('Shares an hour')} ≈ {(miner.total * fleet.wanted / net).toLocaleString(settings.language, { maximumFractionDigits: 1 })}</span>{/if}</p>
       </div>
-      <button class="action" aria-expanded={miner.pairing} disabled={miner.editing}
-        onclick={() => { clear(); void miner.loadRigs(!miner.pairing, true); }}>
-        {#if !miner.pairing}<Plus size={14}/>{/if}{t(miner.pairing ? 'Done' : 'Add a rig')}
+      <button class="action" aria-expanded={adding} disabled={miner.editing} onclick={toggleSetup}>
+        {#if !adding}<Plus size={14}/>{/if}{t(adding ? 'Done' : 'Add a rig')}
       </button>
     </div>
-    {#if miner.pairing}
+    {#if adding}
       <section>
-        <div class="pair">
-          <span>{t('Pairing code')}</span>
-          <b>{validCode(code) ? code : '—'}</b>
+        <h3>Orien Wallet</h3>
+        <p>{t('On the new computer, sign in to the same Orien Network account. No pairing code needed.')}</p>
+        <p class="path">{t('Settings')} → {t('Edit Profile')}</p>
+        <p class="path">{t('Mining')} → {t('This computer')} → {t('Start mining')}</p>
+        <p>{t('Check the payout address before you start mining. Signing in does not copy your wallets.')}</p>
+        <details>
+          <summary>{t('Use my other device')}</summary>
+          <p>{t('Only copy wallets to a computer you trust.')}</p>
+          <p class="path">{t('Settings')} → {t('Wallets')} → {t('Use my other device')}</p>
+          <p>{t('On your other device, open Orien Wallet, go to')} <b>{t('Settings')}</b> {t('and choose')} <b>{t('Link a new device')}</b>{t('. Then scan this code, or type it.')}</p>
+        </details>
+        <button class="action cli" aria-expanded={miner.pairing} disabled={miner.editing}
+          onclick={() => { clear(); void miner.loadRigs(!miner.pairing, true); }}>
+          {t('Command line or HiveOS')} {miner.pairing ? '▴' : '▾'}
+        </button>
+        {#if miner.pairing}
+          <div class="pair">
+            <span>{t('Pairing code')}</span>
+            <b>{validCode(code) ? code : '—'}</b>
+            {#if confirm === 'rotate'}
+              <button class="action" disabled={!editable} onclick={() => apply({ kind: 'rotate' })}>{t('Change code')}</button>
+              <button class="action" disabled={miner.editing} onclick={clear}>{t('Cancel')}</button>
+            {:else}
+              <button class="action" disabled={!editable || !validCode(code)} onclick={() => { clear(); confirm = 'rotate'; }}>{t('Change code')}</button>
+            {/if}
+          </div>
           {#if confirm === 'rotate'}
-            <button class="action" disabled={!editable} onclick={() => apply({ kind: 'rotate' })}>{t('Change code')}</button>
-            <button class="action" disabled={miner.editing} onclick={clear}>{t('Cancel')}</button>
+            <p role="alert">Replace this code? The old one will stop working. Paired machines stay connected.</p>
+          {:else if validCode(code)}
+            {@const command = 'orien mine ' + address + ' --pair ' + code}
+            <p>{t('Run this command once on the new computer to mine for the selected wallet. Keep the code private.')}</p>
+            <div class="command"><code>{command}</code><CopyButton text={command} label={t('Copy')}/></div>
+            <p>For HiveOS, add <code>--pair {code}</code> to the flight sheet’s Extra config arguments. Rigs use their worker names.</p>
           {:else}
-            <button class="action" disabled={!editable || !validCode(code)} onclick={() => { clear(); confirm = 'rotate'; }}>{t('Change code')}</button>
+            <p role="status">{miner.listing || miner.editing ? t('Loading…') : t('Not available')}</p>
           {/if}
-        </div>
-        {#if confirm === 'rotate'}
-          <p role="alert">Replace this code? The old one will stop working. Paired machines stay connected.</p>
-        {:else if validCode(code)}
-          {@const command = 'orien mine ' + address + ' --pair ' + code}
-          <p>Run this once on the rig to mine for the selected wallet. Keep the code private.</p>
-          <div class="command"><code>{command}</code><CopyButton text={command} label={t('Copy')}/></div>
-          <p>For HiveOS, add <code>--pair {code}</code> to the flight sheet’s Extra config arguments. Rigs use their worker names.</p>
-        {:else}
-          <p role="status">{miner.listing || miner.editing ? t('Loading…') : t('Not available')}</p>
         {/if}
       </section>
     {/if}
@@ -173,6 +197,13 @@
   h2 { font-size: 17px; font-weight: 530; margin-bottom: 4px; }
   p, .pair, .warning { font-size: 12.5px; color: var(--dim); line-height: 1.6; }
   section { padding-block: 18px; margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); background: var(--rail); border-block: 1px solid var(--stroke); margin-bottom: 18px; }
+  h3 { font-size: 14px; font-weight: 560; margin-bottom: 6px; }
+  .path { color: var(--ink); margin: 4px 0; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; padding: 6px 0; font-size: 13px; }
+  .cli { margin-top: 10px; }
+  .pair { margin-top: 14px; }
+  .command code { min-width: 0; overflow-wrap: anywhere; }
   .pair, form { flex-wrap: wrap; margin-bottom: 8px; gap: 8px; }
   .pair b { color: var(--ink); font: 550 16px ui-monospace, Menlo, monospace; letter-spacing: .08em; margin-right: auto; }
   .command { justify-content: space-between; margin: 10px 0; background: var(--background); padding: 6px 9px 6px 13px; border-radius: 5px; }

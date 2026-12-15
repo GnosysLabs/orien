@@ -14,7 +14,8 @@
   import SpeedChart from './SpeedChart.svelte';
   import { phone } from '../../platform.ts';
 
-  let { miner, read, snapshot, menu, banner, rewards, exit }: {
+  let { miner, read, snapshot, menu, banner, rewards, exit, editProfile }: {
+    editProfile: () => void;
     miner?: MiningSession; read?: ExplorerRead; snapshot: Snapshot;
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; rewards: () => void; exit: () => void;
   } = $props();
@@ -131,7 +132,7 @@
       {#if !miner}
         <div class="empty" role="status">{t('Not available')}</div>
       {:else if machines}
-        <Rigs bind:this={rigs} {miner} address={snapshot.overview.address} {net}/>
+        <Rigs bind:this={rigs} {miner} {editProfile} address={snapshot.overview.address} {net}/>
       {:else if !view || !s}
         <div class="empty" role="status">
           {#if miner.stale}

@@ -39,7 +39,11 @@ export interface OrnApproval {
   temporary: boolean;
 }
 
+export type Invitation = { code: string } | { emoji: string };
+export type ReceiveWallets = (progress: (step: Invitation) => void, signal: AbortSignal) => Promise<void>;
+
 export interface WalletManager {
+  receive?: ReceiveWallets;
   ornApproval?(owner: string): Promise<OrnApproval | null>;
   manageOrnApproval?(owner: string, enabled: boolean): Promise<void>;
   add(name: string, restore: boolean): Promise<string>;

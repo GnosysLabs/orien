@@ -1,4 +1,9 @@
 {
+  "Only copy wallets to a computer you trust.": "Kopieer wallets alleen naar een computer die je vertrouwt.",
+  "On the new computer, sign in to the same Orien Network account. No pairing code needed.": "Meld je op de nieuwe computer aan met hetzelfde Orien Network-account. Je hebt geen koppelcode nodig.",
+  "Check the payout address before you start mining. Signing in does not copy your wallets.": "Controleer het uitbetalingsadres voordat je gaat minen. Aanmelden kopieert je wallets niet.",
+  "Command line or HiveOS": "Opdrachtregel of HiveOS",
+  "Run this command once on the new computer to mine for the selected wallet. Keep the code private.": "Voer deze opdracht één keer uit op de nieuwe computer om voor de gekozen wallet te minen. Houd de code geheim.",
   "Here now": "Nu hier",
   "You, here now": "Jij, nu hier",
   "Click to see their profile": "Klik om het profiel te zien",

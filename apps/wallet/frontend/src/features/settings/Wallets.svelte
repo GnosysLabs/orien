@@ -166,9 +166,10 @@
   </div>
 {/snippet}
 
-<AddWallet disabled={!!busy} onOpen={open => { adding = open; reset(); }}
+<AddWallet receive={manager.receive} disabled={!!busy} onOpen={open => { adding = open; reset(); }}
   save={async (name, restore) => choose(await manager.add(name, restore))}/>
 
+{#if !adding}
 <div class="network">
   {#if loading}
     <p role="status">{t('Checking Orien Network…')}</p>
@@ -183,7 +184,7 @@
   {/if}
 </div>
 {#if rows.length > 5 || query}
-  <input class="field search" aria-label={t('Search wallets')} placeholder={t('Name or address')}
+  <input type="search" class="field search" aria-label={t('Search wallets')} placeholder={t('Search wallets')}
     disabled={disabled || !!mode} autocomplete="off" spellcheck="false" bind:value={query}/>
 {/if}
 {#each matches as row (row.address)}
@@ -274,6 +275,7 @@
 {:else}
   <p>{t('No matching wallets.')}</p>
 {/each}
+{/if}
 
 <style>
   .network { margin: 16px 0 20px; }

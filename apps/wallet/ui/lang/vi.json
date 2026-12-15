@@ -1,4 +1,9 @@
 {
+  "Only copy wallets to a computer you trust.": "Chỉ sao chép ví sang máy tính mà bạn tin cậy.",
+  "On the new computer, sign in to the same Orien Network account. No pairing code needed.": "Trên máy tính mới, hãy đăng nhập vào cùng tài khoản Orien Network. Không cần mã ghép nối.",
+  "Check the payout address before you start mining. Signing in does not copy your wallets.": "Kiểm tra địa chỉ nhận thưởng trước khi bắt đầu đào. Đăng nhập không sao chép ví của bạn.",
+  "Command line or HiveOS": "Dòng lệnh hoặc HiveOS",
+  "Run this command once on the new computer to mine for the selected wallet. Keep the code private.": "Chạy lệnh này một lần trên máy tính mới để đào cho ví đã chọn. Giữ bí mật mã này.",
   "Here now": "Đang ở đây",
   "You, here now": "Bạn, đang ở đây",
   "Click to see their profile": "Bấm để xem hồ sơ",

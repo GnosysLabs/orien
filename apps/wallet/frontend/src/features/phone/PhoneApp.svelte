@@ -418,7 +418,7 @@
         </div>
       {:else if morePage === 'Mining'}
         <Mining bind:this={mining} menu={navMenu} {banner} {snapshot} {miner} read={controls?.explore}
-          exit={backFromMore} rewards={() => { tab = 'Wallet'; morePage = undefined; filter = 'Mining'; }}/>
+          exit={backFromMore} editProfile={() => { settingsSection = 'profile'; morePage = 'Settings'; }} rewards={() => { tab = 'Wallet'; morePage = undefined; filter = 'Mining'; }}/>
       {:else if morePage === 'Staking' && controls && stakingSession}
         {#key stakingSession}
           <Staking bind:this={staking} menu={navMenu} {banner} session={stakingSession} {snapshot}

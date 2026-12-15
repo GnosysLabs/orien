@@ -1,22 +1,45 @@
 <script lang="ts">
   import { display } from '../../preferences.svelte.ts';
+  import { onDestroy } from 'svelte';
+  import { renderSVG } from 'uqr';
+  import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
   import Plus from '@lucide/svelte/icons/plus';
   import Restore from '@lucide/svelte/icons/rotate-ccw';
-  import { walletProblem } from '../../services/management.ts';
+  import { walletProblem, type ReceiveWallets, type Invitation } from '../../services/management.ts';
 
   const { t } = display();
-  let { save, disabled = false, onOpen, first = false }: {
+  let { save, receive, disabled = false, onOpen, first = false }: {
     first?: boolean;
+    receive?: ReceiveWallets;
     save: (name: string, restore: boolean) => Promise<void>;
     disabled?: boolean;
     onOpen?: (open: boolean) => void;
   } = $props();
-  let mode = $state<'create' | 'restore'>();
+  let mode = $state<'create' | 'restore' | 'receive'>();
+  let step = $state.raw<Invitation>();
+  let request: AbortController | undefined;
+  onDestroy(() => request?.abort());
+
+  async function invite() {
+    if (!receive || disabled) return;
+    open('receive');
+    const controller = request = new AbortController();
+    try {
+      await receive(next => { step = next; }, controller.signal);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      step = undefined;
+      issue = walletProblem(error, t);
+    }
+  }
   let name = $state('');
   let busy = $state(false);
   let issue = $state('');
 
   function open(value?: typeof mode) {
+    request?.abort();
+    request = undefined;
+    step = undefined;
     mode = value;
     name = issue = '';
     onOpen?.(!!value);
@@ -36,7 +59,28 @@
   }
 </script>
 
-{#if mode}
+{#if mode === 'receive'}
+  <section class="invite">
+    <h3>{t('Use my other device')}</h3>
+    {#if step && 'code' in step}
+      {@const qr = renderSVG('orien-link:' + step.code, { ecc: 'Q', border: 4 })}
+      <img width="168" height="168" src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qr)} alt={t('Pairing code')}/>
+      <code dir="ltr">{step.code}</code>
+      <p>{t('On your other device, open Orien Wallet, go to')} <b>{t('Settings')}</b> {t('and choose')} <b>{t('Link a new device')}</b>{t('. Then scan this code, or type it.')}</p>
+      <p role="status">{t('Waiting for your other device')}</p>
+    {:else if step && 'emoji' in step}
+      <strong dir="ltr">{step.emoji}</strong>
+      <p>{t('Only send if you see the same three emoji, in the same order.')}</p>
+      <p role="status">{t('Waiting for your wallets')}</p>
+    {:else if issue}
+      <p role="alert">{issue}</p>
+      <button class="action primary" onclick={invite}>{t('Try again')}</button>
+    {:else}
+      <p role="status">{t('Connecting')}</p>
+    {/if}
+    <button class="action" onclick={() => open()}>{t('Cancel')}</button>
+  </section>
+{:else if mode}
   <form class:first onsubmit={submit}>
     <label>{t(mode === 'restore' ? 'Restore wallet' : 'Create wallet')}
       <input aria-label={t('Wallet name')} class="field" autocomplete="off" placeholder={t('Wallet name')} maxlength="24"
@@ -54,11 +98,19 @@
 {:else}
   <div class:first>
     <button class="action" class:primary={first} {disabled} onclick={() => open('create')}><Plus size={first ? 16 : 14}/>{t('Create wallet')}</button>
+    {#if receive}
+      <button class="action" {disabled} onclick={invite}><MonitorSmartphone size={first ? 16 : 14}/>{t('Use my other device')}</button>
+    {/if}
     <button class="action" {disabled} onclick={() => open('restore')}><Restore size={first ? 16 : 14}/>{t('Restore wallet')}</button>
   </div>
 {/if}
 
 <style>
+  .invite { display: grid; gap: 12px; justify-items: center; text-align: center; max-width: 360px; margin: auto; }
+  .invite img { border-radius: 10px; background: white; }
+  .invite code { font-size: 18px; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
+  .invite strong { font-size: 34px; }
+  .invite b { color: var(--ink); }
   div { display: flex; flex-wrap: wrap; gap: 8px; }
   form, label { display: grid; gap: 10px; }
   label { font-weight: 530; }

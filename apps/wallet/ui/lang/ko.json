@@ -1,4 +1,9 @@
 {
+  "Only copy wallets to a computer you trust.": "신뢰할 수 있는 컴퓨터에만 지갑을 복사하세요.",
+  "On the new computer, sign in to the same Orien Network account. No pairing code needed.": "새 컴퓨터에서 같은 Orien Network 계정으로 로그인하세요. 페어링 코드는 필요하지 않습니다.",
+  "Check the payout address before you start mining. Signing in does not copy your wallets.": "채굴 전에 보상 수령 주소를 확인하세요. 로그인해도 지갑은 복사되지 않습니다.",
+  "Command line or HiveOS": "명령줄 또는 HiveOS",
+  "Run this command once on the new computer to mine for the selected wallet. Keep the code private.": "선택한 지갑으로 채굴 보상을 받으려면 새 컴퓨터에서 이 명령을 한 번 실행하세요. 코드를 다른 사람에게 알려 주지 마세요.",
   "Here now": "지금 여기 있음",
   "You, here now": "나, 지금 여기 있음",
   "Click to see their profile": "클릭해 프로필 보기",

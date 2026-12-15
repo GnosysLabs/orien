@@ -1,4 +1,4 @@
-//! Before the first wallet exists, only a presence check and first creation
+//! Before the first wallet exists, only a presence check and first wallet setup
 //! are available. Neither operation loads a profile or starts an unlock.
 use super::{Profile, create, device, valid_name};
 use crate::{LOCKED, session};
@@ -9,7 +9,7 @@ use tauri::AppHandle;
 // Fail closed on unreadable or unrecognized data, including a saved Network
 // login, missing registered wallets, and unregistered wallet files. A failed
 // attempt can leave an empty wallets directory or a writer lock.
-fn pristine(root: &Path, shared: &Path, pending: Option<&Path>) -> io::Result<bool> {
+pub(super) fn pristine(root: &Path, shared: &Path, pending: &[&Path]) -> io::Result<bool> {
     for path in [shared, &session_path(shared)] {
         match fs::symlink_metadata(path) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
@@ -18,12 +18,12 @@ fn pristine(root: &Path, shared: &Path, pending: Option<&Path>) -> io::Result<bo
         }
     }
     match fs::symlink_metadata(root) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(pending.is_none()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(pending.is_empty()),
         Err(e) => return Err(e),
         Ok(meta) if !meta.is_dir() => return Ok(false),
         _ => {}
     }
-    let mut found = false;
+    let mut found = 0;
     for item in fs::read_dir(root)? {
         let item = item?;
         let kind = item.file_type()?;
@@ -34,23 +34,24 @@ fn pristine(root: &Path, shared: &Path, pending: Option<&Path>) -> io::Result<bo
             Some("wallets") if kind.is_dir() => {
                 for wallet in fs::read_dir(item.path())? {
                     let wallet = wallet?;
-                    if Some(wallet.path().as_path()) != pending || !wallet.file_type()?.is_file() {
+                    if !pending.contains(&wallet.path().as_path()) || !wallet.file_type()?.is_file()
+                    {
                         return Ok(false);
                     }
-                    found = true;
+                    found += 1;
                 }
             }
             _ => return Ok(false),
         }
     }
-    Ok(found == pending.is_some())
+    Ok(found == pending.len())
 }
 
 #[tauri::command]
 pub fn needs_setup(app: AppHandle) -> crate::Result<bool> {
     let root = device::root(&app)?;
     let shared = Profile::shared_file()?;
-    Ok(!session(&app).open && pristine(&root, &shared, None).unwrap_or(false))
+    Ok(!session(&app).open && pristine(&root, &shared, &[]).unwrap_or(false))
 }
 
 #[derive(serde::Serialize)]
@@ -70,7 +71,7 @@ pub async fn create_first_wallet(
         let root = device::root(&app)?;
         let shared = Profile::shared_file()?;
         let verify = |pending: Option<&Path>| {
-            if pristine(&root, &shared, pending).unwrap_or(false) {
+            if pristine(&root, &shared, pending.as_slice()).unwrap_or(false) {
                 Ok(())
             } else {
                 Err("changed".to_string())
@@ -132,7 +133,7 @@ mod tests {
         let root = base.join("profile");
         let shared = base.join("cli.wallet");
         let wallet = root.join("wallets").join("sample.wallet");
-        let fresh = || pristine(&root, &shared, None).unwrap();
+        let fresh = || pristine(&root, &shared, &[]).unwrap();
         assert!(fresh());
         fs::create_dir_all(wallet.parent().unwrap()).unwrap();
         assert!(fresh());
@@ -148,9 +149,9 @@ mod tests {
             fs::remove_file(file).unwrap();
         }
         fs::write(&wallet, "new").unwrap();
-        assert!(pristine(&root, &shared, Some(&wallet)).unwrap());
+        assert!(pristine(&root, &shared, &[&wallet]).unwrap());
         fs::write(root.join("settings.json"), "{}").unwrap();
-        assert!(!pristine(&root, &shared, Some(&wallet)).unwrap());
+        assert!(!pristine(&root, &shared, &[&wallet]).unwrap());
         fs::remove_dir_all(base).unwrap();
     }
 }

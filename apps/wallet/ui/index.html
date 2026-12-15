@@ -1197,6 +1197,8 @@
   .rg-head b { font-size: 14px; }
   .rg-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
   .rg-pair p { margin: 0; color: var(--dim); line-height: 1.5; font-size: 13.5px; }
+  .rg-pair summary { cursor: pointer; font-weight: 550; padding-block: 8px; }
+  .rg-pair details > :not(summary) { margin-top: 12px; }
   .rg-pair code { font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; }
   .rg-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .rg-code span { font-size: 12.5px; color: var(--dim); }
@@ -6466,10 +6468,23 @@
         <div id="rg-in" hidden>
           <div class="rg-head"><b>Machines</b><button class="pill pearl" id="rg-add" aria-expanded="false">Add a rig</button></div>
           <div class="rg-pair" id="rg-pair" hidden>
-            <p>On the rig, mine with your pairing code, once. It shows here within a minute and stays up to date.</p>
-            <div class="rg-code"><span>Pairing code</span><b id="rg-code" data-no-i18n>—</b><button class="pill" id="rg-code-new">Change code</button></div>
-            <div class="rg-cmd"><code id="rg-cmd" data-no-i18n></code><button class="pill" id="rg-copy">Copy</button></div>
-            <p class="fineprint">With HiveOS, add <code id="rg-hive" data-no-i18n></code> to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.</p>
+            <b>Orien Wallet</b>
+            <p>On the new computer, sign in to the same Orien Network account. No pairing code needed.</p>
+            <p><b>Settings</b> → <b>Edit Profile</b><br><b>Mining</b> → <b>This computer</b> → <b>Start mining</b></p>
+            <p>Check the payout address before you start mining. Signing in does not copy your wallets.</p>
+            <details id="rg-wallets">
+              <summary>Use my other device</summary>
+              <p>Only copy wallets to a computer you trust.</p>
+              <p><b>Settings</b> → <b>Wallets</b> → <b>Use my other device</b></p>
+              <p>On your other device, open Orien Wallet, go to <b>Settings</b> and choose <b>Link a new device</b>. Then scan this code, or type it.</p>
+            </details>
+            <details id="rg-cli">
+              <summary>Command line or HiveOS</summary>
+              <p>Run this command once on the new computer to mine for the selected wallet. Keep the code private.</p>
+              <div class="rg-code"><span>Pairing code</span><b id="rg-code" data-no-i18n>—</b><button class="pill" id="rg-code-new">Change code</button></div>
+              <div class="rg-cmd"><code id="rg-cmd" data-no-i18n></code><button class="pill" id="rg-copy">Copy</button></div>
+              <p class="fineprint">With HiveOS, add <code id="rg-hive" data-no-i18n></code> to the flight sheet’s Extra config arguments; each rig is listed by its worker name. A new code stops rigs joining with the old one; rigs already here stay.</p>
+            </details>
           </div>
           <div class="rg-list" id="rg-list"><div class="empty">Loading…</div></div>
           <div class="problem" id="rg-problem" hidden></div>
@@ -10100,7 +10115,7 @@
     try { answer = await invoke("rigs_list"); } catch (e) { problem("rg-problem", e); return; }
     $("rg-problem").hidden = true;
     $("rg-out").hidden = !!answer; $("rg-in").hidden = !answer;
-    if (!answer) return;
+    if (!answer) { $("rg-cli").open = false; return; }
     rigsData = answer;
     if (answer.this) myRigId = answer.this;
     if (Date.now() - mnOverAt > 60000) { mnOverAt = Date.now(); try { mnOver = await invoke("explorer", { path: "/overview" }); } catch { mnOverAt = 0; } }
@@ -10241,6 +10256,8 @@
   $("rg-add").onclick = () => {
     const open = $("rg-pair").hidden;
     $("rg-pair").hidden = !open;
+    $("rg-wallets").open = false;
+    $("rg-cli").open = false;
     $("rg-add").setAttribute("aria-expanded", String(open));
     // While the pairing steps show, the same button puts them away.
     $("rg-add").textContent = open ? "Done" : "Add a rig";
@@ -11630,7 +11647,7 @@
         "To rename a machine, click the pencil beside its name, type, and click <b>Save</b>. For a rig paired with your code, the bin beside it takes it off the list.",
       ], "While your machines mine, the Mining card on Home shows all of them added up.");
       add("Getting ORN", "rig-add", "Add a server or HiveOS rig", [
-        "In <b>Your rigs</b>, click <b>Add a rig</b>. It shows your pairing code and the command to run.",
+        "In <b>Your rigs</b>, choose <b>Add a rig</b>, then <b>Command line or HiveOS</b>.",
         "On a server, install orien (see the Advanced page on orien.network), then run the command: click <b>Copy</b> beside it. The Docker miner takes the same <b>--pair</b> line.",
         "On HiveOS, add <b>--pair</b> and your code to the flight sheet’s <b>Extra config arguments</b>. Each rig is listed by its worker name.",
         "The machine shows in Your rigs within a minute.",

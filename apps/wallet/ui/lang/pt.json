@@ -1,4 +1,9 @@
 {
+  "Only copy wallets to a computer you trust.": "Copie suas carteiras apenas para um computador de confiança.",
+  "On the new computer, sign in to the same Orien Network account. No pairing code needed.": "No novo computador, entre com a mesma conta da Orien Network. Não é preciso usar um código de pareamento.",
+  "Check the payout address before you start mining. Signing in does not copy your wallets.": "Confira o endereço de pagamento antes de minerar. Entrar na conta não copia suas carteiras.",
+  "Command line or HiveOS": "Linha de comando ou HiveOS",
+  "Run this command once on the new computer to mine for the selected wallet. Keep the code private.": "Execute este comando uma vez no novo computador para minerar para a carteira selecionada. Mantenha o código em segredo.",
   "Here now": "Aqui agora",
   "You, here now": "Você, aqui agora",
   "Click to see their profile": "Clique para ver o perfil",

@@ -124,6 +124,7 @@ const LOCKED: &str = "locked";
 struct Session {
     generation: u64,
     open: bool,
+    receiving: Option<String>,
     payment_owner: Option<String>,
     payment_names: payments::NetworkNames,
     #[cfg(windows)]
@@ -133,6 +134,7 @@ struct Session {
 impl Session {
     fn lock(&mut self) {
         linking::invalidate();
+        self.receiving = None;
         self.generation += 1;
         self.open = false;
         self.payment_owner = None;
@@ -314,6 +316,7 @@ async fn read_profile(
     if !online {
         let mut state = session(&app);
         state.check(generation)?;
+        state.receiving = None;
         state.payment_owner = None;
         #[cfg(windows)]
         state
@@ -479,6 +482,8 @@ pub fn run() {
             prompt::password_answer,
             wallets::setup::needs_setup,
             wallets::setup::create_first_wallet,
+            wallets::receive::receive_wallets,
+            wallets::receive::cancel_receiving,
             lock,
             check_session,
             list_exchanges,
@@ -551,6 +556,7 @@ mod tests {
         let mut state = Session {
             generation: 3,
             open: true,
+            receiving: Some("in-progress".into()),
             payment_owner: Some("alice".into()),
             payment_names: Default::default(),
             #[cfg(windows)]
@@ -560,6 +566,7 @@ mod tests {
         assert!(state.check_payment(3, "bob").is_err());
         assert!(state.check(3).is_ok());
         state.lock();
+        assert!(state.receiving.is_none());
         assert!(state.check(3).is_err());
         assert!(state.check(4).is_err());
         state.open = true;
