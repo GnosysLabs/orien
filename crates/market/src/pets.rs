@@ -2067,7 +2067,8 @@ mod live {
             };
             pet.fed_day = local_day(now(), pet.tz);
             let mut facts: Vec<(i64, String)> = Vec::new();
-            let mut turns: Vec<(bool, String)> = vec![(false, "(App: You just hatched, and they named you. Say hello in your own voice, briefly, and ask what to call them.)".into())];
+            let hello = first_hello("sam", below(FIRST_MOMENTS.len()).unwrap());
+            let mut turns: Vec<(bool, String)> = vec![(false, format!("(App: {hello})"))];
             println!("\n=== {traits:?} {likes:?}");
             for line in std::iter::once(None).chain(lines.iter().map(Some)) {
                 if let Some(line) = line {
