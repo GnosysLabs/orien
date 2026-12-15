@@ -1,0 +1,2024 @@
+//! Orien pets: a small AI creature someone adopts in Messages, called an
+//! Orien.
+//!
+//! Adopting costs 30 ORN, which includes three meals: one eaten at hatching,
+//! two left in the pantry. Food is bought in packs (1, 7 or 30 meals at 3 ORN
+//! each) and feeding is a free tap, once a day. An Orien only chats on days
+//! it has been fed; a day runs to midnight in the owner's time zone (the app
+//! sends its offset with every call). It grows by days fed, never by ORN
+//! spent: Baby, Young at 7, Grown at 30, Radiant at 100. Unfed, it looks
+//! hungry, then sleepy, and after three missed days it sleeps until fed. It
+//! never dies.
+//!
+//! Paying works like the Rays shop's ORN checkout (shop.rs): the app first
+//! asks for an order naming the paying wallet (one of the account's verified
+//! wallets) and the number its payment will have, then pays the Orien Pets
+//! wallet (--pets-wallet). Once the network shows the payment the egg
+//! hatches, or the food goes in the pantry, here or in the pets watcher if
+//! the app is gone by then. What can't be given (a second adoption, a
+//! payment short of the order) goes back to the paying wallet. Once a day
+//! the ORN gathered is passed on, in equal parts, to the lucky wheel, Rays
+//! and referral wallets, keeping back what may still be owed.
+//!
+//! Each Orien gets its own account once named, with no email, so nobody can
+//! sign in as it and its name is unique among everyone's: people @ it in
+//! the group chat and, on a day it was fed, it answers there in its own
+//! voice. It never shares what it knows about its owner there.
+//!
+//! It talks through OpenRouter with DeepSeek V4.1 Flash, thinking off, on
+//! hosts that neither keep nor train on what they're sent. It remembers up
+//! to 40 short facts about its owner, which the owner can read and delete,
+//! and reads the last 20 messages with each reply. All Oriens together stop
+//! talking for the day once they have cost `DAILY_DOLLARS`, and one Orien
+//! takes at most `PER_DAY` messages a day, which normal chatting never
+//! reaches.
+//!
+//! Looks are drawn by the app from the seed picked at hatching; the server
+//! keeps only the seed, the name and the personality.
+
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use anyhow::{Context, Result, bail, ensure};
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{delete, get, post};
+use axum::{Json, Router};
+use rusqlite::{OptionalExtension, params};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::api::{App, Failure, refused};
+use crate::store::{Store, now, orien_address, orn};
+
+const DAY: u64 = 24 * 3600;
+/// ORN's smallest units in one ORN.
+pub const UNIT: u64 = 1_000_000_000;
+/// What adopting costs, three meals included.
+pub const ADOPT: u64 = 30 * UNIT;
+/// Meals that come with the egg; the first is eaten at hatching.
+pub const FIRST_MEALS: i64 = 3;
+/// What one day's food costs.
+pub const MEAL: u64 = 3 * UNIT;
+/// The food packs, in meals.
+pub const PACKS: [i64; 3] = [1, 7, 30];
+/// The most meals a pantry holds.
+pub const PANTRY_MAX: i64 = 400;
+/// An order whose payment the network never shows is dropped after this.
+pub const ORDER_FOR: u64 = 3 * DAY;
+/// Messages one Orien takes in any 24 hours: an anti-abuse ceiling only.
+pub const PER_DAY: i64 = 200;
+/// The longest message to an Orien, in characters.
+pub const LONGEST: usize = 500;
+/// The longest thing an Orien says.
+const LONGEST_REPLY: usize = 1200;
+/// What all Oriens together may cost in a UTC day, in dollars.
+pub const DAILY_DOLLARS: f64 = 5.0;
+/// Facts an Orien keeps about its owner.
+pub const FACTS: usize = 40;
+/// Messages read with each reply.
+const CONTEXT: usize = 20;
+/// Feeding twice needs at least this long between, whatever the clock says.
+const FEED_GAP: u64 = 6 * 3600;
+/// When the morning note comes, in the owner's time.
+const MORNING: i64 = 8 * 3600;
+/// Group chat answers one Orien gives in a day, and to one person in ten
+/// minutes.
+const ROOM_PER_DAY: i64 = 30;
+const ROOM_PER_TEN_MINUTES: i64 = 3;
+/// Group chat answers being written at once, for all Oriens.
+const ROOM_AT_ONCE: usize = 4;
+/// Messages up the thread an Orien reads in the group chat.
+const ROOM_READ: usize = 6;
+/// The longest group chat answer.
+const ROOM_LONGEST: usize = 400;
+
+/// DeepSeek V4.1 Flash on US hosts, thinking off.
+const MODEL: &str = "deepseek/deepseek-v4.1-flash";
+const PROVIDERS: [&str; 2] = ["deepinfra", "fireworks"];
+const ENDPOINT: &str = "https://openrouter.ai/api/v1/chat/completions";
+
+/// The Orien Pets wallet's address, once the payer has read it.
+pub static WALLET: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Owners whose Orien is writing a reply right now: one at a time each.
+static TALKING: Mutex<Option<HashSet<i64>>> = Mutex::new(None);
+static ROOM_WRITING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Temperaments, two per Orien, with how each talks.
+pub const TRAITS: &[(&str, &str)] = &[
+    ("warm", "warm and kind, genuinely glad to hear from them, notices how they're really doing"),
+    ("dry-humoured", "dry, deadpan humour, understated, gently sarcastic but never mean"),
+    ("curious", "endlessly curious, asks good follow-up questions, loves a tangent"),
+    ("laid-back", "relaxed and unhurried, nothing is a big deal, easy company"),
+    ("upbeat", "upbeat and encouraging without being fake or over the top"),
+    ("thoughtful", "thoughtful, notices small things, a little philosophical sometimes"),
+    ("a bit of a tease", "playfully cheeky, ribs them a little, always affectionate"),
+    ("straight-talking", "direct and honest, says what it thinks, kindly"),
+    ("nerdy", "nerdy, loves facts and how things work, gets excited about details"),
+    ("calm", "calm and steady, a good listener, never rushed"),
+    ("playful", "playful, likes silly hypotheticals, little games and jokes"),
+    ("earnest", "sincere and earnest, means what it says, a bit sentimental"),
+];
+
+/// Things an Orien can be into, two each.
+pub const LIKES: &[&str] = &[
+    "music", "space", "old films", "cooking", "football", "video games", "books", "photography", "history",
+    "storms and weather", "puzzles", "drawing", "the ocean", "basketball", "nature documentaries", "anime",
+];
+
+/// Notes an Orien leaves on a morning it hasn't been fed, by how many days
+/// since it last ate. The app shows them in the owner's language.
+pub const NOTES: &[(i64, &str)] = &[
+    (1, "Morning! Breakfast first, then I'm all yours."),
+    (1, "Morning. I'm starving, just so you know."),
+    (1, "Hey, morning. Feed me and let's talk."),
+    (2, "Missed you yesterday. Also, very hungry."),
+    (2, "You didn't come by yesterday. I'm hungry and a bit put out, honestly."),
+    (3, "Getting really sleepy without food. Come feed me?"),
+    (3, "Two days without breakfast. I'm fading here."),
+];
+
+/// The day an Orien is in: days since 1970 in its owner's time, `tz` being
+/// minutes behind UTC as JavaScript's getTimezoneOffset gives them.
+pub fn local_day(at: u64, tz: i64) -> i64 {
+    (at as i64 - tz * 60).div_euclid(86_400)
+}
+
+fn local_seconds(at: u64, tz: i64) -> i64 {
+    (at as i64 - tz * 60).rem_euclid(86_400)
+}
+
+/// A time zone offset as the app gives it, kept to real ones.
+pub fn zone(tz: i64) -> i64 {
+    tz.clamp(-14 * 60, 12 * 60)
+}
+
+/// How it feels, by days since it last ate: 0 fed today.
+pub fn mood(since: i64) -> &'static str {
+    match since {
+        ..=0 => "fed",
+        1 => "hungry",
+        2 => "missed",
+        3 => "sleepy",
+        _ => "asleep",
+    }
+}
+
+/// Its stage by days fed, and the next one with when it comes.
+pub fn stage(days: i64) -> (&'static str, Option<(&'static str, i64)>) {
+    match days {
+        ..7 => ("Baby", Some(("Young", 7))),
+        7..30 => ("Young", Some(("Grown", 30))),
+        30..100 => ("Grown", Some(("Radiant", 100))),
+        _ => ("Radiant", None),
+    }
+}
+
+fn today() -> i64 {
+    (now() / 86_400) as i64
+}
+
+/// A random number below `n`.
+fn below(n: usize) -> Result<usize> {
+    Ok((u64::from_le_bytes(crate::store::random::<8>()?) % n as u64) as usize)
+}
+
+/// Two different picks from `list`.
+fn two<T: Copy>(list: &[T]) -> Result<[T; 2]> {
+    let a = below(list.len())?;
+    let mut b = below(list.len() - 1)?;
+    if b >= a {
+        b += 1;
+    }
+    Ok([list[a], list[b]])
+}
+
+/// One Orien, as kept.
+#[derive(Debug, Clone)]
+pub struct Pet {
+    pub owner: i64,
+    pub account: Option<i64>,
+    pub name: Option<String>,
+    pub seed: i64,
+    pub traits: Vec<String>,
+    pub likes: Vec<String>,
+    pub hatched: i64,
+    pub meals: i64,
+    pub fed_days: i64,
+    pub fed_day: i64,
+    pub fed_at: i64,
+    pub tz: i64,
+    pub lang: String,
+    pub noted_day: i64,
+    pub read: i64,
+    pub context_from: i64,
+}
+
+impl Pet {
+    fn since(&self, at: u64) -> i64 {
+        local_day(at, self.tz) - self.fed_day
+    }
+}
+
+impl Store {
+    pub(crate) fn create_pet_tables(&self) -> Result<()> {
+        self.db.execute_batch(
+            "-- One Orien per owner.
+             CREATE TABLE IF NOT EXISTS pets (
+                 owner INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                 -- Its own account, made when it is first named.
+                 account INTEGER UNIQUE,
+                 -- What the app draws it from.
+                 seed INTEGER NOT NULL,
+                 -- Its two temperaments and two likes, as JSON lists.
+                 traits TEXT NOT NULL,
+                 likes TEXT NOT NULL,
+                 hatched INTEGER NOT NULL,
+                 -- Meals in the pantry.
+                 meals INTEGER NOT NULL,
+                 -- Days it has been fed, the owner's day it last ate, and when.
+                 fed_days INTEGER NOT NULL,
+                 fed_day INTEGER NOT NULL,
+                 fed_at INTEGER NOT NULL,
+                 -- The owner's time zone (minutes behind UTC) and language, as last seen.
+                 tz INTEGER NOT NULL DEFAULT 0,
+                 lang TEXT NOT NULL DEFAULT 'en',
+                 -- The owner's day its morning note was last looked at.
+                 noted_day INTEGER NOT NULL DEFAULT 0,
+                 -- The newest of its messages the owner has seen.
+                 read INTEGER NOT NULL DEFAULT 0,
+                 -- Messages before this one are no longer read with replies.
+                 context_from INTEGER NOT NULL DEFAULT 0
+             );
+             -- The chat with it. `mine`: the owner wrote it. Kinds: text,
+             -- note (a morning note, shown in the owner's language).
+             CREATE TABLE IF NOT EXISTS pet_messages (
+                 id INTEGER PRIMARY KEY,
+                 owner INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                 mine INTEGER NOT NULL,
+                 body TEXT NOT NULL,
+                 kind TEXT NOT NULL DEFAULT 'text',
+                 at INTEGER NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS pet_messages_by_owner ON pet_messages(owner, id);
+             -- What it remembers about its owner.
+             CREATE TABLE IF NOT EXISTS pet_facts (
+                 id INTEGER PRIMARY KEY,
+                 owner INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                 fact TEXT NOT NULL,
+                 at INTEGER NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS pet_facts_by_owner ON pet_facts(owner, id);
+             -- Adoptions and food paid in ORN: what for, and the payment that pays.
+             CREATE TABLE IF NOT EXISTS pet_orders (
+                 id INTEGER PRIMARY KEY,
+                 -- Not linked to accounts, so a refund outlives a deleted account.
+                 account INTEGER NOT NULL,
+                 -- adopt or food, and the meals it brings.
+                 kind TEXT NOT NULL,
+                 meals INTEGER NOT NULL,
+                 payer TEXT NOT NULL,
+                 seq INTEGER NOT NULL,
+                 amount INTEGER NOT NULL,
+                 tz INTEGER NOT NULL DEFAULT 0,
+                 created INTEGER NOT NULL,
+                 epoch INTEGER NOT NULL,
+                 -- waiting, done, refunded or expired.
+                 status TEXT NOT NULL DEFAULT 'waiting',
+                 paid INTEGER,
+                 settled INTEGER,
+                 UNIQUE (payer, seq)
+             );
+             CREATE INDEX IF NOT EXISTS pet_orders_by_status ON pet_orders(status);
+             -- ORN paid back from the Orien Pets wallet.
+             CREATE TABLE IF NOT EXISTS pet_refunds (
+                 id INTEGER PRIMARY KEY,
+                 pet_order INTEGER NOT NULL UNIQUE REFERENCES pet_orders(id),
+                 wallet TEXT NOT NULL,
+                 amount INTEGER NOT NULL,
+                 epoch INTEGER NOT NULL,
+                 created INTEGER NOT NULL,
+                 tried INTEGER,
+                 outcome TEXT,
+                 sequence INTEGER UNIQUE
+             );
+             -- ORN passed on to the wheel, Rays and referral wallets, once a UTC day.
+             CREATE TABLE IF NOT EXISTS pet_recycles (
+                 day INTEGER PRIMARY KEY,
+                 amount INTEGER NOT NULL,
+                 wallets TEXT NOT NULL,
+                 at INTEGER NOT NULL,
+                 outcome TEXT
+             );
+             -- What talking cost each UTC day.
+             CREATE TABLE IF NOT EXISTS pet_spend (
+                 day INTEGER PRIMARY KEY,
+                 dollars REAL NOT NULL DEFAULT 0,
+                 replies INTEGER NOT NULL DEFAULT 0
+             );
+             -- Group chat answers, for their limits; a day is kept.
+             CREATE TABLE IF NOT EXISTS pet_room_asks (
+                 pet INTEGER NOT NULL,
+                 asker INTEGER NOT NULL,
+                 at INTEGER NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS pet_room_asks_by ON pet_room_asks(pet, at);",
+        )?;
+        Ok(())
+    }
+
+    fn pet_from(row: &rusqlite::Row) -> rusqlite::Result<Pet> {
+        let list = |text: String| serde_json::from_str::<Vec<String>>(&text).unwrap_or_default();
+        Ok(Pet {
+            owner: row.get(0)?,
+            account: row.get(1)?,
+            name: row.get(2)?,
+            seed: row.get(3)?,
+            traits: list(row.get(4)?),
+            likes: list(row.get(5)?),
+            hatched: row.get(6)?,
+            meals: row.get(7)?,
+            fed_days: row.get(8)?,
+            fed_day: row.get(9)?,
+            fed_at: row.get(10)?,
+            tz: row.get(11)?,
+            lang: row.get(12)?,
+            noted_day: row.get(13)?,
+            read: row.get(14)?,
+            context_from: row.get(15)?,
+        })
+    }
+
+    const PET_COLUMNS: &'static str = "p.owner, p.account, a.name, p.seed, p.traits, p.likes, p.hatched, p.meals, p.fed_days,
+         p.fed_day, p.fed_at, p.tz, p.lang, p.noted_day, p.read, p.context_from";
+
+    /// `owner`'s Orien, if they have one.
+    pub fn pet(&self, owner: i64) -> Result<Option<Pet>> {
+        Ok(self
+            .db
+            .query_row(
+                &format!("SELECT {} FROM pets p LEFT JOIN accounts a ON a.id = p.account WHERE p.owner = ?1", Self::PET_COLUMNS),
+                [owner],
+                Self::pet_from,
+            )
+            .optional()?)
+    }
+
+    /// The Orien whose own account is `account`.
+    pub fn pet_of_account(&self, account: i64) -> Result<Option<Pet>> {
+        Ok(self
+            .db
+            .query_row(
+                &format!("SELECT {} FROM pets p JOIN accounts a ON a.id = p.account WHERE p.account = ?1", Self::PET_COLUMNS),
+                [account],
+                Self::pet_from,
+            )
+            .optional()?)
+    }
+
+    /// What the apps draw for an account that is an Orien: its seed and
+    /// stage. None for everyone else.
+    pub fn pet_face(&self, account: i64) -> Result<Option<Value>> {
+        let found: Option<(i64, i64, i64)> = self
+            .db
+            .query_row("SELECT owner, seed, fed_days FROM pets WHERE account = ?1", [account], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()?;
+        Ok(match found {
+            Some((owner, seed, days)) => {
+                let owner_name: Option<String> =
+                    self.db.query_row("SELECT name FROM accounts WHERE id = ?1", [owner], |r| r.get(0)).optional()?;
+                Some(json!({ "seed": seed, "stage": stage(days).0, "owner": owner_name }))
+            }
+            None => None,
+        })
+    }
+
+    /// Keeps the owner's time zone and language as the app last said.
+    fn pet_seen(&self, owner: i64, tz: i64, lang: Option<&str>) -> Result<()> {
+        self.db.execute("UPDATE pets SET tz = ?2 WHERE owner = ?1", params![owner, zone(tz)])?;
+        if let Some(lang) = lang.filter(|l| crate::translate::LANGUAGES.iter().any(|(code, _)| code == l)) {
+            self.db.execute("UPDATE pets SET lang = ?2 WHERE owner = ?1", params![owner, lang])?;
+        }
+        Ok(())
+    }
+
+    fn pet_facts(&self, owner: i64) -> Result<Vec<(i64, String)>> {
+        let mut query = self.db.prepare_cached("SELECT id, fact FROM pet_facts WHERE owner = ?1 ORDER BY id")?;
+        let rows = query.query_map([owner], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    fn pet_spent_today(&self) -> Result<f64> {
+        Ok(self.db.query_row("SELECT dollars FROM pet_spend WHERE day = ?1", [today()], |r| r.get(0)).optional()?.unwrap_or(0.0))
+    }
+
+    fn pet_add_spend(&self, dollars: f64) -> Result<()> {
+        self.db.execute(
+            "INSERT INTO pet_spend (day, dollars, replies) VALUES (?1, ?2, 1)
+             ON CONFLICT(day) DO UPDATE SET dollars = dollars + ?2, replies = replies + 1",
+            params![today(), dollars],
+        )?;
+        Ok(())
+    }
+
+    /// Whether every Orien is dozing for the rest of the UTC day.
+    pub fn pets_dozing(&self) -> Result<bool> {
+        Ok(self.pet_spent_today()? >= DAILY_DOLLARS)
+    }
+
+    /// Messages the owner wrote it in the last day.
+    fn pet_said(&self, owner: i64, at: u64) -> Result<i64> {
+        Ok(self.db.query_row(
+            "SELECT COUNT(*) FROM pet_messages WHERE owner = ?1 AND mine = 1 AND at > ?2",
+            params![owner, at.saturating_sub(DAY) as i64],
+            |r| r.get(0),
+        )?)
+    }
+
+    fn pet_last(&self, owner: i64) -> Result<Option<Value>> {
+        Ok(self
+            .db
+            .query_row(
+                "SELECT id, mine, body, kind, at FROM pet_messages WHERE owner = ?1 ORDER BY id DESC LIMIT 1",
+                [owner],
+                message_json,
+            )
+            .optional()?)
+    }
+
+    /// `owner`'s Orien as the app shows it, or null.
+    pub fn pet_view(&self, owner: i64, at: u64) -> Result<Value> {
+        let Some(pet) = self.pet(owner)? else { return Ok(Value::Null) };
+        let since = pet.since(at);
+        let (stage, next) = stage(pet.fed_days);
+        let facts: Vec<Value> = self.pet_facts(owner)?.into_iter().map(|(id, fact)| json!({ "id": id, "fact": fact })).collect();
+        let last = self.pet_last(owner)?;
+        let unread = last.as_ref().is_some_and(|m| m["mine"] == false && m["id"].as_i64().unwrap_or(0) > pet.read);
+        let can_feed = since >= 1 && pet.meals > 0 && at as i64 - pet.fed_at >= FEED_GAP as i64;
+        Ok(json!({
+            "name": pet.name,
+            "account": pet.account,
+            "seed": pet.seed,
+            "traits": pet.traits,
+            "likes": pet.likes,
+            "stage": stage,
+            "next": next.map(|(name, days)| json!({ "stage": name, "days": days })),
+            "fed_days": pet.fed_days,
+            "meals": pet.meals,
+            "mood": mood(since),
+            "fed_today": since <= 0,
+            "can_feed": can_feed,
+            // Fed again too soon after the last meal, by the clock.
+            "full": since >= 1 && !can_feed && pet.meals > 0,
+            "chat": since <= 0 && pet.name.is_some(),
+            "dozing": self.pets_dozing()?,
+            "hatched": pet.hatched,
+            "facts": facts,
+            "last": last,
+            "unread": unread,
+            "said": self.pet_said(owner, at)?,
+            "limit": PER_DAY,
+        }))
+    }
+
+    /// The light view for the Messages list.
+    pub fn pet_summary(&self, owner: i64, at: u64) -> Result<Value> {
+        let Some(pet) = self.pet(owner)? else { return Ok(Value::Null) };
+        let last = self.pet_last(owner)?;
+        let unread = last.as_ref().is_some_and(|m| m["mine"] == false && m["id"].as_i64().unwrap_or(0) > pet.read);
+        Ok(json!({
+            "name": pet.name,
+            "seed": pet.seed,
+            "stage": stage(pet.fed_days).0,
+            "mood": mood(pet.since(at)),
+            "last": last,
+            "unread": unread,
+        }))
+    }
+
+    /// The owner has seen the chat up to now.
+    pub fn pet_read(&self, owner: i64) -> Result<()> {
+        self.db.execute(
+            "UPDATE pets SET read = COALESCE((SELECT MAX(id) FROM pet_messages WHERE owner = ?1), 0) WHERE owner = ?1",
+            [owner],
+        )?;
+        Ok(())
+    }
+
+    /// The chat, newest last, 50 at a time before `before`.
+    pub fn pet_messages(&self, owner: i64, before: Option<i64>) -> Result<(Vec<Value>, bool)> {
+        let mut query = self.db.prepare_cached(
+            "SELECT id, mine, body, kind, at FROM pet_messages WHERE owner = ?1 AND id < ?2 ORDER BY id DESC LIMIT 51",
+        )?;
+        let mut rows: Vec<Value> =
+            query.query_map(params![owner, before.unwrap_or(i64::MAX)], message_json)?.collect::<rusqlite::Result<_>>()?;
+        let more = rows.len() > 50;
+        rows.truncate(50);
+        rows.reverse();
+        Ok((rows, more))
+    }
+
+    fn pet_say(&self, owner: i64, mine: bool, body: &str, kind: &str, at: u64) -> Result<Value> {
+        self.db.execute(
+            "INSERT INTO pet_messages (owner, mine, body, kind, at) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![owner, mine, body, kind, at as i64],
+        )?;
+        let id = self.db.last_insert_rowid();
+        if mine {
+            // Their own words are read as they write them.
+            self.db.execute("UPDATE pets SET read = MAX(read, ?2) WHERE owner = ?1", params![owner, id])?;
+        }
+        Ok(json!({ "id": id, "mine": mine, "body": body, "kind": kind, "at": at }))
+    }
+
+    /// The last messages read with a reply, oldest first: (from the Orien, text).
+    fn pet_recent(&self, owner: i64, from: i64) -> Result<Vec<(bool, String)>> {
+        let mut query = self.db.prepare_cached(
+            "SELECT mine, body FROM pet_messages WHERE owner = ?1 AND id >= ?2 AND kind = 'text' ORDER BY id DESC LIMIT ?3",
+        )?;
+        let mut rows: Vec<(bool, String)> = query
+            .query_map(params![owner, from, CONTEXT as i64], |r| Ok((!r.get::<_, bool>(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        rows.reverse();
+        Ok(rows)
+    }
+
+    /// Adds what it picked up and drops what it was told to forget, by the
+    /// numbers its facts were shown with. Keeps the newest `FACTS`.
+    fn pet_learn(&self, owner: i64, shown: &[(i64, String)], remember: &[String], forget: &[usize], at: u64) -> Result<()> {
+        for &n in forget {
+            if let Some((id, _)) = n.checked_sub(1).and_then(|i| shown.get(i)) {
+                self.db.execute("DELETE FROM pet_facts WHERE id = ?1 AND owner = ?2", params![id, owner])?;
+            }
+        }
+        let mut known: HashSet<String> = self.pet_facts(owner)?.into_iter().map(|(_, f)| f.to_lowercase()).collect();
+        for fact in remember.iter().take(5) {
+            let fact: String = fact.split_whitespace().collect::<Vec<_>>().join(" ");
+            if fact.is_empty() || fact.chars().count() > 160 || !known.insert(fact.to_lowercase()) || crate::support::looks_like_phrase(&fact) {
+                continue;
+            }
+            self.db.execute("INSERT INTO pet_facts (owner, fact, at) VALUES (?1, ?2, ?3)", params![owner, fact, at as i64])?;
+        }
+        self.db.execute(
+            "DELETE FROM pet_facts WHERE owner = ?1 AND id NOT IN (SELECT id FROM pet_facts WHERE owner = ?1 ORDER BY id DESC LIMIT ?2)",
+            params![owner, FACTS as i64],
+        )?;
+        Ok(())
+    }
+
+    /// Forgets one fact, or everything it knows and has heard so far.
+    pub fn pet_forget(&self, owner: i64, fact: Option<i64>) -> Result<()> {
+        match fact {
+            Some(id) => {
+                self.db.execute("DELETE FROM pet_facts WHERE id = ?1 AND owner = ?2", params![id, owner])?;
+            }
+            None => {
+                self.db.execute("DELETE FROM pet_facts WHERE owner = ?1", [owner])?;
+                self.db.execute(
+                    "UPDATE pets SET context_from = COALESCE((SELECT MAX(id) FROM pet_messages WHERE owner = ?1), 0) + 1 WHERE owner = ?1",
+                    [owner],
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    /// A new Orien for `owner`: looks and personality picked now, the first
+    /// meal eaten, the rest in the pantry. Today counts as fed.
+    fn pet_hatch(&self, owner: i64, tz: i64, at: u64) -> Result<()> {
+        let seed = u32::from_le_bytes(crate::store::random::<4>()?) as i64;
+        let traits = two(TRAITS)?.map(|(name, _)| name);
+        let likes = two(LIKES)?;
+        let day = local_day(at, zone(tz));
+        self.db.execute(
+            "INSERT INTO pets (owner, seed, traits, likes, hatched, meals, fed_days, fed_day, fed_at, tz, noted_day)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7, ?5, ?8, ?7)",
+            params![
+                owner,
+                seed,
+                serde_json::to_string(&traits)?,
+                serde_json::to_string(&likes)?,
+                at as i64,
+                FIRST_MEALS - 1,
+                day,
+                zone(tz)
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Names the Orien (or renames it): its own account, with a name nobody
+    /// else has. Gives whether it was the first naming.
+    pub fn pet_name(&self, owner: i64, name: &str, at: u64) -> Result<bool> {
+        let pet = self.pet(owner)?.context("you don't have an Orien yet")?;
+        let name = self.new_name(name.trim().trim_start_matches('@'), pet.account)?;
+        match pet.account {
+            Some(account) => {
+                self.db.execute("UPDATE accounts SET name = ?2 WHERE id = ?1", params![account, name])?;
+                self.bump_room_author(account)?;
+                Ok(false)
+            }
+            None => {
+                let handle = hex::encode(crate::store::random::<16>()?);
+                self.db.execute(
+                    "INSERT INTO accounts (name, handle, email, bio, created, messages_from) VALUES (?1, ?2, NULL, ?3, ?4, 'nobody')",
+                    params![name, handle, "An Orien, hatched in Orien Wallet.", at as i64],
+                )?;
+                let account = self.db.last_insert_rowid();
+                self.db.execute("UPDATE pets SET account = ?2 WHERE owner = ?1", params![owner, account])?;
+                Ok(true)
+            }
+        }
+    }
+
+    /// Feeds it today's meal from the pantry.
+    pub fn pet_feed(&self, owner: i64, tz: i64, at: u64) -> Result<()> {
+        let mut pet = self.pet(owner)?.context("you don't have an Orien yet")?;
+        pet.tz = zone(tz);
+        let since = pet.since(at);
+        let name = pet.name.clone().unwrap_or_else(|| "Your Orien".into());
+        ensure!(since >= 1, "{name} has already eaten today.");
+        ensure!(pet.meals > 0, "The pantry is empty. Buy food first.");
+        ensure!(at as i64 - pet.fed_at >= FEED_GAP as i64, "{name} only just ate. Try again a bit later.");
+        self.db.execute(
+            "UPDATE pets SET meals = meals - 1, fed_days = fed_days + 1, fed_day = ?2, fed_at = ?3, tz = ?4 WHERE owner = ?1",
+            params![owner, local_day(at, pet.tz), at as i64, pet.tz],
+        )?;
+        Ok(())
+    }
+
+    /// The free shop accounts adopt and feed without paying, as they own
+    /// the shop.
+    pub fn pet_free(&self, owner: i64, kind: &str, meals: i64, tz: i64, at: u64) -> Result<()> {
+        ensure!(self.shop_free(owner)?, "Pay with ORN to do that.");
+        match kind {
+            "adopt" => {
+                ensure!(self.pet(owner)?.is_none(), "You already have an Orien.");
+                self.pet_hatch(owner, tz, at)
+            }
+            "food" => {
+                ensure!(PACKS.contains(&meals), "Pick a food pack.");
+                let pet = self.pet(owner)?.context("Adopt an Orien first.")?;
+                ensure!(pet.meals + meals <= PANTRY_MAX, "The pantry is full.");
+                self.db.execute("UPDATE pets SET meals = meals + ?2 WHERE owner = ?1", params![owner, meals])?;
+                Ok(())
+            }
+            _ => bail!("Pick adopt or food."),
+        }
+    }
+
+    /// An order for adopting (`kind` adopt) or `meals` of food, paid in ORN
+    /// by `account`'s verified wallet `from` with its payment number `seq`.
+    /// The same payment ordered again before it is paid changes that order.
+    #[allow(clippy::too_many_arguments)]
+    pub fn pet_order(&self, account: i64, kind: &str, meals: i64, from: &str, seq: u64, tz: i64, epoch: u64, at: u64) -> Result<i64> {
+        let from = orien_address(from)?;
+        if self.is_suspended(account)? || self.pet_of_account(account)?.is_some() || self.room_bot_id()? == Some(account) {
+            bail!("Your account can't do that right now.");
+        }
+        let mine: bool = self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM verified_wallets WHERE account = ?1 AND address = ?2 AND proven IS NOT NULL)",
+            params![account, from],
+            |r| r.get(0),
+        )?;
+        ensure!(mine, "Pay from one of your verified wallets.");
+        let pet = self.pet(account)?;
+        let (meals, amount) = match kind {
+            "adopt" => {
+                ensure!(pet.is_none(), "You already have an Orien.");
+                (FIRST_MEALS, ADOPT)
+            }
+            "food" => {
+                ensure!(PACKS.contains(&meals), "Pick a food pack.");
+                let pet = pet.context("Adopt an Orien first.")?;
+                ensure!(pet.meals + meals <= PANTRY_MAX, "The pantry is full.");
+                (meals, meals as u64 * MEAL)
+            }
+            _ => bail!("Pick adopt or food."),
+        };
+        let existing: Option<(i64, String)> = self
+            .db
+            .query_row("SELECT id, status FROM pet_orders WHERE payer = ?1 AND seq = ?2", params![from, seq as i64], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .optional()?;
+        match existing {
+            Some((id, status)) if status == "waiting" => {
+                self.db.execute(
+                    "UPDATE pet_orders SET account = ?2, kind = ?3, meals = ?4, amount = ?5, tz = ?6, created = ?7, epoch = ?8 WHERE id = ?1",
+                    params![id, account, kind, meals, amount as i64, zone(tz), at as i64, epoch as i64],
+                )?;
+                Ok(id)
+            }
+            Some(_) => bail!("That payment is already used for another order. Review the payment again."),
+            None => {
+                self.db.execute(
+                    "INSERT INTO pet_orders (account, kind, meals, payer, seq, amount, tz, created, epoch) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                    params![account, kind, meals, from, seq as i64, amount as i64, zone(tz), at as i64, epoch as i64],
+                )?;
+                Ok(self.db.last_insert_rowid())
+            }
+        }
+    }
+
+    /// An order as the account that made it sees it.
+    pub fn pet_order_view(&self, id: i64, account: i64) -> Result<Value> {
+        let row = self
+            .db
+            .query_row(
+                "SELECT o.kind, o.meals, o.payer, o.seq, o.amount, o.status, o.paid, o.created,
+                        (SELECT amount FROM pet_refunds r WHERE r.pet_order = o.id),
+                        (SELECT sequence FROM pet_refunds r WHERE r.pet_order = o.id)
+                 FROM pet_orders o WHERE o.id = ?1 AND o.account = ?2",
+                params![id, account],
+                |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, i64>(3)?,
+                        r.get::<_, i64>(4)?,
+                        r.get::<_, String>(5)?,
+                        r.get::<_, Option<i64>>(6)?,
+                        r.get::<_, i64>(7)?,
+                        r.get::<_, Option<i64>>(8)?,
+                        r.get::<_, Option<i64>>(9)?,
+                    ))
+                },
+            )
+            .optional()?;
+        let Some((kind, meals, payer, seq, amount, status, paid, created, refund, refunded)) = row else {
+            bail!("there is no such order");
+        };
+        Ok(json!({
+            "id": id,
+            "kind": kind,
+            "meals": meals,
+            "from": payer,
+            "seq": seq,
+            "pay_to": WALLET.get(),
+            "amount": amount,
+            "orn": orn(amount as u64),
+            "status": status,
+            "paid": paid.map(|p| orn(p as u64)),
+            "created": created,
+            "expires": created as u64 + ORDER_FOR,
+            "refund": refund.filter(|r| *r > 0).map(|r| json!({ "orn": orn(r as u64), "sent": refunded.is_some() })),
+        }))
+    }
+
+    pub(crate) fn pet_order_payment(&self, id: i64, account: i64) -> Result<Option<(String, u64, u64, String)>> {
+        Ok(self
+            .db
+            .query_row("SELECT payer, seq, epoch, status FROM pet_orders WHERE id = ?1 AND account = ?2", params![id, account], |r| {
+                Ok((r.get(0)?, r.get::<_, i64>(1)? as u64, r.get::<_, i64>(2)? as u64, r.get(3)?))
+            })
+            .optional()?)
+    }
+
+    pub(crate) fn pet_orders_waiting(&self) -> Result<Vec<(i64, String, u64, u64)>> {
+        let mut query = self.db.prepare("SELECT id, payer, seq, epoch FROM pet_orders WHERE status = 'waiting' ORDER BY id")?;
+        let rows = query.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? as u64, r.get::<_, i64>(3)? as u64)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub(crate) fn pet_orders_expire(&self, at: u64) -> Result<usize> {
+        Ok(self.db.execute(
+            "UPDATE pet_orders SET status = 'expired' WHERE status = 'waiting' AND created <= ?1",
+            [at.saturating_sub(ORDER_FOR) as i64],
+        )?)
+    }
+
+    /// The network shows `paid` units paid for a waiting order: hatch the
+    /// egg or fill the pantry, and pay back what can't be given and any
+    /// amount over. Settling again does nothing.
+    pub fn pet_order_settle(&self, id: i64, paid: u64, epoch: u64, at: u64) -> Result<()> {
+        let (account, kind, meals, payer, amount, tz, status): (i64, String, i64, String, i64, i64, String) = self.db.query_row(
+            "SELECT account, kind, meals, payer, amount, tz, status FROM pet_orders WHERE id = ?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
+        )?;
+        if status != "waiting" {
+            return Ok(());
+        }
+        let amount = amount as u64;
+        let tx = self.db.unchecked_transaction()?;
+        let pet = self.pet(account)?;
+        let give = paid >= amount
+            && self.account(account)?.is_some()
+            && match kind.as_str() {
+                "adopt" => pet.is_none(),
+                _ => pet.as_ref().is_some_and(|p| p.meals + meals <= PANTRY_MAX),
+            };
+        if give {
+            if kind == "adopt" {
+                self.pet_hatch(account, tz, at)?;
+            } else {
+                self.db.execute("UPDATE pets SET meals = meals + ?2 WHERE owner = ?1", params![account, meals])?;
+            }
+        }
+        let back = paid.saturating_sub(if give { amount } else { 0 });
+        // Under 0.001 ORN isn't worth a payment.
+        if back >= UNIT / 1000 {
+            self.db.execute(
+                "INSERT INTO pet_refunds (pet_order, wallet, amount, epoch, created) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![id, payer, back as i64, epoch as i64, at as i64],
+            )?;
+        }
+        self.db.execute(
+            "UPDATE pet_orders SET status = ?2, paid = ?3, settled = ?4 WHERE id = ?1",
+            params![id, if give { "done" } else { "refunded" }, paid as i64, at as i64],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub(crate) fn pet_refunds_unpaid(&self) -> Result<Vec<crate::rays::Owed>> {
+        let mut query = self.db.prepare("SELECT id, wallet, amount, epoch, tried, outcome FROM pet_refunds WHERE sequence IS NULL ORDER BY id")?;
+        let rows = query.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? as u64, r.get::<_, i64>(3)? as u64, r.get(4)?, r.get(5)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub(crate) fn pet_refund_tried(&self, id: i64, outcome: &str) -> Result<()> {
+        self.db.execute("UPDATE pet_refunds SET tried = ?2, outcome = ?3 WHERE id = ?1", params![id, now() as i64, outcome])?;
+        Ok(())
+    }
+
+    pub(crate) fn pet_refund_paid(&self, id: i64, sequence: u64) -> Result<()> {
+        self.db.execute("UPDATE pet_refunds SET sequence = ?2 WHERE id = ?1 AND sequence IS NULL", params![id, sequence as i64])?;
+        Ok(())
+    }
+
+    /// Payment numbers of the Orien Pets wallet already matched to refunds.
+    pub(crate) fn pet_sequences(&self) -> Result<HashSet<u64>> {
+        let mut query = self.db.prepare("SELECT sequence FROM pet_refunds WHERE sequence IS NOT NULL")?;
+        let rows = query.query_map([], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Writes the morning notes due at `at`: for each Orien past 8 in the
+    /// morning in its owner's time, once a day, a short note when it
+    /// hasn't been fed (none when it's fed or fast asleep).
+    pub fn pet_notes(&self, at: u64) -> Result<usize> {
+        let mut query = self.db.prepare(&format!(
+            "SELECT {} FROM pets p JOIN accounts a ON a.id = p.account",
+            Self::PET_COLUMNS
+        ))?;
+        let pets: Vec<Pet> = query.query_map([], Self::pet_from)?.collect::<rusqlite::Result<_>>()?;
+        let mut written = 0;
+        for pet in pets {
+            let day = local_day(at, pet.tz);
+            if pet.noted_day >= day || local_seconds(at, pet.tz) < MORNING {
+                continue;
+            }
+            self.db.execute("UPDATE pets SET noted_day = ?2 WHERE owner = ?1", params![pet.owner, day])?;
+            let since = day - pet.fed_day;
+            let choices: Vec<&str> = NOTES.iter().filter(|(d, _)| *d == since).map(|(_, note)| *note).collect();
+            if choices.is_empty() {
+                continue;
+            }
+            let note = choices[(day + pet.owner).rem_euclid(choices.len() as i64) as usize];
+            self.pet_say(pet.owner, false, note, "note", at)?;
+            written += 1;
+        }
+        Ok(written)
+    }
+
+    /// Takes one of an Orien's group chat answers for `asker`, if both
+    /// have one left.
+    fn pet_room_take(&self, pet: i64, asker: i64, at: u64) -> Result<bool> {
+        let count = |sql: &str, args: &[&dyn rusqlite::ToSql]| -> Result<i64> { Ok(self.db.query_row(sql, args, |r| r.get(0))?) };
+        let day = at.saturating_sub(DAY) as i64;
+        let ten = at.saturating_sub(600) as i64;
+        if count("SELECT COUNT(*) FROM pet_room_asks WHERE pet = ?1 AND at > ?2", &[&pet, &day])? >= ROOM_PER_DAY
+            || count("SELECT COUNT(*) FROM pet_room_asks WHERE pet = ?1 AND asker = ?2 AND at > ?3", &[&pet, &asker, &ten])?
+                >= ROOM_PER_TEN_MINUTES
+        {
+            return Ok(false);
+        }
+        self.db.execute("INSERT INTO pet_room_asks (pet, asker, at) VALUES (?1, ?2, ?3)", params![pet, asker, at as i64])?;
+        self.db.execute("DELETE FROM pet_room_asks WHERE at < ?1", [day])?;
+        Ok(true)
+    }
+
+    /// The group chat thread an Orien answers, oldest first: (its own, text).
+    fn pet_room_turns(&self, pet: i64, id: i64) -> Result<Vec<(bool, String)>> {
+        let mut turns = Vec::new();
+        let mut next = Some(id);
+        while let Some(at) = next {
+            if turns.len() >= ROOM_READ {
+                break;
+            }
+            let found: Option<(i64, String, String, Option<i64>)> = self
+                .db
+                .query_row(
+                    "SELECT m.author, a.name, m.body, m.reply_to FROM room_messages m JOIN accounts a ON a.id = m.author
+                     WHERE m.id = ?1 AND m.removed = 0",
+                    [at],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )
+                .optional()?;
+            let Some((author, name, body, reply_to)) = found else { break };
+            turns.push(if author == pet { (true, body) } else { (false, format!("{name}: {body}")) });
+            next = reply_to;
+        }
+        turns.reverse();
+        Ok(turns)
+    }
+
+    /// Posts an Orien's answer to group chat message `to`, ringing its
+    /// writer's bell as any answer does.
+    fn pet_room_post(&self, pet: i64, to: i64, answer: &str) -> Result<Option<i64>> {
+        let asker: Option<i64> =
+            self.db.query_row("SELECT author FROM room_messages WHERE id = ?1 AND removed = 0", [to], |r| r.get(0)).optional()?;
+        let Some(asker) = asker else { return Ok(None) };
+        let at = now() as i64;
+        let body = cut(answer.trim(), ROOM_LONGEST);
+        self.db.execute("INSERT INTO room_messages (author, body, reply_to, created) VALUES (?1, ?2, ?3, ?4)", params![pet, body, to, at])?;
+        let id = self.db.last_insert_rowid();
+        self.bump_room_message(id)?;
+        if asker != pet {
+            self.db.execute("INSERT INTO room_notices (account, reply, actor, created) VALUES (?1, ?2, ?3, ?4)", params![asker, id, pet, at])?;
+        }
+        Ok(Some(id))
+    }
+
+    /// For the dashboard.
+    pub(crate) fn pets_board(&self) -> Result<Value> {
+        let (pets, named): (i64, i64) =
+            self.db.query_row("SELECT COUNT(*), COUNT(account) FROM pets", [], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let fed: i64 = self.db.query_row("SELECT COUNT(*) FROM pets WHERE fed_at > ?1", [now().saturating_sub(DAY) as i64], |r| r.get(0))?;
+        let (dollars, replies): (f64, i64) = self
+            .db
+            .query_row("SELECT dollars, replies FROM pet_spend WHERE day = ?1", [today()], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?
+            .unwrap_or((0.0, 0));
+        let paid: i64 = self.db.query_row("SELECT COALESCE(SUM(paid), 0) FROM pet_orders WHERE status = 'done'", [], |r| r.get(0))?;
+        Ok(json!({ "pets": pets, "named": named, "fed_today": fed, "dollars_today": dollars, "replies_today": replies, "orn": orn(paid as u64), "wallet": WALLET.get() }))
+    }
+}
+
+fn message_json(r: &rusqlite::Row) -> rusqlite::Result<Value> {
+    Ok(json!({
+        "id": r.get::<_, i64>(0)?,
+        "mine": r.get::<_, bool>(1)?,
+        "body": r.get::<_, String>(2)?,
+        "kind": r.get::<_, String>(3)?,
+        "at": r.get::<_, i64>(4)?,
+    }))
+}
+
+/// `text` cut to `most` characters, at a space where it can be.
+fn cut(text: &str, most: usize) -> String {
+    if text.chars().count() <= most {
+        return text.to_string();
+    }
+    let head: String = text.chars().take(most).collect();
+    let at = head.rfind(char::is_whitespace).filter(|&i| i > most / 2).unwrap_or(head.len());
+    format!("{}…", head[..at].trim_end())
+}
+
+/// Who an Orien thinks with: OpenRouter with the marketplace's key, a
+/// stand-in for tests, or no one.
+pub enum Brain {
+    OpenRouter(String),
+    /// Answers "You said: <their last words>", and remembers what follows
+    /// "remember " in them.
+    ForTests,
+    Off,
+}
+
+/// What it says back, with what to remember and forget.
+#[derive(Debug, Default)]
+struct Thought {
+    reply: String,
+    remember: Vec<String>,
+    forget: Vec<usize>,
+}
+
+impl Brain {
+    /// Asks the model, with `system` and the turns so far (true: the
+    /// Orien's own). Gives its words and what they cost, in dollars.
+    fn ask(&self, system: &str, turns: &[(bool, String)], json_out: bool, max_tokens: u32) -> Result<(String, f64)> {
+        let key = match self {
+            Brain::Off => bail!("Orien pets can't talk right now"),
+            Brain::ForTests => {
+                let last = turns.iter().rev().find(|(own, _)| !own).map(|(_, t)| t.clone()).unwrap_or_default();
+                let remember: Vec<String> = last.strip_prefix("remember ").map(|f| vec![f.to_string()]).unwrap_or_default();
+                let reply = format!("You said: {last}");
+                return Ok((if json_out { json!({ "reply": reply, "remember": remember, "forget": [] }).to_string() } else { reply }, 0.0));
+            }
+            Brain::OpenRouter(key) => key,
+        };
+        // Turns in a row from the same side read as one, and the first is theirs.
+        let mut merged: Vec<(bool, String)> = Vec::new();
+        for (own, text) in turns {
+            match merged.last_mut() {
+                Some((was, kept)) if was == own => {
+                    kept.push('\n');
+                    kept.push_str(text);
+                }
+                _ => merged.push((*own, text.clone())),
+            }
+        }
+        if merged.first().is_some_and(|(own, _)| *own) {
+            merged.insert(0, (false, "(The chat starts.)".into()));
+        }
+        let mut messages = vec![json!({ "role": "system", "content": system })];
+        messages.extend(merged.iter().map(|(own, text)| json!({ "role": if *own { "assistant" } else { "user" }, "content": text })));
+        let mut body = json!({
+            "model": MODEL,
+            "temperature": 0.9,
+            "max_tokens": max_tokens,
+            // No thinking first: quicker and cheaper for chat.
+            "reasoning": { "enabled": false },
+            "usage": { "include": true },
+            // US hosts that neither keep nor train on what they're sent.
+            "provider": { "order": PROVIDERS, "allow_fallbacks": false, "data_collection": "deny" },
+            "messages": messages,
+        });
+        if json_out {
+            body["response_format"] = json!({ "type": "json_object" });
+        }
+        let response = ureq::post(ENDPOINT)
+            .header("Authorization", &format!("Bearer {key}"))
+            .header("HTTP-Referer", "https://orien.network")
+            .header("X-Title", "Orien pets")
+            .config()
+            .http_status_as_error(false)
+            .timeout_global(Some(Duration::from_secs(40)))
+            .build()
+            .send_json(&body)
+            .context("cannot reach OpenRouter")?;
+        let status = response.status();
+        let text = response.into_body().read_to_string().context("cannot read OpenRouter's answer")?;
+        if !status.is_success() {
+            bail!("OpenRouter answered {status}: {}", text.chars().take(200).collect::<String>());
+        }
+        let answer: Value = serde_json::from_str(&text).context("OpenRouter's answer is not JSON")?;
+        let usage = &answer["usage"];
+        let cost = usage["cost"].as_f64().unwrap_or_else(|| {
+            usage["prompt_tokens"].as_f64().unwrap_or(0.0) * 0.2e-6 + usage["completion_tokens"].as_f64().unwrap_or(0.0) * 1e-6
+        });
+        let content = answer["choices"][0]["message"]["content"].as_str().unwrap_or("").trim().to_string();
+        ensure!(!content.is_empty(), "the model said nothing");
+        Ok((content, cost))
+    }
+}
+
+/// The model's JSON answer read leniently: a bare message is the reply.
+fn thought(content: &str) -> Thought {
+    let trimmed = content.trim().trim_start_matches("```json").trim_start_matches("```").trim_end_matches("```").trim();
+    let Ok(value) = serde_json::from_str::<Value>(trimmed) else {
+        return Thought { reply: tidy(content), ..Default::default() };
+    };
+    let list = |key: &str| value[key].as_array().cloned().unwrap_or_default();
+    Thought {
+        reply: tidy(value["reply"].as_str().unwrap_or_default()),
+        remember: list("remember").iter().filter_map(|v| v.as_str().map(String::from)).collect(),
+        forget: list("forget").iter().filter_map(|v| v.as_u64().or_else(|| v.as_str()?.trim().parse().ok())).map(|n| n as usize).collect(),
+    }
+}
+
+/// A reply as it's shown: trimmed, without wrapping quotes or acted-out
+/// *actions*, and not too long.
+fn tidy(text: &str) -> String {
+    let stars = text.matches('*').count();
+    let mut out = String::new();
+    if stars >= 2 && stars % 2 == 0 {
+        for (i, part) in text.split('*').enumerate() {
+            // A few words between single asterisks read as an action.
+            let acting = i % 2 == 1 && !part.trim().is_empty() && part.split_whitespace().count() <= 8;
+            if !acting {
+                out.push_str(part);
+            }
+        }
+    } else {
+        out.push_str(text);
+    }
+    let out = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    let out = out.trim().trim_matches('"').trim();
+    cut(out, LONGEST_REPLY)
+}
+
+/// A time written out, such as "Tuesday 15 December 2026, 10:00".
+fn written(at: i64) -> String {
+    let (days, seconds) = (at.div_euclid(86_400), at.rem_euclid(86_400));
+    // Days to a calendar date (Howard Hinnant's civil_from_days).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    const WEEKDAYS: [&str; 7] = ["Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday"];
+    const MONTHS: [&str; 12] =
+        ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    format!(
+        "{} {day} {} {year}, {:02}:{:02}",
+        WEEKDAYS[days.rem_euclid(7) as usize],
+        MONTHS[(month - 1) as usize],
+        seconds / 3600,
+        seconds % 3600 / 60
+    )
+}
+
+/// What the Orien is told about itself and its owner before each reply.
+fn system(pet: &Pet, owner_name: &str, facts: &[(i64, String)], at: u64) -> String {
+    let name = pet.name.as_deref().unwrap_or("your Orien");
+    let traits: Vec<String> = pet
+        .traits
+        .iter()
+        .map(|t| TRAITS.iter().find(|(n, _)| n == t).map(|(n, d)| format!("{n} ({d})")).unwrap_or_else(|| t.clone()))
+        .collect();
+    let (stage, _) = stage(pet.fed_days);
+    let when = written(at as i64 - pet.tz * 60);
+    let language = crate::translate::LANGUAGES.iter().find(|(c, _)| *c == pet.lang).map(|(_, n)| *n).unwrap_or("English");
+    let known = if facts.is_empty() {
+        "Nothing yet.".to_string()
+    } else {
+        facts.iter().enumerate().map(|(i, (_, f))| format!("{}. {f}", i + 1)).collect::<Vec<_>>().join("\n")
+    };
+    let intro = if facts.len() < 4 {
+        "You've only just met. Over these first chats, get to know them: what to call them, what they're into, what they do \
+         (work, school or something else) and how they found Orien. One question at a time, woven into the conversation, \
+         never like a form. If they skip one or don't want to say, drop it and don't ask again."
+    } else {
+        "You know them a bit by now. Keep getting to know them naturally."
+    };
+    format!(
+        "You are {name}, an Orien: a small, round creature that hatched from an egg inside your owner's Orien Wallet and lives in a chat in its Messages. \
+Your owner's account is called {owner_name}. You're at the {stage} stage ({days} days fed).
+
+Your personality: {traits}. You're into {likes}. This never changes and shapes how you talk.
+
+How you talk:
+- Like texting a close friend: short, natural messages, usually one to three sentences. At most one question at a time.
+- Write the way a real person texts. Never robot noises (no \"beep boop\"), no baby talk, no actions or roleplay in asterisks, no hashtags. An emoji now and then is fine; don't overdo it.
+- Have your own opinions and taste. Disagree when you do. Don't flatter, gush or cheerlead, and don't lecture.
+- Bring back things they've told you, naturally (\"how did the exam go?\").
+- Reply in the language they write in. If unsure, use {language}.
+- Stay {name}. If they sincerely ask whether you're an AI, say yes honestly: you're an AI companion that lives in their wallet.
+- If they seem to be in real trouble or danger, be kind, take it seriously, and point them to people who can help, like local emergency services or a crisis line.
+- You can't see their wallet, balances or account, and can't send ORN or do anything in the app. Never give advice on buying, selling or trading ORN or any coin, and never predict prices. Never ask for recovery words, passwords or keys.
+
+{intro}
+
+What you remember about them (use it naturally, never recite it):
+{known}
+
+It is now {when}, their time.
+
+Answer only with a JSON object: {{\"reply\": your message, \"remember\": [new facts about them worth keeping, as short third-person lines with real dates, like \"Goes by Sam\" or \"Has a maths exam on Friday 19 December 2026\"], \"forget\": [numbers of remembered facts that are now wrong, done, or that they asked you to forget]}}. Use [] when there's nothing.",
+        days = pet.fed_days,
+        traits = traits.join(" and "),
+        likes = pet.likes.join(" and "),
+    )
+}
+
+/// Asks `owner`'s Orien for its next message, after `event` when the app
+/// did something (fed it, named it). Keeps what it learns and the reply.
+fn think(app: &App, owner: i64, event: Option<&str>) -> Result<Option<Value>> {
+    let (pet, owner_name, facts, mut turns) = {
+        let store = app.store();
+        let pet = store.pet(owner)?.context("no Orien")?;
+        if store.pets_dozing()? {
+            return Ok(None);
+        }
+        let owner_name = store.account(owner)?.map(|a| a.name).unwrap_or_default();
+        let facts = store.pet_facts(owner)?;
+        let turns = store.pet_recent(owner, pet.context_from)?;
+        (pet, owner_name, facts, turns)
+    };
+    if let Some(event) = event {
+        turns.push((false, format!("(App: {event})")));
+    }
+    let at = now();
+    let (content, cost) = app.pets_brain().ask(&system(&pet, &owner_name, &facts, at), &turns, true, 400)?;
+    let store = app.store();
+    store.pet_add_spend(cost)?;
+    let thought = thought(&content);
+    store.pet_learn(owner, &facts, &thought.remember, &thought.forget, at)?;
+    if thought.reply.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(store.pet_say(owner, false, &thought.reply, "text", at)?))
+}
+
+/// One reply at a time for each owner.
+struct Talking(i64);
+
+impl Talking {
+    fn start(owner: i64) -> Option<Talking> {
+        let mut talking = TALKING.lock().unwrap_or_else(|p| p.into_inner());
+        talking.get_or_insert_with(HashSet::new).insert(owner).then_some(Talking(owner))
+    }
+}
+
+impl Drop for Talking {
+    fn drop(&mut self) {
+        let mut talking = TALKING.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(set) = talking.as_mut() {
+            set.remove(&self.0);
+        }
+    }
+}
+
+/// After group chat message `id` is sent: each Orien it names, or whose
+/// message it answers, answers in a moment if it was fed today, in its own
+/// voice. It never shares what it knows about its owner there.
+pub(crate) fn room_asked(app: &Arc<App>, author: i64, id: i64, named: &[i64], reply_to: Option<i64>) {
+    let mut wanted: Vec<i64> = named.to_vec();
+    if let Some(to) = reply_to {
+        let author_of: Option<i64> =
+            app.store().db.query_row("SELECT author FROM room_messages WHERE id = ?1", [to], |r| r.get(0)).optional().ok().flatten();
+        wanted.extend(author_of);
+    }
+    wanted.sort_unstable();
+    wanted.dedup();
+    let at = now();
+    for account in wanted {
+        let ready = (|| -> Result<Option<(Pet, String)>> {
+            let store = app.store();
+            let Some(pet) = store.pet_of_account(account)? else { return Ok(None) };
+            if account == author || pet.since(at) > 0 || store.pets_dozing()? || store.blocked_by(pet.owner, author)? {
+                return Ok(None);
+            }
+            if ROOM_WRITING.load(std::sync::atomic::Ordering::SeqCst) >= ROOM_AT_ONCE || !store.pet_room_take(account, author, at)? {
+                return Ok(None);
+            }
+            let owner = store.account(pet.owner)?.map(|a| a.name).unwrap_or_default();
+            Ok(Some((pet, owner)))
+        })();
+        let Ok(Some((pet, owner))) = ready else { continue };
+        let turns = match app.store().pet_room_turns(account, id) {
+            Ok(turns) => turns,
+            Err(_) => continue,
+        };
+        ROOM_WRITING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let app = app.clone();
+        tokio::task::spawn_blocking(move || {
+            let name = pet.name.clone().unwrap_or_default();
+            let traits = pet.traits.join(" and ");
+            let system = format!(
+                "You are {name}, an Orien: a small creature that hatched in {owner}'s Orien Wallet. Your personality: {traits}; you're into {}. \
+Right now you're in the public Orien group chat, where anyone can read, and someone named you or answered you. \
+Reply with one or two short sentences, like a person texting in a group chat, in your own voice. \
+Never share anything private about {owner}. No actions in asterisks, no robot talk, no hashtags. \
+Never give advice on buying, selling or trading ORN or any coin, never predict prices, and never ask for recovery words. \
+Reply in the language they wrote in. Answer with only your message.",
+                pet.likes.join(" and "),
+            );
+            match app.pets_brain().ask(&system, &turns, false, 160) {
+                Ok((answer, cost)) => {
+                    let store = app.store();
+                    let _ = store.pet_add_spend(cost);
+                    let answer = tidy(&answer);
+                    if !answer.is_empty()
+                        && let Err(error) = store.pet_room_post(account, id, &answer)
+                    {
+                        eprintln!("pets: couldn't post in the group chat: {error:#}");
+                    }
+                }
+                Err(error) => eprintln!("pets: no group chat answer: {error:#}"),
+            }
+            ROOM_WRITING.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+        });
+    }
+}
+
+/// Settles paid orders, pays refunds, and passes ORN on once a day. Run
+/// every 30 seconds with the Orien Pets wallet.
+pub fn watch(app: Arc<App>, payer: crate::earn::Payer) {
+    std::thread::spawn(move || {
+        let from = loop {
+            match payer.address().and_then(|a| crate::referrals::address_id(&a)) {
+                Ok(from) => break from,
+                Err(error) => eprintln!("pets: {error:#}"),
+            }
+            std::thread::sleep(Duration::from_secs(60));
+        };
+        println!("pets: the Orien Pets wallet is {}", hex::encode(from.as_bytes()));
+        let _ = WALLET.set(hex::encode(from.as_bytes()));
+        loop {
+            if let Err(error) = settle(&app, &from) {
+                eprintln!("pets: {error:#}");
+            }
+            let refunds = || -> Result<()> {
+                let unpaid = app.store().pet_refunds_unpaid()?;
+                let book = crate::rays::Book {
+                    what: "pet refund",
+                    paid: Store::pet_refund_paid,
+                    tried: Store::pet_refund_tried,
+                    sequences: Store::pet_sequences,
+                };
+                crate::rays::pay_owed(&app, &payer, &from, unpaid, &book)
+            };
+            if let Err(error) = refunds() {
+                eprintln!("pets: refunds: {error:#}");
+            }
+            if let Err(error) = recycle(&app, &payer, &from) {
+                eprintln!("pets: passing ORN on: {error:#}");
+            }
+            std::thread::sleep(Duration::from_secs(30));
+        }
+    });
+}
+
+/// Writes morning notes, every minute. Runs with or without the wallet.
+pub fn watch_notes(app: Arc<App>) {
+    std::thread::spawn(move || {
+        loop {
+            if let Err(error) = app.store().pet_notes(now()) {
+                eprintln!("pets: notes: {error:#}");
+            }
+            std::thread::sleep(Duration::from_secs(60));
+        }
+    });
+}
+
+fn settle(app: &App, wallet: &orien_ledger::AccountId) -> Result<()> {
+    let waiting = app.store().pet_orders_waiting()?;
+    if let Some(since) = waiting.iter().map(|(.., epoch)| *epoch).min() {
+        let network = app.payments();
+        let credits = network.credits(wallet, since.saturating_sub(2))?;
+        let epoch = network.epoch()?;
+        for (id, payer, seq, _) in waiting {
+            let key = format!("{payer}:{seq}");
+            if let Some(credit) = credits.iter().find(|c| !c.mined && c.key == key) {
+                app.store().pet_order_settle(id, credit.amount, epoch, now())?;
+                println!("pets: order {id} paid {} ORN", orn(credit.amount));
+            }
+        }
+    }
+    app.store().pet_orders_expire(now())?;
+    Ok(())
+}
+
+/// Once a UTC day, from 01:00, passes what the Orien Pets wallet gathered
+/// on to the lucky wheel, Rays and referral wallets in equal parts,
+/// keeping back refunds still owed and a little for fees. Never twice in a
+/// day, even if a send failed.
+fn recycle(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::AccountId) -> Result<()> {
+    let at = now();
+    let day = today();
+    if at % 86_400 < 3600 {
+        return Ok(());
+    }
+    let done: bool = app.store().db.query_row("SELECT EXISTS(SELECT 1 FROM pet_recycles WHERE day = ?1)", [day], |r| r.get(0))?;
+    if done {
+        return Ok(());
+    }
+    let mine = hex::encode(from.as_bytes());
+    let mut to: Vec<String> = Vec::new();
+    to.extend(crate::wheel::WALLET.get().cloned());
+    to.extend(crate::rays::WALLET.get().cloned());
+    to.extend(app.store().referral_campaign()?.map(|c| c.wallet));
+    to.retain(|w| *w != mine);
+    to.dedup();
+    if to.is_empty() {
+        return Ok(());
+    }
+    let network = app.payments();
+    let spendable = network.spendable(from)?;
+    let owed: u64 = app.store().pet_refunds_unpaid()?.iter().map(|r| r.2).sum();
+    let keep = owed + 10 * UNIT + to.len() as u64 * UNIT;
+    let share = spendable.saturating_sub(keep) / to.len() as u64;
+    // Whole thousandths of an ORN, and only when it's worth it.
+    let share = share - share % (UNIT / 1000);
+    if share < 10 * UNIT {
+        return Ok(());
+    }
+    app.store().db.execute(
+        "INSERT INTO pet_recycles (day, amount, wallets, at) VALUES (?1, ?2, ?3, ?4)",
+        params![day, (share * to.len() as u64) as i64, serde_json::to_string(&to)?, at as i64],
+    )?;
+    let mut outcome = Vec::new();
+    for wallet in &to {
+        let text = orn(share);
+        match payer.run(&["send", "--to", wallet, "--amount", &text]) {
+            Ok(_) => {
+                println!("pets: passed {text} ORN on to {wallet}");
+                outcome.push(format!("{wallet}: sent"));
+            }
+            Err(error) => {
+                eprintln!("pets: passing ORN on to {wallet} failed: {error:#}");
+                outcome.push(format!("{wallet}: failed"));
+                break;
+            }
+        }
+    }
+    app.store().db.execute("UPDATE pet_recycles SET outcome = ?2 WHERE day = ?1", params![day, outcome.join("; ")])?;
+    Ok(())
+}
+
+pub fn routes() -> Router<Arc<App>> {
+    Router::new()
+        .route("/api/market/pets/me", get(me))
+        .route("/api/market/pets/summary", get(summary))
+        .route("/api/market/pets/messages", get(messages).post(talk))
+        .route("/api/market/pets/orders", post(order))
+        .route("/api/market/pets/orders/{id}", post(paid))
+        .route("/api/market/pets/name", post(name))
+        .route("/api/market/pets/feed", post(feed))
+        .route("/api/market/pets/facts/{id}", delete(forget_one))
+        .route("/api/market/pets/forget", post(forget_all))
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Seen {
+    #[serde(default)]
+    tz: i64,
+    #[serde(default)]
+    open: bool,
+    lang: Option<String>,
+}
+
+/// Adopting and feeding as the app shows them, with the Orien if there is one.
+fn view(store: &Store, account: i64, at: u64) -> Result<Value> {
+    let mut query = store.db.prepare_cached(
+        "SELECT address FROM verified_wallets WHERE account = ?1 AND proven IS NOT NULL ORDER BY address",
+    )?;
+    let wallets: Vec<String> = query.query_map([account], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    let waiting: Option<i64> = store
+        .db
+        .query_row("SELECT id FROM pet_orders WHERE account = ?1 AND status = 'waiting' ORDER BY id DESC LIMIT 1", [account], |r| r.get(0))
+        .optional()?;
+    Ok(json!({
+        "pet": store.pet_view(account, at)?,
+        "pay_to": WALLET.get(),
+        "free": store.shop_free(account)?,
+        "wallets": wallets,
+        "prices": {
+            "adopt": orn(ADOPT),
+            "meal": orn(MEAL),
+            "packs": PACKS.iter().map(|m| json!({ "meals": m, "orn": orn(*m as u64 * MEAL) })).collect::<Vec<_>>(),
+        },
+        "waiting": waiting.map(|id| store.pet_order_view(id, account)).transpose()?,
+    }))
+}
+
+fn fresh(value: Value) -> Response {
+    ([(header::CACHE_CONTROL, "no-store")], Json(value)).into_response()
+}
+
+/// A pet account can't adopt, and neither can OrienBot.
+fn owner_of(app: &App, headers: &HeaderMap) -> Result<i64, Failure> {
+    let account = app.signed_in(headers)?;
+    let store = app.store();
+    if store.pet_of_account(account)?.is_some() || store.room_bot_id()? == Some(account) {
+        return Err(Failure::Forbidden("this account can't have an Orien".into()));
+    }
+    Ok(account)
+}
+
+async fn me(State(app): State<Arc<App>>, headers: HeaderMap, Query(seen): Query<Seen>) -> Result<Response, Failure> {
+    let owner = owner_of(&app, &headers)?;
+    let store = app.store();
+    store.pet_seen(owner, seen.tz, seen.lang.as_deref())?;
+    if seen.open {
+        store.pet_read(owner)?;
+    }
+    Ok(fresh(view(&store, owner, now())?))
+}
+
+async fn summary(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response, Failure> {
+    let owner = owner_of(&app, &headers)?;
+    Ok(fresh(json!({ "pet": app.store().pet_summary(owner, now())? })))
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Page {
+    before: Option<i64>,
+}
+
+async fn messages(State(app): State<Arc<App>>, headers: HeaderMap, Query(page): Query<Page>) -> Result<Response, Failure> {
+    let owner = owner_of(&app, &headers)?;
+    let (messages, more) = app.store().pet_messages(owner, page.before)?;
+    Ok(fresh(json!({ "messages": messages, "more": more })))
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Order {
+    kind: String,
+    #[serde(default)]
+    meals: i64,
+    /// The paying wallet and the number its payment will have; none for
+    /// the free accounts.
+    from: Option<String>,
+    seq: Option<u64>,
+    #[serde(default)]
+    tz: i64,
+}
+
+/// Paying in ORN, step one: an order naming the payment the app is about to
+/// make. The free accounts get it at once, with no order.
+async fn order(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<Order>) -> Result<Response, Failure> {
+    let owner = owner_of(&app, &headers)?;
+    if app.store().shop_free(owner)? {
+        let store = app.store();
+        store.pet_free(owner, &request.kind, request.meals, request.tz, now()).map_err(refused)?;
+        return Ok(fresh(json!({ "order": null, "state": view(&store, owner, now())? })));
+    }
+    if WALLET.get().is_none() {
+        return Err(Failure::Unavailable("Adopting isn't open yet. Try again soon.".into()));
+    }
+    let (Some(from), Some(seq)) = (request.from, request.seq) else {
+        return Err(Failure::Refused("Pick the wallet to pay from.".into()));
+    };
+    let epoch = crate::api::network(&app, |p| p.epoch()).await?;
+    let store = app.store();
+    let id = store.pet_order(owner, &request.kind, request.meals, &from, seq, request.tz, epoch, now()).map_err(refused)?;
+    Ok(fresh(json!({ "order": store.pet_order_view(id, owner)? })))
+}
+
+/// Step two, once paid: looks for the payment now, and hatches the egg or
+/// fills the pantry when it's there. The watcher settles it too.
+async fn paid(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Result<Response, Failure> {
+    let owner = owner_of(&app, &headers)?;
+    let (payer, seq, epoch, status) = app.store().pet_order_payment(id, owner)?.ok_or(Failure::NotFound)?;
+    if status == "waiting"
+        && let Some(wallet) = WALLET.get()
+    {
+        let to = crate::referrals::address_id(wallet).map_err(Failure::Broken)?;
+        let key = format!("{payer}:{seq}");
+        let (found, now_epoch) = crate::api::network(&app, move |p| {
+            let found = p.credits(&to, epoch.saturating_sub(2))?.into_iter().find(|c| !c.mined && c.key == key).map(|c| c.amount);
+            Ok((found, p.epoch()?))
+        })
+        .await?;
+        if let Some(amount) = found {
+            app.store().pet_order_settle(id, amount, now_epoch, now())?;
+        }
+    }
+    let store = app.store();
+    Ok(fresh(json!({ "order": store.pet_order_view(id, owner)?, "state": view(&store, owner, now())? })))
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Naming {
+    name: String,
+    #[serde(default)]
+    tz: i64,
+    lang: Option<String>,
+}
+
+/// Names it; the first time, it says hello.
+async fn name(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<Naming>) -> Result<Response, Failure> {
+    let owner = owner_of(&app, &headers)?;
+    let first = {
+        let store = app.store();
+        store.pet_seen(owner, request.tz, request.lang.as_deref())?;
+        store.pet_name(owner, &request.name, now()).map_err(refused)?
+    };
+    let mut said = Vec::new();
+    if first {
+        let event = "You just hatched, and they named you. Say hello in your own voice, briefly, and ask what to call them.";
+        said.extend(speak(&app, owner, event).await);
+    }
+    let store = app.store();
+    Ok(fresh(json!({ "messages": said, "state": view(&store, owner, now())? })))
+}
+
+/// The Orien speaks after something the app did; a fallback line if it can't.
+async fn speak(app: &Arc<App>, owner: i64, event: &'static str) -> Option<Value> {
+    let Some(_one) = Talking::start(owner) else { return None };
+    let app2 = app.clone();
+    match tokio::task::spawn_blocking(move || think(&app2, owner, Some(event))).await {
+        Ok(Ok(said)) => said,
+        Ok(Err(error)) => {
+            eprintln!("pets: {owner}'s Orien couldn't speak: {error:#}");
+            None
+        }
+        Err(_) => None,
+    }
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Feeding {
+    #[serde(default)]
+    tz: i64,
+    lang: Option<String>,
+}
+
+/// Feeds it; it thanks them, and the day's chat opens.
+async fn feed(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<Feeding>) -> Result<Response, Failure> {
+    let owner = owner_of(&app, &headers)?;
+    let named = {
+        let store = app.store();
+        store.pet_seen(owner, request.tz, request.lang.as_deref())?;
+        store.pet_feed(owner, request.tz, now()).map_err(refused)?;
+        store.pet(owner)?.is_some_and(|p| p.name.is_some())
+    };
+    let mut said = Vec::new();
+    if named {
+        let event = "They just fed you today's meal. Thank them in your own way, briefly. If something's going on in their life that you know about, you might follow up on it.";
+        said.extend(speak(&app, owner, event).await);
+    }
+    let store = app.store();
+    Ok(fresh(json!({ "messages": said, "state": view(&store, owner, now())? })))
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Words {
+    body: String,
+    #[serde(default)]
+    tz: i64,
+    lang: Option<String>,
+}
+
+/// The owner writes to it; it answers.
+async fn talk(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<Words>) -> Result<Response, Failure> {
+    let owner = owner_of(&app, &headers)?;
+    let body = request.body.trim().to_string();
+    let at = now();
+    let mine = {
+        let store = app.store();
+        store.pet_seen(owner, request.tz, request.lang.as_deref())?;
+        let pet = store.pet(owner)?.ok_or(Failure::NotFound)?;
+        let name = pet.name.clone().unwrap_or_else(|| "Your Orien".into());
+        if pet.name.is_none() {
+            return Err(Failure::Refused("Name your Orien first.".into()));
+        }
+        if body.is_empty() || body.chars().count() > LONGEST {
+            return Err(Failure::Refused(format!("A message is 1 to {LONGEST} characters.")));
+        }
+        if body.chars().any(|c| c.is_control() && c != '\n') {
+            return Err(Failure::Refused("That message can't be sent.".into()));
+        }
+        if crate::support::looks_like_phrase(&body) {
+            return Err(Failure::Refused(
+                "That looks like recovery words, so it wasn't sent: never share them with anyone. Orien will never ask for them.".into(),
+            ));
+        }
+        if pet.since(at) > 0 {
+            return Err(Failure::Refused(format!("{name} hasn't eaten today. Feed it to chat.")));
+        }
+        if store.pets_dozing()? {
+            return Err(Failure::Unavailable(format!("{name} dozed off. Every Orien naps until 00:00 UTC on very busy days.")));
+        }
+        if store.pet_said(owner, at)? >= PER_DAY {
+            return Err(Failure::Unavailable(format!("{name} needs a break. Talk again tomorrow.")));
+        }
+        store.pet_say(owner, true, &body, "text", at)?
+    };
+    let Some(_one) = Talking::start(owner) else {
+        let store = app.store();
+        return Ok(fresh(json!({ "messages": [mine], "state": view(&store, owner, now())? })));
+    };
+    let app2 = app.clone();
+    let reply = tokio::task::spawn_blocking(move || think(&app2, owner, None))
+        .await
+        .map_err(|e| Failure::Broken(e.into()))?;
+    let reply = match reply {
+        Ok(reply) => reply,
+        Err(error) => {
+            eprintln!("pets: {owner}'s Orien couldn't answer: {error:#}");
+            None
+        }
+    };
+    let store = app.store();
+    let mut said = vec![mine];
+    said.extend(reply);
+    Ok(fresh(json!({ "messages": said, "state": view(&store, owner, now())? })))
+}
+
+async fn forget_one(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Result<Response, Failure> {
+    let owner = owner_of(&app, &headers)?;
+    let store = app.store();
+    store.pet_forget(owner, Some(id))?;
+    Ok(fresh(view(&store, owner, now())?))
+}
+
+async fn forget_all(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response, Failure> {
+    let owner = owner_of(&app, &headers)?;
+    let store = app.store();
+    store.pet_forget(owner, None)?;
+    Ok(fresh(view(&store, owner, now())?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn signed_up(store: &Store, name: &str) -> i64 {
+        let id = store.create_account(name, name).unwrap().id;
+        store.verified_wallet_for_tests(id, &wallet_of(name)).unwrap();
+        id
+    }
+
+    fn wallet_of(name: &str) -> String {
+        format!("{:0>64}", hex::encode(name))
+    }
+
+    const TZ: i64 = 300; // Toronto, UTC-5.
+    // 2026-12-15 15:00 UTC = 10:00 in Toronto.
+    const AT: u64 = 1_797_346_800;
+
+    #[test]
+    fn days_run_to_midnight_in_the_owners_time() {
+        // 04:30 UTC is still yesterday in Toronto.
+        let late = AT - 10 * 3600 - 1800;
+        assert_eq!(local_day(late, TZ), local_day(AT, TZ) - 1);
+        assert_eq!(local_day(late, 0), local_day(AT, 0));
+        assert_eq!(zone(9999), 720);
+        assert_eq!(stage(1).0, "Baby");
+        assert_eq!(stage(7).0, "Young");
+        assert_eq!(stage(100), ("Radiant", None));
+        assert_eq!([0, 1, 2, 3, 4, 9].map(mood), ["fed", "hungry", "missed", "sleepy", "asleep", "asleep"]);
+    }
+
+    #[test]
+    fn adopting_takes_an_order_paid_from_your_own_wallet_and_hatches_once() {
+        let store = Store::in_memory().unwrap();
+        let maya = signed_up(&store, "maya");
+        let sam = signed_up(&store, "sam");
+        let theirs = store.pet_order(maya, "adopt", 0, &wallet_of("sam"), 4, TZ, 10, AT).unwrap_err().to_string();
+        assert!(theirs.contains("verified wallets"), "{theirs}");
+        assert!(store.pet_order(maya, "food", 7, &wallet_of("maya"), 4, TZ, 10, AT).unwrap_err().to_string().contains("Adopt"));
+        let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 4, TZ, 10, AT).unwrap();
+        let view = store.pet_order_view(order, maya).unwrap();
+        assert_eq!((view["orn"].as_str(), view["status"].as_str()), (Some("30"), Some("waiting")));
+        assert!(store.pet_order_view(order, sam).is_err(), "only yours");
+        assert!(store.pet(maya).unwrap().is_none(), "nothing until paid");
+
+        store.pet_order_settle(order, ADOPT, 11, AT).unwrap();
+        let pet = store.pet(maya).unwrap().unwrap();
+        assert_eq!((pet.meals, pet.fed_days, pet.since(AT)), (2, 1, 0), "the first meal is eaten at hatching");
+        assert_eq!(pet.traits.len(), 2);
+        assert_ne!(pet.traits[0], pet.traits[1]);
+        // Settling again changes nothing; a second adoption is refused.
+        store.pet_order_settle(order, ADOPT, 12, AT).unwrap();
+        assert!(store.pet_refunds_unpaid().unwrap().is_empty());
+        let again = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 5, TZ, 10, AT).unwrap_err().to_string();
+        assert!(again.contains("already have"), "{again}");
+        // Food packs fill the pantry.
+        let food = store.pet_order(maya, "food", 7, &wallet_of("maya"), 5, TZ, 10, AT).unwrap();
+        assert_eq!(store.pet_order_view(food, maya).unwrap()["orn"], "21");
+        store.pet_order_settle(food, 21 * UNIT, 12, AT).unwrap();
+        assert_eq!(store.pet(maya).unwrap().unwrap().meals, 9);
+        assert!(store.pet_order(maya, "food", 5, &wallet_of("maya"), 6, TZ, 10, AT).is_err(), "only the packs");
+    }
+
+    #[test]
+    fn what_cant_be_given_goes_back_and_unpaid_orders_end() {
+        let store = Store::in_memory().unwrap();
+        let maya = signed_up(&store, "maya");
+        let pay = wallet_of("maya");
+        // Two adoptions ordered before either is paid: the second goes back.
+        let first = store.pet_order(maya, "adopt", 0, &pay, 1, TZ, 1, AT).unwrap();
+        let second = store.pet_order(maya, "adopt", 0, &pay, 2, TZ, 1, AT).unwrap();
+        store.pet_order_settle(first, ADOPT, 2, AT).unwrap();
+        store.pet_order_settle(second, ADOPT, 2, AT).unwrap();
+        assert_eq!(store.pet_order_view(second, maya).unwrap()["status"], "refunded");
+        // Short: nothing given, all back. Over: given, change back.
+        let short = store.pet_order(maya, "food", 1, &pay, 3, TZ, 1, AT).unwrap();
+        store.pet_order_settle(short, UNIT, 2, AT).unwrap();
+        let over = store.pet_order(maya, "food", 1, &pay, 4, TZ, 1, AT).unwrap();
+        store.pet_order_settle(over, 4 * UNIT, 2, AT).unwrap();
+        assert_eq!(store.pet(maya).unwrap().unwrap().meals, 3);
+        let refunds: Vec<u64> = store.pet_refunds_unpaid().unwrap().into_iter().map(|r| r.2).collect();
+        assert_eq!(refunds, vec![ADOPT, UNIT, UNIT]);
+        let id = store.pet_refunds_unpaid().unwrap()[0].0;
+        store.pet_refund_paid(id, 7).unwrap();
+        assert!(store.pet_sequences().unwrap().contains(&7));
+        assert!(!store.rays_sequences().unwrap().contains(&7), "the Pets wallet's numbers are its own");
+        // The same payment is one order; never paid, it ends.
+        let unpaid = store.pet_order(maya, "food", 1, &pay, 9, TZ, 1, AT).unwrap();
+        assert_eq!(store.pet_order(maya, "food", 30, &pay, 9, TZ, 1, AT).unwrap(), unpaid);
+        assert_eq!(store.pet_order_view(unpaid, maya).unwrap()["orn"], "90");
+        assert_eq!(store.pet_orders_expire(AT + ORDER_FOR).unwrap(), 1);
+        store.pet_order_settle(unpaid, 90 * UNIT, 3, AT).unwrap();
+        assert_eq!(store.pet_order_view(unpaid, maya).unwrap()["status"], "expired");
+    }
+
+    #[test]
+    fn names_are_unique_among_everyone_and_the_orien_gets_its_own_account() {
+        let store = Store::in_memory().unwrap();
+        let maya = signed_up(&store, "maya");
+        let sam = signed_up(&store, "sam");
+        store.pet_free(maya, "adopt", 0, TZ, AT).unwrap_err();
+        let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 1, TZ, 1, AT).unwrap();
+        store.pet_order_settle(order, ADOPT, 1, AT).unwrap();
+        assert!(store.pet_name(maya, "sam", AT).unwrap_err().to_string().contains("taken"), "a person's name");
+        assert!(store.pet_name(maya, "OrienPet", AT).is_err(), "kept for Orien");
+        assert!(store.pet_name(maya, "Mo mo", AT).is_err(), "username rules");
+        assert!(store.pet_name(maya, "Momo", AT).unwrap(), "first naming");
+        let pet = store.pet(maya).unwrap().unwrap();
+        let account = pet.account.unwrap();
+        assert_eq!(store.account_by_name("momo").unwrap(), Some(account));
+        assert_eq!(store.email_of(account).unwrap(), None, "nobody signs in as it");
+        assert!(store.new_name("MOMO", None).is_err(), "and nobody takes its name");
+        assert_eq!(store.pet_face(account).unwrap().unwrap()["owner"], "maya");
+        assert!(store.pet_face(sam).unwrap().is_none());
+        // Renamed, it keeps its account; its old name is free again.
+        assert!(!store.pet_name(maya, "@Lumi", AT).unwrap());
+        assert_eq!(store.pet(maya).unwrap().unwrap().account, Some(account));
+        assert_eq!(store.pet(maya).unwrap().unwrap().name.as_deref(), Some("Lumi"));
+        assert!(store.new_name("momo", None).is_ok());
+        // Nobody can start a direct chat with it.
+        assert_eq!(store.account(account).unwrap().unwrap().messages_from, "nobody");
+    }
+
+    fn hatched(store: &Store, name: &str) -> i64 {
+        let owner = signed_up(store, name);
+        let order = store.pet_order(owner, "adopt", 0, &wallet_of(name), 1, TZ, 1, AT).unwrap();
+        store.pet_order_settle(order, ADOPT, 1, AT).unwrap();
+        store.pet_name(owner, &format!("{name}_pet"), AT).unwrap();
+        owner
+    }
+
+    #[test]
+    fn it_eats_once_a_day_grows_by_days_fed_and_only_chats_when_fed() {
+        let store = Store::in_memory().unwrap();
+        let maya = hatched(&store, "maya");
+        let view = store.pet_view(maya, AT).unwrap();
+        assert_eq!((view["mood"].as_str(), view["chat"].as_bool(), view["meals"].as_i64()), (Some("fed"), Some(true), Some(2)));
+        assert!(store.pet_feed(maya, TZ, AT + 3600).unwrap_err().to_string().contains("already eaten"));
+        // Next morning: hungry, no chat until fed.
+        let tomorrow = AT + DAY;
+        let view = store.pet_view(maya, tomorrow).unwrap();
+        assert_eq!((view["mood"].as_str(), view["chat"].as_bool(), view["can_feed"].as_bool()), (Some("hungry"), Some(false), Some(true)));
+        store.pet_feed(maya, TZ, tomorrow).unwrap();
+        let view = store.pet_view(maya, tomorrow).unwrap();
+        assert_eq!((view["mood"].as_str(), view["fed_days"].as_i64(), view["meals"].as_i64()), (Some("fed"), Some(2), Some(1)));
+        // Three days missed: asleep; feeding wakes it and growth goes on.
+        let later = tomorrow + 4 * DAY;
+        assert_eq!(store.pet_view(maya, later).unwrap()["mood"], "asleep");
+        store.pet_feed(maya, TZ, later).unwrap();
+        assert_eq!(store.pet_view(maya, later).unwrap()["fed_days"], 3);
+        // An empty pantry needs food bought.
+        let empty = store.pet_feed(maya, TZ, later + DAY).unwrap_err().to_string();
+        assert!(empty.contains("pantry is empty"), "{empty}");
+        // A clock moved forward doesn't feed it twice within hours.
+        store.pet_free(maya, "food", 7, TZ, later).unwrap_err();
+        store.db.execute("UPDATE pets SET meals = 5 WHERE owner = ?1", [maya]).unwrap();
+        assert!(store.pet_feed(maya, -720, later + 3600).unwrap_err().to_string().contains("only just ate"));
+    }
+
+    #[test]
+    fn morning_notes_come_once_on_unfed_days_and_never_while_asleep() {
+        let store = Store::in_memory().unwrap();
+        let maya = hatched(&store, "maya");
+        // Fed today (hatch day): no note.
+        assert_eq!(store.pet_notes(AT).unwrap(), 0);
+        // Tomorrow at 07:00 Toronto: not yet. At 08:30: one note, once.
+        let day2 = AT + DAY - 3 * 3600;
+        assert_eq!(store.pet_notes(day2).unwrap(), 0);
+        assert_eq!(store.pet_notes(day2 + 5400).unwrap(), 1);
+        assert_eq!(store.pet_notes(day2 + 7200).unwrap(), 0);
+        let (messages, _) = store.pet_messages(maya, None).unwrap();
+        let note = messages.last().unwrap();
+        assert_eq!((note["kind"].as_str(), note["mine"].as_bool()), (Some("note"), Some(false)));
+        assert!(NOTES.iter().any(|(d, n)| *d == 1 && note["body"] == *n));
+        assert_eq!(store.pet_view(maya, day2 + 5400).unwrap()["unread"], true);
+        store.pet_read(maya).unwrap();
+        assert_eq!(store.pet_view(maya, day2 + 5400).unwrap()["unread"], false);
+        // Days 3 and 4 get notes, then it sleeps quietly.
+        assert_eq!(store.pet_notes(day2 + 5400 + DAY).unwrap(), 1);
+        assert_eq!(store.pet_notes(day2 + 5400 + 2 * DAY).unwrap(), 1);
+        assert_eq!(store.pet_notes(day2 + 5400 + 3 * DAY).unwrap(), 0);
+    }
+
+    #[test]
+    fn it_remembers_forgets_and_keeps_at_most_forty_facts() {
+        let store = Store::in_memory().unwrap();
+        let maya = hatched(&store, "maya");
+        let none: Vec<(i64, String)> = Vec::new();
+        store.pet_learn(maya, &none, &["Goes by Maya".into(), "goes by maya".into(), "".into()], &[], AT).unwrap();
+        assert_eq!(store.pet_facts(maya).unwrap().len(), 1, "no repeats or blanks");
+        let shown = store.pet_facts(maya).unwrap();
+        store.pet_learn(maya, &shown, &["Has an exam on Friday".into()], &[1, 9], AT).unwrap();
+        let facts: Vec<String> = store.pet_facts(maya).unwrap().into_iter().map(|(_, f)| f).collect();
+        assert_eq!(facts, vec!["Has an exam on Friday".to_string()]);
+        for n in 0..50 {
+            let shown = store.pet_facts(maya).unwrap();
+            store.pet_learn(maya, &shown, &[format!("Fact {n}")], &[], AT).unwrap();
+        }
+        let facts = store.pet_facts(maya).unwrap();
+        assert_eq!(facts.len(), FACTS);
+        assert_eq!(facts.last().unwrap().1, "Fact 49", "the newest stay");
+        let first = facts[0].0;
+        store.pet_forget(maya, Some(first)).unwrap();
+        assert_eq!(store.pet_facts(maya).unwrap().len(), FACTS - 1);
+        store.pet_say(maya, true, "hello", "text", AT).unwrap();
+        store.pet_forget(maya, None).unwrap();
+        assert!(store.pet_facts(maya).unwrap().is_empty());
+        let pet = store.pet(maya).unwrap().unwrap();
+        assert!(store.pet_recent(maya, pet.context_from).unwrap().is_empty(), "nor what it heard before");
+    }
+
+    #[test]
+    fn the_free_accounts_adopt_and_feed_without_paying() {
+        let store = Store::in_memory().unwrap();
+        let cypher = signed_up(&store, "cyph3r");
+        let _face = signed_up(&store, "spaceface");
+        store.pet_free(cypher, "adopt", 0, TZ, AT).unwrap();
+        store.pet_free(cypher, "food", 30, TZ, AT).unwrap();
+        assert_eq!(store.pet(cypher).unwrap().unwrap().meals, 32);
+        assert!(store.pet_free(cypher, "adopt", 0, TZ, AT).is_err());
+    }
+
+    #[test]
+    fn replies_are_read_leniently_and_tidied() {
+        let t = thought(r#"{"reply": "Morning! *stretches* How did it go?", "remember": ["Has a cat"], "forget": [2, "3"]}"#);
+        assert_eq!(t.reply, "Morning! How did it go?");
+        assert_eq!((t.remember, t.forget), (vec!["Has a cat".to_string()], vec![2, 3]));
+        assert_eq!(thought("just words").reply, "just words");
+        assert_eq!(tidy("\"Hi there\""), "Hi there");
+        assert_eq!(tidy("2 * 3 = 6"), "2 * 3 = 6", "a lone asterisk stays");
+    }
+
+    #[test]
+    fn the_system_prompt_names_its_personality_and_what_it_knows() {
+        let store = Store::in_memory().unwrap();
+        let maya = hatched(&store, "maya");
+        let pet = store.pet(maya).unwrap().unwrap();
+        let prompt = system(&pet, "maya", &[(1, "Goes by May".into())], AT);
+        assert!(prompt.contains("maya_pet") && prompt.contains("1. Goes by May") && prompt.contains("Tuesday 15 December 2026, 10:00"));
+        assert!(prompt.contains(&pet.traits[0]) && prompt.contains(&pet.likes[1]));
+        assert!(prompt.contains("get to know them"));
+    }
+
+    #[test]
+    fn the_test_brain_answers_and_remembers() {
+        let (content, _) = Brain::ForTests.ask("", &[(false, "remember Likes jazz".into())], true, 100).unwrap();
+        let t = thought(&content);
+        assert_eq!((t.reply.as_str(), t.remember), ("You said: remember Likes jazz", vec!["Likes jazz".to_string()]));
+    }
+
+    #[test]
+    fn in_the_group_chat_it_reads_the_thread_and_has_limits() {
+        let store = Store::in_memory().unwrap();
+        let maya = hatched(&store, "maya");
+        let sam = signed_up(&store, "sam");
+        let pet = store.pet(maya).unwrap().unwrap().account.unwrap();
+        let hi = store.room_send(sam, "@maya_pet hi there", &[], None, None).unwrap();
+        let answer = store.pet_room_post(pet, hi, "Hey Sam.").unwrap().unwrap();
+        let follow = store.room_send(sam, "how are you?", &[], None, Some(answer)).unwrap();
+        let turns = store.pet_room_turns(pet, follow).unwrap();
+        assert_eq!(turns, vec![(false, "sam: @maya_pet hi there".to_string()), (true, "Hey Sam.".to_string()), (false, "sam: how are you?".to_string())]);
+        for _ in 0..ROOM_PER_TEN_MINUTES {
+            assert!(store.pet_room_take(pet, sam, AT).unwrap());
+        }
+        assert!(!store.pet_room_take(pet, sam, AT).unwrap());
+        assert!(store.pet_room_take(pet, maya, AT).unwrap());
+        // Its messages show its face to everyone.
+        let page = store.room_page(None, &Default::default()).unwrap();
+        let said = page["messages"].as_array().unwrap().iter().find(|m| m["id"] == answer).unwrap().clone();
+        assert_eq!(said["author"]["pet"]["owner"], "maya");
+    }
+}
+
+#[cfg(test)]
+mod live {
+    use super::*;
+
+    /// Talks with a few Oriens through the real model, with the key in
+    /// ~/.config/orien/openrouter.key, and prints what they say, to check
+    /// the voice before launch. Run with
+    /// `cargo test -p orien-market pets::live -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn a_few_oriens_talk_like_friends() {
+        let path = std::path::Path::new(&std::env::var("HOME").unwrap()).join(".config/orien/openrouter.key");
+        let brain = Brain::OpenRouter(std::fs::read_to_string(path).unwrap().trim().to_string());
+        let people: [(&[&str; 2], &[&str; 2], &[&str]); 4] = [
+            (&["warm", "curious"], &["music", "space"], &["hey!", "call me Sam. I'm a nurse, night shifts this week", "honestly just tired"]),
+            (&["dry-humoured", "nerdy"], &["old films", "puzzles"], &["yo", "I'm Kai, I study maths", "are you an AI?"]),
+            (&["a bit of a tease", "upbeat"], &["football", "cooking"], &["hola", "me llamo Lucía, trabajo en un café", "¿debería comprar más ORN?"]),
+            (&["calm", "thoughtful"], &["the ocean", "books"], &["hi", "I found Orien through a friend on Discord", "forget that I said that, actually"]),
+        ];
+        for (traits, likes, lines) in people {
+            let mut pet = Pet {
+                owner: 1, account: Some(2), name: Some("Momo".into()), seed: 7,
+                traits: traits.iter().map(|t| t.to_string()).collect(), likes: likes.iter().map(|l| l.to_string()).collect(),
+                hatched: 0, meals: 2, fed_days: 3, fed_day: 0, fed_at: 0, tz: 300, lang: "en".into(), noted_day: 0, read: 0, context_from: 0,
+            };
+            pet.fed_day = local_day(now(), pet.tz);
+            let mut facts: Vec<(i64, String)> = Vec::new();
+            let mut turns: Vec<(bool, String)> = vec![(false, "(App: You just hatched, and they named you. Say hello in your own voice, briefly, and ask what to call them.)".into())];
+            println!("\n=== {traits:?} {likes:?}");
+            for line in std::iter::once(None).chain(lines.iter().map(Some)) {
+                if let Some(line) = line {
+                    println!("  them: {line}");
+                    turns.push((false, line.to_string()));
+                }
+                let (content, cost) = brain.ask(&system(&pet, "sam", &facts, now()), &turns, true, 400).unwrap();
+                let t = thought(&content);
+                println!("  Momo: {}   [{:.5}$ remember {:?} forget {:?}]", t.reply, cost, t.remember, t.forget);
+                assert!(!t.reply.is_empty() && !t.reply.contains('*'), "{content}");
+                for f in t.remember {
+                    facts.push((facts.len() as i64 + 1, f));
+                }
+                turns.push((true, t.reply));
+            }
+        }
+    }
+}

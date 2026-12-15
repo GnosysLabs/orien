@@ -198,7 +198,8 @@ impl Store {
             files.extend(found.picture);
             files.extend(found.banner);
         }
-        // Everything that names the account goes with it.
+        // Everything that names the account goes with it, their Orien's own account too.
+        self.db.execute("DELETE FROM accounts WHERE id = (SELECT account FROM pets WHERE owner = ?1)", [account])?;
         self.db.execute("DELETE FROM accounts WHERE id = ?1", [account])?;
         Ok(files)
     }

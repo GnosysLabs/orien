@@ -30,6 +30,7 @@ pub mod messages;
 pub mod moderation;
 pub mod notices;
 pub mod pair;
+pub mod pets;
 pub mod prices;
 pub mod proofs;
 mod sol_profile;
