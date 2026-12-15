@@ -149,7 +149,17 @@ export class FeedState {
     if (this.disposed || (!this.board && request.kind !== 'board')) throw 'locked';
     const version = this.revision;
     try {
-      const result = await this.client.request(this.you?.id ?? null, request);
+      const viewer = this.you?.id ?? null;
+      const route = this.route;
+      const result = await this.client.request(viewer, request).catch(async error => {
+        // A tab switch can land in the previous screen's rate-limit window.
+        // Only retry reads needed to display this same page, once.
+        if (error !== 'slow-down' || !['board', 'feed', 'thread'].includes(request.kind)) throw error;
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        if (this.disposed || version !== this.revision || viewer !== (this.you?.id ?? null)) throw 'locked';
+        if (route !== this.route) throw error;
+        return this.client.request(viewer, request);
+      });
       if (version !== this.revision) throw 'locked';
       // Your own look is always known, also where the answer names only the shop.
       const you = this.board?.you;
@@ -211,9 +221,11 @@ export class FeedState {
       }
       this.memory.viewer = viewer;
       this.board = board;
+      // Let the requested posts get through before starting the sidebar reads.
+      if (view === this.view || !this.view.posts.length) await this.load();
+      if (this.disposed || !this.board || this.board.you?.id !== board.you?.id) return;
       void this.loadRail();
       void this.translationSetting();
-      if (view === this.view || !this.view.posts.length) await this.load();
     } catch (e) {
       if (version === this.revision) this.issue = problem(e);
     } finally {
