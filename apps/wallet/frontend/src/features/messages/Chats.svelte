@@ -172,7 +172,6 @@
   .row { gap: 11px; width: 100%; padding: 13px 10px; border-radius: 7px; text-align: left; margin-bottom: 2px; }
   .chat { position: relative; }
   .face { position: absolute; top: calc(50% - 19px); left: 10px; border-radius: 50%; }
-  .face:hover { outline: 1px solid var(--accent); outline-offset: 2px; }
   .row.offset { padding-left: 57px; min-height: 62px; }
   .row:hover { background: var(--surface); }
   .row[aria-current] { background: var(--selected); }
