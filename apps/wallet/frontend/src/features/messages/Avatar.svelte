@@ -7,21 +7,28 @@
   import { lookOf } from '../looks/known.svelte.ts';
   import type { Look } from '../../services/community.ts';
   import Picture from './Picture.svelte';
+  import Orien from '../pets/Orien.svelte';
+  import type { PetFace } from '../../services/pets.ts';
 
   // A frame from the Rays shop is drawn inside the same size, so it never moves the layout.
   // Without a `look`, the one last seen for this account (by `id`, else by name) is
   // worn; `look={null}` when `name` is only a label, not an Orien account.
-  let { name, file, kind = 'direct', load, size = 34, look, id }: {
+  // An Orien (pet) shows its own face, drawn from its seed; the Orien row
+  // shows the egg until one is adopted.
+  let { name, file, kind = 'direct', load, size = 34, look, id, pet }: {
     name: string; file?: string | null; kind?: string; load?: Messenger['picture']; size?: number; look?: Look | null; id?: number | null;
+    pet?: (PetFace & { mood?: import('../pets/orien.ts').Mood }) | null;
   } = $props();
   const robot = useRobot();
-  const frame = $derived(kind === 'direct' ? frameOf(look !== undefined ? look : lookOf({ id, name })) : undefined);
+  const frame = $derived(kind === 'direct' && !pet ? frameOf(look !== undefined ? look : lookOf({ id, name })) : undefined);
 </script>
 
 {#snippet bot()}<img src={robot(name)} alt=""/>{/snippet}
 {#snippet face()}
   <span class="face" aria-hidden="true" style:width={size + 'px'} style:height={size + 'px'} class:room={kind === 'room'}>
     {#if kind === 'room'}<Mark size={size * 0.58}/>
+    {:else if pet}<Orien seed={pet.seed} stage={pet.stage} mood={pet.mood} close size={size}/>
+    {:else if kind === 'pet'}<Orien size={size * 0.86} egg="still"/>
     {:else if kind === 'group'}<Users size={size * 0.49}/>
     {:else if file && load}<Picture {file} {load} fallback={bot}/>
     {:else}{@render bot()}

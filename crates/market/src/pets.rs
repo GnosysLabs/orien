@@ -1049,7 +1049,7 @@ impl Brain {
             .header("X-Title", "Orien pets")
             .config()
             .http_status_as_error(false)
-            .timeout_global(Some(Duration::from_secs(40)))
+            .timeout_global(Some(Duration::from_secs(20)))
             .build()
             .send_json(&body)
             .context("cannot reach OpenRouter")?;

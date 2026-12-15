@@ -1,6 +1,6 @@
 use super::{
     Chat, Network, Result, check_session, decode, guard_words, media, name_part, still_current,
-    validate,
+    validate, validate_text,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -117,6 +117,41 @@ pub enum Action {
     Link {
         url: String,
     },
+    Pet {
+        tz: i64,
+        open: bool,
+        lang: String,
+    },
+    PetHistory {
+        before: Option<u64>,
+    },
+    PetSay {
+        body: String,
+        tz: i64,
+        lang: String,
+    },
+    PetOrder {
+        item: String,
+        meals: u64,
+        from: Option<String>,
+        seq: Option<String>,
+        tz: i64,
+    },
+    PetPaid {
+        id: u64,
+    },
+    PetName {
+        name: String,
+        tz: i64,
+        lang: String,
+    },
+    PetFeed {
+        tz: i64,
+        lang: String,
+    },
+    PetForget {
+        id: Option<u64>,
+    },
 }
 
 fn group_name(name: &str) -> Result<String> {
@@ -130,6 +165,18 @@ fn group_name(name: &str) -> Result<String> {
 
 fn wallet(s: &str) -> bool {
     s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit())
+}
+
+/// Minutes behind UTC, as the page's clock gives it, and a language tag.
+fn place(tz: i64, lang: &str) -> Result<String> {
+    if !(-840..=720).contains(&tz)
+        || lang.is_empty()
+        || lang.len() > 10
+        || !lang.bytes().all(|b| b.is_ascii_alphabetic() || b == b'-')
+    {
+        return Err("invalid");
+    }
+    Ok(lang.to_string())
 }
 
 fn units(s: &str) -> Result<u64> {
@@ -267,6 +314,52 @@ impl Network {
             }
             Wheel {} => self.get("me/wheel"),
             Spin {} => post("me/wheel".into(), json!({})),
+            Pet { tz, open, lang } => {
+                let lang = place(tz, &lang)?;
+                self.get(&format!("pets/me?tz={tz}&open={open}&lang={lang}"))
+            }
+            PetHistory { before } => self.get(&match before {
+                Some(id) => format!("pets/messages?before={id}"),
+                None => "pets/messages".into(),
+            }),
+            PetSay { body, tz, lang } => {
+                let body = body.trim();
+                validate_text(body, 500)?;
+                post(
+                    "pets/messages".into(),
+                    json!({"body":body,"tz":tz,"lang":place(tz, &lang)?}),
+                )
+            }
+            PetOrder {
+                item,
+                meals,
+                from,
+                seq,
+                tz,
+            } if matches!(item.as_str(), "adopt" | "food")
+                && (item == "adopt" || matches!(meals, 1 | 7 | 30))
+                && (-840..=720).contains(&tz)
+                && from.as_deref().is_none_or(wallet) =>
+            {
+                let seq = seq
+                    .map(|s| s.parse::<u64>().map_err(|_| "invalid"))
+                    .transpose()?;
+                post(
+                    "pets/orders".into(),
+                    json!({"kind":item,"meals":meals,"from":from,"seq":seq,"tz":tz}),
+                )
+            }
+            PetPaid { id } if id > 0 => post(format!("pets/orders/{id}"), json!({})),
+            PetName { name, tz, lang } if name_part(name.trim().trim_start_matches('@')) => post(
+                "pets/name".into(),
+                json!({"name":name.trim().trim_start_matches('@'),"tz":tz,"lang":place(tz, &lang)?}),
+            ),
+            PetFeed { tz, lang } => post(
+                "pets/feed".into(),
+                json!({"tz":tz,"lang":place(tz, &lang)?}),
+            ),
+            PetForget { id: Some(id) } if id > 0 => delete(format!("pets/facts/{id}")),
+            PetForget { id: None } => post("pets/forget".into(), json!({})),
             _ => Err("invalid"),
         }
     }
@@ -322,5 +415,20 @@ mod tests {
         assert!(units("0").is_err());
         assert_eq!(units("9007199254740993").unwrap(), 9007199254740993);
         assert!(crate::community::open_link("file:///tmp/example").is_err());
+        assert!(place(300, "en").is_ok());
+        assert!(place(300, "en&open=1").is_err());
+        assert!(place(9999, "en").is_err());
+        assert!(
+            serde_json::from_value::<Action>(
+                json!({"kind":"petorder","item":"adopt","meals":0,"tz":0,"extra":1})
+            )
+            .is_err()
+        );
+        assert!(
+            serde_json::from_value::<Action>(
+                json!({"kind":"petsay","body":"hi","tz":300,"lang":"en"})
+            )
+            .is_ok()
+        );
     }
 }

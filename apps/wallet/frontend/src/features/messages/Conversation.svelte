@@ -364,7 +364,7 @@
           <div class="here-faces">
             {#each faces as person (person.id)}
               <button title={person.name} aria-label={person.name} data-mp-name={person.bot ? undefined : person.name} data-mp-id={person.id} onclick={() => open({ kind: 'profile', person })}>
-                <Avatar name={person.name} id={person.id} file={person.picture} look={person.look} load={picture} size={26}/>
+                <Avatar name={person.name} id={person.id} file={person.picture} look={person.look} load={picture} size={26} pet={person.pet}/>
               </button>
             {/each}
             {#if count > faces.length}
@@ -433,7 +433,7 @@
                  messages, so whatever is drawn on people (pictures, frames) shows on you as well. -->
             <div class="face">{#if !same && person}
               <button disabled={person.bot} aria-label={person.name} data-mp-name={person.bot ? undefined : person.name} data-mp-id={person.id} onclick={() => open({ kind: 'profile', person })}>
-                <Avatar name={person.name} kind={person.bot ? 'room' : 'direct'} file={person.picture} look={lookOf(message)} size={28} load={picture}/>
+                <Avatar name={person.name} kind={person.bot ? 'room' : 'direct'} file={person.picture} look={lookOf(message)} size={28} load={picture} pet={person.pet}/>
               </button>
             {/if}</div>
             {#snippet tools()}
@@ -450,7 +450,7 @@
             <div class="content" class:media class:privateMedia class:privateGif={privateMedia && !!message.gif}>
               {#if hasByline && !same}
                 <div class="byline">
-                  <b><span use:named={lookOf(message)}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : ''}</b>
+                  <b><span use:named={lookOf(message)}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : person?.pet ? ' · Orien' : ''}</b>
                   {@render timestamp(message)}
                   {@render tools()}
                 </div>

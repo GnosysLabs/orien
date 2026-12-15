@@ -248,7 +248,7 @@
     <div class="mentions">
       {#each choices as person, i}
         <button class:highlight={highlighted === i} onmousedown={event => event.preventDefault()} onclick={() => pick(person)}>
-          <Avatar name={person.name} id={person.id} file={person.picture} size={22} load={picture}/><span use:named={person.bot ? undefined : lookOf(person)}>@{person.name}</span>{person.bot ? ' · Bot' : ''}
+          <Avatar name={person.name} id={person.id} file={person.picture} size={22} load={picture} pet={person.pet}/><span use:named={person.bot ? undefined : lookOf(person)}>@{person.name}</span>{person.bot ? ' · Bot' : ''}
         </button>
       {/each}
     </div>

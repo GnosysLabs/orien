@@ -1,10 +1,14 @@
 import type { Look, Photo as PostPhoto } from './community.ts';
 import type { Label } from '../labels.ts';
+import type { PetFace, PetMessage, PetOrder, PetSaid, PetState, PetSummary } from './pets.ts';
 
 export type Person = { id: number; name: string; picture?: string | null;
-  admin?: boolean; banned?: boolean; moderator?: boolean; bot?: boolean; verified?: boolean; bio?: string; look?: Look | null };
+  admin?: boolean; banned?: boolean; moderator?: boolean; bot?: boolean; verified?: boolean; bio?: string; look?: Look | null;
+  /** Someone's Orien (the pet), drawn from its seed instead of a picture. */
+  pet?: PetFace | null };
 export type Chat =
   | { kind: 'room' }
+  | { kind: 'pet' }
   | { kind: 'direct' | 'group'; id: number }
   | { kind: 'person'; id: number; name: string };
 
@@ -79,6 +83,10 @@ export interface Inbox {
   room: Thread;
   roomRead?: number;
   groupsOff?: boolean;
+  /** Your Orien, under the group chat; null before adopting. */
+  pet?: PetSummary | null;
+  /** The Market can't keep Oriens yet. */
+  petsOff?: boolean;
   conversations: Conversation[];
   groups: Group[];
 }
@@ -87,6 +95,8 @@ export type Draft = { body: string; photos?: Attachment[]; gif?: Gif; edit?: { i
 export type ThreadRow = {
   chat: Chat; name: string; picture?: string | null; last?: Message | null; unread?: boolean;
   updated?: number; peer?: number; listing?: string | null; blocked?: boolean; count?: number; look?: Look | null;
+  /** The Orien row: its face, or null for the egg. */
+  pet?: PetSummary | null;
 };
 export type MessageQuery =
   | { kind: 'inbox' | 'status' }
@@ -119,7 +129,15 @@ export type Action =
   | { kind: 'upload'; data: string }
   | { kind: 'claim'; id: number; wallet: string }
   | { kind: 'gift'; chat: Chat; from: string; seq: string; orn: string; shares: number }
-  | { kind: 'link'; url: string };
+  | { kind: 'link'; url: string }
+  | { kind: 'pet'; tz: number; open: boolean; lang: string }
+  | { kind: 'pethistory'; before?: number }
+  | { kind: 'petsay'; body: string; tz: number; lang: string }
+  | { kind: 'petorder'; item: 'adopt' | 'food'; meals: number; from?: string; seq?: string; tz: number }
+  | { kind: 'petpaid'; id: number }
+  | { kind: 'petname'; name: string; tz: number; lang: string }
+  | { kind: 'petfeed'; tz: number; lang: string }
+  | { kind: 'petforget'; id?: number };
 export interface EnvelopeConfig {
   address: string; min_orn: string; min_share: string; max_shares: number; allowance_per_mille: number; hours: number;
 }
@@ -140,6 +158,14 @@ interface Results {
   claim: { envelope: Envelope; got: string; wallet: string };
   wheel: Wheel;
   spin: Wheel;
+  pet: PetState;
+  pethistory: { messages: PetMessage[]; more: boolean };
+  petsay: PetSaid;
+  petorder: { order: PetOrder | null; state?: PetState };
+  petpaid: { order: PetOrder; state: PetState };
+  petname: PetSaid;
+  petfeed: PetSaid;
+  petforget: PetState;
 }
 export type Result<K> = K extends keyof Results ? Results[K] : unknown;
 export type Act = <A extends Action>(action: A) => Promise<Result<A['kind']>>;
@@ -156,10 +182,16 @@ export interface Messenger {
 }
 
 export function chatKey(chat: Chat) {
-  return chat.kind === 'room' ? 'room' : chat.kind + ':' + chat.id;
+  return chat.kind === 'room' || chat.kind === 'pet' ? chat.kind : chat.kind + ':' + chat.id;
 }
 
-export function rows(inbox: Inbox, room: string): ThreadRow[] {
+/** An Orien's message as the Messages list shows it. Notes are the Market's
+ *  own English, shown translated. */
+export function petMessage(message: PetMessage): Message {
+  return { id: message.id, created: message.at, body: message.body, mine: message.mine, kind: message.kind === 'note' ? 'note' : 'text' };
+}
+
+export function rows(inbox: Inbox, room: string, adopt?: string): ThreadRow[] {
   const others: ThreadRow[] = [
     ...inbox.conversations.map(c => ({
       chat: { kind: 'direct' as const, id: c.id }, name: c.with_name, peer: c.with, picture: c.with_picture, look: c.with_look,
@@ -171,12 +203,18 @@ export function rows(inbox: Inbox, room: string): ThreadRow[] {
     })),
   ];
   const last = inbox.room.messages[inbox.room.messages.length - 1];
-  return [{ chat: { kind: 'room' }, name: room, last, updated: last?.created },
+  // Your Orien sits right under the group chat, or its egg until you adopt one.
+  const pet: ThreadRow[] = inbox.me && adopt && (inbox.pet !== undefined || inbox.petsOff) ? [{
+    chat: { kind: 'pet' }, name: inbox.pet?.name ?? adopt, pet: inbox.pet ?? null,
+    last: inbox.pet?.last ? petMessage(inbox.pet.last) : null, updated: inbox.pet?.last?.at, unread: !!inbox.pet?.unread,
+  }] : [];
+  return [{ chat: { kind: 'room' }, name: room, last, updated: last?.created }, ...pet,
     ...others.sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0))];
 }
 
 export function messageText(message: Message, t: (key: Label) => string): string {
   if (message.kind === 'deleted') return t('message removed');
+  if (message.kind === 'note') return t(message.body as Label);
   if (message.kind === 'request') return t('Payment request');
   if (message.kind === 'paid') return t('Marked as paid');
   if (message.kind === 'envelope' || message.envelope) return t('Sent a red envelope');
