@@ -172,6 +172,23 @@ impl Screener {
         self.image(jpeg, PICTURE_CONTEXT, "The profile picture is attached.", &["impersonation"])
     }
 
+    /// Frames spread through an animated GIF, each as a JPEG, looked at like
+    /// a post's photo. One refused frame refuses the whole GIF, and every
+    /// reason found is given once.
+    pub fn animation(&self, frames: &[Vec<u8>]) -> Result<Verdict> {
+        let mut reasons: Vec<&'static str> = Vec::new();
+        for jpeg in frames {
+            if let Verdict::Refused(found) = self.picture(jpeg)? {
+                for reason in found {
+                    if !reasons.contains(&reason) {
+                        reasons.push(reason);
+                    }
+                }
+            }
+        }
+        Ok(if reasons.is_empty() { Verdict::Allowed } else { Verdict::Refused(reasons) })
+    }
+
     /// A screenshot sent with a problem report. Other people's names and
     /// pictures are often on screen, so pretending to be someone is no
     /// reason to refuse one.

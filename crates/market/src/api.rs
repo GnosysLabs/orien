@@ -2821,9 +2821,10 @@ async fn block_account(State(app): State<Arc<App>>, headers: HeaderMap, Path(id)
 
 async fn picture(State(app): State<Arc<App>>, Path(name): Path<String>) -> Answer {
     let bytes = app.images.read(&name).ok_or(Failure::NotFound)?;
+    let kind = if name.ends_with(".gif") { "image/gif" } else { "image/jpeg" };
     // Names are never reused, so a picture can be kept for good.
     Ok((
-        [(header::CONTENT_TYPE, "image/jpeg"), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")],
+        [(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")],
         bytes,
     )
         .into_response())
