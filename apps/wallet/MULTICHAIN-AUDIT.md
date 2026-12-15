@@ -14,14 +14,43 @@ The numbered recovery changes are in `1b05e646`. The Apple credential changes ar
 | Upgrade and rollback | Temporary Rust harnesses compiled wallet readers from 1.12.27 (`90b69efe`) and 2.0.7 (`553780ec`) with local dependencies. Both test accounts rejected incorrect passwords, retained identical file contents after address verification, and opened with the old reader after the current writer rotated their fixture passwords. | Exercise signed installers, the updater, a failed update, rollback and a second update with active and stopped mining. Include device pairing and returning-user unlock. |
 | Bitcoin | Bitcoin Core 30.2 regtest accepted a signed transfer of 12,345,678 sats. The quoted 282-sat fee, received amount and restored sender change matched. The harness used regtest address encoding, a local explorer adapter and a fixed fee rate. | The public three-block fee estimate was readable. Verify fee and change presentation in the signed app. |
 | Solana | A local validator finalized SOL, USDC and two USDT transfers with synthetic SPL balances. The first USDT transfer created a recipient account for 2,039,280 lamports. The second required no deposit. All four fees were 5,000 lamports each. Restored balances matched. | Verify packaged transaction history and fee disclosures. |
-| EVM | Anvil settled all 14 configured combinations of seven chain IDs and supported assets. The harness verified restored balances, recipient amounts and fees against the review. It used stand-in token contracts and fixed Base and OP fee oracles. | Compare quoted fees to a representative Base and OP receipt. Synthetic contracts cannot establish live issuer behavior. |
+| EVM | Anvil settled all 14 configured combinations of seven chain IDs and supported assets. The harness verified restored balances, recipient amounts and fees against the review. It used stand-in token contracts and fixed Base and OP fee oracles. | Verify fee reviews in the packaged wallet. Synthetic contracts cannot establish live issuer behavior. |
 | Authentication | Local tests covered canceled prompts, late answers, wallet-specific approvals, password selection and locking. A temporary in-memory Keychain substitute exercised denied saves, denied reads, missing items, recovery and deletion with and without background prompt suppression. | Verify real Keychain permissions and biometrics on signed device builds. Some legacy exchange callers ignore approval storage errors. Check reapproval after a storage failure without repeating an order. |
 
 ### Provider and build checks
 
-The shared network client queried read-only endpoints with synthetic or zero addresses on 15 December 2026. PublicNode returned HTTP 403 for the Arbitrum One finalized nonce. The wallet now verifies chain 42161 at [Arbitrum’s documented RPC](https://docs.arbitrum.io/chain-info) for that lookup. No other request moved. The portfolio discloses this address lookup. All seven EVM chain ID, gas price, finalized nonce and first-page native history checks subsequently succeeded. Base and OP returned numeric L1 fee upper bounds and operator fees. These checks establish availability at the time of the test. They do not establish historical completeness or service capacity.
+The shared network client queried read-only endpoints with synthetic or zero addresses on 15 December 2026. PublicNode returned HTTP 403 for the Arbitrum One finalized nonce. The wallet now verifies chain 42161 at [Arbitrum’s documented RPC](https://docs.arbitrum.io/chain-info) for that lookup. This first change affected only that lookup. The portfolio discloses this address lookup. All seven EVM chain ID, gas price, finalized nonce and first-page native history checks subsequently succeeded. Base and OP returned numeric L1 fee upper bounds and operator fees. These checks establish availability at the time of the test. They do not establish historical completeness or service capacity.
 
-Desktop and phone frontend builds and the mobile add-ons completed. The frontend type check reported zero errors and six warnings. The macOS, iOS and Android Rust library checks passed through the Apple credential changes. The final Arbitrum logic compiled and ran in the shared Rust harness. Full native packaging and Windows and Linux checks remain open.
+Desktop and phone frontend builds and the mobile add-ons completed. The frontend type check reported zero errors and six warnings. The macOS, iOS and Android Rust library checks passed through the Apple credential changes. The final Arbitrum logic compiled and ran in the shared Rust harness. The follow-up desktop builds are recorded below.
+
+### Transaction lookup and activity checks
+
+In a second pass, PublicNode rejected some recent, older or absent transaction hashes with HTTP 403 on BNB Smart Chain, Base, Arbitrum One, Polygon and OP Mainnet. This could keep a payment unresolved. In `625b68e1`, only a 403 on a receipt or transaction-by-hash read can trigger a fallback. The wallet checks the alternate endpoint’s chain ID first. Failed requests still return errors. Broadcasts never use this path. The shared portfolio discloses the additional lookups.
+
+In a temporary Rust harness, the wallet retrieved a mined transaction and receipt on each of the seven EVM networks and received explicit null results for an absent hash. The three focused EVM regression cases passed. Repeat with both recent and older public transactions before release, including an absent hash. Confirm that a provider error cannot be mistaken for a missing transaction.
+
+Ethereum’s history index also returned HTTP 500 for valid requests. In `bc2f0fa8`, its fallback uses Routescan with the same token and inclusive block limit. A public burn address exercised two pages for all 14 EVM network and asset combinations. Some time ranges had no matching transfers. Binplorer repeated a boundary transaction as expected. The UI merges records by hash. These checks covered network reads and parsing only.
+
+### Fee comparison with public receipts
+
+These figures are in wei. Each reconstruction uses the receipt’s effective gas price and gas used as inputs, applies the wallet’s execution margin and uses the unsigned legacy payload size for the [OP fee oracle](https://github.com/ethereum-optimism/optimism/blob/develop/packages/contracts-bedrock/src/L2/GasPriceOracle.sol) at that block. The operator fee was zero in each sample. Only the Base USDC transaction used legacy encoding. The other three were type 2. This checks the calculation after settlement. It does not measure how well a pre-send gas estimate predicts the final price.
+
+| Network and asset | Block | Reconstructed estimate | Paid |
+| --- | ---: | ---: | ---: |
+| [Base ETH](https://basescan.org/tx/0x07b8e914f1023a650987311490638c7a75ee12a412041a6d4ea3afb5062753dc) | 70799211 | 154974732676 | 154974732676 |
+| [Base USDC](https://basescan.org/tx/0x66b80333c299844dd79b12c0237199dfb2cf833600be6e575971acc0df4a6677) | 70799211 | 904671970898 | 754026732676 |
+| [OP ETH](https://optimistic.etherscan.io/tx/0x9f29c04855f3e5053b615a5d8fcb333ce05e7d9b24c58695629943712463c14a) | 160875730 | 14071790765 | 14071790765 |
+| [OP USDC](https://optimistic.etherscan.io/tx/0xf83c9ae0603fbb2cb60b19b97d5004a57db64b5786018f6a4331e2061cca36d0) | 160875732 | 984631456784 | 820819481765 |
+
+### Desktop build evidence
+
+The local 2.0.7 preflight used an archive of `02fca18e` plus the changes in `625b68e1` and `bc2f0fa8`, excluding the concurrent Orienverse changes in `ba5d3139`. All four patched source and generated files matched Git. Builds used Rust 1.96.1, locked dependencies and Tauri CLI 2.11.0 on Apple Silicon. No application or installer was launched. Repeat on the final merged candidate.
+
+| Target | Verified locally | Still needed |
+| --- | --- | --- |
+| Windows x64 GNU | LLVM-MinGW release build with the C++ and unwind runtimes linked statically. Extracted the unsigned NSIS installer and verified the WebView2 loader and executable, accounting for Tauri’s NSIS marker. | Signed production build and native install, launch, update and rollback. |
+| Linux x64 GNU | Release executable linked against Debian 12. All direct dependencies were present in the sysroot. | Build the shipping AppImage on Linux and check it on target distributions. |
+| macOS arm64 | Test bundle identifier `network.orien.wallet.test`, version, icon, architecture and library paths. Signing skipped. | Signed upgrade, rollback and real permission flows on a separate account. |
 
 ### Draft release notes
 
@@ -79,6 +108,7 @@ Before shipping, rerun the focused tests on the candidate. From `apps/wallet/fro
 - [ ] Exercise signed upgrades, rollback, returning-user authentication and canceled approvals on disposable desktop and phone profiles. Include legacy 1.x and 2.0.7. Follow the [desktop release checks](frontend/README.md).
 - [x] Exercise local settlement, sender fees, recipient amounts and restored balances on Bitcoin regtest, a Solana validator and an EVM development node.
 - [x] Check public fee and recovery methods and the initial native history request for all seven EVM networks without sending funds.
-- [ ] Compare Base and OP fees to settled receipts and check paginated activity and token history in packaged builds.
+- [x] Compare the Base and OP fee calculation with settled public receipts and exercise paginated EVM history in the shared engine.
+- [ ] Check fee reviews, paginated activity and token history in the final packaged builds.
 - [ ] Confirm Apple credential permission denial and retry on disposable signed installs. Verify pending exchange approvals survive an upgrade.
 - [ ] Verify history bounds, incomplete data, partial pricing and network labels on the release builds. Record the exact commit, build numbers and platforms checked.
