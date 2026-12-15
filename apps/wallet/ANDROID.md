@@ -7,6 +7,14 @@
 
 The existing direct APK release workflow still uses `tauri.android.conf.json`, which enables the Rust mining engine. The Play build uses a separate staging directory and excludes RandomX, the mining and rig commands, the Android mining service, and the APK self-updater. The two apps use separate Android storage and can coexist.
 
+## Direct APK updates
+
+Build with `cargo tauri android build --ci --apk --features android-mining --target aarch64`. Check the release certificate and increasing version code, then sign the APK with the wallet update key. Stage the APK, its checksums and its signed update metadata in `wallet/android/<version>/`. The metadata must include `platforms.android-aarch64` and the immutable APK URL for that version.
+
+The app checks `/wallet/latest.json?…&os=android`. Nginx serves `wallet/android/current/latest.json` for that query and falls back to the shared feed when the Android file is absent. The download link `wallet/Orien-Wallet.apk` points to `android/current/Orien-Wallet.apk`. After verifying the upload, atomically switch the `android/current` symlink to the version directory to update both paths. Keep the desktop feed independent.
+
+## Google Play bundle
+
 From this directory, use Terminal on macOS. The helper uses the default Android SDK location, SDK 36, Build Tools 35.0.0, NDK 28.2.13676358, an installed JDK, Rust 1.96.1 with the arm64 Android standard library, and Gradle 8.14.3 with cached dependencies. It fails if a required tool is absent and cannot provision it.
 
 To check staging and installed tools without compiling or packaging, run:
