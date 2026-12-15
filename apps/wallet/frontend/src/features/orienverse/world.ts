@@ -17,6 +17,8 @@ export type World = {
   mine: number | null;
   residents: Resident[];
 };
+// Extra scenery beyond the walkable map lets the camera center edge plots.
+export const border = 80;
 export const size = 40,
   W = 1330,
   H = 920;
@@ -165,6 +167,7 @@ export type Walker = {
   resident: Resident;
   home: Place;
   pos: Point;
+  depth: number;
   n: Place;
   walking: boolean;
   flip: boolean;
@@ -182,11 +185,22 @@ export function followFrame(p: Walker, home: boolean, height: number, vw: number
   const location = home ? p.home : p.indoors ? p.n : p.pos;
   const x = location.x;
   const y = location.y - (home || p.indoors ? 30 : height / 2);
-  const fit = max(vw / (2 * max(1, min(x, W - x))), vh / (2 * max(1, min(y, H - y))));
-  return { x, y, fit };
+  const fit = max(vw / (2 * (min(x, W - x) + border)), vh / (2 * (min(y, H - y) + border)));
+  return { x, y, zoom: max(limit(vh / 128, 4, 5.5), fit) };
 }
 
 type Trip = { end: Place; stops: Place[]; distances: number[]; length: number };
+// Sample the centerline on both sides of a walker so the passing lane
+// turns gradually at bends and converges on the doorway at either end.
+function along(trip: Trip, distance: number) {
+  let k = 1;
+  while (k < trip.stops.length - 1 && trip.distances[k]! < distance) k++;
+  const a = trip.stops[k - 1]!,
+    b = trip.stops[k]!;
+  const ratio = (distance - trip.distances[k - 1]!) / (trip.distances[k]! - trip.distances[k - 1]!);
+  return { x: a.x + (b.x - a.x) * ratio, y: a.y + (b.y - a.y) * ratio };
+}
+
 function routes(home: Place) {
   const cost = new Map([[home, 0]]),
     prev = new Map<Place, Place>(),
@@ -281,6 +295,7 @@ export function journeys(map: Layout, residents: Resident[]) {
       home,
       n: home,
       pos: { x: home.x, y: home.y },
+      depth: home.y,
       walking: false,
       returning: false,
       flip: false,
@@ -310,7 +325,7 @@ export function journeys(map: Layout, residents: Resident[]) {
   function prepare(period: Period) {
     const plans = new Map(period.plans.map((p) => [p.plot, p]));
     const seats = new Map<number, number>();
-    return people.map((p, i) => {
+    const outings = people.map((p, i) => {
       const plan = plans.get(p.resident.plot) ?? { plot: p.resident.plot, kind: 'market' as const };
       // A three-way picnic links each neighbor to the next. Anchor all
       // three routes at one blanket, independent of viewer or arrival time.
@@ -333,6 +348,7 @@ export function journeys(map: Layout, residents: Resident[]) {
       const duration = trip ? limit(trip.length / (14 + r(7)), 4, plan.kind === 'visit' ? 22 : 31) : 0;
       return { plan, n, trip, seat, start, end, duration, place: circle?.indexOf(plan.plot) };
     });
+    return outings.map((route) => ({ ...route, count: seats.get(route.n.i)! }));
   }
   let current: Period | undefined, trips: ReturnType<typeof prepare>;
   return (seconds: number, period?: Period) => {
@@ -343,7 +359,7 @@ export function journeys(map: Layout, residents: Resident[]) {
     }
     const t = seconds - turn * turnSeconds;
     for (const [i, p] of people.entries()) {
-      const { plan, n, trip, seat, start, end, duration, place } = trips![i]!;
+      const { plan, n, trip, seat, count, start, end, duration, place } = trips![i]!;
       const { kind, peer } = plan;
       const fraction = duration ? limit(min(t - start, end - t) / duration, 0, 1) : 1;
       p.n = fraction === 0 ? p.home : n;
@@ -356,33 +372,54 @@ export function journeys(map: Layout, residents: Resident[]) {
       p.busy = fraction === 1;
       p.door = 0;
       p.indoors = false;
-      if (trip) {
+      p.depth = 0;
+      if (trip && p.walking) {
         const d = fraction * trip.length;
-        let k = 1;
-        while (k < trip.stops.length - 1 && trip.distances[k]! < d) k++;
-        const a = trip.stops[k - 1]!,
-          b = trip.stops[k]!;
-        const ratio = (d - trip.distances[k - 1]!) / (trip.distances[k]! - trip.distances[k - 1]!);
-        p.pos.x = a.x + (b.x - a.x) * ratio;
-        p.pos.y = a.y + (b.y - a.y) * ratio;
-        p.flip = p.walking && (p.returning ? b.x > a.x : b.x < a.x);
+        const center = along(trip, d);
+        const reach = min(12, d, trip.length - d);
+        const before = along(trip, d - reach),
+          after = along(trip, d + reach);
+        const side = (p.returning ? -1 : 1) / 6;
+        const dx = (after.x - before.x) * side;
+        const dy = (after.y - before.y) * side;
+        // Keep right, within four units of the path. The layer changes
+        // before north/south walkers meet, rather than halfway through them.
+        p.pos.x = center.x - dy;
+        p.pos.y = center.y + dx;
+        p.depth = dy * 4;
+        p.flip = dx < 0;
       } else {
-        p.pos.x = n.x;
-        p.pos.y = n.y;
+        p.pos.x = p.n.x;
+        p.pos.y = p.n.y;
       }
+      let outside = 1;
       if (kind === 'sleep' || kind === 'shelter' || kind === 'visit') {
         // Walk through a lit doorway. A host stays out to greet its guest.
         const enter = kind === 'visit' ? 33 : start + 2,
           leave = kind === 'visit' ? 59 : end - 3;
         const threshold = min(t - enter, leave - t);
+        outside = limit(-threshold / 2, 0, 1);
         if (threshold > 0) {
           p.door = limit(threshold / 1.3, 0, 1);
           p.indoors = threshold > 1.3;
           p.pos.y -= p.door * 10;
         }
       }
+      const elapsed = min(t - start, end - t) - duration;
+      if (count > 1 && n !== stage && kind !== 'derby' && place === undefined) {
+        // Reserve places for the whole outing. Start peeling off the path
+        // just before arrival, and come together at the door for a visit.
+        const approach = trip ? min(1, (duration * 14) / trip.length) : 0;
+        const settle = min(outside, limit((elapsed + approach) / (2 + approach), 0, 1));
+        const column = seat % 2;
+        const paired = seat - column + 1 < count;
+        const offset = paired ? (column ? 13 : -13) : 0;
+        const row = floor(seat / 2) / max(1, floor((count - 1) / 2));
+        p.pos.x += (n.tag === 'fish' ? offset - 10 : offset) * settle;
+        p.pos.y += (n.tag === 'home' ? 9 : n.tag === 'fish' ? row * 12 - 5 : row * 11) * settle;
+      }
       if (!p.busy || p.door > 0) continue;
-      const spread = limit(min(t - start, end - t) - duration, 0, 2) / 2;
+      const spread = limit(elapsed, 0, 2) / 2;
       if (place !== undefined) {
         p.pos.x += (place - 1) * 22 * spread;
         p.pos.y += (place === 1 ? 17 : 0) * spread;
@@ -425,6 +462,7 @@ export function journeys(map: Layout, residents: Resident[]) {
       }
     }
     for (const p of people) {
+      p.depth += p.pos.y;
       const q = p.plan?.peer && byPlot.get(p.plan.peer);
       if (
         q &&
@@ -440,48 +478,8 @@ export function journeys(map: Layout, residents: Resident[]) {
         p.flip = p.resident.plot > q.resident.plot;
       }
     }
-    separate(people);
     return people;
   };
 }
 export const isOccasion = (kind: Activity): kind is Occasion =>
   ['merchant', 'derby', 'visitor', 'bonfire', 'festival', 'meteors'].includes(kind);
-function separate(people: Walker[]) {
-  // Bound crowd avoidance to each walker's clear corridor. Repeated pushes
-  // must never carry someone through a counter, off a bridge or into trees.
-  const anchors = people.map((p) => ({ ...p.pos }));
-  for (let pass = 0; pass < 4; pass++)
-    for (let i = 0; i < people.length; i++) {
-      const p = people[i]!,
-        a = p.pos;
-      if (p.door > 0) continue;
-      for (let j = i + 1; j < people.length; j++) {
-        const q = people[j]!,
-          b = q.pos;
-        if (q.door > 0 || abs(a.x - b.x) > 30 || abs(a.y - b.y) > 30) continue;
-        const dock = (!p.walking && p.n.tag === 'fish') || (!q.walking && q.n.tag === 'fish');
-        let dx = b.x - a.x,
-          dy = b.y - a.y;
-        if (dock && abs(dy) < 11) {
-          dy = 0;
-          dx = dx || 0.1;
-        } else if (abs(dx) < 1 && abs(dy) < 1) dx = 1;
-        const dist = hypot(dx, dy),
-          space = p.resident.outfit?.back || q.resident.outfit?.back ? 27 : 23;
-        if (dist >= space) continue;
-        const push = (0.5 * (space - dist)) / dist;
-        a.x -= dx * push;
-        b.x += dx * push;
-        a.y -= dy * push;
-        b.y += dy * push;
-      }
-      const origin = anchors[i]!;
-      const waiting = !p.walking && p.n.tag !== 'green' && !p.circle;
-      const radius = waiting ? 14 : 4;
-      a.x = limit(a.x, origin.x - radius, origin.x + radius);
-      a.y = limit(a.y, origin.y - (waiting ? 0 : 4), origin.y + (waiting ? 11 : 4));
-      // Put friends beside the doorstep, below the mailbox and flower box.
-      if (p.n.tag === 'home' && p.busy && p.friend) a.y = max(a.y, p.n.y + 9);
-      if (p.n.tag === 'fish' && !p.walking) a.x = min(a.x, p.n.x + 4);
-    }
-}

@@ -1,5 +1,5 @@
 import { looks } from '../pets/orien.ts';
-import { dice, W, H, width, river, limit, size, type Place, type Layout, type World, type Season } from './world.ts';
+import { dice, W, H, border, width, river, limit, size, type Place, type Layout, type World, type Season } from './world.ts';
 import { paint, layer, bark, ink, wood, lite, leaf, cream, shade, red } from './paint.ts';
 const { round: rnd, abs, sin, cos, sqrt, hypot, PI } = Math;
 type Pair = [number, number];
@@ -10,10 +10,11 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
     fall = season === 'autumn';
   const { paths, buildings, nodes, towns, ducks, homes } = map;
   const residents = new Map(world.residents.map((r) => [homes[(r.plot - 1) % size]!, r]));
-  // Three samples per world unit keep the entire district under 4096px wide.
+  // Three samples per unit, including the camera margin around the village.
   const detail = 3;
-  const land = layer(W * detail, H * detail),
+  const land = layer((W + 2 * border) * detail, (H + 2 * border) * detail),
     { box, line, disk } = paint(land, detail);
+  land.translate(border * detail, border * detail);
   const smokes: Pair[] = [],
     mills: Pair[] = [],
     blooms: Pair[] = [],
@@ -30,7 +31,7 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
     autumn: ['#d4b558', '#d2ac51', '#c5ac4b', '#e3c063', '#cdb457', '#d7b85e'],
     winter: ['#d8eff4', '#cde7ef', '#d1e9ef', '#e4f4fa', '#cde8f2', '#d5eff9'],
   }[season];
-  box(0, 0, W, H, meadow[0]!);
+  box(-border, -border, W + 2 * border, H + 2 * border, meadow[0]!);
   for (let i = 0; i < 4000; i++) {
     let x = r(W),
       y = r(H);
@@ -75,8 +76,10 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
       for (let j = 0; j < 4; j++) flower(x + r(13), y + r(9), hue);
     }
   }
-  for (let y = 0; y < H; y++) {
-    const ripple = r(3) * 0.55;
+  const edge = dice(4923 + world.district);
+  for (let y = -border; y < H + border; y++) {
+    const outer = y < 0 || y >= H;
+    const ripple = (outer ? edge.r(3) : r(3)) * 0.55;
     for (let row = 0; row < detail; row++) {
       const v = y + row / detail,
         a = river(v),
@@ -93,6 +96,7 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
       ] as const)
         box(a - b - n, v, 2 * (b + n), 1 / detail, c);
     }
+    if (outer) continue;
     const a = river(y),
       b = width(y) + ripple;
     for (let i = 0; i < 3; i++) box(a - b + r(2 * b - 8) + 2, y, r(7) + 1, 1, pick(['#56c8cd', '#3ab9bf', '#259db3']));
@@ -469,6 +473,17 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
     let k = x > 1030 || y < 250 ? pick([2, 2, 1, 0]) : pick([0, 0, 1, 1, 2, 3]);
     forest.push([x, y, k]);
   }
+  // Continue the treeline without changing the random sequence inside town.
+  const village = { r, pick, random };
+  ({ r, pick, random } = edge);
+  for (let y = -border; y < H + border + 40; y += 18)
+    for (let x = -border; x < W + border + 20; x += 23) {
+      const u = x + r(14),
+        v = y + r(8);
+      if (u >= 0 && u < W && v >= 0 && v < H) continue;
+      if (!water(u, v, 22)) tree(u, v, r(4));
+    }
+  ({ r, pick, random } = village);
   forest.sort((a, b) => a[1] - b[1]).forEach((p) => tree(...p));
   for (let i = 0; i < 650; i++) {
     let x = r(W),

@@ -1,5 +1,5 @@
 import { type paint, bark, wood, cream, red, lite, leaf, ink } from './paint.ts';
-import { type Period, type Walker, type Layout, W, H, river, width, dice, turnSeconds } from './world.ts';
+import { type Period, type Walker, type Layout, W, H, border, river, width, dice, turnSeconds } from './world.ts';
 const { sin, cos, abs, hypot, PI, floor, max } = Math;
 const colors = ['#ff7763', '#ffc147', '#68efe8', '#ffa0c8'];
 type Inside = (x: number, y: number, margin?: number) => boolean;
@@ -8,6 +8,48 @@ export function environment(pen: ReturnType<typeof paint>, map: Layout, inside: 
   const dock = map.nodes.filter((n) => n.tag === 'fish')[1]!;
   const { r } = dice(2533);
   const wildlife = Array.from({ length: 92 }, () => ({ x: r(W), y: r(H), phase: r(200) }));
+  // Give each drop its own depth, lifetime and landing point on the shared
+  // clock. Wind varies across the village, but stays steady through a fall.
+  const drops = Array.from({ length: 3300 }, () => ({
+    x: r(W + border * 2),
+    y: r(H + border * 2),
+    phase: r(1000) / 1000,
+    flight: 0.65 + r(65) / 100,
+    depth: r(100) / 100,
+    drift: r(14) / 100,
+    density: r(100) / 100,
+  }));
+  function rainfall(time: number, storm: boolean) {
+    const count = storm ? drops.length : 2150;
+    for (let i = 0; i < count; i++) {
+      const d = drops[i]!;
+      const clock = time / d.flight + d.phase;
+      const cycle = floor(clock);
+      const endX = ((d.x + cycle * 593) % (W + border * 2)) - border;
+      const endY = ((d.y + cycle * 317) % (H + border * 2)) - border;
+      if (!inside(endX, endY, 300)) continue;
+      const landing = (cycle + 0.86 - d.phase) * d.flight;
+      const gust = sin(endX / 104 - landing * 0.62 + endY / 215);
+      const shower = 0.7 + 0.23 * gust + 0.18 * sin(endX / 54 + endY / 86 - landing * 0.84);
+      if (d.density > shower) continue;
+      const remaining = landing - time;
+      if (remaining <= 0) {
+        if (d.depth > 0.48 && inside(endX, endY, 4)) {
+          const t = -remaining / (0.14 * d.flight);
+          for (const side of [-1, 1]) box(endX + side * (0.4 + t * 2), endY - sin(PI * t), 1, 0.6, '#d4f6ff9a');
+        }
+        continue;
+      }
+      const slope = (storm ? 0.46 : 0.14) + d.drift + gust * 0.1;
+      const distance = remaining * (95 + d.depth * 104) * (storm ? 1.22 : 1);
+      const x = endX - slope * distance,
+        y = endY - distance;
+      if (!inside(x, y, 12)) continue;
+      const length = (2 + d.depth * 5) * (storm ? 1.3 : 1) * Math.min(1, (clock - cycle) * 8);
+      const color = d.depth < 0.35 ? '#b6deff46' : d.depth < 0.75 ? '#c9efff75' : '#ddf6ffab';
+      line(x - slope * length, y - length, x, y, color, 0.4 + d.depth * 0.35);
+    }
+  }
   function ground(period: Period, time: number, people: Walker[]) {
     const { season, event, weather } = period;
     for (const p of people) {
@@ -267,18 +309,16 @@ export function environment(pen: ReturnType<typeof paint>, map: Layout, inside: 
         y = v;
       }
     }
-    if (rain || weather === 'snow' || weather === 'wind') {
+    if (rain) rainfall(time, storm);
+    if (weather === 'snow' || weather === 'wind') {
       const snow = weather === 'snow',
-        speed = rain ? 152 : snow ? 19 : 8;
-      const count = storm ? 1900 : rain ? 1250 : snow ? 920 : 300;
+        speed = snow ? 19 : 8;
+      const count = snow ? 920 : 300;
       for (let i = 0; i < count; i++) {
-        const x = ((i * 379 + time * (storm ? 94 : rain ? 48 : snow ? 11 : 82)) % W) + sin(i + time * 2) * (rain ? 0 : 4);
-        const y = ((i * 223 + time * speed) % H) + (rain ? 0 : 4 * cos(i + time * 3));
+        const x = ((i * 379 + time * (snow ? 11 : 82)) % W) + sin(i + time * 2) * 4;
+        const y = ((i * 223 + time * speed) % H) + 4 * cos(i + time * 3);
         if (!inside(x, y, 8)) continue;
-        if (rain) {
-          line(x, y, x + (storm ? 3 : 1.5), y + 5, '#c9efff99', 0.6);
-          if ((time * 4 + i * 0.31) % 1 < 0.12) box(x + 1, y + 6, 3, 1, '#d4f6ff9a');
-        } else if (snow) {
+        if (snow) {
           box(x, y, (i % 2) + 1, (i % 2) + 1, '#ffffffce');
         } else {
           box(x, y, 3, 1, season === 'autumn' ? '#ff8b31' : season === 'spring' ? '#ffe0da' : '#f5ffbd');

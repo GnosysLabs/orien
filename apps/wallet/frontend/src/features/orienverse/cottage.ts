@@ -167,11 +167,16 @@ export function cottage(
       disk(u, y + h - 7, 6, 6, crown);
       disk(u - 1, y + h - 10, 4, 4, '#fffbd538');
     }
-    if (['snow', 'rain', 'storm'].includes(period.weather))
-      for (let i = 0; i < 26; i++) {
-        const t = period.weather === 'snow' ? 1 : 3;
-        box(x + 2 + ((i * 17) % (w - 4)), y + 1 + ((time * 9 * t + i * 17) % (h - 4)), 1, t, '#fffaf0a0');
+    if (['snow', 'rain', 'storm'].includes(period.weather)) {
+      const drops = dice(seed + 7919);
+      const snow = period.weather === 'snow';
+      for (let i = 0; i < (period.weather === 'storm' ? 40 : 26); i++) {
+        const length = snow ? 1 : 2 + drops.r(3);
+        const v = (drops.r(h) + time * (snow ? 6 + drops.r(6) : 21 + drops.r(23))) % (h - 5);
+        const u = (drops.r(w) + (snow ? 0 : v * 0.18)) % (w - 5);
+        line(x + 2 + u, y + 1 + v, x + 2 + u + (snow ? 0 : 0.7), y + v + length, drops.pick(['#fffaf065', '#fffaf0aa']));
       }
+    }
     for (let j = 1; j < panes; j++) box(x + round((w * j) / panes) - 1, y, 3, h, bark);
     box(x, y + round(h * 0.46), w, 2, bark);
     for (const u of [x - 4, x + w - 6]) {

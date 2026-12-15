@@ -1,6 +1,7 @@
 import { cottage } from './cottage.ts';
 import { environment } from './environment.ts';
 import {
+  border,
   followFrame,
   localPeriod,
   turnSeconds,
@@ -21,7 +22,7 @@ import { landscape } from './landscape.ts';
 import { paint, ink, bark, lite, wood, cream } from './paint.ts';
 import { prepare, spritePainter, type Coat } from './sprites.ts';
 
-const { min, max, sin, cos, round: rnd, floor, PI, hypot, abs } = Math;
+const { max, sin, cos, round: rnd, floor, PI, hypot, abs } = Math;
 export type Selection = {
   resident: Resident;
   home: boolean;
@@ -160,17 +161,22 @@ export function scene(
       const target = followFrame(followed, focus.home, coats.get(focus.plot)?.height || 24, vw, vh);
       camera.x = target.x;
       camera.y = target.y;
-      if (!manualZoom) zoom = max(zoom, target.fit);
+      if (!manualZoom) {
+        // Every locate action starts from the same framing, including after
+        // manual zoom. Preserve that actual zoom when the user starts panning.
+        zoom = target.zoom;
+        camera.z = zoom / limit(vw / 960, 0.69, 1.25);
+      }
     }
     const w = vw / zoom,
       h = vh / zoom;
-    camera.x = limit(camera.x, w / 2, W - w / 2);
-    camera.y = limit(camera.y, h / 2, H - h / 2);
+    camera.x = limit(camera.x, w / 2 - border, W + border - w / 2);
+    camera.y = limit(camera.y, h / 2 - border, H + border - h / 2);
     // Draw straight to the display. The same translation applies to terrain,
     // residents and hit testing, even when the window moves between screens.
     pen.scale = ratio * zoom;
-    const left = min(pixel(camera.x - w / 2), pixel(W) - cv.width);
-    const top = min(pixel(camera.y - h / 2), pixel(H) - cv.height);
+    const left = Math.min(pixel(camera.x - w / 2), pixel(W + border) - cv.width);
+    const top = Math.min(pixel(camera.y - h / 2), pixel(H + border) - cv.height);
     originX = left / pen.scale;
     originY = top / pen.scale;
     // Check under the pointer again as residents walk past. Inspecting
@@ -216,7 +222,7 @@ export function scene(
       );
     }
     g.setTransform(1, 0, 0, 1, -left, -top);
-    g.drawImage(land, 0, 0, pixel(W), pixel(H));
+    g.drawImage(land, -pixel(border), -pixel(border), pixel(W + border) + pixel(border), pixel(H + border) + pixel(border));
     for (let [x, y, k] of sparkles)
       if (inside(x, y) && sin(time * 2 + k) > 0.22) {
         let a = x + sin(time * 2 + k) * 2;
@@ -273,7 +279,7 @@ export function scene(
     }
     people
       .slice()
-      .sort((a, b) => a.pos.y - b.pos.y)
+      .sort((a, b) => a.depth - b.depth || a.resident.plot - b.resident.plot)
       .forEach((p) => {
         if (!p.indoors && inside(p.pos.x, p.pos.y, 38)) {
           if (p.door) g.globalAlpha = 1 - p.door;
@@ -414,7 +420,6 @@ export function scene(
     pointer = null;
     focus = obj;
     manualZoom = false;
-    if (obj && !obj.home) camera.z = max(5.2, camera.z);
     dirty = true;
     draw();
   }

@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cottagePlan } from '../src/features/orienverse/cottagePlan.ts';
-import { districtOf, followFrame, H, journeys, layout, size, W, type Resident } from '../src/features/orienverse/world.ts';
+import {
+  border,
+  districtOf,
+  followFrame,
+  H,
+  journeys,
+  layout,
+  size,
+  W,
+  type Resident,
+} from '../src/features/orienverse/world.ts';
 
 function residents(district: number): Resident[] {
   return Array.from({ length: size }, (_, i) => ({
@@ -135,11 +145,37 @@ test('follow keeps the body or occupied cottage centered even on the outermost p
     const plans = all.map(({ plot }) => ({ plot, kind }));
     const people = sample(90 * turn + 14, { turn, season: 'spring', weather: 'clear', event: null, plans });
     for (const p of people) {
-      const { x, y, fit } = followFrame(p, false, 24, 1920, 1080);
+      const { x, y, zoom } = followFrame(p, false, 24, 1920, 1080);
       assert.equal(x, p.indoors ? p.n.x : p.pos.x);
       assert.equal(y, p.indoors ? p.n.y - 30 : p.pos.y - 12);
-      assert.ok(Math.min(x, W - x) * fit >= 960 - 1e-6);
-      assert.ok(Math.min(y, H - y) * fit >= 540 - 1e-6);
+      assert.equal(zoom, 5.5);
+      assert.ok((Math.min(x, W - x) + border) * zoom >= 960 - 1e-6);
+      assert.ok((Math.min(y, H - y) + border) * zoom >= 540 - 1e-6);
+    }
+  }
+});
+
+test('close passes, arrivals and visits never move a neighbor abruptly', () => {
+  const all = residents(0);
+  const sample = journeys(layout(0), all);
+  const period = {
+    turn: 3,
+    season: 'spring',
+    weather: 'rain',
+    event: null,
+    plans: all.map(({ plot }, i) =>
+      i < 2
+        ? { plot, kind: 'visit' as const, peer: 3 - plot }
+        : { plot, kind: (['market', 'bakery', 'mill', 'fish', 'garden', 'flowers'] as const)[i % 6]! },
+    ),
+  } as const;
+  const previous = sample(270, period).map((p) => ({ ...p.pos }));
+  for (let frame = 1; frame < 90 * 25; frame++) {
+    for (const [i, p] of sample(270 + frame / 25, period).entries()) {
+      const last = previous[i]!;
+      const step = Math.hypot(p.pos.x - last.x, p.pos.y - last.y);
+      assert.ok(step < 3, `plot ${p.resident.plot} jumped ${step} units at frame ${frame}`);
+      Object.assign(last, p.pos);
     }
   }
 });
