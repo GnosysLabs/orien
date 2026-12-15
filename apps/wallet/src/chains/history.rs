@@ -255,10 +255,18 @@ fn evm_page(
         || "txlist".to_owned(),
         |token| format!("tokentx&contractaddress=0x{token}"),
     );
-    let url = format!(
-        "https://{explorer}?module=account&action={action}&address={owner}&sort=desc&page=1&offset=25{bound}"
-    );
-    let result = fetch(&url).and_then(|v| explorer_page(&v, owner, contract, end));
+    let page_from = |host: &str| {
+        let url = format!(
+            "https://{host}?module=account&action={action}&address={owner}&sort=desc&page=1&offset=25{bound}"
+        );
+        explorer_page(&fetch(&url)?, owner, contract, end)
+    };
+    let result = page_from(explorer);
+    // Ethereum's index may fail even for a valid token query. Routescan
+    // accepts the same inclusive block bound, including on later pages.
+    if net.id == 1 && result.is_err() {
+        return page_from("api.routescan.io/v2/network/mainnet/evm/1/etherscan/api");
+    }
     match (result, dataset, cursor) {
         (Err(_), Some(dataset), None) => blocks(dataset, owner, contract, None),
         (result, _, _) => result,
