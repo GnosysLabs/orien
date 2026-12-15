@@ -1,9 +1,11 @@
 //! Shared 90-second outings. A row is fixed once planned, even if another
 //! Orien hatches later or a different viewer opens the neighborhood.
+mod friends;
 use super::SIZE;
 use crate::pets::drawn;
 use crate::store::Store;
 use anyhow::Result;
+use friends::Friends;
 use rusqlite::params;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
@@ -24,7 +26,13 @@ pub(super) fn create(store: &Store) -> Result<()> {
             PRIMARY KEY(plot,turn)
         ) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS orien_visits_turn ON orien_visits(turn);
-        CREATE INDEX IF NOT EXISTS orien_visits_peer ON orien_visits(peer);",
+        CREATE INDEX IF NOT EXISTS orien_visits_peer ON orien_visits(peer);
+         CREATE TABLE IF NOT EXISTS orien_bonds(
+            a INTEGER NOT NULL REFERENCES orien_homes(plot) ON DELETE CASCADE,
+            b INTEGER NOT NULL REFERENCES orien_homes(plot) ON DELETE CASCADE,
+            visits INTEGER NOT NULL, games INTEGER NOT NULL, last INTEGER NOT NULL,
+            PRIMARY KEY(a,b), CHECK(a<b)
+         ) WITHOUT ROWID;",
     )?;
     Ok(())
 }
@@ -167,7 +175,13 @@ fn blocked(store: &Store, a: &Neighbor, b: &Neighbor) -> Result<bool> {
         })?)
 }
 
-fn plan(store: &Store, district: i64, turn: i64, people: &[Neighbor]) -> Result<()> {
+fn plan(
+    store: &Store,
+    district: i64,
+    turn: i64,
+    people: &[Neighbor],
+    graph: &Friends,
+) -> Result<()> {
     let first = district * SIZE;
     let mut done: HashSet<i64> = store
         .db
@@ -178,16 +192,7 @@ fn plan(store: &Store, district: i64, turn: i64, people: &[Neighbor]) -> Result<
         return Ok(());
     }
     let weather = sky(district, turn);
-    let history: HashMap<(i64, i64), i64> = store
-        .db
-        .prepare_cached(
-            "SELECT plot,peer,COUNT(*) FROM orien_visits WHERE plot>?1 AND plot<=?2
-         AND peer IS NOT NULL AND turn>=?3 AND turn<?4 GROUP BY plot,peer",
-        )?
-        .query_map([first, first + SIZE, turn - KEEP, turn], |r| {
-            Ok(((r.get(0)?, r.get(1)?), r.get(2)?))
-        })?
-        .collect::<rusqlite::Result<_>>()?;
+
     let mut save = store.db.prepare_cached(
         "INSERT INTO orien_visits(plot,turn,kind,peer,bond) VALUES(?1,?2,?3,?4,?5)",
     )?;
@@ -231,7 +236,7 @@ fn plan(store: &Store, district: i64, turn: i64, people: &[Neighbor]) -> Result<
                 })
                 .collect();
             candidates.sort_by_key(|q| {
-                let visits = history.get(&(p.plot, q.plot)).copied().unwrap_or_default();
+                let visits = graph.between(p.plot, q.plot).visits;
                 let shared = p.likes.iter().filter(|s| q.has(s)).count() as i64;
                 -(q.roll(turn, 7) as i64 + shared * 26 + visits.min(4) * 12)
             });
@@ -239,8 +244,44 @@ fn plan(store: &Store, district: i64, turn: i64, people: &[Neighbor]) -> Result<
                 if blocked(store, p, q)? {
                     continue;
                 }
-                let bond = 1 + history.get(&(p.plot, q.plot)).copied().unwrap_or_default();
+                let pair = graph.between(p.plot, q.plot);
+                let bond = pair.visits + 1;
+                // A mutual friend can join a picnic. A cycle records each of
+                // the three pairings once, without creating duplicate visits.
+                if bond >= 3 && !occupied.contains("picnic") && p.roll(turn, 10) < 32 {
+                    for r in &order {
+                        if r.plot == q.plot
+                            || r.plot == p.plot
+                            || done.contains(&r.plot)
+                            || r.birthday(turn)
+                            || matches!(r.outing(turn, &weather), "sleep" | "shelter")
+                            || graph.between(p.plot, r.plot).visits < 2
+                            || graph.between(q.plot, r.plot).visits < 2
+                            || blocked(store, p, r)?
+                            || blocked(store, q, r)?
+                        {
+                            continue;
+                        }
+                        for (a, b) in [(p.plot, q.plot), (q.plot, r.plot), (r.plot, p.plot)] {
+                            save.execute(params![
+                                a,
+                                turn,
+                                "picnic",
+                                b,
+                                graph.between(a, b).visits + 1
+                            ])?;
+                            done.insert(a);
+                        }
+                        occupied.insert("picnic");
+                        break;
+                    }
+                    if done.contains(&p.plot) {
+                        break;
+                    }
+                }
                 let mut joint = match p.roll(turn, 8) {
+                    0..=39 if pair.rivals() => "chase",
+                    40..=79 if graph.label(p.plot, q.plot) == Some("best") => "visit",
                     0..=20 if bond > 1 => "gift",
                     21..=42 if p.has("playful") || q.has("playful") => "chase",
                     43..=62 => "visit",
@@ -266,13 +307,15 @@ fn plan(store: &Store, district: i64, turn: i64, people: &[Neighbor]) -> Result<
 
 // Called from the existing minute worker, even with every desktop closed.
 // A request immediately after adoption can fill just the new plot as well.
-fn prepare(store: &Store, district: i64, turn: i64, people: &[Neighbor]) -> Result<()> {
+fn prepare(store: &Store, district: i64, turn: i64, people: &[Neighbor]) -> Result<Friends> {
     let tx = store.db.unchecked_transaction()?;
+    friends::settle(store, district, turn)?;
+    let graph = Friends::read(store, district)?;
     for slot in turn..=turn + 1 {
-        plan(store, district, slot, people)?;
+        plan(store, district, slot, people, &graph)?;
     }
     tx.commit()?;
-    Ok(())
+    Ok(graph)
 }
 pub(crate) fn advance(store: &Store, at: u64) -> Result<()> {
     let turn = at as i64 / TURN;
@@ -295,11 +338,12 @@ pub(super) fn timeline(
     store: &Store,
     district: i64,
     at: u64,
-    residents: &[Value],
+    residents: &mut [Value],
 ) -> Result<Value> {
     let turn = at as i64 / TURN;
     let people = neighbors(store, district)?;
-    prepare(store, district, turn, &people)?;
+    let graph = prepare(store, district, turn, &people)?;
+    graph.describe(store, &people, residents)?;
     let visible = |plot: i64| residents.iter().any(|r| r["plot"] == plot);
     let mut timeline = Vec::new();
     let mut q=store.db.prepare_cached(
@@ -341,6 +385,10 @@ pub(super) fn timeline(
 // A reset clears memories without cancelling an outing another Orien is on.
 pub(crate) fn forget(store: &Store, owner: i64, at: u64) -> Result<()> {
     store.db.execute(
+        "DELETE FROM orien_bonds WHERE (SELECT plot FROM orien_homes WHERE owner=?1) IN (a,b)",
+        [owner],
+    )?;
+    store.db.execute(
         "DELETE FROM orien_visits WHERE plot=(SELECT plot FROM orien_homes WHERE owner=?1)
          AND turn<?2",
         params![owner, at as i64 / TURN],
@@ -378,7 +426,7 @@ fn story(kind: &str) -> Option<&'static str> {
 pub(crate) fn recall(store: &Store, owner: i64, at: u64) -> Result<String> {
     let turn = at as i64 / TURN;
     let mut q = store.db.prepare_cached(
-        "SELECT v.turn,v.kind,v.bond,a.name FROM orien_homes home
+        "SELECT v.turn,v.kind,v.bond,a.name,v.plot,v.peer FROM orien_homes home
          JOIN pets p ON p.owner=home.owner JOIN orien_visits v ON v.plot=home.plot
          LEFT JOIN orien_homes other ON other.plot=v.peer
          LEFT JOIN pets friend ON friend.owner=other.owner
@@ -392,6 +440,7 @@ pub(crate) fn recall(store: &Store, owner: i64, at: u64) -> Result<String> {
          ORDER BY v.turn DESC LIMIT 16",
     )?;
     let mut rows = q.query([owner, turn, turn - KEEP])?;
+    let mut graph = None;
     let mut memories = Vec::new();
     let mut seen = HashSet::new();
     while let Some(r) = rows.next()? {
@@ -402,7 +451,20 @@ pub(crate) fn recall(store: &Store, owner: i64, at: u64) -> Result<String> {
             continue;
         }
         let bond: i64 = r.get(2)?;
+        let label = if let Some(peer) = r.get::<_, Option<i64>>(5)? {
+            let plot: i64 = r.get(4)?;
+            if graph.is_none() {
+                graph = Some(Friends::read(store, (plot - 1) / SIZE)?)
+            }
+            graph.as_ref().and_then(|g| g.label(plot, peer))
+        } else {
+            None
+        };
         let friend = match r.get::<_, Option<String>>(3)? {
+            Some(name) if label == Some("best") => format!(" with your best Orien friend {name}"),
+            Some(name) if label == Some("rivals") => {
+                format!(" with your friendly Orien rival {name}")
+            }
             Some(name) if bond >= 3 => format!(" with your close Orien friend {name}"),
             Some(name) => format!(" with the Orien {name}"),
             None => String::new(),
@@ -427,6 +489,51 @@ mod tests {
     use super::*;
     use crate::pets::tests::hatched;
     #[test]
+    fn friendships_outlast_the_visit_log_and_respect_resets() {
+        let store = Store::in_memory().unwrap();
+        let a = hatched(&store, "maya");
+        let b = hatched(&store, "sam");
+        hatched(&store, "sora");
+        for turn in 1..=7 {
+            let (p, q, kind) = if turn <= 5 {
+                (1, 2, "visit")
+            } else {
+                (2, 3, "chase")
+            };
+            for (x, y) in [(p, q), (q, p)] {
+                store
+                    .db
+                    .execute(
+                        "INSERT INTO orien_visits VALUES(?1,?2,?3,?4,1)",
+                        params![x, turn, kind, y],
+                    )
+                    .unwrap();
+            }
+        }
+        friends::settle(&store, 0, 5).unwrap();
+        let graph = Friends::read(&store, 0).unwrap();
+        assert_eq!(graph.between(1, 2).visits, 4);
+        assert_eq!(graph.label(1, 2), Some("friends"));
+        for _ in 0..2 {
+            friends::settle(&store, 0, 8).unwrap();
+        }
+        advance(&store, 120 * 90).unwrap();
+        let graph = Friends::read(&store, 0).unwrap();
+        assert_eq!(graph.between(1, 2).visits, 5);
+        assert_eq!(graph.label(1, 2), Some("best"));
+        assert_eq!(graph.label(2, 3), Some("rivals"));
+        let mut view = vec![json!({"plot":1}), json!({"plot":2})];
+        let people = neighbors(&store, 0).unwrap();
+        graph.describe(&store, &people, &mut view).unwrap();
+        assert_eq!(view[1]["friends"], json!([{"plot":1,"kind":"best"}]));
+        store.block_account(b, a, true).unwrap();
+        graph.describe(&store, &people, &mut view).unwrap();
+        assert_eq!(view[1]["friends"], json!([]));
+        store.pet_forget(a, None).unwrap();
+        assert_eq!(Friends::read(&store, 0).unwrap().label(1, 2), None);
+    }
+
+    #[test]
     fn meetings_survive_reloads_and_respect_privacy() {
         let store = Store::in_memory().unwrap();
         let a = hatched(&store, "maya");
@@ -434,18 +541,21 @@ mod tests {
         let start = (crate::store::now() / 90 - 100) * 90;
         advance(&store, start).unwrap();
         assert!(recall(&store, a, start).unwrap().is_empty());
-        let people = vec![json!({"plot":1}), json!({"plot":2})];
-        let before = timeline(&store, 0, start, &people).unwrap();
+        let mut people = vec![json!({"plot":1}), json!({"plot":2})];
+        let before = timeline(&store, 0, start, &mut people).unwrap();
         advance(&store, start + 20).unwrap();
-        assert_eq!(before, timeline(&store, 0, start + 20, &people).unwrap());
+        assert_eq!(
+            before,
+            timeline(&store, 0, start + 20, &mut people).unwrap()
+        );
         for i in 0..64 {
             let at = start + i * 90;
-            let view = timeline(&store, 0, at, &people).unwrap();
+            let view = timeline(&store, 0, at, &mut people).unwrap();
             let plan = &view[0]["plans"][0];
             if plan["peer"] == 2 {
                 assert_eq!(view[0]["plans"][1]["peer"], 1);
                 assert_eq!(view[0]["plans"][1]["kind"], plan["kind"]);
-                let private = timeline(&store, 0, at, &people[..1]).unwrap();
+                let private = timeline(&store, 0, at, &mut people[..1]).unwrap();
                 assert!(private[0]["plans"][0]["peer"].is_null());
                 assert!(recall(&store, a, at + 90).unwrap().contains("sam_pet"));
                 store.block_account(b, a, true).unwrap();
