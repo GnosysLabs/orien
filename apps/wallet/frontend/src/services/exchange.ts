@@ -219,7 +219,7 @@ export function planSummary(plan: BuyPlan | null | undefined): { orn: number; so
 /** Takes each part one after the other; stops at the first failure and says what was taken. */
 /** An error that stops a whole order: a password to ask, or an update to install. */
 /** An error that leaves open whether the take went through (its answer was lost). */
-const unsure = (error: unknown) => /can't be reached|couldn't reach|timed out|can't read|may still go through/i.test(errorText(error));
+const unsure = (error: unknown) => /can't be reached|couldn't reach|timed out|can't read|may still go through|couldn't save this approval/i.test(errorText(error));
 const stopsAll = (error: unknown) => /password: (needed|wrong)|Approval cancelled|signed-out|needs the newest Orien Wallet/i.test(errorText(error));
 /**
  * Takes each part, going on past a part that fails (another buyer took that

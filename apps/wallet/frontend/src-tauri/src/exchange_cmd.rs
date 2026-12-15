@@ -1103,7 +1103,10 @@ fn buy_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet, used: 
     // Approved now for paying it from this wallet later, as for a take:
     // a payment that didn't go is tried again by the steps unattended.
     if let Some(index) = exchange::load(&ctx.profile.root).iter().find(|o| o.id == id).and_then(|o| o.key_index) {
-        approval::approve(&ctx.profile.root, exchange::order_approval(index, &ctx.profile.file), 0, &ctx.profile.file, used)?;
+        // The order is placed: an approval that couldn't be kept never
+        // fails it (a retry would place a second one). Its payment then
+        // waits on the pay screen, as for an order placed elsewhere.
+        let _ = approval::approve(&ctx.profile.root, exchange::order_approval(index, &ctx.profile.file), 0, &ctx.profile.file, used);
     }
     Ok(json!({ "id": id }))
 }
@@ -1199,7 +1202,10 @@ fn sell_with(ctx: &Context, owner: &str, generation: u64, wallet: Wallet, used: 
     };
     // Approved now for locking the ORN later too (1.x): a lock that
     // couldn't go in time is finished by the steps, with no click.
-    approval::approve(&ctx.profile.root, exchange::sale_approval(&id), 0, &ctx.profile.file, used)?;
+    // The sale is made: an approval that couldn't be kept never fails it
+    // (a retry would sell again). It then stops at "approve", as a sale
+    // from another computer does.
+    let _ = approval::approve(&ctx.profile.root, exchange::sale_approval(&id), 0, &ctx.profile.file, used);
     if let Some(batch) = batch.filter(|b| !b.is_empty()) {
         exchange::news::record_batch(&ctx.profile.root, &id, batch);
     }
@@ -1453,7 +1459,10 @@ fn take_offer_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet,
     approval::approve(&ctx.profile.root, offer, units, &ctx.profile.file, used)?;
     let started = offers::take_offer(&ctx.env(), owner, &ctx.profile.file, offer, units, &refund, expect, &keys)?;
     // Approved at taking, as in 1.x: claiming the ORN later needs no prompt.
-    approval::approve(&ctx.profile.root, started.offer, started.orn, &ctx.profile.file, used)?;
+    // The take went through: an approval that couldn't be kept never
+    // fails it (the buy would take SOL elsewhere too). The take then asks
+    // for its approval on the Orders list.
+    let _ = approval::approve(&ctx.profile.root, started.offer, started.orn, &ctx.profile.file, used);
     if let Some(batch) = batch.filter(|b| !b.is_empty()) {
         exchange::news::record_batch(&ctx.profile.root, &offers::offer_id(started.offer), batch);
     }

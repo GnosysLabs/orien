@@ -653,5 +653,8 @@
   "repost taken back": "lượt đăng lại đã bị rút lại",
   "unfollowed": "đã bỏ theo dõi",
   "message removed": "tin nhắn đã bị xóa",
-  "answer removed": "trả lời đã bị xóa"
+  "answer removed": "trả lời đã bị xóa",
+  "Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.": "Không có trên bảng hoán đổi cho đến khi bạn duyệt ở đây, để ví này tự khóa ORN khi có người nhận.",
+  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "Ví của người bán không khóa ORN kịp thời, nên giao dịch này đã hết hạn và không mua gì cả. SOL đã gửi cho nó đã quay về ví này.",
+  "{0} Approve this buy here so this wallet pays for it.": "{0} Hãy duyệt giao dịch mua này ở đây để ví này thanh toán."
 }

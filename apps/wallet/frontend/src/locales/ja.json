@@ -653,5 +653,8 @@
   "repost taken back": "リポストが取り消されました",
   "unfollowed": "フォロー解除",
   "message removed": "メッセージが削除されました",
-  "answer removed": "返信が削除されました"
+  "answer removed": "返信が削除されました",
+  "Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.": "ここで承認するまでスワップボードから外れています。承認すると、誰かが受けたときにこのウォレットが自動で ORN をロックします。",
+  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "売り手のウォレットが時間内に ORN をロックしなかったため、この取引は失効し、何も購入されませんでした。送った SOL はこのウォレットに戻っています。",
+  "{0} Approve this buy here so this wallet pays for it.": "{0} このウォレットが支払うよう、ここでこの購入を承認してください。"
 }

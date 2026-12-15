@@ -653,5 +653,8 @@
   "repost taken back": "репост отозван",
   "unfollowed": "отписка",
   "message removed": "сообщение удалено",
-  "answer removed": "ответ удалён"
+  "answer removed": "ответ удалён",
+  "Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.": "Снято с доски обмена, пока вы не одобрите это здесь, чтобы кошелёк сам заблокировал ORN, когда кто-то примет предложение.",
+  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "Кошелёк продавца не заблокировал ORN вовремя, поэтому эта сделка истекла и ничего не куплено. Отправленные за неё SOL вернулись в этот кошелёк.",
+  "{0} Approve this buy here so this wallet pays for it.": "{0} Одобрите эту покупку здесь, чтобы кошелёк оплатил её."
 }

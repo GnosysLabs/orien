@@ -653,5 +653,8 @@
   "repost taken back": "转发已撤回",
   "unfollowed": "已取消关注",
   "message removed": "消息已删除",
-  "answer removed": "回复已删除"
+  "answer removed": "回复已删除",
+  "Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.": "在你于此批准之前，它不会出现在交换看板上，批准后有人接单时此钱包会自动锁定 ORN。",
+  "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "卖方的钱包没有及时锁定 ORN，因此这笔接单已失效，未买到任何东西。为此发送的 SOL 已退回此钱包。",
+  "{0} Approve this buy here so this wallet pays for it.": "{0} 请在此批准这笔购买，让此钱包为它付款。"
 }
