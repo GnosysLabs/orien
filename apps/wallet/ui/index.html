@@ -1800,6 +1800,13 @@
   /* The messages start a little below it, never under it. */
   #ch-log { margin-top: 10px; }
   .ch-about span { flex: none; }
+  /* Jump to newest: shows once you scroll up in a chat, with how many new
+     messages came in meanwhile. Sits just above the message box. */
+  .ch-jump { position: absolute; left: 50%; z-index: 5; display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 18px;
+    background: var(--surface); color: var(--ink); font: inherit; font-size: 12.5px; box-shadow: 0 6px 18px rgba(0,0,0,.35); transform: translateX(-50%); cursor: pointer; }
+  .ch-jump[hidden] { display: none; }
+  .ch-jump.fresh { background: var(--pearl); background-size: 300% 100%; border-color: transparent; color: var(--pearl-ink); }
+  .ch-jump b { font-weight: 600; font-variant-numeric: tabular-nums; }
   .ch-log { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; padding-bottom: 14px; }
   .bubble { max-width: 78%; padding: 8px 12px; border-radius: 16px; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
     -webkit-user-select: text; user-select: text; align-self: flex-start; background: var(--surface); border-bottom-left-radius: 6px; }
@@ -6059,6 +6066,7 @@
       <div class="rm-bans" id="rm-bans" hidden></div>
       <div class="rm-bans gp-panel" id="gp-panel" hidden></div>
       <div class="scroll ch-log" id="ch-log"></div>
+      <button class="ch-jump" id="ch-jump" type="button" aria-label="Jump to newest" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg><b id="ch-jump-n" hidden></b></button>
       <div class="ch-askbox" id="ch-askbox" hidden>
         <div class="ch-ask-head"><div class="ch-ask-title" id="ch-ask-title"></div><button class="ch-ask-x" id="ch-ask-cancel" aria-label="Cancel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
         <div class="ch-ask-row"><div class="ch-amount"><input id="ch-amount" inputmode="decimal" autocomplete="off" placeholder="0"><span>ORN</span></div><button class="pill pearl ch-ask-go" id="ch-ask-send">Send</button></div>
@@ -20148,6 +20156,31 @@
     new ResizeObserver(stick).observe(log);
   }
   $("ch-log").addEventListener("scroll", () => { if (chat.room && $("ch-log").scrollTop < 300) roomOlder(); }, { passive: true });
+  // "Jump to newest": when you've scrolled up in a chat, a button takes you
+  // back down and counts the messages that arrived while you were away.
+  {
+    const log = $("ch-log"), btn = $("ch-jump"), num = $("ch-jump-n");
+    let scope = "", seen = 0;
+    const msgs = () => chat.room ? room.msgs : chat.grp ? grpMsgs() : (chat.messages || []);
+    const newest = () => msgs().reduce((n, m) => Math.max(n, Number(m.id) || 0), 0);
+    const upd = () => {
+      const key = $("chat").hidden ? "" : chat.room ? "room" : chat.grp ? `g${chat.grp}` : `c${chat.id}`;
+      const away = log.scrollHeight - log.scrollTop - log.clientHeight > 80;
+      if (key !== scope || !away) { scope = key; seen = newest(); }
+      const fresh = away ? msgs().filter((m) => !m.wheel && Number(m.id) > seen).length : 0;
+      btn.hidden = !key || !away || !log.clientHeight;
+      if (btn.hidden) return;
+      btn.style.bottom = `${$("chat").clientHeight - (log.offsetTop + log.offsetHeight) + 12}px`;
+      btn.classList.toggle("fresh", fresh > 0);
+      num.hidden = !fresh;
+      num.textContent = fresh > 99 ? "99+" : String(fresh);
+      btn.setAttribute("aria-label", fresh ? `Jump to newest, ${fresh} new` : "Jump to newest");
+    };
+    log.addEventListener("scroll", upd, { passive: true });
+    new MutationObserver(upd).observe(log, { childList: true });
+    new ResizeObserver(upd).observe(log);
+    btn.onclick = () => { log.scrollTo({ top: log.scrollHeight, behavior: "smooth" }); };
+  }
   function roomMsg(m, prev) {
     const a = m.author || {};
     const look = lookFor(a);
