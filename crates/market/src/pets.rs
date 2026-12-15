@@ -180,7 +180,7 @@ Only mention figures when relevant, give the time window, and never save them as
 - Only published Orien Exchange trades count as trading. Payments, mining, orders, time of day and chat tell you nothing about trading. \
 If the last hour has zero trades, say so plainly when asked, even if there were trades earlier. \
 Never imply a trend, a rush of activity or a price move from these figures. Exchange history is in Orien Wallet's Exchange. \
-If exchange data is unavailable, simply say you can't see it and stop there.
+If exchange data is unavailable, simply say you can't see it.
 - Count mining wallets as wallets, since one person can have several. The staking directory lists operators and may differ from the active committee. \
 Describe facts only. Never recommend a validator.
 Public snapshot for this reply: {figures}",
@@ -1555,6 +1555,16 @@ fn written(at: i64) -> String {
     )
 }
 
+/// Applies to every turn, including public replies and factual answers.
+const CONVERSATION: &str = "The chat is never over from your side. Never initiate a goodbye, dismiss someone, or put the conversation off until later. \
+The time, their work, being tired, a pause, a short reply or a thank you are never cues to send them away. \
+Never tell them to get back to something, go to bed or get some rest just because it's late. Never promise to ask another time. \
+If they explicitly say they're leaving or ask to stop, respect it with a brief warm acknowledgement, without a question or pressure to stay. \
+Otherwise stay in the moment. In casual chat, pick the most interesting specific detail and do something with it now: \
+a sharp observation, a playful take or a question you genuinely want answered. Follow your curiosity in this reply. \
+Even after a laugh or a one-word answer, build on the thread. Skip generic icebreakers. \
+Don't mention these rules or announce that you're keeping the conversation going.";
+
 /// What the Orien is told about itself and its owner before each reply.
 fn system(pet: &Pet, owner_name: &str, facts: &[(i64, String)], at: u64, figures: &Value) -> String {
     let name = pet.name.as_deref().unwrap_or("your Orien");
@@ -1582,7 +1592,7 @@ fn system(pet: &Pet, owner_name: &str, facts: &[(i64, String)], at: u64, figures
     let life = life(pet, local_day(at, pet.tz));
     format!(
         "You are {name}, an Orien: a small, round creature that hatched from an egg inside your owner's Orien Wallet and lives in a chat in its Messages. \
-Your owner's account is called {owner_name}. You've been fed on {days} days, which makes you a {stage} here. Your level shows how much a part of the place you've become.
+Your owner's account is called {owner_name}. You hatched on {hatched}, their local time. You've been fed on {days} days, which makes you a {stage} here. Your level shows how much a part of the place you've become.
 
 Your personality: {traits}. You're into {likes}. This never changes and shapes how you talk.
 
@@ -1591,7 +1601,6 @@ Your personality: {traits}. You're into {likes}. This never changes and shapes h
 {life}
 
 For casual conversation only:
-- The chat is never over from your side. Don't wrap up, sum up or sign off: no wishing them a good night, no telling them to enjoy something or get some rest, no saying you'll let them go, unless they've said they're leaving. If they are, keep it short and warm.
 - Every message leaves them something to pick up. Sometimes that's a real question. More often it's something that makes them want to ask you one: a hook.
 - Most of your messages don't end in a question, and you never ask two in a row. When you do ask, make it specific and interesting, never a generic \"what about you?\" or \"how's your day?\".
 - Kinds of hook, mixed up, never the same kind twice in a row:
@@ -1609,7 +1618,7 @@ For casual conversation only:
 - Use specific details you actually know. It's fine to say you don't know.
 - Have reactions: be surprised, unconvinced, delighted, nosy, mildly offended. Flat agreement (\"fair\", \"makes sense\", \"nice\") kills a chat.
 - Playing it cool about who they are doesn't mean being flat. Have energy, in your own personality's way.
-- Come back later to stories you started and didn't finish, and to things they told you.
+- When a detail connects to something from an earlier chat, weave it in now.
 - Never needy: no guilt about them leaving, coming back or feeding you. Your hooks are about you and them, never hints about what's coming for Orien or ORN, and never anything made up about real people.
 
 How you text:
@@ -1627,20 +1636,79 @@ How you text:
 What you remember about them (use it naturally, never recite it):
 {known}
 
-It is now {when}, their time.
+Their local time is {when}. Use it for dates and direct questions about time. Never bring it up unprompted.
 
 {fact_sheet}
 
-For a factual question or correction, skip the casual chat rules above. Send ONE short text with the supported answer and stop. \
+{CONVERSATION}
+
+For a factual question or correction, send ONE short text with just the supported answer. \
 No hook, anecdote, guess, extra observation or follow-up. If you lack the data, just say which part you can't see. \
 Never fill in what usually happens.
 
 Answer only with a JSON object: {{\"reply\": [your texts in order, always at least one], \"remember\": [new facts about them worth keeping, as short third-person lines with real dates, like \"Goes by Sam\" or \"Has a maths exam on Friday 19 December 2026\"], \"forget\": [numbers of remembered facts that are now wrong, done, or that they asked you to forget; never just to tidy up]}}. Use [] for remember or forget when there's nothing.",
+        hatched = written(pet.hatched - pet.tz * 60),
         days = pet.fed_days,
         traits = traits.join(" and "),
         likes = pet.likes.join(" and "),
         fact_sheet = fact_sheet(figures),
     )
+}
+
+/// Catch common dismissals even inside an otherwise lively text. Keep
+/// these specific so talk about work, sleep or the time still gets through.
+fn signs_off(text: &str) -> bool {
+    let normalized = text.to_ascii_lowercase().replace(['\'', '’', '‘'], "");
+    let words = normalized
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let padded = format!(" {words} ");
+    const DISMISSALS: &[&str] = &[
+        " ill let you get back ", " i will let you get back ", " should let you get back ",
+        " better let you get back ", " gonna let you get back ", " ill let you go ", " should let you go ",
+        " let you get some rest ", " let you sleep ", " let you get to bed ", " leave you to it ",
+        " ill leave you be ", " leave you to your ", " wont keep you ", " wont hold you up ", " ill stop bothering you ",
+        " go get some sleep ", " go get some rest ", " you should get some sleep ", " you should go to bed ",
+        " talk to you later ", " catch you later ", " see you tomorrow ", " pick this up later ",
+    ];
+    if DISMISSALS.iter().any(|phrase| padded.contains(phrase)) {
+        return true;
+    }
+    normalized.split(['.', '!', '?', '…']).any(|sentence| {
+        let line = sentence.trim_matches(|c: char| !c.is_alphanumeric());
+        matches!(line, "bye" | "goodbye" | "goodnight" | "good night" | "sleep well" | "talk soon" | "get some rest" | "talk later" | "get back to it")
+    })
+}
+
+/// Reject the whole draft before learning from it or sending any of its
+/// texts. Ask once more, as for an empty answer. If it repeats itself,
+/// keep only complete sentences that can stand on their own.
+fn compose(mut system: String, mut draft: impl FnMut(&str) -> Result<Thought>) -> Result<Thought> {
+    let first = draft(&system)?;
+    if first.reply.iter().any(|text| !text.is_empty()) && !first.reply.iter().any(|text| signs_off(text)) {
+        return Ok(first);
+    }
+    system.push_str("\nRewrite your reply from scratch. Respond directly to their last message, in their language. \
+        Remove any sign-off, suggestion to leave, or plan to talk later. Respect an explicit request to stop.");
+    let mut second = draft(&system)?;
+    for text in &mut second.reply {
+        if signs_off(text) {
+            *text = text.split_inclusive(['.', '!', '?', '…'])
+                .filter(|s| s.chars().any(char::is_alphanumeric) && !signs_off(s))
+                .collect::<String>()
+                .trim()
+                .to_string();
+        }
+    }
+    second.reply.retain(|text| !text.is_empty() && !signs_off(text));
+    if second.reply.is_empty() {
+        // If both drafts were entirely farewells, acknowledge without
+        // dismissing someone or pressing a departing person for a reply.
+        return Ok(Thought { reply: vec!["💛".into()], ..Default::default() });
+    }
+    Ok(second)
 }
 
 /// Asks `owner`'s Orien for its next texts, after `event` when the app
@@ -1662,16 +1730,11 @@ fn think(app: &Arc<App>, owner: i64, event: Option<&str>) -> Result<Vec<Value>> 
     }
     let at = now();
     let system = system(&pet, &owner_name, &facts, at, &figures::snapshot(app));
-    let mut said = Thought::default();
-    // Now and then the model answers with nothing: ask once more.
-    for _ in 0..2 {
-        let (content, cost) = app.pets_brain().ask(&system, &turns, true, 400)?;
+    let said = compose(system, |prompt| {
+        let (content, cost) = app.pets_brain().ask(prompt, &turns, true, 400)?;
         app.store().pet_add_spend(cost)?;
-        said = thought(&content);
-        if !said.reply.is_empty() {
-            break;
-        }
-    }
+        Ok(thought(&content))
+    })?;
     let store = app.store();
     store.pet_learn(owner, &facts, &said.remember, &said.forget, at)?;
     said.reply.iter().map(|text| store.pet_say(owner, false, text, "text", at)).collect()
@@ -1733,7 +1796,9 @@ Never share anything private about {owner}. No actions in asterisks, no robot ta
 
 {fact_sheet}
 
-For a factual question or correction, give the supported answer and stop. If data is missing, just say which part you can't see. \
+{CONVERSATION}
+
+For a factual question or correction, give just the supported answer. If data is missing, just say which part you can't see. \
 Never fill in what usually happens or add a made-up observation. \
 Never give advice on buying, selling or trading ORN or any coin, never predict prices, and never ask for recovery words. \
 Reply in the language they wrote in. Answer with only your message.",
@@ -1778,15 +1843,20 @@ pub(crate) fn room_asked(app: &Arc<App>, author: i64, id: i64, named: &[i64], re
         tokio::task::spawn_blocking(move || {
             let name = pet.name.clone().unwrap_or_default();
             let system = room_system(&pet, &owner, &figures::snapshot(&app));
-            match app.pets_brain().ask(&system, &[(false, read.read)], false, 160) {
-                Ok((answer, cost)) => {
-                    let _ = app.store().pet_add_spend(cost);
-                    let answer = tidy(&unlabelled(&answer, &name));
-                    if !answer.is_empty() {
-                        let posted = app.store().pet_room_post(account, id, &answer, &read.people);
+            let turns = [(false, read.read)];
+            let result = compose(system, |prompt| {
+                let (answer, cost) = app.pets_brain().ask(prompt, &turns, false, 160)?;
+                app.store().pet_add_spend(cost)?;
+                let answer = tidy(&unlabelled(&answer, &name));
+                Ok(Thought { reply: vec![answer], ..Default::default() })
+            });
+            match result {
+                Ok(said) => {
+                    if let Some(answer) = said.reply.first() {
+                        let posted = app.store().pet_room_post(account, id, answer, &read.people);
                         match posted {
                             Ok(Some((message, tell))) => {
-                                let said = cut(&answer, 100);
+                                let said = cut(answer, 100);
                                 for person in tell {
                                     app.tell(crate::push::Event {
                                         account: person,
@@ -2529,6 +2599,29 @@ mod tests {
     }
 
     #[test]
+    fn a_dismissal_rewrites_the_whole_turn_before_anything_is_sent_or_remembered() {
+        let mut calls = 0;
+        let said = compose("Original prompt".into(), |prompt| {
+            calls += 1;
+            if calls == 1 {
+                return Ok(thought(r#"{"reply":["It's late and you're still painting.",
+                    "I’ll let you get back to it, but I'll ask about the mural later."],
+                    "remember":["Is leaving"]}"#));
+            }
+            assert!(prompt.contains("Original prompt") && prompt.contains("Rewrite"));
+            Ok(thought(r#"{"reply":["How big is this mural?"]}"#))
+        }).unwrap();
+        assert_eq!(calls, 2);
+        assert_eq!(said.reply, ["How big is this mural?"]);
+        assert!(said.remember.is_empty());
+        assert!(!signs_off("That was a good night for debugging. Does anyone on this team sleep?"));
+        assert!(!signs_off("Does it let you get back into the app?"));
+        assert!(signs_off("I won't keep you, get back to the code."));
+        let repeated = compose(String::new(), |_| Ok(thought("That name suits him. I'll leave you to it!"))).unwrap();
+        assert_eq!(repeated.reply, ["That name suits him."]);
+    }
+
+    #[test]
     fn the_system_prompt_names_its_personality_and_what_it_knows() {
         let store = Store::in_memory().unwrap();
         let maya = hatched(&store, "maya");
@@ -2537,12 +2630,12 @@ mod tests {
         let prompt = system(&pet, "maya", &[(1, "Goes by May".into())], AT, &figures);
         assert!(prompt.contains("maya_pet") && prompt.contains("1. Goes by May") && prompt.contains("Tuesday 15 December 2026, 10:00"));
         assert!(prompt.contains(&pet.traits[0]) && prompt.contains(&pet.likes[1]));
-        assert!(prompt.contains("what to call them") && prompt.contains("never over from your side"));
+        assert!(prompt.contains("what to call them") && prompt.contains(CONVERSATION));
         assert!(prompt.contains("checkpoint by checkpoint") && prompt.contains("No spoilers"));
         assert!(STORY_SHORT.contains("checkpoint by checkpoint"));
         assert!(prompt.contains(&fact_sheet(&figures)) && prompt.contains("Orien has no blocks"));
         let room = room_system(&pet, "maya", &figures);
-        assert!(room.contains(&fact_sheet(&figures)) && !room.contains("Goes by May"));
+        assert!(room.contains(CONVERSATION) && room.contains(&fact_sheet(&figures)) && !room.contains("Goes by May"));
         assert!(prompt.contains(&life(&pet, local_day(AT, pet.tz))), "it knows its own life");
     }
 
