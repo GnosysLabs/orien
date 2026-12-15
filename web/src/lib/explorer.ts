@@ -37,6 +37,9 @@ const OFFICIAL: Record<string, { name: string; official_note: string }> = {
   '88669a21c16750bfc457e38c4b0adbe45ab7b0d75c7e71613ad44832e09263d6': {
     name: 'Orien Lucky Wheel',
     official_note: 'Lucky wheel prizes in the group chat are paid from this address.',
+  },  '0e4cf809da027e9a04eb45f0c9481590b96b7d676b13f9d9e10485b0d7ec2607': {
+    name: 'Orien Pets',
+    official_note: 'Adopting an Orien and its food are paid into this address. What the Orien’s AI doesn’t use is passed on to the lucky wheel, Rays and referral wallets.',
   },
 }
 

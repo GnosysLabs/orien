@@ -60,6 +60,8 @@ ExecStart=/usr/local/bin/orien-market \
     --envelope-home /var/lib/orien-market/orien-envelope-home \
     --wheel-wallet /var/lib/orien-market/wheel-wallet \
     --wheel-home /var/lib/orien-market/orien-wheel-home \
+    --pets-wallet /var/lib/orien-market/pets-wallet \
+    --pets-home /var/lib/orien-market/orien-pets-home \
     --sign-in-open
 Restart=always
 RestartSec=5
