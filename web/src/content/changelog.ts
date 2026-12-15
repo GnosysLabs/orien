@@ -28,6 +28,19 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-15',
     products: ['wallet'],
+    version: '2.0.8',
+    title: 'Orien Wallet 2.0.8 for Windows, Mac and Linux',
+    changes: [
+      'Switch between Orien, Solana, Bitcoin, Ethereum, BNB Smart Chain, Base, Arbitrum One, Polygon, Avalanche C-Chain and OP Mainnet in the wallet toolbar.',
+      'See balances by network in Portfolio. Select an asset to view its activity, receive a payment or review a transfer and its fees.',
+      'Unlock after restarting to verify receiving addresses. When restoring a numbered account, choose the same account number you used before.',
+      'Check pending payments before sending again. The wallet can now look up older transactions when the main provider restricts access.',
+      'Visit Orienverse to explore cottages, follow friends and share postcards.',
+    ],
+  },
+  {
+    date: '2026-12-15',
+    products: ['wallet'],
     version: '2.0.7',
     title: 'Orien Wallet 2.0.7',
     changes: [
