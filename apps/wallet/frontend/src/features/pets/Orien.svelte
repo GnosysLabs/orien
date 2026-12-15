@@ -4,12 +4,16 @@
 
   // An Orien drawn from its seed, alive: it bobs, blinks and breathes.
   // Without a seed it's still an egg. `close` is the small face for lists.
+  // `size` is the width; the box is as tall as the drawing, so nothing it
+  // draws spills onto the text below it.
   let { seed, stage, mood, size = 120, close = false, eat = false, hop = false, egg = 'idle', label }: {
     seed?: number | null; stage?: Stage; mood?: Mood; size?: number; close?: boolean; eat?: boolean; hop?: boolean;
     egg?: string; label?: string;
   } = $props();
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const markup = $derived(seed == null ? drawEgg(egg) : drawOrien(seed, { stage, mood, eat, close, still }));
+  // The egg is drawn 120 × 150, the whole Orien 200 × 210 and its face square.
+  const tall = $derived(seed == null ? 150 / 120 : close ? 1 : 210 / 200);
   let blink = $state(false);
   onMount(() => {
     if (still || close) return;
@@ -23,11 +27,11 @@
 </script>
 
 <span class="creature" class:blink class:hop class:close class:still role={label ? 'img' : undefined} aria-label={label}
-  aria-hidden={label ? undefined : 'true'} style:width={size + 'px'} style:height={size + 'px'}>{@html markup}</span>
+  aria-hidden={label ? undefined : 'true'} style:width={size + 'px'} style:height={size * tall + 'px'}>{@html markup}</span>
 
 <style>
-  .creature { display: inline-grid; flex: none; place-items: center; }
-  .creature :global(svg) { width: 100%; height: 100%; overflow: visible; }
+  .creature { display: inline-grid; grid-template: 100% / 100%; flex: none; place-items: center; }
+  .creature :global(svg) { display: block; width: 100%; height: 100%; overflow: visible; }
   .close :global(svg) { overflow: hidden; }
   .creature :global(.pet .bod) { transform-box: view-box; transform-origin: 100px 190px; animation: bob 2.6s ease-in-out infinite; }
   .creature :global(.pet.Baby .bod) { animation-duration: 1.7s; }
