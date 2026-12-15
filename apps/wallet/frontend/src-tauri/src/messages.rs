@@ -182,6 +182,32 @@ impl Network {
         Ok(())
     }
 
+    // Same check as `require`, for the 4-second chat refresh. The sign-in cookie
+    // identifies the account, so a verified (cookie, account) pair is reused for
+    // a few minutes. A new sign-in or account switch changes the cookie and
+    // forces a fresh lookup; any failure drops the cached pair.
+    fn require_cached(&self, viewer: Option<u64>) -> Result<()> {
+        static VERIFIED: std::sync::Mutex<Option<(String, u64, std::time::Instant)>> =
+            std::sync::Mutex::new(None);
+        const FRESH: Duration = Duration::from_secs(300);
+        if let (Some(cookie), Some(id)) = (&self.cookie, viewer) {
+            let known = VERIFIED.lock().is_ok_and(|v| {
+                matches!(&*v, Some((c, i, at)) if c == cookie && *i == id && at.elapsed() < FRESH)
+            });
+            if known {
+                return Ok(());
+            }
+            let result = self.require(viewer);
+            if let Ok(mut v) = VERIFIED.lock() {
+                *v = result
+                    .is_ok()
+                    .then(|| (cookie.clone(), id, std::time::Instant::now()));
+            }
+            return result;
+        }
+        self.require(viewer)
+    }
+
     fn people(&self, term: &str) -> Result<Value> {
         if !term.is_empty() && !name_part(term) {
             return Err("invalid");
@@ -254,7 +280,7 @@ impl Network {
                 // A visible direct/group read also advances the server's unread marker.
                 // Check the account before doing that, not only on the response.
                 if open && before.is_none() && viewer.is_some() {
-                    self.require(viewer)?;
+                    self.require_cached(viewer)?;
                 }
                 let page = self.get(&chat.page(before, cursor, open)?)?;
                 let actual = match chat {
@@ -483,6 +509,14 @@ fn guard_words(body: &str) -> Result<()> {
     Ok(())
 }
 
+/// How long a message is sent again by itself while it can't get through.
+const RETRY_FOR: Duration = Duration::from_secs(5 * 60);
+
+/// A fresh id for one message, so the Market can tell a resend from a new message.
+fn message_id() -> String {
+    format!("{:016x}{:016x}", getrandom::u64().unwrap_or_default(), getrandom::u64().unwrap_or_default())
+}
+
 #[tauri::command]
 pub async fn send_text(
     app: AppHandle,
@@ -524,14 +558,28 @@ pub async fn send_text(
             }
         }
         still_current(&app, generation, &network)?;
-        let result = decode(
-            network
-                .request("POST", &path)
-                .send_json(json!({"body":body,"reply_to":reply_to,"gif":gif,"pictures":pictures})),
-            true,
-        );
-        still_current(&app, generation, &network)?;
-        let answer = result?;
+        // The message has an id of its own, so sending it again never posts
+        // it twice. While the Market can't be reached, or its content check
+        // is down, it is sent again by itself (the box stays in "sending")
+        // until it goes through, instead of failing.
+        let client_id = message_id();
+        let started = std::time::Instant::now();
+        let mut wait = Duration::from_secs(2);
+        let answer = loop {
+            let result = decode(
+                network.request("POST", &path).send_json(json!({"body":body,"reply_to":reply_to,"gif":gif,"pictures":pictures,"client_id":client_id})),
+                true,
+            );
+            still_current(&app, generation, &network)?;
+            match result {
+                Err("unconfirmed") if started.elapsed() < RETRY_FOR => {
+                    std::thread::sleep(wait);
+                    wait = (wait * 2).min(Duration::from_secs(15));
+                    still_current(&app, generation, &network)?;
+                }
+                other => break other?,
+            }
+        };
         let (id, conversation) = match chat {
             Chat::Direct { .. } | Chat::Person { .. } => (
                 answer["message"]["id"].as_u64(),

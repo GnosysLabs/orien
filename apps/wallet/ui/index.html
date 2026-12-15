@@ -1598,6 +1598,9 @@
   .rm-here-sub .rm-here-faces { padding-left: 10px; }
   .rm-here-sub .rm-here-face { flex: none; width: 18px; height: 18px; margin-left: -6px; border-width: 1.5px; cursor: inherit; }
   .rm-here-sub .rm-here-face .avatar { width: 100%; height: 100%; font-size: 8px; }
+  /* A face in a shop frame: the frame is the size of the slot (its inner size is passed in), and the picture sits inside it. */
+  .rm-here-face .look-frame { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+  .rm-here-face .look-frame > .avatar { position: relative; inset: auto; }
   /* A face's card, and the list of everyone here. */
   .here-pop { position: fixed; z-index: 80; width: max-content; min-width: 200px; max-width: 280px; max-height: min(420px, calc(100vh - 20px)); overflow-y: auto; padding: 14px;
     border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); }
@@ -1800,6 +1803,13 @@
   /* The messages start a little below it, never under it. */
   #ch-log { margin-top: 10px; }
   .ch-about span { flex: none; }
+  /* Jump to newest: shows once you scroll up in a chat, with how many new
+     messages came in meanwhile. Sits just above the message box. */
+  .ch-jump { position: absolute; left: 50%; z-index: 5; display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 18px;
+    background: var(--surface); color: var(--ink); font: inherit; font-size: 12.5px; box-shadow: 0 6px 18px rgba(0,0,0,.35); transform: translateX(-50%); cursor: pointer; }
+  .ch-jump[hidden] { display: none; }
+  .ch-jump.fresh { background: var(--pearl); background-size: 300% 100%; border-color: transparent; color: var(--pearl-ink); }
+  .ch-jump b { font-weight: 600; font-variant-numeric: tabular-nums; }
   .ch-log { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; padding-bottom: 14px; }
   .bubble { max-width: 78%; padding: 8px 12px; border-radius: 16px; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
     -webkit-user-select: text; user-select: text; align-self: flex-start; background: var(--surface); border-bottom-left-radius: 6px; }
@@ -6059,6 +6069,7 @@
       <div class="rm-bans" id="rm-bans" hidden></div>
       <div class="rm-bans gp-panel" id="gp-panel" hidden></div>
       <div class="scroll ch-log" id="ch-log"></div>
+      <button class="ch-jump" id="ch-jump" type="button" aria-label="Jump to newest" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg><b id="ch-jump-n" hidden></b></button>
       <div class="ch-askbox" id="ch-askbox" hidden>
         <div class="ch-ask-head"><div class="ch-ask-title" id="ch-ask-title"></div><button class="ch-ask-x" id="ch-ask-cancel" aria-label="Cancel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
         <div class="ch-ask-row"><div class="ch-amount"><input id="ch-amount" inputmode="decimal" autocomplete="off" placeholder="0"><span>ORN</span></div><button class="pill pearl ch-ask-go" id="ch-ask-send">Send</button></div>
@@ -18358,6 +18369,28 @@
   }
   const mkProblem = (e) => String(e).startsWith("signin:") ? "Sign in to Orien Network first." : String(e);
   async function mk(method, path, body) { return invoke("market_call", { method, path, body: body === undefined ? null : body }); }
+  // Sends a chat message so it can never be posted twice and is never lost
+  // to a slow check: the message carries an id of its own, and when the
+  // server can't be reached or its content check is down, the same message
+  // is sent again by itself (the server posts it once) until it goes through
+  // or the wait runs out. Refusals are not tried again.
+  const SEND_AGAIN = /can'?t be reached|cannot be checked|couldn'?t do that just now|could not be sent|not answering|try again in a (few )?minutes?$/i;
+  const sendId = () => Date.now().toString(36) + "-" + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+  async function mkSend(path, msg) {
+    msg.client_id = msg.client_id || sendId();
+    const note = $("ch-problem"), until = Date.now() + 10 * 60 * 1000;
+    let wait = 2000;
+    try {
+      for (;;) {
+        try { return await mk("POST", path, msg); }
+        catch (e) {
+          if (!SEND_AGAIN.test(String(e)) || Date.now() > until) throw e;
+          note.textContent = "Sending… the message will go as soon as it can be checked."; note.hidden = false; note.classList.remove("fading"); note.setAttribute("data-stays", ""); clearTimeout(note._clear);
+          await new Promise((r) => setTimeout(r, wait)); wait = Math.min(wait * 1.6, 15000);
+        }
+      }
+    } finally { if (note.hasAttribute("data-stays")) { note.removeAttribute("data-stays"); note.hidden = true; } }
+  }
 
   const referral = { tab: "invite", phase: "loading", value: null, request: 0, saving: false };
   const refOpen = () => !$("settings").hidden && settingsAt === "referrals";
@@ -18718,7 +18751,7 @@
     chat.messages = []; chat.me = null;
     $("ch-askbox").hidden = true; $("ch-menu").hidden = true; $("ch-problem").hidden = true;
     await picReady(chat.conv.with_picture);
-    paintChat();
+    paintChat(true);
     show("chat");
     $("ch-text").focus();
   };
@@ -18842,7 +18875,7 @@
     chat.messages = []; chat.me = null;
     $("ch-askbox").hidden = true; $("ch-menu").hidden = true; $("ch-problem").hidden = true;
     await picReady(chat.conv.with_picture);
-    paintChat();
+    paintChat(true);
     show("chat");
     $("ch-text").focus();
   }
@@ -18960,7 +18993,7 @@
     const kept = chatCache.get(id);
     if (kept) {
       chat.conv = kept.conversation; chat.messages = kept.messages || []; chat.me = kept.me; chat.key = chatKey(kept); chat.typing = false;
-      paintChat();
+      paintChat(true);
       show("chat");
       $("ch-text").focus();
       refreshChat(false);
@@ -18985,7 +19018,7 @@
     const changed = force || key !== chat.key;
     chat.key = key;
     chat.conv = answer.conversation; chat.messages = answer.messages || []; chat.me = answer.me; chat.typing = !!answer.typing;
-    if (changed) paintChat();
+    if (changed) paintChat(force);
     typingSoon(chat.typing);
     // Reading it clears its unread mark.
     if (board.me && board.me.unread) invoke("board_me").then((me) => { board.me = me; paintUnread(); }).catch(() => {});
@@ -19021,7 +19054,11 @@
     const quote = q ? `<button class="rm-quote" data-dm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!chat.orig.has(q.id) && dmTr(q.id)) || q.body || "")}</span></button>` : "";
     return `<div class="dm-msg${mine ? " mine" : ""}${plain ? "" : " dm-card"}" data-dm="${m.id}">${quote}<div class="dm-line">${html}${tools}</div>${chips ? `<div class="rm-reacts">${chips}</div>` : ""}</div>`;
   }
-  function paintChat() {
+  // toBottom: a conversation just opened, so start on its newest. Otherwise a
+  // repaint (they typed, reacted, edited) keeps the reader where they are and
+  // only follows to the bottom when they were already there.
+  function paintChat(toBottom) {
+    const logEl = $("ch-log"), stick = !!toBottom || logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 80, keepTop = logEl.scrollTop;
     const c = chat.conv, other = esc(c.with_name);
     const otherLook = lookFor({ id: c.with, name: c.with_name });
     $("ch-who").innerHTML = `${mkAvatar(c.with_name, c.with_picture, otherLook, 32)}<div class="mw0"><b>${lookName(c.with_name, otherLook)}${lookEmblem(otherLook, 14)}</b>${c.listing ? `<small>${c.buying ? "Seller" : "Buyer"}</small>` : ""}</div>`;
@@ -19091,7 +19128,7 @@
     if (chat.typing && !c.blocked) blocks.push(["typing", `<div class="dm-typing">${esc(c.with_name)} is typing<i></i><i></i><i></i></div>`]);
     paintLog($("ch-log"), blocks);
     hydrateLooks($("ch-log"));
-    $("ch-log").scrollTop = $("ch-log").scrollHeight;
+    logEl.scrollTop = stick ? logEl.scrollHeight : keepTop;
     const pw = document.getElementById("ch-pay-pw");
     if (pw) pw.focus();
     dmTranslate();
@@ -19301,13 +19338,13 @@
     const post = async (msg) => {
       if (chat.draft) {
         // The first message starts the conversation.
-        const sent = await mk("POST", `/listings/${chat.draft}/messages`, msg);
+        const sent = await mkSend(`/listings/${chat.draft}/messages`, msg);
         chat.draft = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`;
       } else if (chat.direct) {
         // The first message to someone directly, by name.
-        const sent = await mk("POST", `/users/${encodeURIComponent(chat.direct)}/messages`, msg);
+        const sent = await mkSend(`/users/${encodeURIComponent(chat.direct)}/messages`, msg);
         chat.direct = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`;
-      } else await mk("POST", `/conversations/${chat.id}/messages`, msg);
+      } else await mkSend(`/conversations/${chat.id}/messages`, msg);
     };
     try {
       // Words and a GIF go as two messages, the words first, as the
@@ -19315,7 +19352,7 @@
       // An answer goes with the first of them.
       let reply = chat.reply && chat.id ? chat.reply.id : null;
       const answering = (msg) => { if (reply) { msg.reply_to = reply; reply = null; } return msg; };
-      if (body) { await post(answering({ body })); $("ch-text").value = ""; growText(); }
+      if (body) { await post(answering({ body })); clearSent(body); }
       if (gif) {
         await post(answering({ gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } }));
         chat.gif = null; dmAttachPaint();
@@ -19608,7 +19645,7 @@
       sub.dataset.key = key;
       sub.classList.toggle("rm-here-sub", !!people.length);
       sub.innerHTML = people.length
-        ? `<span class="rm-here-dot"></span><span>${count} here</span><span class="rm-here-faces">${people.slice(0, 3).map((p) => `<span class="rm-here-face">${mkAvatar(p.name, p.picture, p.look, 26)}</span>`).join("")}</span>`
+        ? `<span class="rm-here-dot"></span><span>${count} here</span><span class="rm-here-faces">${people.slice(0, 3).map((p) => `<span class="rm-here-face">${mkAvatar(p.name, p.picture, p.look, 15)}</span>`).join("")}</span>`
         : "Everyone on Orien Network";
       if (!people.length) hereClose(); else if (hereFor === "all" && !herePop.hidden) hereAll();
       return;
@@ -20148,6 +20185,31 @@
     new ResizeObserver(stick).observe(log);
   }
   $("ch-log").addEventListener("scroll", () => { if (chat.room && $("ch-log").scrollTop < 300) roomOlder(); }, { passive: true });
+  // "Jump to newest": when you've scrolled up in a chat, a button takes you
+  // back down and counts the messages that arrived while you were away.
+  {
+    const log = $("ch-log"), btn = $("ch-jump"), num = $("ch-jump-n");
+    let scope = "", seen = 0;
+    const msgs = () => chat.room ? room.msgs : chat.grp ? grpMsgs() : (chat.messages || []);
+    const newest = () => msgs().reduce((n, m) => Math.max(n, Number(m.id) || 0), 0);
+    const upd = () => {
+      const key = $("chat").hidden ? "" : chat.room ? "room" : chat.grp ? `g${chat.grp}` : `c${chat.id}`;
+      const away = log.scrollHeight - log.scrollTop - log.clientHeight > 80;
+      if (key !== scope || !away) { scope = key; seen = newest(); }
+      const fresh = away ? msgs().filter((m) => !m.wheel && Number(m.id) > seen).length : 0;
+      btn.hidden = !key || !away || !log.clientHeight;
+      if (btn.hidden) return;
+      btn.style.bottom = `${$("chat").clientHeight - (log.offsetTop + log.offsetHeight) + 12}px`;
+      btn.classList.toggle("fresh", fresh > 0);
+      num.hidden = !fresh;
+      num.textContent = fresh > 99 ? "99+" : String(fresh);
+      btn.setAttribute("aria-label", fresh ? `Jump to newest, ${fresh} new` : "Jump to newest");
+    };
+    log.addEventListener("scroll", upd, { passive: true });
+    new MutationObserver(upd).observe(log, { childList: true });
+    new ResizeObserver(upd).observe(log);
+    btn.onclick = () => { log.scrollTo({ top: log.scrollHeight, behavior: "smooth" }); };
+  }
   function roomMsg(m, prev) {
     const a = m.author || {};
     const look = lookFor(a);
@@ -21084,6 +21146,13 @@
     } catch (err) { problem("ch-problem", err); }
   };
   $("rm-gif").onclick = () => gifOpen(chat.room ? "room" : "dm");
+  // Clear the box after a send, but keep any words typed while it was sending.
+  function clearSent(sent) {
+    const t = $("ch-text"), v = t.value;
+    if (v.trim() === sent) t.value = "";
+    else { const i = v.indexOf(sent); t.value = i === 0 ? v.slice(sent.length).replace(/^\s+/, "") : v; }
+    growText();
+  }
   async function roomSend() {
     const body = $("ch-text").value.trim();
     if (!body && !room.photos.length && !room.gif) return;
@@ -21099,19 +21168,20 @@
         msg.pictures = names;
       } else if (room.gif) msg.gif = { id: room.gif.id, url: room.gif.url, preview: room.gif.preview, width: room.gif.width, height: room.gif.height };
       const before = msg.reply_to && ry.s?.active ? new Set(ry.s.gave?.map(g => g.id)) : null;
-      const sent = await mk("POST", "/room/messages", msg);
+      const sent = await mkSend("/room/messages", msg);
       typingState.where = null;
       const receipt = before && sent?.id && ryLoad();
       mentionClose();
       if (sent && sent.bot === "thinking") room.botWait = { id: sent.id, at: Date.now() };
       else if (sent && sent.bot === "busy") setTimeout(() => problem("ch-problem", "OrienBot has answered you a lot just now. Try again in a few minutes."), 0);
-      $("ch-text").value = ""; growText();
+      clearSent(body);
       room.reply = null; $("rm-reply").hidden = true;
       room.photos = []; room.gif = null; roomAttachPaint();
       drafts.delete("room");
       await roomPoll();
-      // A poll already in progress can predate the send.
-      if (receipt && room.newest < sent.id) await roomPoll();
+      // A poll already in progress can predate the send (roomPoll hands
+      // back that same poll), so look again until the message is here.
+      for (let i = 0; sent?.id && room.newest < sent.id && chat.room && i < 3; i++) await roomPoll();
       if (!chat.room) return;
       $("ch-log").scrollTop = $("ch-log").scrollHeight;
       if (receipt) receipt.then(() => ryReplyReceipt(sent.id, msg.reply_to, before));
@@ -21347,13 +21417,13 @@
     const body = $("ch-text").value.trim(), gif = chat.gif, photos = chat.photos || [], id = chat.grp;
     if (!body && !gif && !photos.length) return;
     $("ch-send").disabled = true;
-    const post = (msg) => mk("POST", `/groups/${id}/messages`, msg);
+    const post = (msg) => mkSend(`/groups/${id}/messages`, msg);
     try {
       // Words, a GIF and photos go as messages of their own, the words
       // first; an answer goes with the first of them.
       let reply = chat.reply ? chat.reply.id : null;
       const answering = (msg) => { if (reply) { msg.reply_to = reply; reply = null; } return msg; };
-      if (body) { await post(answering({ body })); $("ch-text").value = ""; growText(); drafts.delete(`g${id}`); }
+      if (body) { await post(answering({ body })); clearSent(body); if (!$("ch-text").value) drafts.delete(`g${id}`); }
       if (gif) { await post(answering({ gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } })); chat.gif = null; dmAttachPaint(); }
       if (photos.length) {
         const names = [];

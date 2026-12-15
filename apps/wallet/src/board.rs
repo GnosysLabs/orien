@@ -211,10 +211,19 @@ impl From<Failed> for String {
     }
 }
 
+/// One shared agent: its connection pool keeps TLS connections to the Market
+/// open, so each request and picture reuses one instead of a new handshake.
 fn agent() -> ureq::Agent {
     // The version too: the Market server keeps apps that need a newer wallet
     // from wallets that don't say theirs (those before 1.11).
-    ureq::AgentBuilder::new().timeout(Duration::from_secs(15)).user_agent(concat!("orien-wallet/", env!("CARGO_PKG_VERSION"))).build()
+    static SHARED: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
+    SHARED.get_or_init(|| ureq::AgentBuilder::new().timeout(Duration::from_secs(15)).user_agent(concat!("orien-wallet/", env!("CARGO_PKG_VERSION"))).build()).clone()
+}
+
+/// The same, with a long wait, for AI Support answers and problem reports.
+fn slow_agent() -> ureq::Agent {
+    static SHARED: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
+    SHARED.get_or_init(|| ureq::AgentBuilder::new().timeout(Duration::from_secs(75)).user_agent("orien-wallet").build()).clone()
 }
 
 /// Asks the board, sending the session cookie and keeping any renewed one.
@@ -222,7 +231,7 @@ fn call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Val
     let mut saved = load(dir);
     // An AI Support answer is written while the person waits, up to a
     // minute; a problem report's screenshots are sent, then each checked.
-    let agent = if path.starts_with("/support") || path.starts_with("/app-reports") { ureq::AgentBuilder::new().timeout(Duration::from_secs(75)).user_agent("orien-wallet").build() } else { agent() };
+    let agent = if path.starts_with("/support") || path.starts_with("/app-reports") { slow_agent() } else { agent() };
     let mut request = agent.request(method, &format!("{}/api/market{path}", base()));
     if let Some(cookie) = &saved.cookie {
         request = request.set("Cookie", &format!("{COOKIE}={cookie}"));

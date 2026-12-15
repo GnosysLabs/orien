@@ -65,6 +65,8 @@ pub struct App {
     validators: crate::validators::Validators,
     /// Who is writing in the group chat and each conversation right now.
     pub(crate) typing: crate::typing::Typing,
+    /// Messages already sent, by the id their app gave them.
+    pub(crate) sends: crate::once::Sends,
     /// Who may register websites for Sign in with Orien.
     sign_in: crate::oidc::Gate,
     /// The community's leaderboards, kept current by its watcher.
@@ -144,6 +146,7 @@ impl App {
             explorer: crate::explorer::Explorer::default(),
             validators: crate::validators::Validators::default(),
             typing: crate::typing::Typing::default(),
+            sends: crate::once::Sends::default(),
             sign_in: crate::oidc::Gate::default(),
             community: crate::community::Community::default(),
             spendable: Mutex::new(HashMap::new()),
@@ -887,6 +890,10 @@ struct Write {
     /// screened there), sent on their own in place of words.
     #[serde(default)]
     pictures: Vec<String>,
+    /// The app's own id for this message: sending it again with the same
+    /// id never posts it twice.
+    #[serde(default)]
+    client_id: Option<String>,
 }
 
 impl Write {
@@ -908,6 +915,11 @@ impl Write {
 /// Sends a message once it may be sent and the model has read it, and
 /// emails the other side if they should be told.
 async fn deliver(app: &Arc<App>, conversation: i64, sender: i64, request: &Write) -> Answer {
+    let id = crate::once::client_id(&request.client_id);
+    app.sends.once(sender, id, &format!("c{conversation}"), deliver_once(app, conversation, sender, request)).await
+}
+
+async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &Write) -> Answer {
     // Photos were screened as they were uploaded.
     if !request.pictures.is_empty() {
         let (message, notice) = app.store.lock().unwrap().send_photos(conversation, sender, &request.pictures, request.reply_to).map_err(refused)?;
