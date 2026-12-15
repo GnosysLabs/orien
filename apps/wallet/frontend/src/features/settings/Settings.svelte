@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Identity } from '../account/account.svelte.ts';
   import { onMount, type Snippet } from 'svelte';
-  import type { Label } from '../../labels.ts';
+  import type { Label, Template } from '../../labels.ts';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
   import { walletProblem, type OrnApproval } from '../../services/management.ts';
   import Wallets from './Wallets.svelte';
@@ -40,6 +40,7 @@
   import edge from '../../../../ui/browsers/edge.png';
   import brave from '../../../../ui/browsers/brave.png';
   import pkg from '../../../package.json';
+  import { phone } from '../../platform.ts';
 
   let { menu, banner, snapshot, controls, refreshWallet, service, community, section = $bindable(), onProfileSaved, identity }: {
     identity?: Identity | null;
@@ -52,7 +53,9 @@
 
   type Page = 'profile' | 'wallets' | 'link' | 'appearance' | 'language' | 'privacy' | 'notify' | 'referrals' | 'computer'
     | 'extensions' | 'developers' | 'guide' | 'report' | 'about';
-  const sections: { id: Page; title: Label; icon: typeof Palette }[] = [
+  // iPhone: nothing about this computer, browser extensions or mini apps.
+  const desktopOnly: Page[] = ['computer', 'extensions', 'developers'];
+  const sections: { id: Page; title: Label; icon: typeof Palette }[] = ([
     { id: 'profile', title: 'Edit Profile', icon: UserRound },
     { id: 'wallets', title: 'Wallets', icon: Wallet },
     { id: 'link', title: 'Link a new device', icon: MonitorSmartphone },
@@ -67,7 +70,9 @@
     { id: 'guide', title: 'User Guide', icon: BookOpen },
     { id: 'report', title: 'Report a Problem', icon: Bug },
     { id: 'about', title: 'About', icon: Info },
-  ];
+  ] as { id: Page; title: Label; icon: typeof Palette }[]).filter(s => !phone || !desktopOnly.includes(s.id));
+  // iPhone: the sections as a list first, then one section at a time.
+  let listing = $state(phone);
   let page = $state<Page>('appearance');
   $effect(() => {
     if (section && sections.some(s => s.id === section)) { choose(section as Page); section = undefined; }
@@ -200,6 +205,7 @@
 
   function choose(id: Page) {
     page = id; social = false; guideOpen = false; problem = fallback = '';
+    listing = false;
     if (main) main.scrollTop = 0;
     if (id === 'language') void loadTranslation();
     if (device && ['privacy', 'computer', 'developers', 'notify', 'about'].includes(id)) void loadDevice();
@@ -284,23 +290,31 @@
 
 <div class="settings">
   <header data-tauri-drag-region>
-    {@render menu()}
-    <h1><SettingsIcon size={17}/>{t('Settings')}</h1>
+    {#if phone && !listing}
+      <!-- On the iPhone a section opens over the list; Back returns to it. -->
+      <button class="icon back" aria-label={t('Back')}
+        onclick={() => { if (social || guideOpen) { social = false; guideOpen = false; } else listing = true; }}><ChevronLeft size={20}/></button>
+    {:else}{@render menu()}{/if}
+    <!-- iPhone: an open section names the bar, as iOS's do. -->
+    <h1><SettingsIcon size={17}/>{phone && !listing ? t(social ? 'Social Links' : current.title) : t('Settings')}</h1>
     <div class="drag" data-tauri-drag-region></div>
     {@render banner?.()}
   </header>
-  <div class="split">
+  <div class="split" class:phone class:listing>
+    {#if !phone || listing}
     <nav aria-label={t('Settings')}>
       {#each sections as s}
-        <button aria-label={t(s.title)} title={t(s.title)} class:on={page === s.id} aria-current={page === s.id ? 'page' : undefined} onclick={() => choose(s.id)}>
-          <s.icon size={16}/><span>{t(s.title)}</span>
+        <button aria-label={t(s.title)} title={phone ? undefined : t(s.title)} class:on={!phone && page === s.id} aria-current={!phone && page === s.id ? 'page' : undefined} onclick={() => choose(s.id)}>
+          <s.icon size={phone ? 19 : 16}/><span>{t(s.title)}</span>{#if phone}<ChevronRight size={16}/>{/if}
         </button>
       {/each}
     </nav>
+    {/if}
+    {#if !phone || !listing}
     <main bind:this={main}>
       <div class="col">
         <div class="head">
-          {#if social || guideOpen}
+          {#if (social || guideOpen) && !phone}
             <button class="icon" aria-label={t('Back')} onclick={() => { social = false; guideOpen = false; }}><ChevronLeft size={16}/></button>
           {/if}
           <h2>{t(social ? 'Social Links' : current.title)}</h2>
@@ -332,7 +346,7 @@
           {#if service}<LinkDevice {service}/>{/if}
 
         {:else if page === 'appearance'}
-          <p class="lede">{t('Choose a theme for this computer.')}</p>
+          <p class="lede">{phone ? t('Choose a theme for this iPhone.' as Label) : t('Choose a theme for this computer.')}</p>
           <div class="themes">
             {#each Object.entries(themes) as [key, name]}
               {@const theme = key as Theme}
@@ -376,6 +390,8 @@
                 {@const name = snapshot.walletName || t('Your wallet')}
                 {@const note = approval.temporary
                   ? format('For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.', name)
+                  : phone
+                    ? format('Send ORN from “{0}” with just Face ID.' as Template, name)
                   : !approval.windows
                     ? format('Send ORN from “{0}” with just Touch ID or your Mac password.', name)
                     : format('Send ORN from “{0}” without typing your wallet password, even after restarting.', name)}
@@ -388,11 +404,11 @@
                 </div>
               {/if}
             {/if}
-            {@render preference('sync', 'Keep apps in your account', t('Sync supported mini-app data with your Orien Network account. Apps loaded from local folders stay on this computer.'))}
+            {#if !phone}{@render preference('sync', 'Keep apps in your account', t('Sync supported mini-app data with your Orien Network account. Apps loaded from local folders stay on this computer.'))}{/if}
           </div>
 
         {:else if page === 'notify' && device}
-          <p class="lede">{t(device.systemAlerts === false
+          <p class="lede">{phone ? t('Get notifications on this iPhone, even when Orien Wallet is closed.' as Label) : t(device.systemAlerts === false
             ? 'System notifications aren’t available in this build. You can still see activity in the app.'
             : 'Get notifications while Orien Wallet is running. Names, amounts and message text stay hidden.')}</p>
           <div class="group">
@@ -453,7 +469,7 @@
 
         {:else if page === 'about'}
           <div class="group">
-            {#if service}{@render updates()}{:else}<div class="row">{t('Version')} {pkg.version}</div>{/if}
+            {#if service && !phone}{@render updates()}{:else}<div class="row">{t('Version')} {device?.version ?? pkg.version}</div>{/if}
             <button class="row" onclick={() => go('https://orien.network/')}><span class="txt"><b>{t('Official Website')}</b></span><ExternalLink size={14}/></button>
             <button class="row" onclick={() => social = true}><span class="txt"><b>{t('Social Links')}</b></span><ChevronRight size={15}/></button>
             <button class="row" onclick={() => go('https://orien.network/privacy/')}><span class="txt"><b>{t('Privacy policy')}</b></span><ExternalLink size={14}/></button>
@@ -463,6 +479,7 @@
         {/if}
       </div>
     </main>
+    {/if}
   </div>
 </div>
 
@@ -527,8 +544,30 @@
   .credit { color: var(--dim); font-size: 12px; line-height: 1.5; }
   .link { display: inline; color: var(--accent); }
   @media (max-width: 760px) {
-    .split { grid-template-columns: 56px minmax(0, 1fr); }
-    nav span { display: none; }
-    nav button { justify-content: center; padding: 0; }
+    .split:not(.phone) { grid-template-columns: 56px minmax(0, 1fr); }
+    .split:not(.phone) nav span { display: none; }
+    .split:not(.phone) nav button { justify-content: center; padding: 0; }
   }
+  /* iPhone: one column. The list's rows run edge to edge with hairlines. */
+  .phone { grid-template-columns: minmax(0, 1fr); }
+  .phone nav { padding: 0; border-right: none; gap: 0; }
+  .phone nav button { min-height: 52px; padding: 0 16px; gap: 14px; border-radius: 0; border-bottom: 1px solid var(--stroke); color: var(--ink); font-size: 15.5px; font-weight: 450; }
+  .phone nav button :global(svg:first-child) { color: var(--quiet); }
+  .phone nav button :global(svg:last-child) { color: var(--dim); }
+  .phone nav span { flex: 1; }
+  .phone nav button:hover { background: none; }
+  .phone nav button:active { background: var(--surface); }
+  .phone main { --gutter: 16px; padding-top: 16px; }
+  /* The bar already names the section: no second title, only the artwork switch. */
+  .phone .head h2 { display: none; }
+  .phone .head { margin-bottom: 12px; }
+  .phone .head:not(:has(label)) { display: none; }
+  .phone .head :global(label) { flex: 1; }
+  .phone .row { min-height: 44px; }
+  .phone .txt b { font-size: 15.5px; font-weight: 450; }
+  .phone .group { margin-bottom: 24px; }
+  /* Fields 44 pt tall, as iOS's, and the page's main button full width. */
+  .phone .col :global(.field) { min-height: 44px; }
+  .phone .themes { gap: 12px; }
+  .back { margin-left: -6px; color: var(--ink); }
 </style>

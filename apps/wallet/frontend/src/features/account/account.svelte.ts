@@ -1,4 +1,5 @@
 import type { CommunityClient, Viewer } from '../../services/community.ts';
+import { remember } from '../looks/known.svelte.ts';
 
 export type Identity = Pick<Viewer, 'id' | 'name' | 'picture'> & { src?: string };
 
@@ -22,6 +23,7 @@ export class Account {
       const { you } = await this.client.request(null, { kind: 'board' });
       if (request !== this.revision) return;
       if (!you) { this.you = null; return; }
+      remember(you);
 
       const { id, name, picture } = you;
       const previous = this.you?.id === id ? this.you : undefined;

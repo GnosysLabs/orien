@@ -2,6 +2,8 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Person, Social } from '../../services/community.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import Name from '../looks/Name.svelte';
+  import { lookOf } from '../looks/known.svelte.ts';
   import { feed } from './feed.svelte.ts';
 
   let { people, person, counts, blocked }: { people?: Person[]; person?: Person; counts?: Social; blocked?: boolean } = $props();
@@ -23,10 +25,10 @@
 {#each people ?? [] as p (p.id)}
   <div class="row">
     <button aria-label={p.name} data-mp-name={p.name} data-mp-id={p.id} disabled={blocked} onclick={() => f.dialog = { kind:'card', name:p.name }}>
-      <Avatar name={p.name} file={p.picture} size={30} load={f.picture}/>
+      <Avatar name={p.name} id={p.id} file={p.picture} look={p.look} size={30} load={f.picture}/>
     </button>
-    <button class="grow name crop" disabled={blocked} onclick={() => f.profile(p.name)}>
-      {p.name}{#if p.bio}<small class="crop">{p.bio}</small>{/if}
+    <button class="grow name who" disabled={blocked} onclick={() => f.profile(p.name)}>
+      <Name name={p.name} look={lookOf(p)}/>{#if p.bio}<small class="crop">{p.bio}</small>{/if}
     </button>
     {#if blocked}
       <button class="action tiny" disabled={f.pending['block'+p.id]} onclick={() => f.run('block'+p.id, async () => {
@@ -45,4 +47,6 @@
   .counts { font-size: 12px; color: var(--dim); gap: 12px; margin: 12px 0 6px; }
   b { color: var(--ink); }
   small { display: block; font-weight: 400; }
+  /* The name crops itself; cropping the whole button cut a glowing name's light. */
+  .who { min-width: 0; overflow: visible; }
 </style>

@@ -167,4 +167,9 @@
   .full { margin-top: 14px; }
   .row.mutual { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: flex-start; }
   .row strong { text-transform: capitalize; }
+  /* iPhone: the profile's buttons share the width evenly, each easy to tap. */
+  :global(.phone) .hero .actions { flex-wrap: nowrap; gap: 8px; margin-top: 4px; }
+  :global(.phone) .actions .action { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 0 4px; justify-content: center;
+    font-size: .875rem; font-weight: 560; border-radius: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :global(.phone) .actions .icon { flex: none; min-width: 38px; min-height: 38px; }
 </style>

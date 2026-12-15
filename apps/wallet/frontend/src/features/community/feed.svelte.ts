@@ -9,6 +9,7 @@ import {
 } from '../../services/community.ts';
 import type { Tip } from './tips.ts';
 import type { Display } from '../../preferences.svelte.ts';
+import { remember } from '../looks/known.svelte.ts';
 
 export type Dialog =
   | { kind: 'photo'; file: string }
@@ -148,6 +149,9 @@ export class FeedState {
     try {
       const result = await this.client.request(this.you?.id ?? null, request);
       if (version !== this.revision) throw 'locked';
+      // Your own look is always known, also where the answer names only the shop.
+      const you = this.board?.you;
+      if (you && result && typeof result === 'object' && 'worn' in result) remember({ id: you.id, name: you.name, look: (result as unknown as Shop).worn });
       return result;
     } catch (e) {
       if (version === this.revision && (e === 'signed-out' || e === 'account-changed' || e === 'locked')) {
@@ -317,6 +321,7 @@ export class FeedState {
     const id = this.you?.id;
     if (!id || !this.board?.you) return;
     this.board.you.look = look;
+    remember({ id, name: this.board.you.name, look });
     const paint = (p?: Post | { gone: true } | null) => {
       if (!p || 'gone' in p && p.gone) return;
       const post = p as Post;

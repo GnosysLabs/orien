@@ -3,6 +3,8 @@
   import type { Message, Messenger, Person } from '../../services/messages.ts';
   import type { Panel } from './model.ts';
   import Avatar from './Avatar.svelte';
+  import { named } from '../looks/looks.ts';
+  import { lookOf } from '../looks/known.svelte.ts';
 
   let { run, picture, open }: { run: Message[]; picture: Messenger['picture']; open: (panel: Panel) => void } = $props();
   const { settings } = display();
@@ -50,8 +52,8 @@
           title={wins.length === 1 ? (person.name ?? 'Someone') + ' won ' + wins[0]!.wheel?.orn + ' ORN at ' + at(wins[0]!)
             : (person.name ?? 'Someone') + ' won ' + sum + ' ORN in ' + wins.length + ' spins: ' + wins.map(m => m.wheel?.orn).join(' + ')}
           onclick={() => person.id && open({ kind: 'profile', person: person as Person })}>
-          <Avatar name={person.name ?? '?'} file={person.picture} load={picture} size={22}/>
-          <span>{person.name ?? 'Someone'}</span>
+          <Avatar name={person.name ?? '?'} id={person.id} file={person.picture} look={person.name ? undefined : null} load={picture} size={22}/>
+          <span use:named={person.name ? lookOf(person) : undefined}>{person.name ?? 'Someone'}</span>
           {#if wins.length > 1}
             <span class="pips">{#each wins as m}<i class:jackpot={slot(m) === 5}>{m.wheel?.orn}</i>{/each}</span><em>×{wins.length}</em>
           {/if}
@@ -90,4 +92,11 @@
     background: linear-gradient(180deg, #ffe27a, #f2c94c 50%, #d4932a); color: #3a2604; font: inherit; font-size: 12.5px; font-weight: 600; box-shadow: inset 0 1px 0 #ffffffa0, 0 3px 9px #00000033; }
   .spin .mini { width: 20px; height: 20px; }
   .spin:hover { filter: brightness(1.06); }
+  /* iPhone: "Lucky wheel" and the time on one line, the tally under them,
+     nothing broken across lines. */
+  :global(.phone) .group { padding-inline: 16px; }
+  :global(.phone) .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 1px; }
+  :global(.phone) .head > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :global(.phone) .head span { grid-row: 2; grid-column: 1 / -1; }
+  :global(.phone) .head time { grid-row: 1; grid-column: 2; }
 </style>

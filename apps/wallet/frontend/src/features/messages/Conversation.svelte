@@ -12,6 +12,13 @@
   import Bell from '@lucide/svelte/icons/bell';
   import BellOff from '@lucide/svelte/icons/bell-off';
   import Down from '@lucide/svelte/icons/arrow-down';
+  import Languages from '@lucide/svelte/icons/languages';
+  import Users from '@lucide/svelte/icons/users';
+  import UserIcon from '@lucide/svelte/icons/user';
+  import Ban from '@lucide/svelte/icons/ban';
+  import Settings from '@lucide/svelte/icons/settings-2';
+  import Modal from '../../components/Modal.svelte';
+  import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import { problem, resetEdit, type Panel } from './model.ts';
   import { messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
@@ -19,13 +26,15 @@
   import { bubbleOf, named } from '../looks/looks.ts';
   import Rain from '../looks/Rain.svelte';
   import Sign from '../looks/Sign.svelte';
+  import { lookOf as known } from '../looks/known.svelte.ts';
   import Composer from './Composer.svelte';
   import Content from './Content.svelte';
   import Wins from './Wins.svelte';
   import { emojiCount } from './model.ts';
 
   let { active, viewer, you, quick, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
-    muted, mute, back, open, narrow, thinking, client, act, reload, translated }: {
+    muted, mute, back, open, narrow, thinking, client, act, reload, translated, translating, translate }: {
+    translating?: boolean; translate?: () => void;
     thinking: boolean; muted: boolean; mute: () => void; back: () => void; narrow: boolean; client: Messenger; act: Act;
     reload: (id?: number) => Promise<void>; open: (panel: Panel) => void;
     translated: (id: number) => string | null | undefined;
@@ -89,6 +98,10 @@
     const timer = setInterval(check, 30_000);
     return () => clearInterval(timer);
   });
+  // iPhone: the bar keeps only Back, the title and one More button; the rest
+  // (search, translation, members, mute, bans, options) is in this sheet.
+  let sheet = $state(false);
+  function fromSheet(action: () => void) { sheet = false; action(); }
   let searchInput = $state<HTMLInputElement>();
   let log = $state<HTMLDivElement>();
   let finding = $state(false);
@@ -100,8 +113,17 @@
   const mine = (message: Message) => message.mine ?? (!!viewer && (message.sender ?? message.author?.id) === viewer);
   const author = (message: Message) => mine(message) ? t('You') : message.author?.name ?? active.name;
   // What the writer wears from the Rays shop; a direct chat sends both sides' looks once.
-  const lookOf = (message: Message) => message.author?.look ??
-    page.looks?.[String(mine(message) ? (page.me ?? viewer) : (message.sender ?? page.conversation?.with))];
+  // Yours is the one you wear now (it changes at once in the shop); anyone's
+  // missing from the page is the one last seen elsewhere.
+  const lookOf = (message: Message) => {
+    const own = mine(message);
+    const id = own ? (page.me ?? viewer) : (message.sender ?? message.author?.id ?? page.conversation?.with);
+    const now = own && id ? known({ id }) : undefined;
+    if (now !== undefined) return now;
+    return message.author?.look ?? page.looks?.[String(id)] ?? (id || message.author ? known({ id, name: message.author?.name }) : undefined);
+  };
+  // The person a direct chat is with.
+  const peerLook = $derived(active.peer ? page.looks?.[String(active.peer)] ?? known({ id: active.peer, name: active.name, look: active.look }) : undefined);
   const results = $derived(query ? page.messages.filter(m =>
     [author(m), messageText(m, t), m.reply_to?.body].some(s => s?.toLowerCase().includes(query))) : page.messages);
   // Keep a stable first ID, so incoming messages never push older rows out.
@@ -288,44 +310,80 @@
   if (tapped != null && (!(e.target instanceof Element) || !e.target.closest('article[data-id="' + tapped + '"]'))) tapped = undefined;
 }}/>
 <section aria-label={active.name}>
+  {#if phone}
   <div class="heading" bind:clientWidth={headingWidth}>
-    {#if narrow}<button class="icon" aria-label={t('Back')} onclick={back}><Back size={17}/></button>{/if}
+    {#if narrow}<button class="icon back" aria-label={t('Back')} onclick={back}><Back size={26} strokeWidth={2.2}/></button>{/if}
     <button class="who" onclick={details}>
-      <Avatar name={active.name} kind={active.chat.kind} file={active.picture} load={picture}/>
+      <Avatar name={active.name} kind={active.chat.kind} file={active.picture} look={peerLook ?? null} load={picture} size={36}/>
       <span>
-        <strong>{page.group?.name ?? active.name}{#if active.peer}<Sign look={page.looks?.[String(active.peer)]} size={16}/>{/if}</strong>
-        <small>{room ? t('Public') + ' · ' + (count && !showCount ? count + ' here' : 'Orien Network') : group
+        <strong><span class="crop" use:named={peerLook}>{page.group?.name ?? active.name}</span>{#if active.peer}<Sign look={peerLook} size={16}/>{/if}</strong>
+        <small>{room ? t('Public') + (count ? ' · ' + count + ' here' : '') : group
           ? (page.group?.count ?? active.count) + ' ' + t('Members').toLocaleLowerCase(settings.language)
           : active.listing || t('Direct message')}</small>
       </span>
     </button>
-    {#if room}
-      {#if faces.length}
-        {#if showCount}
-          <button class="here-count" onclick={details}>{count} here</button>
-        {/if}
-        <div class="here-faces">
-          {#each faces as person (person.id)}
-            <button title={person.name} aria-label={person.name} data-mp-name={person.bot ? undefined : person.name} data-mp-id={person.id} onclick={() => open({ kind: 'profile', person })}>
-              <Avatar name={person.name} file={person.picture} load={picture} size={26}/>
-            </button>
-          {/each}
-          {#if count > faces.length}
-            <button class="more" aria-label={count + ' here'} onclick={details}>+{count - faces.length}</button>
-          {/if}
-        </div>
-      {/if}
-      {@const label = t(muted ? 'Unmute the group chat' : 'Mute the group chat')}
-      <button class="icon" title={label} aria-label={label} onclick={mute}>
-        {#if muted}<BellOff size={16}/>{:else}<Bell size={16}/>{/if}
-      </button>
-      {#if page.you?.moderator}<button class="action" onclick={() => open({ kind: 'bans' })}>{t('Banned')}</button>{/if}
-    {:else if active.chat.kind === 'direct'}
-      <button class="icon" aria-label={t('More')} title={t('More')} onclick={() => open({ kind: 'details' })}><More size={17}/></button>
-    {/if}
-    <button class="icon" aria-label={t('Search messages')} title={t('Search messages')} aria-pressed={finding}
-      onclick={() => finding ? closeSearch() : find()}><Search size={16}/></button>
+    <button class="icon" aria-label={t('More')} title={t('More')} aria-expanded={sheet} onclick={() => sheet = true}><More size={22}/></button>
   </div>
+  {#if sheet}
+    <Modal title={page.group?.name ?? active.name} close={() => sheet = false}>
+      <div class="sheet">
+        <button class="action" onclick={() => fromSheet(find)}><Search size={18}/>{t('Search messages')}</button>
+        {#if translate}
+          <button class="action" aria-pressed={!!translating} onclick={() => fromSheet(translate)}><Languages size={18}/>{t('Translate messages')}<em>{translating ? 'On' : 'Off'}</em></button>
+        {/if}
+        {#if room}
+          <button class="action" onclick={() => fromSheet(details)}><Users size={18}/>{t('Here now')}{#if count}<em>{count}</em>{/if}</button>
+          <button class="action" onclick={() => fromSheet(mute)}>{#if muted}<Bell size={18}/>{:else}<BellOff size={18}/>{/if}{t(muted ? 'Unmute the group chat' : 'Mute the group chat')}</button>
+          {#if page.you?.moderator}<button class="action" onclick={() => fromSheet(() => open({ kind: 'bans' }))}><Ban size={18}/>{t('Banned')}</button>{/if}
+        {:else if group}
+          <button class="action" onclick={() => fromSheet(details)}><Users size={18}/>{t('Group members')}</button>
+        {:else if active.chat.kind === 'direct'}
+          {#if active.peer}<button class="action" onclick={() => fromSheet(details)}><UserIcon size={18}/>@{active.name}</button>{/if}
+          <button class="action" onclick={() => fromSheet(() => open({ kind: 'details' }))}><Settings size={18}/>Block, report or delete</button>
+        {/if}
+      </div>
+    </Modal>
+  {/if}
+  {:else}
+    <div class="heading" bind:clientWidth={headingWidth}>
+      {#if narrow}<button class="icon" aria-label={t('Back')} onclick={back}><Back size={17}/></button>{/if}
+      <button class="who" onclick={details}>
+        <Avatar name={active.name} kind={active.chat.kind} file={active.picture} look={peerLook ?? null} load={picture}/>
+        <span>
+          <strong><span class="crop" use:named={peerLook}>{page.group?.name ?? active.name}</span>{#if active.peer}<Sign look={peerLook} size={15}/>{/if}</strong>
+          <small>{room ? t('Public') + ' · ' + (count && !showCount ? count + ' here' : 'Orien Network') : group
+            ? (page.group?.count ?? active.count) + ' ' + t('Members').toLocaleLowerCase(settings.language)
+            : active.listing || t('Direct message')}</small>
+        </span>
+      </button>
+      {#if room}
+        {#if faces.length}
+          {#if showCount}
+            <button class="here-count" onclick={details}>{count} here</button>
+          {/if}
+          <div class="here-faces">
+            {#each faces as person (person.id)}
+              <button title={person.name} aria-label={person.name} data-mp-name={person.bot ? undefined : person.name} data-mp-id={person.id} onclick={() => open({ kind: 'profile', person })}>
+                <Avatar name={person.name} id={person.id} file={person.picture} look={person.look} load={picture} size={26}/>
+              </button>
+            {/each}
+            {#if count > faces.length}
+              <button class="more" aria-label={count + ' here'} onclick={details}>+{count - faces.length}</button>
+            {/if}
+          </div>
+        {/if}
+        {@const label = t(muted ? 'Unmute the group chat' : 'Mute the group chat')}
+        <button class="icon" title={label} aria-label={label} onclick={mute}>
+          {#if muted}<BellOff size={16}/>{:else}<Bell size={16}/>{/if}
+        </button>
+        {#if page.you?.moderator}<button class="action" onclick={() => open({ kind: 'bans' })}>{t('Banned')}</button>{/if}
+      {:else if active.chat.kind === 'direct'}
+        <button class="icon" aria-label={t('More')} title={t('More')} onclick={() => open({ kind: 'details' })}><More size={17}/></button>
+      {/if}
+      <button class="icon" aria-label={t('Search messages')} title={t('Search messages')} aria-pressed={finding}
+        onclick={() => finding ? closeSearch() : find()}><Search size={16}/></button>
+    </div>
+  {/if}
   {#if room && available[0]}
     <button class="notice" onclick={() => { const next = available[0]!; available = available.slice(1); open({ kind: 'envelope', id: next.id }); }}>
       <span class="packet" aria-hidden="true"></span>
@@ -392,7 +450,7 @@
             <div class="content" class:media class:privateMedia class:privateGif={privateMedia && !!message.gif}>
               {#if hasByline && !same}
                 <div class="byline">
-                  <b><span use:named={person?.look}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : ''}</b>
+                  <b><span use:named={lookOf(message)}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : ''}</b>
                   {@render timestamp(message)}
                   {@render tools()}
                 </div>
@@ -475,6 +533,9 @@
   .typing { display: block; margin: 0 0 7px; }
   .who strong, .who small, .quote span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .who strong { font-size: 14px; letter-spacing: -.018em; font-weight: 550; }
+  /* The name truncates; a star sign stays beside it. */
+  .who strong { display: flex; align-items: center; }
+  .who .crop { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   small { font-size: 11.5px; color: var(--dim); }
   .find { font-size: 12px; color: var(--dim); min-height: 41px; padding: 0 22px; border-bottom: 1px solid var(--stroke); }
   input, input:focus-visible { flex: 1; color: var(--ink); outline: none; min-width: 0; }
@@ -536,7 +597,6 @@
   .reactions small { display: inline-flex; align-items: center; gap: 3px; }
   .own .reactions { justify-content: end; }
   .reactions button { font-size: 11px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 12px; color: var(--quiet); padding: 2px 7px; }
-  .reactions .mine { border-color: var(--accent); }
   footer { padding: 14px 20px 18px; position: relative; }
   footer p { color: var(--dim); font-size: 12.5px; margin: 0 0 9px; text-align: center; }
   .down { position: absolute; right: 23px; bottom: calc(100% + 4px); background: var(--panel); padding: 0; border-radius: 50%; }
@@ -546,4 +606,27 @@
     .transcript { padding: 0 10px 8px; }
     .content { max-width: calc(100% - 92px); }
   }
+  /* iPhone: a navigation bar (Back, face and title, More) and 16 pt side margins. */
+  :global(.phone) .heading { padding: 0 6px 0 2px; gap: 2px; min-height: 56px; }
+  :global(.phone) .heading .back { padding: 0; min-width: 40px; color: var(--ink); }
+  :global(.phone) .who { gap: 10px; min-height: 44px; padding: 0 4px; }
+  :global(.phone) .who strong { font-size: 1.0625rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
+  :global(.phone) .who small { font-size: .8125rem; line-height: 1.3; }
+  :global(.phone) .heading > .icon:last-child { color: var(--ink); }
+  :global(.phone) .find { padding: 0 6px 0 16px; min-height: 48px; }
+  :global(.phone) .transcript { padding: 0 16px 8px; }
+  :global(.phone) footer { padding: 8px 16px 10px; }
+  :global(.phone) .down { right: 16px; width: 44px; height: 44px; }
+  :global(.phone) .reactions { gap: 6px; }
+  :global(.phone) .reactions button { min-height: 30px; padding: 0 10px; border-radius: 15px; }
+  /* A reaction you've given: tinted and outlined, so it reads at a glance. */
+  .reactions button.mine { background: color-mix(in oklab, var(--accent) 26%, transparent);
+    border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .sheet { display: grid; margin: -8px -12px 0; }
+  .sheet .action { justify-content: flex-start; gap: 14px; width: 100%; min-height: 52px; padding: 0 12px;
+    border: none; border-radius: 0; background: none; color: var(--ink); font-size: 15px; font-weight: 500; text-align: left; }
+  .sheet .action + .action { border-top: 1px solid var(--divider); }
+  .sheet .action :global(svg) { flex: none; color: var(--quiet); }
+  .sheet em { margin-left: auto; font-style: normal; color: var(--dim); }
+  .sheet .action[aria-pressed=true] em { color: var(--accent); }
 </style>

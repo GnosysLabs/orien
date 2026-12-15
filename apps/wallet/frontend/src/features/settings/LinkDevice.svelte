@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { Label } from '../../labels.ts';
+  import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import { onDestroy } from 'svelte';
   import { settingsProblem, type Pairing, type SettingsService } from '../../services/settings.ts';
@@ -50,7 +52,7 @@
 
 {#if sent}
   <h3 role="status">{t('Sent')} · {sent}</h3>
-  <p>{t('Finish setup on your new device. The originals remain on this computer.')}</p>
+  <p>{phone ? t('Finish setup on your new device. The originals remain on this iPhone.' as Label) : t('Finish setup on your new device. The originals remain on this computer.')}</p>
   <button class="action" onclick={reset}>{t('Done')}</button>
 {:else}
   <form onsubmit={submit}>
@@ -91,4 +93,6 @@
   b { color: var(--ink); font-weight: 560; }
   label { display: grid; gap: 6px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  :global(.phone) .buttons .action { flex: 1 1 100%; justify-content: center; }
+  :global(.phone) .emoji { text-align: center; }
 </style>

@@ -7,6 +7,8 @@
   import { formatAmount } from '../../services/amount.ts';
   import { display } from '../../preferences.svelte.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import { named } from '../looks/looks.ts';
+  import { lookOf } from '../looks/known.svelte.ts';
   import { describe, displayedAmount, shortName, type Row } from './activity.ts';
 
   let { entry, clock, unit, selected, select }: {
@@ -18,6 +20,8 @@
   const row = $derived(describe(entry));
   const party = $derived(entry.kind === 'fees' ? entry.name : shortName(entry));
   const received = $derived(entry.direction === 'received');
+  // A known Orien account's name colour and font, from the Rays shop.
+  const look = $derived(entry.avatar && !entry.avatar.kind && entry.avatar.look !== null ? lookOf({ id: entry.avatar.id, name: entry.avatar.name }) : undefined);
   const date = $derived(new Date(entry.time * 1000));
   const label = $derived(party || t(row.title));
   const type = $derived(party ? t(row.title) : entry.kind === 'mining' ? t('Hourly payout') : t(row.subtitle));
@@ -35,7 +39,7 @@
         {:else}<ArrowUpRight size={16}/>{/if}
       </span>
     {/if}
-    <strong>{label}</strong>
+    <strong use:named={look}>{label}</strong>
   </span>
   <span class="type">{type}</span>
   <time datetime={date.toISOString()}>{clock.format(date)}</time>

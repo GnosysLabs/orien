@@ -2,9 +2,10 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { display } from '../../preferences.svelte.ts';
   import type { Label } from '../../labels.ts';
+  import { phone } from '../../platform.ts';
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
-  const { t } = display();
+  const { t, settings } = display();
 
   // Paths use the same labels as the controls. Keep the selected guide, not
   // its translated text, so changing languages also updates an open guide.
@@ -77,9 +78,35 @@
       'To find something, type an address, a name or a checkpoint number in the search box.',
     ] },
   ];
+  // iPhone: no Exchange or mining on the phone, pages under More, taps not
+  // clicks. Translations keep their desktop wording until they're updated.
+  const desktopOnly: Label[] = ['Exchanges', 'Mine ORN'];
+  const underMore: Label[] = ['Mining', 'Staking', 'Settings'];
+  const taps: Partial<Record<Label, string>> = {
+    'Under <b>To</b>, type a name or address, pick someone under <b>Recents</b>, or click <b>Paste</b>.':
+      'Under <b>To</b>, type a name or address, pick someone under <b>Recents</b>, or tap <b>Paste</b>.',
+    'Type the amount, or click <b>Max</b> to send all you can after the fee.': 'Type the amount, or tap <b>Max</b> to send all you can after the fee.',
+    'Show the QR code to the person paying you, or click <b>Copy address</b> and send it to them.':
+      'Show the QR code to the person paying you, or tap <b>Copy address</b> and send it to them.',
+    'Click the wallet name at the top of the sidebar.': 'Tap the wallet name at the top of the Wallet screen.',
+    'Create or restore a wallet, or edit its name and icon. Forgetting a wallet leaves its file on this computer.':
+      'Create or restore a wallet, or edit its name and icon. Forgetting a wallet leaves its file on this iPhone.',
+    'In <b>Your rigs</b>, click <b>Add a rig</b>. It shows your pairing code and the command to run.':
+      'In <b>Your rigs</b>, tap <b>Add a rig</b>. It shows your pairing code and the command to run.',
+    'Under a post you like, click <b>Tip</b>.': 'Under a post you like, tap <b>Tip</b>.',
+    'Below them, click <b>Checkpoints</b>, <b>Top wallets</b> or <b>Validators</b>, and click any row to open it.':
+      'Below them, tap <b>Checkpoints</b>, <b>Top wallets</b> or <b>Validators</b>, and tap any row to open it.',
+  };
+  const shown = $derived(!phone ? guides : guides.filter(g => !desktopOnly.includes(g.title)).map(g => ({
+    ...g,
+    note: g.note === 'Quit Wallet 1.x before sending from 2.0.' ? undefined : g.note,
+    steps: g.steps.filter(step => step !== 'Enter sends a message. Shift+Enter starts a new line.')
+      .map(step => Array.isArray(step) && underMore.includes(step[0]!) ? ['More' as Label, ...step] : step),
+  })));
+  const text = (step: Label) => phone && settings.language.startsWith('en') && taps[step] || t(step);
   let chosen = $state<Guide>();
   $effect(() => { if (!open) chosen = undefined; });
-  const groups = [...new Set(guides.map(g => g.group))];
+  const groups = $derived([...new Set(shown.map(g => g.group))]);
 </script>
 
 {#if chosen && open}
@@ -90,7 +117,7 @@
         {#if Array.isArray(step)}
           <b>{step.map(t).join(' → ')}</b>
         {:else}
-          {#each t(step).split(/<\/?b>/) as part, i}{#if i % 2}<b>{part}</b>{:else}{part}{/if}{/each}
+          {#each text(step).split(/<\/?b>/) as part, i}{#if i % 2}<b>{part}</b>{:else}{part}{/if}{/each}
         {/if}
       </li>
     {/each}
@@ -100,7 +127,7 @@
   {#each groups as group}
     <h4>{t(group)}</h4>
     <div class="group">
-      {#each guides.filter(g => g.group === group) as g}
+      {#each shown.filter(g => g.group === group) as g}
         <button class="row" onclick={() => { chosen = g; open = true; }}><span>{t(g.title)}</span><ChevronRight size={15}/></button>
       {/each}
     </div>

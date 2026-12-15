@@ -172,4 +172,12 @@
   .privacy { max-width: 280px; }
   .go { display: flex; align-items: center; gap: 12px; }
   @media (max-width: 720px) { .socials { grid-template-columns: 1fr; } }
+  /* iPhone: the picture sits on the banner's edge, as on the profile page;
+     the menu and the main button run the full width. */
+  :global(.phone) .faces { gap: 0 14px; margin-bottom: 20px; }
+  :global(.phone) .face { margin-top: -38px; margin-left: 12px; }
+  :global(.phone) .remove { align-self: start; margin-top: 8px; min-height: 36px; }
+  :global(.phone) .privacy { max-width: none; }
+  :global(.phone) .go { flex-direction: column; align-items: stretch; gap: 8px; text-align: center; }
+  :global(.phone) .go .action { justify-content: center; }
 </style>

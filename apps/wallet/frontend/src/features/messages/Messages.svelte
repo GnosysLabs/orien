@@ -13,6 +13,7 @@
   import Chats from './Chats.svelte';
   import Conversation from './Conversation.svelte';
   import Options from './Options.svelte';
+  import { phone } from '../../platform.ts';
   import HoverCard from '../community/HoverCard.svelte';
   import Dialog from '../community/Dialog.svelte';
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
@@ -471,7 +472,8 @@
 
 <svelte:window bind:innerWidth={width}/>
 <div class="messages">
-  <header data-tauri-drag-region>
+  <!-- iPhone: inside a conversation its own bar is the navigation bar. -->
+  <header data-tauri-drag-region hidden={phone && narrow && !!selected}>
     {@render menu()}
     <h1><MessageCircle size={17}/>{t('Messages')}</h1>
     <div class="drag" data-tauri-drag-region></div>
@@ -496,6 +498,7 @@
         {#key key}
           <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} you={inbox.room.you} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
             thinking={key === 'room' && !!botWait} translated={threadTranslation} {send} {narrow} back={() => choose()}
+            {translating} translate={toggleTranslation}
             open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else panel = value; }}
             muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}
             older={() => loadThread(true)} bind:draft={drafts[key]!} reload={id => changed(false, undefined, id)}/>
@@ -525,6 +528,7 @@
 <style>
   .messages { height: 100%; display: flex; flex-direction: column; }
   header, h1, .warning { display: flex; align-items: center; gap: 10px; }
+  header[hidden] { display: none; }
   header { min-height: 50px; padding: 0 20px 0 var(--traffic, 26px); border-bottom: 1px solid var(--stroke); }
   .drag { flex: 1; align-self: stretch; }
   h1 { font-size: 13px; font-weight: 540; }

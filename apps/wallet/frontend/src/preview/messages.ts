@@ -25,6 +25,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     message(people[3]!, 76, 'Congrats! How long did you leave it running?'),
     message(me, 72, 'A couple of hours on the Mac mini.'),
     message(people[0]!, 4, 'Nice. I’m going to try mine after work.'),
+    message(people[1]!, 3, 'Thats true 🦉'),
+    message(people[0]!, 3, 'Haha yes'),
+    message(people[0]!, 3, 'And a second short one right after'),
     { ...message(people[1]!, 2, 'For anyone new: https://orien.network/try/'), link: ogLink },
     { ...message(people[3]!, 1, ''), gif: tallGif },
     { ...message(me, 1, ''), gif: squareGif },
@@ -56,7 +59,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const last = message(people[4]!, 45, 'The build is ready to try.');
   const group = { id: 2, name: 'Weekend projects', count: 4, last, updated: last.created, unread: true };
   inbox.groups.push(group);
-  threads.set('group:2', { group: { ...group, admin: true, max: 50 }, members: [me, ...people.slice(2, 5)], me: me.id, messages: [message(me, 322, 'How’s the game coming along?'),
+  // As the server does: group members come without their looks.
+  threads.set('group:2', { group: { ...group, admin: true, max: 50 }, members: [me, ...people.slice(2, 5)].map(({ look: _, ...member }) => member), me: me.id, messages: [message(me, 322, 'How’s the game coming along?'),
     { ...message(people[3]!, 60, 'Notes from today: https://explorer.orien.network/'), link: { url: 'https://explorer.orien.network/', site: 'Orien Explorer',
       title: 'Orien Explorer', description: 'Browse checkpoints and validators.', image: { name: 'sample-4', width: 96, height: 96 } } }, last,
     pic(message(people[2]!, 40, 'Returning soon to Orien Wallet'), 'sample-5'),

@@ -8,7 +8,10 @@
   import { submitOnEnter, type Act, type Draft, type Message, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
   import { resetEdit, validDraft, type Panel } from './model.ts';
   import Avatar from './Avatar.svelte';
+  import { named } from '../looks/looks.ts';
+  import { lookOf } from '../looks/known.svelte.ts';
   import Picture from './Picture.svelte';
+  import { haptic, phone } from '../../platform.ts';
 
   let { active, draft = $bindable(), replyText, replyAuthor, viewer, client, picture, act, send, open, due }: {
     replyText?: string; replyAuthor?: Person;
@@ -169,16 +172,34 @@
     plus = false;
     open({ kind });
   }
+
+  // iPhone: + opens a tray of tiles in place of the keyboard, as Messages
+  // does; tapping + again, a tile or anywhere else closes it.
+  let shell = $state<HTMLDivElement>();
+  function togglePlus() {
+    plus = !plus;
+    if (!phone) return;
+    haptic();
+    if (plus) compose?.blur();
+  }
+  $effect(() => {
+    if (!phone || !plus) return;
+    const away = (event: PointerEvent) => {
+      if (!(event.target instanceof Node) || !shell?.contains(event.target)) plus = false;
+    };
+    window.addEventListener('pointerdown', away, true);
+    return () => window.removeEventListener('pointerdown', away, true);
+  });
 </script>
 
-<div class="composer">
+<div class="composer" bind:this={shell}>
   {#if draft.issue}<p role="alert">{draft.issue}</p>{/if}
   {#if draft.reply || draft.edit}
     <div class="quote">
       {#if !draft.edit && replyAuthor}
-        <Avatar name={replyAuthor.name} file={replyAuthor.picture} kind={replyAuthor.bot ? 'room' : 'direct'} load={picture} size={22}/>
+        <Avatar name={replyAuthor.name} id={replyAuthor.id} file={replyAuthor.picture} kind={replyAuthor.bot ? 'room' : 'direct'} look={replyAuthor.bot ? null : lookOf(replyAuthor)} load={picture} size={22}/>
       {/if}
-      <span title={replyText}>{#if draft.edit}<b>{t('Editing your message')}</b>{:else}{t('Replying to')} <b>{draft.reply!.author}</b>{/if}</span>
+      <span title={replyText}>{#if draft.edit}<b>{t('Editing your message')}</b>{:else}{t('Replying to')} <b use:named={replyAuthor && !replyAuthor.bot ? lookOf(replyAuthor) : undefined}>{draft.reply!.author}</b>{/if}</span>
       <button class="icon" disabled={draft.sending} aria-label={t('Cancel')} onclick={() => { if (draft.edit) resetEdit(draft); else draft.reply = undefined; }}><X size={14}/></button>
     </div>
   {/if}
@@ -197,7 +218,18 @@
       {#if picking}{t('Loading…')}{/if}
     </div>
   {/if}
-  {#if plus}
+  {#if plus && phone}
+    <div class="tray" role="group" aria-label={t('More')}>
+      <button onclick={() => { plus = false; file.click(); }}><span class="tile"><Photo size={25} strokeWidth={1.8}/></span>{t('Photos')}</button>
+      <button onclick={() => tool('gifs')}><span class="tile gif">GIF</span>GIF</button>
+      {#if room || active.chat.kind === 'direct'}
+        <button onclick={() => tool('gift')}><span class="tile"><span class="packet" aria-hidden="true"></span></span>{t('Red envelope')}</button>
+      {/if}
+      {#if room}
+        <button class:due onclick={() => tool('wheel')}><span class="tile" aria-hidden="true"><svg viewBox="-52 -52 104 104"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0 -40A40 40 0 0 1 34.64 -20Z" fill="#f2c94c"/><path d="M0 0L34.64 -20A40 40 0 0 1 34.64 20Z" fill="#e8404a"/><path d="M0 0L34.64 20A40 40 0 0 1 0 40Z" fill="#4f8cff"/><path d="M0 0L0 40A40 40 0 0 1 -34.64 20Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20A40 40 0 0 1 -34.64 -20Z" fill="#a66bff"/><path d="M0 0L-34.64 -20A40 40 0 0 1 0 -40Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="1.5"/></svg></span>{t('Lucky wheel')}</button>
+      {/if}
+    </div>
+  {:else if plus}
     <div class="options">
       <button class="action" onclick={() => file.click()}><Photo size={14}/>{t('Photos')}</button>
       <button class="action" onclick={() => tool('gifs')}>GIF</button>
@@ -209,7 +241,7 @@
     <div class="mentions">
       {#each choices as person, i}
         <button class:highlight={highlighted === i} onmousedown={event => event.preventDefault()} onclick={() => pick(person)}>
-          <Avatar name={person.name} file={person.picture} size={22} load={picture}/>@{person.name}{person.bot ? ' · Bot' : ''}
+          <Avatar name={person.name} id={person.id} file={person.picture} size={22} load={picture}/><span use:named={person.bot ? undefined : lookOf(person)}>@{person.name}</span>{person.bot ? ' · Bot' : ''}
         </button>
       {/each}
     </div>
@@ -218,8 +250,8 @@
     <input hidden bind:this={file} type="file" multiple accept="image/jpeg,image/png,image/webp"
       onchange={() => attach(Array.from(file.files ?? []))}/>
     {#if !draft.edit}
-      <button class="icon" class:due aria-label={t('More')} aria-expanded={plus} disabled={draft.sending || picking}
-        onclick={() => plus = !plus}><Plus size={17}/></button>
+      <button class="icon plus" class:due class:open={plus} aria-label={t('More')} aria-expanded={plus} disabled={draft.sending || picking}
+        onclick={togglePlus}><Plus size={phone ? 22 : 17}/></button>
     {/if}
     <textarea bind:this={compose} bind:value={draft.body} readonly={draft.sending} aria-label={t('Message')}
       placeholder={room ? t('Message everyone') : t('Message') + ' ' + active.name} rows="1"
@@ -262,4 +294,31 @@
   .send:disabled { color: var(--dim); background: var(--selected); opacity: 1; }
   .editor small { line-height: 30px; color: var(--dim); }
   .editor .over { color: var(--ink); }
+  /* iPhone: the lucky wheel's dot is a badge on the + button, not a stray dot beside it. */
+  :global(.phone) .editor > .icon { position: relative; color: var(--quiet); }
+  :global(.phone) .editor > .icon.due::after { position: absolute; top: 9px; right: 8px; width: 8px; height: 8px; background: #ff3b30; box-shadow: 0 0 0 2px var(--panel); }
+  /* iPhone: the box lights up only while typing, not when + is tapped. */
+  :global(.phone) .editor:focus-within:not(:has(textarea:focus)) { border-color: var(--stroke); }
+  :global(.phone) .editor { padding: 4px 5px 4px 2px; border-radius: 22px; }
+  :global(.phone) .editor textarea { padding: 10px 0; }
+  :global(.phone) .send { width: 34px; height: 34px; margin: 0 0 5px; }
+  :global(.phone) .options { gap: 8px; }
+  /* iPhone: + turns into × while the tray is open. */
+  :global(.phone) .plus :global(svg) { transition: transform .2s ease; }
+  :global(.phone) .plus.open :global(svg) { transform: rotate(45deg); }
+  :global(.phone) .plus.open.due::after { display: none; }
+  :global(.phone) .editor > .plus { background: none; }
+  /* The tray: one row of tiles with their names, edge to edge above the box. */
+  .tray { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px 0 14px; }
+  .tray button { display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; padding: 4px 2px;
+    font-size: .75rem; font-weight: 500; color: var(--quiet); position: relative; }
+  .tray button:active { opacity: .6; }
+  .tile { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 17px; background: var(--surface);
+    border: 1px solid var(--stroke); color: var(--ink); }
+  .tile svg { width: 34px; height: 34px; }
+  .gif { font-size: .9375rem; font-weight: 750; letter-spacing: .02em; }
+  .packet { width: 26px; height: 32px; border-radius: 4px; box-shadow: 0 2px 6px #0005;
+    background: radial-gradient(circle at 50% 42%, #ffdb87 4px, #c9952f 4.5px, transparent 5px), linear-gradient(170deg, #eb4635 38%, #b50f21 39%); }
+  .tray .due::after { content: ''; position: absolute; top: 2px; left: calc(50% + 22px); width: 10px; height: 10px; border-radius: 50%;
+    background: #ff3b30; box-shadow: 0 0 0 2px var(--background); }
 </style>

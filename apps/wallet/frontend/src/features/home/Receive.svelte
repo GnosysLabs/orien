@@ -129,6 +129,7 @@
   img { background: white; border-radius: 9px; max-width: 100%; height: auto; }
   code { font: 12.25px/1.7 ui-monospace, Menlo, monospace; color: var(--quiet); letter-spacing: 0; width: min(32ch, 100%); word-break: break-all; text-align: center; user-select: all; -webkit-user-select: all; }
   button { width: 100%; min-height: 36px; background: var(--ink); color: var(--background); font-weight: 545; }
+  :global(.phone) button { min-height: 46px; border-radius: 10px; font-weight: 600; }
   button.action:enabled:hover { background: var(--quiet); color: var(--background); }
   button.secondary { background: none; color: var(--ink); margin-top: 8px; }
   button.secondary:enabled:hover { background: var(--surface); color: var(--ink); }

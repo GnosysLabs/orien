@@ -3,6 +3,8 @@
   import Compass from '@lucide/svelte/icons/compass';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import { phone } from '../../platform.ts';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
@@ -162,8 +164,9 @@
   <header data-tauri-drag-region>
     {@render menu()}
     {#if target}
-      <button class="icon" title={t('Back')} aria-label={t('Back')} onclick={back}><ArrowLeft size={16}/></button>
-      <button class="root" onclick={home}>{t('Explorer')}</button><ChevronRight size={13}/>
+      <button class="icon back" title={t('Back')} aria-label={t('Back')} onclick={back}>{#if phone}<ChevronLeft size={20}/>{:else}<ArrowLeft size={16}/>{/if}</button>
+      <!-- iPhone: Back and the page's name, as a navigation bar; no breadcrumb. -->
+      {#if !phone}<button class="root" onclick={home}>{t('Explorer')}</button><ChevronRight size={13}/>{/if}
       <strong title={target.kind === 'address' ? target.address : undefined}>
         {target.kind === 'checkpoint' ? '#' + target.epoch : wallets.get(target.address)?.text ?? shortAddress(target.address)}
       </strong>
@@ -222,7 +225,7 @@
 </div>
 
 <style>
-  .xp { height: 100%; display: grid; grid-template-rows: 50px minmax(0, 1fr); }
+  .xp { height: 100%; display: grid; grid-template-rows: 50px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
   header, h1, form, .warning { display: flex; align-items: center; gap: 9px; }
   header { border-bottom: 1px solid var(--stroke); padding: 0 20px 0 var(--traffic, 26px); color: var(--dim); }
   h1, strong, .root { font-size: 13px; font-weight: 540; color: var(--ink); }
@@ -236,17 +239,27 @@
   form:focus-within { border-color: var(--accent); }
   input, input:focus-visible { flex: 1; min-width: 0; outline: none; color: var(--ink); }
   kbd { font: 11px system-ui; white-space: nowrap; }
+  :global(.phone) kbd { display: none; }
   .results { position: absolute; top: calc(100% + 5px); left: 0; right: 0; background: var(--panel);
     border: 1px solid var(--stroke); border-radius: 8px; padding: 5px; z-index: 2; box-shadow: 0 10px 18px #0002; }
   .results button, .results p { display: flex; width: 100%; justify-content: space-between; padding: 9px; gap: 8px; }
   .results button { align-items: center; text-align: left; }
   .results strong { flex: 1; }
   .results button:hover { background: var(--selected); border-radius: 4px; }
-  main { display: flex; flex-direction: column; min-height: 0; margin-left: var(--inset, 0px); }
+  main { display: flex; flex-direction: column; min-height: 0; min-width: 0; margin-left: var(--inset, 0px); }
   /* Text keeps the gutter; dividing lines reach both edges. */
   .sheet { overflow: auto; --gutter: clamp(22px, 3vw, 54px); padding: 0 var(--gutter) 32px; }
   .warning { padding: 14px; justify-content: center; font-size: 13px; color: var(--dim); }
   @media (max-width: 940px) { header { gap: 5px; padding-right: 8px; } header > strong { display: none; } }
+  :global(.phone) header > strong { display: block; max-width: none; flex: 1; min-width: 0; font-size: 1.0625rem; font-weight: 600; letter-spacing: -.024em; }
+  :global(.phone) header > strong + .drag { display: none; }
+  :global(.phone) .back { margin-left: -12px; color: var(--ink); }
+  :global(.phone) .sheet { --gutter: 16px; }
+  :global(.phone) header { padding-right: 16px; }
+  :global(.phone) form { min-height: 36px; margin: 0 0 8px; border-radius: 10px; background: var(--surface); border-color: transparent; }
+  :global(.phone) form:focus-within { border-color: var(--accent); }
+  :global(.phone) .results { max-height: 50vh; overflow-y: auto; border-radius: 12px; }
+  :global(.phone) .results button { min-height: 44px; }
   @media (max-width: 660px) {
     .xp { grid-template-rows: 90px minmax(0, 1fr); }
     header { flex-wrap: wrap; padding-left: 10px; }

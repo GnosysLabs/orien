@@ -1,5 +1,6 @@
 <script lang="ts">
   import Avatar from '../messages/Avatar.svelte';
+  import { lookOf } from '../looks/known.svelte.ts';
   import Modal from '../../components/Modal.svelte';
   import Party from '../../components/Party.svelte';
   import Amount from '../../components/Amount.svelte';
@@ -91,7 +92,7 @@
 
 {#snippet recipient()}
   <Party role="To" {name} address={to}>
-    {#snippet avatar()}<Avatar name={name} file={post?.author?.picture ?? target.picture} load={f.picture} size={46}/>{/snippet}
+    {#snippet avatar()}<Avatar name={name} file={post?.author?.picture ?? target.picture} look={lookOf(post?.author ?? name)} load={f.picture} size={46}/>{/snippet}
   </Party>
 {/snippet}
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { Label } from '../../labels.ts';
+  import { phone } from '../../platform.ts';
   import type { Identity } from '../account/account.svelte.ts';
   import { useProfiles } from '../activity/profiles.ts';
   import Avatar from '../messages/Avatar.svelte';
@@ -240,7 +242,7 @@
     {:else if active && (mode === 'forget' || mode === 'unlink')}
       <div class="detail">
         {#if mode === 'forget'}
-          <p>{t('Remove this wallet from the list on this computer? Its file and Network link will stay in place. Make sure you have a backup.')}</p>
+          <p>{phone ? t('Remove this wallet from the list on this iPhone? Its file and Network link will stay in place. Make sure you have a backup.' as Label) : t('Remove this wallet from the list on this computer? Its file and Network link will stay in place. Make sure you have a backup.')}</p>
         {:else if links}
           {@const [before, after] = t('Remove this wallet from {0}’s profile? Your local wallet and funds stay in place. Linking again may require a new payment.').split('{0}')}
           <p>{before}<UserLabel person={{ name: links.name, picture }} load={loadPicture} label={'@' + links.name} size={22}/>{after}</p>
@@ -301,4 +303,9 @@
   dl { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
   dd { text-align: right; font-variant-numeric: tabular-nums; }
   dt:last-of-type, dd:last-of-type { font-weight: 560; color: var(--ink); }
+  /* iPhone: labels on one line, copy buttons in line with the address. */
+  :global(.phone) .address { grid-template-columns: 88px minmax(0, 1fr) 36px; }
+  :global(.phone) .address span { white-space: nowrap; }
+  :global(.phone) .address :global(button) { min-width: 36px; min-height: 36px; }
+  :global(.phone) .detail { padding: 14px 16px; }
 </style>

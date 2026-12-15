@@ -13,12 +13,14 @@
   import { display } from '../../preferences.svelte.ts';
   import { arrange, headlines, units, type Post } from '../../services/community.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import { lookOf } from '../looks/known.svelte.ts';
   import { named } from '../looks/looks.ts';
   import Sign from '../looks/Sign.svelte';
   import { feed } from './feed.svelte.ts';
   import Composer from './Composer.svelte';
   import Story from './Story.svelte';
   import Content from './Content.svelte';
+  import { phone } from '../../platform.ts';
 
   let { post }: { post: Post } = $props();
   const f = feed();
@@ -103,16 +105,16 @@
       <button class="icon" onclick={() => { if (f.verify()) thread.answer = thread.answer === p.id ? undefined : p.id; }}><Reply size={14}/>{t('Reply')}</button>
     {/if}
     {#if !p.mine && p.author?.tip_to}
-      <button class="icon" onclick={() => {
+      <button class="icon" aria-label={t('Tip')} title={t('Tip')} onclick={() => {
         if (p.author?.tip_to && f.verify(false)) f.dialog = { kind:'tip', post:p, name:p.author.name, to:p.author.tip_to };
-      }}><Coins size={15}/>{t('Tip')}</button>
+      }}><Coins size={15}/>{phone ? '' : t('Tip')}</button>
     {/if}
     {#if p.tips?.count}
       <span class="muted" title={p.tips.count + (p.tips.count === 1 ? ' tip' : ' tips')}>{units(p.tips.orn)} ORN · {p.tips.count} {p.tips.count === 1 ? 'tip' : 'tips'}</span>
     {/if}
     {#if p.rays}
-      <button class="line sun" onclick={() => f.rays?.active ? f.dialog = {kind:'rays'} : f.toast('Rays earned by the author')}>
-        <Ray size={14}/>+{p.rays} Rays
+      <button class="line sun" aria-label={'+' + p.rays + ' Rays'} onclick={() => f.rays?.active ? f.dialog = {kind:'rays'} : f.toast('Rays earned by the author')}>
+        <Ray size={14}/>+{p.rays}{phone ? '' : ' Rays'}
       </button>
     {/if}
     {#if !p.parent}
@@ -134,7 +136,7 @@
       <Repeat size={14}/> Reposted by
       {#each reposts as person}
         <button class="line" onclick={() => f.profile(person.name)}>
-          <Avatar name={person.name} file={person.picture} size={18} load={f.picture}/>{person.you || person.id === f.you?.id ? t('You') : person.name}
+          <Avatar name={person.name} id={person.id} file={person.picture} look={lookOf(person)} size={18} load={f.picture}/><span use:named={lookOf(person)}>{person.you || person.id === f.you?.id ? t('You') : person.name}</span>
         </button>
       {/each}
       {#if post.reposters && post.reposters.count > reposts.length}and {post.reposters.count - reposts.length} others{/if}
@@ -194,4 +196,17 @@
     .main, .thread, .comment .body { margin-left: 0; }
     .actions .icon { min-height: 32px; }
   }
+  /* iPhone: one tidy row of 44 pt targets; glyphs line up with the text edges. */
+  :global(.phone) article { padding: 16px 0 8px; }
+  :global(.phone) .heading > .icon:last-child { margin-right: -12px; }
+  :global(.phone) .actions { gap: 0; margin: 6px -12px 0 -12px; }
+  :global(.phone) .actions .icon { min-width: 40px; min-height: 44px; padding-inline: 10px; gap: 5px; }
+  :global(.phone) .actions .chip { min-height: 30px; padding-inline: 9px; margin-inline: 3px; }
+  /* A reaction you've given: tinted and outlined, so it reads at a glance. */
+  .actions .chip[aria-pressed="true"] { background: color-mix(in oklab, var(--accent) 26%, transparent);
+    border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  :global(.phone) .actions .sun { min-height: 44px; padding-inline: 8px; }
+  :global(.phone) .actions > .muted { padding-inline: 6px; }
+  :global(.phone) .comment .actions { margin-top: 2px; }
+  :global(.phone) .repost button { min-height: 32px; }
 </style>

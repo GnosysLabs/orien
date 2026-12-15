@@ -8,6 +8,7 @@
   import { display } from '../../preferences.svelte.ts';
   import { formatAmount } from '../../services/amount.ts';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
+  import { haptic, phone } from '../../platform.ts';
 
   let { snapshot, controls, close, trigger, slim }: {
     snapshot: Snapshot; controls: WalletControls; close: (focus: boolean) => void;
@@ -26,7 +27,21 @@
 
   function choose(address: string) {
     close(true);
-    if (address !== snapshot.overview.address) controls.choose(address);
+    if (address !== snapshot.overview.address) { haptic(); controls.choose(address); }
+  }
+
+  // iPhone: the sheet closes when swiped down from its top or an unscrolled list.
+  let swipe: number | undefined;
+  function swipeStart(event: TouchEvent) {
+    const list = menu.querySelector<HTMLElement>('.list');
+    const touch = event.touches[0];
+    swipe = touch && event.touches.length === 1 && !(list?.contains(event.target as Node) && list.scrollTop > 0)
+      ? touch.clientY : undefined;
+  }
+  function swipeEnd(event: TouchEvent) {
+    const touch = event.changedTouches[0];
+    if (swipe !== undefined && touch && touch.clientY - swipe > 70) close(false);
+    swipe = undefined;
   }
 
   function outside(event: Event) {
@@ -55,7 +70,8 @@
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('focusin', outside, true);
     document.addEventListener('keydown', keyboard, true);
-    menu.querySelector<HTMLElement>('input, button[aria-current="true"]')?.focus({ preventScroll: true });
+    // On the iPhone, focusing the search would raise the keyboard.
+    if (!phone) menu.querySelector<HTMLElement>('input, button[aria-current="true"]')?.focus({ preventScroll: true });
     if (wallets.length > 1) {
       loading = true;
       void controls.balances().then(result => { if (active) balances = result; })
@@ -70,7 +86,10 @@
   });
 </script>
 
-<div class="menu" class:slim bind:this={menu} role="dialog" aria-label={t('Your wallets')}>
+{#if phone}<div class="scrim" aria-hidden="true"></div>{/if}
+<div class="menu" class:slim class:phone bind:this={menu} role="dialog" tabindex="-1" aria-label={t('Your wallets')}
+  ontouchstart={phone ? swipeStart : undefined} ontouchend={phone ? swipeEnd : undefined}>
+  {#if phone}<div class="grabber" aria-hidden="true"></div>{/if}
   <h2>{t('Your wallets')} <span>{wallets.length}</span></h2>
   {#if wallets.length > 4}
     <label>
@@ -114,6 +133,17 @@
     max-height: calc(100vh - 124px); display: flex; flex-direction: column;
   }
   .slim { top: 10px; left: 64px; }
+  /* iPhone: a sheet from the bottom, above the tab bar's place. */
+  .phone {
+    position: fixed; inset: auto 0 0; width: auto; top: auto; z-index: 31;
+    max-height: 72dvh; padding: 8px 8px calc(10px + env(safe-area-inset-bottom));
+    border-radius: 14px 14px 0 0; border-width: 1px 0 0; box-shadow: 0 -10px 40px #0006;
+  }
+  .phone button { min-height: 52px; }
+  .phone .footer { margin-inline: -8px; padding-inline: 8px; }
+  /* The sheet's grabber, as on iOS sheets: swipe down to close. */
+  .grabber { flex: none; width: 36px; height: 5px; border-radius: 3px; background: var(--stroke); margin: 0 auto 4px; }
+  .scrim { position: fixed; inset: 0; z-index: 30; background: #0007; }
   h2, label { display: flex; gap: 9px; align-items: center; font-size: 12.5px; }
   h2 { font-weight: 530; padding: 9px 11px 14px; }
   h2 span { color: var(--dim); margin-left: auto; font-weight: 430; }

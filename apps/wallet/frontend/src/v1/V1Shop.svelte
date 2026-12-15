@@ -1,0 +1,188 @@
+<script lang="ts">
+  // The Rays shop, exactly as Wallet 2.0 draws it, hosted inside the 1.x
+  // iPhone app. The old app supplies the Market session and wallet commands;
+  // this wrapper adapts them to the shop's small client interface.
+  import { onDestroy, onMount } from 'svelte';
+  import { Display, setDisplay } from '../preferences.svelte';
+  import { FeedMemory, FeedState, setFeed } from '../features/community/feed.svelte';
+  import Shop from '../features/community/Shop.svelte';
+  import { setupRobots } from '../services/robots';
+  import type { CommunityClient, CommunityRequest, Look, Person, Results } from '../services/community';
+
+  let { gift = undefined, language = 'en', close }: {
+    gift?: Person;
+    language?: string;
+    close: (worn: Look | null) => void;
+  } = $props();
+
+  const display = new Display({ language });
+  setDisplay(display);
+  onDestroy(setupRobots());
+  const { t } = display;
+  const invoke = (cmd: string, args?: object) => (globalThis as any).__TAURI__.core.invoke(cmd, args);
+  const raw = async (method: string, path: string, body: unknown = null) => {
+    try { return await invoke('market_call', { method, path, body }); }
+    catch (e) {
+      const text = String(e);
+      if (/sign in|signin/i.test(text)) throw 'signed-out';
+      if (/not found|gone|closed/i.test(text)) throw 'not-found';
+      throw e;
+    }
+  };
+  const client: CommunityClient = {
+    async request<R extends CommunityRequest>(_viewer: number | null, request: R): Promise<Results[R['kind']]> {
+      const answer = await (async () => {
+        switch (request.kind) {
+          case 'board': return raw('GET', '/community/board');
+          case 'shop': return raw('GET', '/me/shop');
+          case 'rays': return raw('GET', '/me/rays');
+          case 'profile': return raw('GET', `/users/${encodeURIComponent(request.name)}`);
+          case 'gift_for': return raw('GET', `/me/shop/gift/${request.id}`);
+          case 'buy': return raw('POST', '/me/shop/buy', { item: request.item, to: request.to });
+          case 'wear': return raw('POST', '/me/shop/wear', { slot: request.slot, item: request.item });
+          case 'shop_order': return raw('POST', '/me/shop/orn', { items: request.items, to: request.to, from: request.from, seq: request.seq });
+          case 'shop_paid': return raw('POST', `/me/shop/orn/${request.id}`, {});
+          case 'cash_out': return raw('POST', '/me/rays/cashout', { rays: request.rays });
+          default: throw 'This part of the shop is not available in this app.';
+        }
+      })();
+      return answer as Results[R['kind']];
+    },
+    picture: async (name: string) => (await invoke('market_image', { name })) || '',
+    refreshAfterTip: () => { void refreshWallet(); },
+  };
+
+  let wallet = $state<any>();
+  const feed = new FeedState(client, new FeedMemory(), {
+    message: () => {}, explorer: () => {},
+    tip: () => wallet,
+  }, language);
+  feed.say = display.format;
+  setFeed(feed);
+
+  // The old app's quote and send commands, in the shape ShopPay expects.
+  async function refreshWallet() {
+    try {
+      const o = await invoke('overview_now');
+      wallet = {
+        owner: o.address,
+        name: t('Wallet'),
+        balance: o.balance,
+        biometric: o.biometric,
+        state: { approval: 'device', sequence: String(o.payments), blocked: null, pending: null },
+        payments: {
+          quote: async (amount: string) => invoke('quote', { amount }),
+          submit: async (owner: string, review: any) => {
+            let password: string | null = null;
+            if (wallet?.biometric) {
+              try { await invoke('biometric_unlock'); } catch { /* Ask below. */ }
+            }
+            let sent;
+            try { sent = await invoke('send_payment_at', { to: review.to, amount: review.amount, at: Number(review.sequence), password }); }
+            catch (e) {
+              if (String(e) !== 'password: needed') throw e;
+              password = await askPassword();
+              if (password === null) throw 'Payment cancelled.';
+              sent = await invoke('send_payment_at', { to: review.to, amount: review.amount, at: Number(review.sequence), password });
+            }
+            if (sent.earlier || sent.seq !== Number(review.sequence) || sent.to !== review.to || sent.amount_text !== review.amount) {
+              throw 'An earlier payment finished first. Check Activity before paying again.';
+            }
+            return { to: sent.to, amount: sent.amount_text, fee: sent.fee_text, reference: `${owner}/${sent.seq}` };
+          },
+        },
+      };
+    } catch { wallet = undefined; }
+  }
+
+  let asking = $state(false);
+  let password = $state('');
+  let answer: ((value: string | null) => void) | undefined;
+  function askPassword() {
+    password = '';
+    asking = true;
+    return new Promise<string | null>(resolve => { answer = resolve; });
+  }
+  function finishPassword(value: string | null) {
+    asking = false;
+    answer?.(value);
+    answer = undefined;
+  }
+
+  // The shop shows raw server words, not 2.0's error codes.
+  feed.loadShop = async () => {
+    feed.shopIssue = '';
+    try { feed.shop = await feed.call({ kind: 'shop' }); }
+    catch (e) { feed.shopIssue = typeof e === 'string' && /\s/.test(e) ? e : t('The shop isn’t open on Orien Network yet. Try again in a moment.'); }
+  };
+
+  onMount(async () => {
+    await refreshWallet();
+    try {
+      const board = await feed.call({ kind: 'board' });
+      feed.board = board;
+      feed.memory.viewer = board.you?.id ?? null;
+      if (gift) feed.shopping = { gift };
+      await feed.loadShop();
+    } catch (e) {
+      feed.shopIssue = typeof e === 'string' && /\s/.test(e) ? e : 'Sign in to Orien Network to open the shop.';
+    }
+  });
+  onDestroy(() => feed.dispose());
+
+  function done() { close(feed.shop?.worn ?? null); }
+</script>
+
+<div class="v1-shop phone" role="dialog" aria-modal="true" aria-label={t('Rays shop')}>
+  <header>
+    <button class="back" onclick={done} aria-label={t('Back')}>‹</button>
+    <h1>{t('Rays shop')}</h1>
+    <span class="balance-space"></span>
+  </header>
+  <Shop narrow phoneLayout />
+  {#if feed.status}<div class="toast" role="status">{feed.status}</div>{/if}
+  {#if feed.issue}<div class="toast issue" role="alert">{feed.issue}</div>{/if}
+  {#if asking}
+    <div class="ask-veil">
+      <form class="ask-card" onsubmit={(e) => { e.preventDefault(); finishPassword(password); }}>
+        <h2>{t('Wallet password')}</h2>
+        <p>Type your wallet password to pay for this order.</p>
+        <input type="password" autocomplete="current-password" bind:value={password} autofocus />
+        <div>
+          <button type="button" onclick={() => finishPassword(null)}>{t('Cancel')}</button>
+          <button class="primary" type="submit">Pay</button>
+        </div>
+      </form>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .v1-shop {
+    /* Wallet 1.x's tokens (--ink, --dim, --field, --good, --bad, --accent come straight
+       from the page), under the names the shop expects. A name set to itself is
+       invalid CSS, so only the renamed ones are listed. */
+    --background: var(--ground); --panel: var(--surface);
+    --quiet: var(--faint); --muted: var(--faint);
+    --stroke: var(--line); --divider: var(--line); --selected: var(--surface-hover);
+    --shop-safe: env(safe-area-inset-bottom);
+    position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column;
+    background: var(--ground); color: var(--ink); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  header { flex: none; display: flex; align-items: center; gap: 4px; min-height: 44px; padding: env(safe-area-inset-top) 6px 0; border-bottom: 1px solid var(--line); }
+  header h1 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; text-align: center; }
+  .balance-space { width: 44px; flex: none; }
+  header button { width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: var(--ink); font-size: 32px; line-height: 1; padding-bottom: 4px; }
+  header button:active { background: var(--surface-hover); }
+  .v1-shop :global(.shop) { flex: 1; min-height: 0; }
+  .toast { position: absolute; left: 16px; right: 16px; top: calc(52px + env(safe-area-inset-top)); z-index: 30; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px #0006; }
+  .toast.issue { color: var(--bad); }
+  .ask-veil { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px; background: #0008; }
+  .ask-card { width: min(360px, 100%); padding: 20px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+  .ask-card h2 { margin: 0 0 8px; font-size: 19px; }
+  .ask-card p { margin: 0 0 16px; color: var(--dim); }
+  .ask-card input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; }
+  .ask-card div { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+  .ask-card button { min-height: 42px; padding: 0 16px; border: 1px solid var(--line); border-radius: 11px; background: none; color: var(--ink); font: inherit; }
+  .ask-card button.primary { background: var(--accent); color: var(--ground); border-color: transparent; }
+</style>

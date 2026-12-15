@@ -8,6 +8,8 @@
   // Owned gathers what's yours by slot, with a plain choice first to take one off.
   import Gift from '@lucide/svelte/icons/gift';
   import X from '@lucide/svelte/icons/x';
+  import Maximize from '@lucide/svelte/icons/maximize-2';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Ray from '../../components/Ray.svelte';
   import Mark from '../../components/Mark.svelte';
   import { ornText } from '../../components/format.ts';
@@ -25,8 +27,10 @@
   import { chime } from './rewards.ts';
   import ShopPay from './ShopPay.svelte';
   import { ornIssue } from './shopPay.ts';
+  import { haptic, phone } from '../../platform.ts';
+  import { tick } from 'svelte';
 
-  let { narrow = false }: { narrow?: boolean } = $props();
+  let { narrow = false, phoneLayout = phone }: { narrow?: boolean; phoneLayout?: boolean } = $props();
   const f = feed();
   const { t, tr, format, join, lookName, settings } = display();
   const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
@@ -34,6 +38,16 @@
   const now = $derived(new Intl.RelativeTimeFormat(settings.language, { numeric: 'auto', style: 'short' }).format(0, 'second'));
 
   const OWNED = 'Owned';
+  // iPhone: the preview stays pinned above the catalogue, a buy bar sits
+  // below it, and the full preview and checkout open as a sheet.
+  let scroller = $state<HTMLElement>();
+  let sheet = $state(false);
+  function go(label: string) {
+    if (tab === label) return;
+    tab = label;
+    haptic('select');
+    void tick().then(() => scroller?.scrollTo({ top: 0 }));
+  }
   let tab = $state('All');
   // What is being tried on, by slot: an item, or null for nothing there.
   let trying = $state<Partial<Record<Slot, string | null>>>({});
@@ -118,8 +132,23 @@
   const ornOff = $derived(ornIssue(shop, wallet, cost));
   const payWith = $derived(method ?? ((short || blocked) && !ornOff ? 'orn' : 'rays'));
   const choosing = $derived(!!shop && !shop.free && buying.length > 0);
+  const unit = $derived(choosing && payWith === 'orn' ? 'ORN' : 'Rays');
+  const canAct = $derived(changes.length > 0 && (!gift || buying.length > 0));
+  const locked = $derived(!shop || f.pending.shop || !!paying || (unit === 'ORN' ? !!ornOff : !!short || blocked));
+  const label = $derived(f.pending.shop ? t('Loading…')
+    : gift ? (shop?.free ? t('Send as a gift · Free') : format(unit === 'ORN' ? 'Send as a gift · {0} ORN' : 'Send as a gift · {0} Rays', numbers.format(cost)))
+    : buying.length ? (shop?.free ? t('Wear these') : format(unit === 'ORN' ? 'Buy and wear · {0} ORN' : 'Buy and wear · {0} Rays', numbers.format(cost)))
+    : changes.every(c => !c.id) ? t('Take off') : t('Wear these'));
+  // The buy bar's two lines: what is picked, and what it is paid from.
+  const summary = $derived(changes.length === 1 ? (changes[0]!.id ? itemName(changes[0]!.id!) : plain[changes[0]!.slot]) : format('{0} items', changes.length));
+  const paidFrom = $derived(!choosing || !shop ? changes.map(c => lookName(slotName[c.slot])).join(' · ')
+    : blocked ? t('Can’t use Rays now')
+    : payWith === 'orn' ? (ornOff ? t('Not available') : wallet?.name ? format('from {0}', wallet.name) : t('from this wallet'))
+    : short ? format('{0} more needed', short) : format('{0} ready', numbers.format(shop.balance)));
+  const paidBad = $derived(choosing && (blocked || (payWith === 'orn' ? !!ornOff : !!short)));
 
   function pick(item: Item) {
+    haptic('select');
     const now = look[item.slot] ?? null;
     if (now === item.id) {
       // Clicking what's on: back to what was worn, or off when that was it.
@@ -129,6 +158,7 @@
   }
   /** Owned's plain choice: nothing in that slot, or back to what's worn when clicked again. */
   function bare(slot: Slot) {
+    haptic('select');
     if (base?.[slot] && (look[slot] ?? null) !== null) trying[slot] = null;
     else delete trying[slot];
   }
@@ -148,6 +178,7 @@
     const to = gift;
     if (items.length && payWith === 'orn') {
       if (ornOff) return;
+      sheet = false;
       paying = { items: catalog.filter(i => items.includes(i.id)), gift: to, wearing };
       return;
     }
@@ -157,6 +188,8 @@
     }
     if (!gift && wearing.length && !(await f.wear(wearing))) return;
     trying = {};
+    sheet = false;
+    haptic('success');
     if (items.length) {
       party++;
       chime(f.sound);
@@ -177,6 +210,7 @@
     }
     if (!to && plan.wearing.length) await f.wear(plan.wearing);
     trying = {};
+    haptic('success');
     party++;
     chime(f.sound);
     const missed = plan.items.length - order.given.length;
@@ -202,6 +236,267 @@
   function stopGift() { f.shopping = {}; trying = {}; }
 </script>
 
+<!-- What you'd look like, as a post, a chat message and a mini profile. -->
+{#snippet stage()}
+  {#if who}
+    {@const bubble = bubbleOf(look)}
+    {@const sign = emblemOf(look)}
+    {@const effect = effectOf(look)}
+    {#key party}
+      <div class="stage" class:party={party > 0}>
+        <section class="post">
+          <div class="line">
+            <Avatar name={who.name} file={who.picture} {look} load={f.picture} size={35}/>
+            <span class="name signed"><span class="crop" use:named={look}>{who.name}</span><Sign {look} size={16}/></span>
+            <time class="muted">{now}</time>
+          </div>
+          <p>{t('Seven days of mining without missing a checkpoint. ☀️')}</p>
+        </section>
+        <section class="chat">
+          <Avatar name={who.name} file={who.picture} {look} load={f.picture} size={28}/>
+          <div>
+            <div class="byline"><span use:named={look}>{who.name}</span><Sign {look}/></div>
+            <div class="bubble {bubble?.class ?? ''}" style={bubble?.style}>{#if bubble?.rain}<Rain cell={10} under/>{/if}{t('gm everyone, look what I found in the shop')}</div>
+          </div>
+        </section>
+        <section class="mini">
+          {#if effect}<Effect item={effect}/>{/if}
+          <div class="cover">{#if who.banner}<Picture file={who.banner} load={f.picture}/>{/if}</div>
+          <div class="face look-seat"><Avatar name={who.name} file={who.picture} {look} load={f.picture} size={58}/></div>
+          <h2><span use:named={look}>{who.name}</span>{#if sign}<Emblem item={sign} size={20}/>{/if}</h2>
+          {#if sign}<small>{lookName(sign.label)}{sign.dates ? ' · ' + dates(sign) : ''}</small>{/if}
+        </section>
+        {#if party}<div class="burst" aria-hidden="true">{#each Array(10) as _, i}<i style:--a="{i * 36}deg"><Ray size={14}/></i>{/each}</div>{/if}
+      </div>
+    {/key}
+  {/if}
+{/snippet}
+
+<!-- The changes, how to pay, and the button. -->
+{#snippet checkout()}
+  <div class="checkout">
+    {#each changes as change (change.slot)}
+      {@const item = change.id ? byId.get(change.id) : undefined}
+      <div class="change">
+        <span class="slot">{lookName(slotName[change.slot])}</span>
+        <span class="grow crop">{item ? lookName(item.label) : plain[change.slot]}</span>
+        <span class="muted">{!item ? t('Take off') : owns(item.id) ? (gift ? t('They have this') : t('Owned')) : shop?.free ? t('Free')
+          : format(payWith === 'orn' ? '{0} ORN' : '{0} Rays', priceOf(item.id))}</span>
+      </div>
+    {:else}
+      <p class="hint">{join(gift ? format('Pick something for {0}. It’s theirs to wear when they like.', gift.name)
+        : t('Pick items to try them on together. Nothing is bought until you say so.'), !!shop && !shop.free && t('Pay with Rays or ORN.'))}</p>
+    {/each}
+    {#if choosing && shop}
+      <div class="pay" role="radiogroup" aria-label={t('Pay with')}>
+        <button role="radio" aria-checked={payWith === 'rays'} onclick={() => method = 'rays'}>
+          <Ray size={18}/>
+          <span><b>{format('{0} Rays', numbers.format(cost))}</b><small class:off={blocked || !!short}>{blocked ? t('Can’t use Rays now')
+            : short ? format('{0} more needed', short) : format('{0} ready', numbers.format(shop.balance))}</small></span>
+        </button>
+        <button role="radio" aria-checked={payWith === 'orn'} onclick={() => method = 'orn'}>
+          <Mark size={18}/>
+          <span><b>{format('{0} ORN', numbers.format(cost))}</b><small class:off={!!ornOff}>{ornOff ? t('Not available')
+            : wallet?.name ? format('from {0}', wallet.name) : t('from this wallet')}</small></span>
+        </button>
+      </div>
+    {/if}
+    {#if choosing && payWith === 'orn'}
+      {#if ornOff}<p class="hint" role="alert">{tr(ornOff)}</p>{/if}
+    {:else if blocked}
+      <p class="hint" role="alert">{f.rays?.reason ? format('To shop: {0}.', tr(f.rays.reason)) : t('Your account can’t shop right now.')}</p>
+    {:else if short && buying.length}
+      <p class="hint" role="alert">{join(format('You need {0} more ready Rays.', short),
+        !!shop?.on_hold && t('New Rays are ready 3 days after you earn them.'), !ornOff && t('Or pay with ORN.'))}</p>
+    {/if}
+    {#if canAct}
+      <button class="action primary" disabled={locked} onclick={confirm}>{label}</button>
+    {/if}
+    {#if choosing && payWith === 'orn'}
+      {#if !ornOff}<small>{t('Plus the network fee. Rays you earn are the better deal.')}</small>{/if}
+    {:else if !gift && buying.length && !shop?.free && !short}
+      <small>{format('{0} Rays left after. Items are yours for good.', numbers.format((shop?.balance ?? 0) - cost))}</small>
+    {/if}
+  </div>
+{/snippet}
+
+<!-- Owned by slot, or the shop by group. -->
+{#snippet shelf()}
+  {#if view === OWNED}
+    {#if shop?.free && wardrobe.length}
+      <p class="note">{t('Everything in the shop is yours, so this shows what you’re wearing. Pick from any tab to wear something else.')}</p>
+    {/if}
+    {#each wardrobe as { slot, items: held } (slot)}
+      {@const worn = base?.[slot] ?? null}
+      <h3 class="head">
+        <span>{lookName(slotName[slot])}</span>
+        {#if !shop?.free}<small>{format('{0} owned', held.length)}</small>{/if}
+      </h3>
+      <div class="grid">
+        <button class="cell" aria-pressed={!look[slot]} onclick={() => bare(slot)}>
+          <span class="sample">{#if who}<Sample {slot} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}</span>
+          <span class="label">{plain[slot]}</span>
+          <span class="state" class:have={!worn}>{worn ? t('Take off') : t('Wearing')}</span>
+        </button>
+        {#each held as item (item.id)}
+          {@const gifted = sold.get(item.id)?.gift_from}
+          <button class="cell" data-id={item.id} aria-pressed={(look[slot] ?? null) === item.id} onclick={() => pick(item)}>
+            <span class="sample">{#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}</span>
+            <span class="label">{lookName(item.label)}</span>
+            <span class="state" class:have={worn === item.id || !!gifted}>{worn === item.id ? t('Wearing') : gifted ? format('Gift from {0}', gifted) : lookName(item.group)}</span>
+          </button>
+        {/each}
+      </div>
+    {:else}
+      <div class="empty" role="status">
+        <p>{shop?.free ? t('Everything in the shop is yours. You’re not wearing anything from it yet.')
+          : shop ? t('Nothing here yet. What you buy, or are given, shows up here to wear any time.') : t('Loading…')}</p>
+        {#if shop}<button class="action tiny" onclick={() => tab = 'All'}>{t('Browse the shop')}</button>{/if}
+      </div>
+    {/each}
+  {/if}
+  {#each view === OWNED ? [] : groups as group (group.slot + group.group)}
+    <h3 class="head">
+      <span>{view === 'All' || view === 'Names' ? lookName(slotName[group.slot]) + ' · ' : ''}{lookName(group.group)}</span>
+      <small>{shop?.free ? t('Free') : priced(group)}</small>
+    </h3>
+    <div class="grid">
+      {#each group.items as item (item.id)}
+        {@const on = (look[item.slot] ?? null) === item.id}
+        <button class="cell" data-id={item.id} aria-pressed={on} onclick={() => pick(item)}>
+          <span class="sample">
+            {#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}
+          </span>
+          <span class="label">{lookName(item.label)}</span>
+          {#if item.dates}<span class="state">{dates(item)}</span>{/if}
+          <span class="state" class:have={owns(item.id) || (!gift && shop?.free)}>{status(item)}</span>
+        </button>
+      {/each}
+    </div>
+  {/each}
+{/snippet}
+
+<!-- The balances, the gift choice and any notice: one set for both layouts. -->
+{#snippet notices()}
+  {#if notFound}<div class="notice" role="alert">{notFound}</div>{/if}
+  {#if f.shopIssue && !shop}
+    <div class="notice" role="alert">{tr(f.shopIssue)}<button class="action" onclick={() => f.loadShop()}>{t('Try again')}</button></div>
+  {/if}
+{/snippet}
+
+{#snippet tabRow(choose: (label: string) => void, cls: string)}
+  <!-- All and Owned span every slot; a hairline sets them apart from the sections. -->
+  <div class={cls} role="tablist">
+    <button role="tab" aria-selected={view === 'All'} onclick={() => choose('All')}>{lookName('All')}</button>
+    {#if !gift}
+      <button role="tab" aria-selected={view === OWNED} onclick={() => choose(OWNED)}>
+        {t('Owned')}{#if shop && !shop.free}<small>{numbers.format(mine.length)}</small>{/if}
+      </button>
+    {/if}
+    <span class="split" aria-hidden="true"></span>
+    {#each tabs.map(t => t.label) as label}
+      <button role="tab" aria-selected={view === label} onclick={() => choose(label)}>{lookName(label)}</button>
+    {/each}
+  </div>
+{/snippet}
+
+{#if phoneLayout}
+  <div class="shop pshop">
+    {#if who}
+      {@const bubble = bubbleOf(look)}
+      <!-- Pinned: you, wearing what's picked. Tap anything below and it changes at once. -->
+      <div class="strip">
+        <div class="seat"><Avatar name={who.name} file={who.picture} {look} load={f.picture} size={48}/></div>
+        <div class="who">
+          <div class="nm"><span class="crop" use:named={look}>{who.name}</span><Sign {look} size={15}/></div>
+          <div class="bubble {bubble?.class ?? ''}" style={bubble?.style}>{#if bubble?.rain}<Rain cell={10} under/>{/if}{t('gm everyone, look what I found in the shop')}</div>
+        </div>
+        <div class="acts">
+          <button class="icon" aria-label={t('Preview')} title={t('Preview')} onclick={() => sheet = true}><Maximize size={18}/></button>
+          {#if changes.length}<button class="link" onclick={() => { trying = {}; haptic('select'); }}>{t('Reset')}</button>{/if}
+        </div>
+      </div>
+    {/if}
+    <div class="bal">
+      <div class="balance">
+        <Ray size={22}/>
+        {#if shop}
+          <div>
+            <strong>{shop.free ? t('Everything is yours') : format('{0} Rays', numbers.format(shop.balance))}</strong>
+            <small>{shop.free ? t('Wear anything, and gift it for free.')
+              : shop.on_hold ? format('ready to spend · {0} more on hold', numbers.format(shop.on_hold)) : t('ready to spend')}</small>
+          </div>
+        {:else}
+          <div><strong>{t('Rays shop')}</strong><small>{f.shopIssue ? tr(f.shopIssue) : t('Loading…')}</small></div>
+        {/if}
+      </div>
+      {#if shop && !shop.free && wallet}
+        <div class="balance orn">
+          <Mark size={18}/>
+          <div>
+            <strong>{settings.hidden || !wallet.balance ? 'ORN' : ornText(wallet.balance) + ' ORN'}</strong>
+            <small>{t('1 ORN per Ray')}</small>
+          </div>
+        </div>
+      {/if}
+      <div class="grow"></div>
+      {#if !gift}
+        <button class="icon gifting" aria-label={t('Gift to someone')} title={t('Gift to someone')} aria-pressed={asking} onclick={() => { asking = !asking; notFound = ''; }}><Gift size={20}/></button>
+      {/if}
+    </div>
+    {#if gift}
+      <div class="forrow">
+        <Gift size={15}/><span>{t('For')}</span>
+        <Avatar name={gift.name} file={gift.picture} look={gift.look} load={f.picture} size={26}/>
+        <strong class="crop" use:named={gift.look}>{gift.name}</strong>
+        <div class="grow"></div>
+        <button class="icon" aria-label={t('Stop gifting')} onclick={stopGift}><X size={16}/></button>
+      </div>
+    {:else if asking}
+      <form class="askrow" onsubmit={e => { e.preventDefault(); void find(); }}>
+        <!-- svelte-ignore a11y_autofocus (Opened on purpose to type a name.) -->
+        <input class="field" bind:value={name} placeholder={t('Their name')} aria-label={t('Who the gift is for')} autofocus maxlength="30" autocapitalize="none" autocorrect="off" enterkeyhint="go"/>
+        <button class="action tiny" disabled={!name.trim() || finding}>{finding ? t('Loading…') : t('Next')}</button>
+      </form>
+    {/if}
+    {@render notices()}
+    {@render tabRow(go, 'ptabs')}
+    <div class="scroll" bind:this={scroller}>
+      {@render shelf()}
+    </div>
+    {#if changes.length}
+      <div class="bar">
+        <button class="sum" onclick={() => sheet = true} aria-label={t('Trying on')}>
+          <span class="top"><b class="crop">{summary}</b><ChevronDown size={14} style="transform:rotate(180deg)"/></span>
+          <small class="crop" class:bad={paidBad}>{paidFrom}</small>
+        </button>
+        {#if canAct}
+          <button class="action primary" disabled={locked} onclick={confirm}>{label}</button>
+        {/if}
+      </div>
+    {/if}
+    {#if sheet && who}
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (The Done button closes it too.) -->
+      <div class="veil" onclick={() => sheet = false}></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label={gift ? format('On {0}', gift.name) : t('Trying on')}>
+        <div class="grab" aria-hidden="true"></div>
+        <div class="title">
+          <h3>{gift ? format('On {0}', gift.name) : t('Trying on')}</h3>
+          <div class="grow"></div>
+          {#if changes.length}<button class="link" onclick={() => trying = {}}>{t('Reset')}</button>{/if}
+          {#if !gift && Object.values(base ?? {}).some(Boolean)}
+            <button class="link" onclick={() => trying = Object.fromEntries(slots.map(slot => [slot, null]))}>{t('Take all off')}</button>
+          {/if}
+          <button class="link done" onclick={() => sheet = false}>{t('Done')}</button>
+        </div>
+        <div class="sbody">
+          {@render stage()}
+          {@render checkout()}
+        </div>
+      </div>
+    {/if}
+  </div>
+{:else}
 <div class="shop" class:narrow>
   <main>
     <div class="band">
@@ -246,82 +541,13 @@
         <button class="action tiny gifting" onclick={() => asking = true}><Gift size={14}/>{t('Gift to someone')}</button>
       {/if}
     </div>
-    {#if notFound}<div class="notice" role="alert">{notFound}</div>{/if}
-    {#if f.shopIssue && !shop}
-      <div class="notice" role="alert">{tr(f.shopIssue)}<button class="action" onclick={() => f.loadShop()}>{t('Try again')}</button></div>
-    {/if}
-    <!-- All and Owned span every slot; a hairline sets them apart from the sections. -->
-    <div class="tabs" role="tablist">
-      <button role="tab" aria-selected={view === 'All'} onclick={() => tab = 'All'}>{lookName('All')}</button>
-      {#if !gift}
-        <button role="tab" aria-selected={view === OWNED} onclick={() => tab = OWNED}>
-          {t('Owned')}{#if shop && !shop.free}<small>{numbers.format(mine.length)}</small>{/if}
-        </button>
-      {/if}
-      <span class="split" aria-hidden="true"></span>
-      {#each tabs.map(t => t.label) as label}
-        <button role="tab" aria-selected={view === label} onclick={() => tab = label}>{lookName(label)}</button>
-      {/each}
-    </div>
-    {#if view === OWNED}
-      {#if shop?.free && wardrobe.length}
-        <p class="note">{t('Everything in the shop is yours, so this shows what you’re wearing. Pick from any tab to wear something else.')}</p>
-      {/if}
-      {#each wardrobe as { slot, items: held } (slot)}
-        {@const worn = base?.[slot] ?? null}
-        <h3 class="head">
-          <span>{lookName(slotName[slot])}</span>
-          {#if !shop?.free}<small>{format('{0} owned', held.length)}</small>{/if}
-        </h3>
-        <div class="grid">
-          <button class="cell" aria-pressed={!look[slot]} onclick={() => bare(slot)}>
-            <span class="sample">{#if who}<Sample {slot} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}</span>
-            <span class="label">{plain[slot]}</span>
-            <span class="state" class:have={!worn}>{worn ? t('Take off') : t('Wearing')}</span>
-          </button>
-          {#each held as item (item.id)}
-            {@const gifted = sold.get(item.id)?.gift_from}
-            <button class="cell" data-id={item.id} aria-pressed={(look[slot] ?? null) === item.id} onclick={() => pick(item)}>
-              <span class="sample">{#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}</span>
-              <span class="label">{lookName(item.label)}</span>
-              <span class="state" class:have={worn === item.id || !!gifted}>{worn === item.id ? t('Wearing') : gifted ? format('Gift from {0}', gifted) : lookName(item.group)}</span>
-            </button>
-          {/each}
-        </div>
-      {:else}
-        <div class="empty" role="status">
-          <p>{shop?.free ? t('Everything in the shop is yours. You’re not wearing anything from it yet.')
-            : shop ? t('Nothing here yet. What you buy, or are given, shows up here to wear any time.') : t('Loading…')}</p>
-          {#if shop}<button class="action tiny" onclick={() => tab = 'All'}>{t('Browse the shop')}</button>{/if}
-        </div>
-      {/each}
-    {/if}
-    {#each view === OWNED ? [] : groups as group (group.slot + group.group)}
-      <h3 class="head">
-        <span>{view === 'All' || view === 'Names' ? lookName(slotName[group.slot]) + ' · ' : ''}{lookName(group.group)}</span>
-        <small>{shop?.free ? t('Free') : priced(group)}</small>
-      </h3>
-      <div class="grid">
-        {#each group.items as item (item.id)}
-          {@const on = (look[item.slot] ?? null) === item.id}
-          <button class="cell" data-id={item.id} aria-pressed={on} onclick={() => pick(item)}>
-            <span class="sample">
-              {#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}
-            </span>
-            <span class="label">{lookName(item.label)}</span>
-            {#if item.dates}<span class="state">{dates(item)}</span>{/if}
-            <span class="state" class:have={owns(item.id) || (!gift && shop?.free)}>{status(item)}</span>
-          </button>
-        {/each}
-      </div>
-    {/each}
+    {@render notices()}
+    {@render tabRow(label => tab = label, 'tabs')}
+    {@render shelf()}
   </main>
 
   <aside>
     {#if who}
-      {@const bubble = bubbleOf(look)}
-      {@const sign = emblemOf(look)}
-      {@const effect = effectOf(look)}
       <div class="title">
         <h3>{gift ? format('On {0}', gift.name) : t('Trying on')}</h3>
         <div class="grow"></div>
@@ -330,87 +556,12 @@
           <button class="link" onclick={() => trying = Object.fromEntries(slots.map(slot => [slot, null]))}>{t('Take all off')}</button>
         {/if}
       </div>
-      {#key party}
-        <div class="stage" class:party={party > 0}>
-          <section class="post">
-            <div class="line">
-              <Avatar name={who.name} file={who.picture} {look} load={f.picture} size={35}/>
-              <span class="name signed"><span class="crop" use:named={look}>{who.name}</span><Sign {look} size={16}/></span>
-              <time class="muted">{now}</time>
-            </div>
-            <p>{t('Seven days of mining without missing a checkpoint. ☀️')}</p>
-          </section>
-          <section class="chat">
-            <Avatar name={who.name} file={who.picture} {look} load={f.picture} size={28}/>
-            <div>
-              <div class="byline"><span use:named={look}>{who.name}</span><Sign {look}/></div>
-              <div class="bubble {bubble?.class ?? ''}" style={bubble?.style}>{#if bubble?.rain}<Rain cell={10} under/>{/if}{t('gm everyone, look what I found in the shop')}</div>
-            </div>
-          </section>
-          <section class="mini">
-            {#if effect}<Effect item={effect}/>{/if}
-            <div class="cover">{#if who.banner}<Picture file={who.banner} load={f.picture}/>{/if}</div>
-            <div class="face look-seat"><Avatar name={who.name} file={who.picture} {look} load={f.picture} size={58}/></div>
-            <h2><span use:named={look}>{who.name}</span>{#if sign}<Emblem item={sign} size={20}/>{/if}</h2>
-            {#if sign}<small>{lookName(sign.label)}{sign.dates ? ' · ' + dates(sign) : ''}</small>{/if}
-          </section>
-          {#if party}<div class="burst" aria-hidden="true">{#each Array(10) as _, i}<i style:--a="{i * 36}deg"><Ray size={14}/></i>{/each}</div>{/if}
-        </div>
-      {/key}
-      <div class="checkout">
-        {#each changes as change (change.slot)}
-          {@const item = change.id ? byId.get(change.id) : undefined}
-          <div class="change">
-            <span class="slot">{lookName(slotName[change.slot])}</span>
-            <span class="grow crop">{item ? lookName(item.label) : plain[change.slot]}</span>
-            <span class="muted">{!item ? t('Take off') : owns(item.id) ? (gift ? t('They have this') : t('Owned')) : shop?.free ? t('Free')
-              : format(payWith === 'orn' ? '{0} ORN' : '{0} Rays', priceOf(item.id))}</span>
-          </div>
-        {:else}
-          <p class="hint">{join(gift ? format('Pick something for {0}. It’s theirs to wear when they like.', gift.name)
-            : t('Pick items to try them on together. Nothing is bought until you say so.'), !!shop && !shop.free && t('Pay with Rays or ORN.'))}</p>
-        {/each}
-        {#if choosing && shop}
-          <div class="pay" role="radiogroup" aria-label={t('Pay with')}>
-            <button role="radio" aria-checked={payWith === 'rays'} onclick={() => method = 'rays'}>
-              <Ray size={18}/>
-              <span><b>{format('{0} Rays', numbers.format(cost))}</b><small class:off={blocked || !!short}>{blocked ? t('Can’t use Rays now')
-                : short ? format('{0} more needed', short) : format('{0} ready', numbers.format(shop.balance))}</small></span>
-            </button>
-            <button role="radio" aria-checked={payWith === 'orn'} onclick={() => method = 'orn'}>
-              <Mark size={18}/>
-              <span><b>{format('{0} ORN', numbers.format(cost))}</b><small class:off={!!ornOff}>{ornOff ? t('Not available')
-                : wallet?.name ? format('from {0}', wallet.name) : t('from this wallet')}</small></span>
-            </button>
-          </div>
-        {/if}
-        {#if choosing && payWith === 'orn'}
-          {#if ornOff}<p class="hint" role="alert">{tr(ornOff)}</p>{/if}
-        {:else if blocked}
-          <p class="hint" role="alert">{f.rays?.reason ? format('To shop: {0}.', tr(f.rays.reason)) : t('Your account can’t shop right now.')}</p>
-        {:else if short && buying.length}
-          <p class="hint" role="alert">{join(format('You need {0} more ready Rays.', short),
-            !!shop?.on_hold && t('New Rays are ready 3 days after you earn them.'), !ornOff && t('Or pay with ORN.'))}</p>
-        {/if}
-        {#if changes.length && (!gift || buying.length)}
-          {@const unit = choosing && payWith === 'orn' ? 'ORN' : 'Rays'}
-          <button class="action primary" disabled={!shop || f.pending.shop || !!paying || (unit === 'ORN' ? !!ornOff : !!short || blocked)} onclick={confirm}>
-            {#if f.pending.shop}{t('Loading…')}
-            {:else if gift}{shop?.free ? t('Send as a gift · Free') : format(unit === 'ORN' ? 'Send as a gift · {0} ORN' : 'Send as a gift · {0} Rays', numbers.format(cost))}
-            {:else if buying.length}{shop?.free ? t('Wear these') : format(unit === 'ORN' ? 'Buy and wear · {0} ORN' : 'Buy and wear · {0} Rays', numbers.format(cost))}
-            {:else if changes.every(c => !c.id)}{t('Take off')}
-            {:else}{t('Wear these')}{/if}
-          </button>
-        {/if}
-        {#if choosing && payWith === 'orn'}
-          {#if !ornOff}<small>{t('Plus the network fee. Rays you earn are the better deal.')}</small>{/if}
-        {:else if !gift && buying.length && !shop?.free && !short}
-          <small>{format('{0} Rays left after. Items are yours for good.', numbers.format((shop?.balance ?? 0) - cost))}</small>
-        {/if}
-      </div>
+      {@render stage()}
+      {@render checkout()}
     {/if}
   </aside>
 </div>
+{/if}
 
 {#if paying}
   {@const plan = paying}
@@ -441,14 +592,14 @@
   .for > span { color: var(--dim); }
   .ask .field { width: 160px; padding: 5px 9px; }
   .gifting { gap: 6px; }
-  .tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--stroke); position: sticky; top: 0; z-index: 2; background: var(--background);
+  .tabs, .ptabs { display: flex; gap: 18px; border-bottom: 1px solid var(--stroke); position: sticky; top: 0; z-index: 2; background: var(--background);
     overflow-x: auto; scrollbar-width: none; }
-  .tabs::-webkit-scrollbar { display: none; }
+  .tabs::-webkit-scrollbar, .ptabs::-webkit-scrollbar { display: none; }
   /* Room after the last tab when the row scrolls sideways on a phone. */
-  .tabs::after { content: ''; flex: none; width: 1px; }
-  .tabs button { flex: none; padding: 14px 2px 12px; font-weight: 520; font-size: 13px; color: var(--dim); border-bottom: 2px solid transparent; }
-  .tabs button[aria-selected=true] { color: var(--ink); border-color: var(--accent); }
-  .tabs small { margin-left: 6px; font-size: 11.5px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+  .tabs::after, .ptabs::after { content: ''; flex: none; width: 1px; }
+  .tabs button, .ptabs button { flex: none; padding: 14px 2px 12px; font-weight: 520; font-size: 13px; color: var(--dim); border-bottom: 2px solid transparent; }
+  .tabs button[aria-selected=true], .ptabs button[aria-selected=true] { color: var(--ink); border-color: var(--accent); }
+  .tabs small, .ptabs small { margin-left: 6px; font-size: 11.5px; color: var(--quiet); font-variant-numeric: tabular-nums; }
   .split { flex: none; width: 1px; margin-block: 12px; background: var(--divider); }
   .note, .empty { margin: 0; padding-block: 16px; font-size: 12.5px; color: var(--dim); line-height: 1.45; }
   .note { margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); border-bottom: 1px solid var(--divider); }
@@ -518,4 +669,73 @@
     .tabs { gap: 14px; }
     .grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
   }
+
+  /* ---- iPhone ----
+     Pinned preview on top, the catalogue scrolling under it, a buy bar below,
+     and the full preview and checkout in a sheet. Hairlines run edge to edge;
+     nothing is boxed. */
+  .pshop { position: relative; display: flex; flex-direction: column; overflow: hidden; --gutter: 16px; --pad: 16px; background: var(--background); }
+  .pshop .strip, .pshop .bal, .pshop .forrow, .pshop .askrow, .pshop .notice, .pshop .ptabs, .pshop .bar { padding-inline: var(--gutter); }
+  .strip { flex: none; display: flex; align-items: center; gap: 12px; padding-block: 10px; background: var(--panel); border-bottom: 1px solid var(--divider); }
+  .seat { flex: none; line-height: 0; padding: 4px; }
+  .who { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+  .nm { display: flex; align-items: center; min-width: 0; max-width: 100%; font-size: 15px; font-weight: 600; }
+  .strip .bubble { max-width: 100%; padding: 7px 12px; font-size: 13px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .strip .bubble:not(:global(.look-bubble)) { background: var(--selected); }
+  .acts { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 0; }
+  .acts .link { min-height: 32px; padding-inline: 4px; font-size: 13px; }
+  .bal { flex: none; display: flex; align-items: center; gap: 0; padding-block: 8px; border-bottom: 1px solid var(--divider); }
+  .bal .balance { gap: 9px; }
+  .bal .balance strong { font-size: 16px; }
+  .bal .balance > div { min-width: 0; }
+  .bal .balance small { font-size: 11.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bal .balance:not(.orn) { flex: 1 1 auto; min-width: 0; }
+  .bal .balance.orn { flex: none; margin: 0 0 0 12px; padding: 2px 0 2px 12px; align-self: center; }
+  .bal .balance.orn strong { font-size: 14.5px; white-space: nowrap; }
+  .bal .grow { flex: none; width: 4px; }
+  .gifting { color: var(--ink); min-width: 44px; min-height: 44px; margin-right: -10px; }
+  .gifting[aria-pressed=true] { color: var(--accent); }
+  .forrow, .askrow { flex: none; display: flex; align-items: center; gap: 8px; min-height: 52px; font-size: 14px; border-bottom: 1px solid var(--divider); }
+  .forrow > span { color: var(--dim); }
+  .forrow strong { font-weight: 600; max-width: 40%; }
+  .forrow .icon { margin-right: -12px; }
+  .askrow .field { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; }
+  .askrow .action { min-height: 40px; }
+  .pshop .notice { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-block: 12px; font-size: 13px; color: var(--dim); border-bottom: 1px solid var(--divider); }
+  .ptabs { flex: none; gap: 20px; border-bottom: 1px solid var(--stroke); overflow-x: auto; scrollbar-width: none; background: var(--background); }
+  .ptabs button { min-height: 44px; padding: 0 2px; font-size: 14px; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--gutter) 24px; -webkit-overflow-scrolling: touch; }
+  /* A section's name stays under the tabs while its items scroll. */
+  .scroll .head { position: sticky; top: 0; z-index: 1; background: var(--background); padding-block: 14px 8px; }
+  .pshop .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pshop .cell { min-height: 124px; padding: 12px 8px 11px var(--gutter); }
+  .pshop .cell .sample { height: 58px; }
+  .pshop .cell .label { line-height: 1.25; }
+  .pshop .cell:active { background: color-mix(in oklab, var(--accent) 10%, transparent); }
+  .pshop .cell[aria-pressed=true] .label::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
+  .bar { flex: none; display: flex; align-items: center; gap: 12px; padding-block: 10px calc(10px + var(--shop-safe, 0px)); border-top: 1px solid var(--stroke); background: var(--panel); }
+  .sum { flex: 0 1 30%; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 44px; justify-content: center; text-align: left; }
+  .sum .top { display: flex; align-items: center; gap: 4px; max-width: 100%; font-size: 14px; }
+  .sum b { font-weight: 600; }
+  .sum small { max-width: 100%; font-size: 11.5px; color: var(--dim); }
+  .sum small.bad { color: var(--bad); }
+  .bar .primary { flex: 1; min-width: 0; min-height: 48px; padding-inline: 8px; font-size: 14.5px; line-height: 1.15; background: var(--accent); color: var(--background); border-color: transparent; }
+  .veil { position: absolute; inset: 0; z-index: 20; background: #0007; animation: fade .2s ease-out; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 21; max-height: 90%; display: flex; flex-direction: column; background: var(--panel);
+    border-radius: 16px 16px 0 0; border-top: 1px solid var(--stroke); box-shadow: 0 -12px 40px #0006; animation: rise .26s cubic-bezier(.2,.8,.2,1); }
+  .grab { flex: none; width: 36px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: var(--divider); }
+  .sheet .title { flex: none; padding-block: 8px 4px; border-bottom: 1px solid var(--divider); gap: 4px; margin-inline: 0; padding-inline: var(--gutter); }
+  .sheet .title h3 { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+  .sheet .title .link { min-height: 44px; padding-inline: 8px; font-size: 14px; }
+  .sheet .title .link.done { font-weight: 600; color: var(--accent); margin-right: -8px; }
+  .sbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(16px + var(--shop-safe, 0px)); }
+  .sbody .checkout { padding-inline: var(--gutter); margin-inline: 0; }
+  .sbody .primary { min-height: 48px; background: var(--accent); color: var(--background); border-color: transparent; }
+  .sbody .pay { margin-inline: calc(var(--gutter) * -1); }
+  .sbody .stage section, .sbody .stage { margin-inline: 0; }
+  .sbody .stage section { padding-inline: var(--gutter); }
+  .sbody .cover { margin-inline: calc(var(--gutter) * -1); }
+  @keyframes rise { from { transform: translateY(100%); } }
+  @keyframes fade { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .sheet, .veil { animation: none; } }
 </style>

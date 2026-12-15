@@ -4,6 +4,8 @@
   import { shortAddress } from '../../services/explorer.ts';
   import type { WalletName } from './names.ts';
   import WalletFace from './WalletFace.svelte';
+  import { named } from '../looks/looks.ts';
+  import { lookOf } from '../looks/known.svelte.ts';
 
   let { address, name, compact = false, heading = false }: {
     address: string; name?: WalletName; compact?: boolean; heading?: boolean;
@@ -17,7 +19,7 @@
     {#if name}
       <strong class:nickname={name.kind === 'nickname'}>
         {#if name.kind === 'network'}<Mark size={heading ? 17 : 13}/>{/if}
-        <bdi>{name.text}</bdi>
+        <bdi use:named={name.kind === 'network' ? lookOf(name.owner) : undefined}>{name.text}</bdi>
         {#if name.kind === 'official'}<small>{t('Official')}</small>{/if}
       </strong>
     {:else if heading}

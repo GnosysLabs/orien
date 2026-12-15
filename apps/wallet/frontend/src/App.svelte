@@ -3,6 +3,7 @@
   import Home from './features/home/Home.svelte';
   import { Display, setDisplay, type Preferences } from './preferences.svelte.ts';
   import type { WalletSource } from './services/wallet.ts';
+  import { phone } from './platform.ts';
   import './styles/base.css';
 
   let { source, initial = {}, onPreferences, banner }: {
@@ -19,7 +20,7 @@
   export function refresh() { return home?.refresh(); }
 </script>
 
-<div class="orien" data-theme={view.settings.theme} lang={view.settings.language}>
+<div class="orien" class:phone data-theme={view.settings.theme} lang={view.settings.language}>
   {#key source}
     <Home {source} {banner} bind:this={home} />
   {/key}
