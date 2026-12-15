@@ -143,7 +143,7 @@
   let tokenFilter = $state<Filter>('All');
   let unit = $state<Unit>('ORN');
   const choices = $derived<Asset[]>([
-    { unit: 'ORN', balance: snapshot.overview.balance, entries: snapshot.entries },
+    { unit: 'ORN', balance: snapshot.overview.balance, entries: snapshot.entries, loading: snapshot.loading },
     ...(snapshot.otherAssets ?? []),
   ]);
   const asset = $derived(choices.find(a => a.unit === unit) ?? choices[0]!);
@@ -497,7 +497,7 @@
         <p class="notice" role="status">{asset.notice}</p>
       {/if}
       {#key asset.unit}
-        <Activity {profiles} unit={asset.unit} entries={filtered} unavailable={!!asset.notice || !!asset.incomplete} {select} bind:period {filter} {setFilter} {clearFilters}
+        <Activity {profiles} unit={asset.unit} entries={filtered} loading={asset.loading} unavailable={!!asset.notice || !!asset.incomplete} {select} bind:period {filter} {setFilter} {clearFilters}
           {party} partyName={party ? snapshot.contacts?.[party] : undefined} clearParty={() => party = undefined}
           selected={shown === 'Payment details' ? selected?.key : undefined}/>
       {/key}

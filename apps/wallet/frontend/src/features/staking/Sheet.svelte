@@ -9,7 +9,7 @@
   import { brief, grouped, plain, toUnits, type Checked, type Order } from '../../services/staking.ts';
   import { stakingTime, stakingMessage } from './copy.ts';
   import Avatar from './Face.svelte';
-  import Skeleton from './Skeleton.svelte';
+  import Skeleton from '../../components/Skeleton.svelte';
   import { message, type StakingSession } from './session.svelte.ts';
 
   export type Ask = { action: 'stake' | 'unstake'; validator: string } | { action: 'commission' };

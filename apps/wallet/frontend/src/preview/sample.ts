@@ -9,7 +9,7 @@ import { sampleManager, sampleSettings } from './settings.ts';
 import type { ActivityEntry, Snapshot, WalletSource } from '../services/wallet.ts';
 
 export const scenarios = ['Sample data', 'Incoming payment', 'Pending payment', 'Interrupted send',
-  'Empty wallet', 'Catching up', 'Validators offline', 'Offline'] as const;
+  'Empty wallet', 'Catching up', 'Validators offline', 'Offline', 'Opening'] as const;
 export type Scenario = (typeof scenarios)[number];
 
 // Deliberately non-address identifiers. The same snapshot types feed the
@@ -17,7 +17,9 @@ export type Scenario = (typeof scenarios)[number];
 export function sampleSnapshot(scenario: Scenario, now = new Date()): Snapshot {
   const empty = scenario === 'Empty wallet';
   const offline = scenario === 'Validators offline';
-  const waiting = scenario === 'Catching up' || offline;
+  // Opening: the saved copy, shown while the first network read is on its way.
+  const opening = scenario === 'Opening';
+  const waiting = scenario === 'Catching up' || offline || opening;
   const incoming = scenario === 'Incoming payment';
   const entries: ActivityEntry[] = [];
   function add(minutesAgo: number, amount: string, fields: Partial<ActivityEntry>) {
@@ -75,6 +77,7 @@ export function sampleSnapshot(scenario: Scenario, now = new Date()): Snapshot {
       staked: waiting || empty ? null : '2,500',
       answered: offline ? 0 : waiting ? 3 : 16, validators: 16, quorum: !waiting, epoch: 4_218, offline,
     },
+    loading: opening || undefined,
     entries,
   };
 }

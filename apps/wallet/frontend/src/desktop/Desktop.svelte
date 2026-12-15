@@ -6,6 +6,7 @@
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import ScanFace from '@lucide/svelte/icons/scan-face';
   import Mark from '../components/Mark.svelte';
+  import Loading from '../components/Loading.svelte';
   import AddWallet from '../features/settings/AddWallet.svelte';
   import type { WalletManager } from '../services/management.ts';
   import Workspace from '../features/home/Workspace.svelte';
@@ -57,6 +58,9 @@
   let tokens = $state.raw<Solana>();
   let currency = $state<Unit>('ORN');
   let refreshing = $state(false);
+  // False from opening a wallet until its first network read is back: until
+  // then its activity is the copy saved last time, so a loader shows instead.
+  let fresh = $state(false);
   let loadingTokens = $state(false);
   let issue = $state('');
   // Generation protects the unlock session. Revision also retires requests on A → B → A.
@@ -82,9 +86,10 @@
           : asset.incomplete ? 'Some recent activity is unavailable.' : undefined,
       }));
     }
+    const loading = !!profile?.solanaAddress && loadingTokens;
     const notice = !profile?.solanaAddress ? 'Choose Send to set up this wallet’s Solana address.'
-      : loadingTokens ? t('Loading…') : t('Not available');
-    return (['SOL', 'USDC'] as const).map(unit => ({ unit, balance: null, entries: [], notice }));
+      : loading ? undefined : t('Not available');
+    return (['SOL', 'USDC'] as const).map(unit => ({ unit, balance: null, entries: [], notice, loading }));
   });
 
   function lock() {
@@ -96,7 +101,7 @@
     currency = 'ORN';
     view.expanded = false;
     issue = '';
-    refreshing = loadingTokens = false;
+    refreshing = loadingTokens = fresh = false;
     void bridge?.core.invoke('lock').catch(() => {});
   }
 
@@ -136,6 +141,7 @@
       const prefs = new Display({ ...saved, language: saved.language || initial.language,
         hidden: initial.hidden || !!saved.hidden });
       Object.assign(settings, prefs.settings);
+      fresh = false;
       profile = initial;
       void refresh();
       void readLockPref();
@@ -322,7 +328,7 @@
       // Unmount previous wallet data and its QR before beginning the next read.
       profile = undefined;
       tokens = undefined;
-      refreshing = loadingTokens = false;
+      refreshing = loadingTokens = fresh = false;
       currency = 'ORN';
       view.expanded = false;
       try {
@@ -366,6 +372,7 @@
       const newAddress = result.solanaAddress !== profile.solanaAddress;
       if (newAddress) tokens = undefined;
       profile = result;
+      fresh = true;
       if (newAddress && currency !== 'ORN') void readTokens();
     } catch (error) { if (version === revision && request === readId) failure(error); }
     finally { if (version === revision && request === readId) refreshing = false; }
@@ -480,7 +487,7 @@
   {#if prompts}<PasswordPrompt host={prompts}/>{/if}
   {#if profile}
     {@const account = controls.community && new Account(controls.community)}
-    <Workspace bind:this={workspace} {controls} viewer={account?.you?.id} identity={account?.you} snapshot={{ ...profile, otherAssets }} onCurrency={selectCurrency}
+    <Workspace bind:this={workspace} {controls} viewer={account?.you?.id} identity={account?.you} snapshot={{ ...profile, otherAssets, loading: !fresh }} onCurrency={selectCurrency}
       refreshWallet={() => refresh(true)} profileSaved={() => account?.refresh()}>
       {#snippet banner(pageBusy?: boolean)}
         {@const busy = pageBusy ?? (refreshing || loadingTokens)}
@@ -504,7 +511,7 @@
       <div class="setup"><AddWallet first save={startWallet}/></div>
     </div>
   {:else if starting || generation}
-    <div class="empty" role="status">{t('Loading…')}</div>
+    <div class="empty"><Loading/></div>
   {:else}
     <div class="locked">
       <Mark size={42}/>

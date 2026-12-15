@@ -246,6 +246,11 @@ enum Admin {
     AppPublish { file: std::path::PathBuf },
     /// Take a mini app out of Discover at once.
     AppPull { id: String },
+    /// Take away an account's Orien (by the owner's number, email or
+    /// username) so they can adopt and hatch a new one: its own account,
+    /// group chat messages, chat and memories go; its name is free again.
+    /// Payments stay on record.
+    PetReset { who: String },
 }
 
 fn admin(store: &Store, images: &Folder, command: Admin) -> Result<()> {
@@ -344,6 +349,24 @@ fn admin(store: &Store, images: &Folder, command: Admin) -> Result<()> {
         Admin::AppPull { id } => {
             store.app_pull(&id)?;
             println!("{id} is out of Discover");
+        }
+        Admin::PetReset { who } => {
+            let id = match who.parse::<i64>() {
+                Ok(id) => Some(id),
+                Err(_) => match store.account_by_email(&who.trim().to_lowercase())? {
+                    Some(id) => Some(id),
+                    None => store.account_by_name(who.trim_start_matches('@'))?,
+                },
+            };
+            let account = id.and_then(|id| store.account(id).ok().flatten());
+            let Some(account) = account else { anyhow::bail!("no account {who}") };
+            if store.pet_of_account(account.id)?.is_some() {
+                anyhow::bail!("{} is an Orien itself; name its owner", account.name);
+            }
+            match store.pet_reset(account.id)? {
+                Some(name) => println!("{} ({}) no longer has an Orien: {name} is gone and its name is free", account.name, account.id),
+                None => println!("{} ({}) has no Orien", account.name, account.id),
+            }
         }
         Admin::Account { who } => {
             let id = match who.parse::<i64>() {

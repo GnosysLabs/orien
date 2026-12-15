@@ -127,7 +127,11 @@
                 <Avatar name="Orien Network" kind="room" size={40}/>
               {:else}
                 {#each people.slice(0, 2) as person, i}
-                  <span class:second={i === 1}><Avatar name={person.name} file={person.picture} look={n.people?.length ? undefined : null} load={picture} size={i ? 22 : 40}/></span>
+                  {#if i}
+                    <span class="second"><span><Avatar name={person.name} file={person.picture} look={n.people?.length ? undefined : null} load={picture} size={22}/></span></span>
+                  {:else}
+                    <span><Avatar name={person.name} file={person.picture} look={n.people?.length ? undefined : null} load={picture} size={40}/></span>
+                  {/if}
                 {/each}
               {/if}
             </span>
@@ -171,7 +175,11 @@
   .unseen, .entry:is(:hover, :focus-visible) { background: var(--selected); }
   .entry:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 1px var(--stroke); }
   .faces { position: relative; }
-  .second { position: absolute; bottom: -6px; right: -6px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
+  /* The second face sits small on the first one's corner, in a ring of the
+     sheet's colour. Its frame is drawn at that size and kept inside the
+     circle, so a glow or rays never spill onto the first face. */
+  .second { position: absolute; bottom: -8px; right: -8px; z-index: 2; display: grid; padding: 2px; border-radius: 50%; background: var(--surface); }
+  .second > span { display: grid; border-radius: 50%; clip-path: circle(50%); }
   .body { font-size: 13.5px; color: var(--quiet); }
   .body b { color: var(--ink); font-weight: 600; }
   .excerpt { display: block; margin-top: 3px; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

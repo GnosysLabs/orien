@@ -12,7 +12,7 @@
   import Card from './Card.svelte';
   import Own from './Own.svelte';
   import Sheet, { type Ask } from './Sheet.svelte';
-  import Loading from './Loading.svelte';
+  import Loading from '../../components/Loading.svelte';
   import { refreshInterval, type StakingSession } from './session.svelte.ts';
 
   let { session, snapshot, picture, menu, banner, exit, openLink: launch, tab: start = 'mine', refreshWallet, message, profile, explore }: {

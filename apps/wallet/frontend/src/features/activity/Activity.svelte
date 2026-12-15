@@ -11,12 +11,15 @@
   import { compact, directions, filters, groupDays, periods, type Filter, type Period, type Row } from './activity.ts';
   import type { ActivityProfiles } from './profiles.ts';
   import ActivityRow from './ActivityRow.svelte';
+  import Loading from '../../components/Loading.svelte';
   import { phone } from '../../platform.ts';
 
   let { entries, profiles, unit, selected, select, filter, setFilter, period = $bindable(),
-    party, partyName, clearParty, clearFilters, unavailable = false }: {
+    party, partyName, clearParty, clearFilters, unavailable = false, loading = false }: {
     entries: Row[]; profiles: ActivityProfiles; unit: Unit; selected?: string;
     select: (entry: Row) => void; unavailable?: boolean;
+    /** Still reading: a loader, never the copy saved last time. */
+    loading?: boolean;
     filter: Filter; setFilter: (next: Filter) => void; period: Period;
     party?: string; partyName?: string; clearParty: () => void; clearFilters: () => void;
   } = $props();
@@ -31,7 +34,7 @@
     limit = pageSize;
   });
   const visible = $derived(oldest ? entries.slice(-limit).reverse() : entries.slice(0, limit));
-  $effect(() => { if (!settings.hidden) profiles.lookup(visible); });
+  $effect(() => { if (!settings.hidden && !loading) profiles.lookup(visible); });
   const days = $derived(groupDays(visible));
   const clock = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
 
@@ -47,7 +50,7 @@
 
 <section aria-labelledby="activity-title">
   <header>
-    <h2 id="activity-title">{t('Activity')}{#if active && !settings.hidden}<span aria-live="polite">{entries.length}</span>{/if}</h2>
+    <h2 id="activity-title">{t('Activity')}{#if active && !settings.hidden && !loading}<span aria-live="polite">{entries.length}</span>{/if}</h2>
     <div class="controls">
     <Dropdown variant="compact" label={t('Filter')} icon={ListFilter} value={filter} onchange={setFilter}
       filtered={filter !== 'All'} text={filter === 'All' ? t('Filter') : undefined}
@@ -74,6 +77,8 @@
 
   {#if settings.hidden}
     <div class="empty"><EyeOff size={23}/><button class="action" onclick={() => settings.hidden = false}>{t('Show balance')}</button></div>
+  {:else if loading}
+    <div class="empty"><Loading/></div>
   {:else}
     {#each days as day (day.date.getTime())}
       <div class="day">

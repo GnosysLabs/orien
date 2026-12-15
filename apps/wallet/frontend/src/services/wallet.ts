@@ -43,6 +43,8 @@ export type Unit = 'ORN' | 'SOL' | 'USDC';
 export interface Asset {
   unit: Unit;
   incomplete?: boolean;
+  /** Still being read: show a loader, not old or empty activity. */
+  loading?: boolean;
   notice?: string;
   balance: string | null;
   entries: readonly ActivityEntry[];
@@ -101,6 +103,9 @@ export interface Snapshot {
   walletName?: string;
   otherAssets?: readonly Asset[];
   hashrate?: string;
+  /** The first network read of this wallet is still on its way: entries are
+   *  the copy saved last time and the balance isn't known yet. */
+  loading?: boolean;
   overview: Overview;
   entries: readonly ActivityEntry[];
 }
