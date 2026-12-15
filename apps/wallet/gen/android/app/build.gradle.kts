@@ -6,10 +6,12 @@ plugins {
     id("rust")
 }
 
+val play = System.getenv("ORIEN_ANDROID_PLAY") == "1"
+
 // Notifications come through Firebase, set up by the project's
 // google-services.json (from the Firebase console, beside this file).
 // Without it the app builds and runs as before, with no notifications.
-if (file("google-services.json").exists()) {
+if (!play && file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
@@ -29,7 +31,7 @@ val releasePass = file(System.getenv("ORIEN_ANDROID_KEYPASS") ?: "${System.getPr
 android {
     compileSdk = 36
     signingConfigs {
-        if (releaseStore.exists() && releasePass.exists()) {
+        if (!play && releaseStore.exists() && releasePass.exists()) {
             create("release") {
                 storeFile = releaseStore
                 storeType = "pkcs12"
@@ -42,11 +44,20 @@ android {
     namespace = "network.orien.wallet"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "network.orien.wallet"
+        applicationId = if (play) "network.orien.wallet.play" else "network.orien.wallet"
+        manifestPlaceholders["appLabel"] = if (play) "Orien Wallet (Play)" else "@string/app_name"
+        manifestPlaceholders["activityLabel"] = if (play) "Orien Wallet (Play)" else "@string/main_activity_title"
+        buildConfigField("boolean", "PLAY_BUILD", play.toString())
         minSdk = 24
         targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    if (!play) {
+        sourceSets.getByName("main").java.srcDir("src/direct/java")
+        sourceSets.getByName("main").res.srcDir("src/direct/res")
+        sourceSets.getByName("debug").manifest.srcFile("src/direct/AndroidManifest.xml")
+        sourceSets.getByName("release").manifest.srcFile("src/direct/AndroidManifest.xml")
     }
     buildTypes {
         getByName("debug") {

@@ -1,3 +1,8 @@
+// Play builds use only tools and dependencies already cached locally.
+if (System.getenv("ORIEN_ANDROID_PLAY") == "1") {
+    gradle.startParameter.offline = true
+}
+
 include ':app'
 
 apply from: 'tauri.settings.gradle'

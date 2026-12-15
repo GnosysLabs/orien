@@ -484,6 +484,7 @@
   /* Android phones mine (iPhones may not): Mine joins Home's row of
      buttons, and the explorer moves up beside Contacts to make room. */
   body:is(.ipad, .phone:not(.android)) #go-mine { display: none !important; }
+  body.android-play :is(#go-mine, #go-rigs, #hs-mine, #mine) { display: none !important; }
   body.phone.android #go-explorer-tile { display: none !important; }
   body.phone.android #home #go-explorer { display: inline-flex !important; }
   /* iPhones may not mine, but show Your rigs: a pickaxe beside Contacts
@@ -7450,6 +7451,7 @@
   // itself a Mac; its touch screen gives it away.
   const ipad = /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const android = /Android/i.test(navigator.userAgent);
+  const androidPlay = android && window.OrienAndroid?.isPlayBuild?.() === true;
   const ios = /iPhone|iPod/.test(navigator.userAgent) || ipad;
   const phone = ios || android;
   // Phones: the Rays pill sits on Home beside the ORN and SOL pills, not in the header.
@@ -7509,6 +7511,7 @@
     document.body.classList.add(ipad ? "ipad" : "phone");
     if (android) {
       document.body.classList.add("android");
+      if (androidPlay) document.body.classList.add("android-play");
       document.getElementById("go-contacts").after(document.getElementById("go-explorer"));
     }
     if (!ipad && !android) document.querySelector("#mine .topline h2").textContent = "Your rigs";
@@ -7923,6 +7926,7 @@
   var markShown = null;
   const shownOnce = new Promise((done) => { markShown = done; });
   function show(id) {
+    if (androidPlay && id === "mine") return;
     if (document.querySelector(".v1-addon-host .pet-host")) window.OrienV1?.closeShop();
     if (phone && (id === "swaps" || id === "swap-waiting" || SWAP_POPS.includes(id))) return;
     const wasBack = backing;
@@ -8797,7 +8801,7 @@
       if (lastBalance !== view.balance && board.me && typeof paintVerifyCard === "function") paintVerifyCard();
       lastBalance = view.balance;
       lockWithBiometrics();
-      invoke("mine_status").then((m) => mineButton(m.status.running || !!m.paused)).catch(() => {});
+      if (!androidPlay) invoke("mine_status").then((m) => mineButton(m.status.running || !!m.paused)).catch(() => {});
       // Connected when the validators that answer hold enough of the stake
       // to make payments final: one of many being down is nothing to worry
       // about, so no count here (the explorer has each validator's state).
@@ -8838,7 +8842,7 @@
     invoke("board_me").then((me) => { board.me = me; renderBoardBar(); paintVerifyCard(); if (!$("home").hidden) refRefresh(); }).catch(() => {});
     invoke("notifications_ask").catch(() => {});
     // An update stopped mining that was running: start it again, once.
-    if (!mineResumeAsked) {
+    if (!androidPlay && !mineResumeAsked) {
       mineResumeAsked = true;
       invoke("mine_resume").then((did) => { if (did) mineButton(true); }).catch(() => {});
     }
@@ -9396,7 +9400,7 @@
   window.addEventListener("resize", mnPaint);
   // Sampled every ten seconds wherever you are in the app, so the chart
   // already has a story when you open Mine.
-  setInterval(() => { if ($("mine").hidden && !homeWide()) invoke("mine_status").then((m) => mnRecord(m.status)).catch(() => {}); }, 10000);
+  if (!androidPlay) setInterval(() => { if ($("mine").hidden && !homeWide()) invoke("mine_status").then((m) => mnRecord(m.status)).catch(() => {}); }, 10000);
   // The network's figures for the big Mine screen: the explorer's overview,
   // fetched once a minute, with this computer's share worked out from it.
   let mnOver = null, mnOverAt = 0;
@@ -10252,6 +10256,7 @@
   // The account's other machines, for Home's mining card: refreshed every
   // minute while signed in, on computers.
   async function loadHomeRigs() {
+    if (androidPlay) return;
     if (phone || !board.me) { homeRigs = []; return; }
     try {
       const answer = await invoke("rigs_list");
@@ -23156,6 +23161,7 @@
   // ---- Updates: checked at start and every hour, installed only on a press ----
   let update = null, autoUpdate = true;
   async function checkUpdate() {
+    if (androidPlay) return;
     try { update = await invoke("check_update"); } catch { return; } // offline: try again later
     const button = $("update");
     // Updating by itself (below): no button, unless this copy is too old to
@@ -23442,6 +23448,7 @@
     document.addEventListener(kind, () => { lastInput = Date.now(); }, { capture: true, passive: true });
   }
   async function updateAtLaunch() {
+    if (androidPlay) return;
     await settingsRead;
     if (phone || !autoUpdate || autoInstalling) return;
     let found = null;
@@ -23473,6 +23480,7 @@
       || !$("si-veil").hidden || !$("upd-veil").hidden || !$("tip-veil").hidden || !$("vw-veil").hidden || !$("rp-veil").hidden || !$("gif-veil").hidden || draft.photos.length > 0 || !!draft.gif || !!draft.poll || rdraftUsed() || typedSomewhere();
   }
   async function updateByItself() {
+    if (androidPlay) return;
     if (phone || !autoUpdate || !update || autoInstalling) return;
     if (readyVersion !== update.version) {
       try { readyVersion = await invoke("download_update"); } catch { return; } // offline: next time
