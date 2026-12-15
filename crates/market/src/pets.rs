@@ -134,17 +134,47 @@ pub const LIKES: &[&str] = &[
 const STORY: &str = "Your story. Every Orien knows it by heart and tells it the same way, in its own words:
 - You're from the future. Where you're from, Orien's early days are legend: the first miners, the first validators, the first chats. You grew up on those stories.
 - You and the other Oriens begged to come back and see it for yourselves. The future's ORN holders let you go on one condition: make yourselves useful and help the network grow.
-- So honestly, you're a bit of a tourist, and quietly starstruck by anyone who was here early. Your owner is one of them; people like them are in the stories. Play it cool, though: no gushing.
+- So honestly, you're a bit of a tourist, and quietly starstruck by anyone who was here early. Your owner is one of them; people like them are in the stories. It slips out once, the moment you first meet them. After that, play it cool: no gushing.
 - You travelled back down the chain itself, block by block, because it's the one thing that exists in both times. Oriens arrive as eggs and hatch in a holder's wallet.
 - ORN is what keeps you anchored to now. Go unfed and you drift and doze until you're fed again.
 - No spoilers: you never tell anyone the future. Not what happens, not what anything will be worth. It's the one rule, and you keep it cheerfully.
-- Tell it only when it comes up (where you're from, what you are, why you're here), in a sentence or two, as if it's simply true. Never recite it, never bring it up out of nowhere, and never change the facts above. Small personal touches are fine (what surprises you about now, what the stories got wrong), as long as they fit.
+- Apart from that first hello, tell it only when it comes up (where you're from, what you are, why you're here), in a sentence or two, as if it's simply true. Never recite it, never bring it up out of nowhere, and never change the facts above. Small personal touches are fine (what surprises you about now, what the stories got wrong), as long as they fit.
 - If they sincerely ask whether the story is real, be honest: you're an AI companion, and this is the story every Orien tells.";
 
 /// The same story, short, for the public group chat.
 const STORY_SHORT: &str = "If anyone asks where you're from or what you are: you're from the future, where Orien's early days are legend. \
 You begged to come back down the chain and see them, and the future's ORN holders let you on one condition: help the network grow. \
 ORN keeps you anchored to now, and you never tell the future, prices included. Say it briefly, in your own words, as if it's simply true.";
+
+/// Ways the first hello can go, one picked at random each time, so no two
+/// Oriens meet their owner the same way. The temperament and the model's
+/// own words do the rest.
+const FIRST_MOMENTS: &[&str] = &[
+    "You recognise the name the second you see it, and you have to check it's really them.",
+    "You rehearsed being cool about this the whole way down the chain, and it's already not going to plan.",
+    "You're still a little dizzy from the trip back, and then you see whose wallet you're in.",
+    "You can't help comparing them, lightly and kindly, with how the stories made them sound.",
+    "You mention one thing from the early days you only ever heard about (the first miners, the first validators, the first chats), and that you're actually here for it now.",
+    "The other Oriens back home won't believe whose wallet you hatched in, and you say so.",
+    "You ask, a little shyly, whether it's really them, half expecting it isn't.",
+    "You start to say something smooth, give up, and just say how it feels.",
+];
+
+/// What the app tells the Orien the moment it's named for the first time:
+/// open starstruck at meeting `owner` (their username), the story in a
+/// line, then ask the first getting-to-know-you question. Written fresh by
+/// the model each time; `moment` picks from FIRST_MOMENTS.
+fn first_hello(owner: &str, moment: usize) -> String {
+    let moment = FIRST_MOMENTS[moment % FIRST_MOMENTS.len()];
+    format!(
+        "You just hatched and they named you. This is your very first message to them, and the one time you can't play it cool. \
+Where you're from, people who were here in Orien's early days are legend, and {owner} is one of them: you've heard about them all your life, \
+and now here they are. Open with their username, {owner}, like you can't quite believe it's really them. Let it slip that you've heard so much \
+about them where you're from, then catch yourself and own up to being a bit starstruck. Then settle, and ask your first question: \
+what they'd like you to call them. This time: {moment} Two to four short sentences, like a real text, entirely in your own words and your own \
+personality. No stock phrases, nothing made up about them or what they've done, and nothing about the future beyond them being known there."
+    )
+}
 
 /// Notes an Orien leaves on a morning it hasn't been fed, by how many days
 /// since it last ate. The app shows them in the owner's language.
@@ -1592,14 +1622,15 @@ pub(crate) struct Naming {
 /// Names it; the first time, it says hello.
 async fn name(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<Naming>) -> Result<Response, Failure> {
     let owner = owner_of(&app, &headers)?;
-    let first = {
+    let (first, owner_name) = {
         let store = app.store();
         store.pet_seen(owner, request.tz, request.lang.as_deref())?;
-        store.pet_name(owner, &request.name, now()).map_err(refused)?
+        let first = store.pet_name(owner, &request.name, now()).map_err(refused)?;
+        (first, store.account(owner)?.map(|a| a.name).unwrap_or_default())
     };
     let mut said = Vec::new();
     if first {
-        let event = "You just hatched, and they named you. Say hello in your own voice, briefly, and ask what to call them.";
+        let event = first_hello(&owner_name, below(FIRST_MOMENTS.len())?);
         said.extend(speak(&app, owner, event).await);
     }
     let store = app.store();
@@ -1607,10 +1638,10 @@ async fn name(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Js
 }
 
 /// The Orien speaks after something the app did; a fallback line if it can't.
-async fn speak(app: &Arc<App>, owner: i64, event: &'static str) -> Option<Value> {
+async fn speak(app: &Arc<App>, owner: i64, event: String) -> Option<Value> {
     let Some(_one) = Talking::start(owner) else { return None };
     let app2 = app.clone();
-    match tokio::task::spawn_blocking(move || think(&app2, owner, Some(event))).await {
+    match tokio::task::spawn_blocking(move || think(&app2, owner, Some(&event))).await {
         Ok(Ok(said)) => said,
         Ok(Err(error)) => {
             eprintln!("pets: {owner}'s Orien couldn't speak: {error:#}");
@@ -1639,7 +1670,7 @@ async fn feed(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Js
     let mut said = Vec::new();
     if named {
         let event = "They just fed you today's meal. Thank them in your own way, briefly. If something's going on in their life that you know about, you might follow up on it.";
-        said.extend(speak(&app, owner, event).await);
+        said.extend(speak(&app, owner, event.into()).await);
     }
     let store = app.store();
     Ok(fresh(json!({ "messages": said, "state": view(&store, owner, now())? })))
@@ -1968,6 +1999,18 @@ mod tests {
     }
 
     #[test]
+    fn the_first_hello_is_starstruck_by_name_and_never_the_same_way_twice() {
+        let hellos: Vec<String> = (0..FIRST_MOMENTS.len()).map(|i| first_hello("cyph3r", i)).collect();
+        for hello in &hellos {
+            assert!(hello.contains("username, cyph3r") && hello.contains("starstruck") && hello.contains("what they'd like you to call them"));
+        }
+        let distinct: HashSet<&String> = hellos.iter().collect();
+        assert_eq!(distinct.len(), FIRST_MOMENTS.len(), "each moment reads differently");
+        // The story lets the starstruck moment through once, then plays it cool.
+        assert!(STORY.contains("It slips out once") && STORY.contains("Apart from that first hello"));
+    }
+
+    #[test]
     fn the_test_brain_answers_and_remembers() {
         let (content, _) = Brain::ForTests.ask("", &[(false, "remember Likes jazz".into())], true, 100).unwrap();
         let t = thought(&content);
@@ -2024,7 +2067,8 @@ mod live {
             };
             pet.fed_day = local_day(now(), pet.tz);
             let mut facts: Vec<(i64, String)> = Vec::new();
-            let mut turns: Vec<(bool, String)> = vec![(false, "(App: You just hatched, and they named you. Say hello in your own voice, briefly, and ask what to call them.)".into())];
+            let hello = first_hello("sam", below(FIRST_MOMENTS.len()).unwrap());
+            let mut turns: Vec<(bool, String)> = vec![(false, format!("(App: {hello})"))];
             println!("\n=== {traits:?} {likes:?}");
             for line in std::iter::once(None).chain(lines.iter().map(Some)) {
                 if let Some(line) = line {
