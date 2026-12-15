@@ -49,6 +49,7 @@ class MainActivity : TauriActivity() {
     web = webView
     webView.addJavascriptInterface(object {
       @JavascriptInterface fun insets(): String = safe
+      @JavascriptInterface fun isPlayBuild(): Boolean = BuildConfig.PLAY_BUILD
       // Android's web view refuses the page's own clipboard, so Copy and
       // Paste go through the app's.
       @JavascriptInterface fun copy(text: String): Boolean = try {
