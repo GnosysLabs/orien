@@ -45,7 +45,7 @@ export function openPortfolio(options: Omit<ComponentProps<typeof V1Portfolio>, 
   portfolio = { host, app };
 }
 
-export function openShop(options: { pet?: { changed: () => void }; gift?: Person; language?: string; onClose?: (worn: Look | null) => void } = {}) {
+export function openShop(options: { pet?: { changed: (readThrough?: number) => void }; gift?: Person; language?: string; onClose?: (worn: Look | null) => void } = {}) {
   if (shop) return;
   const host = document.createElement('div');
   host.className = 'orien v1-addon-host';
