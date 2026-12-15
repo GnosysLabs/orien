@@ -184,7 +184,7 @@ function markOf(T: Looks, G: Geometry) {
     }
     case 'belly': return `<ellipse cx="${cx}" cy="${cy + ry * .42}" rx="${rx * .6}" ry="${ry * .48}" fill="${mix(b, '#ffffff', .55)}" opacity=".85"/>`;
     case 'stripes': return [0, 1, 2].map(i => `<path d="M${cx - rx - 5},${cy - ry * .55 + i * 15} Q${cx},${cy - ry * .75 + i * 15} ${cx + rx + 5},${cy - ry * .55 + i * 15}" stroke="${a}" stroke-width="6" fill="none" opacity=".3"/>`).join('');
-    case 'freckles': return [[-34, 10], [-27, 16], [-38, 18], [34, 10], [27, 16], [38, 18]].map(([x, y]) => `<path d="${star4(cx + x!, G.fy + y!, 3.2)}" fill="#fff" opacity=".75"/>`).join('');
+    case 'freckles': return [[-34, 10], [-27, 16], [-38, 18], [34, 10], [27, 16], [38, 18]].map(([x, y]) => `<path d="${star4(cx + x!, G.fy + y!, 3.2)}" fill="#fff" opacity=".62"/>`).join('');
   }
   return '';
 }
@@ -236,15 +236,117 @@ export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; e
     + `${cheeks}${eyeSet(T, G, mood)}${mouthOf(T, G, mood, !!options.eat)}${close ? '' : tailOf(T, G, 'front')}${zz}</g>${radiant}</g></svg>`;
 }
 
-/** The egg before hatching (viewBox 0 0 120 150). */
+// The egg's shell: narrower at the top, full at the bottom (viewBox 0 0 120 150).
+const SHELL = 'M60 9C84 9 106 51 106 91C106 121 86 142 60 142C34 142 14 121 14 91C14 51 36 9 60 9Z';
+/** Is (x, y) on the shell, `pad` inside its edge? */
+function onShell(x: number, y: number, pad = 0) {
+  const ry = y < 91 ? 82 - pad : 51 - pad;
+  return ((x - 60) / (46 - pad)) ** 2 + ((y - 91) / ry) ** 2 < 1;
+}
+// Flecks in the shell, the same on every egg.
+let flecks = '';
+function fleckMarks() {
+  if (flecks) return flecks;
+  const r = rng(0x0e66);
+  for (let n = 0; n < 34;) {
+    const x = 14 + r() * 92, y = 9 + r() * 133, size = r(), fade = r();
+    if (!onShell(x, y, 5)) continue;
+    n++;
+    flecks += n % 3 ? `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(.4 + size * .5)}" fill="#5a46c0" opacity="${(.06 + fade * .08).toFixed(2)}"/>`
+      : `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(.35 + size * .4)}" fill="#fff" opacity="${(.4 + fade * .45).toFixed(2)}"/>`;
+  }
+  return flecks;
+}
+// Stars on a ring around the shell, seen from just above, so the line bends
+// with the egg. Smaller towards the edges where the shell turns away.
+const RING: [number, number, number][] = [[21, 103, 1.3], [33, 110, 1.9], [47, 107, 2.6], [63, 115, 2], [78, 111, 2.8], [91, 103, 1.8], [100, 94, 1.2]];
+const SKY: [number, number, number][] = [[80, 46, 2], [33, 60, 1.6], [71, 24, 1.3], [92, 72, 1.2]];
+// Light that drifts up around the egg: x, y, size, delay, shape.
+const MOTES: [number, number, number, number, number][] = [[10, 118, 1.6, 0, 1], [108, 108, 1.2, 1.4, 0], [18, 64, 1, 2.6, 0], [104, 52, 2.4, .7, 1], [30, 26, 1.1, 3.4, 0], [94, 20, 1.4, 2, 0]];
+const MOTE_TONES = ['#ffe2a8', '#ffb3e1', '#8ff0ff', '#ffffff'];
+
+/** The egg before hatching (viewBox 0 0 120 150). It glows from inside
+ *  with something alive, its pearl shell catching the light. States:
+ *  idle, w1 w2 w3 (hatching, cracks spread), pop, and still: the small
+ *  one for lists, with fewer, bolder details that read at avatar size. */
 export function drawEgg(state = 'idle') {
-  const id = 'egg' + (++ids);
-  return `<svg class="egg ${state}" viewBox="0 0 120 150" aria-hidden="true"><defs><radialGradient id="${id}e" cx="36%" cy="28%" r="78%"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#efe8ff"/><stop offset=".8" stop-color="#bfaeff"/><stop offset="1" stop-color="#7d68d6"/></radialGradient><radialGradient id="${id}h" cx="50%" cy="55%" r="50%"><stop offset="0" stop-color="#ffd98a" stop-opacity=".85"/><stop offset=".5" stop-color="#ff9ad5" stop-opacity=".3"/><stop offset="1" stop-color="#ff9ad5" stop-opacity="0"/></radialGradient></defs>`
-    + `<ellipse class="eglow" cx="60" cy="84" rx="60" ry="64" fill="url(#${id}h)"/>`
-    + `<g class="eb"><path d="M60 8C92 8 108 62 108 92C108 122 86 142 60 142C34 142 12 122 12 92C12 62 28 8 60 8Z" fill="url(#${id}e)"/>`
-    + `<g fill="#ffcf7a" opacity=".8"><circle cx="34" cy="96" r="3"/><circle cx="84" cy="108" r="2.4"/><circle cx="78" cy="56" r="2"/><circle cx="44" cy="122" r="2"/><circle cx="92" cy="84" r="3"/></g>`
-    + `<path d="${star4(60, 82, 15)}" fill="#fff"/><path d="${star4(60, 82, 6)}" fill="#ffcf7a"/>`
-    + `<path class="ck ck1" d="M24 74 L38 82 L32 92 L48 100 L42 110" stroke="#5a46b0" stroke-width="2.4" fill="none" stroke-linejoin="round"/>`
-    + `<path class="ck ck2" d="M96 62 L84 74 L92 84 L76 94 L84 106 L70 114" stroke="#5a46b0" stroke-width="2.4" fill="none" stroke-linejoin="round"/>`
-    + `<ellipse cx="42" cy="40" rx="9" ry="16" fill="#fff" opacity=".6" transform="rotate(-22 42 40)"/></g></svg>`;
+  const id = 'egg' + (++ids), small = state === 'still', u = (k: string) => `url(#${id}${k})`;
+  const stop = (at: number, color: string, opacity = 1) => `<stop offset="${at}" stop-color="${color}"${opacity < 1 ? ` stop-opacity="${opacity}"` : ''}/>`;
+  const defs = `<clipPath id="${id}k"><path d="${SHELL}"/></clipPath>`
+    // The shell: pearl where the light lands, deep violet where it turns away.
+    + `<radialGradient id="${id}e" cx=".37" cy=".27" r=".86">${stop(0, '#fffefa')}${stop(.2, '#f7f1ff')}${stop(.46, '#e0d3ff')}${stop(.72, '#ab95f6')}${stop(.9, '#6e58cc')}${stop(1, '#4a37a8')}</radialGradient>`
+    // Mother-of-pearl: the title's four colours washed over the shell.
+    + `<linearGradient id="${id}o" x1="0" y1="0" x2="1" y2="1">${stop(0, '#ffe2a8')}${stop(.38, '#ffb3e1')}${stop(.68, '#b9a8ff')}${stop(1, '#8ff0ff')}</linearGradient>`
+    // The light of what's inside, through the shell.
+    + `<radialGradient id="${id}i" gradientUnits="userSpaceOnUse" cx="60" cy="94" r="44">${stop(0, '#fff3cf', .95)}${stop(.3, '#ffd08f', .6)}${stop(.62, '#ff9ad5', .22)}${stop(1, '#ff9ad5', 0)}</radialGradient>`
+    // The side turned away from the light.
+    + `<radialGradient id="${id}d" cx=".36" cy=".26" r=".92">${stop(0, '#2a1a72', 0)}${stop(.5, '#2a1a72', 0)}${stop(.8, '#2a1a72', .26)}${stop(1, '#2a1a72', .55)}</radialGradient>`
+    // Shadow pooling at the bottom of the shell.
+    + `<radialGradient id="${id}a" gradientUnits="userSpaceOnUse" cx="66" cy="152" r="56">${stop(0, '#24135f', .6)}${stop(.55, '#24135f', .18)}${stop(1, '#24135f', 0)}</radialGradient>`
+    // The edge: warm where the key light grazes it, cool where light from behind wraps round.
+    + `<linearGradient id="${id}r" gradientUnits="userSpaceOnUse" x1="22" y1="18" x2="100" y2="140">${stop(0, '#ffe2a8')}${stop(.32, '#ffb3e1')}${stop(.62, '#b9a8ff')}${stop(1, '#8ff0ff')}</linearGradient>`
+    + `<radialGradient id="${id}s">${stop(0, '#fff', .95)}${stop(.45, '#fff', .45)}${stop(1, '#fff', 0)}</radialGradient>`
+    // A band of colour that sweeps across now and then.
+    + `<linearGradient id="${id}w">${stop(0, '#8ff0ff', 0)}${stop(.3, '#8ff0ff', .38)}${stop(.5, '#ffffff', .62)}${stop(.7, '#ffb3e1', .4)}${stop(1, '#ffe2a8', 0)}</linearGradient>`
+    + `<radialGradient id="${id}h">${stop(0, '#ffd98a', small ? .5 : .8)}${stop(.5, '#ff9ad5', small ? .26 : .5)}${stop(.7, '#ff9ad5', small ? .1 : .28)}${stop(.86, '#b9a8ff', small ? .03 : .1)}${stop(1, '#b9a8ff', 0)}</radialGradient>`
+    + `<radialGradient id="${id}x">${stop(0, '#fffaf0')}${stop(.28, '#ffe2a8', .85)}${stop(.6, '#ffb3e1', .3)}${stop(1, '#ffb3e1', 0)}</radialGradient>`
+    + (small ? '' : `<radialGradient id="${id}g">${stop(0, '#ffb3e1', .42)}${stop(.5, '#b9a8ff', .16)}${stop(1, '#b9a8ff', 0)}</radialGradient>`
+      + `<radialGradient id="${id}y" gradientUnits="userSpaceOnUse" cx="60" cy="82" r="76">${stop(.4, '#ffe2a8', .5)}${stop(.62, '#ffb3e1', .22)}${stop(1, '#b9a8ff', 0)}</radialGradient>`
+      + `<radialGradient id="${id}c">${stop(0, '#000', .5)}${stop(1, '#000', 0)}</radialGradient>`);
+
+  const halo = small ? `<ellipse class="eglow" cx="60" cy="86" rx="54" ry="60" fill="${u('h')}"/>`
+    : `<ellipse class="eglow" cx="60" cy="84" rx="66" ry="72" fill="${u('h')}"/>`;
+  // Soft rays turning slowly behind it, like the Orien sunrise.
+  const rays = small ? '' : `<g class="rays" fill="${u('y')}">${Array.from({ length: 12 }, (_, i) => {
+    const a = i * Math.PI / 6 + .13, r = i % 2 ? 64 : 76;
+    // Three wedges, each narrower and fainter, so the edges are soft.
+    return [.085, .05, .022].map((w, j) => `<path opacity="${[.22, .3, .45][j]}" d="M60,82L${f1(60 + Math.cos(a - w) * r)},${f1(82 + Math.sin(a - w) * r)}L${f1(60 + Math.cos(a + w) * r)},${f1(82 + Math.sin(a + w) * r)}Z"/>`).join('');
+  }).join('')}</g>`;
+  const ground = small ? '' : `<ellipse cx="60" cy="144" rx="50" ry="7" fill="${u('g')}"/><ellipse class="eshadow" cx="60" cy="143.5" rx="31" ry="4.6" fill="${u('c')}"/>`;
+  const motes = small ? '' : `<g class="motes">${MOTES.map(([x, y, s, delay, sparkle], i) => {
+    const tone = MOTE_TONES[i % MOTE_TONES.length]!, style = `style="animation-delay:${delay}s"`;
+    return sparkle ? `<path class="mote" ${style} d="${star4(x, y, s * 1.8)}" fill="${tone}"/>` : `<circle class="mote" ${style} cx="${x}" cy="${y}" r="${s}" fill="${tone}"/>`;
+  }).join('')}</g>`;
+  // Gold stars on the shell, twinkling in turn.
+  const stars = small ? '' : `<g class="sky"><path d="M${RING.map(([x, y]) => `${x},${y}`).join('L')}" stroke="#ffd98a" stroke-width=".5" fill="none" opacity=".4" stroke-linejoin="round"/>`
+    + [...RING, ...SKY].map(([x, y, s], i) => s > 1.7
+      ? `<path class="glint" style="animation-delay:${(i * .73 % 4).toFixed(2)}s" d="${star4(x, y, s * 1.5)}" fill="#ffe7ad"/>`
+      : `<path d="${star4(x, y, s * 1.5)}" fill="#ffd98a" opacity=".75"/>`).join('') + '</g>';
+  // The sparkle at its heart: light from inside, shining through.
+  const heart = `<g class="heart"><circle cx="60" cy="84" r="${small ? 24 : 21}" fill="${u('x')}"/>`
+    + (small ? '' : `<path d="M27,84L60,83L93,84L60,85ZM60,60L60.9,84L60,106L59.1,84Z" fill="#fff" opacity=".62"/>`)
+    + `<path d="${star4(60, 84, small ? 19 : 14)}" fill="#fff"/>`
+    + `<path d="${star4(60, 84, small ? 9 : 7.5)}" fill="#fff" opacity=".8" transform="rotate(45 60 84)"/>`
+    + `<path d="${star4(60, 84, small ? 7 : 5)}" fill="#ffcf7a"/><circle cx="60" cy="84" r="1.8" fill="#fff"/></g>`;
+  // Where it cracks: light leaks out through each line.
+  const crack = (n: number, d: string) => `<path class="ck ck${n}" d="${d}" stroke="#ffd98a" stroke-width="5" opacity=".35" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`
+    + `<path class="ck ck${n}" d="${d}" stroke="#fff6dc" stroke-width="2.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`
+    + `<path class="ck ck${n}" d="${d}" stroke="#3b2a86" stroke-width="1" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
+  // When it hatches: a flash of light and a ring of sparks.
+  const burst = small ? '' : `<g class="burst"><circle cx="60" cy="82" r="58" fill="${u('x')}"/>${Array.from({ length: 12 }, (_, i) => {
+    const a = i * Math.PI / 6 + .26, inner = 30, outer = i % 2 ? 56 : 70, w = .05;
+    return `<path d="M${f1(60 + Math.cos(a) * inner)},${f1(82 + Math.sin(a) * inner)}L${f1(60 + Math.cos(a - w) * (outer - 8))},${f1(82 + Math.sin(a - w) * (outer - 8))}L${f1(60 + Math.cos(a) * outer)},${f1(82 + Math.sin(a) * outer)}L${f1(60 + Math.cos(a + w) * (outer - 8))},${f1(82 + Math.sin(a + w) * (outer - 8))}Z" fill="${i % 2 ? '#ffe2a8' : '#fff'}"/>`;
+  }).join('')}</g>`;
+
+  return `<svg class="egg ${state}" viewBox="0 0 120 150" aria-hidden="true"><defs>${defs}</defs>${rays}${halo}${ground}`
+    + `<g class="ef"><g class="eb"><path d="${SHELL}" fill="${u('e')}"/>`
+    + `<g clip-path="${u('k')}">`
+    // Mother-of-pearl turning slowly, as if the egg turned in the light.
+    + `<circle class="opal" cx="60" cy="78" r="92" fill="${u('o')}" opacity="${small ? .2 : .26}"/>`
+    + `<ellipse class="core" cx="60" cy="94" rx="44" ry="44" fill="${u('i')}"/>`
+    + (small ? '' : fleckMarks())
+    + `<rect x="10" y="5" width="100" height="140" fill="${u('d')}"/>`
+    + `<rect x="10" y="80" width="100" height="70" fill="${u('a')}"/>`
+    + `<g class="sheen"><rect x="-70" y="-30" width="${small ? 30 : 26}" height="210" fill="${u('w')}" transform="rotate(24 -40 75)"/></g>`
+    + (small ? [[18, .2], [11, .25], [5, .55]] : [[16, .1], [10, .14], [5, .2], [2.2, .6]]).map(([w, o]) => `<path d="${SHELL}" fill="none" stroke="${u('r')}" stroke-width="${w}" opacity="${o}"/>`).join('')
+    + stars + heart
+    // Highlights: a soft window of light, its hot spot, and the light from behind on the far edge.
+    + `<ellipse cx="41" cy="41" rx="11" ry="20" fill="${u('s')}" transform="rotate(-24 41 41)"/>`
+    + `<ellipse cx="38.5" cy="33.5" rx="${small ? 4.4 : 3.3}" ry="${small ? 8 : 6.6}" fill="#fff" opacity=".95" transform="rotate(-24 38.5 33.5)"/>`
+    + (small ? '' : `<path d="M95 56C100 67 102.5 79 103 90" stroke="#fff" stroke-width="1.5" stroke-linecap="round" fill="none" opacity=".4"/>`
+      + `<path d="M101.5 106C98 121 86 133 70 137.5" stroke="#bff8ff" stroke-width="1.4" stroke-linecap="round" fill="none" opacity=".55"/>`)
+    + `</g>`
+    + (small ? '' : crack(1, 'M15 76L21 79.5L24.5 78L27 84L23.5 90L29 92L34.5 96.5L31 101.5L32.5 106L40 109L43.5 113') + crack(2, 'M105 68L100.5 73L96 75.5L98 80.5L100 86L94 88L89 91.5L92.5 96L91 101L84.5 104L82 108.5L84.5 114'))
+    + (small ? '' : `<path class="eflash" d="${SHELL}" fill="#fffaf0" opacity="0"/>`)
+    + `</g></g>${motes}${burst}</svg>`;
 }
