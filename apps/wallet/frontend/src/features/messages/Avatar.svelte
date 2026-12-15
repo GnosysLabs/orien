@@ -8,6 +8,7 @@
   import type { Look } from '../../services/community.ts';
   import Picture from './Picture.svelte';
   import Orien from '../pets/Orien.svelte';
+  import PetAvatar from '../pets/PetAvatar.svelte';
   import type { PetFace } from '../../services/pets.ts';
 
   // A frame from the Rays shop is drawn inside the same size, so it never moves the layout.
@@ -29,7 +30,7 @@
   <span class="face" aria-hidden="true" style:width={size + 'px'} style:height={size + 'px'} class:room={kind === 'room'}
     class:pet={kind === 'pet' || !!pet}>
     {#if kind === 'room'}<Mark size={size * 0.58}/>
-    {:else if pet}<Orien seed={pet.seed} stage={pet.stage} mood={pet.mood} outfit={pet.outfit} close size={size}/>
+    {:else if pet}<PetAvatar {pet} {size} {name}/>
     {:else if kind === 'pet'}<Orien size={size * 120 / 150} egg="still"/>
     {:else if kind === 'group'}<Users size={size * 0.49}/>
     {:else if file && load}<Picture {file} {load} fallback={bot}/>

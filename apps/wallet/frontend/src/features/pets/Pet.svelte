@@ -15,6 +15,7 @@
   import { zone, type Pet, type PetMessage, type PetState } from '../../services/pets.ts';
   import { problem } from '../messages/model.ts';
   import Orien from './Orien.svelte';
+  import PetAvatar from './PetAvatar.svelte';
   import { level } from './orien.ts';
   import PetPay from './PetPay.svelte';
   import Wardrobe from './Wardrobe.svelte';
@@ -214,7 +215,7 @@
 </script>
 
 {#snippet face(size = 30)}
-  {#if pet}<Orien seed={pet.seed} stage={pet.stage} mood={pet.mood} {outfit} close {size}/>{:else}<Orien size={size * 120 / 150} egg="still"/>{/if}
+  {#if pet}<PetAvatar {pet} {size} name={pet.name ?? undefined} standalone/>{:else}<Orien size={size * 120 / 150} egg="still"/>{/if}
 {/snippet}
 
 {#snippet panel(p: Pet)}

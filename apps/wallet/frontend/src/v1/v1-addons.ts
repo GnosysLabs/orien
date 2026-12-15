@@ -7,6 +7,7 @@ import { mount, unmount } from 'svelte';
 import V1Shop from './V1Shop.svelte';
 import Hosted from './Hosted.svelte';
 import Orien from '../features/pets/Orien.svelte';
+import PetAvatar from '../features/pets/PetAvatar.svelte';
 import Emblem from '../features/looks/Emblem.svelte';
 import Effect from '../features/looks/Effect.svelte';
 import Rain from '../features/looks/Rain.svelte';
@@ -40,6 +41,8 @@ export function openShop(options: { pet?: { changed: () => void }; gift?: Person
 }
 
 export function back() {
+  const portrait = document.querySelector<HTMLDialogElement>('dialog[data-pet-portrait][open]');
+  if (portrait) { portrait.close(); return true; }
   if (!shop) return false;
   const find = (selector: string) => shop?.host.querySelector<HTMLButtonElement>(selector);
   const button = find('.ask-card button[type=button]') ?? find('.layer .veil') ??
@@ -102,8 +105,8 @@ export function hydrate(root: ParentNode = document) {
     el.dataset.v1Mounted = '1';
     const pet = JSON.parse(el.dataset.v1Pet!);
     const size = Number(el.dataset.size);
-    place(el, Orien, pet ? { seed: pet.seed, stage: pet.stage, mood: pet.mood, outfit: pet.outfit, close: true, size }
-      : { size: size * .8, egg: 'still', close: true });
+    if (pet) place(el, PetAvatar, { pet, size, name: pet.name, standalone: !el.closest('button') });
+    else place(el, Orien, { size: size * .8, egg: 'still', close: true });
   }
   if (root instanceof HTMLElement && root.dataset.fit) track(root);
   for (const el of root.querySelectorAll<HTMLElement>('[data-fit]')) track(el);

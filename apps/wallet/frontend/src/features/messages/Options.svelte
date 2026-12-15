@@ -11,6 +11,7 @@
   import type { Act, Action, Draft, Messenger, Person, Result, Thread, ThreadRow } from '../../services/messages.ts';
   import { problem, resetEdit, type Panel } from './model.ts';
   import Avatar from './Avatar.svelte';
+  import Orien from '../pets/Orien.svelte';
   import { named } from '../looks/looks.ts';
   import { lookOf } from '../looks/known.svelte.ts';
   import Sign from '../looks/Sign.svelte';
@@ -191,8 +192,14 @@
       {@const seen = page?.messages.find(m => m.author?.id === p.id)?.author}
       {@const bot = !!(p.bot || panel.person.bot || seen?.bot)}
       {@const pet = p.pet ?? panel.person.pet ?? seen?.pet}
-      <div class="line"><Avatar name={p.name} id={p.id} file={p.picture} kind={bot ? 'room' : 'direct'} load={picture} size={56}
-        {pet}/>{#if !bot && !pet}<Sign look={lookOf(p)} size={22}/>{/if}</div>
+      <div class="line">
+        {#if pet}
+          <Orien seed={pet.seed} stage={pet.stage} outfit={pet.outfit} size={184} label={p.name}/>
+        {:else}
+          <Avatar name={p.name} id={p.id} file={p.picture} kind={bot ? 'room' : 'direct'} load={picture} size={56}/>
+          {#if !bot}<Sign look={lookOf(p)} size={22}/>{/if}
+        {/if}
+      </div>
       {#if p.bio}<p>{p.bio}</p>{/if}
       {#if profile}
         {#if !bot && !pet}<small>{profile.wallets?.length ? t('Linked wallet') + ' · ' : ''}{profile.swaps_done ?? 0} swaps</small>{/if}

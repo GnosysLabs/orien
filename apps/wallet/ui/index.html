@@ -18794,9 +18794,9 @@
   const inbox = { items: [], pet: null, petOwner: null, petRequest: 0 };
   // Keep the row's HTML stable across polls. The shared renderer draws the
   // egg or the dressed face when a row actually enters the document.
-  function petFace(pet, size) {
-    const face = pet && { seed: pet.seed, stage: pet.stage, mood: pet.mood, outfit: pet.outfit };
-    return `<span class="pet-face" aria-hidden="true" data-size="${size}" data-v1-pet="${esc(JSON.stringify(face ?? null))}"></span>`;
+  function petFace(pet, size, name = pet?.name) {
+    const face = pet && { name, seed: pet.seed, stage: pet.stage, mood: pet.mood, outfit: pet.outfit };
+    return `<span class="pet-face" data-size="${size}" data-v1-pet="${esc(JSON.stringify(face ?? null))}"></span>`;
   }
   function petRow() {
     if (!phone || !board.me || !window.OrienV1) return "";
@@ -20352,8 +20352,8 @@
     if (!by.size) return;
     for (const m of room.msgs) {
       const a = m.author, p = a && by.get(String(a.id));
-      if (!p || (a.picture === p.picture && a.name === p.name && a.look === p.look)) continue;
-      m.author = { ...a, name: p.name, picture: p.picture ?? null, look: p.look ?? null };
+      if (!p || (a.picture === p.picture && a.name === p.name && a.look === p.look && !p.pet)) continue;
+      m.author = { ...a, name: p.name, picture: p.picture ?? null, look: p.look ?? null, pet: p.pet ?? a.pet };
     }
   }
   async function roomOlder() {
@@ -20421,7 +20421,7 @@
     const named = !!(room.you && (m.mentions || []).some((p) => p.id === room.you.id));
     return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}" data-rm="${m.id}">
       ${q ? `<button class="rm-quote" data-rm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!room.orig.has(q.id) && roomTr(q.id)) || q.body || "")}</span></button>` : ""}
-      ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot || a.pet ? `<span class="rm-face">${a.pet ? petFace(a.pet, 40) : BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
+      ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot || a.pet ? `<span class="rm-face">${a.pet ? petFace(a.pet, 40, a.name) : BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head">${a.bot || a.pet ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">${a.pet ? "Orien" : "Bot"}</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}`}${a.bot || a.pet ? "" : badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
         ${m.body && !m.envelope && !m.wheel && !m.rays && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
@@ -20457,7 +20457,7 @@
       const me = !!(room.you && p.id === room.you.id);
       // A small pill: their face and name, as they're called now.
       const bot = p.bot || String(p.name).toLowerCase() === "orienbot";
-      const inner = `${p.pet ? petFace(p.pet, 20) : bot ? BOT_FACE : mkAvatar(p.name, p.picture, undefined, 20)}<span data-no-i18n>${esc(p.name)}</span>`;
+      const inner = `${p.pet ? petFace(p.pet, 20, p.name) : bot ? BOT_FACE : mkAvatar(p.name, p.picture, undefined, 20)}<span data-no-i18n>${esc(p.name)}</span>`;
       out += cmLinked(text.slice(at, start)) + (bot || p.pet
         ? `<span class="rm-pill${me ? " me" : ""}">${inner}</span>`
         : `<button class="rm-pill${me ? " me" : ""}" data-rm-who="${p.id}" title="@${esc(p.name)}">${inner}</button>`);
@@ -21823,7 +21823,7 @@
   function mentionPaint() {
     const box = $("rm-mention");
     if (!mention.open || !mention.list.length) { box.hidden = true; return; }
-    box.innerHTML = mention.list.map((p, i) => `<button type="button" role="option" class="${i === mention.on ? "on" : ""}" data-mention="${i}">${p.pet ? petFace(p.pet, 26) : p.bot ? BOT_FACE : mkAvatar(p.name, p.picture)}<b data-no-i18n>${esc(p.name)}</b>${p.pet ? "<small>Orien</small>" : p.bot ? '<small>Ask about Orien</small>' : ""}</button>`).join("");
+    box.innerHTML = mention.list.map((p, i) => `<button type="button" role="option" class="${i === mention.on ? "on" : ""}" data-mention="${i}">${p.pet ? petFace(p.pet, 26, p.name) : p.bot ? BOT_FACE : mkAvatar(p.name, p.picture)}<b data-no-i18n>${esc(p.name)}</b>${p.pet ? "<small>Orien</small>" : p.bot ? '<small>Ask about Orien</small>' : ""}</button>`).join("");
     box.hidden = false;
   }
   function mentionLook() {
