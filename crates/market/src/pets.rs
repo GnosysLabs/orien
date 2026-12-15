@@ -6,7 +6,7 @@
 //! each) and feeding is a free tap, once a day. An Orien only chats on days
 //! it has been fed; a day runs to midnight in the owner's time zone (the app
 //! sends its offset with every call). It grows by days fed, never by ORN
-//! spent: Baby, Young at 7, Grown at 30, Radiant at 100. Unfed, it looks
+//! spent: Visitor, Local at 7, Regular at 30, Legend at 100. Unfed, it looks
 //! hungry, then sleepy, and after three missed days it sleeps until fed. It
 //! never dies.
 //!
@@ -242,13 +242,14 @@ pub fn mood(since: i64) -> &'static str {
     }
 }
 
-/// Its stage by days fed, and the next one with when it comes.
+/// Its level by days fed, and the next one with when it comes. A visitor
+/// from the future becomes a local, then a regular, then part of the story.
 pub fn stage(days: i64) -> (&'static str, Option<(&'static str, i64)>) {
     match days {
-        ..7 => ("Baby", Some(("Young", 7))),
-        7..30 => ("Young", Some(("Grown", 30))),
-        30..100 => ("Grown", Some(("Radiant", 100))),
-        _ => ("Radiant", None),
+        ..7 => ("Visitor", Some(("Local", 7))),
+        7..30 => ("Local", Some(("Regular", 30))),
+        30..100 => ("Regular", Some(("Legend", 100))),
+        _ => ("Legend", None),
     }
 }
 
@@ -1229,7 +1230,7 @@ fn system(pet: &Pet, owner_name: &str, facts: &[(i64, String)], at: u64) -> Stri
     };
     format!(
         "You are {name}, an Orien: a small, round creature that hatched from an egg inside your owner's Orien Wallet and lives in a chat in its Messages. \
-Your owner's account is called {owner_name}. You're at the {stage} stage ({days} days fed).
+Your owner's account is called {owner_name}. You've been fed on {days} days, which makes you a {stage} here (Visitor at first, then Local at 7 days, Regular at 30, Legend at 100: how much a part of the place you've become).
 
 Your personality: {traits}. You're into {likes}. This never changes and shapes how you talk.
 
@@ -1807,9 +1808,11 @@ mod tests {
         assert_eq!(local_day(late, TZ), local_day(AT, TZ) - 1);
         assert_eq!(local_day(late, 0), local_day(AT, 0));
         assert_eq!(zone(9999), 720);
-        assert_eq!(stage(1).0, "Baby");
-        assert_eq!(stage(7).0, "Young");
-        assert_eq!(stage(100), ("Radiant", None));
+        assert_eq!(stage(1), ("Visitor", Some(("Local", 7))));
+        assert_eq!(stage(7).0, "Local");
+        assert_eq!(stage(29), ("Local", Some(("Regular", 30))));
+        assert_eq!(stage(30), ("Regular", Some(("Legend", 100))));
+        assert_eq!(stage(100), ("Legend", None));
         assert_eq!([0, 1, 2, 3, 4, 9].map(mood), ["fed", "hungry", "missed", "sleepy", "asleep", "asleep"]);
     }
 

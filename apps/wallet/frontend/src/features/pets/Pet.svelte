@@ -13,6 +13,7 @@
   import { zone, type Pet, type PetMessage, type PetState } from '../../services/pets.ts';
   import { problem } from '../messages/model.ts';
   import Orien from './Orien.svelte';
+  import { level } from './orien.ts';
   import PetPay from './PetPay.svelte';
 
   let { act, narrow, back, changed, closed = false }: {
@@ -43,6 +44,7 @@
   const pet = $derived(view?.pet ?? null);
   const wide = $derived(width >= 760);
   const said = (key: string) => t(key as Label);
+  const levelName = (stage: string) => said(level(stage));
   const day = $derived(new Intl.DateTimeFormat(settings.language, { weekday: 'long', month: 'short', day: 'numeric' }));
   const clock = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
   const count = $derived(Array.from(draft.trim()).length);
@@ -184,8 +186,8 @@
     fed: 'Happy, fed today', hungry: 'Hungry', missed: 'Hungry, missed you yesterday', sleepy: 'Sleepy without food', asleep: 'Asleep until fed',
   };
   function grows(p: Pet) {
-    if (!p.next) return t('Fully grown');
-    return p.next.days === 1 ? format('{0} after 1 more fed day', said(p.next.stage)) : format('{0} after {1} more fed days', said(p.next.stage), p.next.days);
+    if (!p.next) return t('Already at the top');
+    return p.next.days === 1 ? format('{0} after 1 more fed day', levelName(p.next.stage)) : format('{0} after {1} more fed days', levelName(p.next.stage), p.next.days);
   }
   function stamp(m: PetMessage, prior?: PetMessage) {
     const date = new Date(m.at * 1000);
@@ -202,11 +204,11 @@
     <div class="portrait">
       <Orien seed={p.seed} stage={p.stage} mood={eating ? 'fed' : p.mood} eat={eating} hop={eating} size={wide ? 190 : 210} label={p.name ?? undefined}/>
       <h2>{p.name}</h2>
-      <small>{format('{0} Orien · day {1}', said(p.stage), p.fed_days)}</small>
+      <small>{format('{0} Orien · day {1}', levelName(p.stage), p.fed_days)}</small>
     </div>
     <dl>
       <div><dt>{t('Mood')}</dt><dd>{t(moods[p.mood] ?? 'Hungry')}</dd></div>
-      <div><dt>{t('Grows')}</dt><dd>{grows(p)}</dd></div>
+      <div><dt>{t('Next level')}</dt><dd>{grows(p)}</dd></div>
       <div><dt>{t('Pantry')}</dt><dd>{p.meals === 1 ? t('1 day of food') : format('{0} days of food', p.meals)}</dd></div>
       <div><dt>{t('Personality')}</dt><dd>{p.traits.map(said).join(', ')}</dd></div>
       <div><dt>{t('Into')}</dt><dd>{p.likes.map(said).join(', ')}</dd></div>
@@ -252,7 +254,7 @@
       <span class="avatar">{@render face(34)}</span>
       <span>
         <strong>{pet?.name ?? t('Adopt an Orien')}</strong>
-        <small>{pet?.name ? said(pet.stage) + ' · ' + t(moods[pet.mood] ?? 'Hungry') : t('Your own AI friend')}</small>
+        <small>{pet?.name ? levelName(pet.stage) + ' · ' + t(moods[pet.mood] ?? 'Hungry') : t('Your own AI friend')}</small>
       </span>
     </div>
     {#if pet?.name && !wide}

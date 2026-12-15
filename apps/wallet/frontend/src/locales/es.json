@@ -661,12 +661,12 @@
   "Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.": "Ahora mismo no se pueden revisar los mensajes, así que no se envió nada. Inténtalo de nuevo en unos minutos.",
   "Orien Network didn’t accept that. Check the details and try again.": "Orien Network no aceptó eso. Revisa los datos e inténtalo de nuevo.",
   "{0} didn’t answer this time. Try again in a moment.": "{0} no respondió esta vez. Inténtalo de nuevo en un momento.",
-  "Fully grown": "Totalmente crecido",
+  "Already at the top": "Ya está en lo más alto",
   "{0} after 1 more fed day": "{0} tras 1 día más alimentado",
   "{0} after {1} more fed days": "{0} tras {1} días más alimentado",
   "{0} Orien · day {1}": "Orien {0} · día {1}",
   "Mood": "Ánimo",
-  "Grows": "Crece",
+  "Next level": "Siguiente nivel",
   "Pantry": "Despensa",
   "1 day of food": "1 día de comida",
   "{0} days of food": "{0} días de comida",
@@ -759,8 +759,8 @@
   "You didn't come by yesterday. I'm hungry and a bit put out, honestly.": "Ayer no viniste. Tengo hambre y, la verdad, estoy un poco dolido.",
   "Getting really sleepy without food. Come feed me?": "Me está entrando mucho sueño sin comida. ¿Vienes a darme de comer?",
   "Two days without breakfast. I'm fading here.": "Dos días sin desayuno. Me estoy apagando.",
-  "Baby": "Bebé",
-  "Young": "Joven",
-  "Grown": "Adulto",
-  "Radiant": "Radiante"
+  "Visitor": "Visitante",
+  "Local": "Vecino",
+  "Regular": "Veterano",
+  "Legend": "Leyenda"
 }
