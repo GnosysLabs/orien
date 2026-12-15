@@ -7,8 +7,8 @@
   // whatever `outfit` it has on. Without a seed it's still an egg. `close`
   // is the small face for lists. `size` is the width; the box is as tall as
   // the drawing, so nothing it draws spills onto the text below it.
-  let { seed, stage, mood, size = 120, close = false, eat = false, hop = false, egg = 'idle', label, outfit }: {
-    seed?: number | null; stage?: Stage; mood?: Mood; size?: number; close?: boolean; eat?: boolean; hop?: boolean;
+  let { seed, stage, mood, size = 120, close = false, portrait = false, eat = false, hop = false, egg = 'idle', label, outfit }: {
+    seed?: number | null; stage?: Stage; mood?: Mood; size?: number; close?: boolean; portrait?: boolean; eat?: boolean; hop?: boolean;
     egg?: string; label?: string; outfit?: Outfit | null;
   } = $props();
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -17,7 +17,7 @@
   const hat = $derived(outfit?.hat), face = $derived(outfit?.face), neck = $derived(outfit?.neck);
   const back = $derived(outfit?.back), aura = $derived(outfit?.aura);
   const markup = $derived(seed == null ? drawEgg(egg) : drawOrien(seed, {
-    stage, mood, eat, close, still, outfit: { hat, face, neck, back, aura },
+    stage, mood, eat, close, portrait, still, outfit: { hat, face, neck, back, aura },
   }));
   let host: HTMLSpanElement;
   // Both halves of every orbit share the document timeline. Replacing a
@@ -33,8 +33,8 @@
     });
     return () => animations.forEach(motion => motion.cancel());
   });
-  // The egg is drawn 120 × 150, the whole Orien 200 × 210 and its face square.
-  const tall = $derived(seed == null ? 150 / 120 : close ? 1 : 210 / 200);
+  // The egg is drawn 120 × 150, the whole Orien 200 × 210 and both avatar views square.
+  const tall = $derived(seed == null ? 150 / 120 : close || portrait ? 1 : 210 / 200);
   let blink = $state(false);
   onMount(() => {
     if (still || close) return;
