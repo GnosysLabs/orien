@@ -118,8 +118,16 @@ fn number(v: Value) -> Result<u128> {
 
 impl Network {
     fn rpc(&self, method: &str, params: Value) -> Result<Value> {
+        Self::rpc_at(
+            &format!("https://{}-rpc.publicnode.com", self.host),
+            method,
+            params,
+        )
+    }
+
+    fn rpc_at(url: &str, method: &str, params: Value) -> Result<Value> {
         let res: Value = client()
-            .post(&format!("https://{}-rpc.publicnode.com", self.host))
+            .post(url)
             .send_json(json!({"jsonrpc":"2.0","method":method,"params":params,"id":1}))
             .map_err(|_| OFFLINE)?
             .into_json()
@@ -339,6 +347,21 @@ impl Network {
         }
     }
 
+    fn recovery_count(&self, owner: &str, tag: &str) -> Result<u128> {
+        let params = json!([owner, tag]);
+        // PublicNode treats Arbitrum finalized state as a restricted archive
+        // query. Check the official endpoint's chain before trusting its count.
+        if self.id == 42161 && tag == "finalized" {
+            const ARB: &str = "https://arb1.arbitrum.io/rpc";
+            ensure!(
+                number(Self::rpc_at(ARB, "eth_chainId", json!([]))?)? == self.id as u128,
+                OFFLINE
+            );
+            return number(Self::rpc_at(ARB, "eth_getTransactionCount", params)?);
+        }
+        number(self.rpc("eth_getTransactionCount", params)?)
+    }
+
     pub(super) fn status(&self, hash: &str, wire: &[u8], owner: &str) -> Result<Outcome> {
         let nonce = self.signed_nonce(wire, hash, owner)?;
         self.check()?;
@@ -347,7 +370,7 @@ impl Network {
         }
         let pending = self.rpc("eth_getTransactionByHash", json!([hash]))?;
         ensure!(pending.is_null() || pending["hash"] == hash, OFFLINE);
-        let count = |tag: &str| number(self.rpc("eth_getTransactionCount", json!([owner, tag]))?);
+        let count = |tag: &str| self.recovery_count(owner, tag);
         Self::reconcile(nonce, pending.is_null(), count, || self.mined(hash))
     }
 
