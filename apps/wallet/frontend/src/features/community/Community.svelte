@@ -28,6 +28,7 @@
   import Dialog from './Dialog.svelte';
   import HoverCard from './HoverCard.svelte';
   import Profile from './Profile.svelte';
+  import Loading from '../../components/Loading.svelte';
   import './community.css';
 
   let { menu, banner, client, memory, initialPost, exit, message, explore, tip }: {
@@ -205,7 +206,7 @@
               {:else}
                 {#if !v.issue && !v.more}
                   <div class="empty" role="status">
-                    {#if f.busy}{t('Loading…')}
+                    {#if f.busy}<Loading/>
                     {:else if v.query.only === 'following'}{f.you ? 'Follow people to see their posts here.' : 'Sign in to Orien Network to follow people.'}
                     {:else if v.query.about}{v.query.only === 'people' ? v.query.about + ' hasn’t posted yet.' : 'No network posts about this member yet.'}
                     {:else}{t('Nothing here yet.')}{/if}
@@ -238,7 +239,7 @@
       {/key}
       {/if}
     {:else if !f.issue}
-      <div class="empty" role="status">{t('Loading…')}</div>
+      <div class="empty"><Loading/></div>
     {/if}
   </div>
   {#if f.dialog}

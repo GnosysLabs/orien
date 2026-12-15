@@ -17,6 +17,7 @@
   import { phone } from '../../platform.ts';
   import HoverCard from '../community/HoverCard.svelte';
   import Dialog from '../community/Dialog.svelte';
+  import Loading from '../../components/Loading.svelte';
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
   import type { CommunityClient } from '../../services/community.ts';
 
@@ -533,7 +534,7 @@
         {/key}
       {:else if !narrow || selected}
         <div class="empty">
-          {#if selected}{t(loading ? 'Loading…' : 'Not available')}
+          {#if selected}{#if loading}<Loading/>{:else}{t('Not available')}{/if}
           {:else}<MessageCircle size={30}/>{t('Pick a conversation to read it.')}{/if}
           {#if narrow}<button class="action" onclick={() => choose()}>{t('Back')}</button>{/if}
         </div>
@@ -549,7 +550,7 @@
       {/key}
     {/if}
   {:else if !issue}
-    <div class="empty" role="status">{t(client ? 'Loading…' : 'Not available')}</div>
+    <div class="empty" role="status">{#if client}<Loading/>{:else}{t('Not available')}{/if}</div>
   {/if}
 </div>
 

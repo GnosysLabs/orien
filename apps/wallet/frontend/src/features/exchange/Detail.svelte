@@ -9,7 +9,7 @@
   import Mark from '../../components/Mark.svelte';
   import { errorText, pricePerOrn, shown, validAddress, type Order } from '../../services/exchange.ts';
   import { toUnits } from '../../services/staking.ts';
-  import Loading from '../staking/Loading.svelte';
+  import Loading from '../../components/Loading.svelte';
   import { cancelButton, cancelStatus, idle, tapCancel } from './cancelling.ts';
   import { approx, exchangeFailure, moving, sample, stageLine } from './copy.ts';
   import { engineText } from './engine.ts';
