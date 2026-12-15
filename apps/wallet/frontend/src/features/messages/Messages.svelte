@@ -245,8 +245,15 @@
     const open = !older && !document.hidden && document.hasFocus();
     try {
       const chat = selected.chat;
-      const next = await client.thread(viewer, chat, before, cursor, open);
+      let next = await client.thread(viewer, chat, before, cursor, open);
       if (id !== threadVersion || disposed) return;
+      // Away long enough that more than a page came in: jump to the newest
+      // messages instead of crawling forward from the old spot.
+      if (cursor && next.more) {
+        next = await client.thread(viewer, chat, undefined, undefined, open);
+        if (id !== threadVersion || disposed) return;
+        page = undefined;
+      }
       // Group pages have no change cursor. Refresh an older message after a
       // local edit, reaction or removal without losing the reader's position.
       if (chat.kind === 'group' && changedId && page && next.messages[0] && changedId < next.messages[0].id) {
