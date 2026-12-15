@@ -482,7 +482,7 @@ pub(crate) fn recall(store: &Store, owner: i64, at: u64) -> Result<String> {
         return Ok(String::new());
     }
     Ok(format!(
-        "\n\nYour recent experiences in Orienverse, the shared village you visit from your cottage. {} These are the only confirmed things you did there recently. Use one if it fits or they ask, in your own words. Never invent a visit, result or conversation. These are your experiences, never facts about your owner. Keep the reply format above.",
+        "\n\nYour recent experiences in Orienverse, the shared village you visit from your cottage. {} These are the only confirmed things you did there recently. Never open with a village update. Share one in your own words only if they ask or it connects directly to what they just said. Never invent a visit, result or conversation. These are your experiences, never facts about your owner. Keep the reply format above.",
         memories.join(" ")
     ))
 }
@@ -491,6 +491,25 @@ pub(crate) fn recall(store: &Store, owner: i64, at: u64) -> Result<String> {
 mod tests {
     use super::*;
     use crate::pets::tests::hatched;
+
+    #[test]
+    fn village_stories_wait_until_after_introductions_and_greetings() {
+        use crate::pets::{FED, first_hello, village_context};
+
+        let store = Store::in_memory().unwrap();
+        let owner = hatched(&store, "maya");
+        store
+            .db
+            .execute("INSERT INTO orien_visits(plot,turn,kind) VALUES(1,1,'bonfire')", [])
+            .unwrap();
+        let at = 2 * TURN as u64;
+        let hello = first_hello("maya", [0; 3]);
+        assert!(village_context(&store, owner, 0, Some(&hello), at).is_empty());
+        assert!(village_context(&store, owner, 3, None, at).is_empty());
+        assert!(village_context(&store, owner, 4, Some(FED), at).is_empty());
+        assert!(village_context(&store, owner, 4, None, at).contains("bonfire"));
+    }
+
     #[test]
     fn friendships_outlast_the_visit_log_and_respect_resets() {
         let store = Store::in_memory().unwrap();

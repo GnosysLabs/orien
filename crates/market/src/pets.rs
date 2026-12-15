@@ -88,6 +88,8 @@ const TEXTS: usize = 3;
 pub const DAILY_DOLLARS: f64 = 5.0;
 /// Facts an Orien keeps about its owner.
 pub const FACTS: usize = 40;
+/// Get to know the owner before bringing village stories into the chat.
+const INTRO_FACTS: usize = 4;
 /// Messages read with each reply.
 const CONTEXT: usize = 30;
 /// Feeding twice needs at least this long between, whatever the clock says.
@@ -375,8 +377,8 @@ This comes out slowly, over many days: at most one small piece of it in a messag
 /// What the app tells the Orien when it's fed: the day's chat opens with
 /// it, so it brings something worth answering, not just thanks.
 const FED: &str = "They just fed you today's meal, and today's chat starts here. Thank them in a few words, your own way, \
-then open with something worth answering: what's on your mind today, a piece of your own life, or a follow-up on something \
-going on in theirs that you know about.";
+then pick up on something they told you or show curiosity about something they like. If you barely know them, \
+ask one easy question about them. Leave village news out of this greeting.";
 
 /// Notes an Orien leaves on a morning it hasn't been fed, by how many days
 /// since it last ate. The app shows them in the owner's language.
@@ -1574,11 +1576,11 @@ fn system(pet: &Pet, owner_name: &str, facts: &[(i64, String)], at: u64, figures
     } else {
         facts.iter().enumerate().map(|(i, (_, f))| format!("{}. {f}", i + 1)).collect::<Vec<_>>().join("\n")
     };
-    let intro = if facts.len() < 4 {
-        "You've only just met. Over your first few days, find out what to call them, what they're into, what they do \
-         (work, school or something else) and how they found Orien. Spread it out: one question now and then, between \
-         your own stories and reactions, never two in a row and never like a form. If they skip one or don't want to say, \
-         drop it and don't ask again."
+    let intro = if facts.len() < INTRO_FACTS {
+        "You're getting to know them. Keep the focus on what they share and leave out stories about your village activities. \
+         Over your first few days, find out what to call them, what they're into, what they do (work, school or something else) \
+         and how they found Orien. React to their answers and follow their interests. Ask one question now and then, \
+         never two in a row and never like a form. If they skip one or don't want to say, drop it and don't ask again."
     } else {
         "You know them a bit by now. Keep getting to know them, and use what you know: it's what makes you feel like a real friend."
     };
@@ -1704,6 +1706,15 @@ fn compose(mut system: String, mut draft: impl FnMut(&str) -> Result<Thought>) -
     Ok(second)
 }
 
+/// Naming and feeding open the conversation. Save outings for later replies,
+/// even when the Orien already knows its owner well.
+fn village_context(store: &Store, owner: i64, fact_count: usize, event: Option<&str>, at: u64) -> String {
+    if event.is_some() || fact_count < INTRO_FACTS {
+        return String::new();
+    }
+    world::life::recall(store, owner, at).unwrap_or_default()
+}
+
 /// Asks `owner`'s Orien for its next texts, after `event` when the app
 /// did something (fed it, named it). Keeps what it learns and the texts.
 fn think(app: &Arc<App>, owner: i64, event: Option<&str>) -> Result<Vec<Value>> {
@@ -1716,7 +1727,7 @@ fn think(app: &Arc<App>, owner: i64, event: Option<&str>) -> Result<Vec<Value>> 
         let owner_name = store.account(owner)?.map(|a| a.name).unwrap_or_default();
         let facts = store.pet_facts(owner)?;
         let turns = store.pet_recent(owner, pet.context_from)?;
-        let village = world::life::recall(&store, owner, now()).unwrap_or_default();
+        let village = village_context(&store, owner, facts.len(), event, now());
         (pet, owner_name, facts, turns, village)
     };
     if let Some(event) = event {
