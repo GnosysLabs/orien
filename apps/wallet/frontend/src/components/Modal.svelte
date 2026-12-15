@@ -1,3 +1,13 @@
+<script lang="ts" module>
+  // When one dialog closes, the time, so a dialog that replaces it straight
+  // away (the next step, a keyed swap) keeps the backdrop still instead of
+  // fading the blur out and back in.
+  let closedAt = -Infinity;
+  const HANDOFF = 150;
+  /** How long `leaving` takes; unmount the dialog after it. */
+  export const LEAVE = 180;
+</script>
+
 <script lang="ts">
   import { onMount, tick, type Snippet } from 'svelte';
   import X from '@lucide/svelte/icons/x';
@@ -7,17 +17,22 @@
    * The one dialog shell for the wallet: backdrop, frame, header, focus trap,
    * Esc, Enter-to-submit and motion. Content goes in the body; the footer is
    * for the primary action and a quiet secondary one. `popover` anchors a small
-   * menu to a clicked button instead of centring a card.
+   * menu to a clicked button instead of centring a card. `leaving` fades the
+   * backdrop and card out; unmount the dialog LEAVE ms later.
    */
   let { title, subtitle, close, busy = false, size = 'md', z = 12, bare = false, popover = false, anchor, label, submit,
-    header, children, footer, frame = $bindable() }: {
-    title: string; subtitle?: string; close: () => void; busy?: boolean;
+    leaving = false, header, children, footer, frame = $bindable() }: {
+    title: string; subtitle?: string; close: () => void; busy?: boolean; leaving?: boolean;
     z?: number; size?: 'sm' | 'md' | 'lg' | 'xl' | 'fit'; bare?: boolean; popover?: boolean; anchor?: { left: number; top: number; right: number; bottom: number };
     label?: string; submit?: () => void;
     header?: Snippet; children: Snippet; footer?: Snippet; frame?: HTMLDivElement;
   } = $props();
   const { t } = display();
   let place = $state<{ top: number; left: number }>();
+  // Took over from a dialog that just closed, or came back from leaving:
+  // the backdrop is already there, so it must not fade in again.
+  let steady = $state(false);
+  $effect(() => { if (leaving) steady = true; });
 
   function position() {
     if (!popover || !frame) return;
@@ -29,7 +44,7 @@
   }
   function dismiss() { if (!busy) close(); }
   function keyboard(event: KeyboardEvent) {
-    if (!frame) return;
+    if (!frame || leaving) return;
     if (event.key === 'Escape') {
       event.preventDefault(); event.stopPropagation();
       dismiss();
@@ -51,6 +66,7 @@
     }
   }
   onMount(() => {
+    if (!popover && performance.now() - closedAt < HANDOFF) steady = true;
     const before = document.activeElement;
     document.addEventListener('keydown', keyboard, true);
     position();
@@ -62,12 +78,13 @@
     return () => {
       document.removeEventListener('keydown', keyboard, true);
       removeEventListener('resize', position);
+      if (!popover) closedAt = performance.now();
       if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
     };
   });
 </script>
 
-<div class="layer" class:popover style:z-index={z}>
+<div class="layer" class:popover class:steady class:leaving style:z-index={z} inert={leaving}>
   <button class="veil" class:clear={popover} tabindex="-1" aria-label={t('Close')} onclick={dismiss}></button>
   <div class="frame {size}" class:bare class:popover role="dialog" aria-modal="true" aria-label={label ?? title}
     aria-busy={busy} tabindex="-1" bind:this={frame}
@@ -130,7 +147,17 @@
     .frame { animation: rise .24s cubic-bezier(.2, .8, .2, 1) both; }
     .frame.popover { animation: pop .14s ease-out both; transform-origin: top left; }
   }
+  /* A step or swap: the backdrop holds still and only the card settles. */
+  .steady .veil:not(.clear) { animation: none; }
+  .leaving { pointer-events: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .steady .frame:not(.popover) { animation: swap .18s cubic-bezier(.2, .8, .2, 1) both; }
+    .layer.leaving .veil:not(.clear) { animation: leave .18s ease-in both; }
+    .layer.leaving .frame { animation: leave .16s ease-in both; }
+  }
   @keyframes fade { from { opacity: 0; } }
+  @keyframes swap { from { transform: scale(.985); } }
+  @keyframes leave { to { opacity: 0; } }
   @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.97); } }
   @keyframes pop { from { opacity: 0; transform: scale(.96); } }
   @media (max-width: 560px) {

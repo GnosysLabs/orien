@@ -13,18 +13,45 @@
   // ?prompt=password|remember|words|backup shows the in-app password prompt.
   const words = 'orbit lantern maple river quartz ember velvet harbor cobalt meadow silent prism '
     + 'canyon falcon willow tide copper atlas nectar summit glacier echo saffron dune';
-  const samples: Record<string, Omit<Prompt, 'id'>> = {
+  type Step = Omit<Prompt, 'id'>;
+  const samples = {
     password: { kind: 'password', title: 'Wallet password', detail: 'Unlock your wallet to stake 25 ORN.', remember: false, words: [] },
     remember: { kind: 'password', title: 'Wallet password', detail: 'Unlock your wallet to send 1 ORN.', remember: true, words: [] },
     words: { kind: 'words', title: 'Restore Orien wallet', detail: 'Enter all 24 Orien recovery words in order, separated by spaces. This restores the first account.', remember: false, words: [] },
     backup: { kind: 'backup', title: 'Write down your 24 recovery words', detail: 'Store these words offline, in order. Anyone with them can spend your funds.', remember: false, words: words.split(' ') },
+  } satisfies Record<string, Step>;
+  // ?prompt=restore|create plays the real step order of wallet.rs, each step
+  // opening a moment after the last answer, as the native side does.
+  const set: Step = { kind: 'password', title: 'Set wallet password', detail: 'Choose a password to encrypt this wallet. Keep it safe even if you use system approval.', remember: false, words: [] };
+  const confirm: Step = { kind: 'password', title: 'Confirm wallet password', detail: 'Enter the same password again.', remember: true, words: [] };
+  const flows: Record<string, Step[]> = {
+    ...Object.fromEntries(Object.entries(samples).map(([name, step]) => [name, [step]])),
+    restore: [samples.words, set, confirm],
+    create: [set, confirm, samples.backup],
   };
-  const sample = samples[new URLSearchParams(location.search).get('prompt') ?? ''];
-  const demo: PromptHost | undefined = sample && {
-    next: after => after ? new Promise(() => {}) : Promise.resolve({ id: 1, ...sample }),
-    waiting: async () => [1],
-    answer: async () => {},
-  };
+  const steps = flows[new URLSearchParams(location.search).get('prompt') ?? ''];
+  const demo: PromptHost | undefined = steps?.[0] && flow(steps[0], steps.slice(1));
+
+  // Prompt n + 1 opens a moment after prompt n is answered.
+  function flow(first: Step, rest: Step[]): PromptHost {
+    let open: Prompt[] = [{ id: 1, ...first }];
+    let wake: (() => void)[] = [];
+    return {
+      async next(after) {
+        for (;;) {
+          const found = open.find(item => item.id > after);
+          if (found) return found;
+          await new Promise<void>(done => wake.push(done));
+        }
+      },
+      waiting: async () => open.map(item => item.id),
+      async answer(id, reply) {
+        open = open.filter(item => item.id !== id);
+        const step = rest[id - 1];
+        if (reply && step) setTimeout(() => { open = [...open, { id: id + 1, ...step }]; wake.splice(0).forEach(done => done()); }, 40);
+      },
+    };
+  }
   const source = $derived(sampleSource(scenario, [sky, dawn]));
   const key = 'orien-v2-minimal-display';
 

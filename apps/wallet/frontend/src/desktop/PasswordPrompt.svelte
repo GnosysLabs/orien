@@ -18,28 +18,43 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { fly } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
   import Eye from '@lucide/svelte/icons/eye';
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import LockKeyhole from '@lucide/svelte/icons/lock-keyhole';
   import KeyRound from '@lucide/svelte/icons/key-round';
-  import Modal from '../components/Modal.svelte';
+  import Modal, { LEAVE } from '../components/Modal.svelte';
   import { display } from '../preferences.svelte.ts';
 
   /**
    * Wallet passwords and recovery words, asked for by the native side
    * (src-tauri/src/prompt.rs) and shown here in the wallet's own design.
    * Prompts queue in order; the native caller waits for each answer.
+   *
+   * Steps such as restore (words, password, confirm) are separate prompts.
+   * One dialog stays up through them: after an answer the card waits a
+   * moment for the next step and changes in place, so the blurred backdrop
+   * never drops out between steps. Only when nothing follows does it fade.
    */
   let { host }: { host: PromptHost } = $props();
   const { t, format } = display();
+  // Time the native side has to open the next step before the dialog fades.
+  const HOLD = 450;
+  const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let queue = $state<Prompt[]>([]);
-  const prompt = $derived(queue[0]);
+  // The answered prompt, kept on screen while the next step is on its way.
+  let held = $state<Prompt>();
+  let leaving = $state(false);
+  const prompt = $derived(queue[0] ?? held);
   let secret = $state('');
   let remember = $state(false);
   let visible = $state(false);
   let sending = $state(false);
+  let frame = $state<HTMLDivElement>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   const count = $derived(secret.trim() ? secret.trim().split(/\s+/).length : 0);
   const ready = $derived(prompt?.kind === 'backup' || (prompt?.kind === 'words' ? count === 24 : secret.length > 0));
@@ -54,7 +69,7 @@
         if (next === undefined) { await new Promise(done => setTimeout(done, 1500)); continue; }
         if (next) {
           after = next.id;
-          queue = [...queue, next];
+          arrive(next);
         } else if (queue.length) {
           // Nothing new: drop prompts the native side stopped waiting for.
           const open = await host.waiting().catch(() => null);
@@ -62,28 +77,70 @@
         }
       }
     })();
-    return () => { alive = false; };
+    return () => { alive = false; clearTimeout(timer); };
   });
 
+  function arrive(next: Prompt) {
+    queue = [...queue, next];
+    if (!held) return;
+    // The next step is here: it takes the card over, backdrop untouched.
+    clearTimeout(timer);
+    held = undefined; leaving = false;
+    clear();
+  }
+
+  function clear() { secret = ''; remember = false; visible = false; sending = false; }
+
   async function reply(answer: Reply) {
-    const current = prompt;
+    const current = queue[0];
     if (!current || sending) return;
     sending = true;
     try { await host.answer(current.id, answer).catch(() => {}); }
     finally {
-      secret = ''; remember = false; visible = false; sending = false;
       queue = queue.filter(item => item.id !== current.id);
+      if (queue.length) clear();
+      else {
+        // Keep the card (still busy) for the next step; cancelling ends now.
+        held = current;
+        timer = setTimeout(leave, answer ? HOLD : 0);
+      }
     }
   }
-  const submit = () => { if (ready) void reply({ secret: prompt?.kind === 'backup' ? '' : secret, remember }); };
+  function leave() {
+    leaving = true;
+    timer = setTimeout(() => { held = undefined; leaving = false; clear(); }, calm ? 0 : LEAVE);
+  }
+  const submit = () => { if (ready && !sending) void reply({ secret: prompt?.kind === 'backup' ? '' : secret, remember }); };
   const cancel = () => void reply(null);
+
+  // A new step morphs the card from its old size to the new one.
+  let size: { width: number; height: number } | undefined;
+  $effect.pre(() => {
+    void prompt?.id;
+    size = frame ? { width: frame.offsetWidth, height: frame.offsetHeight } : undefined;
+  });
+  $effect(() => {
+    const id = prompt?.id;
+    const from = size;
+    size = undefined;
+    if (id === undefined || !frame || !from) return;
+    const to = { width: frame.offsetWidth, height: frame.offsetHeight };
+    if (!calm && (from.width !== to.width || from.height !== to.height)) {
+      frame.animate([{ width: from.width + 'px', height: from.height + 'px' }, { width: to.width + 'px', height: to.height + 'px' }],
+        { duration: 240, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    }
+    void tick().then(() => {
+      if (!frame || prompt?.id !== id || frame.contains(document.activeElement) && document.activeElement !== frame) return;
+      (frame.querySelector<HTMLElement>('[data-autofocus]') ?? frame.querySelector<HTMLElement>('.go:enabled') ?? frame).focus({ preventScroll: true });
+    });
+  });
 </script>
 
 {#if prompt}
-  {#key prompt.id}
-    <Modal title={prompt.title} close={cancel} busy={sending} bare z={60} size={prompt.kind === 'backup' ? 'md' : 'sm'}
-      submit={prompt.kind === 'words' ? undefined : submit}>
-      <div class="prompt" class:wide={prompt.kind === 'backup'}>
+  <Modal title={prompt.title} close={cancel} busy={sending} bare z={60} size={prompt.kind === 'backup' ? 'md' : 'sm'} {leaving}
+    submit={prompt.kind === 'words' ? undefined : submit} bind:frame>
+    {#key prompt.id}
+      <div class="prompt" class:wide={prompt.kind === 'backup'} in:fly={{ y: 6, duration: calm ? 0 : 220, easing: cubicOut }}>
         <header>
           <span class="glyph" aria-hidden="true">
             {#if prompt.kind === 'password'}<LockKeyhole size={17}/>{:else}<KeyRound size={17}/>{/if}
@@ -131,8 +188,8 @@
           </button>
         </footer>
       </div>
-    </Modal>
-  {/key}
+    {/key}
+  </Modal>
 {/if}
 
 <style>
