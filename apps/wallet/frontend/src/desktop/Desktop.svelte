@@ -8,7 +8,7 @@
   import Mark from '../components/Mark.svelte';
   import Loading from '../components/Loading.svelte';
   import AddWallet from '../features/settings/AddWallet.svelte';
-  import type { WalletManager } from '../services/management.ts';
+  import type { WalletManager, Invitation } from '../services/management.ts';
   import Workspace from '../features/home/Workspace.svelte';
   import AccountMenu from '../features/account/AccountMenu.svelte';
   import { Account } from '../features/account/account.svelte.ts';
@@ -25,7 +25,7 @@
   };
   type Solana = { owner: string; address: string; assets: Asset[] };
   type Bridge = {
-    core: { invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> };
+    core: { Channel: new (handler: (step: Invitation) => void) => unknown; invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> };
     window?: { getCurrentWindow(): DesktopWindow };
     event?: { listen<T>(name: string, handler: (event: { payload: T }) => void): Promise<() => void> };
   };
@@ -180,6 +180,25 @@
     : { action: order.action, validator: order.validator, amount: order.amount };
 
   const manager: WalletManager = {
+    receive: bridge && !phone ? async (update, signal) => {
+      const version = revision;
+      const token = crypto.getRandomValues(new Uint32Array(4)).join('-');
+      const cancel = () => { void bridge.core.invoke('cancel_receiving', { token }).catch(() => {}); };
+      signal.addEventListener('abort', cancel, { once: true });
+      try {
+        const progress = new bridge.core.Channel(step => {
+          if (version === revision && !signal.aborted) update(step);
+        });
+        const created = await bridge.core.invoke<{ generation: number; address: string }>(
+          'receive_wallets', { generation, owner: profile?.overview.address, token, progress });
+        if (version !== revision) return;
+        generation = created.generation;
+        firstWallet = false;
+        await controls.choose(created.address);
+      } finally {
+        signal.removeEventListener('abort', cancel);
+      }
+    } : undefined,
     ornApproval: owner => network('wallet_request', { owner, request: { kind: 'orn_approval_status' } }),
     manageOrnApproval: (owner, enabled) => network('wallet_request', { owner, request: { kind: 'orn_approval', enabled } }),
     add: (name, restore) => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'add', name, restore } }),
@@ -508,7 +527,7 @@
     <div class="locked">
       <Mark size={42}/>
       <h1>Orien Wallet</h1>
-      <div class="setup"><AddWallet first save={startWallet}/></div>
+      <div class="setup"><AddWallet first receive={manager.receive} save={startWallet}/></div>
     </div>
   {:else if starting || generation}
     <div class="empty"><Loading/></div>
@@ -540,7 +559,7 @@
   .desktop.frameless :global(header[data-tauri-drag-region]) { padding-right: calc(3 * var(--window-button) + 14px); }
   @media (max-width: 1100px) { .frameless { --window-button: 36px; } }
   .drag { position: absolute; inset: 0 0 auto; height: 50px; }
-  .locked { display: grid; justify-items: center; align-content: center; height: 100%; text-align: center; }
+  .locked { display: grid; justify-items: center; align-content: safe center; overflow-y: auto; height: 100%; text-align: center; }
   h1 { margin-top: 20px; font-size: 25px; font-weight: 545; letter-spacing: -.045em; }
   p, .tools { color: var(--dim); }
   p { font-size: 13px; line-height: 1.55; max-width: 285px; margin-top: 9px; }

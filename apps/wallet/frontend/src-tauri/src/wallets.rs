@@ -1,6 +1,7 @@
 //! The webview selects registered wallets by public address. Recovery material
 //! and wallet passwords are typed or shown only in the wallet's own prompt
 //! (prompt.rs), never sent back to the webview after that.
+pub mod receive;
 pub mod setup;
 mod verification;
 
@@ -287,36 +288,17 @@ fn add(
     .map(Value::String)
 }
 
-// Both flows use the same in-app prompts and encrypted storage. The caller
-// holds the writer lock and supplies the checks for its kind of access.
-fn create(
+fn new_password(
     app: &AppHandle,
-    root: &Path,
-    name: &str,
-    restore: bool,
-    check: impl Fn(Option<(&Path, &str)>) -> Result<(), String>,
-) -> Result<String, String> {
+    detail: &str,
+    check: impl Fn() -> Result<(), String>,
+) -> Result<(Zeroizing<String>, Remember), String> {
     let input = |title, detail: &str| -> Result<String, String> {
-        check(None)?;
+        check()?;
         device::secure_input(app, title, detail.into()).map_err(|_| "Cancelled.".into())
     };
-    let master = if restore {
-        check(None)?;
-        let words = Zeroizing::new(device::recovery_words(
-            app,
-            "Restore Orien wallet",
-            "Enter all 24 Orien recovery words in order, separated by spaces. This restores the first account.".into(),
-        )
-        .map_err(|_| "Cancelled.")?);
-        phrase::from_words(words.trim()).map_err(|_| "Check the 24 words and their order.")?
-    } else {
-        random_seed()
-    };
-    let password = Zeroizing::new(input(
-        "Set wallet password",
-        "Choose a password to encrypt this wallet. Keep it safe even if you use system approval.",
-    )?);
-    check(None)?;
+    let password = Zeroizing::new(input("Set wallet password", detail)?);
+    check()?;
     let (confirmation, remember) = if payments::CAN_SEND_ORN {
         device::confirm_password(app).map_err(|_| "Cancelled.")?
     } else {
@@ -330,11 +312,11 @@ fn create(
         return Err("The passwords didn’t match. Start again.".into());
     }
     drop(confirmation);
-    check(None)?;
-    if !restore {
-        show_backup(app, &phrase::to_words(&master))?;
-    }
-    check(None)?;
+    check()?;
+    Ok((password, remember))
+}
+
+fn new_wallet_path(root: &Path) -> Result<std::path::PathBuf, String> {
     let dir = root.join("wallets");
     fs::create_dir_all(&dir).map_err(|_| "Could not open the wallet folder.")?;
     #[cfg(unix)]
@@ -347,6 +329,40 @@ fn create(
         "wallet-{:016x}.wallet",
         getrandom::u64().map_err(|_| "Could not allocate a wallet file.")?
     ));
+    Ok(path)
+}
+
+// Both flows use the same in-app prompts and encrypted storage. The caller
+// holds the writer lock and supplies the checks for its kind of access.
+fn create(
+    app: &AppHandle,
+    root: &Path,
+    name: &str,
+    restore: bool,
+    check: impl Fn(Option<(&Path, &str)>) -> Result<(), String>,
+) -> Result<String, String> {
+    let master = if restore {
+        check(None)?;
+        let words = Zeroizing::new(device::recovery_words(
+            app,
+            "Restore Orien wallet",
+            "Enter all 24 Orien recovery words in order, separated by spaces. This restores the first account.".into(),
+        )
+        .map_err(|_| "Cancelled.")?);
+        phrase::from_words(words.trim()).map_err(|_| "Check the 24 words and their order.")?
+    } else {
+        random_seed()
+    };
+    let (password, remember) = new_password(
+        app,
+        "Choose a password to encrypt this wallet. Keep it safe even if you use system approval.",
+        || check(None),
+    )?;
+    if !restore {
+        show_backup(app, &phrase::to_words(&master))?;
+    }
+    check(None)?;
+    let path = new_wallet_path(root)?;
     let wallet = Wallet::from_master_with_password(&path, master, 1, Some(&password))
         .map_err(|_| "Could not create the encrypted wallet.")?;
     let address = wallet.address().to_string();

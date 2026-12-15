@@ -1,4 +1,9 @@
 {
+  "Only copy wallets to a computer you trust.": "Only copy wallets to a computer you trust.",
+  "On the new computer, sign in to the same Orien Network account. No pairing code needed.": "On the new computer, sign in to the same Orien Network account. No pairing code needed.",
+  "Check the payout address before you start mining. Signing in does not copy your wallets.": "Check the payout address before you start mining. Signing in does not copy your wallets.",
+  "Command line or HiveOS": "Command line or HiveOS",
+  "Run this command once on the new computer to mine for the selected wallet. Keep the code private.": "Run this command once on the new computer to mine for the selected wallet. Keep the code private.",
   "Here now": "Here now",
   "You, here now": "You, here now",
   "Click to see their profile": "Click to see their profile",
