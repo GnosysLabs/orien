@@ -7,7 +7,7 @@
   import Clock from '@lucide/svelte/icons/clock';
   import User from '@lucide/svelte/icons/user-round';
   import Message from '@lucide/svelte/icons/message-circle';
-  import Compass from '@lucide/svelte/icons/compass';
+  import Telescope from '@lucide/svelte/icons/telescope';
   import { menuKey, popup } from '../../components/popup.ts';
   import type { MessageTarget } from '../messages/mailbox.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
@@ -86,7 +86,7 @@
         {#if profile}<button role="menuitem" onclick={() => go(() => profile!(operator.name!))}><User size={15}/>{t('View profile')}</button>{/if}
         {#if message && operator.id}<button role="menuitem" onclick={() => go(() => message!({ person: { id: operator.id!, name: operator.name!, picture: operator.picture } }))}><Message size={15}/>{t('Message')}</button>{/if}
       {/if}
-      {#if explore}<button role="menuitem" onclick={() => go(() => explore!(account))}><Compass size={15}/>{t('View in Explorer')}</button>{/if}
+      {#if explore}<button role="menuitem" onclick={() => go(() => explore!(account))}><Telescope size={15}/>{t('View in Explorer')}</button>{/if}
     </div>
   {/if}
   {#if listed || net}
