@@ -244,6 +244,8 @@ pub(crate) fn asked(app: &Arc<App>, author: i64, id: i64, named: &[i64], reply_t
     let turns = store.room_bot_turns(to).ok()?;
     drop(store);
     WRITING.fetch_add(1, Ordering::SeqCst);
+    // Everyone in the chat sees it typing until its answer is up.
+    let typing = app.typing.hold(crate::typing::Place::Room, bot);
     let app = app.clone();
     tokio::task::spawn_blocking(move || {
         let answer = crate::support::ask_helper(&url, turns, Some("room")).unwrap_or_else(|error| {
@@ -253,6 +255,7 @@ pub(crate) fn asked(app: &Arc<App>, author: i64, id: i64, named: &[i64], reply_t
         if let Err(error) = app.store().room_bot_post(to, &answer) {
             eprintln!("room bot: couldn't post: {error:#}");
         }
+        drop(typing);
         WRITING.fetch_sub(1, Ordering::SeqCst);
     });
     Some("thinking")
