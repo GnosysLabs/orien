@@ -44,7 +44,8 @@
   let search = $state<Search>();
   let width = $state(900);
   let bannerWidth = $state(560);
-  const portraitSize = $derived(Math.min(152, Math.round(bannerWidth * 0.28)));
+  const portraitSize = $derived(Math.min(122, Math.round(bannerWidth * 0.224)));
+  const bannerNameSize = $derived(Math.max(21, Math.min(42, Math.round(bannerWidth * 0.072))));
   let up = $state(false);
   // On the iPhone the search field opens full width over the navigation bar.
   let searching = $state(false);
@@ -152,7 +153,10 @@
               <div class="portrait look-seat">
                 <Avatar name={person.name} file={person.picture} look={person.look} size={person.banner ? portraitSize : 52} load={f.picture}/>
               </div>
-              <h2><span use:named={person.look}>{person.name}</span>{#if emblemOf(person.look)}<Emblem item={emblemOf(person.look)!} size={person.banner ? 30 : 24}/>{/if}</h2>
+              <h2 style:font-size={person.banner ? `${bannerNameSize}px` : undefined}>
+                <span use:named={person.look}>{person.name}</span>
+                {#if emblemOf(person.look)}<Emblem item={emblemOf(person.look)!} size={person.banner ? bannerNameSize : 24}/>{/if}
+              </h2>
               {#if effectOf(person.look)}<Effect item={effectOf(person.look)!}/>{/if}
             </div>
           {/if}
@@ -281,8 +285,7 @@
   .cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #08090cbe, #08090c70 42%, transparent 90%); }
   .hasBanner .portrait, .hasBanner h2 { position: relative; pointer-events: none; }
   .hasBanner .portrait { border-radius: 50%; box-shadow: 0 0 0 3px #ffffff24; }
-  .hasBanner h2 { color: white; font-size: clamp(26px, calc(var(--banner-width) * .09), 52px);
-    line-height: 1.1; text-wrap: balance; text-shadow: 0 1px 6px #000a; }
+  .hasBanner h2 { color: white; line-height: 1.1; text-wrap: balance; text-shadow: 0 1px 6px #000a; }
   .join { justify-content: space-between; }
   .tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--stroke); }
   .tabs button { padding: 14px 3px 12px; font-weight: 520; font-size: 13px; color: var(--dim); border-bottom: 2px solid transparent; }
