@@ -1,18 +1,20 @@
 // Names are never cut off. A name that doesn't fit the room it has gets a
 // smaller font until all of it shows: a bought larger size gives way first,
 // so the name stays as large as the room allows, then the name goes below
-// the page's own size, down to FLOOR of it. Only past that does the old
-// ellipsis come back, as a last resort.
+// the page's own size, down to a size that still reads (see `least`). Only
+// past that does the old ellipsis come back, as a last resort.
 //
 // A name is any element holding only the name's text: `named` (looks.ts)
 // tracks every name it paints, and Wallet 1.x tracks its names through
 // v1-addons.ts. The size a name wants is `data-fit` (in em of its parent);
 // `data-fit-size` is the part of it that a bought larger size added.
 
-/** The smallest a name goes, as a share of the size its font is drawn at
- *  normally. Usernames are at most 20 letters, which fit narrow rows at this. */
-export const FLOOR = .6;
-/** Room left after the last letter, in px, so rounding never brings the ellipsis back. */
+/** The smallest a name goes: this share of its font's normal size, but never
+ *  under MIN_PX (as a plain font would draw it). Usernames are at most 20
+ *  letters, which fit even narrow rows at these sizes. */
+const FLOOR = .4, MIN_PX = 8;
+/** Room left after the last letter of a name that had to shrink, in px, so
+ *  rounding never brings the ellipsis back. */
 const SPARE = 1;
 /** How far up from the name to look for the box that crops it. */
 const REACH = 4;
@@ -27,8 +29,14 @@ const watched = new Map<Element, Set<HTMLElement>>();
 const watching = new Map<HTMLElement, Element[]>();
 
 const want = (node: HTMLElement) => Number(node.dataset.fit) || 1;
-/** The smallest a name goes: FLOOR of its font's normal size, never of a size someone paid for. */
-const smallest = (node: HTMLElement) => FLOOR * want(node) / (Number(node.dataset.fitSize) || 1);
+/** The smallest size for a name, in em of its parent. Measured from the
+ *  font's normal size, never from a size someone paid for; a name font's
+ *  own scale keeps it as readable as a plain font at MIN_PX. */
+function least(node: HTMLElement) {
+  const font = want(node) / (Number(node.dataset.fitSize) || 1);
+  const around = parseFloat(getComputedStyle(node.parentElement ?? node).fontSize) || 13;
+  return Math.max(FLOOR, MIN_PX / around) * font;
+}
 /** Names that have been on the page, so one taken off without `untrack` can be let go. */
 const shown = new WeakSet<HTMLElement>();
 const em = (scale: number) => Math.abs(scale - 1) < 1e-4 ? '' : +scale.toFixed(4) + 'em';
@@ -101,10 +109,8 @@ function fitAll(nodes: HTMLElement[]) {
   if (!live.length) return;
   // Every name back at the size it wants, and no ellipsis while measuring:
   // with the ellipsis drawn, some engines report only the letters left showing.
-  const jobs = live.map(node => {
-    node.style.fontSize = em(want(node));
-    return { node, box: cropper(node), scale: want(node) };
-  });
+  const jobs = live.map(node => ({ node, box: cropper(node), scale: want(node), least: least(node) }));
+  for (const job of jobs) job.node.style.fontSize = em(job.scale);
   const clipped = new Map<HTMLElement, string>();
   for (const { box } of jobs) if (box && !clipped.has(box)) { clipped.set(box, box.style.textOverflow); box.style.textOverflow = 'clip'; }
   // Measure everything, then change everything, so the page lays out once a round.
@@ -113,8 +119,11 @@ function fitAll(nodes: HTMLElement[]) {
     const changes: [typeof todo[number], number][] = [];
     for (const job of todo) {
       const { over, width } = spill(job.node, job.box!);
-      if (over <= 0.25 || !width) continue;
-      const next = Math.max(smallest(job.node), job.scale * Math.max(0, width - over - SPARE) / width);
+      if (over <= 0.01 || !width) continue;
+      // A box that is only as wide as its name reports a hair over from
+      // rounding alone: give that back as it is, so a name that fits never creeps.
+      const room = width - over - (over > .5 ? SPARE : over);
+      const next = Math.max(job.least, job.scale * Math.max(0, room) / width);
       if (next < job.scale - 1e-4) changes.push([job, next]);
     }
     for (const [job, next] of changes) { job.scale = next; job.node.style.fontSize = em(next); }

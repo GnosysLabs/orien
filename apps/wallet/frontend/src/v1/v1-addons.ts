@@ -10,9 +10,10 @@ import Emblem from '../features/looks/Emblem.svelte';
 import Effect from '../features/looks/Effect.svelte';
 import Rain from '../features/looks/Rain.svelte';
 import {
-  bubbleOf, byId, effectOf, emblemOf, frameOf, items, named, slots, tabs, wear,
+  bubbleOf, byId, effectOf, emblemOf, frameOf, items, paintName, slots, tabs, wear,
   type Item,
 } from '../features/looks/looks';
+import { track } from '../features/looks/fit';
 import type { Look, Person, Slot } from '../services/community';
 
 let shop: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
@@ -43,11 +44,12 @@ export function closeShop() {
   shop = undefined;
 }
 
-/** A name painted with its shop colour/font/size, as an HTML string. */
+/** A name painted with its shop colour/font/size, as an HTML string. Once
+ *  on the page, hydrate() makes it shrink to fit rather than be cut off. */
 export function nameHtml(name: string, look?: Look | null) {
   const el = document.createElement('span');
   el.textContent = name;
-  named(el, look);
+  paintName(el, look);
   return el.outerHTML;
 }
 
@@ -82,8 +84,11 @@ const place = (target: HTMLElement, piece: any, props: Record<string, unknown>) 
   try { mount(Hosted, { target, props: { piece, props, language: language() } }); } catch (e) { console.warn('look piece', e); }
 };
 
-/** Mount the animated pieces in a freshly rendered piece of the 1.x UI. */
+/** Mount the animated pieces in a freshly rendered piece of the 1.x UI,
+ *  and fit its names (looks/fit.ts). */
 export function hydrate(root: ParentNode = document) {
+  if (root instanceof HTMLElement && root.dataset.fit) track(root);
+  for (const el of root.querySelectorAll<HTMLElement>('[data-fit]')) track(el);
   for (const el of root.querySelectorAll<HTMLElement>('[data-v1-emblem]:not([data-v1-mounted])')) {
     const item = byId.get(el.dataset.v1Emblem || '');
     if (!item) continue;

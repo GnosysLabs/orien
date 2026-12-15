@@ -76,11 +76,12 @@
   .wins { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .win { display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 100%; padding: 0 10px 0 3px; border: 0; border-radius: 14px; cursor: pointer;
     background: rgba(242,201,76,.14); color: var(--ink); font: inherit; font-size: 12.5px; }
-  /* A bought look (font, glow, bigger name) stays on the name, but the name
-     never outgrows its chip: it is held to the chip's height and crops with an
-     ellipsis. The holder's own padding (looks.css) leaves room for the glow. */
-  .nm { box-sizing: content-box; min-width: 0; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 28px; }
-  .nm > :global(span) { font-size: 1em !important; line-height: 28px; }
+  /* A bought look (font, glow, bigger name) stays on the name, and the name
+     never outgrows its chip: the chip grows with the name up to the card's
+     width, and past that the name shrinks to fit (looks/fit.ts) instead of
+     cropping. The holder's own padding (looks.css) leaves room for the glow. */
+  .nm { box-sizing: content-box; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 28px; }
+  .nm > :global(span) { line-height: 28px; }
   .win b, .win em, .pips { flex: none; }
   .win:disabled { cursor: default; }
   .win:enabled:hover { background: rgba(242,201,76,.24); }
