@@ -158,9 +158,14 @@
   .top { position: relative; margin: 0 -16px; padding-bottom: 32px; }
   /* The banner mirrored just under itself, like a reflection in water, fading out
      by the bottom of the avatar. Only the part inside the header shows. */
-  .reflect { position: absolute; left: 0; right: 0; top: 96px; bottom: 0; overflow: hidden; pointer-events: none; }
-  .reflect :global(span) { height: 96px; transform: scaleY(-1); opacity: .6;
-    -webkit-mask-image: linear-gradient(to top, #000, transparent 36%); mask-image: linear-gradient(to top, #000, transparent 36%); }
+  .reflect { position: absolute; left: 0; right: 0; top: 93px; bottom: 0; overflow: hidden; pointer-events: none; }
+  .reflect :global(span) { height: 99px; transform: scaleY(-1); opacity: .9;
+    /* Only the bottom 35px of this box shows. It fades slowly, and unevenly across the width,
+       so it reads as water rather than a ruler line. */
+    --fade: linear-gradient(to top, #000, #000c 7%, #0008 15%, #0004 24%, #0001 31%, transparent 36%);
+    --uneven: linear-gradient(90deg, #000, #000b 14%, #000 29%, #0007 47%, #000e 62%, #0009 80%, #000);
+    -webkit-mask-image: var(--fade), var(--uneven); mask-image: var(--fade), var(--uneven);
+    -webkit-mask-composite: source-in; mask-composite: intersect; }
   .banner { height: 96px; overflow: hidden; background: linear-gradient(135deg, var(--selected), var(--panel)); }
   .face { position: absolute; left: 16px; bottom: 0; border-radius: 50%; box-shadow: 0 0 0 4px var(--rail); line-height: 0; }
   .who { margin: 8px 0 12px; min-width: 0; }
