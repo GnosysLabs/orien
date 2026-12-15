@@ -125,7 +125,6 @@ def build_env(stage, tools):
         "ANDROID_HOME": str(tools["sdk"]),
         "ANDROID_SDK_ROOT": str(tools["sdk"]),
         "ANDROID_USER_HOME": str(stage / "android-home"),
-        "ANDROID_SDK_HOME": str(stage / "home"),
         "NDK_HOME": str(tools["ndk"]),
         "CARGO_HOME": str(stage / "cargo-home"),
         "CARGO_NET_OFFLINE": "true",
