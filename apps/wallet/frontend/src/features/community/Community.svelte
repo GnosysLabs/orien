@@ -163,14 +163,14 @@
           <div class="stream">
             {#if narrow && v.profile}<Profile profile={v.profile} social={v.social}/>{/if}
             {#if !v.id}
-              <div class="tabs">
+              <div class="tabs chip-row">
                 {#each filters as only}
-                  <button aria-pressed={!about && v.query.only === only} onclick={() => f.filter(only)}>
+                  <button class="ui-chip" aria-pressed={!about && v.query.only === only} onclick={() => f.filter(only)}>
                     {only === 'people' ? v.query.about || t('People') : t(only === 'following' ? 'Following' : 'Network')}
                   </button>
                 {/each}
                 {#if narrow && v.query.about}
-                  <button aria-pressed={!!about} onclick={() => v.about = true}>{t('About')}</button>
+                  <button class="ui-chip" aria-pressed={!!about} onclick={() => v.about = true}>{t('About')}</button>
                 {/if}
               </div>
             {/if}
@@ -287,9 +287,7 @@
   .hasBanner .portrait { border-radius: 50%; box-shadow: 0 0 0 3px #ffffff24; }
   .hasBanner h2 { color: white; line-height: 1.1; text-wrap: balance; text-shadow: 0 1px 6px #000a; }
   .join { justify-content: space-between; }
-  .tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--stroke); }
-  .tabs button { padding: 14px 3px 12px; font-weight: 520; font-size: 13px; color: var(--dim); border-bottom: 2px solid transparent; }
-  .tabs button[aria-pressed=true] { color: var(--ink); border-color: var(--accent); }
+  .tabs { padding-block: 9px; border-bottom: 1px solid var(--stroke); }
   .mobile { justify-content: center; }
   .toast, .fresh { width: fit-content; z-index: 1; }
   .toast { position: absolute; left: 50%; transform: translateX(-50%); top: 56px; border: 1px solid var(--stroke); background: var(--rail); box-shadow: 0 4px 15px #0003; border-radius: 7px; padding: 9px 14px; }
@@ -315,8 +313,6 @@
   :global(.phone) aside { padding: 0 16px 32px; border-left: 0; }
   :global(.phone) .identity { padding: 20px 16px 8px; }
   :global(.phone) .hasBanner { padding-block: 16px; }
-  :global(.phone) .tabs { gap: 20px; }
-  :global(.phone) .tabs button { min-height: 44px; padding: 12px 2px 10px; }
   /* The Community / Explore switch is a segmented control, as on iOS. */
   :global(.phone) .mobile { gap: 0; margin: 8px 16px; padding: 2px; border: 0; border-radius: 9px; background: var(--surface); }
   :global(.phone) .mobile button { flex: 1; min-height: 32px; padding: 0; border: 0; border-radius: 7px; font-size: 13px; }

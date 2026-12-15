@@ -15,15 +15,9 @@
 .xp .facts dt::first-letter, .xp .line.head span::first-letter { text-transform: uppercase; }
 .xp .facts small { color: var(--dim); font-size: 15px; font-weight: 430; letter-spacing: -.01em; }
 .xp .sections {
-  display: flex; align-items: center; min-height: 46px; gap: 25px;
+  display: flex; align-items: center; gap: 6px; padding-block: 8px;
   border-bottom: 1px solid var(--stroke); color: var(--dim); flex-wrap: wrap;
   margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px);
-}
-.xp .sections button { position: relative; min-height: 45px; font-weight: 490; }
-.xp .sections button:hover, .xp .sections button[aria-pressed="true"] { color: var(--ink); }
-.xp .sections button[aria-pressed="true"]::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
-  background: var(--accent); border-radius: 2px;
 }
 .xp .context { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 12px; }
 .xp .sections + .line { margin-top: 16px; }

@@ -252,8 +252,8 @@
       <div><dt>{t('Mood')}</dt><dd>{t(moods[p.mood] ?? 'Hungry')}</dd></div>
       <div><dt>{t('Next level')}</dt><dd>{grows(p)}</dd></div>
       <div><dt>{t('Pantry')}</dt><dd>{p.meals === 1 ? t('1 day of food') : format('{0} days of food', p.meals)}</dd></div>
-      <div><dt>{t('Personality')}</dt><dd>{p.traits.map(said).join(', ')}</dd></div>
-      <div><dt>{t('Into')}</dt><dd>{p.likes.map(said).join(', ')}</dd></div>
+      <div><dt>{t('Personality')}</dt><dd class="chip-row">{#each p.traits as value}<span class="ui-chip">{said(value)}</span>{/each}</dd></div>
+      <div><dt>{t('Into')}</dt><dd class="chip-row">{#each p.likes as value}<span class="ui-chip">{said(value)}</span>{/each}</dd></div>
     </dl>
     <div class="food">
       <h3>{t('Buy food')}</h3>
@@ -497,6 +497,7 @@
   dl { margin: 0; border-top: 1px solid var(--divider); }
   dl div { display: flex; justify-content: space-between; gap: 14px; padding: 10px var(--gutter); border-bottom: 1px solid var(--divider); font-size: 12.5px; }
   dt { color: var(--dim); flex: none; }
+  dd.chip-row { justify-content: flex-end; gap: 4px; }
   dd { margin: 0; text-align: right; color: var(--ink); }
   .outfit { align-items: flex-start; }
   .outfit dd { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }

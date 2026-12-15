@@ -83,7 +83,7 @@
   });
 </script>
 
-<button type="button" class="select" class:action={variant !== 'plain'} class:compact={variant === 'compact'}
+<button type="button" class="select" class:action={variant !== 'plain'} class:ui-chip={variant === 'compact'} class:compact={variant === 'compact'}
   class:full={variant === 'field'} class:plain={variant === 'plain'} class:bare={bare && !!Icon} class:filtered
   bind:this={trigger} disabled={disabled || !options.length} role="combobox" aria-label={label}
   aria-expanded={open} aria-controls={open ? id : undefined} aria-activedescendant={open ? id + '-' + active : undefined}
@@ -109,7 +109,7 @@
 <style>
   .select { max-width: 100%; }
   .select span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .compact { padding: 0 8px; gap: 6px; font-size: 12px; font-weight: 460; min-height: 26px; color: var(--quiet); border-radius: 5px; }
+  .compact { padding: 0 8px; gap: 6px; font-size: 12px; font-weight: 460; color: var(--quiet); }
   .full { width: 100%; min-width: 0; justify-content: space-between; padding: 0 10px; min-height: 38px; color: var(--ink); font-size: 13px; font-weight: 440; }
   .plain { font-size: 12px; gap: 6px; }
   .bare { padding: 0; justify-content: center; }

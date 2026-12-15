@@ -162,20 +162,19 @@
               <button class="icon" disabled={!editable} aria-label={t('Rename') + ' ' + rig.name} onclick={() => rename(rig)}><Pencil size={13}/></button>
             </div>
           {/if}
-          {#if phone}
-            <!-- One line on the iPhone: the dot already says mining or not. -->
-            <p class="detail">{!rig.online ? (rig.last_seen ? t('Offline') + ' · ' + dateTime(rig.last_seen, settings.language) : t('Waiting for its first report'))
-              : rig.mining ? t('Cores in use') + ' ' + rig.threads : t('Not mining')}{os ? ' · ' + (systems[os] ?? os) : ''}</p>
-          {:else}
-          <p>
+          <p class="chip-row detail">
             {#if !rig.online}
-              {rig.last_seen ? t('Offline') + ' · ' + dateTime(rig.last_seen, settings.language) : t('Waiting for its first report')}
+              {#if rig.last_seen}
+                <span class="ui-chip">{t('Offline')}</span>
+                {dateTime(rig.last_seen, settings.language)}
+              {:else}{t('Waiting for its first report')}{/if}
             {:else if rig.mining}
-              {t('Mining')} · {t('Cores in use')} {rig.threads}
-            {:else}{t('Not mining')}{/if}
-            · {rig.kind === 'app' ? 'Orien Wallet' : 'orien ' + (rig.version ?? '')}{os ? ' · ' + (systems[os] ?? os) : ''}
+              {#if !phone}<span class="ui-chip">{t('Mining')}</span>{/if}
+              <span class="ui-chip">{t('Cores in use')} {rig.threads}</span>
+            {:else}<span class="ui-chip">{t('Not mining')}</span>{/if}
+            {#if !phone}<span class="ui-chip">{rig.kind === 'app' ? 'Orien Wallet' : 'orien ' + (rig.version ?? '')}</span>{/if}
+            {#if os}<span class="ui-chip">{systems[os] ?? os}</span>{/if}
           </p>
-          {/if}
         </div>
         {#if editId !== rig.id && (rig.mining || !phone)}
           {@const shares = perHour < .75 ? '<1' : Math.round(perHour).toLocaleString(settings.language)}
@@ -223,7 +222,7 @@
 
   /* iPhone: header as a title with its button beside it and the totals under
      both; each rig one row: dot on the name's line, the name with its edit
-     button, one line of detail, the speed on the right with shares under it. */
+     button, compact details, the speed on the right with shares under it. */
   .nowrap { white-space: nowrap; }
   :global(.phone) .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 20px 0 14px; }
   :global(.phone) .head > div { display: contents; }
@@ -235,7 +234,7 @@
   :global(.phone) .name { height: 28px; gap: 2px; min-width: 0; }
   :global(.phone) .name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   :global(.phone) .name .icon { min-width: 36px; min-height: 36px; margin: -4px 0 -4px -6px; flex-shrink: 0; color: var(--dim); }
-  :global(.phone) .detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; margin-top: 1px; }
+  :global(.phone) .detail { gap: 4px; margin-top: 3px; }
   :global(.phone) .speed { max-width: none; flex-shrink: 0; }
   :global(.phone) .speed .value { display: block; line-height: 28px; font-variant-numeric: tabular-nums; }
   :global(.phone) .speed p { margin-top: 1px; line-height: 1.4; white-space: nowrap; }

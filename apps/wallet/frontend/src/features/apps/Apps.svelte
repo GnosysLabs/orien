@@ -333,13 +333,13 @@
             {@render icon(app)}
             <div class="grow">
               <h2>{app.name}</h2>
-              <p class="meta">
+              <p class="meta chip-row">
                 {#if listing?.developer}
                   {@const developer = listing.developer}
                   <UserLabel person={{ name: developer.name, picture: developer.picture?.replace('/api/market/images/', '') }} load={profiles().picture} size={20}/>
                 {:else}{local?.dev ? t('In development') : t('Apps')}{/if}
-                {#if app.version} · v{app.version}{/if}
-                {#if listing?.category} · <span class="category">{categoryName(listing.category)}</span>{/if}
+                {#if app.version}<span class="ui-chip">v{app.version}</span>{/if}
+                {#if listing?.category}<span class="category ui-chip">{categoryName(listing.category)}</span>{/if}
               </p>
             </div>
             {@render actions(app, true)}
@@ -387,7 +387,7 @@
         {#if discover && categories.length > 1}
           <div class="filters">
             {#each ['', ...categories] as value}
-              <button class="category" aria-pressed={category === value} onclick={() => category = value}>{value ? categoryName(value) : t('All')}</button>
+              <button class="category ui-chip" aria-pressed={category === value} onclick={() => category = value}>{value ? categoryName(value) : t('All')}</button>
             {/each}
           </div>
         {/if}
@@ -458,7 +458,7 @@
   .notice { padding: 9px var(--pad); background: var(--surface); font-size: 13px; }
   .scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--pad) 36px; }
   .empty { height: 75%; text-align: center; }
-  .filters { padding: 18px 0 2px; gap: 20px; flex-wrap: wrap; color: var(--dim); font-size: 12.5px; }
+  .filters { padding: 18px 0 2px; gap: 6px; flex-wrap: wrap; color: var(--dim); font-size: 12.5px; }
   .filters [aria-pressed=true] { color: var(--ink); font-weight: 550; }
   .question { color: var(--quiet); font-size: 12.5px; overflow-wrap: anywhere; }
   .danger { background: #c9393d; color: white; }
