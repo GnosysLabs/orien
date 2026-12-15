@@ -20,7 +20,9 @@
 .look-frame.look-hexprism > * { border-radius: 0 !important; box-shadow: none !important; }
 /* Skins on the old chat's bubbles, including the outgoing one. */
 .bubble.look-bubble, .bubble.look-bubble.mine { background: var(--skin); box-shadow: var(--skin-edge, none); }
-.rm-body.look-bubble { background: var(--skin); box-shadow: var(--skin-edge, none); border-radius: 4px 14px 14px 14px; padding: 7px 11px; }
+/* A bubble hugs its words, up to the width of the column, as 2.0's do. */
+.rm-body.look-bubble { background: var(--skin); box-shadow: var(--skin-edge, none); border-radius: 4px 14px 14px 14px; padding: 7px 11px;
+  width: fit-content; max-width: min(100%, 740px); box-sizing: border-box; }
 .rm-body.look-bubble .v1-rain { z-index: -1; }
 .rm-body.look-bubble > :not(.v1-rain) { position: relative; z-index: 1; }
 /* The shop's own dialog uses 2.0's names for the old app's colours. */
