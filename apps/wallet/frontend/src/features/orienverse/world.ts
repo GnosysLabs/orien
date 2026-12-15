@@ -4,6 +4,8 @@ import type { PetFace } from '../../services/pets.ts';
 export type Resident = Pick<PetFace, 'seed' | 'stage' | 'outfit'> & {
   plot: number;
   name: string | null;
+  decor?: 'garden' | 'music' | 'library' | 'stars' | 'kitchen' | 'studio';
+  friends?: { plot: number; kind: 'best' | 'friends' | 'rivals' }[];
   owner?: Pick<Face, 'name' | 'picture' | 'look'>;
 };
 export type World = {
@@ -71,7 +73,9 @@ export function layout(district: number) {
       if (j > 0 && i !== 3 && i !== 4) {
         let prev = towns[j - 1]![i]!,
           mid = node(a.x + r(19) - 9, y - 130);
-        let side = node(a.x + 47, a.y - 84),
+        // Round the back of the cottage before turning down its side.
+        // Keep this bend above even the tallest windmill and its blades.
+        let side = node(a.x + 47, mid.y + 4),
           turn = node(a.x + 47, a.y);
         join(prev, mid);
         join(mid, side, 6);
@@ -137,14 +141,24 @@ export function layout(district: number) {
   homes.sort((a, b) => distance(a) - distance(b) || a.i - b.i);
   // Leave plot numbering intact. Reserve a riverside green for gatherings.
   const green = node(592, 515, 'green');
-  join(dockPaths[1]!, green, 5);
+  const gate = node(green.x + 37, green.y);
+  join(dockPaths[1]!, gate, 5);
+  join(gate, green, 5);
   for (const [i, tag] of (['garden', 'flowers', 'music', 'picnic'] as const).entries()) {
     if (!nodes.some((n) => n.tag === tag)) {
       const a = towns[i % 2 === 0 ? 0 : 2]![i < 2 ? 1 : 5]!;
       join(a, node(a.x - 45, a.y + 36, tag), 4);
     }
   }
-  return { homes, nodes, paths, buildings, towns, ducks, green };
+  // Leave space for a group between the blanket and the next roof.
+  for (const stop of nodes) {
+    if (!['music', 'garden', 'picnic', 'flowers'].includes(stop.tag)) continue;
+    for (const h of homes) {
+      if (abs(stop.x - h.x) < 64 && stop.y < h.y && h.y - stop.y < 89) stop.y = h.y - 89;
+    }
+  }
+  const cart = { x: green.x, y: green.y - 25 };
+  return { homes, nodes, paths, buildings, towns, ducks, green, gate, cart };
 }
 export type Layout = ReturnType<typeof layout>;
 export type Walker = {
@@ -158,6 +172,7 @@ export type Walker = {
   friend?: Walker;
   plan?: Plan;
   busy?: boolean;
+  circle?: boolean;
   indoors: boolean;
   door: number;
 };
@@ -189,7 +204,7 @@ function routes(home: Place) {
   }
   const destinations: Trip[] = [];
   for (const [n, length] of cost) {
-    if (n === home || n.tag === 'road') continue;
+    if (n === home || (n.tag === 'road' && n.near.every((p) => p.tag !== 'green'))) continue;
     const stops = [n];
     for (let u = n; u !== home; ) {
       u = prev.get(u)!;
@@ -297,15 +312,26 @@ export function journeys(map: Layout, residents: Resident[]) {
     const seats = new Map<number, number>();
     return people.map((p, i) => {
       const plan = plans.get(p.resident.plot) ?? { plot: p.resident.plot, kind: 'market' as const };
-      const n = destination(plan, p, i, period.turn);
-      const trip = paths[i]!.find((t) => t.end === n);
+      // A three-way picnic links each neighbor to the next. Anchor all
+      // three routes at one blanket, independent of viewer or arrival time.
+      const next = plan.peer && plans.get(plan.peer);
+      const third = next && next.peer && plans.get(next.peer);
+      const circle =
+        plan.kind === 'picnic' && next && third && third.peer === plan.plot
+          ? [plan.plot, next.plot, third.plot].sort((a, b) => a - b)
+          : undefined;
+      const leader = circle && byPlot.get(circle[0]!);
+      const n = leader
+        ? destination({ plot: leader.resident.plot, kind: 'picnic' }, leader, people.indexOf(leader), period.turn)
+        : destination(plan, p, i, period.turn);
+      const trip = paths[i]!.find((t) => t.end === (plan.kind === 'bonfire' ? map.gate : n));
       const seat = seats.get(n.i) ?? 0;
       seats.set(n.i, seat + 1);
       const { r } = dice(Math.imul(period.turn, 487) ^ p.resident.seed);
       const start = r(9),
         end = turnSeconds - r(8);
-      const duration = trip ? limit(trip.length / (14 + r(7)), 4, 31) : 0;
-      return { plan, n, trip, seat, start, end, duration };
+      const duration = trip ? limit(trip.length / (14 + r(7)), 4, plan.kind === 'visit' ? 22 : 31) : 0;
+      return { plan, n, trip, seat, start, end, duration, place: circle?.indexOf(plan.plot) };
     });
   }
   let current: Period | undefined, trips: ReturnType<typeof prepare>;
@@ -317,13 +343,14 @@ export function journeys(map: Layout, residents: Resident[]) {
     }
     const t = seconds - turn * turnSeconds;
     for (const [i, p] of people.entries()) {
-      const { plan, n, trip, seat, start, end, duration } = trips![i]!;
+      const { plan, n, trip, seat, start, end, duration, place } = trips![i]!;
       const { kind, peer } = plan;
       const fraction = duration ? limit(min(t - start, end - t) / duration, 0, 1) : 1;
       p.n = fraction === 0 ? p.home : n;
       p.walking = fraction > 0 && fraction < 1;
       p.returning = p.walking && t > end - duration;
       p.friend = undefined;
+      p.circle = place !== undefined;
       p.flip = false;
       p.plan = plan;
       p.busy = fraction === 1;
@@ -345,8 +372,8 @@ export function journeys(map: Layout, residents: Resident[]) {
       }
       if (kind === 'sleep' || kind === 'shelter' || kind === 'visit') {
         // Walk through a lit doorway. A host stays out to greet its guest.
-        const enter = kind === 'visit' ? 41 : start + 2,
-          leave = kind === 'visit' ? 50 : end - 3;
+        const enter = kind === 'visit' ? 33 : start + 2,
+          leave = kind === 'visit' ? 59 : end - 3;
         const threshold = min(t - enter, leave - t);
         if (threshold > 0) {
           p.door = limit(threshold / 1.3, 0, 1);
@@ -356,10 +383,34 @@ export function journeys(map: Layout, residents: Resident[]) {
       }
       if (!p.busy || p.door > 0) continue;
       const spread = limit(min(t - start, end - t) - duration, 0, 2) / 2;
-      if (n === stage) {
+      if (place !== undefined) {
+        p.pos.x += (place - 1) * 22 * spread;
+        p.pos.y += (place === 1 ? 17 : 0) * spread;
+        p.flip = place === 2;
+      } else if (n === stage) {
         const angle = ((seat % 8) * Math.PI) / 4 + 0.35;
-        p.pos.x += cos(angle) * 37 * spread;
-        p.pos.y += (sin(angle) * 24 + 8) * spread;
+        if (kind === 'merchant') {
+          // Approach from below the wheels. Nobody queues behind the counter.
+          const side = seat % 2 === 0 ? -1 : 1;
+          const [dx, dy] = (
+            [
+              [34, -6],
+              [13, 12],
+              [43, 22],
+              [14, 38],
+            ] as const
+          )[floor(seat / 2) % 4]!;
+          p.pos.x += side * dx * spread;
+          p.pos.y += dy * spread;
+        } else if (kind === 'bonfire') {
+          const phase =
+            ((angle > Math.PI ? angle - 2 * Math.PI : angle) * limit(min(t - start, end - t) - duration, 0, 5)) / 5;
+          p.pos.x = n.x + 37 * cos(phase);
+          p.pos.y = n.y + 29 * sin(phase);
+        } else {
+          p.pos.x += cos(angle) * 35 * spread;
+          p.pos.y += (sin(angle) * 24 + 8) * spread;
+        }
         p.flip = p.pos.x > n.x;
         if (kind === 'festival') p.pos.y -= abs(sin(seconds * 5 + seat)) * 4 * spread;
         if (kind === 'chase') {
@@ -396,6 +447,9 @@ export function journeys(map: Layout, residents: Resident[]) {
 export const isOccasion = (kind: Activity): kind is Occasion =>
   ['merchant', 'derby', 'visitor', 'bonfire', 'festival', 'meteors'].includes(kind);
 function separate(people: Walker[]) {
+  // Bound crowd avoidance to each walker's clear corridor. Repeated pushes
+  // must never carry someone through a counter, off a bridge or into trees.
+  const anchors = people.map((p) => ({ ...p.pos }));
   for (let pass = 0; pass < 4; pass++)
     for (let i = 0; i < people.length; i++) {
       const p = people[i]!,
@@ -421,6 +475,13 @@ function separate(people: Walker[]) {
         a.y -= dy * push;
         b.y += dy * push;
       }
+      const origin = anchors[i]!;
+      const waiting = !p.walking && p.n.tag !== 'green' && !p.circle;
+      const radius = waiting ? 14 : 4;
+      a.x = limit(a.x, origin.x - radius, origin.x + radius);
+      a.y = limit(a.y, origin.y - (waiting ? 0 : 4), origin.y + (waiting ? 11 : 4));
+      // Put friends beside the doorstep, below the mailbox and flower box.
+      if (p.n.tag === 'home' && p.busy && p.friend) a.y = max(a.y, p.n.y + 9);
       if (p.n.tag === 'fish' && !p.walking) a.x = min(a.x, p.n.x + 4);
     }
 }

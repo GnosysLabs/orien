@@ -35,6 +35,7 @@
   let canvas: HTMLCanvasElement;
   let current: ReturnType<typeof scene> | undefined;
   let period = $state.raw<Period>();
+  const relationships = { best: 'Best friends', rivals: 'Friendly rivals', friends: 'Friends' } as const;
   const weather = { clear: Sun, wind: Wind, rain: Drizzle, fog: Fog, storm: Lightning, snow: Snowflake };
   const sky = { clear: 'Clear skies', wind: 'Wind', rain: 'Rain', fog: 'Fog', storm: 'Thunderstorm', snow: 'Snow' } as const;
   const seasons = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' } as const;
@@ -182,17 +183,38 @@
             </div>
           {/if}
           {#if selected.focused}
-            <button class="jump" onclick={() => current?.select({ plot: pet.plot, home: !selected?.home })}>
-              {#if selected.home}<Locate size={15}/>{t('Follow')}{:else}<House size={15}/>{t('See home')}{/if}
-            </button>
+            {#if selected.home}
+              <button class="jump" onclick={() => current?.select({ plot: pet.plot, home: false })}><Locate size={15}/>{t('Follow')}</button>
+            {:else}
+              <button class="jump" onclick={() => current?.select({ plot: selected?.inside ?? pet.plot, home: true })}>
+                <House size={15}/>{selected.inside ? t('Peek inside') : t('See home')}
+              </button>
+            {/if}
             <button class="icon" aria-label={t('Close')} onclick={() => current?.select(null)}><Close size={16}/></button>
           {/if}
         </div>
+        {#if selected.focused && pet.friends?.length}
+          <div class="hud friends">
+            {#each pet.friends as link}
+              {@const peer = world.residents.find(p => p.plot === link.plot)}
+              {#if peer}
+                <button class="jump" title={t(relationships[link.kind]) + " · " + (peer.name || "Orien")} onclick={() => current?.select({ plot: peer.plot, home: false })}>
+                  <Orien seed={peer.seed} stage={peer.stage} outfit={peer.outfit} size={32} portrait/>
+                  <span><small>{t(relationships[link.kind])}</small>{peer.name || 'Orien'}</span>
+                </button>
+              {/if}
+            {/each}
+          </div>
+        {/if}
       {/if}
       {@const toggle = t(paused ? 'Return to live view' : 'Pause view')}
       <div class="hud tools">
+        {#if selected?.room}
+          <button class="jump" onclick={() => current?.select(null)}><Orbit size={15}/>{t('Back to village')}</button>
+        {:else}
         <button class="icon" aria-label={t('Zoom out')} title={t('Zoom out')} onclick={() => current?.zoom(.8)}><Minus size={18}/></button>
         <button class="icon" aria-label={t('Zoom in')} title={t('Zoom in')} onclick={() => current?.zoom(1.25)}><Plus size={18}/></button>
+        {/if}
         <button class="icon" aria-label={toggle} title={toggle} onclick={() => { paused = !paused; current?.pause(paused); }}>
           {#if paused}<Play size={16}/>{:else}<Pause size={16}/>{/if}
         </button>
@@ -228,6 +250,11 @@
   .outing:hover { text-decoration: underline; }
   .description b { color: #eb6784; }
   select { background: var(--panel); color: inherit; font: inherit; cursor: pointer; border: none; }
+  .friends { top: 18px; right: 18px; padding: 2px; gap: 0; max-width: calc(100% - 395px); overflow-x: auto; }
+  .friends .jump { padding: 4px 9px; gap: 5px; font-size: 12px; }
+  .friends small { display: block; color: var(--dim); font-size: 10px; }
+  .friends span { display: block; text-align: start; }
+  @container (max-width: 780px) { .friends { max-width: 39%; } .friends span { display: none; } }
   .tools { right: 18px; bottom: 18px; padding: 4px; gap: 2px; }
   .tools button { color: var(--ink); }
   .status { top: 50%; left: 50%; transform: translate(-50%,-50%); padding: 12px 18px; }

@@ -1,3 +1,4 @@
+import { cottage } from './cottage.ts';
 import { environment } from './environment.ts';
 import {
   followFrame,
@@ -27,6 +28,8 @@ export type Selection = {
   activity: string;
   friend?: string;
   close?: boolean;
+  inside?: number;
+  room?: boolean;
   focused: boolean;
 };
 export type Target = { plot: number; home: boolean };
@@ -63,6 +66,7 @@ function description(p: Walker, home: boolean) {
   if (home) return 'Home now';
   if (p.returning) return 'Heading home';
   if (p.walking) return activities.road;
+  if (p.circle && p.busy) return 'Picnic with friends';
   if (p.friend) return kind === 'gift' ? activities.gift : activities.visit;
   if (p.busy && kind && kind !== 'visit' && kind !== 'gift') return activities[kind];
   return activities[p.n.tag];
@@ -101,6 +105,7 @@ export function scene(
   const nature = environment(pen, map, inside);
   const sprite = spritePainter(g, coats, pen);
   let people: Walker[] = [];
+  let roomHit: ReturnType<typeof cottage>;
   let manualZoom = false;
   let focus: Target | null = null,
     pointer: Point | null = null,
@@ -151,7 +156,7 @@ export function scene(
     people = sample(time, period);
     zoom = limit(camera.z * limit(vw / 960, 0.69, 1.25), max(vw / W, vh / H, 0.65), 7);
     const followed = focus && people.find((p) => p.resident.plot === focus?.plot);
-    if (focus && followed) {
+    if (focus && followed && !focus.home) {
       const target = followFrame(followed, focus.home, coats.get(focus.plot)?.height || 24, vw, vh);
       camera.x = target.x;
       camera.y = target.y;
@@ -171,7 +176,7 @@ export function scene(
     // Check under the pointer again as residents walk past. Inspecting
     // another resident temporarily leaves the camera following its target.
     const hover = pointer && target(pointer);
-    if (pointer) cv.style.cursor = hover ? 'zoom-in' : 'grab';
+    if (pointer) cv.style.cursor = hover ? 'zoom-in' : focus?.home ? 'zoom-out' : 'grab';
     const selected = hover && hover.plot !== focus?.plot ? hover : focus;
     const focused = !!focus && selected === focus;
     const picked = selected && people.find((p) => p.resident.plot === selected.plot);
@@ -180,8 +185,18 @@ export function scene(
       picked?.friend ??
       (picked?.indoors && picked.plan?.peer ? people.find((p) => p.resident.plot === picked.plan?.peer) : undefined);
     const close = !selected?.home && !!friend && (picked?.plan?.bond ?? 0) >= 3;
+    const insidePlot = picked?.indoors ? people.find((p) => p.home === picked.n)?.resident.plot : undefined;
     const key = picked
-      ? [picked.resident.plot, selected?.home, activity, friend?.resident.plot, close, focused].join('-')
+      ? [
+          picked.resident.plot,
+          selected?.home,
+          activity,
+          friend?.resident.plot,
+          close,
+          focused,
+          insidePlot,
+          focus?.home,
+        ].join('-')
       : '';
     if (previous !== key) {
       previous = key;
@@ -193,6 +208,8 @@ export function scene(
               activity,
               friend: friend?.resident.name || undefined,
               close,
+              inside: insidePlot,
+              room: focus?.home,
               focused,
             }
           : null,
@@ -248,7 +265,8 @@ export function scene(
       for (const stroke of [1.8, 1]) {
         for (let i = 0; i < 104; i++) {
           const angle = (i * PI) / 52;
-          const a = x + cos(angle) * radius, b = y + sin(angle) * 4;
+          const a = x + cos(angle) * radius,
+            b = y + sin(angle) * 4;
           box(a - stroke / 2, b - stroke / 2, stroke, stroke, stroke === 1 ? '#ffe881' : ink);
         }
       }
@@ -324,6 +342,10 @@ export function scene(
         g.drawImage(coat.frame.close, pixel(x - 12), pixel(top), pixel(24), pixel(24));
       }
     }
+    if (focus?.home && followed) {
+      roomHit = cottage(g, coats, followed, people, period, time, ratio);
+      return;
+    }
     if (selected && picked) {
       const q = selected.home ? picked.home : picked.indoors ? picked.n : picked.pos,
         x = q.x,
@@ -352,6 +374,10 @@ export function scene(
     return { x: e.clientX - b.left, y: e.clientY - b.top };
   }
   function target(pt: Point): Target | null {
+    if (focus?.home) {
+      const plot = roomHit?.(pt.x, pt.y);
+      return plot ? { plot, home: false } : null;
+    }
     const x = originX + pt.x / zoom,
       y = originY + pt.y / zoom;
     let best: Target | null = null,
@@ -370,6 +396,7 @@ export function scene(
     return house ? { plot: house.resident.plot, home: true } : null;
   }
   function changeZoom(k: number, anchor?: Point) {
+    if (focus?.home) return;
     const factor = limit(vw / 960, 0.69, 1.25);
     const minimum = max(vw / W, vh / H, 0.65);
     const current = zoom;
@@ -387,7 +414,7 @@ export function scene(
     pointer = null;
     focus = obj;
     manualZoom = false;
-    if (obj) camera.z = max(obj.home ? 3.3 : 5.2, camera.z);
+    if (obj && !obj.home) camera.z = max(5.2, camera.z);
     dirty = true;
     draw();
   }

@@ -142,6 +142,7 @@ export function environment(pen: ReturnType<typeof paint>, map: Layout, inside: 
       }
     }
     if (event === 'merchant') {
+      const { x, y } = map.cart;
       for (const s of [-1, 1]) {
         disk(x + 10 * s, y, 5, 5, ink);
         disk(x + 10 * s, y, 3, 3, wood);

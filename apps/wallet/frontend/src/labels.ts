@@ -640,6 +640,7 @@ export const labels = [
   'Fishing tournament', 'Forest visitor', 'Bonfire', 'Lantern festival', 'Meteor shower', 'Close friends',
   'Spring', 'Summer', 'Autumn', 'Winter', 'Clear skies', 'Wind',
   'Rain', 'Fog', 'Thunderstorm', 'Snow',
+  'Friends', 'Best friends', 'Friendly rivals', 'Peek inside', 'Back to village', 'Picnic with friends',
   'Drag to explore. Select an Orien or a house to follow its resident.',
 ] as const;
 

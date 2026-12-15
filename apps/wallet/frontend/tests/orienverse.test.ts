@@ -4,15 +4,18 @@ import { districtOf, followFrame, H, journeys, layout, size, W, type Resident } 
 
 function residents(district: number): Resident[] {
   return Array.from({ length: size }, (_, i) => ({
-    plot: district * size + i + 1, name: null, stage: 'Regular', seed: 31337 + i,
+    plot: district * size + i + 1,
+    name: null,
+    stage: 'Regular',
+    seed: 31337 + i,
   }));
 }
 
 test('each neighborhood has a reachable private cottage per plot, independent of vacant plots', () => {
   for (const district of [0, 1, 2, 33, 145]) {
     const map = layout(district);
-    assert.equal(new Set(map.homes.map(h => [h.x, h.y].join())).size, 40);
-    assert.ok(map.homes.every(h => h.tag === 'home'));
+    assert.equal(new Set(map.homes.map((h) => [h.x, h.y].join())).size, 40);
+    assert.ok(map.homes.every((h) => h.tag === 'home'));
     const all = residents(district);
     const walkers = journeys(map, all)(1730400042);
     for (const [i, walker] of walkers.entries()) {
@@ -31,42 +34,57 @@ test('joining late and changing an outfit keep the same location on the shared c
   const time = 1730400042;
   view(time - 300);
   view(time - 30);
-  const before = view(time).map(p => ({ ...p.pos }));
-  assert.notDeepEqual(before, view(time + 5).map(p => p.pos));
-  const changed = all.map(p => ({ ...p, outfit: { hat: 'hat-crown' } }));
-  assert.deepEqual(journeys(layout(0), changed)(time).map(p => p.pos), before);
+  const before = view(time).map((p) => ({ ...p.pos }));
+  assert.notDeepEqual(
+    before,
+    view(time + 5).map((p) => p.pos),
+  );
+  const changed = all.map((p) => ({ ...p, outfit: { hat: 'hat-crown' } }));
+  assert.deepEqual(
+    journeys(layout(0), changed)(time).map((p) => p.pos),
+    before,
+  );
 });
 
 test('neighbors visit the same cottage, go inside together and return to separate homes', () => {
   const all = residents(0).slice(0, 2);
   const sample = journeys(layout(0), all);
   const visit = {
-    turn: 3, weather: 'clear', season: 'spring', event: null,
+    turn: 3,
+    weather: 'clear',
+    season: 'spring',
+    event: null,
     plans: all.map(({ plot }) => ({ plot, peer: 3 - plot, kind: 'visit' as const, bond: 3 })),
   } as const;
   const at = (seconds: number) => sample(270 + seconds, visit);
-  const guests = at(40);
+  const guests = at(32);
   assert.equal(guests[0]!.friend, guests[1]);
   assert.equal(guests[1]!.n, guests[0]!.home);
-  assert.ok(at(45).every(p => p.indoors));
-  assert.ok(at(50).every(p => !p.indoors));
-  assert.ok(at(89.99).every(p => p.n === p.home));
+  assert.ok(at(45).every((p) => p.indoors));
+  assert.ok(at(59).every((p) => !p.indoors));
+  assert.ok(at(89.99).every((p) => p.n === p.home));
   const sleep = { ...visit, turn: 4, plans: all.map(({ plot }) => ({ plot, kind: 'sleep' as const })) };
-  assert.ok(sample(404, sleep).every(p => p.indoors && p.n === p.home && !p.friend));
+  assert.ok(sample(404, sleep).every((p) => p.indoors && p.n === p.home && !p.friend));
 });
 
 test('a late viewer sees the same event and moving participants as a viewer already there', () => {
   const all = residents(0).slice(0, 8);
   const period = {
-    turn: 5, weather: 'wind', season: 'autumn', event: 'festival',
-    plans: all.map(({plot}) => ({plot, kind: 'festival' as const})),
+    turn: 5,
+    weather: 'wind',
+    season: 'autumn',
+    event: 'festival',
+    plans: all.map(({ plot }) => ({ plot, kind: 'festival' as const })),
   } as const;
   const view = journeys(layout(0), all);
   view(440);
   view(455, period);
   const inPerson = view(495, period);
-  assert.ok(inPerson.every(p => p.n.tag === 'green' && p.busy));
-  assert.deepEqual(inPerson.map(p => p.pos), journeys(layout(0), all)(495, period).map(p => p.pos));
+  assert.ok(inPerson.every((p) => p.n.tag === 'green' && p.busy));
+  assert.deepEqual(
+    inPerson.map((p) => p.pos),
+    journeys(layout(0), all)(495, period).map((p) => p.pos),
+  );
 });
 
 test('follow keeps the body or occupied cottage centered even on the outermost plots', () => {
@@ -83,5 +101,58 @@ test('follow keeps the body or occupied cottage centered even on the outermost p
       assert.ok(Math.min(x, W - x) * fit >= 960 - 1e-6);
       assert.ok(Math.min(y, H - y) * fit >= 540 - 1e-6);
     }
+  }
+});
+
+test('a crowd approaches the merchant and fire without walking through either', () => {
+  const map = layout(0),
+    all = residents(0).slice(0, 8);
+  const sample = journeys(map, all);
+  for (const event of ['merchant', 'bonfire'] as const) {
+    const period = {
+      turn: 2,
+      weather: 'clear',
+      season: 'autumn',
+      event,
+      plans: all.map(({ plot }) => ({ plot, kind: event })),
+    } as const;
+    for (let t = 0; t < 90; t += 0.15) {
+      for (const { pos } of sample(180 + t, period)) {
+        if (event === 'merchant')
+          assert.ok(Math.abs(pos.x - map.cart.x) > 25 || pos.y > map.cart.y + 12 || pos.y < map.cart.y - 30);
+        else assert.ok(Math.hypot(pos.x - map.green.x, pos.y - map.green.y) > 19);
+      }
+    }
+  }
+});
+
+test('a three-way outing shares one picnic spot regardless of the order of residents', () => {
+  const all = residents(0).slice(0, 3).reverse();
+  const period = {
+    turn: 1,
+    weather: 'clear',
+    season: 'spring',
+    event: null,
+    plans: all.map(({ plot }) => ({ plot, peer: (plot % 3) + 1, kind: 'picnic' as const })),
+  } as const;
+  const picnic = journeys(layout(0), all)(135, period);
+  assert.ok(picnic.every((p) => p.circle && p.n === picnic[0]!.n && p.n.tag === 'picnic'));
+});
+
+test('roads bend around buildings and market stands while door paths stay accessible', () => {
+  for (const district of [0, 1, 2, 4, 35, 84]) {
+    const map = layout(district);
+    for (const [a, b] of map.paths)
+      for (const [building, type] of map.buildings) {
+        if (a === building || b === building) continue;
+        const halfWidth = type === 5 ? 23 : 35;
+        const height = type === 5 ? 37 : type === 4 ? 83 : 63;
+        if (Math.max(a.y, b.y) < building.y - height || Math.min(a.y, b.y) > building.y) continue;
+        for (let i = 0; i <= 32; i++) {
+          const x = a.x + ((b.x - a.x) * i) / 32,
+            y = a.y + ((b.y - a.y) * i) / 32;
+          assert.ok(Math.abs(x - building.x) >= halfWidth || y <= building.y - height || y >= building.y - 4);
+        }
+      }
   }
 });

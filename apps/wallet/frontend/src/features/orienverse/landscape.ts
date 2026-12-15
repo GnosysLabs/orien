@@ -18,7 +18,7 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
     mills: Pair[] = [],
     blooms: Pair[] = [],
     sparkles: [number, number, number][] = [],
-    noTree: [number, number, number, number][] = [[map.green.x, map.green.y, 42, 31]];
+    noTree: [number, number, number, number][] = [[map.green.x, map.green.y, 62, 49]];
   const lights: [Place, number][] = [];
   const Y = [193, 455, 717];
   let { r, pick, random } = dice(14834 + world.district);
@@ -231,6 +231,7 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
     let x = t.x,
       y = t.y - 7;
     if (type === 5) {
+      y -= 5;
       disk(x + 2, y, 21, 5, shade);
       for (let i of [-14, 12]) box(x + i, y - 20, 3, 20, bark);
       box(x - 16, y - 7, 32, 9, ink);
@@ -371,7 +372,23 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
     line(x + 1, y - 12, x + 2.5, y - 10.5, wood, 2 / 3);
     line(x + 1, y - 9, x + 2.5, y - 10.5, wood, 2 / 3);
   }
-  for (let row of towns) for (let a of row) post(a.x + 14, a.y + 15);
+  for (const row of towns)
+    for (const a of row) {
+      // Keep the entire sign clear of traffic, including diagonal paths.
+      for (const dx of [20, -20, 32, -32]) {
+        const x = a.x + dx,
+          y = a.y + 24;
+        if (paths.some(([p, q]) => gap(x, y - 6, p, q) < 17)) continue;
+        if (abs(x - map.green.x) < 62 && abs(y - map.green.y) < 48) continue;
+        post(x, y);
+        noTree.push([x, y - 6, 6, 8]);
+        break;
+      }
+    }
+  for (const n of nodes) {
+    if (n.tag === 'picnic') noTree.push([n.x, n.y + 5, 38, 24]);
+    else if (n.tag === 'music' || n.tag === 'garden' || n.tag === 'flowers') noTree.push([n.x, n.y, 21, 15]);
+  }
   function tree(x: number, y: number, k: number) {
     const canopy = (
       [
@@ -444,10 +461,10 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
     if (
       water(x, y, 21) ||
       buildings.some(([n]) => abs(n.x - x) < 54 && y > n.y - 78 && y < n.y + 45) ||
-      noTree.some(([u, v, a, b]) => abs(x - u) < a + 15 && abs(y - v - 8) < b + 23)
+      noTree.some(([u, v, a, b]) => abs(x - u) < a + 23 && abs(y - v - 23) < b + 30)
     )
       continue;
-    if (paths.some(([a, b, w]) => gap(x, y - 11, a, b) < w + 26)) continue;
+    if (paths.some(([a, b, w]) => gap(x, y - 23, a, b) < w + 36)) continue;
     if (forest.some(([u, v]) => abs(x - u) < 23 && abs(y - v) < 17)) continue;
     let k = x > 1030 || y < 250 ? pick([2, 2, 1, 0]) : pick([0, 0, 1, 1, 2, 3]);
     forest.push([x, y, k]);
@@ -458,9 +475,9 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
       y = r(H);
     if (
       water(x, y, 9) ||
-      paths.some(([a, b, w]) => gap(x, y, a, b) < w + 9) ||
+      paths.some(([a, b, w]) => gap(x, y - 5, a, b) < w + 18) ||
       buildings.some(([n]) => abs(n.x - x) < 42 && abs(n.y - y + 25) < 39) ||
-      noTree.some(([u, v, a, b]) => abs(x - u) < a && abs(y - v) < b)
+      noTree.some(([u, v, a, b]) => abs(x - u) < a + 10 && abs(y - v - 5) < b + 9)
     )
       continue;
     shrub(x, y);
