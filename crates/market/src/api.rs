@@ -95,6 +95,8 @@ pub struct App {
     translator: Arc<crate::translate::Translator>,
     /// Who Oriens think with.
     pets_brain: Arc<crate::pets::Brain>,
+    /// Public figures shared by pet replies on this Market.
+    pub(crate) pet_live: crate::pets::Live,
     /// For tests: lookups made after a take is stored fail.
     fail_after_take: std::sync::atomic::AtomicBool,
 }
@@ -162,6 +164,7 @@ impl App {
             max_order_lamports: crate::orders::DEFAULT_MAX_ORDER_LAMPORTS,
             translator: Arc::new(crate::translate::Translator::Off),
             pets_brain: Arc::new(crate::pets::Brain::Off),
+            pet_live: crate::pets::Live::default(),
             fail_after_take: std::sync::atomic::AtomicBool::new(false),
         })
     }

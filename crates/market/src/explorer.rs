@@ -82,6 +82,13 @@ pub struct Checkpoint {
     digest_bytes: orien_crypto::Hash32,
 }
 
+impl Checkpoint {
+    /// Expected tries per share for the epoch following this checkpoint.
+    pub(crate) fn difficulty(&self) -> Option<f64> {
+        (self.target > 0).then(|| (u64::MAX as f64 / self.target as f64).round())
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct Validator {
     pub seat: usize,
@@ -952,7 +959,7 @@ pub async fn stats(State(app): State<Arc<App>>) -> Answer {
         let kept = explorer.checkpoints.lock().unwrap();
         // The latest checkpoint sets this hour's target: a share takes
         // 2^64 / target tries on average.
-        let difficulty = kept.values().next_back().filter(|c| c.target > 0).map(|c| (u64::MAX as f64 / c.target as f64).round());
+        let difficulty = kept.values().next_back().and_then(Checkpoint::difficulty);
         let epochs: Vec<serde_json::Value> = kept
             .values()
             .rev()
