@@ -230,6 +230,7 @@ fn run(
             let unit = match plan.asset {
                 SendAsset::Sol => "SOL",
                 SendAsset::Usdc => "USDC",
+                SendAsset::Usdt => "USDT",
             };
             let deposit = quote
                 .account_deposit

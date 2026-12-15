@@ -1,3 +1,4 @@
+import type { PortfolioClient } from './portfolio.ts';
 import type { AppsClient } from './apps.ts';
 import type { CommunityClient } from './community.ts';
 import type { Messenger } from './messages.ts';
@@ -67,6 +68,7 @@ export interface Exchange {
 }
 
 export interface WalletControls {
+  portfolio?: PortfolioClient;
   exchanges?: {
     list(): Promise<Exchange[]>;
     open(id: string): Promise<void>;

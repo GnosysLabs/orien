@@ -2,6 +2,7 @@ import { engineTexts } from './features/exchange/engine.ts';
 
 // Only UI copy is translated. Names, addresses and quantities never enter the dictionary.
 export const labels = [
+  'Portfolio',
   "Not enough SOL to swap and pay Solana's fees.", 'No USDC to swap.',
   'Enter an amount, such as 12 or 0.25.',
   'Swap', 'Swap SOL and USDC', 'Review swap', 'You pay', 'Minimum received', 'Estimated receive',

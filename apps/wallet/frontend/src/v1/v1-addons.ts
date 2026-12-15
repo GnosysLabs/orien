@@ -4,6 +4,9 @@
 import './v1-addons.css';
 import './shop-base.css';
 import { mount, unmount } from 'svelte';
+export { networkTabs } from '../services/portfolio.ts';
+import V1Portfolio from './V1Portfolio.svelte';
+import type { ComponentProps } from 'svelte';
 import V1Shop from './V1Shop.svelte';
 import Hosted from './Hosted.svelte';
 import Orien from '../features/pets/Orien.svelte';
@@ -19,6 +22,28 @@ import { track } from '../features/looks/fit';
 import type { Look, Person, Slot } from '../services/community';
 
 let shop: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
+
+let portfolio: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
+export function closePortfolio() {
+  if (!portfolio) return;
+  unmount(portfolio.app);
+  if (portfolio.host.id === 'chain-home') {
+    portfolio.host.hidden = true;
+    portfolio.host.className = '';
+    portfolio.host.dispatchEvent(new Event('network-closed'));
+  } else portfolio.host.remove();
+  portfolio = undefined;
+}
+export function openPortfolio(options: Omit<ComponentProps<typeof V1Portfolio>, 'language' | 'close'>) {
+  if (shop || portfolio) return;
+  const host = options.tab === undefined ? document.createElement('div') : document.getElementById('chain-home')!;
+  host.hidden = false;
+  host.className = 'orien v1-addon-host';
+  host.setAttribute('data-no-i18n', '');
+  if (options.tab === undefined) document.body.appendChild(host);
+  const app = mount(V1Portfolio, { target: host, props: { ...options, language: language(), close: closePortfolio } });
+  portfolio = { host, app };
+}
 
 export function openShop(options: { pet?: { changed: () => void }; gift?: Person; language?: string; onClose?: (worn: Look | null) => void } = {}) {
   if (shop) return;
@@ -41,6 +66,11 @@ export function openShop(options: { pet?: { changed: () => void }; gift?: Person
 }
 
 export function back() {
+  if (portfolio) {
+    const buttons = portfolio.host.querySelectorAll<HTMLButtonElement>('.layer .veil');
+    if (buttons.length) buttons[buttons.length - 1]?.click(); else closePortfolio();
+    return true;
+  }
   const portrait = document.querySelector<HTMLDialogElement>('dialog[data-pet-portrait][open]');
   if (portrait) { portrait.close(); return true; }
   if (!shop) return false;

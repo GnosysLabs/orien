@@ -23,6 +23,7 @@ mod biometric;
 mod bridge;
 #[path = "../../../src/browser.rs"]
 mod browser;
+mod chains;
 mod community;
 mod device;
 mod linking;
@@ -491,6 +492,7 @@ pub fn run() {
             payments::payment_quote,
             payments::submit_payment,
             transfers::transfer,
+            chains::chain_request,
             wallets::wallet_request,
             payments::save_recipient,
             payments::refresh_contacts,

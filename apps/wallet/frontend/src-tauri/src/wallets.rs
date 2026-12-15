@@ -386,6 +386,7 @@ fn create(
 }
 
 pub(crate) fn cache_address(root: &Path, wallet: &Wallet) -> Result<solana::Keypair, String> {
+    let _ = crate::chains::cache(root, wallet);
     let key = solana::Keypair::from_secret(&wallet.solana_devnet_secret());
     let dir = root.join("solana-devnet-addresses-v1");
     fs::create_dir_all(&dir)

@@ -6,16 +6,15 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
-  import type { Asset } from '../../services/wallet.ts';
   import { formatAmount } from '../../services/amount.ts';
   import { display } from '../../preferences.svelte.ts';
   import type { Panel } from './panels.ts';
   import Skeleton from '../../components/Skeleton.svelte';
 
-  let { asset, staked, open, togglePrivacy, canSend, pending, swap }: {
+  let { asset, staked, open, togglePrivacy, canSend, canReceive = true, pending, swap }: {
     swap?: () => void;
-    canSend: boolean; pending: boolean;
-    asset: Asset; staked: string | null;
+    canSend: boolean; canReceive?: boolean; pending: boolean;
+    asset: { unit: string; balance: string | null; loading?: boolean }; staked: string | null;
     open: (panel: Panel) => void; togglePrivacy: () => void;
   } = $props();
   const view = display();
@@ -23,7 +22,7 @@
   // While the wallet is first read, a placeholder rather than a dash.
   const reading = $derived(!settings.hidden && asset.balance === null && !!asset.loading);
   const balance = $derived(settings.hidden ? '••••••' : asset.balance === null ? '—' :
-    formatAmount(asset.balance, view.expanded || asset.unit !== 'ORN'));
+    formatAmount(asset.balance, view.expanded));
   const toggle = $derived(t(settings.hidden ? 'Show balance' : 'Hide balance'));
   const precision = $derived(t(view.expanded ? 'Tap for the shorter balance' : 'Tap to see every decimal'));
 </script>
@@ -36,8 +35,8 @@
       </button>
     </h1>
     <button class="amount" class:long={balance.length > 13}
-      disabled={settings.hidden || asset.balance === null || asset.unit !== 'ORN'}
-      title={settings.hidden || asset.balance === null || asset.unit !== 'ORN' ? undefined : precision}
+      disabled={settings.hidden || asset.balance === null}
+      title={settings.hidden || asset.balance === null ? undefined : precision}
       aria-pressed={view.expanded} aria-busy={reading} onclick={() => view.expanded = !view.expanded}>
       {#if reading}<span class="reading"><Skeleton width="100%" height="30px"/></span>{:else}{balance.split('.')[0]}{#if balance.includes('.')}<span>.{balance.split('.')[1]}</span>{/if}{/if}<small>{asset.unit}</small>
     </button>
@@ -50,7 +49,7 @@
   <div class="actions">
     <button disabled={!canSend} title={canSend ? t('Send') + ' ' + asset.unit : t('Not available')} class="action primary"
       onclick={() => open('Send')}><ArrowUpRight size={16}/>{t('Send')}{#if pending && !settings.hidden} · {t('Pending')}{/if}</button>
-    <button class="action" onclick={() => open('Receive')}><ArrowDownLeft size={16}/>{t('Receive')}</button>
+    <button class="action" disabled={!canReceive} onclick={() => open('Receive')}><ArrowDownLeft size={16}/>{t('Receive')}</button>
     {#if swap}
       <button class="action" disabled={settings.hidden} onclick={swap}><ArrowRightLeft size={16}/>{t('Swap')}</button>
     {/if}
@@ -63,7 +62,7 @@
   h1, .stake, .actions { display: flex; align-items: center; }
   h1 { color: var(--dim); font-size: 13px; font-weight: 450; }
   h1 .icon { margin-block: -7px; }
-  .amount { display: block; text-align: left; max-width: 100%; font-size: 37px; font-weight: 500; line-height: 1.2; letter-spacing: -.038em; font-variant-numeric: tabular-nums; margin: 6px 0 10px; }
+  .amount { display: block; text-align: left; max-width: 100%; overflow-wrap: anywhere; font-size: 37px; font-weight: 500; line-height: 1.2; letter-spacing: -.038em; font-variant-numeric: tabular-nums; margin: 6px 0 10px; }
   .amount:disabled { opacity: 1; cursor: default; }
   .amount span { color: var(--quiet); }
   .amount .reading { display: inline-block; vertical-align: -3px; width: 168px; max-width: 46vw; }

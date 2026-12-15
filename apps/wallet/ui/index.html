@@ -699,6 +699,26 @@
   .bal-glyph[data-coin="SOL"] { -webkit-mask-image: url("chains/solana.svg"); mask-image: url("chains/solana.svg"); }
   .bal-glyph[data-coin="USDC"] { -webkit-mask-image: url("chains/usdc-glyph.svg"); mask-image: url("chains/usdc-glyph.svg"); }
 
+  #home .asset-picker.multichain { min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding: 3px 0; }
+  #home .asset-picker.multichain::-webkit-scrollbar { display: none; }
+  #home .asset-picker.multichain { gap: 0; justify-content: space-between; }
+  #home .asset-picker.multichain > .pill { flex: 1 0 44px; min-width: 44px; max-width: 52px; height: 44px; padding: 0 10px; }
+  .asset-picker.multichain .network-name { display: none; }
+  .asset-picker.multichain [data-chain]::before { content: ""; width: 19px; height: 19px; flex: none; background: currentColor;
+    -webkit-mask: var(--network-logo) center / 116% no-repeat; mask: var(--network-logo) center / 116% no-repeat; }
+  .hide-bal .asset-picker [data-chain], .hide-bal #usdt-open { display: none; }
+  #home.chain-active :is(#recent, #solana-recent, #view-all, #solana-all, #vw-card, #bal-staked) { display: none; }
+  #home #chain-home { z-index: 1; min-height: 0; overflow-y: auto; flex: 1 1 0; border-radius: 18px 18px 39px 39px;
+    background: var(--surface); border: 1px solid var(--line); }
+  #chain-tokens { display: flex; gap: 8px; margin-top: 12px; }
+  #chain-tokens .pill { flex: 1; min-width: 0; padding: 0 6px; }
+  #chain-tokens .pill[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-hover); }
+  #home #chain-home:has(.layer) { z-index: 10000; }
+  #usdt-open::before { content: ""; width: 16px; height: 16px; background: currentColor;
+    -webkit-mask: url("chains/web3icons/usdt.svg") center / 116% no-repeat; mask: url("chains/web3icons/usdt.svg") center / 116% no-repeat; }
+  #solana-assets #usdt-open { padding: 0 8px; min-height: 44px; font-size: 13px; }
+  .asset-picker #portfolio-open { min-width: 44px; height: 44px; padding: 0 10px; }
+  .hide-bal #portfolio-open { display: none; }
   .asset-picker { display: flex; gap: 7px; margin: 0 0 12px; }
   /* Both drift from the start, so the one chosen later is in step with the
      other pearl elements rather than starting its own sweep. */
@@ -5715,8 +5735,11 @@
         <span class="sa-go" id="sa-go"></span>
       </button>
       <div class="asset-picker" role="group" aria-label="Wallet networks">
-        <button class="pill" type="button" data-wallet-asset="ORN" aria-pressed="true"><span class="chain-mark mark" aria-hidden="true"></span>ORN</button>
-        <button class="pill" type="button" data-wallet-asset="SOL" aria-pressed="false"><span class="chain-mark sol-mark" aria-hidden="true"></span>Solana</button>
+        <button class="pill" type="button" data-wallet-asset="ORN" aria-label="Orien" title="Orien" aria-pressed="true"><span class="chain-mark mark" aria-hidden="true"></span><span class="network-name">ORN</span></button>
+        <button class="pill" type="button" data-wallet-asset="SOL" aria-label="Solana" title="Solana" aria-pressed="false"><span class="chain-mark sol-mark" aria-hidden="true"></span><span class="network-name">Solana</span></button>
+        <button hidden class="pill" type="button" id="portfolio-open" aria-label="Portfolio" title="Portfolio" aria-haspopup="dialog">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+        </button>
       </div>
       <div class="card pearl">
         <div class="label" id="asset-network-label">Balance</div>
@@ -5761,7 +5784,8 @@
         </section>
       </div>
 
-      <div id="solana-assets" role="group" aria-label="Solana assets" hidden></div>
+      <div id="chain-tokens" role="group" aria-label="Assets" hidden data-no-i18n></div>
+      <div id="solana-assets" role="group" aria-label="Solana assets" hidden><button type="button" class="pill" id="usdt-open" hidden>USDT</button></div>
       <div class="actions five">
         <div class="tile-tip" id="tile-tip" aria-hidden="true"><div class="tt-move"><div class="tt-blob"><span></span></div></div></div>
         <button class="tile" id="go-send" aria-label="Send" title="Send">
@@ -5834,6 +5858,7 @@
         <button class="link" id="view-all" hidden>View all</button>
         <button class="link" id="solana-all" hidden>View all</button>
       </div>
+      <div id="chain-home" hidden data-no-i18n></div>
       <div class="list" id="recent"><div class="empty">No payments yet</div></div>
       <div class="list" id="solana-recent" hidden></div>
 
@@ -7967,6 +7992,7 @@
     backing = false;
     bugStep(id);
     if (id !== "home") {
+      window.OrienV1?.closePortfolio?.();
       setAssetMenu(false);
       devnetAssets.promptUnlock = false;
       devnetAssets.receive = null;
@@ -8183,6 +8209,7 @@
   };
 
   let lastBalance = null;
+  let chainHome = null;
   let walletAsset = "ORN";
   // Balances are checked every few seconds while Solana is on screen, so
   // incoming SOL shows almost as soon as Solana has it; the longer activity
@@ -8194,6 +8221,26 @@
   const solNetName = () => solTest ? "Solana devnet" : "Solana";
   invoke("sol_cluster").then(cluster => {
     solTest = cluster === "devnet";
+    $("portfolio-open").hidden = $("usdt-open").hidden = !phone || solTest || !window.OrienV1?.openPortfolio;
+    if (!$("portfolio-open").hidden) {
+      const picker = $("portfolio-open").parentElement;
+      picker.classList.add("multichain");
+      document.querySelector("#home .home-top .account").prepend($("rays-chip"));
+      $("solana-assets").append($("usdt-open"));
+      for (const item of OrienV1.networkTabs) {
+        const button = document.createElement("button");
+        button.className = "pill";
+        button.type = "button";
+        button.dataset.chain = String(item.id);
+        button.setAttribute("data-no-i18n", "");
+        button.setAttribute("aria-pressed", "false");
+        button.style.setProperty("--network-logo", `url("chains/web3icons/${item.logo}.svg")`);
+        button.title = item.label;
+        button.setAttribute("aria-label", item.label);
+        button.onclick = () => openPortfolio(item.id, button);
+        picker.insertBefore(button, $("portfolio-open"));
+      }
+    }
     for (const el of document.querySelectorAll("[data-sol-net]")) el.textContent = solNetName();
     $("sol-swap-network").textContent = solTest ? "Solana devnet · Raydium" : "Solana · Jupiter";
     try { paintWalletAsset(); } catch {}
@@ -8229,16 +8276,23 @@
     if (preview) paintDevnetHistory();
     $("asset-network-label").textContent = preview && solTest ? solNetName() : "Balance";
     $("asset-unit").hidden = preview && !phone;
-    $("asset-unit").textContent = walletAsset;
+    const networkOpen = !$("chain-home").hidden;
+    $("home").classList.toggle("chain-active", networkOpen);
+    $("asset-unit").textContent = networkOpen ? (chainHome?.unit ?? "") : walletAsset;
     $("asset-menu-toggle").hidden = !preview || phone;
     $("solana-assets").hidden = !phone || !preview;
     $("asset-menu-toggle").setAttribute("aria-label", `Choose Solana asset, ${walletAsset} selected`);
     $("asset-menu-unit").textContent = walletAsset;
-    $("go-send").disabled = preview && !devnetAssets.address;
+    $("go-send").disabled = networkOpen ? !chainHome?.canSend : preview && !devnetAssets.address;
+    $("go-receive").disabled = networkOpen && !chainHome;
     // Their names, for the bubble under Home's buttons (no system tooltip).
     $("go-send").setAttribute("aria-label", preview ? `Send ${walletAsset}` : "Send");
     $("go-receive").setAttribute("aria-label", preview ? `Receive on ${solNetName()}` : "Receive");
-    for (const button of assetButtons) button.setAttribute("aria-pressed", String(button.dataset.walletAsset === (preview ? "SOL" : "ORN")));
+    if (networkOpen) {
+      $("go-send").setAttribute("aria-label", "Send " + (chainHome?.unit ?? ""));
+      $("go-receive").setAttribute("aria-label", "Receive " + (chainHome?.unit ?? ""));
+    }
+    for (const button of assetButtons) button.setAttribute("aria-pressed", String(button.dataset.walletAsset === ($("chain-home").hidden ? (preview ? "SOL" : "ORN") : ($("chain-home").dataset.tab === "-1" ? "SOL" : ""))));
     for (const button of solanaAssetButtons) button.setAttribute("aria-pressed", String(button.dataset.solanaAsset === walletAsset));
     $("asset-devnet-unlock").hidden = !devnetAssets.locked || devnetAssets.pending;
 
@@ -8582,6 +8636,7 @@
     }
   }
   function selectWalletAsset(asset) {
+    window.OrienV1?.closePortfolio?.();
     walletAsset = asset;
     devnetAssets.receive = null;
     setAssetMenu(false);
@@ -8591,7 +8646,61 @@
     else if (walletAsset === "SOL" && devnetAssets.locked) showSolUnlock();
     else refreshVisibleDevnet();
   }
+  $("portfolio-open").onclick = () => openPortfolio();
+  $("usdt-open").onclick = () => openPortfolio(-1);
+  $("chain-home").addEventListener("network-closed", () => {
+    chainHome = null;
+    $("chain-tokens").replaceChildren();
+    $("chain-tokens").hidden = true;
+    $("home").classList.remove("chain-active");
+    document.querySelectorAll(".asset-picker [data-chain]").forEach(b => b.setAttribute("aria-pressed", "false"));
+    if (view) paintWalletAsset();
+  });
+  function openPortfolio(tab, button) {
+    if (!phone || !view || solTest || prefs.hide || !$("lock-veil").hidden) return;
+    const owner = view.address;
+    const wallet = walletList.find(w => w.address === owner);
+    const current = () => view?.address === owner && !prefs.hide && $("lock-veil").hidden;
+    OrienV1.closePortfolio();
+    if (tab !== undefined) walletAsset = "ORN";
+    $("chain-home").dataset.tab = String(tab);
+    OrienV1.openPortfolio({
+      tab, present: tab === undefined ? undefined : (state) => {
+        if (!current() || $("chain-home").hidden || $("chain-home").dataset.tab !== String(tab)) return;
+        chainHome = state;
+        const group = $("chain-tokens");
+        group.hidden = state.tokens.length < 2;
+        group.replaceChildren(...state.tokens.map(token => {
+          const choice = document.createElement("button");
+          choice.className = "pill";
+          choice.textContent = token.unit;
+          choice.setAttribute("aria-pressed", String(token.unit === state.unit));
+          choice.onclick = token.select;
+          return choice;
+        }));
+        paintWalletAsset();
+      },
+      initial: {
+        overview: { ...view }, entries: [], walletName: wallet?.name,
+        solanaAddress: devnetAssets.address || wallet?.solana_address,
+      },
+      biometric: view.biometric, locked: view.locked, invoke, current,
+      history: () => mk("GET", "/swaps/history"),
+      select: (unit, action) => {
+        if (!current()) return;
+        if (unit !== "ORN" && !devnetAssets.address && wallet?.solana_address) devnetAssets.address = wallet.solana_address;
+        selectWalletAsset(unit);
+        if (action) $("go-" + action.toLowerCase()).click();
+      },
+    });
+    if (tab !== undefined) {
+      paintWalletAsset();
+      button?.setAttribute("aria-pressed", "true");
+      button?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }
   for (const button of assetButtons) button.onclick = () => {
+    if (!$("chain-home").hidden) return selectWalletAsset(button.dataset.walletAsset);
     if (button.getAttribute("aria-pressed") !== "true") selectWalletAsset(button.dataset.walletAsset);
   };
   for (const button of solanaAssetButtons) button.onclick = () => {
@@ -8994,6 +9103,7 @@
   }
   // Called after the open wallet changed: everything shown is for the old one.
   function walletOpened() {
+    window.OrienV1?.closePortfolio?.();
     adding = null;
     view = null;
     lastBalance = null;
@@ -11872,14 +11982,20 @@
     try { $("bal-cur-name").textContent = exCur().toUpperCase(); } catch {}
   }
   function paintBalance() {
-    const b = walletAsset === "ORN" ? view?.balance : devnetAssets.balances?.[walletAsset.toLowerCase()];
+    const b = !$("chain-home").hidden ? chainHome?.balance :
+      walletAsset === "ORN" ? view?.balance : devnetAssets.balances?.[walletAsset.toLowerCase()];
     document.documentElement.classList.toggle("hide-bal", prefs.hide);
     const eyeBtn = $("bal-eye");
     eyeBtn.innerHTML = prefs.hide ? EYE_OFF : EYE_ON;
     eyeBtn.title = prefs.hide ? "Show balance" : "Hide balance";
     eyeBtn.setAttribute("aria-label", eyeBtn.title);
     $("balance").textContent = displayBalance(b);
-    $("bal-glyph").dataset.coin = walletAsset;
+    const glyph = $("bal-glyph");
+    glyph.dataset.coin = chainHome?.unit ?? walletAsset;
+    const logo = chainHome?.unit === "USDT" ? "usdt" : chainHome && chainHome.unit !== "USDC"
+      ? OrienV1.networkTabs.find(n => String(n.id) === $("chain-home").dataset.tab)?.logo : null;
+    glyph.style.webkitMaskImage = glyph.style.maskImage = logo ? 'url("chains/web3icons/' + logo + '.svg")' : "";
+    glyph.style.visibility = !chainHome && !$("chain-home").hidden ? "hidden" : "";
     paintBalanceValue(b);
     $("asset-sol-balance").textContent = displayBalance(devnetAssets.balances?.sol);
     $("asset-usdc-balance").textContent = displayBalance(devnetAssets.balances?.usdc);
@@ -11946,7 +12062,12 @@
     paintBalance();
     if (!$("settings").hidden) paintSettings();
   }
-  const setPref = (name, on) => { prefs[name] = on; paintBalance(); invoke("set_app_pref", { name, value: on ? "on" : "off" }).catch(() => {}); };
+  const setPref = (name, on) => {
+    if (name === "hide" && on) window.OrienV1?.closePortfolio?.();
+    prefs[name] = on;
+    paintBalance();
+    invoke("set_app_pref", { name, value: on ? "on" : "off" }).catch(() => {});
+  };
   $("st-translate").onchange = () => {
     translateOn = $("st-translate").checked; feel("selection");
     try { localStorage.setItem("translate", translateOn ? "on" : "off"); } catch {}
@@ -12014,6 +12135,7 @@
   const lockOn = () => touch && localStorage.getItem("app-lock") === "on";
   async function lockApp() {
     if (!lockOn() || unlocking) return;
+    window.OrienV1?.closePortfolio?.();
     $("lock-veil").hidden = false;
     unlocking = true;
     try { await invoke("app_unlock"); $("lock-veil").hidden = true; } catch {}
@@ -12031,7 +12153,7 @@
     if (document.hidden) {
       if (systemSheet || unlocking) return;
       hiddenAt = Date.now();
-      if (phone) $("lock-veil").hidden = false;
+      if (phone) { window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
       return;
     }
     if (!hiddenAt) return;
@@ -12372,6 +12494,7 @@
   // The window narrowing or widening with one open: a page or a pop-up again.
   wide.addEventListener("change", () => { const open = ["send", "solana-send", "receive", "contacts", "activity"].find((x) => !$(x).hidden); if (open) show(open); });
   $("go-send").onclick = (from) => {
+    if (from?.currentTarget === $("go-send") && !$("chain-home").hidden) return chainHome?.send();
     if (from?.currentTarget === $("go-send") && walletAsset !== "ORN") {
       if (devnetAssets.address && view) openDevnetSend();
       return;
@@ -12745,6 +12868,7 @@
     show("receive");
   }
   $("go-receive").onclick = () => {
+    if (!$("chain-home").hidden) return chainHome?.receive();
     if (!view) return;
     if (walletAsset === "ORN") { openAssetReceive(walletAsset, view.address); return; }
     if (devnetAssets.address) { openAssetReceive(walletAsset, devnetAssets.address); return; }

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import CurrencyTabs from '../home/CurrencyTabs.svelte';
+  import Portfolio from '../home/Portfolio.svelte';
   // The iPhone app, designed for the phone instead of squeezed from the
   // desktop: one job per screen, a tab bar in thumb reach, the wallet as a
   // glanceable home, and Send / Receive / payment details as sheets that
@@ -83,6 +85,10 @@
     ...(snapshot.otherAssets ?? []),
   ]);
   const asset = $derived(choices.find(a => a.unit === unit) ?? choices[0]!);
+  const panelId = $props.id();
+  let chain = $state<number>();
+  let portfolio = $state(false);
+  $effect(() => { if (settings.hidden) { portfolio = false; chain = undefined; } });
   let swapping = $state(false);
   const transfers = $derived(controls?.payments?.transfers);
   const canSwap = $derived(asset.unit !== 'ORN' && !!transfers?.swap);
@@ -198,8 +204,15 @@
     const row = rows.find(r => r.direction === 'sent' && r.reference === reference);
     if (row) select(row); else showParty(address);
   }
+  function switchChain(id: number) {
+    if (sending) return;
+    changeUnit('ORN');
+    chain = id;
+  }
   function changeUnit(next: Unit) {
-    if (sending || next === unit) return;
+    if (sending) return;
+    chain = undefined;
+    if (next === unit) return;
     unit = next;
     filter = 'All'; party = undefined; selectedKey = undefined; limit = pageSize;
     walletScroll?.scrollTo({ top: 0 });
@@ -263,7 +276,9 @@
     tab = next;
     sheet = undefined;
   }
+  let networkPanel = $state<Portfolio>();
   function refreshPage() {
+    if (networkPanel) void networkPanel.refresh();
     if (settingsPanel && morePage === 'Settings') settingsPanel.refresh();
     else (community ?? messages ?? explorer ?? mining ?? staking)?.refresh?.();
     void refreshWallet();
@@ -292,6 +307,16 @@
   {/if}
 {/snippet}
 
+{#if portfolio && controls?.portfolio && !settings.hidden}
+  {#key owner}
+    <Portfolio {snapshot} client={controls.portfolio} close={() => portfolio = false}
+      select={(next, action) => {
+        portfolio = false;
+        changeUnit(next);
+        if (action) open(action);
+      }}/>
+  {/key}
+{/if}
 {#if swapping && transfers?.swap && asset.unit !== 'ORN' && !settings.hidden}
   {#key owner}
     <SolanaSwap {owner} initial={asset.unit} {choices} client={transfers.swap}
@@ -300,7 +325,7 @@
       {refreshWallet} close={() => swapping = false}/>
   {/key}
 {/if}
-<div class="phone-app" bind:this={shell} inert={swapping}>
+<div class="phone-app" bind:this={shell} inert={portfolio || swapping}>
   {#if mailbox.notice && !sending}
     {@const notice = mailbox.notice}
     <button class="action message-alert" onclick={() => openMessages(notice)}><Bell size={14}/>{t('New message')}</button>
@@ -318,6 +343,9 @@
             {#if canSwitch}<Chevrons size={14}/>{/if}
           </button>
           <div class="grow"></div>
+          {#if controls?.portfolio && !settings.hidden}
+            <button class="icon" aria-label={t('Portfolio')} disabled={sending} onclick={() => portfolio = true}><Layers size={17}/></button>
+          {/if}
           {#if controls?.community && viewer}
             {#key viewer}
               <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}
@@ -333,6 +361,18 @@
           <WalletMenu {snapshot} {controls} trigger={switcher} slim={false} close={() => switching = false}/>
         {/if}
 
+        <CurrencyTabs {choices} active={asset.unit} {panelId} change={changeUnit} {chain}
+          switchChain={controls?.portfolio && !settings.hidden ? switchChain : undefined}/>
+        <div id={panelId} role="tabpanel" aria-labelledby={panelId + '-' + (chain === -1 ? 'SOL' : chain ?? networkOf(asset.unit))}>
+        {#if chain !== undefined && controls?.portfolio && !settings.hidden}
+        {#key owner + '/' + chain}
+          <Portfolio bind:this={networkPanel} {snapshot} client={controls.portfolio} tab={chain} privacy={togglePrivacy}
+            close={() => chain = undefined} select={(next, action) => {
+              changeUnit(next);
+              if (action) open(action);
+            }}/>
+        {/key}
+      {:else}
         <section class="balance" aria-label={t('Balance')}>
           <p class="label">{t('Available balance')}</p>
           <button class="amount" class:long={balance.length > 13}
@@ -353,17 +393,9 @@
               <span class="pill dim">{t('Pending')}</span>
             {/if}
           </div>
-          {#if choices.length > 1}
-            <div class="segmented" role="tablist" aria-label={t('Wallet networks')}>
-              {#each choices.filter(a => networkOf(a.unit) === a.unit) as choice (choice.unit)}
-                <button role="tab" aria-selected={networkOf(asset.unit) === choice.unit} onclick={() => { if (networkOf(asset.unit) !== choice.unit) changeUnit(choice.unit); }}>
-                  <Mark unit={choice.unit} size={15}/>{choice.unit === 'SOL' ? 'Solana' : choice.unit}
-                </button>
-              {/each}
-            </div>
-          {/if}
           {#if networkOf(asset.unit) === 'SOL'}
-            <SolanaAssets {choices} active={asset.unit} change={changeUnit}/>
+            <SolanaAssets {choices} active={asset.unit} change={changeUnit}
+          usdt={controls?.portfolio && !settings.hidden ? () => switchChain(-1) : undefined}/>
           {/if}
         </section>
 
@@ -418,6 +450,8 @@
             <div class="empty"><History size={23}/>{t(asset.notice ? 'Not available' : party || filter !== 'All' ? 'No results' : 'No payments yet')}</div>
           {/if}
         </section>
+        {/if}
+        </div>
       </div>
     {:else if tab === 'Messages'}
       <Messages bind:this={messages} {mailbox} community={network} feedMemory={feedMemory} viewProfile={showProfile}
@@ -478,6 +512,8 @@
 </div>
 
 <style>
+  .wallet :global(.network) { padding-inline: 16px; }
+
   .phone-app { position: relative; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr); overflow: hidden; }
   .screen { min-height: 0; min-width: 0; position: relative; }
   .screen :global(> *) { height: 100%; }
@@ -513,11 +549,6 @@
   .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
   .pill i.ok { background: var(--good); }
   .pill.dim { color: var(--quiet); }
-  .segmented { position: relative; display: inline-flex; gap: 2px; margin-top: 14px; padding: 2px; border-radius: 11px;
-    background: var(--surface); border: 1px solid var(--stroke); }
-  .segmented button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 9px;
-    color: var(--dim); font-size: 14px; font-weight: 560; }
-  .segmented button[aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 4px #0003; }
 
   /* Four round actions in the thumb row. */
   .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 20px 12px 6px; }

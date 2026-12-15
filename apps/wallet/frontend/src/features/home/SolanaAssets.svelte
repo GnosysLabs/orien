@@ -5,8 +5,8 @@
   import type { Asset, Unit } from '../../services/wallet.ts';
   import { assets } from './panels.ts';
 
-  let { choices, active, change }: {
-    choices: readonly Asset[]; active: Unit; change: (unit: Unit) => void;
+  let { choices, active, change, usdt }: {
+    usdt?: () => void; choices: readonly Asset[]; active: Unit; change: (unit: Unit) => void;
   } = $props();
   const { settings, t } = display();
 </script>
@@ -20,6 +20,7 @@
       </button>
     {/if}
   {/each}
+  {#if usdt}<button aria-pressed="false" onclick={usdt}><Mark unit="usdt" size={19}/>USDT</button>{/if}
 </div>
 
 <style>

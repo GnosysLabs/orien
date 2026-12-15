@@ -1,0 +1,78 @@
+import type { TransferQuote, TransferReceipt } from './payments.ts';
+import type { Unit } from './wallet.ts';
+
+export interface Network { chain: number; name: string; units: string[] }
+export interface Catalog {
+  networks: Network[];
+  addresses: { bitcoin: string; evm: string } | null;
+  canSend: boolean;
+}
+export interface Summary { network: string; unit: string; recipient: string; amount: string; fee: string; estimate: boolean }
+export interface Review { id: number; summary: Summary }
+export interface NetworkHome {
+  balance: string | null; unit: string; canSend: boolean;
+  tokens: { unit: string; select: () => void }[];
+  send: () => void; receive: () => void;
+}
+export interface Receipt { time?: number; history?: Receipt[]; summary: Summary; hash: string; status: string }
+export type Balances = Record<string, string | null>;
+type Request = { kind: 'catalog' | 'prices' | 'setup' | 'solana_usdt' }
+  | { kind: 'balances' | 'receipt'; chain: number }
+  | { kind: 'quote'; chain: number; unit: string; amount: string; to: string }
+  | { kind: 'rebroadcast'; chain: number; hash: string }
+  | { kind: 'send'; id: number };
+
+export interface PortfolioClient {
+  request<T>(owner: string, request: Request): Promise<T>;
+  refreshSolana(): Promise<void>;
+  history(): Promise<{ swaps?: unknown }>;
+  usdt<T extends TransferQuote | TransferReceipt | null>(owner: string, request:
+    { kind: 'quote'; asset: 'USDT'; to: string; amount: string } | { kind: 'send'; id: number } | { kind: 'receipt' }): Promise<T>;
+}
+
+export interface Holding {
+  chain: number; name: string; unit: string; balance: string | null; address?: string | null; existing?: Unit;
+}
+
+export const key = (row: Holding) => row.chain + '/' + row.unit;
+export function quantity(balance: string | null) {
+  if (!balance) return null;
+  const amount = Number(balance.replaceAll(',', ''));
+  return Number.isFinite(amount) ? amount : null;
+}
+
+// Use floating point only for the approximate fiat display. All transfer
+// quantities cross the bridge as decimal strings and are parsed in Rust.
+export function valuation(rows: Holding[], prices: Record<string, number | null>) {
+  let sum = 0, partial = false, known = false;
+  for (const row of rows) {
+    const amount = quantity(row.balance);
+    const price = prices[row.unit];
+    if (amount === null || (amount !== 0 && !price)) { partial = true; continue; }
+    if (price) { sum += amount * price; known = true; }
+  }
+  return { total: known ? sum : null, partial };
+}
+
+export function visible(rows: Holding[], hideEmpty: boolean, hidden: string[], all: boolean) {
+  return rows.filter(row => all || row.unit === 'ORN' ||
+    (!hidden.includes(key(row)) && (!hideEmpty || quantity(row.balance) !== 0)))
+    .sort((a, b) => priority(a) - priority(b));
+}
+
+function priority(row: Holding) {
+  if (row.unit === 'ORN') return 0;
+  return (quantity(row.balance) ?? 0) > 0 ? 1 : 2;
+}
+
+// Presentation order only. Rust owns the supported assets, RPCs and signing IDs.
+export const networkTabs = [
+  { id: 0, label: 'Bitcoin', unit: 'BTC', logo: 'bitcoin' },
+  { id: 1, label: 'Ethereum', unit: 'ETH', logo: 'ethereum' },
+  { id: 56, label: 'BNB', unit: 'BNB', logo: 'binance-smart-chain' },
+  { id: 8453, label: 'Base', unit: 'ETH', logo: 'base' },
+  { id: 42161, label: 'Arbitrum', unit: 'ETH', logo: 'arbitrum-one' },
+  { id: 137, label: 'Polygon', unit: 'POL', logo: 'polygon' },
+  { id: 43114, label: 'Avalanche', unit: 'AVAX', logo: 'avalanche' },
+  { id: 10, label: 'Optimism', unit: 'ETH', logo: 'optimism' },
+] as const;

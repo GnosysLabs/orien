@@ -24,6 +24,9 @@ live = []
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+bitcoin = { version = "0.32", features = ["secp-recovery", "serde"] }
+sha3 = "0.10"
+alloy-rlp = "0.3"
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 spake2 = "0.4"
 chacha20poly1305 = "0.10"

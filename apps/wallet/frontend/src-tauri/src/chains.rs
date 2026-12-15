@@ -1,0 +1,82 @@
+//! Only the wallet webview can invoke this command.
+#[path = "../../../src/chains/mod.rs"]
+mod engine;
+use crate::{authenticate, payments, profile::Profile, session};
+pub(crate) use engine::{Request, cache};
+use orien_net::keys::Wallet;
+use serde_json::Value;
+use std::path::Path;
+use tauri::AppHandle;
+type Result<T> = std::result::Result<T, String>;
+
+struct Desktop<'a> {
+    app: &'a AppHandle,
+    generation: u64,
+    owner: &'a str,
+    profile: Profile,
+}
+impl engine::Host for Desktop<'_> {
+    fn root(&self) -> &Path {
+        &self.profile.root
+    }
+    fn solana_address(&self) -> Option<String> {
+        self.profile.solana_address()
+    }
+    fn can_send(&self) -> bool {
+        payments::CAN_SEND_ORN
+    }
+    fn check(&self) -> Result<()> {
+        session(self.app)
+            .check_payment(self.generation, self.owner)
+            .map_err(String::from)
+    }
+    fn writer(&self, payment: bool) -> Result<std::fs::File> {
+        if payment {
+            payments::writer(&self.profile)
+        } else {
+            payments::lock_profile(&self.profile.root)
+        }
+    }
+    fn unlock(&self, prompt: &str) -> Result<Wallet> {
+        self.check()?;
+        authenticate(prompt).map_err(|_| "Approval cancelled.")?;
+        self.check()?;
+        payments::open_wallet(self.app, self.generation, &self.profile, prompt)
+    }
+    fn available(&self) -> Result<()> {
+        self.check()?;
+        if payments::current(self.app, self.generation, self.owner)?.file != self.profile.file {
+            return Err("The wallet changed.".into());
+        }
+        payments::available(&self.profile.file)
+    }
+}
+
+#[tauri::command]
+pub async fn chain_request(
+    app: AppHandle,
+    generation: u64,
+    owner: String,
+    request: Request,
+) -> Result<Value> {
+    session(&app).check_payment(generation, &owner)?;
+    let task = app.clone();
+    let address = owner.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let profile = payments::current(&task, generation, &address)?;
+        if profile.address.to_string() != address {
+            return Err("The wallet changed.".into());
+        }
+        let host = Desktop {
+            app: &task,
+            generation,
+            owner: &address,
+            profile,
+        };
+        engine::run(&host, generation, &address, request)
+    })
+    .await
+    .map_err(|_| "Check your last transfer before sending again.")?;
+    session(&app).check_payment(generation, &owner)?;
+    result
+}

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Portfolio from '../home/Portfolio.svelte';
+  import Layers from '@lucide/svelte/icons/layers';
   import type { Identity } from '../account/account.svelte.ts';
   import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
   import { provideWalletSettings } from '../settings/navigation.ts';
@@ -126,7 +128,9 @@
   export function manageWallets() { settingsSection = 'wallets'; open('Settings'); }
   provideWalletSettings(manageWallets);
   export function editProfile() { settingsSection = 'profile'; open('Settings'); }
+  let networkPanel = $state<Portfolio>();
   export function refreshPage() {
+    if (networkPanel && !page) { void networkPanel.refresh(); return true; }
     if (settingsPanel) { settingsPanel.refresh(); return true; }
     const active = apps ?? community ?? messages ?? explorer ?? mining ?? staking ?? exchange;
     if (!active) return false;
@@ -150,6 +154,9 @@
     ...(snapshot.otherAssets ?? []),
   ]);
   const asset = $derived(choices.find(a => a.unit === unit) ?? choices[0]!);
+  let chain = $state<number>();
+  let portfolio = $state(false);
+  $effect(() => { if (settings.hidden) { portfolio = false; chain = undefined; } });
   let swapping = $state(false);
   const transfers = $derived(controls?.payments?.transfers);
   const canSwap = $derived(asset.unit !== 'ORN' && !!transfers?.swap);
@@ -216,6 +223,11 @@
     }
   }
 
+  function switchChain(id: number) {
+    if (sending) return;
+    reset();
+    chain = id;
+  }
   function changeUnit(next: Unit) {
     if (sending) return;
     const restorePanel = shown;
@@ -225,6 +237,7 @@
 
   function reset(next: Unit = 'ORN') {
     if (sending) return;
+    chain = undefined;
     recipient = '';
     unit = next;
     onCurrency?.(next);
@@ -380,7 +393,7 @@
   }
 
   function keyboard(event: KeyboardEvent) {
-    if (sending || swapping || showExchanges) return;
+    if (sending || portfolio || swapping || showExchanges) return;
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
     if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
@@ -403,6 +416,16 @@
 </script>
 
 <svelte:window bind:innerWidth={width} onkeydown={keyboard}/>
+{#if portfolio && controls?.portfolio && !settings.hidden}
+  {#key owner}
+    <Portfolio {snapshot} client={controls.portfolio} close={() => portfolio = false}
+      select={(next, action) => {
+        portfolio = false;
+        reset(next);
+        if (action) open(action);
+      }}/>
+  {/key}
+{/if}
 {#if swapping && transfers?.swap && asset.unit !== 'ORN' && !settings.hidden}
   {#key owner}
     <SolanaSwap {owner} initial={asset.unit} {choices} client={transfers.swap}
@@ -414,7 +437,7 @@
 {#if showExchanges && controls?.exchanges}
   <Exchanges client={controls.exchanges} close={() => showExchanges = false}/>
 {/if}
-<div class="workspace" bind:this={shell} inert={showExchanges || swapping} class:phone class:sending={phone && sending} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:pane={phone && !page && !!shown} class:slim>
+<div class="workspace" bind:this={shell} inert={showExchanges || swapping || portfolio} class:phone class:sending={phone && sending} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:pane={phone && !page && !!shown} class:slim>
   {#if mailbox.notice && !sending}
     {@const notice = mailbox.notice}
     <button class="action message-alert" onclick={() => openMessages(notice)}><Bell size={14}/>{t('New message')}</button>
@@ -495,7 +518,12 @@
       {/if}
     {/if}
     {@render menu()}
-    <CurrencyTabs {choices} active={asset.unit} {panelId} change={changeUnit}/>
+    <CurrencyTabs {choices} active={asset.unit} {panelId} change={changeUnit} {chain}
+      switchChain={controls?.portfolio && !settings.hidden ? switchChain : undefined}/>
+    {#if controls?.portfolio && !settings.hidden}
+      <button class="portfolio" title={t('Portfolio')} aria-label={t('Portfolio')} aria-haspopup="dialog"
+        disabled={sending} onclick={() => portfolio = true}><Layers size={18}/></button>
+    {/if}
     <div class="spacer" data-tauri-drag-region></div>
     {@render banner?.()}
     {#if controls?.community && viewer}
@@ -506,13 +534,23 @@
     {/if}
   </header>
 
-  <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + networkOf(asset.unit)} inert={overlay}>
+  <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + (chain === -1 ? 'SOL' : chain ?? networkOf(asset.unit))} inert={overlay}>
     <main bind:this={main} class:hidden={!split && !!shown} inert={sending}>
-      {#if networkOf(asset.unit) === 'SOL'}
-        <SolanaAssets {choices} active={asset.unit} change={changeUnit}/>
-      {/if}
+      {#if chain !== undefined && controls?.portfolio && !settings.hidden}
+        {#key owner + '/' + chain}
+          <Portfolio bind:this={networkPanel} {snapshot} client={controls.portfolio} tab={chain} privacy={togglePrivacy}
+            close={() => chain = undefined} select={(next, action) => {
+              changeUnit(next);
+              if (action) open(action);
+            }}/>
+        {/key}
+      {:else}
       <BalanceCard {asset} swap={canSwap ? () => swapping = true : undefined} staked={snapshot.overview.staked} {open} {togglePrivacy} {canSend}
         pending={asset.unit === 'ORN' && canSend && !!snapshot.payment?.pending}/>
+      {#if networkOf(asset.unit) === 'SOL'}
+        <SolanaAssets {choices} active={asset.unit} change={changeUnit}
+          usdt={controls?.portfolio && !settings.hidden ? () => switchChain(-1) : undefined}/>
+      {/if}
       {#if !settings.hidden && asset.notice}
         <p class="notice" role="status">{asset.notice}</p>
       {/if}
@@ -521,6 +559,7 @@
           {party} partyName={party ? snapshot.contacts?.[party] : undefined} clearParty={() => party = undefined}
           selected={shown === 'Payment details' ? selected?.key : undefined}/>
       {/key}
+      {/if}
     </main>
     {#if shown}
       <div class="inspector" bind:this={inspector}>
@@ -539,6 +578,10 @@
 </div>
 
 <style>
+  .portfolio { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px;
+    padding: 0 9px; border-radius: 10px; color: var(--ink); font-size: 13px; font-weight: 540; }
+  .portfolio:hover { background: var(--stroke); }
+
   .workspace {
     --left: 0px; --right: 0px;
     height: 100%; display: grid; position: relative;
@@ -569,7 +612,7 @@
   .notice { margin-top: 16px; color: var(--dim); font-size: 13px; }
   .inspector { grid-area: 1 / 1; min-height: 0; }
   .details .inspector { grid-area: 1 / 2; }
-  header { display: flex; align-items: center; gap: 8px; grid-area: 1 / 2 / 2 / -1; border-bottom: 1px solid var(--stroke); padding: 0 20px 0 26px; color: var(--dim); font-size: 13px; }
+  header { min-width: 0; display: flex; align-items: center; gap: 8px; grid-area: 1 / 2 / 2 / -1; border-bottom: 1px solid var(--stroke); padding: 0 20px 0 26px; color: var(--dim); font-size: 13px; }
   /* Keep the toggle in the flow after the native Mac window controls. */
   :global(.desktop:not(.frameless)) .workspace:not(.wide) header { padding-left: 96px; --tab-leading-inset: 3px; }
   :global(.desktop:not(.frameless)) .slim header > .icon { position: static; transform: none; }

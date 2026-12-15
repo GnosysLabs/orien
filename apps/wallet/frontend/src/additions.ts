@@ -69,6 +69,12 @@ const jumpToNewest: Record<string, string> = {
   zh: '跳到最新', 'zh-TW': '跳到最新',
 };
 
+const portfolio: Record<string, string> = {
+  de: 'Portfolio', es: 'Cartera', fr: 'Portefeuille', hi: 'पोर्टफोलियो', id: 'Portofolio',
+  ja: 'ポートフォリオ', ko: '포트폴리오', nl: 'Portefeuille', pt: 'Carteira', ru: 'Портфель',
+  tr: 'Portföy', vi: 'Danh mục', zh: '资产组合', 'zh-TW': '資產組合',
+};
+
 export function additionalLabels(code: string) {
   const words = translations[code];
   if (!words) return {};
@@ -78,6 +84,7 @@ export function additionalLabels(code: string) {
   return {
     ...Object.fromEntries(keys.map((key, i) => [key, words[i]!])),
     'Lock on startup': startupLock[code]!,
+    Portfolio: portfolio[code]!,
     'Jump to newest': jumpToNewest[code]!,
     Exchanges: exchanges, 'Independent exchange': independent, Social: social,
     'Review payment': review, 'Review pending payment': pending, 'Resume payment': resume,

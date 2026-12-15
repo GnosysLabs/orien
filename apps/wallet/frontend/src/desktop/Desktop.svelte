@@ -234,6 +234,12 @@
   }
 
   const controls: WalletControls = {
+    portfolio: {
+      request: (owner, request) => payment('chain_request', { owner, request }),
+      refreshSolana: readTokens,
+      history: () => network('exchange_market', { path: 'swaps/history' }),
+      usdt: (owner, request) => payment('transfer', { owner, request }),
+    },
     manager,
     settings: {
       request: request => network('settings_request', { request }),
@@ -366,7 +372,7 @@
     },
   };
 
-  async function payment<T>(command: 'transfer' | 'find_recipients' | 'recipient_pictures' | 'payment_quote' | 'submit_payment' | 'save_recipient'
+  async function payment<T>(command: 'chain_request' | 'transfer' | 'find_recipients' | 'recipient_pictures' | 'payment_quote' | 'submit_payment' | 'save_recipient'
     | 'refresh_contacts',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile || settings.hidden || (args.owner && args.owner !== profile.overview.address)) throw 'locked';

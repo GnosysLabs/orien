@@ -18,6 +18,7 @@ pub(crate) fn cached_devnet_address(dir: &Path, owner: &str) -> Option<String> {
 
 /// Keep only the public Solana address, so balances work after the wallet locks.
 pub(crate) fn remember_devnet_address(dir: &Path, wallet: &Wallet) -> String {
+    let _ = crate::chains::cache(dir, wallet);
     let key = Keypair::from_secret(&wallet.solana_devnet_secret());
     let address = solana::text(&key.pubkey());
     save_devnet_address(dir, &wallet.address().to_string(), &address);

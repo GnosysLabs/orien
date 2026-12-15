@@ -6,7 +6,6 @@
   import ListFilter from '@lucide/svelte/icons/list-filter';
   import Sort from '@lucide/svelte/icons/arrow-down-up';
   import Dropdown from '../../components/Dropdown.svelte';
-  import type { Unit } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
   import { compact, directions, filters, groupDays, periods, type Filter, type Period, type Row } from './activity.ts';
   import type { ActivityProfiles } from './profiles.ts';
@@ -16,7 +15,7 @@
 
   let { entries, profiles, unit, selected, select, filter, setFilter, period = $bindable(),
     party, partyName, clearParty, clearFilters, unavailable = false, loading = false }: {
-    entries: Row[]; profiles: ActivityProfiles; unit: Unit; selected?: string;
+    entries: Row[]; profiles?: ActivityProfiles; unit: string; selected?: string;
     select: (entry: Row) => void; unavailable?: boolean;
     /** Still reading: a loader, never the copy saved last time. */
     loading?: boolean;
@@ -34,7 +33,7 @@
     limit = pageSize;
   });
   const visible = $derived(oldest ? entries.slice(-limit).reverse() : entries.slice(0, limit));
-  $effect(() => { if (!settings.hidden && !loading) profiles.lookup(visible); });
+  $effect(() => { if (!settings.hidden && !loading) profiles?.lookup(visible); });
   const days = $derived(groupDays(visible));
   const clock = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
 
@@ -50,7 +49,7 @@
 
 <section aria-labelledby="activity-title">
   <header>
-    <h2 id="activity-title">{t('Activity')}{#if active && !settings.hidden && !loading}<span aria-live="polite">{entries.length}</span>{/if}</h2>
+    <h2 id="activity-title">{t('Activity')}{#if !profiles && entries.length && !settings.hidden}<span>Sent from this device</span>{/if}{#if active && !settings.hidden && !loading}<span aria-live="polite">{entries.length}</span>{/if}</h2>
     <div class="controls">
     <Dropdown variant="compact" label={t('Filter')} icon={ListFilter} value={filter} onchange={setFilter}
       filtered={filter !== 'All'} text={filter === 'All' ? t('Filter') : undefined}
@@ -86,11 +85,11 @@
           month: 'short', day: 'numeric', year: day.date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
         })}</span></h3>
         {#each day.entries as entry (entry.key)}
-          <ActivityRow entry={profiles.identify(entry)} {clock} {unit} {select} selected={entry.key === selected} />
+          <ActivityRow entry={profiles?.identify(entry) ?? entry} {clock} {unit} {select} selected={entry.key === selected} />
         {/each}
       </div>
     {:else}
-      <div class="empty"><History size={23}/>{t(unavailable ? 'Not available' : active ? 'No results' : 'No payments yet')}</div>
+      <div class="empty"><History size={23}/>{!profiles && !active && !unavailable ? 'No sends on this device' : t(unavailable ? 'Not available' : active ? 'No results' : 'No payments yet')}</div>
     {/each}
     {#if limit < entries.length}<button class="action more" onclick={() => limit += pageSize}>{t('Show more')}</button>{/if}
   {/if}
