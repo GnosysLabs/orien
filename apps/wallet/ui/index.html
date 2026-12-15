@@ -16200,7 +16200,7 @@
       if (m) { e.preventDefault(); e.stopPropagation(); if (m === shownFor) hide(); else show(m); return; }
       if (shownFor) hide();
     }, true);
-    document.addEventListener("scroll", () => { if (shownFor) hide(); }, true);
+    document.addEventListener("scroll", (e) => { if (shownFor && !chatRefreshScroll(e)) hide(); }, true);
   })();
   // ---- Orien Market ----
   const CATS = [["", "Everything"], ["design", "Design"], ["software", "Software"], ["teaching", "Teaching"], ["goods", "Goods"], ["other", "Other"]];
@@ -16307,7 +16307,7 @@
       });
       document.addEventListener("mousedown", hide, true);
     }
-    document.addEventListener("scroll", hide, true);
+    document.addEventListener("scroll", (e) => { if (!chatRefreshScroll(e)) hide(); }, true);
   }
   const cm = { only: "people", open: new Set(), repliesOf: new Map(), posts: [], more: false, you: null, reactions: ["⛏️", "🔥", "❤️", "👏", "😂"], max: 500, thread: null, replies: [], picking: 0, answering: new Map(), rdraft: new Map(),
     // Posts and replies in the reader's language, as in the group chat (by
@@ -16562,14 +16562,23 @@
     try { cm.repliesOf.set(id, (await cmCall("GET", `/posts/${id}`)).replies || []); }
     catch (e) { cm.repliesOf.set(id, []); problem("cm-problem", e); }
   }
-  // Paints a list of posts again, keeping the pictures already showing: a
-  // picture made anew (a GIF above all) shows blank until it has loaded
-  // again, so a repaint would make every one of them flash.
+  // Scroll events arrive after the paint. Remember the actual position
+  // (including clamping when a typing line disappears), so a live update
+  // doesn't act like a swipe. A different position is still a real scroll.
+  let chatRefreshTop = null;
+  function positionChatLog(log, top) {
+    if (top != null) log.scrollTop = top;
+    if (phone) chatRefreshTop = log.scrollTop;
+  }
+  function chatRefreshScroll(event) {
+    return phone && event.target === $("ch-log") && event.target.scrollTop === chatRefreshTop;
+  }
   // A chat's log, redrawn piece by piece: each block ([key, the HTML of one
   // element]) that hasn't changed keeps its element, so a video playing in
   // a message keeps playing as new ones arrive, and pictures don't load
   // again. A changed block keeps its pictures.
   function paintLog(box, blocks) {
+    const reactionRow = phone && emo.was?.parentElement === box ? emo.was : null;
     const had = new Map();
     for (const el of [...box.children]) if (el.dataset.k && !had.has(el.dataset.k)) had.set(el.dataset.k, el); else el.remove();
     const want = new Set(blocks.map(([k]) => k));
@@ -16599,6 +16608,10 @@
           for (const a of img.attributes) if (keep.getAttribute(a.name) !== a.value) keep.setAttribute(a.name, a.value);
           img.replaceWith(keep);
         }
+        if (el === reactionRow && fresh.querySelector(".rm-tools")) {
+          emo.was = fresh;
+          fresh.classList.add("open");
+        }
         el.replaceWith(fresh);
         if (at === el) at = fresh;
         el = fresh;
@@ -16606,8 +16619,12 @@
       if (el === at) at = at.nextElementSibling;
       else box.insertBefore(el, at);
     }
+    if (reactionRow && !emo.was?.isConnected) emoClose();
     hydrateLooks(box);
   }
+  // Paints a list of posts again, keeping the pictures already showing: a
+  // picture made anew (a GIF above all) shows blank until it has loaded
+  // again, so a repaint would make every one of them flash.
   function paintKeeping(box, html) {
     const old = new Map();
     for (const img of box.querySelectorAll("img[src]")) {
@@ -17499,8 +17516,8 @@
     card.hidden = false;
     emoPlace();
     requestAnimationFrame(() => card.classList.add("on"));
-    try { await emoLoad(); } catch (err) { if (emo.was === was) $("emo-body").innerHTML = `<div class="emo-none">${esc(err.message)}</div>`; return; }
-    if (emo.was !== was) return;
+    try { await emoLoad(); } catch (err) { if (emo.pick === pick) $("emo-body").innerHTML = `<div class="emo-none">${esc(err.message)}</div>`; return; }
+    if (emo.pick !== pick) return;
     emoPaint();
     if (!phone) setTimeout(() => $("emo-q").focus({ preventScroll: true }), 30);
   }
@@ -17542,7 +17559,7 @@
   if (phone && window.visualViewport) visualViewport.addEventListener("resize", emoRefit);
   // The page scrolling under it closes it too (its own list scrolls freely).
   document.addEventListener("scroll", (e) => {
-    if ($("emo-card").hidden || (e.target.closest && e.target.closest("#emo-card"))) return;
+    if ($("emo-card").hidden || chatRefreshScroll(e) || (e.target.closest && e.target.closest("#emo-card"))) return;
     if (phone && (document.activeElement === $("emo-q") || e.target === document || e.target === document.documentElement || e.target === document.body)) { emoRefit(); return; }
     emoClose();
   }, true);
@@ -18319,6 +18336,7 @@
   // A menu floats by its button; once what's under it scrolls, it closes
   // rather than stay behind in mid-air.
   document.addEventListener("scroll", (e) => {
+    if (chatRefreshScroll(e)) return;
     for (const m of document.querySelectorAll(".ch-menu:not([hidden])")) if (!m.contains(e.target)) m.hidden = true;
   }, { capture: true, passive: true });
 
@@ -19194,7 +19212,7 @@
     if (chat.typing && !c.blocked) blocks.push(["typing", `<div class="dm-typing">${esc(c.with_name)} is typing<i></i><i></i><i></i></div>`]);
     paintLog($("ch-log"), blocks);
     hydrateLooks($("ch-log"));
-    logEl.scrollTop = stick ? logEl.scrollHeight : keepTop;
+    positionChatLog(logEl, stick ? logEl.scrollHeight : keepTop);
     const pw = document.getElementById("ch-pay-pw");
     if (pw) pw.focus();
     dmTranslate();
@@ -19302,7 +19320,7 @@
       held = false;
     }, { passive: false });
     log.addEventListener("touchcancel", () => { cancelHold(); held = false; });
-    log.addEventListener("scroll", cancelHold, { passive: true });
+    log.addEventListener("scroll", (e) => { if (!chatRefreshScroll(e)) cancelHold(); }, { passive: true });
     log.addEventListener("contextmenu", (e) => { if (messageAt(e.target)) e.preventDefault(); });
     function dismiss() { cancelHold(); held = false; menu.hidden = true; }
     window.addEventListener("blur", dismiss);
@@ -19311,7 +19329,7 @@
     // Keep the keyboard steady while choosing or confirming an action.
     menu.addEventListener("mousedown", e => e.preventDefault());
     function openActions(tools, x, y) {
-      const row = tools.closest(".rm-msg, .dm-msg");
+      let row = tools.closest(".rm-msg, .dm-msg");
       const click = chat.room ? roomClick : chat.grp ? grpClick : dmClick;
       const buttons = [...tools.querySelectorAll("button")].map(source => {
         const button = source.cloneNode(true);
@@ -19326,10 +19344,12 @@
       // Holding text replaces the native selection gesture. Copy the version
       // currently on screen, including mentions but not the time or byline.
       const id = Number(row.dataset.rm || row.dataset.dm || row.dataset.g);
-      const messages = chat.room ? room.msgs : chat.grp ? grpMsgs() : chat.messages;
-      const message = messages.find(m => m.id === id);
-      const text = message && (chat.room ? roomBody(message) : chat.grp ? message.body : dmBody(message));
-      if (text && row.querySelector(".rm-body, .dm-text")) {
+      const currentText = () => {
+        const messages = chat.room ? room.msgs : chat.grp ? grpMsgs() : chat.messages;
+        const message = messages.find(m => m.id === id);
+        return message && (chat.room ? roomBody(message) : chat.grp ? message.body : dmBody(message));
+      };
+      if (currentText() && row.querySelector(".rm-body, .dm-text")) {
         const copy = document.createElement("button");
         copy.className = "menu-row";
         copy.setAttribute("role", "menuitem");
@@ -19343,13 +19363,19 @@
         const button = event.target.closest("button");
         if (!button || !row.isConnected) return;
         if (button.hasAttribute("data-copy")) {
-          copyText(text).then(() => feel("success")).catch(() => problem("ch-problem", "Could not copy the message."));
+          const text = currentText();
+          if (text) copyText(text).then(() => feel("success")).catch(() => problem("ch-problem", "Could not copy the message."));
         } else click(event, row);
         if (!button.hasAttribute("data-armed")) menu.hidden = true;
       };
-      // Live chat can replace a row while the menu is open.
+      // Reactions and updated avatars can replace the same message. Keep
+      // its menu only while the message and the allowed actions still match.
       const watch = new MutationObserver(() => {
-        if (!row.isConnected) menu.hidden = true;
+        if (!menu.hidden && !row.isConnected) {
+          const next = row.dataset.k && log.querySelector(`[data-k="${CSS.escape(row.dataset.k)}"]`);
+          if (next && tools.isEqualNode(next.querySelector(".rm-tools"))) row = next;
+          else menu.hidden = true;
+        }
         if (menu.hidden) {
           watch.disconnect();
           menu.onclick = null;
@@ -20375,7 +20401,7 @@
       const log = $("ch-log"), below = log.scrollHeight - log.scrollTop;
       room.msgs = older.concat(room.msgs);
       roomPaint(false, true);
-      log.scrollTop = log.scrollHeight - below;
+      positionChatLog(log, log.scrollHeight - below);
     } catch {} finally { room.loadingOlder = false; }
   }
   // Every chat opens at its newest message, and stays there while pictures
@@ -20383,8 +20409,11 @@
   var logPinned = true;
   {
     const log = $("ch-log");
-    const stick = () => { if (logPinned && !$("chat").hidden && log.clientHeight) log.scrollTop = log.scrollHeight; };
-    log.addEventListener("scroll", () => { if (log.clientHeight) logPinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80; }, { passive: true });
+    const stick = () => { if (logPinned && !$("chat").hidden && log.clientHeight) positionChatLog(log, log.scrollHeight); };
+    log.addEventListener("scroll", () => {
+      chatRefreshTop = null;
+      if (log.clientHeight) logPinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    }, { passive: true });
     log.addEventListener("load", stick, true);
     new ResizeObserver(stick).observe(log);
   }
@@ -20515,7 +20544,7 @@
     paintLog(log, blocks);
     hydrateLooks(log);
     if (open) { const host = log.querySelector(`[data-rm="${open.dataset.for}"]`); if (host) host.appendChild(open); }
-    if (atBottom && !keepPlace) log.scrollTop = log.scrollHeight;
+    positionChatLog(log, atBottom && !keepPlace ? log.scrollHeight : null);
     if (!$("chat").hidden) { roomMarkRead(); if (!$("inbox").hidden) paintInbox(); }
   }
   function roomCan(t) {
@@ -21497,7 +21526,7 @@
       grp.older = (a.messages || []).concat(grp.older);
       grp.olderMore = !!a.more;
       grpPaint(false);
-      log.scrollTop = log.scrollHeight - below;
+      positionChatLog(log, log.scrollHeight - below);
     } catch {} finally { grp.loadingOlder = false; }
   }
   $("ch-log").addEventListener("scroll", () => { if (chat.grp && $("ch-log").scrollTop < 300) grpOlder(); }, { passive: true });
@@ -21560,7 +21589,7 @@
     if (!blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello.</div>']);
     paintLog(log, blocks);
     hydrateLooks(log);
-    if (atBottom) log.scrollTop = log.scrollHeight;
+    positionChatLog(log, atBottom ? log.scrollHeight : null);
     if (!$("inbox").hidden) paintInbox();
   }
   async function grpClick(e, row = e.target.closest(".rm-msg")) {
