@@ -1,3 +1,8 @@
+<script module lang="ts">
+  // A refresh or quick return to Settings must read after the previous editor's last write.
+  const writes = new WeakMap<SettingsService, Promise<void>>();
+</script>
+
 <script lang="ts">
   import { display } from '../../preferences.svelte.ts';
   import { autoGrow } from '../../components/autoGrow.ts';
@@ -24,10 +29,11 @@
   let form = $state<ProfileFields>({ name: '', bio: '', telegram: '', x: '', discord: '', messages_from: 'everyone' });
   let bannerSrc = $state('');
 
-  function fill(m: Me, keepDraft = false) {
-    me = m;
-    if (!keepDraft) form = { name: m.name ?? '', bio: m.bio ?? '', telegram: m.contact?.telegram ?? '', x: m.contact?.x ?? '',
-      discord: m.contact?.discord ?? '', messages_from: m.messages_from ?? 'everyone' };
+  function updateImages(m: Me) {
+    if (!me) return;
+    me.picture = m.picture;
+    if (me.banner === m.banner && bannerSrc) return;
+    me.banner = m.banner;
     bannerSrc = '';
     if (m.banner && picture) picture(m.banner).then(v => {
       if (me?.banner === m.banner) bannerSrc = v;
@@ -35,30 +41,89 @@
   }
   async function load() {
     loading = true; problem = ''; signedOut = false;
-    try { fill(await service.request({ kind: 'me' })); }
-    catch (e) { signedOut = e === 'signed-out'; problem = t(settingsProblem(e)); }
+    try {
+      await writes.get(service);
+      me = await service.request({ kind: 'me' });
+      form = { name: me.name ?? '', bio: me.bio ?? '', telegram: me.contact?.telegram ?? '', x: me.contact?.x ?? '',
+        discord: me.contact?.discord ?? '', messages_from: me.messages_from ?? 'everyone' };
+      updateImages(me);
+    } catch (e) { signedOut = e === 'signed-out'; problem = t(settingsProblem(e)); }
     finally { loading = false; }
   }
   onMount(() => { void load(); });
 
-  const nameOk = $derived(/^[A-Za-z0-9_]{3,20}$/.test(form.name.trim()));
-  const changed = $derived(!!me && (form.name.trim() !== (me.name ?? '') || form.bio.trim() !== (me.bio ?? '')
+  // The last save can finish after unmount, when derived values no longer update.
+  const nameOk = () => /^[A-Za-z0-9_]{3,20}$/.test(form.name.trim());
+  const changed = () => !!me && ((nameOk() && form.name.trim() !== me.name) || form.bio.trim() !== (me.bio ?? '')
     || form.telegram.trim() !== (me.contact?.telegram ?? '') || form.x.trim() !== (me.contact?.x ?? '')
-    || form.discord.trim() !== (me.contact?.discord ?? '') || form.messages_from !== (me.messages_from ?? 'everyone')));
+    || form.discord.trim() !== (me.contact?.discord ?? '') || form.messages_from !== (me.messages_from ?? 'everyone'));
 
   let saving = $state(false);
-  async function save(event: Event) {
-    event.preventDefault();
-    if (!nameOk || !changed || !me || busy || saving) return;
-    saving = true; problem = ''; saved = false;
-    try {
-      fill(await service.request({ kind: 'save_profile', viewer: me.id, profile: { ...form } }));
-      saved = true; onSaved?.();
-      setTimeout(() => { saved = false; }, 1800);
-    } catch (e) {
-      problem = e === 'refused' ? t('Orien Network didn’t accept that. The username may be taken.') : t(settingsProblem(e));
-    } finally { saving = false; }
+  let saveError = $state('');
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let notice: ReturnType<typeof setTimeout> | undefined;
+  let queued = false;
+  let closed = false;
+
+  function edited(event: Event) {
+    saved = false;
+    saveError = '';
+    queued = false;
+    clearTimeout(timer);
+    timer = event instanceof InputEvent && event.isComposing ? undefined : setTimeout(save, 1500);
   }
+
+  function leaveForm(event: FocusEvent & { currentTarget: HTMLFormElement }) {
+    if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+    if (timer) save();
+  }
+
+  function save() {
+    clearTimeout(timer);
+    timer = undefined;
+    queued = true;
+    if (!saving) writes.set(service, drain());
+  }
+
+  async function drain() {
+    // Only one profile PUT at a time. Edits made during the request keep their own debounce.
+    while (queued) {
+      queued = false;
+      saveError = '';
+      saved = false;
+      if (!me || !changed()) break;
+      saving = true;
+      // A partially typed name shouldn't block a privacy change or other valid edits.
+      const profile = { ...form, name: nameOk() ? form.name : me.name };
+      try {
+        const result = await service.request({ kind: 'save_profile', viewer: me.id, profile });
+        // Picture uploads can finish independently. Only merge the fields this request saved.
+        me.name = result.name;
+        me.bio = result.bio;
+        me.contact = result.contact;
+        me.messages_from = result.messages_from;
+        for (const key of ['telegram', 'x', 'discord'] as const) {
+          if (form[key] === profile[key]) form[key] = result.contact?.[key] ?? '';
+        }
+        onSaved?.();
+        if (!closed && !changed() && nameOk()) {
+          saved = true;
+          clearTimeout(notice);
+          notice = setTimeout(() => { saved = false; }, 1800);
+        }
+      } catch (e) {
+        if (!timer && !queued && changed()) saveError = e === 'refused'
+          ? t('Orien Network didn’t accept that. The username may be taken.') : t(settingsProblem(e));
+      }
+    }
+    saving = false;
+  }
+
+  onDestroy(() => {
+    closed = true;
+    clearTimeout(notice);
+    if (timer) save();
+  });
 
   let input = $state<HTMLInputElement>();
   let target: 'picture' | 'banner' = 'picture';
@@ -66,7 +131,7 @@
   async function chosen() {
     const file = input?.files?.[0];
     if (input) input.value = '';
-    if (!file || !me || busy || saving) return;
+    if (!file || !me || busy) return;
     saved = false;
     if (file.size > 8 << 20) { problem = t('That picture is too big. Pick one under 8 MB.'); return; }
     if (!/^image\/(jpeg|png|gif|webp)$/.test(file.type)) { problem = t('Pick a JPEG, PNG, GIF or WebP picture.'); return; }
@@ -78,15 +143,15 @@
         reader.onerror = () => fail('invalid');
         reader.readAsDataURL(file);
       });
-      fill(await service.request({ kind: 'picture', viewer: me.id, data, banner: target === 'banner' }), true);
+      updateImages(await service.request({ kind: 'picture', viewer: me.id, data, banner: target === 'banner' }));
       onSaved?.();
     } catch (e) { problem = e === 'refused' ? t('That picture couldn’t be used.') : t(settingsProblem(e)); }
     finally { busy = ''; }
   }
   async function removeBanner() {
-    if (!me || busy || saving) return;
+    if (!me || busy) return;
     busy = 'banner'; problem = ''; saved = false;
-    try { fill(await service.request({ kind: 'remove_banner', viewer: me.id }), true); onSaved?.(); }
+    try { updateImages(await service.request({ kind: 'remove_banner', viewer: me.id })); onSaved?.(); }
     catch (e) { problem = t(settingsProblem(e)); }
     finally { busy = ''; }
   }
@@ -101,22 +166,21 @@
   <button class="action" onclick={load}>{t('Try again')}</button>
 {:else}
   <div class="faces">
-    <button class="banner" aria-label={t('Change banner')} disabled={!!busy || saving} onclick={() => pick('banner')}>
+    <button class="banner" aria-label={t('Change banner')} disabled={!!busy} onclick={() => pick('banner')}>
       {#if bannerSrc}<img src={bannerSrc} alt=""/>{/if}
       <span class="cam">{busy === 'banner' ? '…' : ''}<Camera size={15}/></span>
     </button>
-    <button class="face" aria-label={t('Change picture')} disabled={!!busy || saving} onclick={() => pick('picture')}>
+    <button class="face" aria-label={t('Change picture')} disabled={!!busy} onclick={() => pick('picture')}>
       {#key me.picture}<Avatar name={me.name} file={me.picture} load={picture} size={76}/>{/key}
       <span class="cam"><Camera size={14}/></span>
     </button>
-    {#if me.banner}<button class="link remove" disabled={!!busy || saving} onclick={removeBanner}>{t('Remove banner')}</button>{/if}
+    {#if me.banner}<button class="link remove" disabled={!!busy} onclick={removeBanner}>{t('Remove banner')}</button>{/if}
   </div>
 
-  <form onsubmit={save}>
-    <fieldset disabled={saving}>
+  <form oninput={edited} onfocusout={leaveForm} onsubmit={event => { event.preventDefault(); save(); }}>
     <label>{t('Username')}
       <input class="field" maxlength="20" spellcheck="false" autocomplete="off" autocapitalize="off" bind:value={form.name}/>
-      <small class:bad={!nameOk}>{t('3 to 20 letters, numbers or _')}</small>
+      <small class:bad={!nameOk()}>{t('3 to 20 letters, numbers or _')}</small>
     </label>
     <label>{t('About you')}
       <textarea use:autoGrow={form.bio} class="field" rows="4" maxlength="1000" bind:value={form.bio}></textarea>
@@ -130,19 +194,22 @@
     </div>
     <div class="privacy">
       <span>{t('Who can message you')}</span>
-      <Dropdown label={t('Who can message you')} value={form.messages_from} onchange={value => form.messages_from = value}
+      <Dropdown label={t('Who can message you')} value={form.messages_from} onchange={value => { form.messages_from = value; save(); }}
         options={[
           { value: 'everyone', label: t('Everyone') },
           { value: 'talked', label: t("People you've talked with") },
           { value: 'nobody', label: t('No one') },
         ]}/>
     </div>
-    </fieldset>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-    <div class="go">
-      <button class="action primary" disabled={!nameOk || !changed || saving || !!busy}>{t(saving ? 'Saving…' : 'Save changes')}</button>
-      {#if saved && !changed}<span class="dim" role="status">{t('Saved')}</span>{/if}
-    </div>
+    {#if saveError}
+      <div class="go">
+        <span class="problem" role="alert">{saveError}</span>
+        <button type="button" class="link" onclick={save}>{t('Try again')}</button>
+      </div>
+    {:else}
+      <span class="dim" role="status">{saving ? t('Saving…') : saved ? t('Saved') : ''}</span>
+    {/if}
   </form>
 {/if}
 
@@ -160,8 +227,7 @@
   .face .cam { right: -4px; bottom: -2px; width: 26px; height: 26px; }
   .remove { justify-self: end; color: var(--dim); font-size: 12px; }
   .remove:hover { color: var(--ink); }
-  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-  form, fieldset { display: flex; flex-direction: column; gap: 16px; }
+  form { display: flex; flex-direction: column; gap: 16px; }
   label, .privacy { display: flex; flex-direction: column; gap: 7px; font-weight: 520; color: var(--ink); }
   label small { font-weight: 400; color: var(--dim); font-size: 12px; }
   label small.bad { color: var(--danger, #e5675d); }
@@ -173,11 +239,10 @@
   .go { display: flex; align-items: center; gap: 12px; }
   @media (max-width: 720px) { .socials { grid-template-columns: 1fr; } }
   /* iPhone: the picture sits on the banner's edge, as on the profile page;
-     the menu and the main button run the full width. */
+     the menu runs the full width. */
   :global(.phone) .faces { gap: 0 14px; margin-bottom: 20px; }
   :global(.phone) .face { margin-top: -38px; margin-left: 12px; }
   :global(.phone) .remove { align-self: start; margin-top: 8px; min-height: 36px; }
   :global(.phone) .privacy { max-width: none; }
   :global(.phone) .go { flex-direction: column; align-items: stretch; gap: 8px; text-align: center; }
-  :global(.phone) .go .action { justify-content: center; }
 </style>
