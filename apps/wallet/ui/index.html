@@ -21110,8 +21110,9 @@
       room.photos = []; room.gif = null; roomAttachPaint();
       drafts.delete("room");
       await roomPoll();
-      // A poll already in progress can predate the send.
-      if (receipt && room.newest < sent.id) await roomPoll();
+      // A poll already in progress can predate the send (roomPoll hands
+      // back that same poll), so look again until the message is here.
+      for (let i = 0; sent?.id && room.newest < sent.id && chat.room && i < 3; i++) await roomPoll();
       if (!chat.room) return;
       $("ch-log").scrollTop = $("ch-log").scrollHeight;
       if (receipt) receipt.then(() => ryReplyReceipt(sent.id, msg.reply_to, before));
