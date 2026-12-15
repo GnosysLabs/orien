@@ -318,12 +318,25 @@ pub(super) fn decode(
         ureq::Error::Status(401, _) => "signed-out",
         ureq::Error::Status(404, _) => "not-found",
         ureq::Error::Status(429, _) => "slow-down",
+        // The Market answers 503 when its content check is down and it won't
+        // save a message it couldn't check. Nothing was sent, so say so.
+        ureq::Error::Status(503, response) => {
+            let answer = serde_json::from_reader::<_, Value>(response.into_reader().take(4096))
+                .unwrap_or_default();
+            if answer["error"].as_str().unwrap_or("").contains("cannot be checked right now") {
+                "checks-down"
+            } else {
+                unknown
+            }
+        }
         ureq::Error::Status(400..=499, response) => {
             let answer = serde_json::from_reader::<_, Value>(response.into_reader().take(4096))
                 .unwrap_or_default();
             let reason = answer["error"].as_str().unwrap_or("");
             if let Some(code) = shop_refusal(reason).or_else(|| envelope_refusal(reason)) {
                 code
+            } else if reason.contains("cannot be posted, because it looks like") {
+                "moderated"
             } else if reason.contains("not taking messages") {
                 "declined"
             } else if reason.contains("translation is off") {

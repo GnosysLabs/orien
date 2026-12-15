@@ -44,7 +44,7 @@
     loading: boolean; loadingOlder: boolean; olderFailed: boolean; older: () => Promise<void>; draft: Draft; send: () => void;
   } = $props();
   const manageWallets = useWalletSettings();
-  const { t, format, settings } = display();
+  const { t, tr, format, settings } = display();
   const room = $derived(active.chat.kind === 'room');
   const group = $derived(active.chat.kind === 'group');
   // Direct chat messages name only their sender's id: the other side's face comes from the chat itself.
@@ -496,7 +496,7 @@
   </div>
   <footer>
     {#if !pinned}<button class="action down" title={t('Jump to newest')} aria-label={t('Jump to newest')} onclick={bottom}><Down size={15}/></button>{/if}
-    {#if issue}<p role="alert">{issue} <button class="action" onclick={() => issue = ''}>{t('Close')}</button></p>{/if}
+    {#if issue}<p role="alert">{tr(issue)} <button class="action" onclick={() => issue = ''}>{t('Close')}</button></p>{/if}
     {#if thinking}<small class="typing">OrienBot is thinking…</small>
     {:else if typing && allowed}<small class="typing">{typing} {typing.includes(', ') ? 'are' : 'is'} typing…</small>{/if}
     {#if allowed && viewer}

@@ -27,7 +27,7 @@
     mailbox: Mailbox; owner: string;
   } = $props();
   const manageWallets = useWalletSettings();
-  const { t, format, settings } = display();
+  const { t, tr, format, settings } = display();
   // The small profile card on hover (and its tip, list and card dialogs) uses
   // the same Community loader; "View profile" goes to the Community page.
   const cards = untrack(() => community && feedMemory
@@ -505,7 +505,7 @@
     {@render banner?.(busy || loading, true)}
   </header>
   {#if issue}
-    <div class="warning" role="status">{issue} <button class="action" disabled={busy} onclick={() => refresh()}>{t('Try again')}</button></div>
+    <div class="warning" role="status">{tr(issue)} <button class="action" disabled={busy} onclick={() => refresh()}>{t('Try again')}</button></div>
   {/if}
   {#if inbox && client}
     <main>

@@ -29,7 +29,9 @@ export function problem(error: unknown) {
     case 'envelope-failed': return 'This red envelope didn’t arrive.';
     case 'envelope-own': return 'You can’t open your own red envelope.';
     case 'envelope-other': return 'This red envelope is for someone else.';
-    case 'refused': return 'Orien Network declined this request. Check your permissions and try again.';
+    case 'moderated': return 'This message can’t be sent because it looks like it breaks the Orien Network rules. Change the wording and try again.';
+    case 'checks-down': return 'Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.';
+    case 'refused': return 'Orien Network didn’t accept that. Check the details and try again.';
     case 'signed-out': case 'account-changed': case 'locked': return 'Your Orien Network sign-in changed. Reload Messages.';
     default: return 'Couldn’t reach Orien Network. Try again.';
   }

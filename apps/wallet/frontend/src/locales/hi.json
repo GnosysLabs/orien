@@ -656,5 +656,8 @@
   "answer removed": "जवाब हटाया गया",
   "Off the swap board until you approve it here, so this wallet locks the ORN by itself when someone takes it.": "जब तक आप इसे यहाँ स्वीकृत नहीं करते, यह स्वैप बोर्ड से बाहर है, ताकि कोई इसे ले तो यह वॉलेट ORN खुद लॉक कर दे।",
   "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "विक्रेता के वॉलेट ने समय पर अपने ORN लॉक नहीं किए, इसलिए यह खरीद समाप्त हो गई और कुछ नहीं खरीदा गया। इसके लिए भेजा गया SOL इस वॉलेट में वापस आ गया।",
-  "{0} Approve this buy here so this wallet pays for it.": "{0} इस खरीद को यहाँ स्वीकृत करें ताकि यह वॉलेट इसका भुगतान करे।"
+  "{0} Approve this buy here so this wallet pays for it.": "{0} इस खरीद को यहाँ स्वीकृत करें ताकि यह वॉलेट इसका भुगतान करे।",
+  "This message can’t be sent because it looks like it breaks the Orien Network rules. Change the wording and try again.": "यह संदेश नहीं भेजा जा सकता, क्योंकि यह Orien Network के नियमों का उल्लंघन करता दिखता है। शब्द बदलकर फिर कोशिश करें।",
+  "Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.": "अभी संदेशों की जाँच नहीं हो पा रही है, इसलिए कुछ भी नहीं भेजा गया। कुछ मिनट बाद फिर कोशिश करें।",
+  "Orien Network didn’t accept that. Check the details and try again.": "Orien Network ने इसे स्वीकार नहीं किया। विवरण जाँचकर फिर कोशिश करें।"
 }
