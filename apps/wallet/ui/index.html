@@ -20558,23 +20558,6 @@
     disc.style.transform = `rotate(${next}deg)`;
     if (!spins) requestAnimationFrame(() => { disc.style.transition = ""; });
   }
-  function whTicks() {
-    const disc = $("wh-disc"), pin = document.querySelector("#wh-wheel .wh-pin"), step = 360 / (wh.status?.prizes.length || 6);
-    let last = null;
-    const frame = () => {
-      if (!$("wh-wheel").classList.contains("spinning")) return;
-      const m = new DOMMatrix(getComputedStyle(disc).transform);
-      const angle = ((Math.atan2(m.b, m.a) * 180 / Math.PI) + 360) % 360;
-      const at = Math.floor(angle / step);
-      if (last !== null && at !== last) {
-        pin.classList.remove("tick"); void pin.offsetWidth; pin.classList.add("tick");
-        feel("selection");
-      }
-      last = at;
-      requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
-  }
   function whBurst(big) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const box = $("wh-wheel"), colors = ["#f2c94c", "#ffe27a", "#e8404a", "#7fb0ff", "#6fe0a6", "#c79bff", "#fff"];
@@ -20688,14 +20671,51 @@
     const disc = $("wh-disc"), box = $("wh-wheel");
     box.classList.remove("won");
     for (const el of document.querySelectorAll(".wh-slice.win")) el.classList.remove("win");
-    box.classList.add("spinning"); whTicks();
-    disc.style.transition = "transform 1.2s cubic-bezier(.5, 0, 1, 1)"; wh.turn += 900; disc.style.transform = `rotate(${wh.turn}deg)`;
+    box.classList.add("spinning");
+    // One continuous spin: builds to full speed, keeps going until the prize
+    // is known, then eases out from that same speed onto the prize.
+    disc.style.transition = "none";
+    const pin = document.querySelector("#wh-wheel .wh-pin"), step = 360 / (wh.status?.prizes.length || 6);
     try {
-      const s = await mk("POST", "/me/wheel");
-      await new Promise((done) => setTimeout(done, 900));
+      let got = null, failed = null;
+      mk("POST", "/me/wheel").then((r) => { got = r; }, (e) => { failed = e; });
+      const SPEED = 720, RAMP = 900, from = wh.turn, start = performance.now();
+      let angle = from, before = -1, stop = null;
+      const put = (deg) => {
+        angle = deg; wh.turn = deg;
+        disc.style.transform = `rotate(${deg}deg)`;
+        const at = Math.floor((((deg % 360) + 360) % 360) / step);
+        if (before >= 0 && at !== before) {
+          pin.classList.remove("tick"); void pin.offsetWidth; pin.classList.add("tick");
+          feel("selection");
+        }
+        before = at;
+      };
+      await new Promise((done, fail) => {
+        const tick = (now) => {
+          if (failed) { fail(failed); return; }
+          if (stop) {
+            const p = Math.min(1, (now - stop.at) / stop.time);
+            put(stop.from + (stop.to - stop.from) * (1 - Math.pow(1 - p, 3)));
+            if (p >= 1) { done(); return; }
+          } else {
+            const e = now - start;
+            put(e >= RAMP ? from + SPEED * (RAMP / 2 + (e - RAMP)) / 1000 : from + SPEED * (e * e / (2 * RAMP)) / 1000);
+            if (got && e >= RAMP) {
+              // A cubic ease-out starts at 3 x distance / time, so the distance
+              // is chosen to begin at exactly the speed it is already turning.
+              const target = 360 - (got.today.slot + 0.5) * step + (Math.random() - 0.5) * step * 0.6;
+              let to = angle - (angle % 360) + target;
+              while (to - angle < 1080) to += 360;
+              stop = { at: now, from: angle, to, time: 3 * (to - angle) / SPEED * 1000 };
+            }
+          }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      const s = got;
       disc.style.transition = "";
-      whTurn(s.today.slot, s.prizes.length, true);
-      await new Promise((done) => setTimeout(done, 5300));
       box.classList.remove("spinning"); box.classList.add("won");
       document.querySelector(`.wh-slice[data-slot="${s.today.slot}"]`)?.classList.add("win");
       whBurst(s.today.slot >= s.prizes.length - 2);

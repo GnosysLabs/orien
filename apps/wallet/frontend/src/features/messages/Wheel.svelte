@@ -54,31 +54,56 @@
   // Land where the last spin stopped, with no animation.
   $effect(() => {
     const slot = untrack(() => last?.slot);
-    if (slot != null && untrack(() => turn) === 0) aim(slot, false);
+    if (slot != null && untrack(() => turn) === 0) aim(slot);
   });
   onDestroy(() => { cancelAnimationFrame(frame); timers.forEach(clearTimeout); });
 
-  function aim(slot: number, fast: boolean) {
+  function aim(slot: number) {
     const target = 360 - (slot + 0.5) * step + (Math.random() - 0.5) * step * 0.6;
-    let to = turn - (turn % 360) + target;
-    if (fast) to += 360 * 7;
-    instant = !fast;
-    turn = to;
-    if (!fast) requestAnimationFrame(() => { instant = false; });
+    instant = true;
+    turn = turn - (turn % 360) + target;
   }
-  function wait(ms: number) { return new Promise<void>(done => timers.push(setTimeout(done, ms))); }
-  function watch() {
-    let before = -1;
-    const tick = () => {
-      if (!spinning || !disc) return;
-      const m = new DOMMatrix(getComputedStyle(disc).transform);
-      const angle = ((Math.atan2(m.b, m.a) * 180 / Math.PI) + 360) % 360;
-      const at = Math.floor(angle / step);
-      if (before >= 0 && at !== before) { ticking = false; requestAnimationFrame(() => { ticking = true; }); }
-      before = at;
+  const SPEED = 720; // degrees a second at full speed
+  // One continuous spin: it builds up to full speed at once, keeps going until
+  // the prize is known, then slows down from that same speed onto the prize.
+  function run(prize: Promise<number>): Promise<void> {
+    return new Promise<void>(done => {
+      const from = turn, start = performance.now();
+      const ramp = 900;
+      let angle = from, before = -1;
+      let slot: number | null = null, failed = false;
+      let stop: { at: number; from: number; to: number; time: number } | null = null;
+      prize.then(v => { slot = v; }, () => { failed = true; });
+      const put = (deg: number) => {
+        angle = deg;
+        if (disc) disc.style.transform = 'rotate(' + deg + 'deg)';
+        const at = Math.floor((((deg % 360) + 360) % 360) / step);
+        if (before >= 0 && at !== before) { ticking = false; requestAnimationFrame(() => { ticking = true; }); }
+        before = at;
+      };
+      const tick = (now: number) => {
+        if (failed) { turn = angle; done(); return; }
+        if (stop) {
+          const p = Math.min(1, (now - stop.at) / stop.time);
+          put(stop.from + (stop.to - stop.from) * (1 - Math.pow(1 - p, 3)));
+          if (p >= 1) { turn = angle; done(); return; }
+        } else {
+          const e = now - start;
+          // the ramp is an ease-in, so the angle under it is e²/(2·ramp) of full speed
+          put(e >= ramp ? from + SPEED * (ramp / 2 + (e - ramp)) / 1000 : from + SPEED * (e * e / (2 * ramp)) / 1000);
+          if (slot != null && e >= ramp) {
+            // Decelerate with a cubic ease-out, which starts at 3·distance/time:
+            // choose the distance so that start speed is exactly the current one.
+            const target = 360 - (slot + 0.5) * step + (Math.random() - 0.5) * step * 0.6;
+            let to = angle - (angle % 360) + target;
+            while (to - angle < 1080) to += 360;
+            stop = { at: now, from: angle, to, time: 3 * (to - angle) / SPEED * 1000 };
+          }
+        }
+        frame = requestAnimationFrame(tick);
+      };
       frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
+    });
   }
   function pop(big: boolean) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -92,15 +117,14 @@
   async function go() {
     if (spinning || busy || !current.can_spin) return;
     issue = ''; spinning = true; won = false; winning = -1;
-    watch();
-    // It starts turning at once, and slows onto the prize once known.
-    instant = false; turn += 900;
+    instant = true;
+    const got: { result?: Wheel; reason?: unknown } = {};
     try {
-      const result = await spin();
+      const request = spin().then(r => { got.result = r; return r.spins.at(-1)?.slot ?? 0; }, e => { got.reason = e; throw e; });
+      await run(request);
+      const result = got.result;
+      if (!result) throw got.reason;
       const slot = result.spins.at(-1)?.slot ?? 0;
-      await wait(900);
-      aim(slot, true);
-      await wait(5300);
       spinning = false; won = true; winning = slot;
       pop(slot >= result.prizes.length - 2);
       current = result;
