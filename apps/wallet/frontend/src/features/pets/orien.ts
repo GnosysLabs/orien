@@ -1,7 +1,9 @@
 // How an Orien (the pet) looks, drawn by code from its seed. The Market
 // keeps only the seed and the name; every app draws the same creature from
 // it. Never reorder or change the draws below: that would change how every
-// Orien already hatched looks.
+// Orien already hatched looks. What it wears (outfits.ts) is drawn over it.
+
+import { dress, type Outfit } from './outfits.ts';
 
 export type Stage = 'Baby' | 'Young' | 'Grown' | 'Radiant';
 /** The Market's moods: fed today, or 1, 2, 3 and 4+ days without food. */
@@ -202,7 +204,7 @@ export function face(mood: Mood | undefined) {
  * shadow. `close` draws only the head and body filling the frame, for small
  * faces in lists and beside messages.
  */
-export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; eat?: boolean; close?: boolean; still?: boolean } = {}) {
+export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; eat?: boolean; close?: boolean; still?: boolean; outfit?: Outfit | null } = {}) {
   const T = looks(seed), id = 'orien' + (++ids), stage = options.stage ?? 'Grown', mood = face(options.mood);
   const close = !!options.close, k = close ? 1 : SCALE[stage] ?? 1;
   const [rx, ry, tk] = DIM[T.shape]!, cx = 100, cy = 186 - ry, ty = cy - ry * tk, fy = T.shape === 'bun' ? cy - 2 : cy - 6;
@@ -225,15 +227,32 @@ export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; e
   const radiant = !close && stage === 'Radiant' ? [[-86, -20], [80, -60], [90, 30], [-60, -80]].map(([x, y], i) => `<path class="tw" style="animation-delay:${i * .45}s" d="${star4(cx + x!, cy + y!, 6)}" fill="#fff"/>`).join('') : '';
   const limbs = [-1, 1].map(s => `<ellipse cx="${cx + s * 22}" cy="${cy + ry - 3}" rx="13" ry="8" fill="${dk}"/><ellipse cx="${cx + s * (rx - 3)}" cy="${cy + 12}" rx="9" ry="13" transform="rotate(${s * -24} ${cx + s * (rx - 3)} ${cy + 12})" fill="${dk}"/>`).join('');
   const cheeks = [-1, 1].map(s => `<ellipse cx="${cx + s * 33}" cy="${fy + 10}" rx="8" ry="5" fill="#ff7fa6" opacity=".42"/>`).join('');
-  // Close up: the body and its ears fill a square frame.
-  const side = 2 * rx + 40, middle = (ty - 26 + cy + ry + 8) / 2;
-  const view = close ? `${f1(cx - side / 2)} ${f1(middle - side / 2)} ${side} ${side}` : '0 0 200 210';
-  return `<svg class="pet ${stage} ${mood}${options.eat ? ' eat' : ''}" viewBox="${view}" aria-hidden="true"><defs>${defs}</defs>`
+  const wear = dress(options.outfit, { cx, cy, rx, ry, ty, fy, gl: pal.g, a: pal.a, eyes: T.eyes, baby: G.baby, id,
+    span: spanOf(T.shape, cx, cy, rx, ry), still: !!options.still }, close);
+  // Close up: the body and its ears fill a square frame, with room for a hat.
+  const top = Math.min(ty - 26, wear.top - 3), side = Math.max(2 * rx + 40, cy + ry + 8 - top), middle = (top + cy + ry + 8) / 2;
+  const view = close ? `${f1(cx - side / 2)} ${f1(middle - side / 2)} ${f1(side)} ${f1(side)}` : '0 0 200 210';
+  return `<svg class="pet ${stage} ${mood}${options.eat ? ' eat' : ''}" viewBox="${view}" aria-hidden="true"><defs>${defs}${wear.defs}</defs>`
     + `<g transform="translate(100 196) scale(${k}) translate(-100 -196)">`
-    + (close ? '' : `<ellipse class="glow" cx="${cx}" cy="${cy}" rx="98" ry="92" fill="url(#${id}g)"/><ellipse cx="${cx}" cy="194" rx="${rx * .85}" ry="7" fill="#000" opacity=".4"/>`)
-    + `<g class="bod">${close ? '' : tailOf(T, G, 'back')}${earsOf(T, G)}${limbs}<path d="${body}" fill="url(#${id}b)"/>`
+    + (close ? '' : `<ellipse class="glow" cx="${cx}" cy="${cy}" rx="98" ry="92" fill="url(#${id}g)"/>${wear.under}<ellipse cx="${cx}" cy="194" rx="${rx * .85}" ry="7" fill="#000" opacity=".4"/>`)
+    + `<g class="bod">${wear.back}${close ? '' : tailOf(T, G, 'back')}${earsOf(T, G)}${limbs}<path d="${body}" fill="url(#${id}b)"/>`
     + `<g clip-path="url(#${id}k)">${cosmic}${markOf(T, G)}<ellipse cx="${cx + rx * .3}" cy="${cy + ry * .75}" rx="${rx * .9}" ry="${ry * .45}" fill="#000" opacity=".12"/><ellipse cx="${cx - rx * .35}" cy="${cy - ry * .55}" rx="${rx * .28}" ry="${ry * .16}" fill="#fff" opacity=".3" transform="rotate(-25 ${cx - rx * .35} ${cy - ry * .55})"/></g>`
-    + `${cheeks}${eyeSet(T, G, mood)}${mouthOf(T, G, mood, !!options.eat)}${close ? '' : tailOf(T, G, 'front')}${zz}</g>${radiant}</g></svg>`;
+    + `${cheeks}${eyeSet(T, G, mood)}${mouthOf(T, G, mood, !!options.eat)}${close ? '' : tailOf(T, G, 'front')}${wear.front}${zz}</g>${wear.over}${radiant}</g></svg>`;
+}
+
+/** Half the body's width at height y, from its outline: for outfits to fit. */
+function spanOf(shape: string, cx: number, cy: number, rx: number, ry: number) {
+  const n = 96, p: (readonly [number, number])[] = [];
+  for (let i = 0; i < n; i++) p.push(point(shape, cx, cy, rx, ry, i / n * Math.PI * 2 - Math.PI / 2));
+  return (y: number) => {
+    let most = 0;
+    for (let i = 0; i < n; i++) {
+      const [x1, y1] = p[i]!, [x2, y2] = p[(i + 1) % n]!;
+      if ((y1 - y) * (y2 - y) > 0 || y1 === y2) continue;
+      most = Math.max(most, Math.abs(x1 + (y - y1) / (y2 - y1) * (x2 - x1) - cx));
+    }
+    return most;
+  };
 }
 
 // The egg's shell: narrower at the top, full at the bottom (viewBox 0 0 120 150).

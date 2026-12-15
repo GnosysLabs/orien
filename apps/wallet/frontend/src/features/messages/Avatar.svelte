@@ -13,8 +13,8 @@
   // A frame from the Rays shop is drawn inside the same size, so it never moves the layout.
   // Without a `look`, the one last seen for this account (by `id`, else by name) is
   // worn; `look={null}` when `name` is only a label, not an Orien account.
-  // An Orien (pet) shows its own face, drawn from its seed; the Orien row
-  // shows the egg until one is adopted. Both stand free at full size, with
+  // An Orien (pet) shows its own face, drawn from its seed, in what it has
+  // on; the Orien row shows the egg until one is adopted. Both stand free at full size, with
   // no circle behind them.
   let { name, file, kind = 'direct', load, size = 34, look, id, pet }: {
     name: string; file?: string | null; kind?: string; load?: Messenger['picture']; size?: number; look?: Look | null; id?: number | null;
@@ -29,7 +29,7 @@
   <span class="face" aria-hidden="true" style:width={size + 'px'} style:height={size + 'px'} class:room={kind === 'room'}
     class:pet={kind === 'pet' || !!pet}>
     {#if kind === 'room'}<Mark size={size * 0.58}/>
-    {:else if pet}<Orien seed={pet.seed} stage={pet.stage} mood={pet.mood} close size={size}/>
+    {:else if pet}<Orien seed={pet.seed} stage={pet.stage} mood={pet.mood} outfit={pet.outfit} close size={size}/>
     {:else if kind === 'pet'}<Orien size={size * 120 / 150} egg="still"/>
     {:else if kind === 'group'}<Users size={size * 0.49}/>
     {:else if file && load}<Picture {file} {load} fallback={bot}/>

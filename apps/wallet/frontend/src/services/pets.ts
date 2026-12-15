@@ -1,12 +1,15 @@
 import type { Mood, Stage } from '../features/pets/orien.ts';
+import type { Outfit } from '../features/pets/outfits.ts';
 
 // An Orien: the AI pet adopted in Messages. The Market keeps it; these are
 // the shapes it sends.
 
 export type PetMessage = { id: number; mine: boolean; body: string; kind: 'text' | 'note'; at: number };
-export type PetFace = { seed: number; stage: Stage; owner?: string | null };
+/** What it has on is bought in the Rays shop and dressed in its chat. */
+export type PetFace = { seed: number; stage: Stage; owner?: string | null; outfit?: Outfit | null };
 /** The light view in the Messages list. */
-export type PetSummary = { name: string | null; seed: number; stage: Stage; mood: Mood; last: PetMessage | null; unread: boolean };
+export type PetSummary = { name: string | null; seed: number; stage: Stage; mood: Mood; last: PetMessage | null; unread: boolean;
+  outfit?: Outfit | null };
 export type Pet = PetSummary & {
   account: number | null; traits: string[]; likes: string[]; next: { stage: Stage; days: number } | null;
   fed_days: number; meals: number; fed_today: boolean; can_feed: boolean; full: boolean; chat: boolean; dozing: boolean;

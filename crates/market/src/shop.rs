@@ -1,6 +1,8 @@
 //! The Rays shop: name colours, fonts and sizes, avatar frames, chat bubble
 //! skins, emblems and profile effects, bought with Rays and worn for everyone
-//! to see.
+//! to see. Outfits for an Orien (the AI pet, pets.rs) sell here too: a hat,
+//! something on its face, at its neck, on its back and around it. Its owner
+//! buys and wears them, and the Orien shows them wherever it appears.
 //!
 //! Everything bought is kept for good, and can be worn or taken off any
 //! time. One item is worn in each slot. Anyone may buy an item for someone
@@ -64,8 +66,12 @@ pub const GIFTS_A_DAY: i64 = 5;
 /// rename can't hand the privilege to someone else.
 pub const FREE: [&str; 2] = ["cyph3r", "spaceface"];
 
-/// Where an item is worn. A name has three: its colour, font and size.
-pub const SLOTS: [&str; 7] = ["name", "font", "size", "frame", "bubble", "emblem", "effect"];
+/// Where an item is worn. A name has three: its colour, font and size. The
+/// last five are the owner's Orien's.
+pub const SLOTS: [&str; 12] = ["name", "font", "size", "frame", "bubble", "emblem", "effect", "hat", "face", "neck", "back", "aura"];
+/// What an Orien wears, worn through its owner's account and never part of
+/// the owner's own look.
+pub const OUTFIT: [&str; 5] = ["hat", "face", "neck", "back", "aura"];
 
 pub struct Item {
     pub id: &'static str,
@@ -158,7 +164,17 @@ pub const ITEMS: &[Item] = &[
     item("effect-starfall", "effect", 400), item("effect-data-rain", "effect", 400),
     item("effect-aurora", "effect", 500), item("effect-sunbeams", "effect", 500),
     item("effect-ray-shower", "effect", 500), item("effect-warp", "effect", 800),
-
+    // Outfits for your Orien.
+    item("hat-party", "hat", 80), item("hat-beanie", "hat", 120), item("hat-flowers", "hat", 200),
+    item("hat-crown", "hat", 400), item("hat-wizard", "hat", 250), item("hat-halo", "hat", 300),
+    item("face-glasses", "face", 100), item("face-mask", "face", 120), item("face-shades", "face", 150),
+    item("face-stars", "face", 180), item("face-monocle", "face", 200), item("face-visor", "face", 250),
+    item("neck-bow", "neck", 80), item("neck-scarf", "neck", 100), item("neck-bell", "neck", 120),
+    item("neck-pearls", "neck", 200), item("neck-pendant", "neck", 250), item("neck-medal", "neck", 300),
+    item("back-backpack", "back", 150), item("back-cape", "back", 300), item("back-bat", "back", 350),
+    item("back-fairy", "back", 400), item("back-jetpack", "back", 450), item("back-feathers", "back", 500),
+    item("aura-notes", "aura", 250), item("aura-hearts", "aura", 250), item("aura-sparkles", "aura", 300),
+    item("aura-moon", "aura", 350), item("aura-blocks", "aura", 400), item("aura-sunrays", "aura", 600),
 ];
 
 pub fn find(id: &str) -> Option<&'static Item> {
@@ -277,12 +293,24 @@ impl Store {
 
     /// What `account` wears, for everyone to see: an object with a key per
     /// slot worn, or null when nothing is (or the account is suspended).
+    /// Its Orien's outfit isn't part of it (see `outfit`).
     pub fn look(&self, account: i64) -> Result<Value> {
+        self.worn(account, false)
+    }
+
+    /// What `owner`'s Orien wears: an object with a key per outfit slot
+    /// worn, or null.
+    pub fn outfit(&self, owner: i64) -> Result<Value> {
+        self.worn(owner, true)
+    }
+
+    fn worn(&self, account: i64, outfit: bool) -> Result<Value> {
         let mut query = self.db.prepare_cached(
             "SELECT slot, item FROM shop_worn WHERE account = ?1 AND account NOT IN (SELECT account FROM suspended)",
         )?;
         let worn: Map<String, Value> = query
             .query_map([account], |r| Ok((r.get::<_, String>(0)?, Value::String(r.get(1)?))))?
+            .filter(|row| row.as_ref().map_or(true, |(slot, _)| OUTFIT.contains(&slot.as_str()) == outfit))
             .collect::<rusqlite::Result<_>>()?;
         Ok(if worn.is_empty() { Value::Null } else { Value::Object(worn) })
     }
@@ -391,9 +419,13 @@ impl Store {
             })
             .collect();
         let balance = self.shop_balance(account)?;
+        // Their Orien, for the Outfits tab to dress.
+        let orien = self.pet(account)?.map(|pet| json!({ "seed": pet.seed, "stage": crate::pets::stage(pet.fed_days).0, "name": pet.name }));
         Ok(json!({
             "items": items,
             "worn": self.look(account)?,
+            "outfit": self.outfit(account)?,
+            "orien": orien,
             "balance": balance as f64 / RAY as f64,
             "on_hold": self.shop_on_hold(account)? as f64 / RAY as f64,
             "free": free,
@@ -997,7 +1029,11 @@ mod tests {
                 "frame" => "frame-",
                 "bubble" => "bubble-",
                 "emblem" => "",
-                _ => "effect-",
+                "effect" => "effect-",
+                outfit => {
+                    assert!(OUTFIT.contains(&outfit));
+                    outfit
+                }
             }));
         }
         assert_eq!(ITEMS.iter().filter(|i| i.id.starts_with("sign-")).count(), 12);
