@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { drawEgg, drawOrien, type Mood, type Stage } from './orien.ts';
-  import type { Outfit } from './outfits.ts';
+  import { orbitFrames, type Outfit } from './outfits.ts';
 
   // An Orien drawn from its seed, alive: it bobs, blinks and breathes, in
   // whatever `outfit` it has on. Without a seed it's still an egg. `close`
@@ -12,7 +12,27 @@
     egg?: string; label?: string; outfit?: Outfit | null;
   } = $props();
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const markup = $derived(seed == null ? drawEgg(egg) : drawOrien(seed, { stage, mood, eat, close, still, outfit }));
+  // Polls replace the outfit object even when nothing has changed. Track
+  // the slots individually so an identical response keeps the SVG alive.
+  const hat = $derived(outfit?.hat), face = $derived(outfit?.face), neck = $derived(outfit?.neck);
+  const back = $derived(outfit?.back), aura = $derived(outfit?.aura);
+  const markup = $derived(seed == null ? drawEgg(egg) : drawOrien(seed, {
+    stage, mood, eat, close, still, outfit: { hat, face, neck, back, aura },
+  }));
+  let host: HTMLSpanElement;
+  // Both halves of every orbit share the document timeline. Replacing a
+  // row or opening a portrait can never restart it at the right edge.
+  $effect(() => {
+    if (!markup.includes('data-orbit')) return;
+    const animations = Array.from(host.querySelectorAll<SVGGElement>('[data-orbit]'), node => {
+      const [rx, ry, seconds, phase] = node.dataset.orbit!.split(' ').map(Number) as [number, number, number, number];
+      const duration = seconds * 1000;
+      const motion = node.animate(orbitFrames(rx, ry), { duration, iterations: Infinity });
+      motion.startTime = -phase * duration;
+      return motion;
+    });
+    return () => animations.forEach(motion => motion.cancel());
+  });
   // The egg is drawn 120 × 150, the whole Orien 200 × 210 and its face square.
   const tall = $derived(seed == null ? 150 / 120 : close ? 1 : 210 / 200);
   let blink = $state(false);
@@ -27,7 +47,7 @@
   });
 </script>
 
-<span class="creature" class:blink class:hop class:close class:still role={label ? 'img' : undefined} aria-label={label}
+<span bind:this={host} class="creature" class:blink class:hop class:close class:still role={label ? 'img' : undefined} aria-label={label}
   aria-hidden={label ? undefined : 'true'} style:width={size + 'px'} style:height={size * tall + 'px'}>{@html markup}</span>
 
 <style>
