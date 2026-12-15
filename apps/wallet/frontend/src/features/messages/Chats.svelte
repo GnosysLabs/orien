@@ -14,9 +14,10 @@
   import { lookOf } from '../looks/known.svelte.ts';
   import Sign from '../looks/Sign.svelte';
 
-  let { client, items, current, viewer, picture, choose, drafts, unread, translated, muted, profile, create, failure, signIn }: {
+  let { client, items, current, viewer, picture, choose, groupMatch, drafts, unread, translated, muted, profile, create, failure, signIn }: {
     client: Messenger; items: ThreadRow[]; current: string; viewer: number | null;
-    picture: Messenger['picture']; choose: (row: ThreadRow) => void;
+    picture: Messenger['picture']; choose: (row: ThreadRow, search?: string) => void;
+    groupMatch: (row: ThreadRow, query: string) => Message | undefined;
     drafts: Record<string, Draft>; unread: (row: ThreadRow) => boolean; muted: boolean;
     translated: (chat: Chat, message: Message) => string | null | undefined;
     signIn: () => void; profile: (person: Person) => void; create?: () => void; failure: (error: unknown) => void;
@@ -31,9 +32,14 @@
   const tabs = ['All', 'Unread', 'Groups'] as const;
   let filter = $state<(typeof tabs)[number]>('All');
   const term = $derived(query.trim().replace(/^@/, '').toLowerCase());
-  const shown = $derived(items.filter(item =>
-    (filter === 'All' || (filter === 'Unread' ? unread(item) : ['group', 'room'].includes(item.chat.kind))) &&
-    (!term || [item.name, item.listing, item.last?.body].some(field => field?.toLowerCase().includes(term)))));
+  const shown = $derived(items.flatMap(item => {
+    const group = item.chat.kind === 'group' || item.chat.kind === 'room';
+    if ((filter === 'Unread' && !unread(item)) || (filter === 'Groups' && !group)) return [];
+    const named = !term || [item.name, item.listing].some(field => field?.toLowerCase().includes(term));
+    const hit = term && group ? groupMatch(item, term) : undefined;
+    if (!named && !hit && (group || !item.last?.body.toLowerCase().includes(term))) return [];
+    return [{ item, hit }];
+  }));
   const time = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
   const date = $derived(new Intl.DateTimeFormat(settings.language, { month: 'short', day: 'numeric' }));
 
@@ -119,8 +125,10 @@
       {/each}</div>
     {/if}
     <div class="list">
-      {#each shown as item (chatKey(item.chat))}
+      {#each shown as { item, hit } (chatKey(item.chat))}
         {@const key = chatKey(item.chat)}
+        {@const preview = hit ?? item.last}
+        {@const updated = hit?.created ?? item.updated}
         {@const draft = drafts[key]?.body.trim()}
         {@const look = item.peer ? lookOf({ id: item.peer, name: item.name, look: item.look }) : undefined}
         <div class="chat">
@@ -129,15 +137,15 @@
               <Avatar name={item.name} file={item.picture} {look} load={picture} size={36}/>
             </button>
           {/if}
-          <button class="row" class:offset={item.peer && !item.blocked} aria-current={key === current ? 'true' : undefined} onclick={() => choose(item)}>
+          <button class="row" class:offset={item.peer && !item.blocked} aria-current={key === current ? 'true' : undefined} onclick={() => choose(item, hit ? term : undefined)}>
           {#if !item.peer || item.blocked}<Avatar name={item.name} kind={item.chat.kind} file={item.picture} look={look ?? null} load={picture} size={36} pet={item.pet}/>{/if}
           <span class="info">
-            <span><span class="who"><strong use:named={look} class:egg={item.chat.kind === 'pet' && !item.pet?.name}>{item.name}</strong><Sign {look} size={14}/></span>{#if muted && item.chat.kind === 'room'}<BellOff size={12}/>{/if}{#if item.updated}<time>{when(item.updated)}</time>{/if}</span>
+            <span><span class="who"><strong use:named={look} class:egg={item.chat.kind === 'pet' && !item.pet?.name}>{item.name}</strong><Sign {look} size={14}/></span>{#if muted && item.chat.kind === 'room'}<BellOff size={12}/>{/if}{#if updated}<time>{when(updated)}</time>{/if}</span>
             {#if item.listing}<small>{item.listing}</small>{/if}
             <span>
-              <small>{#if draft && key !== current}<New size={11}/> {draft}
-                {:else if item.last}
-                  {#if item.last.author && !item.last.mine && item.chat.kind !== 'direct'}<UserLabel person={item.last.author} load={picture} size={15}/> · {/if}{translated(item.chat, item.last) || messageText(item.last, t)}
+              <small>{#if draft && key !== current && !hit}<New size={11}/> {draft}
+                {:else if preview}
+                  {#if preview.author && !preview.mine && item.chat.kind !== 'direct'}<UserLabel person={preview.author} load={picture} size={15}/> · {/if}{translated(item.chat, preview) || messageText(preview, t)}
                 {:else}{t(item.chat.kind === 'room' ? 'Public' : item.chat.kind === 'pet' ? item.pet?.name ? 'Say hi.' : 'Your own AI friend' : 'Message')}{/if}</small>
               {#if unread(item)}<i aria-label={t('Unread')}></i>{/if}
             </span>

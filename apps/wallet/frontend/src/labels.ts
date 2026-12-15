@@ -191,7 +191,7 @@ export const labels = [
   'Photos', 'Message everyone', 'Orien Group Chat', 'You', 'Everyone', 'Find members', 'People', 'Payment request',
   'Marked as paid', 'Sent a GIF', 'Sent a picture', 'Sent a red envelope', 'message removed',
   'Replying to', 'Reply', 'Stop replying', 'Blocked', 'Banned from the group chat', 'New message',
-  'Unread', 'Groups', 'Members', 'Edited', 'Search messages', 'Public', 'Direct message',
+  'Unread', 'Groups', 'Members', 'Edited', 'Search messages', 'Search older messages', 'Public', 'Direct message',
   'Checkpoints', 'Next checkpoint', 'Top wallets', 'Network hashrate', 'ORN released',
   'Miners last hour', 'Wallets holding ORN', 'Agreed by', 'Agreed',
   "Didn't answer", 'Not answering', 'Running', 'Launch validator', 'Validator', 'Not recorded',

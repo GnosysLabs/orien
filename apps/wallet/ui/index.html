@@ -1633,6 +1633,11 @@
   .nt-row .when { display: block; margin-top: 4px; }
   .nt-row.unread { background: rgba(var(--tint), 0.03); }
   .ch-top { gap: 6px; }
+  #chat:not(.room):not(.grp) #ch-find { display: none; }
+  #ch-search { flex: none; padding: 6px 12px; text-align: center; }
+  #ch-query { font-size: 16px; }
+  #ch-count { font-size: 12px; color: var(--dim); }
+  #ch-older { margin-top: 6px; }
   .ch-who { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 8px 4px 4px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   @media (hover: hover) { .ch-who:hover { background: rgba(var(--tint), 0.04); } }
   /* The group chat's name leads nowhere: no hover, no pointer. */
@@ -6122,6 +6127,7 @@
         <div class="rm-here" id="rm-here" hidden></div>
         <div class="account">
           <button class="pill" id="ch-ask" hidden>Ask for payment</button>
+          <button class="pill icon" id="ch-find" title="Search messages" aria-label="Search messages" aria-expanded="false" aria-controls="ch-search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
           <button class="pill icon" id="rm-mute" hidden></button>
           <button class="pill" id="rm-bans-go" hidden>Banned</button>
           <button class="pill icon" id="ch-more" title="More" aria-label="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
@@ -6138,6 +6144,14 @@
       <button class="env-bar" id="env-bar" hidden></button>
       <div class="rm-bans" id="rm-bans" hidden></div>
       <div class="rm-bans gp-panel" id="gp-panel" hidden></div>
+      <div class="field" id="ch-search" role="search" hidden>
+        <div class="box plain">
+          <input type="search" id="ch-query" aria-label="Search messages" placeholder="Search messages" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <span id="ch-count" role="status"></span>
+          <button class="pill icon" id="ch-search-close" aria-label="Close">×</button>
+        </div>
+        <button class="pill" id="ch-older" hidden>Search older messages</button>
+      </div>
       <div class="scroll ch-log" id="ch-log"></div>
       <button class="ch-jump" id="ch-jump" type="button" aria-label="Jump to newest" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg><b id="ch-jump-n" hidden></b></button>
       <div class="ch-askbox" id="ch-askbox" hidden>
@@ -20298,7 +20312,52 @@
     if (!document.hidden && !(chat.room && !$("chat").hidden)) roomPeek();
     if (!document.hidden && !$("home").hidden) void petPreview();
   }, 30000);
+  // Keep the search local to this chat. Page back explicitly even when
+  // there are too few hits to scroll. Always page from the unfiltered list.
+  const chatQuery = () => $("ch-query").value.trim().toLowerCase();
+  function resetChatSearch() {
+    $("ch-query").value = "";
+    $("ch-search").hidden = true;
+    $("ch-find").setAttribute("aria-expanded", "false");
+  }
+  function paintChatSearch() {
+    if (chat.room) roomPaint(true);
+    else if (chat.grp) grpPaint(true);
+  }
+  function closeChatSearch() {
+    if ($("ch-search").hidden) return;
+    resetChatSearch();
+    paintChatSearch();
+  }
+  $("ch-find").onclick = () => {
+    if (!$("ch-search").hidden) return closeChatSearch();
+    const label = OrienV1.chatSearchLabel("Search messages");
+    $("ch-query").placeholder = label;
+    $("ch-query").setAttribute("aria-label", label);
+    $("ch-older").textContent = OrienV1.chatSearchLabel("Search older messages");
+    $("ch-search").hidden = false;
+    $("ch-find").setAttribute("aria-expanded", "true");
+    paintChatSearch();
+    $("ch-query").focus();
+  };
+  $("ch-query").oninput = paintChatSearch;
+  $("ch-query").onkeydown = e => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeChatSearch(); }
+  };
+  $("ch-search-close").onclick = closeChatSearch;
+  $("ch-older").onclick = async () => {
+    $("ch-older").disabled = true;
+    try { await (chat.room ? roomOlder() : grpOlder()); }
+    finally { $("ch-older").disabled = false; }
+  };
+  function chatResults(messages, query, more) {
+    const matches = query ? messages.filter(m => OrienV1.matchesMessage(m, query, chat.room ? roomTr : undefined)) : messages;
+    $("ch-count").textContent = query ? String(matches.length) : "";
+    $("ch-older").hidden = !query || !more;
+    return matches;
+  }
   function leaveRoom() {
+    resetChatSearch();
     if (chat.grp) grpLeaveMode();
     if (chat.ai) { chat.ai = false; $("chat").classList.remove("ai"); }
     if (!chat.room) return;
@@ -20878,7 +20937,8 @@
       room.msgs = older.concat(room.msgs);
       roomPaint(false, true);
       positionChatLog(log, log.scrollHeight - below);
-    } catch {} finally { room.loadingOlder = false; }
+    } catch (e) { if (chat.room && chatQuery()) problem("ch-problem", mkProblem(e)); }
+    finally { room.loadingOlder = false; }
   }
   // Every chat opens at its newest message, and stays there while pictures
   // and GIFs load (or the window grows) until the person scrolls up.
@@ -20893,7 +20953,7 @@
     log.addEventListener("load", stick, true);
     new ResizeObserver(stick).observe(log);
   }
-  $("ch-log").addEventListener("scroll", () => { if (chat.room && $("ch-log").scrollTop < 300) roomOlder(); }, { passive: true });
+  $("ch-log").addEventListener("scroll", () => { if (chat.room && !chatQuery() && $("ch-log").scrollTop < 300) roomOlder(); }, { passive: true });
   // "Jump to newest": when you've scrolled up in a chat, a button takes you
   // back down and counts the messages that arrived while you were away.
   {
@@ -20981,14 +21041,15 @@
   }
   function roomPaint(toBottom, keepPlace) {
     if (!chat.room) return;
-    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
+    const query = chatQuery();
+    const key = JSON.stringify([query, room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
     roomTranslate();
     envBar();
     if (key === room.key && !toBottom) return;
     room.key = key;
     const log = $("ch-log");
     const atBottom = toBottom || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-    const blocks = room.more ? [] : [["start", '<div class="rm-start">This is the start of the Orien group chat. Be kind; everything here is public.<br>Ask @OrienBot anything about Orien.</div>']];
+    const blocks = room.more || query ? [] : [["start", '<div class="rm-start">This is the start of the Orien group chat. Be kind; everything here is public.<br>Ask @OrienBot anything about Orien.</div>']];
     let day = "", prev = null, run = [];
     // Wheel wins in a row share one small card, so they don't crowd the chat.
     const flush = () => {
@@ -20998,7 +21059,9 @@
       if (run.length) prev = null;
       run = [];
     };
-    for (const m of room.msgs) {
+    const matches = chatResults(room.msgs, query, room.more);
+    if (query && !matches.length) blocks.push(["empty", `<div class="empty">${esc(OrienV1.chatSearchLabel("No results"))}</div>`]);
+    for (const m of matches) {
       const d = new Date(m.created * 1000).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
       if (d !== day) { flush(); blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; prev = null; }
       if (m.wheel) { run.push(m); continue; }
@@ -21041,6 +21104,7 @@
     }
     if (t.dataset.rmWho) { miniOpen({ id: t.dataset.rmWho, ...roomPerson(t.dataset.rmWho) }, t); return; }
     if (t.dataset.rmJump) {
+      closeChatSearch();
       const row = $("ch-log").querySelector(`[data-rm="${t.dataset.rmJump}"]`);
       if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
       return;
@@ -21887,6 +21951,7 @@
       mentionClose();
       if (sent && sent.bot === "thinking") room.botWait = { id: sent.id, at: Date.now() };
       else if (sent && sent.bot === "busy") setTimeout(() => problem("ch-problem", "OrienBot has answered you a lot just now. Try again in a few minutes."), 0);
+      closeChatSearch();
       clearSent(body);
       room.reply = null; $("rm-reply").hidden = true;
       room.photos = []; room.gif = null; roomAttachPaint();
@@ -22003,9 +22068,10 @@
       grp.olderMore = !!a.more;
       grpPaint(false);
       positionChatLog(log, log.scrollHeight - below);
-    } catch {} finally { grp.loadingOlder = false; }
+    } catch (e) { if (chat.grp === id && chatQuery()) problem("ch-problem", mkProblem(e)); }
+    finally { grp.loadingOlder = false; }
   }
-  $("ch-log").addEventListener("scroll", () => { if (chat.grp && $("ch-log").scrollTop < 300) grpOlder(); }, { passive: true });
+  $("ch-log").addEventListener("scroll", () => { if (chat.grp && !chatQuery() && $("ch-log").scrollTop < 300) grpOlder(); }, { passive: true });
   function grpMsg(m, prev) {
     const a = m.author || {};
     const look = lookFor(a);
@@ -22041,8 +22107,9 @@
   function grpPaint(toBottom) {
     const a = grp.data;
     if (!chat.grp || !a) return;
-    const msgs = grpMsgs();
-    const key = JSON.stringify([msgs.map((m) => [m.id, m.kind, m.body, m.edited, m.reactions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look]), grp.typing.map((p) => p.name), grp.armed, a.group.admin, grp.olderMore]);
+    const query = chatQuery();
+    const msgs = chatResults(grpMsgs(), query, grp.olderMore);
+    const key = JSON.stringify([query, msgs.map((m) => [m.id, m.kind, m.body, m.edited, m.reactions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look]), grp.typing.map((p) => p.name), grp.armed, a.group.admin, grp.olderMore]);
     if (key === grp.key && !toBottom) return;
     grp.key = key;
     const log = $("ch-log");
@@ -22057,6 +22124,7 @@
       blocks.push([`g:${m.id}`, grpMsg(m, prev)]);
       prev = m;
     }
+    if (query && !msgs.length) blocks.push(["empty", `<div class="empty">${esc(OrienV1.chatSearchLabel("No results"))}</div>`]);
     if (grp.typing.length) {
       const t = grp.typing.map((p) => p.name);
       const words = t.length === 1 ? `${t[0]} is typing` : t.length === 2 ? `${t[0]} and ${t[1]} are typing` : "Several people are typing";
@@ -22079,6 +22147,7 @@
       return;
     }
     if (t.dataset.gJump) {
+      closeChatSearch();
       const row = $("ch-log").querySelector(`[data-g="${t.dataset.gJump}"]`);
       if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
       return;
@@ -22135,6 +22204,7 @@
         await post(answering({ pictures: names }));
         chat.photos = []; dmAttachPaint();
       }
+      closeChatSearch();
       chat.reply = null; $("rm-reply").hidden = true;
       await grpRefresh(true);
     } catch (e) { problem("ch-problem", mkProblem(e)); }

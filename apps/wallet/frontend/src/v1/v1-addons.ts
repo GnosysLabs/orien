@@ -5,6 +5,7 @@ import './v1-addons.css';
 import './shop-base.css';
 import { mount, unmount } from 'svelte';
 export { networkTabs } from '../services/portfolio.ts';
+export { matchesMessage } from '../services/messages.ts';
 import V1Portfolio from './V1Portfolio.svelte';
 import type { ComponentProps } from 'svelte';
 import { packs } from '../preferences.svelte.ts';
@@ -74,6 +75,9 @@ export function closeWorld() {
   village = undefined;
   void unmount(app);
   host.remove();
+}
+export function chatSearchLabel(key: 'Search messages' | 'Search older messages' | 'No results') {
+  return packs[language()]?.labels[key] || key;
 }
 export function worldLabel() {
   const labels = packs[language()]?.labels;

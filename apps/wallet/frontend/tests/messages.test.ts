@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chatKey, mergeThread, submitOnEnter, threadUnread, type ThreadRow, type Message } from '../src/services/messages.ts';
+import { chatKey, matchesMessage, mergeThread, messageText, submitOnEnter, threadUnread, type ThreadRow, type Message } from '../src/services/messages.ts';
 import { canTranslate, deliver, giftTotal, personRow, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
 import type { Draft } from '../src/services/messages.ts';
 import { currentEnvelope, matchesReceipt, reviewEnvelope } from '../src/features/messages/envelope.ts';
@@ -14,6 +14,21 @@ test('Enter sends only outside composition, and Shift+Enter inserts a line', () 
   assert(!submitOnEnter({ ...event, shiftKey: true }));
   assert(!submitOnEnter({ ...event, isComposing: true }));
   assert(!submitOnEnter({ ...event, keyCode: 229 }));
+});
+
+test('group search finds words in messages, captions and translations as well as usernames', () => {
+  const message: Message = { id: 2, created: 20, author: { id: 7, name: 'Mira' }, body: 'The Blue Train',
+    reply_to: { id: 1, author_name: 'Ana', body: 'Which station?' } };
+  const translated = (id: number) => id === 2 ? 'El tren azul' : '¿Qué estación?';
+  for (const query of ['train', 'blue train', 'mira', '@mira', 'tren azul', 'station', 'estación']) {
+    assert(matchesMessage(message, query, translated), query);
+  }
+  const caption = { ...message, gif: { id: '1', url: '', preview: '', width: 10, height: 10 } };
+  assert(matchesMessage(caption, 'blue', translated, 'You', messageText(caption, key => key)));
+  assert(matchesMessage({ ...message, post: { id: 3, body: 'Timetable' } }, 'timetable'));
+  assert(!matchesMessage(message, 'bus', translated));
+  assert(!matchesMessage({ ...message, kind: 'deleted' }, 'train', translated));
+  assert(!matchesMessage({ ...message, reply_to: { ...message.reply_to!, kind: 'deleted' } }, 'estación', translated));
 });
 
 test('reply translations follow edits and include quoted messages outside loaded history once', () => {

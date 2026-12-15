@@ -21,7 +21,7 @@
   import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import { problem, resetEdit, type Panel } from './model.ts';
-  import { messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { matchesMessage, messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import { bubbleOf, named } from '../looks/looks.ts';
   import Rain from '../looks/Rain.svelte';
@@ -125,7 +125,7 @@
   // The person a direct chat is with.
   const peerLook = $derived(active.peer ? page.looks?.[String(active.peer)] ?? known({ id: active.peer, name: active.name, look: active.look }) : undefined);
   const results = $derived(query ? page.messages.filter(m =>
-    [author(m), messageText(m, t), m.reply_to?.body].some(s => s?.toLowerCase().includes(query))) : page.messages);
+    matchesMessage(m, query, translated, author(m), messageText(m, t))) : page.messages);
   // Keep a stable first ID, so incoming messages never push older rows out.
   let firstId = $derived.by(() => {
     void query;
@@ -155,7 +155,8 @@
   });
 
   export function focus() { composer?.focus(); }
-  export async function find() {
+  export async function find(search?: string) {
+    if (search !== undefined) term = search;
     finding = true;
     await tick();
     searchInput?.focus();
@@ -260,7 +261,7 @@
     pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     if (pinned) measureShift = undefined;
     else if (!measureShift) measureShift = readingPosition(log);
-    if (!pinned && nearTop(log)) void earlier();
+    if (!pinned && nearTop(log) && (!query || start)) void earlier();
     else waiting = false;
   }
 
@@ -403,9 +404,13 @@
     </div>
   {/if}
   <div class="transcript" bind:this={log} use:follow role="log" aria-label={active.name} aria-busy={loadingOlder}
-    onpointerup={tap} onscroll={scrolled} onwheel={event => { if (event.deltaY < 0 && event.currentTarget.scrollTop <= 0) void earlier(); }}>
+    onpointerup={tap} onscroll={scrolled} onwheel={event => { if ((!query || start) && event.deltaY < 0 && event.currentTarget.scrollTop <= 0) void earlier(); }}>
     <div class="history">
-      {#if olderFailed && !start}
+      {#if query && (room || group) && page.more && !start}
+        <button class="action retry" disabled={loadingOlder} onclick={() => earlier(true)}>
+          {loadingOlder ? t('Loading…') : olderFailed ? t('Try again') : t('Search older messages')}
+        </button>
+      {:else if olderFailed && !start}
         <button class="action retry" onclick={() => earlier(true)}>{t('Try again')}</button>
       {/if}
       {#each entries as entry (entry.id)}

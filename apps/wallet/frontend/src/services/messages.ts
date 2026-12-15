@@ -237,6 +237,20 @@ export function messageText(message: Message, t: (key: Label) => string): string
   return message.body;
 }
 
+// The inbox summary can replace a caption with "Sent a GIF". Search the
+// original and translated words independently of that summary.
+export function matchesMessage(message: Message, query: string,
+  translated?: (id: number) => string | null | undefined, author?: string, summary?: string) {
+  const contains = (text?: string | null) => !!text?.toLowerCase().includes(query);
+  const named = (name?: string | null) => !!name && contains('@' + name);
+  if (named(message.author?.name) || named(author) || contains(summary)) return true;
+  if (message.kind === 'deleted') return false;
+  if (contains(message.body) || contains(translated?.(message.id))) return true;
+  const quote = message.reply_to;
+  if (quote && quote.kind !== 'deleted' && (contains(quote.body) || contains(translated?.(quote.id)))) return true;
+  return !message.post?.gone && contains(message.post?.body);
+}
+
 // A fresh page replaces the overlapping range, including edits and removals.
 // Keep older pages only if there is no gap between the two reads.
 export function mergeThread(previous: Thread | undefined, page: Thread, older = false): Thread {
