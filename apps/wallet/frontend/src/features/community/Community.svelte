@@ -44,8 +44,12 @@
   let search = $state<Search>();
   let width = $state(900);
   let bannerWidth = $state(560);
-  const portraitSize = $derived(Math.min(122, Math.round(bannerWidth * 0.224)));
-  const bannerNameSize = $derived(Math.max(21, Math.min(42, Math.round(bannerWidth * 0.072))));
+  const portraitSize = $derived(v.profile?.account.banner
+    ? Math.min(122, Math.round(bannerWidth * 0.224))
+    : Math.max(56, Math.min(76, Math.round(bannerWidth * 0.14))));
+  const nameSize = $derived(v.profile?.account.banner
+    ? Math.max(21, Math.min(42, Math.round(bannerWidth * 0.072)))
+    : Math.max(22, Math.min(28, Math.round(bannerWidth * 0.05))));
   let up = $state(false);
   // On the iPhone the search field opens full width over the navigation bar.
   let searching = $state(false);
@@ -151,11 +155,11 @@
                 </button>
               {/if}
               <div class="portrait look-seat">
-                <Avatar name={person.name} file={person.picture} look={person.look} size={person.banner ? portraitSize : 52} load={f.picture}/>
+                <Avatar name={person.name} file={person.picture} look={person.look} size={portraitSize} load={f.picture}/>
               </div>
-              <h2 style:font-size={person.banner ? `${bannerNameSize}px` : undefined}>
+              <h2 style:font-size="{nameSize}px">
                 <span use:named={person.look}>{person.name}</span>
-                {#if emblemOf(person.look)}<Emblem item={emblemOf(person.look)!} size={person.banner ? bannerNameSize : 24}/>{/if}
+                {#if emblemOf(person.look)}<Emblem item={emblemOf(person.look)!} size={nameSize}/>{/if}
               </h2>
               {#if effectOf(person.look)}<Effect item={effectOf(person.look)!}/>{/if}
             </div>
@@ -166,7 +170,7 @@
               <div class="tabs">
                 {#each filters as only}
                   <button aria-pressed={!about && v.query.only === only} onclick={() => f.filter(only)}>
-                    {only === 'people' ? v.query.about || t('People') : t(only === 'following' ? 'Following' : 'Network')}
+                    {only === 'people' ? t(v.query.about ? 'Posts' : 'People') : t(only === 'following' ? 'Following' : 'Network')}
                   </button>
                 {/each}
                 {#if narrow && v.query.about}
@@ -271,21 +275,21 @@
   }
   aside { padding: 0 22px 32px; border-left: 1px solid var(--stroke); background: var(--panel); }
   .identity {
-    position: relative; display: flex; align-items: center; gap: 14px;
-    padding: 22px 26px 8px; background: var(--background);
+    position: relative; display: flex; align-items: center; gap: 18px;
+    padding: 24px 26px 10px;
   }
-  .identity h2 { min-width: 0; font-size: 20px; letter-spacing: -.025em; display: flex; align-items: center; gap: 10px; }
+  .identity h2 { min-width: 0; line-height: 1.1; letter-spacing: -.025em; display: flex; align-items: center; gap: 10px; }
   .hasBanner h2 :global(.look-gradient) { filter: drop-shadow(0 1px 4px #000a); }
   .hasBanner {
     /* Keep the 3:1 cover unless the portrait or a wrapped name needs more room. */
     width: 100%; min-height: clamp(128px, calc(var(--banner-width) / 3), 280px);
-    padding-block: 18px; gap: 18px; background: var(--panel); border-bottom: 1px solid var(--stroke);
+    padding-block: 18px; background: var(--panel); border-bottom: 1px solid var(--stroke);
   }
   .cover { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; cursor: zoom-in; }
   .cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #08090cbe, #08090c70 42%, transparent 90%); }
   .hasBanner .portrait, .hasBanner h2 { position: relative; pointer-events: none; }
   .hasBanner .portrait { border-radius: 50%; box-shadow: 0 0 0 3px #ffffff24; }
-  .hasBanner h2 { color: white; line-height: 1.1; text-wrap: balance; text-shadow: 0 1px 6px #000a; }
+  .hasBanner h2 { color: white; text-wrap: balance; text-shadow: 0 1px 6px #000a; }
   .join { justify-content: space-between; }
   .tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--stroke); }
   .tabs button { padding: 14px 3px 12px; font-weight: 520; font-size: 13px; color: var(--dim); border-bottom: 2px solid transparent; }

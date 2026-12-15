@@ -6149,7 +6149,7 @@
           <div class="cm-box cm-board" id="sl-similar" hidden></div>
         </aside>
         <div class="sl-main">
-          <div class="cm-filter" id="sl-filter" role="tablist"><button class="on" data-sl-only="people" id="sl-only-name"></button><button data-sl-only="network">Network</button><button class="sl-about-tab" id="sl-about-tab">About</button></div>
+          <div class="cm-filter" id="sl-filter" role="tablist"><button class="on" data-sl-only="people">Posts</button><button data-sl-only="network">Network</button><button class="sl-about-tab" id="sl-about-tab">About</button></div>
           <div class="cm-feed" id="sl-feed"></div>
           <button class="pill mk-more" id="sl-feed-more" hidden>Show more</button>
         </div>
@@ -18272,7 +18272,6 @@
     const a = answer.account || {};
     // Another person's page starts on their own posts.
     if (a.id !== sl.id) { sl.only = "people"; $("seller").classList.remove("about"); slPaintFilter(); }
-    $("sl-only-name").textContent = a.name || "Posts";
     sl.id = a.id; sl.name = a.name || ""; sl.blocked = !!answer.blocked; sl.armed = false; sl.look = a.look;
     $("sl-tools").hidden = !board.me || board.me.id === a.id;
     sl.picture = a.picture;
