@@ -18,7 +18,7 @@
     active: ThreadRow; draft: Draft; viewer: number; client: Messenger; picture: Messenger['picture'];
     act: Act; send: () => void; open: (panel: Panel) => void; due: boolean;
   } = $props();
-  const { t } = display();
+  const { t, tr } = display();
   const room = $derived(active.chat.kind === 'room');
   const limit = $derived(room ? 500 : 2000);
   const count = $derived(Array.from(draft.body.trim()).length);
@@ -200,7 +200,7 @@
 </script>
 
 <div class="composer" bind:this={shell}>
-  {#if draft.issue}<p role="alert">{draft.issue}</p>{/if}
+  {#if draft.issue}<p role="alert">{tr(draft.issue)}</p>{/if}
   {#if draft.reply || draft.edit}
     <div class="quote">
       {#if !draft.edit && replyAuthor}
