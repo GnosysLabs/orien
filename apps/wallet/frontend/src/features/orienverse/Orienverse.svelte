@@ -27,7 +27,7 @@
   import Rain from '../looks/Rain.svelte';
   import { bubbleOf, effectOf } from '../looks/looks.ts';
   import Orien from '../pets/Orien.svelte';
-  import { districtOf, size, type Period, type World } from './world.ts';
+  import { districtOf, readWorld, type Period, type World } from './world.ts';
   import { activities, scene, type Selection } from './scene.ts';
 
   let { read, picture, viewer, chat, community, menu, banner, signIn, adopt, exit }: {
@@ -73,12 +73,9 @@
     busy = true;
     const start = performance.now();
     try {
-      const data = await read(viewer ?? null, district);
+      const data = readWorld(await read(viewer ?? null, district));
       if (disposed) return;
-      if (data.layout !== 1 || !Number.isFinite(data.time) || !Number.isSafeInteger(data.districts) ||
-        data.districts < 1 || data.districts > 100000 || !Number.isInteger(data.district) ||
-        data.district < 0 || data.district >= data.districts || data.residents.length > size ||
-        data.residents.some(p => !Number.isSafeInteger(p.plot) || districtOf(p.plot) !== data.district)) throw 'unavailable';
+      if (find && !data.residents.some(p => p.plot === data.mine)) throw 'unavailable';
       // Align the local monotonic clock with the server, allowing for the return trip.
       const offset = data.time - (start + performance.now()) / 2;
       const same = world?.district === data.district;
@@ -103,9 +100,9 @@
 
   function findMine() {
     if (!world?.mine) return;
-    const district = districtOf(world.mine);
-    if (district === world.district) current?.select({ plot: world.mine, home: false });
-    else void visit(district, true);
+    const plot = world.mine;
+    if (current && world.residents.some(p => p.plot === plot)) current.select({ plot, home: false });
+    else void visit(districtOf(plot), true);
   }
   export function refresh() { return visit(world?.district); }
   export function home() { current?.reset(); }
@@ -228,13 +225,13 @@
               <button class="icon" aria-label={t('Zoom out')} title={t('Zoom out')} onclick={() => current?.zoom(.8)}><Minus size={18}/></button>
               <button class="icon" aria-label={t('Zoom in')} title={t('Zoom in')} onclick={() => current?.zoom(1.25)}><Plus size={18}/></button>
             {/if}
-            <button class="icon shutter" title={t('Take a snapshot')} aria-label={t('Take a snapshot')} onclick={capture}>
-              <Camera size={19}/>
-            </button>
             <button class="icon" aria-label={toggle} title={toggle} onclick={() => { paused = !paused; current?.pause(paused); }}>
               {#if paused}<Play size={16}/>{:else}<Pause size={16}/>{/if}
             </button>
           </div>
+          <button class="shutter" title={t('Take a snapshot')} aria-label={t('Take a snapshot')} onclick={capture}>
+            <Camera size={19} strokeWidth={2.25}/><span>{t('Take a snapshot')}</span>
+          </button>
           {#if world.mine}
             <button class="finder" onclick={findMine} disabled={busy}>
               <Locate size={18} strokeWidth={2.25}/>{t('Find My Orien')}
@@ -295,7 +292,7 @@
   }
   footer .hud { position: relative; }
   .controls { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
-  .finder {
+  .finder, .shutter {
     display: flex; align-items: center; gap: 8px; padding: 0 15px; min-height: 44px;
     border-radius: 14px; background: #ffe881; color: #322533; border: 1px solid #402e4066;
     font-size: 13px; font-weight: 650; white-space: nowrap;
@@ -303,11 +300,16 @@
   }
   .finder:enabled:hover { background: #fff1aa; }
   .finder:enabled:active { background: #ffd459; }
-  .finder:focus-visible { outline: 3px solid #402e40; outline-offset: 2px; }
+  .shutter { color: #322047; background: #d9c5ff; }
+  .shutter:hover { background: #e9dbff; }
+  .shutter:active { background: #c5a6ff; }
+  @container (max-width: 620px) {
+    .shutter { padding: 0 12px; }
+    .shutter span { display: none; }
+  }
+  .finder:focus-visible, .shutter:focus-visible { outline: 3px solid #402e40; outline-offset: 2px; }
   .tools { padding: 4px; gap: 2px; }
   .tools button { color: var(--ink); }
-  .tools .shutter { color: #392947; background: #ffe8af; border-radius: 9px; }
-  .tools .shutter:hover { background: #fff4cd; }
   .status { top: 50%; left: 50%; transform: translate(-50%,-50%); padding: 12px 18px; }
   .resident { margin-right: auto; padding: 6px 10px; max-width: 100%; flex-wrap: wrap; pointer-events: auto; }
   .hint { pointer-events: none; }

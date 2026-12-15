@@ -175,7 +175,7 @@ export interface Messenger {
   youtube?: 'orien' | 'direct';
   inbox(viewer: number | null): Promise<Inbox>;
   savePostcard?(png: string): Promise<boolean>;
-  world?(viewer: number | null, district?: number): Promise<import('../features/orienverse/world.ts').World>;
+  world?(viewer: number | null, district?: number): Promise<import('../features/orienverse/world.ts').WorldResponse>;
   status(): Promise<Status>;
   thread(viewer: number | null, chat: Chat, before?: number, cursor?: Cursor, open?: boolean): Promise<Thread>;
   people(viewer: number, term: string, room?: boolean): Promise<{ people: Person[] }>;

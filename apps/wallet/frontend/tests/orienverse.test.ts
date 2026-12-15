@@ -8,6 +8,7 @@ import {
   H,
   journeys,
   layout,
+  readWorld,
   size,
   W,
   type Resident,
@@ -21,6 +22,19 @@ function residents(district: number): Resident[] {
     seed: 31337 + i,
   }));
 }
+
+test('Find My Orien resolves the desktop bridge’s text plot ID across neighborhoods', () => {
+  const response = { layout: 1, time: 30000, districts: 2, district: 0, residents: residents(0), mine: '43' } as const;
+  const away = readWorld(response);
+  assert.equal(away.mine, 43);
+  const district = districtOf(away.mine);
+  const home = readWorld({ ...response, district, residents: residents(district) });
+  const people = journeys(layout(district), home.residents)(home.time / 1000);
+  assert.equal(people.find((p) => p.resident.plot === home.mine)?.home, people[2]!.home);
+  assert.equal(readWorld({ ...response, mine: 1 }).mine, 1);
+  assert.equal(readWorld({ ...response, mine: null }).mine, null);
+  for (const mine of ['0', '1.5', '43x', '81', '9007199254740993']) assert.throws(() => readWorld({ ...response, mine }));
+});
 
 test('each neighborhood has a reachable private cottage per plot, independent of vacant plots', () => {
   for (const district of [0, 1, 2, 33, 145]) {

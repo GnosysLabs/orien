@@ -23,6 +23,30 @@ export const size = 40,
   W = 1330,
   H = 920;
 export const districtOf = (plot: number) => Math.floor((plot - 1) / size);
+// The desktop message bridge stringifies integers called "mine" to preserve
+// exact monetary amounts. In a world response this field is a plot ID.
+export type WorldResponse = Omit<World, 'mine'> & { mine: number | string | null };
+
+export function readWorld(data: WorldResponse): World {
+  const mine = typeof data.mine === 'string' && /^[1-9][0-9]*$/.test(data.mine) ? Number(data.mine) : data.mine;
+  if (
+    data.layout !== 1 ||
+    !Number.isFinite(data.time) ||
+    !Number.isSafeInteger(data.districts) ||
+    data.districts < 1 ||
+    data.districts > 100000 ||
+    !Number.isInteger(data.district) ||
+    data.district < 0 ||
+    data.district >= data.districts ||
+    data.residents.length > size ||
+    data.residents.some((p) => !Number.isSafeInteger(p.plot) || districtOf(p.plot) !== data.district) ||
+    (mine !== null &&
+      (typeof mine !== 'number' || !Number.isSafeInteger(mine) || mine < 1 || districtOf(mine) >= data.districts))
+  )
+    throw 'unavailable';
+  return { ...data, mine };
+}
+
 export type Point = { x: number; y: number };
 type Tag = 'green' | 'road' | 'home' | 'garden' | 'mill' | 'fish' | 'market' | 'bakery' | 'picnic' | 'music' | 'flowers';
 export type Place = Point & { tag: Tag; near: Place[]; i: number };
