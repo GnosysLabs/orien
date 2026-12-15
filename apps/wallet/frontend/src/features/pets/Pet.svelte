@@ -270,8 +270,8 @@
       <h2>{t('Adopt an Orien')}</h2>
       <p class="lead">{t('A little friend that lives in your Messages. It hatches with its own look and personality, gets to know you, and remembers what you tell it.')}</p>
       <ul class="facts">
-        <li><b>{view ? format('{0} ORN', view.prices.adopt) : '30 ORN'}</b><span>{t('Includes 3 days of food')}</span></li>
-        <li><b>{view ? format('{0} ORN a day', view.prices.meal) : format('{0} ORN a day', '3')}</b><span>{t('Feed it once a day to chat that day')}</span></li>
+        <li><b>{view ? format('{0} ORN', view.prices.adopt) : '10 ORN'}</b><span>{t('Includes 3 days of food')}</span></li>
+        <li><b>{view ? format('{0} ORN a day', view.prices.meal) : format('{0} ORN a day', '1')}</b><span>{t('Feed it once a day to chat that day')}</span></li>
         <li><b>{t('Never dies')}</b><span>{t('Without food it just gets sleepy, until you come back')}</span></li>
       </ul>
       {#if shut}

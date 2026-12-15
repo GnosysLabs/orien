@@ -43,7 +43,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   // Your own Orien. ?pet=egg shows adopting (free in the preview), ?pet=hungry an unfed day.
   const petMode = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('pet') ?? '';
   const pet: PetState = { pay_to: null, free: true, wallets: [], waiting: null,
-    prices: { adopt: '30', meal: '3', packs: [{ meals: 1, orn: '3' }, { meals: 7, orn: '21' }, { meals: 30, orn: '90' }] }, pet: null };
+    prices: { adopt: '10', meal: '1', packs: [{ meals: 1, orn: '1' }, { meals: 7, orn: '7' }, { meals: 30, orn: '30' }] }, pet: null };
   let petLog: PetMessage[] = [];
   const said = (mine: boolean, body: string, minutes = 0, kind: 'text' | 'note' = 'text'): PetMessage =>
     ({ id: ++next, mine, body, kind, at: now - minutes * 60 });

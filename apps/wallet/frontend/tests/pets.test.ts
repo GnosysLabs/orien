@@ -32,15 +32,15 @@ test('your Orien sits right under the group chat, or its egg until you adopt one
 
 test('ORN for an Orien goes only to the official Orien Pets wallet', () => {
   const state: PetState = { pet: null, pay_to: 'f'.repeat(64), free: false, wallets: [], waiting: null,
-    prices: { adopt: '30', meal: '3', packs: [] } };
+    prices: { adopt: '10', meal: '1', packs: [] } };
   // Until Orien Pets is in official.json, nothing can be paid at all.
-  if (!PETS_WALLET) assert.equal(payIssue(state, undefined, 30), 'Adopting isn’t open yet. Try again soon.');
-  else assert.match(payIssue(state, undefined, 30) ?? '', /isn’t Orien Pets/);
-  const order = { id: 1, kind: 'adopt', meals: 3, from: 'a'.repeat(64), seq: 7, pay_to: 'b'.repeat(64), amount: 1, orn: '30',
+  if (!PETS_WALLET) assert.equal(payIssue(state, undefined, 10), 'Adopting isn’t open yet. Try again soon.');
+  else assert.match(payIssue(state, undefined, 10) ?? '', /isn’t Orien Pets/);
+  const order = { id: 1, kind: 'adopt', meals: 3, from: 'a'.repeat(64), seq: 7, pay_to: 'b'.repeat(64), amount: 1, orn: '10',
     status: 'waiting', paid: null, created: 0, expires: 0, refund: null } as const;
-  const review = { to: 'b'.repeat(64), amount: '30', fee: '0.03', sequence: '7', balance: '100', resume: null };
-  assert(matches({ order, owner: 'a'.repeat(64), review, total: '30.03' }, { to: review.to, amount: '30', fee: '0.03', reference: 'a'.repeat(64) + '/7' }));
-  assert(!matches({ order, owner: 'a'.repeat(64), review, total: '30.03' }, { to: review.to, amount: '30', fee: '0.03', reference: 'a'.repeat(64) + '/8' }));
+  const review = { to: 'b'.repeat(64), amount: '10', fee: '0.03', sequence: '7', balance: '100', resume: null };
+  assert(matches({ order, owner: 'a'.repeat(64), review, total: '10.03' }, { to: review.to, amount: '10', fee: '0.03', reference: 'a'.repeat(64) + '/7' }));
+  assert(!matches({ order, owner: 'a'.repeat(64), review, total: '10.03' }, { to: review.to, amount: '10', fee: '0.03', reference: 'a'.repeat(64) + '/8' }));
 });
 
 // The Market writes an Orien's temperaments, interests and unfed-morning
