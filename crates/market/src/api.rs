@@ -93,6 +93,8 @@ pub struct App {
     max_order_lamports: u64,
     /// Who translates the group chat into readers' languages.
     translator: Arc<crate::translate::Translator>,
+    /// Who Oriens think with.
+    pets_brain: Arc<crate::pets::Brain>,
     /// For tests: lookups made after a take is stored fail.
     fail_after_take: std::sync::atomic::AtomicBool,
 }
@@ -159,6 +161,7 @@ impl App {
             book_chain: None,
             max_order_lamports: crate::orders::DEFAULT_MAX_ORDER_LAMPORTS,
             translator: Arc::new(crate::translate::Translator::Off),
+            pets_brain: Arc::new(crate::pets::Brain::Off),
             fail_after_take: std::sync::atomic::AtomicBool::new(false),
         })
     }
@@ -211,6 +214,16 @@ impl App {
 
     pub(crate) fn translator(&self) -> Arc<crate::translate::Translator> {
         self.translator.clone()
+    }
+
+    /// Who Oriens think with (see pets.rs).
+    pub fn with_pets_brain(mut self, brain: crate::pets::Brain) -> App {
+        self.pets_brain = Arc::new(brain);
+        self
+    }
+
+    pub(crate) fn pets_brain(&self) -> Arc<crate::pets::Brain> {
+        self.pets_brain.clone()
     }
 
     pub fn with_support(mut self, url: Option<String>) -> App {
@@ -633,6 +646,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::groups::routes())
         .merge(crate::envelopes::routes())
         .merge(crate::translate::routes())
+        .merge(crate::pets::routes())
         .merge(crate::app_reports::routes())
         .merge(crate::articles::routes())
         .merge(crate::rigs::routes())

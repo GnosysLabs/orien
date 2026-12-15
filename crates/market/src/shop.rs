@@ -416,6 +416,8 @@ impl Store {
     fn shop_gift_refusal(&self, account: i64, owner: i64) -> Result<Option<&'static str>> {
         Ok(if self.room_bot_id()? == Some(owner) {
             Some("OrienBot doesn't take gifts")
+        } else if self.pet_of_account(owner)?.is_some() {
+            Some("Oriens don't take gifts")
         } else if self.is_suspended(owner)? {
             Some("that account can't take gifts right now")
         } else if self.account(owner)?.is_none() {
@@ -943,7 +945,12 @@ pub(crate) fn settle(app: &App, wallet: &orien_ledger::AccountId) -> Result<()> 
 /// each other on the network; only an overpayment's change could be.
 pub(crate) fn refund_round(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::AccountId) -> Result<()> {
     let unpaid = app.store().shop_refunds_unpaid()?;
-    let book = crate::rays::Book { what: "shop refund", paid: Store::shop_refund_paid, tried: Store::shop_refund_tried };
+    let book = crate::rays::Book {
+        what: "shop refund",
+        paid: Store::shop_refund_paid,
+        tried: Store::shop_refund_tried,
+        sequences: Store::rays_sequences,
+    };
     crate::rays::pay_owed(app, payer, from, unpaid, &book)
 }
 

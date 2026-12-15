@@ -885,6 +885,7 @@ pub(crate) async fn dashboard(app: &App) -> Result<Value, Failure> {
     };
     board["wallet"] = json!(wallet);
     board["shop"] = app.store().shop_board()?;
+    board["pets"] = app.store().pets_board()?;
     board["balance"] = json!(balance.map(orn));
     Ok(board)
 }
@@ -920,11 +921,13 @@ pub(crate) struct Book<'a> {
     pub what: &'a str,
     pub paid: fn(&Store, i64, u64) -> Result<()>,
     pub tried: fn(&Store, i64, &str) -> Result<()>,
+    /// The paying wallet's payment numbers already matched to something.
+    pub sequences: fn(&Store) -> Result<std::collections::HashSet<u64>>,
 }
 
 fn pay_round(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::AccountId) -> Result<()> {
     let unpaid = app.store().rays_unpaid()?;
-    let book = Book { what: "payout", paid: Store::rays_paid, tried: Store::rays_tried };
+    let book = Book { what: "payout", paid: Store::rays_paid, tried: Store::rays_tried, sequences: Store::rays_sequences };
     pay_owed(app, payer, from, unpaid, &book)
 }
 
@@ -935,7 +938,7 @@ pub(crate) fn pay_owed(app: &App, payer: &crate::earn::Payer, from: &orien_ledge
         return Ok(());
     }
     let network = app.payments();
-    let mut used = app.store().rays_sequences()?;
+    let mut used = (book.sequences)(&app.store())?;
     let mut resumed_epoch = None;
     let mut pending = std::collections::HashSet::new();
     for (id, wallet, amount, epoch, tried, outcome) in unpaid {
@@ -969,16 +972,16 @@ pub(crate) fn pay_owed(app: &App, payer: &crate::earn::Payer, from: &orien_ledge
             PayoutAction::Send => {}
         }
         let spendable = network.spendable(from)?;
-        ensure!(spendable >= amount + network.payment_fee(amount), "the Rays wallet is out of ORN");
+        ensure!(spendable >= amount + network.payment_fee(amount), "the paying wallet is out of ORN");
         (book.tried)(&app.store(), id, "failed")?;
         let text = orn(amount);
         match payer.run(&["send", "--to", &wallet, "--amount", &text]) {
             Ok(_) => {
                 (book.tried)(&app.store(), id, "sent")?;
-                println!("rays: sent {text} ORN for {} {id}", book.what);
+                println!("sent {text} ORN for {} {id}", book.what);
             }
             Err(error) => {
-                eprintln!("rays: paying {} {id} failed: {error:#}", book.what);
+                eprintln!("paying {} {id} failed: {error:#}", book.what);
                 return Ok(());
             }
         }

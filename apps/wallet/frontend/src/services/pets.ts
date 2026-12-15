@@ -1,0 +1,28 @@
+import type { Mood, Stage } from '../features/pets/orien.ts';
+
+// An Orien: the AI pet adopted in Messages. The Market keeps it; these are
+// the shapes it sends.
+
+export type PetMessage = { id: number; mine: boolean; body: string; kind: 'text' | 'note'; at: number };
+export type PetFace = { seed: number; stage: Stage; owner?: string | null };
+/** The light view in the Messages list. */
+export type PetSummary = { name: string | null; seed: number; stage: Stage; mood: Mood; last: PetMessage | null; unread: boolean };
+export type Pet = PetSummary & {
+  account: number | null; traits: string[]; likes: string[]; next: { stage: Stage; days: number } | null;
+  fed_days: number; meals: number; fed_today: boolean; can_feed: boolean; full: boolean; chat: boolean; dozing: boolean;
+  hatched: number; facts: { id: number; fact: string }[]; said: number; limit: number;
+};
+export type PetOrder = {
+  id: number; kind: 'adopt' | 'food'; meals: number; from: string; seq: number; pay_to: string | null; amount: number;
+  orn: string; status: 'waiting' | 'done' | 'refunded' | 'expired' | string; paid: string | null; created: number; expires: number;
+  refund: { orn: string; sent: boolean } | null;
+};
+export type PetState = {
+  pet: Pet | null; pay_to: string | null; free: boolean; wallets: string[];
+  prices: { adopt: string; meal: string; packs: { meals: number; orn: string }[] };
+  waiting: PetOrder | null;
+};
+export type PetSaid = { messages: PetMessage[]; state: PetState };
+
+/** The owner's clock: minutes behind UTC, as the Market counts days by it. */
+export const zone = () => new Date().getTimezoneOffset();

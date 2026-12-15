@@ -617,6 +617,9 @@ impl Store {
         people.truncate(PEOPLE);
         for person in &mut people {
             self.dress(person)?;
+            if let Some(face) = person["id"].as_i64().map(|id| self.pet_face(id)).transpose()?.flatten() {
+                person["pet"] = face;
+            }
         }
         Ok(people)
     }
@@ -935,6 +938,10 @@ impl Store {
             let mut who = json!({ "id": author, "name": name, "picture": picture, "verified": verified, "badges": badges, "look": look });
             if Some(author) == bot {
                 who["bot"] = json!(true);
+            }
+            // An Orien: the apps draw its face from its seed.
+            if let Some(face) = self.pet_face(author)? {
+                who["pet"] = face;
             }
             // Only moderators see who is banned.
             if moderator && banned {
@@ -1306,6 +1313,8 @@ async fn send_once(app: Arc<App>, author: i64, given: NewMessage) -> Result<Resp
     }
     // Named Orien's bot, or answered it: it answers in a moment.
     let bot = crate::room_bot::asked(&app, author, id, &sent.named, given.reply_to);
+    // Named an Orien, or answered one: on a day it was fed, it answers.
+    crate::pets::room_asked(&app, author, id, &sent.named, given.reply_to);
     Ok(Json(json!({ "id": id, "bot": bot })).into_response())
 }
 

@@ -13,6 +13,7 @@
   import Chats from './Chats.svelte';
   import Conversation from './Conversation.svelte';
   import Options from './Options.svelte';
+  import Pet from '../pets/Pet.svelte';
   import { phone } from '../../platform.ts';
   import HoverCard from '../community/HoverCard.svelte';
   import Dialog from '../community/Dialog.svelte';
@@ -68,7 +69,7 @@
   let translations = $state<Record<string, string | null>>({});
   const narrow = $derived(width <= 700);
   const drafts = $derived(mailbox.drafts);
-  const items = $derived(inbox ? rows(inbox, t('Orien Group Chat')) : []);
+  const items = $derived(inbox ? rows(inbox, t('Orien Group Chat'), t('Adopt an Orien')) : []);
   const key = $derived(selected ? chatKey(selected.chat) : '');
   const active = $derived(items.find(row => chatKey(row.chat) === key) ?? selected);
   const viewer = $derived(inbox?.me ?? null);
@@ -233,7 +234,7 @@
   }
 
   async function loadThread(older = false, changedId?: number) {
-    if (!client || !selected || selected.chat.kind === 'person') return;
+    if (!client || !selected || selected.chat.kind === 'person' || selected.chat.kind === 'pet') return;
     const before = older ? page?.messages[0]?.id : undefined;
     if (older && (loading || loadingOlder || !before || !page?.more || selected.chat.kind === 'direct')) return;
     if (older) olderFailed = false;
@@ -289,7 +290,7 @@
     page = undefined;
     if (!row) return;
     drafts[key] ??= { body: '' };
-    if (row.chat.kind === 'person') page = { messages: [] };
+    if (row.chat.kind === 'person' || row.chat.kind === 'pet') page = { messages: [] };
     else {
       page = cache.get(key) ?? (key === 'room' ? inbox?.room : undefined);
       if (key === 'room') markSeen();
@@ -515,7 +516,9 @@
           signIn={manageWallets}
           create={inbox.groupsOff ? undefined : () => panel = { kind: 'create' }}/>
       {/if}
-      {#if active && page}
+      {#if active?.chat.kind === 'pet'}
+        <Pet {act} {narrow} back={() => choose()} closed={!!inbox.petsOff} changed={() => void refresh(false)}/>
+      {:else if active && page}
         {#key key}
           <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} you={inbox.room.you} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
             thinking={key === 'room' && !!botWait} translated={threadTranslation} {send} {narrow} back={() => choose()}

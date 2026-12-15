@@ -153,6 +153,15 @@ struct Args {
     /// Where `orien` keeps the wheel wallet's files (default: beside it).
     #[arg(long)]
     wheel_home: Option<PathBuf>,
+    /// The Orien Pets wallet file, which adopting and food are paid into
+    /// and which passes that ORN on to the wheel, Rays and referral wallets.
+    /// Needs --orien. Without it, Oriens can't be adopted (but for the free
+    /// shop accounts).
+    #[arg(long)]
+    pets_wallet: Option<PathBuf>,
+    /// Where `orien` keeps the Pets wallet's files (default: beside it).
+    #[arg(long)]
+    pets_home: Option<PathBuf>,
     /// The Orien Red Envelope wallet file, which holds envelopes and pays
     /// out their shares and refunds. Needs --orien.
     #[arg(long)]
@@ -373,10 +382,12 @@ async fn main() -> Result<()> {
         None => Mailer::log_only(),
     };
     let mut translator = orien_market::translate::Translator::Off;
+    let mut pets_brain = orien_market::pets::Brain::Off;
     let screener = match &args.openrouter_key {
         Some(path) => {
             let key = std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
             translator = orien_market::translate::Translator::OpenRouter(key.trim().to_string());
+            pets_brain = orien_market::pets::Brain::OpenRouter(key.trim().to_string());
             Screener::openrouter(key.trim().to_string())
         }
         None if secure => anyhow::bail!("a live marketplace needs --openrouter-key to check listings"),
@@ -402,6 +413,7 @@ async fn main() -> Result<()> {
     .with_alerts(args.alerts.clone())
     .with_support(Some(args.support.clone()))
     .with_translator(translator)
+    .with_pets_brain(pets_brain)
     .with_klipy_key(match &args.klipy_key {
         Some(path) => std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?.trim().to_string(),
         None => String::new(),
@@ -512,6 +524,14 @@ async fn main() -> Result<()> {
         std::fs::create_dir_all(&home)?;
         let payer = orien_market::earn::Payer { program: program.clone(), wallet: wallet.clone(), genesis: args.genesis.clone(), home };
         orien_market::wheel::watch(app.clone(), payer);
+    }
+    orien_market::pets::watch_notes(app.clone());
+    if let Some(wallet) = &args.pets_wallet {
+        let Some(program) = &args.orien else { anyhow::bail!("--pets-wallet needs --orien: it pays with it") };
+        let home = args.pets_home.clone().unwrap_or_else(|| wallet.with_file_name("orien-pets-home"));
+        std::fs::create_dir_all(&home).with_context(|| format!("cannot make {}", home.display()))?;
+        let payer = orien_market::earn::Payer { program: program.clone(), wallet: wallet.clone(), genesis: args.genesis.clone(), home };
+        orien_market::pets::watch(app.clone(), payer);
     }
     if let Some(wallet) = &args.envelope_wallet {
         let Some(program) = &args.orien else { anyhow::bail!("--envelope-wallet needs --orien: it pays with it") };

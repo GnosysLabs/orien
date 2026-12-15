@@ -1,0 +1,470 @@
+<script lang="ts">
+  // Your Orien, the AI pet that lives under the group chat in Messages: the
+  // egg and adopting, hatching and naming, then the chat itself, with what
+  // it remembers about you and its pantry beside it on wide windows.
+  import { onMount, tick } from 'svelte';
+  import Back from '@lucide/svelte/icons/chevron-left';
+  import Info from '@lucide/svelte/icons/panel-right';
+  import Up from '@lucide/svelte/icons/arrow-up';
+  import X from '@lucide/svelte/icons/x';
+  import { display } from '../../preferences.svelte.ts';
+  import type { Label } from '../../labels.ts';
+  import { submitOnEnter, type Act } from '../../services/messages.ts';
+  import { zone, type Pet, type PetMessage, type PetState } from '../../services/pets.ts';
+  import { problem } from '../messages/model.ts';
+  import Orien from './Orien.svelte';
+  import PetPay from './PetPay.svelte';
+
+  let { act, narrow, back, changed, closed = false }: {
+    act: Act; narrow: boolean; back: () => void; changed: () => void; closed?: boolean;
+  } = $props();
+  const { t, tr, format, settings } = display();
+  const lang = () => settings.language;
+
+  let view = $state.raw<PetState>();
+  let shut = $state(false);
+  let messages = $state.raw<PetMessage[]>([]);
+  let more = $state(false);
+  let issue = $state('');
+  let draft = $state('');
+  let typing = $state(false);
+  let busy = $state(false);
+  let naming = $state('');
+  let hatching = $state<string>();
+  let eating = $state(false);
+  let paying = $state<{ item: 'adopt' | 'food'; meals: number }>();
+  let forgetting = $state(false);
+  let showing = $state(false);
+  let width = $state(900);
+  let log = $state<HTMLDivElement>();
+  let input = $state<HTMLTextAreaElement>();
+  let disposed = false;
+
+  const pet = $derived(view?.pet ?? null);
+  const wide = $derived(width >= 760);
+  const said = (key: string) => t(key as Label);
+  const day = $derived(new Intl.DateTimeFormat(settings.language, { weekday: 'long', month: 'short', day: 'numeric' }));
+  const clock = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
+  const count = $derived(Array.from(draft.trim()).length);
+  const ready = $derived(!!pet?.chat && !typing && count > 0 && count <= 500 && !busy);
+
+  function fail(error: unknown) {
+    if (disposed) return;
+    issue = typeof error === 'string' && /\s/.test(error) ? error : problem(error);
+  }
+
+  async function load(open = true) {
+    try {
+      const next = await act({ kind: 'pet', tz: zone(), open, lang: lang() });
+      if (disposed) return;
+      const before = view;
+      view = next;
+      shut = false;
+      // An egg paid for while this was open hatches in front of you.
+      if (next.pet && before && !before.pet) void hatch();
+      if (next.pet?.name && (next.pet.last?.id ?? 0) > (messages.at(-1)?.id ?? 0)) await history();
+      if (open) changed();
+    } catch (error) {
+      if (error === 'not-found' || error === 'pet-closed') shut = true;
+      else fail(error);
+    }
+  }
+
+  async function history(before?: number) {
+    const page = await act({ kind: 'pethistory', before });
+    if (disposed) return;
+    messages = before ? [...page.messages.filter((m: PetMessage) => m.id < before), ...messages] : page.messages;
+    more = page.more;
+    if (!before) void tick().then(bottom);
+  }
+
+  function bottom() { log?.scrollTo({ top: log.scrollHeight }); }
+
+  async function hatch() {
+    for (const [stage, ms] of [['w1', 900], ['w2', 900], ['w3', 700], ['pop', 340]] as const) {
+      hatching = stage;
+      await new Promise(next => setTimeout(next, ms));
+      if (disposed) return;
+    }
+    hatching = 'born';
+    await new Promise(next => setTimeout(next, 600));
+    hatching = undefined;
+  }
+
+  function adopted(next: PetState) {
+    paying = undefined;
+    const fresh = !view?.pet && !!next.pet;
+    view = next;
+    if (fresh) void hatch();
+    changed();
+  }
+
+  async function give() {
+    const chosen = naming.trim().replace(/^@/, '');
+    if (busy || !/^[A-Za-z0-9_]{3,20}$/.test(chosen)) { issue = problem('name-shape'); return; }
+    busy = true;
+    issue = '';
+    try {
+      const answer = await act({ kind: 'petname', name: chosen, tz: zone(), lang: lang() });
+      view = answer.state;
+      messages = [...messages, ...answer.messages];
+      changed();
+      void tick().then(() => { bottom(); input?.focus(); });
+    } catch (error) { fail(error); }
+    finally { busy = false; }
+  }
+
+  async function feed() {
+    if (busy || !pet?.can_feed) return;
+    busy = true;
+    issue = '';
+    eating = true;
+    setTimeout(() => eating = false, 2200);
+    try {
+      typing = true;
+      const answer = await act({ kind: 'petfeed', tz: zone(), lang: lang() });
+      view = answer.state;
+      messages = [...messages, ...answer.messages];
+      changed();
+      void tick().then(() => { bottom(); input?.focus(); });
+    } catch (error) { fail(error); void load(false); }
+    finally { busy = false; typing = false; }
+  }
+
+  async function say() {
+    const body = draft.trim();
+    if (!ready) return;
+    issue = '';
+    const mine: PetMessage = { id: Number.MAX_SAFE_INTEGER, mine: true, body, kind: 'text', at: Math.floor(Date.now() / 1000) };
+    messages = [...messages, mine];
+    draft = '';
+    typing = true;
+    void tick().then(bottom);
+    try {
+      const answer = await act({ kind: 'petsay', body, tz: zone(), lang: lang() });
+      if (disposed) return;
+      messages = [...messages.filter(m => m !== mine), ...answer.messages];
+      view = answer.state;
+      if (answer.messages.length < 2) issue = format('{0} didn’t answer this time. Try again in a moment.', pet?.name ?? '');
+      changed();
+    } catch (error) {
+      if (disposed) return;
+      messages = messages.filter(m => m !== mine);
+      if (error === 'unconfirmed') { await history().catch(() => {}); }
+      else if (!draft) draft = body;
+      fail(error);
+      void load(false);
+    } finally {
+      typing = false;
+      void tick().then(() => { bottom(); input?.focus(); });
+    }
+  }
+
+  async function forget(id?: number) {
+    if (busy) return;
+    busy = true;
+    try { view = await act({ kind: 'petforget', id }); forgetting = false; }
+    catch (error) { fail(error); }
+    finally { busy = false; }
+  }
+
+  function key(event: KeyboardEvent) {
+    if (submitOnEnter(event)) { event.preventDefault(); void say(); }
+  }
+
+  onMount(() => {
+    if (closed) shut = true;
+    void load();
+    // Notes come in the morning, and its mood changes at midnight.
+    const timer = setInterval(() => { if (!document.hidden && !typing && !busy) void load(); }, 30_000);
+    return () => { disposed = true; clearInterval(timer); };
+  });
+
+  const moods: Record<string, Label> = {
+    fed: 'Happy, fed today', hungry: 'Hungry', missed: 'Hungry, missed you yesterday', sleepy: 'Sleepy without food', asleep: 'Asleep until fed',
+  };
+  function grows(p: Pet) {
+    if (!p.next) return t('Fully grown');
+    return p.next.days === 1 ? format('{0} after 1 more fed day', said(p.next.stage)) : format('{0} after {1} more fed days', said(p.next.stage), p.next.days);
+  }
+  function stamp(m: PetMessage, prior?: PetMessage) {
+    const date = new Date(m.at * 1000);
+    return !prior || new Date(prior.at * 1000).toDateString() !== date.toDateString() ? day.format(date) : '';
+  }
+</script>
+
+{#snippet face(size = 30)}
+  {#if pet}<Orien seed={pet.seed} stage={pet.stage} mood={pet.mood} close {size}/>{:else}<Orien {size} egg="still"/>{/if}
+{/snippet}
+
+{#snippet panel(p: Pet)}
+  <aside class:sheet={!wide}>
+    <div class="portrait">
+      <Orien seed={p.seed} stage={p.stage} mood={eating ? 'fed' : p.mood} eat={eating} hop={eating} size={wide ? 190 : 210} label={p.name ?? undefined}/>
+      <h2>{p.name}</h2>
+      <small>{format('{0} Orien · day {1}', said(p.stage), p.fed_days)}</small>
+    </div>
+    <dl>
+      <div><dt>{t('Mood')}</dt><dd>{t(moods[p.mood] ?? 'Hungry')}</dd></div>
+      <div><dt>{t('Grows')}</dt><dd>{grows(p)}</dd></div>
+      <div><dt>{t('Pantry')}</dt><dd>{p.meals === 1 ? t('1 day of food') : format('{0} days of food', p.meals)}</dd></div>
+      <div><dt>{t('Personality')}</dt><dd>{p.traits.map(said).join(', ')}</dd></div>
+      <div><dt>{t('Into')}</dt><dd>{p.likes.map(said).join(', ')}</dd></div>
+    </dl>
+    <div class="food">
+      <h3>{t('Buy food')}</h3>
+      <div class="packs">
+        {#each view?.prices.packs ?? [] as pack (pack.meals)}
+          <button disabled={busy || p.meals + pack.meals > 400} onclick={() => paying = { item: 'food', meals: pack.meals }}>
+            <b>{pack.meals === 1 ? t('1 day of food') : format('{0} days of food', pack.meals)}</b><small>{view?.free ? t('Free') : format('{0} ORN', pack.orn)}</small>
+          </button>
+        {/each}
+      </div>
+    </div>
+    <div class="memory">
+      <h3>{format('What {0} remembers', p.name ?? '')}<small>{p.facts.length}</small></h3>
+      {#if p.facts.length}
+        <ul>
+          {#each p.facts as fact (fact.id)}
+            <li><span dir="auto">{fact.fact}</span>
+              <button class="icon" disabled={busy} aria-label={t('Forget this')} title={t('Forget this')} onclick={() => forget(fact.id)}><X size={13}/></button></li>
+          {/each}
+        </ul>
+        {#if forgetting}
+          <p class="confirm">{format('{0} forgets everything about you and your chats so far. This can’t be undone.', p.name ?? '')}
+            <button class="action danger" disabled={busy} onclick={() => forget()}>{t('Forget everything')}</button>
+            <button class="action" onclick={() => forgetting = false}>{t('Cancel')}</button></p>
+        {:else}
+          <button class="action quiet" onclick={() => forgetting = true}>{t('Forget everything')}</button>
+        {/if}
+      {:else}
+        <p class="none">{t('Nothing yet. Tell it about yourself and it remembers.')}</p>
+      {/if}
+    </div>
+    <p class="fine">{t('Oriens are AI. Chats stay between you and your Orien, and only what it remembers is kept. It never shares them in the group chat.')}</p>
+  </aside>
+{/snippet}
+
+<section class="pet" bind:clientWidth={width}>
+  <div class="heading">
+    {#if narrow}<button class="icon" aria-label={t('Back')} onclick={back}><Back size={17}/></button>{/if}
+    <div class="who">
+      <span class="avatar">{@render face(34)}</span>
+      <span>
+        <strong>{pet?.name ?? t('Adopt an Orien')}</strong>
+        <small>{pet?.name ? said(pet.stage) + ' · ' + t(moods[pet.mood] ?? 'Hungry') : t('Your own AI friend')}</small>
+      </span>
+    </div>
+    {#if pet?.name && !wide}
+      <button class="icon" aria-pressed={showing} aria-label={t('About your Orien')} title={t('About your Orien')} onclick={() => showing = !showing}><Info size={17}/></button>
+    {/if}
+  </div>
+
+  {#if !view && !shut}
+    <div class="center"><p class="dim">{t(issue ? 'Not available' : 'Loading…')}</p>
+      {#if issue}<p class="dim">{tr(issue)}</p><button class="action" onclick={() => { issue = ''; void load(); }}>{t('Try again')}</button>{/if}</div>
+  {:else if shut || !pet}
+    <!-- The egg, before adopting. -->
+    <div class="center adopt">
+      <Orien size={170} egg={view?.waiting ? 'w1' : 'idle'}/>
+      <h2>{t('Adopt an Orien')}</h2>
+      <p class="lead">{t('A little friend that lives in your Messages. It hatches with its own look and personality, gets to know you, and remembers what you tell it.')}</p>
+      <ul class="facts">
+        <li><b>{view ? format('{0} ORN', view.prices.adopt) : '30 ORN'}</b><span>{t('Includes 3 days of food')}</span></li>
+        <li><b>{view ? format('{0} ORN a day', view.prices.meal) : format('{0} ORN a day', '3')}</b><span>{t('Feed it once a day to chat that day')}</span></li>
+        <li><b>{t('Never dies')}</b><span>{t('Without food it just gets sleepy, until you come back')}</span></li>
+      </ul>
+      {#if shut}
+        <p class="dim">{t('Adopting opens soon.')}</p>
+      {:else if view?.waiting}
+        <p class="status" role="status"><span class="pulse" aria-hidden="true"></span>{t('Waiting for the network to show your payment. Usually under a minute; it counts even if you close this.')}</p>
+      {:else if view}
+        <button class="action primary big" onclick={() => paying = { item: 'adopt', meals: 3 }}>
+          {view.free ? t('Adopt an Orien') : format('Adopt for {0} ORN', view.prices.adopt)}</button>
+      {/if}
+      {#if issue}<p class="alert" role="alert">{tr(issue)}</p>{/if}
+    </div>
+  {:else if hatching || !pet.name}
+    <!-- Hatching, then its name. -->
+    <div class="center hatch">
+      {#if hatching && hatching !== 'born'}
+        <Orien size={170} egg={hatching}/>
+        <h2>{t('Hatching…')}</h2>
+      {:else}
+        <span class="born"><Orien seed={pet.seed} stage={pet.stage} mood="fed" size={210}/></span>
+        <h2>{t('It hatched!')}</h2>
+        <p class="lead">{t('Give it a name nobody else has. People can @mention it in the group chat.')}</p>
+        <form class="name" onsubmit={event => { event.preventDefault(); void give(); }}>
+          <span>@</span>
+          <input bind:value={naming} maxlength="21" autocomplete="off" spellcheck="false" aria-label={t('Name')} placeholder={t('Name')}/>
+          <button class="action primary" disabled={busy || naming.trim().length < 3}>{t('Name it')}</button>
+        </form>
+        {#if issue}<p class="alert" role="alert">{tr(issue)}</p>{/if}
+      {/if}
+    </div>
+  {:else}
+    <div class="body" class:wide>
+      {#if !wide && showing}
+        {@render panel(pet)}
+      {:else}
+        <div class="chat">
+          <div class="transcript" bind:this={log} role="log" aria-label={pet.name}>
+            {#if more}<button class="action older" onclick={() => history(messages[0]?.id).catch(fail)}>{t('Show more')}</button>{/if}
+            {#each messages as message, i (message.id)}
+              {@const prior = messages[i - 1]}
+              {@const date = stamp(message, prior)}
+              {@const same = !date && prior && prior.mine === message.mine && message.at - prior.at < 180}
+              {#if date}<div class="day">{date}</div>{/if}
+              <article class:own={message.mine} class:same>
+                {#if !message.mine}<span class="face">{#if !same}{@render face(28)}{/if}</span>{/if}
+                <div class="bubble" dir="auto">{message.kind === 'note' ? said(message.body) : message.body}<time>{clock.format(new Date(message.at * 1000))}</time></div>
+              </article>
+            {:else}
+              <div class="dim empty">{t('Say hi.')}</div>
+            {/each}
+            {#if typing}
+              <article class="typing"><span class="face">{@render face(28)}</span><div class="bubble"><i></i><i></i><i></i></div></article>
+            {/if}
+          </div>
+          <footer>
+            {#if issue}<p class="alert" role="alert">{tr(issue)} <button class="action" onclick={() => issue = ''}>{t('Close')}</button></p>{/if}
+            {#if pet.chat && pet.dozing}
+              <p class="bar">{t('Every Orien is napping until 00:00 UTC after a very busy day.')}</p>
+            {:else if pet.chat && pet.said >= pet.limit}
+              <p class="bar">{t('Your Orien needs a break. Talk again tomorrow.')}</p>
+            {:else if pet.chat}
+              <div class="editor">
+                <textarea bind:this={input} bind:value={draft} rows="1" aria-label={t('Message')} placeholder={format('Message {0}', pet.name)}
+                  onkeydown={key}></textarea>
+                {#if count > 400}<small class:over={count > 500}>{count}/500</small>{/if}
+                <button class="send" aria-label={t('Send')} title={t('Send') + ' (↵)'} disabled={!ready}
+                  onpointerdown={event => event.preventDefault()} onclick={say}><Up size={17}/></button>
+              </div>
+            {:else}
+              <div class="feedbar">
+                <span>{pet.meals ? format('{0} hasn’t eaten today. Feed it to chat.', pet.name)
+                  : format('{0} hasn’t eaten today, and the pantry is empty.', pet.name)}</span>
+                {#if pet.can_feed}
+                  <button class="action primary" disabled={busy} onclick={feed}>{format('Feed {0}', pet.name)}</button>
+                {:else if pet.full}
+                  <span class="dim">{t('It only just ate. Try again a bit later.')}</span>
+                {:else}
+                  <button class="action primary" disabled={busy} onclick={() => paying = { item: 'food', meals: 7 }}>{t('Buy food')}</button>
+                {/if}
+              </div>
+            {/if}
+          </footer>
+        </div>
+        {#if wide}{@render panel(pet)}{/if}
+      {/if}
+    </div>
+  {/if}
+</section>
+
+{#if paying && view}
+  <PetPay item={paying.item} meals={paying.meals} offer={view} {act} close={() => paying = undefined} done={adopted}/>
+{/if}
+
+<style>
+  section { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .heading, .who { display: flex; gap: 10px; align-items: center; }
+  .heading { padding: 0 22px; min-height: 65px; border-bottom: 1px solid var(--stroke); }
+  .who { flex: 1; min-width: 0; }
+  .who > span:last-child { min-width: 0; }
+  .avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--selected); overflow: hidden; flex: none; }
+  .who strong, .who small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who strong { font-size: 14px; letter-spacing: -.018em; font-weight: 550; }
+  small, .dim { font-size: 11.5px; color: var(--dim); }
+  .center { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; padding: 30px clamp(22px, 4vw, 56px); text-align: center; }
+  .center h2 { font-size: 22px; font-weight: 600; letter-spacing: -.03em; margin: 4px 0 0; }
+  .lead { max-width: 430px; color: var(--quiet); font-size: 13.5px; line-height: 1.55; margin: 0; }
+  /* Three facts in a column of hairlines, edge to edge across it. */
+  .facts { list-style: none; margin: 8px 0 6px; padding: 0; width: min(430px, 100%); border-top: 1px solid var(--divider); }
+  .facts li { display: flex; align-items: baseline; gap: 14px; padding: 11px 2px; border-bottom: 1px solid var(--divider); text-align: left; font-size: 13px; }
+  .facts b { flex: none; width: 112px; font-weight: 600; }
+  .facts span { color: var(--quiet); }
+  .big { min-height: 40px; padding: 0 22px; font-size: 14px; }
+  .alert, .status { max-width: 430px; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke);
+    line-height: 1.5; color: var(--ink); font-size: 12.5px; text-align: left; }
+  .status { display: flex; gap: 10px; align-items: flex-start; }
+  .pulse { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--accent); animation: breathe 1.2s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .35; } }
+  .born { animation: born .6s cubic-bezier(.3, 1.5, .5, 1); }
+  @keyframes born { from { transform: scale(.2); opacity: 0; } }
+  .name { display: flex; align-items: center; gap: 6px; width: min(360px, 100%); padding: 5px 5px 5px 14px; border: 1px solid var(--stroke);
+    border-radius: 12px; background: var(--panel); }
+  .name:focus-within { border-color: var(--accent); }
+  .name > span { color: var(--dim); font-size: 14px; }
+  .name input { flex: 1; min-width: 0; font-size: 14px; color: var(--ink); outline: none; }
+  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+  .body.wide { grid-template-columns: minmax(0, 1fr) clamp(270px, 28%, 330px); }
+  .chat { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .transcript { flex: 1; min-height: 0; overflow: auto; padding: 0 clamp(18px, 2.2vw, 46px) 10px; }
+  .older { display: block; margin: 14px auto 0; }
+  .day { display: flex; gap: 10px; align-items: center; justify-content: center; font-size: 11.5px; color: var(--dim); margin: 20px 0 12px; }
+  .day::before, .day::after { content: ''; height: 1px; background: var(--divider); flex: 1; }
+  .empty { text-align: center; margin: 40px 0; }
+  article { display: flex; gap: 9px; align-items: flex-start; margin-top: 15px; }
+  article.same { margin-top: 4px; }
+  .face { width: 28px; height: 28px; flex: none; display: grid; place-items: center; }
+  .bubble { max-width: min(76%, 640px); background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px; font-size: 13.5px;
+    line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+  .own { flex-direction: row-reverse; }
+  .own .bubble { border-radius: 15px 5px 15px 15px; background: var(--selected); position: relative; isolation: isolate; }
+  .own .bubble::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }
+  time { display: inline-block; margin-left: 9px; font-size: 10.5px; color: var(--dim); white-space: nowrap; }
+  .typing .bubble { display: flex; gap: 4px; padding: 14px 14px; }
+  .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); animation: dot 1.2s ease-in-out infinite; }
+  .typing i:nth-child(2) { animation-delay: .15s; }
+  .typing i:nth-child(3) { animation-delay: .3s; }
+  @keyframes dot { 30% { transform: translateY(-4px); opacity: .5; } }
+  footer { padding: 14px 20px 18px; }
+  footer .alert { margin: 0 auto 9px; text-align: center; max-width: none; }
+  .bar { color: var(--dim); font-size: 12.5px; text-align: center; margin: 4px 0; }
+  .editor { display: flex; align-items: end; gap: 7px; padding: 8px 9px 8px 14px; background: var(--panel); border: 1px solid var(--stroke); border-radius: 13px; }
+  .editor:focus-within { border-color: var(--accent); }
+  textarea { flex: 1; background: transparent; outline: none; border: none; font: inherit; font-size: 13.5px; line-height: 20px;
+    color: var(--ink); min-width: 0; padding: 5px 0; margin: 0; max-height: 130px; resize: none; field-sizing: content; }
+  textarea::placeholder { color: var(--dim); }
+  .send { display: grid; place-items: center; height: 30px; width: 30px; border-radius: 50%; color: var(--background); background: var(--ink); flex: none; }
+  .send:disabled { color: var(--dim); background: var(--selected); opacity: 1; }
+  .editor small { line-height: 30px; }
+  .editor .over { color: var(--ink); }
+  /* Unfed: a bar to feed it instead of the message box. */
+  .feedbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 10px 10px 10px 16px;
+    border: 1px solid var(--stroke); border-radius: 13px; background: var(--panel); font-size: 13px; color: var(--quiet); }
+  /* The side: its portrait, then hairlines edge to edge across the column. */
+  aside { --gutter: 22px; border-left: 1px solid var(--stroke); overflow: auto; min-height: 0; padding-bottom: 20px; }
+  aside.sheet { border-left: 0; }
+  .portrait { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 18px var(--gutter) 16px; }
+  .portrait h2 { font-size: 18px; font-weight: 600; letter-spacing: -.02em; margin: 2px 0 0; }
+  dl { margin: 0; border-top: 1px solid var(--divider); }
+  dl div { display: flex; justify-content: space-between; gap: 14px; padding: 10px var(--gutter); border-bottom: 1px solid var(--divider); font-size: 12.5px; }
+  dt { color: var(--dim); flex: none; }
+  dd { margin: 0; text-align: right; color: var(--ink); }
+  h3 { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 600; color: var(--quiet);
+    margin: 0; padding: 16px var(--gutter) 9px; }
+  .packs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--divider); border-bottom: 1px solid var(--divider); }
+  .packs button { display: grid; gap: 2px; padding: 10px 6px; text-align: center; }
+  .packs button + button { border-left: 1px solid var(--divider); }
+  .packs button:hover:not(:disabled) { background: var(--surface); }
+  .packs b { font-size: 12.5px; font-weight: 600; }
+  ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--divider); }
+  .memory li { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px 8px var(--gutter); border-bottom: 1px solid var(--divider);
+    font-size: 12.5px; line-height: 1.45; color: var(--ink); }
+  .memory li span { flex: 1; min-width: 0; padding-top: 2px; }
+  .memory li .icon { width: 24px; height: 24px; color: var(--dim); }
+  .memory li .icon:hover { color: var(--ink); }
+  .memory > .action { margin: 12px var(--gutter) 0; }
+  .none, .confirm, .fine { padding: 0 var(--gutter); font-size: 12px; color: var(--dim); line-height: 1.5; }
+  .none { padding-top: 10px; border-top: 1px solid var(--divider); }
+  .confirm { padding-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--quiet); }
+  .fine { margin-top: 18px; }
+  @media (max-width: 800px) {
+    .heading { padding: 0 8px; gap: 4px; }
+    footer { padding: 10px; }
+    .transcript { padding: 0 10px 8px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .pulse, .typing i, .born { animation: none; } }
+</style>

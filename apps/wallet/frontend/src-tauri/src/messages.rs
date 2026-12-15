@@ -265,6 +265,13 @@ impl Network {
                         Err(e) => return Err(e),
                     }
                     inbox["roomRead"] = self.get("me")?["room_read"].take();
+                    // The Orien (pet) row under the group chat. A Market
+                    // without pets yet still shows the row, closed.
+                    match self.get("pets/summary") {
+                        Ok(mut response) => inbox["pet"] = response["pet"].take(),
+                        Err("not-found") => inbox["petsOff"] = json!(true),
+                        Err(_) => {}
+                    }
                 }
                 Ok(inbox)
             }
@@ -323,17 +330,21 @@ pub(super) fn decode(
         ureq::Error::Status(503, response) => {
             let answer = serde_json::from_reader::<_, Value>(response.into_reader().take(4096))
                 .unwrap_or_default();
-            if answer["error"].as_str().unwrap_or("").contains("cannot be checked right now") {
+            let reason = answer["error"].as_str().unwrap_or("");
+            if reason.contains("cannot be checked right now") {
                 "checks-down"
             } else {
-                unknown
+                pet_refusal(reason).unwrap_or(unknown)
             }
         }
         ureq::Error::Status(400..=499, response) => {
             let answer = serde_json::from_reader::<_, Value>(response.into_reader().take(4096))
                 .unwrap_or_default();
             let reason = answer["error"].as_str().unwrap_or("");
-            if let Some(code) = shop_refusal(reason).or_else(|| envelope_refusal(reason)) {
+            if let Some(code) = shop_refusal(reason)
+                .or_else(|| envelope_refusal(reason))
+                .or_else(|| pet_refusal(reason))
+            {
                 code
             } else if reason.contains("cannot be posted, because it looks like") {
                 "moderated"
@@ -409,6 +420,44 @@ fn envelope_refusal(reason: &str) -> Option<&'static str> {
         "envelope-other"
     } else if reason.contains("no such red envelope") {
         "not-found"
+    } else {
+        return None;
+    })
+}
+
+/// Why an Orien (the pet) couldn't do something, so its chat can say so
+/// in the owner's language. Only the pets part of the Market says these.
+fn pet_refusal(reason: &str) -> Option<&'static str> {
+    Some(if reason.contains("is taken; try another") {
+        "name-taken"
+    } else if reason.contains("kept for Orien itself") {
+        "name-kept"
+    } else if reason.contains("letters, numbers or underscores") {
+        "name-shape"
+    } else if reason.contains("hasn't eaten today") {
+        "pet-hungry"
+    } else if reason.contains("has already eaten today") {
+        "pet-ate"
+    } else if reason.contains("only just ate") {
+        "pet-soon"
+    } else if reason.contains("pantry is empty") {
+        "pet-empty"
+    } else if reason.contains("pantry is full") {
+        "pet-full"
+    } else if reason.contains("dozed off") {
+        "pet-dozing"
+    } else if reason.contains("needs a break") {
+        "pet-break"
+    } else if reason.contains("already have an Orien") {
+        "pet-have"
+    } else if reason.contains("Adopting isn't open yet") {
+        "pet-closed"
+    } else if reason.contains("Name your Orien first") {
+        "pet-unnamed"
+    } else if reason.contains("Adopt an Orien first") || reason.contains("don't have an Orien") {
+        "pet-none"
+    } else if reason.contains("can't have an Orien") {
+        "pet-cant"
     } else {
         return None;
     })
@@ -596,6 +645,24 @@ pub async fn send_text(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pet_refusals_are_told_apart() {
+        assert_eq!(
+            pet_refusal("Momo hasn't eaten today. Feed it to chat."),
+            Some("pet-hungry")
+        );
+        assert_eq!(
+            pet_refusal("the name momo is taken; try another"),
+            Some("name-taken")
+        );
+        assert_eq!(
+            pet_refusal("Momo dozed off. Every Orien naps until 00:00 UTC on very busy days."),
+            Some("pet-dozing")
+        );
+        assert_eq!(pet_refusal("You already have an Orien."), Some("pet-have"));
+        assert_eq!(pet_refusal("something else"), None);
+    }
+
     #[test]
     fn shop_refusals_are_told_apart() {
         assert_eq!(shop_refusal("They already own this."), Some("they-own"));

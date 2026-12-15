@@ -1,6 +1,7 @@
 import type { Post } from '../services/community.ts';
 import { ogLink, ogPicture } from './og.ts';
 import { squareGif, tallGif } from './gif.ts';
+import type { PetMessage, PetState } from '../services/pets.ts';
 import { chatKey, type Action, type Chat, type Envelope, type Group, type Result, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
 
 // Entirely in memory. The preview has no native messaging commands or network access.
@@ -33,7 +34,58 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     { ...message(me, 1, ''), gif: squareGif },
   ] };
   room.messages[1]!.earned = 2;
+  // Someone's Orien answering in the group chat when @mentioned.
+  const biscuit: Person = { id: 40, name: 'Biscuit', pet: { seed: 2718, stage: 'Young', owner: 'jules' } };
+  const asked = message(people[3]!, 1, '@Biscuit settle this, mountains or beach?');
+  room.messages.push(asked,
+    { ...message(biscuit, 1, 'Beach, obviously. Mountains are just beaches that forgot the water.'), reply_to: { id: asked.id, body: asked.body, author_name: 'jules' } });
   const inbox: Inbox = { roomRead: 0, name: me.name, me: me.id, room, conversations: [], groups: [] };
+  // Your own Orien. ?pet=egg shows adopting (free in the preview), ?pet=hungry an unfed day.
+  const petMode = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('pet') ?? '';
+  const pet: PetState = { pay_to: null, free: true, wallets: [], waiting: null,
+    prices: { adopt: '30', meal: '3', packs: [{ meals: 1, orn: '3' }, { meals: 7, orn: '21' }, { meals: 30, orn: '90' }] }, pet: null };
+  let petLog: PetMessage[] = [];
+  const said = (mine: boolean, body: string, minutes = 0, kind: 'text' | 'note' = 'text'): PetMessage =>
+    ({ id: ++next, mine, body, kind, at: now - minutes * 60 });
+  function hatch(name: string | null) {
+    pet.pet = { name, account: name ? 41 : null, seed: 31337, stage: 'Young', mood: 'fed', traits: ['dry-humoured', 'curious'],
+      likes: ['space', 'old films'], next: { stage: 'Grown', days: 21 }, fed_days: 9, meals: 12, fed_today: true, can_feed: false,
+      full: false, chat: !!name, dozing: false, hatched: now - 9 * 86400, last: null, unread: false, said: 6, limit: 200,
+      facts: [{ id: 1, fact: 'Their name is Rowan.' }, { id: 2, fact: 'Mines on a Mac mini at home.' },
+        { id: 3, fact: 'Found Orien through a friend on Discord.' }, { id: 4, fact: 'Works as a nurse, mostly night shifts.' },
+        { id: 5, fact: 'Has a dog called Pepper.' }] };
+  }
+  if (petMode !== 'egg') {
+    hatch('Nova');
+    petLog = [
+      said(false, 'Hey Rowan. How was the night shift?', 1450),
+      said(true, 'Long. Pepper was very happy to see me though', 1446),
+      said(false, 'Of course she was. Dogs have no concept of night shifts, only of you finally coming home.', 1445),
+      said(true, 'haha true. going to sleep, talk later', 1444),
+      said(false, 'Sleep well. I’ll be here, staring at the inside of a chat window.', 1443),
+      said(false, 'Thanks for breakfast. Did you get any sleep?', 4),
+      said(true, 'a bit. the Mac mini found a block while I was out', 3),
+      said(false, 'Nice, so it earns more than me while you sleep. Low bar, but still. How much did it get?', 3),
+    ];
+    if (petMode === 'hungry') {
+      Object.assign(pet.pet!, { mood: 'hungry', fed_today: false, can_feed: true, chat: false });
+      petLog.push(said(false, 'Morning. I’m starving, just so you know.'.replace('’', "'"), 1, 'note'));
+    }
+    pet.pet!.last = petLog.at(-1)!;
+    pet.pet!.unread = petMode === 'hungry';
+  }
+  inbox.pet = pet.pet && { name: pet.pet.name, seed: pet.pet.seed, stage: pet.pet.stage, mood: pet.pet.mood, last: pet.pet.last, unread: pet.pet.unread };
+  function petAnswer(body: string) {
+    const replies = ['Fair enough. Tell me more.', 'Ha, I like that. What happened next?', 'Noted. I’m keeping that one.',
+      'You always say that, and I always believe you.'];
+    const reply = body.toLowerCase().includes('remember') ? 'Got it, I’ll remember that.' : replies[(petLog.length + body.length) % replies.length]!;
+    return said(false, reply);
+  }
+  function petSummary() {
+    const p = pet.pet;
+    if (p) { p.last = petLog.at(-1) ?? null; p.unread = false; }
+    inbox.pet = p && { name: p.name, seed: p.seed, stage: p.stage, mood: p.mood, last: p.last, unread: false };
+  }
   const threads = new Map<string, Thread>([['room', room]]);
   function direct(person: Person, messages: Message[], unread = false) {
     const last = messages[messages.length - 1] ?? null;
@@ -196,6 +248,38 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         return { envelope, wallet: a.wallet, got: envelope.mine };
       }
       case 'wheel': return wheel;
+      case 'pet': petSummary(); return pet;
+      case 'pethistory': return { messages: petLog, more: false };
+      case 'petorder':
+        if (a.item === 'adopt') { hatch(null); pet.pet!.fed_days = 1; pet.pet!.stage = 'Baby'; pet.pet!.next = { stage: 'Young', days: 6 }; pet.pet!.facts = []; pet.pet!.meals = 2; }
+        else pet.pet!.meals += a.meals;
+        petSummary();
+        return { order: null, state: pet };
+      case 'petname': {
+        if (people.some(p => p.name.toLowerCase() === a.name.toLowerCase()) || a.name.toLowerCase() === 'biscuit') throw 'name-taken';
+        Object.assign(pet.pet!, { name: a.name, chat: true, account: 41 });
+        const hello = said(false, 'So this is the outside. Bright. I’m ' + a.name + ', apparently. What do I call you?');
+        petLog.push(hello);
+        petSummary();
+        return { messages: [hello], state: pet };
+      }
+      case 'petfeed': {
+        Object.assign(pet.pet!, { meals: pet.pet!.meals - 1, fed_today: true, can_feed: false, chat: true, mood: 'fed', fed_days: pet.pet!.fed_days + 1 });
+        const thanks = said(false, 'Food. Excellent. Thanks. So what’s the plan today?');
+        petLog.push(thanks);
+        petSummary();
+        return { messages: [thanks], state: pet };
+      }
+      case 'petsay': {
+        const mine = said(true, a.body), reply = petAnswer(a.body);
+        petLog.push(mine, reply);
+        pet.pet!.said += 1;
+        petSummary();
+        return { messages: [mine, reply], state: pet };
+      }
+      case 'petforget':
+        pet.pet!.facts = a.id ? pet.pet!.facts.filter(f => f.id !== a.id) : [];
+        return pet;
       case 'spin': {
         if (!wheel.can_spin) throw 'refused';
         const slot = wheel.spins_left--;
