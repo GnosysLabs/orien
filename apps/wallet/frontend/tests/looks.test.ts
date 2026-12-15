@@ -29,7 +29,8 @@ test('every slot has a tab, art, and items priced the same within a group where 
   assert.deepEqual([...slots].sort(), [...new Set(items.map(i => i.slot))].sort());
   assert.equal(tabs.flatMap(t => t.slots).length, slots.length);
   for (const item of items) {
-    const drawn = { name: item.color ?? item.gradient, font: item.font, size: item.scale, frame: item.art, bubble: item.art, emblem: item.glyph, effect: item.effect }[item.slot];
+    const drawn = { name: item.color ?? item.gradient, font: item.font, size: item.scale, frame: item.art, bubble: item.art, emblem: item.glyph, effect: item.effect,
+      hat: item.outfit, face: item.outfit, neck: item.outfit, back: item.outfit, aura: item.outfit }[item.slot];
     assert.ok(drawn, item.id + ' has nothing to draw');
   }
   // Fonts point at a face that looks.css declares.

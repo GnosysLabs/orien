@@ -1,8 +1,12 @@
 <script lang="ts">
   // One shop item, shown on you: your name in the colour, font or size, your
-  // face in the frame, a bubble in the skin, the emblem, or the effect.
+  // face in the frame, a bubble in the skin, the emblem, or the effect. An
+  // outfit is shown on your Orien (`orien`), or on a sample one.
   // With a slot and no item, the plain look of that slot: nothing worn there.
   import Avatar from '../messages/Avatar.svelte';
+  import Orien from '../pets/Orien.svelte';
+  import { isOutfitSlot, SAMPLE_ORIEN } from '../pets/outfits.ts';
+  import type { Stage } from '../pets/orien.ts';
   import Effect from './Effect.svelte';
   import Emblem from './Emblem.svelte';
   import Rain from './Rain.svelte';
@@ -10,15 +14,21 @@
   import { display } from '../../preferences.svelte.ts';
   import { named, type Item } from './looks.ts';
 
-  let { item, slot, name, picture, load, size = 52, text }: {
+  let { item, slot, name, picture, load, size = 52, text, orien }: {
     item?: Item; slot?: Slot; name: string; picture?: string | null; load?: (file: string) => Promise<string>; size?: number; text?: string;
+    orien?: { seed: number; stage: Stage } | null;
   } = $props();
   const kind = $derived(item?.slot ?? slot);
   const { t } = display();
   const greeting = $derived(text ?? t('gm everyone ☀️'));
 </script>
 
-{#if kind === 'name' || kind === 'font' || kind === 'size'}
+{#if kind && isOutfitSlot(kind)}
+  <!-- Head, face and neck read best close up; wings and auras need the whole Orien. -->
+  {@const near = kind === 'hat' || kind === 'face' || kind === 'neck'}
+  <Orien seed={orien?.seed ?? SAMPLE_ORIEN} stage={orien?.stage ?? 'Regular'} outfit={item ? { [kind]: item.id } : null} close={near}
+    size={near ? size * 1.15 : size * 1.4}/>
+{:else if kind === 'name' || kind === 'font' || kind === 'size'}
   <span class="name" style:font-size="{Math.max(15, size / 2.3)}px"><span class="crop" use:named={item ? { [item.slot]: item.id } : null}>{text ?? name}</span></span>
 {:else if kind === 'frame'}
   <Avatar {name} file={picture} {load} {size} look={item ? { frame: item.id } : null}/>

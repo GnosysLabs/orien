@@ -1,12 +1,14 @@
 <script lang="ts">
   // Your Orien, the AI pet that lives under the group chat in Messages: the
   // egg and adopting, hatching and naming, then the chat itself, with what
-  // it remembers about you and its pantry beside it on wide windows.
+  // it remembers about you and its pantry beside it on wide windows. Dress
+  // swaps the chat for its wardrobe (Wardrobe.svelte).
   import { onMount, tick } from 'svelte';
   import Back from '@lucide/svelte/icons/chevron-left';
   import Info from '@lucide/svelte/icons/panel-right';
   import Up from '@lucide/svelte/icons/arrow-up';
   import X from '@lucide/svelte/icons/x';
+  import Shirt from '@lucide/svelte/icons/shirt';
   import { display } from '../../preferences.svelte.ts';
   import type { Label } from '../../labels.ts';
   import { submitOnEnter, type Act } from '../../services/messages.ts';
@@ -15,12 +17,19 @@
   import Orien from './Orien.svelte';
   import { level } from './orien.ts';
   import PetPay from './PetPay.svelte';
+  import Wardrobe from './Wardrobe.svelte';
+  import { feed as feedState } from '../community/feed.svelte.ts';
+  import { byId } from '../looks/looks.ts';
+  import { OUTFIT_SLOTS, type Outfit } from './outfits.ts';
 
   let { act, narrow, back, changed, closed = false }: {
     act: Act; narrow: boolean; back: () => void; changed: () => void; closed?: boolean;
   } = $props();
-  const { t, tr, format, settings } = display();
+  const { t, tr, format, settings, lookName } = display();
   const lang = () => settings.language;
+  const list = $derived(new Intl.ListFormat(settings.language, { type: 'unit' }));
+  // Outfits are bought through the Rays shop, which Messages reaches when Community is in this build.
+  const shop = (() => { try { return feedState(); } catch { return undefined; } })();
 
   let view = $state.raw<PetState>();
   let shut = $state(false);
@@ -36,6 +45,7 @@
   let paying = $state<{ item: 'adopt' | 'food'; meals: number }>();
   let forgetting = $state(false);
   let showing = $state(false);
+  let dressing = $state(false);
   let width = $state(900);
   let log = $state<HTMLDivElement>();
   let input = $state<HTMLTextAreaElement>();
@@ -81,6 +91,14 @@
   }
 
   function bottom() { log?.scrollTo({ top: log.scrollHeight }); }
+
+  /** New clothes: on here at once, and in the Messages list. */
+  function dressed(outfit: Outfit | null) {
+    if (view?.pet) view = { ...view, pet: { ...view.pet, outfit } };
+    changed();
+  }
+  const outfit = $derived(pet?.outfit ?? null);
+  const worn = $derived(OUTFIT_SLOTS.map(slot => outfit?.[slot]).filter((id): id is string => !!id && byId.has(id)));
 
   async function hatch() {
     for (const [stage, ms] of [['w1', 900], ['w2', 900], ['w3', 700], ['pop', 340]] as const) {
@@ -196,17 +214,21 @@
 </script>
 
 {#snippet face(size = 30)}
-  {#if pet}<Orien seed={pet.seed} stage={pet.stage} mood={pet.mood} close {size}/>{:else}<Orien size={size * 120 / 150} egg="still"/>{/if}
+  {#if pet}<Orien seed={pet.seed} stage={pet.stage} mood={pet.mood} {outfit} close {size}/>{:else}<Orien size={size * 120 / 150} egg="still"/>{/if}
 {/snippet}
 
 {#snippet panel(p: Pet)}
   <aside class:sheet={!wide}>
     <div class="portrait">
-      <Orien seed={p.seed} stage={p.stage} mood={eating ? 'fed' : p.mood} eat={eating} hop={eating} size={wide ? 190 : 210} label={p.name ?? undefined}/>
+      <Orien seed={p.seed} stage={p.stage} mood={eating ? 'fed' : p.mood} eat={eating} hop={eating} {outfit} size={wide ? 190 : 210} label={p.name ?? undefined}/>
       <h2>{p.name}</h2>
       <small>{format('{0} Orien · day {1}', levelName(p.stage), p.fed_days)}</small>
     </div>
     <dl>
+      {#if shop}
+        <div class="outfit"><dt>{t('Outfit')}</dt><dd>{worn.length ? list.format(worn.map(id => lookName(byId.get(id)!.label))) : t('Nothing on yet')}
+          <button class="action tiny" onclick={() => { dressing = true; showing = false; }}><Shirt size={13}/>{t('Dress')}</button></dd></div>
+      {/if}
       <div><dt>{t('Mood')}</dt><dd>{t(moods[p.mood] ?? 'Hungry')}</dd></div>
       <div><dt>{t('Next level')}</dt><dd>{grows(p)}</dd></div>
       <div><dt>{t('Pantry')}</dt><dd>{p.meals === 1 ? t('1 day of food') : format('{0} days of food', p.meals)}</dd></div>
@@ -257,7 +279,11 @@
         <small>{pet?.name ? levelName(pet.stage) + ' · ' + t(moods[pet.mood] ?? 'Hungry') : t('Your own AI friend')}</small>
       </span>
     </div>
-    {#if pet?.name && !wide}
+    {#if pet?.name && shop}
+      <button class="icon" aria-pressed={dressing} aria-label={format('Dress {0}', pet.name)} title={format('Dress {0}', pet.name)}
+        onclick={() => { dressing = !dressing; showing = false; }}><Shirt size={17}/></button>
+    {/if}
+    {#if pet?.name && !wide && !dressing}
       <button class="icon" aria-pressed={showing} aria-label={t('About your Orien')} title={t('About your Orien')} onclick={() => showing = !showing}><Info size={17}/></button>
     {/if}
   </div>
@@ -293,7 +319,7 @@
         <Orien size={170} egg={hatching}/>
         <h2>{t('Hatching…')}</h2>
       {:else}
-        <span class="born"><Orien seed={pet.seed} stage={pet.stage} mood="fed" size={210}/></span>
+        <span class="born"><Orien seed={pet.seed} stage={pet.stage} mood="fed" {outfit} size={210}/></span>
         <h2>{t('It hatched!')}</h2>
         <p class="lead">{t('Give it a name nobody else has. People can @mention it in the group chat.')}</p>
         <form class="name" onsubmit={event => { event.preventDefault(); void give(); }}>
@@ -305,8 +331,10 @@
       {/if}
     </div>
   {:else}
-    <div class="body" class:wide>
-      {#if !wide && showing}
+    <div class="body" class:wide class:dressing={dressing && !!shop}>
+      {#if dressing && shop}
+        <Wardrobe {pet} {shop} {wide} done={() => dressing = false} {dressed}/>
+      {:else if !wide && showing}
         {@render panel(pet)}
       {:else}
         <div class="chat">
@@ -405,6 +433,7 @@
   .name input { flex: 1; min-width: 0; font-size: 14px; color: var(--ink); outline: none; }
   .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
   .body.wide { grid-template-columns: minmax(0, 1fr) clamp(270px, 28%, 330px); }
+  .body.dressing { display: flex; flex-direction: column; }
   .chat { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   .transcript { flex: 1; min-height: 0; overflow: auto; padding: 0 clamp(18px, 2.2vw, 46px) 10px; }
   .older { display: block; margin: 14px auto 0; }
@@ -449,6 +478,9 @@
   dl div { display: flex; justify-content: space-between; gap: 14px; padding: 10px var(--gutter); border-bottom: 1px solid var(--divider); font-size: 12.5px; }
   dt { color: var(--dim); flex: none; }
   dd { margin: 0; text-align: right; color: var(--ink); }
+  .outfit { align-items: flex-start; }
+  .outfit dd { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
+  .outfit .action { gap: 5px; }
   h3 { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 600; color: var(--quiet);
     margin: 0; padding: 16px var(--gutter) 9px; }
   .packs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--divider); border-bottom: 1px solid var(--divider); }

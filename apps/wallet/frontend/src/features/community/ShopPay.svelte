@@ -14,16 +14,19 @@
   import { slotName, type Item } from '../looks/looks.ts';
   import { feed } from './feed.svelte.ts';
   import { matches, ornIssue, reviewOrder, stillCurrent, type ShopPayment } from './shopPay.ts';
+  import type { Tip } from './tips.ts';
 
-  let { items, gift, close, done }: {
-    items: (Item & { price: number })[]; gift?: Person; close: () => void; done: (order: ShopOrder) => void;
+  // `payer` names the wallet that pays, where it isn't the Community's own
+  // (an Orien's outfits, bought in Messages).
+  let { items, gift, close, done, payer }: {
+    items: (Item & { price: number })[]; gift?: Person; close: () => void; done: (order: ShopOrder) => void; payer?: Tip;
   } = $props();
   const { t, tr, format, lookName, settings } = display();
   const f = feed();
   const basket = untrack(() => items);
   const to = untrack(() => gift);
   const cost = basket.reduce((sum, item) => sum + item.price, 0);
-  const wallet = $derived(f.actions.tip?.());
+  const wallet = $derived((payer ?? f.actions.tip)?.());
   let payment = $state.raw<ShopPayment>();
   let stage = $state<'loading' | 'review' | 'paying' | 'settling' | 'late' | 'unknown'>('loading');
   let error = $state('');
@@ -100,7 +103,8 @@
       {#each basket as item (item.id)}
         {@const given = stage !== 'loading' && (to ?? f.you)}
         <li>
-          <span class="thumb">{#if given}<Sample {item} name={given.name} picture={given.picture} load={f.picture} size={30} text="Aa"/>{/if}</span>
+          <span class="thumb">{#if item.outfit}<Sample {item} name="" orien={f.shop?.orien} size={30}/>
+            {:else if given}<Sample {item} name={given.name} picture={given.picture} load={f.picture} size={30} text="Aa"/>{/if}</span>
           <span class="grow"><b>{lookName(item.label)}</b><small>{lookName(slotName[item.slot])}</small></span>
           <span class="price">{format('{0} ORN', item.price)}</span>
         </li>

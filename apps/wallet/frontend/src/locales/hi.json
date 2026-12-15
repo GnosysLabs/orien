@@ -762,5 +762,17 @@
   "Visitor": "मेहमान",
   "Local": "स्थानीय",
   "Regular": "जाना-पहचाना",
-  "Legend": "दिग्गज"
+  "Legend": "दिग्गज",
+  "No hat": "कोई टोपी नहीं",
+  "Nothing on its face": "चेहरे पर कुछ नहीं",
+  "Nothing round its neck": "गले में कुछ नहीं",
+  "Nothing on its back": "पीठ पर कुछ नहीं",
+  "No aura": "कोई आभा नहीं",
+  "Dress {0}": "{0} को सजाएँ",
+  "{0} has on: {1}.": "{0} ने पहना है: {1}।",
+  "Outfit": "पोशाक",
+  "Nothing on yet": "अभी कुछ नहीं पहना",
+  "Dress": "सजाएँ",
+  "Shown on a sample Orien. Adopt your own in Messages to dress it.": "एक नमूना Orien पर दिखाया गया है। इसे सजाने के लिए संदेश में अपना Orien अपनाएँ।",
+  "Outfits are worn by your Orien.": "पोशाकें आपका Orien पहनता है।"
 }

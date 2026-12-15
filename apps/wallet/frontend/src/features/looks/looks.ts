@@ -16,6 +16,8 @@ export type Item = {
   glyph?: string; dates?: [number, number, number, number];
   /** Profile effect. */
   effect?: string;
+  /** An Orien's outfit piece: its drawing in pets/outfits.ts, by the same id. */
+  outfit?: string;
 };
 
 const solid = (key: string, label: string, color: string): Item =>
@@ -50,6 +52,9 @@ const emblem = (prefix: string, key: string, label: string, tone: string, group:
   ({ id: prefix + '-' + key, slot: 'emblem', label, glyph: key, tone, group, price });
 const effect = (key: string, label: string, group: string, price: number): Item =>
   ({ id: 'effect-' + key, slot: 'effect', label, effect: key, group, price });
+// Outfits for an Orien (the AI pet), drawn on it by pets/outfits.ts.
+const wears = (slot: 'hat' | 'face' | 'neck' | 'back' | 'aura', key: string, label: string, group: string, price: number): Item =>
+  ({ id: slot + '-' + key, slot, label, group, price, outfit: slot + '-' + key });
 
 export const items: Item[] = [
   solid('ember', 'Ember', '#ff9f5a'), solid('sunrise', 'Sunrise', '#ffd166'), solid('mint', 'Mint', '#69efab'),
@@ -166,16 +171,34 @@ export const items: Item[] = [
   effect('starfall', 'Starfall', 'Sparks', 400), effect('data-rain', 'Data rain', 'Sparks', 400),
   effect('aurora', 'Aurora', 'Light', 500), effect('sunbeams', 'Sunbeams', 'Light', 500), effect('ray-shower', 'Ray shower', 'Light', 500),
   effect('warp', 'Warp speed', 'Legendary', 800),
+
+  wears('hat', 'party', 'Party hat', 'Everyday', 80), wears('hat', 'beanie', 'Knit beanie', 'Everyday', 120),
+  wears('hat', 'flowers', 'Flower crown', 'Dressy', 200), wears('hat', 'crown', 'Little crown', 'Dressy', 400),
+  wears('hat', 'wizard', 'Wizard hat', 'Magic', 250), wears('hat', 'halo', 'Halo', 'Magic', 300),
+  wears('face', 'glasses', 'Round glasses', 'Everyday', 100), wears('face', 'mask', 'Hero mask', 'Everyday', 120),
+  wears('face', 'shades', 'Night shades', 'Everyday', 150), wears('face', 'stars', 'Star glasses', 'Dressy', 180),
+  wears('face', 'monocle', 'Monocle', 'Dressy', 200), wears('face', 'visor', 'Future visor', 'Magic', 250),
+  wears('neck', 'bow', 'Bow tie', 'Everyday', 80), wears('neck', 'scarf', 'Cozy scarf', 'Everyday', 100),
+  wears('neck', 'bell', 'Bell collar', 'Everyday', 120), wears('neck', 'pearls', 'Pearls', 'Dressy', 200),
+  wears('neck', 'pendant', 'Star pendant', 'Dressy', 250), wears('neck', 'medal', 'Miner’s medal', 'Dressy', 300),
+  wears('back', 'backpack', 'Tourist backpack', 'Everyday', 150), wears('back', 'cape', 'Hero cape', 'Everyday', 300),
+  wears('back', 'bat', 'Bat wings', 'Magic', 350), wears('back', 'fairy', 'Fairy wings', 'Magic', 400),
+  wears('back', 'jetpack', 'Jetpack', 'Magic', 450), wears('back', 'feathers', 'Feather wings', 'Magic', 500),
+  wears('aura', 'notes', 'Music notes', 'Everyday', 250), wears('aura', 'hearts', 'Orbiting hearts', 'Everyday', 250),
+  wears('aura', 'sparkles', 'Sparkles', 'Magic', 300), wears('aura', 'moon', 'Pet moon', 'Magic', 350),
+  wears('aura', 'blocks', 'Chain blocks', 'Magic', 400), wears('aura', 'sunrays', 'Sun rays', 'Magic', 600),
 ];
 export const byId = new Map(items.map(item => [item.id, item]));
 /** The shop's tabs: names gather colour, font and size. */
 export const tabs: { label: string; slots: Slot[] }[] = [
   { label: 'Names', slots: ['name', 'font', 'size'] }, { label: 'Frames', slots: ['frame'] },
   { label: 'Bubbles', slots: ['bubble'] }, { label: 'Emblems', slots: ['emblem'] }, { label: 'Effects', slots: ['effect'] },
+  { label: 'Outfits', slots: ['hat', 'face', 'neck', 'back', 'aura'] },
 ];
 export const slots: Slot[] = tabs.flatMap(tab => tab.slots);
 export const slotName: Record<Slot, string> = {
   name: 'Name colour', font: 'Name font', size: 'Name size', frame: 'Frame', bubble: 'Bubble', emblem: 'Emblem', effect: 'Profile effect',
+  hat: 'Hat', face: 'Face', neck: 'Neck', back: 'Back', aura: 'Aura',
 };
 /** Every word above that people read. Each language pack has them all
  *  (src/locales/looks); the shop shows them through display().lookName. */

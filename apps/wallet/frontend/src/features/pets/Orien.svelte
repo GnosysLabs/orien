@@ -1,17 +1,18 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { drawEgg, drawOrien, type Mood, type Stage } from './orien.ts';
+  import type { Outfit } from './outfits.ts';
 
-  // An Orien drawn from its seed, alive: it bobs, blinks and breathes.
-  // Without a seed it's still an egg. `close` is the small face for lists.
-  // `size` is the width; the box is as tall as the drawing, so nothing it
-  // draws spills onto the text below it.
-  let { seed, stage, mood, size = 120, close = false, eat = false, hop = false, egg = 'idle', label }: {
+  // An Orien drawn from its seed, alive: it bobs, blinks and breathes, in
+  // whatever `outfit` it has on. Without a seed it's still an egg. `close`
+  // is the small face for lists. `size` is the width; the box is as tall as
+  // the drawing, so nothing it draws spills onto the text below it.
+  let { seed, stage, mood, size = 120, close = false, eat = false, hop = false, egg = 'idle', label, outfit }: {
     seed?: number | null; stage?: Stage; mood?: Mood; size?: number; close?: boolean; eat?: boolean; hop?: boolean;
-    egg?: string; label?: string;
+    egg?: string; label?: string; outfit?: Outfit | null;
   } = $props();
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const markup = $derived(seed == null ? drawEgg(egg) : drawOrien(seed, { stage, mood, eat, close, still }));
+  const markup = $derived(seed == null ? drawEgg(egg) : drawOrien(seed, { stage, mood, eat, close, still, outfit }));
   // The egg is drawn 120 × 150, the whole Orien 200 × 210 and its face square.
   const tall = $derived(seed == null ? 150 / 120 : close ? 1 : 210 / 200);
   let blink = $state(false);
@@ -49,6 +50,21 @@
   .creature :global(.pet .zz:nth-of-type(3)) { animation-delay: 1.6s; }
   .creature :global(.pet .tw) { transform-box: fill-box; transform-origin: center; animation: twinkle 1.8s ease-in-out infinite; }
   .creature :global(.pet .flick) { transform-box: fill-box; transform-origin: center bottom; animation: flick .5s ease-in-out infinite alternate; }
+  /* What it wears moves with it: wings flap from the shoulder, a cape sways,
+     a halo floats, notes drift up, rays turn, a visor scans. */
+  .creature :global(.pet .flap) { transform-box: fill-box; animation: flap 1.9s ease-in-out infinite; }
+  .creature :global(.pet .flap.l) { transform-origin: 100% 70%; }
+  .creature :global(.pet .flap.r) { transform-origin: 0% 70%; animation-name: flapr; }
+  .creature :global(.pet .sway) { transform-box: fill-box; transform-origin: 50% 0; animation: sway 3.4s ease-in-out infinite; }
+  .creature :global(.pet .float) { animation: float 2.6s ease-in-out infinite; }
+  .creature :global(.pet .drift) { transform-box: fill-box; transform-origin: center; opacity: 0; animation: drift 4.4s ease-in-out infinite; }
+  .creature :global(.pet .spin) { animation: spin 40s linear infinite; }
+  .creature :global(.pet .scan) { animation: scan 2.2s ease-in-out infinite; }
+  @keyframes flap { 50% { transform: rotate(-9deg); } }
+  @keyframes flapr { 50% { transform: rotate(9deg); } }
+  @keyframes sway { 50% { transform: skewX(2.5deg) scaleY(1.02); } }
+  @keyframes drift { 0% { opacity: 0; transform: translateY(8px); } 25%, 60% { opacity: .95; } 100% { opacity: 0; transform: translateY(-16px); } }
+  @keyframes scan { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(24px); } }
   /* The egg floats, nudges now and then and glows from inside; a band of
      colour sweeps its shell and light drifts up around it. */
   .creature :global(.egg .ef) { animation: float 4.8s ease-in-out infinite; }

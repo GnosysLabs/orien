@@ -80,10 +80,13 @@ export type Rays = {
   shop?: { id: number; item: string; rays: number; orn?: string | null; at: number; to?: Face | null; from?: Face | null }[];
   gave?: { id: number; rays: number; to: string }[];
 };
-export type Slot = 'name' | 'font' | 'size' | 'frame' | 'bubble' | 'emblem' | 'effect';
+/** Where items are worn: the first seven on you, the last five on your Orien (the AI pet). */
+export type Slot = 'name' | 'font' | 'size' | 'frame' | 'bubble' | 'emblem' | 'effect' | 'hat' | 'face' | 'neck' | 'back' | 'aura';
 export type Shop = {
   items: { id: string; slot: Slot; price: number; owned: boolean; gift_from?: string }[];
   worn: Look | null; balance: number; on_hold?: number; free: boolean; eligible: boolean;
+  /** What your Orien has on, and your Orien to dress (null without one; absent from an older Market). */
+  outfit?: Look | null; orien?: { seed: number; stage: import('../features/pets/orien.ts').Stage; name: string | null } | null;
   // Paying in ORN instead, one ORN per Ray: where it goes, and which of your wallets may pay.
   orn?: { to: string | null; per_ray: string; wallets: string[] };
 };

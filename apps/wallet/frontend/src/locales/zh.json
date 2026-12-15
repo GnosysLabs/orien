@@ -762,5 +762,17 @@
   "Visitor": "访客",
   "Local": "本地人",
   "Regular": "老面孔",
-  "Legend": "传奇"
+  "Legend": "传奇",
+  "No hat": "无头饰",
+  "Nothing on its face": "脸部无配饰",
+  "Nothing round its neck": "颈部无配饰",
+  "Nothing on its back": "背部无配饰",
+  "No aura": "无环绕特效",
+  "Dress {0}": "给 {0} 换装",
+  "{0} has on: {1}.": "{0} 正穿戴：{1}",
+  "Outfit": "装扮",
+  "Nothing on yet": "还没有装扮",
+  "Dress": "换装",
+  "Shown on a sample Orien. Adopt your own in Messages to dress it.": "当前以示例 Orien 展示。在消息中领养你自己的 Orien，就能给它换装。",
+  "Outfits are worn by your Orien.": "装扮由你的 Orien 穿戴。"
 }

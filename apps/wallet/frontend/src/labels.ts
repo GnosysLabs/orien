@@ -613,6 +613,9 @@ export const labels = [
   "Hey, morning. Feed me and let's talk.", 'Missed you yesterday. Also, very hungry.',
   "You didn't come by yesterday. I'm hungry and a bit put out, honestly.", 'Getting really sleepy without food. Come feed me?',
   "Two days without breakfast. I'm fading here.", 'Visitor', 'Local', 'Regular', 'Legend',
+  'No hat', 'Nothing on its face', 'Nothing round its neck', 'Nothing on its back', 'No aura', 'Dress {0}', '{0} has on: {1}.',
+  'Outfit', 'Nothing on yet', 'Dress', 'Shown on a sample Orien. Adopt your own in Messages to dress it.',
+  'Outfits are worn by your Orien.',
 ] as const;
 
 // Product and theme names retain their spelling across languages.

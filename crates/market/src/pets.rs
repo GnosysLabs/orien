@@ -37,7 +37,9 @@
 //! reaches.
 //!
 //! Looks are drawn by the app from the seed picked at hatching; the server
-//! keeps only the seed, the name and the personality.
+//! keeps only the seed, the name and the personality. Outfits are Rays shop
+//! items (shop.rs) its owner buys and wears for it; every view of an Orien
+//! here says what it has on (`outfit`).
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -590,7 +592,7 @@ impl Store {
             Some((owner, seed, days)) => {
                 let owner_name: Option<String> =
                     self.db.query_row("SELECT name FROM accounts WHERE id = ?1", [owner], |r| r.get(0)).optional()?;
-                Some(json!({ "seed": seed, "stage": stage(days).0, "owner": owner_name }))
+                Some(json!({ "seed": seed, "stage": stage(days).0, "owner": owner_name, "outfit": self.outfit(owner)? }))
             }
             None => None,
         })
@@ -676,6 +678,7 @@ impl Store {
             "chat": since <= 0 && pet.name.is_some(),
             "dozing": self.pets_dozing()?,
             "hatched": pet.hatched,
+            "outfit": self.outfit(owner)?,
             "facts": facts,
             "last": last,
             "unread": unread,
@@ -694,6 +697,7 @@ impl Store {
             "seed": pet.seed,
             "stage": stage(pet.fed_days).0,
             "mood": mood(pet.since(at)),
+            "outfit": self.outfit(owner)?,
             "last": last,
             "unread": unread,
         }))
@@ -2263,6 +2267,40 @@ mod tests {
         assert!(store.new_name("momo", None).is_ok());
         // Nobody can start a direct chat with it.
         assert_eq!(store.account(account).unwrap().unwrap().messages_from, "nobody");
+    }
+
+    #[test]
+    fn outfits_are_bought_in_the_shop_and_worn_by_the_orien_not_its_owner() {
+        let store = Store::in_memory().unwrap();
+        let maya = hatched(&store, "maya");
+        let account = store.pet(maya).unwrap().unwrap().account.unwrap();
+        store
+            .db
+            .execute(
+                "INSERT INTO rays_balances (account, carry, total) VALUES (?1, ?2, ?2)",
+                params![maya, 1000 * crate::rays::RAY],
+            )
+            .unwrap();
+        let shop = store.shop_buy(maya, "hat-crown", None, AT).unwrap();
+        assert_eq!(shop["outfit"], json!({ "hat": "hat-crown" }), "worn at once");
+        assert_eq!(shop["worn"], Value::Null, "never on the owner's own look");
+        assert_eq!(shop["orien"]["seed"], store.pet(maya).unwrap().unwrap().seed);
+        store.shop_buy(maya, "frame-eclipse", None, AT).unwrap();
+        assert_eq!(store.look(maya).unwrap(), json!({ "frame": "frame-eclipse" }));
+        // Everywhere the Orien shows: its own face, the chat list, its chat.
+        assert_eq!(store.pet_face(account).unwrap().unwrap()["outfit"], json!({ "hat": "hat-crown" }));
+        assert_eq!(store.pet_summary(maya, AT).unwrap()["outfit"], json!({ "hat": "hat-crown" }));
+        assert_eq!(store.pet_view(maya, AT).unwrap()["outfit"], json!({ "hat": "hat-crown" }));
+        // Off, and on another slot; only owned pieces go on.
+        store.shop_wear(maya, "hat", None).unwrap();
+        assert_eq!(store.outfit(maya).unwrap(), Value::Null);
+        assert!(store.shop_wear(maya, "aura", Some("aura-moon")).is_err(), "not owned");
+        assert!(store.shop_wear(maya, "aura", Some("hat-crown")).is_err(), "wrong slot");
+        store.shop_wear(maya, "hat", Some("hat-crown")).unwrap();
+        // Someone without an Orien has none to dress in the shop.
+        let sam = signed_up(&store, "sam");
+        assert_eq!(store.shop(sam).unwrap()["orien"], Value::Null);
+        assert_eq!(store.look(account).unwrap(), Value::Null, "the Orien's own account wears nothing");
     }
 
     fn hatched(store: &Store, name: &str) -> i64 {

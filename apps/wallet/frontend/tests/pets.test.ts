@@ -5,6 +5,8 @@ import { labels } from '../src/labels.ts';
 import { chatKey, rows, type Inbox } from '../src/services/messages.ts';
 import { drawOrien, level, looks } from '../src/features/pets/orien.ts';
 import { matches, PETS_WALLET, payIssue } from '../src/features/pets/pay.ts';
+import { OUTFIT_SLOTS, outfitOf, PIECES } from '../src/features/pets/outfits.ts';
+import { items } from '../src/features/looks/looks.ts';
 import type { PetState } from '../src/services/pets.ts';
 
 test('an Orien looks the same from its seed, every time and on every computer', () => {
@@ -65,4 +67,30 @@ test('levels the Market named before the rename still show under their new names
   assert.deepEqual(['Baby', 'Young', 'Grown', 'Radiant'].map(level), ['Visitor', 'Local', 'Regular', 'Legend']);
   assert.equal(level('Legend'), 'Legend');
   assert.equal(drawOrien(9, { stage: 'Baby' as never }).replace(/orien\d+/g, ''), drawOrien(9, { stage: 'Visitor' }).replace(/orien\d+/g, ''));
+});
+
+test('every outfit the shop sells is drawn on an Orien, in its own slot, and only there', () => {
+  const sold = items.filter(item => (OUTFIT_SLOTS as readonly string[]).includes(item.slot));
+  assert.equal(sold.length, 30);
+  assert.deepEqual(sold.map(item => item.id).sort(), Object.keys(PIECES).sort());
+  for (const item of sold) assert.equal(PIECES[item.id]!.slot, item.slot, item.id);
+  const bare = drawOrien(2718).replace(/orien\d+/g, '');
+  for (const item of sold) {
+    const worn = drawOrien(2718, { outfit: { [item.slot]: item.id } }).replace(/orien\d+/g, '');
+    assert.notEqual(worn, bare, item.id + ' draws nothing');
+    // On the wrong slot, or unknown to this app: nothing changes.
+    const elsewhere = OUTFIT_SLOTS.find(slot => slot !== item.slot)!;
+    assert.equal(drawOrien(2718, { outfit: { [elsewhere]: item.id } }).replace(/orien\d+/g, ''), bare, item.id + ' worn elsewhere');
+  }
+  assert.equal(drawOrien(2718, { outfit: { hat: 'hat-from-the-future' } }).replace(/orien\d+/g, ''), bare);
+  // Small faces keep the hat in frame, and leave wings and auras out.
+  const view = (svg: string) => svg.match(/viewBox="([^"]+)"/)![1]!.split(' ').map(Number);
+  const [, top] = view(drawOrien(31337, { close: true })), [, hatted] = view(drawOrien(31337, { close: true, outfit: { hat: 'hat-wizard' } }));
+  assert.ok(hatted! < top!, 'the frame grows upward for a tall hat');
+  assert.equal(drawOrien(31337, { close: true, outfit: { back: 'back-feathers', aura: 'aura-moon' } }).replace(/orien\d+/g, ''),
+    drawOrien(31337, { close: true }).replace(/orien\d+/g, ''));
+  // Reduced motion: nothing moves on its own.
+  assert.ok(!drawOrien(31337, { still: true, outfit: { aura: 'aura-hearts', back: 'back-fairy' } }).includes('animateMotion'));
+  assert.deepEqual(outfitOf({ frame: 'frame-halo', hat: 'hat-crown', aura: null }), { hat: 'hat-crown' });
+  assert.equal(outfitOf({ frame: 'frame-halo' }), null);
 });

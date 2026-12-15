@@ -6,6 +6,8 @@
   // them; owned items wear for free. Items cost Rays, or the same number in
   // ORN paid from a verified wallet (ShopPay); earned Rays are the better deal.
   // Owned gathers what's yours by slot, with a plain choice first to take one off.
+  // Outfits are worn by your Orien (the pet), so trying them on shows it
+  // instead of you; without one yet, a sample Orien wears them.
   import Gift from '@lucide/svelte/icons/gift';
   import X from '@lucide/svelte/icons/x';
   import Maximize from '@lucide/svelte/icons/maximize-2';
@@ -22,22 +24,26 @@
   import Effect from '../looks/Effect.svelte';
   import Rain from '../looks/Rain.svelte';
   import Sign from '../looks/Sign.svelte';
-  import { bubbleOf, byId, effectOf, emblemOf, items, named, signDates, slotName, slots, tabs, wear, type Item } from '../looks/looks.ts';
+  import { bubbleOf, byId, effectOf, emblemOf, items, named, signDates, slotName, tabs, wear, type Item } from '../looks/looks.ts';
   import { feed } from './feed.svelte.ts';
   import { chime } from './rewards.ts';
   import ShopPay from './ShopPay.svelte';
   import { ornIssue } from './shopPay.ts';
+  import Orien from '../pets/Orien.svelte';
+  import { level } from '../pets/orien.ts';
+  import { isOutfitSlot, outfitOf, SAMPLE_ORIEN } from '../pets/outfits.ts';
   import { haptic, phone } from '../../platform.ts';
   import { tick } from 'svelte';
 
-  let { narrow = false, phoneLayout = phone }: { narrow?: boolean; phoneLayout?: boolean } = $props();
+  // `outfits` off: an app without Oriens (the 1.x iPhone app) sells none.
+  let { narrow = false, phoneLayout = phone, outfits = true }: { narrow?: boolean; phoneLayout?: boolean; outfits?: boolean } = $props();
   const f = feed();
   const { t, tr, format, join, lookName, settings } = display();
   const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
   // The sample post's time, written as a real post's is.
   const now = $derived(new Intl.RelativeTimeFormat(settings.language, { numeric: 'auto', style: 'short' }).format(0, 'second'));
 
-  const OWNED = 'Owned';
+  const OWNED = 'Owned', OUTFITS = 'Outfits';
   // iPhone: the preview stays pinned above the catalogue, a buy bar sits
   // below it, and the full preview and checkout open as a sheet.
   let scroller = $state<HTMLElement>();
@@ -66,10 +72,14 @@
   const sold = $derived(new Map(shop?.items.map(i => [i.id, i]) ?? []));
   // The desktop app hands whole-unit fields over as text, so prices are read as numbers here.
   const priceOf = (id: string) => Number(sold.get(id)?.price ?? 0);
+  // Outfits are for your own Orien, so they aren't given as gifts.
+  const dressing = $derived(outfits && !gift);
   // Only what the server sells and this app can draw.
-  const catalog = $derived(items.filter(i => sold.has(i.id)).map(i => ({ ...i, price: priceOf(i.id) })));
+  const catalog = $derived(items.filter(i => sold.has(i.id) && (dressing || !isOutfitSlot(i.slot))).map(i => ({ ...i, price: priceOf(i.id) })));
+  const sections = $derived(tabs.filter(tab => dressing || tab.label !== OUTFITS));
   // While gifting, Owned would mean theirs, so the tab steps aside until the gift is done.
-  const view = $derived(gift && tab === OWNED ? 'All' : tab);
+  const view = $derived((gift && tab === OWNED) || (tab !== OWNED && !sections.some(s => s.label === tab)) ? 'All' : tab);
+  const kinds = $derived(sections.flatMap(s => s.slots));
   const shown = $derived(view === 'All' ? catalog : catalog.filter(i => tabs.find(t => t.label === view)?.slots.includes(i.slot)));
   const groups = $derived(shown.reduce((list, item) => {
     const last = list[list.length - 1];
@@ -109,18 +119,25 @@
   });
 
   const who = $derived(gift ?? (f.you ? { ...f.you, banner } : undefined));
-  const base = $derived(gift ? gift.look ?? null : shop?.worn ?? null);
+  // What you wear, and what your Orien wears, together: one look by slot.
+  const base = $derived(gift ? gift.look ?? null : shop ? { ...shop.worn, ...(outfits ? shop.outfit : null) } : null);
   const look = $derived(wear(base, trying));
   const owns = (id: string) => gift ? theirs.has(id) : !!sold.get(id)?.owned;
   // Owned, by slot. The free accounts own the whole shop, which the other tabs
   // already show, so for them Owned is what they're wearing now.
   const mine = $derived(catalog.filter(i => shop?.free ? (base?.[i.slot] ?? null) === i.id : !!sold.get(i.id)?.owned));
-  const wardrobe = $derived(slots.map(slot => ({ slot, items: mine.filter(i => i.slot === slot) })).filter(s => s.items.length));
+  const wardrobe = $derived(kinds.map(slot => ({ slot, items: mine.filter(i => i.slot === slot) })).filter(s => s.items.length));
   const plain = $derived<Record<Slot, string>>({
     name: t('Default colour'), font: t('Default font'), size: t('Regular size'), frame: t('No frame'),
     bubble: t('Plain bubble'), emblem: t('No emblem'), effect: t('No effect'),
+    hat: t('No hat'), face: t('Nothing on its face'), neck: t('Nothing round its neck'), back: t('Nothing on its back'), aura: t('No aura'),
   });
-  const changes = $derived(slots
+  // The preview shows your Orien in Outfits, and in All or Owned once an outfit was the last thing picked.
+  let lastSlot = $state<Slot>();
+  const onOrien = $derived(dressing && (view === OUTFITS || (view === 'All' || view === OWNED) && !!lastSlot && isOutfitSlot(lastSlot)));
+  const pet = $derived(shop?.orien ? { seed: Number(shop.orien.seed), stage: level(shop.orien.stage), name: shop.orien.name } : null);
+  const sample = (slot: Slot) => isOutfitSlot(slot) ? pet : undefined;
+  const changes = $derived(kinds
     .filter(slot => slot in trying && (look[slot] ?? null) !== (base?.[slot] ?? null))
     .map(slot => ({ slot, id: look[slot] ?? null })));
   const buying = $derived(changes.filter(c => c.id && !owns(c.id)).map(c => c.id!));
@@ -149,6 +166,7 @@
 
   function pick(item: Item) {
     haptic('select');
+    lastSlot = item.slot;
     const now = look[item.slot] ?? null;
     if (now === item.id) {
       // Clicking what's on: back to what was worn, or off when that was it.
@@ -159,6 +177,7 @@
   /** Owned's plain choice: nothing in that slot, or back to what's worn when clicked again. */
   function bare(slot: Slot) {
     haptic('select');
+    lastSlot = slot;
     if (base?.[slot] && (look[slot] ?? null) !== null) trying[slot] = null;
     else delete trying[slot];
   }
@@ -238,7 +257,22 @@
 
 <!-- What you'd look like, as a post, a chat message and a mini profile. -->
 {#snippet stage()}
-  {#if who}
+  {#if onOrien}
+    <!-- Outfits: your Orien wearing what's picked, or a sample one until you adopt. -->
+    {#key party}
+      <div class="stage" class:party={party > 0}>
+        <section class="wearer">
+          <div class="figure"><Orien seed={pet?.seed ?? SAMPLE_ORIEN} stage={pet?.stage ?? 'Regular'} outfit={outfitOf(look)} size={phoneLayout ? 150 : 176}/></div>
+          {#if pet}
+            <h2>{pet.name}</h2>
+          {:else}
+            <p class="hint">{t('Shown on a sample Orien. Adopt your own in Messages to dress it.')}</p>
+          {/if}
+        </section>
+        {#if party}<div class="burst" aria-hidden="true">{#each Array(10) as _, i}<i style:--a="{i * 36}deg"><Ray size={14}/></i>{/each}</div>{/if}
+      </div>
+    {/key}
+  {:else if who}
     {@const bubble = bubbleOf(look)}
     {@const sign = emblemOf(look)}
     {@const effect = effectOf(look)}
@@ -334,14 +368,14 @@
       </h3>
       <div class="grid">
         <button class="cell" aria-pressed={!look[slot]} onclick={() => bare(slot)}>
-          <span class="sample">{#if who}<Sample {slot} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}</span>
+          <span class="sample">{#if who}<Sample {slot} name={who.name} picture={who.picture} load={f.picture} size={48} orien={sample(slot)}/>{/if}</span>
           <span class="label">{plain[slot]}</span>
           <span class="state" class:have={!worn}>{worn ? t('Take off') : t('Wearing')}</span>
         </button>
         {#each held as item (item.id)}
           {@const gifted = sold.get(item.id)?.gift_from}
           <button class="cell" data-id={item.id} aria-pressed={(look[slot] ?? null) === item.id} onclick={() => pick(item)}>
-            <span class="sample">{#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}</span>
+            <span class="sample">{#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48} orien={sample(item.slot)}/>{/if}</span>
             <span class="label">{lookName(item.label)}</span>
             <span class="state" class:have={worn === item.id || !!gifted}>{worn === item.id ? t('Wearing') : gifted ? format('Gift from {0}', gifted) : lookName(item.group)}</span>
           </button>
@@ -357,7 +391,7 @@
   {/if}
   {#each view === OWNED ? [] : groups as group (group.slot + group.group)}
     <h3 class="head">
-      <span>{view === 'All' || view === 'Names' ? lookName(slotName[group.slot]) + ' · ' : ''}{lookName(group.group)}</span>
+      <span>{view === 'All' || (tabs.find(t => t.label === view)?.slots.length ?? 0) > 1 ? lookName(slotName[group.slot]) + ' · ' : ''}{lookName(group.group)}</span>
       <small>{shop?.free ? t('Free') : priced(group)}</small>
     </h3>
     <div class="grid">
@@ -365,7 +399,7 @@
         {@const on = (look[item.slot] ?? null) === item.id}
         <button class="cell" data-id={item.id} aria-pressed={on} onclick={() => pick(item)}>
           <span class="sample">
-            {#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48}/>{/if}
+            {#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48} orien={sample(item.slot)}/>{/if}
           </span>
           <span class="label">{lookName(item.label)}</span>
           {#if item.dates}<span class="state">{dates(item)}</span>{/if}
@@ -394,7 +428,7 @@
       </button>
     {/if}
     <span class="split" aria-hidden="true"></span>
-    {#each tabs.map(t => t.label) as label}
+    {#each sections.map(s => s.label) as label}
       <button role="tab" aria-selected={view === label} onclick={() => choose(label)}>{lookName(label)}</button>
     {/each}
   </div>
@@ -402,7 +436,20 @@
 
 {#if phoneLayout}
   <div class="shop pshop">
-    {#if who}
+    {#if onOrien}
+      <!-- Pinned: your Orien (or a sample one) in what's picked. -->
+      <div class="strip">
+        <div class="seat"><Orien seed={pet?.seed ?? SAMPLE_ORIEN} stage={pet?.stage ?? 'Regular'} outfit={outfitOf(look)} size={62}/></div>
+        <div class="who">
+          {#if pet}<div class="nm"><span class="crop">{pet.name}</span></div>{/if}
+          <small class="hint">{pet ? t('Outfits are worn by your Orien.') : t('Shown on a sample Orien. Adopt your own in Messages to dress it.')}</small>
+        </div>
+        <div class="acts">
+          <button class="icon" aria-label={t('Preview')} title={t('Preview')} onclick={() => sheet = true}><Maximize size={18}/></button>
+          {#if changes.length}<button class="link" onclick={() => { trying = {}; haptic('select'); }}>{t('Reset')}</button>{/if}
+        </div>
+      </div>
+    {:else if who}
       {@const bubble = bubbleOf(look)}
       <!-- Pinned: you, wearing what's picked. Tap anything below and it changes at once. -->
       <div class="strip">
@@ -485,7 +532,7 @@
           <div class="grow"></div>
           {#if changes.length}<button class="link" onclick={() => trying = {}}>{t('Reset')}</button>{/if}
           {#if !gift && Object.values(base ?? {}).some(Boolean)}
-            <button class="link" onclick={() => trying = Object.fromEntries(slots.map(slot => [slot, null]))}>{t('Take all off')}</button>
+            <button class="link" onclick={() => trying = Object.fromEntries(kinds.map(slot => [slot, null]))}>{t('Take all off')}</button>
           {/if}
           <button class="link done" onclick={() => sheet = false}>{t('Done')}</button>
         </div>
@@ -553,7 +600,7 @@
         <div class="grow"></div>
         {#if changes.length}<button class="link" onclick={() => trying = {}}>{t('Reset')}</button>{/if}
         {#if !gift && Object.values(base ?? {}).some(Boolean)}
-          <button class="link" onclick={() => trying = Object.fromEntries(slots.map(slot => [slot, null]))}>{t('Take all off')}</button>
+          <button class="link" onclick={() => trying = Object.fromEntries(kinds.map(slot => [slot, null]))}>{t('Take all off')}</button>
         {/if}
       </div>
       {@render stage()}
@@ -632,6 +679,12 @@
   /* The skin being tried on wins over the plain bubble, as it does in chats. */
   .bubble:global(.look-bubble) { background: var(--skin); box-shadow: var(--skin-edge, none); }
   .mini { position: relative; padding-top: 0 !important; }
+  /* Outfits: the Orien stands in the middle of the preview, its name under it. */
+  .wearer { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-block: 20px 18px !important; text-align: center;
+    background: radial-gradient(ellipse 70% 60% at 50% 45%, color-mix(in oklab, var(--accent) 9%, transparent), transparent); }
+  .wearer .figure { line-height: 0; }
+  .wearer h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+  .wearer .hint { max-width: 260px; }
   .cover { height: 70px; margin-inline: calc(var(--gutter) * -1); overflow: hidden; background: linear-gradient(135deg, var(--selected), var(--panel)); }
   .face { margin-top: -29px; width: fit-content; border-radius: 50%; box-shadow: 0 0 0 4px var(--panel); line-height: 0; }
   .mini h2 { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 17px; }
@@ -678,6 +731,7 @@
   .pshop .strip, .pshop .bal, .pshop .forrow, .pshop .askrow, .pshop .notice, .pshop .ptabs, .pshop .bar { padding-inline: var(--gutter); }
   .strip { flex: none; display: flex; align-items: center; gap: 12px; padding-block: 10px; background: var(--panel); border-bottom: 1px solid var(--divider); }
   .seat { flex: none; line-height: 0; padding: 4px; }
+  .strip .hint { font-size: 12px; line-height: 1.35; }
   .who { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
   .nm { display: flex; align-items: center; min-width: 0; max-width: 100%; font-size: 15px; font-weight: 600; }
   .strip .bubble { max-width: 100%; padding: 7px 12px; font-size: 13px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

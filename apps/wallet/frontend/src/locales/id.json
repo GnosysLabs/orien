@@ -762,5 +762,17 @@
   "Visitor": "Pengunjung",
   "Local": "Warga Lokal",
   "Regular": "Wajah Akrab",
-  "Legend": "Legenda"
+  "Legend": "Legenda",
+  "No hat": "Tanpa topi",
+  "Nothing on its face": "Tanpa apa pun di wajah",
+  "Nothing round its neck": "Tanpa apa pun di leher",
+  "Nothing on its back": "Tanpa apa pun di punggung",
+  "No aura": "Tanpa aura",
+  "Dress {0}": "Dandani {0}",
+  "{0} has on: {1}.": "{0} memakai: {1}.",
+  "Outfit": "Pakaian",
+  "Nothing on yet": "Belum memakai apa pun",
+  "Dress": "Dandani",
+  "Shown on a sample Orien. Adopt your own in Messages to dress it.": "Ditampilkan pada Orien contoh. Adopsi Orien Anda sendiri di Pesan untuk mendandaninya.",
+  "Outfits are worn by your Orien.": "Pakaian dipakai oleh Orien Anda."
 }
