@@ -26,6 +26,20 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-15',
+    products: ['wallet'],
+    version: '2.0.7',
+    title: 'Orien Wallet 2.0.7',
+    changes: [
+      'Adopt an Orien in Messages, chat privately and mention it in the group chat.',
+      'Dress your Orien in the Rays shop. Hover over its avatar or tap it on your phone to see the full outfit at any level.',
+      'Outfits stay up to date in chat, and the moon keeps orbiting when messages refresh.',
+      'Profile frames line up with the other avatars in the list of people online.',
+      'Phone chats keep your place while you read and keep what you type while a message sends.',
+      'On desktop, profile edits and messaging privacy settings save automatically.',
+    ],
+  },
+  {
     date: '2026-12-14',
     products: ['wallet'],
     version: '2.0.6',
