@@ -1559,7 +1559,13 @@
   .nt-panel > .problem { margin: 0 12px 12px; }
   .nt-row { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
   .nt-row .nt-faces { position: relative; width: 40px; height: 40px; }
-  .nt-row .nt-faces .avatar + .avatar { position: absolute; right: -6px; bottom: -6px; width: 22px; height: 22px; font-size: 10px; box-shadow: 0 0 0 2px var(--surface); }
+  /* A second face sits small on the first one's corner, cut out of it by a
+     ring of the list's colour. A shop frame is drawn at that small size and
+     kept inside the circle, so its glow or rays never spill onto the first. */
+  .nt-row .nt-face-2 { position: absolute; right: -8px; bottom: -8px; z-index: 2; display: grid; place-items: center; box-sizing: border-box;
+    width: 26px; height: 26px; padding: 2px; border-radius: 50%; background: var(--surface); }
+  .nt-row .nt-face-2 > span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; clip-path: circle(50%); }
+  .nt-row .nt-face-2 .avatar { width: 22px; height: 22px; font-size: 10px; }
   .nt-row .nt-net { width: 40px; height: 40px; }
   .nt-row .nt-said { font-size: 13.5px; line-height: 1.4; color: var(--dim); }
   .nt-row .nt-said b { color: var(--ink); font-weight: 600; }
@@ -18610,7 +18616,10 @@
     $("nt-list").innerHTML = nt.lines.length
       ? `<div class="list">${nt.lines.map((l, i) => {
           const faces = l.kind === "network" ? '<span class="cm-net nt-net"><span class="mark"></span></span>'
-            : `<span class="nt-faces">${(l.people || (l.name ? [{ name: l.name, picture: l.picture }] : [])).slice(0, 2).map((p) => p.name === "OrienBot" && !p.picture ? BOT_FACE : mkAvatar(p.name, p.picture)).join("")}</span>`;
+            : `<span class="nt-faces">${(l.people || (l.name ? [{ name: l.name, picture: l.picture }] : [])).slice(0, 2).map((p, n) => {
+                const face = p.name === "OrienBot" && !p.picture ? BOT_FACE : mkAvatar(p.name, p.picture, undefined, n ? 22 : 40);
+                return n ? `<span class="nt-face-2"><span>${face}</span></span>` : face;
+              }).join("")}</span>`;
           return `<button class="ib-row nt-row${l.unseen ? " unread" : ""}" data-nt="${i}">${faces}
             <div class="mw0"><div class="nt-said">${ntLine(l)}</div>${l.text ? `<div class="nt-text">${esc(l.text)}</div>` : ""}<span class="when">${esc(ago(l.time))}</span></div></button>`;
         }).join("")}</div>`

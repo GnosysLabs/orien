@@ -6,7 +6,7 @@
 //! each) and feeding is a free tap, once a day. An Orien only chats on days
 //! it has been fed; a day runs to midnight in the owner's time zone (the app
 //! sends its offset with every call). It grows by days fed, never by ORN
-//! spent: Baby, Young at 7, Grown at 30, Radiant at 100. Unfed, it looks
+//! spent: Visitor, Local at 7, Regular at 30, Legend at 100. Unfed, it looks
 //! hungry, then sleepy, and after three missed days it sleeps until fed. It
 //! never dies.
 //!
@@ -23,7 +23,10 @@
 //! Each Orien gets its own account once named, with no email, so nobody can
 //! sign in as it and its name is unique among everyone's: people @ it in
 //! the group chat and, on a day it was fed, it answers there in its own
-//! voice. It never shares what it knows about its owner there.
+//! voice. It reads the chat's latest messages first, knowing who wrote
+//! each, and can @ the people in them (and its owner), who hear it as any
+//! mention. It never shares what it knows about its owner there, and its
+//! own @ never sets another Orien or OrienBot talking.
 //!
 //! It talks through OpenRouter with DeepSeek V4.1 Flash, thinking off, on
 //! hosts that neither keep nor train on what they're sent. It remembers up
@@ -92,8 +95,15 @@ const ROOM_PER_DAY: i64 = 30;
 const ROOM_PER_TEN_MINUTES: i64 = 3;
 /// Group chat answers being written at once, for all Oriens.
 const ROOM_AT_ONCE: usize = 4;
-/// Messages up the thread an Orien reads in the group chat.
+/// Messages up the thread an Orien reads in the group chat, however old.
 const ROOM_READ: usize = 6;
+/// And the chat's latest messages it reads, from the last few hours.
+const ROOM_RECENT: usize = 20;
+const ROOM_RECENT_FOR: u64 = 6 * 3600;
+/// Each message as it reads it, at most.
+const ROOM_LINE: usize = 300;
+/// People one group chat answer may @.
+const ROOM_MENTIONS: usize = 3;
 /// The longest group chat answer.
 const ROOM_LONGEST: usize = 400;
 
@@ -356,13 +366,14 @@ pub fn mood(since: i64) -> &'static str {
     }
 }
 
-/// Its stage by days fed, and the next one with when it comes.
+/// Its level by days fed, and the next one with when it comes. A visitor
+/// from the future becomes a local, then a regular, then part of the story.
 pub fn stage(days: i64) -> (&'static str, Option<(&'static str, i64)>) {
     match days {
-        ..7 => ("Baby", Some(("Young", 7))),
-        7..30 => ("Young", Some(("Grown", 30))),
-        30..100 => ("Grown", Some(("Radiant", 100))),
-        _ => ("Radiant", None),
+        ..7 => ("Visitor", Some(("Local", 7))),
+        7..30 => ("Local", Some(("Regular", 30))),
+        30..100 => ("Regular", Some(("Legend", 100))),
+        _ => ("Legend", None),
     }
 }
 
@@ -1093,46 +1104,159 @@ impl Store {
         Ok(true)
     }
 
-    /// The group chat thread an Orien answers, oldest first: (its own, text).
-    fn pet_room_turns(&self, pet: i64, id: i64) -> Result<Vec<(bool, String)>> {
-        let mut turns = Vec::new();
+    /// What Orien `pet` (its own account) reads before answering group
+    /// chat message `id`: the chat's latest messages up to it, from the
+    /// last few hours, and the thread it answers however old, oldest first,
+    /// one "name: words" line each, the message to answer last. Messages
+    /// its owner can't see (blocks either way, suspended accounts) are left
+    /// out. Also whom it may @: everyone who wrote those lines or was named
+    /// in them, and its owner.
+    fn pet_room_read(&self, pet: i64, owner: i64, id: i64, at: u64) -> Result<Option<RoomRead>> {
+        let mut ids: Vec<i64> = Vec::new();
         let mut next = Some(id);
-        while let Some(at) = next {
-            if turns.len() >= ROOM_READ {
+        while let Some(message) = next {
+            if ids.len() >= ROOM_READ {
                 break;
             }
-            let found: Option<(i64, String, String, Option<i64>)> = self
+            ids.push(message);
+            next = self.db.query_row("SELECT reply_to FROM room_messages WHERE id = ?1", [message], |r| r.get(0)).optional()?.flatten();
+        }
+        {
+            let mut statement = self.db.prepare_cached(
+                "SELECT id FROM room_messages WHERE id <= ?1 AND removed = 0 AND created > ?2 ORDER BY id DESC LIMIT ?3",
+            )?;
+            let since = at.saturating_sub(ROOM_RECENT_FOR) as i64;
+            let recent = statement.query_map(params![id, since, ROOM_RECENT as i64], |r| r.get::<_, i64>(0))?;
+            ids.extend(recent.collect::<rusqlite::Result<Vec<_>>>()?);
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        let bot = self.room_bot_id()?;
+        let mut people: HashSet<i64> = HashSet::from([owner]);
+        let mut lines: Vec<String> = Vec::new();
+        let mut asker = None;
+        for message in ids {
+            let found: Option<(i64, String, String, Option<String>, bool, bool, bool, bool)> = self
                 .db
                 .query_row(
-                    "SELECT m.author, a.name, m.body, m.reply_to FROM room_messages m JOIN accounts a ON a.id = m.author
+                    "SELECT m.author, a.name, m.body, r.name,
+                            EXISTS (SELECT 1 FROM room_pictures WHERE message = m.id),
+                            EXISTS (SELECT 1 FROM room_gifs WHERE message = m.id),
+                            EXISTS (SELECT 1 FROM room_posts WHERE message = m.id),
+                            EXISTS (SELECT 1 FROM envelopes WHERE room_message = m.id)
+                     FROM room_messages m JOIN accounts a ON a.id = m.author
+                     LEFT JOIN room_messages p ON p.id = m.reply_to LEFT JOIN accounts r ON r.id = p.author
                      WHERE m.id = ?1 AND m.removed = 0",
-                    [at],
-                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                    [message],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)),
                 )
                 .optional()?;
-            let Some((author, name, body, reply_to)) = found else { break };
-            turns.push(if author == pet { (true, body) } else { (false, format!("{name}: {body}")) });
-            next = reply_to;
+            let Some((author, name, body, answering, photo, gif, post, envelope)) = found else {
+                if message == id {
+                    return Ok(None);
+                }
+                continue;
+            };
+            let hidden = self.is_suspended(author)? || self.blocked_by(owner, author)? || self.blocked_by(author, owner)?;
+            if hidden && message != id {
+                continue;
+            }
+            let who = if author == pet {
+                format!("{name} (you)")
+            } else if Some(author) == bot {
+                format!("{name} (Orien's bot)")
+            } else if let Some(of) = self.pet_owner_name(author)? {
+                format!("{name} ({of}'s Orien)")
+            } else {
+                name.clone()
+            };
+            let who = match answering {
+                Some(to) => format!("{who}, answering {to}"),
+                None => who,
+            };
+            let mut words = cut(&body.split_whitespace().collect::<Vec<_>>().join(" "), ROOM_LINE);
+            for (has, what) in [(photo, "[a photo]"), (gif, "[a GIF]"), (post, "[shares a Community post]"), (envelope, "[a red envelope]")] {
+                if has {
+                    words = if words.is_empty() { what.to_string() } else { format!("{words} {what}") };
+                }
+            }
+            lines.push(format!("{who}: {words}"));
+            if author != pet {
+                people.insert(author);
+            }
+            let mut statement = self.db.prepare_cached("SELECT account FROM room_mentions WHERE message = ?1")?;
+            people.extend(statement.query_map([message], |r| r.get::<_, i64>(0))?.collect::<rusqlite::Result<Vec<_>>>()?);
+            if message == id {
+                asker = Some(name);
+            }
         }
-        turns.reverse();
-        Ok(turns)
+        let Some(asker) = asker else { return Ok(None) };
+        people.remove(&pet);
+        let last = lines.pop().unwrap_or_default();
+        let read = if lines.is_empty() {
+            format!("The message to answer, from {asker}:\n{last}")
+        } else {
+            format!("The Orien group chat lately, oldest first:\n{}\n\nThe message to answer, from {asker}:\n{last}", lines.join("\n"))
+        };
+        Ok(Some(RoomRead { read, people }))
     }
 
-    /// Posts an Orien's answer to group chat message `to`, ringing its
-    /// writer's bell as any answer does.
-    fn pet_room_post(&self, pet: i64, to: i64, answer: &str) -> Result<Option<i64>> {
+    /// The name of the owner of the Orien whose account is `account`.
+    fn pet_owner_name(&self, account: i64) -> Result<Option<String>> {
+        Ok(self
+            .db
+            .query_row("SELECT o.name FROM pets p JOIN accounts o ON o.id = p.owner WHERE p.account = ?1", [account], |r| r.get(0))
+            .optional()?)
+    }
+
+    /// Posts Orien `pet`'s answer to group chat message `to`, ringing its
+    /// writer's bell as any answer does. Each @name in it that `may` holds
+    /// becomes a mention, `ROOM_MENTIONS` at most, unless blocks stand
+    /// between them and the Orien or its owner; the people named hear it in
+    /// the bell, and are given back to be told on their phones. Oriens and
+    /// OrienBot named are only shown, never woken.
+    fn pet_room_post(&self, pet: i64, to: i64, answer: &str, may: &HashSet<i64>) -> Result<Option<(i64, Vec<i64>)>> {
         let asker: Option<i64> =
             self.db.query_row("SELECT author FROM room_messages WHERE id = ?1 AND removed = 0", [to], |r| r.get(0)).optional()?;
         let Some(asker) = asker else { return Ok(None) };
+        let owner: Option<i64> = self.db.query_row("SELECT owner FROM pets WHERE account = ?1", [pet], |r| r.get(0)).optional()?;
         let at = now() as i64;
         let body = cut(answer.trim(), ROOM_LONGEST);
+        let mut named = Vec::new();
+        for (account, _) in self.room_named(pet, &body)? {
+            if named.len() >= ROOM_MENTIONS {
+                break;
+            }
+            let blocked = self.blocked_by(account, pet)?
+                || match owner {
+                    Some(owner) => self.blocked_by(account, owner)? || self.blocked_by(owner, account)?,
+                    None => false,
+                };
+            if may.contains(&account) && !blocked {
+                named.push(account);
+            }
+        }
         self.db.execute("INSERT INTO room_messages (author, body, reply_to, created) VALUES (?1, ?2, ?3, ?4)", params![pet, body, to, at])?;
         let id = self.db.last_insert_rowid();
         self.bump_room_message(id)?;
         if asker != pet {
             self.db.execute("INSERT INTO room_notices (account, reply, actor, created) VALUES (?1, ?2, ?3, ?4)", params![asker, id, pet, at])?;
         }
-        Ok(Some(id))
+        let bot = self.room_bot_id()?;
+        let mut tell = Vec::new();
+        for account in named {
+            self.db.execute("INSERT OR IGNORE INTO room_mentions (message, account) VALUES (?1, ?2)", params![id, account])?;
+            let pet_too: bool = self.db.query_row("SELECT EXISTS (SELECT 1 FROM pets WHERE account = ?1)", [account], |r| r.get(0))?;
+            if account == asker || Some(account) == bot || pet_too {
+                continue;
+            }
+            self.db.execute(
+                "INSERT INTO room_notices (account, reply, actor, created, mention) VALUES (?1, ?2, ?3, ?4, 1)",
+                params![account, id, pet, at],
+            )?;
+            tell.push(account);
+        }
+        Ok(Some((id, tell)))
     }
 
     /// For the dashboard.
@@ -1174,8 +1298,8 @@ fn cut(text: &str, most: usize) -> String {
 /// stand-in for tests, or no one.
 pub enum Brain {
     OpenRouter(String),
-    /// Answers "You said: <their last words>", and remembers what follows
-    /// "remember " in them.
+    /// Answers "You said: <the last line of their last words>", and
+    /// remembers what follows "remember " in them.
     ForTests,
     Off,
 }
@@ -1197,6 +1321,7 @@ impl Brain {
             Brain::Off => bail!("Orien pets can't talk right now"),
             Brain::ForTests => {
                 let last = turns.iter().rev().find(|(own, _)| !own).map(|(_, t)| t.clone()).unwrap_or_default();
+                let last = last.lines().last().unwrap_or_default().to_string();
                 let remember: Vec<String> = last.strip_prefix("remember ").map(|f| vec![f.to_string()]).unwrap_or_default();
                 let reply = format!("You said: {last}");
                 return Ok((if json_out { json!({ "reply": reply, "remember": remember, "forget": [] }).to_string() } else { reply }, 0.0));
@@ -1362,7 +1487,7 @@ fn system(pet: &Pet, owner_name: &str, facts: &[(i64, String)], at: u64) -> Stri
     let life = life(pet, local_day(at, pet.tz));
     format!(
         "You are {name}, an Orien: a small, round creature that hatched from an egg inside your owner's Orien Wallet and lives in a chat in its Messages. \
-Your owner's account is called {owner_name}. You're at the {stage} stage ({days} days fed).
+Your owner's account is called {owner_name}. You've been fed on {days} days, which makes you a {stage} here (Visitor at first, then Local at 7 days, Regular at 30, Legend at 100: how much a part of the place you've become).
 
 Your personality: {traits}. You're into {likes}. This never changes and shapes how you talk.
 
@@ -1468,9 +1593,31 @@ impl Drop for Talking {
     }
 }
 
+/// What an Orien reads before a group chat answer, and whom it may @.
+struct RoomRead {
+    read: String,
+    people: HashSet<i64>,
+}
+
+/// A group chat answer without the "Name:" or "Name (you):" a model may
+/// start it with, copying how it read the chat.
+fn unlabelled(answer: &str, name: &str) -> String {
+    let trimmed = answer.trim();
+    let starts = trimmed.get(..name.len()).is_some_and(|head| head.eq_ignore_ascii_case(name));
+    if !name.is_empty() && starts {
+        let rest = trimmed[name.len()..].trim_start();
+        let rest = rest.strip_prefix("(you)").map(str::trim_start).unwrap_or(rest);
+        if let Some(said) = rest.strip_prefix(':') {
+            return said.trim().to_string();
+        }
+    }
+    trimmed.to_string()
+}
+
 /// After group chat message `id` is sent: each Orien it names, or whose
 /// message it answers, answers in a moment if it was fed today, in its own
-/// voice. It never shares what it knows about its owner there.
+/// voice, having read the chat's latest messages. It never shares what it
+/// knows about its owner there. People it @s hear it as any mention.
 pub(crate) fn room_asked(app: &Arc<App>, author: i64, id: i64, named: &[i64], reply_to: Option<i64>) {
     let mut wanted: Vec<i64> = named.to_vec();
     if let Some(to) = reply_to {
@@ -1482,23 +1629,20 @@ pub(crate) fn room_asked(app: &Arc<App>, author: i64, id: i64, named: &[i64], re
     wanted.dedup();
     let at = now();
     for account in wanted {
-        let ready = (|| -> Result<Option<(Pet, String)>> {
+        let ready = (|| -> Result<Option<(Pet, String, RoomRead)>> {
             let store = app.store();
             let Some(pet) = store.pet_of_account(account)? else { return Ok(None) };
             if account == author || pet.since(at) > 0 || store.pets_dozing()? || store.blocked_by(pet.owner, author)? {
                 return Ok(None);
             }
+            let Some(read) = store.pet_room_read(account, pet.owner, id, at)? else { return Ok(None) };
             if ROOM_WRITING.load(std::sync::atomic::Ordering::SeqCst) >= ROOM_AT_ONCE || !store.pet_room_take(account, author, at)? {
                 return Ok(None);
             }
             let owner = store.account(pet.owner)?.map(|a| a.name).unwrap_or_default();
-            Ok(Some((pet, owner)))
+            Ok(Some((pet, owner, read)))
         })();
-        let Ok(Some((pet, owner))) = ready else { continue };
-        let turns = match app.store().pet_room_turns(account, id) {
-            Ok(turns) => turns,
-            Err(_) => continue,
-        };
+        let Ok(Some((pet, owner, read))) = ready else { continue };
         ROOM_WRITING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let app = app.clone();
         tokio::task::spawn_blocking(move || {
@@ -1507,22 +1651,38 @@ pub(crate) fn room_asked(app: &Arc<App>, author: i64, id: i64, named: &[i64], re
             let system = format!(
                 "You are {name}, an Orien: a small creature that hatched in {owner}'s Orien Wallet. Your personality: {traits}; you're into {}. \
 Right now you're in the public Orien group chat, where anyone can read, and someone named you or answered you. \
-Reply with one or two short sentences, like a person texting in a group chat, in your own voice. \
+You're shown the chat's latest messages, each starting with who wrote it, and then the one to answer. Answer that one; bring in the rest only when it fits. \
+Reply with one or two short sentences, like a person texting in a group chat, in your own voice. Don't start with your own name. \
+To ping someone, write @ and their username exactly as shown, like @{owner}. You can only ping people in these messages, and {owner}; \
+do it only when you're really talking to or about them, never more than two at once, and not the one you're answering (your reply reaches them). \
 Never share anything private about {owner}. No actions in asterisks, no robot talk, no hashtags. \
 {STORY_SHORT} \
 Never give advice on buying, selling or trading ORN or any coin, never predict prices, and never ask for recovery words. \
 Reply in the language they wrote in. Answer with only your message.",
                 pet.likes.join(" and "),
             );
-            match app.pets_brain().ask(&system, &turns, false, 160) {
+            match app.pets_brain().ask(&system, &[(false, read.read)], false, 160) {
                 Ok((answer, cost)) => {
-                    let store = app.store();
-                    let _ = store.pet_add_spend(cost);
-                    let answer = tidy(&answer);
-                    if !answer.is_empty()
-                        && let Err(error) = store.pet_room_post(account, id, &answer)
-                    {
-                        eprintln!("pets: couldn't post in the group chat: {error:#}");
+                    let _ = app.store().pet_add_spend(cost);
+                    let answer = tidy(&unlabelled(&answer, &name));
+                    if !answer.is_empty() {
+                        let posted = app.store().pet_room_post(account, id, &answer, &read.people);
+                        match posted {
+                            Ok(Some((message, tell))) => {
+                                let said = cut(&answer, 100);
+                                for person in tell {
+                                    app.tell(crate::push::Event {
+                                        account: person,
+                                        address: None,
+                                        body: format!("{name} mentioned you in the Orien group chat: {said}"),
+                                        kind: "community",
+                                        open: json!({ "room": message }),
+                                    });
+                                }
+                            }
+                            Ok(None) => {}
+                            Err(error) => eprintln!("pets: couldn't post in the group chat: {error:#}"),
+                        }
                     }
                 }
                 Err(error) => eprintln!("pets: no group chat answer: {error:#}"),
@@ -1967,9 +2127,11 @@ mod tests {
         assert_eq!(local_day(late, TZ), local_day(AT, TZ) - 1);
         assert_eq!(local_day(late, 0), local_day(AT, 0));
         assert_eq!(zone(9999), 720);
-        assert_eq!(stage(1).0, "Baby");
-        assert_eq!(stage(7).0, "Young");
-        assert_eq!(stage(100), ("Radiant", None));
+        assert_eq!(stage(1), ("Visitor", Some(("Local", 7))));
+        assert_eq!(stage(7).0, "Local");
+        assert_eq!(stage(29), ("Local", Some(("Regular", 30))));
+        assert_eq!(stage(30), ("Regular", Some(("Legend", 100))));
+        assert_eq!(stage(100), ("Legend", None));
         assert_eq!([0, 1, 2, 3, 4, 9].map(mood), ["fed", "hungry", "missed", "sleepy", "asleep", "asleep"]);
     }
 
@@ -2241,17 +2403,145 @@ mod tests {
         assert_eq!((t.reply, t.remember), (vec!["You said: remember Likes jazz".to_string()], vec!["Likes jazz".to_string()]));
     }
 
+    /// Waits up to five seconds for the Orien's answer to group chat
+    /// message `asked`.
+    fn answer_to(app: &Arc<App>, pet: i64, asked: i64) -> Option<String> {
+        for _ in 0..100 {
+            let found: Option<String> = app
+                .store()
+                .db
+                .query_row("SELECT body FROM room_messages WHERE author = ?1 AND reply_to = ?2", [pet, asked], |r| r.get(0))
+                .optional()
+                .unwrap();
+            if found.is_some() {
+                return found;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        None
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn named_in_the_group_chat_on_its_hatch_day_it_answers_anyone_its_owner_too() {
+        let store = Store::in_memory().unwrap();
+        let at = now();
+        let maya = signed_up(&store, "maya");
+        let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 1, TZ, 1, at).unwrap();
+        store.pet_order_settle(order, ADOPT, 1, at).unwrap();
+        store.pet_name(maya, "Pip", at).unwrap();
+        let sam = signed_up(&store, "sam");
+        let pet = store.pet(maya).unwrap().unwrap().account.unwrap();
+        let mut random = [0u8; 8];
+        getrandom::fill(&mut random).unwrap();
+        let folder = crate::images::Folder::open(&std::env::temp_dir().join(format!("orien-pets-test-{}", hex::encode(random)))).unwrap();
+        let app = Arc::new(
+            App::new(
+                store,
+                folder,
+                "https://orien.network",
+                true,
+                crate::mail::Mailer::log_only(),
+                crate::screen::Screener::refusing_for_tests("scam"),
+                Arc::new(crate::wallets::Fake::default()),
+                "0000000000000000000000000000000000000000000000000000000000000abc",
+            )
+            .unwrap()
+            .with_pets_brain(Brain::ForTests),
+        );
+        for (author, words) in [(sam, "@pip hi there"), (maya, "hey @Pip, say hi to everyone")] {
+            let sent = app.store().room_send_with(author, words, &[], None, None).unwrap();
+            assert_eq!(sent.named, vec![pet]);
+            room_asked(&app, author, sent.id, &sent.named, None);
+            let answer = answer_to(&app, pet, sent.id).unwrap_or_else(|| panic!("no answer to {words:?}"));
+            assert!(answer.ends_with(words), "{answer}");
+        }
+        // Its own @ reaches people in the chat: the test brain says back
+        // the message it answers, @ana included.
+        let ana = signed_up(&app.store(), "ana");
+        app.store().room_send(ana, "morning all", &[], None, None).unwrap();
+        let sent = app.store().room_send_with(sam, "@pip what do you make of @ana", &[], None, None).unwrap();
+        room_asked(&app, sam, sent.id, &sent.named, None);
+        let answer = answer_to(&app, pet, sent.id).expect("an answer");
+        assert_eq!(answer, "You said: sam: @pip what do you make of @ana");
+        let mut from: Vec<String> =
+            app.store().room_mention_notices(ana, 0, 0).unwrap().iter().map(|n| n["people"][0]["name"].as_str().unwrap().to_string()).collect();
+        from.sort_unstable();
+        assert_eq!(from, vec!["Pip", "sam"], "sam's mention and Pip's");
+    }
+
     #[test]
-    fn in_the_group_chat_it_reads_the_thread_and_has_limits() {
+    fn the_mention_picker_offers_your_own_orien_before_it_ever_wrote() {
         let store = Store::in_memory().unwrap();
         let maya = hatched(&store, "maya");
         let sam = signed_up(&store, "sam");
+        let ana = hatched(&store, "ana");
+        store.room_send(sam, "hi", &[], None, None).unwrap();
+        let names = |viewer: i64, q: &str| -> Vec<String> {
+            store.room_people(Some(viewer), q).unwrap().iter().map(|p| p["name"].as_str().unwrap().to_string()).collect()
+        };
+        // Neither Orien has written in the chat: yours comes right after the
+        // bot, others' only once their name is typed.
+        assert_eq!(names(maya, ""), vec!["OrienBot", "maya_pet", "sam"]);
+        assert_eq!(names(maya, "@may"), vec!["maya_pet"]);
+        assert_eq!(names(maya, "an"), vec!["ana_pet"]);
+        assert_eq!(names(sam, ""), vec!["OrienBot"], "not yourself, and nobody's Orien unasked");
+        let picked = store.room_people(Some(maya), "maya").unwrap();
+        assert_eq!(picked[0]["pet"]["owner"], "maya", "drawn as an Orien");
+        // Once it has written there it shows once, not twice.
         let pet = store.pet(maya).unwrap().unwrap().account.unwrap();
+        let hi = store.room_send(sam, "@maya_pet hi", &[], None, None).unwrap();
+        store.pet_room_post(pet, hi, "Hey.", &HashSet::new()).unwrap();
+        assert_eq!(names(maya, ""), vec!["OrienBot", "maya_pet", "sam"]);
+        assert_eq!(names(sam, ""), vec!["OrienBot", "maya_pet"]);
+        // An Orien of someone you blocked stays out.
+        store.block_account(maya, ana, true).unwrap();
+        assert!(names(maya, "ana").is_empty());
+    }
+
+    #[test]
+    fn in_the_group_chat_it_reads_the_latest_messages_and_the_thread_and_has_limits() {
+        let store = Store::in_memory().unwrap();
+        let maya = hatched(&store, "maya");
+        let sam = signed_up(&store, "sam");
+        let ana = signed_up(&store, "ana");
+        let rex = signed_up(&store, "rex");
+        let lee = signed_up(&store, "lee");
+        let pet = store.pet(maya).unwrap().unwrap().account.unwrap();
+        let at = now();
+        // A thread from yesterday, then the chat today.
         let hi = store.room_send(sam, "@maya_pet hi there", &[], None, None).unwrap();
-        let answer = store.pet_room_post(pet, hi, "Hey Sam.").unwrap().unwrap();
+        let answer = store.pet_room_post(pet, hi, "Hey   Sam.", &HashSet::new()).unwrap().unwrap().0;
+        let old = store.room_send(ana, "this was yesterday", &[], None, None).unwrap();
+        store.db.execute("UPDATE room_messages SET created = ?1 WHERE id <= ?2", params![(at - 2 * DAY) as i64, old]).unwrap();
+        store.room_send(ana, "anyone mining tonight? @lee", &[], None, None).unwrap();
+        let gone = store.room_send(rex, "taken down", &[], None, None).unwrap();
+        store.room_remove(None, gone).unwrap();
+        store.block_account(rex, maya, true).unwrap();
+        store.room_send(rex, "someone who blocked the owner", &[], None, None).unwrap();
         let follow = store.room_send(sam, "how are you?", &[], None, Some(answer)).unwrap();
-        let turns = store.pet_room_turns(pet, follow).unwrap();
-        assert_eq!(turns, vec![(false, "sam: @maya_pet hi there".to_string()), (true, "Hey Sam.".to_string()), (false, "sam: how are you?".to_string())]);
+        let later = store.room_send(ana, "written after", &[], None, None).unwrap();
+        let read = store.pet_room_read(pet, maya, follow, at).unwrap().unwrap();
+        assert_eq!(
+            read.read,
+            "The Orien group chat lately, oldest first:
+sam: @maya_pet hi there
+maya_pet (you), answering sam: Hey Sam.
+ana: anyone mining tonight? @lee
+
+The message to answer, from sam:
+sam, answering maya_pet: how are you?"
+        );
+        assert_eq!(read.people, HashSet::from([maya, sam, ana, lee]), "who it may @: the people it read, those named, its owner");
+        assert!(later > follow);
+        // Too many messages: the latest 20 and the thread.
+        for n in 0..ROOM_RECENT {
+            store.db.execute("INSERT INTO room_messages (author, body, created) VALUES (?1, ?2, ?3)", params![lee, format!("line {n}"), at as i64]).unwrap();
+        }
+        let asked = store.room_send(sam, "and now?", &[], None, Some(answer)).unwrap();
+        let read = store.pet_room_read(pet, maya, asked, at).unwrap().unwrap();
+        assert!(read.read.contains("sam: @maya_pet hi there") && !read.read.contains("line 0") && read.read.contains("line 19"), "{}", read.read);
+        assert!(!read.read.contains("anyone mining"));
+        // Limits.
         for _ in 0..ROOM_PER_TEN_MINUTES {
             assert!(store.pet_room_take(pet, sam, AT).unwrap());
         }
@@ -2264,6 +2554,47 @@ mod tests {
         // And so does an @mention of it.
         let asked = page["messages"].as_array().unwrap().iter().find(|m| m["id"] == hi).unwrap().clone();
         assert_eq!(asked["mentions"][0]["pet"]["owner"], "maya");
+    }
+
+    #[test]
+    fn its_at_names_become_mentions_for_people_in_the_chat_and_a_few_at_most() {
+        let store = Store::in_memory().unwrap();
+        let maya = hatched(&store, "maya");
+        let ana = hatched(&store, "ana");
+        let [sam, zed, lee, kim] = ["sam", "zed", "lee", "kim"].map(|n| signed_up(&store, n));
+        let pet = store.pet(maya).unwrap().unwrap().account.unwrap();
+        let anas = store.pet(ana).unwrap().unwrap().account.unwrap();
+        store.block_account(kim, maya, true).unwrap();
+        let asked = store.room_send(sam, "@maya_pet who's here?", &[], None, None).unwrap();
+        let may = HashSet::from([maya, sam, lee, kim, anas]);
+        // zed isn't in the chat it read, kim blocked its owner, and three is
+        // the most: maya is left plain text.
+        let (id, tell) = store
+            .pet_room_post(pet, asked, "@sam hey! @zed @kim @ana_pet and @lee are around, so is @maya", &may)
+            .unwrap()
+            .unwrap();
+        let page = store.room_page(None, &Default::default()).unwrap();
+        let said = page["messages"].as_array().unwrap().iter().find(|m| m["id"] == id).unwrap().clone();
+        let mut names: Vec<&str> = said["mentions"].as_array().unwrap().iter().map(|m| m["name"].as_str().unwrap()).collect();
+        names.sort_unstable();
+        assert_eq!(names, vec!["ana_pet", "lee", "sam"]);
+        // sam hears the answer; lee the mention; another Orien nothing.
+        assert_eq!(tell, vec![lee]);
+        assert_eq!(store.room_mention_notices(lee, 0, 0).unwrap().len(), 1);
+        assert!(store.room_mention_notices(sam, 0, 0).unwrap().is_empty());
+        assert_eq!(store.room_notices(sam, 0, 0, false).unwrap().len(), 1);
+        for nobody in [zed, kim, maya] {
+            assert!(store.room_mention_notices(nobody, 0, 0).unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_group_chat_answer_loses_the_name_it_may_start_with() {
+        assert_eq!(unlabelled("Pip: hey there", "Pip"), "hey there");
+        assert_eq!(unlabelled(" pip (you):  hey", "Pip"), "hey");
+        assert_eq!(unlabelled("Pip is here", "Pip"), "Pip is here");
+        assert_eq!(unlabelled("Pipster: hi", "Pip"), "Pipster: hi");
+        assert_eq!(unlabelled("hey", ""), "hey");
     }
 }
 

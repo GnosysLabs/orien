@@ -661,12 +661,12 @@
   "Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.": "Mesajlar şu anda denetlenemiyor, bu yüzden hiçbir şey gönderilmedi. Birkaç dakika sonra tekrar dene.",
   "Orien Network didn’t accept that. Check the details and try again.": "Orien Network bunu kabul etmedi. Bilgileri kontrol edip tekrar dene.",
   "{0} didn’t answer this time. Try again in a moment.": "{0} bu sefer yanıt vermedi. Birazdan tekrar dene.",
-  "Fully grown": "Tamamen büyüdü",
+  "Already at the top": "Zaten en üstte",
   "{0} after 1 more fed day": "1 beslenmiş gün daha sonra {0}",
   "{0} after {1} more fed days": "{1} beslenmiş gün daha sonra {0}",
   "{0} Orien · day {1}": "{0} Orien · {1}. gün",
   "Mood": "Ruh hâli",
-  "Grows": "Büyüme",
+  "Next level": "Sonraki seviye",
   "Pantry": "Kiler",
   "1 day of food": "1 günlük yem",
   "{0} days of food": "{0} günlük yem",
@@ -759,8 +759,8 @@
   "You didn't come by yesterday. I'm hungry and a bit put out, honestly.": "Dün uğramadın. Açım ve açıkçası biraz kırgınım.",
   "Getting really sleepy without food. Come feed me?": "Yemeksiz çok uykum geliyor. Beni beslemeye gelir misin?",
   "Two days without breakfast. I'm fading here.": "İki gündür kahvaltı yok. Sönüp gidiyorum.",
-  "Baby": "Bebek",
-  "Young": "Genç",
-  "Grown": "Yetişkin",
-  "Radiant": "Işıltılı"
+  "Visitor": "Ziyaretçi",
+  "Local": "Yerli",
+  "Regular": "Müdavim",
+  "Legend": "Efsane"
 }
