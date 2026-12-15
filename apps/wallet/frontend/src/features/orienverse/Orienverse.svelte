@@ -128,12 +128,8 @@
     {@render menu()}
     <h1><Orbit size={17}/>Orienverse</h1>
     <div class="drag" data-tauri-drag-region></div>
-    {#if world}
-      {#if world.mine}
-        <button class="action" onclick={findMine} disabled={busy}><Locate size={15}/>{t('Find My Orien')}</button>
-      {:else}
-        <button class="action" onclick={adopt}>{t('Adopt an Orien')}</button>
-      {/if}
+    {#if world && !world.mine}
+      <button class="action" onclick={adopt}>{t('Adopt an Orien')}</button>
     {/if}
     {@render banner?.(busy)}
   </header>
@@ -158,67 +154,76 @@
           {/if}
         {/if}
       </div>
-      {#if selected}
-        {@const pet = selected.resident}
-        <div class="hud resident" class:hint={!selected.focused} aria-live="polite">
-          <div class="pet">
-            <Orien seed={pet.seed} stage={pet.stage} outfit={pet.outfit} size={54} portrait/>
-            <div class="description">
-              <strong>{pet.name || 'Orien'}</strong>
-              <span>{#if selected.close}<b title={t('Close friends')}>♥</b> {/if}{selected.activity === 'Visiting with {0}' ? format('Visiting with {0}', selected.friend || t('another Orien')) : tr(selected.activity)}</span>
-            </div>
-          </div>
-          {#if pet.owner}
-            {@const owner = pet.owner}
-            {@const effect = effectOf(owner.look)}
-            {@const skin = bubbleOf(owner.look)}
-            <div class="owner {skin?.class ?? ''}" style={skin?.style} class:plain={!skin}>
-              {#if skin?.rain}<Rain cell={10} under/>{/if}
-              {#if effect}<Effect item={effect} dense={0.45}/>{/if}
-              <Avatar name={owner.name} file={owner.picture} load={picture} look={owner.look} size={42}/>
-              <div class="identity">
-                <small>{t('Owner')}</small>
-                <Name name={'@' + owner.name} look={owner.look} sign={19}/>
-              </div>
-            </div>
-          {/if}
-          {#if selected.focused}
-            {#if selected.home}
-              <button class="jump" onclick={() => current?.select({ plot: pet.plot, home: false })}><Locate size={15}/>{t('Follow')}</button>
-            {:else}
-              <button class="jump" onclick={() => current?.select({ plot: selected?.inside ?? pet.plot, home: true })}>
-                <House size={15}/>{selected.inside ? t('Peek inside') : t('See home')}
+      {#if selected?.focused && selected.resident.friends?.length}
+        <div class="hud friends">
+          {#each selected.resident.friends as link}
+            {@const peer = world.residents.find(p => p.plot === link.plot)}
+            {#if peer}
+              <button class="jump" title={t(relationships[link.kind]) + " · " + (peer.name || "Orien")} onclick={() => current?.select({ plot: peer.plot, home: false })}>
+                <Orien seed={peer.seed} stage={peer.stage} outfit={peer.outfit} size={32} portrait/>
+                <span><small>{t(relationships[link.kind])}</small>{peer.name || 'Orien'}</span>
               </button>
             {/if}
-            <button class="icon" aria-label={t('Close')} onclick={() => current?.select(null)}><Close size={16}/></button>
-          {/if}
+          {/each}
         </div>
-        {#if selected.focused && pet.friends?.length}
-          <div class="hud friends">
-            {#each pet.friends as link}
-              {@const peer = world.residents.find(p => p.plot === link.plot)}
-              {#if peer}
-                <button class="jump" title={t(relationships[link.kind]) + " · " + (peer.name || "Orien")} onclick={() => current?.select({ plot: peer.plot, home: false })}>
-                  <Orien seed={peer.seed} stage={peer.stage} outfit={peer.outfit} size={32} portrait/>
-                  <span><small>{t(relationships[link.kind])}</small>{peer.name || 'Orien'}</span>
-                </button>
-              {/if}
-            {/each}
-          </div>
-        {/if}
       {/if}
       {@const toggle = t(paused ? 'Return to live view' : 'Pause view')}
-      <div class="hud tools">
-        {#if selected?.room}
-          <button class="jump" onclick={() => current?.select(null)}><Orbit size={15}/>{t('Back to village')}</button>
-        {:else}
-        <button class="icon" aria-label={t('Zoom out')} title={t('Zoom out')} onclick={() => current?.zoom(.8)}><Minus size={18}/></button>
-        <button class="icon" aria-label={t('Zoom in')} title={t('Zoom in')} onclick={() => current?.zoom(1.25)}><Plus size={18}/></button>
+      <footer>
+        {#if selected}
+          {@const pet = selected.resident}
+          <div class="hud resident" class:hint={!selected.focused} aria-live="polite">
+            <div class="pet">
+              <Orien seed={pet.seed} stage={pet.stage} outfit={pet.outfit} size={54} portrait/>
+              <div class="description">
+                <strong>{pet.name || 'Orien'}</strong>
+                <span>{#if selected.close}<b title={t('Close friends')}>♥</b> {/if}{selected.activity === 'Visiting with {0}' ? format('Visiting with {0}', selected.friend || t('another Orien')) : tr(selected.activity)}</span>
+              </div>
+            </div>
+            {#if pet.owner}
+              {@const owner = pet.owner}
+              {@const effect = effectOf(owner.look)}
+              {@const skin = bubbleOf(owner.look)}
+              <div class="owner {skin?.class ?? ''}" style={skin?.style} class:plain={!skin}>
+                {#if skin?.rain}<Rain cell={10} under/>{/if}
+                {#if effect}<Effect item={effect} dense={0.45}/>{/if}
+                <Avatar name={owner.name} file={owner.picture} load={picture} look={owner.look} size={42}/>
+                <div class="identity">
+                  <small>{t('Owner')}</small>
+                  <Name name={'@' + owner.name} look={owner.look} sign={19}/>
+                </div>
+              </div>
+            {/if}
+            {#if selected.focused}
+              {#if selected.home}
+                <button class="jump" onclick={() => current?.select({ plot: pet.plot, home: false })}><Locate size={15}/>{t('Follow')}</button>
+              {:else}
+                <button class="jump" onclick={() => current?.select({ plot: selected?.inside ?? pet.plot, home: true })}>
+                  <House size={15}/>{selected.inside ? t('Peek inside') : t('See home')}
+                </button>
+              {/if}
+              <button class="icon" aria-label={t('Close')} onclick={() => current?.select(null)}><Close size={16}/></button>
+            {/if}
+          </div>
         {/if}
-        <button class="icon" aria-label={toggle} title={toggle} onclick={() => { paused = !paused; current?.pause(paused); }}>
-          {#if paused}<Play size={16}/>{:else}<Pause size={16}/>{/if}
-        </button>
-      </div>
+        <div class="controls">
+          <div class="hud tools">
+            {#if selected?.room}
+              <button class="jump" onclick={() => current?.select(null)}><Orbit size={15}/>{t('Back to village')}</button>
+            {:else}
+              <button class="icon" aria-label={t('Zoom out')} title={t('Zoom out')} onclick={() => current?.zoom(.8)}><Minus size={18}/></button>
+              <button class="icon" aria-label={t('Zoom in')} title={t('Zoom in')} onclick={() => current?.zoom(1.25)}><Plus size={18}/></button>
+            {/if}
+            <button class="icon" aria-label={toggle} title={toggle} onclick={() => { paused = !paused; current?.pause(paused); }}>
+              {#if paused}<Play size={16}/>{:else}<Pause size={16}/>{/if}
+            </button>
+          </div>
+          {#if world.mine}
+            <button class="finder" onclick={findMine} disabled={busy}>
+              <Locate size={18} strokeWidth={2.25}/>{t('Find My Orien')}
+            </button>
+          {/if}
+        </div>
+      </footer>
     {/if}
     {#if error || !world || !world.residents.length}
       <div class="hud status" role="status">
@@ -255,10 +260,25 @@
   .friends small { display: block; color: var(--dim); font-size: 10px; }
   .friends span { display: block; text-align: start; }
   @container (max-width: 780px) { .friends { max-width: 39%; } .friends span { display: none; } }
-  .tools { right: 18px; bottom: 18px; padding: 4px; gap: 2px; }
+  footer {
+    position: absolute; inset: auto 18px 18px; display: flex; flex-wrap: wrap; gap: 12px;
+    align-items: flex-end; justify-content: flex-end; pointer-events: none;
+  }
+  footer .hud { position: relative; }
+  .controls { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
+  .finder {
+    display: flex; align-items: center; gap: 8px; padding: 0 15px; min-height: 44px;
+    border-radius: 14px; background: #ffe881; color: #322533; border: 1px solid #402e4066;
+    font-size: 13px; font-weight: 650; white-space: nowrap;
+    box-shadow: inset 0 1px #fff8, 0 3px 12px #20112340;
+  }
+  .finder:enabled:hover { background: #fff1aa; }
+  .finder:enabled:active { background: #ffd459; }
+  .finder:focus-visible { outline: 3px solid #402e40; outline-offset: 2px; }
+  .tools { padding: 4px; gap: 2px; }
   .tools button { color: var(--ink); }
   .status { top: 50%; left: 50%; transform: translate(-50%,-50%); padding: 12px 18px; }
-  .resident { left: 18px; bottom: 18px; padding: 6px 10px; max-width: calc(100% - 190px); flex-wrap: wrap; }
+  .resident { margin-right: auto; padding: 6px 10px; max-width: 100%; flex-wrap: wrap; pointer-events: auto; }
   .hint { pointer-events: none; }
   .pet, .owner { display: flex; align-items: center; min-width: 0; gap: 9px; }
   .pet { padding-right: 5px; }
@@ -271,7 +291,4 @@
   .description span { color: var(--dim); font-size: 12px; }
   .jump { gap: 6px; padding: 8px; border-radius: 8px; white-space: nowrap; }
   .jump:hover { background: var(--stroke); }
-  @container (max-width: 780px) {
-    .resident { bottom: 78px; max-width: calc(100% - 36px); }
-  }
 </style>
