@@ -20,7 +20,7 @@ import type { Look, Person, Slot } from '../services/community';
 
 let shop: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
 
-export function openShop(options: { pet?: { changed: () => void }; gift?: Person; language?: string; onClose?: (worn: Look | null) => void } = {}) {
+export function openShop(options: { pet?: { changed: (readThrough?: number) => void }; gift?: Person; language?: string; onClose?: (worn: Look | null) => void } = {}) {
   if (shop) return;
   const host = document.createElement('div');
   host.className = 'orien v1-addon-host';

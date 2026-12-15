@@ -12,7 +12,7 @@
   import type { CommunityClient, CommunityRequest, Look, Person, Results } from '../services/community';
 
   let { pet, gift = undefined, language = 'en', close }: {
-    pet?: { changed: () => void };
+    pet?: { changed: (readThrough?: number) => void };
     gift?: Person;
     language?: string;
     close: (worn: Look | null) => void;

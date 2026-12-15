@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chatKey, mergeThread, submitOnEnter, type Message } from '../src/services/messages.ts';
+import { chatKey, mergeThread, submitOnEnter, threadUnread, type ThreadRow, type Message } from '../src/services/messages.ts';
 import { canTranslate, deliver, giftTotal, personRow, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
 import type { Draft } from '../src/services/messages.ts';
 import { currentEnvelope, matchesReceipt, reviewEnvelope } from '../src/features/messages/envelope.ts';
@@ -73,6 +73,23 @@ test('room deltas keep older history, replace changed rows and remove moderated 
   assert.deepEqual(merged.messages, [m(1), m(2, 'edited'), m(4)]);
   assert.equal(merged.more, true);
   assert.equal(merged.version, 2);
+});
+
+test('the open thread never contributes a dot, but other chats still do', () => {
+  const room = { read: 7, muted: false };
+  const pet: ThreadRow = { chat: { kind: 'pet' }, name: 'Epoch', unread: true, last: { id: 9, created: 50, body: 'Hello' } };
+  const threads: ThreadRow[] = [pet, ...(['direct', 'group'] as const).map(kind => ({ ...pet, chat: { kind, id: 2 } })),
+    { ...pet, chat: { kind: 'room' } }];
+  for (const row of threads) {
+    assert.equal(threadUnread(row, chatKey(row.chat), {}, room), false);
+    assert.equal(threadUnread(row, '', {}, room), true);
+  }
+  assert(threads.some(row => threadUnread(row, 'pet', {}, room)));
+  // After switching away, stale inbox data cannot restore Epoch's dot.
+  const seen = { pet: 9 };
+  assert.equal(threadUnread(pet, 'room', seen, room), false);
+  assert.equal(threadUnread({ ...pet, last: { ...pet.last!, id: 10 } }, 'room', seen, room), true);
+  assert.equal(threadUnread(threads[3]!, 'pet', {}, { ...room, muted: true }), false);
 });
 
 test('inbox and peek leave unread intact and opening a thread clears it on the server', async () => {
