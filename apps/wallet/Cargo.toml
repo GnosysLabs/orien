@@ -9,6 +9,10 @@ description = "The Orien wallet, as a desktop app"
 # without touching the files the node and the ledger live in.
 [workspace]
 
+[features]
+# Enabled by tauri.android.conf.json for the direct-download APK.
+android-mining = ["orien-net/randomx", "orien-ledger/randomx"]
+
 # The library is the whole app: the desktop program calls it, and the
 # iPhone app is built from it.
 [lib]
@@ -64,10 +68,7 @@ tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
 # The window opens at the size and place it was left.
 tauri-plugin-window-state = "2"
-
-# Mining (RandomX) on computers and Android phones. Never on iPhones: Apple
-# doesn't allow mining on them.
-[target.'cfg(not(target_os = "ios"))'.dependencies]
+# The desktop miner is always included. Android uses its channel's feature.
 orien-net = { path = "../../crates/net", features = ["randomx"] }
 orien-ledger = { path = "../../crates/ledger", features = ["randomx"] }
 

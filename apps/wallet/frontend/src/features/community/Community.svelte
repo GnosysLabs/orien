@@ -43,6 +43,9 @@
   const v = $derived(f.view);
   let search = $state<Search>();
   let width = $state(900);
+  let bannerWidth = $state(560);
+  const portraitSize = $derived(Math.min(122, Math.round(bannerWidth * 0.224)));
+  const bannerNameSize = $derived(Math.max(21, Math.min(42, Math.round(bannerWidth * 0.072))));
   let up = $state(false);
   // On the iPhone the search field opens full width over the navigation bar.
   let searching = $state(false);
@@ -140,7 +143,7 @@
         <main bind:this={f.scroller} onscroll={scroll} hidden={side}>
           {#if v.profile}
             {@const person = v.profile.account}
-            <div class="identity" class:hasBanner={!!person.banner}>
+            <div class="identity" class:hasBanner={!!person.banner} bind:clientWidth={bannerWidth} style:--banner-width="{bannerWidth}px">
               {#if person.banner}
                 {@const file = person.banner}
                 <button class="cover" aria-label="View full banner" onclick={() => f.dialog = {kind:'photo', file}}>
@@ -148,9 +151,12 @@
                 </button>
               {/if}
               <div class="portrait look-seat">
-                <Avatar name={person.name} file={person.picture} look={person.look} size={person.banner ? 76 : 52} load={f.picture}/>
+                <Avatar name={person.name} file={person.picture} look={person.look} size={person.banner ? portraitSize : 52} load={f.picture}/>
               </div>
-              <h2><span use:named={person.look}>{person.name}</span>{#if emblemOf(person.look)}<Emblem item={emblemOf(person.look)!} size={person.banner ? 30 : 24}/>{/if}</h2>
+              <h2 style:font-size={person.banner ? `${bannerNameSize}px` : undefined}>
+                <span use:named={person.look}>{person.name}</span>
+                {#if emblemOf(person.look)}<Emblem item={emblemOf(person.look)!} size={person.banner ? bannerNameSize : 24}/>{/if}
+              </h2>
               {#if effectOf(person.look)}<Effect item={effectOf(person.look)!}/>{/if}
             </div>
           {/if}
@@ -271,14 +277,15 @@
   .identity h2 { min-width: 0; font-size: 20px; letter-spacing: -.025em; display: flex; align-items: center; gap: 10px; }
   .hasBanner h2 :global(.look-gradient) { filter: drop-shadow(0 1px 4px #000a); }
   .hasBanner {
-    width: 100%; aspect-ratio: 3 / 1; min-height: 128px; max-height: 280px;
+    /* Keep the 3:1 cover unless the portrait or a wrapped name needs more room. */
+    width: 100%; min-height: clamp(128px, calc(var(--banner-width) / 3), 280px);
     padding-block: 18px; gap: 18px; background: var(--panel); border-bottom: 1px solid var(--stroke);
   }
   .cover { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; cursor: zoom-in; }
   .cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #08090cbe, #08090c70 42%, transparent 90%); }
   .hasBanner .portrait, .hasBanner h2 { position: relative; pointer-events: none; }
   .hasBanner .portrait { border-radius: 50%; box-shadow: 0 0 0 3px #ffffff24; }
-  .hasBanner h2 { color: white; font-size: 26px; text-shadow: 0 1px 6px #000a; }
+  .hasBanner h2 { color: white; line-height: 1.1; text-wrap: balance; text-shadow: 0 1px 6px #000a; }
   .join { justify-content: space-between; }
   .tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--stroke); }
   .tabs button { padding: 14px 3px 12px; font-weight: 520; font-size: 13px; color: var(--dim); border-bottom: 2px solid transparent; }

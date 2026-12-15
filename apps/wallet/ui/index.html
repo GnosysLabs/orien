@@ -484,6 +484,7 @@
   /* Android phones mine (iPhones may not): Mine joins Home's row of
      buttons, and the explorer moves up beside Contacts to make room. */
   body:is(.ipad, .phone:not(.android)) #go-mine { display: none !important; }
+  body.android-play :is(#go-mine, #go-rigs, #hs-mine, #mine) { display: none !important; }
   body.phone.android #go-explorer-tile { display: none !important; }
   body.phone.android #home #go-explorer { display: inline-flex !important; }
   /* iPhones may not mine, but show Your rigs: a pickaxe beside Contacts
@@ -1598,7 +1599,7 @@
   .rm-here-faces { display: flex; align-items: center; padding-left: 8px; }
   .rm-here-face, .rm-here-more { position: relative; width: 30px; height: 30px; margin-left: -8px; padding: 0; border: 2px solid var(--here-ring, var(--ground-deep)); border-radius: 50%; background: var(--surface-hover);
     color: var(--ink); font: inherit; cursor: pointer; transition: transform 0.12s ease; box-sizing: border-box; }
-  .rm-here-face .avatar { position: absolute; inset: 0; overflow: hidden; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+  .rm-here-face .avatar { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
   .rm-here-face .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .rm-here-more { width: auto; min-width: 30px; padding: 0 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: var(--dim); }
   @media (hover: hover) { .rm-here-face:hover, .rm-here-more:hover { transform: translateY(-2px); z-index: 2; } }
@@ -1606,8 +1607,10 @@
   .rm-here-sub .rm-here-dot { flex: none; width: 6px; height: 6px; box-shadow: 0 0 0 2px rgba(79, 194, 127, 0.18); }
   .rm-here-sub .rm-here-faces { padding-left: 10px; }
   .rm-here-sub .rm-here-face { flex: none; width: 18px; height: 18px; margin-left: -6px; border-width: 1.5px; cursor: inherit; }
-  .rm-here-sub .rm-here-face .avatar { width: 100%; height: 100%; font-size: 8px; }
+  .rm-here-sub .rm-here-face .avatar { font-size: 8px; }
   /* A face in a shop frame: the frame is the size of the slot (its inner size is passed in), and the picture sits inside it. */
+  /* Keep glow and animated flares within the header, even when faces overlap. */
+  .rm-here-face { isolation: isolate; clip-path: inset(-1px round 50%); }
   .rm-here-face .look-frame { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
   .rm-here-face .look-frame > .avatar { position: relative; inset: auto; }
   /* A face's card, and the list of everyone here. */
@@ -1628,7 +1631,7 @@
   .here-pop .hp-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   @media (hover: hover) { .here-pop .hp-row:hover { background: rgba(var(--tint), 0.05); } }
   .here-pop .hp-row .avatar { position: relative; overflow: hidden; flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-hover); font-weight: 600; font-size: 12px; }
-  .here-pop .hp-row > span:not(.avatar) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .here-pop .hp-row > span:not(.avatar, .look-frame) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .here-pop .hp-row .badges { margin-left: auto; display: flex; gap: 3px; font-size: 15px; flex: none; }
   .here-pop .hp-you { color: var(--faint); font-size: 12px; flex: none; }
   .here-pop .hp-more { margin: 8px 6px 2px; color: var(--faint); font-size: 12px; }
@@ -7450,6 +7453,7 @@
   // itself a Mac; its touch screen gives it away.
   const ipad = /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const android = /Android/i.test(navigator.userAgent);
+  const androidPlay = android && window.OrienAndroid?.isPlayBuild?.() === true;
   const ios = /iPhone|iPod/.test(navigator.userAgent) || ipad;
   const phone = ios || android;
   // Phones: the Rays pill sits on Home beside the ORN and SOL pills, not in the header.
@@ -7509,6 +7513,7 @@
     document.body.classList.add(ipad ? "ipad" : "phone");
     if (android) {
       document.body.classList.add("android");
+      if (androidPlay) document.body.classList.add("android-play");
       document.getElementById("go-contacts").after(document.getElementById("go-explorer"));
     }
     if (!ipad && !android) document.querySelector("#mine .topline h2").textContent = "Your rigs";
@@ -7923,6 +7928,7 @@
   var markShown = null;
   const shownOnce = new Promise((done) => { markShown = done; });
   function show(id) {
+    if (androidPlay && id === "mine") return;
     if (document.querySelector(".v1-addon-host .pet-host")) window.OrienV1?.closeShop();
     if (phone && (id === "swaps" || id === "swap-waiting" || SWAP_POPS.includes(id))) return;
     const wasBack = backing;
@@ -8797,7 +8803,7 @@
       if (lastBalance !== view.balance && board.me && typeof paintVerifyCard === "function") paintVerifyCard();
       lastBalance = view.balance;
       lockWithBiometrics();
-      invoke("mine_status").then((m) => mineButton(m.status.running || !!m.paused)).catch(() => {});
+      if (!androidPlay) invoke("mine_status").then((m) => mineButton(m.status.running || !!m.paused)).catch(() => {});
       // Connected when the validators that answer hold enough of the stake
       // to make payments final: one of many being down is nothing to worry
       // about, so no count here (the explorer has each validator's state).
@@ -8838,7 +8844,7 @@
     invoke("board_me").then((me) => { board.me = me; renderBoardBar(); paintVerifyCard(); if (!$("home").hidden) refRefresh(); }).catch(() => {});
     invoke("notifications_ask").catch(() => {});
     // An update stopped mining that was running: start it again, once.
-    if (!mineResumeAsked) {
+    if (!androidPlay && !mineResumeAsked) {
       mineResumeAsked = true;
       invoke("mine_resume").then((did) => { if (did) mineButton(true); }).catch(() => {});
     }
@@ -9396,7 +9402,7 @@
   window.addEventListener("resize", mnPaint);
   // Sampled every ten seconds wherever you are in the app, so the chart
   // already has a story when you open Mine.
-  setInterval(() => { if ($("mine").hidden && !homeWide()) invoke("mine_status").then((m) => mnRecord(m.status)).catch(() => {}); }, 10000);
+  if (!androidPlay) setInterval(() => { if ($("mine").hidden && !homeWide()) invoke("mine_status").then((m) => mnRecord(m.status)).catch(() => {}); }, 10000);
   // The network's figures for the big Mine screen: the explorer's overview,
   // fetched once a minute, with this computer's share worked out from it.
   let mnOver = null, mnOverAt = 0;
@@ -10252,6 +10258,7 @@
   // The account's other machines, for Home's mining card: refreshed every
   // minute while signed in, on computers.
   async function loadHomeRigs() {
+    if (androidPlay) return;
     if (phone || !board.me) { homeRigs = []; return; }
     try {
       const answer = await invoke("rigs_list");
@@ -19830,17 +19837,20 @@
     const box = $("rm-here"), h = room.here || {};
     const people = chat.room ? h.people || [] : [];
     const count = Math.max(h.count || 0, people.length);
+    // A new frame changes the avatar even if the profile photo stayed the same.
+    const faceKey = (p) => [p.id, p.name, p.picture, lookFor(p)?.frame];
     // Phones have no room beside the name: who's here takes the line under it.
     if (phone) {
       box.hidden = true;
       const sub = $("rm-sub");
       if (!sub) return;
-      const key = JSON.stringify([count, people.slice(0, 3).map((p) => [p.id, p.picture])]);
+      const shown = people.slice(0, 3);
+      const key = JSON.stringify([count, (hereFor === "all" ? people : shown).map(faceKey)]);
       if (sub.dataset.key === key) return;
       sub.dataset.key = key;
       sub.classList.toggle("rm-here-sub", !!people.length);
       sub.innerHTML = people.length
-        ? `<span class="rm-here-dot"></span><span>${count} here</span><span class="rm-here-faces">${people.slice(0, 3).map((p) => `<span class="rm-here-face">${mkAvatar(p.name, p.picture, p.look, 15)}</span>`).join("")}</span>`
+        ? `<span class="rm-here-dot"></span><span>${count} here</span><span class="rm-here-faces">${shown.map((p) => `<span class="rm-here-face">${mkAvatar(p.name, p.picture, lookFor(p), 15)}</span>`).join("")}</span>`
         : "Everyone on Orien Network";
       if (!people.length) hereClose(); else if (hereFor === "all" && !herePop.hidden) hereAll();
       return;
@@ -19850,11 +19860,11 @@
     let most = phone ? 3 : 6;
     if (count === most + 1) most++;
     const shown = people.slice(0, most), more = count - shown.length;
-    const key = JSON.stringify([count, shown.map((p) => [p.id, p.name, p.picture])]);
+    const key = JSON.stringify([count, shown.map(faceKey)]);
     if (box.dataset.key !== key) {
       box.dataset.key = key;
       box.innerHTML = (phone ? "" : `<button class="rm-here-n" data-here-all><span class="rm-here-dot"></span><span>${count} here</span></button>`)
-        + `<span class="rm-here-faces">${shown.map((p) => `<button class="rm-here-face" data-here="${p.id}" aria-label="${esc(p.name)}">${mkAvatar(p.name, p.picture, p.look, 26)}</button>`).join("")}`
+        + `<span class="rm-here-faces">${shown.map((p) => `<button class="rm-here-face" data-here="${p.id}" aria-label="${esc(p.name)}">${mkAvatar(p.name, p.picture, lookFor(p), 26)}</button>`).join("")}`
         + (more > 0 ? `<button class="rm-here-more" data-here-all aria-label="${count} here">+${more}</button>` : "") + "</span>";
     }
     box.hidden = false;
@@ -19876,7 +19886,7 @@
     hereFor = "all";
     herePop.className = "here-pop";
     herePop.innerHTML = `<div class="hp-title">${count} here</div>`
-      + people.map((p) => `<button class="hp-row" data-here-open="${p.id}">${mkAvatar(p.name, p.picture, undefined, 30)}<span>${esc(p.name || "Someone")}</span>`
+      + people.map((p) => `<button class="hp-row" data-here-open="${p.id}">${mkAvatar(p.name, p.picture, lookFor(p), 30)}<span>${esc(p.name || "Someone")}</span>`
         + (p.me ? '<span class="hp-you">You</span>' : "")
         + `<span class="badges">${hereBadges(p).slice(0, 3).map((k) => `<span class="badge" title="${esc(BADGES[k].title)}">${badgeIcon(k)}</span>`).join("")}</span></button>`).join("")
       + (count > people.length ? `<div class="hp-more">${count - people.length} more</div>` : "");
@@ -23156,6 +23166,7 @@
   // ---- Updates: checked at start and every hour, installed only on a press ----
   let update = null, autoUpdate = true;
   async function checkUpdate() {
+    if (androidPlay) return;
     try { update = await invoke("check_update"); } catch { return; } // offline: try again later
     const button = $("update");
     // Updating by itself (below): no button, unless this copy is too old to
@@ -23442,6 +23453,7 @@
     document.addEventListener(kind, () => { lastInput = Date.now(); }, { capture: true, passive: true });
   }
   async function updateAtLaunch() {
+    if (androidPlay) return;
     await settingsRead;
     if (phone || !autoUpdate || autoInstalling) return;
     let found = null;
@@ -23473,6 +23485,7 @@
       || !$("si-veil").hidden || !$("upd-veil").hidden || !$("tip-veil").hidden || !$("vw-veil").hidden || !$("rp-veil").hidden || !$("gif-veil").hidden || draft.photos.length > 0 || !!draft.gif || !!draft.poll || rdraftUsed() || typedSomewhere();
   }
   async function updateByItself() {
+    if (androidPlay) return;
     if (phone || !autoUpdate || !update || autoInstalling) return;
     if (readyVersion !== update.version) {
       try { readyVersion = await invoke("download_update"); } catch { return; } // offline: next time

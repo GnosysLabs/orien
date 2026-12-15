@@ -525,6 +525,7 @@
   .here-count::before { content: ''; width: 7px; height: 7px; background: #4fc27f; border-radius: 50%; }
   .here-count:hover { color: var(--ink); }
   .here-faces button { position: relative; border-radius: 50%; border: 2px solid var(--background); background: var(--surface); }
+  .here-faces button:not(.more) { isolation: isolate; clip-path: inset(-1px round 50%); }
   .here-faces button + button { margin-left: -8px; }
   .here-faces button:is(:hover, :focus-visible) { z-index: 1; transform: translateY(-2px); }
   .here-faces .more { height: 30px; min-width: 30px; padding: 0 5px; border-radius: 15px; font-size: 11px; }

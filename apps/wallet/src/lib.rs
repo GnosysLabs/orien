@@ -26,9 +26,9 @@ mod haptics;
 mod linux;
 #[cfg(desktop)]
 mod large_pages;
-#[cfg(any(desktop, target_os = "android"))]
+#[cfg(any(desktop, all(target_os = "android", not(android_play))))]
 mod mining;
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", not(android_play)))]
 mod mine_guard;
 mod money;
 mod orders;
@@ -501,7 +501,7 @@ mod swaps;
 mod update;
 mod vault;
 /// Android copies come from orien.network and update from there.
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", not(android_play)))]
 #[path = "update_android.rs"]
 mod update;
 #[cfg(target_os = "android")]
@@ -618,7 +618,7 @@ struct Settings {
     #[serde(default)]
     resume_mining: Option<usize>,
     /// What the benchmark found on this computer.
-    #[cfg(any(desktop, target_os = "android"))]
+    #[cfg(any(desktop, all(target_os = "android", not(android_play))))]
     #[serde(default)]
     mining_sweet: Option<mining::Sweet>,
     /// Android: mining carries on with the phone off its charger. Off
@@ -1361,7 +1361,7 @@ fn forget_wallet(app: AppHandle, path: String) -> Result<(), String> {
 }
 
 /// Mining, on computers and Android phones.
-#[cfg(any(desktop, target_os = "android"))]
+#[cfg(any(desktop, all(target_os = "android", not(android_play))))]
 mod mine_commands {
     use super::*;
 
@@ -1589,6 +1589,7 @@ mod mine_commands {
         Ok(())
     }
 }
+#[cfg(not(android_play))]
 use mine_commands::{large_pages_set_up, large_pages_state, mine_benchmark, mine_benchmark_cancel, mine_on_battery, mine_resume, mine_set, mine_start, mine_status, mine_stop};
 
 /// Asks the validators about the wallet's account.
@@ -2650,24 +2651,28 @@ async fn article_get(app: AppHandle, slug: String) -> Result<serde_json::Value, 
 }
 
 /// Your rigs: every mining machine of the signed-in account.
+#[cfg(not(android_play))]
 #[tauri::command]
 async fn rigs_list(app: AppHandle) -> Result<Option<serde_json::Value>, String> {
     let dir = folder(&app)?;
     tauri::async_runtime::spawn_blocking(move || board::rigs(&dir)).await.map_err(|error| error.to_string())?
 }
 
+#[cfg(not(android_play))]
 #[tauri::command]
 async fn rigs_new_code(app: AppHandle) -> Result<String, String> {
     let dir = folder(&app)?;
     tauri::async_runtime::spawn_blocking(move || board::rigs_new_code(&dir)).await.map_err(|error| error.to_string())?
 }
 
+#[cfg(not(android_play))]
 #[tauri::command]
 async fn rig_rename(app: AppHandle, id: String, name: String) -> Result<(), String> {
     let dir = folder(&app)?;
     tauri::async_runtime::spawn_blocking(move || board::rig_rename(&dir, &id, &name)).await.map_err(|error| error.to_string())?
 }
 
+#[cfg(not(android_play))]
 #[tauri::command]
 async fn rig_remove(app: AppHandle, id: String) -> Result<(), String> {
     let dir = folder(&app)?;
@@ -2675,6 +2680,7 @@ async fn rig_remove(app: AppHandle, id: String) -> Result<(), String> {
 }
 
 /// This app's own report for Your rigs, named after this computer.
+#[cfg(not(android_play))]
 #[tauri::command]
 async fn rig_report(app: AppHandle, report: serde_json::Value) -> Result<Option<String>, String> {
     let dir = folder(&app)?;
@@ -2683,6 +2689,7 @@ async fn rig_report(app: AppHandle, report: serde_json::Value) -> Result<Option<
 
 /// Sends this app's line in Your rigs, with this machine's name, version
 /// and system added.
+#[cfg(not(android_play))]
 pub fn rig_report_now(dir: &std::path::Path, mut report: serde_json::Value) -> Result<Option<String>, String> {
     report["name"] = serde_json::json!(board::machine_name());
     report["version"] = serde_json::json!(env!("CARGO_PKG_VERSION"));
@@ -3524,6 +3531,7 @@ pub fn run() {
             #[cfg(desktop)]
             std::thread::spawn(firefox::register);
             // Your rigs, live: each machine's change reaches the window at once.
+            #[cfg(not(android_play))]
             if let Ok(dir) = folder(app.handle()) {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
@@ -3546,7 +3554,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(guarded(tauri::generate_handler![exchanges::exchanges_list, exchanges::exchange_open, miniapps::apps_installed, miniapps::apps_discover, miniapps::app_add, miniapps::app_remove, miniapps::app_report, miniapps::developer_mode, miniapps::app_load_folder, miniapps::app_widen, miniapps::app_open, miniapps::app_close, miniapps::app_pay_answer, miniapps::app_account_answer, miniapps::app_board, miniapps::app_pop_out, miniapps::app_focus_popped, miniapps::app_freshen, miniapps::apps_sync, miniapps::apps_sync_setting, miniapps::app_order, miniapps::app_data_pull, miniapps::app_preview, miniapps::app_load_demo, share_address, biometry_kind, assets::solana_devnet_address, assets::solana_devnet_balances, assets::solana_devnet_history, assets::solana_devnet_transaction_activity, solana_send::solana_devnet_quote, solana_send::solana_devnet_send, solana_send::solana_devnet_receipt, solana_send::swap::devnet_swap_quote, solana_send::swap::devnet_swap_max, solana_send::swap::devnet_swap_approve, solana_send::swap::devnet_swap_status, has_wallet, create_wallet, save_phrase, restore_wallet, set_password, choose_wallet, overview_now, send_payment, send_payment_at, staking_now, staking_validators, staking_check, staking_send, activity, quote, contacts, save_contact, delete_contact, contacts_sync, members, save_member, delete_member, biometric_unlock, biometric_enable, update::check_update, update::install_update, update::download_update, update::away_seconds, mine_start, mine_stop, mine_resume, mine_set, mine_status, mine_on_battery, mine_benchmark, mine_benchmark_cancel, large_pages_state, large_pages_set_up, wallets, wallet_balances, use_wallet, rename_wallet, add_wallet, forget_wallet, swap_list, swap_sell, swap_buy, swap_accept, swap_step, swap_smallest, board_offers, board_me, board_here, board_email_start, board_email_finish, board_sign_out, board_post, board_take, board_withdraw, board_link, notifications_ask, push_sync, open_network_map, board_wallets_sync, board_post_sol, board_take_sol, board_post_buy, board_post_buy_sol, board_take_buy, board_take_buy_sol, order_list, order_create_buy, order_fill_buy, order_fill_book, order_cancel_buy, sol_open, sol_cluster, sol_payout_check, open_site, qr_code, address_qr, wallet_profiles, board_profile_save, board_picture_pick, validator_picture_pick, board_verify, link_devnet_sol, profile_link::profile_link_quote, profile_link::profile_link_confirm, board_wallet_states, articles_list, article_get, rigs_list, rigs_new_code, rig_rename, rig_remove, rig_report, market_image,
+        .invoke_handler(guarded(tauri::generate_handler![exchanges::exchanges_list, exchanges::exchange_open, miniapps::apps_installed, miniapps::apps_discover, miniapps::app_add, miniapps::app_remove, miniapps::app_report, miniapps::developer_mode, miniapps::app_load_folder, miniapps::app_widen, miniapps::app_open, miniapps::app_close, miniapps::app_pay_answer, miniapps::app_account_answer, miniapps::app_board, miniapps::app_pop_out, miniapps::app_focus_popped, miniapps::app_freshen, miniapps::apps_sync, miniapps::apps_sync_setting, miniapps::app_order, miniapps::app_data_pull, miniapps::app_preview, miniapps::app_load_demo, share_address, biometry_kind, assets::solana_devnet_address, assets::solana_devnet_balances, assets::solana_devnet_history, assets::solana_devnet_transaction_activity, solana_send::solana_devnet_quote, solana_send::solana_devnet_send, solana_send::solana_devnet_receipt, solana_send::swap::devnet_swap_quote, solana_send::swap::devnet_swap_max, solana_send::swap::devnet_swap_approve, solana_send::swap::devnet_swap_status, has_wallet, create_wallet, save_phrase, restore_wallet, set_password, choose_wallet, overview_now, send_payment, send_payment_at, staking_now, staking_validators, staking_check, staking_send, activity, quote, contacts, save_contact, delete_contact, contacts_sync, members, save_member, delete_member, biometric_unlock, biometric_enable, #[cfg(not(android_play))] update::check_update, #[cfg(not(android_play))] update::install_update, #[cfg(not(android_play))] update::download_update, #[cfg(not(android_play))] update::away_seconds, #[cfg(not(android_play))] mine_start, #[cfg(not(android_play))] mine_stop, #[cfg(not(android_play))] mine_resume, #[cfg(not(android_play))] mine_set, #[cfg(not(android_play))] mine_status, #[cfg(not(android_play))] mine_on_battery, #[cfg(not(android_play))] mine_benchmark, #[cfg(not(android_play))] mine_benchmark_cancel, #[cfg(not(android_play))] large_pages_state, #[cfg(not(android_play))] large_pages_set_up, wallets, wallet_balances, use_wallet, rename_wallet, add_wallet, forget_wallet, swap_list, swap_sell, swap_buy, swap_accept, swap_step, swap_smallest, board_offers, board_me, board_here, board_email_start, board_email_finish, board_sign_out, board_post, board_take, board_withdraw, board_link, notifications_ask, push_sync, open_network_map, board_wallets_sync, board_post_sol, board_take_sol, board_post_buy, board_post_buy_sol, board_take_buy, board_take_buy_sol, order_list, order_create_buy, order_fill_buy, order_fill_book, order_cancel_buy, sol_open, sol_cluster, sol_payout_check, open_site, qr_code, address_qr, wallet_profiles, board_profile_save, board_picture_pick, validator_picture_pick, board_verify, link_devnet_sol, profile_link::profile_link_quote, profile_link::profile_link_confirm, board_wallet_states, articles_list, article_get, #[cfg(not(android_play))] rigs_list, #[cfg(not(android_play))] rigs_new_code, #[cfg(not(android_play))] rig_rename, #[cfg(not(android_play))] rig_remove, #[cfg(not(android_play))] rig_report, market_image,
             theme_store_picture, board_banner_remove, market_search, market_listings, market_listing, market_profile, market_call, market_pick_pictures, market_listing_picture, community_picture, klipy_gifs, dock_badge, mac_notify, board_delete_account, wallet_icons, set_wallet_icon, vault_ready, vault_unlock, open_contact, pair_offer, pair_offer_wait, pair_offer_send, pair_join, pair_join_wait, pair_invite, pair_invite_wait, pair_accept, pair_wallets, pair_accept_send, pair_cancel, wallet_phrase, phrase_check, app_theme, set_app_theme, set_backdrop, theme_picture_save, theme_picture_load, theme_picture_delete, explorer, window_wide, window_ready, app_prefs, set_app_pref, app_unlock, computer_settings, set_computer_setting, notifications_muted, set_notification, open_legal, open_post_link, open_extension, haptics::haptic, haptics::haptic_ready, sitesignin::site_signin_answer, board_paid_wallet, board_wallet_remove]))
         .build(tauri::generate_context!())
         .expect("the wallet window could not start")
