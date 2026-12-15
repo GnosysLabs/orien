@@ -578,7 +578,7 @@ fn merge_own_sales(dir: &Path, mine: &Value) -> bool {
                 if let Some(found) = &password {
                     crate::approval::approve(dir, into, total, &wallet, found.as_deref());
                 }
-                crate::approval::forget(dir, from);
+                crate::approval::forget(dir, from, Some(&wallet));
                 let mut saved = load(dir);
                 saved.links.retain(|link| link.offer != from);
                 let _ = save(dir, &saved);
@@ -1255,14 +1255,14 @@ fn give_up_short(dir: &Path, offer: i64, orn: u64) -> bool {
     if call(dir, "POST", &format!("/swaps/{offer}/close"), Some(json!({ "short": true }))).is_err() {
         return false;
     }
-    crate::approval::forget(dir, offer);
+    crate::approval::forget(dir, offer, None);
     WITHDRAWN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).push((offer, orn));
     true
 }
 
 pub fn withdraw(dir: &Path, offer: i64) -> Result<(), String> {
     call(dir, "POST", &format!("/swaps/{offer}/close"), Some(json!({})))?;
-    crate::approval::forget(dir, offer);
+    crate::approval::forget(dir, offer, None);
     Ok(())
 }
 

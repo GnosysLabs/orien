@@ -101,12 +101,15 @@ impl Keypair {
 pub struct Rpc {
     base: String,
     agent: ureq::Agent,
+    /// The only service asked: a busy answer rests it for seconds, never
+    /// minutes, since nothing else can answer meanwhile.
+    alone: bool,
 }
 
 impl Rpc {
     pub fn at(base: &str) -> Rpc {
         let agent = ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(6)).timeout(Duration::from_secs(12)).user_agent("orien-swap").build();
-        Rpc { base: base.trim_end_matches('/').to_string(), agent }
+        Rpc { base: base.trim_end_matches('/').to_string(), agent, alone: false }
     }
 
     /// A JSON-RPC call. With `fresh`, an answer is reused for that long.
@@ -125,7 +128,11 @@ impl Rpc {
             Ok(response) => response.into_string()?,
             Err(ureq::Error::Status(code, response)) if code == 429 || code >= 500 => {
                 let asked = response.header("retry-after").and_then(|after| after.trim().parse::<u64>().ok());
-                rest(&self.base, Duration::from_secs(asked.unwrap_or(REST.as_secs()).clamp(10, MAX_REST.as_secs())));
+                // Orien's own relay, or any service asked alone (the
+                // Market's Helius): asked again in seconds, never left
+                // alone for minutes.
+                let length = if self.base == RELAY || self.alone { asked.unwrap_or(3).clamp(1, 5) } else { asked.unwrap_or(REST.as_secs()).clamp(10, MAX_REST.as_secs()) };
+                rest(&self.base, Duration::from_secs(length));
                 bail!("{} is busy ({code}); asking the other services", self.base)
             }
             Err(error) => return Err(error).with_context(|| format!("cannot reach {}", self.base)),
@@ -134,7 +141,7 @@ impl Rpc {
         if let Some(error) = parsed.get("error") {
             // Some services say they're busy in the answer itself.
             if error["code"].as_i64() == Some(429) || error["code"].as_i64() == Some(-32429) {
-                rest(&self.base, REST);
+                rest(&self.base, if self.base == RELAY || self.alone { Duration::from_secs(3) } else { REST });
             }
             bail!("{}: {}", self.base, error["message"].as_str().unwrap_or("an error"));
         }
@@ -229,12 +236,12 @@ impl Solana {
     /// Solana's main network, through the public services that answer with
     /// no account. orien-lock isn't on it yet.
     pub fn mainnet() -> Solana {
-        // orien.network first: it relays to a Solana service that doesn't
-        // refuse an app checking often. The free public ones back it up.
-        let mut network = Solana::with(
-            &[RELAY, "https://api.mainnet-beta.solana.com", "https://solana-rpc.publicnode.com"],
-            Some(address(MAINNET_LOCK_PROGRAM).expect("a valid address")),
-        );
+        // Only orien.network's relay, to a paid Solana service (Helius) that
+        // doesn't refuse an app checking often. The free public services
+        // turn the wallet away when busy, for minutes at a time, and held
+        // swaps up; they are not asked. While the relay can't be reached
+        // (the Market restarting), it is asked again within seconds.
+        let mut network = Solana::with(&[RELAY], Some(address(MAINNET_LOCK_PROGRAM).expect("a valid address")));
         network.usdc = MAINNET_USDC;
         network.ours_alone_will_do()
     }
@@ -245,7 +252,9 @@ impl Solana {
     }
 
     pub fn with(bases: &[&str], lock_program: Option<Pubkey>) -> Solana {
-        Solana { rpcs: bases.iter().map(|base| Rpc::at(base)).collect(), lock_program, usdc: devnet_usdc::USDC, one: false, ours_will_do: false }
+        let alone = bases.len() == 1;
+        let rpcs = bases.iter().map(|base| Rpc { alone, ..Rpc::at(base) }).collect();
+        Solana { rpcs, lock_program, usdc: devnet_usdc::USDC, one: false, ours_will_do: false }
     }
 
     /// For sending your own SOL or USDC: go by the first service that
@@ -361,6 +370,25 @@ impl Solana {
             found["value"].as_u64().ok_or_else(|| anyhow!("{} gave no balance", rpc.base))
         })?;
         Ok(balances.into_iter().min().expect("at least one"))
+    }
+
+    /// The SOL of up to 100 addresses at once (one call, so a wide scan stays
+    /// light on the services): per address, the least most services report.
+    /// An address that holds nothing counts 0.
+    pub fn balances(&self, who: &[Pubkey]) -> Result<Vec<u64>> {
+        if who.is_empty() {
+            return Ok(Vec::new());
+        }
+        if who.len() > 100 {
+            bail!("ask for at most 100 balances at a time");
+        }
+        let names: Vec<String> = who.iter().map(|k| text(k)).collect();
+        let answers = self.most(|rpc| {
+            let found = rpc.call("getMultipleAccounts", json!([names, { "commitment": "confirmed", "encoding": "base64", "dataSlice": { "offset": 0, "length": 0 } }]), Some(BALANCE_FRESH))?;
+            let values = found["value"].as_array().filter(|v| v.len() == names.len()).ok_or_else(|| anyhow!("{} gave no balances", rpc.base))?;
+            Ok(values.iter().map(|v| v["lamports"].as_u64().unwrap_or(0)).collect::<Vec<u64>>())
+        })?;
+        Ok((0..who.len()).map(|i| answers.iter().map(|a| a[i]).min().expect("at least one")).collect())
     }
 
     /// An address's SOL for showing in the wallet: the first service that
@@ -540,7 +568,7 @@ impl Solana {
     pub fn landed(&self, signature: &str) -> Result<Option<Landed>> {
         let Some(status) = self.transaction_status(signature)? else { return Ok(None) };
         if let Some(error) = status.error {
-            bail!("Solana refused the transaction: {error}");
+            bail!("{REFUSED}: {error}");
         }
         Ok(Some(status.level))
     }
@@ -563,6 +591,34 @@ impl Solana {
             best = best.max(Some(level));
         }
         Ok(best.map(|level| TransactionStatus { level, error: None }))
+    }
+
+    /// Whether Solana has any transaction for `who`, ever: an address that
+    /// was used and emptied still has its history. Any service that has
+    /// one is enough.
+    pub fn ever_used(&self, who: &Pubkey) -> Result<bool> {
+        let found = self.answers(|rpc| {
+            let signatures = rpc.call("getSignaturesForAddress", json!([text(who), { "limit": 1, "commitment": "confirmed" }]), Some(FRESH))?;
+            Ok(signatures.as_array().is_some_and(|all| !all.is_empty()))
+        })?;
+        Ok(found.into_iter().any(|used| used))
+    }
+
+    /// What `who` held right after transaction `signature`, from Solana's
+    /// own record of it: exact, unlike a balance read now from a service
+    /// that may be behind. None while no service has the transaction.
+    pub fn balance_after(&self, signature: &str, who: &Pubkey) -> Result<Option<u64>> {
+        let name = text(who);
+        let found = self.answers(|rpc| {
+            let tx = rpc.call(
+                "getTransaction",
+                json!([signature, { "encoding": "json", "commitment": "confirmed", "maxSupportedTransactionVersion": 0 }]),
+                Some(Duration::from_secs(3600)),
+            )?;
+            let keys = tx["transaction"]["message"]["accountKeys"].as_array().cloned().unwrap_or_default();
+            Ok(keys.iter().position(|k| k.as_str() == Some(name.as_str())).and_then(|i| tx["meta"]["postBalances"][i].as_u64()))
+        })?;
+        Ok(found.into_iter().flatten().max())
     }
 
     /// The secret that claimed the lock at `lock`, read from the claim
@@ -756,6 +812,15 @@ pub fn claim(program: &Pubkey, lock: &Pubkey, terms: &Lock, secret: &[u8; 32]) -
     Instruction { program: *program, accounts: vec![(*lock, false, true), (terms.seller, false, true), (terms.buyer, false, true)], data }
 }
 
+/// How a `landed` error starts when Solana refused the transaction.
+const REFUSED: &str = "Solana refused the transaction";
+
+/// Whether a `landed` error says Solana refused the transaction, rather
+/// than that Solana couldn't be asked: only then is it known not to land.
+pub fn refused(error: &anyhow::Error) -> bool {
+    error.to_string().starts_with(REFUSED)
+}
+
 /// orien-lock: everything back to the buyer, after the deadline.
 pub fn refund(program: &Pubkey, lock: &Pubkey, terms: &Lock) -> Instruction {
     Instruction { program: *program, accounts: vec![(*lock, false, true), (terms.buyer, false, true)], data: vec![2] }
@@ -815,6 +880,47 @@ mod tests {
             }
         });
         at
+    }
+
+    /// A service that is busy (429) for its first answer, then answers
+    /// `value`.
+    fn busy_once(value: u64) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for (n, stream) in listener.incoming().enumerate() {
+                let Ok(mut stream) = stream else { continue };
+                let (mut request, mut chunk) = (Vec::new(), [0u8; 2048]);
+                while !request.ends_with(b"}") {
+                    match stream.read(&mut chunk) {
+                        Ok(0) | Err(_) => break,
+                        Ok(read) => request.extend_from_slice(&chunk[..read]),
+                    }
+                }
+                if n == 0 {
+                    let _ = write!(stream, "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    continue;
+                }
+                let body = format!(r#"{{"jsonrpc":"2.0","id":1,"result":{{"context":{{"slot":1}},"value":{value}}}}}"#);
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        at
+    }
+
+    #[test]
+    fn the_only_service_is_rested_seconds_not_minutes_after_one_busy_answer() {
+        let only = busy_once(5);
+        let network = Solana::with(&[&only], None);
+        assert!(network.balance(&[8; 32]).is_err(), "busy once");
+        std::thread::sleep(Duration::from_millis(3_200));
+        assert_eq!(network.balance(&[8; 32]).unwrap(), 5, "asked again within seconds");
+        // One of several is rested for longer: the others answer meanwhile.
+        let (busy, other) = (busy_once(5), service(Some(5)));
+        let network = Solana::with(&[&busy, &other], None);
+        let _ = network.balance(&[9; 32]);
+        assert!(resting(busy.trim_end_matches('/')).is_some_and(|until| until > std::time::Instant::now() + Duration::from_secs(5)));
     }
 
     #[test]

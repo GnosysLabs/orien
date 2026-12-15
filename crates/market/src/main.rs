@@ -417,19 +417,17 @@ async fn main() -> Result<()> {
     let app = app.with_max_order_lamports((args.max_order_sol.max(0.01) * 1e9) as u64);
     // Where this server reads Solana's buy orders and sends its own
     // transactions: the endpoints named, else the paid one the wallet's
-    // requests use (when its key is given) ahead of the free public ones,
-    // which slow down under many orders.
+    // requests use when its key is given, and only it: an account read
+    // counts as missing if any service says so, and the free public ones
+    // lag and slow down under many orders. They are used only when there
+    // is no key.
     let chain_rpcs: Vec<String> = if !args.solana_rpc.is_empty() {
         args.solana_rpc.clone()
+    } else if let Some(path) = &args.helius_key {
+        let key = std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
+        vec![format!("https://mainnet.helius-rpc.com/?api-key={}", key.trim())]
     } else {
-        let mut all = Vec::new();
-        if let Some(path) = &args.helius_key {
-            let key = std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
-            all.push(format!("https://mainnet.helius-rpc.com/?api-key={}", key.trim()));
-        }
-        all.push("https://api.mainnet-beta.solana.com".into());
-        all.push("https://solana-rpc.publicnode.com".into());
-        all
+        vec!["https://api.mainnet-beta.solana.com".into(), "https://solana-rpc.publicnode.com".into()]
     };
     let app = match &args.order_program {
         Some(program_id) => {

@@ -274,6 +274,17 @@ impl Wallet {
         blake3::derive_key("orien wallet solana 2026-11-16 ed25519", &self.seed)
     }
 
+    /// The one-time key of the wallet's `index`th Solana buy order, made from
+    /// its seed, so it can never be lost with a file: restoring the recovery
+    /// phrase gives every one back, and a scan of the first indexes finds any
+    /// SOL left at their addresses.
+    pub fn order_key(&self, index: u32) -> [u8; 32] {
+        let mut material = [0u8; 36];
+        material[..32].copy_from_slice(&self.seed);
+        material[32..].copy_from_slice(&index.to_le_bytes());
+        blake3::derive_key("orien wallet solana buy order key 2026-12-14 ed25519", &material)
+    }
+
     /// Separate key for the Solana devnet assets preview. Restoring this
     /// Orien account restores its preview address as well.
     pub fn solana_devnet_secret(&self) -> [u8; 32] {
@@ -376,6 +387,45 @@ impl Wallet {
         })
     }
 
+    /// Re-reads what the wallet's file records of its orders (the next
+    /// number, the unfinished order, which keys signed what), as another
+    /// copy of this wallet may have signed since this one was opened. What
+    /// this copy knows of used keys is kept too, so no key ever signs twice.
+    pub fn reload(&mut self) -> Result<()> {
+        let text = fs::read_to_string(&self.path).with_context(|| format!("cannot read wallet {}", self.path.display()))?;
+        let file: WalletFile = serde_json::from_str(&text).with_context(|| format!("{} is not a wallet file", self.path.display()))?;
+        let digest = |text: &String| -> Result<Hash32> { text.parse().map_err(|_| anyhow!("{} records a damaged digest", self.path.display())) };
+        for (seq, text) in &file.used {
+            let on_file = digest(text)?;
+            if let Some(known) = self.used.get(seq)
+                && *known != on_file
+            {
+                bail!("{} records a different order for key {seq} than this copy signed", self.path.display());
+            }
+            self.used.insert(*seq, on_file);
+        }
+        for (leaf, text) in &file.used_spares {
+            let on_file = digest(text)?;
+            if let Some(known) = self.used_spares.get(leaf)
+                && *known != on_file
+            {
+                bail!("{} records a different order for spare key {leaf} than this copy signed", self.path.display());
+            }
+            self.used_spares.insert(*leaf, on_file);
+        }
+        if file.next_seq >= self.next_seq {
+            self.pending = match file.pending {
+                Some(text) => {
+                    let bytes = hex::decode(text).context("wallet holds a corrupt pending payment")?;
+                    Some(borsh::from_slice(&bytes).context("wallet holds a corrupt pending payment")?)
+                }
+                None => None,
+            };
+            self.next_seq = file.next_seq;
+        }
+        Ok(())
+    }
+
     fn save(&self) -> Result<()> {
         let pending = match &self.pending {
             Some(order) => Some(hex::encode(borsh::to_vec(order)?)),
@@ -454,6 +504,21 @@ impl Wallet {
         }
         let wallet = Wallet::load(path)?;
         Ok((wallet.address(), wallet.next_seq()))
+    }
+
+    /// The payment this wallet signed and hasn't seen final yet, read
+    /// without its password (it is kept in the clear).
+    pub fn peek_pending(path: &Path) -> Result<Option<SignedOrder>> {
+        let text = fs::read_to_string(path)
+            .with_context(|| format!("cannot read wallet {}", path.display()))?;
+        let file: WalletFile = serde_json::from_str(&text)
+            .with_context(|| format!("{} is not a wallet file", path.display()))?;
+        file.pending
+            .map(|text| {
+                let bytes = hex::decode(text).context("wallet holds a corrupt pending payment")?;
+                borsh::from_slice(&bytes).context("wallet holds a corrupt pending payment")
+            })
+            .transpose()
     }
 
     /// The recovery phrase, for a wallet made with one. Whoever reads it
@@ -758,6 +823,27 @@ mod tests {
     }
 
     #[test]
+    fn buy_order_keys_come_back_from_the_recovery_phrase_and_never_repeat() {
+        let dir = std::env::temp_dir().join(format!("orien-keys-orders-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let master = [5u8; 32];
+        let first = Wallet::from_master(&dir.join("a.wallet"), master, 1).unwrap();
+        // The same phrase on another device gives the same keys.
+        let again = Wallet::from_master(&dir.join("b.wallet"), master, 1).unwrap();
+        assert_eq!(first.order_key(0), again.order_key(0));
+        assert_eq!(first.order_key(41), again.order_key(41));
+        // Each order has its own, and none is the wallet's other Solana keys.
+        assert_ne!(first.order_key(0), first.order_key(1));
+        assert_ne!(first.order_key(0), first.solana_secret());
+        assert_ne!(first.order_key(0), first.solana_devnet_secret());
+        // Another account of the phrase has its own.
+        let other = Wallet::from_master(&dir.join("c.wallet"), master, 2).unwrap();
+        assert_ne!(first.order_key(0), other.order_key(0));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_wallet_signs_in_and_its_binding_spare_never_pays() {
         let dir = std::env::temp_dir().join(format!("orien-keys-signin-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -781,6 +867,28 @@ mod tests {
         let mut paid = Wallet::create(&dir.join("paid.wallet")).unwrap();
         paid.sign_order(0, payee, 5, Some(&Signer::Spare(signin::BINDING_SPARE)), &network).unwrap();
         assert!(paid.sign_in(1, 0, "https://example.com", "n", 1_000, 1_300).is_err());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_copy_opened_earlier_signs_from_what_the_file_says_now() {
+        let dir = std::env::temp_dir().join(format!("orien-keys-reload-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("w.wallet");
+        let (network, payee) = (Hash32([7; 32]), Hash32([9; 32]));
+        let mut early = Wallet::create(&path).unwrap();
+        // Another copy signs order 0 after `early` was opened.
+        let mut other = Wallet::load(&path).unwrap();
+        let first = other.sign_order(0, payee, 5, None, &network).unwrap();
+        assert!(early.pending().is_none());
+        early.reload().unwrap();
+        assert_eq!(early.pending().map(|p| p.order.seq), Some(0), "sees the other copy's order");
+        // Key 0 can't sign anything else now, from either copy.
+        assert!(early.sign_order(0, payee, 6, None, &network).is_err());
+        assert_eq!(early.sign_order(0, payee, 5, None, &network).unwrap().order, first.order, "the same order again is fine");
+        // Read without the password too (background steps): never missed.
+        assert_eq!(Wallet::peek_pending(&path).unwrap().map(|p| p.order), Some(first.order));
         let _ = fs::remove_dir_all(&dir);
     }
 

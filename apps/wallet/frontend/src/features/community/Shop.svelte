@@ -714,12 +714,12 @@
   .pshop .cell:active { background: color-mix(in oklab, var(--accent) 10%, transparent); }
   .pshop .cell[aria-pressed=true] .label::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
   .bar { flex: none; display: flex; align-items: center; gap: 12px; padding-block: 10px calc(10px + var(--shop-safe, 0px)); border-top: 1px solid var(--stroke); background: var(--panel); }
-  .sum { flex: 0 1 38%; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 44px; justify-content: center; text-align: left; }
+  .sum { flex: 0 1 30%; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 44px; justify-content: center; text-align: left; }
   .sum .top { display: flex; align-items: center; gap: 4px; max-width: 100%; font-size: 14px; }
   .sum b { font-weight: 600; }
   .sum small { max-width: 100%; font-size: 11.5px; color: var(--dim); }
   .sum small.bad { color: var(--bad); }
-  .bar .primary { flex: 1; min-width: 0; min-height: 48px; padding-inline: 10px; font-size: 15px; background: var(--accent); color: var(--background); border-color: transparent; }
+  .bar .primary { flex: 1; min-width: 0; min-height: 48px; padding-inline: 8px; font-size: 14.5px; line-height: 1.15; background: var(--accent); color: var(--background); border-color: transparent; }
   .veil { position: absolute; inset: 0; z-index: 20; background: #0007; animation: fade .2s ease-out; }
   .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 21; max-height: 90%; display: flex; flex-direction: column; background: var(--panel);
     border-radius: 16px 16px 0 0; border-top: 1px solid var(--stroke); box-shadow: 0 -12px 40px #0006; animation: rise .26s cubic-bezier(.2,.8,.2,1); }

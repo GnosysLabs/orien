@@ -547,12 +547,24 @@ pub fn verify_orien_lock(
     let Some(proven) = payments.proven_lock(lock_from, lock_seq)? else {
         bail!("the seller's ORN lock is not proven on Orien yet");
     };
+    check_proven_lock(&proven, buyer_orien, orn, expected_hash, expected_secret, min_epochs_left)
+}
+
+/// `verify_orien_lock` on a lock already read from Orien.
+pub fn check_proven_lock(
+    proven: &orien_net::client::ProvenLock,
+    buyer_orien: &AccountId,
+    orn: u64,
+    expected_hash: &[u8; 32],
+    expected_secret: Option<&[u8; 32]>,
+    min_epochs_left: u64,
+) -> Result<bool> {
     if let (Some(revealed), Some(want)) = (proven.secret, expected_secret)
         && &revealed == want
     {
         return Ok(true);
     }
-    let Some(escrow) = proven.made else {
+    let Some(escrow) = proven.made.as_ref() else {
         bail!("no active ORN lock found at that address and sequence");
     };
     if &escrow.to != buyer_orien {

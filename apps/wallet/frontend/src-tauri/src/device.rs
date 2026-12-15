@@ -636,6 +636,7 @@ pub fn start(app: &AppHandle) {
         });
     }
     crate::alerts::start(app.clone());
+    crate::exchange_cmd::watch(app.clone());
 }
 
 #[cfg(desktop)]

@@ -1,0 +1,241 @@
+import type { Label, Pack } from '../../labels.ts';
+import type { Display } from '../../preferences.svelte.ts';
+
+// What the exchange engine (Rust) says, as templates: `{0}`, `{1}`… stand for
+// the amounts, names and reasons it fills in. Kept in the same order as the
+// Rust that says them, so a new sentence there is easy to add here.
+export const engineTexts = [
+  // exchange.rs: buy orders
+  'Enter an amount of SOL, like 0.5',
+  'That amount is too large.',
+  "Buy orders that fill in parts aren't on mainnet yet.",
+  "The swap board isn't available here.",
+  'could not save the buy order: {0}',
+  "Orien Wallet can't read {0} ({1}). It was left exactly as it is and nothing in it was changed; the exchange steps that need it are stopped. Update Orien Wallet, or contact Orien support.",
+  'Could not read {0}: {1}',
+  "Orien Wallet couldn't save this approval because its approvals file can't be read just now. Try again in a moment.",
+  'a saved Solana key is damaged',
+  'Could not reach Solana: {0}',
+  'no free buy order number',
+  'Could not find a free buy order number. Use Find my funds, then try again.',
+  'That is not a SOL address.',
+  "This wallet's Solana address can't receive SOL just now. Try again in a moment.",
+  "This wallet's Solana balance is empty. Add SOL to this wallet's Solana address, then try again.",
+  'Enter an amount of ORN to buy.',
+  'Smallest buy order is {0} SOL.',
+  'Buy orders are limited to {0} SOL per order for now.',
+  'The Market has no order book open right now.',
+  "could not make the order's secrets",
+  "This wallet has {0} SOL. Besides the order's {1} SOL, Solana needs about {2} SOL for its deposit and fees (most of it comes back) and keeps {3} SOL in the wallet. The most this order can be is {4} SOL.",
+  "Couldn't send the SOL just now ({0}). Trying again shortly.",
+  'That order has an invalid Solana address.',
+  'Invalid buyer Orien address.',
+  'You cannot fill your own buy order.',
+  'Could not check Solana: {0}',
+  'That buy order is no longer open on Solana.',
+  "That buy order does not match Solana's on-chain record.",
+  "That SOL address is the buyer's own. Give your own SOL wallet address.",
+  'Sell at least {0} SOL worth, and leave at least that much of the order (or sell all of it).',
+  'The Market did not return the part.',
+  'The Market returned a damaged part.',
+  "A seller is filling part of this order, or gave that part up. Its SOL comes back when the part's time runs out, in {0} min; cancel after that.",
+  "Sellers can't fill this order any more: it has too little time left for a sale. Cancel it to get the SOL back, and place a new one if you like.",
+  "This wallet signed an ORN lock for a sale that reached Orien too late, so Orien refuses it, and Orien takes an account's payments strictly in order. Until that is sorted out, this wallet can't send ORN. Your ORN are safe: nothing has moved. Contact Orien support to free it (docs/locked-payments.md, \"A lock that reached Orien too late\").",
+  'Could not send cancel transaction: {0}',
+  'Could not find that buy order.',
+  'Only the buyer can cancel a buy order.',
+  'Your payment to this order is on its way. It can be cancelled once it lands or runs out, within a minute or two.',
+  'cancelled before funding; anything sent goes back to your SOL wallet',
+  'order already closed on Solana',
+  'That order cannot be cancelled right now.',
+  '{0} after {1} ORN were bought; the rest of your SOL went back to your wallet',
+  '{0}; SOL returned to your wallet',
+  'order expired',
+  'cancelled',
+  'Could not open buy order on Solana: {0}',
+  'that buy order closed before your ORN were locked',
+  'your part of the order lapsed before your ORN were locked',
+  "that part on Solana doesn't match what you agreed",
+  "that part's time is too short to settle safely",
+  "the part's time ran out before its SOL was claimed, so the SOL went back to the buyer",
+  'the part lapsed before it settled; your ORN come back when the lock ends',
+  // exchange/offers.rs: swaps over sell offers
+  'could not save the swap: {0}',
+  'could not save the offer: {0}',
+  'no free offer number',
+  "could not make the swap's secret: {0}",
+  'Could not find a free offer number. Try again.',
+  'That is not an Orien address.',
+  "This is a sell offer from this same wallet. A wallet can't buy from itself.",
+  'a saved key is damaged',
+  'Enter an amount of ORN to sell.',
+  'Smallest sell offer is {0} SOL.',
+  'The swap board did not say which offer it posted.',
+  "The SOL in the swap's lock can come back once Orien Wallet is open, to pay Solana's small fee from your Solana balance.",
+  "Couldn't ask for the refund just now ({0}). Trying again shortly.",
+  'The swap board did not say the price.',
+  "Your SOL is already paid into this swap, so it can't be cancelled. It finishes by itself, or if the seller doesn't lock their ORN in time, the SOL comes back to this wallet by itself.",
+  "The seller has already locked the ORN for you, so this can't be cancelled now. It finishes by itself, or your SOL comes back.",
+  "The seller's wallet has already locked the ORN for you, so this take can't be cancelled now. It finishes by itself.",
+  "the buyer didn't go on; your ORN come back when the lock ends",
+  "the buyer didn't go on; none of your ORN were locked",
+  "that part's time on Solana is shorter than your ORN lock would be",
+  "The Market hasn't paid this part's SOL yet. Your wallet can claim it itself, but its Solana address {0} needs 0.00001 SOL for the fee first.",
+  "Couldn't reach Orien Network to cancel this. Try again in a moment.",
+  "This sale's secret was used before; it will start again with a new one.",
+  'This wallet could not be opened with the approval kept for this offer. Approve it again.',
+  'Locking your ORN for the buyer.',
+  'Accepted: your ORN are locked for the buyer. Waiting for them to pay.',
+  "The buyer is paying. This app takes the SOL as soon as it's locked, usually within a minute.",
+  'Paid: {0} SOL is on its way to your SOL address.',
+  'Done: {0} SOL is in your SOL wallet.',
+  'The seller accepted. Send exactly {0} SOL from your SOL wallet to the address below. This app sees it by itself.',
+  'Payment received. Locking it for the swap.',
+  'Your SOL is locked for the seller. Their wallet takes it and your ORN arrive, usually within a minute.',
+  'The seller took the SOL. Claiming your ORN.',
+  "The seller didn't take the SOL in time. Sending it back to your SOL wallet.",
+  'Done: the ORN are in your wallet, and anything left over went back to your SOL wallet.',
+  'Done: your SOL went back to your SOL wallet.',
+  'Stopped: {0}.',
+  'On the swap board. A buyer can take it while Orien Wallet is running.',
+  "This wallet doesn't hold enough ORN for the offer, so it is off the board until it does.",
+  'A buyer took your offer. Locking your ORN for them; nothing to do.',
+  'A buyer took your offer. Finish to lock the ORN for them.',
+  'Cancelled. No SOL was paid.',
+  'Cancelled. Your SOL was sent back to this wallet.',
+  'Posted before this app or on another computer. Approve it here so this wallet locks the ORN by itself when someone takes it.',
+  'Your offer to sell {0} ORN needs your approval in Orien Wallet, or a buyer who takes it will wait.',
+  "The seller's ORN are locked.",
+  "Waiting for the seller's wallet to lock their ORN.",
+  "This wallet's Solana balance is {0} SOL short. Add it to this wallet's Solana address and this app pays by itself.",
+  '{0} Your SOL is paid from this wallet; nothing to do.',
+  '{0} Paying from your wallet; nothing to do.',
+  '{0} Then this wallet pays by itself; nothing to do.',
+  // orien_swap: why a swap stopped
+  'no reply came; the ORN came back',
+  "your payout address can't be paid: {0}",
+  "that address is a program or a special Solana address, not a wallet: give your own wallet's address",
+  'it was not started in time',
+  'the SOL did not arrive in time; your ORN came back',
+  'the SOL went back to the buyer; your ORN came back',
+  'the SOL did not arrive in time; anything sent goes back to your wallet',
+  'the seller did not take the SOL; they went back to your wallet',
+  // exchange_cmd.rs: the commands
+  "Orien Network sent an answer this app can't read.",
+  'Orien Network refused that.',
+  "Orien Network can't be reached. Check your internet connection.",
+  'The Market did not return the order ID.',
+  'this wallet is busy with another payment; trying again shortly',
+  'no validator could be reached',
+  'the validators have not proven the locked ORN yet; trying again',
+  'Open the bundled Mac app to approve this.',
+  'Approval cancelled.',
+  'Could not open the selected wallet.',
+  'Could not unlock this wallet. Check your password.',
+  'The wallet changed. Try again.',
+  'The selected wallet is no longer available.',
+  'Could not find that order.',
+  'That buy order is no longer open.',
+  'Could not find that sale.',
+  "A swap that is under way can't be cancelled. It ends by itself.",
+  "That page isn't available here.",
+  "This wallet's Solana balance has {0} SOL free (after what your other buys still owe), and buying this needs about {1} SOL, with {2} SOL left in the wallet as Solana requires. Add SOL to this wallet's Solana address, then try again.",
+  'Could not find that swap.',
+  'Choose ORN or SOL.',
+  "This wallet's Solana balance is {0} SOL, and taking an offer needs about {1} SOL besides the ORN. Add SOL to this wallet's Solana address, then try again.",
+  // exchange/news.rs: alerts
+  '{0} took your offer to sell {1} ORN. Open Orien Wallet and approve to lock your ORN for them.',
+  '{0} took your offer to sell {1} ORN. Your wallet is locking the ORN for them.',
+  'Someone',
+  "Sold {0} ORN for {1} SOL. It's in your Solana balance.",
+  'Your SOL went back to your Solana balance.',
+  'Your buy order is filled: {0} ORN are in your wallet.',
+  'Your buy order stopped.',
+  'Your buy order stopped. {0}',
+  'A swap stopped.',
+  'A swap stopped. {0}',
+  'Approve in Orien Wallet to get your {0} ORN.',
+  'Open Orien Wallet and approve to lock the {0} ORN you sold.',
+  'Open Orien Wallet and approve to collect the {0} SOL for your sale.',
+  "This buy order doesn't have enough time left to sell into.",
+  'Your last try to take this offer may still go through. Wait a few minutes, then try again.',
+  "Add {0} SOL to this wallet's Solana balance to pay for your {1} ORN.",
+  'Your offer to sell {0} ORN is no longer on the board.',
+  'Your order stopped.',
+  'Your order stopped. {0}',
+  "Bought {0} ORN for {1} SOL. They're in your wallet.",
+  // exchange_cmd.rs: the Mac and Windows approval prompts
+  'Unlock your wallet to {0}.',
+  'place a buy order for {0} ORN at {1} SOL',
+  'sell {0} ORN into a buy order',
+  'lock {0} ORN for the buyer to finish your sale',
+  'offer {0} ORN for {1} SOL',
+  'buy {0} ORN from a sell offer',
+  'finish your swap on the swap board',
+] as const;
+
+type Labels = Pack['labels'];
+type Pattern = { template: Label; slots: number[]; regex: RegExp; literal: number };
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Each template as a pattern, the most specific (most fixed words) first. */
+const patterns: Pattern[] = engineTexts
+  .filter(template => /\{\d+\}/.test(template))
+  .map(template => {
+    const slots: number[] = [];
+    const source = template.split(/(\{\d+\})/).map(part => {
+      const slot = /^\{(\d+)\}$/.exec(part);
+      if (!slot) return escape(part);
+      slots.push(Number(slot[1]));
+      return '(.+?)';
+    }).join('');
+    return { template, slots, regex: new RegExp('^' + source + '$', 's'), literal: template.replace(/\{\d+\}/g, '').length };
+  })
+  .sort((a, b) => b.literal - a.literal);
+
+/** How a sentence ends in the language of `text`. */
+const stop = (text: string) => /[\u0900-\u097f]/.test(text) ? '।' : /[\u3040-\u30ff\u4e00-\u9fff]/.test(text) ? '。' : '.';
+
+function lookup(text: string, labels: Labels, depth: number): string | null {
+  const exact = labels[text as Label];
+  if (exact) return exact;
+  if (depth > 3) return null;
+  for (const { template, slots, regex } of patterns) {
+    const found = regex.exec(text);
+    if (!found) continue;
+    const target = labels[template];
+    if (!target) return null;
+    const values: Record<number, string> = {};
+    slots.forEach((slot, i) => { values[slot] = found[i + 1]!; });
+    // A filled-in reason is itself engine text: translated too, or kept as it came.
+    return target.replace(/\{(\d+)\}/g, (_, n) => {
+      const value = values[Number(n)] ?? '';
+      return lookup(value, labels, depth + 1) ?? value;
+    });
+  }
+  // A reason the alerts capitalised and ended with a full stop.
+  const inner = /^\p{Lu}.*\.$/su.test(text) ? text[0]!.toLowerCase() + text.slice(1, -1) : null;
+  const said = inner && inner !== text ? lookup(inner, labels, depth + 1) : null;
+  if (!said) return null;
+  const capital = said[0]!.toLocaleUpperCase() + said.slice(1);
+  return /[.。!?！？।]$/.test(capital) ? capital : capital + stop(capital);
+}
+
+/** What the engine said, in the person's language: the exact sentence, or
+ *  its template with the amounts and names put back. Unknown text stays as it came. */
+export function engineText(text: string | null | undefined, d: Display): string {
+  if (!text) return '';
+  return lookup(text, d.pack.labels, 0) ?? text;
+}
+
+/** The engine's templates in the person's language, for the alerts the
+ *  Rust side sends itself. */
+export function engineTranslations(d: Display): Record<string, string> {
+  const texts: Record<string, string> = {};
+  for (const key of engineTexts) {
+    const value = d.pack.labels[key];
+    if (value) texts[key] = value;
+  }
+  return texts;
+}

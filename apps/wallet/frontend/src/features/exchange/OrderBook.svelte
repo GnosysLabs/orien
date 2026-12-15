@@ -1,0 +1,103 @@
+<script lang="ts">
+  import { tick } from 'svelte';
+  import { display } from '../../preferences.svelte.ts';
+  import { ago } from './clock.ts';
+  import { bookRows, bookTotal, bookUnit, effective, offerSales, ornText, pressure, priceIn, spread, stacked, type Row, type Side } from '../../services/market.ts';
+  import type { ExchangeSession } from './session.svelte.ts';
+
+  // As an exchange shows it: sell orders above, the cheapest nearest the
+  // middle, the price between, buy orders below. An order fills the form.
+  let { session, pick }: { session: ExchangeSession; pick: (row: Row, side: Side) => void } = $props();
+  const d = display();
+  const { t, format, settings } = d;
+  let asksList = $state<HTMLDivElement>();
+
+  const book = $derived(bookRows(session.book?.offers ?? [], session.offersKnown ? offerSales(session.offers) : session.sales));
+  const shownMoney = $derived(effective(session.money, session.rates));
+  const code = $derived(shownMoney === 'sol' ? 'SOL' : shownMoney.toUpperCase());
+  const price = (sol: number) => priceIn(sol, shownMoney, session.rates, settings.language);
+  const unit = (sol: number) => shownMoney === 'sol' ? bookUnit(sol) : price(sol);
+  const total = (sol: number) => shownMoney === 'sol' ? bookTotal(sol) : price(sol);
+  const levels = $derived(stacked(book));
+  const balance = $derived(pressure(book));
+  const gap = $derived(spread(book));
+  const latest = $derived(session.trades[0]);
+  const middle = $derived(latest ? price(latest.price) : book.asks[0] ? price(book.asks[0].price) : '—');
+  const note = $derived(gap
+    ? format('Spread {0}', price(gap.amount)) + ` (${gap.percent.toFixed(1)}%)`
+    : latest ? format('Last swap · {0}', ago(latest.at, d)) : t('No trades yet'));
+  // The cheapest sell order shows, beside the price.
+  $effect(() => { void book; void tick().then(() => { if (asksList) asksList.scrollTop = asksList.scrollHeight; }); });
+</script>
+
+<section aria-label={t('Order book')}>
+  <header><strong>{t('Order book')}</strong></header>
+  <div class="cols" aria-hidden="true">
+    <span>{format('Price ({0})', code)}</span><span>{t('Size (ORN)')}</span><span>{t('Cumulative')}</span>
+  </div>
+  <div class="asks" bind:this={asksList}>
+    {#each [...levels.asks].reverse() as { row, total: sum, share } (row.id)}
+      <button type="button" class="row ask" class:mine={row.mine} class:off={row.offline} title={row.name ?? ''}
+        disabled={row.mine || row.offline} onclick={() => pick(row, 'buy')}>
+        <i style:width={(share * 100).toFixed(1) + '%'} aria-hidden="true"></i>
+        <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)}</span><span class="num dim">{total(sum)}</span>
+        {#if row.mine}<em class="tag">{t('Your offer')}</em>{:else if row.offline}<em class="tag">{t('Seller offline')}</em>{/if}
+      </button>
+    {:else}<p class="none">{t('No open sell offers right now')}</p>{/each}
+  </div>
+  <div class="middle"><b>{middle}</b><span>{note}</span></div>
+  <div class="bids">
+    {#each levels.bids as { row, total: sum, share } (row.id)}
+      <button type="button" class="row bid" title={row.name ?? ''} onclick={() => pick(row, 'sell')}>
+        <i style:width={(share * 100).toFixed(1) + '%'} aria-hidden="true"></i>
+        <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)}</span><span class="num dim">{total(sum)}</span>
+      </button>
+    {:else}<p class="none">{t('No open buy offers right now')}</p>{/each}
+  </div>
+  {#if balance}
+    <div class="pressure" title={`${t('B')} ${balance.buy}% · ${balance.sell}% ${t('S')}`}>
+      <span><b>{t('B')}</b> {balance.buy}%</span>
+      <div class="bar" aria-hidden="true"><i class="buy" style:width={balance.buy + '%'}></i><i class="sell" style:width={balance.sell + '%'}></i></div>
+      <span>{balance.sell}% <b>{t('S')}</b></span>
+    </div>
+  {/if}
+</section>
+
+<style>
+  section { display: flex; flex-direction: column; min-height: 0; height: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  header { flex: none; padding: 14px var(--gx) 10px; }
+  strong { font-size: 13px; font-weight: 520; color: var(--ink); }
+  .cols, .row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding-inline: var(--gx); }
+  .cols { flex: none; padding-block: 7px; border-bottom: 1px solid var(--divider); font-size: 11.5px; color: var(--dim); }
+  .cols span { white-space: nowrap; }
+  .cols span:nth-child(n+2), .num { text-align: right; }
+  @container (max-width: 1000px) { .cols, .row, header, .middle, .pressure { gap: 6px; padding-inline: 14px; font-size: 12px; } header { font-size: 13px; } }
+  .asks, .bids { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .asks > :first-child { margin-top: auto; }
+  .asks > *, .bids > * { flex: none; }
+  .row { position: relative; align-items: center; width: 100%; min-height: 29px; align-content: center; text-align: left; color: var(--quiet); border-bottom: 1px solid var(--divider); }
+  .row > span { position: relative; z-index: 1; white-space: nowrap; }
+  .row:enabled:hover { background: var(--surface); }
+  .row:disabled { cursor: default; opacity: 1; }
+  .row.off > span { opacity: .5; }
+  .row.mine { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  .tag { grid-column: 1 / -1; position: relative; z-index: 1; margin: -4px 0 4px; font-style: normal; font-size: 10.5px; line-height: 1.2; color: var(--dim); }
+  .row.mine .tag { color: var(--ink); font-weight: 520; }
+  .row > i { position: absolute; inset: 0 0 0 auto; z-index: 0; pointer-events: none; opacity: .13; }
+  .ask > i { background: var(--danger, #e5675d); }
+  .bid > i { background: var(--good); }
+  .price { font-weight: 480; }
+  .ask .price { color: color-mix(in srgb, var(--danger, #e5675d) 72%, var(--dim)); }
+  .bid .price { color: color-mix(in srgb, var(--good) 78%, var(--dim)); }
+  .dim { color: var(--dim); }
+  .middle { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; padding: 9px var(--gx); border-bottom: 1px solid var(--stroke); }
+  .middle b { font-size: 15px; font-weight: 520; color: var(--ink); letter-spacing: -.02em; }
+  .middle span { font-size: 12px; color: var(--dim); }
+  .pressure { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 var(--gx); min-height: 36px; border-top: 1px solid var(--stroke); font-size: 11.5px; color: var(--dim); }
+  .pressure b { font-weight: 560; color: var(--quiet); }
+  .bar { display: flex; height: 3px; gap: 2px; }
+  .bar i { display: block; height: 100%; min-width: 0; }
+  .bar .buy { background: color-mix(in srgb, var(--good) 62%, var(--dim)); }
+  .bar .sell { background: color-mix(in srgb, var(--danger, #e5675d) 62%, var(--dim)); }
+  .none { margin: 0; padding: 14px var(--gx); font-size: 12px; color: var(--dim); }
+</style>

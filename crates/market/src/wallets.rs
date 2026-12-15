@@ -137,6 +137,16 @@ pub trait Payments: Send + Sync {
     fn proven_lock(&self, _from: &AccountId, _seq: u64) -> Result<Option<orien_net::client::ProvenLock>> {
         Ok(None)
     }
+    /// As `proven_lock`, but also answers, with neither `made` nor `secret`,
+    /// when a proof of the head epoch's state was read and shows neither
+    /// (see `orien_net::client::Client::proven_lock_checked`).
+    fn proven_lock_checked(&self, from: &AccountId, seq: u64) -> Result<Option<orien_net::client::ProvenLock>> {
+        self.proven_lock(from, seq)
+    }
+    /// How long an Orien epoch lasts, as genesis sets it. None when unknown.
+    fn epoch_seconds(&self) -> Option<u64> {
+        None
+    }
     /// Submits an open `Kind::Claim` on Orien using an ephemeral zero-balance
     /// signing key. Pays only the lock's recorded payee (`to`).
     fn claim_lock(&self, _from: &AccountId, _seq: u64, _to: &AccountId, _amount: u64, _secret: [u8; 32]) -> Result<()> {
@@ -299,6 +309,14 @@ impl Payments for Network {
 
     fn proven_lock(&self, from: &AccountId, seq: u64) -> Result<Option<orien_net::client::ProvenLock>> {
         Ok(self.client.proven_lock(from, seq))
+    }
+
+    fn proven_lock_checked(&self, from: &AccountId, seq: u64) -> Result<Option<orien_net::client::ProvenLock>> {
+        Ok(self.client.proven_lock_checked(from, seq))
+    }
+
+    fn epoch_seconds(&self) -> Option<u64> {
+        Some(self.epoch_seconds)
     }
 
     fn claim_lock(&self, from: &AccountId, seq: u64, to: &AccountId, amount: u64, secret: [u8; 32]) -> Result<()> {
@@ -552,10 +570,24 @@ pub struct Fake {
     pub members: Mutex<Vec<orien_ledger::Member>>,
     /// The validators that answer, by address, with the release each runs.
     pub answering: Mutex<Vec<(String, Option<String>)>>,
+    /// While set, no lock can be read from Orien.
+    pub locks_unreadable: Mutex<bool>,
+    /// While set, locks are proven only by their certificate: no proof of
+    /// the state was read, so a missing secret proves nothing.
+    pub locks_unproven: Mutex<bool>,
+    /// While set, `claim_lock` fails and claims nothing.
+    pub orn_claims_fail: Mutex<bool>,
+    /// While set, `claim_lock` claims but its answer is lost.
+    pub orn_claim_answers_lost: Mutex<bool>,
+    /// While set, Orien's epoch can't be read.
+    pub epoch_unreadable: Mutex<bool>,
 }
 
 impl Payments for Fake {
     fn epoch(&self) -> Result<u64> {
+        if *self.epoch_unreadable.lock().unwrap() {
+            anyhow::bail!("no validator answers");
+        }
         Ok(*self.epoch.lock().unwrap())
     }
 
@@ -625,7 +657,14 @@ impl Payments for Fake {
         Ok(NetworkStatus { epoch: *self.epoch.lock().unwrap(), epoch_seconds: 3600, first_target: 1, ..NetworkStatus::default() })
     }
 
+    fn epoch_seconds(&self) -> Option<u64> {
+        Some(3600)
+    }
+
     fn proven_lock(&self, from: &AccountId, seq: u64) -> Result<Option<orien_net::client::ProvenLock>> {
+        if *self.locks_unreadable.lock().unwrap() {
+            anyhow::bail!("no validator answers");
+        }
         let epoch = *self.epoch.lock().unwrap();
         let claimed = self
             .claimed_locks
@@ -644,10 +683,14 @@ impl Payments for Fake {
         if made.is_none() && claimed.is_none() {
             return Ok(None);
         }
-        Ok(Some(orien_net::client::ProvenLock { epoch, made, secret: claimed }))
+        let checked = !*self.locks_unproven.lock().unwrap();
+        Ok(Some(orien_net::client::ProvenLock { epoch, made, secret: claimed, checked }))
     }
 
     fn claim_lock(&self, from: &AccountId, seq: u64, to: &AccountId, amount: u64, secret: [u8; 32]) -> Result<()> {
+        if *self.orn_claims_fail.lock().unwrap() {
+            anyhow::bail!("no validator answers");
+        }
         let escrow = self
             .locks
             .lock()
@@ -663,6 +706,9 @@ impl Payments for Fake {
             anyhow::bail!("wrong secret");
         }
         self.claimed_locks.lock().unwrap().push((*from, seq, *to, amount, secret));
+        if *self.orn_claim_answers_lost.lock().unwrap() {
+            anyhow::bail!("the answer was lost");
+        }
         Ok(())
     }
 }

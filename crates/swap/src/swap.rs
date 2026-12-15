@@ -146,6 +146,10 @@ pub trait Orien {
     /// The epoch it could be by now, by the clock as well: never earlier
     /// than the real one. For deciding how much time is left.
     fn latest_epoch(&self) -> Result<u64>;
+    /// How far into the current epoch Orien is, in seconds, when known.
+    fn seconds_into_epoch(&self) -> Option<u64> {
+        None
+    }
     /// How long an epoch lasts, in seconds.
     fn epoch_seconds(&self) -> u64;
     /// The order number this wallet signs next.
@@ -167,6 +171,17 @@ pub trait Orien {
     /// enough of them agree it waits, Some(false) when any shows it claimed
     /// or gone, None when that cannot be told yet.
     fn still_waiting(&self, lock: &LockRef) -> Result<Option<bool>>;
+    /// The wallet's own Solana key, when the wallet is open to sign: it pays
+    /// the fee of a claim the seller sends for itself.
+    fn sol_key(&self) -> Option<[u8; 32]> {
+        None
+    }
+    /// The lock this wallet signed and hasn't seen final yet, as its order
+    /// number and hash: a swap whose own lock that is finishes it at that
+    /// number rather than moving on and locking a second time.
+    fn pending_lock(&self) -> Option<(u64, [u8; 32])> {
+        None
+    }
 }
 
 /// What the seller sends the buyer.

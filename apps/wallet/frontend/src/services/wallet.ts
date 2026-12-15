@@ -5,6 +5,7 @@ import type { ExplorerRead } from './explorer.ts';
 import type { Miner } from './miner.ts';
 import type { Payments, PaymentState } from './payments.ts';
 import type { Stakes } from './staking.ts';
+import type { OrienExchange } from './exchange.ts';
 import type { WalletManager } from './management.ts';
 import type { SettingsService } from './settings.ts';
 
@@ -67,6 +68,8 @@ export interface WalletControls {
   exchanges?: {
     list(): Promise<Exchange[]>;
     open(id: string): Promise<void>;
+    /** Orien's own exchange, when this build and wallet can reach it. */
+    orien?: OrienExchange;
   };
   apps?: AppsClient;
   community?: CommunityClient;

@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation'
 import { ExplorerApiLink, ExplorerBar } from './ExplorerBar'
 import { SynthriseBadge } from '../SynthriseBadge'
+import { MiningChampBadge } from '../MiningChampBadge'
 
 /** The explorer's own bar and footer around a page. The network map is an
  * app that fills the window, so it gets the bar and all the room under it. */
@@ -27,8 +28,9 @@ export function ExplorerFrame({ children }: { children: React.ReactNode }) {
           orien.network
         </a>{' '}
         · <ExplorerApiLink />
-        <div className="mt-4">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
           <SynthriseBadge />
+          <MiningChampBadge />
         </div>
       </footer>
     </div>

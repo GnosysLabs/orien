@@ -9,11 +9,13 @@ import { stakingMessage, stakingTime } from '../src/features/staking/copy.ts';
 import type { Display } from '../src/preferences.svelte.ts';
 
 // The pack validator can't see a label that never went through t() at all.
-test('wallet forms, staking, gift cards and the Rays shop have no untranslated static copy', () => {
-  const literals = new Set(['ORN', 'Telegram', 'X', 'Discord', 'https://', '7-orbit-lantern', 'Rays', 'Orien Rays', 'Aa']);
+test('wallet forms, staking, gift cards, the exchange and the Rays shop have no untranslated static copy', () => {
+  const literals = new Set(['ORN', 'SOL', 'ORN/SOL', 'ORN / SOL', 'Telegram', 'X', 'Discord', 'https://', '7-orbit-lantern', 'Rays', 'Orien Rays', 'Aa']);
   for (const name of [
     'settings/LinkDevice', 'settings/ProfileEditor', 'settings/Wallets', 'settings/AddWallet',
     'staking/Staking', 'staking/Card', 'staking/Sheet', 'staking/Own', 'messages/Envelope',
+    'exchange/Exchange', 'exchange/Chart', 'exchange/OrderBook', 'exchange/Ticket', 'exchange/Trades', 'exchange/Orders',
+    'exchange/Detail', 'exchange/Others',
     'community/Shop', 'community/ShopPay', 'community/Rays', 'looks/Sample',
   ]) {
     const source = readFileSync(new URL('../src/features/' + name + '.svelte', import.meta.url), 'utf8');

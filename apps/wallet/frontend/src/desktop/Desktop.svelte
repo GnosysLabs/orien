@@ -12,6 +12,7 @@
   import AccountMenu from '../features/account/AccountMenu.svelte';
   import { Account } from '../features/account/account.svelte.ts';
   import { Display, setDisplay, type Preferences } from '../preferences.svelte.ts';
+  import { engineTranslations } from '../features/exchange/engine.ts';
   import type { MessageQuery } from '../services/messages.ts';
   import type { Order } from '../services/staking.ts';
   import type { Asset, Snapshot, Unit, WalletControls } from '../services/wallet.ts';
@@ -66,6 +67,12 @@
     const { theme, hiddenArtwork, language, hidden, filter, collapsed } = settings;
     try { localStorage.setItem(displayKey, JSON.stringify({ theme, hiddenArtwork, language, hidden, filter, collapsed })); }
     catch { /* Appearance is optional. Wallet data never goes into local storage. */ }
+  });
+
+  // The exchange's alerts are sent from Rust: they follow the chosen language too.
+  $effect(() => {
+    const texts = engineTranslations(view);
+    void bridge?.core.invoke('exchange_alert_language', { texts }).catch(() => {});
   });
 
   const otherAssets = $derived.by((): Asset[] => {
@@ -143,7 +150,7 @@
     if (!workspace?.refreshPage()) void refresh();
   }
 
-  async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'apps_request' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
+  async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'exchange_book' | 'exchange_mine' | 'exchange_buy' | 'exchange_sell' | 'exchange_cancel' | 'exchange_finish' | 'exchange_offers' | 'exchange_post_offer' | 'exchange_take_offer' | 'exchange_cancel_offer' | 'exchange_finish_offer' | 'exchange_plan_buy' | 'exchange_update' | 'exchange_market' | 'apps_request' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
     | 'validator_page_read' | 'validator_page_save' | 'validator_picture_remove' | 'settings_request' | 'wallet_request',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
@@ -210,6 +217,22 @@
     exchanges: phone ? undefined : {
       list: () => network('list_exchanges', {}),
       open: id => network('open_exchange', { id }),
+      orien: {
+        book: () => network('exchange_book', { owner: profile?.overview.address }),
+        mine: () => network('exchange_mine', { owner: profile?.overview.address }),
+        buy: (orn, sol, refund, password) => network('exchange_buy', { owner: profile?.overview.address, orn, sol, refund, password }),
+        sell: (serverId, orn, payout, password, batch) => network('exchange_sell', { owner: profile?.overview.address, serverId, orn, payout, password, batch: batch ?? null }),
+        cancel: id => network('exchange_cancel', { owner: profile?.overview.address, id }),
+        finish: (id, password) => network('exchange_finish', { owner: profile?.overview.address, id, password }),
+        offers: () => network('exchange_offers', { owner: profile?.overview.address }),
+        postOffer: (orn, sol, payout, password) => network('exchange_post_offer', { owner: profile?.overview.address, orn, sol, payout, password }),
+        takeOffer: (offer, orn, refund, password, batch) => network('exchange_take_offer', { owner: profile?.overview.address, offer, orn, refund, password, batch: batch ?? null }),
+        cancelOffer: (offer, password) => network('exchange_cancel_offer', { owner: profile?.overview.address, offer, password }),
+        finishOffer: (id, password) => network('exchange_finish_offer', { owner: profile?.overview.address, id, password }),
+        planBuy: (by, amount, limit) => network('exchange_plan_buy', { owner: profile?.overview.address, by, amount, limit }),
+        update: () => network('exchange_update', {}),
+        market: path => network('exchange_market', { path }),
+      },
     },
     apps: phone ? undefined : {
       library: () => network('apps_request', { request: { kind: 'installed' } }),
@@ -430,13 +453,22 @@
     void mainWindow?.isDecorated().then(decorated => { frameless = !decorated; });
     void launch();
     const poll = setInterval(() => { if (document.hasFocus() && !document.hidden) void refresh(); }, 60_000);
+    // Orders and offers keep moving whatever page is open: someone may take a sell offer while this wallet sits on another screen. Computers only.
+    const keep = phone ? undefined : setInterval(() => {
+      if (profile && !stepping) {
+        stepping = true;
+        void network('exchange_mine', { owner: profile.overview.address }).catch(() => undefined).finally(() => { stepping = false; });
+      }
+    }, 20_000);
     return () => {
       clearInterval(poll);
+      if (keep) clearInterval(keep);
       document.removeEventListener('visibilitychange', visibility);
       document.removeEventListener('touchstart', touch);
       void keyboard?.then(stop => stop()).catch(() => {});
     };
   });
+  let stepping = false;
 </script>
 
 <svelte:window onfocus={onFocus} onkeydown={shortcut}/>
