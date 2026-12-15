@@ -53,7 +53,7 @@
             : (person.name ?? 'Someone') + ' won ' + sum + ' ORN in ' + wins.length + ' spins: ' + wins.map(m => m.wheel?.orn).join(' + ')}
           onclick={() => person.id && open({ kind: 'profile', person: person as Person })}>
           <Avatar name={person.name ?? '?'} id={person.id} file={person.picture} look={person.name ? undefined : null} load={picture} size={22}/>
-          <span use:named={person.name ? lookOf(person) : undefined}>{person.name ?? 'Someone'}</span>
+          <span class="nm"><span use:named={person.name ? lookOf(person) : undefined}>{person.name ?? 'Someone'}</span></span>
           {#if wins.length > 1}
             <span class="pips">{#each wins as m}<i class:jackpot={slot(m) === 5}>{m.wheel?.orn}</i>{/each}</span><em>×{wins.length}</em>
           {/if}
@@ -74,8 +74,14 @@
   .head b { color: var(--ink); font-weight: 600; }
   .head time, .head span { color: var(--dim); font-size: 12px; }
   .wins { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .win { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 3px; border: 0; border-radius: 14px; cursor: pointer;
+  .win { display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 100%; padding: 0 10px 0 3px; border: 0; border-radius: 14px; cursor: pointer;
     background: rgba(242,201,76,.14); color: var(--ink); font: inherit; font-size: 12.5px; }
+  /* A bought look (font, glow, bigger name) stays on the name, but the name
+     never outgrows its chip: it is held to the chip's height and crops with an
+     ellipsis. The holder's own padding (looks.css) leaves room for the glow. */
+  .nm { box-sizing: content-box; min-width: 0; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 28px; }
+  .nm > :global(span) { font-size: 1em !important; line-height: 28px; }
+  .win b, .win em, .pips { flex: none; }
   .win:disabled { cursor: default; }
   .win:enabled:hover { background: rgba(242,201,76,.24); }
   .win b { color: #f2c94c; font-weight: 700; }
