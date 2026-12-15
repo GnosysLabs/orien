@@ -1,12 +1,21 @@
 # Multichain release audit
 
-15 December 2026 · **Hold release**
+15 December 2026 · **Desktop 2.0.8 published**
+
+Desktop 2.0.8 shipped from `0dbcf8ca4983ca156811da11bbfcdcf594125514`. The earlier hold recommendation was overridden for desktop. Mobile releases were unchanged.
+
+- Apple accepted the Developer ID build. Both the app and disk image passed notarization ticket validation.
+- Windows verified the Authenticode signatures of the installer, packaged application and uninstaller. The Linux AppImage unpacked on the build and release hosts, with 1,058 files on the release host.
+- All three update signatures verified against the public key from 2.0.7. The desktop feeds served 2.0.8 and the Android feed was unchanged. All four versioned files and the four current download links matched the [release checksums](https://orien.network/wallet/2.0.8/SHA256SUMS).
+- Real device launch, signed upgrades and rollback, authentication prompts, recovery and packaged payment review remain unverified. The open checks at the end of this audit still apply.
+
+## Original assessment
 
 The review covered the shared multichain engine and the desktop and mobile wallet paths at `44088078`. The relevant chain engine and portfolio sources were unchanged at `e16a5e54`. This was a source and fixture audit. No installed wallet, user profile, device keychain, real funds or live broadcasts were used. The working checkout also contained separate authentication and packaging edits. Repeat the signed upgrade checks on the exact candidate that will ship.
 
 ## Release readiness follow-up
 
-The numbered recovery changes are in `1b05e646`. The Apple credential changes are in `1b5149b1`. The Arbitrum recovery fix and regenerated mobile assets are in `de0afb4b`. The checks below used disposable data. There is no signed candidate build number yet.
+The numbered recovery changes are in `1b05e646`. The Apple credential changes are in `1b5149b1`. The Arbitrum recovery fix and regenerated mobile assets are in `de0afb4b`. The checks below used disposable data. These initial checks preceded the signed desktop build.
 
 | Area | What passed locally | Remaining evidence |
 | --- | --- | --- |
