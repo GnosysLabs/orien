@@ -8,7 +8,7 @@
   import type { MiningSession } from '../miner/session.svelte.ts';
   import { hashrate } from '../../services/explorer.ts';
   import ShieldUser from '@lucide/svelte/icons/shield-user';
-  import Compass from '@lucide/svelte/icons/compass';
+  import Telescope from '@lucide/svelte/icons/telescope';
   import Message from '@lucide/svelte/icons/message-circle';
   import Users from '@lucide/svelte/icons/users-round';
   import Blocks from '@lucide/svelte/icons/blocks';
@@ -51,7 +51,7 @@
   }
   const groups = [
     { title: null, links: [['Wallet', Wallet], ['Contacts', BookUser], ['Exchange', ArrowLeftRight]] },
-    { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Compass]] },
+    { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Telescope]] },
     { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Apps', Blocks]] },
   ] as const;
 </script>

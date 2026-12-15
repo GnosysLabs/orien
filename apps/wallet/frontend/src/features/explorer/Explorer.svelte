@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick, type Snippet } from 'svelte';
-  import Compass from '@lucide/svelte/icons/compass';
+  import Telescope from '@lucide/svelte/icons/telescope';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -171,7 +171,7 @@
         {target.kind === 'checkpoint' ? '#' + target.epoch : wallets.get(target.address)?.text ?? shortAddress(target.address)}
       </strong>
     {:else}
-      <h1><Compass size={17}/>{t('Explorer')}</h1>
+      <h1><Telescope size={17}/>{t('Explorer')}</h1>
     {/if}
     <div class="drag" data-tauri-drag-region></div>
     <form role="search" onsubmit={search} onfocusin={() => focused = true}
