@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArrowRightLeft from '@lucide/svelte/icons/arrow-right-left';
   import Eye from '@lucide/svelte/icons/eye';
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import Layers from '@lucide/svelte/icons/layers';
@@ -11,7 +12,8 @@
   import type { Panel } from './panels.ts';
   import Skeleton from '../../components/Skeleton.svelte';
 
-  let { asset, staked, open, togglePrivacy, canSend, pending }: {
+  let { asset, staked, open, togglePrivacy, canSend, pending, swap }: {
+    swap?: () => void;
     canSend: boolean; pending: boolean;
     asset: Asset; staked: string | null;
     open: (panel: Panel) => void; togglePrivacy: () => void;
@@ -49,6 +51,9 @@
     <button disabled={!canSend} title={canSend ? t('Send') + ' ' + asset.unit : t('Not available')} class="action primary"
       onclick={() => open('Send')}><ArrowUpRight size={16}/>{t('Send')}{#if pending && !settings.hidden} · {t('Pending')}{/if}</button>
     <button class="action" onclick={() => open('Receive')}><ArrowDownLeft size={16}/>{t('Receive')}</button>
+    {#if swap}
+      <button class="action" disabled={settings.hidden} onclick={swap}><ArrowRightLeft size={16}/>{t('Swap')}</button>
+    {/if}
   </div>
 </section>
 
@@ -76,9 +81,9 @@
     .amount.long { font-size: 23px; }
     .actions { margin-top: 8px; }
   }
-  /* iPhone: the balance block and two equal buttons filling the row. */
+  /* iPhone: the balance block and equal buttons filling the row. */
   :global(.phone) section { display: block; padding: 20px var(--gutter, 16px) 22px; margin-inline: calc(var(--gutter, 0px) * -1); }
-  :global(.phone) .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  :global(.phone) .actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; margin-top: 18px; }
   :global(.phone) .actions .action { justify-content: center; min-height: 48px; border-radius: 12px; font-size: 15px; gap: 8px; }
   :global(.phone) .stake { min-height: 32px; }
 </style>

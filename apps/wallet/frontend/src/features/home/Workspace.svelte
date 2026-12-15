@@ -7,6 +7,9 @@
   import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
   import { refreshPeople } from '../../services/payments.ts';
+  import SolanaSwap from './SolanaSwap.svelte';
+  import SolanaAssets from './SolanaAssets.svelte';
+  import { networkOf } from './panels.ts';
   import CurrencyTabs from './CurrencyTabs.svelte';
   import Activity from '../activity/Activity.svelte';
   import { ActivityProfiles, provideProfiles } from '../activity/profiles.ts';
@@ -147,6 +150,10 @@
     ...(snapshot.otherAssets ?? []),
   ]);
   const asset = $derived(choices.find(a => a.unit === unit) ?? choices[0]!);
+  let swapping = $state(false);
+  const transfers = $derived(controls?.payments?.transfers);
+  const canSwap = $derived(asset.unit !== 'ORN' && !!transfers?.swap);
+  $effect(() => { if (!canSwap || settings.hidden) swapping = false; });
   const canSend = $derived(!!controls?.payments && !!snapshot.payment &&
     (asset.unit === 'ORN' || !!controls.payments.transfers));
   onDestroy(setupRobots());
@@ -207,6 +214,13 @@
     if (inspector?.contains(document.activeElement)) {
       toggle?.focus({ preventScroll: true });
     }
+  }
+
+  function changeUnit(next: Unit) {
+    if (sending) return;
+    const restorePanel = shown;
+    reset(next);
+    if (restorePanel === 'Receive' || restorePanel === 'Contacts') open(restorePanel);
   }
 
   function reset(next: Unit = 'ORN') {
@@ -366,7 +380,7 @@
   }
 
   function keyboard(event: KeyboardEvent) {
-    if (sending || showExchanges) return;
+    if (sending || swapping || showExchanges) return;
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
     if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
@@ -389,10 +403,18 @@
 </script>
 
 <svelte:window bind:innerWidth={width} onkeydown={keyboard}/>
+{#if swapping && transfers?.swap && asset.unit !== 'ORN' && !settings.hidden}
+  {#key owner}
+    <SolanaSwap {owner} initial={asset.unit} {choices} client={transfers.swap}
+      setup={snapshot.solanaAddress ? undefined : () => transfers!.setup(owner)}
+      openLink={controls?.community ? url => controls!.community!.request(null, { kind: 'open', url }) : undefined}
+      {refreshWallet} close={() => swapping = false}/>
+  {/key}
+{/if}
 {#if showExchanges && controls?.exchanges}
   <Exchanges client={controls.exchanges} close={() => showExchanges = false}/>
 {/if}
-<div class="workspace" bind:this={shell} inert={showExchanges} class:phone class:sending={phone && sending} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:pane={phone && !page && !!shown} class:slim>
+<div class="workspace" bind:this={shell} inert={showExchanges || swapping} class:phone class:sending={phone && sending} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:pane={phone && !page && !!shown} class:slim>
   {#if mailbox.notice && !sending}
     {@const notice = mailbox.notice}
     <button class="action message-alert" onclick={() => openMessages(notice)}><Bell size={14}/>{t('New message')}</button>
@@ -473,12 +495,7 @@
       {/if}
     {/if}
     {@render menu()}
-    <CurrencyTabs {choices} active={asset.unit} {panelId} change={next => {
-      if (sending) return;
-      const restorePanel = shown;
-      reset(next);
-      if (restorePanel === 'Receive' || restorePanel === 'Contacts') open(restorePanel);
-    }}/>
+    <CurrencyTabs {choices} active={asset.unit} {panelId} change={changeUnit}/>
     <div class="spacer" data-tauri-drag-region></div>
     {@render banner?.()}
     {#if controls?.community && viewer}
@@ -489,9 +506,12 @@
     {/if}
   </header>
 
-  <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + asset.unit} inert={overlay}>
+  <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + networkOf(asset.unit)} inert={overlay}>
     <main bind:this={main} class:hidden={!split && !!shown} inert={sending}>
-      <BalanceCard {asset} staked={snapshot.overview.staked} {open} {togglePrivacy} {canSend}
+      {#if networkOf(asset.unit) === 'SOL'}
+        <SolanaAssets {choices} active={asset.unit} change={changeUnit}/>
+      {/if}
+      <BalanceCard {asset} swap={canSwap ? () => swapping = true : undefined} staked={snapshot.overview.staked} {open} {togglePrivacy} {canSend}
         pending={asset.unit === 'ORN' && canSend && !!snapshot.payment?.pending}/>
       {#if !settings.hidden && asset.notice}
         <p class="notice" role="status">{asset.notice}</p>
