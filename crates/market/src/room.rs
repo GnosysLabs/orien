@@ -1248,10 +1248,17 @@ pub struct NewMessage {
     reply_to: Option<i64>,
     /// A Community post to share, shown as a card.
     post: Option<i64>,
+    #[serde(default)]
+    client_id: Option<String>,
 }
 
 async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json<NewMessage>) -> Result<Response, Failure> {
     let author = app.signed_in(&headers)?;
+    let once = crate::once::client_id(&given.client_id);
+    app.sends.once(author, once, "room", send_once(app.clone(), author, given)).await
+}
+
+async fn send_once(app: Arc<App>, author: i64, given: NewMessage) -> Result<Response, Failure> {
     if let Some(post) = given.post {
         let text = given.body.trim().to_string();
         if !text.is_empty() {

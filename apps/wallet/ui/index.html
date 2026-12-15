@@ -18369,6 +18369,28 @@
   }
   const mkProblem = (e) => String(e).startsWith("signin:") ? "Sign in to Orien Network first." : String(e);
   async function mk(method, path, body) { return invoke("market_call", { method, path, body: body === undefined ? null : body }); }
+  // Sends a chat message so it can never be posted twice and is never lost
+  // to a slow check: the message carries an id of its own, and when the
+  // server can't be reached or its content check is down, the same message
+  // is sent again by itself (the server posts it once) until it goes through
+  // or the wait runs out. Refusals are not tried again.
+  const SEND_AGAIN = /can'?t be reached|cannot be checked|couldn'?t do that just now|could not be sent|not answering|try again in a (few )?minutes?$/i;
+  const sendId = () => Date.now().toString(36) + "-" + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+  async function mkSend(path, msg) {
+    msg.client_id = msg.client_id || sendId();
+    const note = $("ch-problem"), until = Date.now() + 10 * 60 * 1000;
+    let wait = 2000;
+    try {
+      for (;;) {
+        try { return await mk("POST", path, msg); }
+        catch (e) {
+          if (!SEND_AGAIN.test(String(e)) || Date.now() > until) throw e;
+          note.textContent = "Sending… the message will go as soon as it can be checked."; note.hidden = false; note.classList.remove("fading"); note.setAttribute("data-stays", ""); clearTimeout(note._clear);
+          await new Promise((r) => setTimeout(r, wait)); wait = Math.min(wait * 1.6, 15000);
+        }
+      }
+    } finally { if (note.hasAttribute("data-stays")) { note.removeAttribute("data-stays"); note.hidden = true; } }
+  }
 
   const referral = { tab: "invite", phase: "loading", value: null, request: 0, saving: false };
   const refOpen = () => !$("settings").hidden && settingsAt === "referrals";
@@ -19316,13 +19338,13 @@
     const post = async (msg) => {
       if (chat.draft) {
         // The first message starts the conversation.
-        const sent = await mk("POST", `/listings/${chat.draft}/messages`, msg);
+        const sent = await mkSend(`/listings/${chat.draft}/messages`, msg);
         chat.draft = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`;
       } else if (chat.direct) {
         // The first message to someone directly, by name.
-        const sent = await mk("POST", `/users/${encodeURIComponent(chat.direct)}/messages`, msg);
+        const sent = await mkSend(`/users/${encodeURIComponent(chat.direct)}/messages`, msg);
         chat.direct = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`;
-      } else await mk("POST", `/conversations/${chat.id}/messages`, msg);
+      } else await mkSend(`/conversations/${chat.id}/messages`, msg);
     };
     try {
       // Words and a GIF go as two messages, the words first, as the
@@ -21146,7 +21168,7 @@
         msg.pictures = names;
       } else if (room.gif) msg.gif = { id: room.gif.id, url: room.gif.url, preview: room.gif.preview, width: room.gif.width, height: room.gif.height };
       const before = msg.reply_to && ry.s?.active ? new Set(ry.s.gave?.map(g => g.id)) : null;
-      const sent = await mk("POST", "/room/messages", msg);
+      const sent = await mkSend("/room/messages", msg);
       typingState.where = null;
       const receipt = before && sent?.id && ryLoad();
       mentionClose();
@@ -21395,7 +21417,7 @@
     const body = $("ch-text").value.trim(), gif = chat.gif, photos = chat.photos || [], id = chat.grp;
     if (!body && !gif && !photos.length) return;
     $("ch-send").disabled = true;
-    const post = (msg) => mk("POST", `/groups/${id}/messages`, msg);
+    const post = (msg) => mkSend(`/groups/${id}/messages`, msg);
     try {
       // Words, a GIF and photos go as messages of their own, the words
       // first; an answer goes with the first of them.
