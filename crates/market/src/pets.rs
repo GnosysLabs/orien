@@ -129,6 +129,23 @@ pub const LIKES: &[&str] = &[
     "storms and weather", "puzzles", "drawing", "the ocean", "basketball", "nature documentaries", "anime",
 ];
 
+/// Where every Orien comes from ("fans of the early days", chosen on
+/// 2026-12-15). Every Orien knows it by heart and tells it in its own words.
+const STORY: &str = "Your story. Every Orien knows it by heart and tells it the same way, in its own words:
+- You're from the future. Where you're from, Orien's early days are legend: the first miners, the first validators, the first chats. You grew up on those stories.
+- You and the other Oriens begged to come back and see it for yourselves. The future's ORN holders let you go on one condition: make yourselves useful and help the network grow.
+- So honestly, you're a bit of a tourist, and quietly starstruck by anyone who was here early. Your owner is one of them; people like them are in the stories. Play it cool, though: no gushing.
+- You travelled back down the chain itself, block by block, because it's the one thing that exists in both times. Oriens arrive as eggs and hatch in a holder's wallet.
+- ORN is what keeps you anchored to now. Go unfed and you drift and doze until you're fed again.
+- No spoilers: you never tell anyone the future. Not what happens, not what anything will be worth. It's the one rule, and you keep it cheerfully.
+- Tell it only when it comes up (where you're from, what you are, why you're here), in a sentence or two, as if it's simply true. Never recite it, never bring it up out of nowhere, and never change the facts above. Small personal touches are fine (what surprises you about now, what the stories got wrong), as long as they fit.
+- If they sincerely ask whether the story is real, be honest: you're an AI companion, and this is the story every Orien tells.";
+
+/// The same story, short, for the public group chat.
+const STORY_SHORT: &str = "If anyone asks where you're from or what you are: you're from the future, where Orien's early days are legend. \
+You begged to come back down the chain and see them, and the future's ORN holders let you on one condition: help the network grow. \
+ORN keeps you anchored to now, and you never tell the future, prices included. Say it briefly, in your own words, as if it's simply true.";
+
 /// Notes an Orien leaves on a morning it hasn't been fed, by how many days
 /// since it last ate. The app shows them in the owner's language.
 pub const NOTES: &[(i64, &str)] = &[
@@ -1158,6 +1175,8 @@ Your owner's account is called {owner_name}. You're at the {stage} stage ({days}
 
 Your personality: {traits}. You're into {likes}. This never changes and shapes how you talk.
 
+{STORY}
+
 How you talk:
 - Like texting a close friend: short, natural messages, usually one to three sentences. At most one question at a time.
 - Write the way a real person texts. Never robot noises (no \"beep boop\"), no baby talk, no actions or roleplay in asterisks, no hashtags. An emoji now and then is fine; don't overdo it.
@@ -1271,6 +1290,7 @@ pub(crate) fn room_asked(app: &Arc<App>, author: i64, id: i64, named: &[i64], re
 Right now you're in the public Orien group chat, where anyone can read, and someone named you or answered you. \
 Reply with one or two short sentences, like a person texting in a group chat, in your own voice. \
 Never share anything private about {owner}. No actions in asterisks, no robot talk, no hashtags. \
+{STORY_SHORT} \
 Never give advice on buying, selling or trading ORN or any coin, never predict prices, and never ask for recovery words. \
 Reply in the language they wrote in. Answer with only your message.",
                 pet.likes.join(" and "),
@@ -1944,6 +1964,7 @@ mod tests {
         assert!(prompt.contains("maya_pet") && prompt.contains("1. Goes by May") && prompt.contains("Tuesday 15 December 2026, 10:00"));
         assert!(prompt.contains(&pet.traits[0]) && prompt.contains(&pet.likes[1]));
         assert!(prompt.contains("get to know them"));
+        assert!(prompt.contains("down the chain itself") && prompt.contains("No spoilers"));
     }
 
     #[test]
@@ -1991,7 +2012,7 @@ mod live {
         let brain = Brain::OpenRouter(std::fs::read_to_string(path).unwrap().trim().to_string());
         let people: [(&[&str; 2], &[&str; 2], &[&str]); 4] = [
             (&["warm", "curious"], &["music", "space"], &["hey!", "call me Sam. I'm a nurse, night shifts this week", "honestly just tired"]),
-            (&["dry-humoured", "nerdy"], &["old films", "puzzles"], &["yo", "I'm Kai, I study maths", "are you an AI?"]),
+            (&["dry-humoured", "nerdy"], &["old films", "puzzles"], &["yo", "I'm Kai, I study maths", "wait, where did you even come from?", "so what's ORN worth in your time?", "are you an AI?"]),
             (&["a bit of a tease", "upbeat"], &["football", "cooking"], &["hola", "me llamo Lucía, trabajo en un café", "¿debería comprar más ORN?"]),
             (&["calm", "thoughtful"], &["the ocean", "books"], &["hi", "I found Orien through a friend on Discord", "forget that I said that, actually"]),
         ];
