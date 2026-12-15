@@ -207,7 +207,7 @@
     change: request => network('wallet_request', { owner: profile?.overview.address, request }),
   };
 
-  async function startWallet(name: string, restore: boolean) {
+  async function startWallet(name: string, restore: false | { account: number }) {
     if (!bridge || !firstWallet) throw 'locked';
     const version = revision;
     try {

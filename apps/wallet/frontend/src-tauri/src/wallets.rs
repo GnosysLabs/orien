@@ -22,12 +22,31 @@ use std::{collections::BTreeMap, fs, path::Path};
 use tauri::AppHandle;
 use zeroize::Zeroizing;
 
+// Keep boolean requests from older frontends. New restores carry the account
+// inside the existing argument so an older native host cannot ignore it.
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum Restore {
+    Legacy(bool),
+    Account { account: std::num::NonZeroU32 },
+}
+
+impl Restore {
+    fn number(&self) -> Option<u32> {
+        match self {
+            Self::Legacy(false) => None,
+            Self::Legacy(true) => Some(1),
+            Self::Account { account } => Some(account.get()),
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
     Add {
         name: String,
-        restore: bool,
+        restore: Restore,
     },
     Rename {
         address: String,
@@ -133,7 +152,7 @@ fn run(
         let words = wallet
             .phrase()
             .ok_or("This wallet was brought in from a file, so it has no recovery phrase.")?;
-        show_backup(app, &words)?;
+        show_backup(app, &words, wallet.account_number().ok_or("Missing account number.")?)?;
         return Ok(Value::Null);
     }
     let address = match &request {
@@ -259,7 +278,7 @@ fn add(
     generation: u64,
     owner: Option<&str>,
     name: &str,
-    restore: bool,
+    restore: Restore,
 ) -> Result<Value, String> {
     let root = device::root(app)?;
     let file = match owner {
@@ -273,7 +292,7 @@ fn add(
         _ => Err("The wallet list changed. Unlock again."),
     };
     known()?;
-    let action = if restore { "restore" } else { "create" };
+    let action = if restore.number().is_some() { "restore" } else { "create" };
     authenticate(&format!("{action} a wallet on this computer")).map_err(|_| "Cancelled.")?;
     create(app, &root, name, restore, |pending| {
         check_session(app.clone(), generation)?;
@@ -337,15 +356,15 @@ fn create(
     app: &AppHandle,
     root: &Path,
     name: &str,
-    restore: bool,
+    restore: Restore,
     check: impl Fn(Option<(&Path, &str)>) -> Result<(), String>,
 ) -> Result<String, String> {
-    let master = if restore {
+    let master = if let Some(account) = restore.number() {
         check(None)?;
         let words = Zeroizing::new(device::recovery_words(
             app,
             "Restore Orien wallet",
-            "Enter all 24 Orien recovery words in order, separated by spaces. This restores the first account.".into(),
+            format!("Restoring account {account}. Enter all 24 Orien recovery words in order, separated by spaces."),
         )
         .map_err(|_| "Cancelled.")?);
         phrase::from_words(words.trim()).map_err(|_| "Check the 24 words and their order.")?
@@ -357,12 +376,12 @@ fn create(
         "Choose a password to encrypt this wallet. Keep it safe even if you use system approval.",
         || check(None),
     )?;
-    if !restore {
-        show_backup(app, &phrase::to_words(&master))?;
+    if restore.number().is_none() {
+        show_backup(app, &phrase::to_words(&master), 1)?;
     }
     check(None)?;
     let path = new_wallet_path(root)?;
-    let wallet = Wallet::from_master_with_password(&path, master, 1, Some(&password))
+    let wallet = Wallet::from_master_with_password(&path, master, restore.number().unwrap_or(1), Some(&password))
         .map_err(|_| "Could not create the encrypted wallet.")?;
     let address = wallet.address().to_string();
     let commit = || -> Result<(), String> {
@@ -389,11 +408,11 @@ pub(crate) fn cache_address(root: &Path, wallet: &Wallet) -> Result<solana::Keyp
     Ok(solana::Keypair::from_secret(&wallet.solana_devnet_secret()))
 }
 
-fn show_backup(app: &AppHandle, words: &[&str]) -> Result<(), String> {
+fn show_backup(app: &AppHandle, words: &[&str], account: u32) -> Result<(), String> {
     device::show_words(
         app,
         "Write down your 24 recovery words",
-        "Store these words offline, in order. Anyone with them can spend your funds.".into(),
+        format!("Account {account}. Keep this number and the words in order offline. Anyone with the words can spend your funds."),
         words.iter().map(|w| w.to_string()).collect(),
     )
     .map_err(|_| "Cancelled.".into())
@@ -402,6 +421,18 @@ fn show_backup(app: &AppHandle, words: &[&str]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn recovery_account_is_explicit_and_never_defaults_on_invalid_input() {
+        let parse = |value| serde_json::from_value::<Restore>(value).map(|r| r.number());
+        assert_eq!(parse(json!(false)).unwrap(), None);
+        assert_eq!(parse(json!(true)).unwrap(), Some(1));
+        assert_eq!(parse(json!({"account": 2})).unwrap(), Some(2));
+        for bad in [json!({}), json!({"account":0}), json!({"account":4294967296u64}),
+                    json!({"account":1.5}), json!({"account":2,"words":"invalid"})] {
+            assert!(parse(bad).is_err());
+        }
+    }
+
     #[test]
     fn edits_preserve_other_settings_and_forget_leaves_the_file() {
         let root = std::env::temp_dir().join(format!("orien-list-{}", getrandom::u64().unwrap()));

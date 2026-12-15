@@ -1009,18 +1009,37 @@ async fn create_wallet(app: AppHandle) -> Result<Vec<String>, String> {
     Ok(words)
 }
 
-/// Remakes a wallet from its 24-word recovery phrase, as `orien wallet
-/// restore` does: the same wallet, address and ORN as on any other computer.
+// Keep the account and phrase together through the two-step add flow.
+// An older host that expects only a string must reject a numbered request.
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum RecoveryInput {
+    Legacy(String),
+    Numbered { phrase: String, account: std::num::NonZeroU32 },
+}
+
+impl RecoveryInput {
+    fn decode(self) -> Result<([u8; 32], u32), String> {
+        let (words, account) = match self {
+            Self::Legacy(words) => (words, 1),
+            Self::Numbered { phrase, account } => (phrase, account.get()),
+        };
+        phrase_check_master(&words).map(|master| (master, account))
+    }
+}
+
+#[derive(Serialize)]
+struct RecoveryBackup {
+    words: Vec<String>,
+    account: u32,
+}
+
 #[tauri::command]
-async fn restore_wallet(app: AppHandle, words: String) -> Result<(), String> {
-    let master = orien_net::phrase::from_words(&words).map_err(|error| {
-        let text = error.to_string();
-        let mut chars = text.chars();
-        chars.next().map(|first| first.to_uppercase().chain(chars).collect::<String>() + ".").unwrap_or(text)
-    })?;
+async fn restore_wallet(app: AppHandle, words: RecoveryInput) -> Result<(), String> {
+    let (master, account) = words.decode()?;
     let dir = folder(&app)?;
     let path = make_home(&dir)?;
-    tauri::async_runtime::spawn_blocking(move || initialize_wallet(&dir, &path, Some(master), 1).map(|_| ()))
+    tauri::async_runtime::spawn_blocking(move || initialize_wallet(&dir, &path, Some(master), account).map(|_| ()))
         .await
         .map_err(|error| error.to_string())??;
     use_shared(&app)
@@ -1029,7 +1048,11 @@ async fn restore_wallet(app: AppHandle, words: String) -> Result<(), String> {
 /// Whether `words` are a whole, valid recovery phrase, said plainly if not.
 #[tauri::command]
 fn phrase_check(words: String) -> Result<(), String> {
-    orien_net::phrase::from_words(&words).map(|_| ()).map_err(|error| {
+    phrase_check_master(&words).map(|_| ())
+}
+
+fn phrase_check_master(words: &str) -> Result<[u8; 32], String> {
+    orien_net::phrase::from_words(words.trim()).map_err(|error| {
         let text = error.to_string();
         let mut chars = text.chars();
         chars.next().map(|first| first.to_uppercase().chain(chars).collect::<String>() + ".").unwrap_or(text)
@@ -1132,15 +1155,16 @@ async fn biometric_enable(app: AppHandle, password: Option<String>) -> Result<()
 /// chooses: through the save window on a computer, or the Files app on an
 /// iPhone. Returns false if they closed it.
 #[tauri::command]
-async fn save_phrase(app: AppHandle, words: Vec<String>) -> Result<bool, String> {
+async fn save_phrase(app: AppHandle, words: Vec<String>, account: Option<std::num::NonZeroU32>) -> Result<bool, String> {
     if words.len() != 24 {
         return Err("There is no recovery phrase to save.".into());
     }
-    let mut text = String::from("Orien Wallet recovery phrase\n\n");
+    let account = account.map_or(1, |n| n.get());
+    let mut text = format!("Orien Wallet recovery phrase\nAccount {account}\n\n");
     for (n, word) in words.iter().enumerate() {
         text.push_str(&format!("{:>2}. {word}\n", n + 1));
     }
-    text.push_str("\nAnyone with these 24 words can spend this wallet's ORN. Keep this file private.\n");
+    text.push_str("\nAnyone with these 24 words can spend funds from all accounts under this phrase. Keep this file private.\n");
     let name = "Orien recovery phrase.txt";
     tauri::async_runtime::spawn_blocking(move || {
         // An iPhone can only hand a finished file to the Files app: written
@@ -1299,26 +1323,25 @@ fn wallets_folder(dir: &Path) -> Result<PathBuf, String> {
 /// Adds a wallet: a new one, whose 24 words it returns, or one rebuilt
 /// from `words`. It opens at once. Never overwrites a file.
 #[tauri::command]
-async fn add_wallet(app: AppHandle, name: String, words: Option<String>) -> Result<Vec<String>, String> {
+async fn add_wallet(app: AppHandle, name: String, words: Option<RecoveryInput>) -> Result<Vec<String>, String> {
     let dir = folder(&app)?;
     let name = name.trim().to_string();
     if name.is_empty() || name.chars().count() > 24 {
         return Err("Give the wallet a name of 1 to 24 characters.".into());
     }
-    let master = match words.as_deref().map(str::trim).filter(|w| !w.is_empty()) {
-        Some(words) => Some(orien_net::phrase::from_words(words).map_err(|error| {
-            let text = error.to_string();
-            let mut chars = text.chars();
-            chars.next().map(|first| first.to_uppercase().chain(chars).collect::<String>() + ".").unwrap_or(text)
-        })?),
-        None => None,
+    let (master, account) = match words {
+        Some(input) => {
+            let (master, account) = input.decode()?;
+            (Some(master), account)
+        }
+        None => (None, 1),
     };
     let folder = wallets_folder(&dir)?;
     let path = (1..10_000).map(|n| folder.join(format!("wallet-{n}.wallet"))).find(|p| !p.exists()).ok_or("too many wallets")?;
     let made = path.clone();
     let cache_dir = dir.clone();
     let words = tauri::async_runtime::spawn_blocking(move || {
-        let wallet = initialize_wallet(&cache_dir, &made, master, 1)?;
+        let wallet = initialize_wallet(&cache_dir, &made, master, account)?;
         let words = if master.is_some() { Vec::new() } else {
             wallet.phrase().unwrap_or_default().into_iter().map(str::to_string).collect()
         };
@@ -2785,7 +2808,7 @@ fn rebuild_wallet(app: &AppHandle, parcel: pair::Parcel) -> Result<String, Strin
 /// A wallet's 24-word recovery phrase, to show its owner: needs the wallet
 /// unlocked (Touch ID or Face ID a moment before, or its password).
 #[tauri::command]
-async fn wallet_phrase(app: AppHandle, path: String, password: Option<String>) -> Result<Vec<String>, String> {
+async fn wallet_phrase(app: AppHandle, path: String, password: Option<String>) -> Result<RecoveryBackup, String> {
     let dir = folder(&app)?;
     let path = known(&dir, &path)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -2794,7 +2817,10 @@ async fn wallet_phrase(app: AppHandle, path: String, password: Option<String>) -
             _ => Wallet::open(&path, password.as_deref()).map_err(|_| "password: needed".to_string())?,
         };
         let words = wallet.phrase().ok_or("This wallet was brought in from a file, so it has no recovery phrase.")?;
-        Ok(words.into_iter().map(str::to_string).collect())
+        Ok(RecoveryBackup {
+            account: wallet.account_number().ok_or("Missing account number.")?,
+            words: words.into_iter().map(str::to_string).collect(),
+        })
     })
     .await
     .map_err(|error| error.to_string())?
@@ -3571,6 +3597,19 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn recovery_inputs_preserve_numbered_and_legacy_accounts() {
+        let master = [33; 32];
+        let phrase = orien_net::phrase::to_words(&master).join(" ");
+        let decode = |value| serde_json::from_value::<super::RecoveryInput>(value).unwrap().decode().unwrap();
+        assert!(decode(serde_json::json!(phrase)) == (master, 1));
+        assert!(decode(serde_json::json!({"phrase":phrase,"account":2})) == (master, 2));
+        for account in [serde_json::json!(0), serde_json::json!(-1), serde_json::json!(4294967296_u64)] {
+            let input = serde_json::json!({"phrase":phrase,"account":account});
+            assert!(serde_json::from_value::<super::RecoveryInput>(input).is_err());
+        }
+    }
+
     /// Installed again, an iPhone app finds itself in a new folder: the
     /// wallets it made are found there, under the names they were given.
     #[test]

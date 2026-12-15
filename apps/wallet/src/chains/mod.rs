@@ -473,6 +473,31 @@ mod tests {
     }
 
     #[test]
+    fn restoring_a_numbered_account_recovers_all_four_address_families() {
+        let root = std::env::temp_dir().join(format!("orien-numbered-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let original = Wallet::from_master(&root.join("original"), [81; 32], 2).unwrap();
+        let backup = original.phrase().unwrap().join(" ");
+        let master = orien_net::phrase::from_words(&backup).unwrap();
+        let expected = Addresses::new(&original).unwrap();
+        let first = Wallet::from_master(&root.join("first"), master, 1).unwrap();
+        let different = Addresses::new(&first).unwrap();
+        assert!(first.address() != original.address());
+        assert!(different.solana != expected.solana);
+        assert!(different.bitcoin != expected.bitcoin);
+        assert!(different.evm != expected.evm);
+        let account = original.account_number().unwrap();
+        let password = Some("disposable fixture");
+        let file = root.join("restored");
+        Wallet::from_master_with_password(&file, master, account, password).unwrap();
+        let restored = Wallet::open(&file, password).unwrap();
+        assert_eq!(restored.account_number(), Some(2));
+        assert!(restored.address() == original.address());
+        assert!(Addresses::new(&restored).unwrap() == expected);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn precision_and_restore() {
         assert_eq!(parse("0.000000000000000001", 18).unwrap(), 1);
         assert_eq!(show(parse("1.200", 8).unwrap(), 8), "1.2");

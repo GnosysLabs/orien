@@ -46,7 +46,7 @@ export interface WalletManager {
   receive?: ReceiveWallets;
   ornApproval?(owner: string): Promise<OrnApproval | null>;
   manageOrnApproval?(owner: string, enabled: boolean): Promise<void>;
-  add(name: string, restore: boolean): Promise<string>;
+  add(name: string, restore: false | { account: number }): Promise<string>;
   list(): Promise<Links>;
   quote(address: string, account: number): Promise<Review>;
   change(request: Change): Promise<void>;

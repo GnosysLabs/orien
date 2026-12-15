@@ -11,7 +11,7 @@
   let { save, receive, disabled = false, onOpen, first = false }: {
     first?: boolean;
     receive?: ReceiveWallets;
-    save: (name: string, restore: boolean) => Promise<void>;
+    save: (name: string, restore: false | { account: number }) => Promise<void>;
     disabled?: boolean;
     onOpen?: (open: boolean) => void;
   } = $props();
@@ -33,6 +33,8 @@
     }
   }
   let name = $state('');
+  let account = $state('1');
+  const validAccount = $derived(/^[1-9][0-9]{0,9}$/.test(account) && Number(account) <= 4294967295);
   let busy = $state(false);
   let issue = $state('');
 
@@ -41,17 +43,18 @@
     request = undefined;
     step = undefined;
     mode = value;
+    account = '1';
     name = issue = '';
     onOpen?.(!!value);
   }
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (disabled || busy || !mode || !name.trim()) return;
+    if (disabled || busy || !mode || !name.trim() || (mode === 'restore' && !validAccount)) return;
     busy = true;
     issue = '';
     try {
-      await save(name.trim(), mode === 'restore');
+      await save(name.trim(), mode === 'restore' ? { account: Number(account) } : false);
       open();
     } catch (error) {
       issue = walletProblem(error, t);
@@ -86,12 +89,19 @@
       <input aria-label={t('Wallet name')} class="field" autocomplete="off" placeholder={t('Wallet name')} maxlength="24"
         required disabled={busy} bind:value={name}/>
     </label>
-    <p>{mode === 'restore'
-      ? t('Enter your 24 Orien recovery words when prompted. This restores the first account.')
-      : t('Choose a wallet password, then write down your 24 recovery words.')}</p>
+    {#if mode === 'restore'}
+      <label>Account number
+        <input class="field" inputmode="numeric" autocomplete="off" required disabled={busy}
+          aria-invalid={!validAccount} bind:value={account}/>
+      </label>
+      <p>Use 1 unless your backup lists another account. Each number restores a different wallet. Enter your 24 words when prompted.</p>
+      {#if !validAccount}<p role="alert">Enter a whole number from 1 to 4294967295.</p>{/if}
+    {:else}
+      <p>{t('Choose a wallet password, then write down your 24 recovery words.')}</p>
+    {/if}
     {#if issue}<p role="alert">{issue}</p>{/if}
     <div>
-      <button class="action primary" disabled={disabled || busy || !name.trim()}>{busy ? t('Loading…') : t('Continue')}</button>
+      <button class="action primary" disabled={disabled || busy || !name.trim() || (mode === 'restore' && !validAccount)}>{busy ? t('Loading…') : t('Continue')}</button>
       <button class="action" type="button" disabled={busy} onclick={() => open()}>{t('Cancel')}</button>
     </div>
   </form>

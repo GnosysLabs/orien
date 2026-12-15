@@ -64,7 +64,7 @@ pub struct Created {
 pub async fn create_first_wallet(
     app: AppHandle,
     name: String,
-    restore: bool,
+    restore: super::Restore,
 ) -> Result<Created, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let name = valid_name(&name)?;
