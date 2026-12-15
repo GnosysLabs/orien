@@ -1323,6 +1323,8 @@ pub enum Brain {
     /// Answers "You said: <the last line of their last words>", and
     /// remembers what follows "remember " in them.
     ForTests,
+    /// The same, after a pause: to see what shows while it writes.
+    SlowForTests(Duration),
     Off,
 }
 
@@ -1341,6 +1343,10 @@ impl Brain {
     fn ask(&self, system: &str, turns: &[(bool, String)], json_out: bool, max_tokens: u32) -> Result<(String, f64)> {
         let key = match self {
             Brain::Off => bail!("Orien pets can't talk right now"),
+            Brain::SlowForTests(pause) => {
+                std::thread::sleep(*pause);
+                return Brain::ForTests.ask(system, turns, json_out, max_tokens);
+            }
             Brain::ForTests => {
                 let last = turns.iter().rev().find(|(own, _)| !own).map(|(_, t)| t.clone()).unwrap_or_default();
                 let last = last.lines().last().unwrap_or_default().to_string();
@@ -1686,6 +1692,8 @@ pub(crate) fn room_asked(app: &Arc<App>, author: i64, id: i64, named: &[i64], re
         })();
         let Ok(Some((pet, owner, read))) = ready else { continue };
         ROOM_WRITING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        // Everyone in the chat sees it typing until its answer is up.
+        let typing = app.typing.hold(crate::typing::Place::Room, account);
         let app = app.clone();
         tokio::task::spawn_blocking(move || {
             let name = pet.name.clone().unwrap_or_default();
@@ -1729,6 +1737,7 @@ Reply in the language they wrote in. Answer with only your message.",
                 }
                 Err(error) => eprintln!("pets: no group chat answer: {error:#}"),
             }
+            drop(typing);
             ROOM_WRITING.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
         });
     }
@@ -2532,20 +2541,12 @@ mod tests {
         None
     }
 
-    #[tokio::test(flavor = "multi_thread")]
-    async fn named_in_the_group_chat_on_its_hatch_day_it_answers_anyone_its_owner_too() {
-        let store = Store::in_memory().unwrap();
-        let at = now();
-        let maya = signed_up(&store, "maya");
-        let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 1, TZ, 1, at).unwrap();
-        store.pet_order_settle(order, ADOPT, 1, at).unwrap();
-        store.pet_name(maya, "Pip", at).unwrap();
-        let sam = signed_up(&store, "sam");
-        let pet = store.pet(maya).unwrap().unwrap().account.unwrap();
+    /// The marketplace as the server runs it, with `brain` for the Oriens.
+    fn app_with(store: Store, brain: Brain) -> Arc<App> {
         let mut random = [0u8; 8];
         getrandom::fill(&mut random).unwrap();
         let folder = crate::images::Folder::open(&std::env::temp_dir().join(format!("orien-pets-test-{}", hex::encode(random)))).unwrap();
-        let app = Arc::new(
+        Arc::new(
             App::new(
                 store,
                 folder,
@@ -2557,8 +2558,58 @@ mod tests {
                 "0000000000000000000000000000000000000000000000000000000000000abc",
             )
             .unwrap()
-            .with_pets_brain(Brain::ForTests),
-        );
+            .with_pets_brain(brain),
+        )
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn while_it_writes_a_group_chat_answer_everyone_sees_it_typing() {
+        let store = Store::in_memory().unwrap();
+        let at = now();
+        let maya = signed_up(&store, "maya");
+        let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 1, TZ, 1, at).unwrap();
+        store.pet_order_settle(order, ADOPT, 1, at).unwrap();
+        store.pet_name(maya, "Pip", at).unwrap();
+        let pet = store.pet(maya).unwrap().unwrap().account.unwrap();
+        let sam = signed_up(&store, "sam");
+        let ana = signed_up(&store, "ana");
+        let lee = signed_up(&store, "lee");
+        store.block_account(lee, maya, true).unwrap();
+        let app = app_with(store, Brain::SlowForTests(Duration::from_millis(1500)));
+        let sent = app.store().room_send_with(sam, "@pip hi", &[], None, None).unwrap();
+        room_asked(&app, sam, sent.id, &sent.named, None);
+        // Who's typing as a poll of the chat gives it (room.rs `page`).
+        let typing = |viewer: i64| -> Vec<String> {
+            let who = app.typing.who(crate::typing::Place::Room, Some(viewer));
+            let shown = app.store().room_typing(Some(viewer), &who).unwrap();
+            shown.as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap().to_string()).collect()
+        };
+        assert_eq!(typing(sam), vec!["Pip"], "the asker sees it");
+        assert_eq!(typing(ana), vec!["Pip"], "and so does everyone else");
+        assert!(typing(lee).is_empty(), "but not someone who blocked its owner");
+        // Gone once its answer is up.
+        let answer = answer_to(&app, pet, sent.id).expect("an answer");
+        assert_eq!(answer, "You said: sam: @pip hi");
+        for _ in 0..40 {
+            if typing(ana).is_empty() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        assert!(typing(ana).is_empty(), "answered, so no longer typing");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn named_in_the_group_chat_on_its_hatch_day_it_answers_anyone_its_owner_too() {
+        let store = Store::in_memory().unwrap();
+        let at = now();
+        let maya = signed_up(&store, "maya");
+        let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 1, TZ, 1, at).unwrap();
+        store.pet_order_settle(order, ADOPT, 1, at).unwrap();
+        store.pet_name(maya, "Pip", at).unwrap();
+        let sam = signed_up(&store, "sam");
+        let pet = store.pet(maya).unwrap().unwrap().account.unwrap();
+        let app = app_with(store, Brain::ForTests);
         for (author, words) in [(sam, "@pip hi there"), (maya, "hey @Pip, say hi to everyone")] {
             let sent = app.store().room_send_with(author, words, &[], None, None).unwrap();
             assert_eq!(sent.named, vec![pet]);

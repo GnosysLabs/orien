@@ -704,14 +704,19 @@ impl Store {
     }
 
     /// Who of `typing` the viewer may see writing, by name: never anyone
-    /// hidden from them. At most five.
+    /// hidden from them, nor an Orien whose owner is. At most five.
     pub fn room_typing(&self, viewer: Option<i64>, typing: &[i64]) -> Result<Value> {
         let mut people = Vec::new();
         for &account in typing {
             let found: Option<String> = self
                 .db
                 .query_row(
-                    &format!("SELECT a.name FROM accounts a WHERE a.id = ?1 AND NOT {}", hidden("a.id")),
+                    &format!(
+                        "SELECT a.name FROM accounts a WHERE a.id = ?1 AND NOT {}
+                           AND NOT EXISTS (SELECT 1 FROM pets p WHERE p.account = a.id AND {})",
+                        hidden("a.id"),
+                        hidden("p.owner")
+                    ),
                     params![account, viewer.unwrap_or(-1)],
                     |row| row.get(0),
                 )
