@@ -61,6 +61,14 @@ const exchangeLabels: Record<string, [string, string, string]> = {
   'zh-TW': ['交易所', '獨立交易所', '社交'],
 };
 
+const jumpToNewest: Record<string, string> = {
+  de: 'Zur neuesten springen', es: 'Ir a lo más reciente', fr: 'Aller au plus récent',
+  hi: 'नवीनतम पर जाएँ', id: 'Lompat ke terbaru', ja: '最新へ移動',
+  ko: '최신으로 이동', nl: 'Naar nieuwste springen', pt: 'Ir para o mais recente',
+  ru: 'К новым сообщениям', tr: 'En yeniye git', vi: 'Chuyển đến mới nhất',
+  zh: '跳到最新', 'zh-TW': '跳到最新',
+};
+
 export function additionalLabels(code: string) {
   const words = translations[code];
   if (!words) return {};
@@ -70,6 +78,7 @@ export function additionalLabels(code: string) {
   return {
     ...Object.fromEntries(keys.map((key, i) => [key, words[i]!])),
     'Lock on startup': startupLock[code]!,
+    'Jump to newest': jumpToNewest[code]!,
     Exchanges: exchanges, 'Independent exchange': independent, Social: social,
     'Review payment': review, 'Review pending payment': pending, 'Resume payment': resume,
   };
