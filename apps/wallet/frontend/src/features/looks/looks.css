@@ -63,6 +63,12 @@
    gets room of its own, taken back with a negative margin so nothing moves. */
 :has(> :is(.look-fx-neon, .look-fx-glitch, .look-fx-inferno, .look-fx-plasma, .look-fx-holo, .look-fx-starlight)) {
   padding-inline: 1.8em; margin-inline: -1.8em; padding-block: .8em; margin-block: -.8em; }
+/* That room goes around the holder's own size, never into it: a holder held
+   to its row (max-width: 100%) keeps all its room for the name, which would
+   otherwise shrink to fit a box 3.6em narrower than the row. Stronger than
+   the pages' own `* { box-sizing: border-box }`. */
+:root :has(> :is(.look-fx-neon, .look-fx-glitch, .look-fx-inferno, .look-fx-plasma, .look-fx-holo, .look-fx-starlight)) {
+  box-sizing: content-box; }
 
 /* Fonts for names, loaded only when someone wears one. One file each, so
    every weight maps to it rather than being faked. */

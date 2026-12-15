@@ -2,6 +2,7 @@
 // everything drawn lives here. An id this app doesn't know draws nothing,
 // so a newer catalog never breaks an older app. Styles: looks.css, loaded with base.css.
 import type { Look, Slot } from '../../services/community.ts';
+import { track, untrack } from './fit.ts';
 
 export type Item = {
   id: string; slot: Slot; label: string; group: string; price: number;
@@ -197,32 +198,44 @@ const known = (id: string | null | undefined, slot: Slot) => {
 };
 
 /** Paints a name in its colour, font and size: `use:named={person.look}` on an
- *  inline element holding only the name. Its size is set relative to its parent. */
+ *  inline element holding only the name. Its size is set relative to its parent,
+ *  and it shrinks to fit when the name wouldn't show whole (fit.ts). */
 export function named(node: HTMLElement, look: Look | null | undefined) {
-  function paint(look: Look | null | undefined) {
-    const item = known(look?.name, 'name');
-    const type = known(look?.font, 'font');
-    const grow = known(look?.size, 'size');
-    node.classList.toggle('look-name', !!item);
-    node.classList.toggle('look-shimmer', !!item?.shimmer);
-    node.classList.toggle('look-gradient', !!item?.gradient);
-    for (const name of [...node.classList]) if (name.startsWith('look-fx-') && name !== 'look-fx-' + item?.fx) node.classList.remove(name);
-    if (item?.fx) node.classList.add('look-fx-' + item.fx);
-    // Inline, so the page's own name colours never win over a bought one.
-    const style = node.style;
-    style.color = item ? (item.gradient ? 'transparent' : item.color!) : '';
-    style.backgroundImage = item?.gradient ?? '';
-    style.backgroundClip = style.webkitBackgroundClip = item?.gradient ? 'text' : '';
-    style.textShadow = item?.gradient ? 'none' : '';
-    if (item?.fx || item?.color) style.setProperty('--look-tone', item.color ?? '');
-    else style.removeProperty('--look-tone');
-    style.fontFamily = type ? `${type.font}, system-ui, sans-serif` : '';
-    style.letterSpacing = type ? 'normal' : '';
-    const scale = (type?.scale ?? 1) * (grow?.scale ?? 1);
-    style.fontSize = scale !== 1 ? scale + 'em' : '';
-  }
-  paint(look);
-  return { update: paint, destroy: () => paint(null) };
+  paintName(node, look);
+  track(node);
+  return {
+    update(look: Look | null | undefined) { paintName(node, look); track(node); },
+    destroy() { untrack(node); paintName(node, null); },
+  };
+}
+
+/** The colour, font and size of a name, without fitting it to its room:
+ *  for names written out as HTML, which fit.ts tracks once they are on the page. */
+export function paintName(node: HTMLElement, look: Look | null | undefined) {
+  const item = known(look?.name, 'name');
+  const type = known(look?.font, 'font');
+  const grow = known(look?.size, 'size');
+  node.classList.toggle('look-name', !!item);
+  node.classList.toggle('look-shimmer', !!item?.shimmer);
+  node.classList.toggle('look-gradient', !!item?.gradient);
+  for (const name of [...node.classList]) if (name.startsWith('look-fx-') && name !== 'look-fx-' + item?.fx) node.classList.remove(name);
+  if (item?.fx) node.classList.add('look-fx-' + item.fx);
+  // Inline, so the page's own name colours never win over a bought one.
+  const style = node.style;
+  style.color = item ? (item.gradient ? 'transparent' : item.color!) : '';
+  style.backgroundImage = item?.gradient ?? '';
+  style.backgroundClip = style.webkitBackgroundClip = item?.gradient ? 'text' : '';
+  style.textShadow = item?.gradient ? 'none' : '';
+  if (item?.fx || item?.color) style.setProperty('--look-tone', item.color ?? '');
+  else style.removeProperty('--look-tone');
+  style.fontFamily = type ? `${type.font}, system-ui, sans-serif` : '';
+  style.letterSpacing = type ? 'normal' : '';
+  const scale = (type?.scale ?? 1) * (grow?.scale ?? 1);
+  style.fontSize = scale !== 1 ? scale + 'em' : '';
+  // What fit.ts reads: the size the name wants, and how much of it was bought.
+  node.dataset.fit = String(scale);
+  if (grow) node.dataset.fitSize = String(grow.scale);
+  else delete node.dataset.fitSize;
 }
 
 /** The frame drawn around an avatar, if any. */

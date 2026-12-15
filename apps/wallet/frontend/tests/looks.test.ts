@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { bubbleOf, byId, effectOf, emblemOf, frameOf, items, slots, tabs, wear } from '../src/features/looks/looks.ts';
+import { bubbleOf, byId, effectOf, emblemOf, frameOf, items, paintName, slots, tabs, wear } from '../src/features/looks/looks.ts';
 
 test('the app draws every item the Market sells, at the same price', () => {
   const server = readFileSync(new URL('../../../../crates/market/src/shop.rs', import.meta.url), 'utf8');
@@ -42,6 +42,36 @@ test('trying on lays items over what is worn, and null takes one off', () => {
   assert.deepEqual(wear(worn, { frame: 'frame-eclipse', bubble: 'bubble-halo' }), { name: 'name-mint', frame: 'frame-eclipse', bubble: 'bubble-halo' });
   assert.deepEqual(wear(worn, { name: null }), { name: null, frame: 'frame-iris' });
   assert.deepEqual(wear(null, {}), {});
+});
+
+// Just enough of an element for paintName: classes, inline style and data-*.
+function fakeName() {
+  const classes = new Set<string>();
+  const props = new Map<string, string>();
+  return {
+    classList: Object.assign(classes, {
+      toggle: (name: string, on: boolean) => { if (on) classes.add(name); else classes.delete(name); },
+      remove: (name: string) => classes.delete(name),
+    }),
+    style: { setProperty: (k: string, v: string) => props.set(k, v), removeProperty: (k: string) => props.delete(k) } as Record<string, unknown>,
+    dataset: {} as Record<string, string>,
+  };
+}
+
+test('a name tells the fitter the size it wants and how much of it was bought', () => {
+  const node = fakeName();
+  paintName(node as unknown as HTMLElement, { name: 'name-mint', font: 'font-caveat', size: 'size-largest' });
+  assert.equal(node.style.fontSize, 1.3 * 1.3 + 'em');
+  assert.equal(Number(node.dataset.fit), 1.3 * 1.3);
+  assert.equal(node.dataset.fitSize, '1.3');
+  // Taking the size off leaves only the font's own scale, and nothing bought.
+  paintName(node as unknown as HTMLElement, { name: 'name-mint', font: 'font-caveat' });
+  assert.equal(node.dataset.fit, '1.3');
+  assert.equal(node.dataset.fitSize, undefined);
+  // A plain name still fits its room, at the page's own size.
+  paintName(node as unknown as HTMLElement, null);
+  assert.equal(node.style.fontSize, '');
+  assert.equal(node.dataset.fit, '1');
 });
 
 test('looks the Market sends in lists are remembered for everyone named there', async () => {
