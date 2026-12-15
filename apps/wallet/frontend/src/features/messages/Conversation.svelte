@@ -500,7 +500,7 @@
     {#if thinking}<small class="typing">OrienBot is thinking…</small>
     {:else if typing && allowed}<small class="typing">{typing} {typing.includes(', ') ? 'are' : 'is'} typing…</small>{/if}
     {#if allowed && viewer}
-      <Composer bind:this={composer} {active} bind:draft {viewer} {client} {picture} {act} {open} {due}
+      <Composer bind:this={composer} {active} bind:draft {viewer} {client} {picture} {act} {open} due={due && room}
         replyText={draft.reply && quoteText(draft.reply)}
         replyAuthor={draft.reply && authors.get(draft.reply.author)}
         send={() => { if (!draft.edit) { closeSearch(); bottom(); } send(); }}/>

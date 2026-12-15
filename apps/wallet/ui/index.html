@@ -20581,11 +20581,13 @@
       : say(reason);
     $("wh-odds").textContent = `Prizes ${s.prizes[0].orn} to ${s.prizes[s.prizes.length - 1].orn} ORN, paid to your linked wallet. ${s.remaining} of today’s ${s.daily_budget} ORN left.`;
   }
-  // The red dots on + and on Lucky wheel: on while a spin is waiting (or +
-  // has never been opened), off the moment the last one is used.
+  // The red dots on + and on Lucky wheel: on only while a spin is waiting AND
+  // the wheel is offered in this chat (group chats), off the moment the last
+  // one is used. DMs have no wheel, so + never shows a dot there.
   function whDot() {
-    $("rm-plus-wheel").classList.toggle("due", wh.due);
-    $("rm-plus").classList.toggle("new", wh.due || !localStorage.getItem("rm-plus-seen"));
+    const here = !$("ch-wheel").hidden;
+    $("rm-plus-wheel").classList.toggle("due", wh.due && here);
+    $("rm-plus").classList.toggle("new", wh.due && here && $("rm-plus-menu").hidden);
   }
   async function whCheck() {
     try { wh.status = await mk("GET", "/me/wheel"); } catch { return; }
@@ -20687,14 +20689,13 @@
   // follows its button's hidden and disabled state.
   {
     const tools = [["rm-photo", "rm-plus-photo"], ["rm-gif", "rm-plus-gif"], ["ch-env", "rm-plus-env"], ["ch-wheel", "rm-plus-wheel"]];
-    const PLUS_SEEN = "rm-plus-seen";
     const plusSync = () => {
       $("rm-plus").hidden = tools.every(([b]) => $(b).hidden);
       for (const [b, row] of tools) { $(row).hidden = $(b).hidden; $(row).disabled = $(b).disabled; }
       if ($("rm-plus").hidden) plusClose();
+      whDot();
     };
     const plusClose = () => { $("rm-plus-menu").hidden = true; $("rm-plus").classList.remove("open"); };
-    $("rm-plus").classList.toggle("new", !localStorage.getItem(PLUS_SEEN) || wh.due);
     const watch = new MutationObserver(plusSync);
     for (const [b] of tools) watch.observe($(b), { attributes: true, attributeFilter: ["hidden", "disabled"] });
     plusSync();
@@ -20712,8 +20713,7 @@
       m.style.left = `${Math.round(Math.max(8, b.left - 4))}px`;
       m.hidden = false;
       $("rm-plus").classList.add("open");
-      $("rm-plus").classList.toggle("new", wh.due);
-      try { localStorage.setItem(PLUS_SEEN, "1"); } catch {}
+      $("rm-plus").classList.remove("new");
       feel("light");
     };
     // Any other way the menu closes (a tap elsewhere, Escape, a scroll) turns the + back.
