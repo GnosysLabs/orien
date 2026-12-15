@@ -61,6 +61,9 @@
             if (recipient && f.verify(false)) f.dialog = { kind:'tip', name:p.name, picture:p.picture, to:recipient };
           }}>{t('Tip')}</button>
         {/if}
+        {#if mini && f.mention}
+          <button class="action" onclick={() => { f.dialog = undefined; f.mention?.(p.name); }}>{t('Mention')}</button>
+        {/if}
         {#if profile.takes_messages !== false}
           <button class="action" onclick={() => { if (f.verify(false)) f.actions.message({person:p}); }}>{t('Message')}</button>
         {/if}
