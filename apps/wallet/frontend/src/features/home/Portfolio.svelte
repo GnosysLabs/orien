@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { renderSVG } from 'uqr';
+  import PortfolioHoldings from './PortfolioHoldings.svelte';
   import BalanceCard from './BalanceCard.svelte';
   import Activity from '../activity/Activity.svelte';
   import { indexActivity, matches, startOfPeriod, type Filter, type Period } from '../activity/activity.ts';
@@ -69,7 +70,6 @@
   const asset = $derived(rows.find(row => key(row) === selected));
   const qr = $derived(mode === 'receive' && asset?.address ?
     'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderSVG(asset.address, { ecc: 'Q', border: 4 })) : '');
-  const colors: Record<string, string> = { SOL: '#704acb', BTC: '#ed9225', ETH: '#627eea', BNB: '#a57b00', USDC: '#2775ca', USDT: '#168366', AVAX: '#cf4049', POL: '#8141cc' };
   const logo = (row: Holding) => row.unit === 'USDT' ? 'usdt' : row.unit === 'USDC' ? 'USDC' :
     row.existing ?? networkTabs.find(n => n.id === row.chain)?.logo;
   function save() {
@@ -347,26 +347,12 @@
       {/if}
     </div>
     {#if !asset}
-      <div class="list">
-        {#each shown as row (key(row))}
-          {@const n = quantity(row.balance)}
-          {@const price = prices[row.unit]}
-          <button class="holding" disabled={mode === 'edit' && row.unit === 'ORN'}
-            onclick={() => {
-              if (mode !== 'edit') return choose(row);
-              hidden = hidden.includes(key(row)) ? hidden.filter(k => k !== key(row)) : [...hidden, key(row)]; save();
-            }}>
-            <span class="coin" style:background={colors[row.unit] ?? 'var(--stroke)'}>
-              <Mark unit={logo(row)} size={20}/>
-            </span>
-            <span>{row.unit}<small>{row.name}</small></span>
-            <span class="right">{#if mode === 'edit'}{row.unit === 'ORN' ? 'Pinned' : hidden.includes(key(row)) ? 'Hidden' : 'Visible'}
-              {:else}{row.balance ?? (loading ? '…' : '—')}
-                {#if n !== null && price}<small>{dollars.format(n * price)}</small>{/if}
-              {/if}</span>
-          </button>
-        {/each}
-      </div>
+      <PortfolioHoldings rows={shown} {prices} {dollars} {loading} editing={mode === 'edit'} {hidden}
+        choose={row => {
+          if (mode !== 'edit') return choose(row);
+          hidden = hidden.includes(key(row)) ? hidden.filter(k => k !== key(row)) : [...hidden, key(row)];
+          save();
+        }}/>
       <div class="sources">
         <p>Estimates use CoinGecko and the latest ORN/SOL trade within 24 hours. Totals exclude unpriced assets, unavailable balances and staked ORN. Bitcoin includes confirmed funds only.</p>
         <p>Balances cover supported tokens. This view checks public addresses with Blockstream, PublicNode and Orien’s Solana relay.</p>
@@ -448,9 +434,6 @@
   .list { display: grid; grid-template-columns: minmax(0, 1fr); }
   .holding { min-height: 56px; text-align: left; padding: 7px 4px; font-weight: 570; border-bottom: 1px solid var(--stroke); }
   .holding:hover, .holding:focus-visible { background: color-mix(in srgb, var(--ink) 4%, transparent); }
-  .coin { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-content: center; font-size: 19px; }
-  .holding:nth-child(n+2) .coin { color: white; }
-  .right { margin-left: auto; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; max-width: 53%; }
   p, small { display: block; margin: 0; color: var(--dim); font-size: 12px; font-weight: 440; line-height: 1.5; }
   .summary { display: grid; gap: 6px; padding: 14px; border-radius: 14px; border: 1px solid var(--stroke); }
   .back { justify-self: start; color: var(--dim); padding: 5px 0; }
@@ -472,19 +455,8 @@
       grid-template-columns: 236px minmax(0, 1fr);
       grid-template-rows: auto 1fr;
     }
-    .overview > .list {
-      grid-column: 2; grid-row: 1 / 3; align-content: start;
-      border-left: 1px solid var(--stroke); padding-left: 18px;
-      max-height: clamp(200px, 100dvh - 182px, 500px); overflow-y: auto; overscroll-behavior: contain;
-    }
     .sources { align-self: end; }
-    .overview .holding { min-width: 0; min-height: 50px; padding: 5px 7px; }
-    .overview .holding small { line-height: 1.35; }
-    .overview .holding > span:nth-child(2) { min-width: 0; }
     .total strong { font-size: 32px; }
-  }
-  @media (min-width: 940px) {
-    .overview > .list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 22px; }
   }
   @keyframes spin { to { transform: rotate(360deg); } }
 </style>

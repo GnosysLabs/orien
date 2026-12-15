@@ -56,13 +56,7 @@ export function valuation(rows: Holding[], prices: Record<string, number | null>
 
 export function visible(rows: Holding[], hideEmpty: boolean, hidden: string[], all: boolean) {
   return rows.filter(row => all || row.unit === 'ORN' ||
-    (!hidden.includes(key(row)) && (!hideEmpty || quantity(row.balance) !== 0)))
-    .sort((a, b) => priority(a) - priority(b));
-}
-
-function priority(row: Holding) {
-  if (row.unit === 'ORN') return 0;
-  return (quantity(row.balance) ?? 0) > 0 ? 1 : 2;
+    (!hidden.includes(key(row)) && (!hideEmpty || quantity(row.balance) !== 0)));
 }
 
 // Presentation order only. Rust owns the supported assets, RPCs and signing IDs.
@@ -76,3 +70,23 @@ export const networkTabs = [
   { id: 43114, label: 'Avalanche', unit: 'AVAX', logo: 'avalanche' },
   { id: 10, label: 'Optimism', unit: 'ETH', logo: 'optimism' },
 ] as const;
+
+// Group after filtering so a hidden balance cannot affect the visible order.
+// Stable sort keeps the wallet tab order within each funding tier.
+const portfolioNetworks = [
+  { id: -2, unit: 'ORN', logo: 'ORN' },
+  { id: -1, unit: 'SOL', logo: 'SOL' },
+  ...networkTabs,
+] as const;
+
+export function groupHoldings(rows: Holding[]) {
+  return portfolioNetworks.flatMap(network => {
+    const assets = rows.filter(row => row.chain === network.id);
+    if (!assets.length) return [];
+    const funded = assets.some(row => (quantity(row.balance) ?? 0) > 0);
+    return [{
+      ...network, name: assets[0]!.name, assets,
+      priority: network.unit === 'ORN' ? 0 : funded ? 1 : 2,
+    }];
+  }).sort((a, b) => a.priority - b.priority);
+}
