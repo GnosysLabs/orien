@@ -594,8 +594,10 @@ impl Store {
     }
 
     /// Whom `viewer` can @ in the group chat, for the picker: Orien's bot
-    /// first, then those who wrote there lately, the latest first, whose
-    /// names start with (or else hold) `query`.
+    /// first, then the viewer's own Orien (which may never have written
+    /// there), then those who wrote there lately, the latest first, whose
+    /// names start with (or else hold) `query`, and last other Oriens whose
+    /// names start with it.
     pub fn room_people(&self, viewer: Option<i64>, query: &str) -> Result<Vec<Value>> {
         let query: String = query.trim().trim_start_matches('@').chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').take(20).collect();
         let lower = query.to_ascii_lowercase();
@@ -606,6 +608,24 @@ impl Store {
         {
             people.push(json!({ "id": bot, "name": account.name, "picture": account.picture, "bot": true }));
         }
+        let mut statement = self.db.prepare(&format!(
+            "SELECT a.id, a.name, a.picture, p.owner = ?2 FROM pets p JOIN accounts a ON a.id = p.account
+             WHERE ((p.owner = ?2 AND instr(lower(a.name), ?1) > 0) OR (?1 != '' AND substr(lower(a.name), 1, length(?1)) = ?1))
+               AND NOT {} AND NOT {}
+             ORDER BY p.owner = ?2 DESC, lower(a.name) LIMIT ?3",
+            hidden("a.id"),
+            hidden("p.owner")
+        ))?;
+        let oriens: Vec<(Value, bool)> = statement
+            .query_map(params![lower, viewer.unwrap_or(-1), PEOPLE as i64], |row| {
+                Ok((
+                    json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)?, "picture": row.get::<_, Option<String>>(2)? }),
+                    row.get::<_, bool>(3)?,
+                ))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        let (own, others): (Vec<_>, Vec<_>) = oriens.into_iter().partition(|(_, own)| *own);
+        people.extend(own.into_iter().map(|(orien, _)| orien));
         let mut statement = self.db.prepare(&format!(
             "SELECT a.id, a.name, a.picture, MAX(m.id) AS latest,
                     CASE WHEN lower(a.name) LIKE ?3 || '%' THEN 0 ELSE 1 END AS rank
@@ -621,7 +641,15 @@ impl Store {
             |row| Ok(json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)?, "picture": row.get::<_, Option<String>>(2)? })),
         )?;
         for row in rows {
-            people.push(row?);
+            let row = row?;
+            if !people.iter().any(|p| p["id"] == row["id"]) {
+                people.push(row);
+            }
+        }
+        for (orien, _) in others {
+            if !people.iter().any(|p| p["id"] == orien["id"]) {
+                people.push(orien);
+            }
         }
         people.truncate(PEOPLE);
         for person in &mut people {
