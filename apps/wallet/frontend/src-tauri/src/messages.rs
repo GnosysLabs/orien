@@ -182,6 +182,32 @@ impl Network {
         Ok(())
     }
 
+    // Same check as `require`, for the 4-second chat refresh. The sign-in cookie
+    // identifies the account, so a verified (cookie, account) pair is reused for
+    // a few minutes. A new sign-in or account switch changes the cookie and
+    // forces a fresh lookup; any failure drops the cached pair.
+    fn require_cached(&self, viewer: Option<u64>) -> Result<()> {
+        static VERIFIED: std::sync::Mutex<Option<(String, u64, std::time::Instant)>> =
+            std::sync::Mutex::new(None);
+        const FRESH: Duration = Duration::from_secs(300);
+        if let (Some(cookie), Some(id)) = (&self.cookie, viewer) {
+            let known = VERIFIED.lock().is_ok_and(|v| {
+                matches!(&*v, Some((c, i, at)) if c == cookie && *i == id && at.elapsed() < FRESH)
+            });
+            if known {
+                return Ok(());
+            }
+            let result = self.require(viewer);
+            if let Ok(mut v) = VERIFIED.lock() {
+                *v = result
+                    .is_ok()
+                    .then(|| (cookie.clone(), id, std::time::Instant::now()));
+            }
+            return result;
+        }
+        self.require(viewer)
+    }
+
     fn people(&self, term: &str) -> Result<Value> {
         if !term.is_empty() && !name_part(term) {
             return Err("invalid");
@@ -254,7 +280,7 @@ impl Network {
                 // A visible direct/group read also advances the server's unread marker.
                 // Check the account before doing that, not only on the response.
                 if open && before.is_none() && viewer.is_some() {
-                    self.require(viewer)?;
+                    self.require_cached(viewer)?;
                 }
                 let page = self.get(&chat.page(before, cursor, open)?)?;
                 let actual = match chat {
