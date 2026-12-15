@@ -52,6 +52,24 @@ fn unreachable(error: &anyhow::Error) -> bool {
     })
 }
 
+/// `text` with the value of any `api-key=` in it hidden. The Market asks
+/// its paid Solana service (Helius) at an address that holds its key, and
+/// that address mustn't reach a log or a message.
+pub fn hidden(text: &str) -> String {
+    const NAME: &str = "api-key=";
+    let mut shown = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(NAME) {
+        let (before, after) = rest.split_at(at + NAME.len());
+        shown.push_str(before);
+        shown.push('…');
+        let end = after.find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_')).unwrap_or(after.len());
+        rest = &after[end..];
+    }
+    shown.push_str(rest);
+    shown
+}
+
 pub type Pubkey = [u8; 32];
 
 /// A Solana address from its usual base58 text.
@@ -100,6 +118,8 @@ impl Keypair {
 /// One RPC service.
 pub struct Rpc {
     base: String,
+    /// `base` as it may be shown in messages and logs: any key in it hidden.
+    shown: String,
     agent: ureq::Agent,
     /// The only service asked: a busy answer rests it for seconds, never
     /// minutes, since nothing else can answer meanwhile.
@@ -109,7 +129,8 @@ pub struct Rpc {
 impl Rpc {
     pub fn at(base: &str) -> Rpc {
         let agent = ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(6)).timeout(Duration::from_secs(12)).user_agent("orien-swap").build();
-        Rpc { base: base.trim_end_matches('/').to_string(), agent, alone: false }
+        let base = base.trim_end_matches('/').to_string();
+        Rpc { shown: hidden(&base), base, agent, alone: false }
     }
 
     /// A JSON-RPC call. With `fresh`, an answer is reused for that long.
@@ -122,7 +143,7 @@ impl Rpc {
             return Ok(serde_json::from_str(&answer)?);
         }
         if let Some(until) = resting(&self.base) {
-            bail!("{} is busy; asking again in {} seconds", self.base, until.saturating_duration_since(std::time::Instant::now()).as_secs());
+            bail!("{} is busy; asking again in {} seconds", self.shown, until.saturating_duration_since(std::time::Instant::now()).as_secs());
         }
         let answer = match self.agent.post(&self.base).set("Content-Type", "application/json").send_string(&body) {
             Ok(response) => response.into_string()?,
@@ -133,17 +154,24 @@ impl Rpc {
                 // alone for minutes.
                 let length = if self.base == RELAY || self.alone { asked.unwrap_or(3).clamp(1, 5) } else { asked.unwrap_or(REST.as_secs()).clamp(10, MAX_REST.as_secs()) };
                 rest(&self.base, Duration::from_secs(length));
-                bail!("{} is busy ({code}); asking the other services", self.base)
+                bail!("{} is busy ({code}); asking the other services", self.shown)
             }
-            Err(error) => return Err(error).with_context(|| format!("cannot reach {}", self.base)),
+            // ureq's own text names the address, and the Market's holds its
+            // key: told again without it. Failing on the way stays an
+            // io::Error, so `unreachable` still knows it.
+            Err(ureq::Error::Transport(failed)) => {
+                let failed = std::io::Error::other(hidden(&failed.to_string()));
+                return Err(anyhow::Error::new(failed)).with_context(|| format!("cannot reach {}", self.shown));
+            }
+            Err(error) => return Err(anyhow!("{}", hidden(&error.to_string()))).with_context(|| format!("cannot reach {}", self.shown)),
         };
-        let parsed: Value = serde_json::from_str(&answer).with_context(|| format!("{} gave no JSON", self.base))?;
+        let parsed: Value = serde_json::from_str(&answer).with_context(|| format!("{} gave no JSON", self.shown))?;
         if let Some(error) = parsed.get("error") {
             // Some services say they're busy in the answer itself.
             if error["code"].as_i64() == Some(429) || error["code"].as_i64() == Some(-32429) {
                 rest(&self.base, if self.base == RELAY || self.alone { Duration::from_secs(3) } else { REST });
             }
-            bail!("{}: {}", self.base, error["message"].as_str().unwrap_or("an error"));
+            bail!("{}: {}", self.shown, error["message"].as_str().unwrap_or("an error"));
         }
         let result = parsed["result"].clone();
         if fresh.is_some() {
@@ -367,7 +395,7 @@ impl Solana {
     pub fn balance(&self, who: &Pubkey) -> Result<u64> {
         let balances = self.most(|rpc| {
             let found = rpc.call("getBalance", json!([text(who), { "commitment": "confirmed" }]), Some(BALANCE_FRESH))?;
-            found["value"].as_u64().ok_or_else(|| anyhow!("{} gave no balance", rpc.base))
+            found["value"].as_u64().ok_or_else(|| anyhow!("{} gave no balance", rpc.shown))
         })?;
         Ok(balances.into_iter().min().expect("at least one"))
     }
@@ -385,7 +413,7 @@ impl Solana {
         let names: Vec<String> = who.iter().map(|k| text(k)).collect();
         let answers = self.most(|rpc| {
             let found = rpc.call("getMultipleAccounts", json!([names, { "commitment": "confirmed", "encoding": "base64", "dataSlice": { "offset": 0, "length": 0 } }]), Some(BALANCE_FRESH))?;
-            let values = found["value"].as_array().filter(|v| v.len() == names.len()).ok_or_else(|| anyhow!("{} gave no balances", rpc.base))?;
+            let values = found["value"].as_array().filter(|v| v.len() == names.len()).ok_or_else(|| anyhow!("{} gave no balances", rpc.shown))?;
             Ok(values.iter().map(|v| v["lamports"].as_u64().unwrap_or(0)).collect::<Vec<u64>>())
         })?;
         Ok((0..who.len()).map(|i| answers.iter().map(|a| a[i]).min().expect("at least one")).collect())
@@ -396,7 +424,7 @@ impl Solana {
     pub fn shown_balance(&self, who: &Pubkey) -> Result<u64> {
         self.first(|rpc| {
             let found = rpc.call("getBalance", json!([text(who), { "commitment": "confirmed" }]), Some(BALANCE_FRESH))?;
-            found["value"].as_u64().ok_or_else(|| anyhow!("{} gave no balance", rpc.base))
+            found["value"].as_u64().ok_or_else(|| anyhow!("{} gave no balance", rpc.shown))
         })
     }
 
@@ -409,12 +437,12 @@ impl Solana {
                 json!([text(owner), { "mint": text(mint) }, { "commitment": "confirmed", "encoding": "jsonParsed" }]),
                 Some(BALANCE_FRESH),
             )?;
-            let accounts = found["value"].as_array().ok_or_else(|| anyhow!("{} gave no token accounts", rpc.base))?;
+            let accounts = found["value"].as_array().ok_or_else(|| anyhow!("{} gave no token accounts", rpc.shown))?;
             accounts.iter().try_fold(0_u64, |total, account| {
                 let amount = account.pointer("/account/data/parsed/info/tokenAmount/amount")
                     .and_then(Value::as_str)
                     .and_then(|amount| amount.parse::<u64>().ok())
-                    .ok_or_else(|| anyhow!("{} gave an invalid token balance", rpc.base))?;
+                    .ok_or_else(|| anyhow!("{} gave an invalid token balance", rpc.shown))?;
                 total.checked_add(amount).ok_or_else(|| anyhow!("token balance is too large"))
             })
         })
@@ -430,7 +458,7 @@ impl Solana {
                 return Ok(None);
             }
             use base64::Engine;
-            let data = value["data"][0].as_str().ok_or_else(|| anyhow!("{} gave no account data", rpc.base))?;
+            let data = value["data"][0].as_str().ok_or_else(|| anyhow!("{} gave no account data", rpc.shown))?;
             Ok(Some(Account {
                 lamports: value["lamports"].as_u64().ok_or_else(|| anyhow!("no lamports"))?,
                 owner: address(value["owner"].as_str().ok_or_else(|| anyhow!("no owner"))?)?,
@@ -468,8 +496,8 @@ impl Solana {
     pub fn time(&self) -> Result<i64> {
         let times = self.answers(|rpc| {
             let slot = rpc.call("getSlot", json!([{ "commitment": "finalized" }]), Some(Duration::from_secs(2)))?;
-            let slot = slot.as_u64().ok_or_else(|| anyhow!("{} gave no slot", rpc.base))?;
-            rpc.call("getBlockTime", json!([slot]), Some(Duration::from_secs(2)))?.as_i64().ok_or_else(|| anyhow!("{} gave no time", rpc.base))
+            let slot = slot.as_u64().ok_or_else(|| anyhow!("{} gave no slot", rpc.shown))?;
+            rpc.call("getBlockTime", json!([slot]), Some(Duration::from_secs(2)))?.as_i64().ok_or_else(|| anyhow!("{} gave no time", rpc.shown))
         })?;
         Ok(times.into_iter().max().expect("at least one"))
     }
@@ -479,7 +507,7 @@ impl Solana {
         let rents = self.answers(|rpc| {
             rpc.call("getMinimumBalanceForRentExemption", json!([len]), Some(Duration::from_secs(3600)))?
                 .as_u64()
-                .ok_or_else(|| anyhow!("{} gave no rent", rpc.base))
+                .ok_or_else(|| anyhow!("{} gave no rent", rpc.shown))
         })?;
         Ok(rents.into_iter().max().expect("at least one"))
     }
@@ -488,7 +516,7 @@ impl Solana {
     pub fn blockhash(&self) -> Result<[u8; 32]> {
         let hashes = self.answers(|rpc| {
             let found = rpc.call("getLatestBlockhash", json!([{ "commitment": "confirmed" }]), None)?;
-            address(found["value"]["blockhash"].as_str().ok_or_else(|| anyhow!("{} gave no blockhash", rpc.base))?)
+            address(found["value"]["blockhash"].as_str().ok_or_else(|| anyhow!("{} gave no blockhash", rpc.shown))?)
         })?;
         Ok(hashes[0])
     }
@@ -559,7 +587,7 @@ impl Solana {
             rpc.call("sendTransaction", json!([wire, { "encoding": "base64", "preflightCommitment": "confirmed" }]), None)?
                 .as_str()
                 .map(str::to_string)
-                .ok_or_else(|| anyhow!("{} gave no signature", rpc.base))
+                .ok_or_else(|| anyhow!("{} gave no signature", rpc.shown))
         })
         .map(|signatures| signatures[0].clone())
     }
@@ -829,6 +857,22 @@ pub fn refund(program: &Pubkey, lock: &Pubkey, terms: &Lock) -> Instruction {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_key_in_a_service_address_never_reaches_a_message() {
+        assert_eq!(hidden("https://mainnet.helius-rpc.com/?api-key=0a1b-2c3d_4e"), "https://mainnet.helius-rpc.com/?api-key=…");
+        assert_eq!(hidden("https://x.io/?api-key=abc&cluster=main: Connection Failed"), "https://x.io/?api-key=…&cluster=main: Connection Failed");
+        assert_eq!(hidden("a: https://a/?api-key=k1 then https://b/?api-key=k2."), "a: https://a/?api-key=… then https://b/?api-key=….");
+        assert_eq!(hidden("https://api.mainnet-beta.solana.com"), "https://api.mainnet-beta.solana.com");
+
+        // Nothing listens on port 9 here: ureq's own error names the address.
+        let rpc = Rpc::at("http://127.0.0.1:9/?api-key=SECRET-123");
+        let error = rpc.call("getSlot", json!([]), None).unwrap_err();
+        let told = format!("{error:#} {error:?}");
+        assert!(!told.contains("SECRET-123"), "{told}");
+        assert!(told.contains("api-key=…"), "{told}");
+        assert!(unreachable(&error), "still known as unreachable, so the service rests");
+    }
 
     #[test]
     fn compact_lengths_match_solanas() {
