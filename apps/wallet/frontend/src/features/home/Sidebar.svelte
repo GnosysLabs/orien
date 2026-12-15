@@ -29,7 +29,7 @@
   } = $props();
   const view = display();
   const { t, settings } = view;
-  const status = $derived(snapshot.overview.offline ? 'Offline' : snapshot.overview.quorum ? 'Connected' : snapshot.overview.balance === null ? 'Catching up' : 'Connecting');
+  const status = $derived(snapshot.loading ? 'Connecting' : snapshot.overview.offline ? 'Offline' : snapshot.overview.quorum ? 'Connected' : snapshot.overview.balance === null ? 'Catching up' : 'Connecting');
   const name = $derived(!settings.hidden && snapshot.walletName || t('Your wallet'));
   let trigger = $state<HTMLButtonElement>();
   let expanded = $state(false);

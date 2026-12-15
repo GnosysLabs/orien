@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { display } from '../../preferences.svelte.ts';
+  import { display } from '../preferences.svelte.ts';
   const { t } = display();
 </script>
 

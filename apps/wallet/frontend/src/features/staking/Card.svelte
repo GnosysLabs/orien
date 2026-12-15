@@ -14,7 +14,7 @@
   import { brief, failing, grouped, site } from '../../services/staking.ts';
   import { stakingTime } from './copy.ts';
   import Avatar from './Face.svelte';
-  import Skeleton from './Skeleton.svelte';
+  import Skeleton from '../../components/Skeleton.svelte';
   import type { StakingSession } from './session.svelte.ts';
   import { phone } from '../../platform.ts';
 

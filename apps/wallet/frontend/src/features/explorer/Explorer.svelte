@@ -15,6 +15,7 @@
   import WalletFace, { setPictureLoader } from './WalletFace.svelte';
   import Dashboard from './Dashboard.svelte';
   import Details from './Details.svelte';
+  import Loading from '../../components/Loading.svelte';
   import './explorer.css';
 
   let { menu, banner, read, picture, contacts, exit, sendTo }: {
@@ -202,7 +203,7 @@
     {#if failed}
       <div class="warning" role="status">{t(failed)} <button class="action" onclick={refresh}>{t('Try again')}</button></div>
     {:else if busy && (target ? !detail : !overview)}
-      <div role="status" class="empty">{t('Loading…')}</div>
+      <div class="empty"><Loading/></div>
     {/if}
     <svelte:boundary>
       {#if overview}

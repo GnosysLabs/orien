@@ -9,6 +9,7 @@
   import { formatAmount } from '../../services/amount.ts';
   import { display } from '../../preferences.svelte.ts';
   import type { Panel } from './panels.ts';
+  import Skeleton from '../../components/Skeleton.svelte';
 
   let { asset, staked, open, togglePrivacy, canSend, pending }: {
     canSend: boolean; pending: boolean;
@@ -17,6 +18,8 @@
   } = $props();
   const view = display();
   const { t, settings } = view;
+  // While the wallet is first read, a placeholder rather than a dash.
+  const reading = $derived(!settings.hidden && asset.balance === null && !!asset.loading);
   const balance = $derived(settings.hidden ? '••••••' : asset.balance === null ? '—' :
     formatAmount(asset.balance, view.expanded || asset.unit !== 'ORN'));
   const toggle = $derived(t(settings.hidden ? 'Show balance' : 'Hide balance'));
@@ -33,8 +36,8 @@
     <button class="amount" class:long={balance.length > 13}
       disabled={settings.hidden || asset.balance === null || asset.unit !== 'ORN'}
       title={settings.hidden || asset.balance === null || asset.unit !== 'ORN' ? undefined : precision}
-      aria-pressed={view.expanded} onclick={() => view.expanded = !view.expanded}>
-      {balance.split('.')[0]}{#if balance.includes('.')}<span>.{balance.split('.')[1]}</span>{/if}<small>{asset.unit}</small>
+      aria-pressed={view.expanded} aria-busy={reading} onclick={() => view.expanded = !view.expanded}>
+      {#if reading}<span class="reading"><Skeleton width="100%" height="30px"/></span>{:else}{balance.split('.')[0]}{#if balance.includes('.')}<span>.{balance.split('.')[1]}</span>{/if}{/if}<small>{asset.unit}</small>
     </button>
     {#if !settings.hidden && asset.unit === 'ORN' && staked}
       <button class="stake" onclick={() => open('Staking')}>
@@ -58,6 +61,7 @@
   .amount { display: block; text-align: left; max-width: 100%; font-size: 37px; font-weight: 500; line-height: 1.2; letter-spacing: -.038em; font-variant-numeric: tabular-nums; margin: 6px 0 10px; }
   .amount:disabled { opacity: 1; cursor: default; }
   .amount span { color: var(--quiet); }
+  .amount .reading { display: inline-block; vertical-align: -3px; width: 168px; max-width: 46vw; }
   .amount.long { font-size: 28px; }
   small { font-size: 18px; letter-spacing: -.018em; color: var(--dim); font-weight: 480; margin-left: 9px; }
   .stake { font-size: 12.5px; gap: 6px; color: var(--dim); }

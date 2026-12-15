@@ -26,7 +26,7 @@
   const account = $derived(snapshot.wallets?.find(w => w.address === snapshot.overview.address));
   const name = $derived(!settings.hidden && snapshot.walletName || t('Your wallet'));
   const canSwitch = $derived(!!controls && !!account && !settings.hidden);
-  const status = $derived(snapshot.overview.offline ? 'Offline' : snapshot.overview.quorum ? 'Connected'
+  const status = $derived(snapshot.loading ? 'Connecting' : snapshot.overview.offline ? 'Offline' : snapshot.overview.quorum ? 'Connected'
     : snapshot.overview.balance === null ? 'Catching up' : 'Connecting');
   // Rigs mining for this person, from the Market (the iPhone itself never mines).
   const rate = $derived(!settings.hidden && miner && miner.total > 0 ? hashrate(miner.total) : undefined);

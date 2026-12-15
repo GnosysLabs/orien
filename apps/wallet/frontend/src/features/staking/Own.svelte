@@ -7,7 +7,7 @@
   import type { Messenger } from '../../services/messages.ts';
   import { brief, failing, grouped, passing, type Page } from '../../services/staking.ts';
   import { stakingTime, stakingMessage } from './copy.ts';
-  import Loading from './Loading.svelte';
+  import Loading from '../../components/Loading.svelte';
   import Avatar from './Face.svelte';
   import { message, type StakingSession } from './session.svelte.ts';
 
