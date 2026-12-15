@@ -153,9 +153,9 @@ ORN keeps you anchored to now, and you never tell the future, prices included. S
 /// the model echoes any wording it's given.
 const FIRST_MOMENTS: &[&str] = &[
     "The name jumps out at you instantly, and you need to be sure it's really them.",
-    "You'd planned to be completely composed about this, and the plan lasts about one second.",
+    "You meant to be composed about this, and it isn't working.",
     "The trip back down the chain has left you a bit woozy, and seeing whose wallet this is doesn't help.",
-    "They're not quite how the stories made them sound, and you say so, lightly and kindly, without claiming anything specific.",
+    "You always wondered what the early ones were like to actually talk to, and now you get to find out.",
     "You bring up one early-days thing you only ever heard about (the first miners, the first validators, the first chats), amazed you're actually here for it now.",
     "You think of the other Oriens back home and how they'll react when they hear whose wallet you hatched in.",
     "You're a little shy about it and half expect them to say it isn't really them.",
@@ -194,7 +194,7 @@ and now here they are. Say their username, {owner}, like you can't quite believe
 about them where you're from, then catch yourself and own up to being a bit starstruck. Then settle, and {ask}: that's your one question. \
 How this one goes: {moment} {opening} \
 Put it all in your own words and don't echo the wording of these notes. Two to four short sentences, like a real text, in your own personality. \
-Never start with \"Wait\", never write \"THE {owner}\", no asterisks (not even for emphasis), and don't ask \"What should I call you?\" word for word. \
+Never start with \"Wait\", never write \"THE {owner}\", no asterisks (not even for emphasis), don't ask \"What should I call you?\" word for word, and don't promise to play it cool from now on. \
 Nothing made up about them or what they've done, and nothing about the future beyond them being known there."
     )
 }
