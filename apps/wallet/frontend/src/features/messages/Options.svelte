@@ -190,11 +190,12 @@
            An @mention may not say which it is; their messages in this chat do. -->
       {@const seen = page?.messages.find(m => m.author?.id === p.id)?.author}
       {@const bot = !!(p.bot || panel.person.bot || seen?.bot)}
+      {@const pet = p.pet ?? panel.person.pet ?? seen?.pet}
       <div class="line"><Avatar name={p.name} id={p.id} file={p.picture} kind={bot ? 'room' : 'direct'} load={picture} size={56}
-        pet={p.pet ?? panel.person.pet ?? seen?.pet}/>{#if !bot}<Sign look={lookOf(p)} size={22}/>{/if}</div>
+        {pet}/>{#if !bot && !pet}<Sign look={lookOf(p)} size={22}/>{/if}</div>
       {#if p.bio}<p>{p.bio}</p>{/if}
       {#if profile}
-        <small>{profile.wallets?.length ? t('Linked wallet') + ' · ' : ''}{profile.swaps_done ?? 0} swaps</small>
+        {#if !bot && !pet}<small>{profile.wallets?.length ? t('Linked wallet') + ' · ' : ''}{profile.swaps_done ?? 0} swaps</small>{/if}
         {#if viewer && viewer !== p.id}
           {#if room && page?.you?.verified && !page.you.banned && draft && !draft.edit && !draft.sending}
             <button class="action" onclick={() => {
@@ -204,7 +205,7 @@
             }}>Mention @{p.name}</button>
           {/if}
           {#if profile.takes_messages}<button class="action primary" onclick={() => { close(); compose(p); }}>{t('Message')}</button>
-          {:else}<small>This member isn’t accepting new messages.</small>{/if}
+          {:else if !bot && !pet}<small>This member isn’t accepting new messages.</small>{/if}
           <button class="action" onclick={() => reporting = true}>{t('Report')}</button>
         {/if}
       {/if}

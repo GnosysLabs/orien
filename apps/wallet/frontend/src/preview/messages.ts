@@ -173,7 +173,12 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         if (!found) throw 'not-found';
         return found;
       }
-      case 'profile': return { account: [me, ...people].find(p => p.id === a.id), takes_messages: true };
+      case 'profile': {
+        // As the server does: OrienBot and Oriens come back as plain accounts that take no messages.
+        const found: Person | undefined = [me, ...mentionable].find(p => p.id === a.id);
+        if (!found || (!found.bot && !found.pet)) return { account: found, takes_messages: true };
+        return { account: { id: found.id, name: found.name }, takes_messages: false };
+      }
       case 'listing': return { listing: { title: 'Studio print', description: 'A limited-edition print.' } };
       case 'create': {
         const id = ++next;

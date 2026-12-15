@@ -1994,6 +1994,9 @@ mod tests {
         let page = store.room_page(None, &Default::default()).unwrap();
         let said = page["messages"].as_array().unwrap().iter().find(|m| m["id"] == answer).unwrap().clone();
         assert_eq!(said["author"]["pet"]["owner"], "maya");
+        // And so does an @mention of it.
+        let asked = page["messages"].as_array().unwrap().iter().find(|m| m["id"] == hi).unwrap().clone();
+        assert_eq!(asked["mentions"][0]["pet"]["owner"], "maya");
     }
 }
 

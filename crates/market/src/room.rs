@@ -1796,6 +1796,19 @@ mod tests {
     }
 
     #[test]
+    fn a_mention_of_the_bot_says_it_is_the_bot() {
+        let (store, maya, _sam, _ana) = people();
+        store.room_bot_make().unwrap();
+        store.room_send(maya, "@OrienBot hi, and @Sam", &[], None, None).unwrap();
+        let page = store.room_page(None, &RoomAsk::default()).unwrap();
+        let mentions = page["messages"][0]["mentions"].as_array().unwrap();
+        assert_eq!(mentions[0]["name"], "OrienBot");
+        assert_eq!(mentions[0]["bot"], true, "the apps draw it with the Orien mark");
+        assert!(mentions[1].get("bot").is_none());
+        assert!(mentions[1].get("pet").is_none());
+    }
+
+    #[test]
     fn whos_here_is_who_had_the_chat_open_lately_and_blocks_hide_them() {
         let (store, maya, sam, ana) = people();
         assert_eq!(store.room_here(None).unwrap()["count"], 0);
