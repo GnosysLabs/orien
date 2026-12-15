@@ -244,6 +244,21 @@ fn call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Val
     }
     let answer = match body {
         Some(body) => request.send_json(body),
+        // Community can open while the last inbox requests are still in flight.
+        // Give only these reads one retry, under the same signed-in session.
+        None if method == "GET" && (matches!(path.split('?').next(), Some("/community/feed" | "/community/board"))
+            || path.starts_with("/community/posts/")) => {
+            match request.clone().call() {
+                Err(ureq::Error::Status(429, _)) => {
+                    std::thread::sleep(Duration::from_millis(1500));
+                    if load(dir).cookie != saved.cookie {
+                        return Err(Failed::SignIn);
+                    }
+                    request.call()
+                }
+                result => result,
+            }
+        }
         None => request.call(),
     };
     let response = match answer {
