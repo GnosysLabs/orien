@@ -704,6 +704,9 @@
   .pshop .notice { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-block: 12px; font-size: 13px; color: var(--dim); border-bottom: 1px solid var(--divider); }
   .ptabs { flex: none; gap: 20px; border-bottom: 1px solid var(--stroke); overflow-x: auto; scrollbar-width: none; background: var(--background); }
   .ptabs button { min-height: 44px; padding: 0 2px; font-size: 14px; }
+  /* Wallet 1.x also styles any phone .scroll (side margins, its own padding, a rounded mask),
+     so the shop's holder says so again with more weight. */
+  .pshop .scroll { margin: 0; border-radius: 0; -webkit-mask: none; mask: none; padding: 0 var(--gutter) 24px; }
   .scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--gutter) 24px; -webkit-overflow-scrolling: touch; }
   /* A section's name stays under the tabs while its items scroll. */
   .scroll .head { position: sticky; top: 0; z-index: 1; background: var(--background); padding-block: 14px 8px; }

@@ -169,13 +169,16 @@
     position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column;
     background: var(--ground); color: var(--ink); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
-  header { flex: none; display: flex; align-items: center; gap: 4px; min-height: 44px; padding: env(safe-area-inset-top) 6px 0; border-bottom: 1px solid var(--line); }
-  header h1 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; text-align: center; }
-  .balance-space { width: 44px; flex: none; }
-  header button { width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: var(--ink); font-size: 32px; line-height: 1; padding-bottom: 4px; }
-  header button:active { background: var(--surface-hover); }
+  /* Wallet 1.x styles every phone <header> (fixed height, negative side margins), so
+     these rules name .v1-shop to win: the safe area on top, then a 44px row, one
+     hairline under it edge to edge. */
+  .v1-shop header { flex: none; display: flex; align-items: center; gap: 0; height: auto; margin: 0; padding: var(--safe-top, env(safe-area-inset-top)) 6px 0; background: var(--ground); border-bottom: 1px solid var(--line); }
+  .v1-shop header h1 { flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: 600; line-height: 44px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .balance-space { width: 44px; height: 44px; flex: none; }
+  .v1-shop header button { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: var(--ink); font-size: 32px; line-height: 1; padding: 0 0 4px; }
+  .v1-shop header button:active { background: var(--surface-hover); }
   .v1-shop :global(.shop) { flex: 1; min-height: 0; }
-  .toast { position: absolute; left: 16px; right: 16px; top: calc(52px + env(safe-area-inset-top)); z-index: 30; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px #0006; }
+  .toast { position: absolute; left: 16px; right: 16px; top: calc(52px + var(--safe-top, env(safe-area-inset-top))); z-index: 30; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px #0006; }
   .toast.issue { color: var(--bad); }
   .ask-veil { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px; background: #0008; }
   .ask-card { width: min(360px, 100%); padding: 20px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
