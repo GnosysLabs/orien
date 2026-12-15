@@ -769,6 +769,24 @@ impl Store {
         Ok(())
     }
 
+    /// Takes `owner`'s Orien away for good, for the founder to start an
+    /// account over: its own account (and so its group chat messages and
+    /// its name, which is free again), the chat with it and all it
+    /// remembers. What was paid stays on record. Returns the name it had.
+    pub fn pet_reset(&self, owner: i64) -> Result<Option<String>> {
+        let Some(pet) = self.pet(owner)? else { return Ok(None) };
+        let tx = self.db.unchecked_transaction()?;
+        if let Some(account) = pet.account {
+            tx.execute("DELETE FROM pet_room_asks WHERE pet = ?1", [account])?;
+            tx.execute("DELETE FROM accounts WHERE id = ?1", [account])?;
+        }
+        tx.execute("DELETE FROM pet_messages WHERE owner = ?1", [owner])?;
+        tx.execute("DELETE FROM pet_facts WHERE owner = ?1", [owner])?;
+        tx.execute("DELETE FROM pets WHERE owner = ?1", [owner])?;
+        tx.commit()?;
+        Ok(Some(pet.name.unwrap_or_else(|| "an unnamed egg".into())))
+    }
+
     /// Forgets one fact, or everything it knows and has heard so far.
     pub fn pet_forget(&self, owner: i64, fact: Option<i64>) -> Result<()> {
         match fact {
@@ -2253,6 +2271,34 @@ mod tests {
         store.pet_order_settle(order, ADOPT, 1, AT).unwrap();
         store.pet_name(owner, &format!("{name}_pet"), AT).unwrap();
         owner
+    }
+
+    #[test]
+    fn a_reset_takes_only_that_orien_and_frees_its_name() {
+        let store = Store::in_memory().unwrap();
+        let maya = hatched(&store, "maya");
+        let sam = hatched(&store, "sam");
+        let pet = store.pet(maya).unwrap().unwrap().account.unwrap();
+        store.db.execute("INSERT INTO pet_messages (owner, mine, kind, body, at) VALUES (?1, 1, 'text', 'hi', ?2)", params![maya, AT as i64]).unwrap();
+        store.db.execute("INSERT INTO pet_facts (owner, fact, at) VALUES (?1, 'likes tea', ?2)", params![maya, AT as i64]).unwrap();
+        store.db.execute("INSERT INTO room_messages (author, body, created) VALUES (?1, 'hello all', ?2)", params![pet, AT as i64]).unwrap();
+        assert!(store.pet_room_take(pet, sam, AT).unwrap());
+
+        assert_eq!(store.pet_reset(maya).unwrap().as_deref(), Some("maya_pet"));
+        assert!(store.pet(maya).unwrap().is_none(), "gone, so maya can adopt again");
+        assert!(store.account(pet).unwrap().is_none(), "its own account too");
+        assert!(store.account(maya).unwrap().is_some(), "maya stays");
+        let left = |sql: &str| store.db.query_row(sql, [maya], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!(left("SELECT COUNT(*) FROM pet_messages WHERE owner = ?1"), 0);
+        assert_eq!(left("SELECT COUNT(*) FROM pet_facts WHERE owner = ?1"), 0);
+        assert_eq!(store.db.query_row("SELECT COUNT(*) FROM room_messages WHERE author = ?1", [pet], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        assert!(store.pet(sam).unwrap().is_some(), "nobody else's");
+        assert_eq!(store.pet_reset(maya).unwrap(), None, "nothing left to reset");
+
+        // The name is free again, for a new Orien or a person.
+        let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 2, TZ, 1, AT).unwrap();
+        store.pet_order_settle(order, ADOPT, 2, AT).unwrap();
+        assert!(store.pet_name(maya, "maya_pet", AT).unwrap());
     }
 
     #[test]
