@@ -111,7 +111,7 @@ fn neighborhood(store: &Store, viewer: i64, requested: Option<u32>) -> Result<Va
             "outfit": store.outfit(owner)?,
         }));
     }
-    let timeline = life::timeline(store, district, crate::store::now(), &residents)?;
+    let timeline = life::timeline(store, district, crate::store::now(), &mut residents)?;
     Ok(
         json!({"layout": 1, "district": district, "districts": districts, "mine": mine,
               "residents": residents, "timeline": timeline}),
@@ -138,7 +138,9 @@ mod tests {
         assert_eq!(initial["mine"], 2);
         assert_eq!(initial["residents"][0]["name"], "maya_pet");
         assert_eq!(initial["residents"][0]["owner"]["name"], "maya");
-        assert_eq!(initial["residents"][0].as_object().unwrap().len(), 6);
+        assert_eq!(initial["residents"][0].as_object().unwrap().len(), 8);
+        assert!(initial["residents"][0]["decor"].is_string());
+        assert_eq!(initial["residents"][0]["friends"],json!([]));
         store
             .db
             .execute("INSERT INTO shop_free(account) VALUES (?1)", [maya])
