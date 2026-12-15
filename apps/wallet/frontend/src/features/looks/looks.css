@@ -325,8 +325,19 @@
   color-mix(in oklab, var(--look-tone) 5%, var(--surface)); }
 .look-dots { --skin: radial-gradient(color-mix(in srgb, var(--look-tone) 34%, transparent) 1.1px, transparent 1.6px) 0 0 / 9px 9px,
   color-mix(in oklab, var(--look-tone) 6%, var(--surface)); }
-.look-scan { --skin: repeating-linear-gradient(0deg, color-mix(in srgb, var(--look-tone) 15%, transparent) 0 1px, transparent 1px 4px),
-  color-mix(in oklab, var(--look-tone) 9%, var(--surface)); --skin-edge: inset 0 0 14px -6px var(--look-tone); }
+/* Keep the raster stable while a soft refresh band rolls down one tile. */
+.look-scan {
+  --skin:
+    linear-gradient(transparent 32%, color-mix(in srgb, var(--look-tone) 16%, transparent) 50%, transparent 68%) 0 -80px / 100% 160px,
+    linear-gradient(#0002, transparent 1px, color-mix(in srgb, var(--look-tone) 14%, transparent) 2px, transparent) 0 0 / 100% 4px,
+    color-mix(in oklab, var(--look-tone) 9%, var(--surface));
+  --skin-edge: inset 0 0 14px -6px var(--look-tone);
+  animation: look-scan-roll 6s linear infinite;
+}
+@keyframes look-scan-roll {
+  from { background-position: 0 -80px, 0 0; }
+  to { background-position: 0 80px, 0 0; }
+}
 .look-zigzag { --c: color-mix(in srgb, var(--look-tone) 16%, transparent); --skin:
   linear-gradient(135deg, var(--c) 25%, transparent 25%) -7px 0 / 14px 14px,
   linear-gradient(225deg, var(--c) 25%, transparent 25%) -7px 0 / 14px 14px,
