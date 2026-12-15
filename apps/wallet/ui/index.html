@@ -699,28 +699,45 @@
   .bal-glyph[data-coin="SOL"] { -webkit-mask-image: url("chains/solana.svg"); mask-image: url("chains/solana.svg"); }
   .bal-glyph[data-coin="USDC"] { -webkit-mask-image: url("chains/usdc-glyph.svg"); mask-image: url("chains/usdc-glyph.svg"); }
 
-  /* Keep Portfolio in reach while the network list scrolls. */
-  #home .asset-picker.multichain { min-width: 0; max-width: 100%; gap: 8px; align-items: center; }
+  /* Fit complete tap targets between snap points, including Portfolio. */
+  #home .asset-picker.multichain { min-width: 0; max-width: 100%; }
   .asset-picker .network-strip { display: flex; flex: 1; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none;
-    overscroll-behavior-x: contain; padding: 3px 0; justify-content: space-between; }
+    container-type: inline-size; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; padding: 3px 0; justify-content: space-between; }
   .asset-picker .network-strip::-webkit-scrollbar { display: none; }
-  #home .asset-picker.multichain .pill { flex: 1 0 44px; min-width: 44px; max-width: 52px; height: 44px; padding: 0 10px; }
-  #home .asset-picker.multichain #portfolio-open { flex: 0 0 44px; background: var(--surface-hover); border: 1px solid var(--line); }
+  #home .network-strip .pill { scroll-snap-align: start; flex: 1 0 calc((100% + 6px) / var(--slots, 5) - 6px);
+    min-width: 44px; max-width: 54px; height: 44px; padding: 0; }
+  @container (min-width: 294px) { .network-strip .pill { --slots: 6; } }
+  @container (min-width: 344px) { .network-strip .pill { --slots: 7; } }
+  @container (min-width: 394px) { .network-strip .pill { --slots: 8; } }
+  @container (min-width: 444px) { .network-strip .pill { --slots: 9; } }
+  @container (min-width: 494px) { .network-strip .pill { --slots: 10; } }
+  @container (min-width: 544px) { .network-strip .pill { --slots: 11; } }
   .asset-picker.multichain .network-name { display: none; }
   .asset-picker.multichain [data-chain]::before { content: ""; width: 19px; height: 19px; flex: none; background: currentColor;
     -webkit-mask: var(--network-logo) center / 116% no-repeat; mask: var(--network-logo) center / 116% no-repeat; }
-  .hide-bal .asset-picker [data-chain], .hide-bal #usdt-open { display: none; }
+  .hide-bal .asset-picker [data-chain] { display: none; }
   #home.chain-active :is(#recent, #solana-recent, #view-all, #solana-all, #vw-card, #bal-staked) { display: none; }
   #home #chain-home { z-index: 1; min-height: 0; overflow-y: auto; flex: 1 1 0; border-radius: 18px 18px 39px 39px;
     background: var(--surface); border: 1px solid var(--line); }
-  #chain-tokens { display: flex; gap: 8px; margin-top: 12px; }
-  #chain-tokens .pill { flex: 1; min-width: 0; padding: 0 6px; }
-  #chain-tokens .pill[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-hover); }
   #home #chain-home:has(.layer) { z-index: 10000; }
-  #usdt-open::before { content: ""; width: 16px; height: 16px; background: currentColor;
-    -webkit-mask: url("chains/web3icons/usdt.svg") center / 116% no-repeat; mask: url("chains/web3icons/usdt.svg") center / 116% no-repeat; }
-  #solana-assets #usdt-open { padding: 0 8px; min-height: 44px; font-size: 13px; }
-  .asset-picker #portfolio-open { min-width: 44px; height: 44px; padding: 0 10px; }
+  body.phone main #home:has(#chain-home .layer) { -webkit-mask: none; mask: none; }
+  #chain-tokens { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 8px; margin-top: 12px; }
+  #chain-tokens button { display: grid; grid-template-columns: 19px minmax(0,1fr); align-items: center; gap: 2px 7px;
+    text-align: left; padding: 8px 10px; min-height: 54px; border-radius: 15px; border: 1px solid var(--line);
+    font-size: 13px; font-weight: 600; background: var(--surface); color: var(--ink); }
+  #chain-tokens button[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-hover); }
+  #chain-tokens button::before { content: ""; grid-row: span 2; height: 19px; background: currentColor;
+    -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
+  #chain-tokens small { font-size: 12px; font-weight: 450; color: var(--dim); font-variant-numeric: tabular-nums;
+    white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+  @media (max-width: 359px) { #chain-tokens button { padding-inline: 6px; column-gap: 4px; } }
+  body.phone #home .section-head { align-items: center; }
+  body.phone #home .section-head h3 { margin-right: auto; }
+  body.phone #home .section-head :is(.link, #asset-devnet-refresh) { margin-block: -11px; }
+  body.phone #home #asset-devnet-refresh { background: transparent; border: none; margin-right: -10px; }
+  body.phone #home #chain-home .tx-side { max-width: 55%; overflow-wrap: anywhere; }
+  body.phone #home :is(#recent, #solana-recent):has(> .empty:only-child),
+  body.phone #home #chain-home:has(.phone-note:only-child, .setup) { flex: 0 1 auto; border-radius: 18px; padding-bottom: 0; --rb: 18px; }
   .hide-bal #portfolio-open { display: none; }
   .asset-picker { display: flex; gap: 7px; margin: 0 0 12px; }
   /* Both drift from the start, so the one chosen later is in step with the
@@ -747,15 +764,7 @@
   .asset-menu-toggle svg { flex: none; }
   .asset-menu-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
   /* Phones and tablets keep both tokens visible below the Solana balance. */
-  #solana-assets { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
-  #solana-assets .asset-token-list { flex: 1; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  #solana-assets .set-row { display: grid; grid-template-columns: 21px minmax(0, 1fr); gap: 2px 7px; min-height: 52px;
-    padding: 8px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
-  #solana-assets .set-row[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-hover); }
-  #solana-assets .asset-token-icon { width: 21px; height: 21px; grid-row: span 2; }
-  #solana-assets .set-txt small { color: var(--ink); font-size: 13px; font-weight: 600; }
-  #solana-assets .asset-token-balance { text-align: left; color: var(--dim); font-size: 12.5px; font-weight: 450; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #solana-assets .set-row::before, #solana-assets :is(.set-txt b, .asset-token-selected) { display: none; }
+
   @media (hover: hover) { .card .asset-menu-toggle:hover { opacity: 0.95; background: rgba(0, 0, 0, 0.09); } }
   .card .asset-menu-toggle[aria-expanded="true"] { opacity: 0.95; }
   .asset-tokens { position: absolute; z-index: 4; top: calc(100% - 10px); left: 16px; width: min(340px, calc(100% - 32px));
@@ -1363,7 +1372,20 @@
   /* The gear and the wallet picker, side by side, the same height. */
   .home-left .wallet-chip { height: 32px; }
   body.phone .home-left { gap: 10px; }
-  body.phone .home-left .wallet-chip { height: 44px; padding: 0 14px; border-radius: 22px; }
+  body.phone .home-top { margin-bottom: 16px; }
+  body.phone .home-top .pill.icon { flex-shrink: 0; }
+  body.phone .home-left .wallet-chip { min-width: 0; height: 44px; padding: 0 11px; border-radius: 22px; }
+  body.phone #wallet-chip svg { flex: none; }
+  body.phone #wallet-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.phone #wallet-name .wallet-glyph { display: none; }
+  body.phone .home-left :is(#go-contacts, #go-rigs, #go-explorer) { flex: none; background: transparent; border: 0; }
+  body.phone .home-top .account { gap: 14px; }
+  body.phone .home-top #rays-chip { min-height: 44px; padding: 0 4px; background: transparent; border: 0; font-size: 14px; }
+  @media (max-width: 370px) {
+    body.phone .home-top, body.phone .home-top :is(.account, .home-left) { gap: 4px; }
+    body.phone .home-left .wallet-chip { padding-inline: 7px; }
+    body.phone #wallet-name .chip-emoji { display: none; }
+  }
   .me-face { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
   /* A shop frame's glow reaches past the face: room for it inside the screen's edge. */
   body.phone .me-face:has(.look-frame) { margin-right: 10px; }
@@ -4660,10 +4682,10 @@
     flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
     background: rgba(var(--tint), 0.05); color: var(--dim);
   }
-  :is(#solana-recent, #all-activity) button.tx { width: 100%; background: transparent; border: 0; border-radius: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  :is(#solana-recent, #all-activity) button.tx + button.tx { border-top: 1px solid var(--line); }
-  @media (hover: hover) { :is(#solana-recent, #all-activity) button.tx:hover { background: var(--surface-hover); } }
-  :is(#solana-recent, #all-activity) button.tx :is(.tx-main, .tx-side) > span { display: block; }
+  :is(#solana-recent, #chain-home, #all-activity) button.tx { width: 100%; background: transparent; border: 0; border-radius: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  :is(#solana-recent, #chain-home, #all-activity) button.tx + button.tx { border-top: 1px solid var(--line); }
+  @media (hover: hover) { :is(#solana-recent, #chain-home, #all-activity) button.tx:hover { background: var(--surface-hover); } }
+  :is(#solana-recent, #chain-home, #all-activity) button.tx :is(.tx-main, .tx-side) > span { display: block; }
   .tx-icon.received { color: var(--good); background: #a6e3c614; }
   .tx-main { flex: 1; min-width: 0; }
   .tx-main .title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -5775,7 +5797,7 @@
       </div>
 
       <div id="chain-tokens" role="group" aria-label="Assets" hidden data-no-i18n></div>
-      <div id="solana-assets" role="group" aria-label="Solana assets" hidden><button type="button" class="pill" id="usdt-open" hidden>USDT</button></div>
+
       <div class="actions five">
         <div class="tile-tip" id="tile-tip" aria-hidden="true"><div class="tt-move"><div class="tt-blob"><span></span></div></div></div>
         <button class="tile" id="go-send" aria-label="Send" title="Send">
@@ -6367,6 +6389,33 @@
       <div class="push"></div>
       <div class="problem" id="send-problem" hidden></div>
       <button class="primary pearl send-confirm" id="confirm" disabled>Send</button>
+    </section>
+
+    <section class="screen send-screen" id="network-send" hidden>
+      <div class="topline">
+        <button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+        <h2 id="network-send-title"></h2>
+        <span class="sol-send-network" id="network-send-name"></span>
+      </div>
+      <div class="field">
+        <label for="network-to">To</label>
+        <div class="box">
+          <input id="network-to" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <button class="chip" id="network-paste" type="button">Paste</button>
+            <button class="chip scan-chip" id="network-scan" type="button" aria-label="Scan a QR code" title="Scan a QR code"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></button>
+        </div>
+      </div>
+      <div class="field">
+        <div class="label-row"><label for="network-amount">Amount</label><span class="send-available" id="network-available"></span></div>
+        <div class="box amount-box">
+          <input id="network-amount" placeholder="0" inputmode="decimal" autocomplete="off">
+          <span class="amount-unit" id="network-unit"></span>
+          <button class="chip" id="network-max" type="button" hidden>Max</button>
+        </div>
+      </div>
+      <div class="push"></div>
+      <div class="problem" id="network-error" hidden></div>
+      <button class="primary pearl send-confirm" id="network-review" disabled>Review payment</button>
     </section>
 
     <section class="screen send-screen" id="solana-send" hidden>
@@ -7117,7 +7166,7 @@
 </dialog>
 <dialog id="sol-unlock-dialog" aria-labelledby="sol-unlock-title" aria-describedby="sol-unlock-description">
   <div class="sol-swap-head"><h2 id="sol-unlock-title">Unlock Solana</h2><button type="button" class="pill icon" id="sol-unlock-close" aria-label="Close">✕</button></div>
-  <p id="sol-unlock-description">Unlock to verify your addresses and check your Solana balances. Orien remembers the public addresses until you quit the app.</p>
+  <p id="sol-unlock-description">Unlock once to verify your receiving addresses on this device and check your Solana balances.</p>
   <form id="sol-unlock-form">
     <div class="field" id="asset-devnet-password-field">
       <label for="asset-devnet-password">Wallet password</label>
@@ -7984,7 +8033,8 @@
     backing = false;
     bugStep(id);
     if (id !== "home") {
-      window.OrienV1?.closePortfolio?.();
+      // Keep the originating network mounted while its transfer screen is open.
+      if (id !== "network-send" && !(id === "receive" && !$("chain-home").hidden)) window.OrienV1?.closePortfolio?.();
       setAssetMenu(false);
       devnetAssets.promptUnlock = false;
       devnetAssets.receive = null;
@@ -8214,12 +8264,11 @@
   const solNetName = () => solTest ? "Solana devnet" : "Solana";
   invoke("sol_cluster").then(cluster => {
     solTest = cluster === "devnet";
-    $("portfolio-open").hidden = $("usdt-open").hidden = !phone || solTest || !window.OrienV1?.openPortfolio;
+    $("portfolio-open").hidden = !phone || solTest || !window.OrienV1?.openPortfolio;
     if (!$("portfolio-open").hidden) {
       const picker = $("portfolio-open").parentElement;
       picker.classList.add("multichain");
       document.querySelector("#home .home-top .account").prepend($("rays-chip"));
-      $("solana-assets").append($("usdt-open"));
       const strip = document.createElement("div");
       strip.className = "network-strip";
       strip.append(...picker.querySelectorAll("[data-wallet-asset]"));
@@ -8237,6 +8286,7 @@
         button.onclick = () => openPortfolio(item.id, button);
         strip.append(button);
       }
+      strip.append($("portfolio-open"));
     }
     for (const el of document.querySelectorAll("[data-sol-net]")) el.textContent = solNetName();
     $("sol-swap-network").textContent = solTest ? "Solana devnet · Raydium" : "Solana · Jupiter";
@@ -8247,7 +8297,7 @@
   const assetButtons = document.querySelectorAll("[data-wallet-asset]");
   const solanaAssetButtons = document.querySelectorAll("[data-solana-asset]");
   if (phone) {
-    $("solana-assets").append(document.querySelector("#asset-token-menu .asset-token-list"), $("asset-devnet-refresh"));
+    $("solana-all").after($("asset-devnet-refresh"));
   }
   function setAssetMenu(open, refocus = false) {
     const toggle = $("asset-menu-toggle");
@@ -8277,7 +8327,6 @@
     $("home").classList.toggle("chain-active", networkOpen);
     $("asset-unit").textContent = networkOpen ? (chainHome?.unit ?? "") : walletAsset;
     $("asset-menu-toggle").hidden = !preview || phone;
-    $("solana-assets").hidden = !phone || !preview;
     $("asset-menu-toggle").setAttribute("aria-label", `Choose Solana asset, ${walletAsset} selected`);
     $("asset-menu-unit").textContent = walletAsset;
     $("go-send").disabled = networkOpen ? !chainHome?.canSend : preview && !devnetAssets.address;
@@ -8296,13 +8345,18 @@
     $("go-sol-swap").hidden = !phone || !preview;
     $("go-sol-swap").disabled = !devnetAssets.address;
     $("asset-swap-open").disabled = !devnetAssets.address;
-    $("asset-devnet-refresh").disabled = !view || devnetAssets.locked || devnetAssets.pending;
-    $("asset-devnet-refresh").setAttribute("aria-busy", String(devnetAssets.pending));
+    const refresh = $("asset-devnet-refresh");
+    const pending = networkOpen ? !chainHome || chainHome.loading : devnetAssets.pending;
+    refresh.hidden = phone && !networkOpen && !preview;
+    refresh.disabled = !view || pending || (!networkOpen && devnetAssets.locked);
+    refresh.setAttribute("aria-busy", String(pending));
+    refresh.title = networkOpen ? "Refresh balances" : "Refresh Solana balances";
+    refresh.setAttribute("aria-label", refresh.title);
     let status = "";
     if (devnetAssets.pending && !devnetAssets.balances) status = "Loading balances…";
     else if (!view) status = "Waiting for this wallet…";
     else if (devnetAssets.error) status = devnetAssets.error;
-    else if (devnetAssets.locked) status = "Unlock to verify this wallet’s addresses for this session.";
+    else if (devnetAssets.locked) status = "Unlock once to verify your receiving addresses on this device.";
     else if (devnetAssets.stale) status = "Some Solana balances could not refresh.";
     $("asset-devnet-status").textContent = status;
     $("asset-devnet-status").hidden = !status;
@@ -8616,6 +8670,16 @@
       state.promptUnlock = false;
       if (solUnlockDialog.open) solUnlockDialog.close();
       if (!state.historyAt || Date.now() - state.historyAt >= SOL_HISTORY_MS) void loadDevnetHistory(state);
+      if (phone && walletAsset !== "ORN" && !$("portfolio-open").hidden &&
+          (!state.usdtAt || Date.now() - state.usdtAt >= SOL_HISTORY_MS)) {
+        state.usdtAt = Date.now();
+        invoke("chain_request", {owner: wallet.address, request: {kind: "solana_usdt"}, password: null})
+          .catch(() => null).then(balance => {
+            if (state !== devnetAssets || view?.address !== wallet.address) return;
+            state.usdt = balance;
+            paintPhoneTokens();
+          });
+      }
       const receive = state.receive;
       state.receive = null;
       if (receive === walletAsset && !$("home").hidden) openAssetReceive(receive, state.address);
@@ -8673,41 +8737,83 @@
     else refreshVisibleDevnet();
   }
   $("portfolio-open").onclick = () => openPortfolio();
-  $("usdt-open").onclick = () => openPortfolio(-1);
+  function paintPhoneTokens() {
+    if (!phone) return;
+    const group = $("chain-tokens");
+    const network = !$("chain-home").hidden;
+    const solUnits = solTest || $("portfolio-open").hidden ? ["SOL", "USDC"] : ["SOL", "USDC", "USDT"];
+    const tokens = network ? chainHome?.tokens || [] : walletAsset === "ORN" ? [] : solUnits.map(unit => ({
+      unit, balance: unit === "USDT" ? devnetAssets.usdt : devnetAssets.balances?.[unit.toLowerCase()],
+      select: () => unit === "USDT" ? openPortfolio(-1) : selectWalletAsset(unit),
+    }));
+    group.hidden = tokens.length < 2;
+    if (group.hidden) { group.replaceChildren(); return; }
+    while (group.childElementCount > tokens.length) group.lastElementChild.remove();
+    tokens.forEach(({unit, balance, select}, i) => {
+      let button = group.children[i];
+      if (!button) {
+        button = document.createElement("button");
+        button.type = "button";
+        button.append(document.createElement("span"), document.createElement("small"));
+        group.append(button);
+      }
+      const logo = unit === "USDT" ? "usdt" : window.OrienV1?.networkTabs?.find(n => String(n.id) === $("chain-home").dataset.tab)?.logo;
+      const icon = unit === "SOL" ? "solana" : unit === "USDC" ? "usdc-glyph" : "web3icons/" + logo;
+      button.style.setProperty("--logo", 'url("chains/' + icon + '.svg")');
+      button.firstElementChild.textContent = unit;
+      button.lastElementChild.textContent = displayBalance(balance);
+      button.setAttribute("aria-pressed", String(unit === (network ? chainHome?.unit : walletAsset)));
+      button.onclick = select;
+    });
+  }
   $("chain-home").addEventListener("network-closed", () => {
     chainHome = null;
+    if (!$("network-send").hidden) show("home");
+    $("network-to").value = $("network-amount").value = "";
+    $("network-review").onclick = null;
     $("chain-tokens").replaceChildren();
     $("chain-tokens").hidden = true;
     $("home").classList.remove("chain-active");
     document.querySelectorAll(".asset-picker [data-chain]").forEach(b => b.setAttribute("aria-pressed", "false"));
     if (view) paintWalletAsset();
   });
-  function openPortfolio(tab, button) {
+  function openPortfolio(tab, button, start) {
     if (!phone || !view || solTest || prefs.hide || !$("lock-veil").hidden) return;
     const owner = view.address;
     const wallet = walletList.find(w => w.address === owner);
     const current = () => view?.address === owner && !prefs.hide && $("lock-veil").hidden;
     OrienV1.closePortfolio();
-    if (tab !== undefined) walletAsset = "ORN";
+    if (tab !== undefined) { walletAsset = "ORN"; $("chain-home").scrollTop = 0; }
     $("chain-home").dataset.tab = String(tab);
     OrienV1.openPortfolio({
-      tab, present: tab === undefined ? undefined : (state) => {
+      tab, start,
+      launch(target) {
+        if (!current()) return;
+        const button = target.chain === -1 ? document.querySelector('[data-wallet-asset="SOL"]')
+          : document.querySelector('.network-strip [data-chain="' + target.chain + '"]');
+        openPortfolio(target.chain, button, target);
+      },
+      phoneTransfers: {
+        edit() { if (current()) show("network-send"); },
+        receive(row) {
+          if (current() && row.address) openAssetReceive(row.unit, row.address, row.name, row.chain);
+        },
+        send(row, quote) {
+          if (current()) openNetworkSend(row, quote, current);
+        },
+      },
+      present: tab === undefined ? undefined : (state) => {
         if (!current() || $("chain-home").hidden || $("chain-home").dataset.tab !== String(tab)) return;
+        if (chainHome?.unit !== state.unit) $("chain-home").scrollTop = 0;
         chainHome = state;
-        const group = $("chain-tokens");
-        group.hidden = state.tokens.length < 2;
-        group.replaceChildren(...state.tokens.map(token => {
-          const choice = document.createElement("button");
-          choice.className = "pill";
-          choice.textContent = token.unit;
-          choice.setAttribute("aria-pressed", String(token.unit === state.unit));
-          choice.onclick = token.select;
-          return choice;
-        }));
         paintWalletAsset();
       },
       initial: {
         overview: { ...view }, entries: [], walletName: wallet?.name,
+        otherAssets: devnetAssets.balances && [
+          { unit: "SOL", balance: devnetAssets.balances.sol, entries: [] },
+          { unit: "USDC", balance: devnetAssets.balances.usdc, entries: [] },
+        ],
         solanaAddress: devnetAssets.address || wallet?.solana_address,
       },
       verified(address) {
@@ -8948,7 +9054,11 @@
     event.preventDefault();
     void loadDevnetAssets(true, unlockOffer?.link ? unlockOffer : null);
   };
-  $("asset-devnet-refresh").onclick = () => loadDevnetAssets();
+  $("asset-devnet-refresh").onclick = () => {
+    if (!$("chain-home").hidden) return chainHome?.refresh();
+    devnetAssets.usdtAt = 0;
+    return loadDevnetAssets();
+  };
   setInterval(refreshVisibleDevnet, DEVNET_REFRESH_MS);
   setTimeout(refreshHomePrices, 1500);
   setInterval(() => { if (!$("home").hidden && !document.hidden) refreshHomePrices(); }, 300_000);
@@ -12045,6 +12155,7 @@
     glyph.style.webkitMaskImage = glyph.style.maskImage = logo ? 'url("chains/web3icons/' + logo + '.svg")' : "";
     glyph.style.visibility = !chainHome && !$("chain-home").hidden ? "hidden" : "";
     paintBalanceValue(b);
+    paintPhoneTokens();
     $("asset-sol-balance").textContent = displayBalance(devnetAssets.balances?.sol);
     $("asset-usdc-balance").textContent = displayBalance(devnetAssets.balances?.usdc);
     $("balance").title = prefs.hide ? "" : balancePeek ? "Tap for the shorter balance" : "Tap to see every decimal";
@@ -12883,28 +12994,89 @@
   $("sol-send-done").onclick = closePop;
   $("sol-receipt-save").onclick = () => { const to = devnetSend?.receipt?.recipient; if (to) openContact(to, "home"); };
 
+  function networkBadge(node, name, chain) {
+    const img = document.createElement("img");
+    img.alt = "";
+    const logo = window.OrienV1?.networkTabs?.find(n => n.id === chain)?.logo;
+    img.src = logo ? "chains/web3icons/" + logo + ".svg" : "chains/solana.svg";
+    node.replaceChildren(img, document.createTextNode(name));
+  }
+
+  // Match the ORN / SOL screens. Only the native quote may advance to review.
+  function openNetworkSend(row, quote, current) {
+    const to = $("network-to"), amount = $("network-amount"), review = $("network-review");
+    const paste = $("network-paste"), scan = $("network-scan"), max = $("network-max");
+    const active = () => current() && !$("network-send").hidden && review.onclick === submit;
+    $("network-send-title").textContent = "Send " + row.unit;
+    networkBadge($("network-send-name"), row.name, row.chain);
+    $("network-unit").textContent = row.unit;
+    $("network-available").textContent = row.balance != null ? row.balance + " " + row.unit + " available" : "";
+    max.hidden = !row.balance || !["USDT", "USDC"].includes(row.unit);
+    to.placeholder = row.name + " address";
+    to.value = amount.value = "";
+    function update(busy = false) {
+      $("network-error").hidden = true;
+      for (const input of [to, amount, paste, scan, max]) input.disabled = busy;
+      paste.hidden = scan.hidden = !!to.value;
+      review.disabled = busy || !to.value.trim() || !amount.value.trim();
+      review.textContent = busy ? "Checking…" : "Review payment";
+    }
+    async function fill(camera) {
+      try {
+        const value = camera ? await scanQr("Scan a " + row.name + " address") : await pasteText();
+        if (!active() || !value || to.value) return;
+        to.value = value.trim();
+        update();
+        amount.focus();
+      } catch (e) { if (active()) problem("network-error", e); }
+    }
+    async function submit() {
+      if (!active() || review.disabled) return;
+      update(true);
+      try {
+        await quote(to.value.trim(), amount.value.trim(), active);
+        if (active()) { update(); show("home"); }
+      } catch (err) {
+        if (active()) { update(); problem("network-error", err); }
+      }
+    }
+    to.oninput = () => update();
+    amount.oninput = () => {
+      if ((1.5).toLocaleString()[1] === ",") amount.value = amount.value.replace(",", ".");
+      update();
+    };
+    paste.onclick = () => fill(false);
+    scan.onclick = () => fill(true);
+    max.onclick = () => { amount.value = row.balance.replaceAll(",", ""); update(); };
+    review.onclick = submit;
+    update();
+    show("network-send");
+  }
+
   let receiveTarget = null;
-  function openAssetReceive(asset, address) {
-    const devnet = asset !== "ORN";
-    receiveTarget = { address, devnet, wallet: view.address };
-    $("receive-title").textContent = devnet ? `Receive ${asset}` : "Receive";
-    $("receive-network").hidden = !devnet;
-    $("receive-address-label").textContent = devnet ? "Solana address" : "Your address";
-    $("receive-note").textContent = devnet ? solTest ? "Set the sending wallet to Devnet before transferring." : "Send only SOL or USDC on Solana to this address." : "Safe to share: an address can only receive ORN.";
-    const canShare = !devnet && !!navigator.share;
+  function openAssetReceive(asset, address, name = solNetName(), chain = -1) {
+    const native = asset === "ORN";
+    receiveTarget = { address, native, wallet: view.address };
+    $("receive-title").textContent = native ? "Receive" : "Receive " + asset;
+    $("receive-network").hidden = native;
+    if (!native) networkBadge($("receive-network"), name, chain);
+    $("receive-address-label").textContent = "Your address";
+    $("receive-problem").hidden = true;
+    $("receive-note").textContent = native ? "Safe to share: an address can only receive ORN."
+      : solTest ? "Set the sending wallet to Devnet before transferring." : "Send only " + asset + " on " + name + " to this address.";
+    const canShare = ios || !!navigator.share;
     $("share").hidden = !canShare;
     $("copy").className = canShare ? "secondary" : "primary pearl";
     $("receive-actions").classList.toggle("two", canShare);
-    if (canShare) prepareSharePicture(address);
+    if (canShare && native) prepareSharePicture(address);
 
     const qr = $("receive-qr");
-    const command = devnet ? "qr_code" : "address_qr";
-    const qrKey = `${command}:${address}`;
+    const qrKey = address;
     if (qr.dataset.for !== qrKey) {
       qr.hidden = true;
       qr.replaceChildren();
       qr.dataset.for = qrKey;
-      invoke(command, { text: address }).then((svg) => {
+      invoke("address_qr", { text: address }).then((svg) => {
         if (qr.dataset.for !== qrKey) return;
         if (!svg) { delete qr.dataset.for; return; }
         qr.innerHTML = svg;
@@ -13270,12 +13442,12 @@
     addressPicture(address).then((file) => { if (sharePicture.address === address) sharePicture.file = file; }).catch(() => {});
   }
   $("share").onclick = async () => {
-    if (!receiveTarget || receiveTarget.devnet || receiveTarget.wallet !== view?.address) return;
+    if (!receiveTarget || receiveTarget.wallet !== view?.address) return;
     const address = receiveTarget.address;
-    const file = sharePicture.address === address ? sharePicture.file : null;
+    const file = receiveTarget.native && sharePicture.address === address ? sharePicture.file : null;
     // iPhones: the app's own share sheet, from the bottom (the page's one
     // opens as a small panel cut off at the screen's edge).
-    if (phone) {
+    if (ios) {
       let picture = null;
       if (file) {
         const url = await new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.onerror = () => done(""); r.readAsDataURL(file); });

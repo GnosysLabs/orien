@@ -11,7 +11,7 @@ pub(crate) fn cached_devnet_address(dir: &Path, owner: &str) -> Option<String> {
     crate::chains::verified_solana(dir, owner)
 }
 
-/// An unlock verifies the public addresses for this wallet in this process.
+/// Derive and remember this wallet’s verified public receiving addresses.
 pub(crate) fn remember_devnet_address(dir: &Path, wallet: &Wallet) -> String {
     let _ = crate::chains::cache(dir, wallet);
     let key = Keypair::from_secret(&wallet.solana_devnet_secret());

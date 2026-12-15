@@ -196,6 +196,7 @@ fn run(
                 return Err("Could not remove the saved wallet password. Try again.".into());
             }
             register(&profile.root, file, None)?;
+            crate::chains::forget(&profile.root, address);
             biometric::forget(file);
             let key = biometric::name(file);
             #[cfg(target_os = "macos")]

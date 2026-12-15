@@ -1,14 +1,26 @@
 <script lang="ts">
+  import type { PortfolioClient } from '../../services/portfolio.ts';
   import Mark from '../../components/Mark.svelte';
   import { display } from '../../preferences.svelte.ts';
   import { formatAmount } from '../../services/amount.ts';
   import type { Asset, Unit } from '../../services/wallet.ts';
   import { assets } from './panels.ts';
 
-  let { choices, active, change, usdt }: {
+  let { choices, active, change, usdt, client, owner, address }: {
+    client?: PortfolioClient; owner: string; address?: string | null;
     usdt?: () => void; choices: readonly Asset[]; active: Unit; change: (unit: Unit) => void;
   } = $props();
   const { settings, t } = display();
+  let usdtBalance = $state<string | null>(null);
+  $effect(() => {
+    usdtBalance = null;
+    if (!usdt || !client || !address || settings.hidden) return;
+    let current = true;
+    void client.request<string>(owner, { kind: 'solana_usdt' }).then(value => {
+      if (current) usdtBalance = value;
+    }).catch(() => {});
+    return () => { current = false; };
+  });
 </script>
 
 <div role="group" aria-label={'Solana · ' + t('Currency')}>
@@ -20,7 +32,11 @@
       </button>
     {/if}
   {/each}
-  {#if usdt}<button aria-pressed="false" onclick={usdt}><Mark unit="usdt" size={19}/>USDT</button>{/if}
+  {#if usdt}
+    <button aria-pressed="false" onclick={usdt}><Mark unit="usdt" size={19}/>USDT
+      <span>{settings.hidden ? '••••' : usdtBalance === null ? '—' : formatAmount(usdtBalance, false)}</span>
+    </button>
+  {/if}
 </div>
 
 <style>

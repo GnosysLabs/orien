@@ -1,6 +1,7 @@
 <script lang="ts">
   import { SolanaPages } from '../activity/solanaPages.svelte.ts';
   import SolanaMore from '../activity/SolanaMore.svelte';
+  import type { TransferTarget } from '../../services/portfolio.ts';
   import Portfolio from '../home/Portfolio.svelte';
   import Layers from '@lucide/svelte/icons/layers';
   import type { Identity } from '../account/account.svelte.ts';
@@ -133,6 +134,9 @@
   provideWalletSettings(manageWallets);
   export function editProfile() { settingsSection = 'profile'; open('Settings'); }
   let networkPanel = $state<Portfolio>();
+  let start = $state<TransferTarget>();
+  let launchId = $state(0);
+  const transfer = $derived(networkPanel?.inspector());
   export function refreshPage() {
     if (networkPanel && !page) { void networkPanel.refresh(); return true; }
     if (settingsPanel) { settingsPanel.refresh(); return true; }
@@ -211,7 +215,7 @@
     const entry = filtered.find(row => row.key === key);
     return entry && profiles.identify(entry);
   });
-  const shown = $derived(panel === 'Payment details' && !selected ? null : panel);
+  const shown = $derived(transfer?.panel ?? (panel === 'Payment details' && !selected ? null : panel));
 
   let toggle = $state<HTMLButtonElement>();
   let inspector = $state<HTMLDivElement>();
@@ -222,6 +226,7 @@
 
   function closeInspector() {
     if (!shown || sending) return;
+    transfer?.close();
     const toMore = paneFromMore;
     panel = null;
     if (toMore) { page = 'More'; return; }
@@ -230,9 +235,11 @@
     }
   }
 
-  function switchChain(id: number) {
+  function switchChain(id: number, target?: TransferTarget) {
     if (sending) return;
     reset();
+    if (target) launchId++;
+    start = target;
     chain = id;
   }
   function changeUnit(next: Unit) {
@@ -244,6 +251,7 @@
 
   function reset(next: Unit = 'ORN') {
     if (sending) return;
+    start = undefined;
     chain = undefined;
     recipient = '';
     unit = next;
@@ -298,6 +306,7 @@
       if (asset.unit !== 'ORN') reset();
     }
     if (next === 'Exchange') return;
+    transfer?.close();
     panel = next;
     paneFromMore = fromMorePage && next === 'Contacts';
   }
@@ -428,6 +437,7 @@
 {#if portfolio && controls?.portfolio && !settings.hidden}
   {#key owner}
     <Portfolio {snapshot} client={controls.portfolio} close={() => portfolio = false}
+      launch={target => { portfolio = false; switchChain(target.chain, target); }}
       select={(next, action) => {
         portfolio = false;
         reset(next);
@@ -551,8 +561,8 @@
   <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + (chain === -1 ? 'SOL' : chain ?? networkOf(asset.unit))} inert={overlay}>
     <main bind:this={main} class:hidden={!split && !!shown} inert={sending}>
       {#if chain !== undefined && controls?.portfolio && !settings.hidden}
-        {#key owner + '/' + chain}
-          <Portfolio bind:this={networkPanel} {snapshot} client={controls.portfolio} tab={chain} privacy={togglePrivacy}
+        {#key owner + '/' + chain + '/' + launchId}
+          <Portfolio bind:this={networkPanel} inspect bind:sending bind:start {snapshot} client={controls.portfolio} tab={chain} privacy={togglePrivacy}
             close={() => chain = undefined} select={(next, action) => {
               changeUnit(next);
               if (action) open(action);
@@ -562,7 +572,8 @@
       <BalanceCard {asset} swap={canSwap ? () => swapping = true : undefined} staked={snapshot.overview.staked} {open} {togglePrivacy} {canSend}
         pending={asset.unit === 'ORN' && canSend && !!snapshot.payment?.pending}/>
       {#if networkOf(asset.unit) === 'SOL'}
-        <SolanaAssets {choices} active={asset.unit} change={changeUnit}
+        <SolanaAssets {choices} active={asset.unit} change={changeUnit} client={controls?.portfolio}
+          owner={snapshot.overview.address} address={snapshot.solanaAddress}
           usdt={controls?.portfolio && !settings.hidden ? () => switchChain(-1) : undefined}/>
       {/if}
       {#if !settings.hidden && asset.notice}
@@ -579,7 +590,7 @@
     {#if shown}
       <div class="inspector" bind:this={inspector}>
         {#key shown}
-          <Inspector {profiles} panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {showParty} close={closeInspector}
+          <Inspector {transfer} {profiles} panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {showParty} close={closeInspector}
             payments={controls?.payments} {recipient} sendTo={canSend ? sendTo : undefined} {showReceipt} {refreshWallet} bind:sending/>
         {/key}
       </div>

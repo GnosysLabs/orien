@@ -9,6 +9,10 @@ Desktop 2.0.8 shipped from `0dbcf8ca4983ca156811da11bbfcdcf594125514`. The earli
 - All three update signatures verified against the public key from 2.0.7. The desktop feeds served 2.0.8 and the Android feed was unchanged. All four versioned files and the four current download links matched the [release checksums](https://orien.network/wallet/2.0.8/SHA256SUMS).
 - Real device launch, signed upgrades and rollback, authentication prompts, recovery and packaged payment review remain unverified. The open checks at the end of this audit still apply.
 
+## After 2.0.8 · unreleased
+
+One wallet unlock derives the public receiving addresses together. The [local cache](src/chains/address_book.rs) authenticates the addresses, profile and ORN owner with a device-local key. A missing key or invalid record requires verification again. Legacy records and linked profile addresses remain excluded. If storage is unavailable the wallet retains the verified addresses in memory and retries persistence on the next derivation. Spending still requires the existing transaction review and approval.
+
 ## Original assessment
 
 The review covered the shared multichain engine and the desktop and mobile wallet paths at `44088078`. The relevant chain engine and portfolio sources were unchanged at `e16a5e54`. This was a source and fixture audit. No installed wallet, user profile, device keychain, real funds or live broadcasts were used. The working checkout also contained separate authentication and packaging edits. Repeat the signed upgrade checks on the exact candidate that will ship.

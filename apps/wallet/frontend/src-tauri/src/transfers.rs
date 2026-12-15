@@ -170,7 +170,7 @@ fn run(
         Request::Setup => {
             if profile.solana_address().is_none() {
                 let _writer = payments::writer(&profile)?;
-                let prompt = format!("verify public wallet addresses for {owner} for this session");
+                let prompt = format!("verify and save public receiving addresses for {owner} on this device");
                 authenticate(&prompt).map_err(|_| "Address setup cancelled.")?;
                 check_session(app.clone(), generation)?;
                 let wallet = payments::open_wallet(&app, generation, &profile, &prompt)?;

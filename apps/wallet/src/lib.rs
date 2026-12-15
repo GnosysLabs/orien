@@ -1376,6 +1376,7 @@ fn forget_wallet(app: AppHandle, path: String) -> Result<(), String> {
     }
     biometric::forget(&path);
     vault::forget(&dir, &path);
+    if let Ok((owner, _)) = peek(&path) { chains::forget(&dir, &owner.to_string()); }
     let mut settings = settings(&dir);
     settings.wallets.retain(|w| w.path != path);
     if settings.wallet.as_ref() == Some(&path) {

@@ -17,8 +17,9 @@
   import { describe, displayedAmount, matches, shortName, type Row } from '../activity/activity.ts';
   import type { Panel } from './panels.ts';
 
-  let { profiles, panel, snapshot, unit, rows, selected, select, showParty, close,
+  let { profiles, transfer, panel, snapshot, unit, rows, selected, select, showParty, close,
     payments, recipient, sendTo, showReceipt, refreshWallet, sending = $bindable() }: {
+    transfer?: { unit: string; body: import('svelte').Snippet } | null;
     payments?: Payments; recipient: string; sending: boolean; sendTo?: (address: string) => void;
     showReceipt: (reference: string, address: string) => void;
     refreshWallet: () => Promise<void> | undefined;
@@ -30,6 +31,7 @@
   const name = $derived(snapshot.walletName || t('Your wallet'));
   const icon = $derived(snapshot.wallets?.find(w => w.address === snapshot.overview.address)?.icon);
   const heading = $derived.by(() => {
+    if (transfer) return t(panel) + ' ' + transfer.unit;
     if (panel === 'Receive') return t('Receive') + ' ' + unit;
     if (panel === 'Send') return t('Send') + ' ' + unit;
     if (panel === 'Payment details' && selected?.name) {
@@ -58,6 +60,8 @@
     <Appearance/>
   {:else if settings.hidden}
     <div class="empty"><button class="action" onclick={() => settings.hidden = false}>{t('Show balance')}</button></div>
+  {:else if transfer}
+    {@render transfer.body()}
   {:else if panel === 'Send' && payments && snapshot.payment}
     {#key snapshot.overview.address + unit}
       {#if unit === 'ORN'}

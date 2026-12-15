@@ -21,7 +21,7 @@ use zeroize::Zeroizing;
 type Result<T> = std::result::Result<T, String>;
 const OFFLINE: &str = "Network unavailable. Refresh to try again.";
 const EXPIRED: &str = "Transfer changed or expired. Review again.";
-const SETUP: &str = "Unlock to verify addresses for this session.";
+const SETUP: &str = "Unlock once to verify your receiving addresses.";
 const RECORD: &str =
     "Could not verify the last transfer. Check the transaction before sending again.";
 macro_rules! ensure {
@@ -31,6 +31,7 @@ macro_rules! ensure {
         }
     };
 }
+mod address_book;
 mod btc;
 mod evm;
 mod history;
@@ -74,15 +75,19 @@ fn show(value: u128, decimals: usize) -> String {
         .into()
 }
 
-// Only the unlocked wallet can populate this process-local public address book.
+// Keep verified addresses warm for balance and activity requests.
 // Never promote legacy files or profile links to verified receive addresses.
-type Verified = HashMap<(PathBuf, String), Addresses>;
+struct VerifiedEntry {
+    addresses: Addresses,
+    persisted: bool,
+}
+type Verified = HashMap<(PathBuf, String), VerifiedEntry>;
 static VERIFIED: OnceLock<Mutex<Verified>> = OnceLock::new();
 fn verified() -> &'static Mutex<Verified> {
     VERIFIED.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-#[derive(Clone, Serialize, PartialEq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
 struct Addresses {
     solana: String,
     bitcoin: String,
@@ -117,11 +122,20 @@ impl Addresses {
         })
     }
     fn load(root: &Path, owner: &str) -> Option<Self> {
-        verified()
-            .lock()
-            .ok()?
-            .get(&(root.to_owned(), owner.to_owned()))
-            .cloned()
+        let id = (root.to_owned(), owner.to_owned());
+        let mut book = verified().lock().ok()?;
+        if let Some(entry) = book.get(&id) {
+            return Some(entry.addresses.clone());
+        }
+        let addresses = address_book::load(root, owner)?;
+        book.insert(
+            id,
+            VerifiedEntry {
+                addresses: addresses.clone(),
+                persisted: true,
+            },
+        );
+        Some(addresses)
     }
 }
 
@@ -131,11 +145,26 @@ pub fn verified_solana(root: &Path, owner: &str) -> Option<String> {
 
 pub fn cache(root: &Path, wallet: &Wallet) -> Result<()> {
     let addresses = Addresses::new(wallet)?;
-    verified()
-        .lock()
-        .map_err(|_| SETUP)?
-        .insert((root.to_owned(), wallet.address().to_string()), addresses);
+    let owner = wallet.address().to_string();
+    let mut book = verified().lock().map_err(|_| SETUP)?;
+    let id = (root.to_owned(), owner.clone());
+    if !book
+        .get(&id)
+        .is_some_and(|entry| entry.persisted && entry.addresses == addresses)
+    {
+        // A storage failure must not prevent access to an unlocked wallet.
+        // Never substitute a plain file if protected storage is unavailable.
+        let persisted = address_book::save(root, &owner, &addresses).is_some();
+        book.insert(id, VerifiedEntry { addresses, persisted });
+    }
     Ok(())
+}
+
+pub fn forget(root: &Path, owner: &str) {
+    if let Ok(mut book) = verified().lock() {
+        book.remove(&(root.to_owned(), owner.to_owned()));
+        address_book::remove(root, owner);
+    }
 }
 
 #[derive(Serialize)]
@@ -273,7 +302,7 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
         Request::Setup => {
             // Approval derives public addresses only.
             let _writer = host.writer(false)?;
-            let prompt = "verify this wallet’s Bitcoin, EVM and Solana addresses for this session";
+            let prompt = "verify and save this wallet’s public receiving addresses on this device";
             let wallet = host.unlock(prompt)?;
             check()?;
             ensure!(wallet.address().to_string() == owner, EXPIRED);
@@ -457,6 +486,11 @@ mod tests {
         let reopened = Wallet::open(&file, password).unwrap();
         cache(&root, &reopened).unwrap();
         assert!(fs::read(&file).unwrap() == before);
+        // Simulate a cold start. Reload without opening the encrypted wallet.
+        verified()
+            .lock()
+            .unwrap()
+            .remove(&(root.clone(), owner.clone()));
         assert!(Addresses::load(&root, &owner).unwrap() == expected);
 
         let words = original.phrase().unwrap().join(" ");
@@ -531,6 +565,33 @@ mod tests {
         assert!(Addresses::load(&root.join("different-profile"), &owner).is_none());
         assert_eq!(verified_solana(&root, &owner).unwrap(), addresses.solana);
         assert!(Addresses::load(&root, &a.address().to_string()).unwrap() == addresses);
+        let cold = || {
+            verified()
+                .lock()
+                .unwrap()
+                .remove(&(root.clone(), owner.clone()));
+        };
+        let file = root
+            .join("receive-v2")
+            .join(blake3::hash(owner.as_bytes()).to_hex().as_str());
+        let saved = fs::read_to_string(&file).unwrap();
+        cold();
+        fs::write(&file, saved.replace(&addresses.bitcoin, &other.bitcoin)).unwrap();
+        assert!(Addresses::load(&root, &owner).is_none());
+        let b = make("second", 2);
+        let second = b.address().to_string();
+        cache(&root, &b).unwrap();
+        let second_file = root
+            .join("receive-v2")
+            .join(blake3::hash(second.as_bytes()).to_hex().as_str());
+        fs::copy(second_file, &file).unwrap();
+        assert!(Addresses::load(&root, &owner).is_none());
+        cache(&root, &a).unwrap();
+        cold();
+        assert!(Addresses::load(&root, &owner).unwrap() == addresses);
+        forget(&root, &owner);
+        assert!(Addresses::load(&root, &owner).is_none());
+        assert!(Addresses::load(&root, &second).unwrap() == other);
         assert!(Addresses::new(&make("restored", 1)).unwrap() == addresses);
         assert!(other.bitcoin != addresses.bitcoin && other.evm != addresses.evm);
         fs::remove_dir_all(root).unwrap();

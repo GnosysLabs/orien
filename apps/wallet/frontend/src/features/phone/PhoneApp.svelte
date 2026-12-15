@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { TransferTarget } from '../../services/portfolio.ts';
   import CurrencyTabs from '../home/CurrencyTabs.svelte';
   import { SolanaPages } from '../activity/solanaPages.svelte.ts';
   import SolanaMore from '../activity/SolanaMore.svelte';
@@ -209,13 +210,16 @@
     const row = rows.find(r => r.direction === 'sent' && r.reference === reference);
     if (row) select(row); else showParty(address);
   }
-  function switchChain(id: number) {
+  function switchChain(id: number, target?: TransferTarget) {
     if (sending) return;
     changeUnit('ORN');
+    if (target) launchId++;
+    start = target;
     chain = id;
   }
   function changeUnit(next: Unit) {
     if (sending) return;
+    start = undefined;
     chain = undefined;
     if (next === unit) return;
     unit = next;
@@ -229,7 +233,7 @@
     : snapshot.overview.balance === null ? 'Catching up' : 'Connecting');
 
   function backFromMore() { morePage = undefined; haptic(); }
-  function closeSheet() { if (!sending) sheet = undefined; }
+  function closeSheet() { if (!sending) { transfer?.close(); sheet = undefined; } }
 
   let walletScroll = $state<HTMLElement>();
   let switcher = $state<HTMLButtonElement>();
@@ -251,7 +255,7 @@
     const from = edge;
     edge = undefined;
     if (!from || !touch || touch.clientX - from.x < 60 || Math.abs(touch.clientY - from.y) > 50) return;
-    if (sheet) { closeSheet(); return; }
+    if (shown) { closeSheet(); return; }
     if (morePage) { backFromMore(); return; }
     const back = backButton();
     if (back) { haptic(); back.click(); }
@@ -282,6 +286,9 @@
     sheet = undefined;
   }
   let networkPanel = $state<Portfolio>();
+  let start = $state<TransferTarget>();
+  let launchId = $state(0);
+  const transfer = $derived(networkPanel?.inspector());
   function refreshPage() {
     if (networkPanel) void networkPanel.refresh();
     if (settingsPanel && morePage === 'Settings') settingsPanel.refresh();
@@ -291,7 +298,7 @@
   function keyboard(event: KeyboardEvent) {
     if (sending) return;
     if (event.key === 'Escape') {
-      if (sheet) closeSheet();
+      if (shown) closeSheet();
       else if (morePage) backFromMore();
       return;
     }
@@ -301,7 +308,7 @@
     active?.keyboard?.(event);
   }
   const chips: Filter[] = ['All', 'Payments', 'Rewards', 'Mining', 'Staking'];
-  const shown = $derived(sheet === 'Payment details' && !selected ? undefined : sheet);
+  const shown = $derived(transfer?.panel ?? (sheet === 'Payment details' && !selected ? undefined : sheet));
 </script>
 
 <svelte:window onkeydown={keyboard}/>
@@ -315,6 +322,7 @@
 {#if portfolio && controls?.portfolio && !settings.hidden}
   {#key owner}
     <Portfolio {snapshot} client={controls.portfolio} close={() => portfolio = false}
+      launch={target => { portfolio = false; switchChain(target.chain, target); }}
       select={(next, action) => {
         portfolio = false;
         changeUnit(next);
@@ -348,9 +356,6 @@
             {#if canSwitch}<Chevrons size={14}/>{/if}
           </button>
           <div class="grow"></div>
-          {#if controls?.portfolio && !settings.hidden}
-            <button class="icon" aria-label={t('Portfolio')} disabled={sending} onclick={() => portfolio = true}><Layers size={17}/></button>
-          {/if}
           {#if controls?.community && viewer}
             {#key viewer}
               <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}
@@ -366,12 +371,17 @@
           <WalletMenu {snapshot} {controls} trigger={switcher} slim={false} close={() => switching = false}/>
         {/if}
 
-        <CurrencyTabs {choices} active={asset.unit} {panelId} change={changeUnit} {chain}
-          switchChain={controls?.portfolio && !settings.hidden ? switchChain : undefined}/>
+        <div class="network-strip">
+          <CurrencyTabs {choices} active={asset.unit} {panelId} change={changeUnit} {chain}
+            switchChain={controls?.portfolio && !settings.hidden ? switchChain : undefined}/>
+          {#if controls?.portfolio && !settings.hidden}
+            <button class="icon portfolio" aria-haspopup="dialog" aria-label={t('Portfolio')} disabled={sending} onclick={() => portfolio = true}><Layers size={17}/></button>
+          {/if}
+        </div>
         <div id={panelId} role="tabpanel" aria-labelledby={panelId + '-' + (chain === -1 ? 'SOL' : chain ?? networkOf(asset.unit))}>
         {#if chain !== undefined && controls?.portfolio && !settings.hidden}
-        {#key owner + '/' + chain}
-          <Portfolio bind:this={networkPanel} {snapshot} client={controls.portfolio} tab={chain} privacy={togglePrivacy}
+        {#key owner + '/' + chain + '/' + launchId}
+          <Portfolio bind:this={networkPanel} inspect bind:sending bind:start {snapshot} client={controls.portfolio} tab={chain} privacy={togglePrivacy}
             close={() => chain = undefined} select={(next, action) => {
               changeUnit(next);
               if (action) open(action);
@@ -399,8 +409,9 @@
             {/if}
           </div>
           {#if networkOf(asset.unit) === 'SOL'}
-            <SolanaAssets {choices} active={asset.unit} change={changeUnit}
-          usdt={controls?.portfolio && !settings.hidden ? () => switchChain(-1) : undefined}/>
+            <SolanaAssets {choices} active={asset.unit} change={changeUnit} client={controls?.portfolio}
+              owner={snapshot.overview.address} address={snapshot.solanaAddress}
+              usdt={controls?.portfolio && !settings.hidden ? () => switchChain(-1) : undefined}/>
           {/if}
         </section>
 
@@ -506,7 +517,7 @@
     <div class="scrim" onclick={closeSheet} aria-hidden="true"></div>
     <div class="sheet" class:tall={shown === 'Send'} role="dialog" aria-modal="true" aria-label={t(shown)}>
       <span class="handle" aria-hidden="true"></span>
-      <Inspector {profiles} panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {showParty}
+      <Inspector {transfer} {profiles} panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {showParty}
         close={closeSheet} payments={controls?.payments} {recipient}
         sendTo={canSend ? sendTo : undefined} {showReceipt} {refreshWallet} bind:sending/>
     </div>
@@ -518,6 +529,9 @@
 </div>
 
 <style>
+  .network-strip { display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .network-strip :global(.network-tabs) { flex: none; order: 0; max-width: none; overflow: visible; }
+  .network-strip .portfolio { flex: 0 0 52px; color: var(--dim); }
   .wallet :global(.network) { padding-inline: 16px; }
 
   .phone-app { position: relative; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr); overflow: hidden; }

@@ -3,10 +3,11 @@
   import Portfolio from '../features/home/Portfolio.svelte';
   import Modal from '../components/Modal.svelte';
   import { Display, setDisplay } from '../preferences.svelte';
-  import type { PortfolioClient, NetworkHome } from '../services/portfolio.ts';
+  import type { PortfolioClient, NetworkHome, TransferTarget, PhoneTransfers } from '../services/portfolio.ts';
   import type { Snapshot, Unit } from '../services/wallet.ts';
 
-  let { language, close, initial, tab, present, privacy, verified, invoke, history, current, select, biometric, locked }: {
+  let { language, close, initial, tab, present, start, launch, phoneTransfers, privacy, verified, invoke, history, current, select, biometric, locked }: {
+    start?: TransferTarget; launch?: (target: TransferTarget) => void; phoneTransfers: PhoneTransfers;
     tab?: number; present?: (state: NetworkHome) => void; privacy?: () => void; language: string; close: () => void; initial: Snapshot;
     verified: (address: string) => void;
     invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
@@ -75,7 +76,7 @@
 
 <div class="v1-portfolio">
   <div inert={!!answer}>
-    <Portfolio {tab} {present} {privacy} {snapshot} {client} {close} select={(unit, action) => { check(); close(); select(unit, action); }}/>
+    <Portfolio {tab} {present} {start} {launch} {phoneTransfers} {privacy} {snapshot} {client} {close} select={(unit, action) => { check(); close(); select(unit, action); }}/>
   </div>
   {#if answer}
     <Modal title={t('Wallet password')} z={45} close={() => finish(null)} submit={() => password && finish(password)}>
@@ -87,8 +88,10 @@
 
 <style>
   .v1-portfolio { --background: var(--ground); --panel: var(--surface); --stroke: var(--line); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
-  .v1-portfolio :global(.network) { padding: 0 12px; overflow-wrap: anywhere; }
-  .v1-portfolio :global(.frame) { max-height: calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .v1-portfolio :global(.network) { overflow-wrap: anywhere; }
+  .v1-portfolio :global(.network > :not(.phone-activity)) { margin: 12px; }
+  .v1-portfolio :global(.layer) { grid-template-columns: minmax(0, 1fr); }
+  .v1-portfolio :global(.frame) { min-width: 0; max-height: calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   .v1-portfolio :global(.frame > header) { margin: 0; height: auto; padding: 20px 20px 6px; }
   .v1-portfolio :global(.action.primary) { color: var(--ground); background: var(--ink); border-radius: 10px; }
   .v1-portfolio :global(input[type="checkbox"]) { appearance: auto; -webkit-appearance: auto; }

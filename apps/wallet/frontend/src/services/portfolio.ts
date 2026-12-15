@@ -9,9 +9,16 @@ export interface Catalog {
 }
 export interface Summary { network: string; unit: string; recipient: string; amount: string; fee: string; estimate: boolean }
 export interface Review { id: number; summary: Summary }
+export interface TransferTarget { chain: number; unit: string; action: 'Send' | 'Receive' }
+export interface PhoneTransfers {
+  edit: () => void;
+  receive: (row: Holding) => void;
+  send: (row: Holding, quote: (recipient: string, amount: string, active: () => boolean) => Promise<void>) => void;
+}
 export interface NetworkHome {
   balance: string | null; unit: string; canSend: boolean;
-  tokens: { unit: string; select: () => void }[];
+  refresh: () => void; loading: boolean;
+  tokens: { unit: string; balance: string | null; select: () => void }[];
   send: () => void; receive: () => void;
 }
 export interface Receipt {

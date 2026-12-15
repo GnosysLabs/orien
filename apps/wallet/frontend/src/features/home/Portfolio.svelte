@@ -1,6 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { renderSVG } from 'uqr';
+  import { shortAddress } from '../../components/format.ts';
+  import Receive from './Receive.svelte';
+  import SendFields from '../send/SendFields.svelte';
+  import NetworkRecipient from '../send/NetworkRecipient.svelte';
+  import type { PhoneTransfers, TransferTarget } from '../../services/portfolio.ts';
   import PortfolioHoldings from './PortfolioHoldings.svelte';
   import BalanceCard from './BalanceCard.svelte';
   import Activity from '../activity/Activity.svelte';
@@ -10,7 +14,6 @@
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
-  import Copy from '@lucide/svelte/icons/copy';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import Sliders from '@lucide/svelte/icons/sliders-horizontal';
   import Modal from '../../components/Modal.svelte';
@@ -21,7 +24,10 @@
   import type { TransferQuote, TransferReceipt } from '../../services/payments.ts';
   import type { Snapshot, Unit } from '../../services/wallet.ts';
 
-  let { snapshot, client, close, select, tab, privacy, present }: {
+  let { snapshot, client, close, select, tab, privacy, present, phoneTransfers, inspect = false,
+    sending = $bindable(false), launch, start = $bindable() }: {
+    phoneTransfers?: PhoneTransfers; inspect?: boolean; sending?: boolean;
+    launch?: (target: TransferTarget) => void; start?: TransferTarget;
     present?: (state: NetworkHome) => void;
     tab?: number; privacy?: () => void;
     snapshot: Snapshot; client: PortfolioClient; close: () => void;
@@ -53,7 +59,6 @@
   let error = $state('');
   let busy = $state(false);
   let loading = $state(false);
-  let copied = $state(false);
   let revision = 0;
   let lookup = 0;
 
@@ -74,8 +79,6 @@
   const value = $derived(valuation(rows, prices));
   const tokens = $derived(rows.filter(row => row.chain === tab));
   const asset = $derived(rows.find(row => key(row) === selected));
-  const qr = $derived(mode === 'receive' && asset?.address ?
-    'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderSVG(asset.address, { ecc: 'Q', border: 4 })) : '');
   const logo = (row: Holding) => row.unit === 'USDT' ? 'usdt' : row.unit === 'USDC' ? 'USDC' :
     row.existing ?? networkTabs.find(n => n.id === row.chain)?.logo;
   function save() {
@@ -103,9 +106,12 @@
       if (info.addresses) client.verifiedSolana(owner, info.addresses.solana);
       catalog = info;
       if (tab !== undefined) {
-        const initial = tokens.find(row => key(row) === selected) ?? (tab === solana ? tokens.find(row => row.unit === 'USDT') : tokens[0]);
+        const requested = !selected && start?.chain === tab ? start : undefined;
+        start = undefined;
+        const initial = requested ? tokens.find(row => row.unit === requested.unit)
+          : tokens.find(row => key(row) === selected) ?? (tab === solana ? tokens.find(row => row.unit === 'USDT') : tokens[0]);
         if (!initial) throw 'This network is unavailable.';
-        if (!selected) choose(initial);
+        if (!selected) choose(initial, requested?.action);
         else if (mode === 'asset') void status(initial);
       } else if (mode === 'asset' && asset) void status(asset);
       balances = {};
@@ -132,17 +138,22 @@
   }
 
   function back() {
-    error = ''; copied = false; review = undefined;
+    error = ''; review = undefined;
     if (mode === 'review') mode = 'send';
     else if (mode === 'send' || mode === 'receive') mode = 'asset';
     else { mode = 'list'; lookup++; selected = ''; receipt = undefined; }
   }
-  function choose(row: Holding) {
+  function choose(row: Holding, next?: TransferTarget['action']) {
     clearFilters();
     historyId++;
     historyPage = undefined; historyError = ''; reading = false; detail = undefined;
     selected = key(row); mode = 'asset'; amount = ''; to = ''; error = ''; receipt = undefined;
-    void status(row);
+    review = undefined;
+    const ready = status(row);
+    const request = lookup;
+    if (next) void ready.then(() => {
+      if (lookup === request && key(row) === selected && mode === 'asset') open(next);
+    });
   }
   function convert(r: TransferReceipt): Receipt {
     return { summary: { network: 'Solana', unit: r.asset ?? 'SOL', recipient: r.recipient, amount: r.amount, fee: '', estimate: false },
@@ -169,21 +180,25 @@
   async function run(operation: () => Promise<void>) {
     if (busy) return;
     busy = true; error = '';
+    if (inspect) sending = true;
     try { await operation(); } catch (e) { error = String(e); }
-    finally { busy = false; }
+    finally { busy = false; if (inspect) sending = false; }
   }
   async function setup() {
     await client.request(owner, { kind: 'setup' });
     await refresh();
   }
-  async function quote(row: Holding) {
+  async function quote(row: Holding, active?: () => boolean) {
+    let result: Review;
     if (row.chain === solana) {
       const q = await client.usdt<TransferQuote>(owner, { kind: 'quote', asset: 'USDT', amount: amount.trim(), to: to.trim() });
-      review = { id: q.id, summary: { network: row.name, unit: row.unit, recipient: q.recipient, amount: q.amount,
+      result = { id: q.id, summary: { network: row.name, unit: row.unit, recipient: q.recipient, amount: q.amount,
         fee: q.fee + ' SOL' + (q.account_deposit ? ' + ' + q.account_deposit + ' SOL account deposit' : ''), estimate: false } };
     } else {
-      review = await client.request<Review>(owner, { kind: 'quote', chain: row.chain, unit: row.unit, to, amount });
+      result = await client.request<Review>(owner, { kind: 'quote', chain: row.chain, unit: row.unit, to, amount });
     }
+    if (active && !active()) return;
+    review = result;
     acknowledged = false;
     mode = 'review';
   }
@@ -258,15 +273,36 @@
   }
   $effect(() => {
     if (present && asset) present({
-      balance: asset.balance, unit: asset.unit, canSend,
+      balance: asset.balance, unit: asset.unit, canSend, refresh, loading: loading || busy,
       send: () => open('Send'), receive: () => open('Receive'),
-      tokens: tokens.map(token => ({ unit: token.unit, select: () => pick(token) })),
+      tokens: tokens.map(token => ({ unit: token.unit, balance: token.balance, select: () => pick(token) })),
     });
   });
   function action(row: Holding, next: 'Send' | 'Receive') {
     if (row.existing) return select(row.existing, next);
-    error = ''; copied = false;
+    if (tab === undefined && launch) return launch({ chain: row.chain, unit: row.unit, action: next });
+    error = '';
+    if (phoneTransfers) {
+      if (next === 'Receive') return phoneTransfers.receive(row);
+      return phoneTransfers.send(row, async (recipient, value, active) => {
+        if (busy || !canSend || key(row) !== selected) throw 'Review this payment again.';
+        to = recipient;
+        amount = value;
+        busy = true;
+        try { await quote(row, active); } finally { busy = false; }
+      });
+    }
     mode = next === 'Send' ? 'send' : 'receive';
+  }
+
+  export function inspector() {
+    if (!inspect || !asset || !['send', 'receive', 'review'].includes(mode)) return null;
+    const panel: 'Receive' | 'Send' = mode === 'receive' ? 'Receive' : 'Send';
+    return { panel, unit: asset.unit, body: transferBody, close: dismiss };
+  }
+  function dismiss() {
+    if (busy) return;
+    mode = 'asset'; review = undefined; error = ''; to = ''; amount = '';
   }
 </script>
 
@@ -363,14 +399,25 @@
       {#if statusError || (receipt && (receipt.stale || !settled(receipt)))}{@render latest()}{/if}
     {/if}
     {#if present}
-      <div class="list">
+      <div class="phone-activity">
         {#each records as record (record.hash)}
-          <button class="holding" onclick={() => detail = record}>
-            <span>{t(record.sent ? 'Sent' : 'Received')}<small>{date(record.time)}</small></span>
-            <span class:credit={!record.sent}>{record.sent ? '−' : '+'}{record.amount} {asset?.unit}</span>
+          <button class="tx" onclick={() => detail = record}>
+            <span class="tx-icon" class:received={!record.sent}>
+              {#if record.sent}<ArrowUpRight size={16}/>{:else}<ArrowDownLeft size={16}/>{/if}
+            </span>
+            <span class="tx-main">
+              <span class="title">{t(record.sent ? 'Sent' : 'Received')}</span>
+              <span class="sub">{shortAddress(record.peer || record.hash)}</span>
+            </span>
+            <span class="tx-side">
+              <span class="amt" class:received={!record.sent}>{record.sent ? '−' : '+'}{record.amount} {asset?.unit}</span>
+              <span class="sub">{new Date(record.time * 1000).toLocaleDateString(settings.language, { month: 'short', day: 'numeric' })}</span>
+            </span>
           </button>
         {:else}
-          <div class="empty">{loadingHistory ? t('Loading…') : emptyText}</div>
+          {#if loadingHistory || asset?.address}
+            <div class="phone-note">{loadingHistory ? t('Loading…') : emptyText}</div>
+          {/if}
         {/each}
         {#if !loadingHistory}{@render historyFooter()}{/if}
       </div>
@@ -398,9 +445,15 @@
     </div>
   </Modal>
 {/if}
-{#if tab === undefined || mode === 'send' || mode === 'receive' || mode === 'review'}
-  <Modal title={mode === 'review' ? t('Review payment') : mode === 'send' ? t('Send') : mode === 'receive' ? t('Receive') : t('Portfolio')}
-    size={asset ? 'xl' : 'wide'} subtitle={snapshot.walletName} close={tab === undefined ? close : () => { mode = 'asset'; review = undefined; error = ''; }} {busy} z={30}>
+{#if mode === 'send' || mode === 'receive' || mode === 'review'}
+  {#if !inspect}
+    <Modal title={mode === 'review' ? t('Review payment') : (mode === 'send' ? t('Send') : t('Receive')) + ' ' + asset?.unit}
+      subtitle={asset?.name} close={tab === undefined ? back : dismiss} {busy} z={30}>
+      {@render transferBody()}
+    </Modal>
+  {/if}
+{:else if tab === undefined}
+  <Modal title={t('Portfolio')} size={asset ? 'xl' : 'wide'} subtitle={snapshot.walletName} {close} {busy} z={30}>
     {@render content()}
   </Modal>
 {/if}
@@ -425,7 +478,7 @@
           </button>
         </div>
         {#if catalog && !catalog.addresses}
-          <p>Unlock to verify Bitcoin, EVM and Solana addresses until you quit the app.</p>
+          <p>Unlock once to verify your Bitcoin, EVM and Solana receiving addresses on this device.</p>
           <button class="action primary" disabled={busy || loading} onclick={() => run(setup)}>Unlock addresses</button>
         {/if}
         {#if mode === 'edit'}
@@ -441,10 +494,6 @@
             <small>{dollars.format(quantity(asset.balance)! * prices[asset.unit]!)} USD</small>
           {/if}
         </div>
-        {#if mode === 'receive' && asset.address}
-          <p>Send only {asset.unit} on {asset.name} to this address.</p>
-          <code>{asset.address}</code>
-        {/if}
       {/if}
     </div>
     {#if !asset}
@@ -465,7 +514,7 @@
             <button class="action" onclick={() => asset?.existing && select(asset.existing)}>View activity</button>
           {/if}
           {#if !asset.address}
-            <p>Unlock to verify this wallet’s addresses for this session.</p>
+            <p>Unlock once to verify your receiving addresses on this device.</p>
             <button class="action primary" disabled={busy || loading} onclick={() => run(setup)}>Unlock addresses</button>
           {:else}
             <div class="actions">
@@ -475,28 +524,6 @@
             {#if !catalog?.canSend}<p>Sending is unavailable in this build.</p>{/if}
           {/if}
           {@render latest()}
-        {:else if mode === 'receive' && asset.address}
-          <img src={qr} alt={asset.name + ' ' + t('Your address')} width="210" height="210"/>
-          <button class="action primary" onclick={() => run(async () => { await navigator.clipboard.writeText(asset!.address!); copied = true; })}>
-            <Copy size={16}/>{copied ? t('Copied') : t('Copy address')}
-          </button>
-        {:else if mode === 'send'}
-          <label>{asset.name} recipient<input bind:value={to} autocomplete="off" autocapitalize="off" spellcheck="false" disabled={busy}/></label>
-          <label>{t('Amount')} · {asset.unit}<input bind:value={amount} inputmode="decimal" autocomplete="off" disabled={busy}/></label>
-          <button class="action primary" disabled={busy || !to.trim() || !amount.trim()} onclick={() => run(() => quote(asset!))}>{busy ? t('Loading…') : t('Review payment')}</button>
-        {:else if mode === 'review' && review}
-          {@const q = review.summary}
-          <div class="summary">
-            <small>{t('Network')}</small><b>{q.network}</b>
-            <small>{t('From')}</small><code>{asset.address}</code>
-            <small>{t('To')}</small><code>{q.recipient}</code>
-            <small>{t('Amount')}</small><b>{q.amount} {q.unit}</b>
-            <small>{q.estimate ? 'Estimated network fee' : asset.chain > 0 ? 'Maximum network fee' : 'Network fee'}</small><b>{q.fee}</b>
-          </div>
-          {#if repeatPayment}
-            <label class="ack"><input type="checkbox" bind:checked={acknowledged}/>I checked the previous payment to this recipient. I want to send again.</label>
-          {/if}
-          <button class="action primary" disabled={!canSend || (repeatPayment && !acknowledged)} onclick={() => run(() => approve(asset!, review!.id))}>{busy ? t('Loading…') : t('Send') + ' ' + q.amount + ' ' + q.unit}</button>
         {/if}
       </div>
     {/if}
@@ -504,7 +531,52 @@
   {#if error}<p role="alert">{error}</p>{/if}
 {/snippet}
 
+{#snippet transferBody()}
+  {#if asset && mode === 'receive'}
+    <Receive chain={asset} address={asset.address} name={snapshot.walletName || t('Your wallet')}
+      icon={snapshot.wallets?.find(w => w.address === owner)?.icon}/>
+  {:else if asset && mode === 'send'}
+    <div class="transfer">
+      <div class="available"><span>{asset.name}</span><span>{asset.balance ?? '—'} {asset.unit}</span></div>
+      <SendFields unit={asset.unit} bind:amount ready={canSend && !!to.trim() && !!amount.trim()} {busy} disabled={busy}
+        max={asset.balance && (asset.unit === 'USDT' || asset.unit === 'USDC') ? () => amount = asset!.balance!.replaceAll(',', '') : undefined}
+        canMax={!!asset.balance && !busy} review={() => run(() => quote(asset!))}>
+        {#snippet destination(focusAmount)}
+          <NetworkRecipient network={asset!.name} bind:text={to} {focusAmount}/>
+        {/snippet}
+      </SendFields>
+    </div>
+  {:else if asset && mode === 'review' && review}
+    {@const q = review.summary}
+    <div class="transfer payment-review">
+      <div class="summary">
+        <small>{t('Network')}</small><b>{q.network}</b>
+        <small>{t('From')}</small><code>{asset.address}</code>
+        <small>{t('To')}</small><code>{q.recipient}</code>
+        <small>{t('Amount')}</small><b>{q.amount} {q.unit}</b>
+        <small>{q.estimate ? 'Estimated network fee' : asset.chain > 0 ? 'Maximum network fee' : 'Network fee'}</small><b>{q.fee}</b>
+      </div>
+      {#if repeatPayment}
+        <label class="ack"><input type="checkbox" bind:checked={acknowledged}/>I checked the previous payment to this recipient. I want to send again.</label>
+      {/if}
+      <button class="action primary" disabled={!canSend || (repeatPayment && !acknowledged)} onclick={() => run(() => approve(asset!, review!.id))}>{busy ? t('Loading…') : t('Send') + ' ' + q.amount + ' ' + q.unit}</button>
+      <button class="action" disabled={busy} onclick={() => {
+        if (!phoneTransfers) return back();
+        dismiss();
+        phoneTransfers.edit();
+      }}>{t('Edit')}</button>
+    </div>
+  {/if}
+  {#if error}<p role="alert">{error}</p>{/if}
+{/snippet}
+
 <style>
+  .phone-note { padding: 22px 14px; color: var(--faint); text-align: center; font-size: 13px; }
+  .transfer { color: var(--dim); font-size: 12.5px; padding-bottom: 28px; font-variant-numeric: tabular-nums; }
+  .available { display: flex; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+  .payment-review { display: grid; gap: 12px; }
+  .payment-review b, .payment-review code { color: var(--ink); overflow-wrap: anywhere; }
+  .payment-review .action { min-height: 36px; }
   label.ack { display: flex; align-items: center; gap: 8px; }
   label.ack input { width: auto; }
   .notice, .setup { margin-top: 16px; }
@@ -524,7 +596,7 @@
   .detail strong span { font-size: .61em; color: var(--dim); letter-spacing: -.01em; }
   .action.primary { color: var(--background); background: var(--ink); }
 
-  .holding, .actions, .back, .option { display: flex; align-items: center; gap: 10px; }
+  .actions, .back, .option { display: flex; align-items: center; gap: 10px; }
   .total strong, .detail strong { display: block; margin-top: 4px; font-size: 27px; font-weight: 560; letter-spacing: -.035em; overflow-wrap: anywhere; }
   .portfolio-layout, .context, .asset-actions, .sources {
     display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px;
@@ -535,22 +607,16 @@
   .tools .action[aria-pressed="true"] { color: var(--background); background: var(--ink); }
   .sources { padding-top: 16px; border-top: 1px solid var(--stroke); gap: 12px; }
   .asset-actions .action { min-height: 40px; border-radius: 10px; }
-  .list { display: grid; grid-template-columns: minmax(0, 1fr); }
   .history-footer { display: grid; justify-items: center; gap: 8px; padding: 12px 0 18px; text-align: center; }
   .history-footer .action { min-height: 38px; }
   .credit { color: var(--good); }
-  .holding span:last-child { margin-left: auto; text-align: right; overflow-wrap: anywhere; }
   .context b { overflow-wrap: anywhere; }
-  .holding { min-height: 56px; text-align: left; padding: 7px 4px; font-weight: 570; border-bottom: 1px solid var(--stroke); }
-  .holding:hover, .holding:focus-visible { background: color-mix(in srgb, var(--ink) 4%, transparent); }
   p, small { display: block; margin: 0; color: var(--dim); font-size: 12px; font-weight: 440; line-height: 1.5; }
   .summary { display: grid; gap: 6px; padding: 14px; border-radius: 14px; border: 1px solid var(--stroke); }
   .back { justify-self: start; color: var(--dim); padding: 5px 0; }
   .actions button { flex: 1; }
   code { user-select: text; overflow-wrap: anywhere; font-size: 13px; }
-  img { justify-self: center; background: white; border-radius: 12px; max-width: 100%; height: auto; }
   label:not(.option) { display: grid; gap: 8px; font-weight: 540; }
-  input:not([type="checkbox"]) { width: 100%; min-width: 0; font-size: 16px; border: 1px solid var(--stroke); background: transparent; color: var(--ink); padding: 12px; border-radius: 12px; }
   .option input { accent-color: var(--accent); }
   [role="alert"] { color: var(--ink); }
   .tools :global(.spin) { animation: spin 1s linear infinite; }
