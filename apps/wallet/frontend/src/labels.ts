@@ -614,7 +614,7 @@ export const labels = [
   'Message {0}', '{0} hasn’t eaten today. Feed it to chat.', '{0} hasn’t eaten today, and the pantry is empty.', 'Feed {0}',
   'It only just ate. Try again a bit later.', 'An Orien egg',
   'The network hasn’t shown your payment yet. It counts as soon as it does. Don’t pay again.',
-  'Orien Pets pays for your Orien’s thinking; what’s left goes back to the lucky wheel, Rays and invites. This payment can’t be reversed, but if it can’t be used, its ORN comes back.',
+  'This payment goes to Orien Pets and can’t be reversed. Unused amounts of 0.001 ORN or more are refunded to your wallet.',
   'Happy, fed today', 'Hungry', 'Hungry, missed you yesterday', 'Sleepy without food', 'Asleep until fed',
   'That name is taken. Try another.', 'That name is kept for Orien itself. Pick another.',
   'A name is 3 to 20 letters, numbers or underscores, with no spaces.', 'Your Orien hasn’t eaten today. Feed it to chat.',

@@ -125,7 +125,7 @@
   {:else if error}
     <p class="alert" role="alert">{tr(error)}</p>
   {:else if payment && wallet}
-    <p class="fine">{t('Orien Pets pays for your Orien’s thinking; what’s left goes back to the lucky wheel, Rays and invites. This payment can’t be reversed, but if it can’t be used, its ORN comes back.')}</p>
+    <p class="fine">{t('This payment goes to Orien Pets and can’t be reversed. Unused amounts of 0.001 ORN or more are refunded to your wallet.')}</p>
   {:else}
     <p class="status" role="status">{t('Loading…')}</p>
   {/if}

@@ -153,8 +153,8 @@ struct Args {
     /// Where `orien` keeps the wheel wallet's files (default: beside it).
     #[arg(long)]
     wheel_home: Option<PathBuf>,
-    /// The Orien Pets wallet file, which adopting and food are paid into
-    /// and which passes that ORN on to the wheel, Rays and referral wallets.
+    /// The Orien Pets wallet receives adoption and food payments and
+    /// refunds unused amounts to their original payers.
     /// Needs --orien. Without it, Oriens can't be adopted (but for the free
     /// shop accounts).
     #[arg(long)]
