@@ -125,7 +125,6 @@ def build_env(stage, tools):
         "ANDROID_HOME": str(tools["sdk"]),
         "ANDROID_SDK_ROOT": str(tools["sdk"]),
         "ANDROID_USER_HOME": str(stage / "android-home"),
-        "ANDROID_SDK_HOME": str(stage / "home"),
         "NDK_HOME": str(tools["ndk"]),
         "CARGO_HOME": str(stage / "cargo-home"),
         "CARGO_NET_OFFLINE": "true",
@@ -143,12 +142,19 @@ def sandbox_profile(outer, stage, home, tools):
     profile = outer / "play.sb"
     tool_reads = "\n".join(f"(allow file-read* (subpath {json.dumps(str(tools[k]))}))"
                            for k in ("sdk", "rust", "java"))
+    # NDK Clang resolves its executable through each SDK parent. Without
+    # metadata on those directories it loses its builtin headers and linker.
+    sdk_parents = "\n".join(
+        f"(allow file-read-metadata (literal {json.dumps(str(parent))}))"
+        for parent in tools["sdk"].parents if parent == home or home in parent.parents
+    )
     profile.write_text(f"""(version 1)
 (allow default)
 (deny file-write*)
 (allow file-write* (subpath {json.dumps(str(stage))}))
 (allow file-write-data (literal "/dev/null"))
 (deny file-read* (subpath {json.dumps(str(home))}))
+{sdk_parents}
 {tool_reads}
 (deny network*)
 (allow network-bind)
