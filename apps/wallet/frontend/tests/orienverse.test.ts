@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { cottagePlan } from '../src/features/orienverse/cottagePlan.ts';
 import { districtOf, followFrame, H, journeys, layout, size, W, type Resident } from '../src/features/orienverse/world.ts';
 
 function residents(district: number): Resident[] {
@@ -25,6 +26,45 @@ test('each neighborhood has a reachable private cottage per plot, independent of
     }
     const last = journeys(map, all.slice(-1))(1730400042)[0]!;
     assert.equal(last.home, map.homes[size - 1]);
+  }
+});
+
+test('every plot gets a distinct floor plan even when all neighbors share a seed', () => {
+  for (const district of [0, 1, 33, 145]) {
+    const plans = new Set<string>();
+    for (const resident of residents(district)) {
+      const original = { ...resident, seed: 42 };
+      const changed = { ...original, name: 'Moss', friends: [{ plot: 2, kind: 'best' }], outfit: { hat: 'hat-crown' } };
+      const plan = cottagePlan(original);
+      assert.deepEqual(cottagePlan(changed), plan);
+      plans.add(plan.bays.map((b) => b.area + (b.area === 'bedroom' ? b.width : '')).join());
+    }
+    assert.equal(plans.size, size);
+  }
+});
+
+test('furniture and both visitors fit in their rooms across cottage layouts', () => {
+  for (const district of [0, 1, 2, 33, 145]) {
+    for (const resident of residents(district)) {
+      const { bays, bed, rug, seats, bench } = cottagePlan(resident);
+      assert.deepEqual(bays.map((b) => b.wall).sort(), ['gallery', 'hearth', 'window']);
+      const bedroom = bays.find((b) => b.area === 'bedroom')!;
+      const lounge = bays.find((b) => b.area === 'lounge')!;
+      const workshop = bays.find((b) => b.area === 'workshop')!;
+      assert.ok(Math.abs(bed.x - bedroom.center) + 36 <= bedroom.width / 2);
+      assert.ok(Math.abs(bed.lampX - bedroom.center) + 12 <= bedroom.width / 2);
+      assert.ok(bed.y - 50 >= bedroom.floor - 6 && bed.y + 5 < bedroom.bottom);
+      assert.ok(Math.abs(rug.x - lounge.center) + rug.radius < lounge.width / 2);
+      assert.ok(rug.y - 28 > lounge.floor + 8 && rug.y + 28 < lounge.bottom - 5);
+      for (const seat of seats) {
+        assert.ok(Math.abs(seat.x - lounge.center) + 24 <= lounge.width / 2);
+        assert.ok(seat.y > lounge.floor && seat.y < lounge.bottom);
+      }
+      const plant = bench.x + (bench.x < workshop.center ? 34 : -34);
+      assert.ok(Math.abs(plant - workshop.center) + 10 <= workshop.width / 2);
+      assert.ok(Math.abs(bench.x - workshop.center) + 26 < workshop.width / 2);
+      assert.ok(bench.y - 48 > workshop.floor + 8 && bench.y < workshop.bottom - 5);
+    }
   }
 });
 
