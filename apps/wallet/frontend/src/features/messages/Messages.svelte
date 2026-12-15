@@ -6,7 +6,7 @@
   import { setupRobots } from '../../services/robots.ts';
   import { display } from '../../preferences.svelte.ts';
   import { chatKey, mergeThread, rows, type Act, type Chat, type Inbox,
-    type Messenger, type Thread, type ThreadRow } from '../../services/messages.ts';
+    type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
   import { canTranslate, deliver, personRow, problem, resetEdit, translationKey, translationSources,
     validDraft, type Panel, type TranslationSource } from './model.ts';
   import type { Mailbox, MessageTarget } from './mailbox.svelte.ts';
@@ -37,8 +37,12 @@
   // Share the chats' pictures, so a face already in the list is instant on the card.
   if (cards) { cards.picture = name => picture(name); cards.say = format; }
   // Clicking a face or name opens the same small profile card as hovering does.
-  function showPerson(person: { name: string }) {
-    if (!cards) return false;
+  // OrienBot and Oriens (pets) have no Community profile: they open this chat's
+  // own panel, drawn as on their messages, with Mention. An @mention may not
+  // say which it is; their messages here do.
+  function showPerson(person: Pick<Person, 'name' | 'bot' | 'pet'> & { id?: number }) {
+    const seen = person.id == null ? undefined : page?.messages.find(m => m.author?.id === person.id)?.author;
+    if (!cards || person.bot || person.pet || seen?.bot || seen?.pet) return false;
     cards.dialog = { kind: 'card', name: person.name };
     return true;
   }

@@ -204,7 +204,7 @@
   {#if draft.reply || draft.edit}
     <div class="quote">
       {#if !draft.edit && replyAuthor}
-        <Avatar name={replyAuthor.name} id={replyAuthor.id} file={replyAuthor.picture} kind={replyAuthor.bot ? 'room' : 'direct'} look={replyAuthor.bot ? null : lookOf(replyAuthor)} load={picture} size={22}/>
+        <Avatar name={replyAuthor.name} id={replyAuthor.id} file={replyAuthor.picture} kind={replyAuthor.bot ? 'room' : 'direct'} look={replyAuthor.bot ? null : lookOf(replyAuthor)} load={picture} size={22} pet={replyAuthor.pet}/>
       {/if}
       <span title={replyText}>{#if draft.edit}<b>{t('Editing your message')}</b>{:else}{t('Replying to')} <b use:named={replyAuthor && !replyAuthor.bot ? lookOf(replyAuthor) : undefined}>{draft.reply!.author}</b>{/if}</span>
       <button class="icon" disabled={draft.sending} aria-label={t('Cancel')} onclick={() => { if (draft.edit) resetEdit(draft); else draft.reply = undefined; }}><X size={14}/></button>
@@ -248,7 +248,7 @@
     <div class="mentions">
       {#each choices as person, i}
         <button class:highlight={highlighted === i} onmousedown={event => event.preventDefault()} onclick={() => pick(person)}>
-          <Avatar name={person.name} id={person.id} file={person.picture} size={22} load={picture} pet={person.pet}/><span use:named={person.bot ? undefined : lookOf(person)}>@{person.name}</span>{person.bot ? ' · Bot' : ''}
+          <Avatar name={person.name} id={person.id} file={person.picture} kind={person.bot ? 'room' : 'direct'} size={22} load={picture} pet={person.pet}/><span class="who"><span use:named={person.bot ? undefined : lookOf(person)}>@{person.name}</span></span>{person.bot ? ' · Bot' : ''}
         </button>
       {/each}
     </div>
@@ -288,6 +288,10 @@
   .attachments :global(svg) { position: absolute; top: 2px; right: 2px; color: white; background: #161718bb; border-radius: 50%; }
   .mentions { position: absolute; bottom: 100%; z-index: 1; overflow: auto; max-height: 215px; background: var(--panel); padding: 6px; border: 1px solid var(--stroke); border-radius: 10px; }
   .mentions button { width: 100%; padding: 7px 12px; font-size: 12px; border-radius: 6px; }
+  /* A glowing name (neon and the like) takes room around whatever holds it, with
+     padding and a negative margin (looks.css). This span holds it, so the row's
+     own padding and width stay, and every face lines up. */
+  .who { min-width: 0; }
   .mentions button:hover, .highlight { background: var(--selected); }
   .quote { padding: 4px 6px 4px 14px; margin-bottom: 8px; border-radius: 12px; background: var(--surface); color: var(--dim); font-size: 12.5px; }
   .quote b { color: var(--ink); font-weight: 600; }

@@ -578,8 +578,17 @@ impl Store {
             Ok(json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)?, "picture": row.get::<_, Option<String>>(2)? }))
         })?;
         let mut people: Vec<Value> = rows.collect::<rusqlite::Result<_>>()?;
+        let bot = self.room_bot_id()?;
         for person in &mut people {
             self.dress(person)?;
+            // OrienBot and Oriens (pets) are drawn as on their own messages.
+            let id = person["id"].as_i64();
+            if id.is_some() && id == bot {
+                person["bot"] = json!(true);
+            }
+            if let Some(face) = id.map(|id| self.pet_face(id)).transpose()?.flatten() {
+                person["pet"] = face;
+            }
         }
         Ok(people)
     }
@@ -1784,6 +1793,19 @@ mod tests {
         let some = store.room_people(Some(maya), "@sa").unwrap();
         assert_eq!(some.len(), 1);
         assert_eq!(some[0]["name"], "Sam");
+    }
+
+    #[test]
+    fn a_mention_of_the_bot_says_it_is_the_bot() {
+        let (store, maya, _sam, _ana) = people();
+        store.room_bot_make().unwrap();
+        store.room_send(maya, "@OrienBot hi, and @Sam", &[], None, None).unwrap();
+        let page = store.room_page(None, &RoomAsk::default()).unwrap();
+        let mentions = page["messages"][0]["mentions"].as_array().unwrap();
+        assert_eq!(mentions[0]["name"], "OrienBot");
+        assert_eq!(mentions[0]["bot"], true, "the apps draw it with the Orien mark");
+        assert!(mentions[1].get("bot").is_none());
+        assert!(mentions[1].get("pet").is_none());
     }
 
     #[test]
